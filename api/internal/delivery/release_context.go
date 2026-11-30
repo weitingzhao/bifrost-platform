@@ -210,6 +210,9 @@ type ApprovalSeen struct {
 	Rejected     bool
 	RejectReason string
 	DecidedAt    time.Time
+	// DecidedBy is who decided it: "owner", the requester that withdrew
+	// it, or "platform"; "" on records older than the field.
+	DecidedBy string
 }
 
 // knownRepos are the repositories the release window can name.
@@ -674,7 +677,14 @@ func ownerLastAction(src ReleaseContextSources) (OwnerAction, error) {
 	var best OwnerAction
 	var bestAt time.Time
 	for _, a := range list {
-		human := a.Channel != "" || (a.Rejected && a.RejectReason != "")
+		// 2026-11-25, #755 and #756: a card its requester withdrew counted as
+		// the Owner's decision, and the reading said he was around. The
+		// record says who decided; older records fall back to the channel,
+		// minus withdrawals.
+		human := a.DecidedBy == "owner"
+		if a.DecidedBy == "" {
+			human = a.Channel != "" || (a.Rejected && a.RejectReason != "" && !strings.HasPrefix(a.RejectReason, "withdrawn by requester"))
+		}
 		if human && !a.DecidedAt.IsZero() && a.DecidedAt.After(bestAt) {
 			bestAt, best.Kind = a.DecidedAt, "approval"
 		}

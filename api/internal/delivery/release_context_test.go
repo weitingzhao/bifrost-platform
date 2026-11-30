@@ -467,3 +467,33 @@ func TestReleaseContextOwnerReadersUnbound(t *testing.T) {
 		t.Fatalf("owner: %+v", f.OwnerLastAction)
 	}
 }
+
+// 2026-11-25, #755 and #756: cards their requester withdrew counted as the
+// Owner's latest decision, so owner_last_action said he was around. Only a
+// decision the record gives to the Owner counts; a record older than
+// decided_by falls back to the channel, minus withdrawals.
+func TestOwnerLastActionIgnoresWithdrawals(t *testing.T) {
+	at := func(m int) time.Time { return time.Date(2026, 11, 25, 2, m, 0, 0, time.UTC) }
+	src := ReleaseContextSources{
+		ApprovalHistory: func() ([]ApprovalSeen, error) {
+			return []ApprovalSeen{
+				{Number: 1, Channel: "console", DecidedAt: at(10), DecidedBy: "owner"},
+				{Number: 2, Rejected: true, RejectReason: "withdrawn by requester: moot", DecidedAt: at(49), DecidedBy: "local_req"},
+				{Number: 3, Rejected: true, RejectReason: "withdrawn by requester: older record", DecidedAt: at(50)},
+				{Number: 4, Rejected: true, RejectReason: "expired", DecidedAt: at(51), DecidedBy: "platform"},
+			}, nil
+		},
+		HumanAnswers: func() ([]time.Time, error) { return nil, nil },
+	}
+	got, err := ownerLastAction(src)
+	if err != nil || got.At != at(10).Format(time.RFC3339) {
+		t.Fatalf("owner_last_action = %+v %v, want the Owner's 02:10 approval", got, err)
+	}
+	// Positive control: an older record the Owner rejected still counts.
+	src.ApprovalHistory = func() ([]ApprovalSeen, error) {
+		return []ApprovalSeen{{Number: 5, Rejected: true, RejectReason: "not now", DecidedAt: at(55)}}, nil
+	}
+	if got, err := ownerLastAction(src); err != nil || got.At != at(55).Format(time.RFC3339) {
+		t.Fatalf("an older Owner rejection: %+v %v", got, err)
+	}
+}

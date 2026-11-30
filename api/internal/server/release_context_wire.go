@@ -46,7 +46,7 @@ func approvalsSeen(read func() ([]approvals.Approval, error)) func() ([]delivery
 				ID: a.ID, Number: a.Number, Action: a.Action, Requester: a.Requester, Summary: a.Summary,
 				CreatedAt: a.CreatedAt, Params: a.Params, KeyParams: a.KeyParams,
 				Channel: a.Channel, Rejected: a.Status == approvals.StatusRejected, RejectReason: a.RejectReason,
-				DecidedAt: a.DecidedAt,
+				DecidedAt: a.DecidedAt, DecidedBy: a.DecidedBy,
 			})
 		}
 		return out, nil
