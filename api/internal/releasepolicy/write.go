@@ -37,7 +37,7 @@ func (e *Engine) Install(ctx context.Context, policyText, sig string) (Status, e
 	now := e.d.Now()
 	ev := evaluatePolicy(map[string]string{"policy.yaml": policyText, "policy.sig": sig}, true, nil, e.d.Anchor, now)
 	if !ev.valid {
-		// wall: releasepolicy.install law: CORE-1 五 guards: installing a release policy the Owner did not sign, or an older one over a newer revoke: never
+		// wall: releasepolicy.install law: CORE-1 五 owner: delivery guards: installing a release policy the Owner did not sign, or an older one over a newer revoke: never
 		return Status{}, refused("%s", strings.Join(ev.reasons, "; "))
 	}
 	cur, found, err := e.read(ctx, PolicyConfigMap)
@@ -104,7 +104,7 @@ func (e *Engine) Stage(ctx context.Context, policyText string) (Status, error) {
 	now := e.d.Now()
 	var p Policy
 	if err := yaml.Unmarshal([]byte(policyText), &p); err != nil {
-		// wall: releasepolicy.stage law: CORE-1 五 guards: staging a candidate policy that is malformed, expired or older than the installed one revoke: never
+		// wall: releasepolicy.stage law: CORE-1 五 owner: delivery guards: staging a candidate policy that is malformed, expired or older than the installed one revoke: never
 		return Status{}, refused("the candidate does not parse: %v", err)
 	}
 	signed, err1 := time.Parse(time.RFC3339, p.SignedAt)
@@ -159,7 +159,7 @@ const freezeRefusedNoAnchor = `freeze refused: platform-api has no trust anchor,
 // it, the switch is not offered.
 func (e *Engine) Freeze(ctx context.Context, who, reason string) (Status, error) {
 	if strings.TrimSpace(e.d.Anchor) == "" {
-		// wall: releasepolicy.freeze law: LAW-14 五 guards: a freeze nobody could lift, or one without who and why revoke: never (the stop of LAW-14 五)
+		// wall: releasepolicy.freeze law: LAW-14 五 owner: delivery guards: a freeze nobody could lift, or one without who and why revoke: never (the stop of LAW-14 五)
 		return Status{}, refused("%s", freezeRefusedNoAnchor)
 	}
 	if e.d.Writer == nil {
@@ -200,7 +200,7 @@ func (e *Engine) Unfreeze(ctx context.Context, text, sig string) (Status, error)
 		return Status{}, fmt.Errorf("read the freeze: %w", err)
 	}
 	if !found || !strings.EqualFold(strings.TrimSpace(cur["frozen"]), "true") {
-		// wall: releasepolicy.unfreeze law: LAW-14 五 guards: lifting a freeze without the Owner signature over that very freeze revoke: never (the stop of LAW-14 五)
+		// wall: releasepolicy.unfreeze law: LAW-14 五 owner: delivery guards: lifting a freeze without the Owner signature over that very freeze revoke: never (the stop of LAW-14 五)
 		return Status{}, refused("releases are not frozen")
 	}
 	at := strings.TrimSpace(cur["frozen_at"])
