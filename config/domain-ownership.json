@@ -386,6 +386,16 @@
       "id": "approvals",
       "name": "Approvals",
       "tier": 3,
+      "buildings": [
+        {"id": "gate", "paths": ["api/internal/actions", "api/internal/actuationpolicy", "api/internal/workactions"]},
+        {"id": "cards", "paths": ["api/internal/approvals", "api/internal/approvalrules"]},
+        {"id": "notify", "paths": ["api/internal/approvalnotify", "api/internal/alertrelay"]},
+        {"id": "readings", "paths": ["api/internal/approvalreadings", "api/internal/agentrt/assessmentreadings", "api/internal/assessmentview", "api/internal/agentrt/readslot", "api/internal/agentrt/approvalfacts"]},
+        {"id": "questions", "paths": ["api/internal/questions", "api/internal/agentrt/questionbridge"]},
+        {"id": "exec", "paths": ["api/internal/ownerexec", "api/cmd/owner-exec", "api/internal/hostrecipe"]},
+        {"id": "governance", "paths": ["api/internal/agentgovernance"]},
+        {"id": "home", "paths": ["api/internal/owner/approvalhome", "api/internal/owner/assembly", "api/internal/homelayout", "api/internal/instruments"]}
+      ],
       "source": "domains/5-approvals/charter.md",
       "contracts": {
         "public_packages": [
