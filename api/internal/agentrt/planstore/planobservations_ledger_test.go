@@ -84,9 +84,8 @@ func TestPV2ObservationVersionsAndStaleness(t *testing.T) {
 	}
 }
 
-// TestMain binds the plan code's ports by name: linking planwiring binds
-// nothing (decoupling item 5, 2026-11-18; the tests used to be bound only
-// because they linked it).
+// TestMain binds the plan code's ports by name: linking planwiring alone
+// binds nothing.
 func TestMain(m *testing.M) {
 	planwiring.Bind()
 	os.Exit(m.Run())

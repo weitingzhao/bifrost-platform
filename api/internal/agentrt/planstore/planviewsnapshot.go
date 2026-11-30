@@ -97,7 +97,6 @@ func PlanViewPage(ctx context.Context, db eventlog.DB, root, cursor string) (map
 // the read returned one, Unknown when it did not. Every row in the view comes
 // from that one read, so how old it is when someone looks at it is the
 // reader's to judge from observed_at (the Console does: stale after 60 s).
-// It used to be the constant "Fresh".
 func databaseFreshness(readAt time.Time) string {
 	if readAt.IsZero() {
 		return "Unknown"
