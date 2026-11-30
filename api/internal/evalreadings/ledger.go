@@ -58,6 +58,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, ciReadings(runs, w)...)
 	out = append(out, ciFailureReadings(runs, s.tasks, w)...)
 	out = append(out, deliveryReading(runs, w))
+	out = append(out, landReadings(runs, w)...)
 	owner, err := s.ownerReadings(w)
 	if err != nil {
 		return nil, err
