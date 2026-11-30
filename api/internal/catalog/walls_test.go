@@ -312,10 +312,9 @@ func TestRatchetRowsAreRegistrationsLinkedToTheirWall(t *testing.T) {
 	}
 }
 
-// 2026-11-30, the legislation line and ruling #809: a registration carries
-// the domain of the path its row names, however the row writes the
-// repository; a repository the map claims for payload is out of the review
-// for now, not counted as unread. The control: a bare path stays in the
+// 2026-11-30, ruling #809: a registration carries the domain of the path its
+// row names, however the row writes the repository; a repository the map
+// claims for payload is out of the review (#809), not counted as unread. The control: a bare path stays in the
 // row's own repository.
 func TestRegistrationsNameTheirRepositoryAndPayloadIsOutOfScope(t *testing.T) {
 	repos := []string{"bifrost-platform", "bifrost-trade-infra", "bifrost-research"}

@@ -719,7 +719,7 @@ func (s *Scanner) repoClaim(repo string) string {
 }
 
 // OutOfScopeDomain is the domain whose repositories the law review leaves
-// out for now (#809: the multi-agent architecture's repositories only).
+// out (#809: the review covers the multi-agent architecture's repositories).
 const OutOfScopeDomain = "payload"
 
 // WallsCoverage is what the walls reading covers and what it misses.

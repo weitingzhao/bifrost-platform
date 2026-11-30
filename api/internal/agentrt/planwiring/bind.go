@@ -82,9 +82,8 @@ func rulePorts() planstore.RulePorts {
 // Bind binds the plan code's ports that this package provides (including the rule
 // ports, read through verification/ports). The API binary calls it at its start
 // (server/agentrt_planwiring.go); a test that runs the plan code calls it from
-// its TestMain. Linking this package binds nothing any more (2026-11-18,
-// decoupling item 5: the planstore tests used to be bound only because they
-// linked it); an unbound port refuses. Binding twice is harmless.
+// its TestMain. Linking this package binds nothing; an unbound port refuses.
+// Binding twice is harmless.
 func Bind() {
 	planstore.BindPlanRules(rulePorts())
 	planstore.BindPlanExternalWork(ExternalWorkPorts())

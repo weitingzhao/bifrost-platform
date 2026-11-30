@@ -208,7 +208,7 @@ type seatRow struct {
 	InvitedBy string  `json:"invited_by,omitempty" yaml:"invited_by"`
 	// AlsoDomainIDs are the other domains the seat sits.
 	AlsoDomainIDs []string `json:"also_domain_ids,omitempty" yaml:"also_domain_ids"`
-	// Who sits it (GET /catalog/seats, 2026-11-25, Engine's ask): the
+	// Who sits it (GET /catalog/seats): the
 	// thread (session), its harness and whether its mailbox is registered;
 	// a temporary visit's start and end as the roster writes them.
 	Name    string `json:"name,omitempty" yaml:"name"`
