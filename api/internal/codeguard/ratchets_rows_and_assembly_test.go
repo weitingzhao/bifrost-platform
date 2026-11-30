@@ -71,6 +71,7 @@ func TestEveryPackageHasARow(t *testing.T) {
 }
 
 // The control: a package without a row is named, one with a row is not.
+// control-of: codeguard.package-row
 func TestUnlistedNamesAPackageWithoutARow(t *testing.T) {
 	var o ownership
 	if err := json.Unmarshal([]byte(`{"default":{"domains":["foundation"]},"packages":{"api/internal/a":{"domains":["plan"]}}}`), &o); err != nil {
@@ -182,6 +183,7 @@ func TestAssemblyOnlyShrinks(t *testing.T) {
 
 // The control: a count over the baseline is named, one under it asks to
 // lower it, an equal one is quiet.
+// control-of: codeguard.assembly-size
 func TestAssemblyErrorsNameAGrowth(t *testing.T) {
 	base := map[string]int{"api/internal/wire": 3, "api/internal/root": 5}
 	got := assemblyErrors([]string{"api/internal/root", "api/internal/wire"}, map[string]int{"api/internal/wire": 4, "api/internal/root": 5}, base)

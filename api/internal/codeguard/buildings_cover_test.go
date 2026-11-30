@@ -81,6 +81,7 @@ func TestADomainsBuildingsHoldAllItsPackages(t *testing.T) {
 
 // The control: a package of the domain outside every building is named; one
 // under a building's path, and another domain's package, are not.
+// control-of: codeguard.buildings-cover
 func TestOutsideBuildingsNamesAStray(t *testing.T) {
 	o := ownership{Packages: map[string]struct{ Domains []string }{
 		"api/internal/bus/x": {Domains: []string{"foundation"}},

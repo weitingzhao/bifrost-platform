@@ -121,6 +121,7 @@ func TestAssemblyReachesDomainsThroughTheirPublicPackages(t *testing.T) {
 
 // The control: an import of a non-public package is named, of a public one
 // is not, of the base is not, and a held edge that became public is named.
+// control-of: codeguard.assembly-reach
 func TestAssemblyReachSeesNonPublicImports(t *testing.T) {
 	var o ownership
 	if err := json.Unmarshal([]byte(`{"default":{"domains":["foundation"]},"packages":{

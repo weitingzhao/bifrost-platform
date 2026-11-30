@@ -134,6 +134,7 @@ func TestEveryPlatformTableHasARow(t *testing.T) {
 // The control: replaying create, a dropped list, the drop helper and a
 // rename leaves exactly the tables still there, and a live table without a
 // row is named.
+// control-of: codeguard.table-row
 func TestLiveTablesReplaysTheMigrations(t *testing.T) {
 	got := liveTables(map[string]string{
 		"0001.sql": "CREATE TABLE agentrt.a (x int); CREATE TABLE agentrt.b (x int); CREATE TABLE c (x int); CREATE TABLE agentrt.d (x int);",

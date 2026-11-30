@@ -321,6 +321,7 @@ func readTestFiles(t *testing.T) []testFile {
 	return files
 }
 
+// not-a-wall: reports only (ruling 2026-11-25 #783)
 func TestEveryTestHasAnOwner(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership
@@ -476,6 +477,7 @@ func TestOwnerCheckSeesATestAddedToASharedPackage(t *testing.T) {
 // shared server package until it is split, and every lane adds some); what it may not do is name a domain the package
 // is not shared by, name none, or sit in a package that already has one domain. The first file is the control: the
 // same file without the line is counted without an owner.
+// not-a-wall: control of the report-only test-owner check (ruling 2026-11-25 #783)
 func TestATestInASharedPackageMayNameItsDomain(t *testing.T) {
 	o := controlOwnership(t)
 	file := func(name, pkg, owner string) testFile {
@@ -510,6 +512,7 @@ func TestATestInASharedPackageMayNameItsDomain(t *testing.T) {
 	}
 }
 
+// not-a-wall: control of the report-only test-owner check (ruling 2026-11-25 #783)
 func TestFlowDeclarationIsRefusedWithItsReason(t *testing.T) {
 	o := controlOwnership(t)
 	flow := func(name, pkgName, line string, imports ...string) testFile {
