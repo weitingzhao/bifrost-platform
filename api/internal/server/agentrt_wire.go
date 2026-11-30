@@ -249,7 +249,7 @@ func (s *Server) agentRuntimeSources() planloop.Sources {
 	src := agentRuntimeSources(ap, s.questionRuntime.Question(), ci, rel)
 	src.Ack = s.questionRuntime.Ack()
 	src.Plan = s.agentRuntimePlanSources()
-	// The law register's seed (planstore.TranscribeLaws): OWNER_LAW.md as
+	// The law register's seed (lawstore.TranscribeLaws): OWNER_LAW.md as
 	// infra's main holds it on Gitea, read with the delivery service's
 	// read-only credential, and the commit it was read at.
 	if s.delivery != nil {

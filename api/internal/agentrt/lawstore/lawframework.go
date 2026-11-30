@@ -1,4 +1,4 @@
-package planstore
+package lawstore
 
 import (
 	"context"
@@ -259,7 +259,7 @@ func FrameNotes(ctx context.Context, reg LawLookup, self string, f *LawFrame, st
 		if l, ok := by[n]; ok && l.Code != "" {
 			return l.Code
 		}
-		return lawName(n)
+		return LawName(n)
 	}
 	inForce := func(n string) (Law, bool) {
 		l, ok := by[n]

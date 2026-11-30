@@ -22,7 +22,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
@@ -393,7 +393,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := planstore.LawsView(ctx, s.agentRuntime.late)
+			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late)
 			if err != nil {
 				return nil, false
 			}

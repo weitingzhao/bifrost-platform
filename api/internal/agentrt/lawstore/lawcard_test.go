@@ -1,4 +1,4 @@
-package planstore_test
+package lawstore_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 // Moved from actions/law_amend_test.go on 2026-11-24 with the rules
@@ -15,27 +15,27 @@ import (
 // a change of law opens a ticket; it names add/amend/repeal and measurable
 // standards; it changes a real record of the law in the register, never
 // stands alone. fakeLookup holds law 79 in force ("a"), law 5 repealed.
-func fakeLookup(next string) planstore.LawLookup {
+func fakeLookup(next string) lawstore.LawLookup {
 	lv := func(n int) *int { return &n }
-	laws := []planstore.Law{
-		{Law: "5", Text: "old", Status: planstore.RepealedStatus, Op: "repeal"},
+	laws := []lawstore.Law{
+		{Law: "5", Text: "old", Status: lawstore.RepealedStatus, Op: "repeal"},
 		{Law: "79", Text: "a\n", Status: "已落", Op: "transcribed"},
 		{Law: "90", Code: "LAW-5", Text: "approvals go by law", Status: "已批", Op: "add",
-			Frame: &planstore.LawFrame{Level: lv(2), Scope: "全系统", Subject: "审批", Modality: "必须"}},
+			Frame: &lawstore.LawFrame{Level: lv(2), Scope: "全系统", Subject: "审批", Modality: "必须"}},
 		{Law: "91", Code: "LAW-6", Text: "the six boundaries", Status: "已批", Op: "add",
-			Frame: &planstore.LawFrame{Level: lv(1), Scope: "全系统", Subject: "安全", Modality: "禁止"}},
+			Frame: &lawstore.LawFrame{Level: lv(1), Scope: "全系统", Subject: "安全", Modality: "禁止"}},
 	}
-	return planstore.LawLookup{
-		Current: func(_ context.Context, n string) (planstore.Law, bool, error) {
+	return lawstore.LawLookup{
+		Current: func(_ context.Context, n string) (lawstore.Law, bool, error) {
 			for _, l := range laws {
 				if l.Law == n {
 					return l, true, nil
 				}
 			}
-			return planstore.Law{}, false, nil
+			return lawstore.Law{}, false, nil
 		},
 		Next: func(context.Context) (string, error) { return next, nil },
-		All:  func(context.Context) ([]planstore.Law, error) { return laws, nil },
+		All:  func(context.Context) ([]lawstore.Law, error) { return laws, nil },
 	}
 }
 
@@ -60,7 +60,7 @@ func TestLawCardReads(t *testing.T) {
 		{"op": "add", "law": "80", "after": "text", "standards": std, "revert": "repeal it", "frame": frame(2)},
 	}
 	for i, p := range good {
-		if err := planstore.CheckLawCard(context.Background(), reg, p); err != nil {
+		if err := lawstore.CheckLawCard(context.Background(), reg, p); err != nil {
 			t.Fatalf("good %d refused: %v", i, err)
 		}
 	}
@@ -75,7 +75,7 @@ func TestLawCardReads(t *testing.T) {
 		{"op": "add", "after": "x", "standards": []any{map[string]any{"id": "s1"}}, "revert": "r"},
 	}
 	for i, p := range bad {
-		if err := planstore.CheckLawCard(context.Background(), reg, p); err == nil {
+		if err := lawstore.CheckLawCard(context.Background(), reg, p); err == nil {
 			t.Fatalf("bad %d was accepted: %v", i, p)
 		}
 	}
@@ -91,18 +91,18 @@ func TestLawCardMustMatchTheRegister(t *testing.T) {
 		"add with wrong number": {"op": "add", "law": "81", "after": "x", "standards": std, "revert": "r", "frame": frame(2)},
 	}
 	for name, p := range refused {
-		if err := planstore.CheckLawCard(context.Background(), reg, p); err == nil {
+		if err := lawstore.CheckLawCard(context.Background(), reg, p); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
 	add := map[string]any{"op": "add", "after": "x", "standards": std, "revert": "r", "frame": frame(2)}
-	if got := planstore.LawCardSummary(context.Background(), reg, add); !strings.HasPrefix(got, "Law add: will become LAW-7") {
+	if got := lawstore.LawCardSummary(context.Background(), reg, add); !strings.HasPrefix(got, "Law add: will become LAW-7") {
 		t.Fatalf("add summary = %q", got)
 	}
-	if err := planstore.CheckLawCard(context.Background(), fakeLookup(""), add); err == nil {
+	if err := lawstore.CheckLawCard(context.Background(), fakeLookup(""), add); err == nil {
 		t.Fatal("add accepted while the register is empty")
 	}
-	if err := planstore.CheckLawCard(context.Background(), planstore.LawLookup{}, add); err == nil {
+	if err := lawstore.CheckLawCard(context.Background(), lawstore.LawLookup{}, add); err == nil {
 		t.Fatal("card accepted with no register wired")
 	}
 }
@@ -114,10 +114,10 @@ func TestLawCardRepealMany(t *testing.T) {
 	reg := fakeLookup("80")
 	good := map[string]any{"op": "repeal_many", "revert": "add them back",
 		"repeals": []any{map[string]any{"law": "79", "before": "a", "reason": "superseded by 80"}}}
-	if err := planstore.CheckLawCard(context.Background(), reg, good); err != nil {
+	if err := lawstore.CheckLawCard(context.Background(), reg, good); err != nil {
 		t.Fatalf("good batch refused: %v", err)
 	}
-	if got := planstore.LawCardSummary(context.Background(), reg, good); got != "Law repeal ×1: 第 79 条" {
+	if got := lawstore.LawCardSummary(context.Background(), reg, good); got != "Law repeal ×1: 第 79 条" {
 		t.Fatalf("summary = %q", got)
 	}
 	bad := map[string]map[string]any{
@@ -131,7 +131,7 @@ func TestLawCardRepealMany(t *testing.T) {
 		"no revert":     {"op": "repeal_many", "repeals": []any{map[string]any{"law": "79", "before": "a", "reason": "x"}}},
 	}
 	for name, p := range bad {
-		if err := planstore.CheckLawCard(context.Background(), reg, p); err == nil {
+		if err := lawstore.CheckLawCard(context.Background(), reg, p); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
@@ -144,10 +144,10 @@ func TestLawCardPurge(t *testing.T) {
 	reg := fakeLookup("92")
 	good := map[string]any{"op": "purge", "revert": "cannot be undone; add the law again by a new card",
 		"repeals": []any{map[string]any{"law": "5", "before": "old", "reason": "Owner asked"}}}
-	if err := planstore.CheckLawCard(context.Background(), reg, good); err != nil {
+	if err := lawstore.CheckLawCard(context.Background(), reg, good); err != nil {
 		t.Fatalf("purge of a repealed law refused: %v", err)
 	}
-	if got := planstore.LawCardSummary(context.Background(), reg, good); got != "Law purge (delete for good) ×1: 第 5 条" {
+	if got := lawstore.LawCardSummary(context.Background(), reg, good); got != "Law purge (delete for good) ×1: 第 5 条" {
 		t.Fatalf("summary = %q", got)
 	}
 	bad := map[string]map[string]any{
@@ -158,7 +158,7 @@ func TestLawCardPurge(t *testing.T) {
 		"no reason":    {"op": "purge", "revert": "r", "repeals": []any{map[string]any{"law": "5", "before": "old"}}},
 	}
 	for name, p := range bad {
-		if err := planstore.CheckLawCard(context.Background(), reg, p); err == nil {
+		if err := lawstore.CheckLawCard(context.Background(), reg, p); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
@@ -211,11 +211,11 @@ func TestLawCardFramework(t *testing.T) {
 		"enforced":               {card(with(2, "enforce", "执行中")), "开始执法"},
 	}
 	for name, c := range notes {
-		if err := planstore.CheckLawCard(ctx, reg, c.c); err != nil {
+		if err := lawstore.CheckLawCard(ctx, reg, c.c); err != nil {
 			t.Errorf("%s refused: %v", name, err)
 			continue
 		}
-		if line := planstore.LawCardSummary(ctx, reg, c.c); !strings.Contains(line, c.want) {
+		if line := lawstore.LawCardSummary(ctx, reg, c.c); !strings.Contains(line, c.want) {
 			t.Errorf("%s: the card's line %q does not say %q", name, line, c.want)
 		}
 	}
@@ -223,7 +223,7 @@ func TestLawCardFramework(t *testing.T) {
 	// absorbs field is ignored, not noted (2026-11-25, LAW-1 四 / ISSUE-104).
 	complete := frame(2)
 	complete["absorbs"] = []any{"79"}
-	if n := planstore.LawCardNotes(ctx, reg, card(complete)); len(n) != 1 {
+	if n := lawstore.LawCardNotes(ctx, reg, card(complete)); len(n) != 1 {
 		t.Errorf("a complete frame has notes %v", n)
 	}
 	// The integrity: a malformed frame, or loosening a fundamental law.
@@ -235,7 +235,7 @@ func TestLawCardFramework(t *testing.T) {
 		"loosens fundamental 91": card(func() map[string]any { f := with(2, "subject", "安全"); f["modality"] = "允许"; return f }()),
 	}
 	for name, c := range refused {
-		if err := planstore.CheckLawCard(ctx, reg, c); err == nil {
+		if err := lawstore.CheckLawCard(ctx, reg, c); err == nil {
 			t.Errorf("%s accepted", name)
 		}
 	}
@@ -249,18 +249,18 @@ func TestLawState(t *testing.T) {
 	lv := 2
 	now, _ := time.Parse("2006-01-02", "2026-11-24")
 	cases := map[string]struct {
-		l    planstore.Law
+		l    lawstore.Law
 		want string
 	}{
-		"transcribed":    {planstore.Law{Op: "transcribed", Status: "已落"}, planstore.StateInForce},
-		"card, no frame": {planstore.Law{Op: "add", Status: "已批"}, planstore.StateInForce},
-		"card, framed":   {planstore.Law{Op: "add", Status: "已批", Frame: &planstore.LawFrame{Level: &lv}}, planstore.StateInForce},
-		"repealed":       {planstore.Law{Op: "repeal", Status: planstore.RepealedStatus, Frame: &planstore.LawFrame{Level: &lv}}, planstore.StateRepealed},
-		"stage, past":    {planstore.Law{Op: "add", Status: "已批", Frame: &planstore.LawFrame{Level: &lv, ExpiresOn: "2026-11-01"}}, planstore.StateRepealed},
-		"stage, running": {planstore.Law{Op: "add", Status: "已批", Frame: &planstore.LawFrame{Level: &lv, ExpiresOn: "2026-12-31"}}, planstore.StateInForce},
+		"transcribed":    {lawstore.Law{Op: "transcribed", Status: "已落"}, lawstore.StateInForce},
+		"card, no frame": {lawstore.Law{Op: "add", Status: "已批"}, lawstore.StateInForce},
+		"card, framed":   {lawstore.Law{Op: "add", Status: "已批", Frame: &lawstore.LawFrame{Level: &lv}}, lawstore.StateInForce},
+		"repealed":       {lawstore.Law{Op: "repeal", Status: lawstore.RepealedStatus, Frame: &lawstore.LawFrame{Level: &lv}}, lawstore.StateRepealed},
+		"stage, past":    {lawstore.Law{Op: "add", Status: "已批", Frame: &lawstore.LawFrame{Level: &lv, ExpiresOn: "2026-11-01"}}, lawstore.StateRepealed},
+		"stage, running": {lawstore.Law{Op: "add", Status: "已批", Frame: &lawstore.LawFrame{Level: &lv, ExpiresOn: "2026-12-31"}}, lawstore.StateInForce},
 	}
 	for name, c := range cases {
-		if got := planstore.LawState(c.l, now); got != c.want {
+		if got := lawstore.LawState(c.l, now); got != c.want {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
 	}
@@ -273,8 +273,8 @@ func TestLawState(t *testing.T) {
 // repealed row is not counted, so a register of repealed rows reads 现行 0).
 func TestTheFramework(t *testing.T) {
 	now, _ := time.Parse("2006-01-02", "2026-11-24")
-	empty := planstore.TheFramework([]planstore.Law{{Law: "1", Op: "repeal", Status: planstore.RepealedStatus}}, now)
-	if len(empty.Levels) != 4 || empty.Rule == "" || len(empty.States) != 1 || empty.States[planstore.StateInForce] != 0 {
+	empty := lawstore.TheFramework([]lawstore.Law{{Law: "1", Op: "repeal", Status: lawstore.RepealedStatus}}, now)
+	if len(empty.Levels) != 4 || empty.Rule == "" || len(empty.States) != 1 || empty.States[lawstore.StateInForce] != 0 {
 		t.Fatalf("an empty frame = %+v", empty.States)
 	}
 	if empty.Levels[3].Name != "领域法" || !slices.Contains(empty.Levels[3].Required, "parent") || slices.Contains(empty.Levels[0].Required, "standards") {
@@ -284,13 +284,13 @@ func TestTheFramework(t *testing.T) {
 		t.Fatalf("framework = %+v", empty)
 	}
 	lv := 2
-	one := planstore.TheFramework([]planstore.Law{
+	one := lawstore.TheFramework([]lawstore.Law{
 		{Law: "1", Op: "transcribed", Status: "已落"},
-		{Law: "2", Op: "add", Status: "已批", Frame: &planstore.LawFrame{Level: &lv}},
-		{Law: "3", Op: "repeal", Status: planstore.RepealedStatus},
+		{Law: "2", Op: "add", Status: "已批", Frame: &lawstore.LawFrame{Level: &lv}},
+		{Law: "3", Op: "repeal", Status: lawstore.RepealedStatus},
 	}, now)
 	// The transcribed row counts as in force, at no level.
-	if _, has := one.States[planstore.StateRepealed]; has || one.States[planstore.StateInForce] != 2 || one.Levels[2].InForce != 1 {
+	if _, has := one.States[lawstore.StateRepealed]; has || one.States[lawstore.StateInForce] != 2 || one.Levels[2].InForce != 1 {
 		t.Fatalf("counts = %+v, level 2 = %d", one.States, one.Levels[2].InForce)
 	}
 }
@@ -304,12 +304,12 @@ func TestLevelFourIsRule(t *testing.T) {
 	ctx := context.Background()
 	card := map[string]any{"op": "add", "after": "a detail", "revert": "r", "standards": []any{map[string]any{"id": "s1", "standard": "x", "measure": "y"}},
 		"frame": map[string]any{"level": 4, "parent": "LAW-5"}}
-	ok(t, planstore.CheckLawCard(ctx, reg, card))
-	if got := planstore.LawCardSummary(ctx, reg, card); !strings.Contains(got, "是 RULE，不立为 LAW") {
+	ok(t, lawstore.CheckLawCard(ctx, reg, card))
+	if got := lawstore.LawCardSummary(ctx, reg, card); !strings.Contains(got, "是 RULE，不立为 LAW") {
 		t.Fatalf("summary = %q", got)
 	}
 	four := 4
-	fw := planstore.TheFramework([]planstore.Law{{Law: "99", Op: "add", Text: "x", Status: "已批", Frame: &planstore.LawFrame{Level: &four}}}, time.Now())
+	fw := lawstore.TheFramework([]lawstore.Law{{Law: "99", Op: "add", Text: "x", Status: "已批", Frame: &lawstore.LawFrame{Level: &four}}}, time.Now())
 	if len(fw.Levels) != 4 {
 		t.Fatalf("levels = %d, want 4", len(fw.Levels))
 	}

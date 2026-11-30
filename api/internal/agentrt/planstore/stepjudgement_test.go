@@ -8,9 +8,20 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
+// The table of two laws the register is seeded with here, as lawstore's
+// register tests seed it.
+const judgedLawTable = "## 登记\n\n| # | 哪天 | 他的话（要点） | 落在哪 | 机器强制 | 状态 | 旧说法 |\n|---|---|---|---|---|---|---|\n" +
+	"| 1 | 2026-11-14 | 能不能自己做，看有没有后悔药 | §5 | 签名规则 | 未落 | — |\n" +
+	"| 2 | 2026-11-14 | 先找不用卡的路 | §5 | 只有文字 | 已落 | 「旧」 |\n"
+
+// The test moved back from lawstore on 2026-11-30: the conclusions are notes
+// on the plan's steps (planstore stepjudgement.go), read by the register's
+// view (lawstore.LawsView).
+//
 // 2026-11-24, closed loop standard 2 (the Owner reads on a page how many
 // standards of a law are reached, missed and unmeasured; the audit line's
 // fold: 部分 and 没达到 are missed, 没核 and no conclusion unmeasured). An
@@ -20,9 +31,9 @@ import (
 func TestLawsViewCountsConclusions(t *testing.T) {
 	t.Parallel()
 	w := newKernelWorld(t)
-	rows, err := planstore.ParseLawTable(lawTable)
+	rows, err := lawstore.ParseLawTable(judgedLawTable)
 	ok(t, err)
-	_, err = planstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
+	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
 	ok(t, err)
 	id := "appr_00000000000000c1"
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
@@ -31,15 +42,15 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 				"status": "executed", "ref": "/api/v1/approvals/" + id, "change": "executed"}})
 		return err
 	}))
-	var std []planstore.LawStandard
+	var std []lawstore.LawStandard
 	for i := 1; i <= 4; i++ {
-		std = append(std, planstore.LawStandard{ID: fmt.Sprintf("s%d", i), Standard: "standard", Measure: "measure"})
+		std = append(std, lawstore.LawStandard{ID: fmt.Sprintf("s%d", i), Standard: "standard", Measure: "measure"})
 	}
-	_, err = planstore.RecordLaws(ctx, w.rt, []planstore.LawCard{{ApprovalID: id, Number: 201, Op: "add", After: "a law", Standards: std}})
+	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{{ApprovalID: id, Number: 201, Op: "add", After: "a law", Standards: std}})
 	ok(t, err)
-	view, err := planstore.LawsView(ctx, w.rt)
+	view, err := lawstore.LawsView(ctx, w.rt)
 	ok(t, err)
-	var law planstore.LawView
+	var law lawstore.LawView
 	for _, v := range view {
 		if v.ApprovalID == id {
 			law = v
@@ -61,7 +72,7 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 	post("a4", law.Steps[2].Node, "结论 s3：没核｜标准版本 "+id)
 	post("a5", law.Steps[3].Node, "归因 s4：类别 工具｜原因 none｜去向 修")
 	post("a6", law.Steps[0].Node, "归因 s1（更正，替换上一条）：类别 法｜原因：标准按层分，领域没有层｜去向 改标准开新票｜标准版本 "+id)
-	view, err = planstore.LawsView(ctx, w.rt)
+	view, err = lawstore.LawsView(ctx, w.rt)
 	ok(t, err)
 	for _, v := range view {
 		if v.ApprovalID == id {

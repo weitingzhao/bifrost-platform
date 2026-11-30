@@ -1,4 +1,4 @@
-package planstore_test
+package lawstore_test
 
 import (
 	"os"

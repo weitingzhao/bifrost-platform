@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/mainhistory"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/plan"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
@@ -41,7 +42,7 @@ type Sources struct {
 	Deployed seenfacts.Deployed
 	// Laws lists the executed law_amend cards the approval store still
 	// holds; nil, or ok false, records nothing.
-	Laws func(ctx context.Context) (cards []planstore.LawCard, ok bool)
+	Laws func(ctx context.Context) (cards []lawstore.LawCard, ok bool)
 	// LawTable reads OWNER_LAW.md as main holds it and names the file and
 	// commit it read; nil, or ok false, transcribes nothing.
 	LawTable func(ctx context.Context) (md, source string, ok bool)
@@ -253,8 +254,14 @@ func (l *Loop) Rules(ctx context.Context) (int, error) {
 // Laws is one pass of the changes of law: each executed law_amend card not
 // yet in the plan becomes an item of the newest round, a step per standard
 // (planstore.RecordLaws).
+//
+// The register's half (transcribing OWNER_LAW.md, deleting repealed laws) is
+// legislation's code in lawstore since 2026-11-30; it is still run from this
+// pass, in the same order, so the controller's steps stay as they are. When
+// the plan packages change hands, that half can become a step of its own the
+// assembly binds; only RecordLaws is the plan's.
 func (l *Loop) Laws(ctx context.Context) (int, error) {
-	// The register first (planstore.TranscribeLaws): an added law takes the
+	// The register first (lawstore.TranscribeLaws): an added law takes the
 	// number after the largest, so the table is read before any card.
 	transcribed := 0
 	if l.Sources.LawTable != nil {
@@ -267,23 +274,23 @@ func (l *Loop) Laws(ctx context.Context) (int, error) {
 			return read{md, source, ok}
 		})
 		if r.ok {
-			rows, err := planstore.ParseLawTable(r.md)
+			rows, err := lawstore.ParseLawTable(r.md)
 			if err != nil {
 				return 0, err
 			}
-			if transcribed, err = planstore.TranscribeLaws(ctx, l.DB, rows, r.source); err != nil {
+			if transcribed, err = lawstore.TranscribeLaws(ctx, l.DB, rows, r.source); err != nil {
 				return transcribed, err
 			}
 		}
 	}
-	// A law repealed seven days ago is deleted (planstore.PurgeRepealedLaws).
+	// A law repealed seven days ago is deleted (lawstore.PurgeRepealedLaws).
 	// Its failure does not hold up the cards below; it is returned with them.
-	_, purgeErr := planstore.PurgeRepealedLaws(ctx, l.DB, time.Now())
+	_, purgeErr := lawstore.PurgeRepealedLaws(ctx, l.DB, time.Now())
 	if l.Sources.Laws == nil {
 		return transcribed, purgeErr
 	}
 	type read struct {
-		cards []planstore.LawCard
+		cards []lawstore.LawCard
 		ok    bool
 	}
 	r := bounded(l, ctx, func(rctx context.Context) read {

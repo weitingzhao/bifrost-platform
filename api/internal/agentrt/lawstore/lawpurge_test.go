@@ -1,4 +1,4 @@
-package planstore_test
+package lawstore_test
 
 import (
 	"testing"
@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
@@ -20,21 +21,21 @@ import (
 
 // purgeWorld transcribes the two laws of lawTable and adds law 3 and repeals
 // it by cards, the repeal written at repealedAt.
-func purgeWorld(t *testing.T, repealedAt time.Time) (*world, planstore.LawCard, planstore.LawCard) {
+func purgeWorld(t *testing.T, repealedAt time.Time) (*world, lawstore.LawCard, lawstore.LawCard) {
 	t.Helper()
 	w := newKernelWorld(t)
-	rows, err := planstore.ParseLawTable(lawTable)
+	rows, err := lawstore.ParseLawTable(lawTable)
 	ok(t, err)
-	_, err = planstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
+	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
 	ok(t, err)
 	at := eventlog.WithEventClock(ctx, func() time.Time { return repealedAt })
-	add := planstore.LawCard{ApprovalID: "appr_00000000000000e1", Number: 601, Op: "add", After: "a law to repeal",
-		Standards: []planstore.LawStandard{{ID: "s1", Standard: "x", Measure: "y"}}}
-	rep := planstore.LawCard{ApprovalID: "appr_00000000000000e2", Number: 602, Op: "repeal_many",
-		Repeals: []planstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "test"}}}
-	_, err = planstore.RecordLaws(at, w.rt, []planstore.LawCard{add, rep})
+	add := lawstore.LawCard{ApprovalID: "appr_00000000000000e1", Number: 601, Op: "add", After: "a law to repeal",
+		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "x", Measure: "y"}}}
+	rep := lawstore.LawCard{ApprovalID: "appr_00000000000000e2", Number: 602, Op: "repeal_many",
+		Repeals: []lawstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "test"}}}
+	_, err = planstore.RecordLaws(at, w.rt, []lawstore.LawCard{add, rep})
 	ok(t, err)
-	if l, have, _ := planstore.CurrentLaw(ctx, w.rt, "3"); !have || l.Status != planstore.RepealedStatus {
+	if l, have, _ := lawstore.CurrentLaw(ctx, w.rt, "3"); !have || l.Status != lawstore.RepealedStatus {
 		t.Fatalf("law 3 before the purge = %+v, %v", l, have)
 	}
 	return w, add, rep
@@ -42,13 +43,13 @@ func purgeWorld(t *testing.T, repealedAt time.Time) (*world, planstore.LawCard, 
 
 func lawGone(t *testing.T, w *world, n string) {
 	t.Helper()
-	if l, have, err := planstore.CurrentLaw(ctx, w.rt, n); err != nil || have {
+	if l, have, err := lawstore.CurrentLaw(ctx, w.rt, n); err != nil || have {
 		t.Fatalf("law %s is still in the register: %+v, %v", n, l, err)
 	}
-	if c := w.count(t, `SELECT count(*) FROM agentrt.event WHERE event_stream_id = $1`, planstore.LawStream(n)); c != 0 {
+	if c := w.count(t, `SELECT count(*) FROM agentrt.event WHERE event_stream_id = $1`, lawstore.LawStream(n)); c != 0 {
 		t.Fatalf("law %s still has %d records", n, c)
 	}
-	if c := w.count(t, `SELECT count(*) FROM agentrt.event_stream WHERE event_stream_id = $1`, planstore.LawStream(n)); c != 0 {
+	if c := w.count(t, `SELECT count(*) FROM agentrt.event_stream WHERE event_stream_id = $1`, lawstore.LawStream(n)); c != 0 {
 		t.Fatalf("law %s's stream is still there", n)
 	}
 }
@@ -58,7 +59,7 @@ func lawGone(t *testing.T, w *world, n string) {
 func TestRepealedLawIsPurgedAfterSevenDays(t *testing.T) {
 	t.Parallel()
 	w, add, rep := purgeWorld(t, time.Now().Add(-8*24*time.Hour))
-	gone, err := planstore.PurgeRepealedLaws(ctx, w.rt, time.Now())
+	gone, err := lawstore.PurgeRepealedLaws(ctx, w.rt, time.Now())
 	ok(t, err)
 	if len(gone) != 1 || gone[0] != "3" {
 		t.Fatalf("purged %v, want [3]", gone)
@@ -66,25 +67,25 @@ func TestRepealedLawIsPurgedAfterSevenDays(t *testing.T) {
 	lawGone(t, w, "3")
 	if c := w.count(t, `SELECT count(*) FROM agentrt.event WHERE event_stream_id = $1 AND event_type = 'law_purged'
 	  AND body_json->'approval_ids' @> '["appr_00000000000000e1","appr_00000000000000e2"]'::jsonb AND NOT body_json ? 'text'`,
-		planstore.LawPurgedStream("3")); c != 1 {
+		lawstore.LawPurgedStream("3")); c != 1 {
 		t.Fatalf("the tombstone of law 3 is missing or wrong (%d)", c)
 	}
-	_, err = planstore.RecordLaws(ctx, w.rt, []planstore.LawCard{add, rep})
+	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{add, rep})
 	ok(t, err)
 	lawGone(t, w, "3")
-	next, err := planstore.NextLawNumber(ctx, w.rt)
+	next, err := lawstore.NextLawNumber(ctx, w.rt)
 	ok(t, err)
 	if next != "4" {
 		t.Fatalf("next number after purging law 3 = %q, want 4", next)
 	}
 	// Laws in force are untouched.
 	for _, n := range []string{"1", "2"} {
-		if _, have, _ := planstore.CurrentLaw(ctx, w.rt, n); !have {
+		if _, have, _ := lawstore.CurrentLaw(ctx, w.rt, n); !have {
 			t.Fatalf("law %s went with the purge", n)
 		}
-		w.chainHolds(t, planstore.LawStream(n))
+		w.chainHolds(t, lawstore.LawStream(n))
 	}
-	w.chainHolds(t, planstore.LawPurgedStream("3"))
+	w.chainHolds(t, lawstore.LawPurgedStream("3"))
 }
 
 // The positive control of the test above: a law repealed less than seven
@@ -92,12 +93,12 @@ func TestRepealedLawIsPurgedAfterSevenDays(t *testing.T) {
 func TestRecentlyRepealedLawStays(t *testing.T) {
 	t.Parallel()
 	w, _, _ := purgeWorld(t, time.Now().Add(-6*24*time.Hour))
-	gone, err := planstore.PurgeRepealedLaws(ctx, w.rt, time.Now().Add(2*24*time.Hour))
+	gone, err := lawstore.PurgeRepealedLaws(ctx, w.rt, time.Now().Add(2*24*time.Hour))
 	ok(t, err)
 	if len(gone) != 0 {
 		t.Fatalf("purged %v six days after the repeal", gone)
 	}
-	if _, have, _ := planstore.CurrentLaw(ctx, w.rt, "3"); !have {
+	if _, have, _ := lawstore.CurrentLaw(ctx, w.rt, "3"); !have {
 		t.Fatal("law 3 went six days after its repeal")
 	}
 }
@@ -107,20 +108,20 @@ func TestRecentlyRepealedLawStays(t *testing.T) {
 func TestPurgeCardDeletesAtOnce(t *testing.T) {
 	t.Parallel()
 	w, _, _ := purgeWorld(t, time.Now())
-	purge := planstore.LawCard{ApprovalID: "appr_00000000000000e3", Number: 603, Op: "purge",
-		Repeals: []planstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "Owner asked"}, {Law: "1", Before: "x", Reason: "not repealed"}}}
+	purge := lawstore.LawCard{ApprovalID: "appr_00000000000000e3", Number: 603, Op: "purge",
+		Repeals: []lawstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "Owner asked"}, {Law: "1", Before: "x", Reason: "not repealed"}}}
 	for range 2 {
-		_, err := planstore.RecordLaws(ctx, w.rt, []planstore.LawCard{purge})
+		_, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{purge})
 		ok(t, err)
 	}
 	lawGone(t, w, "3")
-	if _, have, _ := planstore.CurrentLaw(ctx, w.rt, "1"); !have {
+	if _, have, _ := lawstore.CurrentLaw(ctx, w.rt, "1"); !have {
 		t.Fatal("the purge card deleted law 1, which is not repealed")
 	}
 	var deleted int
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
 		var err error
-		deleted, _, err = eventlog.PurgeRepealedLaw(ctx, tx, planstore.LawStream("1"), true)
+		deleted, _, err = eventlog.PurgeRepealedLaw(ctx, tx, lawstore.LawStream("1"), true)
 		return err
 	}))
 	if deleted != 0 {
@@ -164,10 +165,10 @@ func TestLawRecordsCannotBeDeleted(t *testing.T) {
 		t.Error("the runtime role deleted a law's records directly")
 	}
 	for _, n := range []string{"1", "3"} {
-		if _, have, _ := planstore.CurrentLaw(ctx, w.rt, n); !have {
+		if _, have, _ := lawstore.CurrentLaw(ctx, w.rt, n); !have {
 			t.Fatalf("law %s is gone after the attempts", n)
 		}
-		w.chainHolds(t, planstore.LawStream(n))
+		w.chainHolds(t, lawstore.LawStream(n))
 	}
 }
 
@@ -177,23 +178,23 @@ func TestLawRecordsCannotBeDeleted(t *testing.T) {
 func TestPurgeQueueCountsWaitingAndOverdue(t *testing.T) {
 	t.Parallel()
 	fresh, _, _ := purgeWorld(t, time.Now())
-	q, err := planstore.LawPurgeQueue(ctx, fresh.rt, time.Now())
+	q, err := lawstore.LawPurgeQueue(ctx, fresh.rt, time.Now())
 	ok(t, err)
 	if q.Waiting != 1 || q.Overdue != 0 || q.OldestRepealedAt == nil || q.NextPurgeAt == nil ||
-		q.NextPurgeAt.Sub(*q.OldestRepealedAt) != planstore.LawPurgeAfter {
+		q.NextPurgeAt.Sub(*q.OldestRepealedAt) != lawstore.LawPurgeAfter {
 		t.Fatalf("just repealed: %+v", q)
 	}
 	// Positive control of the case above: repealed eight days ago, it is overdue.
 	old, _, _ := purgeWorld(t, time.Now().Add(-8*24*time.Hour))
-	q, err = planstore.LawPurgeQueue(ctx, old.rt, time.Now())
+	q, err = lawstore.LawPurgeQueue(ctx, old.rt, time.Now())
 	ok(t, err)
 	if q.Waiting != 1 || q.Overdue != 1 {
 		t.Fatalf("eight days on: %+v", q)
 	}
 	// Deleted, it waits no more.
-	_, err = planstore.PurgeRepealedLaws(ctx, old.rt, time.Now())
+	_, err = lawstore.PurgeRepealedLaws(ctx, old.rt, time.Now())
 	ok(t, err)
-	q, err = planstore.LawPurgeQueue(ctx, old.rt, time.Now())
+	q, err = lawstore.LawPurgeQueue(ctx, old.rt, time.Now())
 	ok(t, err)
 	if q.Waiting != 0 || q.Overdue != 0 || q.OldestRepealedAt != nil {
 		t.Fatalf("after the purge: %+v", q)

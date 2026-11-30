@@ -1,4 +1,4 @@
-package planstore
+package lawstore
 
 import (
 	"context"

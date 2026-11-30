@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	// The card events' vocabulary (approval.card.executed), as the server
@@ -22,9 +23,9 @@ import (
 func TestRecordLawsOncePerCard(t *testing.T) {
 	t.Parallel()
 	w := newKernelWorld(t)
-	card := planstore.LawCard{ApprovalID: "appr_00000000000000a1", Number: 91, Op: "amend", Law: "29", Before: "old", After: "new text",
-		Standards: []planstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}, {ID: "s2", Standard: "page shows 3 numbers", Measure: "viewer opens Console"}}}
-	early := planstore.LawCard{ApprovalID: "appr_00000000000000a2", Number: 92, Op: "add", After: "later"}
+	card := lawstore.LawCard{ApprovalID: "appr_00000000000000a1", Number: 91, Op: "amend", Law: "29", Before: "old", After: "new text",
+		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}, {ID: "s2", Standard: "page shows 3 numbers", Measure: "viewer opens Console"}}}
+	early := lawstore.LawCard{ApprovalID: "appr_00000000000000a2", Number: 92, Op: "add", After: "later"}
 
 	var executed int64
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
@@ -35,7 +36,7 @@ func TestRecordLawsOncePerCard(t *testing.T) {
 		return err
 	}))
 	for range 2 {
-		n, err := planstore.RecordLaws(ctx, w.rt, []planstore.LawCard{card, early})
+		n, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{card, early})
 		ok(t, err)
 		_ = n
 	}
@@ -65,15 +66,15 @@ func TestRecordLawsOncePerCard(t *testing.T) {
 func TestLawStandardStepsAreLocked(t *testing.T) {
 	t.Parallel()
 	w := newKernelWorld(t)
-	card := planstore.LawCard{ApprovalID: "appr_00000000000000d1", Number: 301, Op: "add", After: "a law",
-		Standards: []planstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}}}
+	card := lawstore.LawCard{ApprovalID: "appr_00000000000000d1", Number: 301, Op: "add", After: "a law",
+		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}}}
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
 		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "card:" + card.ApprovalID, Type: "approval.card.executed", Actor: "controller",
 			Body: map[string]any{"id": card.ApprovalID, "card": "#301", "subject": "#301", "key": "#301", "number": 301, "action": "law_amend",
 				"status": "executed", "ref": "/api/v1/approvals/" + card.ApprovalID, "change": "executed"}})
 		return err
 	}))
-	_, err := planstore.RecordLaws(ctx, w.rt, []planstore.LawCard{card})
+	_, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{card})
 	ok(t, err)
 	var step string
 	ok(t, w.rt.QueryRow(ctx, `SELECT s.plan_node_id FROM agentrt.plan_node s JOIN agentrt.plan_node i ON i.plan_node_id = s.parent_plan_node_id

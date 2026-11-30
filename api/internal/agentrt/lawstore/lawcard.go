@@ -1,4 +1,4 @@
-package planstore
+package lawstore
 
 import (
 	"context"
@@ -27,6 +27,29 @@ const (
 	lawCardMaxText      = 8 << 10
 	lawCardMaxStandards = 20
 )
+
+// LawStandard is one measurable standard of the law, as the card states it.
+type LawStandard struct {
+	ID       string `json:"id"`
+	Standard string `json:"standard"`
+	Measure  string `json:"measure"`
+}
+
+// LawCard is an executed law_amend card, as the approval store holds it.
+type LawCard struct {
+	ApprovalID string
+	Number     int
+	Op         string // add, amend or repeal
+	Law        string // the law's number; empty for a new law
+	After      string // the law's new text; empty for a repeal
+	Before     string
+	Standards  []LawStandard
+	Repeals    []LawRepeal // op repeal_many: the laws it repeals; op purge: the repealed laws it deletes
+	Frame      *LawFrame   // the framework's fields of the new version
+	Adds       []LawCard   // op add_many: the laws it adds, in order
+	Amends     []LawCard   // op amend_many: the laws it amends
+	DecidedOn  string      // the day the Owner approved it, YYYY-MM-DD
+}
 
 // LawAmend is a law_amend card's params, read.
 type LawAmend struct {
@@ -509,14 +532,14 @@ func LawCardSummary(ctx context.Context, reg LawLookup, params map[string]any) s
 	return strings.TrimSpace("Law " + op + " " + regName(ctx, reg, LawNumberOf(law)))
 }
 
-// regName names law n by its code in the register, or as lawName does.
+// regName names law n by its code in the register, or as LawName does.
 func regName(ctx context.Context, reg LawLookup, n string) string {
 	if reg.Current != nil {
 		if l, ok, err := reg.Current(ctx, n); err == nil && ok && l.Code != "" {
 			return l.Code
 		}
 	}
-	return lawName(n)
+	return LawName(n)
 }
 
 // regCodes are the codes the register's laws carry.
@@ -563,4 +586,12 @@ func lawCardNoteLine(ctx context.Context, reg LawLookup, params map[string]any) 
 		return ""
 	}
 	return clip(" ｜框架："+strings.Join(notes, "；"), 400)
+}
+
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }

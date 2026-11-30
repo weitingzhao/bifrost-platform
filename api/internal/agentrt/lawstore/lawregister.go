@@ -1,4 +1,4 @@
-package planstore
+package lawstore
 
 import (
 	"context"
@@ -334,10 +334,10 @@ func TranscribeLaws(ctx context.Context, db eventlog.DB, rows []LawRow, source s
 	return n, err
 }
 
-// registerCard writes an approved card into the register, once (by its
+// RegisterCard writes an approved card into the register, once (by its
 // approval id), and returns the law's number. A card waits while the
 // register is empty: an add's number would be wrong, an amend's law missing.
-func registerCard(ctx context.Context, tx pgx.Tx, c LawCard) (string, bool, error) {
+func RegisterCard(ctx context.Context, tx pgx.Tx, c LawCard) (string, bool, error) {
 	if err := lockRegister(ctx, tx); err != nil {
 		return "", false, err
 	}

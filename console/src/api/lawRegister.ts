@@ -2,7 +2,7 @@ import { viewerRead } from '@/api/approvals'
 import { readEngine, engineUnreachableText } from '@/api/engine'
 
 /**
- * GET /api/v1/agentrt/laws — the register of laws by number (planapi/laws.go, planstore/lawsview.go): each law as it
+ * GET /api/v1/agentrt/laws — the register of laws by number (lawapi/laws.go, lawstore/lawsview.go): each law as it
  * stands (version, text, status, the card that last changed it) and, for a law an approved card changed, its plan item,
  * how many of its standards are reached, missed and unmeasured, and the steps those are judged on. Read-only.
  */
@@ -34,7 +34,7 @@ export type RegisterLaw = {
   plan_item?: string
   counts?: LawCounts
   steps?: LawStep[]
-  /** 现行 under the framework (planstore lawsview.go; the register holds laws only, LAW-1 四, and the view leaves out 废止); absent from an older platform. */
+  /** 现行 under the framework (lawstore lawsview.go; the register holds laws only, LAW-1 四, and the view leaves out 废止); absent from an older platform. */
   state?: string
   /** Where the law sits in the framework (level, scope, subject, modality, parent, enforcement…); absent while the law lacks its frame. */
   frame?: { level?: number; scope?: string; subject?: string; modality?: string; parent?: string; enforcement?: string; [more: string]: unknown }
@@ -43,7 +43,7 @@ export type RegisterLaw = {
 }
 
 /**
- * The framework of laws as the system holds it (planstore TheFramework, d7ab0b4b8; LAW-1: step one is a
+ * The framework of laws as the system holds it (lawstore TheFramework, d7ab0b4b8; LAW-1: step one is a
  * frame that can hold laws, shown with no law in it). Every field may be missing from an older platform: the page
  * says unknown, it never fills one in.
  */
@@ -65,7 +65,7 @@ export type LawFramework = {
 }
 
 /**
- * The repealed laws waiting to be deleted (planstore LawPurgeQueue, 2026-11-25, LAW-1 s5): numbers and times only, the
+ * The repealed laws waiting to be deleted (lawstore LawPurgeQueue, 2026-11-25, LAW-1 s5): numbers and times only, the
  * repealed themselves are not in the register's view. Absent from an older platform.
  */
 export type PurgeQueue = { waiting: number; overdue: number; oldest_repealed_at?: string; next_purge_at?: string }

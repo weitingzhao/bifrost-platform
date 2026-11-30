@@ -1,15 +1,15 @@
-package planapi
+package lawapi
 
 import (
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 type ownerSaidBody struct {
-	Messages []planstore.OwnerSaid `json:"messages"`
+	Messages []lawstore.OwnerSaid `json:"messages"`
 }
 
 // HandlePostOwnerSaid is POST /owner-said {messages}: the session hook posts
@@ -24,7 +24,7 @@ func (rt Routes) HandlePostOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	// Recorded as the controller: the hook is the platform's collector, not
 	// a thread speaking; where it came from is in each message (transcript,
 	// thread, host), and the route takes a reporter's token only.
-	added, err := planstore.RecordOwnerSaid(r.Context(), rt.Host.DB(), "controller", b.Messages)
+	added, err := lawstore.RecordOwnerSaid(r.Context(), rt.Host.DB(), "controller", b.Messages)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
@@ -46,14 +46,14 @@ func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 		since = t
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	msgs, err := planstore.OwnerSaidSince(r.Context(), rt.Host.DB(), since, limit)
+	msgs, err := lawstore.OwnerSaidSince(r.Context(), rt.Host.DB(), since, limit)
 	if err != nil {
 		rt.Host.Logf("owner-said: %v", err)
 		rt.Host.Error(w, http.StatusServiceUnavailable, "unavailable", "the Owner's words are unavailable")
 		return
 	}
 	if msgs == nil {
-		msgs = []planstore.OwnerSaid{}
+		msgs = []lawstore.OwnerSaid{}
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"since": since.UTC(), "messages": msgs})
 }

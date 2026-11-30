@@ -1,6 +1,6 @@
 import { viewerRead } from '@/api/approvals'
 /**
- * GET /api/v1/agentrt/owner-issues — where the Owner's complaints, pains and needs go (planstore ownerissue.go; LAW-1
+ * GET /api/v1/agentrt/owner-issues — where the Owner's complaints, pains and needs go (lawstore ownerissue.go; LAW-1
  * 七、八): each issue drawn from what he said, how often,
  * where it goes, and — once a law answers it — whether he said it again after the law. Read-only.
  */
@@ -29,7 +29,7 @@ export type OwnerIssue = {
   /** How many of its messages came after the law went in force; absent while no law answers it. */
   said_after_law?: number
 }
-/** Whether the issues a law answers eased after it went in force (planstore LawEffects, 2026-11-25). */
+/** Whether the issues a law answers eased after it went in force (lawstore LawEffects, 2026-11-25). */
 export type LawEffect = {
   law: string
   issues: string[]

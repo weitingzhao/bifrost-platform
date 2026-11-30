@@ -1,4 +1,4 @@
-package planstore
+package lawstore
 
 import (
 	"fmt"
@@ -86,9 +86,9 @@ func LawNumberOf(ref string) string {
 	return ref
 }
 
-// lawName is how a card or a note names law n when only its number is at
+// LawName is how a card or a note names law n when only its number is at
 // hand: its code before round 2, or 「第 n 条」.
-func lawName(n string) string {
+func LawName(n string) string {
 	if c := LawCode(n); c != "" {
 		return c
 	}

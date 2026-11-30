@@ -1,14 +1,14 @@
-package planapi
+package lawapi
 
 import (
 	"net/http"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 type ownerIssuesBody struct {
-	Issues []planstore.OwnerIssue `json:"issues"`
+	Issues []lawstore.OwnerIssue `json:"issues"`
 }
 
 // HandlePostOwnerIssues is POST /owner-issues {issues}: the legislation line
@@ -25,7 +25,7 @@ func (rt Routes) HandlePostOwnerIssues(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	n, err := planstore.RecordOwnerIssues(r.Context(), rt.Host.DB(), who, b.Issues)
+	n, err := lawstore.RecordOwnerIssues(r.Context(), rt.Host.DB(), who, b.Issues)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
@@ -40,7 +40,7 @@ func (rt Routes) HandlePostOwnerIssues(w http.ResponseWriter, r *http.Request) {
 // to that line or domain: every agent reads the complaints in its own
 // business (ISSUE-104). Read-only.
 func (rt Routes) HandleGetOwnerIssues(w http.ResponseWriter, r *http.Request) {
-	issues, err := planstore.OwnerIssues(r.Context(), rt.Host.DB())
+	issues, err := lawstore.OwnerIssues(r.Context(), rt.Host.DB())
 	if err != nil {
 		rt.Host.Logf("owner-issues: %v", err)
 		rt.Host.Error(w, http.StatusServiceUnavailable, "unavailable", "the Owner's issues are unavailable")
@@ -56,7 +56,7 @@ func (rt Routes) HandleGetOwnerIssues(w http.ResponseWriter, r *http.Request) {
 		issues = mine
 	}
 	if issues == nil {
-		issues = []planstore.OwnerIssueRead{}
+		issues = []lawstore.OwnerIssueRead{}
 	}
 	byAction, byStatus, cameBack := map[string]int{}, map[string]int{}, 0
 	for _, m := range issues {
@@ -68,5 +68,5 @@ func (rt Routes) HandleGetOwnerIssues(w http.ResponseWriter, r *http.Request) {
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"issues": issues, "total": len(issues),
 		"by_action": byAction, "by_status": byStatus, "came_back_after_law": cameBack,
-		"by_law": planstore.LawEffects(issues, time.Now())})
+		"by_law": lawstore.LawEffects(issues, time.Now())})
 }

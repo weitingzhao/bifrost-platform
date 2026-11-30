@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 // A change of law in the plan (closed loop: only a change of law opens a
@@ -25,35 +26,12 @@ import (
 // cause. A step starts with no done rule: its standard is unmeasured until a
 // reading is named for it.
 
-// LawStandard is one measurable standard of the law, as the card states it.
-type LawStandard struct {
-	ID       string `json:"id"`
-	Standard string `json:"standard"`
-	Measure  string `json:"measure"`
-}
-
-// LawCard is an executed law_amend card, as the approval store holds it.
-type LawCard struct {
-	ApprovalID string
-	Number     int
-	Op         string // add, amend or repeal
-	Law        string // the law's number; empty for a new law
-	After      string // the law's new text; empty for a repeal
-	Before     string
-	Standards  []LawStandard
-	Repeals    []LawRepeal // op repeal_many: the laws it repeals; op purge: the repealed laws it deletes
-	Frame      *LawFrame   // the framework's fields of the new version
-	Adds       []LawCard   // op add_many: the laws it adds, in order
-	Amends     []LawCard   // op amend_many: the laws it amends
-	DecidedOn  string      // the day the Owner approved it, YYYY-MM-DD
-}
-
 // lawNote marks the plan_changed event that recorded a card's law: a card is
 // recorded once, whichever pass finds it first.
 func lawNote(approvalID string) string { return "law_amend " + approvalID }
 
 // LawTitle is the item's title: the law, the change and the version.
-func LawTitle(c LawCard) string {
+func LawTitle(c lawstore.LawCard) string {
 	if c.Op == "amend_many" {
 		return fmt.Sprintf("修改 %d 条法（标准版本 %s #%d）", len(c.Amends), c.ApprovalID, c.Number)
 	}
@@ -69,7 +47,7 @@ func LawTitle(c LawCard) string {
 	}
 	law := "新法"
 	if c.Law != "" {
-		law = lawName(c.Law)
+		law = lawstore.LawName(c.Law)
 	}
 	op := map[string]string{"add": "新增", "amend": "修改", "repeal": "废止"}[c.Op]
 	text := c.After
@@ -81,7 +59,7 @@ func LawTitle(c LawCard) string {
 
 // LawStepTitle is a standard's step title: its id, the standard and how it
 // is measured.
-func LawStepTitle(s LawStandard) string {
+func LawStepTitle(s lawstore.LawStandard) string {
 	return fmt.Sprintf("%s：%s｜量法：%s", s.ID, clip(s.Standard, 200), clip(s.Measure, 200))
 }
 
@@ -96,14 +74,14 @@ func clip(s string, n int) string {
 // RecordLaws records each card not yet recorded and returns how many it
 // recorded. A card whose executed event the ledger does not hold yet is left
 // for a later pass.
-func RecordLaws(ctx context.Context, db eventlog.DB, cards []LawCard) (int, error) {
+func RecordLaws(ctx context.Context, db eventlog.DB, cards []lawstore.LawCard) (int, error) {
 	n := 0
 	var errs []error
 	for _, c := range cards {
 		// The register first (lawregister.go): an added law's number goes
 		// into its item's title.
 		if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-			if num, _, err := registerCard(ctx, tx, c); err != nil {
+			if num, _, err := lawstore.RegisterCard(ctx, tx, c); err != nil {
 				return err
 			} else if num != "" {
 				c.Law = num
@@ -127,7 +105,7 @@ func RecordLaws(ctx context.Context, db eventlog.DB, cards []LawCard) (int, erro
 		// Only an enforced law goes into the plan to be measured: a framed
 		// law enacted but not enforced, and a batch repeal, do not. A card
 		// from before the framework (no frame) keeps its item.
-		if c.Op == "repeal_many" || c.Op == "purge" || c.Op == "add_many" || c.Op == "amend_many" || (c.Frame != nil && c.Frame.Enforce != EnforceOn) {
+		if c.Op == "repeal_many" || c.Op == "purge" || c.Op == "add_many" || c.Op == "amend_many" || (c.Frame != nil && c.Frame.Enforce != lawstore.EnforceOn) {
 			continue
 		}
 		ok, err := recordLaw(ctx, db, c)
@@ -142,7 +120,7 @@ func RecordLaws(ctx context.Context, db eventlog.DB, cards []LawCard) (int, erro
 	return n, errors.Join(errs...)
 }
 
-func recordLaw(ctx context.Context, db eventlog.DB, c LawCard) (bool, error) {
+func recordLaw(ctx context.Context, db eventlog.DB, c lawstore.LawCard) (bool, error) {
 	if c.ApprovalID == "" {
 		return false, eventlog.Invalid("a law card names its approval")
 	}
@@ -198,7 +176,7 @@ func applyLawChanges(ctx context.Context, tx pgx.Tx, root string, decided int64,
 
 // lawByApproval is the number the register gave a card's law, if any.
 func lawByApproval(ctx context.Context, db eventlog.DB, approvalID string) (string, bool, error) {
-	laws, err := CurrentLaws(ctx, db)
+	laws, err := lawstore.CurrentLaws(ctx, db)
 	if err != nil {
 		return "", false, err
 	}
@@ -239,7 +217,7 @@ func refuseLawStandardEdits(ctx context.Context, tx pgx.Tx, changes []PlanChange
 // A law's items are the ones the laws pass made for its versions, found by
 // the approval ids recorded on its stream; the drop is noted as the card's,
 // so it passes the lock on a law's standards (refuseLawStandardEdits).
-func dropRepealedSteps(ctx context.Context, db eventlog.DB, c LawCard) error {
+func dropRepealedSteps(ctx context.Context, db eventlog.DB, c lawstore.LawCard) error {
 	var laws []string
 	if c.Op == "repeal" {
 		laws = []string{c.Law}
@@ -259,7 +237,7 @@ func dropRepealedSteps(ctx context.Context, db eventlog.DB, c LawCard) error {
 		var ids []string
 		for _, v := range versions {
 			for _, n := range laws {
-				if v.Stream == LawStream(n) {
+				if v.Stream == lawstore.LawStream(n) {
 					if a, _ := v.Body["approval_id"].(string); a != "" && a != c.ApprovalID {
 						ids = append(ids, a)
 					}

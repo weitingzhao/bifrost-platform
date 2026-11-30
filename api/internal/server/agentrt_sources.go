@@ -9,8 +9,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deploysource"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
@@ -81,23 +81,23 @@ func agentRuntimeSources(ap approvalReader, question func(context.Context, strin
 		src.Approval = approvalfacts.ByNumber(ap.Lookup)
 		// The executed law_amend cards the store holds, as the plan's law
 		// cards, their params read by the approvals' own reader
-		// (planstore.ReadLawAmend, legislation's); a card that does not read is skipped, since
+		// (lawstore.ReadLawAmend, legislation's); a card that does not read is skipped, since
 		// the store refused it at creation.
-		src.Laws = func(context.Context) ([]planstore.LawCard, bool) {
+		src.Laws = func(context.Context) ([]lawstore.LawCard, bool) {
 			all, err := ap.Observations()
 			if err != nil {
 				return nil, false
 			}
-			var out []planstore.LawCard
+			var out []lawstore.LawCard
 			for _, a := range all {
 				if a.Action != actions.LawAmendAction || a.Status != approvals.StatusExecuted {
 					continue
 				}
-				la, err := planstore.ReadLawAmend(a.Params)
+				la, err := lawstore.ReadLawAmend(a.Params)
 				if err != nil {
 					continue
 				}
-				c := planstore.LawCard{ApprovalID: a.ID, Number: a.Number, Op: la.Op, Law: la.Law, After: la.After, Before: la.Before}
+				c := lawstore.LawCard{ApprovalID: a.ID, Number: a.Number, Op: la.Op, Law: la.Law, After: la.After, Before: la.Before}
 				if !a.DecidedAt.IsZero() {
 					c.DecidedOn = a.DecidedAt.UTC().Format("2006-01-02")
 				}

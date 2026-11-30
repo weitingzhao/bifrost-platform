@@ -31,7 +31,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentthreads"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
@@ -293,11 +293,11 @@ func New(cfg *config.Config) (*Server, error) {
 		}
 		return nil, errors.New("the agent runtime database is not wired")
 	}
-	lawLookup := planstore.DBLawLookup(lawDB)
+	lawLookup := lawstore.DBLawLookup(lawDB)
 	actions.SetLawCard(&actions.LawCard{
-		Check:   func(ctx context.Context, p map[string]any) error { return planstore.CheckLawCard(ctx, lawLookup, p) },
-		Summary: func(ctx context.Context, p map[string]any) string { return planstore.LawCardSummary(ctx, lawLookup, p) },
-		Read:    func(p map[string]any) (any, error) { return planstore.ReadLawAmend(p) },
+		Check:   func(ctx context.Context, p map[string]any) error { return lawstore.CheckLawCard(ctx, lawLookup, p) },
+		Summary: func(ctx context.Context, p map[string]any) string { return lawstore.LawCardSummary(ctx, lawLookup, p) },
+		Read:    func(p map[string]any) (any, error) { return lawstore.ReadLawAmend(p) },
 	})
 	srv.wireQuestions(dataDir, role.RunsWorkers())
 	srv.wireReleasePolicy(releasesSvc, dataDir, role.RunsWorkers())

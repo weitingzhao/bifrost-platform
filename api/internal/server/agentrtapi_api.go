@@ -33,6 +33,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/externalwork"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lineageapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
@@ -133,6 +134,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
 	plan := planapi.Routes{Host: host{a}, WorkSpans: workregistration.WorkSpans, RecorderLogs: recorderLogs{}}
+	laws := lawapi.Routes{Host: host{a}}
 	coordination := coordapi.Routes{Host: host{a}}
 	lineage := lineageapi.Routes{Host: host{a}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
@@ -152,14 +154,14 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/plan-view", plan.HandleGetPlanView)
 		r.With(read, cfg).Get("/delivery", delivery.HandleGetDelivery)
 		r.With(read, cfg).Get("/plan-pace", plan.HandleGetPlanPace)
-		r.With(read, cfg).Get("/laws", plan.HandleGetLaws)
+		r.With(read, cfg).Get("/laws", laws.HandleGetLaws)
 		// What the Owner says, posted by the session hook (2026-11-25); read by the legislation and audit lines.
-		r.With(external, cfg).Post("/owner-said", plan.HandlePostOwnerSaid)
-		r.With(read, cfg).Get("/owner-said", plan.HandleGetOwnerSaid)
+		r.With(external, cfg).Post("/owner-said", laws.HandlePostOwnerSaid)
+		r.With(read, cfg).Get("/owner-said", laws.HandleGetOwnerSaid)
 		// Where the Owner's complaints, pains and needs go (2026-11-25): the legislation line records issues; every reader reads.
 		// external, like /owner-said: a reporter's token writes them too (information, versioned, each version names its writer).
-		r.With(external, cfg).Post("/owner-issues", plan.HandlePostOwnerIssues)
-		r.With(read, cfg).Get("/owner-issues", plan.HandleGetOwnerIssues)
+		r.With(external, cfg).Post("/owner-issues", laws.HandlePostOwnerIssues)
+		r.With(read, cfg).Get("/owner-issues", laws.HandleGetOwnerIssues)
 		r.With(read, cfg).Get("/external-work/{id}", lineage.HandleGetExternalWork)
 		r.With(external, cfg).Post("/external-work", lineage.HandleRegisterExternalWork)
 		r.With(external, cfg).Post("/external-work/{id}/events", lineage.HandlePostExternalEvent)

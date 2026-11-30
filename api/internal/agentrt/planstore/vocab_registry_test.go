@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // registeredLedger reads the register's ledger types (bus/registry/ledger/
@@ -52,9 +54,13 @@ func TestPlanVocabularyIsRegistered(t *testing.T) {
 			t.Errorf("%s is declared by the plan but registered as %q (listed %v): register it under plan or declare it in its domain", typ, d, ok)
 		}
 	}
+	// Legislation's types (law_recorded, law_purged, owner_said, owner_issue)
+	// are registered under plan too and declared by lawstore since
+	// 2026-11-30, which this package imports; lawstore's own test holds its
+	// list to the register.
 	for _, typ := range registered {
-		if !slices.Contains(planTypes, typ) {
-			t.Errorf("%s is registered under plan but the plan does not declare it", typ)
+		if !slices.Contains(planTypes, typ) && !eventlog.IsEventType(typ) {
+			t.Errorf("%s is registered under plan but neither the plan nor lawstore declares it", typ)
 		}
 	}
 	for typ := range planBodies {

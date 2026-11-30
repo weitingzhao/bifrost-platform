@@ -155,6 +155,10 @@ modules:
         - "console/src/api/__fixtures__/plan-view-signoff.generated.json"
         # 2026-11-17: TestPlanVocabularyIsRegistered reads the event register.
         - "api/internal/bus/registry/ledger"
+      # Legislation: the law code moved out of planstore (2026-11-30). Its tests
+      # read their own law files (TestLawsAndComplaintsStayApart) and the event
+      # register (TestLawVocabularyIsRegistered).
+      api/internal/agentrt/lawstore: ["api/internal/agentrt/lawstore", "api/internal/bus/registry/ledger"]
       api/internal/agentrt/recorderimport: ["api/internal/agentrt/recorderimport"]
       # 2026-11-17: TestSeenFactsAreRegistered reads the event register.
       api/internal/agentrt/seenfacts: ["api/internal/agentrt/seenfacts", "api/internal/bus/registry/ledger"]
