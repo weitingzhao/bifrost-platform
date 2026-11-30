@@ -28,15 +28,14 @@ func (s *Service) Observability(ctx context.Context) ObservabilityResponse {
 	_, nsErr := clientset.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{})
 	if nsErr != nil {
 		return ObservabilityResponse{
-			ClusterID:            base.ClusterID,
-			Namespace:            ns,
-			LayerBStatus:         "not_installed",
-			LayerBInstallEnabled: observabilityInstallEnabled(),
-			Reachability:         probe.ReachDegraded,
-			Detail:               fmt.Sprintf("namespace %s not found", ns),
-			Components:           missingLayerBComponents(),
-			DocsURL:              s.entryObservabilityDocsURL(),
-			GeneratedAt:          now,
+			ClusterID:    base.ClusterID,
+			Namespace:    ns,
+			LayerBStatus: "not_installed",
+			Reachability: probe.ReachDegraded,
+			Detail:       fmt.Sprintf("namespace %s not found", ns),
+			Components:   missingLayerBComponents(),
+			DocsURL:      s.entryObservabilityDocsURL(),
+			GeneratedAt:  now,
 		}
 	}
 
@@ -48,15 +47,14 @@ func (s *Service) Observability(ctx context.Context) ObservabilityResponse {
 	layerStatus, reach, detail := aggregateLayerBStatus(okCount, resourceview.RequiredLayerBCount())
 
 	resp := ObservabilityResponse{
-		ClusterID:            base.ClusterID,
-		Namespace:            ns,
-		LayerBStatus:         layerStatus,
-		LayerBInstallEnabled: observabilityInstallEnabled(),
-		Reachability:         reach,
-		Detail:               detail,
-		Components:           components,
-		DocsURL:              s.entryObservabilityDocsURL(),
-		GeneratedAt:          now,
+		ClusterID:    base.ClusterID,
+		Namespace:    ns,
+		LayerBStatus: layerStatus,
+		Reachability: reach,
+		Detail:       detail,
+		Components:   components,
+		DocsURL:      s.entryObservabilityDocsURL(),
+		GeneratedAt:  now,
 	}
 
 	if s.entry != nil {
@@ -86,14 +84,13 @@ func failObservability(base baseMeta, ns string, err error, now time.Time) Obser
 		detail = ce.Detail
 	}
 	return ObservabilityResponse{
-		ClusterID:            base.ClusterID,
-		Namespace:            ns,
-		LayerBStatus:         "not_installed",
-		LayerBInstallEnabled: observabilityInstallEnabled(),
-		Reachability:         reach,
-		Detail:               detail,
-		Components:           missingLayerBComponents(),
-		GeneratedAt:          now,
+		ClusterID:    base.ClusterID,
+		Namespace:    ns,
+		LayerBStatus: "not_installed",
+		Reachability: reach,
+		Detail:       detail,
+		Components:   missingLayerBComponents(),
+		GeneratedAt:  now,
 	}
 }
 

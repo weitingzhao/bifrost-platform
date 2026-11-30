@@ -60,10 +60,6 @@ def _load_dotenv() -> None:
 
 _PLATFORM_DOTENV_KEYS = frozenset({
     "PLATFORM_KUBECONFIG",
-    "PLATFORM_CLUSTER_SYNC_SCRIPT",
-    "PLATFORM_CLUSTER_SYNC_ENABLED",
-    "PLATFORM_METRICS_SERVER_SCRIPT",
-    "PLATFORM_METRICS_SERVER_ENABLED",
     "PLATFORM_VIEWER_TOKEN",
     "PLATFORM_REPORTER_TOKEN",
     "PLATFORM_OPERATOR_TOKEN",
@@ -90,7 +86,7 @@ _PLATFORM_DOTENV_KEYS = frozenset({
 
 
 def _normalize_platform_env() -> None:
-    """Expand $HOME/~ and resolve infra script paths before starting API (cwd=api/)."""
+    """Expand $HOME/~ in the kubeconfig path before starting API (cwd=api/)."""
     # Local Fleet Desk seat: default DEV so make start never inherits clusters.yaml prod pin.
     # Prod in-cluster uses KUBERNETES_SERVICE_HOST + yaml viewer_env (or OPS_VIEWER_ENV=prod).
     if not os.environ.get("OPS_VIEWER_ENV", "").strip():
@@ -99,49 +95,6 @@ def _normalize_platform_env() -> None:
     kc = os.environ.get("PLATFORM_KUBECONFIG", "")
     if kc:
         os.environ["PLATFORM_KUBECONFIG"] = os.path.expanduser(os.path.expandvars(kc))
-
-    script = os.environ.get("PLATFORM_CLUSTER_SYNC_SCRIPT", "").strip()
-    if not script:
-        default = _PROJECT_ROOT.parent / "bifrost-trade-infra" / "scripts" / "k3s" / "fetch-kubeconfig.sh"
-        if default.is_file():
-            os.environ["PLATFORM_CLUSTER_SYNC_SCRIPT"] = str(default.resolve())
-    else:
-        expanded = os.path.expanduser(os.path.expandvars(script))
-        candidate = Path(expanded)
-        if candidate.is_file():
-            os.environ["PLATFORM_CLUSTER_SYNC_SCRIPT"] = str(candidate.resolve())
-        elif not candidate.is_absolute():
-            candidate = (_PROJECT_ROOT / expanded).resolve()
-            if candidate.is_file():
-                os.environ["PLATFORM_CLUSTER_SYNC_SCRIPT"] = str(candidate)
-        else:
-            sibling = _PROJECT_ROOT.parent / "bifrost-trade-infra" / "scripts" / "k3s" / "fetch-kubeconfig.sh"
-            if sibling.is_file():
-                os.environ["PLATFORM_CLUSTER_SYNC_SCRIPT"] = str(sibling.resolve())
-
-    _resolve_metrics_server_script()
-
-
-def _resolve_metrics_server_script() -> None:
-    script = os.environ.get("PLATFORM_METRICS_SERVER_SCRIPT", "").strip()
-    default = _PROJECT_ROOT.parent / "bifrost-trade-infra" / "scripts" / "k3s" / "install-metrics-server.sh"
-    if not script:
-        if default.is_file():
-            os.environ["PLATFORM_METRICS_SERVER_SCRIPT"] = str(default.resolve())
-        return
-
-    expanded = os.path.expanduser(os.path.expandvars(script))
-    candidate = Path(expanded)
-    if candidate.is_file():
-        os.environ["PLATFORM_METRICS_SERVER_SCRIPT"] = str(candidate.resolve())
-        return
-    if not candidate.is_absolute():
-        candidate = (_PROJECT_ROOT / expanded).resolve()
-    if candidate.is_file():
-        os.environ["PLATFORM_METRICS_SERVER_SCRIPT"] = str(candidate)
-        return
-    if default.is_file():
-        os.environ["PLATFORM_METRICS_SERVER_SCRIPT"] = str(default.resolve())
 
 
 def _parse_listen_port(listen: str, default: int) -> int:

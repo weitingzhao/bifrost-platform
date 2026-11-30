@@ -2,7 +2,6 @@ import { Button, DenseDataTable, DenseTableHeader, DenseTableBody, DenseTableHea
 import type { ClusterObservabilityResponse, LayerBStatus } from '@/api/clusterTypes'
 import { StatusLamp } from '@/components/StatusLamp'
 import { OpsSection } from '@/components/layout/OpsSection'
-import { RequestEnsureKubePrometheus } from '@/components/shell/clusterActionRequests'
 import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
 import { resolveOpsToolUrl } from '@/lib/architecture/opsToolRackCatalog'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
@@ -13,9 +12,6 @@ interface ClusterObservabilityPanelProps {
   onOpenStandards?: () => void
   onOpenRuntimeMap?: () => void
   onOpenObservability?: () => void
-  onInstallLayerB?: () => void
-  installLayerBPending?: boolean
-  installLayerBDisabled?: boolean
 }
 
 function layerBHeadline(status: LayerBStatus | undefined): string {
@@ -52,8 +48,6 @@ export function ClusterObservabilityPanel({
   onOpenStandards,
   onOpenRuntimeMap,
   onOpenObservability,
-  installLayerBPending = false,
-  installLayerBDisabled = false,
 }: ClusterObservabilityPanelProps) {
   const qc = useQueryClient()
   const observabilityFetching = useIsFetching({ queryKey: ['cluster', 'observability'] }) > 0
@@ -73,7 +67,7 @@ export function ClusterObservabilityPanel({
       {data?.layer_b_status === 'not_installed' && (
         <p className="m-0 mt-2 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
           Layer A above uses metrics-server only. Layer B adds historical metrics, disk I/O, logs,
-          and alerts. Install Layer B below or from this Cluster page.
+          and alerts.
         </p>
       )}
       {data?.layer_b_status === 'partial' && data.detail !== '' && (
@@ -96,9 +90,6 @@ export function ClusterObservabilityPanel({
           <Button variant="outline" size="sm" className="text-[var(--text-dense-meta)]" onClick={onOpenObservability}>
             View Observability
           </Button>
-        )}
-        {data?.layer_b_status !== 'ready' && (
-          <RequestEnsureKubePrometheus disabled={installLayerBDisabled || installLayerBPending} />
         )}
         {docsUrl != null && docsUrl !== '' && (
           <Button variant="outline" size="sm" className="text-[var(--text-dense-meta)]" asChild>

@@ -28,14 +28,10 @@ describe('write plan', () => {
     if (plan.kind === 'consult') assert.equal(plan.action, 'gitops_sync_app')
   })
 
-  it('maps the four catalog routes that had no mapping', () => {
+  it('maps the three catalog routes that had no mapping', () => {
     const sweep = planWrite('POST', '/api/v1/cluster/postgres/backups/sweep-failed', {})
     assert.equal(sweep.kind, 'consult')
     if (sweep.kind === 'consult') assert.equal(sweep.action, 'sweep_failed_backups')
-
-    const sync = planWrite('POST', '/api/v1/cluster/sync-kubeconfig', {})
-    assert.equal(sync.kind, 'consult')
-    if (sync.kind === 'consult') assert.equal(sync.action, 'sync_kubeconfig')
 
     const schedule = planWrite('PUT', '/api/v1/cluster/data-clone/schedule', { enabled: false })
     assert.equal(schedule.kind, 'consult')

@@ -143,63 +143,6 @@ func (h *Handler) HandleEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.svc.Events(r.Context(), ns, limit))
 }
 
-func (h *Handler) HandleSyncKubeconfig(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
-		return
-	}
-	enabled := syncEnabled()
-	resp := h.svc.SyncKubeconfig()
-	status := "ok"
-	if !resp.OK {
-		status = "failed"
-	}
-	h.recordAudit(r, "sync_kubeconfig", resp.Path, status, resp.Message)
-	switch {
-	case !enabled:
-		// A disabled sync is not a success: callers that only read the status
-		// code must not report a kubeconfig that was never written (TD-220).
-		writeJSON(w, http.StatusConflict, resp)
-	case !resp.OK:
-		writeJSON(w, http.StatusBadGateway, resp)
-	default:
-		writeJSON(w, http.StatusOK, resp)
-	}
-}
-
-func (h *Handler) HandleEnsureKubeconfigSecret(w http.ResponseWriter, r *http.Request) {
-	var req EnsureKubeconfigSecretRequest
-	if r.ContentLength > 0 {
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
-			return
-		}
-	}
-	resp, err := h.svc.EnsureKubeconfigSecret(r.Context(), req)
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	if err != nil {
-		resp.OK = false
-		if resp.Message == "" {
-			resp.Message = err.Error()
-		}
-		writeJSON(w, http.StatusBadGateway, resp)
-		return
-	}
-	writeJSON(w, http.StatusOK, resp)
-}
-
-func (h *Handler) HandleEnsureMetricsServer(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.EnsureMetricsServer()
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
-func (h *Handler) HandleEnsureKubePrometheusStack(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.svc.EnsureKubePrometheusStack()
-	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
-	writeActuationResponse(w, resp, err)
-}
-
 func (h *Handler) HandleEnsureBifrost(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Names []string `json:"names"`

@@ -148,12 +148,6 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (m) => ({ name: dec(m[1]) }),
   },
   {
-    action: 'sync_kubeconfig',
-    method: 'POST',
-    pattern: /^\/api\/v1\/cluster\/sync-kubeconfig$/,
-    paramsFrom: () => ({}),
-  },
-  {
     action: 'gitops_sync_app',
     method: 'POST',
     pattern: /^\/api\/v1\/gitops\/apps\/([^/]+)\/sync$/,

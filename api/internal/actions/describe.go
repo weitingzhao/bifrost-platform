@@ -59,7 +59,6 @@ var notifySafeKeys = map[string][]string{
 	"ib_self_heal":               {"enabled"},
 	"unifi_firewall_apply":       {"include_default_deny"},
 	"unifi_client_fixed_ip":      {"mac", "ip", "name"},
-	"ensure_kubeconfig_secret":   {"namespaces", "sync_first"},
 	"update_data_clone_schedule": {"enabled", "interval", "source", "targets", "mode"},
 	"market_data_delete":         {"path"},
 	"plan_manifest":              {"repo", "path", "commit"},
@@ -146,16 +145,6 @@ func (a Action) Describe(ctx context.Context, params map[string]any, approvalRea
 		d.Env, d.Summary = "network", fmt.Sprintf("Set UniFi client %s to fixed IP %s and name %s", p("mac"), p("ip"), p("name"))
 	case "unifi_firewall_apply":
 		d.Env, d.Summary = "network", "Apply the UniFi firewall policy"
-	case "ensure_metrics_server":
-		d.Env, d.Summary = "cluster", "Install the metrics-server add-on"
-	case "ensure_kube_prometheus_stack":
-		d.Env, d.Summary = "cluster", "Install the kube-prometheus-stack add-on"
-	case "sync_kubeconfig":
-		d.Env, d.Summary = "cluster", "Copy the host kubeconfig onto the platform path"
-	case "ensure_kubeconfig_secret":
-		ns := strings.Join(stringsOf(params["namespaces"]), ",")
-		d.Env = orDefault(ns, "cluster")
-		d.Summary = "Create or update the platform kubeconfig Secret"
 	case "market_data_delete":
 		d.Env, d.Summary = "market-data", "DELETE /plugins/market-data/api/"+strings.Trim(p("path"), "/")
 	case "rolling_reboot":

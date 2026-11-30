@@ -109,42 +109,6 @@ export function RequestRestartDeployment({
   )
 }
 
-export function RequestSyncKubeconfig({ disabled }: { disabled?: boolean }) {
-  return (
-    <RequestActionButton
-      action="sync_kubeconfig"
-      reason="Sync kubeconfig onto the platform path"
-      label="Request kubeconfig sync"
-      disabled={disabled}
-      direct={{ method: 'POST', path: '/api/v1/cluster/sync-kubeconfig' }}
-    />
-  )
-}
-
-export function RequestEnsureMetricsServer({ disabled }: { disabled?: boolean }) {
-  return (
-    <RequestActionButton
-      action="ensure_metrics_server"
-      reason="Install metrics-server"
-      label="Request metrics-server"
-      disabled={disabled}
-      direct={{ method: 'POST', path: '/api/v1/cluster/addons/metrics-server/ensure' }}
-    />
-  )
-}
-
-export function RequestEnsureKubePrometheus({ disabled }: { disabled?: boolean }) {
-  return (
-    <RequestActionButton
-      action="ensure_kube_prometheus_stack"
-      reason="Install kube-prometheus-stack"
-      label="Request Layer B install"
-      disabled={disabled}
-      direct={{ method: 'POST', path: '/api/v1/cluster/addons/kube-prometheus-stack/ensure' }}
-    />
-  )
-}
-
 export function RequestFirewallApply({
   includeDefaultDeny,
   disabled,

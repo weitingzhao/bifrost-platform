@@ -86,8 +86,6 @@ deny	GET /api/v1/ci/changes
 deny	GET /api/v1/ci/domains
 deny	GET /api/v1/ci/scorecard
 deny	GET /api/v1/cluster/
-deny	POST /api/v1/cluster/addons/kube-prometheus-stack/ensure
-deny	POST /api/v1/cluster/addons/metrics-server/ensure
 deny	GET /api/v1/cluster/data-clone
 deny	POST /api/v1/cluster/data-clone
 deny	GET /api/v1/cluster/data-clone/schedule
@@ -96,7 +94,6 @@ deny	GET /api/v1/cluster/data-clone/{id}
 deny	GET /api/v1/cluster/data-freshness
 deny	GET /api/v1/cluster/events
 deny	GET /api/v1/cluster/governance
-deny	POST /api/v1/cluster/kubeconfig-secret/ensure
 deny	GET /api/v1/cluster/metrics
 deny	GET /api/v1/cluster/namespaces
 deny	POST /api/v1/cluster/namespaces/ensure-bifrost
@@ -116,7 +113,6 @@ deny	POST /api/v1/cluster/postgres/backups/sweep-failed
 deny	POST /api/v1/cluster/postgres/wal-store/repair
 deny	GET /api/v1/cluster/redis
 deny	GET /api/v1/cluster/service-readiness
-deny	POST /api/v1/cluster/sync-kubeconfig
 deny	GET /api/v1/cluster/workloads
 deny	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
 deny	GET /api/v1/cluster/workloads/pods/{namespace}/{name}/logs

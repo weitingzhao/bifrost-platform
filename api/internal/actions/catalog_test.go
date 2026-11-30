@@ -149,8 +149,7 @@ func TestCatalogIDsUniqueAndLeveled(t *testing.T) {
 		"trigger_cnpg_backup", "repair_cnpg_wal_store", "trigger_data_clone", "market_data_heal",
 		"ib_reconnect", "ib_mode", "ib_maintenance", "ib_self_heal",
 		"unifi_firewall_apply", "unifi_client_fixed_ip",
-		"sweep_failed_backups", "ensure_metrics_server", "ensure_kube_prometheus_stack",
-		"sync_kubeconfig", "ensure_kubeconfig_secret", "update_data_clone_schedule",
+		"sweep_failed_backups", "update_data_clone_schedule",
 		"market_data_delete",
 	} {
 		if !seen[id] {

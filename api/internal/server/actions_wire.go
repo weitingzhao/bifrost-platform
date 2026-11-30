@@ -467,18 +467,6 @@ func (s *Server) bindActionExecutors() {
 	reg("ensure_bifrost_namespaces", http.MethodPost,
 		func(map[string]any) string { return "/api/v1/cluster/namespaces/ensure-bifrost" },
 		nil, fields("names"), s.cluster.HandleEnsureBifrost)
-	reg("ensure_metrics_server", http.MethodPost,
-		func(map[string]any) string { return "/api/v1/cluster/addons/metrics-server/ensure" },
-		nil, nil, s.cluster.HandleEnsureMetricsServer)
-	reg("ensure_kube_prometheus_stack", http.MethodPost,
-		func(map[string]any) string { return "/api/v1/cluster/addons/kube-prometheus-stack/ensure" },
-		nil, nil, s.cluster.HandleEnsureKubePrometheusStack)
-	reg("sync_kubeconfig", http.MethodPost,
-		func(map[string]any) string { return "/api/v1/cluster/sync-kubeconfig" },
-		nil, nil, s.cluster.HandleSyncKubeconfig)
-	reg("ensure_kubeconfig_secret", http.MethodPost,
-		func(map[string]any) string { return "/api/v1/cluster/kubeconfig-secret/ensure" },
-		nil, fields("namespaces", "sync_first"), s.cluster.HandleEnsureKubeconfigSecret)
 	reg("update_data_clone_schedule", http.MethodPut,
 		func(map[string]any) string { return "/api/v1/cluster/data-clone/schedule" },
 		nil, all, s.cluster.HandleDataCloneSchedulePut)

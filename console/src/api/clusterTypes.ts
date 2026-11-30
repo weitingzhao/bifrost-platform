@@ -449,12 +449,6 @@ export interface ClusterEventsResponse {
   generated_at: string
 }
 
-export interface ClusterSyncResponse {
-  ok: boolean
-  path: string
-  message: string
-}
-
 export interface ClusterPodMetric {
   namespace: string
   name: string
@@ -495,7 +489,6 @@ export interface ClusterObservabilityResponse {
   cluster_id: string
   namespace: string
   layer_b_status: LayerBStatus
-  layer_b_install_enabled: boolean
   reachability: Reachability
   detail: string
   components: ObservabilityComponent[]

@@ -128,12 +128,6 @@ type EventsResponse struct {
 	GeneratedAt  time.Time          `json:"generated_at"`
 }
 
-type SyncResponse struct {
-	OK      bool   `json:"ok"`
-	Path    string `json:"path"`
-	Message string `json:"message"`
-}
-
 type PodMetricView struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
@@ -158,17 +152,16 @@ type MetricsResponse struct {
 type ObservabilityComponentView = resourceview.ObservabilityComponentView
 
 type ObservabilityResponse struct {
-	ClusterID            string                       `json:"cluster_id"`
-	Namespace            string                       `json:"namespace"`
-	LayerBStatus         string                       `json:"layer_b_status"`
-	LayerBInstallEnabled bool                         `json:"layer_b_install_enabled"`
-	Reachability         probe.Reachability           `json:"reachability"`
-	Detail               string                       `json:"detail"`
-	Components           []ObservabilityComponentView `json:"components"`
-	GrafanaURL           string                       `json:"grafana_url,omitempty"`
-	PrometheusURL        string                       `json:"prometheus_url,omitempty"`
-	DocsURL              string                       `json:"docs_url,omitempty"`
-	GeneratedAt          time.Time                    `json:"generated_at"`
+	ClusterID     string                       `json:"cluster_id"`
+	Namespace     string                       `json:"namespace"`
+	LayerBStatus  string                       `json:"layer_b_status"`
+	Reachability  probe.Reachability           `json:"reachability"`
+	Detail        string                       `json:"detail"`
+	Components    []ObservabilityComponentView `json:"components"`
+	GrafanaURL    string                       `json:"grafana_url,omitempty"`
+	PrometheusURL string                       `json:"prometheus_url,omitempty"`
+	DocsURL       string                       `json:"docs_url,omitempty"`
+	GeneratedAt   time.Time                    `json:"generated_at"`
 }
 
 type FailingPodView struct {

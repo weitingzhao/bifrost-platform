@@ -446,33 +446,6 @@ var catalog = []Action{
 		Params: []Param{{Name: "names", Type: "string[]", Required: true, In: "body"}},
 	},
 	{
-		ID: "ensure_metrics_server", Tier: TierD,
-		Description: "Install the metrics-server add-on. Tier D.",
-		Method:      "POST", Pattern: "/api/v1/cluster/addons/metrics-server/ensure",
-		Params: []Param{},
-	},
-	{
-		ID: "ensure_kube_prometheus_stack", Tier: TierD,
-		Description: "Install the kube-prometheus-stack add-on. Tier D.",
-		Method:      "POST", Pattern: "/api/v1/cluster/addons/kube-prometheus-stack/ensure",
-		Params: []Param{},
-	},
-	{
-		ID: "sync_kubeconfig", Tier: TierD,
-		Description: "Copy the host kubeconfig onto the platform path. Tier D.",
-		Method:      "POST", Pattern: "/api/v1/cluster/sync-kubeconfig",
-		Params: []Param{},
-	},
-	{
-		ID: "ensure_kubeconfig_secret", Tier: TierD,
-		Description: "Create or update the platform kubeconfig Secret in the given namespaces. Tier D. The response does not include Secret contents.",
-		Method:      "POST", Pattern: "/api/v1/cluster/kubeconfig-secret/ensure",
-		Params: []Param{
-			{Name: "namespaces", Type: "string[]", In: "body"},
-			{Name: "sync_first", Type: "boolean", In: "body"},
-		},
-	},
-	{
 		ID: "update_data_clone_schedule", Tier: TierB,
 		Description: "Update the data-clone schedule. Tier B (LAW-6, #729: undone by setting the previous schedule back; the schedule runs no clone itself).",
 		Method:      "PUT", Pattern: "/api/v1/cluster/data-clone/schedule",

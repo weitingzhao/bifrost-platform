@@ -227,12 +227,10 @@ const OwnerClassHardware = "HW"
 const OwnerClassNoUndo = "NR"
 
 // HardwareActions are the catalog actions that are always that third kind:
-// taking a machine down or restarting it, the home network, and installing
-// a cluster add-on (a new external dependency).
+// taking a machine down or restarting it, and the home network.
 var HardwareActions = map[string]bool{
 	"drain_node": true, "poweroff_compute_node": true, "rolling_reboot": true,
 	"unifi_firewall_apply": true, "unifi_client_fixed_ip": true,
-	"ensure_metrics_server": true, "ensure_kube_prometheus_stack": true,
 }
 
 // IsHardware says whether a card is a hardware, network or architecture

@@ -1,7 +1,6 @@
 import type {
   ClusterGovernanceResponse,
   ClusterNode,
-  ClusterObservabilityResponse,
   ClusterPostgresStatusResponse,
   ClusterServiceReadinessResponse,
   ClusterSummary,
@@ -24,8 +23,6 @@ export interface ScaleState {
 
 export interface ClusterPageMutationsInput {
   selectedNode: ClusterNode | null
-  canAdmin: boolean
-  observability: ClusterObservabilityResponse | undefined
   clusterSummary: ClusterSummary | undefined
   serviceReadiness: ClusterServiceReadinessResponse | undefined
   governance: ClusterGovernanceResponse | undefined

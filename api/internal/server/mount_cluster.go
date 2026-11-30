@@ -41,8 +41,6 @@ func (s *Server) mountCluster(r chi.Router) {
 		r.With(s.auth.Require(actuation.RoleViewer)).Get("/workloads/pods/{namespace}/{name}/logs", s.cluster.HandlePodLogs)
 		r.Group(func(r chi.Router) {
 			r.Use(s.auth.Require(actuation.RoleOperator))
-			// runs the ssh sync script and overwrites the host kubeconfig (TD-220)
-			r.Post("/sync-kubeconfig", s.guard("sync_kubeconfig", s.cluster.HandleSyncKubeconfig))
 			r.Post("/namespaces/ensure-bifrost", s.guard("ensure_bifrost_namespaces", s.cluster.HandleEnsureBifrost))
 			r.Post("/postgres/backup", s.guard("trigger_cnpg_backup", s.cluster.HandleTriggerPostgresBackup))
 			r.Post("/postgres/wal-store/repair", s.guard("repair_cnpg_wal_store", s.cluster.HandleRepairPostgresWalStore))
@@ -56,9 +54,6 @@ func (s *Server) mountCluster(r chi.Router) {
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(s.auth.Require(actuation.RoleAdmin))
-			r.Post("/kubeconfig-secret/ensure", s.guard("ensure_kubeconfig_secret", s.cluster.HandleEnsureKubeconfigSecret))
-			r.Post("/addons/metrics-server/ensure", s.guard("ensure_metrics_server", s.cluster.HandleEnsureMetricsServer))
-			r.Post("/addons/kube-prometheus-stack/ensure", s.guard("ensure_kube_prometheus_stack", s.cluster.HandleEnsureKubePrometheusStack))
 			r.Post("/nodes/{name}/drain", s.guard("drain_node", s.cluster.HandleDrainNode))
 			r.Post("/nodes/{name}/poweroff", s.guard("poweroff_compute_node", s.cluster.HandlePowerOffNode))
 			r.Post("/data-clone", s.guard("trigger_data_clone", s.dataclone.HandleDataClone))

@@ -3,10 +3,6 @@ import { Button } from '@bifrost/ui'
 import type { ClusterSummary } from '@/api/clusterTypes'
 import type { AuthCapabilities, Reachability } from '@/api/matrixTypes'
 import { OpsFeedback } from '@/components/feedback/OpsFeedback'
-import {
-  RequestEnsureMetricsServer,
-  RequestSyncKubeconfig,
-} from '@/components/shell/clusterActionRequests'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
 import { deriveClusterVerdict } from '@/lib/cluster/clusterHealth'
@@ -21,10 +17,6 @@ export function ClusterPageChrome({
   copyState,
   onCopyForLlm,
   onRefresh,
-  syncPending,
-  onSyncKubeconfig,
-  syncError,
-  syncOkMessage,
   actionError,
   actionSuccess,
   summaryError,
@@ -37,7 +29,6 @@ export function ClusterPageChrome({
   capsLoading,
   metricsOk,
   bifrostNsReady,
-  metricsServerPending,
   ensurePending,
   onEnsureNamespaces,
   unreachable,
@@ -54,11 +45,6 @@ export function ClusterPageChrome({
   copyState: CopyState
   onCopyForLlm: () => void
   onRefresh: () => void
-  syncPending: boolean
-  /** Optional — only for Bootstrap unreachable recovery; not a Verdict primary action. */
-  onSyncKubeconfig?: () => void
-  syncError: string | null
-  syncOkMessage?: string
   actionError: string | null
   /** Auto-Check / actuation success body (plain or markdown). */
   actionSuccess?: string | null
@@ -73,9 +59,7 @@ export function ClusterPageChrome({
   capsLoading: boolean
   metricsOk: boolean
   bifrostNsReady: boolean
-  metricsServerPending: boolean
   ensurePending: boolean
-  onEnsureMetricsServer: () => void
   onEnsureNamespaces: () => void
   unreachable: boolean
   clusterSummary: ClusterSummary | undefined
@@ -162,9 +146,7 @@ export function ClusterPageChrome({
         body={unified ? healthBody : undefined}
       />
 
-      {(syncError != null ||
-        syncOkMessage != null ||
-        actionErrorDisplay != null ||
+      {(actionErrorDisplay != null ||
         (actionSuccess != null && actionSuccess !== '') ||
         summaryError != null) && (
         <div className="space-y-1">
@@ -173,12 +155,6 @@ export function ClusterPageChrome({
               {summaryError}
             </OpsFeedback>
           )}
-          {syncError != null && (
-            <OpsFeedback variant="error" title="Kubeconfig sync failed">
-              {syncError}
-            </OpsFeedback>
-          )}
-          {syncOkMessage != null && <OpsFeedback variant="success">{syncOkMessage}</OpsFeedback>}
           {actionSuccess != null && actionSuccess !== '' && (
             <OpsFeedback variant="success" title="AI Auto-Check / actuation">
               {actionSuccess}
@@ -199,7 +175,9 @@ export function ClusterPageChrome({
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {!metricsOk && (
-                <RequestEnsureMetricsServer disabled={!canOperate || metricsServerPending} />
+                <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+                  metrics-server not detected
+                </span>
               )}
               {!bifrostNsReady && (
                 <Button
@@ -227,12 +205,6 @@ export function ClusterPageChrome({
               {unreachable && (
                 <OpsFeedback variant="warning" title="Cluster API unreachable" className="mt-2">
                   platform-api cannot reach the Kubernetes API with its kubeconfig.
-                  {onSyncKubeconfig != null && (
-                    <>
-                      {' '}
-                      <RequestSyncKubeconfig disabled={syncPending} />
-                    </>
-                  )}
                 </OpsFeedback>
               )}
               {caps != null && !canOperate && !capsLoading && (

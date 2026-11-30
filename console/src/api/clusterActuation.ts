@@ -1,6 +1,6 @@
 import { serverFetch } from '@/api/serverContact'
 import type { ActuationResponse, PodLogsResponse, RolloutRestartRequest, ScaleRequest } from './matrixTypes'
-import type { ClusterSyncResponse, DrainNodeRequest } from './clusterTypes'
+import type { DrainNodeRequest } from './clusterTypes'
 import { authHeaders, authedFetch, parseError } from './client'
 
 export async function wakeComputeNode(nodeName: string): Promise<ActuationResponse> {
@@ -51,35 +51,10 @@ export async function drainNode(
   return r.json() as Promise<ActuationResponse>
 }
 
-export async function syncClusterKubeconfig(): Promise<ClusterSyncResponse> {
-  const r = await authedFetch('sync kubeconfig', '/api/v1/cluster/sync-kubeconfig', {
-    method: 'POST',
-  })
-  return r.json() as Promise<ClusterSyncResponse>
-}
-
 export async function ensureBifrostNamespaces(): Promise<ActuationResponse> {
   const r = await authedFetch('ensure bifrost namespaces', '/api/v1/cluster/namespaces/ensure-bifrost', {
     method: 'POST',
   })
-  return r.json() as Promise<ActuationResponse>
-}
-
-export async function ensureMetricsServer(): Promise<ActuationResponse> {
-  const r = await authedFetch('ensure metrics-server', '/api/v1/cluster/addons/metrics-server/ensure', {
-    method: 'POST',
-  })
-  return r.json() as Promise<ActuationResponse>
-}
-
-export async function ensureKubePrometheusStack(): Promise<ActuationResponse> {
-  const r = await authedFetch(
-    'ensure kube-prometheus-stack',
-    '/api/v1/cluster/addons/kube-prometheus-stack/ensure',
-    {
-      method: 'POST',
-    },
-  )
   return r.json() as Promise<ActuationResponse>
 }
 

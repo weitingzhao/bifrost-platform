@@ -228,9 +228,6 @@ export function ClusterPageMain({
             onOpenStandards={onOpenStandards}
             onOpenRuntimeMap={onOpenRuntimeMap}
             onOpenObservability={onOpenObservability}
-            onInstallLayerB={m.handleInstallLayerB}
-            installLayerBPending={m.layerBInstallMutation.isPending}
-            installLayerBDisabled={m.layerBInstallBlockedReason != null}
           />
         }
       />

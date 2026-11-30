@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"os"
-	"path/filepath"
 
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -96,7 +95,7 @@ func (s *Service) RestConfig() (*rest.Config, string, error) {
 		if os.IsNotExist(err) {
 			return nil, path, &ClientError{
 				Reachability: probe.ReachFail,
-				Detail:       fmt.Sprintf("kubeconfig not found: %s (run Sync kubeconfig or make k3s-fetch-kubeconfig)", path),
+				Detail:       fmt.Sprintf("kubeconfig not found: %s (run make k3s-fetch-kubeconfig)", path),
 			}
 		}
 		return nil, path, &ClientError{
@@ -140,7 +139,7 @@ func (s *Service) buildClient() (kubernetes.Interface, string, error) {
 		if os.IsNotExist(err) {
 			return nil, path, &ClientError{
 				Reachability: probe.ReachFail,
-				Detail:       fmt.Sprintf("kubeconfig not found: %s (run Sync kubeconfig or make k3s-fetch-kubeconfig)", path),
+				Detail:       fmt.Sprintf("kubeconfig not found: %s (run make k3s-fetch-kubeconfig)", path),
 			}
 		}
 		return nil, path, &ClientError{
@@ -166,71 +165,4 @@ func (s *Service) buildClient() (kubernetes.Interface, string, error) {
 		}
 	}
 	return clientset, path, nil
-}
-
-func defaultSyncScript() string {
-	if v := os.Getenv("PLATFORM_CLUSTER_SYNC_SCRIPT"); v != "" {
-		return resolveSyncScript(v)
-	}
-	return resolveSyncScript("")
-}
-
-// resolveSyncScript finds fetch-kubeconfig.sh. API often runs with cwd=api/, so a
-// ../bifrost-trade-infra path from .env must be resolved against repo roots.
-func resolveSyncScript(configured string) string {
-	infraRel := filepath.Join("bifrost-trade-infra", "scripts", "k3s", "fetch-kubeconfig.sh")
-
-	try := func(p string) (string, bool) {
-		p = filepath.Clean(p)
-		if _, err := os.Stat(p); err == nil {
-			if abs, err := filepath.Abs(p); err == nil {
-				return abs, true
-			}
-			return p, true
-		}
-		return "", false
-	}
-
-	if configured != "" {
-		if filepath.IsAbs(configured) {
-			if p, ok := try(configured); ok {
-				return p
-			}
-			return configured
-		}
-		if abs, err := filepath.Abs(configured); err == nil {
-			if p, ok := try(abs); ok {
-				return p
-			}
-		}
-		if wd, err := os.Getwd(); err == nil {
-			for _, base := range []string{wd, filepath.Join(wd, ".."), filepath.Join(wd, "../..")} {
-				if p, ok := try(filepath.Join(base, configured)); ok {
-					return p
-				}
-			}
-		}
-	}
-
-	if wd, err := os.Getwd(); err == nil {
-		for _, base := range []string{wd, filepath.Join(wd, ".."), filepath.Join(wd, "../..")} {
-			if p, ok := try(filepath.Join(base, "..", infraRel)); ok {
-				return p
-			}
-			if p, ok := try(filepath.Join(base, infraRel)); ok {
-				return p
-			}
-		}
-	}
-	if root := os.Getenv("PLATFORM_PROJECT_ROOT"); root != "" {
-		if p, ok := try(filepath.Join(root, "..", infraRel)); ok {
-			return p
-		}
-	}
-	return filepath.Join("..", "..", "bifrost-trade-infra", "scripts", "k3s", "fetch-kubeconfig.sh")
-}
-
-func syncEnabled() bool {
-	v := os.Getenv("PLATFORM_CLUSTER_SYNC_ENABLED")
-	return v == "1" || v == "true" || v == "yes"
 }

@@ -74,8 +74,6 @@ export function ClusterPage({
 
   const m = useClusterPageMutations({
     selectedNode,
-    canAdmin,
-    observability: q.observabilityQuery.data,
     clusterSummary: q.clusterSummary,
     serviceReadiness: q.serviceReadinessQuery.data,
     governance: q.governanceQuery.data,
@@ -173,19 +171,6 @@ export function ClusterPage({
         copyState={q.copyState}
         onCopyForLlm={() => void q.handleCopyForLlm()}
         onRefresh={q.refreshCluster}
-        syncPending={m.syncMutation.isPending}
-        onSyncKubeconfig={
-          canOperate
-            ? () => {
-                m.setSyncError(null)
-                m.syncMutation.mutate()
-              }
-            : undefined
-        }
-        syncError={m.syncError}
-        syncOkMessage={
-          m.syncMutation.data?.ok === true ? m.syncMutation.data.message : undefined
-        }
         actionError={m.actionError}
         actionSuccess={m.actionSuccess}
         summaryError={q.clusterSummaryError}
@@ -198,9 +183,7 @@ export function ClusterPage({
         capsLoading={capsLoading}
         metricsOk={q.metricsOk}
         bifrostNsReady={q.bifrostNsReady}
-        metricsServerPending={m.metricsServerMutation.isPending}
         ensurePending={m.ensureMutation.isPending}
-        onEnsureMetricsServer={m.handleEnsureMetricsServer}
         onEnsureNamespaces={m.handleEnsureNamespaces}
         unreachable={q.unreachable}
         clusterSummary={q.clusterSummary}

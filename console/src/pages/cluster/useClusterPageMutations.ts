@@ -7,18 +7,11 @@ import { useClusterNodeMutations } from './useClusterNodeMutations'
 import { useClusterWorkloadMutations } from './useClusterWorkloadMutations'
 
 export function useClusterPageMutations(input: ClusterPageMutationsInput) {
-  const {
-    selectedNode,
-    canAdmin,
-    observability,
-    setDrawerOpen,
-    setSelectedPod,
-  } = input
+  const { selectedNode, setDrawerOpen, setSelectedPod } = input
 
   const qc = useQueryClient()
-  const [syncError, setSyncError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  /** Actuation / Auto-Check success summary (may be markdown) — not kubeconfig sync. */
+  /** Actuation / Auto-Check success summary (may be markdown). */
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
   const [scaleState, setScaleState] = useState<ScaleState | null>(null)
@@ -52,15 +45,13 @@ export function useClusterPageMutations(input: ClusterPageMutationsInput) {
     qc,
   }
 
-  const bootstrap = useClusterBootstrapMutations(actuation, canAdmin, observability, setSyncError)
+  const bootstrap = useClusterBootstrapMutations(actuation)
   const workloads = useClusterWorkloadMutations(actuation, setDrawerOpen, setSelectedPod)
   const nodes = useClusterNodeMutations(actuation, selectedNode)
 
   function actionPending() {
     return (
       bootstrap.ensureMutation.isPending ||
-      bootstrap.metricsServerMutation.isPending ||
-      bootstrap.layerBInstallMutation.isPending ||
       workloads.restartMutation.isPending ||
       workloads.scaleMutation.isPending ||
       workloads.deletePodMutation.isPending ||
@@ -73,8 +64,6 @@ export function useClusterPageMutations(input: ClusterPageMutationsInput) {
   }
 
   return {
-    syncError,
-    setSyncError,
     actionError,
     setActionError,
     actionSuccess,
@@ -83,21 +72,15 @@ export function useClusterPageMutations(input: ClusterPageMutationsInput) {
     setConfirmState,
     scaleState,
     setScaleState,
-    syncMutation: bootstrap.syncMutation,
     ensureMutation: bootstrap.ensureMutation,
-    metricsServerMutation: bootstrap.metricsServerMutation,
-    layerBInstallMutation: bootstrap.layerBInstallMutation,
     restartMutation: workloads.restartMutation,
     scaleMutation: workloads.scaleMutation,
-    layerBInstallBlockedReason: bootstrap.layerBInstallBlockedReason,
     handleWakeComputeNode: nodes.handleWakeComputeNode,
     handlePowerOffComputeNode: nodes.handlePowerOffComputeNode,
     handleCordonNode: nodes.handleCordonNode,
     handleUncordonNode: nodes.handleUncordonNode,
     handleDrainNode: nodes.handleDrainNode,
     handleScaleComputeWorkload: workloads.handleScaleComputeWorkload,
-    handleEnsureMetricsServer: bootstrap.handleEnsureMetricsServer,
-    handleInstallLayerB: bootstrap.handleInstallLayerB,
     handleEnsureNamespaces: bootstrap.handleEnsureNamespaces,
     handleRestartDeployment: workloads.handleRestartDeployment,
     handleDeletePod: workloads.handleDeletePod,

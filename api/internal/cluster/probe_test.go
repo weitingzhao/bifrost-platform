@@ -32,16 +32,6 @@ func TestSummaryMissingKubeconfig(t *testing.T) {
 	}
 }
 
-func TestSyncDisabled(t *testing.T) {
-	t.Setenv("PLATFORM_CLUSTER_SYNC_ENABLED", "0")
-	entry := &config.ClusterEntry{ID: "test"}
-	svc := NewService(entry)
-	resp := svc.SyncKubeconfig()
-	if resp.OK {
-		t.Fatal("expected sync disabled")
-	}
-}
-
 func TestPodReachability(t *testing.T) {
 	cases := []struct {
 		phase string

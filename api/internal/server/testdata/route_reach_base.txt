@@ -441,7 +441,6 @@ operator	POST /api/v1/cluster/nodes/{name}/wake
 operator	POST /api/v1/cluster/postgres/backup
 operator	POST /api/v1/cluster/postgres/backups/sweep-failed
 operator	POST /api/v1/cluster/postgres/wal-store/repair
-operator	POST /api/v1/cluster/sync-kubeconfig
 operator	POST /api/v1/cluster/workloads/rollout-restart
 operator	POST /api/v1/cluster/workloads/scale
 operator	POST /api/v1/delivery/mirrors/sync
@@ -605,10 +604,7 @@ admin	POST /api/v1/approvals/{id}/reject
 admin	POST /api/v1/approvals/{id}/resolve
 admin	POST /api/v1/approvals/{id}/result
 admin	POST /api/v1/audit/append
-admin	POST /api/v1/cluster/addons/kube-prometheus-stack/ensure
-admin	POST /api/v1/cluster/addons/metrics-server/ensure
 admin	POST /api/v1/cluster/data-clone
-admin	POST /api/v1/cluster/kubeconfig-secret/ensure
 admin	POST /api/v1/cluster/namespaces/ensure-bifrost
 admin	POST /api/v1/cluster/nodes/{name}/cordon
 admin	POST /api/v1/cluster/nodes/{name}/drain
@@ -618,7 +614,6 @@ admin	POST /api/v1/cluster/nodes/{name}/wake
 admin	POST /api/v1/cluster/postgres/backup
 admin	POST /api/v1/cluster/postgres/backups/sweep-failed
 admin	POST /api/v1/cluster/postgres/wal-store/repair
-admin	POST /api/v1/cluster/sync-kubeconfig
 admin	POST /api/v1/cluster/workloads/rollout-restart
 admin	POST /api/v1/cluster/workloads/scale
 admin	POST /api/v1/delivery/mirrors/sync
@@ -784,7 +779,6 @@ trade-satellite	POST /api/v1/cluster/nodes/{name}/wake
 trade-satellite	POST /api/v1/cluster/postgres/backup
 trade-satellite	POST /api/v1/cluster/postgres/backups/sweep-failed
 trade-satellite	POST /api/v1/cluster/postgres/wal-store/repair
-trade-satellite	POST /api/v1/cluster/sync-kubeconfig
 trade-satellite	POST /api/v1/cluster/workloads/rollout-restart
 trade-satellite	POST /api/v1/cluster/workloads/scale
 trade-satellite	POST /api/v1/delivery/mirrors/sync
