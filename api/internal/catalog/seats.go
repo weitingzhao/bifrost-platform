@@ -120,6 +120,10 @@ func (rt SeatsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, rt.Scanner.seatsDoc())
 }
 
+// Seats is the roster last kept, as GET /catalog/seats serves it: for a
+// reading in the same process that names the seat a thread sits as.
+func (s *Scanner) Seats() SeatsDoc { return s.seatsDoc() }
+
 func (s *Scanner) seatsDoc() SeatsDoc {
 	doc := SeatsDoc{Version: Version, Seats: []Seat{}, Domains: map[string]string{}}
 	var domains []contractDomain

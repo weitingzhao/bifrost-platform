@@ -96,13 +96,17 @@ func recordIfChanged(ctx context.Context, tx pgx.Tx, typ, keyDoc string, r read)
 type ApprovalFact struct {
 	Number                                    int64
 	Status, Action, Tier, Env, Repo, Task, Op string
-	CreatedAt, DecidedAt                      time.Time
-	Expired                                   bool
+	// Requester is the session that asked for the card, DecidedBy who
+	// decided it (owner, rule, platform, or the session that withdrew it):
+	// the wall blocks are folded by seat from them (LAW-1 五 5).
+	Requester, DecidedBy string
+	CreatedAt, DecidedAt time.Time
+	Expired              bool
 }
 
 func approvalSeenBody(a ApprovalFact) map[string]any {
 	body := map[string]any{"approval": a.Number, "status": a.Status, "action": a.Action, "tier": a.Tier, "created_at": a.CreatedAt.UTC().Format(time.RFC3339), "expired": a.Expired}
-	for k, v := range map[string]string{"env": a.Env, "repo": a.Repo, "task": a.Task, "op": a.Op} {
+	for k, v := range map[string]string{"env": a.Env, "repo": a.Repo, "task": a.Task, "op": a.Op, "requester": a.Requester, "decided_by": a.DecidedBy} {
 		if v != "" {
 			body[k] = v
 		}

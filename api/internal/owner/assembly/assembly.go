@@ -55,7 +55,9 @@ type Handlers struct {
 	Governance       *agentgovernance.Handler
 	ApprovalReadings http.HandlerFunc
 	// Waits answers GET /readings/waits (LAW-6 八, s16).
-	Waits          http.HandlerFunc
+	Waits http.HandlerFunc
+	// WallBlocks answers GET /readings/wall-blocks (LAW-1 五 5).
+	WallBlocks     http.HandlerFunc
 	RecordDB       func() eventlog.DB
 	Instruments    http.HandlerFunc
 	PlanGet        http.HandlerFunc
@@ -78,6 +80,11 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	// to call (LAW-6 八, s16). Read-only; viewer and above.
 	if h.Waits != nil {
 		r.With(g.Viewer).Get("/readings/waits", h.Waits)
+	}
+	// Which wall of the platform actions' tiers stopped which seat when: each
+	// card a block (LAW-1 五 5). Read-only; viewer and above.
+	if h.WallBlocks != nil {
+		r.With(g.Viewer).Get("/readings/wall-blocks", h.WallBlocks)
 	}
 	// The action record (action_record.go): what was done, by whom, why and on
 	// which law, newest first, by seat, law, action and time. Read-only.

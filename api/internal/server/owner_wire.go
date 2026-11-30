@@ -3,14 +3,17 @@ package server
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
@@ -66,6 +69,43 @@ func (s *Server) mountOwner(r chi.Router) {
 					out = append(out, sw)
 				}
 				return out, nil
+			},
+		}.ServeHTTP,
+		// The cards as the event ledger last saw them, and the seat each
+		// requester sits as from the roster the map keeps.
+		WallBlocks: approvalreadings.BlocksRoute{
+			Facts: func(since time.Time) ([]approvalreadings.BlockFact, error) {
+				db := s.recordDB()
+				if db == nil {
+					return nil, fmt.Errorf("no event ledger")
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				defer cancel()
+				tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+				if err != nil {
+					return nil, err
+				}
+				defer func() { _ = tx.Rollback(ctx) }()
+				rows, err := eventlog.LatestByKey(ctx, tx, "approval_seen", "approval", since)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]approvalreadings.BlockFact, 0, len(rows))
+				for _, r := range rows {
+					if f, ok := approvalreadings.FactOfBody(r.Body); ok {
+						out = append(out, f)
+					}
+				}
+				return out, nil
+			},
+			SeatOf: func() (func(string) string, error) {
+				bySession := map[string]string{}
+				for _, st := range s.catalogScanner().Seats().Seats {
+					if st.Thread != "" {
+						bySession[strings.TrimPrefix(st.Thread, "thread:")] = st.Seat
+					}
+				}
+				return func(requester string) string { return bySession[requester] }, nil
 			},
 		}.ServeHTTP,
 		RecordDB:       s.recordDB,

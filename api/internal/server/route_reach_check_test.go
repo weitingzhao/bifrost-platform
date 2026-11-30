@@ -148,8 +148,11 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/readings/approvals": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-30 (LAW-6 八, s16, #797): what the system waits on, read by
 	// every reader.
-	"GET /api/v1/readings/waits":  {"viewer", "reporter", "operator", "admin", "trade-satellite"},
-	"POST /api/v1/units/evidence": {"operator", "admin", "trade-satellite"},
+	"GET /api/v1/readings/waits": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	// LAW-1 五 5 (#804): which wall of the platform actions' tiers stopped
+	// which seat when, read by every reader.
+	"GET /api/v1/readings/wall-blocks": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"POST /api/v1/units/evidence":      {"operator", "admin", "trade-satellite"},
 	// 2026-11-15: the platform runs its own environment's migrations
 	// (tier C: on the signed policy or an approved card; the guard decides; LAW-6).
 	"POST /api/v1/agentrt/migrations/run": {"operator", "admin", "trade-satellite"},

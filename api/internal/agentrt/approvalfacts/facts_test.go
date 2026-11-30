@@ -46,3 +46,24 @@ func TestExternalRecordApprovalObservationNeverReopensExpired(t *testing.T) {
 		t.Fatal("expired pending card recorded")
 	}
 }
+
+// LAW-1 五 5 (#804): the blocks of the platform actions' tiers are folded by
+// seat, so the fact keeps who asked and who decided, and only in an actor's
+// shape: free text in either is dropped.
+func TestApprovalFactKeepsRequesterAndDecider(t *testing.T) {
+	t.Parallel()
+	a := approvals.Approval{Number: 7, Status: approvals.StatusRejected, Action: "apply_manifest", Tier: "C", Env: "monitoring",
+		Requester: "local_6ab1ad67-09a8-4522-9b4a-a03125b10b2c", DecidedBy: "owner", CreatedAt: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+	f, ok := Fact(a)
+	if !ok || f.Requester != a.Requester || f.DecidedBy != "owner" {
+		t.Fatalf("fact = %+v, %v", f, ok)
+	}
+	if b := f.Body(); b["requester"] != a.Requester || b["decided_by"] != "owner" {
+		t.Fatalf("body = %v", b)
+	}
+	a.Requester, a.DecidedBy = "someone said: ok", ""
+	f, _ = Fact(a)
+	if b := f.Body(); f.Requester != "" || b["requester"] != nil || b["decided_by"] != nil {
+		t.Fatalf("free text or empty kept: %+v %v", f, b)
+	}
+}

@@ -14,9 +14,13 @@ var approvalRepo = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}$`)
 var approvalTask = regexp.MustCompile(`^t_[0-9A-HJKMNP-TV-Z]{26}$`)
 var approvalOp = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
 
+// approvalActor is the shape of a requester or a decider: a session id, or a
+// word such as owner, rule or platform.
+var approvalActor = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,80}$`)
+
 // Fact is what the runtime records of an approval: its identity and state, and
-// the repo, task and op of its params when they have the shape of one; nothing
-// else of the params is copied.
+// the repo, task and op of its params when they have the shape of one, and
+// who asked for it and who decided it; nothing else of the params is copied.
 func Fact(a approvals.Approval) (seenfacts.ApprovalFact, bool) {
 	if a.Number == 0 || a.Status == "" {
 		return seenfacts.ApprovalFact{}, false
@@ -32,7 +36,14 @@ func Fact(a approvals.Approval) (seenfacts.ApprovalFact, bool) {
 	if task == "" {
 		task = get("task", approvalTask)
 	}
-	return seenfacts.ApprovalFact{Number: int64(a.Number), Status: a.Status, Action: a.Action, Tier: a.Tier, Env: a.Env, Repo: get("repo", approvalRepo), Task: task, Op: get("op", approvalOp), CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt, Expired: a.Status == approvals.StatusExpired}, true
+	return seenfacts.ApprovalFact{Number: int64(a.Number), Status: a.Status, Action: a.Action, Tier: a.Tier, Env: a.Env, Repo: get("repo", approvalRepo), Task: task, Op: get("op", approvalOp), Requester: actor(a.Requester), DecidedBy: actor(a.DecidedBy), CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt, Expired: a.Status == approvals.StatusExpired}, true
+}
+
+func actor(v string) string {
+	if approvalActor.MatchString(v) {
+		return v
+	}
+	return ""
 }
 
 // Observation is Fact of an approval read now: a record whose terminal state
