@@ -12,9 +12,9 @@ import (
 
 // A conclusion or an attribution on a standard's step, recorded with the
 // audit line's note (plannote.go) on the plan's stream, so the latest of each
-// step is read by key; the register's view of laws reads them
-// (lawstore.LawsView). Split from lawsview.go on 2026-11-30, when the laws
-// moved to lawstore: writing on the plan's stream stays with the plan.
+// step is read by key through LawPlans, which the register's view of laws
+// calls by injection from the assembly. Writing on the plan's stream stays
+// with the plan.
 
 // A correction may sit between the standard and its grade:
 // 「结论 s2（更正，替换 02:10Z 那条）：达到」.

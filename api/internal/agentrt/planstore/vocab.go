@@ -28,9 +28,9 @@ var planTypes = []string{
 	// policy_alert split, 2026-11-17; migration 0032).
 	"plan_card_answered_by_rule", "plan_card_settled", "plan_observation", "plan_observation_pass",
 	"plan_step_marked_done", "plan_view_adopted",
-	// A conclusion on a standard's step, written with its note (stepjudgement.go), read by step by lawstore.LawsView; migration 0045.
+	// A conclusion on a standard's step, written with its note (stepjudgement.go), read by step through LawPlans; migration 0045.
 	"plan_step_judged",
-	// An attribution on a standard's step, written with its note (stepjudgement.go), read by step by lawstore.LawsView; migration 0046.
+	// An attribution on a standard's step, written with its note (stepjudgement.go), read by step through LawPlans; migration 0046.
 	"plan_step_attributed",
 	// note: a free note on a plan node (plannote) or an architecture row's
 	// note (planimport). The plan's since 2026-11-17 (TD-583); every other
