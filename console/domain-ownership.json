@@ -127,46 +127,34 @@
         "basis": "2026-11-16 source/caller audit: CI configuration/runs and code health observations"
       },
       "console/src/pages/shell/progress": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/api/agentRuntimePlan.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/api/agentRuntimePlanView.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/api/planPace.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/api/planSnapshot.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/api/planSnapshotSchema.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: versioned plan and progress observations"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: versioned plan and progress observations"
       },
       "console/src/components/lineage": {
         "domains": [
@@ -1002,13 +990,9 @@
         "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
       },
       "console/src/pages/shell/agents": {
-        "domains": [
-          "plan",
-          "lineage",
-          "coordination"
-        ],
+        "domains": ["approvals", "lineage", "coordination"],
         "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: work page combines plan, registrations and sessions; exact imports recorded"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: work page combines plan, registrations and sessions; exact imports recorded"
       },
       "console/src/pages/observability": {
         "domains": [
@@ -1053,13 +1037,9 @@
         "basis": "2026-11-16 verified against api/internal/tenant/husbandry: complete GET/DTO contract contains market_batch, flex_batch and research_olap only; no backup lane. Pure Tenant client moved with unchanged HTTP/error/JSON behavior. Corrected prior mixed attribution; not a mixed-business closure."
       },
       "console/src/lib/control-room": {
-        "domains": [
-          "plan",
-          "coordination",
-          "compute"
-        ],
+        "domains": ["approvals", "coordination", "compute"],
         "status": "mixed",
-        "basis": "2026-11-16 source/caller audit: cross-domain activity and control-room composition"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: cross-domain activity and control-room composition"
       },
       "console/src/pages/ControlRoomPage.tsx": {
         "domains": [
@@ -1090,11 +1070,9 @@
         "basis": "2026-11-16 source/caller audit: UI consumers of the five tenant integrations of 决定 2026-11-16; display attribution only, no trading/IB behavior edited"
       },
       "console/src/domains/plan/readings": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 actual extraction from mixed Work composition: round read projection, snapshot query hook and recent-change presentation; shell navigation and signoff gates remain in their original owners"
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 actual extraction from mixed Work composition: round read projection, snapshot query hook and recent-change presentation; shell navigation and signoff gates remain in their original owners"
       },
       "console/src/domains/foundation/backup": {
         "domains": [
@@ -1293,11 +1271,9 @@
         "basis": "2026-11-16 complete read-only display slice extraction; original query, navigation and stale/unknown semantics retained. Compatibility paths preserve execution callers; signoff, rule submission and strict parsers remain untouched. Cross-domain imports remain explicit."
       },
       "console/src/domains/plan/display": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 complete read-only display slice extraction; original query, navigation and stale/unknown semantics retained. Compatibility paths preserve execution callers; signoff, rule submission and strict parsers remain untouched. Cross-domain imports remain explicit. Complete module-row presentation, read-detail disclosure, step text and return-focus navigation extracted 2026-11-16 with unchanged props; evidence/state/signoff models remain at original paths.; 2026-11-16 complete capability evidence and unlinked-session read-only displays; registered needs-cleanup display retained at its original path; existing read models, stale/unknown judgments and action callers retained. Complete live-work and round-summary presentation plus read-only module acceptance/dependency/live panels extracted; original signoff Stage and decision models retained. NeedsCleanup and registered navigation consumers remain at original paths. Full module Head summary, read-source labels and shared presentational Big moved with unchanged props; parent composition and signoff Stage stay verbatim."
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 complete read-only display slice extraction; original query, navigation and stale/unknown semantics retained. Compatibility paths preserve execution callers; signoff, rule submission and strict parsers remain untouched. Cross-domain imports remain explicit. Complete module-row presentation, read-detail disclosure, step text and return-focus navigation extracted 2026-11-16 with unchanged props; evidence/state/signoff models remain at original paths.; 2026-11-16 complete capability evidence and unlinked-session read-only displays; registered needs-cleanup display retained at its original path; existing read models, stale/unknown judgments and action callers retained. Complete live-work and round-summary presentation plus read-only module acceptance/dependency/live panels extracted; original signoff Stage and decision models retained. NeedsCleanup and registered navigation consumers remain at original paths. Full module Head summary, read-source labels and shared presentational Big moved with unchanged props; parent composition and signoff Stage stay verbatim."
       },
       "console/src/domains/tenant/husbandry/api": {
         "domains": [
@@ -1349,11 +1325,9 @@
         "basis": "2026-11-16 complete schema and controller-loop health observation parsing; original unknown/unread and value shape handling retained. Cross-domain progress, host and Owner timing judgments stay at original API entry."
       },
       "console/src/domains/plan/observations": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 complete cleanup/live observation projections extracted unchanged. Signoff uses raw step state and original readAge freshness; readAge, stepStateModel, planModuleModel, workViewModel and signoff controls remain untouched. Complete module recent-activity projection uses unchanged caller-supplied evidence readers; shared needsNow/read freshness/signoff logic retained byte-for-byte and no reverse runtime dependency. Complete mainline/module/dependency/progress narrative extracted unchanged from workSummaryModel; signoff readiness, lastRead and freshness declarations remain original."
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 complete cleanup/live observation projections extracted unchanged. Signoff uses raw step state and original readAge freshness; readAge, stepStateModel, planModuleModel, workViewModel and signoff controls remain untouched. Complete module recent-activity projection uses unchanged caller-supplied evidence readers; shared needsNow/read freshness/signoff logic retained byte-for-byte and no reverse runtime dependency. Complete mainline/module/dependency/progress narrative extracted unchanged from workSummaryModel; signoff readiness, lastRead and freshness declarations remain original."
       },
       "console/src/api/actions.ts": {
         "domains": [
@@ -1503,26 +1477,21 @@
         "basis": "2026-11-16 exhaustive file audit: Retained page composition. Plan display and readers live in domain modules; signoff integration remains unchanged."
       },
       "console/src/pages/shell/agents/planModuleModel.tsx": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 exhaustive audit: cohesive Plan step/module display contract retained in place; raw controller-state passthrough unchanged; imported observation dependencies remain explicit. This is not a new physical extraction."
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 exhaustive audit: cohesive Plan step/module display contract retained in place; raw controller-state passthrough unchanged; imported observation dependencies remain explicit. This is not a new physical extraction."
       },
+      "console/src/pages/shell/agents/StepSignoffHere.tsx": {"domains": ["approvals"], "status": "assigned", "basis": "2026-11-30 map line: the plan step sign-off, part of the plan tree that moved to approvals (the hand-over list)"},
+      "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx": {"domains": ["approvals"], "status": "assigned", "basis": "2026-11-30 map line: the plan step sign-off, part of the plan tree that moved to approvals (the hand-over list)"},
       "console/src/pages/shell/agents/stepStateModel.ts": {
-        "domains": [
-          "plan"
-        ],
+        "domains": ["approvals"],
         "status": "assigned",
-        "basis": "2026-11-16 exhaustive audit: cohesive Plan step/module display contract retained in place; raw controller-state passthrough unchanged; imported observation dependencies remain explicit. This is not a new physical extraction."
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 exhaustive audit: cohesive Plan step/module display contract retained in place; raw controller-state passthrough unchanged; imported observation dependencies remain explicit. This is not a new physical extraction."
       },
       "console/src/pages/shell/agents/moduleDetailModel.tsx": {
-        "domains": [
-          "plan",
-          "approvals"
-        ],
-        "status": "mixed",
-        "basis": "2026-11-16 complete activity and read-panel projections extracted; remaining Plan detail/Owner request composition and shared freshness checks retained unchanged."
+        "domains": ["approvals"],
+        "status": "assigned",
+        "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 complete activity and read-panel projections extracted; remaining Plan detail/Owner request composition and shared freshness checks retained unchanged."
       },
       "console/src/domains/delivery/observation-report": {
         "domains": [

@@ -4652,7 +4652,6 @@
         "console/src/pages/shell/agents/PlanRecentChanges.tsx",
         "console/src/pages/shell/agents/PlanTree.tsx",
         "console/src/pages/shell/agents/SignoffWaiting.tsx",
-        "console/src/pages/shell/agents/StepSignoffHere.tsx",
         "console/src/pages/shell/agents/StepSignoffs.tsx",
         "console/src/pages/shell/agents/StepText.tsx",
         "console/src/pages/shell/agents/WorkSignoffs.tsx",
@@ -4676,7 +4675,6 @@
         "console/src/pages/shell/agents/__tests__/signoffUsable.test.tsx",
         "console/src/pages/shell/agents/__tests__/staleStepSignoff.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepCard.test.tsx",
-        "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepSignoffs.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepState.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepWaiting.test.tsx",
@@ -4707,7 +4705,6 @@
         "console/src/api/agentRuntimePlan.ts",
         "console/src/api/agentRuntimePlanView.ts",
         "console/src/api/approvals.ts",
-        "console/src/api/client.ts",
         "console/src/api/core.ts",
         "console/src/api/deliveryBoundaries.ts",
         "console/src/api/planSnapshot.ts",
@@ -4772,6 +4769,29 @@
       "unresolved_imports": []
     },
     {
+      "path": "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx",
+      "files": [
+        "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx"
+      ],
+      "imports": [],
+      "test_imports": [
+        "console/src/api",
+        "console/src/api/agentRuntimePlan.ts",
+        "console/src/hooks/PlatformAuthProvider.tsx",
+        "console/src/lib/platformAuth.ts",
+        "console/src/pages/shell/agents/StepSignoffHere.tsx"
+      ],
+      "external_imports": [
+        "@tanstack/react-query",
+        "@testing-library/jest-dom/vitest",
+        "@testing-library/react",
+        "vitest"
+      ],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
       "path": "console/src/pages/shell/agents/moduleDetailModel.tsx",
       "files": [
         "console/src/pages/shell/agents/moduleDetailModel.tsx"
@@ -4811,6 +4831,7 @@
         "console/src/domains/plan/readings",
         "console/src/lib/shell",
         "console/src/pages/shell/agents",
+        "console/src/pages/shell/agents/StepSignoffHere.tsx",
         "console/src/pages/shell/agents/moduleDetailModel.tsx",
         "console/src/pages/shell/agents/planModuleModel.tsx",
         "console/src/pages/shell/agents/stepStateModel.ts",
@@ -4839,6 +4860,25 @@
       "test_imports": [],
       "external_imports": [
         "react"
+      ],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
+      "path": "console/src/pages/shell/agents/StepSignoffHere.tsx",
+      "files": [
+        "console/src/pages/shell/agents/StepSignoffHere.tsx"
+      ],
+      "imports": [
+        "console/src/api/agentProgress.ts",
+        "console/src/api/agentRuntimePlan.ts",
+        "console/src/api/client.ts",
+        "console/src/pages/shell/agents"
+      ],
+      "test_imports": [],
+      "external_imports": [
+        "@tanstack/react-query"
       ],
       "source_inputs": [],
       "test_inputs": [],
