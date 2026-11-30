@@ -39,9 +39,12 @@ func TestDailyPointsKeepReadsWaitsAndTheOldestEntry(t *testing.T) {
 		}
 		return map[string]RouteCount{"/api/v1/catalog/status": {Total: 1754.6}}, nil
 	}}
-	got := s.keepDaily(context.Background(), in, day, &WallsReading{Measured: true, Rule: WallsRule, WallCounts: WallCounts{Total: 94, Anchored: 14, Orphan: 80}, Excluded: 10})
+	got := s.keepDaily(context.Background(), in, day, &WallsReading{Measured: true, Rule: WallsRule, WallCounts: WallCounts{Total: 94, Anchored: 14, Orphan: 80}, Excluded: 10}, &ClaimsReading{Rule: ClaimsRule, Wide: 7})
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
+	}
+	if got[0].Claims == nil || got[0].Claims.Wide != 7 {
+		t.Errorf("the day keeps the claim counts: %+v", got[0].Claims)
 	}
 	p := got[0]
 	if p.Date != "2026-11-24" || p.Reads["/api/v1/catalog/status"] != 1755 || p.Reads["/api/v1/catalog/domain"] != 0 {

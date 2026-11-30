@@ -58,6 +58,20 @@ type DailyPoint struct {
 	// Walls are the day's wall counts with the rule they were counted by
 	// (#804); nil when the walls were not measured.
 	Walls *DailyWalls `json:"walls,omitempty"`
+	// Claims is the day's claim counts (claims.go).
+	Claims *DailyClaims `json:"claims,omitempty"`
+}
+
+// DailyClaims is one day's claim counts.
+type DailyClaims struct {
+	Rule       int `json:"rule"`
+	Files      int `json:"files"`
+	Wide       int `json:"wide"`
+	Unrowed    int `json:"unrowed"`
+	WeakRows   int `json:"weak_rows"`
+	MixedRows  int `json:"mixed_rows"`
+	MixedFiles int `json:"mixed_files"`
+	Unknown    int `json:"unknown_files"`
 }
 
 // DailyWalls is one day's wall counts.
@@ -106,7 +120,7 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 }
 
 // keepDaily writes today's point and returns the kept days, oldest first.
-func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading) []DailyPoint {
+func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, claims ...*ClaimsReading) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
@@ -117,6 +131,15 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
 			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,
 			Primary: walls.Primary, Complete: walls.Complete, Overdue: walls.Overdue}
+	}
+	if len(claims) > 0 && claims[0] != nil {
+		c := claims[0]
+		unknown := 0
+		for _, n := range c.Unknown {
+			unknown += n
+		}
+		p.Claims = &DailyClaims{Rule: c.Rule, Files: c.Files, Wide: c.Wide, Unrowed: c.Unrowed, WeakRows: c.WeakRows,
+			MixedRows: c.MixedRows, MixedFiles: c.MixedFiles, Unknown: unknown}
 	}
 	if in.Requests != nil {
 		if counts, err := in.Requests(ctx, ReadRoutes, 24*time.Hour); err == nil {

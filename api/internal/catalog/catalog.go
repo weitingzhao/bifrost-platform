@@ -59,10 +59,13 @@ type Table struct {
 	Paths []string
 	// Domains are the domains each package row, group and path row names.
 	Domains map[string][]string
+	// Basis is each row's basis as written.
+	Basis map[string]string
 }
 
 type row struct {
 	Domains []string `json:"domains"`
+	Basis   string   `json:"basis"`
 }
 
 // ParseTable reads the ownership table and, when present, the console's.
@@ -74,11 +77,11 @@ func ParseTable(own, console []byte) (Table, error) {
 	if err := json.Unmarshal(own, &o); err != nil {
 		return Table{}, fmt.Errorf("%s does not parse: %w", OwnershipPath, err)
 	}
-	t := Table{Packages: map[string]bool{}, Domains: map[string][]string{}}
+	t := Table{Packages: map[string]bool{}, Domains: map[string][]string{}, Basis: map[string]string{}}
 	roots := map[string]bool{}
 	for p, r := range o.Packages {
 		t.Packages[p] = true
-		t.Domains[p] = r.Domains
+		t.Domains[p], t.Basis[p] = r.Domains, r.Basis
 		if r, _, _ := strings.Cut(p, "/"); r != "" {
 			roots[r] = true
 		}
@@ -89,7 +92,7 @@ func ParseTable(own, console []byte) (Table, error) {
 			p = "."
 		}
 		t.Paths = append(t.Paths, p)
-		t.Domains[p] = r.Domains
+		t.Domains[p], t.Basis[p] = r.Domains, r.Basis
 	}
 	sortLongestFirst(t.Paths)
 	for r := range roots {
@@ -111,7 +114,7 @@ func ParseTable(own, console []byte) (Table, error) {
 		for g, r := range c.Frontend.Groups {
 			g = strings.Trim(g, "/")
 			t.Groups = append(t.Groups, g)
-			t.Domains[g] = r.Domains
+			t.Domains[g], t.Basis[g] = r.Domains, r.Basis
 		}
 		sortLongestFirst(t.Groups)
 	}
