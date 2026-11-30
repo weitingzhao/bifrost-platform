@@ -1,0 +1,77 @@
+package coordapi
+
+import (
+	"net/http"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+)
+
+// The memory store's routes (LAW-18 一、六; coord/memory.go): POST
+// /memories writes entries, GET /memories reads them, GET
+// /memories/readings answers the store's readings (s4's ids, s6, s7).
+
+func (rt Routes) roster() coord.Roster {
+	if rt.Roster == nil {
+		return coord.Roster{}
+	}
+	return rt.Roster()
+}
+
+type memoriesBody struct {
+	Memories []coord.Memory `json:"memories"`
+}
+
+// HandleWriteMemories is POST /memories {memories}: each entry whose content
+// changed is recorded as its next version; an entry posted as it stands
+// records nothing. Answers {written: [{id, version, recorded, cross_domain}]}.
+func (rt Routes) HandleWriteMemories(w http.ResponseWriter, r *http.Request) {
+	var b memoriesBody
+	if !rt.Host.Decode(w, r, &b) {
+		return
+	}
+	who, err := rt.Host.Writer(r)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	out, err := coord.WriteMemories(r.Context(), rt.Host.DB(), who, rt.roster(), b.Memories)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"written": out})
+}
+
+// HandleReadMemories is GET
+// /memories[?id=][&domain=][&layer=][&source=][&retired=1]: with id or
+// domain, the entries with their text, and a read by an agent of another
+// domain is recorded; without either, an index without text.
+func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Retired: q.Get("retired") == "1"}
+	who, err := rt.Host.Writer(r)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	out, err := coord.ReadMemories(r.Context(), rt.Host.DB(), who, rt.roster(), f)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	if out == nil {
+		out = []coord.MemoryEntry{}
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"memories": out, "with_text": f.WithText()})
+}
+
+// HandleMemoryReadings is GET /memories/readings: computed from the ledger
+// now (not archived).
+func (rt Routes) HandleMemoryReadings(w http.ResponseWriter, r *http.Request) {
+	out, err := coord.ReadMemoryReadings(r.Context(), rt.Host.DB(), rt.roster())
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, out)
+}

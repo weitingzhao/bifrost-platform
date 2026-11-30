@@ -12,6 +12,7 @@ import (
 // domain brought its vocabulary with it when it left the store (2026-11-14).
 func init() {
 	messageID := eventlog.Shaped("a message id", regexp.MustCompile(`^m_[0-9A-HJKMNP-TV-Z]{26}$`))
+	memID := eventlog.Shaped("a memory id", memoryID)
 	scopes := make([]string, 0, len(controlKinds))
 	for scope := range controlKinds {
 		scopes = append(scopes, scope)
@@ -33,6 +34,14 @@ func init() {
 			// owning domain per event type, TD-583): the store declared it with
 			// every rule other domains once wrote, each now its own type or
 			// retired; their old rows stay and are read as before.
+			// The memory store (memory.go, LAW-18 六; migration 0051).
+			"memory_written": {{Name: "id", Kind: eventlog.ID}, {Name: "version", Kind: eventlog.Int}, {Name: "domain", Kind: eventlog.Str},
+				{Name: "layer", Kind: eventlog.Str}, {Name: "title", Kind: eventlog.Str}, {Name: "text", Kind: eventlog.Str},
+				{Name: "status", Kind: eventlog.Str}, {Name: "source", Kind: eventlog.Str, Optional: true},
+				{Name: "contract", Kind: eventlog.Str, Optional: true}, {Name: "writer_domain", Kind: eventlog.Str, Optional: true},
+				{Name: "cross_domain", Kind: eventlog.Bool, Optional: true}},
+			"memory_read": {{Name: "id", Kind: eventlog.ID}, {Name: "domain", Kind: eventlog.Str}, {Name: "reader", Kind: eventlog.ID},
+				{Name: "day", Kind: eventlog.Str}, {Name: "reader_domain", Kind: eventlog.Str, Optional: true}},
 			"policy_alert": {{Name: "rule", Kind: eventlog.Str}, {Name: "source", Kind: eventlog.Str}, {Name: "phrase", Kind: eventlog.Str},
 				{Name: "artifact_id", Kind: eventlog.ID, Optional: true}, {Name: "message_id", Kind: eventlog.ID, Optional: true}},
 		},
@@ -42,7 +51,10 @@ func init() {
 				"summary": eventlog.Shaped(fmt.Sprintf("one line of at most %d characters", MaxLetterSummary),
 					regexp.MustCompile(fmt.Sprintf(`^[^\n\r]{1,%d}$`, MaxLetterSummary)))},
 			"message_acked": {"message_id": messageID},
-			"control_set":   {"scope": eventlog.OneOf(scopes...), "kind": eventlog.OneOf("stop", "pause", "drain")},
+			"memory_written": {"id": memID, "layer": eventlog.OneOf(MemoryLayerAll, MemoryLayerBetween, MemoryLayerDomain),
+				"status": eventlog.OneOf("active", "retired")},
+			"memory_read": {"id": memID, "day": eventlog.Shaped("a UTC date", regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`))},
+			"control_set": {"scope": eventlog.OneOf(scopes...), "kind": eventlog.OneOf("stop", "pause", "drain")},
 			"policy_alert": {"rule": eventlog.OneOf("approval_claim"), "source": eventlog.OneOf("message", "plan_note"),
 				"phrase": eventlog.OneOf(ApprovalClaims...), "message_id": messageID},
 		},

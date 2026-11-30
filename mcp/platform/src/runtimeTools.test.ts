@@ -31,6 +31,8 @@ import {
   waitForMessages,
   ackMessages,
   MESSAGE_DATA_NOTE,
+  writeMemories,
+  getMemories,
   type RuntimeDeps,
 } from './runtimeTools.js'
 import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
@@ -434,5 +436,29 @@ describe('plan view and external work', () => {
     await proposePlanChange({ root: 'R4', reason: 'adopt', changes, idempotency_key: 'adopt' }, d)
     assert.deepEqual((calls[0].body as { changes: unknown }).changes, changes)
     for (const name of ['get_plan_view', 'register_external_work', 'record_external_work_event'] as const) assert(PLATFORM_STDIO_TOOL_NAMES.includes(name))
+  })
+})
+
+// LAW-18 (#812, 2026-11-30) 一、六: the memory store's tools write as this
+// thread and refuse without a session; an index read sends no domain.
+describe('memory store tools', () => {
+  it('writes the entries as given and refuses without a session', async () => {
+    const { d, calls } = deps()
+    const m = { domain: 'coordination', layer: 'domain' as const, title: 'doorbell', text: 'start it in the background' }
+    await writeMemories({ memories: [m] }, d)
+    assert.deepEqual(calls.map((c) => [c.kind, c.path, c.body]), [['send', '/api/v1/agentrt/memories', { memories: [m] }]])
+    const fell = deps({ fellBack: true })
+    const out = (await writeMemories({ memories: [m] }, fell.d)) as { error?: string }
+    assert.equal(out.error, 'no session id')
+    assert.equal(fell.calls.length, 0)
+  })
+  it('reads an index, a domain, or one entry', async () => {
+    const { d, calls } = deps()
+    await getMemories({}, d)
+    await getMemories({ domain: 'plan', layer: 'between', retired: true }, d)
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/memories', '/api/v1/agentrt/memories?domain=plan&layer=between&retired=1'])
+  })
+  it('the tools are served on stdio', () => {
+    for (const t of ['write_memory', 'get_memories', 'get_memory_readings']) assert.ok((PLATFORM_STDIO_TOOL_NAMES as readonly string[]).includes(t), t)
   })
 })

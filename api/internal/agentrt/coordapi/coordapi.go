@@ -53,6 +53,9 @@ type Host interface {
 // Routes are the coordination domain's handlers under /agentrt.
 type Routes struct {
 	Host Host
+	// Roster says which domains the seats sit in, for the memory store
+	// (nil: no writer is seated, no domain judged).
+	Roster func() coord.Roster
 }
 
 // listLimit is the most controls GET /controls answers, as every list of

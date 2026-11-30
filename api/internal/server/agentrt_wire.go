@@ -101,6 +101,23 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	}, Ask: s.questionRuntime.Ask(), Anchor: releasepolicy.RuleAnchors(),
 		DiskFloor: deliveryview.DiskFloorFromEnv(), MailWake: s.mailWake}, env: strings.TrimSpace(os.Getenv("AGENTRT_ENV"))}
 	s.agentRuntime = rt
+	// The memory store's view of the roster (LAW-18 六): the ownership
+	// table's domains and each seated thread's domains, from the map's last
+	// kept read; a seat that ended seats no one.
+	rt.api.Roster = func() coord.Roster {
+		doc := s.catalogScanner().Seats()
+		ro := coord.Roster{Domains: map[string]bool{}, Seats: map[string][]string{}}
+		for id := range doc.Domains {
+			ro.Domains[id] = true
+		}
+		for _, st := range doc.Seats {
+			if st.Thread != "" && st.Domain != "" && st.Ended == "" {
+				ro.Seats[st.Thread] = append(append(ro.Seats[st.Thread], st.Domain), st.AlsoDomains...)
+			}
+		}
+		ro.Known = len(ro.Domains) > 0 && len(ro.Seats) > 0
+		return ro
+	}
 	rt.evidenceCI = s.wireEvidenceGate()
 	if s.releases != nil && s.releases.Service() != nil {
 		rt.api.ProductionDelivery = func(ctx context.Context) deliveryview.DeliveryProduction {

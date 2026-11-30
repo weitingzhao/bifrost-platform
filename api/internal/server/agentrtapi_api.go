@@ -28,6 +28,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
@@ -76,6 +77,9 @@ type agentrtAPI struct {
 	// ProductionDelivery reads the current PROD release for GET /delivery;
 	// nil means not wired, and the PROD stages say so.
 	ProductionDelivery func(context.Context) deliveryview.DeliveryProduction
+	// Roster is the memory store's view of the roster (nil: no writer is
+	// seated, no domain judged).
+	Roster func() coord.Roster
 	// Back records when runtime routes became ready. Progress retains this
 	// input for compatibility but no longer computes dispatch host presence.
 	Back func() time.Time
@@ -135,7 +139,14 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// the bindings of one domain's port to another's code.
 	plan := planapi.Routes{Host: host{a}, WorkSpans: workregistration.WorkSpans, RecorderLogs: recorderLogs{}}
 	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans}
-	coordination := coordapi.Routes{Host: host{a}}
+	// The roster is read when a memory route runs: a is nil while the
+	// runtime is not wired, and Roster is set after the routes are mounted.
+	coordination := coordapi.Routes{Host: host{a}, Roster: func() coord.Roster {
+		if a == nil || a.Roster == nil {
+			return coord.Roster{}
+		}
+		return a.Roster()
+	}}
 	lineage := lineageapi.Routes{Host: host{a}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
 	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource}
@@ -149,6 +160,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/messages", coordination.HandleReadMessages)
 		r.With(read, cfg).Get("/messages/thread", coordination.HandleThreadMessages)
 		r.With(propose, cfg).Post("/messages/ack", coordination.HandleAckMessages)
+		// The memory store (LAW-18 一、六): agents write their domain's lessons and judgements; every reader reads.
+		r.With(propose, cfg).Post("/memories", coordination.HandleWriteMemories)
+		r.With(read, cfg).Get("/memories", coordination.HandleReadMemories)
+		r.With(read, cfg).Get("/memories/readings", coordination.HandleMemoryReadings)
 		r.With(read, cfg).Get("/events", records.HandleGetEvents)
 		r.With(read, cfg).Get("/plan", plan.HandleGetPlan)
 		r.With(read, cfg).Get("/plan-view", plan.HandleGetPlanView)

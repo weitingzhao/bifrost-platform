@@ -131,6 +131,9 @@ func init() {
 	exempt("what the Owner says (his choice of automatic collection): the session hook posts the Owner's own messages from a transcript with a reporter token; each is recorded once as owner_said, information for the legislation and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-said",
 	)
+	exempt("the memory store (LAW-18 一、六): an agent writes its domain's lessons and judgements, each a new memory_written version only when it changes; information for the agents that read it, which grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/memories",
+	)
 	exempt("where the Owner's complaints, pains and needs go: the legislation line records the issues it drew from what he said, each a new owner_issue version only when it changes; information for the legislation, administration and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-issues",
 	)

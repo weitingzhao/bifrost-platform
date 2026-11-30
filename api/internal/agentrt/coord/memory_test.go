@@ -1,0 +1,124 @@
+package coord_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// Origin: LAW-18 (#812, 2026-11-30) 一、六 and s4, s6, s7: the memory store
+// the law has the coordination line build; nothing is refused for a write
+// into another domain at this stage, it is recorded and counted.
+
+var memoryRoster = coord.Roster{Known: true,
+	Domains: map[string]bool{"coordination": true, "plan": true, "audit": true},
+	Seats:   map[string][]string{"thread:local_comm": {"coordination"}, "thread:local_plan": {"plan", "audit"}}}
+
+func TestMemoryVersionsAndSourcePG(t *testing.T) {
+	t.Parallel()
+	_, pool, _ := conclusionDB(t)
+	comm := actor.Writer{Actor: "thread:local_comm", Token: "comm"}
+	m := coord.Memory{Domain: "coordination", Layer: coord.MemoryLayerDomain, Title: "doorbell", Text: "start it in the background", Source: "claude:doorbell.md"}
+	w, err := coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{m})
+	ok2(t, err)
+	if len(w) != 1 || !w[0].Recorded || w[0].Version != 1 || w[0].CrossDomain {
+		t.Fatalf("first write: %+v", w)
+	}
+	id := w[0].ID
+	// The same content again records nothing; the source finds the entry.
+	again, err := coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{m})
+	ok2(t, err)
+	if again[0].ID != id || again[0].Recorded || again[0].Version != 1 {
+		t.Fatalf("same again: %+v", again)
+	}
+	m.Text = "start it with run_in_background, never with &"
+	changed, err := coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{m})
+	ok2(t, err)
+	if changed[0].ID != id || !changed[0].Recorded || changed[0].Version != 2 {
+		t.Fatalf("changed: %+v", changed)
+	}
+	m.ID = "mem_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+	if _, err := coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{m}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("an unknown id: %v, want not found", err)
+	}
+	got, err := coord.ReadMemories(ctx, pool, comm, memoryRoster, coord.MemoryFilter{ID: id})
+	ok2(t, err)
+	if len(got) != 1 || got[0].Text != m.Text || got[0].Version != 2 || got[0].WriterDomain != "coordination" {
+		t.Fatalf("read: %+v", got)
+	}
+}
+
+func TestMemoryRefusesWhatHasNoLayerOrDomain(t *testing.T) {
+	t.Parallel()
+	for _, m := range []coord.Memory{
+		{Domain: "coordination", Layer: "team", Title: "t", Text: "x"},
+		{Domain: "", Layer: coord.MemoryLayerDomain, Title: "t", Text: "x"},
+		{Domain: "coordination", Layer: coord.MemoryLayerDomain, Title: "two\nlines", Text: "x"},
+		{Domain: "coordination", Layer: coord.MemoryLayerDomain, Title: "t", Text: ""},
+	} {
+		if _, err := coord.WriteMemories(ctx, nil, actor.Writer{}, memoryRoster, []coord.Memory{m}); !errors.Is(err, eventlog.ErrInvalid) {
+			t.Errorf("%+v: %v, want invalid", m, err)
+		}
+	}
+}
+
+func TestMemoryCrossDomainReadsAndReadingsPG(t *testing.T) {
+	t.Parallel()
+	_, pool, _ := conclusionDB(t)
+	comm := actor.Writer{Actor: "thread:local_comm", Token: "comm"}
+	plan := actor.Writer{Actor: "thread:local_plan", Token: "plan"}
+	stray := actor.Writer{Actor: "thread:local_stray", Token: "stray"}
+	w, err := coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{
+		{Domain: "coordination", Layer: coord.MemoryLayerBetween, Title: "letters carry a summary", Text: "one line, 140 characters"},
+		{Domain: "plan", Layer: coord.MemoryLayerDomain, Title: "written into plan", Text: "by the coordination line"},
+	})
+	ok2(t, err)
+	if w[0].CrossDomain || !w[1].CrossDomain {
+		t.Fatalf("cross: %+v", w)
+	}
+	_, err = coord.WriteMemories(ctx, pool, stray, memoryRoster, []coord.Memory{{Domain: "nowhere", Layer: coord.MemoryLayerDomain, Title: "no home", Text: "x"}})
+	ok2(t, err)
+
+	// An index reads no text and records no read.
+	idx, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{})
+	ok2(t, err)
+	if len(idx) != 3 || idx[0].Text != "" {
+		t.Fatalf("index: %+v", idx)
+	}
+	// plan reads coordination's twice in a day: one read; plan reading its
+	// own domain records none; an unseated reader is counted apart.
+	for i := 0; i < 2; i++ {
+		_, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Domain: "coordination"})
+		ok2(t, err)
+	}
+	_, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Domain: "plan"})
+	ok2(t, err)
+	_, err = coord.ReadMemories(ctx, pool, stray, memoryRoster, coord.MemoryFilter{Domain: "coordination"})
+	ok2(t, err)
+
+	r, err := coord.ReadMemoryReadings(ctx, pool, memoryRoster)
+	ok2(t, err)
+	if r.Entries != 3 || r.Writes != 3 || r.CrossDomainWrites != 1 || r.UnseatedWrites != 1 {
+		t.Fatalf("writes: %+v", r)
+	}
+	if len(r.NoHome) != 1 || !r.TableKnown {
+		t.Fatalf("no home: %+v", r)
+	}
+	if r.ReadByOtherDomain != 1 || r.AsContract != 0 || r.UnseatedReads != 1 || r.ContractShare == nil || *r.ContractShare != 0 {
+		t.Fatalf("reads: %+v", r)
+	}
+	// Written as a contract on the map, the share is whole.
+	_, err = coord.WriteMemories(ctx, pool, comm, memoryRoster, []coord.Memory{{ID: w[0].ID, Domain: "coordination", Layer: coord.MemoryLayerBetween,
+		Title: "letters carry a summary", Text: "one line, 140 characters", Contract: "bus:message_posted.summary"}})
+	ok2(t, err)
+	r, err = coord.ReadMemoryReadings(ctx, pool, memoryRoster)
+	ok2(t, err)
+	if r.AsContract != 1 || *r.ContractShare != 1 {
+		t.Fatalf("contract: %+v", r)
+	}
+}

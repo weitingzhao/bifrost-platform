@@ -1,0 +1,482 @@
+package coord
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// The platform's memory store (LAW-18 一、六): what an agent learned and
+// judged is written here, in the system, so that any agent of any harness
+// on any machine reads and writes the same entry; a machine's own memory
+// file is a cache. Every entry belongs to one domain (an id of
+// config/domain-ownership.json) and one layer: all (what every agent keeps:
+// a candidate for the register of laws or the facts), between (what domains
+// share: a candidate for a contract on the map) or domain (a domain's own
+// judgement and lessons). The agents of a domain write its entries; another
+// domain reads them when it needs to and does not write them. At this stage
+// nothing is refused for that: a write into another domain is recorded as
+// such (cross_domain) and counted, so is a writer the roster does not seat.
+//
+// Each entry is the stream memory:<id>; each change is its next
+// memory_written version, and an entry posted as it stands records nothing.
+// A read of an entry's text by an agent of another domain is a memory_read
+// on the entry's stream, once a day per reader, so the readings can say
+// which entries other domains use and how many of those became contracts.
+
+// Memory layers (LAW-18 六 1, 2, 3).
+const (
+	MemoryLayerAll     = "all"
+	MemoryLayerBetween = "between"
+	MemoryLayerDomain  = "domain"
+)
+
+// Memory is one entry as written.
+type Memory struct {
+	// ID is mem_<ULID>; empty on an entry's first write (or found by Source).
+	ID     string `json:"id,omitempty"`
+	Domain string `json:"domain"`
+	Layer  string `json:"layer"`
+	Title  string `json:"title"`
+	Text   string `json:"text"`
+	// Source is where a machine keeps a copy, <harness>:<path> (for
+	// example claude:feedback_x.md): an entry written again from the same
+	// source is the same entry, and a machine counts its files that have no
+	// entry (LAW-18 s4).
+	Source string `json:"source,omitempty"`
+	// Contract is the map's entry this memory was written into once another
+	// domain used it (LAW-18 s7).
+	Contract string `json:"contract,omitempty"`
+	// Status is active or retired; empty is active.
+	Status string `json:"status,omitempty"`
+}
+
+// MemoryEntry is an entry as read.
+type MemoryEntry struct {
+	Memory
+	Version int       `json:"version"`
+	By      string    `json:"by"`
+	At      time.Time `json:"at"`
+	// WriterDomain is the domain the roster seats the last writer in (the
+	// entry's own domain when it seats it there); empty: not seated.
+	WriterDomain string `json:"writer_domain,omitempty"`
+	CrossDomain  bool   `json:"cross_domain,omitempty"`
+}
+
+// MemoryWrite is what one write did.
+type MemoryWrite struct {
+	ID          string `json:"id"`
+	Version     int    `json:"version"`
+	Recorded    bool   `json:"recorded"`
+	CrossDomain bool   `json:"cross_domain,omitempty"`
+}
+
+// Roster says which domains the seats sit in, as the map last read the
+// roster and the ownership table. Known is false while the map has read
+// neither: then no writer is seated and no domain id is judged.
+type Roster struct {
+	Known bool
+	// Domains are the ownership table's domain ids.
+	Domains map[string]bool
+	// Seats are each seated actor's domains (its own first), by actor id
+	// (thread:<session>).
+	Seats map[string][]string
+}
+
+func (r Roster) domainsOf(actorID string) []string { return r.Seats[actorID] }
+
+func (r Roster) sits(actorID, domain string) bool {
+	for _, d := range r.domainsOf(actorID) {
+		if d == domain {
+			return true
+		}
+	}
+	return false
+}
+
+// MemoryStream is an entry's stream.
+func MemoryStream(id string) string { return "memory:" + id }
+
+// Bounds of an entry.
+const (
+	MaxMemoryTitle = 200
+	MaxMemoryText  = 8000
+	MaxMemoryBatch = 200
+)
+
+var (
+	memoryID       = regexp.MustCompile(`^mem_[0-9A-HJKMNP-TV-Z]{26}$`)
+	memoryDomainRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	memorySourceRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}:[^\s][^\n\r]{0,299}$`)
+	memoryLayers   = map[string]bool{MemoryLayerAll: true, MemoryLayerBetween: true, MemoryLayerDomain: true}
+)
+
+func checkMemory(m Memory) error {
+	bad := func(msg string) error { return eventlog.Invalid("memory %s: %s", m.Title, msg) }
+	fits := func(s string, most int) bool { return s != "" && utf8.ValidString(s) && len(s) <= most }
+	switch {
+	case m.ID != "" && !memoryID.MatchString(m.ID):
+		return eventlog.Invalid("id is mem_<ULID>")
+	case !memoryDomainRE.MatchString(m.Domain):
+		return bad("domain is a domain id of config/domain-ownership.json")
+	case !memoryLayers[m.Layer]:
+		return bad("layer is all, between or domain")
+	case !fits(m.Title, MaxMemoryTitle) || strings.ContainsAny(m.Title, "\n\r"):
+		return eventlog.Invalid("a memory's title is one line of 1 to %d bytes", MaxMemoryTitle)
+	case !fits(m.Text, MaxMemoryText):
+		return bad(fmt.Sprintf("text is 1 to %d bytes", MaxMemoryText))
+	case m.Source != "" && !memorySourceRE.MatchString(m.Source):
+		return bad("source is <harness>:<path>, one line")
+	case m.Contract != "" && (!fits(m.Contract, 300) || strings.ContainsAny(m.Contract, "\n\r")):
+		return bad("contract is one line of at most 300 bytes")
+	case m.Status != "" && m.Status != "active" && m.Status != "retired":
+		return bad("status is active or retired")
+	}
+	return nil
+}
+
+func memoryBody(m Memory, writerDomain string, cross bool) map[string]any {
+	b := map[string]any{"id": m.ID, "domain": m.Domain, "layer": m.Layer, "title": m.Title, "text": m.Text, "status": m.Status}
+	if b["status"] == "" {
+		b["status"] = "active"
+	}
+	for k, v := range map[string]string{"source": m.Source, "contract": m.Contract, "writer_domain": writerDomain} {
+		if v != "" {
+			b[k] = v
+		}
+	}
+	if cross {
+		b["cross_domain"] = true
+	}
+	return b
+}
+
+// sameMemory says whether a recorded body holds the content of b; who wrote
+// it and its version aside.
+func sameMemory(recorded, b map[string]any) bool {
+	content := func(m map[string]any) string {
+		c := map[string]any{}
+		for _, k := range []string{"domain", "layer", "title", "text", "status", "source", "contract"} {
+			if v, ok := m[k]; ok {
+				c[k] = v
+			}
+		}
+		raw, _ := json.Marshal(c)
+		return string(raw)
+	}
+	return content(recorded) == content(b)
+}
+
+// WriteMemories records each entry whose content changed as its next version,
+// in one transaction. An entry without an id is the entry its source already
+// names, or a new one. A thread writing for the first time is registered, as
+// on every write route.
+func WriteMemories(ctx context.Context, db eventlog.DB, w actor.Writer, ro Roster, ms []Memory) ([]MemoryWrite, error) {
+	if len(ms) == 0 || len(ms) > MaxMemoryBatch {
+		return nil, eventlog.Invalid("1 to %d memories a call", MaxMemoryBatch)
+	}
+	for _, m := range ms {
+		if err := checkMemory(m); err != nil {
+			return nil, err
+		}
+	}
+	var out []MemoryWrite
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		out = out[:0]
+		if err := actor.Ensure(ctx, tx, w, true); err != nil {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, m := range ms {
+			var last eventlog.Row
+			var have bool
+			var err error
+			key, value := "id", m.ID
+			if m.ID == "" {
+				key, value = "source", m.Source
+			}
+			if value != "" {
+				last, have, err = eventlog.LatestWithField(ctx, tx, "memory_written", key, value, time.Time{})
+				if err != nil {
+					return err
+				}
+			}
+			switch {
+			case m.ID != "" && !have:
+				return fmt.Errorf("no memory %s: %w", m.ID, pgx.ErrNoRows)
+			case m.ID == "" && have:
+				m.ID, _ = last.Body["id"].(string)
+			case m.ID == "":
+				m.ID = "mem_" + eventlog.NewULID(time.Now())
+			}
+			if seen[m.ID] {
+				return eventlog.Invalid("memory %s is written twice in one call", m.ID)
+			}
+			seen[m.ID] = true
+			writerDomain, cross := "", false
+			if ro.Known {
+				if mine := ro.domainsOf(w.Actor); len(mine) > 0 {
+					writerDomain = mine[0]
+					if ro.sits(w.Actor, m.Domain) {
+						writerDomain = m.Domain
+					}
+					prior, _ := last.Body["domain"].(string)
+					cross = !ro.sits(w.Actor, m.Domain) || (have && prior != m.Domain && !ro.sits(w.Actor, prior))
+				}
+			}
+			body := memoryBody(m, writerDomain, cross)
+			version := 1
+			if have {
+				if sameMemory(last.Body, body) {
+					v, _ := strconv.Atoi(fmt.Sprint(last.Body["version"]))
+					out = append(out, MemoryWrite{ID: m.ID, Version: v})
+					continue
+				}
+				v, _ := strconv.Atoi(fmt.Sprint(last.Body["version"]))
+				version = v + 1
+			}
+			body["version"] = version
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: MemoryStream(m.ID), Type: "memory_written", Actor: w.Actor, Body: body}); err != nil {
+				return err
+			}
+			out = append(out, MemoryWrite{ID: m.ID, Version: version, Recorded: true, CrossDomain: cross})
+		}
+		return nil
+	})
+	return out, err
+}
+
+func memoryFromRow(r eventlog.Row) MemoryEntry {
+	s := func(k string) string { v, _ := r.Body[k].(string); return v }
+	v, _ := strconv.Atoi(fmt.Sprint(r.Body["version"]))
+	cross, _ := r.Body["cross_domain"].(bool)
+	return MemoryEntry{
+		Memory: Memory{ID: s("id"), Domain: s("domain"), Layer: s("layer"), Title: s("title"), Text: s("text"),
+			Source: s("source"), Contract: s("contract"), Status: s("status")},
+		Version: v, By: r.Actor, At: r.At, WriterDomain: s("writer_domain"), CrossDomain: cross,
+	}
+}
+
+// MemoryFilter narrows a read. With Domain or ID the entries come with their
+// text, and a reader of another domain is recorded; without either they come
+// as an index (no text, no read recorded): another domain's memory is not
+// pushed, it is read when needed (LAW-18 六 3).
+type MemoryFilter struct {
+	ID      string
+	Domain  string
+	Layer   string
+	Source  string
+	Retired bool
+}
+
+// WithText says whether the read returns the entries' text.
+func (f MemoryFilter) WithText() bool { return f.ID != "" || f.Domain != "" }
+
+func allMemories(ctx context.Context, tx pgx.Tx) ([]MemoryEntry, error) {
+	rows, err := eventlog.LatestOfStreams(ctx, tx, "memory_written", "memory:", time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]MemoryEntry, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, memoryFromRow(r))
+	}
+	return out, nil
+}
+
+// ReadMemories answers the entries the filter names, newest first, and
+// records a read of each by a reader the roster does not seat in the
+// entry's domain (once a UTC day per reader and entry).
+func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro Roster, f MemoryFilter) ([]MemoryEntry, error) {
+	if f.ID != "" && !memoryID.MatchString(f.ID) {
+		return nil, eventlog.Invalid("id is mem_<ULID>")
+	}
+	if f.Layer != "" && !memoryLayers[f.Layer] {
+		return nil, eventlog.Invalid("layer is all, between or domain")
+	}
+	var out []MemoryEntry
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		all, err := allMemories(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = out[:0]
+		for _, e := range all {
+			switch {
+			case f.ID != "" && e.ID != f.ID,
+				f.Domain != "" && e.Domain != f.Domain,
+				f.Layer != "" && e.Layer != f.Layer,
+				f.Source != "" && e.Source != f.Source,
+				!f.Retired && f.ID == "" && e.Status == "retired":
+				continue
+			}
+			out = append(out, e)
+		}
+		if !f.WithText() {
+			for i := range out {
+				out[i].Text = ""
+			}
+			return nil
+		}
+		if len(out) == 0 && f.ID != "" {
+			return fmt.Errorf("no memory %s: %w", f.ID, pgx.ErrNoRows)
+		}
+		day := time.Now().UTC().Format("2006-01-02")
+		readerDomain := ""
+		if ro.Known {
+			if mine := ro.domainsOf(reader.Actor); len(mine) > 0 {
+				readerDomain = mine[0]
+			}
+		}
+		registered := false
+		for _, e := range out {
+			if ro.Known && ro.sits(reader.Actor, e.Domain) {
+				continue
+			}
+			key := map[string]string{"reader": reader.Actor, "day": day}
+			done, err := eventlog.Has(ctx, tx, MemoryStream(e.ID), "memory_read", key)
+			if err != nil {
+				return err
+			}
+			if done {
+				continue
+			}
+			if !registered {
+				if err := actor.Ensure(ctx, tx, reader, true); err != nil {
+					return err
+				}
+				registered = true
+			}
+			body := map[string]any{"id": e.ID, "domain": e.Domain, "reader": reader.Actor, "day": day}
+			if readerDomain != "" {
+				body["reader_domain"] = readerDomain
+			}
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: MemoryStream(e.ID), Type: "memory_read", Actor: reader.Actor, Body: body}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
+	return out, nil
+}
+
+// MemoryReadings are LAW-18's readings that the memory store gives (s4's
+// ids, s6, s7), as the ledger holds them now: system-computed, not archived.
+type MemoryReadings struct {
+	At       time.Time      `json:"at"`
+	Entries  int            `json:"entries"`
+	Active   int            `json:"active"`
+	ByDomain map[string]int `json:"by_domain"`
+	ByLayer  map[string]int `json:"by_layer"`
+	// WithSource counts the entries a machine's copy names (s4: a machine
+	// counts its own files against these).
+	WithSource int `json:"with_source"`
+	// TableKnown is false while the map has not read the ownership table:
+	// then NoHome is not judged.
+	TableKnown bool `json:"table_known"`
+	// NoHome are the entries whose domain is not a domain of the table (s6;
+	// every entry has a layer, the store refuses one without).
+	NoHome []string `json:"no_home"`
+	// Writes counts every memory_written; CrossDomainWrites those into a
+	// domain the writer does not sit; UnseatedWrites those by a writer the
+	// roster did not seat (s6, 领域不明).
+	Writes            int `json:"writes"`
+	CrossDomainWrites int `json:"cross_domain_writes"`
+	UnseatedWrites    int `json:"unseated_writes"`
+	// ReadByOtherDomain counts the entries a reader of another domain read;
+	// AsContract how many of those name their contract on the map (s7);
+	// UnseatedReads counts reads by readers the roster did not seat.
+	ReadByOtherDomain int      `json:"read_by_other_domain"`
+	AsContract        int      `json:"as_contract"`
+	ContractShare     *float64 `json:"contract_share,omitempty"`
+	UnseatedReads     int      `json:"unseated_reads"`
+	Note              string   `json:"note,omitempty"`
+}
+
+// ReadMemoryReadings computes the readings from the ledger.
+func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryReadings, error) {
+	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, TableKnown: ro.Known && len(ro.Domains) > 0}
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		all, err := allMemories(ctx, tx)
+		if err != nil {
+			return err
+		}
+		current := map[string]MemoryEntry{}
+		for _, e := range all {
+			current[e.ID] = e
+			out.Entries++
+			if e.Status != "retired" {
+				out.Active++
+			}
+			out.ByDomain[e.Domain]++
+			out.ByLayer[e.Layer]++
+			if e.Source != "" {
+				out.WithSource++
+			}
+			if out.TableKnown && !ro.Domains[e.Domain] {
+				out.NoHome = append(out.NoHome, e.ID)
+			}
+		}
+		far := time.Now().Add(time.Hour)
+		writes, err := eventlog.OfType(ctx, tx, "memory_written", time.Time{}, far)
+		if err != nil {
+			return err
+		}
+		for _, r := range writes {
+			out.Writes++
+			if c, _ := r.Body["cross_domain"].(bool); c {
+				out.CrossDomainWrites++
+			}
+			if _, ok := r.Body["writer_domain"]; !ok {
+				out.UnseatedWrites++
+			}
+		}
+		reads, err := eventlog.OfType(ctx, tx, "memory_read", time.Time{}, far)
+		if err != nil {
+			return err
+		}
+		readOther := map[string]bool{}
+		for _, r := range reads {
+			id, _ := r.Body["id"].(string)
+			rd, seated := r.Body["reader_domain"].(string)
+			if !seated {
+				out.UnseatedReads++
+				continue
+			}
+			if e, ok := current[id]; ok && rd != e.Domain {
+				readOther[id] = true
+			}
+		}
+		for id := range readOther {
+			out.ReadByOtherDomain++
+			if current[id].Contract != "" {
+				out.AsContract++
+			}
+		}
+		return nil
+	})
+	if out.ReadByOtherDomain > 0 {
+		share := float64(out.AsContract) / float64(out.ReadByOtherDomain)
+		out.ContractShare = &share
+	}
+	sort.Strings(out.NoHome)
+	if !out.TableKnown {
+		out.Note = "the map has not read the ownership table and roster yet: no_home is not judged and no writer is seated"
+	}
+	return out, err
+}

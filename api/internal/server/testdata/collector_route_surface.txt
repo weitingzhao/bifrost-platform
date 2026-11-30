@@ -49,6 +49,9 @@ deny	POST /api/v1/agentrt/owner-said
 deny	GET /api/v1/agentrt/owner-said
 deny	POST /api/v1/agentrt/owner-issues
 deny	GET /api/v1/agentrt/owner-issues
+deny	POST /api/v1/agentrt/memories
+deny	GET /api/v1/agentrt/memories
+deny	GET /api/v1/agentrt/memories/readings
 deny	POST /api/v1/agentrt/plan/imports
 deny	POST /api/v1/agentrt/plan/proposals
 deny	GET /api/v1/agentrt/plan/{id}

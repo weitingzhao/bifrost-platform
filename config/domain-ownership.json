@@ -590,6 +590,9 @@
         "request_response": [
           {"method": "POST", "path": "/api/v1/agentrt/controls", "handler": "api/internal/agentrt/coordapi.HandleSetControl", "consumers": ["console", "mcp"]},
           {"method": "DELETE", "path": "/api/v1/agentrt/controls/{id}", "handler": "api/internal/agentrt/coordapi.HandleLiftControl", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/agentrt/memories", "handler": "api/internal/agentrt/coordapi.HandleWriteMemories", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/memories", "handler": "api/internal/agentrt/coordapi.HandleReadMemories", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/memories/readings", "handler": "api/internal/agentrt/coordapi.HandleMemoryReadings", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/messages", "handler": "api/internal/agentrt/coordapi.HandleReadMessages", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/messages", "handler": "api/internal/agentrt/coordapi.HandleSendMessage", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/messages/ack", "handler": "api/internal/agentrt/coordapi.HandleAckMessages", "consumers": ["mcp"]},

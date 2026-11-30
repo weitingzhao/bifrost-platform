@@ -426,6 +426,35 @@ export async function getLaws(d: RuntimeDeps = defaultRuntimeDeps()): Promise<un
 export async function getOwnerIssues(input: { to?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   return note(await d.get(input.to ? `${BASE}/owner-issues?to=${id(input.to)}` : `${BASE}/owner-issues`))
 }
+/** One memory entry as written (LAW-18 一、六). */
+export interface MemoryInput {
+  id?: string; domain: string; layer: 'all' | 'between' | 'domain'; title: string; text: string
+  source?: string; contract?: string; status?: 'active' | 'retired'
+}
+/** POST /memories: write entries of the memory store; an entry posted as it stands records nothing. */
+export async function writeMemories(input: { memories: MemoryInput[] }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('POST', `${BASE}/memories`, { memories: input.memories })
+}
+/** GET /memories: with id or domain the entries with text (a read by another domain is recorded); otherwise an index. */
+export async function getMemories(
+  input: { id?: string; domain?: string; layer?: string; source?: string; retired?: boolean },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const q = new URLSearchParams()
+  for (const k of ['id', 'domain', 'layer', 'source'] as const) {
+    const v = input[k]
+    if (v) q.set(k, v)
+  }
+  if (input.retired) q.set('retired', '1')
+  const qs = q.toString()
+  return note(await d.get(`${BASE}/memories${qs ? `?${qs}` : ''}`))
+}
+/** GET /memories/readings: the memory store's readings (LAW-18 s4 ids, s6, s7), computed now. */
+export async function getMemoryReadings(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  return note(await d.get(`${BASE}/memories/readings`))
+}
 /** GET /owner-said?since=&limit=: what the Owner said, as his session transcripts hold it (ISSUE-104). */
 export async function getOwnerSaid(input: { since?: string; limit?: number }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   const q = new URLSearchParams()

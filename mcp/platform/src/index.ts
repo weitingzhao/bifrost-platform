@@ -31,7 +31,10 @@ import {
   getArtifact,
   searchArtifacts,
   getPlan,
-  getPlanView, getLaws, getOwnerIssues, getOwnerSaid, registerExternalWork, recordExternalWorkEvent,
+  getPlanView, getLaws, getOwnerIssues,
+  writeMemories,
+  getMemories,
+  getMemoryReadings, getOwnerSaid, registerExternalWork, recordExternalWorkEvent,
   COMMIT_SHA,
   defaultRuntimeDeps,
   isRFC3339,
@@ -968,6 +971,15 @@ reg('get_laws', `The register of laws (read-only): every law by number as it sta
   {}, async () => jsonResult(await getLaws()))
 reg('get_owner_issues', `The Owner's complaints, pains and needs as issues (read-only; one place every line reads; ISSUE-新): each issue is one thing he keeps saying, with his own words, how many times, first and last said, the owner_said message ids, where it goes (law-new, law-amend, enforce: the law is there and not enforced, rule: a domain's own rule, conflict: he decides, drop), the line or domain that acts on it (to), the law that answers it and, once that law is in force, said_after_law: how many times he said it again afterwards. Pass to (a domain id such as plan, approvals, audit, delivery, verification, compute, or ui) for your own business. Read your domain's issues before planning work in it. ${RUNTIME_DATA_NOTE}`,
   { to: z.string().optional() }, async (input) => jsonResult(await getOwnerIssues(input)))
+reg('write_memory', `Write what you learned or judged to the platform's memory store, the one home for agents' memory (LAW-18 一、六); a file in your machine's own memory is a cache, not a record. Each entry belongs to one domain (a domain id such as coordination, plan, approvals, delivery, audit) and one layer: domain (your domain's own judgements and lessons), between (what other domains need to know too: write it into a contract on the map and name it in contract), all (what every agent must keep: give it to the legislation line). Write your own domain's entries; reading another domain's is fine, writing it is recorded as cross_domain. Leave id out for a new entry; pass source (<harness>:<file>, for example claude:feedback_x.md) when you keep a local copy, and the same source finds the same entry again. Change an entry by writing it with its id; retire it with status retired. An entry posted as it stands records nothing. Title is one line (at most 200 bytes), text at most 8000 bytes, 1 to 200 entries a call.`,
+  { memories: z.array(z.object({ id: z.string().optional(), domain: z.string(), layer: z.enum(['all', 'between', 'domain']), title: z.string(), text: z.string(),
+    source: z.string().optional(), contract: z.string().optional(), status: z.enum(['active', 'retired']).optional() }).strict()).min(1).max(200) },
+  async (input) => jsonResult(await writeMemories(input)))
+reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; retired true includes retired entries. ${RUNTIME_DATA_NOTE}`,
+  { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), retired: z.boolean().optional() },
+  async (input) => jsonResult(await getMemories(input)))
+reg('get_memory_readings', `The memory store's readings for LAW-18, computed from the ledger now (not archived): entries by domain and layer, entries with a local source (s4), entries whose domain is not in the ownership table, writes into another domain and by writers the roster does not seat (s6), and of the entries another domain read, how many became contracts (s7). ${RUNTIME_DATA_NOTE}`,
+  {}, async () => jsonResult(await getMemoryReadings()))
 reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,
   { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)))
 // registerTool accepts an intact Zod object; legacy tool(rawShape) would

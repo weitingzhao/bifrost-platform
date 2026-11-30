@@ -47,9 +47,14 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/agentrt/owner-said":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-11-25 (ISSUE-104: issues live in the law system; LAW-1): the
 	// legislation line records issues; every reader reads.
-	"POST /api/v1/agentrt/owner-issues":   {"reporter", "operator", "admin", "trade-satellite"},
-	"GET /api/v1/agentrt/owner-issues":    {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
-	"POST /api/v1/harness-preview/grants": {"admin"},
+	"POST /api/v1/agentrt/owner-issues": {"reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/owner-issues":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	// 2026-11-30 (LAW-18 一、六): the memory store; agents write as
+	// messages do, every reader reads.
+	"POST /api/v1/agentrt/memories":         {"operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/memories":          {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	"GET /api/v1/agentrt/memories/readings": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	"POST /api/v1/harness-preview/grants":   {"admin"},
 	// 2026-11-22 (LAW-8, seen and felt; the CI line): why the PROD head-release
 	// loop released or held PROD, from the ledger, read-only, like the delivery reads.
 	"GET /api/v1/delivery/prod-judgements": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
