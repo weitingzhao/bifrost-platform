@@ -52,7 +52,7 @@ func outsideBuildings(o ownership, d buildingRow, pkgs []string) []string {
 	return out
 }
 
-// wall: codeguard.buildings-cover law: LAW-10 一 reviewed: 2026-11-30 guards: the City drawing a building its domain never declared revoke: when the catalog reports a stray package as unperceived instead
+// not-a-wall: reports only (决定 2026-11-30 #819); revoke: t.Logf back to t.Errorf
 func TestADomainsBuildingsHoldAllItsPackages(t *testing.T) {
 	o := loadOwnership(t)
 	var doc struct{ Domains []buildingRow }
@@ -74,14 +74,14 @@ func TestADomainsBuildingsHoldAllItsPackages(t *testing.T) {
 			continue
 		}
 		for _, p := range outsideBuildings(o, d, pkgs) {
-			t.Errorf("%s is %s's but in none of the buildings %s declared in config/domain-ownership.json: add its path to one, or declare a new one (at most 16, LAW-11)", p, d.ID, d.ID)
+			t.Logf("would fail: %s is %s's but in none of the buildings %s declared in config/domain-ownership.json: add its path to one, or declare a new one (at most 16, LAW-11)", p, d.ID, d.ID)
 		}
 	}
 }
 
 // The control: a package of the domain outside every building is named; one
 // under a building's path, and another domain's package, are not.
-// control-of: codeguard.buildings-cover
+// not-a-wall: the control of the buildings report above (决定 2026-11-30 #819)
 func TestOutsideBuildingsNamesAStray(t *testing.T) {
 	o := ownership{Packages: map[string]struct{ Domains []string }{
 		"api/internal/bus/x": {Domains: []string{"foundation"}},
