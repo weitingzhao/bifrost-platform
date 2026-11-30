@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // Walls and policies, counted by the scan (LAW-1 five and nine, LAW-8 two;
@@ -37,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 9
+const WallsRule = 10
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -51,6 +53,7 @@ var WallsRules = []string{
 	"7 (11-30, the legislation line on LAW-1 five 1: every check that refuses an action, a merge or a release): new kinds read from git: ratchet (a row of RATCHETS.md's table), baseline (a code-health baselines.env value), git-hook (scripts/git-hooks/ and .husky/ hooks of every repository), claude-hook (agent-config/claude/hooks/), workflow (.gitea/ and .github/ workflows of every repository), admission (a ValidatingAdmissionPolicy, webhook configuration or Kyverno policy in the manifests under k8s/); a source \"*:<dir>\" is that directory of every repository; walls.coverage names what is read and what is not",
 	"8 (11-30, the legislation line's RULE on #804 two): a RATCHETS.md row is a registration, not a wall: every row is excluded (registry); a row whose declaration's dup-of names an existing wall is linked, one without (no declaration, or dup-of naming nothing) is listed in registered_unlinked, a debt of the row's owner",
 	"9 (11-30, ruling #809: the law review covers the multi-agent architecture's repositories for now): a repository the map claims for payload is out of scope, listed in coverage.out_of_scope and not counted (nor a registration pointing into one); each registration carries the domain of the path its row names (unknown when none)",
+	"10 (11-30, the legislation line: a JSON file cannot hold a comment): a rule of an auto-mode file, or an ask of release-permissions.json (kind permission, new), is declared by its JSON file's sidecar <name>.walls.yaml (the file's name without .json): a list of {match, wall, law, guards, revoke, reviewed, owner, dup-of}; match is the start of the rule's text, optionally led by \"[<list>] \" (hard_deny, soft_deny, ask); an entry that matches no rule is listed in unmatched",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -113,6 +116,8 @@ type WallPoint struct {
 	DupOf string `json:"dup_of,omitempty"`
 	// Target is the "<repo>:<path>" a registration's row names (rule 9).
 	Target string `json:"target,omitempty"`
+	// text is a JSON rule's text, matched against its sidecar (rule 10).
+	text string
 }
 
 var tickRe = regexp.MustCompile("(\\S*)\\s*`([^`]+)`")
@@ -155,6 +160,69 @@ type keptWalls struct {
 	Decls  []WallDecl  `json:"decls"`
 	// DeclDomains is each declaration's file's domain, by "file:line".
 	DeclDomains map[string]string `json:"decl_domains"`
+	// Unmatched are the sidecar entries that match no rule (rule 10).
+	Unmatched []string `json:"unmatched,omitempty"`
+}
+
+// sidecarEntry is one entry of a JSON file's <name>.walls.yaml.
+type sidecarEntry struct {
+	Match    string `yaml:"match"`
+	Wall     string `yaml:"wall"`
+	Law      string `yaml:"law"`
+	Guards   string `yaml:"guards"`
+	Revoke   string `yaml:"revoke"`
+	Reviewed string `yaml:"reviewed"`
+	Owner    string `yaml:"owner"`
+	DupOf    string `yaml:"dup-of"`
+}
+
+// sidecarOf is the declaration file of a JSON file of rules.
+func sidecarOf(file string) string { return strings.TrimSuffix(file, ".json") + ".walls.yaml" }
+
+// applySidecar declares the points of a JSON file from its sidecar: each
+// entry gives its wall to the points whose text starts with its match
+// ("[<list>] " first narrows it to that list). It returns the declarations
+// and the entries that matched nothing.
+func applySidecar(side string, raw []byte, points []WallPoint) ([]WallDecl, []string) {
+	var doc yaml.Node
+	if yaml.Unmarshal(raw, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.SequenceNode {
+		return nil, nil
+	}
+	var decls []WallDecl
+	var unmatched []string
+	for _, n := range doc.Content[0].Content {
+		var e sidecarEntry
+		if n.Decode(&e) != nil || e.Match == "" || e.Wall == "" {
+			continue
+		}
+		list, prefix := "", strings.TrimSpace(e.Match)
+		if strings.HasPrefix(prefix, "[") {
+			if i := strings.Index(prefix, "] "); i > 0 {
+				list, prefix = prefix[1:i], strings.TrimSpace(prefix[i+2:])
+			}
+		}
+		hit := false
+		for i := range points {
+			p := &points[i]
+			if p.text == "" || (list != "" && !strings.HasPrefix(p.Name, list+"[")) || !strings.HasPrefix(strings.TrimSpace(p.text), prefix) {
+				continue
+			}
+			p.Decl, hit = e.Wall, true
+		}
+		if !hit {
+			unmatched = append(unmatched, side+lineSuffix(n.Line)+" match "+e.Match)
+			continue
+		}
+		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, File: side, Line: n.Line}
+		if m := declLawRe.FindStringSubmatch("law: " + e.Law); m != nil {
+			d.Law = m[1]
+		}
+		if dateRe.MatchString(e.Reviewed) {
+			d.Reviewed = e.Reviewed
+		}
+		decls = append(decls, d)
+	}
+	return decls, unmatched
 }
 
 // classSources are a class's sources in the kept index, "<repo>:<path>".
@@ -307,11 +375,22 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				if text == "" || strings.HasPrefix(text, "$") {
 					continue
 				}
-				p := WallPoint{Kind: "auto-mode", Name: list + "[" + itoa(i) + "]", File: file}
+				p := WallPoint{Kind: "auto-mode", Name: list + "[" + itoa(i) + "]", File: file, text: text}
 				if d := readDecls(file, []string{text}, true); len(d) > 0 && d[0].Kind == "wall" {
 					p.Decl = d[0].ID
 				}
 				out = append(out, p)
+			}
+		}
+	case base == "release-permissions.json":
+		var doc map[string]any
+		if json.Unmarshal(raw, &doc) != nil {
+			return nil
+		}
+		asks, _ := doc["ask"].([]any)
+		for i, r := range asks {
+			if text, _ := r.(string); text != "" {
+				out = append(out, WallPoint{Kind: "permission", Name: "ask[" + itoa(i) + "]", File: file, text: text})
 			}
 		}
 	case strings.Contains(file, "/codeguard/") && strings.HasSuffix(base, "_test.go"):
@@ -631,6 +710,13 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 			decls = declsIn(f, lines)
 		}
 		points := pointsIn(f, raw, lines)
+		if len(points) > 0 && path.Ext(f) == ".json" {
+			if side, ok, err := t.Read(sidecarOf(f)); err == nil && ok && len(side) > 0 {
+				sd, um := applySidecar(sidecarOf(f), side, points)
+				decls = append(decls, sd...)
+				k.Unmatched = append(k.Unmatched, um...)
+			}
+		}
 		if len(decls) == 0 && len(points) == 0 {
 			continue
 		}
@@ -747,7 +833,8 @@ type CoverageKind struct {
 // refuses an action, a merge or a release), read or not.
 var WallKinds = []CoverageKind{
 	{Kind: "preflight", Read: true, Source: "preflight.js deny kinds"},
-	{Kind: "auto-mode", Read: true, Source: "*.autoMode.json hard_deny, soft_deny, ask"},
+	{Kind: "auto-mode", Read: true, Source: "*.autoMode.json hard_deny, soft_deny, ask; declared in the text or in <name>.walls.yaml beside it"},
+	{Kind: "permission", Read: true, Source: "release-permissions.json ask; declared in release-permissions.walls.yaml beside it"},
 	{Kind: "codeguard", Read: true, Source: "codeguard tests"},
 	{Kind: "action", Read: true, Source: "the action catalog, config/actuation-policy.yaml, actions classify functions"},
 	{Kind: "releasepolicy", Read: true, Source: "release policy refusals"},
@@ -817,6 +904,9 @@ type WallsReading struct {
 	// carries its owner; the file's domain unless the declaration says
 	// owner:).
 	List []WallRow `json:"list"`
+	// Unmatched are the sidecar entries that match no rule (rule 10):
+	// a declaration pointing at nothing, "<file>:<line> match <match>".
+	Unmatched []string `json:"unmatched"`
 	// Orphans, Stale and Broken name what to fix, "<kind> <name> (<file>:<line>)".
 	Orphans    []string `json:"orphans"`
 	StaleList  []string `json:"stale_list"`
@@ -825,7 +915,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}, Unmatched: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -853,6 +943,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		}
 		all = append(all, k)
 		w.Repos[r], p.Repos[r] = k.At, k.At
+		w.Unmatched = append(w.Unmatched, k.Unmatched...)
 	}
 	if len(all) == 0 {
 		return w, p
@@ -987,6 +1078,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		sort.Strings(r.BrokenList)
 		sort.Strings(r.ExcludedList)
 		sort.Strings(r.RegisteredUnlinked)
+		sort.Strings(r.Unmatched)
 	}
 	p.ByKind = nil
 	return w, p

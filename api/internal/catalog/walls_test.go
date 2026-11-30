@@ -345,3 +345,64 @@ func TestRegistrationsNameTheirRepositoryAndPayloadIsOutOfScope(t *testing.T) {
 		t.Errorf("coverage %+v total %d", w.Coverage, w.Total)
 	}
 }
+
+// 2026-11-30, the legislation line: about 17 auto-mode rules stayed orphans
+// because a JSON file cannot hold a comment. A rule is declared by the
+// sidecar <name>.walls.yaml beside its file, matched by the start of its
+// text, optionally narrowed by "[<list>] "; release-permissions.json's asks
+// are read as kind permission. The controls: a rule the sidecar does not
+// name stays an orphan, an entry matching no rule is listed as unmatched,
+// and "[ask] " does not match a soft_deny rule with the same start.
+func TestJSONRulesAreDeclaredByTheirSidecar(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:agent-config/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	dir := "agent-config/claude/auto-mode/"
+	files := map[string]string{
+		dir + "project.autoMode.json": `{"hard_deny": ["$defaults", "D10 Trade-Execution Freeze: never"], "soft_deny": ["Node Lifecycle: taking a node out", "Network Controller Changes: x"]}`,
+		dir + "project.autoMode.walls.yaml": "- match: \"[hard_deny] D10 Trade-Execution Freeze\"\n  wall: automode.d10\n  law: CORE-1 一\n  guards: live orders\n  revoke: never\n  reviewed: 2026-11-30\n  owner: legislation\n" +
+			"- match: \"[ask] Node Lifecycle\"\n  wall: automode.node-wrong-list\n  law: LAW-6 二\n" +
+			"- match: Gone Rule\n  wall: automode.gone\n  law: LAW-6 二\n",
+		dir + "release-permissions.json":       `{"allow": ["Bash(x)"], "ask": ["mcp__bifrost-approve__approve_request", "Bash(*psql*DROP *)"]}`,
+		dir + "release-permissions.walls.yaml": "- match: \"Bash(*psql*DROP\"\n  wall: permission.psql-drop\n  law: CORE-1 三\n",
+	}
+	var list []string
+	for f := range files {
+		list = append(list, f)
+	}
+	tree := Tree{Commit: "c1", Files: list, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"CORE-1": true, "LAW-6": true})
+	got := map[string]string{}
+	for _, r := range w.List {
+		got[r.Kind+" "+r.Name] = r.State + " " + r.ID
+	}
+	want := map[string]string{
+		"auto-mode hard_deny[1]": "anchored automode.d10",
+		"auto-mode soft_deny[0]": "orphan ",
+		"auto-mode soft_deny[1]": "orphan ",
+		"permission ask[0]":      "orphan ",
+		"permission ask[1]":      "anchored permission.psql-drop",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %q, want %q", k, got[k], v)
+		}
+	}
+	if len(w.Unmatched) != 2 {
+		t.Errorf("unmatched %v", w.Unmatched)
+	}
+	for _, r := range w.List {
+		if r.ID == "automode.d10" && (r.Guards != "live orders" || r.Reviewed != "2026-11-30" || !r.Complete) {
+			t.Errorf("sidecar fields %+v", r)
+		}
+	}
+}
