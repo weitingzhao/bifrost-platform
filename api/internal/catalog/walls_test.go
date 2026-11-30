@@ -367,6 +367,8 @@ func TestJSONRulesAreDeclaredByTheirSidecar(t *testing.T) {
 			"- match: Gone Rule\n  wall: automode.gone\n  law: LAW-6 二\n",
 		dir + "release-permissions.json":       `{"allow": ["Bash(x)"], "ask": ["mcp__bifrost-approve__approve_request", "Bash(*psql*DROP *)"]}`,
 		dir + "release-permissions.walls.yaml": "- match: \"Bash(*psql*DROP\"\n  wall: permission.psql-drop\n  law: CORE-1 三\n",
+		"agent-config/walls/automode.walls.yaml": "- file: " + dir + "project.autoMode.json\n  match: \"[soft_deny] Network Controller\"\n  wall: automode.network\n  law: LAW-6 二\n" +
+			"- file: " + dir + "missing.json\n  match: X\n  wall: automode.missing\n  law: LAW-6 二\n",
 	}
 	var list []string
 	for f := range files {
@@ -385,7 +387,7 @@ func TestJSONRulesAreDeclaredByTheirSidecar(t *testing.T) {
 	want := map[string]string{
 		"auto-mode hard_deny[1]": "anchored automode.d10",
 		"auto-mode soft_deny[0]": "orphan ",
-		"auto-mode soft_deny[1]": "orphan ",
+		"auto-mode soft_deny[1]": "anchored automode.network",
 		"permission ask[0]":      "orphan ",
 		"permission ask[1]":      "anchored permission.psql-drop",
 	}
@@ -397,12 +399,46 @@ func TestJSONRulesAreDeclaredByTheirSidecar(t *testing.T) {
 			t.Errorf("%s: %q, want %q", k, got[k], v)
 		}
 	}
-	if len(w.Unmatched) != 2 {
+	if len(w.Unmatched) != 3 {
 		t.Errorf("unmatched %v", w.Unmatched)
 	}
 	for _, r := range w.List {
 		if r.ID == "automode.d10" && (r.Guards != "live orders" || r.Reviewed != "2026-11-30" || !r.Complete) {
 			t.Errorf("sidecar fields %+v", r)
+		}
+	}
+}
+
+// 2026-11-30, the workshop: a hook's point is its whole file (line 1), and
+// the not-a-wall above-the-line search read nothing there, so seven hooks
+// that only add trailers or report stayed orphans. The file's first lines
+// say not-a-wall or control-of. The control: a hook declaring a wall in its
+// head is still a wall.
+func TestFileLevelPointsAreExcludedByTheirHead(t *testing.T) {
+	cases := map[string]string{
+		"scripts/git-hooks/commit-msg":           "#!/bin/sh\n# not-a-wall: adds trailers, refuses nothing\nexit 0\n",
+		"agent-config/claude/hooks/seat-card.py": "# control-of: preflight.x\nprint(1)\n",
+		"scripts/git-hooks/pre-push":             "#!/bin/sh\n# wall: hook.pre-push law: LAW-10 三\nexit 1\n",
+	}
+	for f, src := range cases {
+		pts := pointsIn(f, []byte(src), strings.Split(src, "\n"))
+		if len(pts) != 1 {
+			t.Fatalf("%s: %+v", f, pts)
+		}
+		p := pts[0]
+		switch f {
+		case "scripts/git-hooks/commit-msg":
+			if p.Excluded != "not-a-wall" {
+				t.Errorf("%s: %+v", f, p)
+			}
+		case "agent-config/claude/hooks/seat-card.py":
+			if p.Excluded != "control" {
+				t.Errorf("%s: %+v", f, p)
+			}
+		default:
+			if p.Excluded != "" || p.Decl != "hook.pre-push" {
+				t.Errorf("%s: %+v", f, p)
+			}
 		}
 	}
 }

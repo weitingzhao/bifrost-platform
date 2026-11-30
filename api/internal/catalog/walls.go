@@ -39,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 10
+const WallsRule = 11
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -54,6 +54,7 @@ var WallsRules = []string{
 	"8 (11-30, the legislation line's RULE on #804 two): a RATCHETS.md row is a registration, not a wall: every row is excluded (registry); a row whose declaration's dup-of names an existing wall is linked, one without (no declaration, or dup-of naming nothing) is listed in registered_unlinked, a debt of the row's owner",
 	"9 (11-30, ruling #809: the law review covers the multi-agent architecture's repositories for now): a repository the map claims for payload is out of scope, listed in coverage.out_of_scope and not counted (nor a registration pointing into one); each registration carries the domain of the path its row names (unknown when none)",
 	"10 (11-30, the legislation line: a JSON file cannot hold a comment): a rule of an auto-mode file, or an ask of release-permissions.json (kind permission, new), is declared by its JSON file's sidecar <name>.walls.yaml (the file's name without .json): a list of {match, wall, law, guards, revoke, reviewed, owner, dup-of}; match is the start of the rule's text, optionally led by \"[<list>] \" (hard_deny, soft_deny, ask); an entry that matches no rule is listed in unmatched",
+	"11 (11-30, the legislation line and the workshop): a sidecar may also stand under a walls/ directory (<any>.walls.yaml) with each entry's file: naming the JSON it declares, so the declarations of a file kept by the Owner live outside it; a file-level point (git-hook, claude-hook, workflow) is excluded by not-a-wall: or control-of: in the file's first lines, as a wall is declared there",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -174,6 +175,23 @@ type sidecarEntry struct {
 	Reviewed string `yaml:"reviewed"`
 	Owner    string `yaml:"owner"`
 	DupOf    string `yaml:"dup-of"`
+	// File names the JSON file declared, in a sidecar under walls/.
+	File string `yaml:"file"`
+}
+
+// sidecarItems are a sidecar's entries as nodes (for their lines).
+func sidecarItems(raw []byte) []*yaml.Node {
+	var doc yaml.Node
+	if yaml.Unmarshal(raw, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.SequenceNode {
+		return nil
+	}
+	return doc.Content[0].Content
+}
+
+// centralSidecar is a sidecar under a walls/ directory: its entries name
+// the file they declare.
+func centralSidecar(f string) bool {
+	return strings.HasSuffix(f, ".walls.yaml") && path.Base(path.Dir(f)) == "walls"
 }
 
 // sidecarOf is the declaration file of a JSON file of rules.
@@ -183,14 +201,10 @@ func sidecarOf(file string) string { return strings.TrimSuffix(file, ".json") + 
 // entry gives its wall to the points whose text starts with its match
 // ("[<list>] " first narrows it to that list). It returns the declarations
 // and the entries that matched nothing.
-func applySidecar(side string, raw []byte, points []WallPoint) ([]WallDecl, []string) {
-	var doc yaml.Node
-	if yaml.Unmarshal(raw, &doc) != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.SequenceNode {
-		return nil, nil
-	}
+func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDecl, []string) {
 	var decls []WallDecl
 	var unmatched []string
-	for _, n := range doc.Content[0].Content {
+	for _, n := range items {
 		var e sidecarEntry
 		if n.Decode(&e) != nil || e.Match == "" || e.Wall == "" {
 			continue
@@ -296,6 +310,27 @@ func fileHeadDecl(file string, lines []string) string {
 	for i := 0; i < len(lines) && i < 15; i++ {
 		if d := declsIn(file, []string{lines[i]}); len(d) > 0 && d[0].Kind == "wall" {
 			return d[0].ID
+		}
+	}
+	return ""
+}
+
+// fileLevel are the kinds whose point is a whole file, declared in its head.
+var fileLevel = map[string]bool{"git-hook": true, "claude-hook": true, "workflow": true}
+
+// fileHeadExcluded is "not-a-wall" or "control" when a comment line among
+// a file's first lines says so, as fileHeadDecl reads a wall there.
+func fileHeadExcluded(lines []string) string {
+	for i := 0; i < len(lines) && i < 15; i++ {
+		if !commentRe.MatchString(lines[i]) {
+			continue
+		}
+		l := strings.ToLower(lines[i])
+		switch {
+		case strings.Contains(l, "not-a-wall:"):
+			return "not-a-wall"
+		case strings.Contains(l, "control-of:"):
+			return "control"
 		}
 	}
 	return ""
@@ -525,6 +560,12 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 		if out[i].Line == 0 {
 			continue
 		}
+		if fileLevel[out[i].Kind] {
+			if ex := fileHeadExcluded(lines); ex != "" {
+				out[i].Excluded, out[i].Decl = ex, ""
+			}
+			continue
+		}
 		for j := out[i].Line - 2; j >= 0 && j >= out[i].Line-1-WallLookback; j-- {
 			if at[j+1] || !commentRe.MatchString(lines[j]) && strings.TrimSpace(lines[j]) != "" {
 				break
@@ -688,6 +729,36 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		return ""
 	}
 	k := keptWalls{Rule: WallsRule, Repo: repo, Commit: t.Commit, At: now.UTC(), Points: []WallPoint{}, Decls: []WallDecl{}, DeclDomains: map[string]string{}}
+	// The sidecars under walls/, by the file their entries name.
+	type sideItems struct {
+		side  string
+		items []*yaml.Node
+	}
+	central := map[string][]sideItems{}
+	for _, f := range t.Files {
+		if !centralSidecar(f) {
+			continue
+		}
+		raw, ok, err := t.Read(f)
+		if err != nil || !ok {
+			continue
+		}
+		byFile := map[string][]*yaml.Node{}
+		var order []string
+		for _, n := range sidecarItems(raw) {
+			var e sidecarEntry
+			if n.Decode(&e) != nil || e.Wall == "" {
+				continue
+			}
+			if _, seen := byFile[e.File]; !seen {
+				order = append(order, e.File)
+			}
+			byFile[e.File] = append(byFile[e.File], n)
+		}
+		for _, target := range order {
+			central[target] = append(central[target], sideItems{f, byFile[target]})
+		}
+	}
 	for _, f := range t.Files {
 		under := false
 		for _, r := range roots {
@@ -712,10 +783,16 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		points := pointsIn(f, raw, lines)
 		if len(points) > 0 && path.Ext(f) == ".json" {
 			if side, ok, err := t.Read(sidecarOf(f)); err == nil && ok && len(side) > 0 {
-				sd, um := applySidecar(sidecarOf(f), side, points)
+				sd, um := applySidecar(sidecarOf(f), sidecarItems(side), points)
 				decls = append(decls, sd...)
 				k.Unmatched = append(k.Unmatched, um...)
 			}
+			for _, c := range central[f] {
+				sd, um := applySidecar(c.side, c.items, points)
+				decls = append(decls, sd...)
+				k.Unmatched = append(k.Unmatched, um...)
+			}
+			delete(central, f)
 		}
 		if len(decls) == 0 && len(points) == 0 {
 			continue
@@ -740,6 +817,15 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 				}
 			}
 			k.Points = append(k.Points, p)
+		}
+	}
+	for target, cs := range central {
+		for _, c := range cs {
+			for _, n := range c.items {
+				var e sidecarEntry
+				_ = n.Decode(&e)
+				k.Unmatched = append(k.Unmatched, c.side+lineSuffix(n.Line)+" file "+orNone(target)+" (no rules read there) match "+e.Match)
+			}
 		}
 	}
 	if out, err := json.Marshal(k); err == nil {
