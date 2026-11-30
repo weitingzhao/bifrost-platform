@@ -219,6 +219,13 @@ var SixClasses = map[string]string{
 // sends to the Owner at this stage (LAW-15 一). Not one of the six classes.
 const OwnerClassHardware = "HW"
 
+// OwnerClassNoUndo is the requester's claim that a card is an action with no
+// way back that belongs to no other kind (LAW-6 二, s15): it reaches the
+// Owner only because a way back could not be added first. The readings count
+// these apart, month by month; many of them say the register of ways back is
+// behind.
+const OwnerClassNoUndo = "NR"
+
 // HardwareActions are the catalog actions that are always that third kind:
 // taking a machine down or restarting it, the home network, and installing
 // a cluster add-on (a new external dependency).

@@ -86,6 +86,7 @@
         "six": [],
         "hardware": [],
         "decision": [],
+        "no_undo": [],
         "daily": [
           1,
           2,
@@ -137,6 +138,7 @@
         "six": [],
         "hardware": [],
         "decision": [],
+        "no_undo": [],
         "daily": [
           11
         ],

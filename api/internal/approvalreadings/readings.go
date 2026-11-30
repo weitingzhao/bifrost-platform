@@ -67,7 +67,10 @@ type ToOwner struct {
 	Hardware []int `json:"hardware"`
 	// Decision is the decision cards (owner_decision, LAW-6 三).
 	Decision []int `json:"decision"`
-	Daily    []int `json:"daily"`
+	// NoUndo is the cards whose action has no way back and fits no other
+	// kind (owner_class NR, LAW-6 二, s15).
+	NoUndo []int `json:"no_undo"`
+	Daily  []int `json:"daily"`
 	// SixByClass is Six split by the class the requester named (H1-H6);
 	// every class is present, empty when none.
 	SixByClass map[string][]int `json:"six_by_class"`
@@ -75,7 +78,7 @@ type ToOwner struct {
 
 // newToOwner has every list and every class present.
 func newToOwner() *ToOwner {
-	t := &ToOwner{Law: []int{}, Six: []int{}, Hardware: []int{}, Decision: []int{}, Daily: []int{}, SixByClass: map[string][]int{}}
+	t := &ToOwner{Law: []int{}, Six: []int{}, Hardware: []int{}, Decision: []int{}, NoUndo: []int{}, Daily: []int{}, SixByClass: map[string][]int{}}
 	for c := range approvals.SixClasses {
 		t.SixByClass[c] = []int{}
 	}
@@ -264,6 +267,8 @@ func Compute(items []approvals.Approval, loc *time.Location, now time.Time) Read
 			t.SixByClass[a.OwnerClass] = append(t.SixByClass[a.OwnerClass], a.Number)
 		case approvals.IsHardware(a):
 			t.Hardware = append(t.Hardware, a.Number)
+		case a.OwnerClass == approvals.OwnerClassNoUndo:
+			t.NoUndo = append(t.NoUndo, a.Number)
 		default:
 			t.Daily = append(t.Daily, a.Number)
 		}
@@ -305,6 +310,7 @@ func Compute(items []approvals.Approval, loc *time.Location, now time.Time) Read
 		sort.Ints(t.Six)
 		sort.Ints(t.Hardware)
 		sort.Ints(t.Decision)
+		sort.Ints(t.NoUndo)
 		sort.Ints(t.Daily)
 		out.Days = append(out.Days, Day{Day: day, Groups: list, ToOwner: *t})
 	}

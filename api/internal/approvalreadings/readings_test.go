@@ -132,6 +132,9 @@ func TestToOwnerSplitsLawSixAndDaily(t *testing.T) {
 		{Number: 7, Action: "drain_node", Status: approvals.StatusExecuted, CreatedAt: at},
 		{Number: 8, Action: "owner_run_command", OwnerClass: "HW", Status: approvals.StatusExecuted, CreatedAt: at},
 		{Number: 9, Action: "owner_decision", Status: approvals.StatusPending, CreatedAt: at},
+		// LAW-6 二 and s15 (#797, 2026-11-30): a card with no way back is a
+		// kind of its own, counted apart from the daily ones.
+		{Number: 10, Action: "owner_run_command", OwnerClass: "NR", Status: approvals.StatusExecuted, CreatedAt: at},
 	}
 	r := Compute(items, time.UTC, now)
 	if len(r.Days) != 1 {
@@ -139,7 +142,7 @@ func TestToOwnerSplitsLawSixAndDaily(t *testing.T) {
 	}
 	got := r.Days[0].ToOwner
 	if fmt.Sprint(got.Law) != "[1]" || fmt.Sprint(got.Six) != "[2]" || fmt.Sprint(got.Daily) != "[3 4]" ||
-		fmt.Sprint(got.Hardware) != "[7 8]" || fmt.Sprint(got.Decision) != "[9]" {
+		fmt.Sprint(got.Hardware) != "[7 8]" || fmt.Sprint(got.Decision) != "[9]" || fmt.Sprint(got.NoUndo) != "[10]" {
 		t.Fatalf("to_owner = %+v", got)
 	}
 	// 2026-11-24, the UI line: a page counts each of the six classes and
