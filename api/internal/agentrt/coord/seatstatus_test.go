@@ -84,6 +84,11 @@ func TestParseSeatStatus(t *testing.T) {
 		"too long":      {`{"v":1,"type":"status","summary":"s","text":"{\"goal\":\"` + long + `\",\"doing\":\"d\",\"percent\":1,\"percent_basis\":\"b\",\"next\":\"n\"}"}`, true, "format: goal"},
 		"no next":       {`{"v":1,"type":"status","summary":"s","text":"{\"goal\":\"g\",\"doing\":\"d\",\"percent\":1,\"percent_basis\":\"b\"}"}`, true, "format: no next"},
 		"good":          {`{"v":1,"type":"status","summary":"s","text":"{\"goal\":\"g\",\"doing\":\"d\",\"percent\":1,\"percent_basis\":\"b\",\"next\":\"n\"}"}`, true, ""},
+		// 2026-11-30, LAW-6 八 (s16 waits): a wait in four parts is taken; a part missing or malformed is named.
+		"wait good":      {status(`"wait":{"what":"roster:audit","since":"2026-11-30T13:00:00Z","max_minutes":240,"escalate_to":"roster:chief-of-staff"}`), true, ""},
+		"wait no limit":  {status(`"wait":{"what":"roster:audit","since":"2026-11-30T13:00:00Z","max_minutes":0,"escalate_to":"owner"}`), true, "format: wait.max_minutes"},
+		"wait bad whom":  {status(`"wait":{"what":"roster:audit","since":"2026-11-30T13:00:00Z","max_minutes":60,"escalate_to":"the coordinator"}`), true, "format: wait.escalate_to"},
+		"wait in future": {status(`"wait":{"what":"x","since":"2099-01-01T00:00:00Z","max_minutes":60,"escalate_to":"owner"}`), true, "format: wait.since"},
 	} {
 		_, _, problem, ok := coord.ParseSeatStatus([]byte(c.body))
 		if ok != c.ok || !strings.HasPrefix(problem, c.problem) || (c.problem == "" && problem != "") {
@@ -119,4 +124,11 @@ func TestWakeReadingsPG(t *testing.T) {
 	if got.Delivered != 1 || got.Undeliverable != 1 || got.Acked != 1 || got.BySeat[a.Actor] != 1 {
 		t.Fatalf("readings: %+v", got)
 	}
+}
+
+// status is a status envelope whose text holds the required fields and extra.
+func status(extra string) string {
+	text := `{"goal":"g","doing":"d","percent":1,"percent_basis":"b","next":"n",` + extra + `}`
+	b, _ := json.Marshal(map[string]any{"v": 1, "type": "status", "summary": "s", "text": text})
+	return string(b)
 }

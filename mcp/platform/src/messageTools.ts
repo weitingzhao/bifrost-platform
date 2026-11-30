@@ -123,6 +123,8 @@ export const STATUS_BOARD = 'controller'
 /** A seat's own status: the five things a line reports (ISSUE-14). */
 export interface SeatStatusInput {
   goal: string; doing: string; percent: number; percent_basis: string; waiting_on?: string; next: string
+  /** The wait in LAW-6 八's four parts: what, since (RFC 3339), at most how many minutes, whom to wake. */
+  wait?: { what: string; since: string; max_minutes: number; escalate_to: string }
   /** The seat this session is: its charter's file name, without .md. */
   charter?: string
 }
@@ -137,6 +139,10 @@ export async function reportStatus(input: SeatStatusInput, d: RuntimeDeps = defa
     goal: input.goal, doing: input.doing, percent: input.percent, percent_basis: input.percent_basis, next: input.next,
   }
   if (input.waiting_on) fields.waiting_on = input.waiting_on
+  if (input.wait) {
+    fields.wait = input.wait
+    if (!input.waiting_on) fields.waiting_on = input.wait.what
+  }
   if (input.charter) fields.charter = input.charter
   const line = input.doing.replace(/[\r\n]+/g, ' ').trim()
   const summary = line.length > SUMMARY_MAX ? line.slice(0, SUMMARY_MAX - 1) + '…' : line

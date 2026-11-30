@@ -130,4 +130,14 @@ describe('report_status', () => {
     assert.equal(JSON.parse(env.text).doing.length, 500)
     assert.equal(JSON.parse(env.text).waiting_on, 'CI')
   })
+  // 2026-11-30, LAW-6 八 (s16 waits): a wait goes in four parts, and its what
+  // stands in as waiting_on when that text is left out.
+  it('sends a wait in four parts, and its what as waiting_on when none is given', async () => {
+    const { d, calls } = deps()
+    const wait = { what: 'roster:audit', since: '2026-11-30T13:00:00Z', max_minutes: 240, escalate_to: 'roster:chief-of-staff' }
+    await reportStatus({ goal: 'g', doing: 'd', percent: 1, percent_basis: 'b', next: 'n', wait }, d)
+    const text = JSON.parse((parseEnvelope((calls[0].body as { body: string }).body) as { text: string }).text)
+    assert.deepEqual(text.wait, wait)
+    assert.equal(text.waiting_on, 'roster:audit')
+  })
 })

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -37,11 +38,50 @@ type SeatStatus struct {
 	Percent      int    `json:"percent"`
 	PercentBasis string `json:"percent_basis"`
 	WaitingOn    string `json:"waiting_on,omitempty"`
-	Next         string `json:"next"`
+	// Wait is what waiting_on says, in the four parts LAW-6 八 asks of every
+	// wait (2026-11-30, the approvals line's s16 waits reading): what, since
+	// when, for at most how long, and whom to wake when it runs over.
+	// waiting_on stays the text the pages show; a status without wait is a
+	// wait with its parts missing.
+	Wait *Wait  `json:"wait,omitempty"`
+	Next string `json:"next"`
 	// Charter is the seat this session says it is: the name of its charter
 	// (agent-config/charters/<name>.md), declared by the session and shown as
 	// its own statement. Empty for a session that does not say.
 	Charter string `json:"charter,omitempty"`
+}
+
+// Wait is one registered wait (LAW-6 八).
+type Wait struct {
+	// What is waited on: an address (thread:<session>, roster:<seat>,
+	// seat:<name>, owner) or a few words.
+	What string `json:"what"`
+	// Since is when the wait began (RFC 3339).
+	Since time.Time `json:"since"`
+	// MaxMinutes is how long it may last before it is overdue.
+	MaxMinutes int `json:"max_minutes"`
+	// EscalateTo is the address woken when it is overdue.
+	EscalateTo string `json:"escalate_to"`
+}
+
+// MaxWaitMinutes bounds max_minutes: a week.
+const MaxWaitMinutes = 7 * 24 * 60
+
+var waitAddressRE = regexp.MustCompile(`^(owner|(thread|roster|seat):[A-Za-z0-9_.:-]{1,120})$`)
+
+// checkWait says why w is not a registered wait ("" when it is one).
+func checkWait(w Wait, now time.Time) string {
+	switch {
+	case strings.TrimSpace(w.What) == "" || len(w.What) > MaxSeatStatusField || !utf8.ValidString(w.What):
+		return fmt.Sprintf("wait.what is not text of 1 to %d bytes", MaxSeatStatusField)
+	case w.Since.IsZero() || w.Since.After(now.Add(5*time.Minute)):
+		return "wait.since is not a time up to now"
+	case w.MaxMinutes < 1 || w.MaxMinutes > MaxWaitMinutes:
+		return fmt.Sprintf("wait.max_minutes is not 1 to %d", MaxWaitMinutes)
+	case !waitAddressRE.MatchString(w.EscalateTo):
+		return "wait.escalate_to is not an address (owner, thread:, roster: or seat:)"
+	}
+	return ""
 }
 
 // SeatStatusRecord is a seat's latest status message as the board reads it.
@@ -73,6 +113,11 @@ func CheckSeatStatus(s SeatStatus) string {
 	}
 	if s.Percent < 0 || s.Percent > 100 {
 		return "percent is not 0 to 100"
+	}
+	if s.Wait != nil {
+		if p := checkWait(*s.Wait, time.Now()); p != "" {
+			return p
+		}
 	}
 	return ""
 }

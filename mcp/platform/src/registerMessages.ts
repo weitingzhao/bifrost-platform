@@ -52,13 +52,19 @@ export function registerMessageTools(reg: McpServer['tool']): void {
 
   reg(
     'report_status',
-    'Agent runtime: record where your line stands, shown on Ops for the Owner instead of him asking (one call; sent as a "status" message from this thread to the status board with the message route; the latest one counts). goal: what this line is for; doing: what you are doing now; percent: 0 to 100 done; percent_basis: how the percent is counted (e.g. "3 of 5 steps landed"); waiting_on: what or whom you wait for, left out when nothing; next: your next step. Each text at most 600 bytes. Write it when what you do, wait on or do next changes, not on a timer. The platform adds what it counts itself: your commits and how far each got, your cards waiting for the Owner, how long since your session moved.',
+    'Agent runtime: record where your line stands, shown on Ops for the Owner instead of him asking (one call; sent as a "status" message from this thread to the status board with the message route; the latest one counts). goal: what this line is for; doing: what you are doing now; percent: 0 to 100 done; percent_basis: how the percent is counted (e.g. "3 of 5 steps landed"); waiting_on: what or whom you wait for, left out when nothing; wait: the same wait in four parts (LAW-6 八): what (an address such as roster:<seat> or owner, or a few words), since (RFC 3339), max_minutes (1 to 10080), escalate_to (owner, thread:, roster: or seat: address woken when it runs over); a wait without them counts as one with its parts missing; next: your next step. Each text at most 600 bytes. Write it when what you do, wait on or do next changes, not on a timer. The platform adds what it counts itself: your commits and how far each got, your cards waiting for the Owner, how long since your session moved.',
     {
       goal: z.string().min(1).max(600),
       doing: z.string().min(1).max(600),
       percent: z.number().int().min(0).max(100),
       percent_basis: z.string().min(1).max(600),
       waiting_on: z.string().max(600).optional(),
+      wait: z.object({
+        what: z.string().min(1).max(600),
+        since: z.string().datetime({ offset: true }),
+        max_minutes: z.number().int().min(1).max(10080),
+        escalate_to: z.string().regex(/^(owner|(thread|roster|seat):[A-Za-z0-9_.:-]{1,120})$/),
+      }).optional(),
       next: z.string().min(1).max(600),
       charter: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).optional().describe('Your seat: the file name of your charter in agent-config/charters, without .md'),
     },
