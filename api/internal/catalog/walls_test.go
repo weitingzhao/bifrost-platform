@@ -232,3 +232,51 @@ func TestWallsCarryTheirReviewAndCompleteness(t *testing.T) {
 		t.Errorf("a wall seen 31 days ago with no review is overdue: %v", w2.OverdueList)
 	}
 }
+
+// 2026-11-30, the legislation line on LAW-1 five 1 (every check that refuses
+// an action, a merge or a release is a wall): ratchets, baselines, git hooks,
+// Claude hooks, workflows and admission policies are read from git; a hook,
+// workflow or Claude hook declares itself in its first lines. The controls:
+// a hook helper and a test of a Claude hook are not walls; a NetworkPolicy is
+// not an admission policy.
+func TestTheOtherKindsOfWallAreReadFromGit(t *testing.T) {
+	cases := map[string]string{
+		"agent-config/RATCHETS.md":                       "# x\n## 现有防线\n\n| 防线 | 位置 |\n|---|---|\n| 平台动作不建成执行卡 wall: ratchet.covered law: LAW-6 二 | x |\n| 写死的事实只许减 | y |\n## 其他\n| not | a ratchet |\n",
+		"agent-config/scripts/code-health/baselines.env": "# rule\nDUP_BASELINE=12\n\n# wall: baseline.facts law: LAW-8 二\nFACTS_BASELINE=3\n",
+		"agent-config/scripts/git-hooks/pre-commit":      "#!/bin/sh\n# wall: hook.pre-commit law: LAW-10 三\nexit 0\n",
+		"agent-config/scripts/git-hooks/install.sh":      "#!/bin/sh\n",
+		".husky/_/husky.sh":                              "x\n",
+		"agent-config/claude/hooks/on-session-stop.js":   "// stop hook\n",
+		"agent-config/claude/hooks/test_seat_card.py":    "x\n",
+		".gitea/workflows/ci.yml":                        "on: push\n",
+		"k8s/release-freeze/admission.yaml":              "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: release-freeze\n---\nkind: NetworkPolicy\nmetadata:\n  name: deny\n",
+	}
+	got := map[string]string{}
+	for f, src := range cases {
+		lines := strings.Split(src, "\n")
+		if !wallFile(f) {
+			continue
+		}
+		for _, p := range pointsIn(f, []byte(src), lines) {
+			got[p.Kind+" "+p.Name] = p.Decl
+		}
+	}
+	want := map[string]string{
+		"ratchet 平台动作不建成执行卡 wall: ratchet.covered law: LAW-6 二": "ratchet.covered",
+		"ratchet 写死的事实只许减":                                      "",
+		"baseline DUP_BASELINE":                                 "",
+		"baseline FACTS_BASELINE":                               "baseline.facts",
+		"git-hook agent-config/scripts/git-hooks/pre-commit":    "hook.pre-commit",
+		"claude-hook on-session-stop.js":                        "",
+		"workflow .gitea/workflows/ci.yml":                      "",
+		"admission ValidatingAdmissionPolicy/release-freeze":    "",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if d, ok := got[k]; !ok || d != v {
+			t.Errorf("%s: %q (present %v), want %q", k, d, ok, v)
+		}
+	}
+}

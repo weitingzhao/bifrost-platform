@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 6
+const WallsRule = 7
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -51,6 +51,7 @@ var WallsRules = []string{
 	"4 (0b6a8ad6, 11-30, ruling #804 five 2): an action's tier by scope is a wall each: every C, D or X namespace of config/actuation-policy.yaml and every C, D or X return of an actions classify function; each wall carries its owner (the file's domain, or the declaration's owner:) and the reading lists every wall",
 	"5 (11-30, the legislation line on #804 five 2): the unit is one tier of one action: the namespaces of a policy section at the same tier are one wall (\"<section> (<tier>: <namespaces>)\"), the returns of a classify function at the same tier are one wall (\"<function> (<tier>)\"); rule 4 counted 47 action walls on main, rule 5 counts 27. The laws in force are PROD's register alone (LAW-1 one): elsewhere the reading does not judge a law",
 	"6 (11-30, ruling #806, LAW-17 three): each wall's guards, revoke and reviewed are read; complete is law, guards, revoke and owner all there; overdue is reviewed over 92 days ago, or no reviewed on a wall first seen 30 days ago or more (first seen is kept from this rule on)",
+	"7 (11-30, the legislation line on LAW-1 five 1: every check that refuses an action, a merge or a release): new kinds read from git: ratchet (a row of RATCHETS.md's table), baseline (a code-health baselines.env value), git-hook (scripts/git-hooks/ and .husky/ hooks of every repository), claude-hook (agent-config/claude/hooks/), workflow (.gitea/ and .github/ workflows of every repository), admission (a ValidatingAdmissionPolicy, webhook configuration or Kyverno policy in the manifests under k8s/); a source \"*:<dir>\" is that directory of every repository; walls.coverage names what is read and what is not",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -142,14 +143,14 @@ func (s *Scanner) classSources(class string) []string {
 }
 
 // wallRoots are the directories of repo the index names for walls and
-// policies.
+// policies; a source "*:<dir>" names that directory of every repository.
 func (s *Scanner) wallRoots(repo string) []string {
 	seen := map[string]bool{}
 	var roots []string
 	for _, class := range []string{"wall", "policy"} {
 		for _, src := range s.classSources(class) {
 			r, dir, ok := strings.Cut(src, ":")
-			if ok && r == repo && !seen[dir] {
+			if ok && (r == repo || r == "*") && !seen[dir] {
 				seen[dir] = true
 				roots = append(roots, strings.TrimSuffix(dir, "/"))
 			}
@@ -164,10 +165,39 @@ func wallFile(f string) bool {
 		return false
 	}
 	switch path.Ext(f) {
-	case ".go", ".js", ".mjs", ".ts", ".tsx", ".py", ".sh", ".yaml", ".yml", ".json":
+	case ".go", ".js", ".mjs", ".ts", ".tsx", ".py", ".sh", ".yaml", ".yml", ".json", ".env", ".md":
 		return true
+	case "":
+		return isHook(f)
 	}
 	return false
+}
+
+// isHook is a git hook file: under scripts/git-hooks/ or .husky/, with no
+// extension and not a helper ("_" or install).
+func isHook(f string) bool {
+	dir, base := path.Dir(f), path.Base(f)
+	if path.Ext(base) != "" || strings.HasPrefix(base, "_") || strings.HasPrefix(base, ".") {
+		return false
+	}
+	return strings.HasSuffix(dir, "scripts/git-hooks") || dir == ".husky" || strings.HasSuffix(dir, "/.husky")
+}
+
+var (
+	baselineRe  = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)=`)
+	admissionRe = regexp.MustCompile(`^kind:\s*(ValidatingAdmissionPolicy|ValidatingWebhookConfiguration|MutatingWebhookConfiguration|ClusterPolicy)\s*$`)
+	metaNameRe  = regexp.MustCompile(`^  name:\s*(\S+)`)
+)
+
+// fileHeadDecl is a file-level point's declaration: the first wall: in the
+// file's first lines (a hook, a workflow).
+func fileHeadDecl(file string, lines []string) string {
+	for i := 0; i < len(lines) && i < 15; i++ {
+		if d := declsIn(file, []string{lines[i]}); len(d) > 0 && d[0].Kind == "wall" {
+			return d[0].ID
+		}
+	}
+	return ""
 }
 
 // declsIn reads the declarations of one file's comment lines (rule says
@@ -270,6 +300,61 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 		out = append(out, classifyReturns(file, lines)...)
 	case strings.Contains(file, "internal/actions/") && path.Ext(file) == ".go" && !strings.HasSuffix(base, "_test.go"):
 		out = append(out, classifyReturns(file, lines)...)
+	case base == "RATCHETS.md":
+		table := false
+		for i, l := range lines {
+			t := strings.TrimSpace(l)
+			if strings.HasPrefix(t, "## ") {
+				table = strings.Contains(t, "现有防线")
+				continue
+			}
+			if !table || !strings.HasPrefix(t, "|") || strings.HasPrefix(t, "| 防线") || strings.HasPrefix(t, "|---") || strings.HasPrefix(t, "| ---") {
+				continue
+			}
+			cell := strings.TrimSpace(strings.Split(strings.TrimPrefix(t, "|"), "|")[0])
+			if r := []rune(cell); len(r) > 60 {
+				cell = string(r[:60]) + "…"
+			}
+			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1}
+			if d := readDecls(file, []string{t}, true); len(d) > 0 && d[0].Kind == "wall" {
+				p.Decl = d[0].ID
+			}
+			out = append(out, p)
+		}
+	case base == "baselines.env":
+		for i, l := range lines {
+			if m := baselineRe.FindStringSubmatch(l); m != nil {
+				out = append(out, WallPoint{Kind: "baseline", Name: m[1], File: file, Line: i + 1})
+			}
+		}
+	case isHook(file):
+		out = append(out, WallPoint{Kind: "git-hook", Name: file, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+	case strings.Contains(file, "claude/hooks/") && (path.Ext(file) == ".js" || path.Ext(file) == ".py") &&
+		!strings.Contains(base, "test") && !strings.HasSuffix(base, ".test.js"):
+		out = append(out, WallPoint{Kind: "claude-hook", Name: base, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+	case (strings.Contains(file, ".gitea/workflows/") || strings.Contains(file, ".github/workflows/")) && (path.Ext(file) == ".yml" || path.Ext(file) == ".yaml"):
+		out = append(out, WallPoint{Kind: "workflow", Name: file, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+	case (strings.HasPrefix(file, "k8s/") || strings.Contains(file, "/k8s/")) && (path.Ext(file) == ".yaml" || path.Ext(file) == ".yml"):
+		for i, l := range lines {
+			m := admissionRe.FindStringSubmatch(l)
+			if m == nil {
+				continue
+			}
+			name := m[1]
+			for j := i + 1; j < len(lines) && j < i+12; j++ {
+				if strings.HasPrefix(lines[j], "---") {
+					break
+				}
+				if nm := metaNameRe.FindStringSubmatch(lines[j]); nm != nil {
+					name = m[1] + "/" + nm[1]
+					break
+				}
+			}
+			out = append(out, WallPoint{Kind: "admission", Name: name, File: file, Line: i + 1})
+		}
+		if strings.Contains(file, "k8s/cicd/") {
+			out = append(out, tektonSteps(file, lines)...)
+		}
 	case file == "config/actuation-policy.yaml": // the one source; copies elsewhere (a Tekton task's) are mirrors
 		section, ns := "", -1
 		for i, l := range lines {
@@ -294,25 +379,6 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			t := strings.TrimSpace(l)
 			if refusedRe.MatchString(l) && !strings.HasPrefix(t, "//") && !strings.HasPrefix(t, "func refused") {
 				out = append(out, WallPoint{Kind: "releasepolicy", Name: base + ":" + itoa(i+1), File: file, Line: i + 1})
-			}
-		}
-	case strings.Contains(file, "k8s/cicd/") && (path.Ext(file) == ".yaml" || path.Ext(file) == ".yml"):
-		steps := -1
-		for i, l := range lines {
-			indent := len(l) - len(strings.TrimLeft(l, " "))
-			t := strings.TrimSpace(l)
-			if t == "steps:" {
-				steps = indent
-				continue
-			}
-			if steps >= 0 && t != "" && indent <= steps && !strings.HasPrefix(t, "-") {
-				steps = -1
-			}
-			if steps < 0 {
-				continue
-			}
-			if m := stepNameRe.FindStringSubmatch(l); m != nil && len(m[1]) <= steps+2 && checkWordRe.MatchString(m[2]) {
-				out = append(out, WallPoint{Kind: "tekton", Name: m[2], File: file, Line: i + 1})
 			}
 		}
 	}
@@ -357,6 +423,31 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				out[i].Decl = ""
 				break
 			}
+		}
+	}
+	return out
+}
+
+// tektonSteps are a Tekton file's check steps (a step whose name says check,
+// guard, gate, freeze or verify).
+func tektonSteps(file string, lines []string) []WallPoint {
+	var out []WallPoint
+	steps := -1
+	for i, l := range lines {
+		indent := len(l) - len(strings.TrimLeft(l, " "))
+		t := strings.TrimSpace(l)
+		if t == "steps:" {
+			steps = indent
+			continue
+		}
+		if steps >= 0 && t != "" && indent <= steps && !strings.HasPrefix(t, "-") {
+			steps = -1
+		}
+		if steps < 0 {
+			continue
+		}
+		if m := stepNameRe.FindStringSubmatch(l); m != nil && len(m[1]) <= steps+2 && checkWordRe.MatchString(m[2]) {
+			out = append(out, WallPoint{Kind: "tekton", Name: m[2], File: file, Line: i + 1})
 		}
 	}
 	return out
@@ -556,6 +647,47 @@ type WallRow struct {
 	Overdue   bool   `json:"overdue"`
 }
 
+// WallsCoverage is what the walls reading covers (the legislation line,
+// 2026-11-30: the reading does not close until it says what it misses).
+type WallsCoverage struct {
+	// ReposRead is how many of the organization's repositories had a walls
+	// reading kept, of ReposListed.
+	ReposRead   int            `json:"repos_read"`
+	ReposListed int            `json:"repos_listed"`
+	Kinds       []CoverageKind `json:"kinds"`
+}
+
+// CoverageKind is one kind of wall: read or not, from where, and what is
+// missing when not.
+type CoverageKind struct {
+	Kind   string `json:"kind"`
+	Read   bool   `json:"read"`
+	Source string `json:"source"`
+	Note   string `json:"note,omitempty"`
+}
+
+// WallKinds are the kinds of wall LAW-1 five 1 names (every check that
+// refuses an action, a merge or a release), read or not.
+var WallKinds = []CoverageKind{
+	{Kind: "preflight", Read: true, Source: "preflight.js deny kinds"},
+	{Kind: "auto-mode", Read: true, Source: "*.autoMode.json hard_deny, soft_deny, ask"},
+	{Kind: "codeguard", Read: true, Source: "codeguard tests"},
+	{Kind: "action", Read: true, Source: "the action catalog, config/actuation-policy.yaml, actions classify functions"},
+	{Kind: "releasepolicy", Read: true, Source: "release policy refusals"},
+	{Kind: "tekton", Read: true, Source: "Tekton check steps under k8s/cicd/"},
+	{Kind: "ratchet", Read: true, Source: "RATCHETS.md table rows"},
+	{Kind: "baseline", Read: true, Source: "code-health baselines.env values"},
+	{Kind: "git-hook", Read: true, Source: "scripts/git-hooks/ and .husky/ of every repository"},
+	{Kind: "claude-hook", Read: true, Source: "agent-config/claude/hooks/"},
+	{Kind: "workflow", Read: true, Source: ".gitea/workflows/ and .github/workflows/ of every repository"},
+	{Kind: "admission", Read: true, Source: "ValidatingAdmissionPolicy, webhook configurations, Kyverno policies in the manifests under k8s/",
+		Note: "read from git, not from the cluster: a policy applied by hand and not in git is not seen"},
+	{Kind: "branch-protection", Read: false, Source: "Gitea branch protection and merge rules",
+		Note: "not read: they live in Gitea's settings, not in git; reading them needs the platform's Gitea credential to be granted the repositories' settings (admin) read, which is the Owner's"},
+	{Kind: "other-repo-ci", Read: false, Source: "the other repositories' own CI checks",
+		Note: "their CI runs as Tekton pipelines in bifrost-trade-infra (read as tekton); a check that lives only in a repository's own scripts and is called by those pipelines is the pipeline step, not seen by itself"},
+}
+
 // ReviewDays is how old a wall's last value review may be; NewWallDays how
 // long a new wall may go unreviewed (ruling #806).
 const (
@@ -593,6 +725,8 @@ type WallsReading struct {
 	Complete    int      `json:"complete"`
 	Overdue     int      `json:"overdue"`
 	OverdueList []string `json:"overdue_list"`
+	// Coverage is what this reading looks at and what it does not.
+	Coverage *WallsCoverage `json:"coverage,omitempty"`
 	// List is every wall with its state and owner (ruling #804: each wall
 	// carries its owner; the file's domain unless the declaration says
 	// owner:).
@@ -738,6 +872,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		}
 	}
 	s.reviewWalls(&w)
+	w.Coverage = &WallsCoverage{ReposRead: len(all), ReposListed: len(s.repoNames()), Kinds: WallKinds}
 	for _, r := range []*WallsReading{&w, &p} {
 		sort.Strings(r.Orphans)
 		sort.Strings(r.StaleList)
