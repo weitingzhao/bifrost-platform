@@ -75,6 +75,7 @@ modules:
         - "config/actions-catalog.json"
         - "config/actuation-policy.yaml"
         - "config/agent-tasks.yaml"
+        - "config/domain-ownership.json"
       api/internal/actuation: ["api/internal/actuation"]
       api/internal/actuationpolicy:
         - "api/internal/actuationpolicy"
