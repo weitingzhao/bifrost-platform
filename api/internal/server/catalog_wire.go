@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -390,6 +391,11 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 		}
 		// The laws in force, for the walls' declarations (stale when theirs is not).
 		in.LawCodes = func(ctx context.Context) (map[string]bool, bool) {
+			// The register is PROD's alone (LAW-1 one): another environment's
+			// copy is not a source of law, so it is not read.
+			if strings.TrimSpace(os.Getenv("AGENTRT_ENV")) != "prod" {
+				return nil, false
+			}
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}

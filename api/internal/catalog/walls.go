@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 4
+const WallsRule = 5
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -48,7 +48,8 @@ var WallsRules = []string{
 	"1 (22b321a3, 11-26): points by structure; a declaration is any wall: or policy: text",
 	"2 (6c4b4d90, 11-26): a declaration opens a comment line and its id has a dot (rule 1 read prose and old references as declarations: STG 38 false policies)",
 	"3 (096a487e, 11-30): text inside a backquoted string is not a point; positive controls and not-a-wall points are excluded and listed apart (rule 2 counted codeguard 36, rule 3 counts 22 on the same tree)",
-	"4 (11-30, ruling #804 five 2): an action's tier by scope is a wall each: every C, D or X namespace of config/actuation-policy.yaml (\"<section> (<tier>, <namespace>)\") and every C, D or X return of an actions classify function; each wall carries its owner (the file's domain, or the declaration's owner:) and the reading lists every wall",
+	"4 (0b6a8ad6, 11-30, ruling #804 five 2): an action's tier by scope is a wall each: every C, D or X namespace of config/actuation-policy.yaml and every C, D or X return of an actions classify function; each wall carries its owner (the file's domain, or the declaration's owner:) and the reading lists every wall",
+	"5 (11-30, the legislation line on #804 five 2): the unit is one tier of one action: the namespaces of a policy section at the same tier are one wall (\"<section> (<tier>: <namespaces>)\"), the returns of a classify function at the same tier are one wall (\"<function> (<tier>)\"); rule 4 counted 47 action walls on main, rule 5 counts 27. The laws in force are PROD's register alone (LAW-1 one): elsewhere the reading does not judge a law",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -289,6 +290,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 		}
 	}
+	out = mergeTiers(out)
 	// A declaration in the few lines above a point (or on its line) is its,
 	// up to the point above it: one declaration belongs to one point.
 	at := map[int]bool{}
@@ -330,6 +332,45 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				break
 			}
 		}
+	}
+	return out
+}
+
+// mergeTiers makes one wall of one tier of one action (rule 5): the policy
+// namespaces of a section at a tier, the returns of a classify function at a
+// tier. The merged point stands at the first line, where its declaration
+// goes.
+func mergeTiers(pts []WallPoint) []WallPoint {
+	var out []WallPoint
+	at := map[string]int{}
+	for _, p := range pts {
+		key, scope := "", ""
+		if p.Kind == "action" {
+			if i := strings.Index(p.Name, " ("); i > 0 && strings.Contains(p.Name, ", ") {
+				// "<section> (<tier>, <namespace>)"
+				inner := strings.TrimSuffix(p.Name[i+2:], ")")
+				tier, ns, _ := strings.Cut(inner, ", ")
+				key, scope = p.Name[:i]+" ("+tier, ns
+			} else if j := strings.Index(p.Name, "):"); j > 0 && strings.HasPrefix(p.Name, "classify") {
+				key = p.Name[:j] // "<function> (<tier>"
+			}
+		}
+		if key == "" {
+			out = append(out, p)
+			continue
+		}
+		if i, ok := at[key]; ok {
+			if scope != "" {
+				out[i].Name = strings.TrimSuffix(out[i].Name, ")") + ", " + scope + ")"
+			}
+			continue
+		}
+		p.Name = key + ")"
+		if scope != "" {
+			p.Name = key + ": " + scope + ")"
+		}
+		at[key] = len(out)
+		out = append(out, p)
 	}
 	return out
 }
@@ -487,8 +528,10 @@ type WallsReading struct {
 	Rules []string `json:"rules"`
 	// LawsRead is false when the laws in force could not be read: no
 	// declaration is then judged stale or anchored by its law, only by
-	// being there.
+	// being there. The laws are PROD's register alone (LAW-1 one), so only
+	// PROD reads them; LawsNote says why they were not read.
 	LawsRead bool                 `json:"laws_read"`
+	LawsNote string               `json:"laws_note,omitempty"`
 	Repos    map[string]time.Time `json:"repos"`
 	WallCounts
 	ByKind   map[string]WallCounts `json:"by_kind,omitempty"`
@@ -518,6 +561,10 @@ func newWallsReading() WallsReading {
 func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 	w, p := newWallsReading(), newWallsReading()
 	w.LawsRead, p.LawsRead = laws != nil, laws != nil
+	if laws == nil {
+		w.LawsNote = "the laws in force are PROD's register alone (LAW-1 one): this reading does not judge a declaration's law; PROD's does"
+		p.LawsNote = w.LawsNote
+	}
 	var all []keptWalls
 	for _, r := range s.repoNames() {
 		raw, err := s.kept().Read(keptWallsPrefix + r)

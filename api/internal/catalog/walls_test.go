@@ -138,9 +138,10 @@ func TestControlsAndStringTextAreNotWalls(t *testing.T) {
 	}
 }
 
-// 2026-11-30, ruling #804 five 2 (approvals): an action whose tier depends on
-// its scope is a wall per scope: each C, D or X namespace of the actuation
-// policy and each C, D or X return of a classify function. Each wall carries
+// 2026-11-30, ruling #804 five 2 (approvals; the unit set by the legislation
+// line): one tier of one action is one wall: the namespaces of a policy
+// section at a tier are one, the returns of a classify function at a tier
+// are one. Each wall carries
 // its owner: the file's domain unless the declaration says owner:. The
 // control: a B namespace and a tierOf helper's returns are not walls.
 func TestScopedActionTiersAreWallsEach(t *testing.T) {
@@ -160,7 +161,7 @@ func TestScopedActionTiersAreWallsEach(t *testing.T) {
 	for _, p := range pts {
 		names = append(names, p.Name+"="+p.Decl)
 	}
-	if strings.Join(names, "|") != "apply (C, monitoring)=action.apply.monitoring|apply (C, data)=|jobs (X, data)=" {
+	if strings.Join(names, "|") != "apply (C: monitoring, data)=action.apply.monitoring|jobs (X: data)=" {
 		t.Errorf("%v", names)
 	}
 	code := strings.Join([]string{
@@ -175,7 +176,7 @@ func TestScopedActionTiersAreWallsEach(t *testing.T) {
 		"}",
 	}, "\n")
 	cp := pointsIn("api/internal/actions/actuation.go", []byte(code), strings.Split(code, "\n"))
-	if len(cp) != 1 || cp[0].Name != "classifyJob (C):6" {
+	if len(cp) != 1 || cp[0].Name != "classifyJob (C)" {
 		t.Errorf("%+v", cp)
 	}
 	if c := pointsIn("k8s/cicd/tekton/apply-manifest/actuation-policy.yaml", []byte(policy), strings.Split(policy, "\n")); len(c) != 0 {
