@@ -48,7 +48,8 @@ func runCheck(t *testing.T, files map[string]string) outcome {
 }
 
 func TestUnitCheckResults(t *testing.T) {
-	const spine = "some-repo/scripts/ci/check_spine_catalog.sh"
+	// 2026-11-30 walls review: the spine-catalog check was removed (it compared
+	// two hand-kept copies); code-health is the one check left.
 	// The ratchet is called with the workspace root and the repository's name.
 	const scan = "bifrost-trade-infra/agent-config/scripts/code-health/scan.sh"
 	scanOK := "#!/bin/bash\n[ \"$1\" = --root ] && [ -d \"$2/some-repo\" ] && [ \"$3\" = --repo ] && [ \"$4\" = some-repo ]\n"
@@ -57,11 +58,9 @@ func TestUnitCheckResults(t *testing.T) {
 		exit                 int
 		class, failed, tests string // tests: what it starts and ends with
 	}{
-		"both checks pass":            {map[string]string{spine: "#!/bin/bash\nexit 0\n", scan: scanOK}, 0, "", "", "2 |2 0"},
-		"the spine check fails":       {map[string]string{spine: "#!/bin/bash\nexit 1\n", scan: scanOK}, 1, "test", "spine-catalog", "2 |2 0"},
-		"both fail":                   {map[string]string{spine: "#!/bin/bash\nexit 1\n", scan: "#!/bin/bash\nexit 3\n"}, 1, "test", "spine-catalog,code-health", "2 |2 0"},
-		"infra is not beside it":      {map[string]string{spine: "#!/bin/bash\nexit 0\n"}, 0, "", "", "2 |1 1"},
-		"a repository with no checks": {map[string]string{}, 0, "", "", "2 |0 2"},
+		"the check passes":       {map[string]string{scan: scanOK}, 0, "", "", "1 |1 0"},
+		"the check fails":        {map[string]string{scan: "#!/bin/bash\nexit 3\n"}, 1, "test", "code-health", "1 |1 0"},
+		"infra is not beside it": {map[string]string{}, 0, "", "", "1 |0 1"},
 	} {
 		o := runCheck(t, tc.files)
 		start, end, _ := strings.Cut(tc.tests, "|")

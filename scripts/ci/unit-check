@@ -5,7 +5,6 @@
 # the cluster: set UNIT_RESULT_DIR and run it by hand for the same result.
 #
 # The checks, each named in failed-tests when it fails:
-#   spine-catalog   scripts/ci/check_spine_catalog.sh, when the repository has one
 #   code-health     the ratchet of bifrost-trade-infra (agent-config/scripts/
 #                   code-health/scan.sh) for this repository, when infra is
 #                   beside it
@@ -67,11 +66,6 @@ skip() {
   echo "==> unit-check: $1 skipped: $2"
 }
 
-if [ -f scripts/ci/check_spine_catalog.sh ]; then
-  check spine-catalog bash scripts/ci/check_spine_catalog.sh
-else
-  skip spine-catalog "the repository has no scripts/ci/check_spine_catalog.sh"
-fi
 scan="$root/bifrost-trade-infra/agent-config/scripts/code-health/scan.sh"
 if [ -f "$scan" ]; then
   check code-health bash "$scan" --root "$root" --repo "$repo"

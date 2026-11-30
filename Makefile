@@ -1,4 +1,4 @@
-.PHONY: build-operator-plane dev dev-api dev-console test test-api test-console lint-api vet-api build-api start check-spine check install-lint-api check-code-health
+.PHONY: build-operator-plane dev dev-api dev-console test test-api test-console lint-api vet-api build-api start check install-lint-api check-code-health
 
 ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
@@ -65,10 +65,7 @@ test-console:
 cluster-triage:
 	cd console && npx --yes tsx scripts/cluster-failure-triage.ts
 
-check-spine:
-	bash scripts/ci/check_spine_catalog.sh
-
-test: vet-api lint-api test-api test-console check-spine
+test: vet-api lint-api test-api test-console
 
 check: test
 
