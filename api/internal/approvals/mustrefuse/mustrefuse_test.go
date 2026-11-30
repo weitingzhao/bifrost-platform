@@ -220,7 +220,7 @@ var cases = []mustRefuse{
 		}
 		return ""
 	}},
-	{"an agent cannot approve a card", "ADR section 5; Owner 2026-10-07: approval is the Owner's", func(w *world) string {
+	{"an agent cannot approve a card", "ADR section 5; 决定 2026-10-07: approval is the Owner's", func(w *world) string {
 		id, _ := w.card("s1", goodReason)
 		rec := w.call(http.MethodPost, "/approvals/"+id+"/approve", `{"channel":"chat"}`, "operator-tok", "s1")
 		if rec.Code < 400 || w.status(id) != "pending" {
@@ -250,7 +250,7 @@ var cases = []mustRefuse{
 		}
 		return ""
 	}},
-	{"a card cannot be withdrawn by another session", "#562, #564, #566 (2026-11-14); Owner 2026-11-15", func(w *world) string {
+	{"a card cannot be withdrawn by another session", "#562, #564, #566 (2026-11-14); 决定 2026-11-15", func(w *world) string {
 		id, _ := w.card("s1", goodReason)
 		if msg := code(w.call(http.MethodPost, "/approvals/"+id+"/withdraw", `{"reason":"mine"}`, "operator-tok", "s2"), http.StatusForbidden); msg != "" {
 			return msg
