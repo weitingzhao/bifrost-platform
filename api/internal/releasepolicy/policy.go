@@ -74,6 +74,16 @@ type Policy struct {
 	// SyncApps are the Argo applications whose gitops_sync_app the policy
 	// covers (syncaction.go). Absent, it covers none.
 	SyncApps []string `yaml:"sync_apps"`
+	// OwnerOnlyAdditions are the owner-only files whose change may pass when
+	// it is proved to only add must-refuse cases or only move the file
+	// (owner_additions.go), per repo, in the shape of a path rule. Absent,
+	// every owner-only hit waits for the Owner.
+	OwnerOnlyAdditions []PathRule `yaml:"owner_only_additions"`
+}
+
+// additionPaths lists the files of repo that are under owner_only_additions.
+func (p *Policy) additionPaths(repo string, files []string) []string {
+	return RuleHits(map[string][]PathRule{"": p.OwnerOnlyAdditions}, "", repo, files)
 }
 
 // ApplyRules says which apply_manifest plans the policy covers (apply.go).

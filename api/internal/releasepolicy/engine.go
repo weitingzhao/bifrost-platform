@@ -257,6 +257,10 @@ type Decision struct {
 	// this pipeline delivers has already applied with the same bytes
 	// (migrations_applied): "repo:path". The release runs nothing of it.
 	AppliedDDL []string `json:",omitempty"`
+	// OwnerOnlyAdditions names each owner-only file whose change was proved
+	// to only add must-refuse cases, or only to move the file
+	// (owner_only_additions, ownerAdditions): "repo:path".
+	OwnerOnlyAdditions []string `json:",omitempty"`
 	// Reversal is how this release is undone and what that leaves behind
 	// (LAW-6, information only); nil for what is not a release.
 	Reversal *Reversal `json:",omitempty"`
@@ -453,6 +457,9 @@ func (e *Engine) Evaluate(ctx context.Context, actionID string, params map[strin
 		}
 		if len(pol.Paths[ownerOnly]) > 0 {
 			d.Clauses = append(d.Clauses, ownerOnly)
+		}
+		if len(d.OwnerOnlyAdditions) > 0 {
+			d.Clauses = append(d.Clauses, "owner_only_additions")
 		}
 	}
 	d.Reasons = reasons
@@ -721,20 +728,39 @@ func (e *Engine) repoReasons(ctx context.Context, pol *Policy, d *Decision, repo
 		return append(reasons, repo+": cannot read the diff "+short(old)+".."+short(next)+": "+err.Error())
 	case len(files) == 0:
 		return append(reasons, repo+": the diff "+short(old)+".."+short(next)+" lists no files")
-	case len(files) >= compareFileCap:
+	}
+	// tree is the difference of the two whole trees: what the candidate
+	// changes against what this environment runs.
+	tree, treeErr := e.d.Git.TreeChangedFiles(ctx, repo, old, next)
+	if len(files) >= compareFileCap {
 		// Large is not a risk; not seeing all of it is. The rules below are
 		// held to the commits' lists and to the complete difference together.
-		whole, err := e.d.Git.TreeChangedFiles(ctx, repo, old, next)
-		if err != nil {
+		if treeErr != nil {
 			return append(reasons, fmt.Sprintf("%s: the diff %s..%s lists %d files and the complete difference cannot be read: %s",
-				repo, short(old), short(next), len(files), errText(err)))
+				repo, short(old), short(next), len(files), errText(treeErr)))
 		}
-		files = unionSorted(files, whole)
+		files = unionSorted(files, tree)
 	}
-	// Owner-only paths are held against every changed file, test files too,
-	// and no condition switches them off: they are what the author of a
-	// change to the judge is checked against.
-	owner := RuleHits(pol.Paths, ownerOnly, repo, files)
+	// The owner-only and trust-anchor rules judge the tree difference: a path
+	// a commit in the range touched and a later one put back is no change.
+	// When it cannot be read they judge the commits' union, which holds every
+	// path the tree difference could.
+	anchored := files
+	if treeErr == nil {
+		anchored = tree
+	}
+	// Owner-only paths are held against every changed file, test files too.
+	// No condition switches them off; the signed owner_only_additions only
+	// passes a file whose change is proved to add must-refuse cases or to
+	// move the file, on a commit whose CI ran those cases.
+	owner := RuleHits(pol.Paths, ownerOnly, repo, anchored)
+	if len(owner) > 0 && ciHeld {
+		var passed []string
+		owner, passed = e.ownerAdditions(ctx, pol, repo, old, next, owner)
+		for _, path := range passed {
+			d.OwnerOnlyAdditions = append(d.OwnerOnlyAdditions, repo+":"+path)
+		}
+	}
 	if len(owner) > 0 {
 		reasons = append(reasons, fmt.Sprintf("%s %s..%s touches owner-only paths: %s (only the Owner changes these)",
 			repo, short(old), short(next), listed(owner)))
@@ -743,7 +769,11 @@ func (e *Engine) repoReasons(ctx context.Context, pol *Policy, d *Decision, repo
 		if !pol.Enforced(rule) {
 			continue
 		}
-		hits := RuleHits(pol.Paths, rule, repo, files)
+		judged := files
+		if rule == "no_trust_anchor_change" {
+			judged = anchored
+		}
+		hits := RuleHits(pol.Paths, rule, repo, judged)
 		if len(hits) == 0 {
 			continue
 		}
