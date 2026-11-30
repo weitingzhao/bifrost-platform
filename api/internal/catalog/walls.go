@@ -37,7 +37,18 @@ const keptWallsPrefix = "walls-"
 // WallsRule is the version of how points and declarations are read: a kept
 // reading of another rule is read again even when the commit is the same
 // (11-26: the first rule's false declarations stayed on an unchanged infra).
+// Readings of different rules do not compare as they stand; WallsRules says
+// what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
+// measure of the walls carries its version).
 const WallsRule = 3
+
+// WallsRules are the rules so far: what each counts that the one before did
+// not, so readings across a change can be put side by side.
+var WallsRules = []string{
+	"1 (22b321a3, 11-26): points by structure; a declaration is any wall: or policy: text",
+	"2 (6c4b4d90, 11-26): a declaration opens a comment line and its id has a dot (rule 1 read prose and old references as declarations: STG 38 false policies)",
+	"3 (096a487e, 11-30): text inside a backquoted string is not a point; positive controls and not-a-wall points are excluded and listed apart (rule 2 counted codeguard 36, rule 3 counts 22 on the same tree)",
+}
 
 // WallLookback is how many lines above a point a declaration may stand.
 const WallLookback = 8
@@ -407,6 +418,10 @@ type WallCounts struct {
 // WallsReading is status.walls / status.policies.
 type WallsReading struct {
 	Measured bool `json:"measured"`
+	// Rule is the version of the measure (WallsRule); Rules what each
+	// version changed.
+	Rule  int      `json:"rule"`
+	Rules []string `json:"rules"`
 	// LawsRead is false when the laws in force could not be read: no
 	// declaration is then judged stale or anchored by its law, only by
 	// being there.
@@ -426,7 +441,7 @@ type WallsReading struct {
 }
 
 func newWallsReading() WallsReading {
-	return WallsReading{Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
+	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
 		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}}
 }
 

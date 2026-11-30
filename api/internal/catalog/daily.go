@@ -58,6 +58,20 @@ type DailyPoint struct {
 	Seen          int   `json:"seen"`
 	MaxLagSeconds int64 `json:"max_lag_seconds"`
 	RoundSeconds  int64 `json:"round_seconds"`
+	// Walls are the day's wall counts with the rule they were counted by
+	// (ruling #804, 2026-11-30); nil when the walls were not measured.
+	Walls *DailyWalls `json:"walls,omitempty"`
+}
+
+// DailyWalls is one day's wall counts.
+type DailyWalls struct {
+	Rule     int `json:"rule"`
+	Total    int `json:"total"`
+	Anchored int `json:"anchored"`
+	Orphan   int `json:"orphan"`
+	Stale    int `json:"stale"`
+	Broken   int `json:"broken"`
+	Excluded int `json:"excluded"`
 }
 
 // noteSighting keeps a new main commit of repo when the commit's time can be
@@ -92,13 +106,17 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 }
 
 // keepDaily writes today's point and returns the kept days, oldest first.
-func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time) []DailyPoint {
+func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
 	}
 	date := now.UTC().Format("2006-01-02")
 	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second)}
+	if walls != nil && walls.Measured {
+		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
+			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded}
+	}
 	if in.Requests != nil {
 		if counts, err := in.Requests(ctx, ReadRoutes, 24*time.Hour); err == nil {
 			p.Reads = map[string]int{}

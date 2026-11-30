@@ -654,7 +654,6 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if len(st.Domains) == 0 {
 		return // nothing scanned yet: the route says so without a kept file
 	}
-	st.Daily = s.keepDaily(ctx, in, s.now())
 	if k, ok := s.keptSections(); ok {
 		var domains []contractDomain
 		if json.Unmarshal(k.Domains, &domains) == nil {
@@ -671,6 +670,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if w, p := s.walls(laws); w.Measured {
 		st.Walls, st.Policies = &w, &p
 	}
+	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls)
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return
