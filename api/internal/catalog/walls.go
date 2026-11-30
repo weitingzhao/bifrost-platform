@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 7
+const WallsRule = 8
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -52,6 +52,7 @@ var WallsRules = []string{
 	"5 (11-30, the legislation line on #804 five 2): the unit is one tier of one action: the namespaces of a policy section at the same tier are one wall (\"<section> (<tier>: <namespaces>)\"), the returns of a classify function at the same tier are one wall (\"<function> (<tier>)\"); rule 4 counted 47 action walls on main, rule 5 counts 27. The laws in force are PROD's register alone (LAW-1 one): elsewhere the reading does not judge a law",
 	"6 (11-30, ruling #806, LAW-17 three): each wall's guards, revoke and reviewed are read; complete is law, guards, revoke and owner all there; overdue is reviewed over 92 days ago, or no reviewed on a wall first seen 30 days ago or more (first seen is kept from this rule on)",
 	"7 (11-30, the legislation line on LAW-1 five 1: every check that refuses an action, a merge or a release): new kinds read from git: ratchet (a row of RATCHETS.md's table), baseline (a code-health baselines.env value), git-hook (scripts/git-hooks/ and .husky/ hooks of every repository), claude-hook (agent-config/claude/hooks/), workflow (.gitea/ and .github/ workflows of every repository), admission (a ValidatingAdmissionPolicy, webhook configuration or Kyverno policy in the manifests under k8s/); a source \"*:<dir>\" is that directory of every repository; walls.coverage names what is read and what is not",
+	"8 (11-30, the legislation line's RULE on #804 two): a RATCHETS.md row is a registration, not a wall: every row is excluded (registry); a row whose declaration's dup-of names an existing wall is linked, one without (no declaration, or dup-of naming nothing) is listed in registered_unlinked, a debt of the row's owner",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -111,6 +112,8 @@ type WallPoint struct {
 	// listed apart and not counted (Foundation 2026-11-30: 17 positive
 	// controls and a report-only check were counted as orphan walls).
 	Excluded string `json:"excluded,omitempty"`
+	// DupOf is a registration's link to the wall that implements it.
+	DupOf string `json:"dup_of,omitempty"`
 }
 
 type keptWalls struct {
@@ -315,9 +318,9 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			if r := []rune(cell); len(r) > 60 {
 				cell = string(r[:60]) + "…"
 			}
-			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1}
+			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1, Excluded: "registry"}
 			if d := readDecls(file, []string{t}, true); len(d) > 0 && d[0].Kind == "wall" {
-				p.Decl = d[0].ID
+				p.Decl, p.DupOf = d[0].ID, d[0].DupOf
 			}
 			out = append(out, p)
 		}
@@ -675,15 +678,16 @@ var WallKinds = []CoverageKind{
 	{Kind: "action", Read: true, Source: "the action catalog, config/actuation-policy.yaml, actions classify functions"},
 	{Kind: "releasepolicy", Read: true, Source: "release policy refusals"},
 	{Kind: "tekton", Read: true, Source: "Tekton check steps under k8s/cicd/"},
-	{Kind: "ratchet", Read: true, Source: "RATCHETS.md table rows"},
+	{Kind: "ratchet", Read: true, Source: "RATCHETS.md table rows",
+		Note: "registrations, not walls (rule 8): excluded, linked by dup-of to the wall that implements them; the unlinked are registered_unlinked"},
 	{Kind: "baseline", Read: true, Source: "code-health baselines.env values"},
 	{Kind: "git-hook", Read: true, Source: "scripts/git-hooks/ and .husky/ of every repository"},
 	{Kind: "claude-hook", Read: true, Source: "agent-config/claude/hooks/"},
 	{Kind: "workflow", Read: true, Source: ".gitea/workflows/ and .github/workflows/ of every repository"},
 	{Kind: "admission", Read: true, Source: "ValidatingAdmissionPolicy, webhook configurations, Kyverno policies in the manifests under k8s/",
-		Note: "read from git, not from the cluster: a policy applied by hand and not in git is not seen"},
+		Note: "read from git, not from the cluster: the platform's cluster identity may not list admission policies (granting it is RBAC, the Owner's), so what is installed but not in git is not compared here"},
 	{Kind: "branch-protection", Read: false, Source: "Gitea branch protection and merge rules",
-		Note: "not read: they live in Gitea's settings, not in git; reading them needs the platform's Gitea credential to be granted the repositories' settings (admin) read, which is the Owner's"},
+		Note: "not read: they live in Gitea's settings, not in git. The way is a read-only host recipe (LAW-6 seven 1) that reads them on a schedule into git or the platform for the scan; it needs a recipe registered by the compute line and a Gitea credential with the repositories' settings (admin) read on the execution port, which is the Owner's"},
 	{Kind: "other-repo-ci", Read: false, Source: "the other repositories' own CI checks",
 		Note: "their CI runs as Tekton pipelines in bifrost-trade-infra (read as tekton); a check that lives only in a repository's own scripts and is called by those pipelines is the pipeline step, not seen by itself"},
 }
@@ -718,6 +722,11 @@ type WallsReading struct {
 	// (positive controls, "not-a-wall"), listed in ExcludedList.
 	Excluded     int      `json:"excluded"`
 	ExcludedList []string `json:"excluded_list"`
+	// Registered counts the registrations (RATCHETS.md rows); those whose
+	// dup-of names no wall are RegisteredUnlinked, each a debt: add the
+	// mechanism, or remove the row (rule 8).
+	Registered         int      `json:"registered"`
+	RegisteredUnlinked []string `json:"registered_unlinked"`
 	// Complete counts the walls (not dup) with law, guards, revoke and owner
 	// all there, of Primary; Overdue the walls whose review is overdue,
 	// named in OverdueList (ruling #806).
@@ -739,7 +748,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -811,6 +820,14 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		}
 		for _, pt := range k.Points {
 			where := pt.Kind + " " + pt.Name + " (" + k.Repo + ":" + pt.File + lineSuffix(pt.Line) + ")"
+			if pt.Excluded == "registry" {
+				w.Excluded++
+				w.Registered++
+				if pt.DupOf == "" || !mainIDs[pt.DupOf] {
+					w.RegisteredUnlinked = append(w.RegisteredUnlinked, where+" dup-of "+orNone(pt.DupOf))
+				}
+				continue
+			}
 			if pt.Excluded != "" {
 				w.Excluded++
 				w.ExcludedList = append(w.ExcludedList, where+" "+pt.Excluded)
@@ -878,6 +895,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		sort.Strings(r.StaleList)
 		sort.Strings(r.BrokenList)
 		sort.Strings(r.ExcludedList)
+		sort.Strings(r.RegisteredUnlinked)
 	}
 	p.ByKind = nil
 	return w, p

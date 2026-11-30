@@ -280,3 +280,34 @@ func TestTheOtherKindsOfWallAreReadFromGit(t *testing.T) {
 		}
 	}
 }
+
+// 2026-11-30, the legislation line's RULE: a RATCHETS.md row is a
+// registration of a defence, not a wall; linked by dup-of to the wall that
+// implements it. A row with no link, or a link to nothing, is a debt listed
+// apart. The control: a linked row is not in that list, and no row counts
+// as a wall.
+func TestRatchetRowsAreRegistrationsLinkedToTheirWall(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:agent-config/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"agent-config/RATCHETS.md":                  "## 现有防线\n| 防线 | 位置 |\n|---|---|\n| linked wall: ratchet.a dup-of: hook.pre-commit | x |\n| dangling wall: ratchet.b dup-of: nothing.here | y |\n| bare | z |\n",
+		"agent-config/scripts/git-hooks/pre-commit": "#!/bin/sh\n# wall: hook.pre-commit law: LAW-10 三\n",
+	}
+	var list []string
+	for f := range files {
+		list = append(list, f)
+	}
+	s.keepWalls("infra", Tree{Commit: "c", Files: list, Read: func(p string) ([]byte, bool, error) { return []byte(files[p]), true, nil }}, time.Time{})
+	w, _ := s.walls(map[string]bool{"LAW-10": true})
+	if w.Total != 1 || w.Anchored != 1 || w.Registered != 3 || len(w.RegisteredUnlinked) != 2 {
+		t.Fatalf("total %d anchored %d registered %d unlinked %v", w.Total, w.Anchored, w.Registered, w.RegisteredUnlinked)
+	}
+	for _, u := range w.RegisteredUnlinked {
+		if strings.Contains(u, "linked wall") && !strings.Contains(u, "dangling") {
+			t.Errorf("a linked row is listed: %s", u)
+		}
+	}
+}
