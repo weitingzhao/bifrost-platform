@@ -39,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 11
+const WallsRule = 12
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -55,6 +55,7 @@ var WallsRules = []string{
 	"9 (11-30, ruling #809: the law review covers the multi-agent architecture's repositories for now): a repository the map claims for payload is out of scope, listed in coverage.out_of_scope and not counted (nor a registration pointing into one); each registration carries the domain of the path its row names (unknown when none)",
 	"10 (11-30, the legislation line: a JSON file cannot hold a comment): a rule of an auto-mode file, or an ask of release-permissions.json (kind permission, new), is declared by its JSON file's sidecar <name>.walls.yaml (the file's name without .json): a list of {match, wall, law, guards, revoke, reviewed, owner, dup-of}; match is the start of the rule's text, optionally led by \"[<list>] \" (hard_deny, soft_deny, ask); an entry that matches no rule is listed in unmatched",
 	"11 (11-30, the legislation line and the workshop): a sidecar may also stand under a walls/ directory (<any>.walls.yaml) with each entry's file: naming the JSON it declares, so the declarations of a file kept by the Owner live outside it; a file-level point (git-hook, claude-hook, workflow) is excluded by not-a-wall: or control-of: in the file's first lines, as a wall is declared there",
+	"12 (11-30, the audit's sample of rule 11): a point is judged by the declaration found beside it (or the sidecar entry that matched it), kept on the point; rule 11 looked the declaration up by id and took the first, so a dup-of sharing its main wall's id was read as the main wall (PROD 22:09Z: 16 points, anchored 106 for 90, dup 16 for 32)",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -117,9 +118,17 @@ type WallPoint struct {
 	DupOf string `json:"dup_of,omitempty"`
 	// Target is the "<repo>:<path>" a registration's row names (rule 9).
 	Target string `json:"target,omitempty"`
+	// D is the declaration found beside this point, as written (rule 12).
+	D *WallDecl `json:"d,omitempty"`
 	// text is a JSON rule's text, matched against its sidecar (rule 10).
 	text string
 }
+
+// declare gives the point its declaration.
+func (p *WallPoint) declare(d WallDecl) { p.Decl, p.D = d.ID, &d }
+
+// undeclare takes it away (an excluded point).
+func (p *WallPoint) undeclare() { p.Decl, p.D = "", nil }
 
 var tickRe = regexp.MustCompile("(\\S*)\\s*`([^`]+)`")
 
@@ -215,24 +224,25 @@ func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDe
 				list, prefix = prefix[1:i], strings.TrimSpace(prefix[i+2:])
 			}
 		}
-		hit := false
-		for i := range points {
-			p := &points[i]
-			if p.text == "" || (list != "" && !strings.HasPrefix(p.Name, list+"[")) || !strings.HasPrefix(strings.TrimSpace(p.text), prefix) {
-				continue
-			}
-			p.Decl, hit = e.Wall, true
-		}
-		if !hit {
-			unmatched = append(unmatched, side+lineSuffix(n.Line)+" match "+e.Match)
-			continue
-		}
 		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, File: side, Line: n.Line}
 		if m := declLawRe.FindStringSubmatch("law: " + e.Law); m != nil {
 			d.Law = m[1]
 		}
 		if dateRe.MatchString(e.Reviewed) {
 			d.Reviewed = e.Reviewed
+		}
+		hit := false
+		for i := range points {
+			p := &points[i]
+			if p.text == "" || (list != "" && !strings.HasPrefix(p.Name, list+"[")) || !strings.HasPrefix(strings.TrimSpace(p.text), prefix) {
+				continue
+			}
+			p.declare(d)
+			hit = true
+		}
+		if !hit {
+			unmatched = append(unmatched, side+lineSuffix(n.Line)+" match "+e.Match)
+			continue
 		}
 		decls = append(decls, d)
 	}
@@ -306,13 +316,23 @@ var (
 
 // fileHeadDecl is a file-level point's declaration: the first wall: in the
 // file's first lines (a hook, a workflow).
-func fileHeadDecl(file string, lines []string) string {
+func fileHeadDecl(file string, lines []string) *WallDecl {
 	for i := 0; i < len(lines) && i < 15; i++ {
 		if d := declsIn(file, []string{lines[i]}); len(d) > 0 && d[0].Kind == "wall" {
-			return d[0].ID
+			d[0].Line = i + 1
+			return &d[0]
 		}
 	}
-	return ""
+	return nil
+}
+
+// filePoint is a file-level point with its head's declaration.
+func filePoint(kind, name, file string, lines []string) WallPoint {
+	p := WallPoint{Kind: kind, Name: name, File: file, Line: 1}
+	if d := fileHeadDecl(file, lines); d != nil {
+		p.declare(*d)
+	}
+	return p
 }
 
 // fileLevel are the kinds whose point is a whole file, declared in its head.
@@ -412,7 +432,8 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				}
 				p := WallPoint{Kind: "auto-mode", Name: list + "[" + itoa(i) + "]", File: file, text: text}
 				if d := readDecls(file, []string{text}, true); len(d) > 0 && d[0].Kind == "wall" {
-					p.Decl = d[0].ID
+					d[0].Line = 0
+					p.declare(d[0])
 				}
 				out = append(out, p)
 			}
@@ -469,7 +490,9 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1, Excluded: "registry", Target: place}
 			if d := readDecls(file, []string{t}, true); len(d) > 0 && d[0].Kind == "wall" {
-				p.Decl, p.DupOf = d[0].ID, d[0].DupOf
+				d[0].Line = i + 1
+				p.declare(d[0])
+				p.DupOf = d[0].DupOf
 			}
 			out = append(out, p)
 		}
@@ -480,12 +503,12 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 		}
 	case isHook(file):
-		out = append(out, WallPoint{Kind: "git-hook", Name: file, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+		out = append(out, filePoint("git-hook", file, file, lines))
 	case strings.Contains(file, "claude/hooks/") && (path.Ext(file) == ".js" || path.Ext(file) == ".py") &&
 		!strings.Contains(base, "test") && !strings.HasSuffix(base, ".test.js"):
-		out = append(out, WallPoint{Kind: "claude-hook", Name: base, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+		out = append(out, filePoint("claude-hook", base, file, lines))
 	case (strings.Contains(file, ".gitea/workflows/") || strings.Contains(file, ".github/workflows/")) && (path.Ext(file) == ".yml" || path.Ext(file) == ".yaml"):
-		out = append(out, WallPoint{Kind: "workflow", Name: file, File: file, Line: 1, Decl: fileHeadDecl(file, lines)})
+		out = append(out, filePoint("workflow", file, file, lines))
 	case (strings.HasPrefix(file, "k8s/") || strings.Contains(file, "/k8s/")) && (path.Ext(file) == ".yaml" || path.Ext(file) == ".yml"):
 		for i, l := range lines {
 			m := admissionRe.FindStringSubmatch(l)
@@ -550,7 +573,8 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				break
 			}
 			if d := declsIn(file, []string{lines[j]}); len(d) > 0 && d[0].Kind == "wall" {
-				out[i].Decl = d[0].ID
+				d[0].Line = j + 1
+				out[i].declare(d[0])
 				break
 			}
 		}
@@ -562,7 +586,8 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 		}
 		if fileLevel[out[i].Kind] {
 			if ex := fileHeadExcluded(lines); ex != "" {
-				out[i].Excluded, out[i].Decl = ex, ""
+				out[i].Excluded = ex
+				out[i].undeclare()
 			}
 			continue
 		}
@@ -578,7 +603,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				out[i].Excluded = "control"
 			}
 			if out[i].Excluded != "" {
-				out[i].Decl = ""
+				out[i].undeclare()
 				break
 			}
 		}
@@ -1042,6 +1067,11 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				mainIDs[d.ID] = true
 			}
 		}
+		for _, pt := range k.Points {
+			if pt.D != nil && pt.D.DupOf == "" {
+				mainIDs[pt.D.ID] = true
+			}
+		}
 	}
 	add := func(r *WallsReading, kind, domain string, f func(c *WallCounts)) {
 		f(&r.WallCounts)
@@ -1098,6 +1128,9 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				continue
 			}
 			d, declared := declByID[pt.Decl]
+			if pt.D != nil {
+				d, declared = *pt.D, true
+			}
 			if !declared {
 				d = WallDecl{ID: pt.Decl}
 			}

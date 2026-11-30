@@ -442,3 +442,28 @@ func TestFileLevelPointsAreExcludedByTheirHead(t *testing.T) {
 		}
 	}
 }
+
+// 2026-11-30, the audit's sample of rule 11 (PROD 22:09Z): a dup-of
+// declaration sharing its main wall's id was judged by the first
+// declaration of that id, the main one, so 16 dup points read as anchored.
+// Each point is judged by the declaration beside it. The control: the main
+// point of the same id is still anchored.
+func TestADupSharingItsMainIDIsStillADup(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"scripts/code-health/baselines.env": "# wall: baseline.dup-funcs law: LAW-9 四\nDUP_FUNCS_BASELINE=3\n\n# wall: baseline.dup-funcs dup-of: baseline.dup-funcs\nDUP_FUNCS_PLUGIN_BASELINE=4\n",
+	}
+	tree := Tree{Commit: "c1", Files: []string{"scripts/code-health/baselines.env"}, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-9": true})
+	if w.Total != 2 || w.Anchored != 1 || w.Dup != 1 {
+		t.Errorf("%+v %+v", w.WallCounts, w.List)
+	}
+}
