@@ -30,16 +30,14 @@ import (
 // after the list, so a run that changed while the list ran is not a
 // difference). A difference is logged by run name, counted, and starts the
 // count again. After N in a row the route answers from the cache and lists no
-// more. Without the cache, or while it is not synced, the route lists as it
-// always did.
+// more. Without the cache, or while it is not synced, the route lists.
 //
-// Trust used to live only in memory, so every release (a restart) put the
-// routes back on their lists until N more pages were viewed; at night, with
-// nobody viewing, they never got there. A route whose readings show it
-// earned trust (the caller reads them: N clean comparisons and no difference
-// over the last days) starts trusted, and a trusted route still compares one
-// read in sampleEvery: a difference takes its trust away and it earns it
-// again as before.
+// Trust survives a restart: a route whose readings show it earned trust (the
+// caller reads them: N clean comparisons and no difference over the last
+// days) starts trusted, since trust held only in memory would need N more
+// page views after each release and gets none at night. A trusted route
+// still compares one read in sampleEvery: a difference takes its trust away
+// and it earns it again the same way.
 
 // RunCache is the cluster gate's read cache (gatecluster.Gate).
 type RunCache interface {

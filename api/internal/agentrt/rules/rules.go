@@ -72,7 +72,7 @@ type Header struct {
 // step not yet done that has none, when the rule names no manual atom;
 // ActiveOnLease lets the controller move a planned step to active once a
 // task on it has been leased (CUT-plan-import-2026-10-19.md §7).
-// DoneRulesReadings (optional, false when absent; 2026-11-25) lets such a
+// DoneRulesReadings (optional, false when absent) lets such a
 // first rule also name the reading atom (plan/reading.go), still only when it
 // does not hold already.
 type PlanStanding struct {

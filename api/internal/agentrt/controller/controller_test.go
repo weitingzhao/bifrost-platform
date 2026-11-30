@@ -146,9 +146,8 @@ func TestStart(t *testing.T) {
 // does not stop the next, and the pass's error joins theirs in that order.
 //
 // Origin: 2026-11-19, the controller split: the plan's facts, plan
-// decisions, used answers and rules used to be four fixed calls in the
-// facts-and-rules pass and are now steps the assembly binds; this holds the
-// order and the joined error the four calls had.
+// decisions, used answers and rules run as steps the assembly binds; this
+// holds their order and their joined error.
 func TestStepsRunInOrderAndJoinTheirErrors(t *testing.T) {
 	pool := setup(t)
 	var mu sync.Mutex
