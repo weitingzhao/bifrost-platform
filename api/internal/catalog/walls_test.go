@@ -98,3 +98,42 @@ func TestProseIsNotADeclaration(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// 2026-11-30, Foundation: of codeguard's 36 "walls", 4 were "func Test" text
+// inside backquoted strings and 17 positive controls or a report-only check.
+// Text in a raw string is not a test; a codeguard test whose comment calls it
+// the positive control, or one marked "control-of:" or "not-a-wall:", is
+// listed apart and not counted. The control: a real wall beside them stays.
+func TestControlsAndStringTextAreNotWalls(t *testing.T) {
+	src := strings.Join([]string{
+		"// wall: codeguard.real law: LAW-10 三 guards: x revoke: y",
+		"func TestReal(t *testing.T) {",
+		"	files := `",
+		"func TestInAString(t *testing.T) {}",
+		"`",
+		"}",
+		"",
+		"// TestRealSees is the positive control of the wall above.",
+		"func TestRealSees(t *testing.T) {}",
+		"",
+		"// control-of: codeguard.real",
+		"func TestOther(t *testing.T) {}",
+		"",
+		"// not-a-wall: reports only (ruling 2026-11-25)",
+		"func TestReportOnly(t *testing.T) {}",
+	}, "\n")
+	pts := pointsIn("api/internal/codeguard/x_test.go", []byte(src), strings.Split(src, "\n"))
+	got := map[string]string{}
+	for _, p := range pts {
+		got[p.Name] = p.Decl + "|" + p.Excluded
+	}
+	want := map[string]string{"TestReal": "codeguard.real|", "TestRealSees": "|control", "TestOther": "|control", "TestReportOnly": "|not-a-wall"}
+	if len(got) != len(want) {
+		t.Fatalf("%v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %q, want %q", k, got[k], v)
+		}
+	}
+}

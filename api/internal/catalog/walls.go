@@ -37,7 +37,7 @@ const keptWallsPrefix = "walls-"
 // WallsRule is the version of how points and declarations are read: a kept
 // reading of another rule is read again even when the commit is the same
 // (11-26: the first rule's false declarations stayed on an unchanged infra).
-const WallsRule = 2
+const WallsRule = 3
 
 // WallLookback is how many lines above a point a declaration may stand.
 const WallLookback = 8
@@ -77,6 +77,13 @@ type WallPoint struct {
 	Line   int    `json:"line"`
 	Decl   string `json:"decl,omitempty"` // the id of the declaration beside it
 	Domain string `json:"domain,omitempty"`
+	// Excluded says why a point found by structure is not a wall: "control"
+	// (a positive control: "control-of: <wall id>" above it, or, for a
+	// codeguard test, a comment calling it the positive control) or
+	// "not-a-wall" ("not-a-wall: <reason>" above it). Excluded points are
+	// listed apart and not counted (Foundation 2026-11-30: 17 positive
+	// controls and a report-only check were counted as orphan walls).
+	Excluded string `json:"excluded,omitempty"`
 }
 
 type keptWalls struct {
@@ -198,7 +205,11 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 		}
 	case strings.Contains(file, "/codeguard/") && strings.HasSuffix(base, "_test.go"):
+		raw := inRawString(lines)
 		for i, l := range lines {
+			if raw[i] {
+				continue // a "func Test" inside a backquoted string is text, not a test
+			}
 			if m := testFuncRe.FindStringSubmatch(l); m != nil {
 				out = append(out, WallPoint{Kind: "codeguard", Name: m[1], File: file, Line: i + 1})
 			}
@@ -253,6 +264,62 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			if d := declsIn(file, []string{lines[j]}); len(d) > 0 && d[0].Kind == "wall" {
 				out[i].Decl = d[0].ID
 				break
+			}
+		}
+	}
+	// Not walls: a positive control, or a point said not to be one.
+	for i := range out {
+		if out[i].Line == 0 {
+			continue
+		}
+		for j := out[i].Line - 2; j >= 0 && j >= out[i].Line-1-WallLookback; j-- {
+			if at[j+1] || !commentRe.MatchString(lines[j]) && strings.TrimSpace(lines[j]) != "" {
+				break
+			}
+			l := strings.ToLower(lines[j])
+			switch {
+			case strings.Contains(l, "not-a-wall:"):
+				out[i].Excluded = "not-a-wall"
+			case strings.Contains(l, "control-of:"), out[i].Kind == "codeguard" && strings.Contains(l, "positive control"):
+				out[i].Excluded = "control"
+			}
+			if out[i].Excluded != "" {
+				out[i].Decl = ""
+				break
+			}
+		}
+	}
+	return out
+}
+
+// inRawString says, for each line, whether it starts inside a Go raw
+// (backquoted) string literal; backquotes in line comments and in
+// double-quoted strings are skipped.
+func inRawString(lines []string) []bool {
+	out := make([]bool, len(lines))
+	in := false
+	for i, l := range lines {
+		out[i] = in
+		quoted := false
+		for k := 0; k < len(l); k++ {
+			c := l[k]
+			switch {
+			case in:
+				if c == '`' {
+					in = false
+				}
+			case quoted:
+				if c == '\\' {
+					k++
+				} else if c == '"' {
+					quoted = false
+				}
+			case c == '"':
+				quoted = true
+			case c == '`':
+				in = true
+			case c == '/' && k+1 < len(l) && l[k+1] == '/':
+				k = len(l)
 			}
 		}
 	}
@@ -348,6 +415,10 @@ type WallsReading struct {
 	WallCounts
 	ByKind   map[string]WallCounts `json:"by_kind,omitempty"`
 	ByDomain map[string]WallCounts `json:"by_domain"`
+	// Excluded counts the points found by structure that are not walls
+	// (positive controls, "not-a-wall"), listed in ExcludedList.
+	Excluded     int      `json:"excluded"`
+	ExcludedList []string `json:"excluded_list"`
 	// Orphans, Stale and Broken name what to fix, "<kind> <name> (<file>:<line>)".
 	Orphans    []string `json:"orphans"`
 	StaleList  []string `json:"stale_list"`
@@ -356,7 +427,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -424,6 +495,11 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		}
 		for _, pt := range k.Points {
 			where := pt.Kind + " " + pt.Name + " (" + k.Repo + ":" + pt.File + lineSuffix(pt.Line) + ")"
+			if pt.Excluded != "" {
+				w.Excluded++
+				w.ExcludedList = append(w.ExcludedList, where+" "+pt.Excluded)
+				continue
+			}
 			add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Total++ })
 			if pt.Decl == "" {
 				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Orphan++ })
@@ -472,6 +548,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		sort.Strings(r.Orphans)
 		sort.Strings(r.StaleList)
 		sort.Strings(r.BrokenList)
+		sort.Strings(r.ExcludedList)
 	}
 	p.ByKind = nil
 	return w, p
