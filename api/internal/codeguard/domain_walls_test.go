@@ -100,7 +100,7 @@ func moduleImports(t *testing.T) map[string][]string {
 	return imports
 }
 
-// wall: codeguard.domain-imports law: LAW-10 三 guards: a domain's production code importing another domain's internals, so one cannot change without the other revoke: when each domain builds as its own module and the compiler holds the line
+// wall: codeguard.domain-imports law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's production code importing another domain's internals, so one cannot change without the other revoke: when each domain builds as its own module and the compiler holds the line
 func TestADomainImportsOnlyItselfAndTheBase(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership

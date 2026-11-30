@@ -49,7 +49,7 @@ func unlisted(o ownership, pkgs []string) []string {
 // sat in the base unseen; on 2026-11-21 nine such packages had to be judged
 // one by one (the decoupling ledger, "B 类 9 个"). Since 2026-11-21 every
 // package has a row (195); this keeps it so.
-// wall: codeguard.package-row law: LAW-10 六 guards: a new package nobody placed, which falls to the base unseen revoke: when the map's scan registers new packages before merge
+// wall: codeguard.package-row law: LAW-10 六 reviewed: 2026-11-30 guards: a new package nobody placed, which falls to the base unseen revoke: when the map's scan registers new packages before merge
 func TestEveryPackageHasARow(t *testing.T) {
 	o := loadOwnership(t)
 	cmd := exec.Command("go", "list", "-e", "-f", "{{.ImportPath}}", "./...")
@@ -155,7 +155,7 @@ func assemblyErrors(asm []string, count map[string]int, baseline map[string]int)
 	return out
 }
 
-// wall: codeguard.assembly-size law: LAW-10 三 guards: a domain's handlers and rules landing in the assembly root, where no domain wall sees them revoke: when the assembly root holds wiring only (baseline at its floor)
+// wall: codeguard.assembly-size law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's handlers and rules landing in the assembly root, where no domain wall sees them revoke: when the assembly root holds wiring only (baseline at its floor)
 func TestAssemblyOnlyShrinks(t *testing.T) {
 	o := loadOwnership(t)
 	var asm []string

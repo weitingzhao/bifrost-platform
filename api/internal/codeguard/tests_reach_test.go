@@ -124,7 +124,7 @@ func reachErrors(o ownership, across map[string][]string, shared []string, baseA
 	return out
 }
 
-// wall: codeguard.tests-reach law: LAW-10 三 guards: a domain's tests importing another domain's internals, so they break when that domain changes inside revoke: when the baselines are empty
+// wall: codeguard.tests-reach law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's tests importing another domain's internals, so they break when that domain changes inside revoke: when the baselines are empty
 func TestTestsReachIntoOtherDomainsOnlyAsMuchAsTheyDid(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership

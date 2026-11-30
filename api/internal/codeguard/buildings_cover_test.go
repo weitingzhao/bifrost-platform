@@ -52,7 +52,7 @@ func outsideBuildings(o ownership, d buildingRow, pkgs []string) []string {
 	return out
 }
 
-// wall: codeguard.buildings-cover law: LAW-10 一 guards: the City drawing a building its domain never declared revoke: when the catalog reports a stray package as unperceived instead
+// wall: codeguard.buildings-cover law: LAW-10 一 reviewed: 2026-11-30 guards: the City drawing a building its domain never declared revoke: when the catalog reports a stray package as unperceived instead
 func TestADomainsBuildingsHoldAllItsPackages(t *testing.T) {
 	o := loadOwnership(t)
 	var doc struct{ Domains []buildingRow }
