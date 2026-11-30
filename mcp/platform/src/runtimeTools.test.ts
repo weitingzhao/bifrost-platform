@@ -33,6 +33,7 @@ import {
   MESSAGE_DATA_NOTE,
   writeMemories,
   getMemories,
+  reportLocalMemoryCounts,
   type RuntimeDeps,
 } from './runtimeTools.js'
 import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
@@ -458,7 +459,13 @@ describe('memory store tools', () => {
     await getMemories({ domain: 'plan', layer: 'between', retired: true }, d)
     assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/memories', '/api/v1/agentrt/memories?domain=plan&layer=between&retired=1'])
   })
+  it('reports a machine\'s counts as given', async () => {
+    const { d, calls } = deps()
+    const c = { host: 'mac-pro', harness: 'claude', files: 10, without_entry: 4 }
+    await reportLocalMemoryCounts({ counts: [c] }, d)
+    assert.deepEqual(calls.map((x) => [x.kind, x.path, x.body]), [['send', '/api/v1/agentrt/memories/local-counts', { counts: [c] }]])
+  })
   it('the tools are served on stdio', () => {
-    for (const t of ['write_memory', 'get_memories', 'get_memory_readings']) assert.ok((PLATFORM_STDIO_TOOL_NAMES as readonly string[]).includes(t), t)
+    for (const t of ['write_memory', 'get_memories', 'get_memory_readings', 'report_local_memory_counts']) assert.ok((PLATFORM_STDIO_TOOL_NAMES as readonly string[]).includes(t), t)
   })
 })

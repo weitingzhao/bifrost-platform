@@ -52,6 +52,7 @@ types:
   - {type: law_purged, domain: plan, note: "the tombstone of a repealed law deleted for good (law-purged:<n>): its number and the approval ids its records carried, none of its text; lawstore lawpurge (migration 0047, 2026-11-24)"}
   - {type: law_recorded, domain: plan, note: "a version of a law in the register (law:<n>): transcribed from OWNER_LAW.md or written by an approved law_amend card; lawstore (migration 0044, 2026-11-23; planstore until 2026-11-30)"}
   - {type: legacy_imported, domain: foundation}
+  - {type: memory_local_counted, domain: coordination, note: "how many of a machine's memory files of one harness have no memory store entry (memory-local:<host>:<harness>), one per report; coord memory (migration 0052, LAW-18 s4)"}
   - {type: memory_read, domain: coordination, note: "an agent of another domain read a memory entry's text (memory:<id>), once a UTC day per reader; coord memory (migration 0051, LAW-18 s7)"}
   - {type: memory_written, domain: coordination, note: "a memory entry's next version (memory:<id>): an agent's lesson or judgement, its domain and layer, whether the writer sits that domain; coord memory (migration 0051, LAW-18 一、六)"}
   - {type: message_acked, domain: coordination}

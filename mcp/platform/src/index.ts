@@ -34,7 +34,7 @@ import {
   getPlanView, getLaws, getOwnerIssues,
   writeMemories,
   getMemories,
-  getMemoryReadings, getOwnerSaid, registerExternalWork, recordExternalWorkEvent,
+  getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, registerExternalWork, recordExternalWorkEvent,
   COMMIT_SHA,
   defaultRuntimeDeps,
   isRFC3339,
@@ -978,6 +978,9 @@ reg('write_memory', `Write what you learned or judged to the platform's memory s
 reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; retired true includes retired entries. ${RUNTIME_DATA_NOTE}`,
   { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), retired: z.boolean().optional() },
   async (input) => jsonResult(await getMemories(input)))
+reg('report_local_memory_counts', `Report, for one machine and harness, how many of its own memory files there are and how many name no entry of the memory store by source (LAW-18 s4; a file counts once, index files such as MEMORY.md do not). One record per report; get_memory_readings shows each machine's latest in by_host. host is the machine's name, harness claude, codex or the like; at (RFC 3339) defaults to now. 1 to 50 counts a call.`,
+  { counts: z.array(z.object({ host: z.string(), harness: z.string(), files: z.number().int().min(0), without_entry: z.number().int().min(0), at: z.string().optional() }).strict()).min(1).max(50) },
+  async (input) => jsonResult(await reportLocalMemoryCounts(input)))
 reg('get_memory_readings', `The memory store's readings for LAW-18, computed from the ledger now (not archived): entries by domain and layer, entries with a local source (s4), entries whose domain is not in the ownership table, writes into another domain and by writers the roster does not seat (s6), and of the entries another domain read, how many became contracts (s7). ${RUNTIME_DATA_NOTE}`,
   {}, async () => jsonResult(await getMemoryReadings()))
 reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,

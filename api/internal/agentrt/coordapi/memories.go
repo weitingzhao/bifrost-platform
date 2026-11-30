@@ -65,6 +65,31 @@ func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"memories": out, "with_text": f.WithText()})
 }
 
+type localCountsBody struct {
+	Counts []coord.LocalCount `json:"counts"`
+}
+
+// HandleLocalCounts is POST /memories/local-counts {counts}: each machine
+// reports, per harness, how many of its own memory files name no entry of the
+// store (LAW-18 s4). Answers {recorded}.
+func (rt Routes) HandleLocalCounts(w http.ResponseWriter, r *http.Request) {
+	var b localCountsBody
+	if !rt.Host.Decode(w, r, &b) {
+		return
+	}
+	who, err := rt.Host.Writer(r)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	n, err := coord.RecordLocalCounts(r.Context(), rt.Host.DB(), who, b.Counts)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"recorded": n})
+}
+
 // HandleMemoryReadings is GET /memories/readings: computed from the ledger
 // now (not archived).
 func (rt Routes) HandleMemoryReadings(w http.ResponseWriter, r *http.Request) {

@@ -56,6 +56,7 @@ var routeExpect = map[string]string{
 	"POST owner-said":            expectWrites,
 	"POST owner-issues":          expectWrites,
 	"POST memories":              expectWrites,
+	"POST memories/local-counts": expectWrites,
 	"POST rules/{rule_id}/check": expectAnswers, "POST rules/{rule_id}/proposals": expectWrites,
 	"POST rules/{rule_id}/sign": expectWrites, "POST rules/{rule_id}/tighten": expectWrites,
 	// A report names branches the cleanup offered, the attempt branches of
@@ -177,6 +178,7 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	ok("POST owner-issues", "operator", "POST", "owner-issues", map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-1")}})
 	// The memory store (LAW-18 六).
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
+	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
 	// Without a seq the server gives the next one; a heartbeat may name the commits pushed so far.
 	ok("POST external-work/{id}/events", "operator", "POST", "external-work/"+ext["external_work_id"].(string)+"/events", map[string]any{"idempotency_key": "ext-pushed", "type": "heartbeat", "commit_shas": []string{commitA}})
 
@@ -477,6 +479,9 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 		return e
 	case rt.pattern == "owner-issues":
 		return map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-9" + key[len(key)-1:])}}
+	case rt.pattern == "memories/local-counts":
+		return map[string]any{"counts": []any{map[string]any{"host": f.pick([]string{"mac-pro", "", "a b"}), "harness": f.pick([]string{"claude", "Codex"}),
+			"files": 3, "without_entry": 1}}}
 	case rt.pattern == "memories":
 		return map[string]any{"memories": []any{map[string]any{"domain": f.pick([]string{"coordination", "plan", ""}), "layer": f.pick([]string{"domain", "between", "team"}),
 			"title": "fuzz " + key, "text": "fuzz"}}}

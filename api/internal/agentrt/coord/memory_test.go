@@ -122,3 +122,26 @@ func TestMemoryCrossDomainReadsAndReadingsPG(t *testing.T) {
 		t.Fatalf("contract: %+v", r)
 	}
 }
+
+// LAW-18 s4: each machine's latest count per harness is in the readings, and
+// a count that says more files without an entry than files is refused.
+func TestMemoryLocalCountsPG(t *testing.T) {
+	t.Parallel()
+	_, pool, _ := conclusionDB(t)
+	station := actor.Writer{Actor: "thread:local_station", Token: "station"}
+	_, err := coord.RecordLocalCounts(ctx, pool, station, []coord.LocalCount{{Host: "mac-pro", Harness: "claude", Files: 10, WithoutEntry: 11}})
+	if !errors.Is(err, eventlog.ErrInvalid) {
+		t.Fatalf("without_entry above files: %v, want invalid", err)
+	}
+	for _, n := range []int{7, 4} {
+		_, err = coord.RecordLocalCounts(ctx, pool, station, []coord.LocalCount{
+			{Host: "mac-pro", Harness: "claude", Files: 10, WithoutEntry: n},
+			{Host: "mini-01", Harness: "codex", Files: 3, WithoutEntry: 3}})
+		ok2(t, err)
+	}
+	r, err := coord.ReadMemoryReadings(ctx, pool, memoryRoster)
+	ok2(t, err)
+	if len(r.ByHost) != 2 || r.ByHost[0].Host != "mac-pro" || r.ByHost[0].WithoutEntry != 4 || r.WithoutEntry != 7 {
+		t.Fatalf("by host: %+v, without entry %d", r.ByHost, r.WithoutEntry)
+	}
+}

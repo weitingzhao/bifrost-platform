@@ -405,12 +405,17 @@ type MemoryReadings struct {
 	AsContract        int      `json:"as_contract"`
 	ContractShare     *float64 `json:"contract_share,omitempty"`
 	UnseatedReads     int      `json:"unseated_reads"`
-	Note              string   `json:"note,omitempty"`
+	// ByHost is each machine's latest report of its own memory files per
+	// harness (s4); WithoutEntry sums their without_entry. Every report is a
+	// record of the ledger, so the readings of any day can be read back.
+	ByHost       []LocalCount `json:"by_host"`
+	WithoutEntry int          `json:"without_entry"`
+	Note         string       `json:"note,omitempty"`
 }
 
 // ReadMemoryReadings computes the readings from the ledger.
 func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryReadings, error) {
-	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, TableKnown: ro.Known && len(ro.Domains) > 0}
+	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, ByHost: []LocalCount{}, TableKnown: ro.Known && len(ro.Domains) > 0}
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		all, err := allMemories(ctx, tx)
 		if err != nil {
@@ -450,6 +455,12 @@ func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryR
 		if err != nil {
 			return err
 		}
+		if out.ByHost, err = latestLocalCounts(ctx, tx); err != nil {
+			return err
+		}
+		for _, c := range out.ByHost {
+			out.WithoutEntry += c.WithoutEntry
+		}
 		readOther := map[string]bool{}
 		for _, r := range reads {
 			id, _ := r.Body["id"].(string)
@@ -479,4 +490,88 @@ func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryR
 		out.Note = "the map has not read the ownership table and roster yet: no_home is not judged and no writer is seated"
 	}
 	return out, err
+}
+
+// LocalCount is one machine's report of its own memory files of one harness
+// and how many of them name no entry of the store by source (LAW-18 s4). Each
+// report is a memory_local_counted record on memory-local:<host>:<harness>;
+// the readings show each machine's latest.
+type LocalCount struct {
+	Host         string    `json:"host"`
+	Harness      string    `json:"harness"`
+	Files        int       `json:"files"`
+	WithoutEntry int       `json:"without_entry"`
+	At           time.Time `json:"at"`
+	// By is who reported it (as read).
+	By string `json:"by,omitempty"`
+}
+
+var (
+	memoryHostRE    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+	memoryHarnessRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}$`)
+)
+
+// LocalCountStream is a machine's stream for one harness.
+func LocalCountStream(host, harness string) string { return "memory-local:" + host + ":" + harness }
+
+// RecordLocalCounts records each report (1 to 50 a call); At defaults to now
+// and is at most five minutes ahead.
+func RecordLocalCounts(ctx context.Context, db eventlog.DB, w actor.Writer, counts []LocalCount) (int, error) {
+	if len(counts) == 0 || len(counts) > 50 {
+		return 0, eventlog.Invalid("1 to 50 counts a call")
+	}
+	now := time.Now().UTC()
+	for i, c := range counts {
+		switch {
+		case !memoryHostRE.MatchString(c.Host):
+			return 0, eventlog.Invalid("host is a host name (letters, digits, . _ -)")
+		case !memoryHarnessRE.MatchString(c.Harness):
+			return 0, eventlog.Invalid("harness is a harness name, such as claude or codex")
+		case c.Files < 0 || c.WithoutEntry < 0 || c.WithoutEntry > c.Files:
+			return 0, eventlog.Invalid("%s/%s: files is at least 0 and without_entry is 0 to files", c.Host, c.Harness)
+		case c.At.After(now.Add(5 * time.Minute)):
+			return 0, eventlog.Invalid("%s/%s: at is not in the future", c.Host, c.Harness)
+		}
+		if c.At.IsZero() {
+			counts[i].At = now
+		}
+	}
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		if err := actor.Ensure(ctx, tx, w, true); err != nil {
+			return err
+		}
+		for _, c := range counts {
+			body := map[string]any{"host": c.Host, "harness": c.Harness, "files": c.Files, "without_entry": c.WithoutEntry,
+				"at": c.At.UTC().Format(time.RFC3339)}
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: LocalCountStream(c.Host, c.Harness), Type: "memory_local_counted", Actor: w.Actor, Body: body}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return len(counts), nil
+}
+
+func latestLocalCounts(ctx context.Context, tx pgx.Tx) ([]LocalCount, error) {
+	rows, err := eventlog.LatestOfStreams(ctx, tx, "memory_local_counted", "memory-local:", time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]LocalCount, 0, len(rows))
+	for _, r := range rows {
+		s := func(k string) string { v, _ := r.Body[k].(string); return v }
+		n := func(k string) int { v, _ := strconv.Atoi(fmt.Sprint(r.Body[k])); return v }
+		at, _ := time.Parse(time.RFC3339, s("at"))
+		out = append(out, LocalCount{Host: s("host"), Harness: s("harness"), Files: n("files"), WithoutEntry: n("without_entry"), At: at, By: r.Actor})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Host != out[j].Host {
+			return out[i].Host < out[j].Host
+		}
+		return out[i].Harness < out[j].Harness
+	})
+	return out, nil
 }

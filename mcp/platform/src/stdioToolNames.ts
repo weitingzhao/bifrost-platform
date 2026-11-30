@@ -103,6 +103,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'write_memory',
   'get_memories',
   'get_memory_readings',
+  'report_local_memory_counts',
   'get_owner_said',
   'register_external_work',
   'record_external_work_event',

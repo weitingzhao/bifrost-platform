@@ -451,6 +451,15 @@ export async function getMemories(
   const qs = q.toString()
   return note(await d.get(`${BASE}/memories${qs ? `?${qs}` : ''}`))
 }
+/** POST /memories/local-counts: a machine's count of its memory files without an entry (LAW-18 s4). */
+export async function reportLocalMemoryCounts(
+  input: { counts: { host: string; harness: string; files: number; without_entry: number; at?: string }[] },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('POST', `${BASE}/memories/local-counts`, { counts: input.counts })
+}
 /** GET /memories/readings: the memory store's readings (LAW-18 s4 ids, s6, s7), computed now. */
 export async function getMemoryReadings(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   return note(await d.get(`${BASE}/memories/readings`))

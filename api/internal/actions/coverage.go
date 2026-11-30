@@ -134,6 +134,9 @@ func init() {
 	exempt("the memory store (LAW-18 一、六): an agent writes its domain's lessons and judgements, each a new memory_written version only when it changes; information for the agents that read it, which grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/memories",
 	)
+	exempt("the memory store's s4 count (LAW-18): a machine reports how many of its own memory files have no entry, one memory_local_counted record per report; information for the workshop and audit lines that grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/memories/local-counts",
+	)
 	exempt("where the Owner's complaints, pains and needs go: the legislation line records the issues it drew from what he said, each a new owner_issue version only when it changes; information for the legislation, administration and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-issues",
 	)
