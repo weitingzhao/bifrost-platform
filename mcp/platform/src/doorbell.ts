@@ -63,7 +63,7 @@ export function settingsFromMcpConfig(
   return out
 }
 
-interface Message { message_id?: string; from?: string; kind?: string; body?: string }
+interface Message { message_id?: string; from?: string; kind?: string; body?: string; created_at?: string }
 
 export interface DoorbellIO {
   deps: RuntimeDeps
@@ -102,8 +102,12 @@ export async function ring(opts: { minutes: number; register: boolean }, io: Doo
   const sleep = io.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const end = now() + opts.minutes * 60_000
   let registered = !opts.register
-  // The letters unread when the run began: the doorbell rings only for others.
+  // The letters unread when the run began, and the newest of their times: the
+  // doorbell rings only for others no older than that. The inbox read gives
+  // the newest 100 unread, so with a longer backlog an older letter comes
+  // into view once newer ones are acknowledged; it is not new mail.
   let known: Set<string> | undefined
+  let since = ''
   for (;;) {
     const left = Math.floor((end - now()) / 1000)
     if (left <= 0) {
@@ -133,10 +137,11 @@ export async function ring(opts: { minutes: number; register: boolean }, io: Doo
     const all = got.messages ?? []
     if (known === undefined) {
       known = new Set(all.map((m) => m.message_id ?? ''))
+      for (const m of all) if ((m.created_at ?? '') > since) since = m.created_at ?? ''
       if (all.length > 0) out(`doorbell: ${all.length} letter(s) already waiting; ringing only for new ones`)
       continue
     }
-    const msgs = all.filter((m) => !known!.has(m.message_id ?? ""))
+    const msgs = all.filter((m) => !known!.has(m.message_id ?? '') && (since === '' || !m.created_at || Date.parse(m.created_at) >= Date.parse(since)))
     if (msgs.length === 0 && all.length > 0) {
       await sleep(Math.min(BACKLOG_MS, Math.max(0, end - now())))
       continue

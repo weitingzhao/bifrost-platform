@@ -125,3 +125,22 @@ test('letters already waiting do not ring; a new one does', async () => {
   assert.ok(f.lines.some((l) => /m_new from=thread:y/.test(l)))
   assert.ok(!f.lines.some((l) => /m_old from=/.test(l)), 'the old letter is not rung for')
 })
+
+test('an older letter that comes into view after newer ones are acknowledged does not ring', async () => {
+  // Origin: 2026-11-30, the coordinator: with more than 100 unread, acknowledging
+  // a batch brought 59 letters from 11-22 to 11-24 into the read, and the
+  // doorbell rang for them as new.
+  const at = (s: string) => `2026-11-${s}Z`
+  const newer = { message_id: 'm_b', from: 'controller', kind: 'note', body: 'x', created_at: at('30T17:00:00') }
+  const hidden = { message_id: 'm_a', from: 'controller', kind: 'note', body: 'x', created_at: at('22T09:00:00') }
+  const fresh = { message_id: 'm_c', from: 'thread:y', kind: 'ask', body: 'yy', created_at: at('30T17:05:00') }
+  const f = fake([
+    { actor: 'thread:local_test', messages: [newer] },
+    { actor: 'thread:local_test', messages: [hidden] },
+    { actor: 'thread:local_test', messages: [hidden, fresh] },
+  ])
+  f.io.sleep = async (ms) => { f.advance(ms) }
+  assert.equal(await ring({ minutes: 10, register: false }, f.io), 0)
+  assert.ok(f.lines.some((l) => /m_c from=thread:y/.test(l)), 'the new letter rings')
+  assert.ok(!f.lines.some((l) => /m_a from=/.test(l)), 'the older letter is not rung for')
+})
