@@ -9,7 +9,7 @@ function minute(at: string): string {
   return Number.isNaN(t) ? at : `${new Date(t).toISOString().slice(0, 16).replace('T', ' ')}Z`
 }
 
-/** "Signed off exam-2.4-1 by the Owner, 2026-10-21 15:04Z". */
+/** "Signed off <ref> by <signer>, <minute>". */
 export function signedLine(s: StepSignoff): string {
   return `Signed off ${s.ref} by ${s.by === 'owner' ? 'the Owner' : s.by}, ${minute(s.at)}`
 }
