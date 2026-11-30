@@ -57,7 +57,7 @@ func classifyOwnerRun(ctx context.Context, params map[string]any) Tier {
 		return TierD
 	}
 	if !d.Known || d.Match == nil {
-		// wall: action.owner_run_command.x law: CORE-1 guards: a command naming a D10 path, or the D10 paths unread
+		// wall: action.owner_run_command.x law: CORE-1 guards: a command naming a D10 path, or the D10 paths unread revoke: never reviewed: 2026-11-30
 		return TierX
 	}
 	if D10PathHit(str(params["command"]), d.Patterns, d.Match) != "" {

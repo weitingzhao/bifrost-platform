@@ -107,7 +107,7 @@ func classifyApply(ctx context.Context, params map[string]any) Tier {
 		return TierC
 	}
 	if summary.Daemon {
-		// wall: action.apply_manifest.x law: CORE-1 guards: a rendered daemon Deployment (D10), or a namespace or kind outside the actuation policy
+		// wall: action.apply_manifest.x law: CORE-1 guards: a rendered daemon Deployment (D10), or a namespace or kind outside the actuation policy revoke: never reviewed: 2026-11-30
 		return TierX
 	}
 	tier, err := p.ManifestTier(summary.Namespaces, false)
@@ -120,7 +120,7 @@ func classifyApply(ctx context.Context, params map[string]any) Tier {
 func classifyJob(_ context.Context, params map[string]any) Tier {
 	p := currentPolicy()
 	if p == nil {
-		// wall: action.create_job_from_cronjob.x law: LAW-6 guards: a namespace the actuation policy denies, or no policy read
+		// wall: action.create_job_from_cronjob.x law: LAW-6 guards: a namespace the actuation policy denies, or no policy read revoke: when the actuation policy denies no namespace reviewed: 2026-11-30
 		return TierX
 	}
 	tier, err := p.JobTier(str(params["namespace"]))
@@ -133,7 +133,7 @@ func classifyJob(_ context.Context, params map[string]any) Tier {
 func classifyProbe(_ context.Context, params map[string]any) Tier {
 	p := currentPolicy()
 	if p == nil {
-		// wall: action.run_probe_pod.x law: LAW-6 guards: a namespace, image or env_from the actuation policy denies, or no policy read
+		// wall: action.run_probe_pod.x law: LAW-6 guards: a namespace, image or env_from the actuation policy denies, or no policy read revoke: when the actuation policy denies no namespace, image or env_from reviewed: 2026-11-30
 		return TierX
 	}
 	envFrom := str(params["env_from"]) != ""
