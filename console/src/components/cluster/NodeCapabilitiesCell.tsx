@@ -17,7 +17,7 @@ export function NodeCapabilitiesCell({ capabilities, compact = true }: NodeCapab
       {capabilities.map(cap => (
         <DenseTag
           key={cap.id}
-          // A capability is not a state: neutral (colour only says how bad; 箭10 2026-11-23).
+          // A capability is not a state: neutral (colour only says how bad).
           variant="neutral"
           title={cap.detail ?? cap.label}
           className={compact ? 'max-w-[7rem] truncate' : undefined}

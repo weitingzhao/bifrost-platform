@@ -326,7 +326,7 @@ function agoText(iso: string, now: number): string {
 export type ReleasesVerdict = { word: 'ok' | 'warn' | 'fail' | 'info' | 'unknown'; sentence: string }
 
 /**
- * Releases' one-line verdict (箭10 2026-11-23: every page leads with its verdict, one sentence with its numbers, from
+ * Releases' one-line verdict (every page leads with its verdict, one sentence with its numbers, from
  * the same reads the page shows): a failed delivery is fail, a release waiting for approval warn, the window held
  * info (a release under way), otherwise ok; the window or the records not read make it unknown, saying which.
  */

@@ -39,7 +39,7 @@ describe('Stock summary: a value that has not arrived is not a finding', () => {
   })
 
   it('waits for the session rather than judging against the UTC calendar', () => {
-    // This exact input used to read Missing: ran for the 10th, calendar says the 11th.
+    // The bug: this exact input read Missing (ran for the 10th, calendar says the 11th).
     const v = judgeVital(RAN_FOR_SESSION, undefined, { inputs: 'arrived', session: undefined, schedule: 'arrived' }, NOON_NY)
     expect(v.kind).toBe('pending')
   })

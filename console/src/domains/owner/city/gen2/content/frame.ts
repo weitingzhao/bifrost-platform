@@ -4,7 +4,7 @@ import type { StatusWord } from '@bifrost/ui/city/world'
 import { cityHref } from './looks'
 
 /**
- * What the City hands the world frame (箭10 2026-11-23, cockpit/ui-world/frame): where you are, and the alerts
+ * What the City hands the world frame: where you are, and the alerts
  * corner, read from the same content the scene draws, nothing new. The frame is the engine's (WorldFrame); this
  * is only its data.
  */

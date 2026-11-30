@@ -65,7 +65,7 @@ export function partitionVendorGaps(rows: Array<{
 /**
  * Drop the dates that were never a session; keep the sessions that are short.
  *
- * Thinness alone used to decide both, and it cannot: a handful of rows on a
+ * Thinness alone cannot decide both: a handful of rows on a
  * closed day is noise, while the same handful on a day the calendar calls a
  * session is the largest kind of gap there is. Measured 2026-09-25 — fourteen
  * June 2025 sessions hold one symbol each against ~11,050 on either side, and

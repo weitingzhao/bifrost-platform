@@ -32,7 +32,7 @@ function messageRow(colSpan: number, text: string) {
 
 export function ReleaseHistorySection({ records, recordsLoading, recordsError, superseded }: ReleaseHistoryProps) {
   // The page reads the newest 40 for its lanes; History reads every record the platform keeps (the list takes any
-  // ?limit=, no cursor), and only once the section is opened (箭10 2026-11-23: PROD keeps 1673, the table showed 40).
+  // ?limit=, no cursor), and only once the section is opened (PROD keeps far more than 40).
   const [open, setOpen] = useState(false)
   const history = useQuery({
     queryKey: ['releases', 'records', 'history', HISTORY_LIMIT],

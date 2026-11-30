@@ -2,7 +2,7 @@ import { Glyph } from '@bifrost/ui/city/worldGlyphs'
 import { DOMAIN_GLYPH } from '@/domains/owner/city/gen2/content/domainGlyphs'
 
 /**
- * A domain's name with its world glyph (箭10 2026-11-23, World's gap table item 6: the same domain wears the same
+ * A domain's name with its world glyph (the same domain wears the same
  * icon on every view). The glyph comes from the one table the City's tech tree and Signals read; a name the table
  * does not know shows no glyph rather than a made-up one.
  */

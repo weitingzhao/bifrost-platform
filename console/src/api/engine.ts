@@ -3,7 +3,7 @@ import { authHeaders } from '@/api/client'
 import { serverFetch } from '@/api/serverContact'
 
 /*
- * Step 0 of the view switch (箭10 2026-11-24, the Console shell's row; UI / Engine leads): the one way the Console
+ * The one way the Console
  * reads the UI engine. GET /engine/v1/… with the viewer's own token (the engine forwards it, so it can never read
  * more than the viewer); the envelope opened and its evidence handed on as it came; the identity epoch watched, and
  * when it changes everything read under the old one is dropped (engine-backend.md §4). When the engine cannot be

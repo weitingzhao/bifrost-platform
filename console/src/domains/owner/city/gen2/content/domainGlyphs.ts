@@ -1,5 +1,5 @@
 /**
- * The one table of which world glyph stands for which domain (箭10 2026-11-23, «one world», brand layer item 6:
+ * The one table of which world glyph stands for which domain (one world:
  * the same domain wears the same icon on every view). The glyphs are the engine's (@bifrost/ui/city/worldGlyphs);
  * this content only says which stands for which, as a player picks a character. The tech tree reads it; Signals and
  * the Console read the same table, never a second one.

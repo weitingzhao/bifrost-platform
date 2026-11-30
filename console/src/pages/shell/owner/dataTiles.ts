@@ -52,7 +52,7 @@ export function researchTile(read: Read<OrchestrationStatusData>, now: number): 
   if (d == null) return { name: 'Research batch', tone: 'muted', state: 'Loading', figure: '…', detail: '', href: '#data?section=research' }
   const [tone, state] = RESEARCH_TONE[d.verdict] ?? ['unknown', 'Unknown']
   const figure = d.schedules_total != null ? `${d.schedules_running ?? 0}/${d.schedules_total} schedules` : d.job_name
-  // Dagster's own status (SUCCESS, FAILURE…) through the engine's table (箭10 2026-11-23).
+  // Dagster's own status (SUCCESS, FAILURE…) through the engine's table.
   const last = d.last_run_ended_at ? `last run ${d.last_run_status ? statusOfWord(d.last_run_status) : ''} ${ago(d.last_run_ended_at, now)}`.replace(/\s+/g, ' ') : 'no run recorded'
   return { name: 'Research batch', tone, state, figure, detail: last, href: '#data?section=research' }
 }
@@ -77,8 +77,8 @@ export function copiesTile(read: Read<DataFreshnessResponse>): DataTile {
   const unread = copies.filter(db => !known(db)).map(db => db.environment || db.name)
   if (unread.length) return unknown('Test copies', '#infrastructure', `${unread.join(' and ')} not read${d.detail ? ` · ${d.detail}` : ''}`)
   const worst = Math.max(...copies.map(db => db.lag_vs_prod_days as number))
-  // Stale is older than its declared freshness: fail (design system; 箭10 2026-11-23, the city aligns).
-  // Aging is near its deadline but not past the declared freshness: warn (箭10 2026-11-23, the city's rule).
+  // Stale is older than its declared freshness: fail (design system).
+  // Aging is near its deadline but not past the declared freshness: warn (the city's rule).
   const tone: Tone = worst >= d.stale_threshold_days ? 'fail' : worst >= d.fresh_threshold_days ? 'warn' : 'ok'
   const state = tone === 'fail' ? 'Stale' : tone === 'warn' ? 'Aging' : 'OK'
   const names = copies.map(db => db.environment || db.name).join(' and ')

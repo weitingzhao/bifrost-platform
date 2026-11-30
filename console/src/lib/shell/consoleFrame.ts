@@ -3,7 +3,7 @@ import { alertCount } from '@/api/alertCount'
 import type { TelemetryAlertsResponse } from '@/api/clusterTypes'
 
 /**
- * What the Console hands the world frame (箭10 2026-11-23: every view wears one frame, cockpit/ui-world/frame).
+ * What the Console hands the world frame (every view wears one frame).
  * The frame is the engine's (WorldFrame); this is only its data, from reads the shell already makes.
  */
 

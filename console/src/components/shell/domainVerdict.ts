@@ -6,8 +6,7 @@ import type { StatusWord } from '@/lib/shell/stateWords'
  * An entry's verdict from the one aggregate the platform keeps for it: the map line's lights for its domain
  * (GET /api/v1/catalog/status, the read the City and Status → Domains show). The word is the row's overall, the worst
  * of its four lights, through the engine's statusOfWord; the sentence names the lights that are not ok, with why.
- * Not read, or no row for the domain: unknown and why, never a verdict made up from the page's own cards
- * (箭10 2026-11-23).
+ * Not read, or no row for the domain: unknown and why, never a verdict made up from the page's own cards.
  */
 export function domainVerdict(title: string, domain: string, rows: readonly DomainStatusRow[] | undefined, error: string | null): { word: StatusWord; sentence: string } {
   if (error != null) return { word: 'unknown', sentence: `${title} unknown · domain status not read: ${error}` }

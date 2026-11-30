@@ -19,7 +19,7 @@ import { OpsSection } from '@/components/layout/OpsSection'
 import { useIbGatewayLiveProbe } from '@/hooks/useIbGatewayLiveProbe'
 import { reachTag, type Reach } from '@/lib/shell/stateWords'
 
-/** The probe's reach as the engine's seven words (箭10 2026-11-23: IB page slice); anything else is unknown. */
+/** The probe's reach as the engine's seven words; anything else is unknown. */
 function reachWord(reach: string) {
   return reachTag(reach === 'ok' || reach === 'degraded' || reach === 'fail' ? (reach as Reach) : 'unknown')
 }

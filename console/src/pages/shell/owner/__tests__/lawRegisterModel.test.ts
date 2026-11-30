@@ -20,7 +20,7 @@ describe('law register', () => {
   })
   it('leads with one verdict line, and an unread register is "?"', () => {
     const laws = [law('1', { reached: 2, missed: 1, unmeasured: 3 }), law('2')]
-    // Laws counted by their state, the worst standard deciding (箭10 2026-11-24); the standards' sums go in the hover.
+    // Laws counted by their state, the worst standard deciding (2026-11-24); the standards' sums go in the hover.
     expect(lawRegisterVerdict(laws)).toBe('2 laws · 0 reached · 1 missed · 0 unmeasured · 1 without a plan item')
     expect(lawStandardsLine(laws)).toBe('standards: 2 reached · 1 missed · 3 unmeasured')
     expect(lawState({ counts: { reached: 3, missed: 0, unmeasured: 0 } })).toBe('reached')

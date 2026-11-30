@@ -80,7 +80,7 @@ const QUESTION_ROUTE = 'questions'
 /** Server question ids. Anything else is not requested. */
 const QUESTION_ID_PATTERN = /^q_[0-9a-f]{16}$/
 
-/** Tabs that used to be real pages. `dev-sessions` is retired and redirects like the rest. */
+/** Tab names that are not pages of their own. `dev-sessions` is retired and redirects like the rest. */
 export const FORMER_CONSOLE_TABS = [
   'maintenance',
   'queue',

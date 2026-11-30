@@ -29,12 +29,12 @@ import { usePlatformAuth } from '@/hooks/usePlatformAuth'
 
 const SNAPSHOT_STALE_SEC = 90
 
-/** The probe's reach in the engine's seven words (箭10 2026-11-23); pending while it loads. */
+/** The probe's reach in the engine's seven words; pending while it loads. */
 function probeTag(reach: string, loading = false) {
   return reachTag(reach === 'ok' || reach === 'degraded' || reach === 'fail' ? reach : 'unknown', loading)
 }
 
-/** A slot: the word from its connection; the slot's own status goes beside it in words. Stale is older than its declared freshness: fail (design system; 箭10 2026-11-23, the city aligns): a feed older than SNAPSHOT_STALE_SEC. */
+/** A slot: the word from its connection; the slot's own status goes beside it in words. Stale is older than its declared freshness: fail (design system): a feed older than SNAPSHOT_STALE_SEC. */
 function slotTag(slot: IbGatewaySlotStatus, feedStale: boolean) {
   // Not connected is known, not unknown: the slot's own reach says how bad (the secondary without TWS reads warn).
   return slot.connected ? reachTag(feedStale ? 'fail' : 'ok') : probeTag(slot.reachability)

@@ -1,7 +1,7 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
 
 /**
- * Engine step 6 (箭10 2026-11-24): Signals' CI workshop read through the UI engine instead of straight from the
+ * Signals' CI workshop read through the UI engine instead of straight from the
  * platform. The catalog of pipelines comes from `/engine/v1/delivery?read=pipelines` (the platform's answer
  * unchanged) and each pipeline's retained runs from `/engine/v1/report?kind=pipeline` (an ObservationReport whose run
  * table carries every field of the platform's runs answer). The other operations reads (domain status, data

@@ -30,7 +30,7 @@ export type HeaderLooks = ConsoleLooks
 export type HeaderBack = { label: string; href: string }
 
 /**
- * Shell top: the one world frame every view wears (箭10 2026-11-23, cockpit/ui-world/frame), Console being
+ * Shell top: the one world frame every view wears, Console being
  * here. Row 1 is the engine's: brand, Console › entry › page, the four places, the environment and the
  * alerts corner (counted with alertCount, like the City's). Row 2 is the Console's own: Page | Table, the
  * side nav's toggle on a desktop, the system verdict (the sentence Status opens with; left out on a phone),

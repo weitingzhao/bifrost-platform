@@ -1,7 +1,7 @@
 import { DenseTag } from '@bifrost/ui'
 
 /**
- * One settlement's path hit, told by shape, not colour (箭10 2026-11-23): colour says how bad the system is, and a
+ * One settlement's path hit, told by shape, not colour: colour says how bad the system is, and a
  * missed prediction is research data, not a fault to fix. ✓ hit (semibold), ✕ miss, — not judged. A signal whose hit
  * rate is low enough to look at is another reading, with its threshold set by Research.
  */

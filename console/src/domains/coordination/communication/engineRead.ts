@@ -2,7 +2,7 @@ import { exchangesOf, membersOf, type CommunicationFact, type CommunicationSnaps
 import { engineQueryKey, engineUnreachableText, readEngine, type EngineAnswer } from '@/api/engine'
 
 /**
- * Agents reading the engine (engine backend step 5, 箭10 2026-11-24): the communication snapshot comes from
+ * Agents reading the engine: the communication snapshot comes from
  * GET /engine/v1/communication instead of the Console's own reads of the platform. The Console's direct read stays
  * as the way back, chosen by environment below; every environment starts off. An environment is switched on only
  * after the engine runs there and the comparison (exchanges, members, each stage's evidence) came out equal.

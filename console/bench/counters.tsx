@@ -1,4 +1,4 @@
-// The counter rooms on the bench (箭10 2026-11-23): each building's packages as the City draws them, from the
+// The counter rooms on the bench: each building's packages as the City draws them, from the
 // map's domains (an archived read, counters.local.json: the bench has no viewer token for /catalog/domain) and
 // the live request readings (counterQueries.json, through the platform's PromQL read). Nothing is drawn from
 // made-up numbers: a route with no reading is shuttered.

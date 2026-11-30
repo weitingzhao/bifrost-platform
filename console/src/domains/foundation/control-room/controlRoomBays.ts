@@ -309,8 +309,8 @@ export function collapseOpenBayIdsForSingleMode(
 }
 
 /**
- * The engine's seven words (lib/shell/stateWords), not the old room words NOMINAL / CAUTION / CRITICAL / PROBING
- * (箭10 2026-11-23, frame rules 5 and 13). pending is the read not answered yet; unknown cannot be judged.
+ * The engine's seven words (lib/shell/stateWords), not the old room words NOMINAL / CAUTION / CRITICAL / PROBING.
+ * pending is the read not answered yet; unknown cannot be judged.
  */
 export type ControlRoomVerdictLabel = StatusWord
 

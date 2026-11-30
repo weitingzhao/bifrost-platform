@@ -52,7 +52,7 @@ const WORD = { ok: 'ok', degraded: 'warn', failing: 'fail', unknown: 'unknown', 
 const LAMP = { ok: 'ok', degraded: 'degraded', failing: 'fail', unknown: 'unknown', loading: 'unknown' } as const
 
 /**
- * System's verdict first (箭10 2026-11-23: every page leads with one sentence and its numbers, from the source the
+ * System's verdict first (every page leads with one sentence and its numbers, from the source the
  * frame uses): the same useSystemVerdict as the frame's status line, so the two never disagree.
  */
 function SystemVerdictStrip() {

@@ -22,8 +22,8 @@ import type { MapStatus } from './domainsPanel'
 export const COMPUTE = 'compute'
 
 /**
- * The same domain in the Console: its row in Status → Domains (箭10 2026-11-23, gap table item 8: the frame's Console
- * cell from a district opened the City's own table, not the domain; Console's half scrolls to and marks the row, and
+ * The same domain in the Console: its row in Status → Domains (the frame's Console
+ * cell from a district opens the domain, not the City's own table: Console's half scrolls to and marks the row, and
  * the row's "Open in City" comes back to #city?at=<id>).
  */
 export const domainConsoleHref = (id: string) => `#status?domain=${encodeURIComponent(id)}`

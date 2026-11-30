@@ -3,7 +3,7 @@ import { STATUS_WORDS, type StatusWord } from '@bifrost/ui/city/world'
 /**
  * The Console's state tags speak the engine's closed seven words (ok / warn / fail / boundary / unknown /
  * pending / info: `STATUS_WORDS` in @bifrost/ui/city/world), the same the WorldFrame legend, the City, Signals
- * and Agents show, so a state keeps its name when you change place (箭10 2026-11-23). The table is the engine's;
+ * and Agents show, so a state keeps its name when you change place. The table is the engine's;
  * the Console only maps its own states onto it. What exactly is meant (Healthy, policy drift, off on purpose)
  * goes in the sentence beside the tag, never into the tag.
  */

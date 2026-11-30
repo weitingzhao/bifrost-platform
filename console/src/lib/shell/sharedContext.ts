@@ -2,8 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { worldLocation } from '@/components/shell/world-journey/location'
 
 /*
- * The context the views share (箭10 2026-11-25, gap ③ of the progress score; design
- * cockpit/ui-console/shared-context-design.md, reviewed): switching place keeps what you were looking at instead of
+ * The context the views share: switching place keeps what you were looking at instead of
  * landing on the place's home. Three things only: a scope (one domain), a focus (one thing, kind and id) and a time
  * (live, or a moment pinned in Signals). A page's own filters, sort and windows stay on that page.
  *
@@ -75,7 +74,7 @@ function save(ctx: WorldContext) {
 /**
  * Note the context of an address: what its place's adapter reads from it. A place without an adapter, or an address
  * that names nothing, leaves the last context as it was, so passing through a home page does not forget the focus.
- * Time is not noted here: only Signals' pin writes it (箭10 2026-11-25).
+ * Time is not noted here: only Signals' pin writes it.
  */
 export function noteAddress(hash: string): void {
   const adapter = adapters.get(placeOf(hash))

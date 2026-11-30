@@ -19,7 +19,7 @@ function freshnessVerdictVariant(
   verdict: string,
 ): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
   if (verdict === 'ok') return 'success'
-  // Stale is older than its declared freshness: fail (design system; 箭10 2026-11-23, the city aligns).
+  // Stale is older than its declared freshness: fail (design system).
   if (verdict === 'stale') return 'danger'
   if (verdict === 'fail') return 'danger'
   return 'neutral'

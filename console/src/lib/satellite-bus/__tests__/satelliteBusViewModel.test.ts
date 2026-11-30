@@ -282,7 +282,7 @@ describe('buildSatelliteBusViewModel', () => {
   it('data path node order: gateway → redis-ib → consumers → selected namespace', () => {
     const vm = buildSatelliteBusViewModel(input('prod', { prod: bus('prod') }))
     expect(vm.path.map(n => n.id)).toEqual(['gateway', 'redis-ib', 'consumers', 'namespace'])
-    expect(vm.path[0]!.scopeLabel).toBe('Shared') // a range, not a state: plain words (箭10 2026-11-23)
+    expect(vm.path[0]!.scopeLabel).toBe('Shared') // a range, not a state: plain words (2026-11-23)
     expect(vm.path[2]!.scopeLabel).toBe('All envs')
     expect(vm.path[3]!.scopeLabel).toBe('Selected')
     expect(vm.namespace).toBe('bifrost-prod')

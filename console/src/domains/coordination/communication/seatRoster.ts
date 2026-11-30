@@ -5,9 +5,9 @@ import roster from './roster.generated.json'
 
 /*
  * Who sits which seat, read live (the map line's GET /api/v1/catalog/seats, platform 3f804e06; through the engine
- * /engine/v1/catalog?read=seats, 2026-11-25). Until now Agents read a frozen copy of seats.yaml, so every session
- * opened after the copy showed as a raw thread id "not in the seat roster". The copy stays only as the way back when
- * the roster cannot be read, and the page says which one it shows and why.
+ * /engine/v1/catalog?read=seats). A frozen copy of seats.yaml cannot name a session opened after it was taken (such a
+ * session shows as a raw thread id "not in the seat roster"), so the copy is only the way back when the roster cannot
+ * be read, and the page says which one it shows and why.
  */
 
 /** One seat as the roster serves it. */

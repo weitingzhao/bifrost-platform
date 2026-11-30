@@ -15,7 +15,7 @@ export const C = {
   rule: '#14232c',
   text: '#c7f9d6',
   muted: '#5f7f72',
-  // The colours that mean a state are the engine's (箭10 2026-11-23, the Console's Bus slice): no receipt reads as
+  // The colours that mean a state are the engine's: no receipt reads as
   // fail everywhere, nobody listening or late as warn, a lost reader as unknown, information as info, on as ok.
   // The ground, text and the scene's own hues stay the observatory's.
   blue: STATUS.info.ink,

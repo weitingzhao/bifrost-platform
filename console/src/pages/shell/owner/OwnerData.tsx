@@ -2,7 +2,7 @@ import { Dot } from './OwnerParts'
 import { TONE_COLOR, type Tone } from './ownerModel'
 import type { OwnerConsoleData } from './useOwnerConsole'
 
-/** A tile's tone as the engine's seven words (箭10 2026-11-23); the tile's own word (Partly in, Too old…) is the hover. */
+/** A tile's tone as the engine's seven words; the tile's own word (Partly in, Too old…) is the hover. */
 const TONE_WORD: Record<Tone, string> = { ok: 'ok', attention: 'warn', warn: 'warn', fail: 'fail', info: 'info', muted: '…', unknown: 'unknown' }
 
 /** Data: five tiles, each with its state, one figure, one line, and its detail page. */

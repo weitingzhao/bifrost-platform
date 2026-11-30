@@ -28,17 +28,17 @@ function HostedObservation() {
   return <p role="status">{error ? 'Read failed: ' + String(error) : 'Reading platform telemetry…'}</p>
 }
 const WORLD_HREFS = { city: '#city', agents: '#collaboration', console: '#system' }
-/** The one world frame (箭10 2026-11-23, cockpit/ui-world/frame): the other places and the environment, as City gives them. */
+/** The one world frame: the other places and the environment, as City gives them. */
 function useWorldFrame(): RuntimeWorldFrame {
   const status = useShellStatusLine()
   const trail = useJourneyTrail()
   const back = useJourneyBack()
-  // Console is the Console page this journey came from (箭10 2026-11-23, item 8), else its overview.
+  // Console is the Console page this journey came from, else its overview.
   const console = consolePageOf(trail) ?? WORLD_HREFS.console
   // Signals' frame says "New version · Reload" too (lib/shell/newVersion; the engine forwards it, bifrost-ui 0.62.1).
   const notice = useNewVersionNotice()
   const waiting = useFrameWaiting()
-  // The shared context (箭10 2026-11-25): the other places open on what was looked at here; a focus this address
+  // The shared context: the other places open on what was looked at here; a focus this address
   // came with but does not show is said in the second row.
   const hrefs = usePlaceHrefs({ ...WORLD_HREFS, console }, 'signals')
   return { hrefs, note: <> <CameWithNote/></>, back, env: status.viewerEnvLoading ? undefined : viewerEnvBadgeLabel(status.viewerEnv), notice, waiting }

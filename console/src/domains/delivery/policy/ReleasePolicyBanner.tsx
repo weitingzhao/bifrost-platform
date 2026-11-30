@@ -4,7 +4,7 @@ import { releasePolicyBannerState } from '@/api/releasePolicy'
 import { useReleasePolicy } from '@/domains/delivery/policy/useReleasePolicy'
 
 /**
- * The design system's tokens and words (箭10 2026-11-23, Releases skin: was raw amber / red): warn inside the
+ * The design system's tokens and words: warn inside the
  * policy's reminder windows (14, 3 and 1 days by default),
  * naming the window it is in; fail when it
  * has expired, is missing or invalid, or releases are frozen. Renders nothing

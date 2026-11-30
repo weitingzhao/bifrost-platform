@@ -3,7 +3,7 @@ import type { RegisterLaw } from '@/api/lawRegister'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 
 /*
- * The register of laws on Command (箭10 2026-11-24): every law by number with its text, status, when it was said, what
+ * The register of laws on Command: every law by number with its text, status, when it was said, what
  * enforces it, and how many of its standards are reached, missed and unmeasured. The words are the Ops vocabulary:
  * reached is ok, missed (partly or not reached) is warn, unmeasured (not checked, no verdict) is unknown, never 0.
  * A law no approved card has changed has no plan item and no numbers: it says so, it is not counted as reached.
@@ -20,7 +20,7 @@ export function gradeTone(grade: string | undefined): 'ok' | 'warn' | 'unknown' 
 const GRADE_WORD: Record<'ok' | 'warn' | 'unknown', string> = { ok: 'reached', warn: 'missed', unknown: 'unmeasured' }
 
 /**
- * A law's own state, its worst standard deciding (箭10 2026-11-24, as every rollup here): any standard missed is
+ * A law's own state, its worst standard deciding (as every rollup here): any standard missed is
  * missed; else any unmeasured is unmeasured; all reached is reached. A law with no counts has no plan item.
  */
 export function lawState(l: Pick<RegisterLaw, 'counts'>): 'reached' | 'missed' | 'unmeasured' | 'no-item' {

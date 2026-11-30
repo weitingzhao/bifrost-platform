@@ -46,7 +46,7 @@ export function shouldAutoReload(stale: boolean, lastInputMs: number, nowMs: num
 
 /**
  * The shell's idle reload: mounted once. Idle counts from the last click, key, input, scroll or touch since the page
- * opened, not from when the newer build was found (箭10 2026-11-23): a page nobody has touched for ten minutes
+ * opened, not from when the newer build was found: a page nobody has touched for ten minutes
  * reloads the moment a newer build is found; one touched a minute ago waits until it has sat five.
  */
 export function useIdleReloadWhenStale(opts: { reload?: () => void; now?: () => number; idleMs?: number; ready?: () => Promise<boolean> } = {}): void {

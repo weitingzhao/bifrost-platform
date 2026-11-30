@@ -19,7 +19,7 @@ import { maxVerdict, VERDICT_LABELS } from '@/domains/foundation/observability'
 import type { SystemDomainId } from '@/lib/architecture/systemDomainCatalog'
 
 /**
- * A required signal's gap in the engine's seven words (箭10 2026-11-23): blind (the probe is missing) cannot be
+ * A required signal's gap in the engine's seven words: blind (the probe is missing) cannot be
  * judged, so unknown; by design (an optional contract) and the reference planes are not faults, so boundary.
  */
 export const GAP_WORD: Record<SignalGap, StatusWord> = { ok: 'ok', fail: 'fail', blind: 'unknown', by_design: 'boundary' }

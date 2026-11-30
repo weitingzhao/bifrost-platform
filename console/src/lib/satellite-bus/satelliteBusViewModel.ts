@@ -53,7 +53,7 @@ export function busHealthToReach(health: BusHealth): Reachability {
 
 export type BusPathNodeId = 'gateway' | 'redis-ib' | 'consumers' | 'namespace'
 
-/** Where a node sits: a range, not a state, so plain words (箭10 2026-11-23), never a tag. */
+/** Where a node sits: a range, not a state, so plain words, never a tag. */
 export type BusScopeLabel = 'Shared' | 'All envs' | 'Selected'
 
 export type BusPathNode = {

@@ -20,7 +20,7 @@ export function sortFindings(findings: readonly DoctorFinding[]): DoctorFinding[
 
 /**
  * The doctor's own words (crit / warn / boundary / ok; critical / degraded / healthy) read through the engine's
- * statusOfWord (箭10 2026-11-23): the Console keeps no table of its own. boundary stays slate, not green: a derived
+ * statusOfWord: the Console keeps no table of its own. boundary stays slate, not green: a derived
  * index level is not a vendor close, and painting it as a pass is the claim that severity exists to stop.
  */
 export function severityVariant(sev: DoctorSeverity): TagVariant {

@@ -22,7 +22,7 @@ import type { MarketDataLiveProbeState } from '@/hooks/useMarketDataLiveProbe'
 
 function freshnessTone(verdict: string): 'ready' | 'thin' | 'blocked' | 'unknown' {
   if (verdict === 'ok') return 'ready'
-  // Stale is older than its declared freshness: fail (design system; 箭10 2026-11-23, the city aligns).
+  // Stale is older than its declared freshness: fail (design system).
   if (verdict === 'stale') return 'blocked'
   if (verdict === 'fail') return 'blocked'
   return 'unknown'

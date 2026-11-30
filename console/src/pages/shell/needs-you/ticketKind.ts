@@ -48,7 +48,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /**
  * "2 laws · 5 actions · 6 sign-offs waiting"; a count that could not be read says "?", never 0. Sign-offs are their own
- * kind (箭10 2026-11-24): the Owner accepting what others delivered is neither a change of law nor executive work.
+ * kind: the Owner accepting what others delivered is neither a change of law nor executive work.
  */
 export function kindSummary(laws: number | null, actions: number | null, signoffs?: number | null): string {
   const part = (n: number | null, one: string) => (n == null ? `? ${one}s` : plural(n, one))

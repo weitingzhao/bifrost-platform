@@ -6,7 +6,7 @@ import type { SharedObservation } from '@/domains/foundation/runtime-observation
 import { cityHref } from '@/domains/owner/city/gen2/content/looks'
 
 /**
- * What Agents hands the world frame (箭10 2026-11-23, cockpit/ui-world/frame): where you are, the time the view
+ * What Agents hands the world frame: where you are, the time the view
  * shows and the alerts corner, all from reads the page already makes. The frame is the engine's (WorldFrame).
  */
 

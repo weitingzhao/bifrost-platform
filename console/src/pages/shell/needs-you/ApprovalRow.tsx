@@ -89,7 +89,7 @@ export function ApprovalRow({
         </a>
       ) : null}
       {lawOf(item) ? (
-        // A law card leads to the law it changes in the register (Command → Laws, 箭10 2026-11-24).
+        // A law card leads to the law it changes in the register (Command → Laws).
         <a href={lawHref(lawOf(item)!)} data-law-link className="mt-1 block min-w-0 text-sm text-muted-foreground underline pointer-coarse:py-3">
           {`Law ${lawOf(item)} in the register`}
         </a>

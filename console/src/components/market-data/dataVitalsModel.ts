@@ -126,9 +126,9 @@ export function countByKind(kinds: VitalKind[]): {
   pending: number
   unknown: number
 } {
-  // `unknown` used to be counted as missing. On a hard reload the header read
-  // `missing 4` at four seconds and `4/4 Session ok` at twenty-four, on the same
-  // data: the four cards had simply not loaded yet (2026-09-11, 16:5x UTC).
+  // `unknown` is not counted as missing. On a hard reload the four cards have
+  // simply not loaded yet; counting them would make the header read `missing 4`
+  // at four seconds and `4/4 Session ok` at twenty-four, on the same data.
   return {
     ok: kinds.filter(k => k === 'ok').length,
     scheduled: kinds.filter(k => k === 'scheduled').length,

@@ -50,7 +50,7 @@ function secondsUtc(iso: string): string {
 
 /**
  * The status cell says the seven-word tone first and the record's own status after it ("pending · waiting"):
- * a tag shows the engine's word, what exactly is meant goes beside it (箭10 2026-11-23, Console review of dbc09167a).
+ * a tag shows the engine's word, what exactly is meant goes beside it.
  */
 export function statusCell(status: string): { text: string; tone: Tone; title: string } {
   const tone = auditStatusTone(status)

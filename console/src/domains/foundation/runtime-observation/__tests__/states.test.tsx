@@ -57,7 +57,7 @@ describe('Argo CD station', () => {
   it('lists each app as Argo reports it and keeps a failed read unknown', async () => {
     const ok = await readStates(async p => p === GITOPS ? { argocd_status: 'installed', reachability: 'ok', detail: '', apps: [{ name: 'bifrost-prod', namespace: 'cicd', sync_status: 'OutOfSync', health_status: 'Healthy', automated_sync: false }], generated_at: '2026-11-23T15:00:00Z' } : { states: [] })
     const text = JSON.stringify(gitopsPanel(ok.gitops, ok.evidence))
-    // 箭10 2026-11-23: OutOfSync is warn (look at it); Argo's words stay in the sentence.
+    // 2026-11-23: OutOfSync is warn (look at it); Argo's words stay in the sentence.
     expect(text).toContain('"label":"bifrost-prod","value":{"text":"warn","tone":"warn"')
     expect(text).toContain('Argo says: bifrost-prod OutOfSync · Healthy')
     expect(text).toContain('automated sync off')
@@ -82,7 +82,7 @@ describe('plain failure reasons', () => {
 })
 
 describe('Argo words the engine table does not hold', () => {
-  // 箭10 2026-11-23: Progressing is info (activity, not a judgement), OutOfSync warn; nothing else guessed.
+  // 2026-11-23: Progressing is info (activity, not a judgement), OutOfSync warn; nothing else guessed.
   it('maps Progressing to info and keeps Healthy ok', async () => {
     const r = await readStates(async p => p === GITOPS ? { argocd_status: 'installed', reachability: 'ok', detail: '', generated_at: '2026-11-23T15:00:00Z', apps: [
       { name: 'research', namespace: 'cicd', sync_status: 'Synced', health_status: 'Progressing' },

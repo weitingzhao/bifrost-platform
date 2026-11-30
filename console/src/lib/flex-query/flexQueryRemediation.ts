@@ -3,7 +3,7 @@ import type { MarketDataStatusResponse } from '@/api/satelliteBusTypes'
 export type FlexRemediationFinding = {
   id: string
   /**
-   * The engine's words (箭10 2026-11-23): pending while the probe has not answered, unknown when there is nothing to
+   * The engine's words: pending while the probe has not answered, unknown when there is nothing to
    * judge, fail when the plugin is unreachable, a deployment is not ready, a worker failed, or an ingest is stale
    * (older than its declared freshness).
    */

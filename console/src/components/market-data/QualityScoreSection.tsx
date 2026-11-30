@@ -29,7 +29,7 @@ function CheckCard({ item }: { item: QualityCheckItem }) {
   return (
     <DashCard
       title={qualityCheckLabel(item.check)}
-      // The engine's seven words (箭10 2026-11-23, Market Data slice); the check's own verdict is PASS / FAIL.
+      // The engine's seven words; the check's own verdict is PASS / FAIL.
       tag={pass ? 'ok' : 'fail'}
       tagVariant={pass ? 'success' : 'danger'}
       value={pass ? 'ok' : `${Math.round(fill)}%`}
@@ -69,8 +69,8 @@ export function QualityScoreSection() {
       : proxyErr?.error ?? null
   // The verdict moved behind a background cache (plugin 0.24.0) because it cost
   // 12 seconds. Its first answer is `{ok: true, summary: null, checks: []}` —
-  // "still checking" — and `ok` alone used to be read as PASS, which would have
-  // painted a green verdict over a run that had not happened. Still counting is
+  // "still checking" — so `ok` alone must not be read as PASS: that would
+  // paint a green verdict over a run that had not happened. Still counting is
   // not counted-and-clean; that is the shape of the bug the fourth axis exists
   // for, where a skipped job counted as a successful one.
   const computing = isComputing(score)

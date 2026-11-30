@@ -325,7 +325,7 @@ export function LineageGraph({ graph, threads, showHelp }: LineageGraphProps) {
   const first = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN)
   const last = Math.min(rows.length, Math.ceil((scrollTop + viewH) / ROW) + OVERSCAN)
   const graphW = PAD * 2 + Math.max(lanes.length - 1, 0) * LANE
-  // Every lane's name reads whole at any width (箭10 2026-11-23, the 390 sweep: names cut to "ready/ci-cc…" lost which
+  // Every lane's name reads whole at any width (a name cut to "ready/ci-cc…" loses which
   // line a lane is): the header is as tall as the longest vertical name, and header and graph scroll sideways together
   // with room for the commit column, so a phone scrolls instead of cutting the names or the column.
   const headerH = laneHeaderHeight(lanes.map(laneLabel), HEADER_MIN)
@@ -471,7 +471,7 @@ export function LineageGraph({ graph, threads, showHelp }: LineageGraphProps) {
                 title={l.branch != null ? `${l.repo} ⎇ ${l.branch} (changes not on ${shortRepo(l.repo)}'s main)` : `${l.repo} — default branch`}
                 data-lane-label
                 className={`absolute bottom-1 whitespace-nowrap text-[10px] leading-[14px] ${l.branch != null ? 'text-warning' : 'font-semibold text-foreground'}`}
-                // 45° from the lane's foot, leaning right (箭10 2026-11-23): the whole name, in about 0.7 of the height
+                // 45° from the lane's foot, leaning right: the whole name, in about 0.7 of the height
                 // a vertical name needs; the hover keeps the full repo and branch.
                 style={{ left: l.x - 3, transformOrigin: '0 100%', transform: 'rotate(-45deg)' }}
               >

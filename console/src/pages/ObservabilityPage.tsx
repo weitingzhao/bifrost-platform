@@ -263,7 +263,7 @@ export function ObservabilityPage({
           ) : null}
 
           {firingOffDomainCards.length > 0 ? (
-            // The cards' firing chips plus this line make the frame's total (箭10 2026-11-23).
+            // The cards' firing chips plus this line make the frame's total.
             <details className="text-[var(--text-dense-meta)]" data-firing-off-cards>
               <summary className="cursor-pointer text-muted-foreground">
                 {firingOffDomainCards.length} firing not on any domain card

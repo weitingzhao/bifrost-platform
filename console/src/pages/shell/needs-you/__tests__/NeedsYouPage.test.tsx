@@ -202,14 +202,14 @@ describe('NeedsYouPage', () => {
     await waitFor(() => expect(document.querySelector('[data-needs-you-count="3"]')).toBeTruthy())
     const laws = document.querySelector('[data-ticket-kind="law"]') as HTMLElement
     const actions = document.querySelector('[data-ticket-kind="action"]') as HTMLElement
-    // The law card also links to its law in the register (Command → Laws, 箭10 2026-11-24).
+    // The law card also links to its law in the register (Command → Laws, 2026-11-24).
     expect(laws.querySelector('[data-law-link]')?.getAttribute('href')).toBe('#command?section=laws&law=73')
     expect(within(laws).getAllByRole('link')).toHaveLength(2)
     expect(within(actions).getAllByRole('link')).toHaveLength(2)
     expect(laws.querySelector(':scope > h3')?.textContent).toBe('Laws · 1')
     await waitFor(() => expect(actions.querySelector(':scope > h3')?.textContent).toBe('Actions · 2'))
     await waitFor(() => expect(document.querySelector('[data-kind-summary]')?.textContent).toBe('1 law · 2 actions · ? sign-offs waiting'))
-    // Sign-offs stand in their own section (箭10 2026-11-24); the plan read fails in this stub, so its count is "?".
+    // Sign-offs stand in their own section (2026-11-24); the plan read fails in this stub, so its count is "?".
     expect(document.querySelector('[data-ticket-kind="signoff"] > h3')?.textContent).toBe('Sign-offs · ?')
   })
 

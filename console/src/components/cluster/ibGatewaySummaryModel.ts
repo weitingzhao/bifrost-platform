@@ -35,7 +35,7 @@ export function ibGatewayExtraTags(status: IbGatewayStatusResponse | undefined):
 }> {
   const tags: Array<{ label: string; variant: 'success' | 'warning' | 'danger' | 'neutral' }> = []
   if (status?.redis_reachability != null) {
-    // Name + the engine's seven words (箭10 2026-11-23): degraded reads warn, down reads fail.
+    // Name + the engine's seven words: degraded reads warn, down reads fail.
     const r = status.redis_reachability
     const t = reachTag(r === 'ok' || r === 'degraded' || r === 'fail' ? r : 'unknown')
     tags.push({ label: `redis-ib ${t.tagLabel}`, variant: t.tagVariant })

@@ -3,7 +3,7 @@ import { wordOfResult } from './patrolVerdict'
 import { DenseTag } from '@bifrost/ui'
 import type { PatrolRunResult, PatrolTrustLevel } from '@/api/patrol'
 
-/** A trust level is how much a skill may do, not a state: neutral (colour only says how bad; 箭10 2026-11-23). */
+/** A trust level is how much a skill may do, not a state: neutral (colour only says how bad). */
 export function levelTag(level: PatrolTrustLevel) {
   switch (level) {
     case 'L0':
@@ -19,7 +19,7 @@ export function statusLamp(enabled: boolean): 'ok' | 'unknown' {
   return enabled ? 'ok' : 'unknown'
 }
 
-/** The run's result as the engine's seven words (箭10 2026-11-23); the result's own word is in the hover. */
+/** The run's result as the engine's seven words; the result's own word is in the hover. */
 export function resultTag(result?: PatrolRunResult) {
   if (result == null) return <span className="text-[var(--muted-foreground)]">—</span>
   const word = wordOfResult(result)

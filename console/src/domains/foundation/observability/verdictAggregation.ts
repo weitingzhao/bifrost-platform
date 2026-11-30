@@ -291,7 +291,7 @@ export function buildDomainHealth(
     },
     gapSummary: gapSummaryFromSignals(signals),
     probeability: domainProbeability(domain, signals),
-    // Firing per domain, counted like the frame (alertCount); pending apart (箭10 2026-11-23).
+    // Firing per domain, counted like the frame (alertCount); pending apart.
     alertCount: alertCount(domainAlerts).count,
     pendingAlertCount: domainAlerts.filter(a => a.state === 'pending' && counted({ ...a, state: 'firing' })).length,
     envScope,
@@ -348,7 +348,7 @@ export function buildSystemVerdict(
   }
 
   const affecting = verdictAffectingAlerts(alerts)
-  // Firing is counted with alertCount like the frame's corner (箭10 2026-11-23: one fact, one number);
+  // Firing is counted with alertCount like the frame's corner (one fact, one number);
   // pending has not held its `for` yet, so it is its own number, not part of "firing".
   const firingCount = alertCount(alerts).count
   const pendingCount = alerts.filter(a => a.state === 'pending' && counted({ ...a, state: 'firing' })).length
@@ -501,8 +501,7 @@ export function buildAttentionItems(
 
 /**
  * Firing alerts (alertCount's rule) that no runtime domain card shows: on no domain, or on a reference plane.
- * The cards' firing chips plus these make the frame's total, so nobody has to work out the difference
- * (箭10 2026-11-23, "the mess is not hidden").
+ * The cards' firing chips plus these make the frame's total, so nobody has to work out the difference.
  */
 export function firingOffCards(alerts: readonly MappedAlert[], cardDomains: ReadonlySet<string>): MappedAlert[] {
   return alerts.filter(a => counted(a) && (a.domain == null || !cardDomains.has(a.domain)))

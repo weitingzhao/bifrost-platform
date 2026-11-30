@@ -2,7 +2,7 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
 import type { CapturedReads } from '../runtime-observation/read'
 
 /**
- * Engine step 2 (箭10 2026-11-24): the hardware read through the UI engine (`GET /engine/v1/hardware`) instead of
+ * The hardware read through the UI engine (`GET /engine/v1/hardware`) instead of
  * straight from the platform. One switch per environment, all off: the direct read stays the way back.
  * Turn an environment on only after `bifrost-engine/scripts/compare-hardware.ts` ran there as the viewer and differed
  * in nothing; turning it off again is this table, nothing else.

@@ -3,10 +3,9 @@
  *
  * The mapping comes from Research's roster: each row of
  * GET /research/orchestration/status carries `market_slots`, the plugin slots
- * that schedule enqueues. Console used to keep its own slot → schedule table;
- * it drifted (corporate still pointed at the renamed
- * market_corporate_trades_schedule and seven newer slots had no row), so there
- * is no list here any more (TD-108).
+ * that schedule enqueues. There is no slot → schedule list here: a Console-side
+ * copy drifts from the roster (a renamed schedule stays pointed at, newer slots
+ * get no row) (TD-108).
  */
 
 import type { OrchestrationScheduleRow } from '@/api/researchEngine'

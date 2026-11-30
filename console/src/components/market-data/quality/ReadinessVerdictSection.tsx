@@ -41,7 +41,7 @@ export function ReadinessVerdictSection({
         : checks.length === 0
           ? 'unknown'
           : 'fail'
-  // The engine's seven words (箭10 2026-11-23): every probe failing is a read that failed, so unknown, not a finding.
+  // The engine's seven words: every probe failing is a read that failed, so unknown, not a finding.
   const tagLabel = loading
     ? '…'
     : allProbesFailed

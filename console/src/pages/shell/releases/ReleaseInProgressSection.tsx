@@ -13,7 +13,7 @@ export type ReleaseInProgressProps = {
 }
 
 /**
- * The window in the engine's seven words (箭10 2026-11-23, Releases skin): held is a release under way (info, activity
+ * The window in the engine's seven words: held is a release under way (info, activity
  * rather than a fault), free is ok, otherwise unknown; the window's own word stays beside the tag.
  */
 function windowTag(window: ReleaseWindowView) {

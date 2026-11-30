@@ -5,8 +5,8 @@ const subscribe = (l: () => void) => { window.addEventListener('hashchange', l);
 const hash = () => window.location.hash
 
 /**
- * The frame's second row when the address came with a focus this place does not show (from=, the shared context;
- * 箭10 2026-11-25: never dropped quietly). "Came with lane I4cec…: not shown here".
+ * The frame's second row when the address came with a focus this place does not show (from=, the shared context:
+ * never dropped quietly). "Came with lane I4cec…: not shown here".
  */
 export function CameWithNote({ className = '' }: { className?: string }) {
   const focus = cameWith(useSyncExternalStore(subscribe, hash, () => ''))

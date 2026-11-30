@@ -2,8 +2,7 @@ import type { LineRow } from '@/api/seatStatus'
 import type { StatusWord } from '@/lib/shell/stateWords'
 
 /**
- * The dot in the engine's seven words (箭10 2026-11-23, the inventory's first page: seven raw colours and private
- * dot words): waiting on someone is warn, running is info (activity, not a judgement), idle is boundary (asleep on
+ * The dot in the engine's seven words: waiting on someone is warn, running is info (activity, not a judgement), idle is boundary (asleep on
  * purpose), no heartbeat cannot be judged. What exactly is the note beside the word.
  */
 export function lineDot(r: LineRow): { word: StatusWord; note: string } {

@@ -3,8 +3,8 @@ import { formatDurationParts, iterCronFiresUtc } from './cronSchedule'
 import type { PatrolRunResult, PatrolSkill } from './readings'
 
 /**
- * Records → Patrol's head line, from the skills read (箭10 2026-11-23, the inventory's "false OK": the page drew an
- * ok lamp that nothing had checked). The word is the worst over the enabled skills, in the engine's seven words, of
+ * Records → Patrol's head line, from the skills read (an ok lamp
+ * is never drawn for what nothing checked). The word is the worst over the enabled skills, in the engine's seven words, of
  * each skill's last result and how late its next run is; a skill that never ran or was skipped cannot be judged, so
  * it is unknown, never ok.
  */
@@ -33,7 +33,7 @@ export function scheduleIntervalMs(expr: string): number | null {
 }
 
 /**
- * How late a skill is (箭10 2026-11-23): before its next run, nothing to say; past it by less than one schedule
+ * How late a skill is: before its next run, nothing to say; past it by less than one schedule
  * interval, warn; by more, fail (older than its declared freshness); no schedule declared, unknown.
  */
 export function overdueOf(skill: PatrolSkill, now: number): { word: StatusWord; note: string } | null {

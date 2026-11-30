@@ -3,7 +3,7 @@ import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import type { ContextAdapter, WorldContext } from '@/lib/shell/sharedContext'
 
 /*
- * Signals' adapter for the shared context (箭10 2026-11-25; design cockpit/ui-console/shared-context-design.md).
+ * Signals' adapter for the shared context.
  * The address holds the control room's opened group: #observation?open=<item id>. A device's group is the focus
  * node:<device> (the topology's device id, as City's buildings); a domain's group is the scope. Back the other way: a
  * node opens that device's group, a scope opens that domain's group (which devices serve a domain no source says,

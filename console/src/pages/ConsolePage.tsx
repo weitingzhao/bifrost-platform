@@ -152,7 +152,7 @@ function ConsolePageInner() {
     }
   }, [])
 
-  // A newer build live: the frame says so, an idle page reloads itself (lib/shell/newVersion, 箭10 2026-11-23).
+  // A newer build live: the frame says so, an idle page reloads itself (lib/shell/newVersion).
   useIdleReloadWhenStale()
   // Laws and actions waiting, worked out once here and read by every view's frame (lib/shell/frameWaiting).
   usePublishFrameWaiting()

@@ -4,7 +4,7 @@ import roster from './roster.generated.json'
 import { communicationHref, readCommunicationLook } from './looks'
 
 /*
- * Agents' adapter for the shared context (箭10 2026-11-25; design cockpit/ui-console/shared-context-design.md):
+ * Agents' adapter for the shared context:
  * - the selected letter (exchange=message:<id>) is the focus letter:<id>;
  * - the member in focus, a thread (member=thread:<session>), is the focus line:<session>;
  * - the scope is that member's domain, from the seat roster copy. A member the copy has no domain for gives no scope:

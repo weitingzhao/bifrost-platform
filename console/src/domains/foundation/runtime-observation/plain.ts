@@ -26,7 +26,7 @@ export function unknownNote(raw: string | undefined): ObservationPanel['blocks']
 }
 
 /**
- * A source's verdict as a tag (箭10 2026-11-23, brand layer item 5): the tag is one of the Ops seven words, mapped by
+ * A source's verdict as a tag: the tag is one of the Ops seven words, mapped by
  * the engine's one table (statusOfWord; a word it does not know is unknown, never ok); the source's own word goes into
  * the sentence beside it and the tooltip. Colour is severity only.
  */

@@ -72,7 +72,7 @@ describe("rows outside the trading calendar", () => {
   it("names them — they are the opposite of a hole and nothing else reports them", () => {
     // option_open_interest carried thousands of rows on 2026-08-22 and 08-23,
     // a Saturday and a Sunday, while option-bars and eod-pipeline both sit in
-    // the skip-on-holiday set. The fourth axis used to call those days thin.
+    // the skip-on-holiday set. The bug: the fourth axis called those days thin.
     const d = base({
       measured: true,
       cadence: "session",

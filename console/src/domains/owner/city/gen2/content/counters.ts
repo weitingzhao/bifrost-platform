@@ -7,7 +7,7 @@ import QUERIES from './counterQueries.json'
 import type { OffContractRead } from '@bifrost/ui/city/offContract'
 
 /**
- * The counter rooms (箭10 2026-11-23; the engine's counter room, bifrost-ui 0.41.0): a software building's rooms
+ * The counter rooms (the engine's counter room, bifrost-ui 0.41.0): a software building's rooms
  * are its Go packages, each a drive-through with a kiosk per route it handles. Everything is read, nothing matched
  * by hand:
  *   rooms      a building's packages, as the map groups them (/catalog/domain buildings[].packages)
@@ -25,8 +25,8 @@ export type CounterQueries = { perMin: string; failPerMin: string; namespace: st
 const Q = QUERIES as { perMin: string; failPerMin: string; namespaces: Record<string, string> }
 
 /**
- * The two readings for the platform of the environment this Console runs in (箭10 2026-11-23: STG showed PROD's
- * traffic, the namespace was written as bifrost-platform-prod). null for an environment with no platform namespace
+ * The two readings for the platform of the environment this Console runs in (a namespace written as
+ * bifrost-platform-prod would make STG show PROD's traffic). null for an environment with no platform namespace
  * (dev, dev-local): the counters then say they were not read, never another environment's numbers.
  */
 export function counterQueriesFor(env: string | null | undefined): CounterQueries | null {

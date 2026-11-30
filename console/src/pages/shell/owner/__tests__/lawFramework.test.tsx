@@ -1,5 +1,5 @@
 // 2026-11-24 (ISSUE-17): an entry on the Console is enough — step one is the
-// framework of laws itself on Command → Laws, empty for now: five levels, the fields, the rules between laws and
+// framework of laws itself on Command → Laws, empty: five levels, the fields, the rules between laws and
 // what refuses a card, and the count in force. 2026-11-25, LAW-1 四 / ISSUE-104: the register holds laws only; the
 // switch for the other rows and the coverage line are gone and the page draws only laws in force.
 // What the platform does not send is "unknown", never filled in. Fixture: planstore TheFramework (d7ab0b4b8), cut.

@@ -26,8 +26,8 @@ import {
 
 const RANK: Record<string, number> = { bad: 3, problem: 2, unknown: 1, good: 0 }
 /**
- * A light in the engine's seven words (箭10 2026-11-23, the inventory: raw emerald / amber / red and the map's own
- * good / problem / bad): statusOfWord is the engine's one mapping (good ok, problem warn, bad fail, anything else
+ * A light in the engine's seven words, for the map's own
+ * good / problem / bad: statusOfWord is the engine's one mapping (good ok, problem warn, bad fail, anything else
  * unknown, never guessed into ok). The colour is the engine's; unknown stays a hollow dot.
  */
 const word = (value: string): StatusWord => statusOfWord(value)

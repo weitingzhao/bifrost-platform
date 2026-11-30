@@ -5,7 +5,7 @@ import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 
 /*
- * What waits on the Owner, laws, actions and sign-offs apart, in every view's frame (箭10 2026-11-24): "2 laws · 6 sign-offs",
+ * What waits on the Owner, laws, actions and sign-offs apart, in every view's frame: "2 laws · 6 sign-offs",
  * one click to Decisions & questions; both 0 draws nothing; a list that could not be read is "?". The shell works it
  * out once from the lists it already reads for the app badge (ticketKind.waitingKinds, the page's own numbers) and
  * publishes it; each frame only reads what was published, so a view mounts no readers of its own, and a page outside
@@ -19,7 +19,7 @@ const listeners = new Set<() => void>()
 /** The shell's side: work the numbers out and publish them (mounted once, in ConsolePage). */
 export function usePublishFrameWaiting(): void {
   const n = useNeedsYou()
-  // Sign-offs are their own kind (箭10 2026-11-24): never folded into laws or actions, never dropped to 0 unread.
+  // Sign-offs are their own kind: never folded into laws or actions, never dropped to 0 unread.
   const signoffRead = useSignoffWaits()
   const signoffs = signoffRead.read === 'ok' ? signoffRead.waits.length : null
   const value = useMemo<FrameWaiting>(() => {

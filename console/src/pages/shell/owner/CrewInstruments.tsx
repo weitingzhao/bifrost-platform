@@ -28,7 +28,7 @@ function Rows<T>({ label, columns, items, rowKey }: {
 }
 
 /**
- * Laws have one source, the register (箭10 2026-11-24): this block shows its count and state and leads to Command →
+ * Laws have one source, the register: this block shows its count and state and leads to Command →
  * Laws; it no longer lists laws parsed from the governance files. A law the governance files name that the register
  * does not hold is said, so the difference shows instead of two lists disagreeing quietly.
  */

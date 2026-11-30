@@ -168,10 +168,9 @@ export type DatasetDimensions = {
   freshness: DatasetFreshness;
   continuity: DatasetContinuity;
   /**
-   * The rank, decided by the plugin. It used to be decided here, which meant
-   * the thresholds lived somewhere no other reader could see them — the doctor
-   * prescribes in Python and could never have been told a verdict went
-   * backwards. Optional only so a console deployed ahead of the plugin still
+   * The rank, decided by the plugin, not here: thresholds held in the Console
+   * are visible to no other reader — the doctor prescribes in Python and could
+   * never be told a verdict went backwards. Optional only so a console deployed ahead of the plugin still
    * renders; `dimensionsModel` keeps the same rules as the fallback.
    */
   verdicts?: Partial<Record<AxisName, AxisVerdictName>>;

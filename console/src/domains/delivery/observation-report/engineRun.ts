@@ -10,7 +10,7 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
  *   platform  the Console reads /api/v1/delivery/pipelines/{p}/timings and projects it (run.ts)
  *   engine    the engine's report
  *   compare   both, side by side with every difference listed (the check before an environment's switch flips)
- * Which one an environment uses is the table below (箭10 2026-11-24: the engine runs on STG; DEV and PROD stay on
+ * Which one an environment uses is the table below (the engine runs on STG; DEV and PROD stay on
  * the Console's read, PROD has no engine yet). A viewer can override it in this browser (localStorage), e.g. to
  * compare in STG; the override touches no one else.
  */

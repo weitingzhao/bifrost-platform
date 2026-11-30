@@ -3,8 +3,8 @@ import type { LawStep, RegisterLaw } from '@/api/lawRegister'
 import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
 
 /*
- * Command → Audit conclusions (箭10 2026-11-24; ISSUE-20: the audit judges by the laws' standards and oversees the administration; the audit line's
- * brief, domains/2-lineage/audit/ui-brief-audit-page-2026-11-24.md). One row per standard, grouped by law.
+ * Command → Audit conclusions (ISSUE-20: the audit judges by the laws' standards and oversees the administration).
+ * One row per standard, grouped by law.
  * The conclusion and the cause are apart:
  * - the conclusion: reached / missed / unmeasured, and whether its numbers are kept by the system or read once;
  * - the cause: law / agent / tool, only for a missed one.
@@ -17,7 +17,7 @@ import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
  */
 
 /**
- * Where this page reads through the engine, by the platform's viewer_env (the Laws page's switch, 箭10 2026-11-24):
+ * Where this page reads through the engine, by the platform's viewer_env (the Laws page's switch):
  * PROD has no engine yet, so it reads the platform directly there. Either way a failed read says why; never a quiet
  * fall back from one way to the other.
  */

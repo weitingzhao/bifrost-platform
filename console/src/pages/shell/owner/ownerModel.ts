@@ -106,7 +106,7 @@ function alertDetail(alert: MappedAlert, now: number): string {
 
 /**
  * The alerts the shared rule counts (alertCount's `counted`: firing, no watchdog, no drill), so the
- * parts add up to the frame's "Alerts n firing" (箭10 2026-11-23: one fact, one number). Standby noise
+ * parts add up to the frame's "Alerts n firing" (one fact, one number). Standby noise
  * needs the cluster's evidence (`standbyEvidence.ts`); without it every alert stays real.
  */
 export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: StandbyEvidence | null, now: number): AlertSplit {

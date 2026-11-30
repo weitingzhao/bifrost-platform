@@ -4,7 +4,7 @@ import { cn } from '@bifrost/ui'
 /**
  * Action / filter row without a page title.
  * System page identity lives in ConsoleHeader breadcrumb — use this only for
- * controls that used to sit in PageHeader actions (filters, download, Fix).
+ * page-level controls (filters, download, Fix).
  */
 export function PageToolbar({
   children,

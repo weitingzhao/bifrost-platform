@@ -20,7 +20,7 @@ export function DeliveryLanePage() {
     retry: false,
   })
   const picked = useHashParam('line') ?? ''
-  // One line's lanes (the shared context's line ↔ lane, 箭10 2026-11-25): session=<thread>.
+  // One line's lanes (the shared context's line ↔ lane): session=<thread>.
   const session = useHashParam('session') ?? ''
   const all = q.data?.lanes ?? []
   const lanes = session ? all.filter(l => l.session === session) : all

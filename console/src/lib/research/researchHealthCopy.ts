@@ -129,7 +129,7 @@ function batchHumanMeta(input: ResearchHealthCopyInput, verdict: HealthLayerVerd
 }
 
 /**
- * Why a layer the Console derived as degraded is a failure, said in the sentence (箭10 2026-11-23): the label is fail,
+ * Why a layer the Console derived as degraded is a failure, said in the sentence: the label is fail,
  * never degraded, so degraded keeps one meaning city-wide (a source's own warn).
  */
 function failReason(raw: string | null | undefined, fallback: string): string {
@@ -171,7 +171,7 @@ function toLamp(v: HealthLayerVerdict): ResearchVerdictCopy['lamp'] {
 /**
  * A layer verdict in the engine's seven words: the engine's one table (statusOfWord), with one exception. The Console
  * derives its own `degraded` from a stale or empty layer or a failed trading-day run (worse() / layerFromStatus above),
- * so here it is a failure, not the engine's degraded = warn (stale counts as fail, 箭10 2026-11-23).
+ * so here it is a failure, not the engine's degraded = warn (stale counts as fail).
  */
 export function layerWord(v: HealthLayerVerdict): StatusWord {
   return v === 'degraded' ? 'fail' : statusOfWord(v)

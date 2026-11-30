@@ -43,7 +43,7 @@ export default function AgentScreen() {
   const {snapshot,history} = useCommunicationObservation()
   const [selected, setSelected] = useState(() => readCommunicationLook(window.location.hash.split('?')[1] ?? '').exchange)
   // The member in focus is in the address (member=), so a line sent by the shared context lands on it and a member
-  // picked here travels on to the other places (箭10 2026-11-25).
+  // picked here travels on to the other places.
   const [scope, setScope] = useState<CommunicationScope>(() => {
     const look = readCommunicationLook(window.location.hash.split('?')[1] ?? '')
     return { channel: scopeFor(look.exchange).channel, member: look.member ?? '' }

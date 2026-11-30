@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { visit, worldLocation } from './location'
 
 /**
- * The journey's trail, one for every view (箭10 2026-11-23: the common journey bar is the engine's WorldFrame;
- * its return slot is fed from here, the World line's). Each place change appends the place left; going back to
+ * The journey's trail, one for every view (the common journey bar is the engine's WorldFrame;
+ * its return slot is fed from here). Each place change appends the place left; going back to
  * the last stop (the frame's Return, or the browser's Back) unwinds it instead of looping (location.ts visit).
  * Kept in sessionStorage, so a reload keeps where Return goes (an address, not a snapshot: the place opens with
  * its current data). A view opened directly has no previous stop and shows no Return.

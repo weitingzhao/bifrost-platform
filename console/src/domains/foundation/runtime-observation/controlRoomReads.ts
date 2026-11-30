@@ -5,7 +5,7 @@ type Points = { points?: { labels?: Record<string, string>; value: number }[] }
 const queryPath = (q: string) => '/api/v1/telemetry/promql?q=' + encodeURIComponent(q)
 
 /**
- * The control room's trends (箭10 2026-11-24): real history only, from Prometheus recording rules. The platform's
+ * The control room's trends: real history only, from Prometheus recording rules. The platform's
  * PromQL route answers instant vectors, so a history is one instant query per point with `offset` on the selector:
  * every point is a value Prometheus kept, never interpolated. A point whose read fails stays null (a gap).
  */
