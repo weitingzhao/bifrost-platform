@@ -18,7 +18,7 @@
  * The target and token are resolved the way the MCP server resolves them
  * (as doorbell.ts does); this command never prints the token.
  */
-import { closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -59,7 +59,14 @@ export function machineName(raw: string): string {
   return raw.replace(/\.local$/, '').replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 63)
 }
 
-export async function shipBlocks(logPath: string, deps: RuntimeDeps, err: (l: string) => void): Promise<number> {
+/**
+ * Posts the log's lines after .shipped and moves .shipped past each line as
+ * soon as it is posted (#804): a run cut short mid-batch, or a reply lost on
+ * an unreachable platform, re-posts at most one line, and the platform takes
+ * a repeat of a line with blocked_at as already recorded. onLine runs after
+ * each line, so a caller holding a lock can keep it fresh.
+ */
+export async function shipBlocks(logPath: string, deps: RuntimeDeps, err: (l: string) => void, onLine: () => void = () => {}): Promise<number> {
   if (!existsSync(logPath)) return 0
   const mark = `${logPath}.shipped`
   const text = readFileSync(logPath, 'utf8')
@@ -79,13 +86,14 @@ export async function shipBlocks(logPath: string, deps: RuntimeDeps, err: (l: st
       // (the platform away, a 5xx, a token refused) stops here, so the line is
       // posted on the next run and none after it is posted out of order.
       if (!/HTTP 400\b/.test(msg)) {
-        writeFileSync(mark, String(done))
         err(`guard-blocks: stopped at ${block.rule} (${msg.slice(0, 160)}); it is posted on the next run`)
         return sent
       }
       err(`guard-blocks: refused ${block.rule}: ${msg.slice(0, 200)}`)
     }
     done = end
+    writeFileSync(mark, String(done))
+    onLine()
   }
   writeFileSync(mark, String(next))
   return sent
@@ -121,7 +129,16 @@ export async function shipBlocksLocked(logPath: string, deps: RuntimeDeps, err: 
     }
   }
   try {
-    return await shipBlocks(logPath, deps, err)
+    // A slow run touches its lock after each line, so another doorbell does
+    // not take it as stale and replay the same lines (#804).
+    return await shipBlocks(logPath, deps, err, () => {
+      const now = new Date()
+      try {
+        utimesSync(lock, now, now)
+      } catch {
+        // the lock is gone; the next line is still posted once (.shipped moved)
+      }
+    })
   } finally {
     closeSync(fd)
     try {

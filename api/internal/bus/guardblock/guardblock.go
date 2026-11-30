@@ -7,6 +7,7 @@
 // a command can hold paths and names that must not leave the machine.
 //
 //	POST /api/v1/bus/guard-blocks   {rule, session, host?, blocked_at?}: one refusal
+//	                                 (201 recorded; 200 already recorded, see Record)
 //
 // blocked_at is when the guard refused (the block log's first column): a
 // reporter replays the log later, so the event's own time is when it was
@@ -86,22 +87,41 @@ func Body(b Block) (map[string]any, error) {
 	return out, nil
 }
 
-// Record appends one block as the writer; the event's id is returned.
-func Record(ctx context.Context, db eventlog.DB, w actor.Writer, b Block) (int64, error) {
+// Record appends one block as the writer; the event's id is returned, or 0
+// with true when the block was already recorded. A block that names when it
+// was refused is the same block as one already on the stream with the same
+// rule, session, blocked_at and host (when it names one): a reporter that
+// posts it again (its reply lost, or two reporters on one machine replaying
+// one log) appends nothing (#804). A block without blocked_at cannot be told
+// from another refusal and is always appended.
+func Record(ctx context.Context, db eventlog.DB, w actor.Writer, b Block) (int64, bool, error) {
 	body, err := Body(b)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	var id int64
+	var dup bool
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		if err := actor.Ensure(ctx, tx, w, false); err != nil {
 			return err
+		}
+		if at, ok := body["blocked_at"].(string); ok {
+			if err := eventlog.LockStream(ctx, tx, Stream); err != nil {
+				return err
+			}
+			same := map[string]string{"rule": body["rule"].(string), "session": body["session"].(string), "blocked_at": at}
+			if h, ok := body["host"].(string); ok {
+				same["host"] = h
+			}
+			if dup, err = eventlog.Has(ctx, tx, Stream, Type, same); err != nil || dup {
+				return err
+			}
 		}
 		a, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: Stream, Type: Type, Actor: w.Actor, Body: body})
 		id = a.EventID
 		return err
 	})
-	return id, err
+	return id, dup, err
 }
 
 // API is the route's dependencies: the ledger (nil while it is not
@@ -136,9 +156,13 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}
-	id, err := Record(r.Context(), db, who, b)
+	id, dup, err := Record(r.Context(), db, who, b)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if dup {
+		writeJSON(w, http.StatusOK, map[string]any{"type": Type, "already_recorded": true})
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"event": id, "type": Type, "by": who.Actor})

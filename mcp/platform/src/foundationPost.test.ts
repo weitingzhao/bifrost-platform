@@ -75,3 +75,26 @@ test('a fresh lock skips the run, a stale one is taken', async () => {
   assert.deepEqual(posted, ['owner'])
   assert.equal(existsSync(`${log}.lock`), false)
 })
+
+// Origin: 2026-11-30, #804: about half of the recorded blocks were repeats; a
+// run that died or lost replies mid-batch had not moved .shipped, so the next
+// run posted the whole batch again. .shipped moves past each line as it is
+// posted: while the second line is being posted it already stands after the
+// first, and the lock is touched after each line. The control: before any
+// line is posted .shipped is still where the run started.
+test('the offset moves past each line as it is posted', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fpost-each-'))
+  const log = join(dir, 'blocks.log')
+  const first = 't\towner\ts1\n'
+  writeFileSync(log, `${first}t\tD10\ts2\n`)
+  writeFileSync(`${log}.shipped`, '0')
+  const seen: string[] = []
+  const deps = { send: async () => {
+    seen.push(readFileSync(`${log}.shipped`, 'utf8'))
+    return {}
+  } } as unknown as RuntimeDeps
+  let touched = 0
+  assert.equal(await shipBlocks(log, deps, () => {}, () => { touched++ }), 2)
+  assert.deepEqual(seen, ['0', String(first.length)])
+  assert.equal(touched, 2)
+})
