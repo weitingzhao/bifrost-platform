@@ -54,14 +54,16 @@ type Gates struct {
 type Handlers struct {
 	Governance       *agentgovernance.Handler
 	ApprovalReadings http.HandlerFunc
-	RecordDB         func() eventlog.DB
-	Instruments      http.HandlerFunc
-	PlanGet          http.HandlerFunc
-	Plan             http.HandlerFunc
-	Apply            http.HandlerFunc
-	CreateJob        http.HandlerFunc
-	DeleteFinished   http.HandlerFunc
-	Probe            http.HandlerFunc
+	// Waits answers GET /readings/waits (LAW-6 八, s16).
+	Waits          http.HandlerFunc
+	RecordDB       func() eventlog.DB
+	Instruments    http.HandlerFunc
+	PlanGet        http.HandlerFunc
+	Plan           http.HandlerFunc
+	Apply          http.HandlerFunc
+	CreateJob      http.HandlerFunc
+	DeleteFinished http.HandlerFunc
+	Probe          http.HandlerFunc
 }
 
 // Mount registers the owner domain's routes under /api/v1. They were lines
@@ -72,6 +74,11 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	// What the approval records say, counted by day and requester, each
 	// count with the request numbers behind it. Read-only; viewer and above.
 	r.With(g.Viewer).Get("/readings/approvals", h.ApprovalReadings)
+	// What the system waits on now, each with what, since, until and whom
+	// to call (LAW-6 八, s16). Read-only; viewer and above.
+	if h.Waits != nil {
+		r.With(g.Viewer).Get("/readings/waits", h.Waits)
+	}
 	// The action record (action_record.go): what was done, by whom, why and on
 	// which law, newest first, by seat, law, action and time. Read-only.
 	r.With(g.Viewer).Get("/records", actionrecord.ListHandler(h.RecordDB))

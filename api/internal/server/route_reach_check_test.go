@@ -47,8 +47,8 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/agentrt/owner-said":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-11-25 (ISSUE-104: issues live in the law system; LAW-1): the
 	// legislation line records issues; every reader reads.
-	"POST /api/v1/agentrt/owner-issues": {"reporter", "operator", "admin", "trade-satellite"},
-	"GET /api/v1/agentrt/owner-issues":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	"POST /api/v1/agentrt/owner-issues":   {"reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/owner-issues":    {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	"POST /api/v1/harness-preview/grants": {"admin"},
 	// 2026-11-22 (LAW-8, seen and felt; the CI line): why the PROD head-release
 	// loop released or held PROD, from the ledger, read-only, like the delivery reads.
@@ -146,7 +146,10 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/catalog/repo-users": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-14: the approval records counted, for the Ops page (read-only).
 	"GET /api/v1/readings/approvals": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
-	"POST /api/v1/units/evidence":    {"operator", "admin", "trade-satellite"},
+	// 2026-11-30 (LAW-6 八, s16, #797): what the system waits on, read by
+	// every reader.
+	"GET /api/v1/readings/waits":  {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"POST /api/v1/units/evidence": {"operator", "admin", "trade-satellite"},
 	// 2026-11-15: the platform runs its own environment's migrations
 	// (tier C: on the signed policy or an approved card; the guard decides; LAW-6).
 	"POST /api/v1/agentrt/migrations/run": {"operator", "admin", "trade-satellite"},

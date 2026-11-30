@@ -421,6 +421,7 @@
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/actions", "handler": "api/internal/actions.HandleList", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/readings/waits", "handler": "api/internal/approvalreadings.WaitsRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
           {"method": "POST", "path": "/api/v1/actuation/jobs/delete-finished", "handler": "api/internal/server.handleDeleteFinished", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/actuation/jobs/from-cronjob", "handler": "api/internal/server.handleCreateJob", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/actuation/manifests/apply", "handler": "api/internal/server.handleApply", "consumers": ["mcp"]},

@@ -407,3 +407,12 @@ func Announcer(db func() eventlog.DB) func([]questions.Transition) {
 		})
 	}
 }
+
+// RetainedQuestions reads every question as stored, for readings that count
+// them (the waits, LAW-6 八); none when no question runtime is kept.
+func (rt *Runtime) RetainedQuestions() ([]questions.Question, error) {
+	if rt == nil || rt.Svc == nil {
+		return nil, nil
+	}
+	return rt.Svc.Observations()
+}

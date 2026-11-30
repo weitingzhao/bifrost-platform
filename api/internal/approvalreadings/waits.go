@@ -1,0 +1,125 @@
+package approvalreadings
+
+import (
+	"fmt"
+	"net/http"
+	"sort"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	"github.com/weitingzhao/bifrost-platform/api/internal/questions"
+)
+
+// GET /api/v1/readings/waits is every thing the system is waiting on now,
+// with the four things LAW-6 八 asks each to carry (#797, 2026-11-30): what
+// it waits for, since when, until when at most, and whom to call when that
+// passes. s16 reads two numbers from it: the share of waits with all four,
+// and the waits past their end that no bell has rung for.
+//
+// The sources so far are the approval cards still pending and the questions
+// to the Owner still open; both carry the four in their records. A seat's own
+// waiting_on joins when the seat status carries it in four parts.
+
+// Wait is one thing waited on.
+type Wait struct {
+	Source     string `json:"source"` // approval or question
+	Ref        string `json:"ref"`    // #n of the card or the question
+	WaitingFor string `json:"waiting_for"`
+	Waiter     string `json:"waiter,omitempty"` // who waits: the requester
+	Since      string `json:"since,omitempty"`
+	MaxUntil   string `json:"max_until,omitempty"`
+	EscalateTo string `json:"escalate_to,omitempty"`
+	// Complete says the four are there.
+	Complete bool `json:"complete"`
+	// Overdue says max_until has passed.
+	Overdue bool `json:"overdue"`
+}
+
+// Waits is the reading.
+type Waits struct {
+	AsOf  string `json:"as_of"`
+	Waits []Wait `json:"waits"`
+	// CompleteRatio is the share of waits with all four; null with no wait.
+	CompleteRatio *float64 `json:"complete_ratio"`
+	// OverdueNotRung counts the waits past max_until with no bell. No bell
+	// rings yet, so it is every overdue wait.
+	OverdueNotRung int `json:"overdue_not_rung"`
+}
+
+func stamp(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
+// ComputeWaits reads the waits out of the records at now.
+func ComputeWaits(cards []approvals.Approval, qs []questions.Question, now time.Time) Waits {
+	out := Waits{AsOf: stamp(now), Waits: []Wait{}}
+	add := func(w Wait, since, until time.Time) {
+		w.Since, w.MaxUntil = stamp(since), stamp(until)
+		w.Complete = w.WaitingFor != "" && w.Since != "" && w.MaxUntil != "" && w.EscalateTo != ""
+		w.Overdue = !until.IsZero() && now.After(until)
+		out.Waits = append(out.Waits, w)
+	}
+	for _, a := range cards {
+		if a.Status != approvals.StatusPending || a.Drill {
+			continue
+		}
+		add(Wait{Source: "approval", Ref: fmt.Sprintf("#%d", a.Number), Waiter: a.Requester,
+			WaitingFor: "a decision on card action " + a.Action, EscalateTo: "owner"}, a.CreatedAt, a.ExpiresAt)
+	}
+	for _, q := range qs {
+		if q.Status != questions.StatusOpen {
+			continue
+		}
+		add(Wait{Source: "question", Ref: fmt.Sprintf("q#%d", q.Number), Waiter: q.Requester,
+			WaitingFor: "an answer to question: " + q.Title, EscalateTo: "owner"}, q.CreatedAt, q.ExpiresAt)
+	}
+	sort.SliceStable(out.Waits, func(i, j int) bool { return out.Waits[i].Since < out.Waits[j].Since })
+	complete := 0
+	for _, w := range out.Waits {
+		if w.Complete {
+			complete++
+		}
+		if w.Overdue {
+			out.OverdueNotRung++
+		}
+	}
+	if n := len(out.Waits); n > 0 {
+		r := float64(complete) / float64(n)
+		out.CompleteRatio = &r
+	}
+	return out
+}
+
+// WaitsRoute answers GET /readings/waits. A source that is nil is left out
+// (a platform that keeps no questions has none to wait on).
+type WaitsRoute struct {
+	Approvals func() ([]approvals.Approval, error)
+	Questions func() ([]questions.Question, error)
+	Now       func() time.Time
+}
+
+func (rt WaitsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	var cards []approvals.Approval
+	var qs []questions.Question
+	var err error
+	if rt.Approvals != nil {
+		if cards, err = rt.Approvals(); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "approval records unreadable: " + err.Error()})
+			return
+		}
+	}
+	if rt.Questions != nil {
+		if qs, err = rt.Questions(); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "question records unreadable: " + err.Error()})
+			return
+		}
+	}
+	now := time.Now()
+	if rt.Now != nil {
+		now = rt.Now()
+	}
+	writeJSON(w, http.StatusOK, ComputeWaits(cards, qs, now))
+}

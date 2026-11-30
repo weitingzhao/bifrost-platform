@@ -8,6 +8,8 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
@@ -25,14 +27,23 @@ func (s *Server) mountOwner(r chi.Router) {
 	}, ownerassembly.Handlers{
 		Governance:       s.agentgovernance,
 		ApprovalReadings: s.handleApprovalReadings,
-		RecordDB:         s.recordDB,
-		Instruments:      s.handleInstruments,
-		PlanGet:          s.handlePlanGet,
-		Plan:             s.handlePlan,
-		Apply:            s.handleApply,
-		CreateJob:        s.handleCreateJob,
-		DeleteFinished:   s.handleDeleteFinished,
-		Probe:            s.handleProbe,
+		Waits: approvalreadings.WaitsRoute{
+			Approvals: func() ([]approvals.Approval, error) {
+				if s.approvals == nil {
+					return nil, nil
+				}
+				return s.approvals.Observations()
+			},
+			Questions: s.questionRuntime.RetainedQuestions,
+		}.ServeHTTP,
+		RecordDB:       s.recordDB,
+		Instruments:    s.handleInstruments,
+		PlanGet:        s.handlePlanGet,
+		Plan:           s.handlePlan,
+		Apply:          s.handleApply,
+		CreateJob:      s.handleCreateJob,
+		DeleteFinished: s.handleDeleteFinished,
+		Probe:          s.handleProbe,
 	})
 }
 
