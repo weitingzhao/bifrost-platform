@@ -100,9 +100,11 @@ func (s *Service) Apply(ctx context.Context, planID string) (map[string]any, err
 		switch obj.Ownership {
 		case "", "ssa":
 		case "migrate":
-			if obj.Namespace != s.Policy.Delivery.Namespace {
-				return nil, fmt.Errorf("ownership migration is only allowed in the delivery namespace")
-			}
+			// The apply pipeline decides which namespace/kind may migrate (a
+			// closed list in a card-only object), and the signed release policy
+			// never covers a migrating object, so every migration reaches an
+			// approval card that names it. KindAllowed below still refuses a
+			// namespace or kind outside the apply allow-list.
 			migrated++
 		default:
 			return nil, fmt.Errorf("unknown ownership %q for %s/%s", obj.Ownership, obj.Namespace, obj.Name)

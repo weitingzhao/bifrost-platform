@@ -20,7 +20,13 @@ func TestPlanOwnership(t *testing.T) {
 		migrated                         int
 	}{
 		{"migration", "delivery", "Task", `,"ownership":"migrate"`, false, 1},
-		{"other namespace", "app", "ConfigMap", `,"ownership":"migrate"`, true, 0},
+		// 2026-11-30 #790/#791: approved monitoring takeovers failed on a
+		// delivery-only namespace check; the pipeline's list and the card
+		// decide, so another allowed namespace migrates too.
+		{"other namespace", "app", "ConfigMap", `,"ownership":"migrate"`, false, 1},
+		// Positive control for the case above: a namespace outside the
+		// apply allow-list is still refused.
+		{"namespace not allowed", "nowhere", "ConfigMap", `,"ownership":"migrate"`, true, 0},
 		{"other kind", "delivery", "ConfigMap", `,"ownership":"migrate"`, true, 0},
 		{"unknown", "delivery", "Task", `,"ownership":"future"`, true, 0},
 		{"unreadable", "delivery", "Task", `,"ownership":42`, true, 0},
@@ -64,7 +70,7 @@ func TestPlanOwnership(t *testing.T) {
 				}
 				wantOwnership := ""
 				if tc.ownership != "" {
-					wantOwnership = map[string]string{"migration": "migrate", "other namespace": "migrate", "other kind": "migrate", "unknown": "future", "ssa": "ssa"}[tc.name]
+					wantOwnership = map[string]string{"migration": "migrate", "other namespace": "migrate", "namespace not allowed": "migrate", "other kind": "migrate", "unknown": "future", "ssa": "ssa"}[tc.name]
 				}
 				if len(summary.Objects) != 1 || summary.Objects[0].Ownership != wantOwnership {
 					t.Fatalf("summary lost ownership: %+v", summary)
