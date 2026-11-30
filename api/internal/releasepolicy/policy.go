@@ -71,6 +71,9 @@ type Policy struct {
 	// policy signed before 2026-11-15), no file is one, whatever the
 	// condition says.
 	DDLReversiblePaths []PathRule `yaml:"ddl_reversible_paths"`
+	// SyncApps are the Argo applications whose gitops_sync_app the policy
+	// covers (syncaction.go). Absent, it covers none.
+	SyncApps []string `yaml:"sync_apps"`
 }
 
 // ApplyRules says which apply_manifest plans the policy covers (apply.go).

@@ -362,6 +362,9 @@ func (e *Engine) Evaluate(ctx context.Context, actionID string, params map[strin
 	if actionID == migrationAction {
 		return e.evaluateMigration(ctx, params)
 	}
+	if actionID == syncAction {
+		return e.evaluateSync(ctx, params)
+	}
 	if actionID != releaseAction {
 		d.Reasons = []string{actionID + " is not a release; the policy covers " + releaseAction + " only"}
 		return d
