@@ -14,6 +14,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 // Host is what the agent runtime's HTTP layer lends the law routes. Each read
@@ -38,4 +39,7 @@ type Host interface {
 // Routes are legislation's handlers.
 type Routes struct {
 	Host Host
+	// Plans is the plan's side of a law (the plan tree is the approvals
+	// line's), bound by the assembly; unbound, GET /laws answers 503.
+	Plans lawstore.LawPlansOf
 }

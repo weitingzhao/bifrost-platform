@@ -393,7 +393,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late)
+			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late, lawPlans)
 			if err != nil {
 				return nil, false
 			}

@@ -59,6 +59,30 @@ type agentRuntime struct {
 	fullCI atomic.Pointer[fullci.FullCI]
 }
 
+// lawPlans binds the register's plan read (lawstore.LawPlansOf) to the
+// plan's published read (planstore.LawPlans): since the plan tree is the
+// approvals line's (2026-11-30, LAW-10), legislation names the port and the
+// assembly fills it, so neither domain imports the other.
+var lawPlans lawstore.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawstore.LawPlan, error) {
+	got, err := planstore.LawPlans(ctx, db, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]lawstore.LawPlan, len(got))
+	for id, p := range got {
+		lp := lawstore.LawPlan{Item: p.Item}
+		for _, s := range p.Steps {
+			st := lawstore.LawStep{Node: s.Node, Title: s.Title, Grade: s.Grade, Version: s.Version}
+			if a := s.Attribution; a != nil {
+				st.Attribution = &lawstore.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version}
+			}
+			lp.Steps = append(lp.Steps, st)
+		}
+		out[id] = lp
+	}
+	return out, nil
+}
+
 // wireAgentRuntime connects the agent runtime (design v5 §5.2) when
 // AGENTRT_DSN is set (a libpq connection string without the password; the
 // password comes from AGENTRT_DB_PASSWORD, which the Deployment fills from

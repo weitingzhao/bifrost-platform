@@ -134,7 +134,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
 	plan := planapi.Routes{Host: host{a}, WorkSpans: workregistration.WorkSpans, RecorderLogs: recorderLogs{}}
-	laws := lawapi.Routes{Host: host{a}}
+	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans}
 	coordination := coordapi.Routes{Host: host{a}}
 	lineage := lineageapi.Routes{Host: host{a}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}

@@ -1,6 +1,7 @@
 package lawstore_test
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -200,7 +201,7 @@ func TestLawFrameRecorded(t *testing.T) {
 	if l3.Frame == nil || l3.Frame.Level == nil || *l3.Frame.Level != 2 || l3.Frame.Subject != "计划" || l3.Frame.Review == nil || l3.Frame.Review.Verdict != "可量" {
 		t.Fatalf("law 3's frame = %+v", l3.Frame)
 	}
-	view, err := lawstore.LawsView(ctx, w.rt)
+	view, err := lawstore.LawsView(ctx, w.rt, noPlans)
 	ok(t, err)
 	state := map[string]string{}
 	for _, v := range view {
@@ -254,9 +255,20 @@ func TestOldAbsorbsIsIgnored(t *testing.T) {
 	if st := lawstore.LawState(l, time.Now()); st != lawstore.StateInForce {
 		t.Fatalf("its state = %s", st)
 	}
-	view, err := lawstore.LawsView(ctx, w.rt)
+	view, err := lawstore.LawsView(ctx, w.rt, noPlans)
 	ok(t, err)
 	if len(view) != 1 || view[0].Law.Law != "90" {
 		t.Fatalf("view = %+v", view)
+	}
+}
+
+// Origin: 2026-11-30, LAW-10: the plan tree went to the approvals line, and
+// the register reads a law's plan item through a port the assembly binds
+// (server lawPlans) instead of the plan's tables. An unbound port refuses the
+// view rather than show every law as if no card had made a plan.
+func TestLawsViewRefusesUnboundPlans(t *testing.T) {
+	t.Parallel()
+	if _, err := lawstore.LawsView(ctx, nil, nil); !errors.Is(err, lawstore.ErrPlansUnbound) {
+		t.Fatalf("an unbound plan read = %v", err)
 	}
 }

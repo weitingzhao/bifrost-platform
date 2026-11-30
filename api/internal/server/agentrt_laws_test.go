@@ -121,7 +121,7 @@ func TestLawsStepEnforcedLawGoesIntoThePlan(t *testing.T) {
 	id := "appr_00000000000000e1"
 	frame := map[string]any{"level": 2, "scope": "全系统", "subject": "计划", "modality": "必须", "executor": "legislation"}
 	w.execute(t, id, 401, map[string]any{"op": "add", "after": "a framed law", "revert": "r", "standards": lawStandards(1), "frame": frame})
-	view, err := lawstore.LawsView(context.Background(), w.rt)
+	view, err := lawstore.LawsView(context.Background(), w.rt, lawPlans)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestLawsStepRepealedLawLeavesThePlan(t *testing.T) {
 	if n := w.count(t, live, add); n != 0 {
 		t.Fatalf("a repealed law has %d live steps, want 0", n)
 	}
-	view, err := lawstore.LawsView(context.Background(), w.rt)
+	view, err := lawstore.LawsView(context.Background(), w.rt, lawPlans)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 	w.execute(t, id, 201, map[string]any{"op": "add", "after": "a law", "revert": "r", "standards": lawStandards(4)})
 	lawOf := func() lawstore.LawView {
 		t.Helper()
-		view, err := lawstore.LawsView(ctx, w.rt)
+		view, err := lawstore.LawsView(ctx, w.rt, lawPlans)
 		if err != nil {
 			t.Fatal(err)
 		}

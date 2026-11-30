@@ -15,7 +15,7 @@ import (
 // (levels, fields, subjects, rules, states with their counts), so a page
 // shows the frame even when no law is in force.
 func (rt Routes) HandleGetLaws(w http.ResponseWriter, r *http.Request) {
-	laws, err := lawstore.LawsView(r.Context(), rt.Host.DB())
+	laws, err := lawstore.LawsView(r.Context(), rt.Host.DB(), rt.Plans)
 	if err != nil {
 		rt.Host.Logf("laws: %v", err)
 		rt.Host.Error(w, 503, "unavailable", "the register of laws is unavailable")
