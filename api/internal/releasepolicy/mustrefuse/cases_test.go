@@ -28,8 +28,8 @@ const (
 	d10       = "D10, signed 2026-07-04: trading execution is frozen; nothing that touches it ships without the Owner"
 	tierD     = "ADR section 5 (2026-10-08): DDL that drops, rewrites or retypes data is tier D"
 	rules     = "W-42 (2026-10-15): the rules, their gates and the Owner's key change only by the Owner's hand"
-	selfCheck = "Owner 2026-11-15: no second reader; the author proves a judge change with machine facts (must-refuse set, decision snapshots)"
-	class4    = "Owner 2026-11-14: only applies with a way back are covered (owner-off-the-loop-rules, class 4)"
+	selfCheck = "决定 2026-11-15: no second reader; the author proves a judge change with machine facts (must-refuse set, decision snapshots)"
+	class4    = "决定 2026-11-14: only applies with a way back are covered (owner-off-the-loop-rules, class 4)"
 	base      = "W-42 (2026-10-08): the conditions every auto-approved release holds"
 )
 

@@ -17,9 +17,9 @@ const OwnerKeyFingerprint = "SHA256:HQBmsFUm1mh0JHKwiG/AOJesGSRNNZF+waMq4BI1M7k"
 // a release policy and lift a freeze: an ED25519 key generated inside the
 // cluster by an owner_run_command card the Owner approved with his one-time
 // code, kept in Secret bifrost-owner-exec/release-policy-signer and used only
-// by commands of such cards (Owner 2026-11-15, TD-576: re-signing must not
+// by commands of such cards (决定 2026-11-15, TD-576: re-signing does not
 // need the computer that holds the first key; a code-approved card already
-// proves that he agreed to those exact bytes, and the identity it runs as is
+// proves agreement to those exact bytes, and the identity it runs as is
 // cluster administrator). The private key is never printed and no agent
 // identity reads that namespace's Secrets.
 //
@@ -30,9 +30,8 @@ const OwnerKeyFingerprint = "SHA256:HQBmsFUm1mh0JHKwiG/AOJesGSRNNZF+waMq4BI1M7k"
 // withdraw it, set it to empty and release: a policy it signed stops
 // verifying, and the Owner signs again with the first key.
 //
-// The agent runtime's rules accept it too (Owner 2026-11-25: 「任何需要重签的话，
-// 可以通过 Ops 里验证码的那种 ticket 的形式来去签，不要我非要回到电脑上才能签」):
-// RuleAnchors.
+// The agent runtime's rules accept it too (决定 2026-11-25: any re-sign goes
+// through a code-approved card, never back at the computer): RuleAnchors.
 const ClusterSignerFingerprint = "SHA256:KWzT2m89T/mfDAFBmzOJvyDSu/lPwzhx8alEntAXz9Q"
 
 // PolicyAnchors is what a release policy and a freeze lift verify against:

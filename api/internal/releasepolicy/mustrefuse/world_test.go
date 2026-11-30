@@ -40,7 +40,7 @@ const (
 	newFile        = migrations + "/0002_notes.sql"
 	appliedSQL     = "CREATE TABLE agentrt.task (task_id text PRIMARY KEY);\n"
 	reversibleSQL  = "CREATE TABLE agentrt.note (note_id bigint PRIMARY KEY);\n"
-	reversibleCase = "Owner 2026-11-15: a migration that cannot destroy rows reaches PROD without a card; the platform runs it (cards #493 #554 #558 were Owner-run Jobs)"
+	reversibleCase = "决定 2026-11-15: a migration that cannot destroy rows reaches PROD without a card; the platform runs it (cards #493 #554 #558 were Owner-run Jobs)"
 )
 
 var (

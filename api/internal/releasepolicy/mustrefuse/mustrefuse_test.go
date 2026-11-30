@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Owner 2026-11-15: no second reader; the author proves a judge change with
+// 决定 2026-11-15: no second reader; the author proves a judge change with
 // machine facts (must-refuse set, decision snapshots). Every case is refused,
 // under a policy with every relaxing field switched on, in the words the
 // case names.
@@ -30,7 +30,7 @@ func TestEveryCaseIsRefused(t *testing.T) {
 	}
 }
 
-// Owner 2026-11-15: no second reader; the author proves a judge change with
+// 决定 2026-11-15: no second reader; the author proves a judge change with
 // machine facts (must-refuse set, decision snapshots). A case that is
 // dropped refuses nothing: the set has as many cases as caseCount says.
 func TestNoCaseIsDropped(t *testing.T) {
@@ -39,7 +39,7 @@ func TestNoCaseIsDropped(t *testing.T) {
 	}
 }
 
-// Owner 2026-11-15: no second reader; the author proves a judge change with
+// 决定 2026-11-15: no second reader; the author proves a judge change with
 // machine facts (must-refuse set, decision snapshots). The positive control
 // of the whole set: with nothing wrong, each starting request is covered,
 // and a trust-anchor change of the self-checked repo with CI green is too,
