@@ -13,8 +13,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// The seat record (2026-11-18, the coordinator chose the design without a new
-// table): a seat's status message stays where it is, and the ledger gets one
+// The seat record, without a table of its own: a seat's status message stays
+// where it is, and the ledger gets one
 // event per status on the seat's own stream, pointing at that message. The
 // stream's sequence is the record's version, and the event is what reaches the
 // bus. A status naming a charter also binds the seat to the session that sent

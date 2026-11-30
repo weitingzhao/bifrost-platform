@@ -1,8 +1,7 @@
 /**
- * One doorbell per session, and a way to stop only one's own (2026-11-30:
- * two lines stopped a doorbell they had started by mistake with
- * `pkill -f "doorbell.ts --minutes 1440"`; every session's doorbell has that
- * same command line, so the coordinator's and others' went with it, exit 144).
+ * One doorbell per session, and a way to stop only one's own: every session's
+ * doorbell has the same command line, so stopping one by its command line
+ * stops them all (事故 2026-11-30).
  *
  * A doorbell writes its process id to a file named by its session
  * (~/.cache/bifrost-doorbell/<session>.pid). Starting another for the same
