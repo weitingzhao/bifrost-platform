@@ -16,6 +16,7 @@ import (
 // TestNoGiteaAdminTokenInPlatformCode keeps the administrator's Secret and
 // key out of every non-test Go file of the module (TD-432 ratchet): the
 // platform has its own read-only account and must not learn the other.
+// wall: codeguard.gitea-admin-token law: CORE-1 二 guards: the Gitea administrator's Secret or key reaching platform code revoke: never
 func TestNoGiteaAdminTokenInPlatformCode(t *testing.T) {
 	root, absErr := filepath.Abs(filepath.Join("..", ".."))
 	if absErr != nil {

@@ -101,6 +101,7 @@ func uncovered(paths, patterns []string) []string {
 // table.
 //
 // Origin: 2026-11-17, see onceAnchored.
+// wall: codeguard.trust-anchor-paths law: CORE-1 五 guards: a trust-anchor file moving out of the path table's protection revoke: never
 func TestOnceAnchoredStaysAnchored(t *testing.T) {
 	root := repoRootForAnchors(t)
 	patterns := anchorPatterns(t, root)

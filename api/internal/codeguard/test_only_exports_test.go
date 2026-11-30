@@ -195,6 +195,7 @@ func testOnlyExports(root, module string) ([]string, error) {
 	return out, nil
 }
 
+// wall: codeguard.test-only-exports law: LAW-10 三 guards: a name exported only so another package's tests can reach inside, a contract nobody declared revoke: when the baseline is empty
 func TestNoNewNameIsExportedForAnotherPackagesTests(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {

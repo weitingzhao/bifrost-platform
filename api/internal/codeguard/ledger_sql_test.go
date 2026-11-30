@@ -90,6 +90,7 @@ func countLedgerSQL(root string) (map[string]int, error) {
 	return found, err
 }
 
+// wall: codeguard.ledger-read law: LAW-10 三 guards: SQL on the event ledger outside eventlog, which breaks readers when the ledger's shape changes revoke: when the count is zero and the ledger tables are reachable only through eventlog's grants
 func TestLedgerTablesAreReadThroughTheirPackages(t *testing.T) {
 	found, err := countLedgerSQL("..")
 	if err != nil {
@@ -166,6 +167,7 @@ var ledgerWrites = map[string]int{
 	"agentrt/coord": 1,
 }
 
+// wall: codeguard.ledger-write law: LAW-10 三 guards: writes to the event and actor tables that skip actor.CheckWriter, so a record can name a writer that never wrote it revoke: when the database grants allow only eventlog's role to write these tables
 func TestLedgerTablesAreWrittenByTheirPackagesOnly(t *testing.T) {
 	found := map[string]int{}
 	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {

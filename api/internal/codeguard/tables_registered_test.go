@@ -101,6 +101,7 @@ func unregisteredTables(live []string, rows map[string]json.RawMessage) []string
 	return out
 }
 
+// wall: codeguard.table-row law: LAW-10 六 guards: a new table with no owner on the map revoke: when the map's scan registers new tables before merge
 func TestEveryPlatformTableHasARow(t *testing.T) {
 	dir := filepath.Join("..", "agentrt", "migrations")
 	paths, err := filepath.Glob(filepath.Join(dir, "*.sql"))

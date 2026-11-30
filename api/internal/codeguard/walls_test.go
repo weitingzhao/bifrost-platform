@@ -37,6 +37,7 @@ func reaches(deps, suffix string) bool {
 // any package on the other side changes its imports, so the tests are here,
 // with the guards that read the whole module, and the protected packages'
 // own tests no longer need the whole module declared (2026-11-14).
+// wall: codeguard.questions-not-approvals law: LAW-6 三 guards: the approval and release packages learning of questions, so an answer could be taken as an approval revoke: when questions and approvals are separate modules
 func TestWallsBetweenPackages(t *testing.T) {
 	for _, wall := range []struct {
 		why      string
