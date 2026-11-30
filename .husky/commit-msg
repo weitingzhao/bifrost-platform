@@ -1,6 +1,7 @@
 #!/bin/sh
 # Bifrost commit lineage trailers (bifrost-trade-infra/agent-config/scripts/git-hooks).
 # No-op unless that directory was wired in with install.sh.
+# not-a-wall: adds lineage trailers and always exits 0
 d=$(git config --get bifrost.hooksDir) || exit 0
 [ -x "$d/lineage.sh" ] || exit 0
 exec "$d/lineage.sh" commit-msg "$@"
