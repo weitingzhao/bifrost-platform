@@ -7,33 +7,35 @@ import (
 	"time"
 )
 
-// guardBlockedSince is from when the ledger holds every refusal with its own
-// time (body blocked_at). A row's ledger time is when it was posted: the
-// first rows were posted all at once from a local log (2026-11-21 22:38Z, 550
-// rows in 2 seconds), and the producer posts each machine's new log lines
-// every 5 minutes, so counting by it would misplace refusals. Zero until the
-// producer writes blocked_at; set it to the earliest time the producer's
-// replay of the local logs covers. Before it, every window is unmeasured.
+// guardBlockedSince is the earliest blocked_at the ledger holds for every
+// refusal. A row is placed by blocked_at, not by when it was posted: rows are
+// posted in batches and a replay of a local log posts old refusals again.
+// Zero means the producer does not write blocked_at yet: every window is
+// unmeasured. A window starting before it is unmeasured too.
 var guardBlockedSince = time.Date(2026, 11, 21, 17, 53, 7, 0, time.UTC)
 
-// The producer's replay (Foundation, 11-22 14:3xZ) posted one machine's whole
-// log with blocked_at; its first line is guardBlockedSince. Other machines
-// post only once their own sender runs, so the hosts a window counted are
-// named in the labels: a day that counted one machine is not every refusal.
+// GuardBlocksDefinitionVersion is guard_blocks' own version. 2 also leaves out
+// session "s" (决定 2026-11-30 #804).
+const GuardBlocksDefinitionVersion = "2"
+
+// selfTestSessions are sessions that mark preflight's own tests, not a
+// session it refused: "-" from its unit tests, "s" from the governance
+// check's gate self-test in older rows.
+var selfTestSessions = map[string]bool{"": true, "-": true, "s": true}
 
 // guardBlockReading: guard_blocks, the times in the window the agent guard
-// (preflight.js) really refused an agent. Origin: the coordinator, 2026-11-21:
-// archive "who the rules stopped" daily from the system record Foundation
-// built. Rows whose session is "-" are left out: preflight's own tests wrote
-// those into the local log (about 530 of the first 550), not a refusal of a
-// session. The auto-mode classifier's refusals have no hook and are not here.
+// (preflight.js) refused an agent session. A refusal posted twice counts once
+// (same host, session, rule and blocked_at). The auto-mode classifier's
+// refusals have no hook and are not here. The hosts counted are in the labels:
+// a machine whose sender is not running is missing from the count.
 // farFuture is the open end of a read by posting time.
 var farFuture = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 
 func (s ledgerSource) guardBlockReading(w Window) (Reading, error) {
 	const name = "guard_blocks"
 	d := def("event ledger guard.block.recorded (one per refusal by preflight.js, POST /api/v1/bus/guard-blocks)",
-		"rows whose session is not \"-\" and whose blocked_at is in the window; by rule in the labels")
+		"distinct (host, session, rule, blocked_at) with blocked_at in the window and session not \"-\" or \"s\" (self-tests); by rule in the labels")
+	d.Version = GuardBlocksDefinitionVersion
 	if guardBlockedSince.IsZero() {
 		return finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "the rows carry only the time they were posted, not the time of the refusal; the first ones were posted in one batch from a local log"}, false), nil
@@ -42,10 +44,8 @@ func (s ledgerSource) guardBlockReading(w Window) (Reading, error) {
 		return finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "the ledger keeps refusal times only since " + guardBlockedSince.Format(time.RFC3339) + "; this window starts earlier"}, false), nil
 	}
-	// A refusal is posted minutes to hours after it happened, and a replay of
-	// the local logs posts old ones again: read every row posted from the
-	// window's start on, place each by blocked_at, and count a refusal once
-	// (same host, session, rule and time).
+	// Rows are posted after the refusal: read every row posted from the
+	// window's start on and place each by blocked_at.
 	rows, err := s.ofType("guard.block.recorded", w.From, farFuture)
 	if err != nil {
 		return Reading{}, fmt.Errorf("guard.block.recorded: %w", err)
@@ -55,7 +55,7 @@ func (s ledgerSource) guardBlockReading(w Window) (Reading, error) {
 	seen := map[string]bool{}
 	n := 0
 	for _, r := range rows {
-		if sess := str(r.Body, "session"); sess == "" || sess == "-" {
+		if selfTestSessions[str(r.Body, "session")] {
 			continue
 		}
 		at, ok := instant(r.Body, "blocked_at")

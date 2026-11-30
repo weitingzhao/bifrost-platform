@@ -7,13 +7,10 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// 2026-11-21, the coordinator: archive the guard's real refusals daily. The
-// first 550 rows were posted in 2 seconds from a local log, about 530 of them
-// with session "-" (preflight's own tests). So: "-" is left out, a row is
-// placed by its blocked_at, not by when it was posted, and before the producer
-// carries blocked_at every window is unmeasured. Foundation, same day: lines
-// are posted every 5 minutes and the whole log is replayed once with
-// blocked_at, so a refusal posted twice counts once.
+// Origin: 2026-11-21, the first 550 ledger rows were posted from one local log
+// in 2 seconds, about 530 with session "-" (preflight's own tests), and a
+// replay posts every line again. 2026-11-30 (#804): rows with session "s"
+// from the governance gate self-test were counted as refusals.
 func TestGuardBlocks(t *testing.T) {
 	day := ClosedWindow(time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC), 1)
 	posted := day.To.Add(time.Hour) // posted after the window closed
@@ -26,6 +23,7 @@ func TestGuardBlocks(t *testing.T) {
 		b("nas", "s2", day.From.Add(3*time.Hour)),
 		b("nas", "s2", day.From.Add(3*time.Hour)), // the replay posts it again
 		b("nas", "-", day.From.Add(3*time.Hour)),
+		b("nas", "s", day.From.Add(4*time.Hour)), // gate self-test
 		b("D10", "s1", day.From.Add(-time.Hour)),
 		row("guard.block.recorded", day.From.Add(time.Hour), map[string]any{"rule": "D10", "session": "s3"}),
 	}
@@ -43,6 +41,9 @@ func TestGuardBlocks(t *testing.T) {
 	}
 	guardBlockedSince = day.From.Add(-24 * time.Hour)
 	r, _ := src.guardBlockReading(day)
+	if r.Definition.Version != GuardBlocksDefinitionVersion {
+		t.Fatalf("own version: %+v", r.Definition)
+	}
 	if r.Status != StatusOK || *r.Value != 3 || r.Labels["by_rule"] != "D10 1, nas 2" || r.Labels["hosts"] != "mbp" {
 		t.Fatalf("three real refusals in the day: %+v", r)
 	}
