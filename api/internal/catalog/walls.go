@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 5
+const WallsRule = 6
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -50,6 +50,7 @@ var WallsRules = []string{
 	"3 (096a487e, 11-30): text inside a backquoted string is not a point; positive controls and not-a-wall points are excluded and listed apart (rule 2 counted codeguard 36, rule 3 counts 22 on the same tree)",
 	"4 (0b6a8ad6, 11-30, ruling #804 five 2): an action's tier by scope is a wall each: every C, D or X namespace of config/actuation-policy.yaml and every C, D or X return of an actions classify function; each wall carries its owner (the file's domain, or the declaration's owner:) and the reading lists every wall",
 	"5 (11-30, the legislation line on #804 five 2): the unit is one tier of one action: the namespaces of a policy section at the same tier are one wall (\"<section> (<tier>: <namespaces>)\"), the returns of a classify function at the same tier are one wall (\"<function> (<tier>)\"); rule 4 counted 47 action walls on main, rule 5 counts 27. The laws in force are PROD's register alone (LAW-1 one): elsewhere the reading does not judge a law",
+	"6 (11-30, ruling #806, LAW-17 three): each wall's guards, revoke and reviewed are read; complete is law, guards, revoke and owner all there; overdue is reviewed over 92 days ago, or no reviewed on a wall first seen 30 days ago or more (first seen is kept from this rule on)",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -65,6 +66,8 @@ var (
 	declLawRe    = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
 	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
+	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of):\s*`)
+	dateRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	funcNameRe   = regexp.MustCompile(`^func (?:\([^)]*\)\s*)?(\w+)\(`)
 	returnTierRe = regexp.MustCompile(`^\s*return Tier([CDX])\b`)
 	nsTierRe     = regexp.MustCompile(`^(\s+)([a-z0-9-]+):\s*([CDX])\s*(?:#.*)?$`)
@@ -83,8 +86,13 @@ type WallDecl struct {
 	Law   string `json:"law,omitempty"`
 	DupOf string `json:"dup_of,omitempty"`
 	Owner string `json:"owner,omitempty"` // owner: <domain id>, when not the file's domain
-	File  string `json:"file"`
-	Line  int    `json:"line"`
+	// Guards (the harm it prevents), Revoke (when it goes) and Reviewed
+	// (the last value review, YYYY-MM-DD) as written (ruling #806).
+	Guards   string `json:"guards,omitempty"`
+	Revoke   string `json:"revoke,omitempty"`
+	Reviewed string `json:"reviewed,omitempty"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
 }
 
 // WallPoint is one enforcement point found by structure.
@@ -186,6 +194,24 @@ func readDecls(file string, lines []string, rule bool) []WallDecl {
 			}
 			if om := declOwnerRe.FindStringSubmatch(rest); om != nil {
 				d.Owner = om[1]
+			}
+			fields := declFieldRe.FindAllStringSubmatchIndex(rest, -1)
+			for n, f := range fields {
+				end := len(rest)
+				if n+1 < len(fields) {
+					end = fields[n+1][0]
+				}
+				v := strings.TrimSpace(strings.TrimRight(strings.TrimSpace(rest[f[1]:end]), "*/"))
+				switch rest[f[2]:f[3]] {
+				case "guards":
+					d.Guards = v
+				case "revoke":
+					d.Revoke = v
+				case "reviewed":
+					if dateRe.MatchString(v) {
+						d.Reviewed = v
+					}
+				}
 			}
 			out = append(out, d)
 		}
@@ -517,7 +543,27 @@ type WallRow struct {
 	State string `json:"state"` // anchored, orphan, stale, dup, broken
 	Owner string `json:"owner,omitempty"`
 	Where string `json:"where"` // "<repo>:<file>:<line>"
+	// Guards, Revoke and Reviewed as the declaration writes them; Complete
+	// when law, guards, revoke and owner are all there; FirstSeen the day
+	// the scan first saw this wall (kept from rule 6 on); Overdue when the
+	// last review is over ReviewDays old, or a wall first seen NewWallDays
+	// ago or more has none (ruling #806, LAW-17 three).
+	Guards    string `json:"guards,omitempty"`
+	Revoke    string `json:"revoke,omitempty"`
+	Reviewed  string `json:"reviewed,omitempty"`
+	Complete  bool   `json:"complete"`
+	FirstSeen string `json:"first_seen,omitempty"`
+	Overdue   bool   `json:"overdue"`
 }
+
+// ReviewDays is how old a wall's last value review may be; NewWallDays how
+// long a new wall may go unreviewed (ruling #806).
+const (
+	ReviewDays  = 92
+	NewWallDays = 30
+)
+
+const keptWallsSeen = "walls-first-seen"
 
 // WallsReading is status.walls / status.policies.
 type WallsReading struct {
@@ -540,6 +586,13 @@ type WallsReading struct {
 	// (positive controls, "not-a-wall"), listed in ExcludedList.
 	Excluded     int      `json:"excluded"`
 	ExcludedList []string `json:"excluded_list"`
+	// Complete counts the walls (not dup) with law, guards, revoke and owner
+	// all there, of Primary; Overdue the walls whose review is overdue,
+	// named in OverdueList (ruling #806).
+	Primary     int      `json:"primary"`
+	Complete    int      `json:"complete"`
+	Overdue     int      `json:"overdue"`
+	OverdueList []string `json:"overdue_list"`
 	// List is every wall with its state and owner (ruling #804: each wall
 	// carries its owner; the file's domain unless the declaration says
 	// owner:).
@@ -552,7 +605,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -642,7 +695,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				state = judge(d)
 			}
 			w.List = append(w.List, WallRow{Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
-				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line)})
+				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed})
 			add(&w, pt.Kind, owner, func(c *WallCounts) { c.Total++ })
 			switch state {
 			case "orphan":
@@ -684,6 +737,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 			}
 		}
 	}
+	s.reviewWalls(&w)
 	for _, r := range []*WallsReading{&w, &p} {
 		sort.Strings(r.Orphans)
 		sort.Strings(r.StaleList)
@@ -692,6 +746,54 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 	}
 	p.ByKind = nil
 	return w, p
+}
+
+// reviewWalls fills each wall's completeness, first sighting and review
+// state, and keeps the first sightings (ruling #806).
+func (s *Scanner) reviewWalls(w *WallsReading) {
+	now := s.now().UTC()
+	today := now.Format("2006-01-02")
+	seen := map[string]string{}
+	if raw, err := s.kept().Read(keptWallsSeen); err == nil && raw != nil {
+		_ = json.Unmarshal(raw, &seen)
+	}
+	changed := false
+	for i := range w.List {
+		r := &w.List[i]
+		key := r.ID
+		if key == "" {
+			key = r.Kind + "|" + r.Name
+		}
+		if seen[key] == "" {
+			seen[key], changed = today, true
+		}
+		r.FirstSeen = seen[key]
+		if r.State == "dup" {
+			continue
+		}
+		w.Primary++
+		r.Complete = r.Law != "" && r.Guards != "" && r.Revoke != "" && r.Owner != ""
+		if r.Complete {
+			w.Complete++
+		}
+		if r.Reviewed != "" {
+			if t, err := time.Parse("2006-01-02", r.Reviewed); err == nil {
+				r.Overdue = now.Sub(t) > ReviewDays*24*time.Hour
+			}
+		} else if t, err := time.Parse("2006-01-02", r.FirstSeen); err == nil {
+			r.Overdue = now.Sub(t) >= NewWallDays*24*time.Hour
+		}
+		if r.Overdue {
+			w.Overdue++
+			w.OverdueList = append(w.OverdueList, r.Kind+" "+r.Name+" ("+r.Where+") reviewed "+orNone(r.Reviewed)+", first seen "+r.FirstSeen)
+		}
+	}
+	if changed {
+		if raw, err := json.Marshal(seen); err == nil {
+			_ = s.kept().Write(keptWallsSeen, raw)
+		}
+	}
+	sort.Strings(w.OverdueList)
 }
 
 func lineSuffix(n int) string {

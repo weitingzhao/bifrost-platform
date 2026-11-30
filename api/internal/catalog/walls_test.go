@@ -190,3 +190,45 @@ func TestScopedActionTiersAreWallsEach(t *testing.T) {
 		t.Errorf("owner %+v", d)
 	}
 }
+
+// 2026-11-30, ruling #806 (LAW-17 three): each wall's guards, revoke and last
+// review are read; a wall is complete with law, guards, revoke and owner; its
+// review is overdue past 92 days, or when a wall seen 30 days ago has none.
+// The control: a wall reviewed last month and a wall first seen today are
+// not overdue.
+func TestWallsCarryTheirReviewAndCompleteness(t *testing.T) {
+	now := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"plat:api/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	src := strings.Join([]string{
+		"// wall: codeguard.full law: LAW-10 三 guards: a domain importing another's internals revoke: when each domain is a module reviewed: 2026-11-01 owner: foundation",
+		"func TestFull(t *testing.T) {}",
+		"// wall: codeguard.old law: LAW-10 三 guards: x revoke: y reviewed: 2026-08-01 owner: foundation",
+		"func TestOld(t *testing.T) {}",
+		"// wall: codeguard.bare law: LAW-10 三",
+		"func TestBare(t *testing.T) {}",
+	}, "\n")
+	files := map[string]string{"api/internal/codeguard/x_test.go": src}
+	s.keepWalls("plat", Tree{Commit: "c", Files: []string{"api/internal/codeguard/x_test.go"}, Read: func(p string) ([]byte, bool, error) { return []byte(files[p]), true, nil }}, now)
+	w, _ := s.walls(map[string]bool{"LAW-10": true})
+	if w.Primary != 3 || w.Complete != 2 || w.Overdue != 1 {
+		t.Fatalf("primary %d complete %d overdue %d %v", w.Primary, w.Complete, w.Overdue, w.OverdueList)
+	}
+	by := map[string]WallRow{}
+	for _, r := range w.List {
+		by[r.ID] = r
+	}
+	if f := by["codeguard.full"]; f.Guards != "a domain importing another's internals" || f.Revoke != "when each domain is a module" || f.Reviewed != "2026-11-01" || !f.Complete || f.Overdue {
+		t.Errorf("full %+v", f)
+	}
+	if by["codeguard.bare"].Overdue || by["codeguard.bare"].FirstSeen != "2026-11-30" {
+		t.Errorf("a wall first seen today is not overdue: %+v", by["codeguard.bare"])
+	}
+	now = now.Add(31 * 24 * time.Hour)
+	if w2, _ := s.walls(map[string]bool{"LAW-10": true}); w2.Overdue != 2 {
+		t.Errorf("a wall seen 31 days ago with no review is overdue: %v", w2.OverdueList)
+	}
+}

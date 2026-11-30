@@ -72,6 +72,9 @@ type DailyWalls struct {
 	Stale    int `json:"stale"`
 	Broken   int `json:"broken"`
 	Excluded int `json:"excluded"`
+	Primary  int `json:"primary"`
+	Complete int `json:"complete"`
+	Overdue  int `json:"overdue"`
 }
 
 // noteSighting keeps a new main commit of repo when the commit's time can be
@@ -115,7 +118,8 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second)}
 	if walls != nil && walls.Measured {
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
-			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded}
+			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,
+			Primary: walls.Primary, Complete: walls.Complete, Overdue: walls.Overdue}
 	}
 	if in.Requests != nil {
 		if counts, err := in.Requests(ctx, ReadRoutes, 24*time.Hour); err == nil {
