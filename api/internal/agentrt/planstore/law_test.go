@@ -2,13 +2,12 @@ package planstore_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	// The card events' vocabulary (approval.card.executed), as the server
 	// registers it.
@@ -23,9 +22,9 @@ import (
 func TestRecordLawsOncePerCard(t *testing.T) {
 	t.Parallel()
 	w := newKernelWorld(t)
-	card := lawstore.LawCard{ApprovalID: "appr_00000000000000a1", Number: 91, Op: "amend", Law: "29", Before: "old", After: "new text",
-		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}, {ID: "s2", Standard: "page shows 3 numbers", Measure: "viewer opens Console"}}}
-	early := lawstore.LawCard{ApprovalID: "appr_00000000000000a2", Number: 92, Op: "add", After: "later"}
+	card := planstore.LawItem{ApprovalID: "appr_00000000000000a1", Number: 91, Op: "amend", Law: "第 29 条", Text: "new text", Enforced: true,
+		Standards: []planstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}, {ID: "s2", Standard: "page shows 3 numbers", Measure: "viewer opens Console"}}}
+	early := planstore.LawItem{ApprovalID: "appr_00000000000000a2", Number: 92, Op: "add", Text: "later", Enforced: true}
 
 	var executed int64
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
@@ -36,7 +35,7 @@ func TestRecordLawsOncePerCard(t *testing.T) {
 		return err
 	}))
 	for range 2 {
-		n, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{card, early})
+		n, err := planstore.RecordLaws(ctx, w.rt, []planstore.LawItem{card, early})
 		ok(t, err)
 		_ = n
 	}
@@ -66,15 +65,15 @@ func TestRecordLawsOncePerCard(t *testing.T) {
 func TestLawStandardStepsAreLocked(t *testing.T) {
 	t.Parallel()
 	w := newKernelWorld(t)
-	card := lawstore.LawCard{ApprovalID: "appr_00000000000000d1", Number: 301, Op: "add", After: "a law",
-		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}}}
+	card := planstore.LawItem{ApprovalID: "appr_00000000000000d1", Number: 301, Op: "add", Text: "a law", Enforced: true,
+		Standards: []planstore.LawStandard{{ID: "s1", Standard: "zero by hand", Measure: "Audit counts"}}}
 	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
 		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "card:" + card.ApprovalID, Type: "approval.card.executed", Actor: "controller",
 			Body: map[string]any{"id": card.ApprovalID, "card": "#301", "subject": "#301", "key": "#301", "number": 301, "action": "law_amend",
 				"status": "executed", "ref": "/api/v1/approvals/" + card.ApprovalID, "change": "executed"}})
 		return err
 	}))
-	_, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{card})
+	_, err := planstore.RecordLaws(ctx, w.rt, []planstore.LawItem{card})
 	ok(t, err)
 	var step string
 	ok(t, w.rt.QueryRow(ctx, `SELECT s.plan_node_id FROM agentrt.plan_node s JOIN agentrt.plan_node i ON i.plan_node_id = s.parent_plan_node_id
@@ -93,5 +92,47 @@ func TestLawStandardStepsAreLocked(t *testing.T) {
 	ok(t, err)
 	if out["decision"] != "applied" {
 		t.Fatalf("the control retitle = %v", out)
+	}
+}
+
+// Origin: 2026-11-30, the law cards reach the plan as items (LAW-10: the plan
+// does not read legislation's register). A framed law enacted but not
+// enforced, and a batch, make no item; an enforced one and a card from
+// before the framework do. The enforced card is the positive control.
+func TestRecordLawsOnlyEnforcedLaws(t *testing.T) {
+	t.Parallel()
+	w := newKernelWorld(t)
+	std := []planstore.LawStandard{{ID: "s1", Standard: "x", Measure: "y"}}
+	items := []planstore.LawItem{
+		{ApprovalID: "appr_00000000000000e1", Number: 401, Op: "add", Law: "第 3 条", Text: "enacted, not enforced", Standards: std},
+		{ApprovalID: "appr_00000000000000e2", Number: 402, Op: "add_many", Batch: 2, Enforced: true},
+		{ApprovalID: "appr_00000000000000e3", Number: 403, Op: "amend", Law: "第 3 条", Text: "enforced", Standards: std, Enforced: true},
+	}
+	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+		for _, c := range items {
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "card:" + c.ApprovalID, Type: "approval.card.executed", Actor: "controller",
+				Body: map[string]any{"id": c.ApprovalID, "card": fmt.Sprintf("#%d", c.Number), "subject": fmt.Sprintf("#%d", c.Number), "key": fmt.Sprintf("#%d", c.Number), "number": c.Number, "action": "law_amend",
+					"status": "executed", "ref": "/api/v1/approvals/" + c.ApprovalID, "change": "executed"}}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}))
+	n, err := planstore.RecordLaws(ctx, w.rt, items)
+	ok(t, err)
+	if n != 1 {
+		t.Fatalf("recorded %d items, want 1", n)
+	}
+	for _, c := range items {
+		want := 0
+		if c.Enforced && c.Op == "amend" {
+			want = 1
+		}
+		if got := w.count(t, `SELECT count(*) FROM agentrt.plan_node WHERE node_kind = 'item' AND strpos(title, $1) > 0`, c.ApprovalID); got != want {
+			t.Fatalf("%s (%s): %d items, want %d", c.ApprovalID, c.Op, got, want)
+		}
+	}
+	if got := w.count(t, `SELECT count(*) FROM agentrt.plan_node WHERE node_kind = 'item' AND title = $1`, "第 3 条 修改（标准版本 appr_00000000000000e3 #403）：enforced"); got != 1 {
+		t.Fatalf("the enforced law's item title: %d matches", got)
 	}
 }

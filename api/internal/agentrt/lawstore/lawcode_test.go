@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
 // Origin: 2026-11-25, ISSUE-17: laws are coded LAW-n, never shortened. The laws the
@@ -79,7 +78,7 @@ func TestAbsorbsIsNotRead(t *testing.T) {
 // code and may not change the level; the codes before (LAW-1…13) stay.
 func TestLevelCodes(t *testing.T) {
 	t.Parallel()
-	w := newKernelWorld(t)
+	w := newWorld(t)
 	rows, err := lawstore.ParseLawTable(lawTable)
 	ok(t, err)
 	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
@@ -91,7 +90,7 @@ func TestLevelCodes(t *testing.T) {
 		{Op: "add", After: "a basic law", Standards: std, Frame: &lawstore.LawFrame{Level: lv(2)}},
 		{Op: "add", After: "a domain law", Standards: std, Frame: &lawstore.LawFrame{Level: lv(3), Parent: "4"}},
 		{Op: "add", After: "another belief", Standards: std, Frame: &lawstore.LawFrame{Level: lv(0)}}}}
-	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{batch})
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{batch})
 	ok(t, err)
 	for n, want := range map[string]string{"3": "DAO-1", "4": "LAW-1", "5": "ZONE-1", "6": "DAO-2"} {
 		l, _, _ := lawstore.CurrentLaw(ctx, w.rt, n)
@@ -102,14 +101,14 @@ func TestLevelCodes(t *testing.T) {
 	// An amend keeps the code; one that changes the level is refused.
 	keep := lawstore.LawCard{ApprovalID: "appr_00000000000000a2", Number: 912, Op: "amend", Law: "4", Before: "a basic law", After: "a basic law, amended",
 		Standards: std, Frame: &lawstore.LawFrame{Level: lv(2)}}
-	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{keep})
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{keep})
 	ok(t, err)
 	if l, _, _ := lawstore.CurrentLaw(ctx, w.rt, "4"); l.Code != "LAW-1" || l.Version != 2 {
 		t.Fatalf("law 4 after the amend = %+v", l)
 	}
 	move := lawstore.LawCard{ApprovalID: "appr_00000000000000a3", Number: 913, Op: "amend", Law: "4", Before: "a basic law, amended", After: "now a domain law",
 		Standards: std, Frame: &lawstore.LawFrame{Level: lv(3)}}
-	if _, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{move}); err == nil {
+	if _, err := lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{move}); err == nil {
 		t.Fatal("an amend that changes the level was written")
 	}
 	if l, _, _ := lawstore.CurrentLaw(ctx, w.rt, "4"); l.Version != 2 {

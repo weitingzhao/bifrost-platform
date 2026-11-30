@@ -24,6 +24,10 @@ import (
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/homelayout"
 	// prod_release_judged is declared by headrelease (2026-11-21, migration 0043): the same.
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
+	// law_recorded, law_purged, owner_said and owner_issue are declared by
+	// lawstore; this binary linked it through planstore until the plan code
+	// stopped importing it (2026-11-30): the same.
+	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 // The vocabulary a reader may filter by is the database's, not only the

@@ -7,7 +7,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
 // Origin: 2026-11-24, legislation thread: the first laws go into the
@@ -57,7 +56,7 @@ func TestLawCardAddManyRead(t *testing.T) {
 // In the register: a batch takes the next numbers in order, once.
 func TestLawAddMany(t *testing.T) {
 	t.Parallel()
-	w := newKernelWorld(t)
+	w := newWorld(t)
 	rows, err := lawstore.ParseLawTable(lawTable)
 	ok(t, err)
 	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
@@ -68,7 +67,7 @@ func TestLawAddMany(t *testing.T) {
 		{Op: "add", After: "law three", Standards: std, Frame: &lawstore.LawFrame{Level: &lv, Scope: "全系统", Subject: "立法", Modality: "必须"}},
 		{Op: "add", After: "law four", Standards: std, Frame: &lawstore.LawFrame{Level: &lv, Scope: "全系统", Subject: "审批", Modality: "必须"}}}}
 	for range 2 {
-		_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{batch})
+		_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{batch})
 		ok(t, err)
 	}
 	for n, text := range map[string]string{"3": "law three", "4": "law four"} {
@@ -90,7 +89,7 @@ func TestLawAddMany(t *testing.T) {
 // enforcement not turned on), written once.
 func TestLawAmendMany(t *testing.T) {
 	t.Parallel()
-	w := newKernelWorld(t)
+	w := newWorld(t)
 	rows, err := lawstore.ParseLawTable(lawTable)
 	ok(t, err)
 	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
@@ -102,7 +101,7 @@ func TestLawAmendMany(t *testing.T) {
 	}
 	batch := lawstore.LawCard{ApprovalID: "appr_00000000000000b1", Number: 901, Op: "add_many", Adds: []lawstore.LawCard{
 		{Op: "add", After: "law three", Standards: std, Frame: frame()}, {Op: "add", After: "law four", Standards: std, Frame: frame()}}}
-	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{batch})
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{batch})
 	ok(t, err)
 	reg := lawstore.DBLawLookup(func() (eventlog.DB, error) { return w.rt, nil })
 	stdAny := []any{map[string]any{"id": "s1", "standard": "x", "measure": "y"}}
@@ -130,7 +129,7 @@ func TestLawAmendMany(t *testing.T) {
 		{Op: "amend", Law: "3", Before: "law three", After: "law three, amended", Standards: std, Frame: frame()},
 		{Op: "amend", Law: "4", Before: "law four", After: "law four, amended", Standards: std, Frame: frame()}}}
 	for range 2 {
-		_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{amend})
+		_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{amend})
 		ok(t, err)
 	}
 	for _, n := range []string{"3", "4"} {

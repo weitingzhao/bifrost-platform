@@ -54,6 +54,21 @@ func (s *Server) agentRuntimeMains() mainHead {
 	return gitread.MainHeads(gitAccess(s.delivery.GiteaAccess), &http.Client{Timeout: 10 * time.Second})
 }
 
+// agentrtSources are the plan loop's sources and the law register's
+// (Register), which the controller's laws step reads (agentRuntimeController).
+type agentrtSources struct {
+	planloop.Sources
+	Register lawSources
+}
+
+// lawSources are what the register's half of the laws step reads: the
+// executed law_amend cards and OWNER_LAW.md as main holds it. A nil one
+// reads nothing.
+type lawSources struct {
+	Cards func(context.Context) ([]lawstore.LawCard, bool)
+	Table func(context.Context) (md, source string, ok bool)
+}
+
 // The readers agentRuntimeSources takes; a nil one reads nothing.
 type (
 	approvalReader interface {
@@ -70,20 +85,21 @@ type (
 // release records. A record that cannot be read now is
 // ok=false: the plan loop records nothing for it, a fact seen before stays
 // seen, and gates_passed on the deployment is unknown.
-func agentRuntimeSources(ap approvalReader, question func(context.Context, string) (seenfacts.Question, bool), ci delivery.CIReader, rel currentDeployment) planloop.Sources {
-	src := planloop.Sources{
+func agentRuntimeSources(ap approvalReader, question func(context.Context, string) (seenfacts.Question, bool), ci delivery.CIReader, rel currentDeployment) agentrtSources {
+	src := agentrtSources{Sources: planloop.Sources{
 		Approval: func(context.Context, int64) (seenfacts.ApprovalFact, bool) { return seenfacts.ApprovalFact{}, false },
 		Question: func(context.Context, string) (seenfacts.Question, bool) { return seenfacts.Question{}, false },
 		CI:       func(context.Context, string, string) (string, string, bool) { return "", "", false },
 		Deployed: func(context.Context, string) (string, map[string]any, bool) { return "", nil, false },
-	}
+	}}
 	if ap != nil {
 		src.Approval = approvalfacts.ByNumber(ap.Lookup)
-		// The executed law_amend cards the store holds, as the plan's law
-		// cards, their params read by the approvals' own reader
-		// (lawstore.ReadLawAmend, legislation's); a card that does not read is skipped, since
-		// the store refused it at creation.
-		src.Laws = func(context.Context) ([]lawstore.LawCard, bool) {
+		// The executed law_amend cards the store holds, their params read by
+		// legislation's reader (lawstore.ReadLawAmend); a card that does not
+		// read is skipped, since the store refused it at creation. Both
+		// halves of the controller's laws step take them: the register, and
+		// the plan as items.
+		src.Register.Cards = func(context.Context) ([]lawstore.LawCard, bool) {
 			all, err := ap.Observations()
 			if err != nil {
 				return nil, false

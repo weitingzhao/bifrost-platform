@@ -10,16 +10,16 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	// The card events' vocabulary (approval.card.executed), as the server
 	// registers it.
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
 )
 
 // The ledger fixture of the law tests, which moved here from planstore on
-// 2026-11-30 with the law code: a migrated, seeded database with one round
-// of the plan, the newest, so an executed card's law becomes its item there
-// (planstore.RecordLaws, the plan's half of the loop).
+// 2026-11-30 with the law code: a migrated, seeded database. The register is
+// tested here on its own; a card's law as a plan item (the plan's half of
+// the laws step) is tested where both halves are assembled
+// (agentrt/integration lawplan_test.go).
 
 var ctx = context.Background()
 
@@ -38,9 +38,6 @@ func seedOnly(ctx context.Context, owner *pgx.Conn) error {
 	return err
 }
 
-// root is the plan round the world makes.
-const root = "R2"
-
 type world struct {
 	db *agentrttest.DB
 	rt *pgx.Conn
@@ -51,17 +48,6 @@ func newWorld(t *testing.T) *world {
 	t.Helper()
 	db := agentrttest.MigratedWith(t, "seeded", seedOnly)
 	return &world{db: db, rt: db.Connect(t, db.Runtime)}
-}
-
-// newKernelWorld is newWorld with round R2 of the plan.
-func newKernelWorld(t *testing.T) *world {
-	t.Helper()
-	w := newWorld(t)
-	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
-		_, err := planstore.CreatePlanNode(ctx, tx, "controller", planstore.PlanNode{ID: root, Kind: "round", Label: "2", Title: "round 2", Root: root})
-		return err
-	}))
-	return w
 }
 
 func (w *world) chainHolds(t *testing.T, stream string) {

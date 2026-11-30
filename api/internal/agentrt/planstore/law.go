@@ -10,56 +10,86 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
 // A change of law in the plan (closed loop: only a change of law opens a
-// ticket, LAW-6; the plan domain owns the loop). The Owner approves a
-// law_amend card (the approvals domain's): that card is the version of the
-// law, and its id is the version of the law's standards. The plan records it
-// as one item of the newest round, with one step per standard, so the work
-// toward the law is planned, read and judged in the plan like any other.
+// ticket, LAW-6). The Owner approves a law_amend card (the approvals
+// domain's): that card is the version of the law, and its id is the version
+// of the law's standards. The plan records it as one item of the newest
+// round, with one step per standard, so the work toward the law is planned,
+// read and judged in the plan like any other.
 //
 // The Owner approved the card, so its item needs no second decision card
 // (one thing is confirmed in one place, CLAUDE.md §5): the plan_changed
 // events name the card's approval.card.executed event as their decision and
 // cause. A step starts with no done rule: its standard is unmeasured until a
 // reading is named for it.
+//
+// The plan does not read the law register (legislation's, lawstore): the
+// assembly (planwiring.LawItems) reads each card and the register and hands
+// the plan a LawItem, after the register has taken the card.
+
+// LawItem is an executed law_amend card as the plan records it: only what
+// its item, its steps and the drop of a repealed law's steps need.
+type LawItem struct {
+	ApprovalID string
+	Number     int
+	// Op is the card's: add, amend, repeal, add_many, amend_many,
+	// repeal_many or purge.
+	Op string
+	// Law names the law the card changes as a note names it (LAW-k, or
+	// 「第 n 条」); empty for a new law the register has not numbered.
+	Law string
+	// Text is the law's text the item quotes: the new text, or the old one
+	// for a repeal.
+	Text string
+	// Batch is how many laws an add_many or amend_many card adds or amends.
+	Batch int
+	// Repeals are the laws a repeal_many or purge card repeals or deletes,
+	// by number.
+	Repeals   []string
+	Standards []LawStandard
+	// Enforced is false for a framed law enacted but not enforced: only an
+	// enforced law goes into the plan to be measured. A card from before the
+	// framework (no frame) is enforced.
+	Enforced bool
+	// RepealedVersions are, for a repeal, the approval ids of the cards that
+	// wrote the earlier versions of the laws it repeals: their items' steps
+	// not done are dropped.
+	RepealedVersions []string
+}
+
+// LawStandard is one measurable standard of the law, as the card states it.
+type LawStandard struct {
+	ID, Standard, Measure string
+}
 
 // lawNote marks the plan_changed event that recorded a card's law: a card is
 // recorded once, whichever pass finds it first.
 func lawNote(approvalID string) string { return "law_amend " + approvalID }
 
 // LawTitle is the item's title: the law, the change and the version.
-func LawTitle(c lawstore.LawCard) string {
+func LawTitle(c LawItem) string {
 	if c.Op == "amend_many" {
-		return fmt.Sprintf("修改 %d 条法（标准版本 %s #%d）", len(c.Amends), c.ApprovalID, c.Number)
+		return fmt.Sprintf("修改 %d 条法（标准版本 %s #%d）", c.Batch, c.ApprovalID, c.Number)
 	}
 	if c.Op == "add_many" {
-		return fmt.Sprintf("新增 %d 条法（标准版本 %s #%d）", len(c.Adds), c.ApprovalID, c.Number)
+		return fmt.Sprintf("新增 %d 条法（标准版本 %s #%d）", c.Batch, c.ApprovalID, c.Number)
 	}
 	if c.Op == "repeal_many" || c.Op == "purge" {
-		ns := make([]string, 0, len(c.Repeals))
-		for _, rp := range c.Repeals {
-			ns = append(ns, rp.Law)
-		}
-		return fmt.Sprintf("废止 %d 条法（标准版本 %s #%d）：%s", len(ns), c.ApprovalID, c.Number, strings.Join(ns, "、"))
+		return fmt.Sprintf("废止 %d 条法（标准版本 %s #%d）：%s", len(c.Repeals), c.ApprovalID, c.Number, strings.Join(c.Repeals, "、"))
 	}
 	law := "新法"
 	if c.Law != "" {
-		law = lawstore.LawName(c.Law)
+		law = c.Law
 	}
 	op := map[string]string{"add": "新增", "amend": "修改", "repeal": "废止"}[c.Op]
-	text := c.After
-	if text == "" {
-		text = c.Before
-	}
-	return fmt.Sprintf("%s %s（标准版本 %s #%d）：%s", law, op, c.ApprovalID, c.Number, clip(firstLine(text), 120))
+	return fmt.Sprintf("%s %s（标准版本 %s #%d）：%s", law, op, c.ApprovalID, c.Number, clip(firstLine(c.Text), 120))
 }
 
 // LawStepTitle is a standard's step title: its id, the standard and how it
 // is measured.
-func LawStepTitle(s lawstore.LawStandard) string {
+func LawStepTitle(s LawStandard) string {
 	return fmt.Sprintf("%s：%s｜量法：%s", s.ID, clip(s.Standard, 200), clip(s.Measure, 200))
 }
 
@@ -74,27 +104,10 @@ func clip(s string, n int) string {
 // RecordLaws records each card not yet recorded and returns how many it
 // recorded. A card whose executed event the ledger does not hold yet is left
 // for a later pass.
-func RecordLaws(ctx context.Context, db eventlog.DB, cards []lawstore.LawCard) (int, error) {
+func RecordLaws(ctx context.Context, db eventlog.DB, items []LawItem) (int, error) {
 	n := 0
 	var errs []error
-	for _, c := range cards {
-		// The register first (lawregister.go): an added law's number goes
-		// into its item's title.
-		if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-			if num, _, err := lawstore.RegisterCard(ctx, tx, c); err != nil {
-				return err
-			} else if num != "" {
-				c.Law = num
-			}
-			return nil
-		}); err != nil {
-			errs = append(errs, fmt.Errorf("law_amend %s: register: %w", c.ApprovalID, err))
-		}
-		if c.Op == "add" && c.Law == "" {
-			if law, ok, err := lawByApproval(ctx, db, c.ApprovalID); err == nil && ok {
-				c.Law = law
-			}
-		}
+	for _, c := range items {
 		// A repealed law leaves the plan too: the steps of its items that are
 		// not done are dropped, so it is no longer measured or enforced.
 		if c.Op == "repeal" || c.Op == "repeal_many" {
@@ -103,9 +116,8 @@ func RecordLaws(ctx context.Context, db eventlog.DB, cards []lawstore.LawCard) (
 			}
 		}
 		// Only an enforced law goes into the plan to be measured: a framed
-		// law enacted but not enforced, and a batch repeal, do not. A card
-		// from before the framework (no frame) keeps its item.
-		if c.Op == "repeal_many" || c.Op == "purge" || c.Op == "add_many" || c.Op == "amend_many" || (c.Frame != nil && c.Frame.Enforce != lawstore.EnforceOn) {
+		// law enacted but not enforced, and a batch, do not.
+		if c.Op == "repeal_many" || c.Op == "purge" || c.Op == "add_many" || c.Op == "amend_many" || !c.Enforced {
 			continue
 		}
 		ok, err := recordLaw(ctx, db, c)
@@ -120,7 +132,7 @@ func RecordLaws(ctx context.Context, db eventlog.DB, cards []lawstore.LawCard) (
 	return n, errors.Join(errs...)
 }
 
-func recordLaw(ctx context.Context, db eventlog.DB, c lawstore.LawCard) (bool, error) {
+func recordLaw(ctx context.Context, db eventlog.DB, c LawItem) (bool, error) {
 	if c.ApprovalID == "" {
 		return false, eventlog.Invalid("a law card names its approval")
 	}
@@ -174,20 +186,6 @@ func applyLawChanges(ctx context.Context, tx pgx.Tx, root string, decided int64,
 	return applyChangesNoted(ctx, tx, "controller", root, decided, lawNote(approvalID), changes)
 }
 
-// lawByApproval is the number the register gave a card's law, if any.
-func lawByApproval(ctx context.Context, db eventlog.DB, approvalID string) (string, bool, error) {
-	laws, err := lawstore.CurrentLaws(ctx, db)
-	if err != nil {
-		return "", false, err
-	}
-	for _, l := range laws {
-		if l.ApprovalID == approvalID {
-			return l.Law, true, nil
-		}
-	}
-	return "", false, nil
-}
-
 // refuseLawStandardEdits refuses a plan change that retitles, drops or
 // re-marks a standard of an approved law (closed loop, standard 3: the line
 // that does the work cannot change an approved standard). A law's item is
@@ -215,36 +213,16 @@ func refuseLawStandardEdits(ctx context.Context, tx pgx.Tx, changes []PlanChange
 // dropRepealedSteps drops the steps not done of the plan items of the laws a
 // card repeals: a repealed law does not linger (ISSUE-24).
 // A law's items are the ones the laws pass made for its versions, found by
-// the approval ids recorded on its stream; the drop is noted as the card's,
-// so it passes the lock on a law's standards (refuseLawStandardEdits).
-func dropRepealedSteps(ctx context.Context, db eventlog.DB, c lawstore.LawCard) error {
-	var laws []string
-	if c.Op == "repeal" {
-		laws = []string{c.Law}
-	}
-	for _, rp := range c.Repeals {
-		laws = append(laws, rp.Law)
-	}
+// the approval ids of the cards that wrote them (RepealedVersions); the drop
+// is noted as the card's, so it passes the lock on a law's standards
+// (refuseLawStandardEdits).
+func dropRepealedSteps(ctx context.Context, db eventlog.DB, c LawItem) error {
 	return eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		executed, ok, err := eventlog.LatestWithField(ctx, tx, "approval.card.executed", "id", c.ApprovalID, time.Time{})
 		if err != nil || !ok {
 			return err
 		}
-		versions, err := eventlog.LatestByKey(ctx, tx, "law_recorded", "approval_id", time.Time{})
-		if err != nil {
-			return err
-		}
-		var ids []string
-		for _, v := range versions {
-			for _, n := range laws {
-				if v.Stream == lawstore.LawStream(n) {
-					if a, _ := v.Body["approval_id"].(string); a != "" && a != c.ApprovalID {
-						ids = append(ids, a)
-					}
-				}
-			}
-		}
-		for _, id := range ids {
+		for _, id := range c.RepealedVersions {
 			rows, err := tx.Query(ctx, `SELECT s.plan_node_id, i.parent_plan_node_id FROM agentrt.plan_node s
 			  JOIN agentrt.plan_node i ON i.plan_node_id = s.parent_plan_node_id
 			  WHERE i.node_kind = 'item' AND strpos(i.title, $1) > 0 AND s.node_kind = 'step' AND s.state IN ('planned', 'active')`, id)

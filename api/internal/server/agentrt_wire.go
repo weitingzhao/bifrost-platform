@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deploysource"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
@@ -24,6 +25,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
@@ -184,24 +186,84 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 // (verification/assembly.NewController) is lent. Every environment runs the
 // same passes. The facts-and-rules pass runs, after the tuning rule, the
 // plan's facts, its decisions, the acknowledging of the answers the runtime
-// used (agentrt/questionbridge, the owner domain's) and the plan's done
-// rules, in that order; the plan's observations are a loop of their own
-// (agentrt/planloop, the plan domain's). The controller's own sources are the
-// plan's deployment read and the external records' (wireExternalRecords).
-func agentRuntimeController(env string, db eventlog.DB, plans planloop.Sources, unacked func(context.Context) ([]questionbridge.AnsweredCard, error)) verificationassembly.ControllerLent {
+// used (agentrt/questionbridge, the owner domain's), the plan's done
+// rules and the changes of law (the laws step), in that order; the plan's
+// observations are a loop of their own (agentrt/planloop). The controller's
+// own sources are the plan's deployment read and the external records'
+// (wireExternalRecords).
+//
+// The laws step is the law register's pass (lawstore.Loop.Register:
+// OWNER_LAW.md, the purge of repealed laws, the cards into the register),
+// then the plan's items of the same cards (planloop.Loop.Laws). Both halves
+// take the cards of one read, so the plan never records a card the register
+// was not offered first, and the plan reads of the register only what
+// lawstore.CardsInRegister says of each card; a table read that could not be
+// transcribed holds the plan's half back too, as it held every card back
+// before the two halves were split (2026-11-30).
+func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unacked func(context.Context) ([]questionbridge.AnsweredCard, error)) verificationassembly.ControllerLent {
+	plans := src.Sources
 	c := verificationassembly.ControllerLent{DB: db, Sources: verificationassembly.ControllerSources{Deployed: plans.Deployed}, Env: env, Logf: func(format string, args ...any) {
 		slog.Warn("agentrt controller", "detail", fmt.Sprintf(format, args...))
 	}, Infof: func(format string, args ...any) {
 		slog.Info("agentrt controller", "detail", fmt.Sprintf(format, args...))
 	}}
 	p := &planloop.Loop{DB: db, Sources: plans}
+	reg := &lawstore.Loop{DB: db, Table: src.Register.Table}
+	var (
+		cards []lawstore.LawCard
+		read  bool
+	)
+	if src.Register.Cards != nil {
+		reg.Cards = func(ctx context.Context) ([]lawstore.LawCard, bool) {
+			cards, read = src.Register.Cards(ctx)
+			return cards, read
+		}
+		// The cards as the plan's items: the one place that names both.
+		p.Sources.Laws = func(ctx context.Context) ([]planstore.LawItem, bool) {
+			if !read {
+				return nil, false
+			}
+			held, err := lawstore.CardsInRegister(ctx, db, cards)
+			if err != nil {
+				return nil, false
+			}
+			items := make([]planstore.LawItem, 0, len(cards))
+			for i, c := range cards {
+				it := planstore.LawItem{ApprovalID: c.ApprovalID, Number: c.Number, Op: c.Op, Text: c.After,
+					Enforced: c.Frame == nil || c.Frame.Enforce == lawstore.EnforceOn, RepealedVersions: held[i].Earlier}
+				if it.Text == "" {
+					it.Text = c.Before
+				}
+				if held[i].Law != "" {
+					it.Law = lawstore.LawName(held[i].Law)
+				}
+				it.Batch = len(c.Adds) + len(c.Amends)
+				for _, rp := range c.Repeals {
+					it.Repeals = append(it.Repeals, rp.Law)
+				}
+				for _, s := range c.Standards {
+					it.Standards = append(it.Standards, planstore.LawStandard{ID: s.ID, Standard: s.Standard, Measure: s.Measure})
+				}
+				items = append(items, it)
+			}
+			return items, true
+		}
+	}
 	a := &questionbridge.Acker{DB: db, Unacked: unacked, Ack: plans.Ack, Logf: c.Logf, Infof: c.Infof}
 	c.Steps = []verificationassembly.Pass{
 		{Name: "facts", Run: passOf(p.Facts)},
 		{Name: "plan decisions", Run: passOf(p.PlanDecisions)},
 		{Name: "used answers", Run: passOf(a.AckUsedAnswersDue)},
 		{Name: "rules", Run: passOf(p.Rules)},
-		{Name: "laws", Run: passOf(p.Laws)},
+		{Name: "laws", Run: func(ctx context.Context) error {
+			cards, read = nil, false
+			_, err := reg.Register(ctx)
+			if errors.Is(err, lawstore.ErrRegisterBehind) {
+				return err
+			}
+			_, perr := p.Laws(ctx)
+			return errors.Join(err, perr)
+		}},
 	}
 	c.Loops = []verificationassembly.Pass{{Name: "agentrt-plan-observations", Every: planloop.PlanObserveEvery, Run: passOf(p.PlanObservations)}}
 	return c
@@ -231,7 +293,7 @@ func passOf(pass func(context.Context) (int, error)) func(context.Context) error
 
 // agentRuntimeSources are the server's stores as the plan loop's sources.
 // A nil store is passed as a nil reader, never as a typed nil.
-func (s *Server) agentRuntimeSources() planloop.Sources {
+func (s *Server) agentRuntimeSources() agentrtSources {
 	var (
 		ap  approvalReader
 		ci  delivery.CIReader
@@ -256,7 +318,7 @@ func (s *Server) agentRuntimeSources() planloop.Sources {
 		access := gitAccess(s.delivery.GiteaAccess)
 		client := &http.Client{Timeout: 10 * time.Second}
 		head := gitread.MainHeads(access, client)
-		src.LawTable = func(ctx context.Context) (string, string, bool) {
+		src.Register.Table = func(ctx context.Context) (string, string, bool) {
 			const repo, path = "bifrost-trade-infra", "agent-config/OWNER_LAW.md"
 			sha, err := head(ctx, repo)
 			if err != nil {

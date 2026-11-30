@@ -8,7 +8,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
 // Origin: 2026-11-24, ISSUE-17 and ISSUE-24: a repealed law must not linger
@@ -23,7 +22,7 @@ import (
 // it by cards, the repeal written at repealedAt.
 func purgeWorld(t *testing.T, repealedAt time.Time) (*world, lawstore.LawCard, lawstore.LawCard) {
 	t.Helper()
-	w := newKernelWorld(t)
+	w := newWorld(t)
 	rows, err := lawstore.ParseLawTable(lawTable)
 	ok(t, err)
 	_, err = lawstore.TranscribeLaws(ctx, w.rt, rows, "OWNER_LAW.md@a")
@@ -33,7 +32,7 @@ func purgeWorld(t *testing.T, repealedAt time.Time) (*world, lawstore.LawCard, l
 		Standards: []lawstore.LawStandard{{ID: "s1", Standard: "x", Measure: "y"}}}
 	rep := lawstore.LawCard{ApprovalID: "appr_00000000000000e2", Number: 602, Op: "repeal_many",
 		Repeals: []lawstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "test"}}}
-	_, err = planstore.RecordLaws(at, w.rt, []lawstore.LawCard{add, rep})
+	_, err = lawstore.RegisterCards(at, w.rt, []lawstore.LawCard{add, rep})
 	ok(t, err)
 	if l, have, _ := lawstore.CurrentLaw(ctx, w.rt, "3"); !have || l.Status != lawstore.RepealedStatus {
 		t.Fatalf("law 3 before the purge = %+v, %v", l, have)
@@ -70,7 +69,7 @@ func TestRepealedLawIsPurgedAfterSevenDays(t *testing.T) {
 		lawstore.LawPurgedStream("3")); c != 1 {
 		t.Fatalf("the tombstone of law 3 is missing or wrong (%d)", c)
 	}
-	_, err = planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{add, rep})
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{add, rep})
 	ok(t, err)
 	lawGone(t, w, "3")
 	next, err := lawstore.NextLawNumber(ctx, w.rt)
@@ -111,7 +110,7 @@ func TestPurgeCardDeletesAtOnce(t *testing.T) {
 	purge := lawstore.LawCard{ApprovalID: "appr_00000000000000e3", Number: 603, Op: "purge",
 		Repeals: []lawstore.LawRepeal{{Law: "3", Before: "a law to repeal", Reason: "Owner asked"}, {Law: "1", Before: "x", Reason: "not repealed"}}}
 	for range 2 {
-		_, err := planstore.RecordLaws(ctx, w.rt, []lawstore.LawCard{purge})
+		_, err := lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{purge})
 		ok(t, err)
 	}
 	lawGone(t, w, "3")

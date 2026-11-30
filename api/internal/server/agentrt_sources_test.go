@@ -41,7 +41,7 @@ type downApprovals struct{ fakeApprovals }
 func (downApprovals) Observations() ([]approvals.Approval, error) { return nil, errors.New("down") }
 
 // 2026-11-23, the closed loop (LAW-6: only a change of law opens a ticket):
-// the plan reads only executed law_amend cards that read, with their
+// the laws step reads only executed law_amend cards that read, with their
 // standards; a pending one, another action and an unreadable one are not
 // laws.
 func TestLawCardsReadsOnlyExecutedLawAmendCards(t *testing.T) {
@@ -54,7 +54,7 @@ func TestLawCardsReadsOnlyExecutedLawAmendCards(t *testing.T) {
 		"3": {ID: "appr_3", Number: 3, Action: "scale_deployment", Status: approvals.StatusExecuted},
 		"4": {ID: "appr_4", Number: 4, Action: "law_amend", Status: approvals.StatusExecuted, Params: map[string]any{"op": "bogus"}},
 	}
-	cards, ok := agentRuntimeSources(f, nil, nil, nil).Laws(context.Background())
+	cards, ok := agentRuntimeSources(f, nil, nil, nil).Register.Cards(context.Background())
 	if !ok || len(cards) != 1 {
 		t.Fatalf("cards = %+v, ok %v; want only appr_1", cards, ok)
 	}
@@ -62,8 +62,11 @@ func TestLawCardsReadsOnlyExecutedLawAmendCards(t *testing.T) {
 	if c.ApprovalID != "appr_1" || c.Op != "add" || c.After != "A new law" || len(c.Standards) != 1 || c.Standards[0].Measure != "Audit counts" {
 		t.Fatalf("card = %+v", c)
 	}
-	if _, ok := agentRuntimeSources(downApprovals{}, nil, nil, nil).Laws(context.Background()); ok {
+	if _, ok := agentRuntimeSources(downApprovals{}, nil, nil, nil).Register.Cards(context.Background()); ok {
 		t.Fatal("an unreadable store reads as ok")
+	}
+	if agentRuntimeSources(nil, nil, nil, nil).Register.Cards != nil {
+		t.Fatal("no store, yet a reader")
 	}
 }
 
