@@ -19,7 +19,7 @@ func TestOwnerSaidRecordedOnce(t *testing.T) {
 	tr := "7274b722-9792-4ba2-bd5c-2dd8aff76cb5"
 	at := time.Date(2026, 11, 25, 13, 0, 0, 0, time.UTC)
 	msgs := []lawstore.OwnerSaid{
-		{MessageID: "11111111-1111-4111-8111-111111111111", Transcript: tr, Thread: "local_6ab1ad67-09a8-4522-9b4a-a03125b10b2c", Host: "macpro", SaidAt: at.Add(time.Minute), Text: "我觉得B好，需要自动收集"},
+		{MessageID: "11111111-1111-4111-8111-111111111111", Transcript: tr, Thread: "local_6ab1ad67-09a8-4522-9b4a-a03125b10b2c", Host: "macpro", Harness: "codex", SaidAt: at.Add(time.Minute), Text: "我觉得B好，需要自动收集"},
 		{MessageID: "22222222-2222-4222-8222-222222222222", Transcript: tr, SaidAt: at, Text: strings.Repeat("长", lawstore.OwnerSaidMax)},
 	}
 	added, err := lawstore.RecordOwnerSaid(ctx, w.rt, "controller", msgs)
@@ -36,7 +36,8 @@ func TestOwnerSaidRecordedOnce(t *testing.T) {
 	got, err := lawstore.OwnerSaidSince(ctx, w.rt, at.Add(-time.Hour), 0)
 	ok(t, err)
 	if len(got) != 2 || got[0].MessageID != msgs[1].MessageID || !got[0].Truncated || len(got[0].Text) > lawstore.OwnerSaidMax ||
-		got[1].Text != "我觉得B好，需要自动收集" || got[1].Thread == "" || got[1].Host != "macpro" {
+		got[1].Text != "我觉得B好，需要自动收集" || got[1].Thread == "" || got[1].Host != "macpro" ||
+		got[1].Harness != "codex" || got[0].Harness != "" {
 		t.Fatalf("read back %+v", got)
 	}
 	if later, _ := lawstore.OwnerSaidSince(ctx, w.rt, at.Add(30*time.Second), 0); len(later) != 1 {
@@ -47,6 +48,8 @@ func TestOwnerSaidRecordedOnce(t *testing.T) {
 		"no text":    {MessageID: msgs[0].MessageID, Transcript: tr, SaidAt: at},
 		"no time":    {MessageID: msgs[0].MessageID, Transcript: tr, Text: "x"},
 		"bad thread": {MessageID: msgs[0].MessageID, Transcript: tr, SaidAt: at, Text: "x", Thread: "thread-7"},
+		// Origin: 2026-11-30 (LAW-18, the Codex collector): a harness is a short name.
+		"bad harness": {MessageID: msgs[0].MessageID, Transcript: tr, SaidAt: at, Text: "x", Harness: "Codex CLI"},
 	} {
 		if _, err := lawstore.RecordOwnerSaid(ctx, w.rt, "controller", []lawstore.OwnerSaid{bad}); !errors.Is(err, eventlog.ErrInvalid) {
 			t.Errorf("%s: err %v", name, err)

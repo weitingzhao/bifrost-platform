@@ -27,7 +27,8 @@ func field(name string, kind eventlog.Kind, optional bool) eventlog.Field {
 // lawBodies is the closed body of each of legislation's event types.
 var lawBodies = map[string][]eventlog.Field{
 	"owner_said": {field("message_id", eventlog.Str, false), field("transcript", eventlog.Str, false), field("said_at", eventlog.Str, false),
-		field("text", eventlog.Str, false), field("thread", eventlog.Str, true), field("host", eventlog.Str, true), field("truncated", eventlog.Bool, true)},
+		field("text", eventlog.Str, false), field("thread", eventlog.Str, true), field("host", eventlog.Str, true), field("harness", eventlog.Str, true),
+		field("truncated", eventlog.Bool, true)},
 	"owner_issue": {field("issue", eventlog.Str, false), field("version", eventlog.Int, false), field("title", eventlog.Str, false),
 		field("kinds", eventlog.IDs, false), field("action", eventlog.Str, false), field("detail", eventlog.Str, false),
 		field("status", eventlog.Str, false), field("evidence", eventlog.IDs, false), field("times", eventlog.Int, false),

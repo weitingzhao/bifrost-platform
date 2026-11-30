@@ -34,10 +34,14 @@ type OwnerSaid struct {
 	// Transcript is the session's transcript id (the CLI session id).
 	Transcript string `json:"transcript"`
 	// Thread is the desktop thread id (local_…), when the hook knows it.
-	Thread string    `json:"thread,omitempty"`
-	Host   string    `json:"host,omitempty"`
-	SaidAt time.Time `json:"said_at"`
-	Text   string    `json:"text"`
+	Thread string `json:"thread,omitempty"`
+	Host   string `json:"host,omitempty"`
+	// Harness is the agent program the Owner typed into (claude, codex, …),
+	// so the words of every harness are counted (LAW-18). Empty means claude:
+	// the Claude hook leaves it out.
+	Harness string    `json:"harness,omitempty"`
+	SaidAt  time.Time `json:"said_at"`
+	Text    string    `json:"text"`
 	// Truncated is set when Text was cut at OwnerSaidMax.
 	Truncated bool `json:"truncated,omitempty"`
 }
@@ -46,6 +50,7 @@ var (
 	ownerSaidID    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	ownerSaidHost  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 	ownerSaidLocal = regexp.MustCompile(`^local_[0-9a-f-]{8,64}$`)
+	ownerSaidHarn  = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 )
 
 // OwnerSaidStream is a transcript's stream of the Owner's messages.
@@ -61,6 +66,8 @@ func checkOwnerSaid(m *OwnerSaid) error {
 		return eventlog.Invalid("thread is a local_… id")
 	case m.Host != "" && !ownerSaidHost.MatchString(m.Host):
 		return eventlog.Invalid("host is a short name")
+	case m.Harness != "" && !ownerSaidHarn.MatchString(m.Harness):
+		return eventlog.Invalid("harness is a short lower-case name (claude, codex)")
 	case m.SaidAt.IsZero():
 		return eventlog.Invalid("said_at is required")
 	case m.Text == "" || !utf8.ValidString(m.Text):
@@ -107,6 +114,9 @@ func RecordOwnerSaid(ctx context.Context, db eventlog.DB, actor string, msgs []O
 			if m.Host != "" {
 				body["host"] = m.Host
 			}
+			if m.Harness != "" {
+				body["harness"] = m.Harness
+			}
 			if m.Truncated {
 				body["truncated"] = true
 			}
@@ -141,7 +151,7 @@ func OwnerSaidSince(ctx context.Context, db eventlog.DB, since time.Time, limit 
 			}
 			tr, _ := r.Body["truncated"].(bool)
 			out = append(out, OwnerSaid{MessageID: s("message_id"), Transcript: s("transcript"), Thread: s("thread"), Host: s("host"),
-				SaidAt: at, Text: s("text"), Truncated: tr})
+				Harness: s("harness"), SaidAt: at, Text: s("text"), Truncated: tr})
 		}
 		return nil
 	})
