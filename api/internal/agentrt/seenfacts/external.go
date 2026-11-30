@@ -28,7 +28,12 @@ type PipelineRun struct {
 	// Refusal is why a bifrost-land run did not land: the land task's refusal,
 	// copied into the run's results by its finally task (infra pipeline-land.yaml,
 	// 2026-11-21). Until then refusals lived only in the TaskRun, kept a day.
-	Refusal                                                                  string
+	Refusal string
+	// Rerun and Trailers are a bifrost-land run's results of the same names:
+	// whether CI judged a rebased commit again (none, ran, skipped, own) and
+	// the commits the landing gave a Change-Id (empty when none), for the
+	// evaluation readings of landings (2026-11-30, metrics line).
+	Rerun, Trailers                                                          string
 	Run, UID, Pipeline, Kind, Result, Repo, Revision, Reason, Tree, TestedBy string
 	CreatedAt, StartedAt, CompletedAt                                        time.Time
 	Scope                                                                    string
@@ -52,7 +57,7 @@ type PipelineRun struct {
 func pipelineSeenBody(p PipelineRun) map[string]any {
 	b := map[string]any{"run": p.Run, "uid": p.UID, "pipeline": p.Pipeline, "kind": p.Kind, "result": p.Result,
 		"created_at": p.CreatedAt.UTC().Format(time.RFC3339), "started_at": p.StartedAt.UTC().Format(time.RFC3339), "completed_at": p.CompletedAt.UTC().Format(time.RFC3339)}
-	for k, v := range map[string]string{"repo": p.Repo, "revision": p.Revision, "reason": p.Reason, "tree": p.Tree, "tested_by": p.TestedBy, "landed_commit": p.LandedCommit, "change_ids": p.ChangeIDs, "outcome": p.Outcome, "refusal": p.Refusal} {
+	for k, v := range map[string]string{"repo": p.Repo, "revision": p.Revision, "reason": p.Reason, "tree": p.Tree, "tested_by": p.TestedBy, "landed_commit": p.LandedCommit, "change_ids": p.ChangeIDs, "outcome": p.Outcome, "refusal": p.Refusal, "rerun": p.Rerun, "trailers": p.Trailers} {
 		if v != "" {
 			b[k] = v
 		}

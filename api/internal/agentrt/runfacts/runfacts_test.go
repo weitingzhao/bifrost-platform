@@ -153,6 +153,33 @@ func TestARefusedLandRecordsItsRefusal(t *testing.T) {
 	}
 }
 
+// Origin: 2026-11-30, metrics line: the evidence ledger kept a landing's outcome
+// and refusal but not its rerun and trailers results, so the readings of
+// landings had nothing to count. A landed run records both; another
+// pipeline's results of the same names are not landing facts (control).
+func TestALandedRunRecordsItsRerunAndTrailers(t *testing.T) {
+	for _, pipeline := range []string{"bifrost-land", "bifrost-ci-platform"} {
+		run := headRun("land-three", pipeline, time.Now().UTC(), "True", map[string]string{"revision": commitForExternalRecord})
+		run.SetUID("uid-three")
+		_ = unstructured.SetNestedField(run.Object, time.Now().UTC().Format(time.RFC3339), "status", "startTime")
+		_ = unstructured.SetNestedField(run.Object, time.Now().UTC().Format(time.RFC3339), "status", "completionTime")
+		_ = unstructured.SetNestedSlice(run.Object, []any{map[string]any{"name": "rerun", "value": "skipped"},
+			map[string]any{"name": "trailers", "value": "Change-Id added to 0123456789ab"}}, "status", "results")
+		got, ok := PipelineRun(run)
+		if !ok {
+			t.Fatal(pipeline)
+		}
+		b := got.Body()
+		if err := seenfacts.CheckExternal("pipeline_seen", b); err != nil {
+			t.Fatalf("%s: %v", pipeline, err)
+		}
+		land := pipeline == "bifrost-land"
+		if (b["rerun"] == "skipped") != land || (b["trailers"] == "Change-Id added to 0123456789ab") != land {
+			t.Fatalf("%s: %v", pipeline, b)
+		}
+	}
+}
+
 const commitForExternalRecord = "2333e00753f91c74c8b2f4d693a803f8e89e7892"
 
 func TestPipelineRunFactReadsWhatACIRunTested(t *testing.T) {
