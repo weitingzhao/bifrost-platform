@@ -467,3 +467,34 @@ func TestADupSharingItsMainIDIsStillADup(t *testing.T) {
 		t.Errorf("%+v %+v", w.WallCounts, w.List)
 	}
 }
+
+// 2026-11-30, the legislation line: apply's C tier holds namespaces under
+// different laws (PROD and data under CORE-1, the others under LAW-6), and
+// rule 5 merged them into one wall declared once. A declaration right above
+// a namespace starts a wall of its own up to the next one. The control: the
+// namespaces before any declaration still merge into one wall.
+func TestADeclarationSplitsATier(t *testing.T) {
+	policy := strings.Join([]string{
+		"apply:",
+		"  namespaces:",
+		"    bifrost-stg: B",
+		"    # wall: action.apply.core law: CORE-1 四",
+		"    bifrost-prod: C",
+		"    data: C",
+		"    # wall: action.apply.regret law: LAW-6 一",
+		"    cicd: C",
+		"    research: C",
+	}, "\n")
+	pts := pointsIn("config/actuation-policy.yaml", []byte(policy), strings.Split(policy, "\n"))
+	var names []string
+	for _, p := range pts {
+		names = append(names, p.Name+"="+p.Decl)
+	}
+	if strings.Join(names, "|") != "apply (C: bifrost-prod, data)=action.apply.core|apply (C: cicd, research)=action.apply.regret" {
+		t.Errorf("%v", names)
+	}
+	plain := "apply:\n  namespaces:\n    a: C\n    b: C\n"
+	if p := pointsIn("config/actuation-policy.yaml", []byte(plain), strings.Split(plain, "\n")); len(p) != 1 || p[0].Name != "apply (C: a, b)" {
+		t.Errorf("no declaration: one wall %+v", p)
+	}
+}

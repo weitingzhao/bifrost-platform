@@ -39,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 12
+const WallsRule = 13
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -56,6 +56,7 @@ var WallsRules = []string{
 	"10 (11-30, the legislation line: a JSON file cannot hold a comment): a rule of an auto-mode file, or an ask of release-permissions.json (kind permission, new), is declared by its JSON file's sidecar <name>.walls.yaml (the file's name without .json): a list of {match, wall, law, guards, revoke, reviewed, owner, dup-of}; match is the start of the rule's text, optionally led by \"[<list>] \" (hard_deny, soft_deny, ask); an entry that matches no rule is listed in unmatched",
 	"11 (11-30, the legislation line and the workshop): a sidecar may also stand under a walls/ directory (<any>.walls.yaml) with each entry's file: naming the JSON it declares, so the declarations of a file kept by the Owner live outside it; a file-level point (git-hook, claude-hook, workflow) is excluded by not-a-wall: or control-of: in the file's first lines, as a wall is declared there",
 	"12 (11-30, the audit's sample of rule 11): a point is judged by the declaration found beside it (or the sidecar entry that matched it), kept on the point; rule 11 looked the declaration up by id and took the first, so a dup-of sharing its main wall's id was read as the main wall (PROD 22:09Z: 16 points, anchored 106 for 90, dup 16 for 32)",
+	"13 (11-30, the legislation line): in config/actuation-policy.yaml a wall: declaration right above a namespace starts a wall of its own within its section and tier, up to the next such declaration (the rest merge as by rule 5)",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -122,6 +123,8 @@ type WallPoint struct {
 	D *WallDecl `json:"d,omitempty"`
 	// text is a JSON rule's text, matched against its sidecar (rule 10).
 	text string
+	// group splits a section's tier where a declaration starts a wall (rule 13).
+	group int
 }
 
 // declare gives the point its declaration.
@@ -532,6 +535,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 		}
 	case file == "config/actuation-policy.yaml": // the one source; copies elsewhere (a Tekton task's) are mirrors
 		section, ns := "", -1
+		groups := map[string]int{}
 		for i, l := range lines {
 			if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(l, " ") && !strings.HasPrefix(t, "#") {
 				section, ns = strings.TrimSuffix(strings.Fields(t)[0], ":"), -1
@@ -546,7 +550,13 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				ns = -1
 			}
 			if m := nsTierRe.FindStringSubmatch(l); ns >= 0 && m != nil && len(m[1]) > ns {
-				out = append(out, WallPoint{Kind: "action", Name: section + " (" + m[3] + ", " + m[2] + ")", File: file, Line: i + 1})
+				key := section + " " + m[3]
+				if i > 0 {
+					if d := declsIn(file, []string{lines[i-1]}); len(d) > 0 && d[0].Kind == "wall" {
+						groups[key]++
+					}
+				}
+				out = append(out, WallPoint{Kind: "action", Name: section + " (" + m[3] + ", " + m[2] + ")", File: file, Line: i + 1, group: groups[key]})
 			}
 		}
 	case strings.Contains(file, "internal/releasepolicy/") && path.Ext(file) == ".go" && !strings.HasSuffix(base, "_test.go"):
@@ -659,15 +669,17 @@ func mergeTiers(pts []WallPoint) []WallPoint {
 			out = append(out, p)
 			continue
 		}
+		name := key
+		key += "|" + itoa(p.group)
 		if i, ok := at[key]; ok {
 			if scope != "" {
 				out[i].Name = strings.TrimSuffix(out[i].Name, ")") + ", " + scope + ")"
 			}
 			continue
 		}
-		p.Name = key + ")"
+		p.Name = name + ")"
 		if scope != "" {
-			p.Name = key + ": " + scope + ")"
+			p.Name = name + ": " + scope + ")"
 		}
 		at[key] = len(out)
 		out = append(out, p)
