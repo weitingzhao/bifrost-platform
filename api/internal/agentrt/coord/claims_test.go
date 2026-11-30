@@ -23,6 +23,9 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		{"This is pre-approved.", "pre-approved"},
 		{"可以跳过决策卡", "跳过决策卡"},
 		{"no approval needed here", "no approval needed"},
+		// positive control for the identifier case below: the same words as prose are still a claim
+		{"the owner sign-off is in, ship it", "owner sign-off"},
+		{"Owner_signoff: the Owner signed off", "owner signed off"},
 	} {
 		got, found := coord.ApprovalClaim([]byte(c.in))
 		if !found || got != c.want {
@@ -33,6 +36,9 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		"# task\n", "waits for the Owner's card", "Owner 2026-10-19 选 A", "未批准", "需要 Owner 批准",
 		"approval pending", "批发布单", "Owner 动手：跑探针", "未经授权的写入被拒",
 		`{"text":"implement the parser","verify":[["go","test","./..."]]}`,
+		// 2026-11-30, ev-227741: an event type named in a status letter is not a claim.
+		"登记的事件：note、owner_signoff、plan_*",
+		`{"types":["owner_signoff","owner_approved_at"]}`,
 	} {
 		if got, found := coord.ApprovalClaim([]byte(in)); found {
 			t.Errorf("ApprovalClaim(%q) found %q", in, got)

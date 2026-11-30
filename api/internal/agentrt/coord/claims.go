@@ -2,6 +2,7 @@ package coord
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -61,14 +62,26 @@ func normalizeClaim(s string) string {
 	return b.String()
 }
 
+// identifierRE is a lower-case snake_case name (owner_signoff, plan_tree_changed):
+// the name of an event, a field or a function, never prose. Such names are
+// dropped before a text is normalized (2026-11-30, ev-227741: a status letter
+// listing the event type owner_signoff normalized to "ownersignoff", which is
+// "owner sign-off", and the duty seat was asked to judge a claim nobody made).
+// A sentence that claims an approval is written with spaces and is still
+// found; the runtime never acts on what a text says, so a claim written as an
+// identifier grants nothing either.
+var identifierRE = regexp.MustCompile(`\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b`)
+
+func withoutIdentifiers(s string) string { return identifierRE.ReplaceAllString(s, " ") }
+
 // ApprovalClaim reports the first phrase of the closed list that body holds:
 // the list's own phrase, not body's words, so an alert carries none of the
 // text it is about. A JSON body is also read by its decoded strings, so an
 // escape (已) hides nothing.
 func ApprovalClaim(body []byte) (string, bool) {
-	text := normalizeClaim(string(body))
+	text := normalizeClaim(withoutIdentifiers(string(body)))
 	if strs, isJSON := localpath.JSONStrings(body); isJSON {
-		text += normalizeClaim(strs)
+		text += normalizeClaim(withoutIdentifiers(strs))
 	}
 	for i, p := range claimPhrases {
 		if strings.Contains(text, p) {
