@@ -3,6 +3,15 @@
   "about": "Reviews of the map's unperceived pool for this repository (0.2 map line). claim: the domain that should own it; the entry leaves the pool when that domain adds its row. delete: to be deleted (who uses it was measured first). unknown: cannot be measured. Every review has a reason. repositories: reviews of other repositories' entries (repository, then entry path), for repositories that have no review file of their own.",
   "reviews": {},
   "repositories": {
+    "bifrost-engine": {
+      ".": {
+        "verdict": "claim",
+        "domain": "foundation",
+        "reason": "the UI engine's backend (shared layer: every front-end view reads through it, and it reads the platform); the UI department has no domain row yet, so like the console it is held by foundation, the default maintainer (Foundation 2026-11-30, the repository registry infra 78720744). Its own table puts its inside on the map; until then the whole repository is one entry",
+        "by": "seat:catalog",
+        "on": "2026-11-30"
+      }
+    },
     "bifrost-finance": {
       ".": {
         "verdict": "claim",
