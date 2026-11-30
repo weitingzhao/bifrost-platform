@@ -8,14 +8,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Class repository is compared with its registry (2026-11-23, R0B
-// structure elasticity, Foundation: "仓库名单只有一个出处"). Foundation keeps
-// the registry, one row per repository with its tier, domain, visibility,
-// whether it lands through ready/ and its purpose; the index names where it
-// is ("<repo>:<path>"), never this code. Each round the map compares it with
-// the Gitea organization's listing (the round's repositories) and keeps both
-// differences. The map registers and answers; it judges nothing (Owner via
-// the chief of staff, 2026-11-23).
+// Class repository is compared with its registry (R0B: one list of
+// repositories). The registry has one row per repository with its tier,
+// domain, visibility, whether it lands through ready/ and its purpose; the
+// index names where it is ("<repo>:<path>"), never this code. Each round the
+// map compares it with the Gitea organization's listing (the round's
+// repositories) and keeps both differences. It registers and answers; it
+// judges nothing.
 
 const keptRepoRegistry = "repo-registry"
 
@@ -75,7 +74,7 @@ func (s *Scanner) keepRepoRegistry(repo string, t Tree) {
 // Problems are a row named twice, a row with no name, a domain the table
 // does not have, a retired repository still listed, and a domain that
 // differs from the map's claim of that repository in its review file (the
-// claim wins: the registry's domain column follows it, Foundation 2026-11-23).
+// claim wins: the registry's domain column follows it).
 func (s *Scanner) repositoryCheck(domains []contractDomain) ClassCheck {
 	c := ClassCheck{Class: "repository", NotRegistered: []string{}, NotLive: []string{}, Problems: []string{}}
 	raw, err := s.kept().Read(keptRepoRegistry)

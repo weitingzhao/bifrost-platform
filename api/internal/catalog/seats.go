@@ -12,12 +12,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Which thread sits which seat of which domain (2026-11-25, UI / Engine for
-// Agents and the City: the engine read a hand-copied roster that went stale;
-// the ownership table says who owns code and routes, not who sits). The
-// roster is the workshop's (charters/seats.yaml); the map already keeps it
-// each round for the seat check, and this serves that kept copy, joined with
-// the domains' names from the table. Read-only.
+// Which thread sits which seat of which domain. The roster is the workshop's
+// (charters/seats.yaml); the scan keeps it each round for the seat check, and
+// GET /catalog/seats serves that kept copy, joined with the domains' names
+// from the ownership table. Read-only.
 
 // Seat is one row of the roster as served.
 type Seat struct {
@@ -52,8 +50,7 @@ type SeatsDoc struct {
 	Domains map[string]string `json:"domains"`
 	// Roster is the roster's sections as written (seats, temporary,
 	// outside_seats, humans, accounts, every field), and Cards each seat's
-	// identity card beside it (cards/<seat>.yaml) as written, by file name
-	// (Crew 2026-11-23: one read for the City and Agents, with the cards).
+	// identity card beside it (cards/<seat>.yaml) as written, by file name.
 	Roster map[string]any `json:"roster,omitempty"`
 	Cards  map[string]any `json:"cards,omitempty"`
 	Note   string         `json:"note,omitempty"`

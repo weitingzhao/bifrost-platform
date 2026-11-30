@@ -5,10 +5,8 @@ import (
 	"sort"
 )
 
-// Criteria are the map line's completion criteria in the plan (R6:6.9) as
-// numbers a done rule can read from the status (2026-11-25, Plan: the
-// reading atom reads catalog.status; four criteria closed on the numbers
-// already there, the rest waited for fields). Each field measures; none
+// Criteria are the map's completion criteria in the plan (R6:6.9) as numbers
+// the plan's reading atom can read from the status. Each field measures; none
 // judges: the threshold is the plan's.
 type Criteria struct {
 	// Index (perceive first 3): the table of contents' classes by check;

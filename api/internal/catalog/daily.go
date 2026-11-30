@@ -9,14 +9,11 @@ import (
 	"time"
 )
 
-// Daily readings (2026-11-24, the map line's completion criteria in the
-// plan, R6:6.9): three of them could only be read by hand at the moment
-// someone asked, so nothing could say they held from one day to the next:
-// whether the read routes are read every day (perceive first 5), how long a
-// new commit takes to be on the map (perceive first 6), and whether the
-// pool's oldest entry stays under the plan's age bar (LAW-10; the plan reads at most 14 days). Each round keeps today's
-// point, one per UTC day, the last DailyDays of them; the status carries
-// them. They measure; they refuse nothing.
+// Daily readings, for the plan's criteria R6:6.9 that need a value per day:
+// each read route's calls over 24 hours, how long a new main commit waits to
+// be on the map, the pool's oldest entry (LAW-10), and the walls' counts.
+// Each round keeps today's point, one per UTC day, the last DailyDays of
+// them; the status carries them. They measure; they refuse nothing.
 
 // DailyDays is how many days of points are kept.
 const DailyDays = 90
@@ -59,7 +56,7 @@ type DailyPoint struct {
 	MaxLagSeconds int64 `json:"max_lag_seconds"`
 	RoundSeconds  int64 `json:"round_seconds"`
 	// Walls are the day's wall counts with the rule they were counted by
-	// (ruling #804, 2026-11-30); nil when the walls were not measured.
+	// (#804); nil when the walls were not measured.
 	Walls *DailyWalls `json:"walls,omitempty"`
 }
 

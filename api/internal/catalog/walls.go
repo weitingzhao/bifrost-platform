@@ -11,11 +11,9 @@ import (
 	"time"
 )
 
-// Walls and policies (2026-11-26, the legislation line: the machine walls and
-// the standards written into code were found by agents sent to look, right
-// once and drifting after; the system counts them instead; LAW-1 five and
-// nine, LAW-8 two; convention: shared notes domains/1-plan/round6/
-// wall-tag-convention.md). Each wall declares itself beside its code:
+// Walls and policies, counted by the scan (LAW-1 five and nine, LAW-8 two;
+// convention: the legislation domain's wall-tag-convention). Each wall
+// declares itself beside its code:
 //
 //	wall: <id> law: <LAW-k item> guards: <what> revoke: <when>
 //	wall: <id> dup-of: <main id>          (one more place guarding the same)
@@ -35,11 +33,10 @@ import (
 const keptWallsPrefix = "walls-"
 
 // WallsRule is the version of how points and declarations are read: a kept
-// reading of another rule is read again even when the commit is the same
-// (11-26: the first rule's false declarations stayed on an unchanged infra).
-// Readings of different rules do not compare as they stand; WallsRules says
-// what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
-// measure of the walls carries its version).
+// reading of another rule is read again even when the commit is the same,
+// so a change of rule reaches every repository at once. Readings of
+// different rules do not compare as they stand; WallsRules says what each
+// one changed (LAW-1 five, #804: the measure carries its version).
 const WallsRule = 9
 
 // WallsRules are the rules so far: what each counts that the one before did
@@ -61,9 +58,9 @@ const WallLookback = 8
 
 var (
 	// A declaration opens a comment line (or, in an auto-mode rule, stands in
-	// its text) and its id has a dot ("preflight.shared-worktree-add"): STG
-	// 11-26 02:16Z counted 38 "policies" and dozens of walls out of prose
-	// ("policy: delivery") and old references ("wall: 106").
+	// its text) and its id has a dot ("preflight.shared-worktree-add"), so
+	// prose ("policy: delivery") and bare references ("wall: 106") are not
+	// declarations.
 	declRe       = regexp.MustCompile(`(?:^\s*(?://+|#+|/\*+|\*+|--)\s*|^\s*|\s)(wall|policy):\s*([A-Za-z0-9_-]+\.[A-Za-z0-9_.:/-]*[A-Za-z0-9_-])`)
 	commentRe    = regexp.MustCompile(`^\s*(?://|#|/\*|\*|--)`)
 	declLawRe    = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
@@ -109,9 +106,8 @@ type WallPoint struct {
 	// Excluded says why a point found by structure is not a wall: "control"
 	// (a positive control: "control-of: <wall id>" above it, or, for a
 	// codeguard test, a comment calling it the positive control) or
-	// "not-a-wall" ("not-a-wall: <reason>" above it). Excluded points are
-	// listed apart and not counted (Foundation 2026-11-30: 17 positive
-	// controls and a report-only check were counted as orphan walls).
+	// "not-a-wall" ("not-a-wall: <reason>" above it), or "registry" (a
+	// RATCHETS.md row). Excluded points are listed apart and not counted.
 	Excluded string `json:"excluded,omitempty"`
 	// DupOf is a registration's link to the wall that implements it.
 	DupOf string `json:"dup_of,omitempty"`
@@ -723,12 +719,10 @@ func (s *Scanner) repoClaim(repo string) string {
 }
 
 // OutOfScopeDomain is the domain whose repositories the law review leaves
-// out for now (ruling #809, 2026-11-30: the multi-agent architecture's
-// repositories first; the business payload later).
+// out for now (#809: the multi-agent architecture's repositories only).
 const OutOfScopeDomain = "payload"
 
-// WallsCoverage is what the walls reading covers (the legislation line,
-// 2026-11-30: the reading does not close until it says what it misses).
+// WallsCoverage is what the walls reading covers and what it misses.
 type WallsCoverage struct {
 	// ReposRead is how many of the organization's repositories had a walls
 	// reading kept, of ReposListed.

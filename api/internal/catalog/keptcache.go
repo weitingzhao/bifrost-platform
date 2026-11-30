@@ -6,11 +6,10 @@ import (
 )
 
 // KeptTTL is how long a read of the state store is answered from memory.
-// The workers write the map once a round (Every); the read routes asked the
-// cluster for every ConfigMap on every request, and the cluster client lets
-// about five through a second for the whole process (2026-11-24, UI/World:
-// the City's 14 domain reads at once came back one by one, 16 to 44 seconds
-// in all, 2.8 seconds alone).
+// The workers write the map once a round (Every), so a read within KeptTTL
+// is current; without the cache every read asks the cluster for a ConfigMap,
+// and the cluster client lets about five requests a second through for the
+// whole process, so concurrent reads queue.
 const KeptTTL = 30 * time.Second
 
 // cachedKept answers reads from memory for KeptTTL, a missing name too, and

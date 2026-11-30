@@ -11,11 +11,8 @@ import (
 	"time"
 )
 
-// Who uses a repository (2026-11-25, Foundation for structure elasticity
-// R0D, #719 s5: "这个仓库还有谁在用"). The answer was a script run on a local
-// checkout (infra scripts/repos/repo_users.sh) and could not be read once
-// the checkout was stale. Each round, the scan of every repository reads the
-// files that make a dependency and keeps which of them name another
+// Who uses a repository (#719 s5). Each round, the scan of every repository
+// reads the files that make a dependency and keeps which of them name another
 // repository of the organization, by kind:
 //   - clone: Tekton and workflow files (k8s/cicd/, tekton/, .gitea/workflows,
 //     .github/workflows) — a pipeline that clones or builds it;
@@ -26,7 +23,7 @@ import (
 //
 // The cluster's scan keeps the workloads whose name carries the repository's
 // name. Any other mention is not read; Secrets are not read (the agent's
-// identity cannot list them: Foundation's ruling, 11-24). Measures only.
+// identity cannot list them). Measures only.
 
 const keptRepoRefsPrefix = "repo-refs-"
 
@@ -94,9 +91,8 @@ func (s *Scanner) repoNames() []string {
 }
 
 // retiredNames are the repository registry's rows of tier retired that the
-// organization no longer lists (2026-11-25, Foundation: retiring is "nothing
-// depends on it any more", so the retired name is looked for too; its own
-// tree is not read).
+// organization no longer lists. A repository is retired when nothing depends
+// on it any more, so its name is looked for too; its own tree is not read.
 func (s *Scanner) retiredNames(listed []string) []string {
 	raw, err := s.kept().Read(keptRepoRegistry)
 	if err != nil || raw == nil {

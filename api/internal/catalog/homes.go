@@ -12,12 +12,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// What a repository's main holds (2026-11-30, LAW-18 two, ruling #812;
-// LAW-18 s1 is the map line's): every file is code and its tests,
+// What a repository's main holds (LAW-18 two, #812; reading LAW-18 s1):
+// every file is code and its tests,
 // configuration, a document for the users of the thing, or a governance
 // file; anything else is outside the four and has a home elsewhere (the
 // platform's stores). The governance files and the paths that are not a
-// home are the legislation line's list (bifrost-trade-infra
+// home are the list kept by the legislation domain (bifrost-trade-infra
 // agent-config/homes.yaml, named by the index's class home); code,
 // configuration and documents are told by path and type, by the rule below
 // (HomesRule), which the reading names with the list's version. Only the
@@ -34,7 +34,7 @@ var HomesRules = []string{
 const keptHomesList = "homes-list"
 const keptHomesPrefix = "homes-"
 
-// HomesList is the legislation line's list as the scan read it.
+// HomesList is the list of homes (agent-config/homes.yaml) as the scan read it.
 type HomesList struct {
 	Repo            string   `json:"repo"`
 	Commit          string   `json:"commit"`
