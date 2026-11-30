@@ -311,3 +311,38 @@ func TestRatchetRowsAreRegistrationsLinkedToTheirWall(t *testing.T) {
 		}
 	}
 }
+
+// 2026-11-30, the legislation line and ruling #809: a registration carries
+// the domain of the path its row names, however the row writes the
+// repository; a repository the map claims for payload is out of the review
+// for now, not counted as unread. The control: a bare path stays in the
+// row's own repository.
+func TestRegistrationsNameTheirRepositoryAndPayloadIsOutOfScope(t *testing.T) {
+	repos := []string{"bifrost-platform", "bifrost-trade-infra", "bifrost-research"}
+	cases := map[string]string{
+		" platform `api/internal/actions/covered.go`（`CoveredBy`）":  "bifrost-platform:api/internal/actions/covered.go",
+		" infra `scripts/landing/test_x.py::test_y`":                "bifrost-trade-infra:scripts/landing/test_x.py",
+		" `bifrost-trade-infra/k8s/monitoring/rules.yaml`":          "bifrost-trade-infra:k8s/monitoring/rules.yaml",
+		" Research `tests/orchestration/test_daemon_manifest.py` x": "bifrost-research:tests/orchestration/test_daemon_manifest.py",
+		" `agent-config/scripts/agent-guard/preflight.js` 第 3 节":    "bifrost-trade-infra:agent-config/scripts/agent-guard/preflight.js",
+		" no path here": ":",
+	}
+	for cell, want := range cases {
+		r, p := rowTarget(cell, "bifrost-trade-infra", repos)
+		if r+":"+p != want {
+			t.Errorf("%q: %s:%s, want %s", cell, r, p, want)
+		}
+	}
+	s := &Scanner{Kept: memKept{}}
+	rb, _ := json.Marshal(repos)
+	_ = s.kept().Write(keptRepos, rb)
+	_ = s.kept().Write(keptOthers, []byte(`{"bifrost-research":{".":{"verdict":"claim","domain":"payload","reason":"r"}}}`))
+	for _, r := range repos {
+		k, _ := json.Marshal(keptWalls{Repo: r, Points: []WallPoint{{Kind: "codeguard", Name: "T", File: "x"}}, Decls: []WallDecl{}})
+		_ = s.kept().Write(keptWallsPrefix+r, k)
+	}
+	w, _ := s.walls(nil)
+	if w.Coverage.ReposListed != 2 || w.Coverage.ReposRead != 2 || len(w.Coverage.OutOfScope) != 1 || w.Total != 2 {
+		t.Errorf("coverage %+v total %d", w.Coverage, w.Total)
+	}
+}

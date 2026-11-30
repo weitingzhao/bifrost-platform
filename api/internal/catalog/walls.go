@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 8
+const WallsRule = 9
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -53,6 +53,7 @@ var WallsRules = []string{
 	"6 (11-30, ruling #806, LAW-17 three): each wall's guards, revoke and reviewed are read; complete is law, guards, revoke and owner all there; overdue is reviewed over 92 days ago, or no reviewed on a wall first seen 30 days ago or more (first seen is kept from this rule on)",
 	"7 (11-30, the legislation line on LAW-1 five 1: every check that refuses an action, a merge or a release): new kinds read from git: ratchet (a row of RATCHETS.md's table), baseline (a code-health baselines.env value), git-hook (scripts/git-hooks/ and .husky/ hooks of every repository), claude-hook (agent-config/claude/hooks/), workflow (.gitea/ and .github/ workflows of every repository), admission (a ValidatingAdmissionPolicy, webhook configuration or Kyverno policy in the manifests under k8s/); a source \"*:<dir>\" is that directory of every repository; walls.coverage names what is read and what is not",
 	"8 (11-30, the legislation line's RULE on #804 two): a RATCHETS.md row is a registration, not a wall: every row is excluded (registry); a row whose declaration's dup-of names an existing wall is linked, one without (no declaration, or dup-of naming nothing) is listed in registered_unlinked, a debt of the row's owner",
+	"9 (11-30, ruling #809: the law review covers the multi-agent architecture's repositories for now): a repository the map claims for payload is out of scope, listed in coverage.out_of_scope and not counted (nor a registration pointing into one); each registration carries the domain of the path its row names (unknown when none)",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -114,6 +115,39 @@ type WallPoint struct {
 	Excluded string `json:"excluded,omitempty"`
 	// DupOf is a registration's link to the wall that implements it.
 	DupOf string `json:"dup_of,omitempty"`
+	// Target is the "<repo>:<path>" a registration's row names (rule 9).
+	Target string `json:"target,omitempty"`
+}
+
+var tickRe = regexp.MustCompile("(\\S*)\\s*`([^`]+)`")
+
+// rowTarget is the repository and path a RATCHETS.md row's place cell names:
+// "<repo word> `path`", "`<repo>/path`", or a bare "`path`" in the row's own
+// repository. repos are the organization's names.
+func rowTarget(cell, own string, repos []string) (string, string) {
+	m := tickRe.FindStringSubmatch(cell)
+	if m == nil {
+		return "", ""
+	}
+	word, p := strings.ToLower(strings.TrimSpace(m[1])), strings.TrimSpace(m[2])
+	for _, cut := range []string{"::", " ", "(", ":"} {
+		if i := strings.Index(p, cut); i > 0 {
+			p = p[:i]
+		}
+	}
+	for _, r := range repos {
+		if strings.HasPrefix(p, r+"/") {
+			return r, strings.TrimPrefix(p, r+"/")
+		}
+	}
+	if word != "" {
+		for _, r := range repos {
+			if r == word || strings.HasSuffix(r, "-"+word) {
+				return r, p
+			}
+		}
+	}
+	return own, p
 }
 
 type keptWalls struct {
@@ -314,11 +348,16 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			if !table || !strings.HasPrefix(t, "|") || strings.HasPrefix(t, "| 防线") || strings.HasPrefix(t, "|---") || strings.HasPrefix(t, "| ---") {
 				continue
 			}
-			cell := strings.TrimSpace(strings.Split(strings.TrimPrefix(t, "|"), "|")[0])
+			cells := strings.Split(strings.TrimPrefix(t, "|"), "|")
+			cell := strings.TrimSpace(cells[0])
+			place := ""
+			if len(cells) > 1 {
+				place = cells[1]
+			}
 			if r := []rune(cell); len(r) > 60 {
 				cell = string(r[:60]) + "…"
 			}
-			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1, Excluded: "registry"}
+			p := WallPoint{Kind: "ratchet", Name: cell, File: file, Line: i + 1, Excluded: "registry", Target: place}
 			if d := readDecls(file, []string{t}, true); len(d) > 0 && d[0].Kind == "wall" {
 				p.Decl, p.DupOf = d[0].ID, d[0].DupOf
 			}
@@ -608,6 +647,16 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		}
 		for _, p := range points {
 			p.Domain = d
+			if p.Kind == "ratchet" {
+				r, at := rowTarget(p.Target, repo, s.repoNames())
+				p.Target, p.Domain = "", "unknown"
+				if at != "" {
+					p.Target = r + ":" + at
+					if dom := s.domainAt(r, at); dom != "" {
+						p.Domain = dom
+					}
+				}
+			}
 			k.Points = append(k.Points, p)
 		}
 	}
@@ -650,14 +699,45 @@ type WallRow struct {
 	Overdue   bool   `json:"overdue"`
 }
 
+// domainAt is the domain of a path of a repository by the map: its table's
+// row, or the map's claim of the whole repository; "" when neither says.
+func (s *Scanner) domainAt(repo, p string) string {
+	owners, _ := s.lastOwners(repo)
+	pool, _ := s.Last(repo)
+	if o := OwnerOf(owners, pool, p); len(o.Domains) > 0 {
+		return o.Domains[0]
+	}
+	return s.repoClaim(repo)
+}
+
+// repoClaim is the domain the map's review claims a whole repository for.
+func (s *Scanner) repoClaim(repo string) string {
+	claims := map[string]map[string]Review{}
+	if raw, err := s.kept().Read(keptOthers); err == nil && raw != nil {
+		_ = json.Unmarshal(raw, &claims)
+	}
+	if c, ok := claims[repo]["."]; ok && c.Verdict == VerdictClaim {
+		return c.Domain
+	}
+	return ""
+}
+
+// OutOfScopeDomain is the domain whose repositories the law review leaves
+// out for now (ruling #809, 2026-11-30: the multi-agent architecture's
+// repositories first; the business payload later).
+const OutOfScopeDomain = "payload"
+
 // WallsCoverage is what the walls reading covers (the legislation line,
 // 2026-11-30: the reading does not close until it says what it misses).
 type WallsCoverage struct {
 	// ReposRead is how many of the organization's repositories had a walls
 	// reading kept, of ReposListed.
-	ReposRead   int            `json:"repos_read"`
-	ReposListed int            `json:"repos_listed"`
-	Kinds       []CoverageKind `json:"kinds"`
+	ReposRead   int `json:"repos_read"`
+	ReposListed int `json:"repos_listed"`
+	// OutOfScope are the repositories the map claims for OutOfScopeDomain:
+	// not in ReposListed, not read into the counts (ruling #809).
+	OutOfScope []string       `json:"out_of_scope"`
+	Kinds      []CoverageKind `json:"kinds"`
 }
 
 // CoverageKind is one kind of wall: read or not, from where, and what is
@@ -727,6 +807,9 @@ type WallsReading struct {
 	// mechanism, or remove the row (rule 8).
 	Registered         int      `json:"registered"`
 	RegisteredUnlinked []string `json:"registered_unlinked"`
+	// UnlinkedByDomain counts the unlinked registrations by the domain of
+	// the path each row names ("unknown" when the row names none).
+	UnlinkedByDomain map[string]int `json:"unlinked_by_domain"`
 	// Complete counts the walls (not dup) with law, guards, revoke and owner
 	// all there, of Primary; Overdue the walls whose review is overdue,
 	// named in OverdueList (ruling #806).
@@ -748,7 +831,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -762,7 +845,13 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		p.LawsNote = w.LawsNote
 	}
 	var all []keptWalls
+	var outOfScope, inScope []string
 	for _, r := range s.repoNames() {
+		if s.repoClaim(r) == OutOfScopeDomain {
+			outOfScope = append(outOfScope, r)
+			continue
+		}
+		inScope = append(inScope, r)
 		raw, err := s.kept().Read(keptWallsPrefix + r)
 		var k keptWalls
 		if err != nil || raw == nil || json.Unmarshal(raw, &k) != nil {
@@ -821,10 +910,14 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		for _, pt := range k.Points {
 			where := pt.Kind + " " + pt.Name + " (" + k.Repo + ":" + pt.File + lineSuffix(pt.Line) + ")"
 			if pt.Excluded == "registry" {
+				if pt.Domain == OutOfScopeDomain {
+					continue // a registration of a payload repository's defence (rule 9)
+				}
 				w.Excluded++
 				w.Registered++
 				if pt.DupOf == "" || !mainIDs[pt.DupOf] {
-					w.RegisteredUnlinked = append(w.RegisteredUnlinked, where+" dup-of "+orNone(pt.DupOf))
+					w.RegisteredUnlinked = append(w.RegisteredUnlinked, "["+pt.Domain+"] "+where+" -> "+orNone(pt.Target)+" dup-of "+orNone(pt.DupOf))
+					w.UnlinkedByDomain[pt.Domain]++
 				}
 				continue
 			}
@@ -889,7 +982,11 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 		}
 	}
 	s.reviewWalls(&w)
-	w.Coverage = &WallsCoverage{ReposRead: len(all), ReposListed: len(s.repoNames()), Kinds: WallKinds}
+	sort.Strings(outOfScope)
+	if outOfScope == nil {
+		outOfScope = []string{}
+	}
+	w.Coverage = &WallsCoverage{ReposRead: len(all), ReposListed: len(inScope), OutOfScope: outOfScope, Kinds: WallKinds}
 	for _, r := range []*WallsReading{&w, &p} {
 		sort.Strings(r.Orphans)
 		sort.Strings(r.StaleList)
