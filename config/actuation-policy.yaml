@@ -34,21 +34,14 @@ apply:
     bifrost-dev: B
     bifrost-stg: B
     bifrost-platform-stg: B
-    # wall: action.apply_manifest.bifrost-prod law: CORE-1 guards: a Trade PROD workload
+    # wall: action.apply_manifest.policy dup-of: action.apply_manifest
     bifrost-prod: C
-    # wall: action.apply_manifest.bifrost-platform-prod law: LAW-6 guards: the PROD control plane
     bifrost-platform-prod: C
-    # wall: action.apply_manifest.research law: LAW-6 guards: the research workloads
     research: C
-    # wall: action.apply_manifest.plugin-market-data law: LAW-6 guards: the market-data plugin
     plugin-market-data: C
-    # wall: action.apply_manifest.plugin-flex-query law: LAW-6 guards: the flex-query plugin
     plugin-flex-query: C
-    # wall: action.apply_manifest.data law: CORE-1 guards: the namespace that holds the production data
     data: C
-    # wall: action.apply_manifest.monitoring law: LAW-6 guards: alerting and monitors
     monitoring: C
-    # wall: action.apply_manifest.cicd law: LAW-9 guards: the pipelines, where the checks that judge changes run
     cicd: C
   # Namespaced kinds the applier may write. No Secrets, no RBAC, no cluster scope.
   # A rendered Namespace is never applied: the check drops it when it already
@@ -152,17 +145,12 @@ jobs:
     bifrost-stg: B
     bifrost-platform-stg: B
     monitoring: B
-    # wall: action.create_job_from_cronjob.bifrost-prod law: CORE-1 guards: a job in a Trade PROD namespace
+    # wall: action.create_job_from_cronjob.c law: CORE-1 guards: a job in a namespace the actuation policy puts at C (PROD, data and the rest it names)
     bifrost-prod: C
-    # wall: action.create_job_from_cronjob.bifrost-platform-prod law: LAW-6 guards: a job in the PROD control plane
     bifrost-platform-prod: C
-    # wall: action.create_job_from_cronjob.research law: LAW-6 guards: a research job
     research: C
-    # wall: action.create_job_from_cronjob.plugin-market-data law: LAW-6 guards: a market-data job
     plugin-market-data: C
-    # wall: action.create_job_from_cronjob.plugin-flex-query law: LAW-6 guards: a flex-query job
     plugin-flex-query: C
-    # wall: action.create_job_from_cronjob.data law: CORE-1 guards: a job beside the production data
     data: C
 probe:
   deny:
@@ -182,14 +170,13 @@ probe:
   # images only and no env_from, so a probe there reads, it cannot log in.
   namespaces:
     bifrost-dev: B
-    # wall: action.run_probe_pod.bifrost-stg law: CORE-1 guards: a probe that can reach Monitor /control/*
+    # wall: action.run_probe_pod.c law: CORE-1 guards: a probe that can reach Monitor /control/*
     bifrost-stg: C
     bifrost-platform-stg: B
     monitoring: B
     research: B
     plugin-market-data: B
     plugin-flex-query: B
-    # wall: action.run_probe_pod.bifrost-prod law: CORE-1 guards: a probe that can reach Monitor /control/*
     bifrost-prod: C
     bifrost-platform-prod: B
     data: B

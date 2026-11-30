@@ -6,8 +6,8 @@ import (
 )
 
 // LAW-1 五 5 (#804): the tier blocks are read from the approval records,
-// folded into which wall, which seat, which time; a scoped action counts one
-// wall per scope (五 2).
+// folded into which wall, which seat, which time; one tier of one action is
+// one wall (五 2).
 func TestBlocksFoldByWallSeatAndScope(t *testing.T) {
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	seats := map[string]string{"local_a": "5-approvals", "local_b": "0-foundation-decouple"}
@@ -26,7 +26,7 @@ func TestBlocksFoldByWallSeatAndScope(t *testing.T) {
 	want := []struct {
 		wall  string
 		count int
-	}{{"action.apply_manifest.monitoring", 2}, {"action.drain_node", 2}, {"action.apply_manifest.cicd", 1}}
+	}{{"action.apply_manifest", 3}, {"action.drain_node", 2}}
 	if len(got.Walls) != len(want) {
 		t.Fatalf("walls %+v", got.Walls)
 	}
@@ -35,12 +35,15 @@ func TestBlocksFoldByWallSeatAndScope(t *testing.T) {
 			t.Fatalf("wall %d = %s ×%d, want %s ×%d", i, got.Walls[i].Wall, got.Walls[i].Count, w.wall, w.count)
 		}
 	}
-	mon := got.Walls[0]
-	if mon.BySeat["5-approvals"] != 2 || mon.Blocks[0].Card != 3 || mon.Blocks[0].DecidedBy != "local_a" {
-		t.Fatalf("monitoring wall %+v", mon)
+	apply := got.Walls[0]
+	if apply.BySeat["5-approvals"] != 2 || apply.BySeat["0-foundation-decouple"] != 1 || apply.Blocks[0].Card != 3 || apply.Blocks[0].DecidedBy != "local_a" || apply.Blocks[0].Scope != "monitoring" {
+		t.Fatalf("apply wall %+v: one tier of one action is one wall, its blocks keep their scope", apply)
 	}
-	if d := got.Walls[1]; d.BySeat["unmeasured"] != 2 || d.Scope != "" {
-		t.Fatalf("drain wall %+v: a static tier has no scope; no requester and an unknown one are unmeasured", d)
+	if d := got.Walls[1]; d.BySeat["unmeasured"] != 2 {
+		t.Fatalf("drain wall %+v: no requester and an unknown one are unmeasured", d)
+	}
+	if id := WallID("create_job_from_cronjob", "C"); id != "action.create_job_from_cronjob.c" {
+		t.Fatalf("a tier raised by the parameters: %s", id)
 	}
 }
 

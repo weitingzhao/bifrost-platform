@@ -488,7 +488,7 @@ var catalog = []Action{
 		Classify: classifyPlanManifest,
 	},
 	{
-		// wall: action.apply_manifest law: LAW-6 guards: a manifest whose plan the platform cannot read; each namespace has its own wall in config/actuation-policy.yaml
+		// wall: action.apply_manifest law: CORE-1 guards: a manifest applied to a namespace the actuation policy puts at C (PROD, data and the rest it names)
 		ID: "apply_manifest", Tier: TierC,
 		Description: "Apply a completed manifest plan. Tier is the highest namespace in the plan. A rendered daemon Deployment is tier X and cannot be requested. Does not prune.",
 		Method:      "POST", Pattern: "/api/v1/actuation/manifests/apply",
@@ -601,7 +601,7 @@ var catalog = []Action{
 
 func classifyPipeline(_ context.Context, params map[string]any) Tier {
 	if ProdPipeline(str(params["name"])) {
-		// wall: action.start_pipeline_run.prod law: CORE-1 guards: a release to PROD; platform PROD passes on the signed policy
+		// wall: action.start_pipeline_run.c law: CORE-1 guards: a release to PROD; platform PROD passes on the signed policy
 		return TierC
 	}
 	return TierB
@@ -609,7 +609,7 @@ func classifyPipeline(_ context.Context, params map[string]any) Tier {
 
 func classifyApp(_ context.Context, params map[string]any) Tier {
 	if ProdApp(str(params["name"])) {
-		// wall: action.gitops_sync_app.prod law: CORE-1 guards: syncing a PROD application; those the signed policy names pass on it
+		// wall: action.gitops_sync_app.c law: CORE-1 guards: syncing a PROD application; those the signed policy names pass on it
 		return TierC
 	}
 	return TierB
