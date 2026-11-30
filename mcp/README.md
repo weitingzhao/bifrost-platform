@@ -78,8 +78,6 @@ npm install
 TRADE_API_GATEWAY=http://192.168.10.73:30880 npm start
 ```
 
-Cursor config: `config/cursor-mcp-trade.json`
-
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/v1/trade-agent/catalog` | Read-only MCP tool catalog |
