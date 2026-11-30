@@ -90,7 +90,7 @@ func (p *Plane) StopBackground() { p.patrol.Stop() }
 
 // route is one entry of the plane's route table. Mount and MountProxy both walk
 // this table, so what a proxying host forwards cannot drift from what the plane
-// actually serves — the two used to be maintained as separate lists.
+// actually serves.
 type route struct {
 	method   string
 	pattern  string
