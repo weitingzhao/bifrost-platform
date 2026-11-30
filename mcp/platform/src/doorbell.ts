@@ -5,6 +5,11 @@
  * a local model) can sleep until it has mail, at no model cost while it waits.
  *
  *   npx tsx mcp/platform/src/doorbell.ts [--minutes N] [--mcp-config PATH] [--server NAME] [--no-register]
+ *   npx tsx mcp/platform/src/doorbell.ts --stop   (stops this session's doorbell only)
+ *
+ * One per session: starting one stops this session's earlier doorbell, and
+ * --stop stops only this session's (doorbellOwn.ts). Never stop a doorbell by
+ * matching its command line: every session's is the same.
  *
  * exit 0: messages are waiting; one summary line each on stdout (id, sender,
  *         kind, size; never the body, which the receiver reads itself)
@@ -28,6 +33,8 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { defaultRuntimeDeps, putArtifact, waitForMessages, type RuntimeDeps } from './runtimeTools.js'
 import { presenceBody } from './presence.js'
+import { bifrostSessionId, sessionFellBack } from './sessionId.js'
+import { claimOwn, defaultOwnDeps, releaseOwn, stopOwn } from './doorbellOwn.js'
 
 export { presenceBody }
 
@@ -148,6 +155,17 @@ function flag(argv: string[], name: string): string | undefined {
 }
 
 export async function main(argv: string[]): Promise<number> {
+  const own = sessionFellBack() ? undefined : bifrostSessionId()
+  if (argv.includes('--stop')) {
+    if (!own) throw new Error('no session id: --stop stops this session\'s doorbell, and this process has none')
+    console.log(stopOwn(own, defaultOwnDeps()) ? 'doorbell: stopped this session\'s doorbell' : 'doorbell: this session has no doorbell running')
+    return 0
+  }
+  if (own) {
+    const d = defaultOwnDeps()
+    if (claimOwn(own, d)) console.error('doorbell: replaced this session\'s earlier doorbell')
+    process.on('exit', () => releaseOwn(own, d))
+  }
   const minutes = Number(flag(argv, 'minutes') ?? '60')
   if (!(minutes > 0)) throw new Error('--minutes is a positive number')
   if (!process.env.PLATFORM_API_URL) {
