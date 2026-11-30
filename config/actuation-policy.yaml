@@ -29,7 +29,9 @@ apply:
     - name: bifrost-platform-plugin-flex-query
       prefixes:
         - k8s
-  # B is dev/stg. Every other allowed namespace is C.
+  # B is dev/stg and monitoring (alert rules, monitors and dashboards: a bad
+  # one hides a signal, it loses no data, and the next apply undoes it).
+  # Every other allowed namespace is C.
   namespaces:
     bifrost-dev: B
     bifrost-stg: B
@@ -41,7 +43,7 @@ apply:
     plugin-market-data: C
     plugin-flex-query: C
     data: C
-    monitoring: C
+    monitoring: B
     cicd: C
   # Namespaced kinds the applier may write. No Secrets, no RBAC, no cluster scope.
   # A rendered Namespace is never applied: the check drops it when it already

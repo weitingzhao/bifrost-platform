@@ -437,9 +437,8 @@ var catalog = []Action{
 		Params: []Param{{Name: "include_default_deny", Type: "boolean", In: "body"}},
 	},
 	{
-		// wall: action.sweep_failed_backups law: LAW-6 guards: deleting backup records revoke: when the Owner approves its tier B proposal (review/approvals-walls-loosen-3) reviewed: 2026-11-30
-		ID: "sweep_failed_backups", Tier: TierC,
-		Description: "Delete expired failed CNPG Backup CRs. Tier C.",
+		ID: "sweep_failed_backups", Tier: TierB,
+		Description: "Delete expired failed CNPG Backup CRs. Tier B: a failed backup holds nothing to restore.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/backups/sweep-failed",
 		Params: []Param{},
 	},

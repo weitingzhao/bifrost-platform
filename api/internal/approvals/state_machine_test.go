@@ -416,10 +416,10 @@ func TestTransientRefusalKeepsTheApproval(t *testing.T) {
 		t.Fatalf("after retry = %s calls=%d %#v", got.Status, calls, got.Execution)
 	}
 
-	actions.RegisterExecutor("sweep_failed_backups", func(context.Context, map[string]any) (any, error) {
+	actions.RegisterExecutor("ib_maintenance", func(context.Context, map[string]any) (any, error) {
 		return nil, errors.New("invalid params")
 	})
-	p := svc.create(context.Background(), "s", "sweep_failed_backups", "sweep", "", nil)
+	p := svc.create(context.Background(), "s", "ib_maintenance", "sweep", "", nil)
 	perm := svc.approve(context.Background(), p.Approval.ID, "chat")
 	if perm.Status != http.StatusOK || perm.Body["status"] != StatusFailed {
 		t.Fatalf("permanent error = %d %v", perm.Status, perm.Body)

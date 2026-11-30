@@ -69,10 +69,10 @@ func deliveriesOf(t *testing.T, svc *Service, id string) []Delivery {
 func TestFailedRunPushesAndRecordsTheDelivery(t *testing.T) {
 	f := relay(t)
 	svc := New(filepath.Join(t.TempDir(), "approvals"), nil)
-	actions.RegisterExecutor("sweep_failed_backups", func(context.Context, map[string]any) (any, error) {
+	actions.RegisterExecutor("ib_maintenance", func(context.Context, map[string]any) (any, error) {
 		return nil, errors.New("invalid params")
 	})
-	c := svc.create(context.Background(), "cursor-w49", "sweep_failed_backups", "sweep", "", nil)
+	c := svc.create(context.Background(), "cursor-w49", "ib_maintenance", "sweep", "", nil)
 	r := chi.NewRouter()
 	r.Post("/approvals/{id}/approve", svc.HandleApprove)
 	rec := httptest.NewRecorder()

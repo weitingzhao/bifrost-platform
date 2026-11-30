@@ -18,10 +18,10 @@ import (
 func TestCreateTimeoutNotifiesUnknown(t *testing.T) {
 	f := relay(t)
 	svc := New(filepath.Join(t.TempDir(), "approvals"), nil)
-	actions.RegisterExecutor("sweep_failed_backups", func(context.Context, map[string]any) (any, error) {
+	actions.RegisterExecutor("ib_maintenance", func(context.Context, map[string]any) (any, error) {
 		return nil, actions.Uncertain("create timed out; outcome needs checking")
 	})
-	c := svc.create(context.Background(), "owner", "sweep_failed_backups", "sweep", "", nil)
+	c := svc.create(context.Background(), "owner", "ib_maintenance", "sweep", "", nil)
 	if c.Status != http.StatusCreated {
 		t.Fatalf("create = %d %v", c.Status, c.Body)
 	}
