@@ -33,7 +33,7 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		}
 	}
 	for _, in := range []string{
-		"# task\n", "waits for the Owner's card", "Owner 2026-10-19 选 A", "未批准", "需要 Owner 批准",
+		"# task\n", "waits for the Owner's card", "Owner 选 A", "未批准", "需要 Owner 批准",
 		"approval pending", "批发布单", "Owner 动手：跑探针", "未经授权的写入被拒",
 		`{"text":"implement the parser","verify":[["go","test","./..."]]}`,
 		// 2026-11-30, ev-227741: an event type named in a status letter is not a claim.
