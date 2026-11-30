@@ -98,3 +98,21 @@ it('shows the control room first: what needs attention counted apart from what c
   fireEvent.click(screen.getByRole('button', { name: 'All signals' }))
   expect(screen.getByRole('button', { name: 'Overview' })).toBeTruthy()
 })
+
+// 2026-11-30 (箭10, PROD at 390): three alert groups all read "BifrostIBG…" and the two red ones sat at the bottom;
+// the subject stays ("Disconnected" alone did not say what disconnected): only the shared first word goes.
+it('puts a stage\'s red groups first and names alert groups by the words that tell them apart', () => {
+  const alerts = [
+    { id: 'TargetDown|job=a', name: 'TargetDown', severity: 'warning', summary: 'x', at: null },
+    { id: 'BifrostIBGatewayIngestSilent|', name: 'BifrostIBGatewayIngestSilent', severity: 'warning', summary: 'x', at: null },
+    { id: 'BifrostIBGatewayDisconnected|', name: 'BifrostIBGatewayDisconnected', severity: 'critical', summary: 'x', at: null },
+    { id: 'BifrostIBGatewaySecondaryDisconnected|', name: 'BifrostIBGatewaySecondaryDisconnected', severity: 'warning', summary: 'x', at: null }]
+  const m = controlRoomOf({ hardware: { ...hardware, content: { ...hardware.content, alerts: { source: 'a', alerts } } } as never })
+  render(<RuntimeWorld snapshot={{ ...hardware, layerPanels: { domains: [], ci: [], data: [] }, controlRoom: m }} frame={{ hrefs: { city: '#city', agents: '#collaboration', console: '#system' }, env: 'PROD' }}/>)
+  const groups = [...document.querySelectorAll('.cr-stage')].find(s => /^other alerts/i.test(s.querySelector('h3')?.textContent ?? ''))!.querySelectorAll('.cr-group')
+  expect([...groups].map(g => g.querySelector('.cr-gname')?.textContent)).toEqual(['IBGatewayDisconnected', 'TargetDown', 'IBGatewayIngestSilent', 'IBGatewaySecondaryDisconnected'])
+  expect(groups[0].getAttribute('aria-label')).toBe('BifrostIBGatewayDisconnected: fail') // the full name stays
+  // names with separators keep every word (win11 is a device: "win11-host" losing "win11-" would say less)
+  expect(screen.getByRole('button', { name: 'win11: boundary' }).querySelector('.cr-gname')?.textContent).toBe('win11')
+})
+
