@@ -32,8 +32,15 @@ missing=""
 for tool in bash git grep sed; do command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"; done
 if [ -n "$missing" ]; then
   if command -v apk >/dev/null 2>&1; then
-    # shellcheck disable=SC2086
-    apk add --no-cache bash git grep sed >/dev/null 2>&1 || { echo "unit-check: could not install$missing"; exit 1; }
+    # Each try is bounded: on 2026-11-30 one apk add hung 954 s on a stalled
+    # mirror (unit-1b572087-182, KubePodNotReady ev-228384) and its retry on
+    # another node passed. Three tries of 60 s, then give up as before.
+    installed=""
+    for try in 1 2 3; do
+      if timeout 60 apk add --no-cache bash git grep sed >/dev/null 2>&1; then installed=yes; break; fi
+      echo "unit-check: apk add try $try failed or timed out"
+    done
+    [ -n "$installed" ] || { echo "unit-check: could not install$missing"; exit 1; }
   else
     echo "unit-check: the image has no$missing"
     exit 1
