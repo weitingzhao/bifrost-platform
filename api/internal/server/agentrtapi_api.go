@@ -173,6 +173,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/controls", coordination.HandleListControls)
 		r.With(gate("stop"), cfg).Post("/controls", coordination.HandleSetControl)
 		r.With(gate("lift"), cfg).Delete("/controls/{id}", coordination.HandleLiftControl)
+		r.With(read, cfg).Get("/rules", rules.HandleListRules)
 		r.With(read, cfg).Get("/rules/{rule_id}", rules.HandleGetRule)
 		r.With(read, cfg).Post("/rules/{rule_id}/check", rules.HandleCheckRule)
 		r.With(propose, cfg).Post("/rules/{rule_id}/proposals", rules.HandleProposeRule)

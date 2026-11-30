@@ -55,6 +55,7 @@ deny	GET /api/v1/agentrt/plan/{id}
 deny	POST /api/v1/agentrt/plan/{id}/notes
 deny	POST /api/v1/agentrt/plan/{id}/signoff
 deny	GET /api/v1/agentrt/progress
+deny	GET /api/v1/agentrt/rules
 deny	GET /api/v1/agentrt/rules/{rule_id}
 deny	POST /api/v1/agentrt/rules/{rule_id}/check
 deny	POST /api/v1/agentrt/rules/{rule_id}/proposals

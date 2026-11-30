@@ -515,3 +515,48 @@ func ReadTuning(ctx context.Context, db eventlog.DB) (*rules.Tuning, error) {
 	})
 	return t, err
 }
+
+// RuleInList is one rule kind as the rule list shows it: the newest version
+// that has taken effect, whether it is in force now, and when it ends. No
+// text: the list answers which signed authorisations exist and until when.
+type RuleInList struct {
+	ID          string    `json:"rule_id"`
+	Version     int       `json:"rule_version"`
+	Direction   string    `json:"direction"`
+	EffectiveAt time.Time `json:"effective_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
+	InForce     bool      `json:"in_force"`
+	Signed      bool      `json:"signed"`
+}
+
+// RulesInList reads the newest effective version of every rule kind, retired
+// kinds left out, ordered by rule id (CORE-1 s8, 2026-11-30: audit counts the
+// signed authorisations in force that have no end).
+func RulesInList(ctx context.Context, db eventlog.DB) ([]RuleInList, error) {
+	out := []RuleInList{}
+	err := readOnly(ctx, db, func(tx pgx.Tx) error {
+		var now time.Time
+		if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT DISTINCT ON (rule_id) rule_id, rule_version, direction, effective_at, expires_at, signed_by IS NOT NULL
+		  FROM agentrt.rule WHERE effective_at <= $1 ORDER BY rule_id, rule_version DESC`, now)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r RuleInList
+			if err := rows.Scan(&r.ID, &r.Version, &r.Direction, &r.EffectiveAt, &r.ExpiresAt, &r.Signed); err != nil {
+				return err
+			}
+			if rules.Retired(r.ID) {
+				continue
+			}
+			r.InForce = r.ExpiresAt.After(now)
+			out = append(out, r)
+		}
+		return rows.Err()
+	})
+	return out, err
+}

@@ -95,6 +95,7 @@ viewer	GET /api/v1/agentrt/messages/thread
 viewer	GET /api/v1/agentrt/plan
 viewer	GET /api/v1/agentrt/plan/{id}
 viewer	GET /api/v1/agentrt/progress
+viewer	GET /api/v1/agentrt/rules
 viewer	GET /api/v1/agentrt/rules/{rule_id}
 viewer	GET /api/v1/agentrt/whoami
 viewer	GET /api/v1/approvals
@@ -200,6 +201,7 @@ reporter	GET /api/v1/agentrt/messages/thread
 reporter	GET /api/v1/agentrt/plan
 reporter	GET /api/v1/agentrt/plan/{id}
 reporter	GET /api/v1/agentrt/progress
+reporter	GET /api/v1/agentrt/rules
 reporter	GET /api/v1/agentrt/rules/{rule_id}
 reporter	GET /api/v1/agentrt/whoami
 reporter	GET /api/v1/approvals
@@ -325,6 +327,7 @@ operator	GET /api/v1/agentrt/messages/thread
 operator	GET /api/v1/agentrt/plan
 operator	GET /api/v1/agentrt/plan/{id}
 operator	GET /api/v1/agentrt/progress
+operator	GET /api/v1/agentrt/rules
 operator	GET /api/v1/agentrt/rules/{rule_id}
 operator	GET /api/v1/agentrt/whoami
 operator	GET /api/v1/approvals
@@ -488,6 +491,7 @@ admin	GET /api/v1/agentrt/messages/thread
 admin	GET /api/v1/agentrt/plan
 admin	GET /api/v1/agentrt/plan/{id}
 admin	GET /api/v1/agentrt/progress
+admin	GET /api/v1/agentrt/rules
 admin	GET /api/v1/agentrt/rules/{rule_id}
 admin	GET /api/v1/agentrt/whoami
 admin	GET /api/v1/approvals
@@ -666,6 +670,7 @@ trade-satellite	GET /api/v1/agentrt/messages/thread
 trade-satellite	GET /api/v1/agentrt/plan
 trade-satellite	GET /api/v1/agentrt/plan/{id}
 trade-satellite	GET /api/v1/agentrt/progress
+trade-satellite	GET /api/v1/agentrt/rules
 trade-satellite	GET /api/v1/agentrt/rules/{rule_id}
 trade-satellite	GET /api/v1/agentrt/whoami
 trade-satellite	GET /api/v1/approvals
@@ -822,6 +827,7 @@ agentd:h1	GET /api/v1/agentrt/messages/thread
 agentd:h1	GET /api/v1/agentrt/plan
 agentd:h1	GET /api/v1/agentrt/plan/{id}
 agentd:h1	GET /api/v1/agentrt/progress
+agentd:h1	GET /api/v1/agentrt/rules
 agentd:h1	GET /api/v1/agentrt/rules/{rule_id}
 agentd:h1	GET /api/v1/agentrt/whoami
 agentd:h1	GET /api/v1/audit

@@ -147,6 +147,20 @@ func (rt Routes) HandleTightenRule(w http.ResponseWriter, r *http.Request) {
 	h.JSON(w, http.StatusOK, out)
 }
 
+// HandleListRules is GET /rules: every rule kind's newest effective version,
+// whether it is in force and when it ends, without its text (CORE-1 s8,
+// 2026-11-30: audit counts the signed authorisations in force with no end;
+// the approvals line asked for it, verification's package).
+func (rt Routes) HandleListRules(w http.ResponseWriter, r *http.Request) {
+	h := rt.Host
+	list, err := store.RulesInList(r.Context(), h.DB())
+	if err != nil {
+		h.Fail(w, err)
+		return
+	}
+	h.JSON(w, http.StatusOK, map[string]any{"rules": list})
+}
+
 // HandleGetRule is GET /rules/{rule_id}: the rule in force now (null when
 // none is: the strictest default holds) with its text.
 func (rt Routes) HandleGetRule(w http.ResponseWriter, r *http.Request) {

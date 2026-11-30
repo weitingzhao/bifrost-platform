@@ -260,6 +260,7 @@
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/ci/changes", "handler": "api/internal/server.handleCIChanges", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/rules", "handler": "api/internal/agentrt/rulesapi.HandleListRules", "consumers": ["audit"]},
           {"method": "GET", "path": "/api/v1/ci/domains", "handler": "api/internal/server.handleCIDomains", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/ci/scorecard", "handler": "api/internal/server.handleCIScorecard", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/evidence/ci", "handler": "api/internal/server.handleEvidenceCI", "consumers": ["trade-infra"]},
