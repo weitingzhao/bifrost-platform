@@ -648,7 +648,7 @@ channels:
       key: "<root>"
       subject: "<root>"
       publisher: gate-db
-      domain: plan
+      domain: approvals
       ref: "/api/v1/agentrt/plan?root={root}"
       reconcile: "the ledger is the truth; GET /api/v1/agentrt/plan?root= is the plan"
       on_unread: stale

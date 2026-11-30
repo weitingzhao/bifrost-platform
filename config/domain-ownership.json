@@ -179,31 +179,19 @@
       "tier": 3,
       "source": "domains/1-plan/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/agentrt/lawapi", "api/internal/agentrt/lawstore", "api/internal/agentrt/planapi", "api/internal/agentrt/planloop", "api/internal/agentrt/planpace", "api/internal/agentrt/planreadings", "api/internal/agentrt/planstore"],
+        "public_packages": ["api/internal/agentrt/lawapi", "api/internal/agentrt/lawstore"],
         "measured_at": "d8dc802c",
         "request_response": [
-          {"method": "GET", "path": "/api/v1/agentrt/plan", "handler": "api/internal/agentrt/planapi.HandleGetPlan", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/laws", "handler": "api/internal/agentrt/lawapi.HandleGetLaws", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/owner-said", "handler": "api/internal/agentrt/lawapi.HandlePostOwnerSaid", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/owner-said", "handler": "api/internal/agentrt/lawapi.HandleGetOwnerSaid", "consumers": ["audit", "plan"]},
           {"method": "POST", "path": "/api/v1/agentrt/owner-issues", "handler": "api/internal/agentrt/lawapi.HandlePostOwnerIssues", "consumers": ["plan", "audit"]},
-          {"method": "GET", "path": "/api/v1/agentrt/owner-issues", "handler": "api/internal/agentrt/lawapi.HandleGetOwnerIssues", "consumers": ["console", "audit", "approvals", "plan"]},
-          {"method": "GET", "path": "/api/v1/agentrt/plan-pace", "handler": "api/internal/agentrt/planapi.HandleGetPlanPace", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/agentrt/plan-view", "handler": "api/internal/agentrt/planapi.HandleGetPlanView", "consumers": ["console", "mcp"]},
-          {"method": "POST", "path": "/api/v1/agentrt/plan/proposals", "handler": "api/internal/agentrt/planapi.HandleProposePlanChange", "consumers": ["console", "mcp"]},
-          {"method": "GET", "path": "/api/v1/agentrt/plan/{id}", "handler": "api/internal/agentrt/planapi.HandleGetPlanNode", "consumers": ["console", "mcp"]},
-          {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/notes", "handler": "api/internal/agentrt/planapi.HandlePostPlanNote", "consumers": ["mcp"]},
-          {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/signoff", "handler": "api/internal/agentrt/planapi.HandleSignOffStep", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/agentrt/progress", "handler": "api/internal/agentrt/planapi.HandleProgress", "consumers": ["console", "trade-infra"]}
+          {"method": "GET", "path": "/api/v1/agentrt/owner-issues", "handler": "api/internal/agentrt/lawapi.HandleGetOwnerIssues", "consumers": ["console", "audit", "approvals", "plan"]}
         ],
         "events": [],
         "event_streams": [],
         "commands": [
-          {"kind": "mcp_tool", "name": "get_plan", "routes": ["/api/v1/agentrt/plan", "/api/v1/agentrt/plan/{id}"]},
-          {"kind": "mcp_tool", "name": "get_plan_view", "routes": ["/api/v1/agentrt/plan-view"]},
-          {"kind": "mcp_tool", "name": "get_laws", "routes": ["/api/v1/agentrt/laws"]},
-          {"kind": "mcp_tool", "name": "post_plan_note", "routes": ["/api/v1/agentrt/plan/{id}/notes"]},
-          {"kind": "mcp_tool", "name": "propose_plan_change", "routes": ["/api/v1/agentrt/plan/proposals"]}
+          {"kind": "mcp_tool", "name": "get_laws", "routes": ["/api/v1/agentrt/laws"]}
         ],
         "shared_storage": []
       }
@@ -395,11 +383,17 @@
         {"id": "questions", "paths": ["api/internal/questions", "api/internal/agentrt/questionbridge"]},
         {"id": "exec", "paths": ["api/internal/ownerexec", "api/cmd/owner-exec", "api/internal/hostrecipe"]},
         {"id": "governance", "paths": ["api/internal/agentgovernance"]},
-        {"id": "home", "paths": ["api/internal/owner/approvalhome", "api/internal/owner/assembly", "api/internal/homelayout", "api/internal/instruments"]}
+        {"id": "home", "paths": ["api/internal/owner/approvalhome", "api/internal/owner/assembly", "api/internal/homelayout", "api/internal/instruments"]},
+        {"id": "plan", "paths": ["api/internal/agentrt/plan", "api/internal/agentrt/planstore", "api/internal/agentrt/planapi", "api/internal/agentrt/planloop", "api/internal/agentrt/planpace", "api/internal/agentrt/planreadings", "api/internal/agentrt/planview", "api/internal/agentrt/planimport", "api/cmd/agentrt-plan-import"]}
       ],
       "source": "domains/5-approvals/charter.md",
       "contracts": {
         "public_packages": [
+          "api/internal/agentrt/planapi",
+          "api/internal/agentrt/planloop",
+          "api/internal/agentrt/planpace",
+          "api/internal/agentrt/planreadings",
+          "api/internal/agentrt/planstore",
           "api/internal/actions",
           "api/internal/actuationpolicy",
           "api/internal/agentgovernance",
@@ -420,6 +414,14 @@
         ],
         "measured_at": "2e93ae09",
         "request_response": [
+          {"method": "GET", "path": "/api/v1/agentrt/plan", "handler": "api/internal/agentrt/planapi.HandleGetPlan", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/plan-pace", "handler": "api/internal/agentrt/planapi.HandleGetPlanPace", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/plan-view", "handler": "api/internal/agentrt/planapi.HandleGetPlanView", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/plan/proposals", "handler": "api/internal/agentrt/planapi.HandleProposePlanChange", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/plan/{id}", "handler": "api/internal/agentrt/planapi.HandleGetPlanNode", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/notes", "handler": "api/internal/agentrt/planapi.HandlePostPlanNote", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/signoff", "handler": "api/internal/agentrt/planapi.HandleSignOffStep", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/progress", "handler": "api/internal/agentrt/planapi.HandleProgress", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/actions", "handler": "api/internal/actions.HandleList", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/waits", "handler": "api/internal/approvalreadings.WaitsRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
           {"method": "POST", "path": "/api/v1/actuation/jobs/delete-finished", "handler": "api/internal/server.handleDeleteFinished", "consumers": ["mcp"]},
@@ -461,6 +463,10 @@
           {"type": "approval.card.decided", "version": 1, "guarantee": "ordered", "key": "card", "retention": "30d", "address": "ev.rocket.{env}.approval.card.decided", "consumers": ["console", "card-conclusions"]}
         ],
         "commands": [
+          {"kind": "mcp_tool", "name": "get_plan", "routes": ["/api/v1/agentrt/plan", "/api/v1/agentrt/plan/{id}"]},
+          {"kind": "mcp_tool", "name": "get_plan_view", "routes": ["/api/v1/agentrt/plan-view"]},
+          {"kind": "mcp_tool", "name": "post_plan_note", "routes": ["/api/v1/agentrt/plan/{id}/notes"]},
+          {"kind": "mcp_tool", "name": "propose_plan_change", "routes": ["/api/v1/agentrt/plan/proposals"]},
           {"kind": "action", "id": "plan_manifest", "tier": "B", "route": "POST /api/v1/actuation/manifests/plan"},
           {"kind": "action", "id": "apply_manifest", "tier": "C", "route": "POST /api/v1/actuation/manifests/apply"},
           {"kind": "action", "id": "create_job_from_cronjob", "tier": "B", "route": "POST /api/v1/actuation/jobs/from-cronjob"},
@@ -733,31 +739,31 @@
     },
     "api/internal/agentrt/plan": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "planning charter and verified extraction"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: planning charter and verified extraction"
     },
     "api/internal/agentrt/planview": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "planning charter and verified extraction; 2026-11-16 adopted-view node display classification extracted; adoption/verification validation stays at the original boundary"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: planning charter and verified extraction; 2026-11-16 adopted-view node display classification extracted; adoption/verification validation stays at the original boundary"
     },
     "api/internal/agentrt/planpace": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "planning charter and verified extraction"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: planning charter and verified extraction"
     },
     "api/internal/agentrt/planimport": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "planning charter and verified extraction; 2026-11-16 import/architecture proposal card text extracted, validation and import writes unchanged"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: planning charter and verified extraction; 2026-11-16 import/architecture proposal card text extracted, validation and import writes unchanged"
     },
     "api/internal/agentrt/lineageapi": {
       "domains": [
@@ -803,10 +809,10 @@
     },
     "api/internal/agentrt/planapi": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-19 (LAW-10, business-alignment lane): the plan's HTTP handlers, moved out of agentrtapi unchanged (plan.go, planview.go, planpace.go): GET /agentrt/plan, /plan/{id}, /plan-view, /plan-pace, /progress and POST /agentrt/plan/proposals, /plan/{id}/notes, /plan/{id}/signoff, with the same paths, bodies, answers and error texts. agentrtapi still mounts them behind the same abilities and lends them identity, the strict body readers, the answers and the error mapping through the Host interface the package declares. Imports plan (planstore, planreadings) and foundation (actor, eventlog) only; the plan import route stayed in agentrtapi because it reads a recorder log (lineage). 2026-11-19 later: POST /agentrt/plan/imports came too, unchanged (planimport.go of agentrtapi, behind propose); the plan import (planimport) is the plan's, and the recorder log it may read is the lineage's, reached through the RecorderLogs port the package declares (Format, Request, Prepare) that agentrtapi binds to recorderimport and externalwork.PrepareRecorderImport, so the package still imports plan and foundation only."
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-19 (LAW-10, business-alignment lane): the plan's HTTP handlers, moved out of agentrtapi unchanged (plan.go, planview.go, planpace.go): GET /agentrt/plan, /plan/{id}, /plan-view, /plan-pace, /progress and POST /agentrt/plan/proposals, /plan/{id}/notes, /plan/{id}/signoff, with the same paths, bodies, answers and error texts. agentrtapi still mounts them behind the same abilities and lends them identity, the strict body readers, the answers and the error mapping through the Host interface the package declares. Imports plan (planstore, planreadings) and foundation (actor, eventlog) only; the plan import route stayed in agentrtapi because it reads a recorder log (lineage). 2026-11-19 later: POST /agentrt/plan/imports came too, unchanged (planimport.go of agentrtapi, behind propose); the plan import (planimport) is the plan's, and the recorder log it may read is the lineage's, reached through the RecorderLogs port the package declares (Format, Request, Prepare) that agentrtapi binds to recorderimport and externalwork.PrepareRecorderImport, so the package still imports plan and foundation only."
     },
     "api/internal/lineage/assembly": {
       "domains": [
@@ -1181,10 +1187,10 @@
     },
     "api/internal/agentrt/planloop": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-19 moved out of api/internal/agentrt/controller unchanged: the plan tree's passes of the controller's loops (Facts, PlanDecisions, Rules, PlanObservations) over planstore and plan with their own source reads and per-read timeout; it imports only plan and foundation packages, and the server binds its passes as the controller's steps and loop."
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-19 moved out of api/internal/agentrt/controller unchanged: the plan tree's passes of the controller's loops (Facts, PlanDecisions, Rules, PlanObservations) over planstore and plan with their own source reads and per-read timeout; it imports only plan and foundation packages, and the server binds its passes as the controller's steps and loop."
     },
     "api/internal/delivery/assembly": {
       "domains": [
@@ -1307,10 +1313,10 @@
     },
     "api/cmd/agentrt-plan-import": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-15 source and caller audit: planning charter explicitly names this command; main.go generates and compares plan import requests"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-15 source and caller audit: planning charter explicitly names this command; main.go generates and compares plan import requests"
     },
     "api/cmd/unitplan": {
       "domains": [
@@ -1356,10 +1362,10 @@
     },
     "api/internal/agentrt/planreadings": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "planning charter; snapshot, architecture stored-rule text and latest-note observations extracted from store; all rule evaluation, refusal, transaction and evidence decisions remain with existing callers; mission card display projection consumes reader-selected status/count/task data without importing store (2026-11-16); 2026-11-16 session coverage read-only enrichment, with unavailable/Unknown behavior preserved; 2026-11-16 complete pending-card, progress-tree and display-ordering projections plus mission/step observation queries extracted; evidence/authority callbacks and transactions remain in store"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: planning charter; snapshot, architecture stored-rule text and latest-note observations extracted from store; all rule evaluation, refusal, transaction and evidence decisions remain with existing callers; mission card display projection consumes reader-selected status/count/task data without importing store (2026-11-16); 2026-11-16 session coverage read-only enrichment, with unavailable/Unknown behavior preserved; 2026-11-16 complete pending-card, progress-tree and display-ordering projections plus mission/step observation queries extracted; evidence/authority callbacks and transactions remain in store"
     },
     "api/internal/cirunview": {
       "domains": [
@@ -1982,10 +1988,10 @@
     },
     "api/internal/agentrt/planstore": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-17 moved out of store (plan core wall step 5, shared notes duty/from-biz-2026-11-17-plan-core-wall.md): the plan domain's data access, the same code that was store's plan files: the plan tree and its changes (proposals, the Owner's card, decisions, imports, notes), the adopted plan view with its bindings and observations, a step's facts and sign-off, and the Progress projection; it imports foundation packages (eventlog, actor, canon, artifact, seenfacts, mainhistory, migrate, strictjson, localpath) and plan packages (plan, planimport, planpace, planreadings, planview) only and does not import store; what it needs of verification, lineage, coordination, the Owner's questions and the controller's loop alerts it declares as six ports (planports.go) that store binds at start, and an unbound port refuses; store's vocabulary still declares the event types and names this package's checks; registering external work, the recorder import and the delivery reads stay in store"
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-17 moved out of store (plan core wall step 5, shared notes duty/from-biz-2026-11-17-plan-core-wall.md): the plan domain's data access, the same code that was store's plan files: the plan tree and its changes (proposals, the Owner's card, decisions, imports, notes), the adopted plan view with its bindings and observations, a step's facts and sign-off, and the Progress projection; it imports foundation packages (eventlog, actor, canon, artifact, seenfacts, mainhistory, migrate, strictjson, localpath) and plan packages (plan, planimport, planpace, planreadings, planview) only and does not import store; what it needs of verification, lineage, coordination, the Owner's questions and the controller's loop alerts it declares as six ports (planports.go) that store binds at start, and an unbound port refuses; store's vocabulary still declares the event types and names this package's checks; registering external work, the recorder import and the delivery reads stay in store"
     },
     "api/internal/agentrt/planwiring": {
       "domains": [
@@ -2171,10 +2177,10 @@
     },
     "agentrt/artifact": {
       "domains": [
-        "plan"
+        "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 2, assembly 1, coordination 6, delivery 1, foundation 14, lineage 4, plan 20, verification 3); the domain's line confirms or moves it."
+      "basis": "2026-11-30 map line: a runtime table of the base, kept by the package that owns it (agentrt/eventlog, agentrt/artifact, both foundation's); the plan tree is one of its users. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 2, assembly 1, coordination 6, delivery 1, foundation 14, lineage 4, plan 20, verification 3); the domain's line confirms or moves it."
     },
     "agentrt/artifact_blob": {
       "domains": [
@@ -2199,10 +2205,10 @@
     },
     "agentrt/event_stream": {
       "domains": [
-        "plan"
+        "foundation"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (foundation 1, lineage 1, plan 2); the domain's line confirms or moves it."
+      "basis": "2026-11-30 map line: a runtime table of the base, kept by the package that owns it (agentrt/eventlog, agentrt/artifact, both foundation's); the plan tree is one of its users. Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (foundation 1, lineage 1, plan 2); the domain's line confirms or moves it."
     },
     "agentrt/evidence": {
       "domains": [
@@ -2234,24 +2240,24 @@
     },
     "agentrt/mission": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 4, assembly 2, compute 2, coordination 2, delivery 1, foundation 11, lineage 2, plan 19, verification 1); the domain's line confirms or moves it."
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (approvals 4, assembly 2, compute 2, coordination 2, delivery 1, foundation 11, lineage 2, plan 19, verification 1); the domain's line confirms or moves it."
     },
     "agentrt/plan_node": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (lineage 1, plan 18); the domain's line confirms or moves it."
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (lineage 1, plan 18); the domain's line confirms or moves it."
     },
     "agentrt/plan_node_binding": {
       "domains": [
-        "plan"
+        "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (plan 4); the domain's line confirms or moves it."
+      "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (plan 4); the domain's line confirms or moves it."
     },
     "agentrt/release_record": {
       "domains": [
