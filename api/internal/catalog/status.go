@@ -179,7 +179,9 @@ type Status struct {
 	// the standards declared in code (walls.go).
 	Walls    *WallsReading `json:"walls,omitempty"`
 	Policies *WallsReading `json:"policies,omitempty"`
-	Note     string        `json:"note,omitempty"`
+	// Homes is what the repositories' main holds by class (homes.go).
+	Homes *HomesReading `json:"homes,omitempty"`
+	Note  string        `json:"note,omitempty"`
 }
 
 // RepoCount is one repository's (or the cluster's) equation.
@@ -670,6 +672,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if w, p := s.walls(laws); w.Measured {
 		st.Walls, st.Policies = &w, &p
 	}
+	st.Homes = s.homes()
 	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls)
 	raw, err := json.Marshal(st)
 	if err != nil {
