@@ -27,14 +27,11 @@ var homePathFiles = map[string]string{
 	"patrol/store.go":                    "store; TD-196 moves it to a ConfigMap",
 	"agentgovernance/outcome.go":         "skill-outcome archive; same $HOME fallback the retired runner job store used",
 	// operator credentials and workstation files, not platform state
-	"cluster/metrics_server.go":        "default kubeconfig path",
-	"cluster/observability_install.go": "default kubeconfig path",
-	"cluster/pod_exec.go":              "default kubeconfig path",
-	"cluster/sync.go":                  "kubeconfig the sync script writes on the workstation",
-	"config/clusters.go":               "default kubeconfig path",
-	"devsession/provider_bdev.go":      "~/.bifrost-dev of the bdev workstation",
-	"ibgateway/config.go":              "default kubeconfig path",
-	"operatorplane/launchd_list.go":    "reads the operator-plane host LaunchAgents directory; not platform state",
+	"cluster/pod_exec.go":           "default kubeconfig path",
+	"config/clusters.go":            "default kubeconfig path",
+	"devsession/provider_bdev.go":   "~/.bifrost-dev of the bdev workstation",
+	"ibgateway/config.go":           "default kubeconfig path",
+	"operatorplane/launchd_list.go": "reads the operator-plane host LaunchAgents directory; not platform state",
 }
 
 func TestNoNewStoreUnderHome(t *testing.T) {
