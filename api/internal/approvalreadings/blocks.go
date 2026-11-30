@@ -6,8 +6,6 @@ import (
 	"sort"
 	"strconv"
 	"time"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 )
 
 // Blocks are the times the platform actions' tiers stopped an action and
@@ -23,8 +21,9 @@ import (
 // a requester (recorded before approval_seen carried one) counts for its wall
 // with the seat unmeasured.
 
-// BlocksDefinitionVersion changes when what is counted changes.
-const BlocksDefinitionVersion = "1"
+// BlocksDefinitionVersion changes when what is counted or how a wall is
+// named changes. 2: walls are named by their declarations' ids.
+const BlocksDefinitionVersion = "2"
 
 // BlockFact is one card as the event ledger saw it last.
 type BlockFact struct {
@@ -49,7 +48,7 @@ type Block struct {
 
 // WallBlocks are one wall's blocks in the window, newest first.
 type WallBlocks struct {
-	Wall   string         `json:"wall"`
+	Wall   string         `json:"wall"` // the declaration's id
 	Action string         `json:"action"`
 	Tier   string         `json:"tier"`
 	Scope  string         `json:"scope,omitempty"`
@@ -70,19 +69,22 @@ type BlocksReading struct {
 	SeatUnmeasured int `json:"seat_unmeasured"`
 }
 
-// WallName names an action's wall at a tier in a scope as the map names it:
-// "drain_node (D)", or "apply_manifest (C, monitoring)" for an action whose
-// tier depends on its scope.
-func WallName(action, tier, scope string) string {
-	if scope == "" {
-		return action + " (" + tier + ")"
-	}
-	return action + " (" + tier + ", " + scope + ")"
+// scopedWalls are the actions with one wall per scope, as declared beside
+// their tiers: by namespace in config/actuation-policy.yaml, by PROD in the
+// actions' classify functions. The card's env is that scope.
+var scopedWalls = map[string]bool{
+	"apply_manifest": true, "create_job_from_cronjob": true, "run_probe_pod": true,
+	"start_pipeline_run": true, "gitops_sync_app": true,
 }
 
-func scoped(action string) bool {
-	a, ok := actions.ByID(action)
-	return ok && a.Classify != nil
+// WallID is the id the wall's declaration carries ("wall: <id>"):
+// "action.drain_node", or "action.apply_manifest.monitoring" for an action
+// with a wall per scope.
+func WallID(action, scope string) string {
+	if scope == "" {
+		return "action." + action
+	}
+	return "action." + action + "." + scope
 }
 
 // ComputeBlocks folds the facts of cards created in [from, to) into walls.
@@ -102,10 +104,10 @@ func ComputeBlocks(facts []BlockFact, seatOf func(requester string) string, from
 			continue
 		}
 		scope := ""
-		if scoped(f.Action) {
+		if scopedWalls[f.Action] {
 			scope = f.Env
 		}
-		name := WallName(f.Action, f.Tier, scope)
+		name := WallID(f.Action, scope)
 		w := byWall[name]
 		if w == nil {
 			w = &WallBlocks{Wall: name, Action: f.Action, Tier: f.Tier, Scope: scope, BySeat: map[string]int{}, Blocks: []Block{}}

@@ -26,7 +26,7 @@ func TestBlocksFoldByWallSeatAndScope(t *testing.T) {
 	want := []struct {
 		wall  string
 		count int
-	}{{"apply_manifest (C, monitoring)", 2}, {"drain_node (D)", 2}, {"apply_manifest (C, cicd)", 1}}
+	}{{"action.apply_manifest.monitoring", 2}, {"action.drain_node", 2}, {"action.apply_manifest.cicd", 1}}
 	if len(got.Walls) != len(want) {
 		t.Fatalf("walls %+v", got.Walls)
 	}

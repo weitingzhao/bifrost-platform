@@ -49,18 +49,23 @@ func classifyOwnerRun(ctx context.Context, params map[string]any) Tier {
 	fn := d10Paths
 	d10Mu.RUnlock()
 	if fn == nil {
+		// wall: action.owner_run_command.unread dup-of: action.owner_run_command
 		return TierD
 	}
 	d := fn(ctx)
 	if !d.Locked {
+		// wall: action.owner_run_command.unlocked dup-of: action.owner_run_command
 		return TierD
 	}
 	if !d.Known || d.Match == nil {
+		// wall: action.owner_run_command.d10-unknown dup-of: action.owner_run_command.d10
 		return TierX
 	}
 	if D10PathHit(str(params["command"]), d.Patterns, d.Match) != "" {
+		// wall: action.owner_run_command.d10 law: CORE-1 guards: a command naming a D10 path
 		return TierX
 	}
+	// wall: action.owner_run_command.d dup-of: action.owner_run_command
 	return TierD
 }
 

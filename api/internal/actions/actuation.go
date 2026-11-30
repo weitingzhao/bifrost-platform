@@ -99,17 +99,21 @@ func classifyApply(ctx context.Context, params map[string]any) Tier {
 	look := planLookup
 	actMu.RUnlock()
 	if p == nil || look == nil {
+		// wall: action.apply_manifest.unread dup-of: action.apply_manifest
 		return TierC
 	}
 	summary, err := look(ctx, str(params["plan_id"]))
 	if err != nil || !summary.Ready {
+		// wall: action.apply_manifest.unready dup-of: action.apply_manifest
 		return TierC
 	}
 	if summary.Daemon {
+		// wall: action.apply_manifest.daemon law: CORE-1 guards: a rendered daemon Deployment (D10)
 		return TierX
 	}
 	tier, err := p.ManifestTier(summary.Namespaces, false)
 	if err != nil {
+		// wall: action.apply_manifest.outside law: LAW-6 guards: a namespace or kind outside the actuation policy
 		return TierX
 	}
 	return tierOf(tier)
@@ -118,10 +122,12 @@ func classifyApply(ctx context.Context, params map[string]any) Tier {
 func classifyJob(_ context.Context, params map[string]any) Tier {
 	p := currentPolicy()
 	if p == nil {
+		// wall: action.create_job_from_cronjob.unread dup-of: action.create_job_from_cronjob.outside
 		return TierX
 	}
 	tier, err := p.JobTier(str(params["namespace"]))
 	if err != nil {
+		// wall: action.create_job_from_cronjob.outside law: LAW-6 guards: a namespace the actuation policy denies
 		return TierX
 	}
 	return tierOf(tier)
@@ -130,11 +136,13 @@ func classifyJob(_ context.Context, params map[string]any) Tier {
 func classifyProbe(_ context.Context, params map[string]any) Tier {
 	p := currentPolicy()
 	if p == nil {
+		// wall: action.run_probe_pod.unread dup-of: action.run_probe_pod.outside
 		return TierX
 	}
 	envFrom := str(params["env_from"]) != ""
 	tier, err := p.ProbeTier(str(params["namespace"]), str(params["image"]), envFrom)
 	if err != nil {
+		// wall: action.run_probe_pod.outside law: LAW-6 guards: a namespace, image or env_from the actuation policy denies
 		return TierX
 	}
 	return tierOf(tier)
