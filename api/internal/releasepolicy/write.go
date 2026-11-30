@@ -159,7 +159,7 @@ const freezeRefusedNoAnchor = `freeze refused: platform-api has no trust anchor,
 // it, the switch is not offered.
 func (e *Engine) Freeze(ctx context.Context, who, reason string) (Status, error) {
 	if strings.TrimSpace(e.d.Anchor) == "" {
-		// wall: releasepolicy.freeze law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: a freeze nobody could lift, or one without who and why revoke: never (the stop of LAW-14 五)
+		// wall: releasepolicy.freeze law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: a freeze nobody could lift, or one without who and why revoke: when the stop of LAW-14 五 has another implementation
 		return Status{}, refused("%s", freezeRefusedNoAnchor)
 	}
 	if e.d.Writer == nil {
@@ -200,7 +200,7 @@ func (e *Engine) Unfreeze(ctx context.Context, text, sig string) (Status, error)
 		return Status{}, fmt.Errorf("read the freeze: %w", err)
 	}
 	if !found || !strings.EqualFold(strings.TrimSpace(cur["frozen"]), "true") {
-		// wall: releasepolicy.unfreeze law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: lifting a freeze without the Owner signature over that very freeze revoke: never (the stop of LAW-14 五)
+		// wall: releasepolicy.unfreeze law: LAW-14 五 owner: delivery reviewed: 2026-11-30 guards: lifting a freeze without the Owner signature over that very freeze revoke: when the stop of LAW-14 五 has another implementation
 		return Status{}, refused("releases are not frozen")
 	}
 	at := strings.TrimSpace(cur["frozen_at"])
