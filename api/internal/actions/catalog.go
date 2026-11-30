@@ -10,8 +10,12 @@ import (
 // Tier is the resting level returned by GET /api/v1/actions.
 // Classify replaces it when the level depends on params.
 type Action struct {
-	ID          string
-	Tier        Tier
+	ID   string
+	Tier Tier
+	// Domain is the domain (config/domain-ownership.json) that owns what the
+	// action changes: the domain registered for its route, else the owner of
+	// the code that carries it out. It answers for the action's effect.
+	Domain      string
 	Description string
 	Params      []Param
 	Method      string
@@ -52,6 +56,7 @@ func (a Action) TierOf(ctx context.Context, params map[string]any) Tier {
 type View struct {
 	ID          string  `json:"id"`
 	Tier        Tier    `json:"tier"`
+	Domain      string  `json:"domain"`
 	Description string  `json:"description"`
 	Params      []Param `json:"params"`
 	Runner      string  `json:"runner"`
@@ -71,7 +76,7 @@ func (a Action) View() View {
 	if effect == "" {
 		effect = EffectChanges
 	}
-	return View{ID: a.ID, Tier: a.Tier, Description: a.Description, Params: params, Runner: runner, Effect: effect}
+	return View{ID: a.ID, Tier: a.Tier, Domain: a.Domain, Description: a.Description, Params: params, Runner: runner, Effect: effect}
 }
 
 // Catalog is the action directory in stable id order.
@@ -100,7 +105,7 @@ const (
 
 var catalog = []Action{
 	{
-		ID: "start_pipeline_run", Tier: TierB,
+		ID: "start_pipeline_run", Tier: TierB, Domain: "delivery",
 		Description: "Start a Tekton pipeline run. " + prodPipelineNote,
 		Method:      "POST", Pattern: "/api/v1/delivery/pipelines/{name}/runs",
 		Params: []Param{
@@ -113,7 +118,7 @@ var catalog = []Action{
 		Classify: classifyPipeline,
 	},
 	{
-		ID: "release_window_hold", Tier: TierB,
+		ID: "release_window_hold", Tier: TierB, Domain: "delivery",
 		Description: "Hold or renew the release window. The same who renews; a different who is refused while the window is live. Tier B.",
 		Method:      "PUT", Pattern: "/api/v1/delivery/release-window",
 		Params: []Param{
@@ -125,7 +130,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "release_window_release", Tier: TierB,
+		ID: "release_window_release", Tier: TierB, Domain: "delivery",
 		Description: "Release the window. Only the holder releases it; a window someone else holds ends by itself when its ttl runs out (clearing another holder's window was removed, walls review wall:104).",
 		Method:      "DELETE", Pattern: "/api/v1/delivery/release-window",
 		Params: []Param{
@@ -133,7 +138,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "release_policy_install", Tier: TierB,
+		ID: "release_policy_install", Tier: TierB, Domain: "delivery",
 		Description: "Install a release policy the Owner signed (release.sh policy sign). The platform verifies the signature against the compiled-in Owner key and refuses an expired policy or one signed before the installed one. Tier B: the signature is the authority.",
 		Method:      "PUT", Pattern: "/api/v1/release-policy",
 		Params: []Param{
@@ -142,7 +147,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "release_policy_stage", Tier: TierB,
+		ID: "release_policy_stage", Tier: TierB, Domain: "delivery",
 		Description: "Keep a release policy text for the Owner to sign (release.sh policy stage): it is stored beside the signed policy as a candidate and answers with its sha256. It has no authority; the signed policy stays in force until a signature over the candidate replaces it. Refused when the text could not become a valid policy or is dated before the installed one. Tier B.",
 		Method:      "PUT", Pattern: "/api/v1/release-policy/candidate",
 		Params: []Param{
@@ -150,7 +155,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "release_freeze", Tier: TierB,
+		ID: "release_freeze", Tier: TierB, Domain: "delivery",
 		Description: "Freeze releases: tier B release starts are refused and nothing is auto-approved until a signed unfreeze. Anyone may tighten. Tier B.",
 		Method:      "POST", Pattern: "/api/v1/release-policy/freeze",
 		Params: []Param{
@@ -159,7 +164,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "release_unfreeze", Tier: TierB,
+		ID: "release_unfreeze", Tier: TierB, Domain: "delivery",
 		Description: "Lift the current freeze with an Owner signature over \"unfreeze frozen_at=<frozen_at> ...\" (release.sh unfreeze). Tier B: the signature is the authority.",
 		Method:      "POST", Pattern: "/api/v1/release-policy/unfreeze",
 		Params: []Param{
@@ -168,7 +173,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "sync_mirrors", Tier: TierB,
+		ID: "sync_mirrors", Tier: TierB, Domain: "delivery",
 		Description: "Ask Gitea to fetch allow-listed repositories and wait until the named commits are present. Tier B.",
 		Method:      "POST", Pattern: "/api/v1/delivery/mirrors/sync",
 		Params: []Param{
@@ -177,7 +182,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "request_unit_evidence", Tier: TierB,
+		ID: "request_unit_evidence", Tier: TierB, Domain: "verification",
 		Description: "Have the platform run the unit tasks of a commit that the evidence ledger has no verdict on. Creates TaskRuns in the delivery namespace; refused while unit dispatch is off. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/units/evidence",
 		Params: []Param{
@@ -187,7 +192,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.run_agentrt_migration law: CORE-1 guards: a migration that can destroy rows; the add-only ones pass on the signed policy revoke: never reviewed: 2026-11-30
-		ID: "run_agentrt_migration", Tier: TierC,
+		ID: "run_agentrt_migration", Tier: TierC, Domain: "delivery",
 		Description: "Run, on this platform's own environment, the agentrt migrations of a commit that its database has not applied. The platform creates the environment's migration Job (bifrost-trade-infra k8s/agentrt-migrate/<env>/job.yaml at main) with the api image the source environment's successful delivery of that commit built, waits for it, and returns {job, applied, already_current}; nothing is created when the database is already current for the commit. Tier C. The signed release policy covers it (ddl_reversible) when the commit was delivered to the source environment and every pending migration file is new and cannot destroy rows; otherwise the Owner approves the card and the platform runs it.",
 		Method:      "POST", Pattern: "/api/v1/agentrt/migrations/run",
 		Params: []Param{
@@ -195,7 +200,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "report_regression", Tier: TierB,
+		ID: "report_regression", Tier: TierB, Domain: "foundation",
 		Description: "Record a known regression on main: the commit (40 characters) that broke repo's main and in a line what is broken (impact, at most 200 characters), as the caller. Appends main.regression.known to the event log and starts, stops or refuses nothing (information, no gate: the coordinator 2026-11-17). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/regressions",
 		Params: []Param{
@@ -205,7 +210,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "mark_regression_fixed", Tier: TierB,
+		ID: "mark_regression_fixed", Tier: TierB, Domain: "foundation",
 		Description: "Record the fix of a known regression on main: repo, the commit it was recorded with and the commit that fixed it (40 characters each), as the caller. Appends main.regression.fixed; refused (409) when no known regression has that repo and introduced commit. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/regressions/fixed",
 		Params: []Param{
@@ -215,7 +220,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_acceptance_reading", Tier: TierB,
+		ID: "record_acceptance_reading", Tier: TierB, Domain: "foundation",
 		Description: "Record one reading of the decoupling acceptance (Foundation): ruler is the acceptance script's version, score n/10, items the status of items 1 to 10 in order (pass, fail or unmeasured), platform_commit the 40-character main commit read, read_at when. Appends foundation.acceptance.measured to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/acceptance",
 		Params: []Param{
@@ -227,7 +232,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_guard_block", Tier: TierB,
+		ID: "record_guard_block", Tier: TierB, Domain: "foundation",
 		Description: "Record one refusal by the agent guard (preflight.js): rule is the guard's kind (D10, nas, owner, approval, dev-services, shared-worktree, push-main, gitea-primary), session the session id, host the machine name. Never the command. Appends guard.block.recorded to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/guard-blocks",
 		Params: []Param{
@@ -237,7 +242,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "record_privilege_use", Tier: TierB,
+		ID: "record_privilege_use", Tier: TierB, Domain: "foundation",
 		Description: "Record one use of the Owner's privilege: the Owner stepped in to push work that lines waited on, or that no contract gave to anyone. what was pushed and why it was stuck (one line each, at most 300 characters); who defaults to owner; cause, when judged, is contract, owner_undecided or tool. Appends owner.privilege.used to the event log as the caller, which the evaluation readout counts per day (owner_privilege_uses); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/privilege",
 		Params: []Param{
@@ -248,7 +253,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "save_home_layout", Tier: TierB,
+		ID: "save_home_layout", Tier: TierB, Domain: "approvals",
 		Description: "Save the Owner's arrangement of the Ops home's city as the next version (a preference: nothing acts on it). base_version is the version it started from; 409 when another save came first. Owner only.",
 		Method:      "PUT", Pattern: "/api/v1/home/layout",
 		Params: []Param{
@@ -257,7 +262,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "delete_pipeline_run", Tier: TierB,
+		ID: "delete_pipeline_run", Tier: TierB, Domain: "delivery",
 		Description: "Delete a terminal Tekton PipelineRun. Tier B; call the endpoint directly.",
 		Method:      "DELETE", Pattern: "/api/v1/delivery/runs/{id}",
 		Params: []Param{
@@ -266,14 +271,14 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "gitops_sync_app", Tier: TierB,
+		ID: "gitops_sync_app", Tier: TierB, Domain: "delivery",
 		Description: "Sync an Argo CD application to HEAD. " + prodAppNote,
 		Method:      "POST", Pattern: "/api/v1/gitops/apps/{name}/sync",
 		Params:   []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 		Classify: classifyApp,
 	},
 	{
-		ID: "gitops_rollback_app", Tier: TierB,
+		ID: "gitops_rollback_app", Tier: TierB, Domain: "delivery",
 		Description: "Roll an Argo CD application back to a previous revision. Tier B for every application, PROD included (decision #783): a rollback is the way back itself.",
 		Method:      "POST", Pattern: "/api/v1/gitops/apps/{name}/rollback",
 		Params: []Param{
@@ -282,7 +287,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "rollout_restart_deployment", Tier: TierB,
+		ID: "rollout_restart_deployment", Tier: TierB, Domain: "foundation",
 		Description: "Rollout-restart a Deployment. " + restartNote,
 		Method:      "POST", Pattern: "/api/v1/cluster/workloads/rollout-restart",
 		Params: []Param{
@@ -295,7 +300,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "scale_deployment", Tier: TierB,
+		ID: "scale_deployment", Tier: TierB, Domain: "foundation",
 		Description: "Scale a Deployment. Tier B (LAW-6 二, decision #783: undone within a minute by scaling back; the record keeps the replicas before). Increasing replicas of the Deployment named daemon is tier X (D10) and cannot be requested; the direct endpoint still runs the TD-222 scale-up gate.",
 		Method:      "POST", Pattern: "/api/v1/cluster/workloads/scale",
 		Params: []Param{
@@ -307,7 +312,7 @@ var catalog = []Action{
 		Classify: classifyScale,
 	},
 	{
-		ID: "delete_pod", Tier: TierB,
+		ID: "delete_pod", Tier: TierB, Domain: "foundation",
 		Description: "Delete a Pod. Tier B; call the endpoint directly.",
 		Method:      "DELETE", Pattern: "/api/v1/cluster/workloads/pods/{namespace}/{name}",
 		Params: []Param{
@@ -316,20 +321,20 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "cordon_node", Tier: TierB,
+		ID: "cordon_node", Tier: TierB, Domain: "foundation",
 		Description: "Cordon a node so nothing new is scheduled on it. Tier B (LAW-6, #729: undone by uncordon_node in one call, nothing lost; running Pods stay).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/cordon",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "uncordon_node", Tier: TierB,
+		ID: "uncordon_node", Tier: TierB, Domain: "foundation",
 		Description: "Uncordon a node. Tier B (LAW-6, #729: undone by cordon_node in one call).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/uncordon",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
 		// wall: action.drain_node law: LAW-6 guards: taking a node out of the cluster at this stage revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
-		ID: "drain_node", Tier: TierD,
+		ID: "drain_node", Tier: TierD, Domain: "foundation",
 		Description: "Drain workloads off a node. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/drain",
 		Params: []Param{
@@ -341,32 +346,32 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.poweroff_compute_node law: LAW-6 guards: powering a machine off revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
-		ID: "poweroff_compute_node", Tier: TierD,
+		ID: "poweroff_compute_node", Tier: TierD, Domain: "foundation",
 		Description: "Drain a compute node and power it off. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/poweroff",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "wake_compute_node", Tier: TierB,
+		ID: "wake_compute_node", Tier: TierB, Domain: "foundation",
 		Description: "Wake a compute node (Wake-on-LAN). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/wake",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		ID: "trigger_cnpg_backup", Tier: TierB,
+		ID: "trigger_cnpg_backup", Tier: TierB, Domain: "foundation",
 		Description: "Create an on-demand CNPG backup. Tier B (LAW-6 二, decision #783: it only adds a backup).",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/backup",
 		Params: []Param{},
 	},
 	{
 		// wall: action.repair_cnpg_wal_store law: CORE-1 guards: the store the PROD database restores from revoke: never reviewed: 2026-11-30
-		ID: "repair_cnpg_wal_store", Tier: TierD,
+		ID: "repair_cnpg_wal_store", Tier: TierD, Domain: "foundation",
 		Description: "Repair the CNPG WAL object store and trigger a backup. Tier D. Does not delete Backup CRs.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/wal-store/repair",
 		Params: []Param{},
 	},
 	{
-		ID: "trigger_data_clone", Tier: TierB,
+		ID: "trigger_data_clone", Tier: TierB, Domain: "payload",
 		Description: "Clone bifrost_prod into a non-prod database. Tier B, as the clone schedule (LAW-6 七 ③, decision #783); a PROD database is never a target.",
 		Method:      "POST", Pattern: "/api/v1/cluster/data-clone",
 		Params: []Param{
@@ -379,7 +384,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "market_data_heal", Tier: TierB,
+		ID: "market_data_heal", Tier: TierB, Domain: "payload",
 		Description: "Execute Market Data doctor prescriptions at POST /api/v1/plugins/market-data/api/market/doctor/heal. Tier B; call that path directly. The wildcard plugin proxy is exempt from the catalog route ratchet.",
 		Passthrough: true,
 		Params: []Param{
@@ -388,21 +393,21 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "ib_reconnect", Tier: TierB,
+		ID: "ib_reconnect", Tier: TierB, Domain: "payload",
 		Description: "Reconnect the IB gateway (soft reconnect_all, D-IB-Heal L1). Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
 		Params: []Param{},
 	},
 	{
 		// wall: action.ib_mode law: CORE-1 guards: the IB gateway mode, the edge of trading (D10) revoke: never reviewed: 2026-11-30
-		ID: "ib_mode", Tier: TierC,
+		ID: "ib_mode", Tier: TierC, Domain: "payload",
 		Description: "Switch the IB gateway mode. Tier C.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
 		Params: []Param{{Name: "mode", Type: "string", Required: true, In: "body"}},
 	},
 	{
 		// wall: action.ib_maintenance law: CORE-1 guards: IB gateway maintenance, the edge of trading (D10) revoke: never reviewed: 2026-11-30
-		ID: "ib_maintenance", Tier: TierC,
+		ID: "ib_maintenance", Tier: TierC, Domain: "payload",
 		Description: "Set IB gateway maintenance. Tier C.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
 		Passthrough: true,
@@ -412,7 +417,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "ib_self_heal", Tier: TierB,
+		ID: "ib_self_heal", Tier: TierB, Domain: "payload",
 		Description: "Toggle IB gateway self-heal. Tier B. PROD already runs this loop; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
 		Passthrough: true,
@@ -420,7 +425,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.unifi_client_fixed_ip law: LAW-6 guards: the home network revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
-		ID: "unifi_client_fixed_ip", Tier: TierD,
+		ID: "unifi_client_fixed_ip", Tier: TierD, Domain: "foundation",
 		Description: "Set a UniFi client's fixed IPv4 address and host name, then verify the saved record. Tier D; Owner approval in Console required.",
 		Method:      "POST", Pattern: "/api/v1/network/clients/fixed-ip",
 		Params: []Param{
@@ -431,25 +436,25 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.unifi_firewall_apply law: LAW-6 guards: the home network firewall revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
-		ID: "unifi_firewall_apply", Tier: TierD,
+		ID: "unifi_firewall_apply", Tier: TierD, Domain: "foundation",
 		Description: "Apply the UniFi firewall policy. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/network/firewall/apply",
 		Params: []Param{{Name: "include_default_deny", Type: "boolean", In: "body"}},
 	},
 	{
-		ID: "sweep_failed_backups", Tier: TierB,
+		ID: "sweep_failed_backups", Tier: TierB, Domain: "foundation",
 		Description: "Delete expired failed CNPG Backup CRs. Tier B: a failed backup holds nothing to restore.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/backups/sweep-failed",
 		Params: []Param{},
 	},
 	{
-		ID: "ensure_bifrost_namespaces", Tier: TierB,
+		ID: "ensure_bifrost_namespaces", Tier: TierB, Domain: "foundation",
 		Description: "Create the named namespaces that do not exist yet; existing ones are left as they are. names is required and every name must be listed under bifrost_namespaces in this platform's config (bifrost-trade-infra k8s/overlays/platform-*/config/clusters.yaml), which also carries legacy names nobody uses. Tier B (LAW-6 二, decision #783: it only adds a declared namespace, deleted back to undo); the platform runs it, because the execution card may not create a Namespace.",
 		Method:      "POST", Pattern: "/api/v1/cluster/namespaces/ensure-bifrost",
 		Params: []Param{{Name: "names", Type: "string[]", Required: true, In: "body"}},
 	},
 	{
-		ID: "update_data_clone_schedule", Tier: TierB,
+		ID: "update_data_clone_schedule", Tier: TierB, Domain: "payload",
 		Description: "Update the data-clone schedule. Tier B (LAW-6, #729: undone by setting the previous schedule back; the schedule runs no clone itself).",
 		Method:      "PUT", Pattern: "/api/v1/cluster/data-clone/schedule",
 		Passthrough: true,
@@ -464,19 +469,19 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.market_data_delete law: CORE-1 guards: deleting market data revoke: never reviewed: 2026-11-30
-		ID: "market_data_delete", Tier: TierC,
+		ID: "market_data_delete", Tier: TierC, Domain: "payload",
 		Description: "Delete a Market Data plugin API resource. Tier C. path is the suffix after /plugins/market-data/api/.",
 		Method:      "DELETE", Pattern: "/api/v1/plugins/market-data/api/*",
 		Params: []Param{{Name: "path", Type: "string", Required: true, In: "path"}},
 	},
 	{
 		// wall: action.rolling_reboot law: LAW-6 guards: rebooting the nodes revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
-		ID: "rolling_reboot", Tier: TierD, Runner: RunnerOwner,
+		ID: "rolling_reboot", Tier: TierD, Runner: RunnerOwner, Domain: "foundation",
 		Description: "Approve a weekend node rolling reboot. Tier D. The platform does not reboot nodes: the approval stays approved until scripts/k3s/rolling-reboot.sh --execute --approval <id> claims it and posts the result.",
 		Params:      []Param{},
 	},
 	{
-		ID: "plan_manifest", Tier: TierB, Effect: EffectNone,
+		ID: "plan_manifest", Tier: TierB, Effect: EffectNone, Domain: "approvals",
 		Description: "Render a git path and return a plan id. Tier B. The plan runs as the fixed apply pipeline in plan mode.",
 		Method:      "POST", Pattern: "/api/v1/actuation/manifests/plan",
 		Params: []Param{
@@ -488,7 +493,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.apply_manifest law: CORE-1 guards: a manifest applied to a namespace the actuation policy puts at C (PROD, data and the rest it names) revoke: never reviewed: 2026-11-30
-		ID: "apply_manifest", Tier: TierC,
+		ID: "apply_manifest", Tier: TierC, Domain: "approvals",
 		Description: "Apply a completed manifest plan. Tier is the highest namespace in the plan. A rendered daemon Deployment is tier X and cannot be requested. Does not prune.",
 		Method:      "POST", Pattern: "/api/v1/actuation/manifests/apply",
 		Params: []Param{
@@ -497,7 +502,7 @@ var catalog = []Action{
 		Classify: classifyApply,
 	},
 	{
-		ID: "create_job_from_cronjob", Tier: TierB,
+		ID: "create_job_from_cronjob", Tier: TierB, Domain: "approvals",
 		Description: "Create one Job from a CronJob, the same shape as kubectl create job --from. Denied namespaces are refused. PROD business namespaces and data are tier C.",
 		Method:      "POST", Pattern: "/api/v1/actuation/jobs/from-cronjob",
 		Params: []Param{
@@ -507,7 +512,7 @@ var catalog = []Action{
 		Classify: classifyJob,
 	},
 	{
-		ID: "delete_finished_jobs", Tier: TierB,
+		ID: "delete_finished_jobs", Tier: TierB, Domain: "approvals",
 		Description: "Delete Jobs that are Complete or Failed, and finished probe Pods. Tier B. Provide names or label_selector.",
 		Method:      "POST", Pattern: "/api/v1/actuation/jobs/delete-finished",
 		Params: []Param{
@@ -517,7 +522,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		ID: "run_probe_pod", Tier: TierB,
+		ID: "run_probe_pod", Tier: TierB, Domain: "approvals",
 		Description: "Run a short-lived probe Job from an allow-listed image. The data namespace is tier B (decision #783); bifrost-stg and bifrost-prod stay C (CORE-1 一). env_from is limited to the namespaces in the actuation policy.",
 		Method:      "POST", Pattern: "/api/v1/actuation/probes",
 		Params: []Param{
@@ -532,7 +537,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.agentrt_rule_approve law: CORE-1 guards: a signed rule taking effect without its signature revoke: never reviewed: 2026-11-30
-		ID: "agentrt_rule_approve", Tier: TierD,
+		ID: "agentrt_rule_approve", Tier: TierD, Domain: "approvals",
 		Description: "Approve a capacity change of an agent runtime rule: the proposed next version (rule_proposed) takes effect without the Owner's signature, recorded with this approval (rule_approved). Tier D: only the Owner approves on the Console. " +
 			"Request and approve on the PROD platform at ops.bifrost.lan. PROD only (env: prod); rule_id, rule_version and text_artifact_id name the draft exactly as rule_proposed recorded it. " +
 			"Refused when created unless the draft exists, is the rule's next version and changes only capacity fields within their ceilings: the values of the tuning rule (the rule kinds of the dispatch lane, which also had such fields, were retired on 2026-11-15); anything else, including the validity, still needs the Owner's signature. " +
@@ -546,7 +551,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.law_amend law: LAW-6 guards: a change of law revoke: when a change of law is no longer the Owner's to approve (LAW-6 二 1) reviewed: 2026-11-30
-		ID: LawAmendAction, Tier: TierD,
+		ID: LawAmendAction, Tier: TierD, Domain: "plan",
 		Description: "Change one law: add, amend or repeal it, with the measurable standards it is judged by. Tier D: only the Owner approves. " +
 			"The platform runs nothing; the approved card is that version of the law and is never edited (a new version is a new card). approval.card.executed announces it; read the card at its ref. " +
 			"op is add, amend or repeal; law is the law's number, or for the laws before round 2 their code (LAW-1 to LAW-13, CORE-1) (empty for add: the plan domain numbers it and codes it by level: DAO for 0, CORE for 1, LAW for 2, ZONE for 3, each counting on its own; rows 1 to 85 have no code); before and after are the text before and after (before empty for add, after empty for repeal); " +
@@ -571,7 +576,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.owner_decision law: LAW-6 guards: a decision kept as the Owner's revoke: when the Owner's decisions are kept as records another way (LAW-6 三) reviewed: 2026-11-30
-		ID: OwnerDecisionAction, Tier: TierD,
+		ID: OwnerDecisionAction, Tier: TierD, Domain: "approvals",
 		Description: "Keep one decision of the Owner as a record (ISSUE-105). Tier D: only the Owner approves. The platform runs nothing; the approved card is the record, never edited. " +
 			"items is the exact list of changes the decision covers (wall numbers such as wall:106, action ids, commits), at most 200; law is the law it rests on (LAW-k or CORE-1); " +
 			"source is where he said it (an owner_said message id or a thread); text says in plain words what he decides; revert how to undo it. " +
@@ -586,7 +591,7 @@ var catalog = []Action{
 	},
 	{
 		// wall: action.owner_run_command law: CORE-1 guards: a command run on a host revoke: never reviewed: 2026-11-30
-		ID: "owner_run_command", Tier: TierD, Runner: RunnerOwner,
+		ID: "owner_run_command", Tier: TierD, Runner: RunnerOwner, Domain: "approvals",
 		Classify:    classifyOwnerRun,
 		Description: "Approve an exact shell command. Tier D. The platform does not execute it. While D10 is locked, a command that names a no_d10_paths file is tier X and refused. runner owner (default): the approval stays approved until scripts/owner/owner-run.sh <id> claims it and posts the result. runner host: the out-of-band executor claims it. host (a machine name such as mac-pro or mini-1, only with runner host): the card runs on that machine's own executor, and only with a ticket, which the Owner's one-time code earns; without a ticket nobody claims it. Commands applying paths covered by policy are refused; request plan_manifest then apply_manifest instead. Exit code 75 means \"not now, wrote nothing\": the card goes back to the queue and reruns on backoff for up to 30 minutes after the decision (never past its deadline), then fails with a wait-timeout error. Exit 75 only if this run has written nothing; after any write, exit with another code. Any other non-zero exit fails the card (see OWNER_RUN_CARDS.md in the approvals package).",
 		Params: []Param{
