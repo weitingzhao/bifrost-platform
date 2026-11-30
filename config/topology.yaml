@@ -62,22 +62,22 @@ nodes:
     grid: { row: 2, col: 1 }
 
   - id: mac-mini-1
-    label: Mac Mini #1 (macOS · Agent)
+    label: Mac Mini #1 (macOS · Agent, out-of-band)
     host: 192.168.10.50
     ssh_port: 22
     group: mac
     compose_roles: [dev_compose]
-    k3s_roles: [agent_host]
+    k3s_roles: [agent_host, out_of_band]
     in_k3s_cluster: false
     grid: { row: 2, col: 0 }
 
   - id: mac-mini-2
-    label: Mac Mini #2 (macOS · Agent)
+    label: Mac Mini #2 (macOS · Agent, out-of-band)
     host: 192.168.10.52
     ssh_port: 22
     group: mac
     compose_roles: [ci, watchdog]
-    k3s_roles: [agent_host]
+    k3s_roles: [agent_host, out_of_band]
     in_k3s_cluster: false
     grid: { row: 2, col: 2 }
 
