@@ -181,7 +181,7 @@ func TestPlanViewCollectorWorkFixture(t *testing.T) {
 // collectorNote and collectorDescription mirror, by JSON name, the records
 // external work registration persists (workregistration.Note and
 // externalwork.ExternalDescription). They are copied here so this fixture
-// does not import the lineage domain's packages (OWNER_LAW #28); the bytes the
+// does not import the lineage domain's packages (LAW-10); the bytes the
 // fixture writes are what those types would write.
 type collectorNote struct {
 	V                  int      `json:"v"`
