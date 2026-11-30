@@ -16,13 +16,14 @@ import (
 // passes. s16 reads two numbers from it: the share of waits with all four,
 // and the waits past their end that no bell has rung for.
 //
-// The sources so far are the approval cards still pending and the questions
-// to the Owner still open; both carry the four in their records. A seat's own
-// waiting_on joins when the seat status carries it in four parts.
+// The sources are the approval cards still pending, the questions to the
+// Owner still open (both carry the four in their records), and each seat's
+// latest status that says it waits: its wait in four parts when it gives one,
+// else its waiting_on text alone, which counts as the four missing.
 
 // Wait is one thing waited on.
 type Wait struct {
-	Source     string `json:"source"` // approval or question
+	Source     string `json:"source"` // approval, question or seat
 	Ref        string `json:"ref"`    // #n of the card or the question
 	WaitingFor string `json:"waiting_for"`
 	Waiter     string `json:"waiter,omitempty"` // who waits: the requester
@@ -53,8 +54,22 @@ func stamp(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
+// SeatWait is a seat's latest status as far as it waits, in plain data (the
+// assembly converts the coordination desk's seat status into it).
+type SeatWait struct {
+	Seat      string
+	WaitingOn string
+	// HasWait says the status gave its wait in four parts (checked by the
+	// coordination desk when it read the status).
+	HasWait    bool
+	What       string
+	Since      time.Time
+	MaxMinutes int
+	EscalateTo string
+}
+
 // ComputeWaits reads the waits out of the records at now.
-func ComputeWaits(cards []approvals.Approval, qs []questions.Question, now time.Time) Waits {
+func ComputeWaits(cards []approvals.Approval, qs []questions.Question, seats []SeatWait, now time.Time) Waits {
 	out := Waits{AsOf: stamp(now), Waits: []Wait{}}
 	add := func(w Wait, since, until time.Time) {
 		w.Since, w.MaxUntil = stamp(since), stamp(until)
@@ -75,6 +90,17 @@ func ComputeWaits(cards []approvals.Approval, qs []questions.Question, now time.
 		}
 		add(Wait{Source: "question", Ref: fmt.Sprintf("q#%d", q.Number), Waiter: q.Requester,
 			WaitingFor: "an answer to question: " + q.Title, EscalateTo: "owner"}, q.CreatedAt, q.ExpiresAt)
+	}
+	for _, s := range seats {
+		if !s.HasWait && s.WaitingOn == "" {
+			continue
+		}
+		if !s.HasWait {
+			add(Wait{Source: "seat", Ref: s.Seat, Waiter: s.Seat, WaitingFor: s.WaitingOn}, time.Time{}, time.Time{})
+			continue
+		}
+		add(Wait{Source: "seat", Ref: s.Seat, Waiter: s.Seat, WaitingFor: s.What, EscalateTo: s.EscalateTo},
+			s.Since, s.Since.Add(time.Duration(s.MaxMinutes)*time.Minute))
 	}
 	sort.SliceStable(out.Waits, func(i, j int) bool { return out.Waits[i].Since < out.Waits[j].Since })
 	complete := 0
@@ -98,6 +124,7 @@ func ComputeWaits(cards []approvals.Approval, qs []questions.Question, now time.
 type WaitsRoute struct {
 	Approvals func() ([]approvals.Approval, error)
 	Questions func() ([]questions.Question, error)
+	Seats     func() ([]SeatWait, error)
 	Now       func() time.Time
 }
 
@@ -117,9 +144,16 @@ func (rt WaitsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 			return
 		}
 	}
+	var seats []SeatWait
+	if rt.Seats != nil {
+		if seats, err = rt.Seats(); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "seat statuses unreadable: " + err.Error()})
+			return
+		}
+	}
 	now := time.Now()
 	if rt.Now != nil {
 		now = rt.Now()
 	}
-	writeJSON(w, http.StatusOK, ComputeWaits(cards, qs, now))
+	writeJSON(w, http.StatusOK, ComputeWaits(cards, qs, seats, now))
 }

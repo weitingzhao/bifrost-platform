@@ -23,7 +23,7 @@ func TestWaitsComeFromPendingCardsAndOpenQuestions(t *testing.T) {
 		{Number: 7, Status: questions.StatusOpen, Title: "which", CreatedAt: now.Add(-time.Hour)}, // no end: incomplete
 		{Number: 8, Status: questions.StatusAnswered, CreatedAt: now.Add(-time.Hour)},
 	}
-	got := ComputeWaits(cards, qs, now)
+	got := ComputeWaits(cards, qs, nil, now)
 	if len(got.Waits) != 3 {
 		t.Fatalf("waits = %+v", got.Waits)
 	}
@@ -34,7 +34,41 @@ func TestWaitsComeFromPendingCardsAndOpenQuestions(t *testing.T) {
 		t.Fatalf("complete ratio %v, overdue not rung %d", got.CompleteRatio, got.OverdueNotRung)
 	}
 	// Positive control: nothing waited on reads as no ratio, not as 0 or 1.
-	if none := ComputeWaits(nil, nil, now); none.CompleteRatio != nil || len(none.Waits) != 0 {
+	if none := ComputeWaits(nil, nil, nil, now); none.CompleteRatio != nil || len(none.Waits) != 0 {
 		t.Fatalf("no waits: %+v", none)
+	}
+}
+
+// The coordination desk's seat status carries a wait in four parts since
+// 2026-11-30 (bf455125): a seat that gives it is a complete wait, overdue past
+// since+max_minutes; one that says waiting_on alone is a wait with its parts
+// missing; a seat that waits on nothing is no wait.
+func TestSeatsWaitWithFourPartsOrWithout(t *testing.T) {
+	now := time.Date(2026, 11, 30, 14, 0, 0, 0, time.UTC)
+	seats := []SeatWait{
+		{Seat: "roster:a", HasWait: true, What: "roster:b", Since: now.Add(-2 * time.Hour), MaxMinutes: 60, EscalateTo: "seat:chief_of_staff"},
+		{Seat: "roster:b", WaitingOn: "CI"},
+		{Seat: "roster:c"},
+	}
+	got := ComputeWaits(nil, nil, seats, now)
+	if len(got.Waits) != 2 {
+		t.Fatalf("waits = %+v", got.Waits)
+	}
+	var full, bare Wait
+	for _, w := range got.Waits {
+		if w.Ref == "roster:a" {
+			full = w
+		} else {
+			bare = w
+		}
+	}
+	if !full.Complete || !full.Overdue || full.WaitingFor != "roster:b" || full.EscalateTo != "seat:chief_of_staff" {
+		t.Fatalf("four-part seat wait = %+v", full)
+	}
+	if bare.Complete || bare.Overdue || bare.WaitingFor != "CI" {
+		t.Fatalf("waiting_on only = %+v", bare)
+	}
+	if got.OverdueNotRung != 1 || got.CompleteRatio == nil || *got.CompleteRatio != 0.5 {
+		t.Fatalf("ratio %v overdue %d", got.CompleteRatio, got.OverdueNotRung)
 	}
 }

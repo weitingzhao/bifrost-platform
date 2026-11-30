@@ -3,11 +3,14 @@ package server
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
@@ -35,6 +38,35 @@ func (s *Server) mountOwner(r chi.Router) {
 				return s.approvals.Observations()
 			},
 			Questions: s.questionRuntime.RetainedQuestions,
+			// Each seat's latest status, in the window the seats page reads,
+			// as plain data: the coordination desk's record stays its own.
+			Seats: func() ([]approvalreadings.SeatWait, error) {
+				db := s.recordDB()
+				if db == nil {
+					return nil, nil
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				recs, err := coord.SeatStatuses(ctx, db, time.Now().Add(-coordapi.SeatStatusWindow))
+				if err != nil {
+					return nil, err
+				}
+				seen := map[string]bool{}
+				var out []approvalreadings.SeatWait
+				for _, r := range recs { // newest first: a seat's first is its latest
+					if seen[r.Seat] || r.Problem != "" {
+						seen[r.Seat] = true
+						continue
+					}
+					seen[r.Seat] = true
+					sw := approvalreadings.SeatWait{Seat: r.Seat, WaitingOn: r.WaitingOn}
+					if r.Wait != nil {
+						sw.HasWait, sw.What, sw.Since, sw.MaxMinutes, sw.EscalateTo = true, r.Wait.What, r.Wait.Since, r.Wait.MaxMinutes, r.Wait.EscalateTo
+					}
+					out = append(out, sw)
+				}
+				return out, nil
+			},
 		}.ServeHTTP,
 		RecordDB:       s.recordDB,
 		Instruments:    s.handleInstruments,
