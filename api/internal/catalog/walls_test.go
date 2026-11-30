@@ -137,3 +137,55 @@ func TestControlsAndStringTextAreNotWalls(t *testing.T) {
 		}
 	}
 }
+
+// 2026-11-30, ruling #804 five 2 (approvals): an action whose tier depends on
+// its scope is a wall per scope: each C, D or X namespace of the actuation
+// policy and each C, D or X return of a classify function. Each wall carries
+// its owner: the file's domain unless the declaration says owner:. The
+// control: a B namespace and a tierOf helper's returns are not walls.
+func TestScopedActionTiersAreWallsEach(t *testing.T) {
+	policy := strings.Join([]string{
+		"apply:",
+		"  namespaces:",
+		"    bifrost-stg: B",
+		"    # wall: action.apply.monitoring law: LAW-6 二 owner: approvals",
+		"    monitoring: C",
+		"    data: C",
+		"jobs:",
+		"  namespaces:",
+		"    data: X",
+	}, "\n")
+	pts := pointsIn("config/actuation-policy.yaml", []byte(policy), strings.Split(policy, "\n"))
+	var names []string
+	for _, p := range pts {
+		names = append(names, p.Name+"="+p.Decl)
+	}
+	if strings.Join(names, "|") != "apply (C, monitoring)=action.apply.monitoring|apply (C, data)=|jobs (X, data)=" {
+		t.Errorf("%v", names)
+	}
+	code := strings.Join([]string{
+		"func tierOf(s string) Tier {",
+		"	return TierC",
+		"}",
+		"func classifyJob(_ context.Context, p map[string]any) Tier {",
+		"	if prod {",
+		"		return TierC",
+		"	}",
+		"	return TierB",
+		"}",
+	}, "\n")
+	cp := pointsIn("api/internal/actions/actuation.go", []byte(code), strings.Split(code, "\n"))
+	if len(cp) != 1 || cp[0].Name != "classifyJob (C):6" {
+		t.Errorf("%+v", cp)
+	}
+	if c := pointsIn("k8s/cicd/tekton/apply-manifest/actuation-policy.yaml", []byte(policy), strings.Split(policy, "\n")); len(c) != 0 {
+		t.Errorf("a mirror of the policy is not read: %+v", c)
+	}
+	cat := "\t\tID: LawAmendAction, Tier: TierD,\n\t\tID: \"drain_node\", Tier: TierD,\n"
+	if c := pointsIn("api/internal/actions/catalog.go", []byte(cat), strings.Split(cat, "\n")); len(c) != 2 || c[0].Name != "LawAmendAction (D)" {
+		t.Errorf("an action named by a constant: %+v", c)
+	}
+	if d := declsIn("f", []string{"# wall: action.apply.monitoring law: LAW-6 二 owner: approvals"}); len(d) != 1 || d[0].Owner != "approvals" {
+		t.Errorf("owner %+v", d)
+	}
+}

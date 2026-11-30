@@ -40,7 +40,7 @@ const keptWallsPrefix = "walls-"
 // Readings of different rules do not compare as they stand; WallsRules says
 // what each one changed (LAW-1 five, ruling #804, 2026-11-30: the one
 // measure of the walls carries its version).
-const WallsRule = 3
+const WallsRule = 4
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -48,6 +48,7 @@ var WallsRules = []string{
 	"1 (22b321a3, 11-26): points by structure; a declaration is any wall: or policy: text",
 	"2 (6c4b4d90, 11-26): a declaration opens a comment line and its id has a dot (rule 1 read prose and old references as declarations: STG 38 false policies)",
 	"3 (096a487e, 11-30): text inside a backquoted string is not a point; positive controls and not-a-wall points are excluded and listed apart (rule 2 counted codeguard 36, rule 3 counts 22 on the same tree)",
+	"4 (11-30, ruling #804 five 2): an action's tier by scope is a wall each: every C, D or X namespace of config/actuation-policy.yaml (\"<section> (<tier>, <namespace>)\") and every C, D or X return of an actions classify function; each wall carries its owner (the file's domain, or the declaration's owner:) and the reading lists every wall",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -62,9 +63,13 @@ var (
 	commentRe    = regexp.MustCompile(`^\s*(?://|#|/\*|\*|--)`)
 	declLawRe    = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
+	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
+	funcNameRe   = regexp.MustCompile(`^func (?:\([^)]*\)\s*)?(\w+)\(`)
+	returnTierRe = regexp.MustCompile(`^\s*return Tier([CDX])\b`)
+	nsTierRe     = regexp.MustCompile(`^(\s+)([a-z0-9-]+):\s*([CDX])\s*(?:#.*)?$`)
 	preflightRe  = regexp.MustCompile(`deny:\s*true,\s*kind:\s*'([^']+)'`)
 	testFuncRe   = regexp.MustCompile(`^func (Test\w+)\(`)
-	actionTierRe = regexp.MustCompile(`ID:\s*"([a-z0-9_]+)",\s*Tier:\s*Tier([CDX])\b`)
+	actionTierRe = regexp.MustCompile(`ID:\s*"?([A-Za-z0-9_]+)"?,\s*Tier:\s*Tier([CDX])\b`)
 	refusedRe    = regexp.MustCompile(`\brefused\(`)
 	stepNameRe   = regexp.MustCompile(`^(\s*)- name:\s*["']?([A-Za-z0-9_.-]+)`)
 	checkWordRe  = regexp.MustCompile(`check|guard|gate|freeze|verify`)
@@ -76,6 +81,7 @@ type WallDecl struct {
 	ID    string `json:"id"`
 	Law   string `json:"law,omitempty"`
 	DupOf string `json:"dup_of,omitempty"`
+	Owner string `json:"owner,omitempty"` // owner: <domain id>, when not the file's domain
 	File  string `json:"file"`
 	Line  int    `json:"line"`
 }
@@ -177,6 +183,9 @@ func readDecls(file string, lines []string, rule bool) []WallDecl {
 			if dm := declDupRe.FindStringSubmatch(rest); dm != nil {
 				d.DupOf = strings.TrimRight(dm[1], ".,;")
 			}
+			if om := declOwnerRe.FindStringSubmatch(rest); om != nil {
+				d.Owner = om[1]
+			}
 			out = append(out, d)
 		}
 	}
@@ -229,6 +238,28 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 		for i, l := range lines {
 			if m := actionTierRe.FindStringSubmatch(l); m != nil {
 				out = append(out, WallPoint{Kind: "action", Name: m[1] + " (" + m[2] + ")", File: file, Line: i + 1})
+			}
+		}
+		out = append(out, classifyReturns(file, lines)...)
+	case strings.Contains(file, "internal/actions/") && path.Ext(file) == ".go" && !strings.HasSuffix(base, "_test.go"):
+		out = append(out, classifyReturns(file, lines)...)
+	case file == "config/actuation-policy.yaml": // the one source; copies elsewhere (a Tekton task's) are mirrors
+		section, ns := "", -1
+		for i, l := range lines {
+			if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(l, " ") && !strings.HasPrefix(t, "#") {
+				section, ns = strings.TrimSuffix(strings.Fields(t)[0], ":"), -1
+				continue
+			}
+			indent := len(l) - len(strings.TrimLeft(l, " "))
+			if strings.TrimSpace(l) == "namespaces:" {
+				ns = indent
+				continue
+			}
+			if ns >= 0 && strings.TrimSpace(l) != "" && !strings.HasPrefix(strings.TrimSpace(l), "#") && indent <= ns {
+				ns = -1
+			}
+			if m := nsTierRe.FindStringSubmatch(l); ns >= 0 && m != nil && len(m[1]) > ns {
+				out = append(out, WallPoint{Kind: "action", Name: section + " (" + m[3] + ", " + m[2] + ")", File: file, Line: i + 1})
 			}
 		}
 	case strings.Contains(file, "internal/releasepolicy/") && path.Ext(file) == ".go" && !strings.HasSuffix(base, "_test.go"):
@@ -298,6 +329,27 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				out[i].Decl = ""
 				break
 			}
+		}
+	}
+	return out
+}
+
+// classifyReturns are the C, D and X tiers an actions classify function
+// returns: each is a wall of its own (ruling #804 five 2), named
+// "<function> (<tier>):<line>" until a declaration names it.
+func classifyReturns(file string, lines []string) []WallPoint {
+	var out []WallPoint
+	fn := ""
+	for i, l := range lines {
+		if m := funcNameRe.FindStringSubmatch(l); m != nil {
+			fn = m[1]
+			continue
+		}
+		if !strings.HasPrefix(fn, "classify") {
+			continue
+		}
+		if m := returnTierRe.FindStringSubmatch(l); m != nil {
+			out = append(out, WallPoint{Kind: "action", Name: fn + " (" + m[1] + "):" + itoa(i+1), File: file, Line: i + 1})
 		}
 	}
 	return out
@@ -415,6 +467,17 @@ type WallCounts struct {
 	Broken   int `json:"broken"`
 }
 
+// WallRow is one wall of the reading.
+type WallRow struct {
+	Kind  string `json:"kind"`
+	Name  string `json:"name"`
+	ID    string `json:"id,omitempty"` // the declaration's id
+	Law   string `json:"law,omitempty"`
+	State string `json:"state"` // anchored, orphan, stale, dup, broken
+	Owner string `json:"owner,omitempty"`
+	Where string `json:"where"` // "<repo>:<file>:<line>"
+}
+
 // WallsReading is status.walls / status.policies.
 type WallsReading struct {
 	Measured bool `json:"measured"`
@@ -434,6 +497,10 @@ type WallsReading struct {
 	// (positive controls, "not-a-wall"), listed in ExcludedList.
 	Excluded     int      `json:"excluded"`
 	ExcludedList []string `json:"excluded_list"`
+	// List is every wall with its state and owner (ruling #804: each wall
+	// carries its owner; the file's domain unless the declaration says
+	// owner:).
+	List []WallRow `json:"list"`
 	// Orphans, Stale and Broken name what to fix, "<kind> <name> (<file>:<line>)".
 	Orphans    []string `json:"orphans"`
 	StaleList  []string `json:"stale_list"`
@@ -442,7 +509,7 @@ type WallsReading struct {
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
-		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}}
+		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -515,26 +582,34 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				w.ExcludedList = append(w.ExcludedList, where+" "+pt.Excluded)
 				continue
 			}
-			add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Total++ })
-			if pt.Decl == "" {
-				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Orphan++ })
-				w.Orphans = append(w.Orphans, where)
-				continue
-			}
-			d, ok := declByID[pt.Decl]
-			if !ok {
+			d, declared := declByID[pt.Decl]
+			if !declared {
 				d = WallDecl{ID: pt.Decl}
 			}
-			switch judge(d) {
+			owner := pt.Domain
+			if d.Owner != "" {
+				owner = d.Owner
+			}
+			state := "orphan"
+			if pt.Decl != "" {
+				state = judge(d)
+			}
+			w.List = append(w.List, WallRow{Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
+				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line)})
+			add(&w, pt.Kind, owner, func(c *WallCounts) { c.Total++ })
+			switch state {
+			case "orphan":
+				add(&w, pt.Kind, owner, func(c *WallCounts) { c.Orphan++ })
+				w.Orphans = append(w.Orphans, where)
 			case "anchored":
-				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Anchored++ })
+				add(&w, pt.Kind, owner, func(c *WallCounts) { c.Anchored++ })
 			case "stale":
-				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Stale++ })
+				add(&w, pt.Kind, owner, func(c *WallCounts) { c.Stale++ })
 				w.StaleList = append(w.StaleList, where+" law "+orNone(d.Law))
 			case "dup":
-				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Dup++ })
+				add(&w, pt.Kind, owner, func(c *WallCounts) { c.Dup++ })
 			case "broken":
-				add(&w, pt.Kind, pt.Domain, func(c *WallCounts) { c.Broken++ })
+				add(&w, pt.Kind, owner, func(c *WallCounts) { c.Broken++ })
 				w.BrokenList = append(w.BrokenList, where+" dup-of "+d.DupOf)
 			}
 		}
@@ -543,6 +618,9 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				continue
 			}
 			dom := k.DeclDomains[d.File+":"+itoa(d.Line)]
+			if d.Owner != "" {
+				dom = d.Owner
+			}
 			where := "policy " + d.ID + " (" + k.Repo + ":" + d.File + lineSuffix(d.Line) + ")"
 			add(&p, "", dom, func(c *WallCounts) { c.Total++ })
 			switch judge(d) {
