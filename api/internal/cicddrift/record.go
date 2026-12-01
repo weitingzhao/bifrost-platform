@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	actors "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
@@ -65,14 +66,16 @@ func orEmpty[T any](s []T) []T {
 	return s
 }
 
-// jsonValue is v as the decoded JSON the event log stores.
+// jsonValue is v as the decoded JSON the event log stores. canon.Parse keeps
+// numbers as json.Number, which the ledger's canonical form takes as
+// integers; json.Unmarshal would make them float64, which it refuses.
 func jsonValue(v any) any {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil
 	}
-	var out any
-	if json.Unmarshal(raw, &out) != nil {
+	out, err := canon.Parse(raw)
+	if err != nil {
 		return nil
 	}
 	return out

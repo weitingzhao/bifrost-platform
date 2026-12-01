@@ -1,6 +1,7 @@
 package cicddrift
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"reflect"
 	"strings"
 	"testing"
@@ -116,6 +117,18 @@ func TestBodyCarriesCountsAndEmptyLists(t *testing.T) {
 	}
 	if l, ok := b["differ"].([]any); !ok || len(l) != 0 {
 		t.Fatalf("differ %#v", b["differ"])
+	}
+}
+
+// 2026-12-01, the first PROD pass: the unread counts went through
+// json.Unmarshal as float64 and the ledger refused the record ("canon: only
+// integers are allowed"). A body with counts in its lists encodes.
+func TestBodyWithCountsIsCanonical(t *testing.T) {
+	r := Result{InfraCommit: strings.Repeat("a", 40), ReadAt: time.Date(2026, 12, 1, 16, 38, 0, 0, time.UTC), Compared: 5,
+		Unread: map[string]int{"EventListener": 1, "Role": 3}, Differ: []Differ{{Object: Object{Kind: "Pipeline", Name: "p"}, Paths: []string{"spec.tasks"}}},
+		Policy: Policy{Read: true, Same: false, Error: ""}}
+	if _, err := canon.Encode(Body(r)); err != nil {
+		t.Fatal(err)
 	}
 }
 
