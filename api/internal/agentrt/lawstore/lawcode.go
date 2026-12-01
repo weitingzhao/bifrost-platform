@@ -7,6 +7,7 @@ import (
 	"strings"
 )
 
+// lands: LAW-1.2 kind: do
 // The laws' own numbering: every law is coded from LAW, never abbreviated
 // (LAW-1). Rows 1 to 85 of the register were transcribed from OWNER_LAW.md
 // and repealed in round 1 of the inventory (#751); the laws the framework
