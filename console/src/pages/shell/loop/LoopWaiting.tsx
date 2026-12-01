@@ -3,7 +3,7 @@ import { NeedsYouPage } from '@/pages/shell/needs-you/NeedsYouPage'
 import { needsYouCountText } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
-import { SEGMENT_TITLE, groupWaiting, waitingRows, type WaitingRow, type WaitingTag } from './loopWaitingModel'
+import { SEGMENT_TITLE, groupWaiting, loopWaitingRows, type WaitingRow, type WaitingTag } from './loopWaitingModel'
 
 /*
  * Loop · Waiting: everything that waits on the Owner, in one list, by the segment of the loop it comes from, each
@@ -32,17 +32,6 @@ function Row({ row, now }: { row: WaitingRow; now: number }) {
       {row.note && <span className="truncate text-xs text-muted-foreground">{row.note}</span>}
     </a>
   </li>
-}
-
-/** Every row waiting on the Owner, from the Console's reads. */
-export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
-  const { needsYou, alerts } = data
-  return waitingRows({
-    decide: needsYou.decide, terminal: needsYou.terminal, check: needsYou.check,
-    openQuestions: needsYou.openQuestions, runtimeItems: needsYou.runtimeItems,
-    // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info.
-    silent: [], hands: alerts?.yours ?? [],
-  })
 }
 
 export function LoopWaiting({ data }: { data: OwnerConsoleData }) {

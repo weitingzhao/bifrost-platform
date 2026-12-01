@@ -5,6 +5,7 @@ import type { WaitingItem } from '@/pages/shell/needs-you/mergedNeedsYou'
 import { approvalKind, questionKind } from '@/pages/shell/needs-you/ticketKind'
 import { openQuestionItem } from '@/pages/shell/needs-you/mergedNeedsYou'
 import type { OwnerRow } from '@/pages/shell/owner/ownerModel'
+import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
 
 /*
  * Everything waiting on the Owner, in one list, grouped by the segment of the loop it comes from, each row with the
@@ -112,3 +113,15 @@ export function loopCounts(rows: readonly WaitingRow[]): Partial<Record<string, 
   for (const r of rows) { const at = FIGURE[r.segment]; if (at) out[at] = (out[at] ?? 0) + 1 }
   return out
 }
+
+/** Every row waiting on the Owner, from the Console's reads. */
+export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
+  const { needsYou, alerts } = data
+  return waitingRows({
+    decide: needsYou.decide, terminal: needsYou.terminal, check: needsYou.check,
+    openQuestions: needsYou.openQuestions, runtimeItems: needsYou.runtimeItems,
+    // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info.
+    silent: [], hands: alerts?.yours ?? [],
+  })
+}
+
