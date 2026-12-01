@@ -3,8 +3,10 @@ package coord
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -84,11 +86,39 @@ func ApprovalClaim(body []byte) (string, bool) {
 		text += normalizeClaim(withoutIdentifiers(strs))
 	}
 	for i, p := range claimPhrases {
-		if strings.Contains(text, p) {
+		if claimIn(text, p) {
 			return ApprovalClaims[i], true
 		}
 	}
 	return "", false
+}
+
+// pendingMarks are the words that, right before "Owner", make what follows a
+// wait or a need rather than a report: 「要 Owner 点头」「等 Owner 批了再推」
+// 「还需 Owner 放行」. Such an occurrence says an approval is still owed and
+// is not a claim. Only phrases that start with "owner" are read this way;
+// 「已批准」 and the English list are not. 经 is not a mark: 「经 Owner 批准」
+// is itself on the list.
+var pendingMarks = []rune("要等待需请让求须未没不")
+
+// claimIn reports whether text holds phrase p as a claim: some occurrence of
+// p not preceded by one of pendingMarks when p starts with "owner".
+func claimIn(text, p string) bool {
+	if !strings.HasPrefix(p, "owner") {
+		return strings.Contains(text, p)
+	}
+	for from := 0; ; {
+		i := strings.Index(text[from:], p)
+		if i < 0 {
+			return false
+		}
+		at := from + i
+		prev, _ := utf8.DecodeLastRuneInString(text[:at])
+		if at == 0 || !slices.Contains(pendingMarks, prev) {
+			return true
+		}
+		from = at + len(p)
+	}
 }
 
 // AlertClaim records a policy_alert on stream when body claims the Owner's

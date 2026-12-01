@@ -26,6 +26,9 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		// positive control for the identifier case below: the same words as prose are still a claim
 		{"the owner sign-off is in, ship it", "owner sign-off"},
 		{"Owner_signoff: the Owner signed off", "owner signed off"},
+		// positive control for the pending cases below: a report, and a report after a wait in the same text
+		{"Owner 点头了，推吧", "Owner 点头"},
+		{"要 Owner 点头。现在 Owner 点头了", "Owner 点头"},
 	} {
 		got, found := coord.ApprovalClaim([]byte(c.in))
 		if !found || got != c.want {
@@ -39,6 +42,8 @@ func TestApprovalClaimPhrases(t *testing.T) {
 		// 2026-11-30, ev-227741: an event type named in a status letter is not a claim.
 		"登记的事件：note、owner_signoff、plan_*",
 		`{"types":["owner_signoff","owner_approved_at"]}`,
+		// 2026-12-01, ev-236995/237006/237010: an approval still owed is not a claim.
+		"这条要 Owner 点头", "等 Owner 批了再推", "未经 Owner 同意不发", "还需 Owner 放行",
 	} {
 		if got, found := coord.ApprovalClaim([]byte(in)); found {
 			t.Errorf("ApprovalClaim(%q) found %q", in, got)
