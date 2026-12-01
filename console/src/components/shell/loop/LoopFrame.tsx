@@ -185,7 +185,8 @@ const WATCH = LOOP_MENU.filter(m => m.group === 'watch')
 /** Phone: Loop, the three menus that take part, and Observe for the four that watch. */
 export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?: ConsoleNavBadge }) {
   const [observe, setObserve] = useState(false)
-  const bar = ['loop', 'laws', 'plan', 'audit'].map(loopMenu)
+  const [laws, plan, audit, loop] = ['laws', 'plan', 'audit', 'loop'].map(loopMenu)
+  const onLoop = active.id === 'loop'
   return <>
     <Sheet open={observe} onClose={() => setObserve(false)} side="bottom" label="Observe">
       <ul className="m-0 flex list-none flex-col p-0">
@@ -196,7 +197,19 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
       </ul>
     </Sheet>
     <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-[var(--table-rule)] bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
-      {bar.map(m => <MenuButton key={m.id} m={m} on={m.id === active.id} badge={m.id === 'loop' ? waiting : undefined} onClick={() => go(m.tabs[0].href)} />)}
+      <MenuButton m={laws} on={active.id === 'laws'} onClick={() => go(laws.tabs[0].href)} />
+      <MenuButton m={plan} on={active.id === 'plan'} onClick={() => go(plan.tabs[0].href)} />
+      {/* Loop, the whole of the Console, sits in the middle: a raised round button above the bar. */}
+      <button type="button" data-loop-menu="loop" aria-current={onLoop ? 'page' : undefined} aria-label={waiting ? `Loop, ${waiting.title}` : 'Loop'} onClick={() => go(loop.tabs[0].href)}
+        className="relative -mt-6 flex flex-col items-center justify-start gap-0.5 border-0 bg-transparent p-0 text-[11px] font-semibold text-foreground">
+        <span className={cn('flex size-14 items-center justify-center rounded-full border-4 border-[var(--card)] shadow-lg',
+          onLoop ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_75%,var(--card))] text-[var(--primary-foreground)]')}>
+          <InfinityIcon className="size-7" aria-hidden />
+        </span>
+        <span className={onLoop ? 'text-primary' : 'text-muted-foreground'}>Loop</span>
+        {waiting && <span className="absolute left-[calc(50%+14px)] top-0"><ConsoleNavBadgeMark badge={waiting} /></span>}
+      </button>
+      <MenuButton m={audit} on={active.id === 'audit'} onClick={() => go(audit.tabs[0].href)} />
       <MenuButton m={{ id: 'observe', label: 'Observe' }} on={active.group === 'watch'} onClick={() => setObserve(v => !v)} />
     </nav>
   </>

@@ -52,6 +52,7 @@ import { useShellLayout } from '@/lib/shell/useShellLayout'
 import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
+import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 
 import { readCommunicationLook } from '@/domains/coordination/communication/looks'
 
@@ -214,6 +215,10 @@ function ConsolePageInner() {
       ? NEEDS_YOU_ROUTE
       : locationId(location)
   const yoursBadge = yoursNavBadge(yours)
+  // The Loop frame counts what Overview lists: approvals and hands, plus plan steps waiting for sign-off.
+  const signoffWaits = useSignoffWaits(loop)
+  const loopBadge = loop && yours.state === 'known' && signoffWaits.read === 'ok'
+    ? yoursNavBadge({ state: 'known', count: yours.count + signoffWaits.waits.length }) : yoursBadge
   // The entry this page sits under: the frame's crumb on every layout (on a phone, the way back).
   const back = backFor(location)
   const domain = entryOf(location, window.location.hash.split('?')[1])
@@ -255,11 +260,11 @@ function ConsolePageInner() {
   if (cityLook) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
   if (loop) {
     const place = loopPlaceOf(window.location.hash)
-    const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: yoursBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }
+    const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: loopBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }
     return (
       <TooltipProvider>
         <SidebarProvider>
-          {layout !== 'tabs' ? <LoopSideNav active={place.menu} waiting={yoursBadge} /> : null}
+          {layout !== 'tabs' ? <LoopSideNav active={place.menu} waiting={loopBadge} /> : null}
           <SidebarInset data-shell-layout={layout} data-frame="loop" className={cn('ops-console-main min-w-0 overflow-x-clip', layout === 'tabs' && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]')}>
             <LoopTopBar menu={place.menu} tab={place.tab} status={loopStatus} layout={layout} />
             <PageShell padding="compact" className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">
@@ -274,7 +279,7 @@ function ConsolePageInner() {
               {loopOnly == null && Page != null ? <Page /> : null}
             </PageShell>
           </SidebarInset>
-          {layout === 'tabs' ? <LoopBottomBar active={place.menu} waiting={yoursBadge} /> : null}
+          {layout === 'tabs' ? <LoopBottomBar active={place.menu} waiting={loopBadge} /> : null}
         </SidebarProvider>
       </TooltipProvider>
     )
