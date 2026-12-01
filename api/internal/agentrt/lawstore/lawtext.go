@@ -15,7 +15,7 @@ import (
 )
 
 // lands: LAW-20.3 kind: do
-// lands: LAW-20.2 kind: block
+// wall: lawstore.text-version-table law: LAW-20 二 reviewed: 2026-12-01 guards: a text version of a law written without the eight items each saying 不变, or of the 道 or the fundamental law, which would change a law's meaning without a law ticket revoke: never while text versions skip the law ticket
 // The register's second writer (LAW-20 三): the legislation line keeps a law's
 // text without a law ticket, version by version, and the audit line judges each
 // version after the fact. A text version is a law_recorded event like a card's,

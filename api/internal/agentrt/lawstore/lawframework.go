@@ -379,6 +379,7 @@ func TheFramework(laws []Law, now time.Time) Framework {
 			{Level: LevelDomain, Name: "领域法", Meaning: "只适用于某个领域或某条线；不得和上位法抵触", Required: cat(base, rule, full, []string{"parent"})},
 		},
 		Rule: "RULE 不是 LAW：执行 LAW 的规则（机器检查、签名规则和配方、领域主人在 LAW 之内定的细则和判例），由领域主人定和维护，每条写明它执行哪条 LAW，不进法的名录（LAW-1 九）",
+		// lands: LAW-1.3 kind: answer   (the framework's fields a law card fills, the audit's review among them)
 		Fields: []FrameworkField{
 			{"text", "原文", "一句话说清规矩"},
 			{"scope", "适用范围", "全系统、某个域、某个领域、某个环境或某类动作"},
