@@ -21,10 +21,9 @@ func (s *Service) Observations() ([]Question, error) {
 
 // HumanAnswerTimes is when each retained question was answered by a person:
 // the answer's time, for every answer that is not a rule's (RuleChannel),
-// newest first, without sweeping or writing. Origin: the foundation line
-// (2026-11-21) clearing the domain wall's debt: delivery's release context
-// needs only these times, and a port of this shape lets it stop importing
-// this package.
+// newest first, without sweeping or writing. Delivery's release context
+// needs only these times; a port of this shape keeps it from importing this
+// package.
 func (s *Service) HumanAnswerTimes() ([]time.Time, error) {
 	doc, err := s.load()
 	if err != nil {

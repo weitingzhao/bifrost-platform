@@ -53,9 +53,9 @@ func (s *Service) create(ctx context.Context, session, principal, role string, r
 			}
 			return applied{res: fail(http.StatusConflict, "already answered: "+numberLabel(dup.Number), nil)}
 		}
-		// The store's capacity is the only count that holds a new question:
-		// the hourly and per-requester quotas were removed in cleanup wave 1
-		// (2026-11-11). Answers nobody acknowledged never count.
+		// The store's capacity is the only count that holds a new question;
+		// there is no hourly or per-requester quota. Answers nobody
+		// acknowledged never count.
 		if !byRule && openCount(doc) >= openGlobal {
 			return applied{res: fail(http.StatusTooManyRequests, "store full: 20 questions are open", nil)}
 		}

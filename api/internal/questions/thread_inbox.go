@@ -11,7 +11,7 @@ import (
 // The thread inbox (telling a thread how its question was answered) is the
 // coordination domain's (package threadinbox). questions declares the port and
 // the server binds it (server/thread_inbox.go), so this package does not import
-// another domain (the foundation line's wall debt, 2026-11-21). The three
+// another domain. The three
 // types are aliases of plain types, so the binding can be written without
 // naming this package (the server may not; deps_test.go).
 

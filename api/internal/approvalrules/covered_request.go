@@ -15,14 +15,11 @@ import (
 // signed release policy covers it: the action and the route that runs it.
 // Each is a route whose every parameter is in the body.
 //
-// Decision 2026-11-15. POST /api/v1/approvals answered 400 "call directly" for a
-// request the policy covers, and the caller was to call the action's own
-// route. A caller can only do that with a tool for the route; a session's
-// tool list is fixed when it starts, so every session older than the action
-// could ask and be told to go elsewhere (apply_manifest from 07:39 that day,
-// run_agentrt_migration from 11:46: four pieces of work waited on a new
-// session). Asking is the one door every caller has. Now the answer to a
-// covered request is the action's own answer.
+// Decision 2026-11-15. The answer to a covered request is the action's own
+// answer, not a pointer to the action's route: a caller can only call a route
+// it has a tool for, and a session's tool list is fixed when it starts, so a
+// session older than the action has no such tool. Asking is the one door every
+// caller has.
 //
 // start_pipeline_run is not here: its route carries the pipeline in the path
 // and the window holder in the body, and its callers have had the tool since
