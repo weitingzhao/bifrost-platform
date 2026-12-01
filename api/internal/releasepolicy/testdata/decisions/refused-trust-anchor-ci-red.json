@@ -7,7 +7,7 @@
     "repo-app": "6e65770000000000000000000000000000000000"
   },
   "Reasons": [
-    "repo-app 6e6577000000 has no Succeeded ci run",
+    "repo-app 6e6577000000 has no Succeeded ci run; wait for this commit's CI run to pass, or start the repository's CI pipeline on it by hand (start_pipeline_run)",
     "repo-app 6f6c64000000..6e6577000000 hits no_trust_anchor_change: internal/releasepolicy/engine.go (self-checked only with a Succeeded ci run of 6e6577000000 under ci_succeeded)"
   ],
   "Clauses": [

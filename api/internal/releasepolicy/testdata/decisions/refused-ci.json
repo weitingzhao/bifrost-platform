@@ -7,7 +7,7 @@
     "repo-app": "6e65770000000000000000000000000000000000"
   },
   "Reasons": [
-    "repo-app 6e6577000000 has no Succeeded ci run"
+    "repo-app 6e6577000000 has no Succeeded ci run; wait for this commit's CI run to pass, or start the repository's CI pipeline on it by hand (start_pipeline_run)"
   ],
   "Clauses": [
     "signature",
