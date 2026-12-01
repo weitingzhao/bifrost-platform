@@ -163,3 +163,33 @@ func OwnerSaidSince(ctx context.Context, db eventlog.DB, since time.Time, limit 
 	}
 	return out, err
 }
+
+// lands: LAW-6.5 kind: answer
+// OwnerPresence says whether the Owner has gone to sleep: his latest message is
+// a short going-to-bed line (去睡了, 晚安, good night), and nothing said after
+// it. Any later message, whatever it says, means he is awake again. Short only:
+// a long message that mentions sleep is talking about it, not saying it.
+type OwnerPresence struct {
+	Asleep    bool       `json:"asleep"`
+	Since     *time.Time `json:"since,omitempty"`
+	MessageID string     `json:"message_id,omitempty"`
+}
+
+var ownerSleep = regexp.MustCompile(`(?i)(去|要|先|我)?睡(觉)?了|晚安|good ?night`)
+
+const ownerSleepMaxRunes = 30
+
+// PresenceOf reads msgs (any order) for OwnerPresence.
+func PresenceOf(msgs []OwnerSaid) OwnerPresence {
+	var last *OwnerSaid
+	for i := range msgs {
+		if last == nil || msgs[i].SaidAt.After(last.SaidAt) {
+			last = &msgs[i]
+		}
+	}
+	if last == nil || utf8.RuneCountInString(last.Text) > ownerSleepMaxRunes || !ownerSleep.MatchString(last.Text) {
+		return OwnerPresence{}
+	}
+	at := last.SaidAt
+	return OwnerPresence{Asleep: true, Since: &at, MessageID: last.MessageID}
+}

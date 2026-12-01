@@ -34,7 +34,8 @@ func (rt Routes) HandlePostOwnerSaid(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetOwnerSaid is GET /owner-said?since=<RFC 3339>&limit=<n>: what the
 // Owner said from since on (default the last 7 days), oldest first, at most
-// limit (default and most 1000). Read-only.
+// limit (default and most 1000), and presence: whether he has gone to sleep
+// (lawstore.PresenceOf over the last two days). Read-only.
 func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	since := time.Now().Add(-7 * 24 * time.Hour)
 	if s := r.URL.Query().Get("since"); s != "" {
@@ -55,5 +56,10 @@ func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 	if msgs == nil {
 		msgs = []lawstore.OwnerSaid{}
 	}
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"since": since.UTC(), "messages": msgs})
+	// presence reads the last two days whatever since is, so a card's creator can ask it before a card reaches his phone.
+	recent, err := lawstore.OwnerSaidSince(r.Context(), rt.Host.DB(), time.Now().Add(-48*time.Hour), 1000)
+	if err != nil {
+		rt.Host.Logf("owner-said presence: %v", err)
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"since": since.UTC(), "messages": msgs, "presence": lawstore.PresenceOf(recent)})
 }
