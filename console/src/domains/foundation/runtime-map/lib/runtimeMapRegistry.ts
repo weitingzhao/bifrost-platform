@@ -75,6 +75,15 @@ export function hostRoleSummary(node: Pick<TopologyNode, 'compose_roles' | 'k3s_
   return roles.map(r => r.replace(/_/g, ' ')).join(' · ')
 }
 
+/** The card's line: the view's roles, or the other view's when this one names none (a K3s-only node in the Compose view). */
+export function hostRoleLine(node: Pick<TopologyNode, 'compose_roles' | 'k3s_roles'>, roleView: 'compose' | 'k3s'): string | undefined {
+  const other = roleView === 'compose' ? 'k3s' : 'compose'
+  const own = hostRoleSummary(node, roleView)
+  if (own) return own
+  const theirs = hostRoleSummary(node, other)
+  return theirs ? `${other === 'k3s' ? 'K3s' : 'Compose'}: ${theirs}` : undefined
+}
+
 /** A K3s server (control plane) per the topology's roles: where the cluster's own page is reached from. */
 export const isK3sServer = (node: Pick<TopologyNode, 'k3s_roles' | 'in_k3s_cluster'>): boolean =>
   node.in_k3s_cluster && node.k3s_roles.some(r => r.startsWith('k3s_server'))
