@@ -2,7 +2,7 @@ import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import { fetchBusContract } from '@/domains/foundation/bus/busNextgen'
 import { busFacts } from '@/domains/foundation/bus/communication'
 import { operatorToken } from '@/api/client'
-import { engineSeatsOn, fetchSeatRoster, seatSource, seatsQueryKey, withRoster } from './seatRoster'
+import { engineSeatsOn, fetchSeatRoster, noteRosterMembers, seatSource, seatsQueryKey } from './seatRoster'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchLatestEvents, fetchEventsAfter, type RuntimeEventRow } from '@/api/agentRuntimeEvents'
 import { fetchAgentThreads } from '@/api/agentThreads'
@@ -31,6 +31,7 @@ export function useCommunicationObservation() {
   const seatsViaEngine = engineSeatsOn(viewerEnv)
   const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !health.isLoading })
   const seated = seatSource(seats.data, seats.error)
+  noteRosterMembers(seated.members)
   const bus = useBusStream()
   const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, staleTime: 300000 })
   const events = useQuery<EventWindow>({
@@ -84,9 +85,9 @@ export function useCommunicationObservation() {
   if (viaEngine) {
     const facts = busFacts(contract.data, bus.events, bus.receipts)
     const busNote = 'Event stream: ' + bus.connection + (bus.receiptsOff ? ' (receipts unavailable)' : '') + '.'
-    // The engine's members carry its own roster copy: their memberships come from the live roster when it is read.
-    const read = engine.data && seats.data ? { ...engine.data, members: withRoster(engine.data.members, seated.members) } : engine.data
-    return { snapshot: engineSnapshot(read, engine.error, facts, busNote + (seats.data ? ' ' + seated.note : '')), history: {
+    // The engine reads the same seat roster for its members (engine 17c30a7, compared on STG 2026-11-25: the same 18
+    // memberships plus the Owner) and says so in its own note.
+    return { snapshot: engineSnapshot(engine.data, engine.error, facts, busNote), history: {
       loadOlder: () => {}, loading: false, hasOlder: false,
       // The engine's history note is written for programs ("read again with before=…"); the page says it plainly.
       note: !engine.data ? 'Reading letters; how far back they go is not known yet.' : engine.data.coverage.history.hasOlder ? 'Earlier letters exist; loading them on this page is not available yet.' : 'This is as far back as the letters are kept.',

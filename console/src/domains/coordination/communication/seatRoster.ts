@@ -1,13 +1,12 @@
 import type { Member, Membership } from '@bifrost/ui/communication'
 import { viewerRead } from '@/api/approvals'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
-import roster from './roster.generated.json'
 
 /*
- * Who sits which seat, read live (the map line's GET /api/v1/catalog/seats, platform 3f804e06; through the engine
- * /engine/v1/catalog?read=seats). A frozen copy of seats.yaml cannot name a session opened after it was taken (such a
- * session shows as a raw thread id "not in the seat roster"), so the copy is only the way back when the roster cannot
- * be read, and the page says which one it shows and why.
+ * Who sits which seat, read live (the map line's GET /api/v1/catalog/seats, platform 3f804e06/f2744415; through the
+ * engine /engine/v1/catalog?read=seats). A copy of seats.yaml cannot name a session opened after it was taken (such a
+ * session shows as a raw thread id "not in the seat roster"), so there is no copy: when the roster cannot be read,
+ * membership is unknown and the page says why.
  */
 
 /** One seat as the roster serves it. */
@@ -25,7 +24,9 @@ export type SeatRow = {
   started?: string
   ended?: string | null
 }
-export type SeatRoster = { commit?: string; at?: string; seats: SeatRow[]; domains?: Record<string, string> }
+/** The people of the roster as written (seats.yaml humans: {id: owner, role: lawgiver, …}). */
+export type HumanRow = { id?: string; role?: string; name?: string }
+export type SeatRoster = { commit?: string; at?: string; seats: SeatRow[]; domains?: Record<string, string>; humans?: HumanRow[] }
 
 /** Where Agents reads the roster through the engine, by the platform's viewer_env (PROD has no engine yet). */
 export const ENGINE_SEATS: Readonly<Partial<Record<string, boolean>>> = { stg: true }
@@ -39,7 +40,10 @@ export const seatsQueryKey = (viaEngine: boolean) => (viaEngine ? engineQueryKey
 function parse(body: unknown): SeatRoster {
   const b = body as Partial<SeatRoster> | null
   if (!b || !Array.isArray(b.seats)) throw new Error('seat roster: the answer has no seats')
-  return { seats: b.seats, ...(b.commit ? { commit: b.commit } : {}), ...(b.at ? { at: b.at } : {}), ...(b.domains ? { domains: b.domains } : {}) }
+  // The people are in the roster as written (platform f2744415: roster.humans); an older platform has none.
+  const written = (body as { roster?: { humans?: unknown } } | null)?.roster?.humans
+  const humans = Array.isArray(written) ? written.filter((h): h is HumanRow => !!h && typeof h === 'object' && typeof (h as HumanRow).id === 'string') : undefined
+  return { seats: b.seats, ...(b.commit ? { commit: b.commit } : {}), ...(b.at ? { at: b.at } : {}), ...(b.domains ? { domains: b.domains } : {}), ...(humans ? { humans } : {}) }
 }
 
 /** The roster, through the engine (an unreached engine is said so) or directly; never a quiet switch between them. */
@@ -73,25 +77,25 @@ export function membersOfRoster(r: SeatRoster): Member[] {
       ? { ...old, label: membership.role === 'owner' && old.memberships[0]?.role !== 'owner' ? (s.name || s.seat) : old.label, memberships: membership.role === 'owner' ? [membership, ...old.memberships] : [...old.memberships, membership] }
       : { id: s.thread, label: s.name || s.seat, memberships: [membership] })
   }
+  // The people (the Owner): a member each, with no domain.
+  for (const h of r.humans ?? []) if (h.id && !out.has(h.id)) out.set(h.id, { id: h.id, label: h.name || h.id, memberships: [{ seat: h.role || h.id, organization: 'Platform', domain: null, role: 'human' }] })
   return [...out.values()]
 }
 
-/** The frozen copy, the way back when the roster is not read. */
-export const ROSTER_COPY = { members: (roster as { members: Member[] }).members, importedAt: (roster as { importedAt: string }).importedAt }
-
-/** The members to show, and one sentence on where they come from. */
+/** The members to show, and one sentence on where they come from (unknown, and why, when the roster is not read). */
 export function seatSource(read: SeatRoster | undefined, error: unknown): { members: Member[]; note: string } {
-  // The roster holds no people: the Owner (a human member) stays from the copy, as the engine keeps it.
-  const people = ROSTER_COPY.members.filter(m => m.memberships.length > 0 && m.memberships.every(x => x.role === 'human'))
-  if (read) return { members: [...membersOfRoster(read), ...people], note: `Seats from the seat roster (read ${read.at ?? 'at an unknown time'}${read.commit ? ', infra ' + read.commit.slice(0, 8) : ''}); it says who sits which seat, not who is online.` }
+  if (read) return { members: membersOfRoster(read), note: `Seats from the seat roster (read ${read.at ?? 'at an unknown time'}${read.commit ? ', infra ' + read.commit.slice(0, 8) : ''}); it says who sits which seat, not who is online.` }
   const why = error instanceof Error ? error.message : error ? String(error) : 'reading'
-  return { members: ROSTER_COPY.members, note: `Seats from a copy of the seat roster imported ${ROSTER_COPY.importedAt}: the live roster is not read (${why}). Sessions opened since then show as their thread id.` }
+  return { members: [], note: `Seats unknown: the seat roster is not read (${why}). Members show as their thread ids, with no domain.` }
 }
 
-/** Members of an engine read with their memberships from the live roster (the engine's own copy is replaced). */
-export function withRoster(members: readonly Member[], seats: readonly Member[]): Member[] {
-  const byId = new Map(seats.map(m => [m.id, m]))
-  const out = members.map(m => { const s = byId.get(m.id); return s ? { ...m, memberships: s.memberships, label: m.label === m.id ? s.label : m.label } : m })
-  for (const s of seats) if (!out.some(m => m.id === s.id)) out.push(s)
-  return out
+/**
+ * The roster members last read on this page, for the shared context's adapter (which reads only an address): the
+ * scope of a member in focus is its domain here. Empty until the roster is read: then no scope, never a guess.
+ */
+let known: readonly Member[] = []
+export function noteRosterMembers(members: readonly Member[]): void { known = members }
+export function domainOfMember(id: string | undefined): string | undefined {
+  if (!id) return undefined
+  return known.find(m => m.id === id)?.memberships.find(s => s.domain)?.domain ?? undefined
 }

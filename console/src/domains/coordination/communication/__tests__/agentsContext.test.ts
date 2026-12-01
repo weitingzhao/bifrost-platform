@@ -3,26 +3,31 @@
 import { afterEach, expect, it } from 'vitest'
 import { clearContextAdapters, placeHrefs, registerContextAdapter } from '@/lib/shell/sharedContext'
 import { agentsContext, domainOfMember } from '../agentsContext'
-import roster from '../roster.generated.json'
+import { noteRosterMembers } from '../seatRoster'
 
-afterEach(() => clearContextAdapters())
+afterEach(() => { clearContextAdapters(); noteRosterMembers([]) })
 
-// A member the roster copy gives a domain, read from the copy itself so the test follows it.
-const withDomain = (roster as { members: { id: string; memberships: { domain: string | null }[] }[] }).members.find(m => m.id.startsWith('thread:') && m.memberships.some(s => s.domain))!
-const domain = withDomain.memberships.find(s => s.domain)!.domain!
-const session = withDomain.id.slice('thread:'.length)
+// The live roster as last read on the page (2026-11-25: no hand-exported copy any more).
+const withDomain = { id: 'thread:local_c00f', label: '0-foundation-decouple', memberships: [{ seat: '0-foundation-decouple', organization: 'Platform', domain: 'foundation', role: 'owner' as const }] }
+const domain = 'foundation'
+const session = 'local_c00f'
+const seat = () => noteRosterMembers([withDomain])
 
 it('reads the selected letter and the member in focus, with the member’s domain as the scope', () => {
+  seat()
   expect(agentsContext.toContext('#collaboration?exchange=message:m_1')).toEqual({ focus: { kind: 'letter', id: 'm_1' } })
   expect(agentsContext.toContext(`#collaboration?member=${encodeURIComponent(withDomain.id)}`)).toEqual({ scope: domain, focus: { kind: 'line', id: session } })
   // The letter wins the focus; the member still gives the scope.
   expect(agentsContext.toContext(`#collaboration?exchange=message:m_1&member=${encodeURIComponent(withDomain.id)}`)).toEqual({ scope: domain, focus: { kind: 'letter', id: 'm_1' } })
   // The ledger look is the same place.
   expect(agentsContext.toContext('#collaboration?look=console&exchange=message:m_2').focus).toEqual({ kind: 'letter', id: 'm_2' })
-  // Controls: an event delivery is not a letter; a member the copy has no domain for gives no scope (never guessed);
+  // Controls: an event delivery is not a letter; a member the roster has no domain for gives no scope (never guessed);
   // another route says nothing.
   expect(agentsContext.toContext('#collaboration?exchange=event:e_1')).toEqual({})
   expect(domainOfMember('thread:local_not_in_the_copy')).toBeUndefined()
+  // Before the roster is read there is no scope at all.
+  noteRosterMembers([])
+  expect(agentsContext.toContext(`#collaboration?member=${encodeURIComponent(withDomain.id)}`)).toEqual({ focus: { kind: 'line', id: session } })
   expect(agentsContext.toContext('#collaboration?member=thread:local_not_in_the_copy')).toEqual({ focus: { kind: 'line', id: 'local_not_in_the_copy' } })
   expect(agentsContext.toContext('#status?domain=x')).toEqual({})
 })

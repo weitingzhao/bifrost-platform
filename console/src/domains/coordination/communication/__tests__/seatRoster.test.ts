@@ -2,7 +2,7 @@
 // "Not in the seat roster" (事故 2026-11-24, phone review). The map line now serves the roster
 // (GET /api/v1/catalog/seats, platform 3f804e06; the engine's read=seats). Rows below are STG's, 2026-11-25 19:37Z.
 import { expect, it } from 'vitest'
-import { membersOfRoster, seatSource, withRoster, type SeatRoster } from '../seatRoster'
+import { domainOfMember, membersOfRoster, noteRosterMembers, seatSource, type SeatRoster } from '../seatRoster'
 
 const roster: SeatRoster = {
   commit: 'e4f93c0d0000', at: '2026-11-25T19:28:00Z',
@@ -14,11 +14,14 @@ const roster: SeatRoster = {
     { seat: 'vacant-seat', kind: 'owner', domain: 'audit' },
     { seat: 'old-visit', thread: 'thread:local_old', kind: 'temporary', domain: 'plan', ended: '2026-11-23' },
   ],
+  humans: [{ id: 'owner', role: 'lawgiver' }],
 }
 
 it('makes one member per session with every seat it sits, the owner seat first and naming it', () => {
   const members = membersOfRoster(roster)
-  expect(members.map(m => m.id)).toEqual(['thread:local_accc', 'thread:local_c00f', 'codex-01a204b7'])
+  expect(members.map(m => m.id)).toEqual(['thread:local_accc', 'thread:local_c00f', 'codex-01a204b7', 'owner'])
+  // The people come from the roster's humans (the Owner), with no domain.
+  expect(members[3].memberships).toEqual([expect.objectContaining({ role: 'human', domain: null })])
   const coord = members[0]
   expect(coord.label).toBe('company-coordinator')
   expect(coord.memberships.map(m => [m.seat, m.domain, m.role])).toEqual([['company-coordinator', null, 'owner'], ['8-1-duty', 'coordination', 'temporary']])
@@ -29,20 +32,19 @@ it('makes one member per session with every seat it sits, the owner seat first a
   expect(members.some(m => m.id === 'thread:local_old')).toBe(false)
 })
 
-it('says where the seats come from, and falls back to the copy only with the reason', () => {
+// 2026-11-25 (the workshop's ledger C8): the hand-exported copy is gone; a roster not read is unknown, never the copy.
+it('says where the seats come from, and unknown with the reason when the roster is not read', () => {
   expect(seatSource(roster, null).note).toContain('read 2026-11-25T19:28:00Z, infra e4f93c0d')
-  // The roster holds no people: the Owner stays from the copy.
-  expect(seatSource(roster, null).members.map(m => m.id)).toContain('owner')
-  const back = seatSource(undefined, new Error('Seat roster: HTTP 404'))
-  expect(back.note).toMatch(/copy of the seat roster imported .*the live roster is not read \(Seat roster: HTTP 404\)/)
-  expect(back.members.length).toBeGreaterThan(0)
+  const unread = seatSource(undefined, new Error('Seat roster: HTTP 404'))
+  expect(unread.members).toEqual([])
+  expect(unread.note).toBe('Seats unknown: the seat roster is not read (Seat roster: HTTP 404). Members show as their thread ids, with no domain.')
 })
 
-it('replaces an engine read’s memberships with the live roster’s, keeping the thread’s own title', () => {
-  const engine = [{ id: 'thread:local_c00f', label: 'Foundation decouple (title)', memberships: [] }, { id: 'thread:local_zzz', label: 'thread:local_zzz', memberships: [] }]
-  const out = withRoster(engine, membersOfRoster(roster))
-  expect(out[0]).toEqual(expect.objectContaining({ label: 'Foundation decouple (title)', memberships: [expect.objectContaining({ domain: 'foundation' })] }))
-  // Control: a member the roster does not have stays as the engine gave it; roster members not in the read are added.
-  expect(out[1]).toEqual(engine[1])
-  expect(out.map(m => m.id)).toEqual(expect.arrayContaining(['thread:local_accc', 'codex-01a204b7']))
+it('gives the shared context a member’s domain from the roster last read, none before it is read', () => {
+  noteRosterMembers([])
+  expect(domainOfMember('thread:local_c00f')).toBeUndefined()
+  noteRosterMembers(membersOfRoster(roster))
+  expect(domainOfMember('thread:local_c00f')).toBe('foundation')
+  expect(domainOfMember('thread:local_accc')).toBe('coordination')
+  noteRosterMembers([])
 })
