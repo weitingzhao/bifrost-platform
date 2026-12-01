@@ -17,9 +17,9 @@ describe('loop waiting', () => {
     expect(approvalSegment(approval({ action: 'owner_run_command' }))).toBe('platform')
   })
 
-  it('tags a row with its owner class, level, environment, what to do and a drill', () => {
-    const tags = approvalTags(approval({ owner_class: 'H4', tier: 'D', env: 'prod', drill: true }), 'decide').map(t => t.text)
-    expect(tags).toEqual(['Trade PROD', 'Level D', 'PROD', 'Approve', 'Drill'])
+  it('tags a row with its owner class, level, environment and drill; what to press is its action, not a tag', () => {
+    const tags = approvalTags(approval({ owner_class: 'H4', tier: 'D', env: 'prod', drill: true })).map(t => t.text)
+    expect(tags).toEqual(['Trade PROD', 'Level D', 'PROD', 'Drill'])
   })
 
   it('groups in the loop order and keeps every group, empty ones too, so each kind has a known place (design log 2026-12-01)', () => {

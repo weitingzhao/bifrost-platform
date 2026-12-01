@@ -35,15 +35,16 @@ export const SEGMENT_WHAT: Record<WaitingSegment, string> = {
 export const SEGMENT_TITLE: Record<WaitingSegment, string> = {
   laws: 'Laws',
   plan: 'Plan',
-  work: 'Build and release',
-  platform: 'Platform and runs',
+  work: 'Release',
+  platform: 'Platform',
   crew: 'Crew',
-  hands: 'Your hands, outside the system',
+  hands: 'Your hands',
 }
 
 export type WaitingTagTone = 'owner' | 'level' | 'env' | 'how' | 'muted'
 export type WaitingTag = { text: string; tone: WaitingTagTone; title?: string }
-export type WaitingRow = { id: string; segment: WaitingSegment; title: string; href: string; tags: WaitingTag[]; since?: string; note?: string }
+/** action: the one thing to press, as a verb (Approve or reject, Sign off, Answer…); tags only describe. */
+export type WaitingRow = { id: string; segment: WaitingSegment; title: string; href: string; action: string; tags: WaitingTag[]; since?: string; note?: string }
 
 /** The six classes that stay the Owner's (OWNER_LAW H1-H6), and the two other kinds a card may claim. */
 export const OWNER_CLASS: Record<string, string> = {
@@ -60,16 +61,15 @@ export function approvalSegment(item: Pick<ApprovalItem, 'action' | 'track'>): W
   return 'platform'
 }
 
-const HOW: Record<'decide' | 'terminal' | 'check', string> = { decide: 'Approve', terminal: 'Run in a terminal', check: 'Check the result' }
+const HOW: Record<'decide' | 'terminal' | 'check', string> = { decide: 'Approve or reject', terminal: 'Run it', check: 'Check the result' }
 
-export function approvalTags(item: ApprovalItem, how: 'decide' | 'terminal' | 'check'): WaitingTag[] {
+export function approvalTags(item: ApprovalItem): WaitingTag[] {
   const tags: WaitingTag[] = []
   const cls = item.owner_class?.trim()
   if (cls) tags.push({ text: OWNER_CLASS[cls] ?? cls, tone: 'owner', title: `Owner class ${cls}` })
   if (item.track === 'law') tags.push({ text: 'Change of law', tone: 'owner' })
   if (item.tier) tags.push({ text: `Level ${item.tier}`, tone: 'level' })
   if (item.env) tags.push({ text: item.env.toUpperCase(), tone: 'env' })
-  tags.push({ text: HOW[how], tone: 'how' })
   if (item.drill) tags.push({ text: 'Drill', tone: 'muted' })
   return tags
 }
@@ -77,20 +77,20 @@ export function approvalTags(item: ApprovalItem, how: 'decide' | 'terminal' | 'c
 export function questionRow(q: Question): WaitingRow {
   const item = openQuestionItem(q)
   const { kind } = questionKind(q)
-  return { id: q.id, segment: kind === 'law' ? 'laws' : 'plan', title: item.title, href: item.href,
-    tags: [{ text: 'Question', tone: 'how' }, ...(kind === 'law' ? [{ text: 'Change of law', tone: 'owner' as const }] : [])],
+  return { id: q.id, segment: kind === 'law' ? 'laws' : 'plan', title: item.title, href: item.href, action: 'Answer',
+    tags: [{ text: 'Question', tone: 'level' }, ...(kind === 'law' ? [{ text: 'Change of law', tone: 'owner' as const }] : [])],
     note: item.instruction }
 }
 
 /** Runtime items are the plan's: sign-offs and agent cards. */
 export function runtimeRow(item: WaitingItem): WaitingRow {
   const signoff = /sign/i.test(item.kind ?? '')
-  return { id: item.id, segment: 'plan', title: item.title, href: item.href, since: item.since,
-    tags: [{ text: signoff ? 'Sign-off' : 'Agent card', tone: 'how' }], note: item.instruction }
+  return { id: item.id, segment: 'plan', title: item.title, href: item.href, since: item.since, action: signoff ? 'Sign off' : 'Open',
+    tags: [{ text: signoff ? 'Sign-off' : 'Agent card', tone: 'level' }], note: item.instruction }
 }
 
 export function handsRow(row: OwnerRow): WaitingRow {
-  return { id: row.id, segment: 'hands', title: row.title, href: row.href ?? '#loop', since: row.since,
+  return { id: row.id, segment: 'hands', title: row.title, href: row.href ?? '#command', since: row.since, action: row.action ?? 'Open',
     tags: [{ text: 'Only you can do it', tone: 'owner' }], note: row.detail }
 }
 
@@ -106,11 +106,11 @@ export type WaitingInput = {
 
 export function waitingRows(input: WaitingInput): WaitingRow[] {
   const approvals = (['decide', 'terminal', 'check'] as const).flatMap(how => input[how].map(item => ({
-    id: item.id, segment: approvalSegment(item), title: item.summary || item.action, href: approvalHref(item.id),
-    since: item.created_at, tags: approvalTags(item, how), note: item.reason || undefined,
+    id: item.id, segment: approvalSegment(item), title: item.summary || item.action, href: approvalHref(item.id), action: HOW[how],
+    since: item.created_at, tags: approvalTags(item), note: item.reason || undefined,
   }) satisfies WaitingRow))
-  const silent = input.silent.map(t => ({ id: `silent-${t.thread}`, segment: 'crew' as const, title: t.title || t.thread, href: '#collaboration?look=console',
-    tags: [{ text: 'Went quiet', tone: 'how' as const }] }))
+  const silent = input.silent.map(t => ({ id: `silent-${t.thread}`, segment: 'crew' as const, title: t.title || t.thread, href: '#collaboration?look=console', action: 'Open',
+    tags: [{ text: 'Went quiet', tone: 'level' as const }] }))
   return [...approvals, ...input.openQuestions.map(questionRow), ...input.runtimeItems.map(runtimeRow), ...silent, ...input.hands.map(handsRow)]
 }
 
@@ -142,8 +142,8 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
 
 /** A plan step whose done rule waits on the Owner's sign-off: signed on Plan · Sign-offs. */
 export function signoffRow(w: Pick<SignoffWait, 'node' | 'label' | 'title'>): WaitingRow {
-  return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#work?section=signoff',
-    tags: [{ text: 'Sign-off', tone: 'how' }, { text: `Step ${w.label}`, tone: 'level' }] }
+  return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#work?section=signoff', action: 'Sign off',
+    tags: [{ text: `Plan step ${w.label}`, tone: 'level' }] }
 }
 
 /** What the Owner decided recently, by the same segments (agent threads are not his decisions). */

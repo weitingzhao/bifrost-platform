@@ -1,4 +1,3 @@
-import { cn } from '@bifrost/ui'
 import { needsYouCountText, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
@@ -13,13 +12,17 @@ import {
  * what he decided recently there, with the way to the whole history.
  */
 
+/** Tags only describe: plain text, never shaped like something to press. The owner's classes stand out by colour. */
 const TAG_TONE: Record<WaitingTag['tone'], string> = {
-  owner: 'border-[var(--primary)] text-[var(--primary)] font-semibold',
-  level: 'border-[var(--card-border)] text-foreground',
-  env: 'border-[var(--card-border)] text-foreground font-semibold',
-  how: 'border-transparent bg-secondary text-foreground',
-  muted: 'border-dashed border-[var(--card-border)] text-muted-foreground',
+  owner: 'font-semibold text-[var(--color-warning)]',
+  level: 'text-muted-foreground',
+  env: 'font-semibold text-foreground',
+  how: 'text-muted-foreground',
+  muted: 'italic text-muted-foreground',
 }
+
+/** The one thing to press: a filled button with its verb. */
+const BUTTON = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[var(--control-radius)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] no-underline shadow-sm hover:opacity-90'
 
 function CountPill({ n, tone }: { n: number; tone: WaitTone }) {
   if (n === 0) return <span className="text-xs text-muted-foreground">0</span>
@@ -27,17 +30,16 @@ function CountPill({ n, tone }: { n: number; tone: WaitTone }) {
 }
 
 function Row({ row, now }: { row: WaitingRow; now: number }) {
-  return <li>
-    <a href={row.href} className="flex min-h-12 flex-col gap-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] px-3 py-2 text-foreground no-underline hover:bg-secondary">
-      <span className="flex items-start gap-2">
-        <span className="min-w-0 flex-1 font-semibold">{row.title}</span>
-        {row.since && <span className="shrink-0 text-xs text-muted-foreground">{ago(row.since, now)}</span>}
-      </span>
-      <span className="flex flex-wrap gap-1">
-        {row.tags.map(t => <span key={t.text} title={t.title} className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight', TAG_TONE[t.tone])}>{t.text}</span>)}
+  return <li className="flex flex-col gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:flex-row sm:items-center">
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="font-semibold">{row.title}</span>
+      <span className="text-xs">
+        {row.tags.map((t, i) => <span key={t.text} title={t.title} className={TAG_TONE[t.tone]}>{i > 0 && <span className="text-muted-foreground"> · </span>}{t.text}</span>)}
+        {row.since && <span className="text-muted-foreground">{row.tags.length > 0 ? ' · ' : ''}waiting {ago(row.since, now)}</span>}
       </span>
       {row.note && <span className="truncate text-xs text-muted-foreground">{row.note}</span>}
-    </a>
+    </div>
+    <a href={row.href} className={BUTTON}>{row.action} →</a>
   </li>
 }
 
@@ -56,12 +58,12 @@ function Decided({ rows, now }: { rows: DecidedRow[]; now: number }) {
   return <div className="flex flex-col gap-1 border-t border-[var(--table-rule)] pt-2">
     <p className="m-0 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
       <span>Decided recently · {rows.length}</span>
-      <a href="#records?tab=closed" className="text-xs">All decided →</a>
+      <a href="#records?tab=closed" className="text-xs font-semibold text-[var(--primary)] underline underline-offset-2">All decided →</a>
     </p>
     {rows.length === 0
       ? <p className="m-0 text-xs text-muted-foreground">Nothing in the last days.</p>
       : <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{rows.slice(0, DECIDED_SHOWN).map(r => <li key={r.id}>
-          <a href={r.href} className="flex min-h-10 flex-col justify-center gap-0.5 text-xs text-foreground no-underline hover:underline">
+          <a href={r.href} className="flex min-h-10 flex-col justify-center gap-0.5 rounded px-1 text-xs text-foreground no-underline hover:bg-secondary">
             <span className="truncate font-semibold">{r.title}</span>
             <span className="text-muted-foreground">{outcomeOf(r.line)}{outcomeOf(r.line) ? ' · ' : ''}{ago(new Date(r.at).toISOString(), now)}</span>
           </a>
@@ -85,9 +87,10 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
         <span className="text-2xl font-bold" style={rows.length > 0 ? { color: COUNT_COLOR[groupTone(rows, now)] } : undefined}>{known ? rows.length : needsYouCountText(needsYou.count)}</span>
         <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
       </p>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-        {groups.map(g => <a key={g.segment} href={`#waiting-${g.segment}`} className="inline-flex items-center gap-1 text-foreground no-underline">
-          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /></a>)}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {groups.map(g => <button key={g.segment} type="button" onClick={() => document.getElementById(`waiting-${g.segment}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+          className="inline-flex min-h-11 items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)]">
+          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /><span aria-hidden className="text-muted-foreground">↓</span></button>)}
       </div>
     </div>
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
