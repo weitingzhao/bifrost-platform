@@ -45,6 +45,11 @@ type PipelineRun struct {
 	// Audit: the run is the daily full CI (it reuses nothing), whose failure
 	// contradicts a pass the ledger has for the same inputs.
 	Audit bool
+	// Probe: the run used its repository's main only to check another
+	// repository's commit (a bifrost-ui push or ui check, landingci). Its
+	// rows are evidence of that pair; a red among them is the other
+	// commit's to hear of, not the author's of this main (TD-598).
+	Probe bool
 	// What a failed CI run failed on, read from its tasks for the evidence
 	// row: the tasks that failed, the tests they name (failed-tests), and
 	// the class: "test" with a test named, "build" when a task that names

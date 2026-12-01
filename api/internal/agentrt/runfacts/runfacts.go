@@ -66,6 +66,7 @@ func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
 	}
 	f.Repo = run.GetLabels()["bifrost.io/repo"]
 	f.Audit = run.GetLabels()["bifrost.io/trigger"] == landingci.FullCITrigger
+	f.Probe = landingci.UIProbe(run.GetLabels())
 	if f.Repo == "" {
 		f.Repo = map[string]string{
 			"bifrost-deliver-platform":      "bifrost-platform",

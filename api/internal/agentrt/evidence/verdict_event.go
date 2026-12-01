@@ -186,7 +186,13 @@ func verdictKind(e EvidenceRow) string {
 
 // announceVerdict appends ci.verdict.changed in tx when the key's verdict
 // after the row differs from previous, the verdict before it.
+// A probe's row announces nothing: the commit the event would name is this
+// repository's main, whose author changed nothing; the probed commit's
+// author hears of it from the check itself (landingci, uicheck.go).
 func announceVerdict(ctx context.Context, tx pgx.Tx, e EvidenceRow, previous string) error {
+	if e.probe {
+		return nil
+	}
 	now, err := keyVerdict(ctx, tx, e)
 	if err != nil || now == previous {
 		return err

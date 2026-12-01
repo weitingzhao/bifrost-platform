@@ -59,6 +59,17 @@ func (c *Client) EnsureUICheck(ctx context.Context, platform, ui string) (string
 // the Trade frontend's main with the commit a bifrost-ui push moved to.
 const UIFrontendPushTrigger = "frontend-ci-ui"
 
+// UIProbe says whether a run with these labels checks a bifrost-ui commit
+// with another repository's main: a ui push run (UIPushTrigger,
+// UIFrontendPushTrigger) or a ui check (UICheckTrigger).
+func UIProbe(labels map[string]string) bool {
+	switch labels["triggers.tekton.dev/trigger"] {
+	case UIPushTrigger, UIFrontendPushTrigger:
+		return true
+	}
+	return labels["bifrost.io/trigger"] == UICheckTrigger
+}
+
 // UIFrontendCheckRunName names the Trade frontend's check of ui.
 func UIFrontendCheckRunName(ui string) string { return "ui-check-fe-" + ui[:12] }
 

@@ -283,7 +283,7 @@ func EvidenceRun(p seenfacts.PipelineRun) evidence.Run {
 	}
 	return evidence.Run{Kind: p.Kind, Repo: p.Repo, Run: p.Run, UID: p.UID, Pipeline: p.Pipeline,
 		Result: p.Result, Reason: p.Reason, Scope: p.Scope, Base: p.Base, TestedBy: p.TestedBy, CompletedAt: p.CompletedAt,
-		Inputs: inputs, Audit: p.Audit, FailedTasks: p.FailedTasks, FailedTests: p.FailedTests, FailClass: p.FailClass}
+		Inputs: inputs, Audit: p.Audit, Probe: p.Probe, FailedTasks: p.FailedTasks, FailedTests: p.FailedTests, FailClass: p.FailClass}
 }
 
 func recordList[T any](c *Controller, ctx context.Context, kind string, list func(context.Context) ([]T, error), body func(T) (map[string]any, error)) (int, error) {

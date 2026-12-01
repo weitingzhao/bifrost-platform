@@ -234,3 +234,26 @@ func TestVerdictChangedAgreesWithTheRegister(t *testing.T) {
 		t.Error("a subject not made of its facts is taken")
 	}
 }
+
+// Origin: 2026-12-01, ev-243969 (TD-598): a run that checked a bifrost-ui
+// commit with platform's main failed, and its red, keyed under platform's
+// tree, woke the author of platform's main (verdict-red-to-committer). A
+// probe's row is written but announces nothing; the positive control is the
+// same failed row from a run that is not a probe, which announces red.
+func TestAProbeRunAnnouncesNoVerdict(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	at := time.Date(2026, 12, 1, 14, 28, 0, 0, time.UTC)
+	for _, probe := range []bool{true, false} {
+		db := seededLedger(t)
+		e := verdictRun(t, "ci-platform-nlqxx", "Failed", "full", false, at)
+		e.probe = probe
+		if n, err := RecordEvidence(ctx, db, []EvidenceRow{e}); err != nil || n != 1 {
+			t.Fatalf("probe %v: %d rows, %v", probe, n, err)
+		}
+		want := map[bool]int{true: 0, false: 1}[probe]
+		if got := verdictEvents(t, db); len(got) != want || (want == 1 && got[0].body["verdict"] != EvidenceRed) {
+			t.Fatalf("probe %v: events %v, want %d", probe, got, want)
+		}
+	}
+}

@@ -57,11 +57,14 @@ type Run struct {
 	Kind, Repo, Run, UID, Pipeline string
 	Result, Reason, Scope          string
 	// Base: the commit an incremental run was judged against (seenfacts.PipelineRun.Base).
-	Base                     string
-	TestedBy                 string
-	CompletedAt              time.Time
-	Inputs                   []RepoAt
-	Audit                    bool
+	Base        string
+	TestedBy    string
+	CompletedAt time.Time
+	Inputs      []RepoAt
+	Audit       bool
+	// Probe: the run checked another repository's commit with this
+	// repository's main (seenfacts.PipelineRun.Probe).
+	Probe                    bool
 	FailedTasks, FailedTests []string
 	FailClass                string
 }
@@ -84,6 +87,9 @@ type EvidenceRow struct {
 	// audit: a failed row of the daily full CI. RecordEvidence writes an
 	// invalidated row beside it when the ledger is green for its key.
 	audit bool
+	// probe: written by a run that checked another repository's commit;
+	// its verdict changes are not announced (announceVerdict).
+	probe bool
 	// completedAt is when the run ended; RecordEvidence writes a batch in
 	// this order, so that a run seen with the one it followed is written
 	// after it (zero: the row keeps its place).
@@ -210,7 +216,7 @@ func RunEvidence(p Run) (EvidenceRow, bool, error) {
 		"predicate":     predicate,
 	}
 	e := EvidenceRow{Repo: p.Repo, Unit: EvidenceUnitRepo, Task: p.Pipeline, InputKey: key, Result: result, Scope: scope,
-		CommitSHA: own.Commit, RunName: p.Run, RunUID: p.UID, audit: p.Audit && result == EvidenceFailed, completedAt: p.CompletedAt}
+		CommitSHA: own.Commit, RunName: p.Run, RunUID: p.UID, audit: p.Audit && result == EvidenceFailed, probe: p.Probe, completedAt: p.CompletedAt}
 	if e.Inputs, err = canon.Encode(inputs); err != nil {
 		return EvidenceRow{}, false, err
 	}

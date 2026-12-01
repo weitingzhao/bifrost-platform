@@ -231,3 +231,29 @@ func TestPipelineRunFactReadsWhatACIRunTested(t *testing.T) {
 		t.Fatalf("delivery run has inputs: %+v", f.Inputs)
 	}
 }
+
+// Origin: 2026-12-01, ev-243969 (TD-598): ci-platform-nlqxx, started by a
+// bifrost-ui push (trigger platform-ci-ui), failed on platform's main with
+// that ui commit, and its red woke the author of platform's main. Runs that
+// check a ui commit are probes: the two push triggers and the agent's ui
+// check. A run of platform's own push is not one (control).
+func TestAUIProbeRunIsMarked(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		labels map[string]string
+		want   bool
+	}{
+		{map[string]string{"triggers.tekton.dev/trigger": "platform-ci-ui"}, true},
+		{map[string]string{"triggers.tekton.dev/trigger": "frontend-ci-ui"}, true},
+		{map[string]string{"bifrost.io/trigger": "agentrt-ui-check"}, true},
+		{map[string]string{"triggers.tekton.dev/trigger": "platform-ci"}, false},
+		{map[string]string{"bifrost.io/trigger": "agentrt-full-ci"}, false},
+	} {
+		run := headRun("ci-probe", "bifrost-ci-platform", time.Now().UTC(), "False", map[string]string{"revision": commitForExternalRecord})
+		run.SetLabels(tc.labels)
+		got, ok := PipelineRun(run)
+		if !ok || got.Probe != tc.want {
+			t.Errorf("labels %v: probe %v, want %v", tc.labels, got.Probe, tc.want)
+		}
+	}
+}
