@@ -23,7 +23,12 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// The evaluation readout (LAW-8, the metrics line): each number from kept
 	// records over a closed window, with its definition version, window,
 	// sample count and source. Read-only; viewer and above.
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, nil))
+	// wall_blocks names a commit's seat from its message, read through Gitea.
+	var commitMessage evalreadings.CommitMessage
+	if s.delivery != nil {
+		commitMessage = s.delivery.PolicyFacts().CommitMessage
+	}
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, commitMessage, nil))
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)

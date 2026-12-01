@@ -16,7 +16,7 @@ import (
 // (LatestByKey, OfType): this package writes no SQL on it, and the medians
 // and ratios are computed here.
 
-func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, w Window) ([]Reading, error) {
+func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitMessage, w Window) ([]Reading, error) {
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return nil, err
@@ -31,6 +31,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, w Wi
 		},
 	}
 	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
+	src.ctx, src.read = ctx, read
 	if tasks != nil {
 		src.tasks = func(repo, commit, run string) ([]string, error) { return tasks(ctx, repo, commit, run) }
 	}
@@ -47,6 +48,10 @@ type ledgerSource struct {
 	// asks reads the asks between seats and their answers; nil leaves the
 	// ask readings unmeasured.
 	asks func(from, to time.Time) ([]askRow, error)
+	// ctx and read name a commit's session for wall_blocks; read nil leaves
+	// every seat unknown.
+	ctx  context.Context
+	read CommitMessage
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -57,6 +62,15 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, ciReadings(runs, w)...)
 	out = append(out, ciFailureReadings(runs, s.tasks, w)...)
+	judged, err := s.ofType("prod_release_judged", w.From, farFuture)
+	if err != nil {
+		return nil, fmt.Errorf("prod_release_judged: %w", err)
+	}
+	ctx := s.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
 	out = append(out, deliveryReading(runs, w))
 	out = append(out, landReadings(runs, w)...)
 	owner, err := s.ownerReadings(w)

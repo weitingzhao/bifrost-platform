@@ -1,0 +1,251 @@
+package evalreadings
+
+import (
+	"context"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+)
+
+// WallBlocksDefinitionVersion is wall_blocks' own version.
+const WallBlocksDefinitionVersion = "1"
+
+// CommitMessage is a commit's whole message as the Git server holds it; ok
+// is false when the commit is not there. The server lends it (the delivery
+// domain's read); wall_blocks reads the Claude-Session trailer from it.
+type CommitMessage func(ctx context.Context, repo, sha string) (msg string, ok bool, err error)
+
+// seatUnknown is the seat of a block whose commit names no session.
+const seatUnknown = "unknown"
+
+var sessionTrailer = regexp.MustCompile(`(?m)^Claude-Session:\s*(local_[A-Za-z0-9-]{1,100})\s*$`)
+
+// sessions caches repo@sha -> session across requests: a commit's message
+// does not change, so a read that succeeded is never read again.
+var sessions sync.Map
+
+// sessionsOf names the session of each commit, reading at most 8 at a time;
+// a commit whose message cannot be read or names no session is seatUnknown.
+func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) map[[2]string]string {
+	out := make(map[[2]string]string, len(commits))
+	var todo [][2]string
+	for c := range commits {
+		if v, ok := sessions.Load(c[0] + "@" + c[1]); ok {
+			out[c] = v.(string)
+			continue
+		}
+		out[c] = seatUnknown
+		if read != nil && c[0] != "" && c[1] != "" {
+			todo = append(todo, c)
+		}
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, 8)
+	for _, c := range todo {
+		wg.Add(1)
+		slots <- struct{}{}
+		safego.Go("evalreadings.session", func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			msg, ok, err := read(ctx, c[0], c[1])
+			if err != nil || !ok {
+				return
+			}
+			seat := seatUnknown
+			if m := sessionTrailer.FindStringSubmatch(msg); m != nil {
+				seat = m[1]
+			}
+			sessions.Store(c[0]+"@"+c[1], seat)
+			mu.Lock()
+			out[c] = seat
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// landRefusals are the landing's refusals as infra scripts/landing/
+// admission.yaml lists them (its refusals[].match): a wall is the match with
+// "refused: " left off; %s stands for a commit or a number.
+var landRefusals = []string{
+	"refused: not a ready/ branch with a full commit id",
+	"refused: this repository is not in LANDING_REPOS",
+	"refused: commit %s has no Change-Id trailer",
+	"refused: commit %s has its Change-Id outside the last paragraph",
+	"refused: no CI run of",
+	"refused: CI of",
+	"refused: CI did not judge",
+	"refused: CI for",
+	"refused: main kept moving",
+	"refused: older landings took",
+	"refused: the branch is behind main and Gitea could not rebase it",
+	"refused: the branch moved after this run started",
+	"refused: the branch moved while this run read it",
+	"refused: after its rebase the branch does not hold the same changes",
+	"refused: pull request #",
+	"refused: more than 500 commits in one pull request",
+	"refused: %s is a trade-execution guard path",
+	"refused: Secret cicd/gitea-merger is not installed",
+	"refused: a pull request for this branch exists but could not be read",
+	"refused: could not",
+	"refused: Gitea",
+	"refused: merge failed",
+	"refused: the run list is paged",
+}
+
+// refusalWall names the wall a refusal's text hit: the longest match whose
+// parts appear in order from the start, or "other".
+func refusalWall(text string) string {
+	best, bestLen := "other", 0
+	for _, m := range landRefusals {
+		parts := strings.Split(m, "%s")
+		if !strings.HasPrefix(text, parts[0]) {
+			continue
+		}
+		rest, ok := text[len(parts[0]):], true
+		for _, p := range parts[1:] {
+			i := strings.Index(rest, p)
+			if i < 0 {
+				ok = false
+				break
+			}
+			rest = rest[i+len(p):]
+		}
+		if ok && len(m) > bestLen {
+			best, bestLen = strings.TrimSpace(strings.ReplaceAll(strings.TrimPrefix(m, "refused: "), "%s", "…")), len(m)
+		}
+	}
+	return best
+}
+
+// prodWaits are the PROD head-release conditions that hold a release only
+// until time passes or a run settles (class "wait"); the others are gates
+// (class "gate"). differs_from_prod failing means PROD already runs the
+// candidate: nothing is held, so it is not counted.
+var prodWaits = map[string]bool{"soaked": true, "spaced": true, "in_hours": true, "prod_settled": true, "stg_settled": true, "window_free": true}
+
+const prodRepo = "bifrost-platform"
+
+// wallBlockReadings: wall_blocks, the times in the window a wall stopped a
+// commit, by kind, wall and seat (the commit's Claude-Session trailer):
+//   - land_refused: a landing run (pipeline_seen, pipeline bifrost-land)
+//     completed in the window with a refusal; wall = the admission refusal
+//     it matched.
+//   - ci_red: a failed CI run (pipeline_seen kind=ci) completed in the
+//     window; wall = each failed task (as ci_failures); one per commit and
+//     task, so reruns do not add.
+//   - prod_refused: the PROD head-release judgement (prod_release_judged)
+//     held a platform commit; wall = each failing condition, once per
+//     commit and condition; class says whether it waits on time or is a gate.
+//
+// Card tiers (approvalreadings /readings/wall-blocks) and the agent guard
+// (guard_blocks) are counted elsewhere.
+func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), read CommitMessage, w Window) []Reading {
+	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
+		"count by (kind, wall, seat): land_refused per refused landing run; ci_red once per (commit, failed task); prod_refused once per (commit, failing condition), differs_from_prod not counted")
+	d.Version = WallBlocksDefinitionVersion
+	type block struct{ kind, wall, class, repo, commit string }
+	var blocks []block
+	seen := map[string]bool{}
+	for _, r := range runs {
+		b := r.Body
+		done, ok := instant(b, "completed_at")
+		if !ok || !in(done, w) {
+			continue
+		}
+		repo, commit := str(b, "repo"), str(b, "revision")
+		if str(b, "pipeline") == "bifrost-land" && str(b, "refusal") != "" {
+			blocks = append(blocks, block{kind: "land_refused", wall: refusalWall(str(b, "refusal")), repo: repo, commit: commit})
+			continue
+		}
+		if str(b, "kind") != "ci" || str(b, "result") != "Failed" {
+			continue
+		}
+		var tasks []string
+		if tasksOf != nil {
+			tasks, _ = tasksOf(repo, commit, str(b, "run"))
+		}
+		if len(tasks) == 0 {
+			tasks = []string{failedTaskUnrecorded}
+		}
+		for _, t := range tasks {
+			k := "ci|" + repo + "|" + commit + "|" + t
+			if !seen[k] {
+				seen[k] = true
+				blocks = append(blocks, block{kind: "ci_red", wall: t, repo: repo, commit: commit})
+			}
+		}
+	}
+	for _, r := range judged {
+		rec, _ := r.Body["record"].(map[string]any)
+		if rec == nil || rec["would_release"] == true {
+			continue
+		}
+		at, ok := instant(rec, "at")
+		if !ok || !in(at, w) {
+			continue
+		}
+		commit := str(rec, "to")
+		for _, c := range strList(rec, "failing") {
+			if c == "differs_from_prod" {
+				continue
+			}
+			k := "prod|" + commit + "|" + c
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			class := "gate"
+			if prodWaits[c] {
+				class = "wait"
+			}
+			blocks = append(blocks, block{kind: "prod_refused", wall: c, class: class, repo: prodRepo, commit: commit})
+		}
+	}
+	commits := map[[2]string]bool{}
+	for _, b := range blocks {
+		commits[[2]string{b.repo, b.commit}] = true
+	}
+	seats := sessionsOf(ctx, read, commits)
+	type key struct{ kind, wall, class, seat string }
+	counts := map[key]int{}
+	for _, b := range blocks {
+		counts[key{b.kind, b.wall, b.class, seats[[2]string{b.repo, b.commit}]}]++
+	}
+	if len(counts) == 0 {
+		// pipeline_seen records every run: no block is a measured zero.
+		r := finish(Reading{Name: "wall_blocks", Unit: "count", Window: w, Definition: d}, false)
+		measuredZero(&r)
+		return []Reading{r}
+	}
+	keys := make([]key, 0, len(counts))
+	for k := range counts {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		if a.kind != b.kind {
+			return a.kind < b.kind
+		}
+		if a.wall != b.wall {
+			return a.wall < b.wall
+		}
+		return a.seat < b.seat
+	})
+	out := make([]Reading, 0, len(keys))
+	for _, k := range keys {
+		labels := map[string]string{"kind": k.kind, "wall": k.wall, "seat": k.seat}
+		if k.class != "" {
+			labels["class"] = k.class
+		}
+		out = append(out, finish(Reading{Name: "wall_blocks", Labels: labels, Value: count(counts[k]), Unit: "count",
+			Samples: counts[k], Window: w, Definition: d}, false))
+	}
+	return out
+}
