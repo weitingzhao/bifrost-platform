@@ -695,7 +695,7 @@ export function CommitLineagePage() {
           title="Coverage"
           description={
             help
-              ? `Main-branch commits in the window per repo. "Agent, no thread" has a Claude co-author line but no Claude-Session trailer — made before the hooks (2026-10-06) or where they did not run. "Mirror fetched" is when Gitea last pulled the repo from GitHub; each scan asks it to fetch first (at most every 2 min) and waits up to 10 s. A repository Gitea holds as its primary shows "primary": it is pushed to, not fetched.`
+              ? `Main-branch commits in the window per repo. "Agent, no thread" has a Claude co-author line but no Claude-Session trailer — made before the hooks existed or where they did not run. "Mirror fetched" is when Gitea last pulled the repo from GitHub; each scan asks it to fetch first and waits briefly. A repository Gitea holds as its primary shows "primary": it is pushed to, not fetched.`
               : undefined
           }
           collapsible

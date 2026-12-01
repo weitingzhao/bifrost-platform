@@ -438,7 +438,7 @@ export function MarketDataIngestTab() {
         <>
         <OpsSection
           title="Schedule plan & adherence"
-          description="Ignition = Dagster (DenseTag on lanes). Diamond = planned fire · bar = drain. CronJobs suspended. Open Tools → Dagster for runs."
+          description="Diamond = planned fire · bar = drain. Open Tools → Dagster for runs."
           bodyPadding="compact"
           overflow="visible"
           collapsible
