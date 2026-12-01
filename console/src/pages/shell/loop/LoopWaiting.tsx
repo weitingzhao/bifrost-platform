@@ -2,7 +2,7 @@ import { cn } from '@bifrost/ui'
 import { needsYouCountText } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
-import { SEGMENT_TITLE, groupWaiting, loopWaitingRows, type WaitingRow, type WaitingTag } from './loopWaitingModel'
+import { SEGMENT_TITLE, SEGMENT_WHAT, groupWaiting, loopWaitingRows, type WaitingRow, type WaitingTag } from './loopWaitingModel'
 
 /*
  * Loop · Waiting: everything that waits on the Owner, in one list, by the segment of the loop it comes from, each
@@ -42,15 +42,18 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
   return <section aria-label="Waiting" className="flex min-w-0 flex-col gap-4">
     <p className="m-0 text-sm">
       <span className="font-semibold">Waiting on you · {needsYou.count.state === 'known' ? rows.length : needsYouCountText(needsYou.count)}</span>
-      {groups.length > 0 && <span className="text-muted-foreground"> · {groups.map(g => `${SEGMENT_TITLE[g.segment]} ${g.rows.length}`).join(' · ')}</span>}
+
     </p>
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so this list may be short: {unknown}</p>}
     {extraUnknown && <p role="alert" className="m-0 text-sm">{extraUnknown}</p>}
     {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
-    {groups.length === 0 && needsYou.count.state === 'known' && <p className="m-0 text-sm">Nothing waits on you.</p>}
-    {groups.map(g => <div key={g.segment} className="flex flex-col gap-2">
-      <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{SEGMENT_TITLE[g.segment]} · {g.rows.length}</h3>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={needsYou.now} />)}</ul>
+    {groups.map(g => <div key={g.segment} data-waiting-group={g.segment} className="flex flex-col gap-2">
+      <h3 className="m-0 flex items-baseline gap-2 text-sm font-semibold">
+        <span>{SEGMENT_TITLE[g.segment]}</span>
+        <span className={g.rows.length > 0 ? 'rounded-full bg-[var(--primary)] px-2 text-xs text-[var(--primary-foreground)]' : 'text-xs text-muted-foreground'}>{g.rows.length}</span>
+      </h3>
+      <p className="m-0 text-xs text-muted-foreground">{SEGMENT_WHAT[g.segment]}</p>
+      {g.rows.length > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={needsYou.now} />)}</ul>}
     </div>)}
     <a href="#records?tab=closed" className="text-sm">What you decided recently → Decided</a>
   </section>

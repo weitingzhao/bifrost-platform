@@ -17,7 +17,18 @@ import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
 
 export type WaitingSegment = 'laws' | 'plan' | 'work' | 'platform' | 'crew' | 'hands'
 
-export const SEGMENT_ORDER: readonly WaitingSegment[] = ['laws', 'plan', 'work', 'platform', 'crew', 'hands']
+/** The groups always shown, in the loop's order, zero included, so the Owner knows where each kind will appear. */
+export const SEGMENT_ORDER: readonly WaitingSegment[] = ['laws', 'plan', 'work', 'platform', 'hands']
+
+/** What appears in each group, and how it is done. */
+export const SEGMENT_WHAT: Record<WaitingSegment, string> = {
+  laws: 'Changes of law: open one to approve or reject it.',
+  plan: 'Plan steps to sign off, questions to answer, agent cards: open one to act on it.',
+  work: 'Releases and syncs to approve: open one to approve or reject it.',
+  platform: 'Cluster, machine and command cards to approve: open one to approve or reject it.',
+  crew: 'Lines that need you.',
+  hands: 'What only you can do, outside the system.',
+}
 
 export const SEGMENT_TITLE: Record<WaitingSegment, string> = {
   laws: 'Laws',
@@ -101,9 +112,9 @@ export function waitingRows(input: WaitingInput): WaitingRow[] {
   return [...approvals, ...input.openQuestions.map(questionRow), ...input.runtimeItems.map(runtimeRow), ...silent, ...input.hands.map(handsRow)]
 }
 
-/** The rows by segment, in the loop's order; a segment with nothing waiting is left out. */
+/** The rows by segment, in the loop's order; every group is there, empty ones too. */
 export function groupWaiting(rows: readonly WaitingRow[]): { segment: WaitingSegment; rows: WaitingRow[] }[] {
-  return SEGMENT_ORDER.map(segment => ({ segment, rows: rows.filter(r => r.segment === segment) })).filter(g => g.rows.length > 0)
+  return SEGMENT_ORDER.map(segment => ({ segment, rows: rows.filter(r => r.segment === segment) }))
 }
 
 /** The figure's segments: Results stands for platform and runs; your hands are on no segment. */
