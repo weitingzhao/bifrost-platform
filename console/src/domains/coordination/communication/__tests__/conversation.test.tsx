@@ -59,3 +59,19 @@ it('puts the letter’s own line on its card when the source has one', () => {
   expect(spans).toContain('Who owns counter.windows?')
   expect(spans).toContain('ask')
 })
+
+// 2026-12-01 the Owner: show each member's tool and its doorbell/mailbox. The platform keeps no time of the doorbell's
+// last listen (its presence record is the same every start), so the panel says so instead of making one up.
+it('shows a member’s tool, mailbox and last ACK, and says the doorbell’s listening is not recorded', () => {
+  const ack = { id: 'a1', communication: 'm_early', channel: 'message' as const, stage: 'acknowledged' as const, to: 'thread:b', evidence: ev('9', '2026-11-23T21:03:00Z') }
+  const s = { ...snapshot, exchanges: exchangesOf([...facts, ack]), members: [{ id: 'thread:a', label: 'Alice', memberships: [], tool: 'claude', mailbox: 'registered' as const }, { id: 'thread:b', label: 'Bob', memberships: [], tool: 'codex' }] }
+  const { container } = render(<AgentWorld snapshot={s} stationImage="" cityHref="#city" consoleHref="#console" />)
+  expect([...container.querySelectorAll('.agent-directory button small')].map(e => e.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Claude Code'), expect.stringContaining('Codex')]))
+  fireEvent.click(screen.getByRole('button', { name: 'Bob' }))
+  const panel = container.querySelector('.agent-tool-mailbox')!.textContent!
+  expect(panel).toContain('Codex')
+  // Control: Bob's roster row said nothing of a mailbox — not known, not "registered".
+  expect(panel).toContain('Not known: not in the seat roster')
+  expect(panel).not.toContain('No ACK in the loaded letters')
+  expect(panel).toContain('Not recorded by the platform')
+})

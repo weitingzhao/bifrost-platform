@@ -10,7 +10,7 @@ const members: Member[] = ([
   ['orion','Orion','coordination','owner'],['lyra','Lyra','coordination','temporary'],
   ['atlas','Atlas','compute','owner'],['vega','Vega','compute','temporary'],
   ['nova','Nova','audit','owner'],['vale','Vale','audit','temporary'],['juno','Juno',null,'temporary'],
-] as [string,string,string|null,string][]).map(([id,label,domain,role])=>({id,label,memberships:[{seat:id,organization:'Platform',domain,role:role as 'owner'|'temporary'}]}))
+] as [string,string,string|null,string][]).map(([id,label,domain,role])=>({id,label,memberships:[{seat:id,organization:'Platform',domain,role:role as 'owner'|'temporary'}],...(id==='atlas'||id==='vega'?{tool:'codex'}:{tool:'claude'}),...(id==='juno'?{}:{mailbox:'registered' as const})}))
 const times=['22:42:00','22:42:04','22:42:08','22:42:12','22:42:16']
 function Demo(){
   const [look,setLook]=useState(()=>window.location.hash.includes('console')?'console':'agents')

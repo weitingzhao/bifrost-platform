@@ -26,7 +26,8 @@ export function communicationSnapshot(events: readonly RuntimeEventRow[], thread
     const old = identities.get(id)
     const recent=Date.parse(coverage.updatedAt??'')-Date.parse(t.at)<86400000
     if (!old && !recent && !exchanges.some(x => x.from === id || x.to === id)) continue
-    identities.set(id, { id, label: t.title || old?.label || t.vendor + ' · ' + t.thread.slice(0, 8), memberships: old?.memberships ?? [], work: {line:t.title||t.thread, doing:t.work, binding:t.binding ? [t.binding.state,t.binding.root,t.binding.plan_node_id,t.binding.external_work_id].filter(Boolean).join(' · ') : undefined,evidence:{id:t.thread,source:'agent/threads',at:t.at}}, records:[{label:'Last reported thread event',detail:[t.event,t.tool,t.reason].filter(Boolean).join(' · '),evidence:{id:t.thread+':'+t.at,source:'agent/threads',at:t.at}}], activity: { label: t.status.replaceAll('_', ' '), evidence: { id: t.thread, source: 'agent/threads', at: t.at } } })
+    // Keep what the roster says of the member (tool, mailbox); the thread adds its title and work.
+    identities.set(id, { ...old, id, label: t.title || old?.label || t.vendor + ' · ' + t.thread.slice(0, 8), memberships: old?.memberships ?? [], work: {line:t.title||t.thread, doing:t.work, binding:t.binding ? [t.binding.state,t.binding.root,t.binding.plan_node_id,t.binding.external_work_id].filter(Boolean).join(' · ') : undefined,evidence:{id:t.thread,source:'agent/threads',at:t.at}}, records:[{label:'Last reported thread event',detail:[t.event,t.tool,t.reason].filter(Boolean).join(' · '),evidence:{id:t.thread+':'+t.at,source:'agent/threads',at:t.at}}], activity: { label: t.status.replaceAll('_', ' '), evidence: { id: t.thread, source: 'agent/threads', at: t.at } } })
   }
   // Exact identifiers only. Vendor session aliases are accepted only when uniquely bound by the thread source.
   const resolve=(seat:string)=>{

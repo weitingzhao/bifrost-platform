@@ -2,7 +2,7 @@ import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import { fetchBusContract } from '@/domains/foundation/bus/busNextgen'
 import { busFacts } from '@/domains/foundation/bus/communication'
 import { operatorToken } from '@/api/client'
-import { engineSeatsOn, fetchSeatRoster, noteRosterMembers, seatSource, seatsQueryKey } from './seatRoster'
+import { engineSeatsOn, fetchSeatRoster, noteRosterMembers, seatSource, seatsQueryKey, withToolAndMailbox } from './seatRoster'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchLatestEvents, fetchEventsAfter, type RuntimeEventRow } from '@/api/agentRuntimeEvents'
 import { fetchAgentThreads } from '@/api/agentThreads'
@@ -87,7 +87,9 @@ export function useCommunicationObservation() {
     const busNote = 'Event stream: ' + bus.connection + (bus.receiptsOff ? ' (receipts unavailable)' : '') + '.'
     // The engine reads the same seat roster for its members (engine 17c30a7, compared on STG 2026-11-25: the same 18
     // memberships plus the Owner) and says so in its own note.
-    return { snapshot: engineSnapshot(engine.data, engine.error, facts, busNote), history: {
+    // The engine's members do not carry the tool and the mailbox yet: they come from the roster read here, by id.
+    const read = engine.data && seats.data ? { ...engine.data, members: withToolAndMailbox(engine.data.members, seated.members) } : engine.data
+    return { snapshot: engineSnapshot(read, engine.error, facts, busNote), history: {
       loadOlder: () => {}, loading: false, hasOlder: false,
       // The engine's history note is written for programs ("read again with before=…"); the page says it plainly.
       note: !engine.data ? 'Reading letters; how far back they go is not known yet.' : engine.data.coverage.history.hasOlder ? 'Earlier letters exist; loading them on this page is not available yet.' : 'This is as far back as the letters are kept.',

@@ -56,7 +56,7 @@ describe('explicit letter round trips', () => {
   })
 })
 
-import { messageFacts } from '../adapter'
+import { communicationSnapshot, messageFacts } from '../adapter'
 import { replyObservation } from '@bifrost/ui/communication'
 import type { RuntimeEventRow } from '@/api/agentRuntimeEvents'
 // 2026-11-22 source audit: seat.mail.arrived records inbox arrival, never opening or ACK.
@@ -95,4 +95,11 @@ it('carries the sender’s summary of a letter, and keeps the kind when a letter
   // Control: an untyped or older letter has no summary and nothing is made up.
   expect(without.summary).toBeUndefined()
   expect(without.label).toBe('note')
+})
+
+// 2026-12-01: a thread's title and work are added to a roster member; its tool and mailbox must survive that.
+it('keeps a roster member’s tool and mailbox when its thread adds title and work', () => {
+  const at = '2026-12-01T12:00:00Z'
+  const s = communicationSnapshot([], [{ thread: 'local_a', vendor: 'claude', title: 'Alice line', status: 'idle', at } as never], { state: 'ready', note: '', truncated: false, updatedAt: at }, [{ id: 'thread:local_a', label: 'a-seat', memberships: [], tool: 'claude', mailbox: 'registered' }])
+  expect(s.members.find(m => m.id === 'thread:local_a')).toEqual(expect.objectContaining({ label: 'Alice line', tool: 'claude', mailbox: 'registered' }))
 })

@@ -25,7 +25,7 @@ export type SeatRow = {
   ended?: string | null
 }
 /** The people of the roster as written (seats.yaml humans: {id: owner, role: lawgiver, …}). */
-export type HumanRow = { id?: string; role?: string; name?: string }
+export type HumanRow = { id?: string; role?: string; name?: string; harness?: string; mailbox?: string }
 export type SeatRoster = { commit?: string; at?: string; seats: SeatRow[]; domains?: Record<string, string>; humans?: HumanRow[] }
 
 /** Where Agents reads the roster through the engine, by the platform's viewer_env (PROD has no engine yet). */
@@ -67,6 +67,9 @@ const ROLE: Record<string, Membership['role']> = { owner: 'owner', temporary: 't
  */
 export function membersOfRoster(r: SeatRoster): Member[] {
   const out = new Map<string, Member>()
+  // The tool and the mailbox, as the roster says (harness; mailbox: registered); none when it says nothing.
+  const toolOf = (harness?: string): Partial<Member> => (harness ? { tool: harness } : {})
+  const mailboxOf = (mailbox?: string): Partial<Member> => (mailbox ? { mailbox: mailbox === 'registered' ? 'registered' : 'not registered' } : {})
   for (const s of r.seats) {
     // A temporary seat that ended is nobody's now (the engine's rule too, 17c30a7).
     if (!s.thread || s.ended) continue
@@ -74,12 +77,24 @@ export function membersOfRoster(r: SeatRoster): Member[] {
     const old = out.get(s.thread)
     out.set(s.thread, old
       // The owner seat names the member when a session sits several.
-      ? { ...old, label: membership.role === 'owner' && old.memberships[0]?.role !== 'owner' ? (s.name || s.seat) : old.label, memberships: membership.role === 'owner' ? [membership, ...old.memberships] : [...old.memberships, membership] }
-      : { id: s.thread, label: s.name || s.seat, memberships: [membership] })
+      ? { ...toolOf(s.harness), ...mailboxOf(s.mailbox), ...old, label: membership.role === 'owner' && old.memberships[0]?.role !== 'owner' ? (s.name || s.seat) : old.label, memberships: membership.role === 'owner' ? [membership, ...old.memberships] : [...old.memberships, membership] }
+      : { id: s.thread, label: s.name || s.seat, memberships: [membership], ...toolOf(s.harness), ...mailboxOf(s.mailbox) })
   }
   // The people (the Owner): a member each, with no domain.
-  for (const h of r.humans ?? []) if (h.id && !out.has(h.id)) out.set(h.id, { id: h.id, label: h.name || h.id, memberships: [{ seat: h.role || h.id, organization: 'Platform', domain: null, role: 'human' }] })
+  for (const h of r.humans ?? []) if (h.id && !out.has(h.id)) out.set(h.id, { id: h.id, label: h.name || h.id, memberships: [{ seat: h.role || h.id, organization: 'Platform', domain: null, role: 'human' }], ...toolOf(h.harness), ...mailboxOf(h.mailbox) })
   return [...out.values()]
+}
+
+/**
+ * The tool and mailbox of the roster's members onto members read elsewhere (the engine's communication read, which
+ * does not carry them yet), by id; nothing else of a member changes.
+ */
+export function withToolAndMailbox(members: readonly Member[], roster: readonly Member[]): Member[] {
+  const byId = new Map(roster.map(m => [m.id, m]))
+  return members.map(m => {
+    const r = byId.get(m.id)
+    return r && (r.tool || r.mailbox) ? { ...m, ...(m.tool ? {} : r.tool ? { tool: r.tool } : {}), ...(m.mailbox ? {} : r.mailbox ? { mailbox: r.mailbox } : {}) } : m
+  })
 }
 
 /** The members to show, and one sentence on where they come from (unknown, and why, when the roster is not read). */
