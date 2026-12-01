@@ -73,6 +73,8 @@ type LawView struct {
 	Item   string     `json:"plan_item,omitempty"`
 	Counts *LawCounts `json:"counts,omitempty"`
 	Steps  []LawStep  `json:"steps,omitempty"`
+	// Clauses are the law's clauses with their ids (LAW-1 十).
+	Clauses []LawClause `json:"clauses,omitempty"`
 }
 
 // LawsView is the register, by number, with each law's numbers; plans is
@@ -92,7 +94,7 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 	var out []LawView
 	var ids []string
 	for _, l := range laws {
-		v := LawView{Law: l, State: LawState(l, time.Now())}
+		v := LawView{Law: l, State: LawState(l, time.Now()), Clauses: Clauses(l.Code, l.Text)}
 		// A repealed law is not in the register's view: it is not read,
 		// cited, enforced or measured: a repealed law does not linger
 		// (LAW-1); it stays only in the ledger.
