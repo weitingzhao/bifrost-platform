@@ -1,3 +1,4 @@
+import { Fold } from '@/components/shell/loop/Fold'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { DeliveryLanePage } from '@/pages/shell/delivery/DeliveryLanePage'
 import { useEffect, useRef } from 'react'
@@ -72,12 +73,18 @@ function WorkSectionPage({ section, data }: { section: WorkSection; data: OwnerC
       <span aria-hidden className="text-muted-foreground">›</span>
       <span aria-current="page" className="font-semibold">{WORK_SECTION_TITLES[section]}</span>
     </nav>}
-    {section === 'activity' ? <>
+    {section === 'activity' ? (loopFrameOn() ? <>
+      {/* Loop frame: who is working first; the coordinator and the release lane next; leftovers folded last. */}
+      <ProgressPage part="activity" />
+      <OwnerRuntimeCards data={data} />
+      <OwnerReleaseLane data={data} />
+      <Fold title="Needs cleanup: work left without a heartbeat"><NeedsCleanupSection /></Fold>
+    </> : <>
       <NeedsCleanupSection />
       <OwnerRuntimeCards data={data} />
       <OwnerReleaseLane data={data} />
       <ProgressPage part="activity" />
-    </> : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : <ProgressPage part={section} />}
+    </>) : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : <ProgressPage part={section} />}
   </section>
 }
 

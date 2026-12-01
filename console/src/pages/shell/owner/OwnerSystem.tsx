@@ -1,3 +1,4 @@
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { Bar, Card, Stat } from './OwnerParts'
 import type { Tone } from './ownerModel'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
@@ -18,7 +19,7 @@ export function OwnerSystem({ data }: { data: OwnerConsoleData }) {
     <h2 className="m-0 text-lg font-semibold">System</h2>
     <SystemVerdictStrip />
     <div className="grid gap-4 @3xl:grid-cols-2">
-      <Card label="Health" title="Health" more={{ href: '#status', text: 'Status' }}>
+      <Card label="Health" title="Health" more={{ href: '#status', text: loopFrameOn() ? 'Health' : 'Status' }}>
         {data.alertsError && <p role="alert" className="m-0 text-sm">Alerts could not be read: {data.alertsError}</p>}
         <div className="grid grid-cols-2 gap-2">
           <Stat value={alerts?.critical ?? (data.alertsError ? '?' : '…')} label={yoursCritical > 0 && yoursCritical === alerts?.critical ? 'critical · yours' : 'critical to look at'} tone={alerts && alerts.critical > 0 ? 'fail' : undefined} />
@@ -27,7 +28,7 @@ export function OwnerSystem({ data }: { data: OwnerConsoleData }) {
         {alerts && <p className="m-0 text-sm text-muted-foreground">{alerts.total} firing in all, as the frame counts: {alerts.critical + alerts.warning} to look at, {alerts.noise} from planned standby or info{alerts.merged > 0 ? `, ${alerts.merged} told with another` : ''}.</p>}
       </Card>
     </div>
-    <Card label="Nodes" title={nodeCount ? `Nodes · ${nodeCount.ready} of ${nodeCount.total} ready${nodeCount.standby ? `, ${nodeCount.standby} on standby` : ''}` : 'Nodes'} more={{ href: '#infrastructure', text: 'Infrastructure' }}>
+    <Card label="Nodes" title={nodeCount ? `Nodes · ${nodeCount.ready} of ${nodeCount.total} ready${nodeCount.standby ? `, ${nodeCount.standby} on standby` : ''}` : 'Nodes'} more={{ href: '#infrastructure?section=cluster', text: loopFrameOn() ? 'Cluster' : 'Infrastructure' }}>
       {data.nodesError && <p role="alert" className="m-0 text-sm">Nodes could not be read: {data.nodesError}</p>}
       {!data.nodesError && nodes.length === 0 && <p className="m-0 text-sm text-muted-foreground">No nodes reported yet.</p>}
       <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 @xl:grid-cols-3 @5xl:grid-cols-6">{nodes.map(node => {

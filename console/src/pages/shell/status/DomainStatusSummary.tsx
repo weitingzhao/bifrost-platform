@@ -1,3 +1,5 @@
+import { Fold } from '@/components/shell/loop/Fold'
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { readQuality } from '@bifrost/ui/city/observation'
@@ -266,7 +268,7 @@ export function DomainStatusSummary() {
   const q = useDomainStatusObservation()
   const at = new Date(useNowMs()).toISOString()
   return <>
-    {q.evidence && <p className="text-xs text-muted-foreground" aria-label="Domain read evidence">
+    {q.evidence && !loopFrameOn() && <p className="text-xs text-muted-foreground" aria-label="Domain read evidence">
       Read quality: {readQuality([q.evidence], at)} · Source: {q.evidence.source}
       {' · Source time: '}{q.evidence.evaluatedAt ?? 'Unknown'}
       {' · Received: '}{q.evidence.receivedAt}
@@ -323,13 +325,12 @@ function DomainRows({ s, head }: { s: DomainStatusResponse; head: ReactNode }) {
             {s.commit ? ` · table ${s.commit.slice(0, 8)}` : ''}
           </p>
           <ul className="m-0 p-0">{rows.map(d => <Row key={d.id} d={d} picked={d.id === picked} />)}</ul>
-          <Coverage s={s} />
-          <References s={s} />
-          <PackageUsersBlock />
+          {/* Map coverage and who uses whom are the map's detail: folded in the Loop frame. */}
+          {loopFrameOn() ? <div className="mt-2"><Fold title="Map coverage and who uses whom"><Coverage s={s} /><References s={s} /><PackageUsersBlock /></Fold></div> : <><Coverage s={s} /><References s={s} /><PackageUsersBlock /></>}
         </>
       )}
       <details className="text-xs text-muted-foreground">
-        <summary className="min-h-11 cursor-pointer py-3">?</summary>
+        <summary className="min-h-11 cursor-pointer py-3">How to read the four lights</summary>
         <p className="m-0">Four lights per domain, dots in this order: alive (ready replicas of its workloads on the map), interfaces (requests and 5xx to its contract routes in the last hour, or the last day when the hour has under 20; under 20 in a day is too few to judge), boundary (imports against the tiers in or out of it), fresh (the table and the cluster were scanned in the last three rounds). Overall is the worst light. Hollow is unknown: not measured, never counted as good. Map coverage: for every repository, the platform database and the cluster, total (counted from the tree) = on map (a row covers it) + off map (in the pool of what the map cannot perceive); a gap that is not 0 means the scan missed something and turns every fresh light bad. A tenant&apos;s repository is one entry: its inside is not looked at this round. Covered only by the front end&apos;s root group: directories no narrower group names, owned only because the root group catches everything (a new directory lands there). A compared class (node) lists what its registry misses (live, not registered) and what it holds that is not live. Rows covering nothing: rows of the place&apos;s table whose directory, file, workload or table is no longer there (removed but still registered). A place opens to its off-map entries (and, for the cluster and the database, how many are on the map only by a whole namespace&apos;s row). Cross-domain uses: who uses whom above the base; import rows count pairs of packages by production and by test code, unregistered the production pairs the used domain&apos;s contract does not name; event rows count the event types one domain publishes that the other consumes. Package users: for each Go package, the packages that use it by production imports, test imports and events (event stays empty while the bus registry names components, not packages).</p>
       </details>
     </section>

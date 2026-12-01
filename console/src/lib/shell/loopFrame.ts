@@ -47,6 +47,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Sign-offs', href: '#command?section=signoffs', aliases: ['#work?section=signoff'] },
     { label: 'Enforcement', href: '#command?section=law-walls' },
     { label: 'Done for you', href: '#command?section=done-for-you' },
+    { label: 'History', href: '#records?tab=work' },
     { label: 'Stop & resume', href: '#command?section=work-control' },
   ] },
   { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
@@ -57,19 +58,18 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Patrol', href: '#records?tab=patrol' },
   ] },
   { id: 'crew', label: 'Crew', group: 'watch', segment: 'Lines take the work', question: 'Who is working, and what can they do?', tabs: [
+    { label: 'Activity', href: '#work?section=activity' },
     { label: 'Lines', href: '#collaboration?look=console' },
     { label: 'Capability', href: '#crew?section=capability-evidence' },
     { label: 'Skills & tools', href: '#crew?section=instruments' },
     { label: 'References', href: '#crew?section=references' },
   ] },
   { id: 'work', label: 'Work', group: 'watch', segment: 'Build and release', question: 'Is the work getting built and released?', tabs: [
-    { label: 'Activity', href: '#work?section=activity' },
     { label: 'CI', href: '#work?section=ci' },
     { label: 'Delivery', href: '#work?section=delivery' },
     { label: 'Boundaries', href: '#work?section=delivery-boundaries' },
     { label: 'Releases', href: '#releases' },
     { label: 'Lineage', href: '#work?section=commit-lineage' },
-    { label: 'History', href: '#records?tab=work' },
   ] },
   // One tab per payload. Fixed for now; to come from the tenant registry so a new payload adds itself.
   { id: 'payload', label: 'Payload', group: 'watch', segment: 'Results: the business', question: 'How is what we deliver doing?', tabs: [

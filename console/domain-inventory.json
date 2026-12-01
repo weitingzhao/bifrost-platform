@@ -1459,6 +1459,7 @@
         "console/src/components/shell/__tests__/RequestActionButton.test.tsx",
         "console/src/components/shell/__tests__/domainVerdict.test.ts",
         "console/src/components/shell/domainVerdict.ts",
+        "console/src/components/shell/loop/Fold.tsx",
         "console/src/components/shell/loop/LoopFrame.tsx",
         "console/src/components/shell/world-journey/CameWithNote.tsx",
         "console/src/components/shell/world-journey/SignalsPinNote.tsx",
