@@ -49,6 +49,11 @@ var intendedRouteAdditions = map[string][]string{
 	// legislation line records issues; every reader reads.
 	"POST /api/v1/agentrt/owner-issues": {"reporter", "operator", "admin", "trade-satellite"},
 	"GET /api/v1/agentrt/owner-issues":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	// 2026-12-01 (LAW-20 三): a law's text kept by a plan seat, judged by an
+	// audit seat (the handler checks the seat); every reader reads the readings.
+	"POST /api/v1/agentrt/laws/{code}/text":                   {"operator", "admin", "trade-satellite"},
+	"POST /api/v1/agentrt/laws/{code}/text/{version}/verdict": {"operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/laws/maintenance":                    {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-11-30 (LAW-18 一、六): the memory store; agents write as
 	// messages do, every reader reads.
 	"POST /api/v1/agentrt/memories":              {"operator", "admin", "trade-satellite"},

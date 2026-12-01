@@ -42,4 +42,9 @@ type Routes struct {
 	// Plans is the plan's side of a law (the plan tree is the approvals
 	// line's), bound by the assembly; unbound, GET /laws answers 503.
 	Plans lawstore.LawPlansOf
+	// SitsIn says whether a writer (thread:<session>) sits in a domain, as the
+	// map last read the roster; known is false while it has not. Bound by the
+	// assembly; unbound, the text routes answer 503 (LAW-20 三: only the
+	// legislation line writes a text version, only the audit line judges one).
+	SitsIn func(actor, domain string) (sits, known bool)
 }

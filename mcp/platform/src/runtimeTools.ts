@@ -499,6 +499,29 @@ export async function writeMemories(input: { memories: MemoryInput[] }, d: Runti
   if (refused) return refused
   return d.send('POST', `${BASE}/memories`, { memories: input.memories })
 }
+/** POST /laws/{code}/text: the legislation line keeps a law's text, one version (LAW-20 三). */
+export async function maintainLawText(
+  input: { code: string; before: string; after: string; measures?: Record<string, string>; table: Record<string, string>; kinds?: string[]; batch: string },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  const { code, ...body } = input
+  return d.send('POST', `${BASE}/laws/${id(code)}/text`, body)
+}
+/** POST /laws/{code}/text/{version}/verdict: the audit line's verdict on one text version. */
+export async function judgeLawText(
+  input: { code: string; version: number; verdict: 'ok' | 'meaning_changed'; note?: string },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('POST', `${BASE}/laws/${id(input.code)}/text/${input.version}/verdict`, { verdict: input.verdict, note: input.note ?? '' })
+}
+/** GET /laws/maintenance: LAW-20's readings (s-living). */
+export async function getLawMaintenance(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  return note(await d.get(`${BASE}/laws/maintenance`))
+}
 /** GET /memories: with id, domain or clause the entries with text (a read by another domain is recorded); otherwise an index. */
 export async function getMemories(
   input: { id?: string; domain?: string; layer?: string; source?: string; clause?: string; kind?: string; retired?: boolean },

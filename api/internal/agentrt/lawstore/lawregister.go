@@ -260,6 +260,12 @@ func nextLawNumber(ctx context.Context, tx pgx.Tx) (string, error) {
 }
 
 func appendLaw(ctx context.Context, tx pgx.Tx, prev Law, have bool, l Law) error {
+	return appendLawWith(ctx, tx, prev, have, l, nil)
+}
+
+// appendLawWith is appendLaw with a text version's maintenance record
+// (lawtext.go) in the body.
+func appendLawWith(ctx context.Context, tx pgx.Tx, prev Law, have bool, l Law, maintenance map[string]any) error {
 	l.Version = 1
 	if have {
 		l.Version = prev.Version + 1
@@ -275,6 +281,9 @@ func appendLaw(ctx context.Context, tx pgx.Tx, prev Law, have bool, l Law) error
 	}
 	if l.Frame != nil {
 		body["frame"] = frameBody(l.Frame)
+	}
+	if maintenance != nil {
+		body["maintenance"] = maintenance
 	}
 	_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: LawStream(l.Law), Type: "law_recorded", Actor: "controller", Body: body})
 	return err

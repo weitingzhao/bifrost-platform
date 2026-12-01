@@ -18,6 +18,8 @@ var lawTypes = []string{
 	"owner_said",
 	// One thing the Owner keeps saying and where it goes (ownerissue.go; migration 0050).
 	"owner_issue",
+	// The audit line's verdict on a law's text version (lawtext.go; migration 0053).
+	"law_text_verdict",
 }
 
 func field(name string, kind eventlog.Kind, optional bool) eventlog.Field {
@@ -42,7 +44,9 @@ var lawBodies = map[string][]eventlog.Field{
 		field("text", eventlog.Str, false), field("status", eventlog.Str, false), field("source", eventlog.Str, false),
 		field("said_on", eventlog.Str, true), field("where", eventlog.Str, true), field("enforced_by", eventlog.Str, true),
 		field("old_wording", eventlog.Str, true), field("approval_id", eventlog.Str, true), field("standards", eventlog.Any, true),
-		field("frame", eventlog.Any, true), field("code", eventlog.Str, true)},
+		field("frame", eventlog.Any, true), field("code", eventlog.Str, true), field("maintenance", eventlog.Any, true)},
+	"law_text_verdict": {field("law", eventlog.Str, false), field("code", eventlog.Str, false), field("version", eventlog.Int, false),
+		field("verdict", eventlog.Str, false), field("by", eventlog.Str, false), field("note", eventlog.Str, true)},
 }
 
 func init() {
@@ -50,7 +54,8 @@ func init() {
 		Types:  lawTypes,
 		Bodies: lawBodies,
 		Values: map[string]map[string]eventlog.Value{
-			"law_recorded": {"op": eventlog.OneOf("transcribed", "add", "amend", "repeal")},
+			"law_recorded":     {"op": eventlog.OneOf("transcribed", "add", "amend", "repeal", "text", "text_revert")},
+			"law_text_verdict": {"verdict": eventlog.OneOf(TextVerdictOK, TextVerdictChanged)},
 		},
 	})
 }

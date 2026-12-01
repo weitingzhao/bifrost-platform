@@ -34,7 +34,7 @@ import {
   getPlanView, getLaws, getOwnerIssues,
   writeMemories,
   getMemories,
-  getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, registerExternalWork, recordExternalWorkEvent,
+  getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, maintainLawText, judgeLawText, getLawMaintenance, registerExternalWork, recordExternalWorkEvent,
   COMMIT_SHA,
   defaultRuntimeDeps,
   isRFC3339,
@@ -984,6 +984,15 @@ reg('report_local_memory_counts', `Report, for one machine and harness, how many
   async (input) => jsonResult(await reportLocalMemoryCounts(input)))
 reg('get_memory_readings', `The memory store's readings for LAW-18, computed from the ledger now (not archived): entries by domain and layer, entries with a local source (s4), entries whose domain is not in the ownership table, writes into another domain and by writers the roster does not seat (s6), and of the entries another domain read, how many became contracts (s7). ${RUNTIME_DATA_NOTE}`,
   {}, async () => jsonResult(await getMemoryReadings()))
+reg('maintain_law_text', `Keep a law's text without a law ticket (LAW-20 三), one version: the legislation line only (a plan seat; others are refused). before is the law's text as it stands (get_laws); after its whole new text; measures (standard id to new measure text) change a measure, never the standard. table has the eight items of LAW-20 二 (scope, modality, condition, executor, enforcement, numbers, standard, frame), each saying 不变 and how: a version that changes any of them is a law ticket instead. The 道 and the fundamental law are refused. The answer says whether the version must be checked one by one (a number, a clause count, a reference or a measure moved); the audit line judges every version after the fact, and meaning_changed reverts it.`,
+  { code: z.string(), before: z.string(), after: z.string(), measures: z.record(z.string(), z.string()).optional(),
+    table: z.record(z.string(), z.string()), kinds: z.array(z.enum(['wording', 'cross_ref', 'split_merge', 'head', 'numbering', 'measure_impl'])).optional(), batch: z.string() },
+  async (input) => jsonResult(await maintainLawText(input)))
+reg('judge_law_text', `The audit line's verdict on one text version of a law (LAW-20 三): ok, or meaning_changed with a note saying which of the eight items changed; an audit seat only. meaning_changed on the law as it stands reverts it (a text_revert version) and the legislation line brings a law ticket; with later versions on top it is recorded and later is set. One verdict per version.`,
+  { code: z.string(), version: z.number().int().min(1), verdict: z.enum(['ok', 'meaning_changed']), note: z.string().optional() },
+  async (input) => jsonResult(await judgeLawText(input)))
+reg('get_law_maintenance', `LAW-20's readings (s-living), computed from the ledger now: every text version (must_check and why, verdict and when), versions per ISO week, reverts, versions with no verdict two working days on (overdue_open) and verdicts that came later than that (checked_late), whether sampling is on (two weeks in a row over ten versions), and the count over LAW-20's first 30 days. ${RUNTIME_DATA_NOTE}`,
+  {}, async () => jsonResult(await getLawMaintenance()))
 reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,
   { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)))
 // registerTool accepts an intact Zod object; legacy tool(rawShape) would

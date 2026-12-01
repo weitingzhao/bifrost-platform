@@ -138,7 +138,21 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
 	plan := planapi.Routes{Host: host{a}, WorkSpans: workregistration.WorkSpans, RecorderLogs: recorderLogs{}}
-	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans}
+	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
+		if a == nil || a.Roster == nil {
+			return false, false
+		}
+		ro := a.Roster()
+		if !ro.Known {
+			return false, false
+		}
+		for _, d := range ro.Seats[actor] {
+			if d == domain {
+				return true, true
+			}
+		}
+		return false, true
+	}}
 	// The roster is read when a memory route runs: a is nil while the
 	// runtime is not wired, and Roster is set after the routes are mounted.
 	coordination := coordapi.Routes{Host: host{a}, Roster: func() coord.Roster {
@@ -172,6 +186,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/delivery", delivery.HandleGetDelivery)
 		r.With(read, cfg).Get("/plan-pace", plan.HandleGetPlanPace)
 		r.With(read, cfg).Get("/laws", laws.HandleGetLaws)
+		// A law's text kept by the legislation line, judged by the audit line (LAW-20 三).
+		r.With(propose, cfg).Post("/laws/{code}/text", laws.HandlePostLawText)
+		r.With(propose, cfg).Post("/laws/{code}/text/{version}/verdict", laws.HandlePostLawTextVerdict)
+		r.With(read, cfg).Get("/laws/maintenance", laws.HandleGetLawMaintenance)
 		// What the Owner says, posted by the session hook (2026-11-25); read by the legislation and audit lines.
 		r.With(external, cfg).Post("/owner-said", laws.HandlePostOwnerSaid)
 		r.With(read, cfg).Get("/owner-said", laws.HandleGetOwnerSaid)
