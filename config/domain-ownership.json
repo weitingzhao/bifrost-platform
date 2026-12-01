@@ -640,6 +640,20 @@
       "tier": 4,
       "source": "domains/0-foundation-decouple/charter.md",
       "contracts": {}
+    },
+    {
+      "id": "owner",
+      "name": "Owner",
+      "tier": 0,
+      "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): the control surface of CORE-1's six classes, held by the Owner in person; no agent seat",
+      "contracts": {}
+    },
+    {
+      "id": "ui",
+      "name": "UI",
+      "tier": 1,
+      "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): bifrost-ui, bifrost-engine and the console's presentation; seat 10-cockpit; tier 1 because the Trade front end also depends on @bifrost/ui",
+      "contracts": {}
     }
   ],
   "default": {
