@@ -102,6 +102,8 @@ func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
 				f.Outcome = notice.Redact(v)
 			case "refusal":
 				f.Refusal = notice.Redact(v)
+			case "refusal-id":
+				f.RefusalID = notice.Redact(v)
 			case "rerun":
 				f.Rerun = notice.Redact(v)
 			case "trailers":

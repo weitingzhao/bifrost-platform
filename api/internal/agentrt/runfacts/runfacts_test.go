@@ -180,6 +180,34 @@ func TestALandedRunRecordsItsRerunAndTrailers(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-01, metrics line (wall_blocks): a refusal was kept only as
+// its sentence, so counting refusals by kind needed a second copy of the
+// admission.yaml prefixes. A refused landing records the id of the refusal it
+// matched; another pipeline's result of that name is not a landing fact
+// (control).
+func TestARefusedLandRecordsItsRefusalID(t *testing.T) {
+	for _, pipeline := range []string{"bifrost-land", "bifrost-ci-platform"} {
+		run := headRun("land-four", pipeline, time.Now().UTC(), "False", map[string]string{"revision": commitForExternalRecord})
+		run.SetUID("uid-four")
+		_ = unstructured.SetNestedField(run.Object, time.Now().UTC().Format(time.RFC3339), "status", "startTime")
+		_ = unstructured.SetNestedField(run.Object, time.Now().UTC().Format(time.RFC3339), "status", "completionTime")
+		_ = unstructured.SetNestedSlice(run.Object, []any{map[string]any{"name": "refusal", "value": "refused: no CI run of x that counts succeeded"},
+			map[string]any{"name": "refusal-id", "value": "ci-not-green"}}, "status", "results")
+		got, ok := PipelineRun(run)
+		if !ok {
+			t.Fatal(pipeline)
+		}
+		b := got.Body()
+		if err := seenfacts.CheckExternal("pipeline_seen", b); err != nil {
+			t.Fatalf("%s: %v", pipeline, err)
+		}
+		land := pipeline == "bifrost-land"
+		if (got.RefusalID == "ci-not-green") != land || (b["refusal_id"] == "ci-not-green") != land || (!land && b["refusal_id"] != nil) {
+			t.Fatalf("%s: refusal_id %q, body %v", pipeline, got.RefusalID, b)
+		}
+	}
+}
+
 const commitForExternalRecord = "2333e00753f91c74c8b2f4d693a803f8e89e7892"
 
 func TestPipelineRunFactReadsWhatACIRunTested(t *testing.T) {
