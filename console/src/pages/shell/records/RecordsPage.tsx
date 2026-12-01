@@ -1,3 +1,4 @@
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { SegmentControl } from '@bifrost/ui'
@@ -63,10 +64,11 @@ export function RecordsPage() {
   }, [])
 
   const context = tab === 'closed' ? 'Command · Closed requests' : tab === 'work' ? 'Work · History' : tab === 'audit' ? 'System · Audit' : 'System · Patrol'
+  const loop = loopFrameOn()
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      <p className="m-0 text-sm font-semibold">{context}</p>
-      <SegmentControl
+      {!loop && <p className="m-0 text-sm font-semibold">{context}</p>}
+      {!loop && <SegmentControl
         ariaLabel="Records sections"
         value={tab}
         options={[...RECORDS_TABS]}
@@ -77,7 +79,7 @@ export function RecordsPage() {
           params.set('tab', next)
           window.location.hash = formatShellHash('records', params.toString())
         }}
-      />
+      />}
       {tab === 'closed' ? <ClosedRequests /> : null}
       {tab === 'work' ? <ProgressHistory /> : null}
       {tab === 'audit' ? <Audit /> : null}

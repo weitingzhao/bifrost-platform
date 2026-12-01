@@ -20,6 +20,7 @@ import { releasesVerdict } from '@/pages/shell/releases/releaseView'
 const VERDICT_LAMP = { ok: 'ok', warn: 'degraded', fail: 'fail', info: 'unknown', unknown: 'unknown' } as const
 import { ReleaseLanesSection } from '@/pages/shell/releases/ReleaseLanesSection'
 import { ReleaseNeedsYouSection } from '@/pages/shell/releases/ReleaseNeedsYouSection'
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { ReleasePolicyDecisionsSection } from '@/pages/shell/releases/ReleasePolicyDecisionsSection'
 import {
   RELEASE_RECORD_LIMIT,
@@ -205,13 +206,14 @@ export function ReleasesPage() {
         approvals={pending}
       />
 
-      <ReleaseNeedsYouSection
+      {/* In the Loop frame every approval is in one place, Loop · Waiting. */}
+      {!loopFrameOn() && <ReleaseNeedsYouSection
         hasToken={hasToken}
         isLoading={approvals.isLoading}
         error={errorText(approvals.error)}
         pending={pending}
         now={now}
-      />
+      />}
 
       <ReleasePolicyDecisionsSection
         records={Array.isArray(audit.data?.records) ? audit.data.records : undefined}

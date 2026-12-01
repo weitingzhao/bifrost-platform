@@ -70,7 +70,10 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
   const activity = blocks.work && workView.kind === 'section' && workView.section === 'activity'
   const data = useOwnerConsole({ system: blocks.system, services: blocks.services, work: activity })
   const section = useDomainSection()
-  if (entry === 'command' && loopFrameOn()) return <LoopCommandPart part={section} data={data} />
+  const loop = loopFrameOn()
+  if (entry === 'command' && loop) return <LoopCommandPart part={section} data={data} />
+  // In the Loop frame a tab shows its one part; the classic frame shows them all and scrolls.
+  const shows = (id: string) => !loop || section == null || section === id
   return <div id="owner-console" data-testid="owner-console" data-entry={entry} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">
     <VerdictBanner verdict={data.verdict} compact={entry !== 'command'} updatedAt={data.updatedAt} now={data.now} />
     {blocks.you && <HarnessPreview />}
@@ -91,12 +94,12 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
     {blocks.work && <OwnerWork data={data} />}
     {blocks.system && <><OwnerSystem data={data} /><OwnerData data={data} infrastructure /></>}
     {/* Each entry leads with its own verdict (箭10 2026-11-23): Services and Crew from their domain's lights. */}
-    {blocks.services && <><DomainVerdictStrip title="Services" domain="payload" /><OwnerData data={data} /><DomainSection id="versions" label="Running versions"><ServiceVersions /></DomainSection><DomainSection id="applications" label="Applications"><SatelliteHealthPage lockToViewer /></DomainSection></>}
+    {blocks.services && <><DomainVerdictStrip title="Services" domain="payload" />{shows('overview') && <OwnerData data={data} />}<DomainSection active={shows('versions')} id="versions" label="Running versions"><ServiceVersions /></DomainSection><DomainSection active={shows('applications')} id="applications" label="Applications"><SatelliteHealthPage lockToViewer /></DomainSection></>}
     {blocks.crew && <>
       <DomainVerdictStrip title="Crew" domain="crew" />
-      <DomainSection id="capability-evidence" label="Capability evidence"><CapabilityEvidence /></DomainSection>
-      <DomainSection id="instruments" label="Laws, skills & tools"><CrewInstruments /></DomainSection>
-      <GovernanceReferences />
+      <DomainSection active={shows('capability-evidence')} id="capability-evidence" label="Capability evidence"><CapabilityEvidence /></DomainSection>
+      <DomainSection active={shows('instruments')} id="instruments" label="Laws, skills & tools"><CrewInstruments /></DomainSection>
+      {shows('references') && <GovernanceReferences />}
     </>}
   </div>
 }

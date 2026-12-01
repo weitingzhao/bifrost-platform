@@ -1,3 +1,4 @@
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { DeliveryLanePage } from '@/pages/shell/delivery/DeliveryLanePage'
 import { useEffect, useRef } from 'react'
 import { COORDINATOR_WINDOW } from '@/api/agentRuntimeBus'
@@ -66,11 +67,11 @@ function WorkSectionPage({ section, data }: { section: WorkSection; data: OwnerC
   return <section id={`work-${section}`} aria-label="Work" className="flex min-w-0 scroll-mt-4 flex-col gap-4">
     <h2 className="sr-only">Work</h2>
     {/* Not "Breadcrumb": the shell's header has a landmark of that name on the same page. */}
-    <nav aria-label="Work page" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+    {!loopFrameOn() && <nav aria-label="Work page" className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
       <a href="#work" aria-label="Back to Work" className="inline-flex min-h-11 items-center font-semibold text-[var(--primary)] no-underline">‹ Work</a>
       <span aria-hidden className="text-muted-foreground">›</span>
       <span aria-current="page" className="font-semibold">{WORK_SECTION_TITLES[section]}</span>
-    </nav>
+    </nav>}
     {section === 'activity' ? <>
       <NeedsCleanupSection />
       <OwnerRuntimeCards data={data} />
