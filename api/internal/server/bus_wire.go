@@ -31,6 +31,11 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/workregistration"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/dailynotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
@@ -41,6 +46,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 )
@@ -271,6 +277,17 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
 	coord.StartAskWatch(ctx, s.bus.db)
+	var commitMessage evalreadings.CommitMessage
+	if s.delivery != nil {
+		commitMessage = s.delivery.PolicyFacts().CommitMessage
+	}
+	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
+		Readout:  evalreadings.Handler(s.bus.db, s.evalProm, s.evalFailedTasks, commitMessage, nil),
+		Progress: planstore.Progress,
+		Pace: func(ctx context.Context, db eventlog.DB, root string) (string, error) {
+			p, err := planreadings.PlanPace(ctx, db, root, time.Now(), workregistration.WorkSpans)
+			return p.Summary, err
+		}})
 	s.startBusDrill(ctx)
 	// The cicd drift pass runs on PROD's workers only: one platform records
 	// it, and the actuation policy it compares is the one PROD mounts.

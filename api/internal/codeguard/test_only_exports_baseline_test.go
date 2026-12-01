@@ -71,7 +71,6 @@ var exportedForOtherTests = []string{
 	"api/internal/agentrt/planstore.PlanNode",
 	"api/internal/agentrt/planstore.PlanStream",
 	"api/internal/agentrt/planstore.PlanView",
-	"api/internal/agentrt/planstore.Progress",
 	"api/internal/agentrt/planstore.ReasonGatesRetired",
 	"api/internal/agentrt/planstore.ReasonNoGate",
 	"api/internal/agentrt/planstore.SetStepState",

@@ -100,6 +100,10 @@
       "version": 1,
       "hash": "f2eb4162ec9e6968"
     },
+    "owner.daily.notified": {
+      "version": 1,
+      "hash": "8c203b8244f6ac6e"
+    },
     "owner.privilege.used": {
       "version": 1,
       "hash": "9e4322dc3ad16180"

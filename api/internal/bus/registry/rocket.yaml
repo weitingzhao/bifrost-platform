@@ -932,3 +932,27 @@ channels:
         - {name: subject, kind: str}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^(overdue|cycle)$'}
+  owner.daily.notified:
+    address: ev.rocket.{env}.owner.daily.notified
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<YYYY-MM-DD>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/readings/evaluation"
+      reconcile: "the ledger is the truth; PROD's workers read it each minute after the day's time and push at most once a day"
+      on_unread: stale
+      retention: 30d
+      # LAW-8.6: the day's readings and the round's pace pushed to the
+      # Owner's phone (bus/dailynotice). One event per push: sent when the
+      # relay accepted it, failed otherwise (at most dailynotice.MaxTries a day).
+      display_only: true
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - {name: ref, kind: str, pattern: '^/api/v1/readings/evaluation$'}
+        - {name: change, kind: str, pattern: '^(sent|failed)$'}

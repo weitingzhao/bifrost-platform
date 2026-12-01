@@ -1845,6 +1845,13 @@
       "status": "assigned",
       "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, says on the bus what the platform's own work has just done. Imports only foundation packages or none; the server wires it."
     },
+    "api/internal/bus/dailynotice": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "LAW-8.6: bus sub-domain 0.2 pushes the Owner's daily notice and says it on the bus (owner.daily.notified). Reads the evaluation readout and plan pace only through what the server lends it."
+    },
     "api/internal/bus/ownernotice": {
       "domains": [
         "foundation"
