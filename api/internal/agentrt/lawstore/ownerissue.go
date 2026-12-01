@@ -463,6 +463,7 @@ type LawEffect struct {
 // 1.75 days after the laws and judged 11 of 15 laws "not eased").
 const EffectMinDays = 7
 
+// lands: LAW-1.6 kind: measure
 // LawEffects groups the issues by the laws that answer them, the law whose
 // issues he said most often first.
 func LawEffects(issues []OwnerIssueRead, now time.Time) []LawEffect {
