@@ -83,7 +83,7 @@ export function ClusterNodeDrawer({
         <div>
           <h3 className="m-0 text-sm font-semibold font-mono-tabular">{node.name}</h3>
           <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            {computeManaged ? 'On-demand compute · WOL power policy' : 'K3s node lifecycle (P2)'}
+            {computeManaged ? 'On-demand compute · WOL power policy' : 'K3s node'}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={onClose}>

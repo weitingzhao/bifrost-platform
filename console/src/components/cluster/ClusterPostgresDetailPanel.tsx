@@ -165,7 +165,7 @@ export function ClusterPostgresDetailPanel({
       <DataFreshnessPanel canAdmin={canAdmin} />
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <OpsSection title="HA & replication" description="CloudNativePG instances in data namespace" bodyPadding="none">
+        <OpsSection title="HA & replication" description="Instances as the cluster reports them" bodyPadding="none">
           <DenseDataTable>
             <DenseTableHeader>
               <DenseTableHeadRow>
@@ -203,7 +203,7 @@ export function ClusterPostgresDetailPanel({
           </DenseDataTable>
         </OpsSection>
 
-        <OpsSection title="Connection & storage" description="In-cluster endpoints · PGDATA on local-path" bodyPadding="compact">
+        <OpsSection title="Connection & storage" description="In-cluster endpoints and the volume behind them" bodyPadding="compact">
           <dl className="cluster-postgres-kv m-0 grid gap-2 text-dense-meta">
             <div>
               <dt className="text-[var(--muted-foreground)]">RW service</dt>
@@ -224,7 +224,7 @@ export function ClusterPostgresDetailPanel({
             <div>
               <dt className="text-[var(--muted-foreground)]">PGDATA volume</dt>
               <dd className="m-0">
-                {postgres.storage_size || '—'} · {postgres.storage_class || 'local-path'}
+                {postgres.storage_size || '—'} · {postgres.storage_class || 'storage class unknown'}
               </dd>
             </div>
           </dl>
@@ -234,7 +234,7 @@ export function ClusterPostgresDetailPanel({
       <PostgresLanAccessSection lan={postgres.lan_access} />
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <OpsSection title="Backup path" description="WAL/base → MinIO on nfs-hot (not PGDATA)" bodyPadding="compact">
+        <OpsSection title="Backup path" description="Where WAL and base backups go, as read" bodyPadding="compact">
           <div className="space-y-2">
             <DepRow label="MinIO" dep={postgres.minio} />
             <DepRow label="Barman / ScheduledBackup" dep={postgres.backup} />
@@ -243,7 +243,7 @@ export function ClusterPostgresDetailPanel({
           </div>
         </OpsSection>
 
-        <OpsSection title="R-DV1 databases" description="Logical isolation on shared CNPG cluster" bodyPadding="none">
+        <OpsSection title="Databases" description="Databases the cluster reports" bodyPadding="none">
           <DenseDataTable>
             <DenseTableHeader>
               <DenseTableHeadRow>
@@ -266,8 +266,8 @@ export function ClusterPostgresDetailPanel({
       </div>
 
       <OpsSection
-        title="Cutover tracker"
-        description="Target: apps → bifrost-postgres-rw.data.svc · retire embedded"
+        title="Embedded databases"
+        description="Which apps still use an embedded database, as read"
         bodyPadding="none"
       >
         <DenseDataTable>

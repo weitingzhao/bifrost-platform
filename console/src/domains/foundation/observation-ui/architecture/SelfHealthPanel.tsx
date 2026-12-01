@@ -69,7 +69,7 @@ export function SelfHealthPanel({
         viewerOnly
           ? 'Platform API, Console, and Argo for this console environment.'
           : envFilter == null
-            ? 'Platform probes its own API, Console, and Argo Application status across STG and PROD.'
+            ? 'Platform probes its own API, Console, and Argo Application status in the environments listed below.'
             : `Platform probes for ${envFilter.toUpperCase()} — API, Console, and Argo Application status.`
       }
       actions={

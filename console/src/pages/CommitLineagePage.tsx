@@ -387,7 +387,7 @@ export function CommitLineagePage() {
 
   const summary =
     data == null
-      ? 'Which agent thread landed which commits — read from commit trailers on the Gitea mirror.'
+      ? 'Which agent thread landed which commits — read from commit trailers in Gitea.'
       : `${totals.traced} of ${totals.main} main commits in the last ${data.days} days name their thread` +
         (totals.pending > 0 ? ` · ${totals.pending} thread commit${totals.pending === 1 ? '' : 's'} not on main yet` : '') +
         (totals.notInProd > 0 ? ` · ${totals.notInProd} landed, not in PROD yet` : '') +
@@ -695,7 +695,7 @@ export function CommitLineagePage() {
           title="Coverage"
           description={
             help
-              ? `Main-branch commits in the window per repo. "Agent, no thread" has a Claude co-author line but no Claude-Session trailer — made before the hooks existed or where they did not run. "Mirror fetched" is when Gitea last pulled the repo from GitHub; each scan asks it to fetch first and waits briefly. A repository Gitea holds as its primary shows "primary": it is pushed to, not fetched.`
+              ? `Main-branch commits in the window per repo. "Agent, no thread" has a Claude co-author line but no Claude-Session trailer — made before the hooks existed or where they did not run. "Mirror fetched" is when Gitea last pulled a mirrored repo from its upstream; each scan asks it to fetch first and waits briefly. A repository Gitea holds as its primary shows "primary": it is pushed to, not fetched.`
               : undefined
           }
           collapsible

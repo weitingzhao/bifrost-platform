@@ -239,183 +239,6 @@ exports[`environment and observation extraction parity > preserves complete payl
 ]
 `;
 
-exports[`environment and observation extraction parity > preserves full catalog and identity colors 1`] = `
-{
-  "CATALOG_VERSION": "2026-06-29-ai-compute-strategy",
-  "HARDWARE_ROWS": [
-    {
-      "host": "192.168.10.70",
-      "id": "mini-pc-a",
-      "roleCompose": "Prod compose · Redis · nginx",
-      "roleK3s": "Server ① · API · Redis · Ingress · Gitea · ArgoCD",
-    },
-    {
-      "host": "192.168.10.79",
-      "id": "ubt-k3s-06",
-      "roleCompose": "—",
-      "roleK3s": "Outside the cluster · Agent host (agentd for PROD and STG)",
-    },
-    {
-      "host": "192.168.10.73 (ubt-k3s-01)",
-      "id": "mini-pc-c",
-      "roleCompose": "K3s bootstrap server (first node)",
-      "roleK3s": "K3s bootstrap @ .73 · monitoring",
-    },
-    {
-      "host": "192.168.10.50 (macOS · Agent)",
-      "id": "mac-mini-1",
-      "roleCompose": "Out-of-band operator-plane · mutual watch of .52 · alert relay on .50",
-      "roleK3s": "UTM Agent ops-vm-ubt-01 · frontend dev · operator-plane stays OUTSIDE cluster",
-    },
-    {
-      "host": "192.168.10.52 (macOS · Agent)",
-      "id": "mac-mini-2",
-      "roleCompose": "Out-of-band operator-plane · mutual watch of .50",
-      "roleK3s": "UTM Agent ops-vm-ubt-02 · CI · external watchdog · operator-plane stays OUTSIDE cluster",
-    },
-    {
-      "host": "192.168.10.60",
-      "id": "gpu-server",
-      "roleCompose": "Ollama — no Prod Redis",
-      "roleK3s": "Agent compute · GPU/AI · Tekton heavy (WOL eno1)",
-    },
-    {
-      "host": "192.168.10.75",
-      "id": "ubt-k3s-04",
-      "roleCompose": "—",
-      "roleK3s": "Agent · CNPG · data-primary pool · NFS client",
-    },
-    {
-      "host": "192.168.10.77",
-      "id": "ubt-k3s-05",
-      "roleCompose": "—",
-      "roleK3s": "Agent · general runtime pool · stg/dev/CI offload · NFS client",
-    },
-    {
-      "host": "(LAN TBD)",
-      "id": "win11-host",
-      "roleCompose": "TWS Host account",
-      "roleK3s": "Never in cluster",
-    },
-    {
-      "host": "(LAN TBD)",
-      "id": "win11-secondary",
-      "roleCompose": "TWS Secondary account",
-      "roleK3s": "Never in cluster",
-    },
-    {
-      "host": "127.0.0.1",
-      "id": "macbook",
-      "roleCompose": "Cursor dev · platform console · local prod smoke",
-      "roleK3s": "kubectl · MCP client",
-    },
-  ],
-  "SCOPE_ROWS": [
-    {
-      "component": "Bifrost Ops Platform (control plane)",
-      "notes": "Control plane — Go API :8780, React Ops Console :5180, MCP tools. Probes matrix/topology/spine; no Monitor POST /control/* or ib:operator:cmd.",
-      "tag": "PLATFORM",
-      "technology": "Go API · React Ops Console",
-    },
-    {
-      "component": "bifrost-trade-frontend",
-      "notes": "Trade monitoring SPA :5173. Separate from Platform Console. Phase 1: New FE + Legacy API equivalence.",
-      "tag": "TRADE-FE",
-      "technology": "React 18 · Vite · TanStack Query · shadcn/ui",
-    },
-    {
-      "component": "bifrost-trade-api",
-      "notes": "monitor · docs · ops · trading · strategy · portfolio · market · research (massive REST retired → Market Data Plugin). Platform probes health endpoints only.",
-      "tag": "TRADE-API",
-      "technology": "FastAPI",
-    },
-    {
-      "component": "bifrost-trade-worker",
-      "notes": "Daemon reads Redis quotes/account; orders via ib_operator RPC. Does not connect to TWS directly.",
-      "tag": "WORKER",
-      "technology": "Python · daemon (GsTrading FSM) · account-sync",
-    },
-    {
-      "component": "bifrost-trade-core",
-      "notes": "Shared library pip-installed by api/worker/socket. Version via BIFROST_CORE_REF tag in Docker builds.",
-      "tag": "CORE",
-      "technology": "Python package bifrost_core — config, persistence, portfolio, monitor",
-    },
-    {
-      "component": "bifrost-trade-infra",
-      "notes": "Prod: docker-compose.yml on mini-pc-a. Dev: docker-compose.dev.yml. make prod-health · prod-preflight · release_gate (planned).",
-      "tag": "INFRA",
-      "technology": "Docker Compose · config/*.yaml",
-    },
-    {
-      "component": "PostgreSQL",
-      "notes": "D2-prime: CNPG is truth. LAN DBeaver: NodePort 30432.",
-      "tag": "PG",
-      "technology": "CloudNativePG bifrost-postgres @ data NS · bifrost_dev / bifrost_stg / bifrost_prod",
-    },
-    {
-      "component": "Redis",
-      "notes": "Streams: ib:ingester:tick:* · RPC: ib:operator:cmd · Health keys bifrost:health:ws_*",
-      "tag": "REDIS",
-      "technology": "Redis",
-    },
-    {
-      "component": "Interactive Brokers TWS / Gateway",
-      "notes": "R-DV3: Dev/Prod distinct client_id; one auto-trading Engine per IB account.",
-      "tag": "TWS",
-      "technology": "Win11 ×2 (Host + Secondary) — cluster-external forever",
-    },
-    {
-      "component": "Source control & CI",
-      "notes": "Tekton Pipelines in the K3s cicd namespace.",
-      "tag": "GITHUB",
-      "technology": "Git · Gitea on K3s (internal) · Mac Mini #2 runner",
-    },
-    {
-      "component": "K3s cluster",
-      "notes": "GitOps: Gitea · ArgoCD · Tekton. Namespaces: data · cicd · monitoring · ai · bifrost.",
-      "tag": "K3S",
-      "technology": "K3s HA · Traefik Ingress · CloudNativePG · local-path PVC",
-    },
-    {
-      "component": "Observability",
-      "notes": "External watchdog cron on Mac Mini #2 (monitor the monitors).",
-      "tag": "OBSERVE",
-      "technology": "Prometheus · Loki · Grafana · AlertManager · AIOps webhook",
-    },
-    {
-      "component": "Inference & MCP",
-      "notes": "L0/L1 ops only; research RAG CronJob read-only. Forbidden: trade write paths for platform AI.",
-      "tag": "AI",
-      "technology": "Ollama on gpu-server (4090) · mcp-server-kubernetes · bifrost-ops-mcp",
-    },
-    {
-      "component": "Out-of-Band Operator Plane (L-1)",
-      "notes": "The engineer on the ground — recovers Ops Platform (rocket) + Trade (payload) from OUTSIDE K8s; never an in-cluster Pod. Mutual watchdog + platform-api failover.",
-      "tag": "AGENT",
-      "technology": "Mac minis run the operator plane out of band and peer-watchdog; .50 relays alerts · Git Bridge (Mac Pro, Dev-only)",
-    },
-  ],
-  "colors": [
-    [
-      "dev",
-      "info",
-      "bg-sky-500/15 text-sky-800 dark:text-sky-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-sky-500/45",
-    ],
-    [
-      "stg",
-      "warning",
-      "bg-amber-500/15 text-amber-900 dark:text-amber-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-amber-500/45",
-    ],
-    [
-      "prod",
-      "danger",
-      "bg-red-500/15 text-red-800 dark:text-red-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-red-500/45",
-    ],
-  ],
-}
-`;
-
 exports[`environment and observation extraction parity > preserves full observation summaries and mission text 1`] = `
 {
   "degradation": [
@@ -619,6 +442,28 @@ exports[`environment and observation extraction parity > preserves full observat
   "text": [
     "7 issues ()",
     "6 issues (5 caution)",
+  ],
+}
+`;
+
+exports[`environment and observation extraction parity > preserves identity colors 1`] = `
+{
+  "colors": [
+    [
+      "dev",
+      "info",
+      "bg-sky-500/15 text-sky-800 dark:text-sky-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-sky-500/45",
+    ],
+    [
+      "stg",
+      "warning",
+      "bg-amber-500/15 text-amber-900 dark:text-amber-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-amber-500/45",
+    ],
+    [
+      "prod",
+      "danger",
+      "bg-red-500/15 text-red-800 dark:text-red-300 font-semibold shadow-sm z-[1] ring-1 ring-inset ring-red-500/45",
+    ],
   ],
 }
 `;

@@ -85,8 +85,7 @@ export function ResearchDbtCatalogTab({
           Technical / CRS / composite marts need ≥252 trading days of{' '}
           <code className="font-mono">raw_market.stock_daily</code>. Until then those tables stay
           empty while fundamental / structure / sentiment marts remain populated. Depth grows with
-          daily Massive ingest + Dagster <code className="font-mono">dbt-sepa</code> (not the retired
-          CronJob <code className="font-mono">bifrost-analytics-daily</code>).
+          daily Massive ingest + Dagster <code className="font-mono">dbt-sepa</code>.
         </p>
       </OpsSection>
 

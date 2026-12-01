@@ -170,16 +170,12 @@ function suggestedQuestion(
     return `Analyze hardware node ${selection.id} in ${topology?.environment ?? 'env'}: which matrix services are failing and what is the smallest L0 diagnostic step?`
   }
 
-  const failureQuestion = tenantFailureQuestion(fails)
+  const failureQuestion = tenantFailureQuestion(fails, topology?.environment)
   if (failureQuestion != null) return failureQuestion
 
   if (gapOverview != null && gapOverview.topGapNodes.length > 0) {
     const topNode = gapOverview.topGapNodes[0]
     return `Runtime completion is ${gapOverview.overallCompletionPct}%. The biggest gap is on ${topNode.nodeLabel} (${topNode.plannedCount} planned). What should be deployed next, considering the current milestone track?`
-  }
-
-  if (topology?.deployment_phase === 'compose') {
-    return 'We are in compose phase with a parallel K3s track. What runtime work is safe on flywheel B while prod cutover is blocked on D1?'
   }
 
   return 'Summarize runtime health from matrix + topology and propose one single-variable next Ops task.'

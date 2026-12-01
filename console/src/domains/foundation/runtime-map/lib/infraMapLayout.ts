@@ -23,23 +23,8 @@ export type InfraMapViewBox = {
   height: number
 }
 
-/** Semantic grid overrides for data-path readability (yaml grid remains source of truth for fallback). */
-const SEMANTIC_GRID_OVERRIDES: Record<string, { row: number; col: number }> = {
-  'mini-pc-a': { row: 1, col: 1 },
-  'ubt-k3s-06': { row: 1, col: 2 },
-  'win11-host': { row: 0, col: 1 },
-  'win11-secondary': { row: 0, col: 2 },
-  'mac-mini-1': { row: 2, col: 0 },
-  macbook: { row: 2, col: 3 },
-  'mini-pc-c': { row: 1, col: 3 },
-  'gpu-server': { row: 2, col: 1 },
-  'mac-mini-2': { row: 2, col: 2 },
-}
-
-function effectiveGrid(node: TopologyNode, mode: LayoutMode): { row: number; col: number } {
-  if (mode === 'dataPath' && SEMANTIC_GRID_OVERRIDES[node.id]) {
-    return SEMANTIC_GRID_OVERRIDES[node.id]
-  }
+/** Every host sits where the topology's grid puts it (config/topology.yaml); no per-host placement written here. */
+function effectiveGrid(node: TopologyNode, _mode: LayoutMode): { row: number; col: number } {
   return node.grid
 }
 

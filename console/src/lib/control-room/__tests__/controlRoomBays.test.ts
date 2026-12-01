@@ -84,7 +84,6 @@ describe('controlRoomBays', () => {
       'operate',
       'release',
       'health',
-      'governance',
     ])
     expect(bays.find(b => b.id === 'mission')?.signal).toBe('fail')
     expect(bays.find(b => b.id === 'launch')?.signal).toBe('degraded')
@@ -103,7 +102,8 @@ describe('controlRoomBays', () => {
     })
     const release = bays.find(b => b.id === 'release')
     expect(release?.signal).toBe('ok')
-    expect(release?.reason).toBe('Narrative ready · awaiting live cutover')
+    // 2026-12-01 Console audit item 2: an unknown promote lamp says so, not a cutover state written here.
+    expect(release?.reason).toBe('Release clear · promote state unknown')
     expect(controlRoomVerdictLabel(release!.signal)).toBe('ok')
     expect(controlRoomBayCountsLabel(bays)).not.toMatch(/unknown/)
   })
@@ -118,7 +118,7 @@ describe('controlRoomBays', () => {
     })
     const release = bays.find(b => b.id === 'release')
     expect(release?.signal).toBe('degraded')
-    expect(release?.reason).toContain('narrative ready')
+    expect(release?.reason).toContain('promote state unknown')
   })
 
   it('worstBayScanSignal prefers fail then degraded', () => {
@@ -149,7 +149,6 @@ describe('controlRoomBays', () => {
       'launch',
       'operate',
       'release',
-      'governance',
     ])
   })
 

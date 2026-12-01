@@ -54,10 +54,12 @@ describe('Work plan/live view', () => {
   // Origin (2026-12-01, audit m_01M8SHXK): the plan tree had no event after 11-25 and no new node after 11-10, so a
   // page drawing it as current progress misled; domain 5 retired it as the source of progress. The page says so and
   // names where progress is read.
-  it('says the plan is retired and links to where progress is read', async () => {
+  // 2026-12-01 Console audit item 2: "Retired." was written into the page; it now says when the newest step was added,
+  // from the snapshot, so it stays true if the plan is written to again.
+  it('says when the plan last grew and links to where progress is read', async () => {
     show()
     const note = screen.getByRole('note')
-    expect(note).toHaveTextContent('Retired.')
+    expect(note).toHaveTextContent(/Newest step added \d{4}-\d{2}-\d{2}\.|When a step was last added is unknown\./)
     expect(within(note).getByRole('link', { name: 'Laws' })).toHaveAttribute('href', '#command?section=laws')
     expect(within(note).getByRole('link', { name: 'Commit lineage' })).toHaveAttribute('href', '#work?section=commit-lineage')
   })

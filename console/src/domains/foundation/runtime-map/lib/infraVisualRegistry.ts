@@ -84,7 +84,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#FFC117',
     simpleIconSlug: 'k3s',
     scopeTag: 'K3S',
-    plannedInCompose: true,
   },
   traefik: {
     id: 'traefik',
@@ -93,7 +92,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#24A1C1',
     simpleIconSlug: 'traefikproxy',
     scopeTag: 'K3S',
-    plannedInCompose: true,
   },
   gitea: {
     id: 'gitea',
@@ -102,7 +100,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#609926',
     simpleIconSlug: 'gitea',
     scopeTag: 'GITHUB',
-    plannedInCompose: true,
   },
   argocd: {
     id: 'argocd',
@@ -111,7 +108,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#EF7B4D',
     simpleIconSlug: 'argo',
     scopeTag: 'GITHUB',
-    plannedInCompose: true,
   },
   tekton: {
     id: 'tekton',
@@ -120,7 +116,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#FD495C',
     simpleIconSlug: 'tekton',
     scopeTag: 'GITHUB',
-    plannedInCompose: true,
   },
   registry: {
     id: 'registry',
@@ -129,7 +124,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#2496ED',
     simpleIconSlug: 'docker',
     scopeTag: 'GITHUB',
-    plannedInCompose: true,
   },
   prometheus: {
     id: 'prometheus',
@@ -138,7 +132,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#E6522C',
     simpleIconSlug: 'prometheus',
     scopeTag: 'OBSERVE',
-    plannedInCompose: true,
   },
   grafana: {
     id: 'grafana',
@@ -147,7 +140,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#F46800',
     simpleIconSlug: 'grafana',
     scopeTag: 'OBSERVE',
-    plannedInCompose: true,
   },
   platform: {
     id: 'platform',
@@ -167,7 +159,6 @@ const INFRA_COMPONENTS: Record<string, InfraComponentVisual> = {
     brandColor: '#1a1a1a',
     simpleIconSlug: 'ollama',
     scopeTag: 'AI',
-    plannedInCompose: true,
   },
   generic: {
     id: 'generic',
@@ -272,7 +263,6 @@ function matrixTargetForChip(
 
 function buildChip(
   role: string,
-  roleView: RoleView,
   services: TopologyMatrixService[],
   ghost: boolean,
   matrixTarget?: string,
@@ -280,14 +270,11 @@ function buildChip(
   const componentId = roleToComponentId(role)
   const component = getComponentVisual(componentId)
   const reach = reachForComponent(component, services)
-  const planned =
-    ghost ||
-    (roleView === 'k3s' &&
-      component.plannedInCompose === true &&
-      reach === 'unknown') ||
-    (roleView === 'compose' && component.plannedInK3s === true) ||
-    role === 'planned_staging'
+  // Planned only where the topology says so (a planned role, or a role of the other view); a running component
+  // with no probe is unknown, not planned.
+  const planned = ghost || role === 'planned_staging'
 
+  const target = matrixTargetForChip(component, services, matrixTarget)
   return {
     chipId: `${role}-${componentId}${ghost ? '-ghost' : ''}`,
     componentId: component.id,
@@ -297,8 +284,8 @@ function buildChip(
     planned,
     ghost,
     reachability: planned && reach === 'unknown' ? 'unknown' : reach,
-    matrixTargetId: matrixTargetForChip(component, services, matrixTarget),
-    scopeTag: component.scopeTag,
+    matrixTargetId: target,
+    scopeTag: services.find(sv => sv.id === target)?.category,
   }
 }
 
@@ -349,7 +336,7 @@ export function chipsForNode(
 ): StackChipModel[] {
   const services = node.matrix_services ?? []
   const roles = roleView === 'compose' ? node.compose_roles : node.k3s_roles
-  const chips = roles.map(r => buildChip(r, roleView, services, false))
+  const chips = roles.map(r => buildChip(r, services, false))
 
   if (options?.showGhostOverlay) {
     const altRoles = roleView === 'compose' ? node.k3s_roles : node.compose_roles
@@ -357,7 +344,7 @@ export function chipsForNode(
     for (const role of altRoles) {
       const componentId = roleToComponentId(role)
       if (!existingIds.has(componentId)) {
-        chips.push(buildChip(role, roleView === 'compose' ? 'k3s' : 'compose', services, true))
+        chips.push(buildChip(role, services, true))
         existingIds.add(componentId)
       }
     }

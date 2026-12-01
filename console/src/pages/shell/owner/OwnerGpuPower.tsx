@@ -245,7 +245,7 @@ export function OwnerGpuPower({ nodes, name, openApprovals, recentApprovals, now
     {confirmShutdown && <ConfirmDialog
       open
       title={`Shut down ${name}?`}
-      message="Confirm to shut down gpu-server if the platform finds no active work."
+      message={`Confirm to shut down ${name} if the platform finds no active work.`}
       confirmLabel="Confirm shutdown"
       onConfirm={submitShutdown}
       onCancel={() => setConfirmShutdown(false)}

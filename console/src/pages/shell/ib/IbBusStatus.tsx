@@ -111,8 +111,8 @@ export function IbBusStatus() {
             />
             <PathNode
               label="redis-ib"
-              reach={gateway?.reachability === 'fail' ? 'unknown' : (gateway?.reachability ?? 'unknown')}
-              detail="Shared IB data Redis. Derived from the gateway publish path on this seat."
+              reach="unknown"
+              detail="Shared IB data Redis. Not probed on its own here: its health is unknown, not the gateway's."
             />
             <PathNode
               label="daemon"

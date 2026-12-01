@@ -2,7 +2,7 @@
  * Gap Analysis — planned vs live state comparison for Runtime Map.
  *
  * "Live" = service/component has a matrix probe returning ok/degraded/fail.
- * "Planned" = defined in topology roles but no live probe (reachability === 'unknown').
+ * "Planned" = a role the topology marks planned, or a role only the other view has; no probe is unknown, not planned.
  */
 
 import type { MatrixResponse, TopologyNode, TopologyResponse } from '@/api/matrixTypes'
@@ -11,8 +11,7 @@ import {
   type RoleView,
   type StackChipModel,
 } from '@/domains/foundation/runtime-map/lib/infraVisualRegistry'
-import { HARDWARE_ROWS } from '@/lib/environments-catalog'
-import { buildScopeLayers, type ScopeLayer } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
+import { buildScopeLayers, hostRoleLine, type ScopeLayer } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
 
 export type ServiceGapStatus = 'live' | 'planned' | 'degraded' | 'fail'
 
@@ -76,7 +75,6 @@ function buildNodeGap(
   roleView: RoleView,
 ): NodeGapSummary {
   const chips = chipsForNode(node, roleView)
-  const hw = HARDWARE_ROWS.find(h => h.id === node.id)
 
   const services: ServiceGapItem[] = chips
     .filter(c => !c.ghost)
@@ -108,8 +106,8 @@ function buildNodeGap(
     totalCount,
     completionPct: totalCount > 0 ? Math.round((liveCount / totalCount) * 100) : 0,
     services,
-    roleCompose: hw?.roleCompose ?? '',
-    roleK3s: hw?.roleK3s ?? '',
+    roleCompose: hostRoleLine(node, 'compose') ?? '',
+    roleK3s: hostRoleLine(node, 'k3s') ?? '',
   }
 }
 

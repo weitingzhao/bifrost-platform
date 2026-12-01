@@ -493,9 +493,8 @@ export function ResearchEnginePage({
         <>
           <OpsSection title="Token usage / AI cost" collapsible defaultCollapsed={false}>
             <p className="mb-3 text-dense-meta text-muted-foreground">
-              Derived from forecast session metadata when present. Token counts / USD are not yet
-              persisted on <code className="font-mono">research.forecast_session</code> — KPIs
-              show placeholders until Wave 4 metadata lands.
+              Derived from forecast session metadata when present. Where a session carries no token
+              counts or cost, the KPI says so.
             </p>
             <div className="grid gap-2 text-dense-body sm:grid-cols-2 lg:grid-cols-4">
               <Metric

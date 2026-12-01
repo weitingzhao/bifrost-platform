@@ -62,7 +62,7 @@ function Tools({ tools }: { tools: Instruments['mcp']['tools'] }) {
 function Help() {
   return <div role="note" aria-label="About this section" className="rounded-[var(--card-radius)] border border-[var(--card-border)] p-3 text-sm">
     <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
-      <li>Everything is read from main of bifrost-trade-infra and bifrost-platform: the register in OWNER_LAW.md, each SKILL.md, .mcp.json and the platform MCP server's source. A complete answer is kept for up to 60 seconds.</li>
+      <li>Everything is read from main of bifrost-trade-infra and bifrost-platform: the register in OWNER_LAW.md, each SKILL.md, .mcp.json and the platform MCP server's source. </li>
       <li>Laws are read from the register (Command → Laws); this block shows their count and state. A law the governance files name that the register does not hold is counted here, so the difference shows.</li>
       <li>A law's Skills are those its location or machine-enforcement column names. A skill's Laws are those its SKILL.md cites.</li>
       <li>Whether an agent actually invoked a Skill is not recorded yet, so nothing here says a Skill was used.</li>

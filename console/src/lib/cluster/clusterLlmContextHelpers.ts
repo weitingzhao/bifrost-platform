@@ -38,7 +38,7 @@ export function gapAnalysisGuidance(categoryLabel: string): string[] {
     '',
     'Cross-reference (static catalogs):',
     '- dataLayerCatalog.ts — PG/Redis target topology',
-    '- environments-catalog.ts — static probe targets, scope, hardware',
+    '- GET /api/v1/topology and GET /api/v1/matrix — hosts, roles and probe targets as the platform serves them',
     '- config/ops-context.yaml · GET /api/v1/context (migrate streams)',
     '',
     'Constraints:',

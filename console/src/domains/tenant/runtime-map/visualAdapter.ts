@@ -26,7 +26,6 @@ export const tenantComponents: Record<string, InfraComponentVisual> = {
     brandColor: '#37814a',
     simpleIconSlug: 'celery',
     scopeTag: 'WORKER',
-    plannedInCompose: true,
   },
   socket: {
     id: 'socket',
@@ -34,7 +33,6 @@ export const tenantComponents: Record<string, InfraComponentVisual> = {
     lettermark: 'SK',
     brandColor: '#0ea5e9',
     scopeTag: 'SOCKET',
-    plannedInCompose: true,
   },
   frontend: {
     id: 'frontend',
@@ -42,7 +40,6 @@ export const tenantComponents: Record<string, InfraComponentVisual> = {
     lettermark: 'FE',
     brandColor: '#646cff',
     scopeTag: 'TRADE-FE',
-    plannedInCompose: true,
   },
 }
 

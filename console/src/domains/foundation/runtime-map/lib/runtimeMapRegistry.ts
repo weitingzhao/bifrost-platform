@@ -1,6 +1,4 @@
-import { tenantTargetScopeRule } from '@/domains/tenant/runtime-map/scopeAdapter'
 import type { MatrixResponse, Target, TopologyNode, TopologyResponse } from '@/api/matrixTypes'
-import { HARDWARE_ROWS, SCOPE_ROWS } from '@/lib/environments-catalog'
 
 import type { ScopeTag } from '../contracts'
 export type { ScopeTag, RuntimeMapSelection } from '../contracts'
@@ -10,59 +8,32 @@ export type ScopeLayer = {
   component: string
   technology: string
   notes: string
-  /** Matrix target ids associated with this scope layer */
+  /** Matrix target ids probed in this layer */
   targetIds: string[]
-  /** True when no matrix probes apply (planning-only) */
+  /** Kept for the layer shape; a layer exists only because the matrix probes something in it. */
   plannedOnly: boolean
 }
 
-const PLANNED_ONLY_TAGS = new Set<ScopeTag>(['K3S', 'OBSERVE', 'AI', 'GITHUB'])
-
-const TARGET_SCOPE_RULES: Array<{ match: (id: string) => boolean; tag: ScopeTag }> = [
-  // ops-capabilities is the platform's token probe; api-ops is a Trade prefix on api-monitor (TD-55).
-  { match: id => id === 'ops-capabilities', tag: 'PLATFORM' },
-  tenantTargetScopeRule,
-  { match: id => id === 'nginx-spa', tag: 'INFRA' },
-  { match: id => id === 'postgres', tag: 'PG' },
-  { match: id => id === 'redis', tag: 'REDIS' },
-]
-
-function matrixTargetToScopeTag(targetId: string): ScopeTag | null {
-  for (const rule of TARGET_SCOPE_RULES) {
-    if (rule.match(targetId)) return rule.tag
-  }
-  return null
-}
-
+/**
+ * The software layers are the matrix's own categories (GET /matrix Target.category), in the order the matrix lists
+ * them. A layer the platform does not probe is not on this list: there is no hand-written catalogue of the stack.
+ */
 export function buildScopeLayers(matrix: MatrixResponse | undefined): ScopeLayer[] {
-  const targets = matrix?.targets ?? []
-  const targetsByTag = new Map<ScopeTag, string[]>()
-
-  for (const t of targets) {
-    const tag = matrixTargetToScopeTag(t.id)
-    if (tag == null) continue
-    const list = targetsByTag.get(tag) ?? []
-    list.push(t.id)
-    targetsByTag.set(tag, list)
+  const by = new Map<string, string[]>()
+  for (const t of matrix?.targets ?? []) {
+    const key = t.category || 'uncategorised'
+    by.set(key, [...(by.get(key) ?? []), t.id])
   }
-
-  return SCOPE_ROWS.map(row => {
-    const fromMatrix = targetsByTag.get(row.tag) ?? []
-    const plannedOnly = PLANNED_ONLY_TAGS.has(row.tag) && fromMatrix.length === 0
-    return {
-      tag: row.tag,
-      component: row.component,
-      technology: row.technology,
-      notes: row.notes,
-      targetIds: fromMatrix,
-      plannedOnly,
-    }
-  })
+  return [...by.entries()].map(([tag, targetIds]) => ({
+    tag,
+    component: tag.replace(/_/g, ' '),
+    technology: '',
+    notes: '',
+    targetIds,
+    plannedOnly: false,
+  }))
 }
 
-export function nodeToHardwareMeta(nodeId: string) {
-  return HARDWARE_ROWS.find(h => h.id === nodeId)
-}
 
 /**
  * A host's roles as the topology the platform serves says them (config/topology.yaml through GET /api/v1/topology),

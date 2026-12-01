@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { CATALOG_VERSION, SCOPE_ROWS, HARDWARE_ROWS } from '@/lib/environments-catalog'
 import { tradeEnvTagVariant, tradeEnvSegmentActiveClass } from '@/lib/envVisual'
 import { consumeSatelliteApiEnv, consumeSatelliteHealthSection } from '@/lib/task-mode/readinessChipActions'
 import { projectPayloadReadinessRows } from '@/lib/control-room/payloadReadiness'
@@ -11,8 +10,9 @@ import type { MatrixResponse } from '@/api/matrixTypes'
 
 // Golden objects/text/order captured before extraction at b9e9ba19.
 describe('environment and observation extraction parity', () => {
- it('preserves full catalog and identity colors', () => {
-  expect({ CATALOG_VERSION,SCOPE_ROWS,HARDWARE_ROWS,colors:(['dev','stg','prod'] as const).map(env=>[env,tradeEnvTagVariant(env),tradeEnvSegmentActiveClass(env)]) }).toMatchSnapshot()
+ // 2026-12-01 Console audit item 1: the hand-written stack and hardware catalogue is gone; only the colours stay.
+ it('preserves identity colors', () => {
+  expect({ colors:(['dev','stg','prod'] as const).map(env=>[env,tradeEnvTagVariant(env),tradeEnvSegmentActiveClass(env)]) }).toMatchSnapshot()
  })
  it('preserves navigation consume-and-clear behavior including invalid input', () => {
   const results=[]

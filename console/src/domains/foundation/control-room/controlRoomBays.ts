@@ -14,7 +14,6 @@ export const CONTROL_ROOM_BAY_IDS = [
   'operate',
   'release',
   'health',
-  'governance',
 ] as const
 
 export type ControlRoomBayId = (typeof CONTROL_ROOM_BAY_IDS)[number]
@@ -139,16 +138,12 @@ export function buildControlRoomBaySignals(input: ControlRoomBaySignalInput): Co
     )
   } else if (promoteLamp === 'unknown') {
     releaseSignal = snapshot.release.signal
-    if (releaseSignal === 'ok') {
-      releaseReason = 'Narrative ready · awaiting live cutover'
-    } else {
-      releaseReason = signalReason(
-        releaseSignal,
-        'Narrative ready · awaiting live cutover',
-        'Release degraded · cutover narrative ready',
-        'Release blocked · cutover narrative ready',
-      )
-    }
+    releaseReason = signalReason(
+      releaseSignal,
+      'Release clear · promote state unknown',
+      'Release degraded · promote state unknown',
+      'Release blocked · promote state unknown',
+    )
   } else {
     releaseSignal = worst(snapshot.release.signal, promoteLamp)
     releaseReason = signalReason(
@@ -176,12 +171,6 @@ export function buildControlRoomBaySignals(input: ControlRoomBaySignalInput): Co
     })
   }
 
-  bays.push({
-    id: 'governance',
-    label: 'Governance',
-    signal: 'ok',
-    reason: 'Rocket · Spokes · Tracks · Flywheel · Pipeline',
-  })
 
   return bays
 }
@@ -350,14 +339,13 @@ export type ControlRoomAttentionItem = {
   summary: string
 }
 
-/** Cross-bay attention queue — failed/degraded checks first; skip ok/unknown governance noise. */
+/** Cross-bay attention queue — failed/degraded checks first; ok and unknown bays are not listed. */
 export function buildControlRoomAttentionItems(
   bays: ControlRoomBaySignal[],
 ): ControlRoomAttentionItem[] {
   const items: ControlRoomAttentionItem[] = []
   for (const bay of bays) {
     if (bay.signal === 'ok' || bay.signal === 'unknown') continue
-    if (bay.id === 'governance' && bay.signal !== 'fail' && bay.signal !== 'degraded') continue
     const severity: ControlRoomAttentionItem['severity'] =
       bay.signal === 'fail' ? 'critical' : 'warning'
     items.push({

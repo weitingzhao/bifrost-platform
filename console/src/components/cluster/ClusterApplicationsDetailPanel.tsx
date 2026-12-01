@@ -127,19 +127,15 @@ export function ClusterApplicationsDetailPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DenseTag variant={reachVariant(domain.reachability)}>{statusLabel(domain.status)}</DenseTag>
-            <DenseTag variant="category">amd64 Trade stack</DenseTag>
             <SectionRefreshButton isFetching={isLoading} onClick={refresh} />
           </div>
         </div>
-        <p className="m-0 mt-1 text-dense-meta text-[var(--muted-foreground)]">
-          Traefik trade-gateway · frontend · 9 FastAPI domains on amd64 (fleet is amd64-only).
-        </p>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <OpsSection
           title="STG exposure"
-          description="Primary Trade gateway — bifrost-stg namespace"
+          description="Trade gateway routes as read"
           bodyPadding="compact"
         >
           <div className="space-y-2">

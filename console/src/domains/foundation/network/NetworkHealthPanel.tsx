@@ -44,8 +44,8 @@ export function NetworkHealthPanel({
   context,
   onOpenNetwork,
   showUpgradeRecord = true,
-  title = 'Network Health — ground floor (LAN / UniFi)',
-  description = 'Spine network streams plus live UniFi probe via GET /api/v1/network/status + audit + health (Session v2 per D9).',
+  title = 'Network Health — ground floor (LAN)',
+  description = 'Spine network streams plus the live probe of GET /api/v1/network/status, audit and health.',
 }: NetworkHealthPanelProps) {
   // Streams come only from the spine (GET /api/v1/context); nothing is filled in when it is not loaded.
   const spineLoaded = context?.tracks?.infra != null
@@ -98,7 +98,7 @@ export function NetworkHealthPanel({
           </p>
         )}
         <p className="m-0 mt-2 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-          Live probe polls platform-api every 30s — requires UNIFI_HOST/USER/PASS on platform-api host.
+          Live probe polls platform-api; it needs the controller's credentials configured on platform-api.
         </p>
       </div>
 

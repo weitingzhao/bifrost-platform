@@ -35,9 +35,9 @@ function buildSummary(
     return status.hint ?? status.error
   }
   const version = status?.controller_version?.trim() || 'unknown'
-  const host = status?.host ?? 'UCG'
+  const host = status?.host ?? 'host unknown'
   const classification = audit?.classification ?? '…'
-  return `${host} · Network ${version} · ${classification} · ${status?.session_path ?? 'SESSION_v2'}`
+  return `${host} · Network ${version} · ${classification} · ${status?.session_path ?? 'session unknown'}`
 }
 
 export function useNetworkLiveProbe(refetchIntervalMs = 30_000): NetworkLiveProbeState {

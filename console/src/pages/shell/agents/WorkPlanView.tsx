@@ -104,20 +104,27 @@ export function WorkPlanView({ tab: given }: { tab?: WorkTab }) {
     return returnToModuleRow(left)
   }, [openedId])
   return <NowClock><section id="plan" aria-label="Plan and live view" className="flex min-w-0 scroll-mt-4 flex-col gap-2.5">
-    <RetiredNotice />
+    <RetiredNotice lastChange={lastPlanChange(query.data?.nodes)} />
     {opened && query.data ? <ModulePage query={query} view={query.data} item={opened.item} step={opened.step} failed={failed} />
       : <RoundView plan={plan} tab={tab} query={query} waits={waits} scope={scope} node={node} failed={failed} />}
   </section></NowClock>
 }
 
+/** When the newest node of the plan was created (each node's created_at); state changes are not counted here. */
+function lastPlanChange(nodes: readonly { created_at: string }[] | undefined): string | null {
+  let best = ''
+  for (const n of nodes ?? []) if (n.created_at > best) best = n.created_at
+  return best || null
+}
+
 /**
- * The plan tree is not the source of progress: nothing writes to it, so it reads as it stood when that stopped. Where
- * progress is read instead is named, with a link to each.
+ * Where progress is read: the plan shows when its newest step was added (from the snapshot, not a state written here), and
+ * names the places progress is read from, with a link to each.
  */
-function RetiredNotice() {
+function RetiredNotice({ lastChange }: { lastChange: string | null }) {
   return <p role="note" data-plan-retired className="m-0 rounded-[16px] px-3.5 py-2.5 text-sm shadow-[var(--ops-inset)] [overflow-wrap:anywhere]">
-    <strong>Retired.</strong> This plan is no longer updated: it shows the rounds as they stood when work stopped being written
-    back to it. Progress is read from <a href="#command?section=laws">Laws</a> (where each law has landed) and{' '}
+    <strong>{lastChange ? `Newest step added ${lastChange.slice(0, 10)}.` : 'When a step was last added is unknown.'}</strong> Progress is read from{' '}
+    <a href="#command?section=laws">Laws</a> (where each law has landed) and{' '}
     <a href="#work?section=commit-lineage">Commit lineage</a>.
   </p>
 }

@@ -2008,19 +2008,6 @@
       "unresolved_imports": []
     },
     {
-      "path": "console/src/domains/foundation/environment-catalog",
-      "files": [
-        "console/src/domains/foundation/environment-catalog/contracts.ts",
-        "console/src/domains/foundation/environment-catalog/records.ts"
-      ],
-      "imports": [],
-      "test_imports": [],
-      "external_imports": [],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
       "path": "console/src/domains/foundation/mission",
       "files": [
         "console/src/domains/foundation/mission/__tests__/useMissionSnapshot.test.tsx",
@@ -2215,15 +2202,13 @@
         "console/src/api",
         "console/src/api/clusterTypes.ts",
         "console/src/lib/agent",
-        "console/src/lib/control-room",
-        "console/src/lib/control-room/agentContextPacks.ts"
+        "console/src/lib/control-room"
       ],
       "test_imports": [
         "console/src/api",
         "console/src/lib",
         "console/src/lib/control-room",
         "console/src/lib/control-room/fleetSnapshot.ts",
-        "console/src/lib/environments-catalog.ts",
         "console/src/lib/task-mode/readinessChipActions.ts"
       ],
       "external_imports": [
@@ -2370,8 +2355,7 @@
         "console/src/components/layout",
         "console/src/domains/foundation/runtime-map/contracts.ts",
         "console/src/domains/tenant/runtime-map",
-        "console/src/lib/control-room",
-        "console/src/lib/environments-catalog.ts"
+        "console/src/lib/control-room"
       ],
       "test_imports": [
         "console/src/api"
@@ -2392,8 +2376,7 @@
         "console/src/domains/foundation/runtime-map/contracts.ts"
       ],
       "imports": [
-        "console/src/api",
-        "console/src/lib/environments-catalog.ts"
+        "console/src/api"
       ],
       "test_imports": [],
       "external_imports": [],
@@ -2746,13 +2729,10 @@
     {
       "path": "console/src/domains/tenant/environment",
       "files": [
-        "console/src/domains/tenant/environment/catalog.ts",
         "console/src/domains/tenant/environment/envVisual.ts",
         "console/src/domains/tenant/environment/navigation.ts"
       ],
-      "imports": [
-        "console/src/domains/foundation/environment-catalog"
-      ],
+      "imports": [],
       "test_imports": [],
       "external_imports": [
         "@bifrost/ui"
@@ -2894,7 +2874,6 @@
         "console/src/domains/tenant/runtime-map/RuntimeDetails.tsx",
         "console/src/domains/tenant/runtime-map/componentIconAdapter.tsx",
         "console/src/domains/tenant/runtime-map/questionAdapter.ts",
-        "console/src/domains/tenant/runtime-map/scopeAdapter.ts",
         "console/src/domains/tenant/runtime-map/visualAdapter.ts"
       ],
       "imports": [
@@ -3401,21 +3380,6 @@
       "unresolved_imports": []
     },
     {
-      "path": "console/src/lib/control-room/agentContextPacks.ts",
-      "files": [
-        "console/src/lib/control-room/agentContextPacks.ts"
-      ],
-      "imports": [
-        "console/src/lib/control-room",
-        "console/src/lib/environments-catalog.ts"
-      ],
-      "test_imports": [],
-      "external_imports": [],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
       "path": "console/src/lib/control-room/bayRegistry.ts",
       "files": [
         "console/src/lib/control-room/bayRegistry.ts"
@@ -3470,21 +3434,6 @@
       "external_imports": [
         "vitest"
       ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/lib/environments-catalog.ts",
-      "files": [
-        "console/src/lib/environments-catalog.ts"
-      ],
-      "imports": [
-        "console/src/domains/foundation/environment-catalog",
-        "console/src/domains/tenant/environment"
-      ],
-      "test_imports": [],
-      "external_imports": [],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []

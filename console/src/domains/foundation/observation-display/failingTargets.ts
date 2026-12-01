@@ -7,7 +7,6 @@
  */
 import type { MatrixResponse } from '@/api/matrixTypes'
 
-import '@/lib/control-room/agentContextPacks'
 import '@/lib/control-room/missionSignals'
 
 export type FailingMatrixTarget = {

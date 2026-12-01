@@ -1,7 +1,6 @@
 import type { Reachability } from '@/api/matrixTypes'
-import type { ScopeRow } from '@/lib/environments-catalog'
-
-export type ScopeTag = ScopeRow['tag']
+/** A software layer is a category of the connectivity matrix (Target.category), as the platform probes it. */
+export type ScopeTag = string
 
 export type RoleView = 'compose' | 'k3s'
 
@@ -13,8 +12,6 @@ export type InfraComponentVisual = {
   simpleIconSlug?: string
   scopeTag?: ScopeTag
   matrixTargets?: string[]
-  plannedInK3s?: boolean
-  plannedInCompose?: boolean
 }
 
 export type StackChipModel = {

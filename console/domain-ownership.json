@@ -1315,13 +1315,6 @@
         "status": "assigned",
         "basis": "2026-11-16 verified against api/internal/tenant/husbandry: complete GET/DTO contract contains market_batch, flex_batch and research_olap only; no backup lane. Pure Tenant client moved with unchanged HTTP/error/JSON behavior. Corrected prior mixed attribution; not a mixed-business closure."
       },
-      "console/src/domains/foundation/environment-catalog": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "assigned",
-        "basis": "决定 2026-11-16: extraction of complete read-only catalog/display/navigation/observation responsibilities. Original compatibility exports retained; D10/action types, readiness exclusions and default refusals remain at original paths and unchanged. Output/order parity frozen before extraction."
-      },
       "console/src/domains/tenant/environment": {
         "domains": [
           "payload"
@@ -1439,13 +1432,6 @@
         "status": "assigned",
         "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
-      "console/src/lib/environments-catalog.ts": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "mixed",
-        "basis": "2026-11-16 exhaustive file audit: Foundation and Tenant catalog composition retained. Existing SOCKET/TWS/AI and D10 boundary descriptions remain unchanged."
-      },
       "console/src/lib/patrol/askAiPack.ts": {
         "domains": [
           "foundation"
@@ -1459,13 +1445,6 @@
         ],
         "status": "assigned",
         "basis": "2026-11-16 exhaustive file audit: Existing Tenant navigation export and action/permission DTOs retained. ReadinessActuation and requiresOperate remain unchanged."
-      },
-      "console/src/lib/control-room/agentContextPacks.ts": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "mixed",
-        "basis": "2026-11-16 exhaustive file audit: Shared contract and composition export retained. Actual cell dependencies and protected decision paths remain visible."
       },
       "console/src/lib/control-room/bayRegistry.ts": {
         "domains": [

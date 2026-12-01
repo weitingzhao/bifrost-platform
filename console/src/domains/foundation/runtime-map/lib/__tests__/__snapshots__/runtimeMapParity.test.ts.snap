@@ -28,25 +28,8 @@ Overall completion: 0% (0 live / 16 total)
 - Fixture: 11 planned, 5 failing, completion 0%
 
 ### Scope layer status
-- **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
-  - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
-- **TRADE-API** bifrost-trade-api: PARTIAL
-  - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: NOT PROBED
-- **CORE** bifrost-trade-core: NOT PROBED
-- **INFRA** bifrost-trade-infra: PARTIAL
-  - Probes: 0/1 live
-- **PG** PostgreSQL: PARTIAL
-  - Probes: 0/1 live
-- **REDIS** Redis: PARTIAL
-  - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
-- **GITHUB** Source control & CI: NOT PROBED
-- **K3S** K3s cluster: NOT PROBED
-- **OBSERVE** Observability: NOT PROBED
-- **AI** Inference & MCP: NOT PROBED
-- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
+- **uncategorised** uncategorised: PARTIAL
+  - Probes: 0/6 live
 
 ## Selection
 (none — full environment view)
@@ -84,34 +67,17 @@ Overall completion: 0% (0 live / 16 total)
 - Fixture: 11 planned, 5 failing, completion 0%
 
 ### Scope layer status
-- **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
-  - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
-- **TRADE-API** bifrost-trade-api: PARTIAL
-  - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: NOT PROBED
-- **CORE** bifrost-trade-core: NOT PROBED
-- **INFRA** bifrost-trade-infra: PARTIAL
-  - Probes: 0/1 live
-- **PG** PostgreSQL: PARTIAL
-  - Probes: 0/1 live
-- **REDIS** Redis: PARTIAL
-  - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
-- **GITHUB** Source control & CI: NOT PROBED
-- **K3S** K3s cluster: NOT PROBED
-- **OBSERVE** Observability: NOT PROBED
-- **AI** Inference & MCP: NOT PROBED
-- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
+- **uncategorised** uncategorised: PARTIAL
+  - Probes: 0/6 live
 
 ## Selected matrix target: api-ops
 - reachability: fail
 - detail: fixture
 - category: undefined
-- scope_tag: TRADE-API
+- scope_tag: uncategorised
 
 ## Suggested Agent question
-Matrix target api-ops is failing in stg. List likely root causes (compose/nginx/container) and a read-only verification checklist.
+Matrix target api-ops is failing in stg. List likely root causes and a read-only verification checklist, using the topology and matrix as read.
 
 ## Session discipline
 - Reply in Chinese for dialogue; English for UI strings and code identifiers.
@@ -143,25 +109,8 @@ Overall completion: 0% (0 live / 16 total)
 - Fixture: 11 planned, 5 failing, completion 0%
 
 ### Scope layer status
-- **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
-  - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
-- **TRADE-API** bifrost-trade-api: PARTIAL
-  - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: NOT PROBED
-- **CORE** bifrost-trade-core: NOT PROBED
-- **INFRA** bifrost-trade-infra: PARTIAL
-  - Probes: 0/1 live
-- **PG** PostgreSQL: PARTIAL
-  - Probes: 0/1 live
-- **REDIS** Redis: PARTIAL
-  - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
-- **GITHUB** Source control & CI: NOT PROBED
-- **K3S** K3s cluster: NOT PROBED
-- **OBSERVE** Observability: NOT PROBED
-- **AI** Inference & MCP: NOT PROBED
-- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
+- **uncategorised** uncategorised: PARTIAL
+  - Probes: 0/6 live
 
 ## Selected hardware node: fixture
 - label: Fixture
@@ -212,30 +161,11 @@ Overall completion: 0% (0 live / 16 total)
 - Fixture: 11 planned, 5 failing, completion 0%
 
 ### Scope layer status
-- **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
-  - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
-- **TRADE-API** bifrost-trade-api: PARTIAL
-  - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: NOT PROBED
-- **CORE** bifrost-trade-core: NOT PROBED
-- **INFRA** bifrost-trade-infra: PARTIAL
-  - Probes: 0/1 live
-- **PG** PostgreSQL: PARTIAL
-  - Probes: 0/1 live
-- **REDIS** Redis: PARTIAL
-  - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
-- **GITHUB** Source control & CI: NOT PROBED
-- **K3S** K3s cluster: NOT PROBED
-- **OBSERVE** Observability: NOT PROBED
-- **AI** Inference & MCP: NOT PROBED
-- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
+- **uncategorised** uncategorised: PARTIAL
+  - Probes: 0/6 live
 
-## Selected scope layer: TWS
-- component: Interactive Brokers TWS / Gateway
-- technology: Win11 ×2 (Host + Secondary) — cluster-external forever
-- targets: (planned only)
+## Selection
+scope: TWS
 
 ## Suggested Agent question
 Runtime completion is 0%. The biggest gap is on Fixture (11 planned). What should be deployed next, considering the current milestone track?
@@ -1142,15 +1072,15 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
         "nodeId": "fixture",
         "nodeLabel": "Fixture",
         "plannedCount": 16,
-        "roleCompose": "",
-        "roleK3s": "",
+        "roleCompose": "postgres · cnpg · redis · ingress · prod compose · k3s · api · gitea · argocd · tekton · monitoring · tws · ib host · ollama · celery · socket · frontend · platform console · kubectl · mcp client · ci · planned staging · dev workstation · postgres ib · compose socket · tws socket · unknown",
+        "roleK3s": "api · tws · platform console · planned staging",
         "services": [
           {
             "brandColor": "#336791",
             "chipId": "postgres-postgres",
             "componentId": "postgres",
             "label": "PostgreSQL",
-            "scopeTag": "PG",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1158,7 +1088,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "redis-redis",
             "componentId": "redis",
             "label": "Redis",
-            "scopeTag": "REDIS",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1166,7 +1096,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "ingress-nginx",
             "componentId": "nginx",
             "label": "nginx",
-            "scopeTag": "INFRA",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1174,7 +1104,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "prod_compose-docker",
             "componentId": "docker",
             "label": "Docker Compose",
-            "scopeTag": "INFRA",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1182,7 +1112,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "k3s-k3s",
             "componentId": "k3s",
             "label": "K3s",
-            "scopeTag": "K3S",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1190,7 +1120,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "api-fastapi",
             "componentId": "fastapi",
             "label": "Trade APIs",
-            "scopeTag": "TRADE-API",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1198,7 +1128,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "gitea-gitea",
             "componentId": "gitea",
             "label": "Gitea",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1206,7 +1136,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "argocd-argocd",
             "componentId": "argocd",
             "label": "ArgoCD",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1214,7 +1144,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "tekton-tekton",
             "componentId": "tekton",
             "label": "Tekton",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1222,7 +1152,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "monitoring-prometheus",
             "componentId": "prometheus",
             "label": "Prometheus",
-            "scopeTag": "OBSERVE",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1230,7 +1160,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "tws-ib",
             "componentId": "ib",
             "label": "IB TWS",
-            "scopeTag": "TWS",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1238,7 +1168,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "ollama-ollama",
             "componentId": "ollama",
             "label": "Ollama",
-            "scopeTag": "AI",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1246,7 +1176,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "celery-socket",
             "componentId": "socket",
             "label": "IB Socket",
-            "scopeTag": "SOCKET",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1254,7 +1184,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "frontend-frontend",
             "componentId": "frontend",
             "label": "Frontend",
-            "scopeTag": "TRADE-FE",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1262,7 +1192,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "platform_console-platform",
             "componentId": "platform",
             "label": "Platform API",
-            "scopeTag": "PLATFORM",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1281,130 +1211,13 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
     "plannedComponents": 16,
     "scopeGaps": [
       {
-        "component": "Bifrost Ops Platform (control plane)",
+        "component": "uncategorised",
         "liveTargets": 0,
         "plannedOnly": false,
         "status": "partial",
-        "tag": "PLATFORM",
-        "technology": "Go API · React Ops Console",
-        "totalTargets": 1,
-      },
-      {
-        "component": "bifrost-trade-frontend",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "planned",
-        "tag": "TRADE-FE",
-        "technology": "React 18 · Vite · TanStack Query · shadcn/ui",
-        "totalTargets": 0,
-      },
-      {
-        "component": "bifrost-trade-api",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "partial",
-        "tag": "TRADE-API",
-        "technology": "FastAPI",
-        "totalTargets": 2,
-      },
-      {
-        "component": "bifrost-trade-worker",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "planned",
-        "tag": "WORKER",
-        "technology": "Python · daemon (GsTrading FSM) · account-sync",
-        "totalTargets": 0,
-      },
-      {
-        "component": "bifrost-trade-core",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "planned",
-        "tag": "CORE",
-        "technology": "Python package bifrost_core — config, persistence, portfolio, monitor",
-        "totalTargets": 0,
-      },
-      {
-        "component": "bifrost-trade-infra",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "partial",
-        "tag": "INFRA",
-        "technology": "Docker Compose · config/*.yaml",
-        "totalTargets": 1,
-      },
-      {
-        "component": "PostgreSQL",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "partial",
-        "tag": "PG",
-        "technology": "CloudNativePG bifrost-postgres @ data NS · bifrost_dev / bifrost_stg / bifrost_prod",
-        "totalTargets": 1,
-      },
-      {
-        "component": "Redis",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "partial",
-        "tag": "REDIS",
-        "technology": "Redis",
-        "totalTargets": 1,
-      },
-      {
-        "component": "Interactive Brokers TWS / Gateway",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "planned",
-        "tag": "TWS",
-        "technology": "Win11 ×2 (Host + Secondary) — cluster-external forever",
-        "totalTargets": 0,
-      },
-      {
-        "component": "Source control & CI",
-        "liveTargets": 0,
-        "plannedOnly": true,
-        "status": "planned",
-        "tag": "GITHUB",
-        "technology": "Git · Gitea on K3s (internal) · Mac Mini #2 runner",
-        "totalTargets": 0,
-      },
-      {
-        "component": "K3s cluster",
-        "liveTargets": 0,
-        "plannedOnly": true,
-        "status": "planned",
-        "tag": "K3S",
-        "technology": "K3s HA · Traefik Ingress · CloudNativePG · local-path PVC",
-        "totalTargets": 0,
-      },
-      {
-        "component": "Observability",
-        "liveTargets": 0,
-        "plannedOnly": true,
-        "status": "planned",
-        "tag": "OBSERVE",
-        "technology": "Prometheus · Loki · Grafana · AlertManager · AIOps webhook",
-        "totalTargets": 0,
-      },
-      {
-        "component": "Inference & MCP",
-        "liveTargets": 0,
-        "plannedOnly": true,
-        "status": "planned",
-        "tag": "AI",
-        "technology": "Ollama on gpu-server (4090) · mcp-server-kubernetes · bifrost-ops-mcp",
-        "totalTargets": 0,
-      },
-      {
-        "component": "Out-of-Band Operator Plane (L-1)",
-        "liveTargets": 0,
-        "plannedOnly": false,
-        "status": "planned",
-        "tag": "AGENT",
-        "technology": "Mac minis run the operator plane out of band and peer-watchdog; .50 relays alerts · Git Bridge (Mac Pro, Dev-only)",
-        "totalTargets": 0,
+        "tag": "uncategorised",
+        "technology": "",
+        "totalTargets": 6,
       },
     ],
     "topGapNodes": [
@@ -1419,15 +1232,15 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
         "nodeId": "fixture",
         "nodeLabel": "Fixture",
         "plannedCount": 16,
-        "roleCompose": "",
-        "roleK3s": "",
+        "roleCompose": "postgres · cnpg · redis · ingress · prod compose · k3s · api · gitea · argocd · tekton · monitoring · tws · ib host · ollama · celery · socket · frontend · platform console · kubectl · mcp client · ci · planned staging · dev workstation · postgres ib · compose socket · tws socket · unknown",
+        "roleK3s": "api · tws · platform console · planned staging",
         "services": [
           {
             "brandColor": "#336791",
             "chipId": "postgres-postgres",
             "componentId": "postgres",
             "label": "PostgreSQL",
-            "scopeTag": "PG",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1435,7 +1248,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "redis-redis",
             "componentId": "redis",
             "label": "Redis",
-            "scopeTag": "REDIS",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1443,7 +1256,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "ingress-nginx",
             "componentId": "nginx",
             "label": "nginx",
-            "scopeTag": "INFRA",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1451,7 +1264,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "prod_compose-docker",
             "componentId": "docker",
             "label": "Docker Compose",
-            "scopeTag": "INFRA",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1459,7 +1272,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "k3s-k3s",
             "componentId": "k3s",
             "label": "K3s",
-            "scopeTag": "K3S",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1467,7 +1280,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "api-fastapi",
             "componentId": "fastapi",
             "label": "Trade APIs",
-            "scopeTag": "TRADE-API",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1475,7 +1288,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "gitea-gitea",
             "componentId": "gitea",
             "label": "Gitea",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1483,7 +1296,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "argocd-argocd",
             "componentId": "argocd",
             "label": "ArgoCD",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1491,7 +1304,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "tekton-tekton",
             "componentId": "tekton",
             "label": "Tekton",
-            "scopeTag": "GITHUB",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1499,7 +1312,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "monitoring-prometheus",
             "componentId": "prometheus",
             "label": "Prometheus",
-            "scopeTag": "OBSERVE",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1507,7 +1320,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "tws-ib",
             "componentId": "ib",
             "label": "IB TWS",
-            "scopeTag": "TWS",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1515,7 +1328,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "ollama-ollama",
             "componentId": "ollama",
             "label": "Ollama",
-            "scopeTag": "AI",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1523,7 +1336,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "celery-socket",
             "componentId": "socket",
             "label": "IB Socket",
-            "scopeTag": "SOCKET",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1531,7 +1344,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "frontend-frontend",
             "componentId": "frontend",
             "label": "Frontend",
-            "scopeTag": "TRADE-FE",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1539,7 +1352,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "chipId": "platform_console-platform",
             "componentId": "platform",
             "label": "Platform API",
-            "scopeTag": "PLATFORM",
+            "scopeTag": undefined,
             "status": "planned",
           },
           {
@@ -1565,127 +1378,19 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
   ],
   "scopes": [
     {
-      "component": "Bifrost Ops Platform (control plane)",
-      "notes": "Control plane — Go API :8780, React Ops Console :5180, MCP tools. Probes matrix/topology/spine; no Monitor POST /control/* or ib:operator:cmd.",
+      "component": "uncategorised",
+      "notes": "",
       "plannedOnly": false,
-      "tag": "PLATFORM",
+      "tag": "uncategorised",
       "targetIds": [
         "ops-capabilities",
-      ],
-      "technology": "Go API · React Ops Console",
-    },
-    {
-      "component": "bifrost-trade-frontend",
-      "notes": "Trade monitoring SPA :5173. Separate from Platform Console. Phase 1: New FE + Legacy API equivalence.",
-      "plannedOnly": false,
-      "tag": "TRADE-FE",
-      "targetIds": [],
-      "technology": "React 18 · Vite · TanStack Query · shadcn/ui",
-    },
-    {
-      "component": "bifrost-trade-api",
-      "notes": "monitor · docs · ops · trading · strategy · portfolio · market · research (massive REST retired → Market Data Plugin). Platform probes health endpoints only.",
-      "plannedOnly": false,
-      "tag": "TRADE-API",
-      "targetIds": [
         "api-monitor",
         "api-ops",
-      ],
-      "technology": "FastAPI",
-    },
-    {
-      "component": "bifrost-trade-worker",
-      "notes": "Daemon reads Redis quotes/account; orders via ib_operator RPC. Does not connect to TWS directly.",
-      "plannedOnly": false,
-      "tag": "WORKER",
-      "targetIds": [],
-      "technology": "Python · daemon (GsTrading FSM) · account-sync",
-    },
-    {
-      "component": "bifrost-trade-core",
-      "notes": "Shared library pip-installed by api/worker/socket. Version via BIFROST_CORE_REF tag in Docker builds.",
-      "plannedOnly": false,
-      "tag": "CORE",
-      "targetIds": [],
-      "technology": "Python package bifrost_core — config, persistence, portfolio, monitor",
-    },
-    {
-      "component": "bifrost-trade-infra",
-      "notes": "Prod: docker-compose.yml on mini-pc-a. Dev: docker-compose.dev.yml. make prod-health · prod-preflight · release_gate (planned).",
-      "plannedOnly": false,
-      "tag": "INFRA",
-      "targetIds": [
+        "postgres",
+        "redis",
         "nginx-spa",
       ],
-      "technology": "Docker Compose · config/*.yaml",
-    },
-    {
-      "component": "PostgreSQL",
-      "notes": "D2-prime: CNPG is truth. LAN DBeaver: NodePort 30432.",
-      "plannedOnly": false,
-      "tag": "PG",
-      "targetIds": [
-        "postgres",
-      ],
-      "technology": "CloudNativePG bifrost-postgres @ data NS · bifrost_dev / bifrost_stg / bifrost_prod",
-    },
-    {
-      "component": "Redis",
-      "notes": "Streams: ib:ingester:tick:* · RPC: ib:operator:cmd · Health keys bifrost:health:ws_*",
-      "plannedOnly": false,
-      "tag": "REDIS",
-      "targetIds": [
-        "redis",
-      ],
-      "technology": "Redis",
-    },
-    {
-      "component": "Interactive Brokers TWS / Gateway",
-      "notes": "R-DV3: Dev/Prod distinct client_id; one auto-trading Engine per IB account.",
-      "plannedOnly": false,
-      "tag": "TWS",
-      "targetIds": [],
-      "technology": "Win11 ×2 (Host + Secondary) — cluster-external forever",
-    },
-    {
-      "component": "Source control & CI",
-      "notes": "Tekton Pipelines in the K3s cicd namespace.",
-      "plannedOnly": true,
-      "tag": "GITHUB",
-      "targetIds": [],
-      "technology": "Git · Gitea on K3s (internal) · Mac Mini #2 runner",
-    },
-    {
-      "component": "K3s cluster",
-      "notes": "GitOps: Gitea · ArgoCD · Tekton. Namespaces: data · cicd · monitoring · ai · bifrost.",
-      "plannedOnly": true,
-      "tag": "K3S",
-      "targetIds": [],
-      "technology": "K3s HA · Traefik Ingress · CloudNativePG · local-path PVC",
-    },
-    {
-      "component": "Observability",
-      "notes": "External watchdog cron on Mac Mini #2 (monitor the monitors).",
-      "plannedOnly": true,
-      "tag": "OBSERVE",
-      "targetIds": [],
-      "technology": "Prometheus · Loki · Grafana · AlertManager · AIOps webhook",
-    },
-    {
-      "component": "Inference & MCP",
-      "notes": "L0/L1 ops only; research RAG CronJob read-only. Forbidden: trade write paths for platform AI.",
-      "plannedOnly": true,
-      "tag": "AI",
-      "targetIds": [],
-      "technology": "Ollama on gpu-server (4090) · mcp-server-kubernetes · bifrost-ops-mcp",
-    },
-    {
-      "component": "Out-of-Band Operator Plane (L-1)",
-      "notes": "The engineer on the ground — recovers Ops Platform (rocket) + Trade (payload) from OUTSIDE K8s; never an in-cluster Pod. Mutual watchdog + platform-api failover.",
-      "plannedOnly": false,
-      "tag": "AGENT",
-      "targetIds": [],
-      "technology": "Mac minis run the operator plane out of band and peer-watchdog; .50 relays alerts · Git Bridge (Mac Pro, Dev-only)",
+      "technology": "",
     },
   ],
 }

@@ -17,13 +17,13 @@ const ARCH_META: Record<
 > = {
   arm64: {
     label: 'arm64',
-    hint: 'ARM64 — edge / agent nodes',
+    hint: 'ARM64 CPU architecture',
     Icon: Cpu,
     iconClass: 'text-muted-foreground',
   },
   amd64: {
     label: 'amd64',
-    hint: 'AMD64 — CI builds and general runtime',
+    hint: 'AMD64 CPU architecture',
     Icon: Server,
     iconClass: 'text-muted-foreground',
   },

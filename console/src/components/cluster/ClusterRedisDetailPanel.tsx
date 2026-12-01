@@ -66,7 +66,7 @@ function RedisLanAccessSection({ endpoints }: { endpoints: ClusterRedisStatusRes
   return (
     <OpsSection
       title="LAN access (Redis Insight / redis-cli)"
-      description="NodePort entry point for DEV only. STG and PROD have none (TD-205): kubectl -n data port-forward svc/redis-live-prod 16382:6379"
+      description="NodePort entry points the cluster reports; an instance not listed has no LAN entry"
       bodyPadding="compact"
     >
       {list.length === 0 ? (
@@ -100,8 +100,8 @@ function RedisLanAccessSection({ endpoints }: { endpoints: ClusterRedisStatusRes
           ))}
           <p className="m-0 text-dense-caption text-[var(--muted-foreground)]">
             {anyAvailable
-              ? 'No requirepass on these instances — leave Redis Insight password empty. LAN only; do not expose NodePorts to the public internet. Any Ready k3s node IP works if the listed host is unreachable.'
-              : 'NodePorts not resolved yet — once available, connect Redis Insight with the listed host/port (no password).'}
+              ? 'Connect with the listed host and port; whether a password is required is not read here. LAN only; do not expose NodePorts to the public internet.'
+              : 'NodePorts not resolved yet — once available, connect with the listed host and port.'}
           </p>
         </div>
       )}
@@ -197,7 +197,7 @@ export function ClusterRedisDetailPanel({
 
       <RedisLanAccessSection endpoints={redis.lan_endpoints} />
 
-      <OpsSection title="Data namespace targets" description="Expected Services @ data · k8s/data/redis/" bodyPadding="none">
+      <OpsSection title="Data namespace targets" description="Redis services the platform reads" bodyPadding="none">
         <DenseDataTable>
           <DenseTableHeader>
             <DenseTableHeadRow>
@@ -232,7 +232,7 @@ export function ClusterRedisDetailPanel({
       </OpsSection>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <OpsSection title="Backup path" description="RDB snapshots → MinIO @ nfs-hot (live priority)" bodyPadding="compact">
+        <OpsSection title="Backup path" description="Where RDB snapshots go, as read" bodyPadding="compact">
           <div className="space-y-2">
             <DepRow label="MinIO" dep={redis.minio} />
             <DepRow label="RDB backup CronJob" dep={redis.backup} />
@@ -240,8 +240,8 @@ export function ClusterRedisDetailPanel({
         </OpsSection>
 
         <OpsSection
-          title="Embedded redis (interim)"
-          description="Single redis:7-alpine per namespace · live+queue db=0"
+          title="Embedded redis"
+          description="Per-namespace instances as read"
           bodyPadding="none"
         >
           <DenseDataTable>
