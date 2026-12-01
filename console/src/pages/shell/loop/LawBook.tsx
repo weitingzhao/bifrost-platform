@@ -5,7 +5,8 @@ import { fetchSelfHealth } from '@/api/core'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
-import { lawClauses, lawTitle, lawsByLevel, type LawLevelGroup } from './lawBookModel'
+import { filterGroups, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
+import { formatShellHash } from '@/lib/shell/consoleRoutes'
 
 /*
  * Laws · In force (design log 2026-12-01): the laws as a book. A contents by level (code and title only), and one
@@ -29,6 +30,34 @@ function useLaws() {
 
 const GRADE_COLOR = { ok: 'var(--color-lamp-green, var(--primary))', warn: 'var(--color-warning)', unknown: 'var(--muted-foreground)' } as const
 
+/** The address with a filter changed; the law picked is kept. */
+function filterHref(next: { scope?: string | null; subject?: string | null; by?: string | null }, now: { scope: string | null; subject: string | null; by: string | null; law: string | null }): string {
+  const p = new URLSearchParams({ section: 'laws' })
+  const scope = next.scope !== undefined ? next.scope : now.scope
+  const subject = next.subject !== undefined ? next.subject : now.subject
+  const by = next.by !== undefined ? next.by : now.by
+  if (scope) p.set('scope', scope)
+  if (subject) p.set('subject', subject)
+  if (by) p.set('by', by)
+  if (now.law) p.set('law', now.law)
+  return formatShellHash('command', p.toString())
+}
+
+function Chips({ label, values, current, href }: { label: string; values: [string, number][]; current: string | null; href: (v: string | null) => string }) {
+  // A filter the laws carry no values for is not drawn.
+  if (values.length === 0) return null
+  const chip = 'inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs no-underline'
+  const on = 'border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_18%,transparent)] font-semibold text-foreground'
+  const off = 'border-[var(--card-border)] text-muted-foreground hover:text-foreground'
+  return <div className="flex flex-col gap-1">
+    <span className="text-xs text-muted-foreground">{label}</span>
+    <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] lg:flex-wrap">
+      <a href={href(null)} aria-current={current == null ? 'true' : undefined} className={`${chip} ${current == null ? on : off}`}>All</a>
+      {values.map(([v, n]) => <a key={v} href={href(v)} aria-current={current === v ? 'true' : undefined} className={`${chip} ${current === v ? on : off}`}>{v} <span className="opacity-70">{n}</span></a>)}
+    </div>
+  </div>
+}
+
 function Contents({ groups, picked }: { groups: LawLevelGroup[]; picked: string | null }) {
   return <nav aria-label="Laws in force" className="flex flex-col gap-4">
     {groups.map(g => <div key={g.level ?? 'none'} className="flex flex-col gap-1">
@@ -38,7 +67,8 @@ function Contents({ groups, picked }: { groups: LawLevelGroup[]; picked: string 
           <a href={lawHref(l.law)} aria-current={picked === l.law ? 'page' : undefined}
             className="flex min-h-11 items-baseline gap-2 rounded-md px-2 py-2 text-sm text-foreground no-underline hover:bg-secondary aria-[current=page]:bg-[color-mix(in_srgb,var(--primary)_18%,transparent)]">
             <span className="w-16 shrink-0 font-mono text-xs font-semibold text-[var(--primary)]">{lawName(l)}</span>
-            <span className="min-w-0 flex-1">{lawTitle(l.text)}</span>
+            <span className="flex min-w-0 flex-1 flex-col"><span>{lawTitle(l.text)}</span>
+              {(lawScope(l) || lawSubject(l)) && <span className="text-xs text-muted-foreground">{[lawScope(l), lawSubject(l)].filter(Boolean).join(' · ')}</span>}</span>
           </a>
         </li>)}
       </ul>
@@ -53,6 +83,7 @@ function Meta({ law, level }: { law: RegisterLaw; level: LawLevelGroup | undefin
     ['Scope', typeof f.scope === 'string' ? f.scope : undefined],
     ['Subject', typeof f.subject === 'string' ? f.subject : undefined],
     ['Rule', typeof f.modality === 'string' ? f.modality : undefined],
+    ['Carried out by', typeof f.executor === 'string' ? f.executor : undefined],
     ['Enforcement', typeof f.enforcement === 'string' ? f.enforcement : law.enforced_by],
     ['Said on', law.said_on],
   ]
@@ -109,28 +140,39 @@ export function LawBook() {
   const { q, loading } = useLaws()
   const answer = q.data ?? null
   const picked = useHashParam('law')
-  const groups = useMemo(() => lawsByLevel(answer?.laws ?? [], answer?.framework?.levels), [answer])
+  const scope = useHashParam('scope')
+  const subject = useHashParam('subject')
+  const by = useHashParam('by')
+  const allGroups = useMemo(() => lawsByLevel(answer?.laws ?? [], answer?.framework?.levels), [answer])
+  const allLaws = useMemo(() => allGroups.flatMap(g => g.laws), [allGroups])
+  const groups = useMemo(() => filterGroups(allGroups, scope, subject, by), [allGroups, scope, subject, by])
   const order = useMemo(() => groups.flatMap(g => g.laws), [groups])
   if (loading) return <p className="m-0 text-sm text-muted-foreground">Reading the laws…</p>
   if (q.isError || !answer) return <p role="alert" className="m-0 text-sm">The laws could not be read{q.error instanceof Error ? `: ${q.error.message}` : ''}. Unknown.</p>
-  if (order.length === 0) return <p className="m-0 text-sm">No law is in force.</p>
+  if (allLaws.length === 0) return <p className="m-0 text-sm">No law is in force.</p>
+  const now = { scope, subject, by, law: picked }
+  const filters = <div className="flex flex-col gap-2">
+    <Chips label="Applies to" values={presentValues(allLaws, lawScope)} current={scope} href={v => filterHref({ scope: v }, now)} />
+    <Chips label="Topic" values={presentValues(allLaws, lawSubject)} current={subject} href={v => filterHref({ subject: v }, now)} />
+  </div>
+  if (order.length === 0) return <section className="flex flex-col gap-3">{filters}<p className="m-0 text-sm">No law in force matches.</p></section>
   const index = picked ? order.findIndex(l => l.law === picked) : -1
   // A wide screen always reads one: the picked law, else the first.
   const law = order[index >= 0 ? index : 0]
   const at = index >= 0 ? index : 0
   const levelOf = (l: RegisterLaw) => groups.find(g => g.laws.includes(l))
   return <section aria-label="Laws in force" data-law-book className="flex min-w-0 flex-col gap-3">
-    <p className="m-0 text-sm text-muted-foreground">{order.length} laws in force · framework {answer.framework?.version ?? 'unknown'}</p>
+    <p className="m-0 text-sm text-muted-foreground">{order.length === allLaws.length ? `${allLaws.length} laws in force` : `${order.length} of ${allLaws.length} laws in force`} · framework {answer.framework?.version ?? 'unknown'}</p>
     {/* Phone: the contents, or the picked law alone. */}
     <div className="lg:hidden">
       {index >= 0
         ? <Reader law={law} level={levelOf(law)} prev={order[at - 1]} next={order[at + 1]} back />
-        : <Contents groups={groups} picked={null} />}
+        : <div className="flex flex-col gap-4">{filters}<Contents groups={groups} picked={null} /></div>}
     </div>
     {/* Wide: contents beside the law. */}
     <div className="hidden gap-6 lg:grid lg:grid-cols-[320px_1fr]">
       <div className="sticky top-28 max-h-[calc(100svh-8rem)] self-start overflow-y-auto rounded-xl border border-[var(--card-border)] p-2">
-        <Contents groups={groups} picked={law.law} />
+        <div className="flex flex-col gap-4 p-1">{filters}<Contents groups={groups} picked={law.law} /></div>
       </div>
       <Reader law={law} level={levelOf(law)} prev={order[at - 1]} next={order[at + 1]} back={false} />
     </div>

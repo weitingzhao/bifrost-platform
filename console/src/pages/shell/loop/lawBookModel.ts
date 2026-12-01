@@ -44,3 +44,23 @@ export function lawsByLevel(laws: readonly RegisterLaw[], levels: readonly { lev
   if (none.length > 0) groups.push({ level: null, name: 'Level missing', meaning: 'In force, but its level is not filled in.', laws: none })
   return groups.filter(g => g.laws.length > 0)
 }
+
+const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
+
+/** What a law applies to (its scope: 全系统, 域:…, 领域:…, 环境:…, 动作:…) and its topic. */
+export const lawScope = (l: RegisterLaw): string | null => str(l.frame?.scope)
+export const lawSubject = (l: RegisterLaw): string | null => str(l.frame?.subject)
+/** Which line carries it out (the framework's executor field), when the law says. */
+export const lawExecutor = (l: RegisterLaw): string | null => str(l.frame?.executor)
+
+/** The values present, most laws first; a law without one is left out. */
+export function presentValues(laws: readonly RegisterLaw[], of: (l: RegisterLaw) => string | null): [string, number][] {
+  const n = new Map<string, number>()
+  for (const l of laws) { const v = of(l); if (v) n.set(v, (n.get(v) ?? 0) + 1) }
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+/** The groups with only the laws that match the picked scope and topic. */
+export function filterGroups(groups: readonly LawLevelGroup[], scope: string | null, subject: string | null, executor: string | null = null): LawLevelGroup[] {
+  return groups.map(g => ({ ...g, laws: g.laws.filter(l => (!scope || lawScope(l) === scope) && (!subject || lawSubject(l) === subject) && (!executor || lawExecutor(l) === executor)) })).filter(g => g.laws.length > 0)
+}

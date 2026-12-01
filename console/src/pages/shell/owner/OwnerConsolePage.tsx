@@ -15,6 +15,7 @@ import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
 import { LawBook } from '@/pages/shell/loop/LawBook'
+import { IssueDesk } from '@/pages/shell/loop/IssueDesk'
 import { loopColors, loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 import { SignoffWaiting } from '@/pages/shell/agents/SignoffWaiting'
@@ -121,7 +122,7 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
   const rows = [...loopWaitingRows(data), ...signoffRows]
   const body = part === 'laws' ? <LawBook />
     : part === 'law-framework' ? <LawRegister reference />
-    : part === 'issues' ? <OwnerIssues />
+    : part === 'issues' ? <IssueDesk />
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <AuditConclusions />
