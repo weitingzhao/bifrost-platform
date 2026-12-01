@@ -1,3 +1,6 @@
+// lands: LAW-6.2 kind: measure
+// lands: LAW-6.8 kind: measure
+//
 // Package approvalreadings computes read-only observations of retained approval records.
 // It neither approves nor executes requests and does not read storage or HTTP state.
 package approvalreadings

@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+// lands: LAW-6.9 kind: do
+//
 // What an execution card must show the Owner, and the mistakes that cost an
 // approval before, checked at the moment the card is built (Owner and main
 // coordinator 2026-11-15, from the three-questions review of the gates: the

@@ -290,6 +290,8 @@ const DailyCardNote = "daily card: it goes to the Owner's phone although it is n
 	"(LAW-6 二, target 0 a day). If it is one of the six, withdraw it and create it again with owner_class H1-H6 (a client without that field puts owner_class in params). " +
 	"If it can be undone within an hour, use a tier-B action or a recipe instead, and tell 5 Approvals which one is missing."
 
+// lands: LAW-6.2 kind: prompt
+//
 // toOwnerNote is empty for law tickets, six-class cards, drills and the
 // Owner's own inline shutdown; DailyCardNote otherwise.
 func toOwnerNote(a Approval) string {
