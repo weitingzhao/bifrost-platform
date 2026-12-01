@@ -51,6 +51,16 @@ const summary = () => screen.findByRole('region', { name: 'Where the round stand
 // R5:5.5-2: Main line and Needs you became the summary card and the Sign-offs tab; Live work, Recent changes, Waiting
 // on and the whole plan moved to their tab or fold. What each says is unchanged and asserted where it now is.
 describe('Work plan/live view', () => {
+  // Origin (2026-12-01, audit m_01M8SHXK): the plan tree had no event after 11-25 and no new node after 11-10, so a
+  // page drawing it as current progress misled; domain 5 retired it as the source of progress. The page says so and
+  // names where progress is read.
+  it('says the plan is retired and links to where progress is read', async () => {
+    show()
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent('Retired.')
+    expect(within(note).getByRole('link', { name: 'Laws' })).toHaveAttribute('href', '#command?section=laws')
+    expect(within(note).getByRole('link', { name: 'Commit lineage' })).toHaveAttribute('href', '#work?section=commit-lineage')
+  })
   it('shows main line, next responsible, all plan items, linked waits and partial Owner readiness', async () => {
     show()
     expect(screen.getByRole('status')).toHaveTextContent('Loading plan and live work')
