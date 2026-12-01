@@ -245,6 +245,8 @@ const (
 	TrackDaily = "daily"
 )
 
+// lands: LAW-1.7 kind: do
+//
 // TrackOf names the track of an action's cards.
 func TrackOf(action string) string {
 	if action == "law_amend" || action == OwnerDecisionAction {
