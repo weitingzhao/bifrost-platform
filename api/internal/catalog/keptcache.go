@@ -3,6 +3,8 @@ package catalog
 import (
 	"sync"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // KeptTTL is how long a read of the state store is answered from memory.
@@ -12,13 +14,26 @@ import (
 // whole process, so concurrent reads queue.
 const KeptTTL = 30 * time.Second
 
+// KeptStale is how old a kept read may be and still be answered at once:
+// past KeptTTL and within KeptStale the old value is answered and one
+// refresh starts in the background, so a reader never waits on the cluster
+// for a name read in the last KeptStale. Past it the reader waits for the
+// store. The map changes once a round (Every), so the answer is at most one
+// refresh behind.
+const KeptStale = time.Hour
+
 // cachedKept answers reads from memory for KeptTTL, a missing name too, and
-// keeps what this process writes. A read that fails is not kept.
+// keeps what this process writes. Concurrent reads of a name the cache cannot
+// answer share one read of the store. A read that fails is not kept.
 type cachedKept struct {
-	under Kept
-	now   func() time.Time
-	mu    sync.Mutex
-	got   map[string]keptRead
+	under  Kept
+	now    func() time.Time
+	mu     sync.Mutex
+	got    map[string]keptRead
+	flight map[string]*keptFlight
+	// gen counts this process's writes of a name: a store read that started
+	// before a write does not replace what the write kept.
+	gen map[string]uint64
 }
 
 type keptRead struct {
@@ -26,37 +41,64 @@ type keptRead struct {
 	at  time.Time
 }
 
+type keptFlight struct {
+	done chan struct{}
+	raw  []byte
+	err  error
+}
+
 func newCachedKept(under Kept, now func() time.Time) *cachedKept {
-	return &cachedKept{under: under, now: now, got: map[string]keptRead{}}
+	return &cachedKept{under: under, now: now, got: map[string]keptRead{}, flight: map[string]*keptFlight{}, gen: map[string]uint64{}}
 }
 
 func (c *cachedKept) Read(name string) ([]byte, error) {
 	now := c.now()
 	c.mu.Lock()
 	r, ok := c.got[name]
-	c.mu.Unlock()
 	if ok && now.Sub(r.at) < KeptTTL {
+		c.mu.Unlock()
 		return r.raw, nil
 	}
-	raw, err := c.under.Read(name)
-	if err != nil {
-		return nil, err
+	f := c.flight[name]
+	if f == nil {
+		f = c.fetch(name)
 	}
-	c.mu.Lock()
-	c.got[name] = keptRead{raw: raw, at: now}
 	c.mu.Unlock()
-	return raw, nil
+	if ok && now.Sub(r.at) < KeptStale {
+		return r.raw, nil
+	}
+	<-f.done
+	return f.raw, f.err
+}
+
+// fetch starts one read of name from the store; c.mu is held.
+func (c *cachedKept) fetch(name string) *keptFlight {
+	f := &keptFlight{done: make(chan struct{})}
+	c.flight[name] = f
+	gen := c.gen[name]
+	safego.Go("catalog-kept-read", func() {
+		defer close(f.done)
+		raw, err := c.under.Read(name)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		delete(c.flight, name)
+		f.raw, f.err = raw, err
+		if err == nil && c.gen[name] == gen {
+			c.got[name] = keptRead{raw: raw, at: c.now()}
+		}
+	})
+	return f
 }
 
 func (c *cachedKept) Write(name string, raw []byte) error {
-	if err := c.under.Write(name, raw); err != nil {
-		c.mu.Lock()
+	err := c.under.Write(name, raw)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen[name]++
+	if err != nil {
 		delete(c.got, name)
-		c.mu.Unlock()
 		return err
 	}
-	c.mu.Lock()
 	c.got[name] = keptRead{raw: raw, at: c.now()}
-	c.mu.Unlock()
 	return nil
 }
