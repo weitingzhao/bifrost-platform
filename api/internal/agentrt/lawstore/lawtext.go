@@ -64,7 +64,7 @@ var (
 	textBatch  = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,80}$`)
 	textKinds  = map[string]bool{"wording": true, "cross_ref": true, "split_merge": true, "head": true, "numbering": true, "measure_impl": true}
 	textRef    = regexp.MustCompile(`\b(?:DAO|CORE|LAW|ZONE|ISSUE)-[0-9]+(?:\.[0-9]{1,2}|[ 　][一二三四五六七八九十]{1,3})?`)
-	textNumber = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?|[一二三四五六七八九十百千]+(?:个|天|小时|周|月|年|次|条|版|款|%)`)
+	textNumber = regexp.MustCompile(`[0-9]+(?:\.[0-9]+)?|[一二三四五六七八九十百千两半]+(?:个工作日|工作日|个|天|小时|周|月|季度|年|次|条|版|款|成|倍|道|%)`)
 )
 
 // TextVerdictOK and TextVerdictChanged are the audit line's two verdicts.
@@ -362,6 +362,10 @@ type TextReadings struct {
 	// after they were written; CheckedLate those whose verdict came later than that.
 	OverdueOpen int `json:"overdue_open"`
 	CheckedLate int `json:"checked_late"`
+	// ChangedNotReverted are versions judged meaning_changed that are still
+	// not reverted (later versions were on top): the legislation line owes
+	// their revert (LAW-20 三: reverted at once).
+	ChangedNotReverted int `json:"changed_not_reverted"`
 	// Sampling is whether two weeks in a row had more than ten versions
 	// (LAW-20 三: then the versions that need no one-by-one check may be sampled).
 	Sampling bool           `json:"sampling"`
@@ -414,6 +418,18 @@ func TextMaintenance(ctx context.Context, db eventlog.DB, now time.Time) (TextRe
 			v   int
 		}
 		vd := map[key]eventlog.Row{}
+		reverted := map[key]bool{}
+		for _, r := range recs {
+			if r.Body["op"] != "text_revert" {
+				continue
+			}
+			law, _ := r.Body["law"].(string)
+			if m, ok := r.Body["maintenance"].(map[string]any); ok {
+				if v, ok := m["reverts"].(float64); ok {
+					reverted[key{law, int(v)}] = true
+				}
+			}
+		}
 		for _, r := range verdicts {
 			law, _ := r.Body["law"].(string)
 			v, _ := r.Body["version"].(float64)
@@ -456,7 +472,10 @@ func TextMaintenance(ctx context.Context, db eventlog.DB, now time.Time) (TextRe
 				it.Verdict, _ = d.Body["verdict"].(string)
 				at := d.At
 				it.VerdictAt = &at
-				it.Reverted = it.Verdict == TextVerdictChanged
+				it.Reverted = reverted[key{law, int(v)}]
+				if it.Verdict == TextVerdictChanged && !it.Reverted {
+					out.ChangedNotReverted++
+				}
 				if d.At.After(due) {
 					out.CheckedLate++
 				}

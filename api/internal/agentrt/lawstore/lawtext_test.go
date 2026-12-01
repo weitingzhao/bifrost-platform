@@ -110,3 +110,14 @@ func TestMaintainTextRefusals(t *testing.T) {
 		t.Fatalf("a measure version is checked one by one, got %+v", v)
 	}
 }
+
+// Audit review 2026-12-01: 「两个工作日」 to 「三个工作日」 moves a number and must be checked one by one.
+func TestTextNumbersInWords(t *testing.T) {
+	why := lawstore.MustCheckForTest("LAW-1", "审计两个工作日内给结论。", "审计三个工作日内给结论。", false)
+	if len(why) == 0 || why[0] != "numbers" {
+		t.Fatalf("a number written in words moved, got %v", why)
+	}
+	if why := lawstore.MustCheckForTest("LAW-1", "不超过一成。", "不超过两成。", false); len(why) == 0 {
+		t.Fatal("一成 to 两成 moved a number")
+	}
+}
