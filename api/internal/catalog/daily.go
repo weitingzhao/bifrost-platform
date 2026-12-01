@@ -62,6 +62,8 @@ type DailyPoint struct {
 	Claims *DailyClaims `json:"claims,omitempty"`
 	// Landing is the day's clause counts (landing.go), when measured.
 	Landing *DailyLanding `json:"landing,omitempty"`
+	// Payload is the day's payload package counts (payload.go).
+	Payload *DailyPayload `json:"payload,omitempty"`
 }
 
 // DailyLanding is one day's clause counts.
@@ -154,6 +156,7 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 			}
 		}
 	}
+	p.Payload = s.dailyPayload(days, date)
 	if c != nil {
 		unknown := 0
 		for _, n := range c.Unknown {
