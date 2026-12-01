@@ -1,0 +1,105 @@
+import type { ApprovalItem } from '@/api/approvals'
+import type { Question } from '@/api/questions'
+import { approvalHref } from '@/lib/shell/consoleRoutes'
+import type { WaitingItem } from '@/pages/shell/needs-you/mergedNeedsYou'
+import { approvalKind, questionKind } from '@/pages/shell/needs-you/ticketKind'
+import { openQuestionItem } from '@/pages/shell/needs-you/mergedNeedsYou'
+import type { OwnerRow } from '@/pages/shell/owner/ownerModel'
+
+/*
+ * Everything waiting on the Owner, in one list, grouped by the segment of the loop it comes from, each row with the
+ * tags that say what kind it is (design log 2026-12-01: one place to approve, told apart at a glance). The groups
+ * and tags come from fields the records already carry: track and action (a change of law or a daily action),
+ * owner_class (one of the six that stay the Owner's, hardware, no way back), tier, environment, drill.
+ */
+
+export type WaitingSegment = 'laws' | 'plan' | 'work' | 'platform' | 'crew' | 'hands'
+
+export const SEGMENT_ORDER: readonly WaitingSegment[] = ['laws', 'plan', 'work', 'platform', 'crew', 'hands']
+
+export const SEGMENT_TITLE: Record<WaitingSegment, string> = {
+  laws: 'Laws',
+  plan: 'Plan',
+  work: 'Build and release',
+  platform: 'Platform and runs',
+  crew: 'Crew',
+  hands: 'Your hands, outside the system',
+}
+
+export type WaitingTagTone = 'owner' | 'level' | 'env' | 'how' | 'muted'
+export type WaitingTag = { text: string; tone: WaitingTagTone; title?: string }
+export type WaitingRow = { id: string; segment: WaitingSegment; title: string; href: string; tags: WaitingTag[]; since?: string; note?: string }
+
+/** The six classes that stay the Owner's (OWNER_LAW H1-H6), and the two other kinds a card may claim. */
+export const OWNER_CLASS: Record<string, string> = {
+  H1: 'Money', H2: 'Secrets', H3: 'Data change', H4: 'Trade PROD', H5: 'Trust root', H6: 'Auto mode',
+  HW: 'Hardware', NR: 'No way back',
+}
+
+/** Actions that build, deliver or roll back: the Work segment. */
+const RELEASE_ACTIONS: ReadonlySet<string> = new Set(['start_pipeline_run', 'gitops_sync_app', 'gitops_rollback_app', 'delete_pipeline_run'])
+
+export function approvalSegment(item: Pick<ApprovalItem, 'action' | 'track'>): WaitingSegment {
+  if (item.track === 'law' || approvalKind(item) === 'law') return 'laws'
+  if (RELEASE_ACTIONS.has(item.action)) return 'work'
+  return 'platform'
+}
+
+const HOW: Record<'decide' | 'terminal' | 'check', string> = { decide: 'Approve', terminal: 'Run in a terminal', check: 'Check the result' }
+
+export function approvalTags(item: ApprovalItem, how: 'decide' | 'terminal' | 'check'): WaitingTag[] {
+  const tags: WaitingTag[] = []
+  const cls = item.owner_class?.trim()
+  if (cls) tags.push({ text: OWNER_CLASS[cls] ?? cls, tone: 'owner', title: `Owner class ${cls}` })
+  if (item.track === 'law') tags.push({ text: 'Change of law', tone: 'owner' })
+  if (item.tier) tags.push({ text: `Level ${item.tier}`, tone: 'level' })
+  if (item.env) tags.push({ text: item.env.toUpperCase(), tone: 'env' })
+  tags.push({ text: HOW[how], tone: 'how' })
+  if (item.drill) tags.push({ text: 'Drill', tone: 'muted' })
+  return tags
+}
+
+export function questionRow(q: Question): WaitingRow {
+  const item = openQuestionItem(q)
+  const { kind } = questionKind(q)
+  return { id: q.id, segment: kind === 'law' ? 'laws' : 'plan', title: item.title, href: item.href,
+    tags: [{ text: 'Question', tone: 'how' }, ...(kind === 'law' ? [{ text: 'Change of law', tone: 'owner' as const }] : [])],
+    note: item.instruction }
+}
+
+/** Runtime items are the plan's: sign-offs and agent cards. */
+export function runtimeRow(item: WaitingItem): WaitingRow {
+  const signoff = /sign/i.test(item.kind ?? '')
+  return { id: item.id, segment: 'plan', title: item.title, href: item.href, since: item.since,
+    tags: [{ text: signoff ? 'Sign-off' : 'Agent card', tone: 'how' }], note: item.instruction }
+}
+
+export function handsRow(row: OwnerRow): WaitingRow {
+  return { id: row.id, segment: 'hands', title: row.title, href: row.href ?? '#loop', since: row.since,
+    tags: [{ text: 'Only you can do it', tone: 'owner' }], note: row.detail }
+}
+
+export type WaitingInput = {
+  decide: readonly ApprovalItem[]
+  terminal: readonly ApprovalItem[]
+  check: readonly ApprovalItem[]
+  openQuestions: readonly Question[]
+  runtimeItems: readonly WaitingItem[]
+  silent: readonly { thread: string; title?: string }[]
+  hands: readonly OwnerRow[]
+}
+
+export function waitingRows(input: WaitingInput): WaitingRow[] {
+  const approvals = (['decide', 'terminal', 'check'] as const).flatMap(how => input[how].map(item => ({
+    id: item.id, segment: approvalSegment(item), title: item.summary || item.action, href: approvalHref(item.id),
+    since: item.created_at, tags: approvalTags(item, how), note: item.reason || undefined,
+  }) satisfies WaitingRow))
+  const silent = input.silent.map(t => ({ id: `silent-${t.thread}`, segment: 'crew' as const, title: t.title || t.thread, href: '#collaboration?look=console',
+    tags: [{ text: 'Went quiet', tone: 'how' as const }] }))
+  return [...approvals, ...input.openQuestions.map(questionRow), ...input.runtimeItems.map(runtimeRow), ...silent, ...input.hands.map(handsRow)]
+}
+
+/** The rows by segment, in the loop's order; a segment with nothing waiting is left out. */
+export function groupWaiting(rows: readonly WaitingRow[]): { segment: WaitingSegment; rows: WaitingRow[] }[] {
+  return SEGMENT_ORDER.map(segment => ({ segment, rows: rows.filter(r => r.segment === segment) })).filter(g => g.rows.length > 0)
+}

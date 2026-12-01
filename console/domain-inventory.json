@@ -4631,14 +4631,19 @@
         "console/src/pages/shell/delivery/DeliveryLanePage.tsx",
         "console/src/pages/shell/delivery/__tests__/deliveryLanes.test.tsx",
         "console/src/pages/shell/delivery/deliveryLanesModel.ts",
-        "console/src/pages/shell/loop/LoopPages.tsx"
+        "console/src/pages/shell/loop/LoopPages.tsx",
+        "console/src/pages/shell/loop/LoopWaiting.tsx",
+        "console/src/pages/shell/loop/__tests__/loopWaitingModel.test.ts",
+        "console/src/pages/shell/loop/loopWaitingModel.ts"
       ],
       "imports": [
         "console/src",
         "console/src/api",
+        "console/src/api/approvals.ts",
         "console/src/api/client.ts",
         "console/src/api/core.ts",
         "console/src/api/lineage.ts",
+        "console/src/api/questions.ts",
         "console/src/api/telemetry.ts",
         "console/src/components/ConsoleHeader.tsx",
         "console/src/components/shell",
@@ -4648,9 +4653,12 @@
         "console/src/domains/foundation/shell",
         "console/src/domains/owner/city",
         "console/src/lib/shell",
+        "console/src/pages/shell/needs-you",
         "console/src/pages/shell/owner"
       ],
-      "test_imports": [],
+      "test_imports": [
+        "console/src/api/approvals.ts"
+      ],
       "external_imports": [
         "@bifrost/ui",
         "@bifrost/ui/city/CityGen2",
