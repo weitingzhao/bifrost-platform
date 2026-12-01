@@ -102,6 +102,7 @@ type LawFrame struct {
 	Enforcement  string `json:"enforcement,omitempty"` // the check that enforces it, or 自觉
 	Evidence     string `json:"evidence,omitempty"`
 	ExpiresOn    string `json:"expires_on,omitempty"` // a stage law's last day, YYYY-MM-DD
+	// lands: LAW-1.8 kind: do
 	// Enforce is whether the law is being enforced: 未执行 (the default:
 	// enacted, how it is enforced and judged is set, nothing is enforced yet)
 	// or 执行中 (it is in the plan, the audit line measures it, its checks
