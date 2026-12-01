@@ -15,7 +15,7 @@ import (
 // name, a to that has not ended, and series with compare are refused.
 func TestHandlerToAndSeries(t *testing.T) {
 	now := func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) }
-	h := Handler(nil, nil, nil, nil, nil, now)
+	h := Handler(nil, nil, Lookups{}, now)
 	get := func(q string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		h(rec, httptest.NewRequest(http.MethodGet, "/?"+q, nil))

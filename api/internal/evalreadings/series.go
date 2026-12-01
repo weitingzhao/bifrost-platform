@@ -16,7 +16,7 @@ const seriesWorkers = 4
 // at that day's end) from the event ledger only, keeps what keep keeps and
 // answers them oldest day first. Prometheus readings are not in a series: a
 // day of them would be as many range queries as there are days.
-func Series(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitMessage, domainOf DomainOf, win Window, keep func([]Reading) []Reading) ([]Reading, error) {
+func Series(ctx context.Context, db eventlog.DB, lk Lookups, win Window, keep func([]Reading) []Reading) ([]Reading, error) {
 	days := make([]Window, 0, win.Days)
 	for d := win.From.In(Zone); d.Before(win.To); d = d.AddDate(0, 0, 1) {
 		days = append(days, ClosedWindow(d.AddDate(0, 0, 1), 1))
@@ -31,7 +31,7 @@ func Series(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitM
 		safego.Go("evalreadings.series", func() {
 			defer wg.Done()
 			defer func() { <-slots }()
-			list, err := Compute(ctx, db, nil, tasks, read, domainOf, w)
+			list, err := Compute(ctx, db, nil, lk, w)
 			out[i], errs[i] = keep(list), err
 		})
 	}

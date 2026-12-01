@@ -28,8 +28,33 @@ const seatUnknown = "unknown"
 
 var sessionTrailer = regexp.MustCompile(`(?m)^Claude-Session:\s*(local_[A-Za-z0-9-]{1,100})\s*$`)
 
-// sessions caches repo@sha -> session across requests: a commit's message
-// does not change, so a read that succeeded is never read again.
+// workTrailer is the Work trailer: the ledger ids a commit names (TD-n, W-n,
+// LANE-…), comma-separated, or "unassigned".
+var workTrailer = regexp.MustCompile(`(?m)^Work:\s*(\S.*?)\s*$`)
+
+// commitTrailers are what the readout reads from a commit's message.
+type commitTrailers struct {
+	Session string   // seatUnknown when the message names none
+	Work    []string // nil when the message has no Work trailer
+}
+
+func parseTrailers(msg string) commitTrailers {
+	t := commitTrailers{Session: seatUnknown}
+	if m := sessionTrailer.FindStringSubmatch(msg); m != nil {
+		t.Session = m[1]
+	}
+	if m := workTrailer.FindAllStringSubmatch(msg, -1); m != nil {
+		for _, id := range strings.Split(m[len(m)-1][1], ",") {
+			if id = strings.TrimSpace(id); id != "" {
+				t.Work = append(t.Work, id)
+			}
+		}
+	}
+	return t
+}
+
+// sessions caches repo@sha -> commitTrailers across requests: a commit's
+// message does not change, so a read that succeeded is never read again.
 var sessions sync.Map
 
 // sessionReadBudget is how long one readout waits for commit messages. The
@@ -42,19 +67,30 @@ var sessionReadBudget = 5 * time.Second
 // read the same commit twice.
 var sessionReading sync.Map
 
-// sessionsOf names the session of each commit, reading at most 8 at a time;
-// a commit whose message cannot be read or names no session is seatUnknown.
-// unread counts the commits whose message was not read before the budget
-// ran out (they are seatUnknown in this readout).
-func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (out map[[2]string]string, unread int) {
-	out = make(map[[2]string]string, len(commits))
+// sessionsOf names the session of each commit (trailersOf).
+func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (map[[2]string]string, int) {
+	t, unread := trailersOf(ctx, read, commits)
+	out := make(map[[2]string]string, len(t))
+	for c, x := range t {
+		out[c] = x.Session
+	}
+	return out, unread
+}
+
+// trailersOf reads the trailers of each commit, at most 8 at a time; a
+// commit whose message cannot be read names no session and no Work. unread
+// counts the commits whose message was not read before the budget ran out
+// (they name none in this readout).
+func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (out map[[2]string]commitTrailers, unread int) {
+	none := commitTrailers{Session: seatUnknown}
+	out = make(map[[2]string]commitTrailers, len(commits))
 	var todo [][2]string
 	for c := range commits {
 		if v, ok := sessions.Load(c[0] + "@" + c[1]); ok {
-			out[c] = v.(string)
+			out[c] = v.(commitTrailers)
 			continue
 		}
-		out[c] = seatUnknown
+		out[c] = none
 		if read != nil && c[0] != "" && c[1] != "" {
 			todo = append(todo, c)
 		}
@@ -93,15 +129,12 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 					mu.Unlock()
 					return
 				}
-				seat := seatUnknown
-				if m := sessionTrailer.FindStringSubmatch(msg); m != nil {
-					seat = m[1]
-				}
-				sessions.Store(key, seat)
+				t := parseTrailers(msg)
+				sessions.Store(key, t)
 				mu.Lock()
 				delete(pending, c)
 				if !closed {
-					out[c] = seat
+					out[c] = t
 				}
 				mu.Unlock()
 			})
@@ -123,7 +156,7 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 			unread++
 		}
 	}
-	snap := make(map[[2]string]string, len(out))
+	snap := make(map[[2]string]commitTrailers, len(out))
 	for k, v := range out {
 		snap[k] = v
 	}

@@ -21,12 +21,9 @@ import (
 // those names (comma-separated). series=day answers one reading per day of the
 // window for the named readings (Series).
 // compare=1 sets each reading beside the window just before it (Compare). db
-// and prom are read per request; nil leaves their readings unmeasured. tasks
-// names a failed CI run's failed tasks; nil leaves them unrecorded. read is a
-// commit's message, for wall_blocks' seats; nil leaves every seat unknown.
-// domainOf names a session's domain for the line_* readings; nil leaves every
-// line unknown.
-func Handler(db func() eventlog.DB, prom func() Prom, tasks FailedTasks, read CommitMessage, domainOf DomainOf, now func() time.Time) http.HandlerFunc {
+// and prom are read per request; nil leaves their readings unmeasured. lk
+// is what the readings look up elsewhere (Lookups).
+func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() time.Time) http.HandlerFunc {
 	if now == nil {
 		now = time.Now
 	}
@@ -80,7 +77,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, tasks FailedTasks, read Co
 			if db != nil {
 				d = db()
 			}
-			list, err := Series(ctx, d, tasks, read, domainOf, win, keep)
+			list, err := Series(ctx, d, lk, win, keep)
 			if err != nil {
 				writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 				return
@@ -115,15 +112,15 @@ func Handler(db func() eventlog.DB, prom func() Prom, tasks FailedTasks, read Co
 			wg.Add(1)
 			safego.Go("evalreadings.compare", func() {
 				defer wg.Done()
-				prevList, prevErr = Compute(ctx, d, p, tasks, read, domainOf, prevWin)
+				prevList, prevErr = Compute(ctx, d, p, lk, prevWin)
 			})
-			list, err = Compute(ctx, d, p, tasks, read, domainOf, win)
+			list, err = Compute(ctx, d, p, lk, win)
 			wg.Wait()
 			if err == nil {
 				err = prevErr
 			}
 		} else {
-			list, err = Compute(ctx, d, p, tasks, read, domainOf, win)
+			list, err = Compute(ctx, d, p, lk, win)
 		}
 		if err != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})

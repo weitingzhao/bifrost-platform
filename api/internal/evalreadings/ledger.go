@@ -16,7 +16,7 @@ import (
 // (LatestByKey, OfType): this package writes no SQL on it, and the medians
 // and ratios are computed here.
 
-func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitMessage, domainOf DomainOf, w Window) ([]Reading, error) {
+func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]Reading, error) {
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return nil, err
@@ -33,9 +33,9 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read
 	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
 	src.plan = func(to time.Time) ([]planStep, error) { return readPlan(ctx, tx, to) }
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
-	src.ctx, src.read, src.domainOf = ctx, read, memoDomains(domainOf)
-	if tasks != nil {
-		src.tasks = func(repo, commit, run string) ([]string, error) { return tasks(ctx, repo, commit, run) }
+	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
+	if lk.Tasks != nil {
+		src.tasks = func(repo, commit, run string) ([]string, error) { return lk.Tasks(ctx, repo, commit, run) }
 	}
 	return src.readings(w)
 }
@@ -60,6 +60,9 @@ type ledgerSource struct {
 	plan      func(to time.Time) ([]planStep, error)
 	ownerAsks func(from, to time.Time) ([]ownerAsk, error)
 	domainOf  DomainOf
+	// mapStatus is the map's kept status document; nil leaves the law
+	// landing readings unmeasured.
+	mapStatus func() ([]byte, error)
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -88,6 +91,15 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, lines...)
 	out = append(out, lineRollbackReading(w))
+	out = lineUnknownShares(out, w)
+	out = append(out, s.lawLandingReadings(w)...)
+	laneRuns := runs
+	if since := w.To.Add(-laneLookBack); since.Before(w.From) {
+		if laneRuns, err = s.latestByKey("pipeline_seen", "uid", since); err != nil {
+			return nil, fmt.Errorf("pipeline_seen: %w", err)
+		}
+	}
+	out = append(out, s.laneReadings(ctx, laneRuns, w)...)
 	plan, err := s.planReadings(w)
 	if err != nil {
 		return nil, err

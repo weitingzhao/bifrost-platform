@@ -58,7 +58,7 @@ func (s ledgerSource) domain(session string) string {
 }
 
 func lineDef(source, rule string) Definition {
-	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster; unknown when the session or its domain is not there")
+	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster (today's roster: after a seat changes hands, an earlier window reads differently); unknown when the session or its domain is not there")
 	d.Version, d.Code = LineDefinitionVersion, "api/internal/evalreadings/lines.go"
 	return d
 }
@@ -265,4 +265,52 @@ func joinNotes(parts ...string) string {
 		}
 	}
 	return strings.Join(kept, "; ")
+}
+
+// lineUnreliableShare is the share of unknown above which a line_* split by
+// domain is said to be unreliable.
+const lineUnreliableShare = 0.2
+
+// lineUnknownShares adds line_unknown_share, for each line_* reading split by
+// domain, the share of its samples in domain unknown, and notes on each of
+// its rows when that share is above lineUnreliableShare.
+func lineUnknownShares(list []Reading, w Window) []Reading {
+	names := []string{"line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds"}
+	type tally struct{ unknown, total int }
+	by := map[string]*tally{}
+	for _, r := range list {
+		if _, ok := r.Labels["domain"]; !ok {
+			continue
+		}
+		t := by[r.Name]
+		if t == nil {
+			t = &tally{}
+			by[r.Name] = t
+		}
+		t.total += r.Samples
+		if r.Labels["domain"] == lineUnknown {
+			t.unknown += r.Samples
+		}
+	}
+	d := lineDef("the line_* readings of this readout", fmt.Sprintf("samples in domain unknown / all samples, by reading; above %.0f%% the reading's split by domain is unreliable", lineUnreliableShare*100))
+	for _, name := range names {
+		t := by[name]
+		if t == nil || t.total == 0 {
+			list = append(list, finish(Reading{Name: "line_unknown_share", Labels: map[string]string{"reading": name}, Unit: "ratio", Window: w, Definition: d, Note: "no samples"}, false))
+			continue
+		}
+		share := float64(t.unknown) / float64(t.total)
+		note := fmt.Sprintf("unknown %d of %d", t.unknown, t.total)
+		if share > lineUnreliableShare {
+			warn := fmt.Sprintf("the split by domain is unreliable: unknown holds %.0f%% of the samples", share*100)
+			note = joinNotes(note, warn)
+			for i := range list {
+				if list[i].Name == name {
+					list[i].Note = joinNotes(list[i].Note, warn)
+				}
+			}
+		}
+		list = append(list, finish(Reading{Name: "line_unknown_share", Labels: map[string]string{"reading": name}, Value: &share, Unit: "ratio", Samples: t.total, Window: w, Definition: d, Note: note}, false))
+	}
+	return list
 }

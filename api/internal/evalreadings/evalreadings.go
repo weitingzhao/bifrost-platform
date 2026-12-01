@@ -161,12 +161,24 @@ func def(source, rule string) Definition {
 	return Definition{Version: DefinitionVersion, Source: source, Rule: rule, Code: code}
 }
 
+// Lookups are what the readout asks of the rest of the process; a nil one
+// leaves its readings unmeasured or unknown. Tasks names a failed CI run's
+// failed tasks; Read is a commit's message (sessions and Work ids); DomainOf a
+// session's domain; MapStatus the map's kept status document (GET
+// /catalog/status), for the law landing readings.
+type Lookups struct {
+	Tasks     FailedTasks
+	Read      CommitMessage
+	DomainOf  DomainOf
+	MapStatus func() ([]byte, error)
+}
+
 // Compute returns every reading of the window. db nil leaves the ledger
 // readings unmeasured; prom nil leaves the Prometheus readings unmeasured.
-func Compute(ctx context.Context, db eventlog.DB, prom Prom, tasks FailedTasks, read CommitMessage, domainOf DomainOf, w Window) ([]Reading, error) {
+func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Window) ([]Reading, error) {
 	var out []Reading
 	if db != nil {
-		rs, err := ledgerReadings(ctx, db, tasks, read, domainOf, w)
+		rs, err := ledgerReadings(ctx, db, lk, w)
 		if err != nil {
 			return nil, err
 		}
@@ -176,7 +188,7 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, tasks FailedTasks, 
 		}
 		out = append(out, agentActionReadings(ctx, list, w)...)
 	} else {
-		for _, name := range []string{"ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_rollbacks", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days"} {
+		for _, name := range []string{"ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_rollbacks", "line_unknown_share", "law_landing_ratio", "law_landing_eta_days", "law_landings_added", "law_landing_by_domain", "lane_commits", "lane_last_commit_age_days", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days"} {
 			out = append(out, finish(Reading{Name: name, Window: w, Note: "the event ledger is not connected on this platform"}, false))
 		}
 	}

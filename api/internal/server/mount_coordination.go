@@ -41,7 +41,8 @@ func (s *Server) mountCoordination(r chi.Router) {
 		}
 		return ""
 	}
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, commitMessage, domainOf, nil))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, evalreadings.Lookups{
+		Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil))
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)

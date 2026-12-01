@@ -279,7 +279,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
 	}
 	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
-		Readout: evalreadings.Handler(s.bus.db, s.evalProm, s.evalFailedTasks, commitMessage, nil, nil),
+		Readout: evalreadings.Handler(s.bus.db, s.evalProm, evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage}, nil),
 		Status:  s.catalogScanner().KeptStatus,
 	})
 	s.startBusDrill(ctx)
