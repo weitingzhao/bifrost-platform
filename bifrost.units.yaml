@@ -19,7 +19,7 @@ version: 1
 # commit is used only where the release cannot be read (go run ./api/cmd/unitplan,
 # a process that has not read it yet), and the plan's pin says which.
 pins:
-  bifrost-ui: {commit: 0a4195c71a0765d2f6472e117d4e880d5c9a3fc0, advance: stg}
+  bifrost-ui: {commit: 2552f036d3c82484cae6846c1ed3b616b7f646a1, advance: stg}
   bifrost-trade-infra: {commit: 69316d722cc064bb93497f0b20520349563d81ab, advance: manual}
 
 modules:
