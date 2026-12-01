@@ -14,8 +14,8 @@ import { lineLanesHref } from '@/pages/shell/delivery/deliveryLanesModel'
  * each row opens that line's lanes on Work → Delivery (`session=<session>`, the shared context's focus line), and a
  * picked line (`sel=<session>`) comes back here marked.
  *
- * Which domain a line sits is the seat roster's (Crew's seats.yaml). The platform does not serve it yet: until it
- * does, the lines stand on the city level only and a district says so; nothing is matched here by hand.
+ * Which domain a line sits is the seat roster's (the map line's live read, GET /api/v1/catalog/seats). When it is not
+ * read, the lines stand on the city level only and a district says why; nothing is matched here by hand.
  */
 export const LINES_DAYS = 14
 
@@ -77,7 +77,7 @@ function table(rows: LineActivity[], focus?: string, domainCol?: (r: LineActivit
 }
 
 const SOURCE = `From the lineage read (commit trailers on the Gitea mirror, recorded releases), the last ${LINES_DAYS} days, counted as the Console's Commit lineage counts them (by the furthest stage a commit reached: in PROD also counts as STG and merged). Moving: a commit today.`
-const NO_ROSTER = 'Which domain each line sits is not read: the seat roster is not served by the platform yet (asked of Crew; the map line serves it).'
+const NO_ROSTER = 'Which domain each line sits is unknown: the seat roster (GET /api/v1/catalog/seats) is not read'
 
 /** The city level's card: every line, newest first, with what it merged and how far it went. */
 export function townLines(read: LinesRead, roster: RosterRead, now: Date, focus?: string): Block[] {
@@ -94,13 +94,13 @@ export function townLines(read: LinesRead, roster: RosterRead, now: Date, focus?
     { kind: 'facts', rows: [{ label: 'Moving', value: { text: moving, tone: 'ok' }, note: 'committed today' }, { label: 'Quiet', value: rows.length - moving, note: `of ${rows.length} lines with commits in ${LINES_DAYS} days` }] },
     ...(missing ? [{ kind: 'note' as const, text: `The line picked in the Console committed nothing in the last ${LINES_DAYS} days.` }] : []),
     table(rows, focus, col),
-    { kind: 'note', text: seats ? SOURCE : `${SOURCE} ${NO_ROSTER}` },
+    { kind: 'note', text: seats ? SOURCE : `${SOURCE} ${NO_ROSTER}${roster.error ? ` (${whyOf(roster.error)})` : ''}.` },
   ]
 }
 
 /** A district's card: the lines that sit its domain, by the roster; said plainly when the roster is not read. */
 export function districtLines(read: LinesRead, roster: RosterRead, id: string, now: Date): Block[] {
-  if (!roster.data) return [{ kind: 'note', text: `${NO_ROSTER}${roster.error ? ` (${whyOf(roster.error)})` : ''} The lines are on the city level.` }]
+  if (!roster.data) return [{ kind: 'note', tone: 'unknown', text: `${NO_ROSTER}${roster.error ? ` (${whyOf(roster.error)})` : ''}. The lines are on the city level.` }]
   if (!read.data) return [{ kind: 'note', text: `What the lines did is not known: ${whyOf(read.error)}` }]
   const sessions = new Set(roster.data.filter(s => s.session && (s.domain_id === id || (s.also_domain_ids ?? []).includes(id))).map(s => s.session!))
   if (sessions.size === 0) return [{ kind: 'note', text: 'No seat in the roster sits this domain.' }]

@@ -52,7 +52,7 @@ describe('lines on the City', () => {
     expect(facts.kind === 'facts' && facts.rows[0].value).toEqual({ text: 1, tone: 'ok' })
     const table = blocks[1]
     expect(table.kind === 'table' && table.rows.map(r => r.key)).toEqual(['new', 'old'])
-    expect(blocks.at(-1)).toMatchObject({ kind: 'note', text: expect.stringContaining('seat roster is not served') })
+    expect(blocks.at(-1)).toMatchObject({ kind: 'note', text: expect.stringContaining('seat roster (GET /api/v1/catalog/seats) is not read') })
   })
 
   it('a failed lineage read says not known, never an empty table', () => {

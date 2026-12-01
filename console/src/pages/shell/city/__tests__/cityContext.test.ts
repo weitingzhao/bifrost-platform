@@ -35,3 +35,20 @@ describe("City's shared-context adapter", () => {
     expect(cityContext.hrefFor({})).toBeNull()
   })
 })
+
+// 2026-12-01, 箭10: City reads the live seat roster (the one Agents reads) instead of saying it is not served; a seat's
+// thread becomes the session the lineage names.
+import { rosterOfSeats } from '../useCityContent'
+describe('the seat roster as the Lines cards take it', () => {
+  it("names each seat's line by its session, keeps its domains, and keeps a seat nobody sits", () => {
+    expect(rosterOfSeats({ seats: [
+      { seat: '0-foundation-decouple', thread: 'thread:local_c00f', kind: 'owner', domain: 'foundation', also_domains: ['plan'] },
+      { seat: 'codex-owner-td287', thread: 'codex-01a204b7', kind: 'temporary', domain: 'compute', harness: 'codex' },
+      { seat: 'empty', domain: null },
+    ] })).toEqual([
+      { id: '0-foundation-decouple', kind: 'owner', domain_id: 'foundation', session: 'local_c00f', also_domain_ids: ['plan'] },
+      { id: 'codex-owner-td287', kind: 'temporary', domain_id: 'compute', harness: 'codex', session: 'codex-01a204b7' },
+      { id: 'empty', kind: 'temporary', domain_id: null },
+    ])
+  })
+})

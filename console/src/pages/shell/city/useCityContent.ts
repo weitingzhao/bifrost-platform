@@ -15,7 +15,8 @@ import { fetchTelemetryAlerts } from '@/api/telemetry'
 import { fetchLineage } from '@/api/lineage'
 import { counterQueriesFor, offContractOf, readingsNotRead, readingsOf, routesByPackage } from '@/domains/owner/city/gen2/content/counters'
 import type { PromPoint } from '@/domains/owner/city/gen2/content/hardware'
-import { LINES_DAYS, type RosterRead } from '@/domains/owner/city/gen2/content/lines'
+import { LINES_DAYS, type RosterRead, type RosterSeat } from '@/domains/owner/city/gen2/content/lines'
+import { engineSeatsOn, fetchSeatRoster, seatsQueryKey, type SeatRoster } from '@/domains/coordination/communication/seatRoster'
 import { fetchBusContract } from '@/domains/foundation/bus/busNextgen'
 import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import type { CityContent } from '@bifrost/ui/city/content'
@@ -26,8 +27,19 @@ import { noteDevices, noteLaneLines } from './cityContext'
 const EVERY = 30_000
 // What a domain owns, read only when its district is entered (the map's domain read).
 const readDomain = fetchDomainPage as unknown as ReadDomain
-// Which domain each line sits: the seat roster, not served by the platform yet (asked 2026-11-23; the map line serves it).
-const NO_ROSTER: RosterRead = { error: 'no read yet' }
+/**
+ * The seat roster as the Lines cards take it: one row per seat, its line the session the lineage names (the roster's
+ * thread without its "thread:" prefix). The roster is the map line's live read (GET /api/v1/catalog/seats; through the
+ * engine where Agents reads it so, engineSeatsOn), the one Agents reads: no copy of seats.yaml here.
+ */
+export function rosterOfSeats(r: SeatRoster): RosterSeat[] {
+  return r.seats.map(s => ({
+    id: s.seat, kind: s.kind ?? 'temporary', domain_id: s.domain ?? null,
+    ...(s.name ? { name: s.name } : {}), ...(s.harness ? { harness: s.harness } : {}),
+    ...(s.thread ? { session: s.thread.replace(/^thread:/, '') } : {}),
+    ...(s.also_domains ? { also_domain_ids: s.also_domains } : {}), ...(s.ended !== undefined ? { ended: s.ended } : {}),
+  }))
+}
 const getJson = async (path: string): Promise<unknown> => (await authedFetch('city', path)).json()
 
 /**
@@ -93,6 +105,10 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // the last hour, every minute; an environment with no platform namespace reads none and says so.
   const viewer = useShellStatusLine()
   const env = viewer.viewerEnvLoading ? null : viewer.viewerEnv
+  // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
+  const viaEngine = engineSeatsOn(env)
+  const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: env != null, refetchInterval: 5 * 60_000, retry: false })
+  const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? (env == null ? 'the environment is not known yet' : 'reading') }, [seats.data, seats.error, env])
   const counterQ = counterQueriesFor(env)
   const counterReads = useQuery({
     queryKey: ['city', 'gen2', 'counters', counterQ?.namespace ?? 'none'],
@@ -120,6 +136,6 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       : null
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readDomain, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
-      { read: { data: lineage.data, error: lineage.error }, roster: NO_ROSTER, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead)
-  }, [insideRead, counterQ?.perMin, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data])
+      { read: { data: lineage.data, error: lineage.error }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead)
+  }, [roster, insideRead, counterQ?.perMin, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data])
 }

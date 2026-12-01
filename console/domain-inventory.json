@@ -4638,6 +4638,7 @@
         "console/src/api/telemetry.ts",
         "console/src/components/ConsoleHeader.tsx",
         "console/src/components/shell",
+        "console/src/domains/coordination/communication",
         "console/src/domains/foundation/bus",
         "console/src/domains/foundation/observation-display",
         "console/src/domains/foundation/shell",
