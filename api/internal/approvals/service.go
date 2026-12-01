@@ -42,7 +42,10 @@ type Service struct {
 	Announce func(transitions []Transition)
 	// Assessment reads an existing stream for HTTP views only; installed at startup.
 	// List reads are concurrent and must honor the shared context deadline.
-	Assessment  func(context.Context, string) map[string]any
+	Assessment func(context.Context, string) map[string]any
+	// OwnerAsleep says whether the Owner has gone to sleep and since when.
+	// Installed at startup; nil, or a store that cannot be read, is awake.
+	OwnerAsleep func(context.Context) (bool, time.Time)
 	mu          sync.Mutex
 	ticketKey   []byte // see ticket.go; empty: no ticket is accepted
 	store       *store
@@ -288,6 +291,14 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 				"action": act.ID,
 			})
 		}
+	}
+	if asleep, since := s.ownerAsleep(ctx); asleep && !in.Drill && !in.InlineGPUShutdown {
+		return failFields(http.StatusConflict, map[string]any{
+			"error": "the Owner has gone to sleep (since " + since.UTC().Format(time.RFC3339) + "); no card is created while he sleeps. " +
+				"Keep this card ready and create it once he has said anything again; meanwhile do the work that needs no card",
+			"action":       act.ID,
+			"owner_asleep": since.UTC(),
+		})
 	}
 	hash, err := actions.ParamsHash(norm)
 	if err != nil {
@@ -889,4 +900,17 @@ func fail(status int, msg string) createResult {
 
 func failFields(status int, body map[string]any) createResult {
 	return createResult{Status: status, Body: body}
+}
+
+// lands: LAW-6.5 kind: do
+//
+// ownerAsleep asks OwnerAsleep with a short deadline, so a slow store delays
+// a card by at most a second and then lets it through as before.
+func (s *Service) ownerAsleep(ctx context.Context) (bool, time.Time) {
+	if s.OwnerAsleep == nil {
+		return false, time.Time{}
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	return s.OwnerAsleep(ctx)
 }

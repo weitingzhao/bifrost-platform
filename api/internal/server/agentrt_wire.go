@@ -149,6 +149,19 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	late := &runtimedb.Late{}
 	rt.api.DB, rt.api.Back, rt.late = late, late.Back, late
 	s.wireThreadInbox(late)
+	if s.approvals != nil {
+		s.approvals.OwnerAsleep = func(ctx context.Context) (bool, time.Time) {
+			msgs, err := lawstore.OwnerSaidSince(ctx, late, time.Now().Add(-48*time.Hour), 1000)
+			if err != nil {
+				return false, time.Time{}
+			}
+			p := lawstore.PresenceOf(msgs)
+			if !p.Asleep || p.Since == nil {
+				return false, time.Time{}
+			}
+			return true, *p.Since
+		}
+	}
 	s.wireWindowNotices(late)
 	if s.delivery != nil && role.RunsWorkers() {
 		s.delivery.EnableWindowQueueAdvance()
