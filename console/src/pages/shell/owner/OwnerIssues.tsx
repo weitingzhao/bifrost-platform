@@ -57,7 +57,7 @@ export function OwnerIssues() {
   const a = q.data
   return (
     <section className="flex min-w-0 flex-col gap-2" data-owner-issues={a.total}>
-      <p className="m-0 text-sm" data-owner-issues-line>{issuesLine(a)}</p>
+      <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-4" data-owner-issues-line>{issuesLine(a).split(' · ').map(part => { const m = /^(.*?)\s*(\d[\d.]*)$/.exec(part) ?? /^(\d[\d.]*)\s+(.*)$/.exec(part); const [num, label] = m ? (/^\d/.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]]) : ['', part]; return <div key={part} className="flex flex-col rounded-lg border border-[var(--card-border)] px-3 py-2"><dd className="m-0 text-lg font-semibold tabular-nums">{num}</dd><dt className="text-xs text-muted-foreground">{label}</dt></div> })}</dl>
       {a.total > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0 sm:hidden" data-owner-issue-cards>
         {a.issues.map(i => <li key={i.issue} className="rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
           <details>

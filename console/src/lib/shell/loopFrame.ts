@@ -39,6 +39,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'In force', href: '#command?section=laws' },
     { label: 'Issues', href: '#command?section=issues' },
     { label: 'Amendments', href: '#command?section=amendments' },
+    { label: 'Framework', href: '#command?section=law-framework' },
   ] },
   { id: 'plan', label: 'Plan', group: 'take-part', segment: 'Administration', question: 'What is in the plan, who has it, how far along, what got through?', tabs: [
     { label: 'Plan', href: '#work?section=plan' },

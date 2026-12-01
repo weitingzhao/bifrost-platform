@@ -20,7 +20,8 @@ const LAMP = { ok: 'ok', unknown: 'unknown', pending: 'unknown' } as const
  * elsewhere directly (GET /api/v1/agentrt/laws), by the environment's table. A picked law is in the address
  * (`#command?section=laws&law=73`), so a law_amend card links straight to it.
  */
-export function LawRegister() {
+/** reference: the framework alone, without the table of laws (the Loop frame reads the laws in Laws · In force). */
+export function LawRegister({ reference = false }: { reference?: boolean } = {}) {
   const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
   const viaEngine = engineLawsOn(health.data?.viewer_env)
   const q = useQuery({
@@ -57,7 +58,7 @@ export function LawRegister() {
       {unread ? <p className="m-0 text-sm text-muted-foreground">{`The framework of laws could not be read${q.error instanceof Error ? `: ${q.error.message}` : ''}. It is unknown.`}</p> : null}
       {answer && !answer.framework ? <p className="m-0 text-sm text-muted-foreground">This platform does not send the framework yet: unknown.</p> : null}
       {answer?.framework ? <LawFrameworkView framework={answer.framework} laws={laws ?? []} purge={answer.purge} /> : null}
-      {inForce.length > 0 ? (
+      {!reference && inForce.length > 0 ? (
         <section className="flex min-w-0 flex-col gap-2" data-laws-in-force>
           <LedgerGrid
             table={table}

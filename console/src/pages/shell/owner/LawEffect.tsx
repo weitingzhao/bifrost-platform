@@ -28,7 +28,7 @@ export function LawEffect() {
   const effects = q.data.by_law
   return (
     <section className="flex min-w-0 flex-col gap-2" data-law-effect={effects.length}>
-      <p className="m-0 text-sm" data-law-effect-line>{effectLine(effects)}</p>
+      <dl className="m-0 grid grid-cols-2 gap-2 sm:grid-cols-4" data-law-effect-line>{effectLine(effects).split(' · ').map(part => { const m = /^(.*?)\s*(\d[\d.]*)$/.exec(part) ?? /^(\d[\d.]*)\s+(.*)$/.exec(part); const [num, label] = m ? (/^\d/.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]]) : ['', part]; return <div key={part} className="flex flex-col rounded-lg border border-[var(--card-border)] px-3 py-2"><dd className="m-0 text-lg font-semibold tabular-nums">{num}</dd><dt className="text-xs text-muted-foreground">{label}</dt></div> })}</dl>
       {effects.length > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0 sm:hidden" data-law-effect-cards>
         {effects.map(e => <li key={e.law} className="flex flex-col gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
           <span className="flex items-baseline justify-between gap-2">

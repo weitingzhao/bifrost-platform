@@ -14,6 +14,7 @@ import { GovernanceReferences } from '../progress/GovernanceReferences'
 import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
+import { LawBook } from '@/pages/shell/loop/LawBook'
 import { loopColors, loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 import { SignoffWaiting } from '@/pages/shell/agents/SignoffWaiting'
@@ -118,7 +119,8 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
   const signoffRows = signoffs.read === 'ok' ? signoffs.waits.map(signoffRow) : []
   const signoffUnknown = signoffs.read === 'error' ? 'The plan could not be read: which steps wait for your sign-off is not known.' : undefined
   const rows = [...loopWaitingRows(data), ...signoffRows]
-  const body = part === 'laws' ? <LawRegister />
+  const body = part === 'laws' ? <LawBook />
+    : part === 'law-framework' ? <LawRegister reference />
     : part === 'issues' ? <OwnerIssues />
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
