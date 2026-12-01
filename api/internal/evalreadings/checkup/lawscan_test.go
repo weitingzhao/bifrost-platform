@@ -48,7 +48,7 @@ func TestALawScanIsABodyTheRegisterAccepts(t *testing.T) {
 		"count above records": func(r *LawScanReport) { n := 3; r.Count = &n },
 		"truncated, not true": func(r *LawScanReport) { r.Truncated = true },
 		"absolute file":       func(r *LawScanReport) { r.Records[0].File = "/etc/x" },
-		"parent file":         func(r *LawScanReport) {
+		"parent file": func(r *LawScanReport) {
 			r.Records[0].File = strings.Repeat(".", 2) + "/x" /* a parent path, spelled so the units guard does not take it for a read */
 		},
 		"bad clause":    func(r *LawScanReport) { r.Records[0].Clause = "law 9" },
