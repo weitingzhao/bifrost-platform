@@ -43,22 +43,16 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 		s.catalog.AfterRound = func(ctx context.Context) { s.catalog.KeepStatus(ctx, s.catalogStatusInputs()) }
 		s.catalog.UsersChanged = catalogusers.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
 		// The map's coverage records go to the evaluation domain's checkup
-		// coverage, written by the map's scan.
+		// coverage, written as the controller (the in-process writer; the
+		// record's rule names the map).
 		s.catalog.Coverage = func(ctx context.Context, c catalog.Coverage) error {
-			if db := s.bus.db(); db != nil {
-				if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-					return actor.RegisterController(ctx, tx, catalogusers.Actor, "Map scan", "the map's scan")
-				}); err != nil {
-					return err
-				}
-			}
 			read := c.Read
 			rep := checkup.Report{Item: c.Item, Rule: c.Rule, Repo: c.Repo, Commit: c.Commit, FilesSHA256: c.FilesSHA256,
 				Read: &read, CheckedAt: c.CheckedAt.UTC().Format(time.RFC3339Nano), Session: "-"}
 			for _, x := range c.Excluded {
 				rep.Excluded = append(rep.Excluded, checkup.Excluded{Glob: x.Glob, Why: x.Why})
 			}
-			_, _, err := s.checkup.Submit(ctx, actor.Writer{Actor: catalogusers.Actor}, rep)
+			_, _, err := s.checkup.Submit(ctx, actor.Writer{Actor: "controller"}, rep)
 			return err
 		}
 		// When a commit landed (its committer date, which the landing
