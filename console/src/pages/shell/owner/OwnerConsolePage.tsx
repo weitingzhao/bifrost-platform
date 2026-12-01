@@ -130,8 +130,10 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
-    : part === 'work-control' ? <><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></>
-    : part === 'gpu-power' || part === 'controls' ? <><p className="m-0 text-sm text-muted-foreground">The GPU machine (4090) is kept on standby to save power: wake it before work that needs it, shut it down after.</p><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></>
+    : part === 'gpu-power' || part === 'controls' || part === 'work-control' ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <section aria-label="Stop and resume" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></section>
+      <section aria-label="GPU power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">The GPU machine (4090) is kept on standby to save power: wake it before work that needs it, shut it down after.</p><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
+    </div>
     // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
     : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} extra={signoffRows} extraUnknown={signoffUnknown} /></>
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>

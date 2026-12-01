@@ -33,8 +33,8 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     // The whole loop and everything waiting on the Owner, on one page.
     { label: 'Overview', href: '#command', aliases: ['#command?section=waiting', '#loop'] },
     { label: 'For your info', href: '#command?section=for-your-info' },
-    // The switches the Owner works himself (the GPU machine's power); the old Platform address opens it too.
-    { label: 'Controls', href: '#command?section=controls', aliases: ['#command?section=gpu-power'] },
+    // The switches the Owner works himself: stop and resume all agent work, the GPU machine's power.
+    { label: 'Controls', href: '#command?section=controls', aliases: ['#command?section=gpu-power', '#command?section=work-control'] },
     { label: 'Decided', href: '#records?tab=closed' },
   ] },
   { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
@@ -50,7 +50,6 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Enforcement', href: '#command?section=law-walls' },
     { label: 'Done for you', href: '#command?section=done-for-you' },
     { label: 'History', href: '#records?tab=work' },
-    { label: 'Stop & resume', href: '#command?section=work-control' },
   ] },
   { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
     { label: 'Readings', href: '#command?section=law-effect' },
