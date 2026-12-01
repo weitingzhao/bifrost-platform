@@ -179,6 +179,34 @@ var ownerSleep = regexp.MustCompile(`(?i)(去|要|先|我)?睡(觉)?了|晚安|g
 
 const ownerSleepMaxRunes = 30
 
+// OwnerPresenceSince is OwnerPresence over every message said from since on,
+// with no limit: OwnerSaidSince keeps the oldest when it cuts, and presence
+// turns on the newest.
+func OwnerPresenceSince(ctx context.Context, db eventlog.DB, since time.Time) (OwnerPresence, error) {
+	var last *OwnerSaid
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		rows, err := eventlog.OfType(ctx, tx, "owner_said", since, time.Now().Add(time.Hour))
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			s := func(k string) string { v, _ := r.Body[k].(string); return v }
+			at, err := time.Parse(time.RFC3339Nano, s("said_at"))
+			if err != nil || at.Before(since) {
+				continue
+			}
+			if last == nil || at.After(last.SaidAt) {
+				last = &OwnerSaid{MessageID: s("message_id"), SaidAt: at, Text: s("text")}
+			}
+		}
+		return nil
+	})
+	if err != nil || last == nil {
+		return OwnerPresence{}, err
+	}
+	return PresenceOf([]OwnerSaid{*last}), nil
+}
+
 // PresenceOf reads msgs (any order) for OwnerPresence.
 func PresenceOf(msgs []OwnerSaid) OwnerPresence {
 	var last *OwnerSaid

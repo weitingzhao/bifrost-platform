@@ -56,3 +56,22 @@ func TestOwnerSaidRecordedOnce(t *testing.T) {
 		}
 	}
 }
+
+// Approvals line review 2026-12-01: presence turns on the newest message even past
+// OwnerSaidSince's limit, which keeps the oldest.
+func TestOwnerPresenceSinceReadsTheNewest(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	t0 := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
+	tr := "7274b722-9792-4ba2-bd5c-2dd8aff76cb5"
+	_, err := lawstore.RecordOwnerSaid(ctx, w.rt, "controller", []lawstore.OwnerSaid{
+		{MessageID: "55555555-5555-4555-8555-555555555555", Transcript: tr, SaidAt: t0, Text: "目前进度如何"},
+		{MessageID: "66666666-6666-4666-8666-666666666666", Transcript: tr, SaidAt: t0.Add(time.Hour), Text: "我去睡了"},
+	})
+	ok(t, err)
+	p, err := lawstore.OwnerPresenceSince(ctx, w.rt, t0.Add(-time.Hour))
+	ok(t, err)
+	if !p.Asleep || p.MessageID != "66666666-6666-4666-8666-666666666666" {
+		t.Fatalf("the newest message says asleep, got %+v", p)
+	}
+}

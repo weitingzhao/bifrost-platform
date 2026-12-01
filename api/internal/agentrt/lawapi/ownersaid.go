@@ -57,9 +57,9 @@ func (rt Routes) HandleGetOwnerSaid(w http.ResponseWriter, r *http.Request) {
 		msgs = []lawstore.OwnerSaid{}
 	}
 	// presence reads the last two days whatever since is, so a card's creator can ask it before a card reaches his phone.
-	recent, err := lawstore.OwnerSaidSince(r.Context(), rt.Host.DB(), time.Now().Add(-48*time.Hour), 1000)
+	presence, err := lawstore.OwnerPresenceSince(r.Context(), rt.Host.DB(), time.Now().Add(-48*time.Hour))
 	if err != nil {
 		rt.Host.Logf("owner-said presence: %v", err)
 	}
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"since": since.UTC(), "messages": msgs, "presence": lawstore.PresenceOf(recent)})
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"since": since.UTC(), "messages": msgs, "presence": presence})
 }
