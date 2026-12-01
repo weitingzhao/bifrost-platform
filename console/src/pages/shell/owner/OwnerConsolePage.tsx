@@ -4,6 +4,7 @@ import { LawRegister } from './LawRegister'
 import { LawEffect } from './LawEffect'
 import { LawWalls } from './LawWalls'
 import { OwnerIssues } from './OwnerIssues'
+import { AuditRecords } from './AuditRecords'
 import { AuditConclusions } from './AuditConclusions'
 import { DomainSection } from '@/components/shell/DomainSection'
 import { CapabilityEvidence } from '../agents/CapabilityEvidence'
@@ -125,7 +126,7 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'issues' ? <IssueDesk />
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
-    : part === 'audit' ? <AuditConclusions />
+    : part === 'audit' ? <div className="flex flex-col gap-5"><AuditRecords /><AuditConclusions /></div>
     : part === 'signoffs' ? <SignoffWaiting />
     : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />

@@ -108,8 +108,10 @@ describe('DomainStatusSummary', () => {
     await waitFor(() => expect(container.querySelector('[data-reference="import:delivery>approvals"]')).toBeTruthy())
     expect(container.querySelector('[data-reference="event:plan>coordination"]')!.textContent).toContain('2')
     expect(screen.getByText(/Production imports of the base: 229/)).toBeTruthy()
-    expect(container.querySelector('[data-check="node"]')!.textContent).toContain('not registered: ubt-k3s-07 (192.168.10.80)')
-    expect(container.querySelector('[data-check="seat"]')!.textContent).toContain('breaks its own rules: visit: temporary with no invited_by')
+    // 2026-12-01 Console audit item 15: each registry is a row with its gaps counted; the names open on a click.
+    expect(screen.getByLabelText('node running, not registered').textContent).toBe('ubt-k3s-07 (192.168.10.80)')
+    expect(container.querySelector('[data-check="seat"]')!.textContent).toContain('Breaks its own rules: visit: temporary with no invited_by')
+    expect([...container.querySelectorAll('[data-check]')].map(r => r.getAttribute('data-check'))[0]).toBe('node')
     expect(container.querySelector('[data-repo="bifrost-ui"] button')).toBeNull()
     fireEvent.click(container.querySelector('[data-repo="bifrost-platform"] button')!)
     await waitFor(() => expect(container.querySelector('[data-entry="scripts/x"]')).toBeTruthy())

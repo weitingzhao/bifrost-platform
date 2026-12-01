@@ -14,6 +14,7 @@ import {
   fetchPackageUsers,
   fetchPool,
   LIGHTS,
+  type ClassCheck,
   type DomainStatusResponse,
   type DomainReference,
   type DomainStatusRow,
@@ -226,6 +227,48 @@ function PackageUsersBlock() {
   )
 }
 
+const gapOf = (c: ClassCheck) => (c.measured ? c.not_registered.length + c.not_live.length + (c.problems ?? []).length : -1)
+
+function Names({ label, names }: { label: string; names: readonly string[] }) {
+  if (names.length === 0) return <span className="text-muted-foreground">0</span>
+  return <details className="inline-block align-top"><summary className="cursor-pointer font-semibold text-[var(--color-warning)]">{names.length}</summary>
+    <p className="m-0 mt-1 max-w-[40rem] break-words font-normal text-foreground" aria-label={label}>{names.join(', ')}</p></details>
+}
+
+/**
+ * Each registry the map compares with the running system (GET /catalog/status checks[]): what the system has that
+ * the registry misses, and what the registry holds that is not running. The widest gaps first; names open on a click.
+ */
+function RegistryChecks({ checks }: { checks: readonly ClassCheck[] }) {
+  if (checks.length === 0) return null
+  const rows = [...checks].sort((a, b) => gapOf(b) - gapOf(a) || a.class.localeCompare(b.class))
+  return (
+    <div className="flex flex-col gap-1 pt-2" aria-label="Registries against the running system">
+      <h3 className="m-0 text-xs font-medium text-foreground">Registries against the running system</h3>
+      <div className="overflow-x-auto" role="region" aria-label="Registry checks table" tabIndex={0}>
+      <table className="w-full text-xs tabular-nums [&_th]:px-2 [&_td]:px-2 [&_th]:py-2 [&_td]:py-2 [&_td]:align-top">
+        <thead>
+          <tr className="text-left text-muted-foreground"><th className="font-normal">Class</th><th className="text-right font-normal">Registered</th><th className="text-right font-normal">Live</th><th className="font-normal">Running, not registered</th><th className="font-normal">Registered, not running</th></tr>
+        </thead>
+        <tbody>
+          {rows.map(c => (
+            <tr key={c.class} data-check={c.class} className="border-t border-[var(--table-rule)]">
+              <td className="font-mono">{c.class}</td>
+              {c.measured ? <>
+                <td className="text-right">{c.registered}</td>
+                <td className="text-right">{c.live}</td>
+                <td><Names label={`${c.class} running, not registered`} names={c.not_registered} /></td>
+                <td><Names label={`${c.class} registered, not running`} names={c.not_live} />{(c.problems ?? []).length ? <p className="m-0 mt-1 break-words text-[var(--color-warning)]">Breaks its own rules: {c.problems!.join('; ')}</p> : null}</td>
+              </> : <td colSpan={4} className="text-muted-foreground">Not compared: {c.note ?? 'unknown'}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  )
+}
+
 /** Total = on map + off map for every repository, the platform database and the cluster (perceive first, 2026-11-20). */
 function Coverage({ s }: { s: DomainStatusResponse }) {
   const inv = s.inventory ?? []
@@ -248,13 +291,7 @@ function Coverage({ s }: { s: DomainStatusResponse }) {
       </div>
       {by.length > 0 ? <p className="m-0 text-xs text-muted-foreground">Off-map entries by claimed domain: {by.map(([d, n]) => `${d} ${n}`).join(' · ')}</p> : null}
       {ix.isError ? <p className="m-0 text-xs text-muted-foreground">Which classes are reconciled could not be read: unknown.</p> : null}
-      {(s.checks ?? []).map(c => (
-        <p key={c.class} className="m-0 break-words text-xs" data-check={c.class}>
-          {c.measured
-            ? `${c.class}: ${c.registered} registered, ${c.live} live · not registered: ${c.not_registered.length ? c.not_registered.join(', ') : 'none'} · registered, not live: ${c.not_live.length ? c.not_live.join(', ') : 'none'}${(c.problems ?? []).length ? ` · breaks its own rules: ${c.problems!.join('; ')}` : ''}`
-            : `${c.class}: not compared (${c.note ?? 'unknown'})`}
-        </p>
-      ))}
+      <RegistryChecks checks={s.checks ?? []} />
       {notReconciled.length > 0 ? (
         <p className="m-0 text-xs text-muted-foreground" data-not-reconciled={notReconciled.length}>
           Not reconciled with the real system ({notReconciled.length} of {ix.data!.classes.length} classes; the map cannot see what is missing from them): {notReconciled.map(c => `${c.class} (${c.check})`).join(', ')}

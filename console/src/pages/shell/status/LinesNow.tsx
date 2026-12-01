@@ -6,6 +6,8 @@ import { fetchApprovalList } from '@/api/approvals'
 import { fetchLineage } from '@/api/lineage'
 import { fetchSeatStatuses, LINE_ACTIVE_HOURS, linesOf, SEAT_STATUS_STALE_MINUTES, type LineRow } from '@/api/seatStatus'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { conclusionOn, verdictOf } from '@/api/auditConclusions'
+import { useAuditConclusions } from '@/pages/shell/owner/useAuditConclusions'
 
 const REFRESH_MS = 30_000
 /** The lineage window the commit stages are counted over. */
@@ -23,6 +25,19 @@ function Dot({ r }: { r: LineRow }) {
       {d.word} · {d.note}
     </span>
   )
+}
+
+/** Whether the audit judged this seat's report (a conclusion on seat_report <seat>); otherwise it is the seat's own word. */
+function Checked({ seat, charter }: { seat: string; charter?: string }) {
+  const { conclusions } = useAuditConclusions()
+  const c = conclusionOn(conclusions, 'seat_report', seat)
+  if (c) {
+    const v = verdictOf(c.verdict)
+    return <span className="text-xs font-medium" style={{ color: v.color }} title={`Audit conclusion ${c.artifact}`}>{`Checked ${c.at.slice(0, 10)} · ${v.en}`}</span>
+  }
+  return <span className="text-xs text-muted-foreground" title="Written by the session itself; no audit conclusion points at it">
+    {`Not checked: ${charter ?? seat} self-reported`}
+  </span>
 }
 
 function age(minutes: number): string {
@@ -61,9 +76,7 @@ function LineItem({ r }: { r: LineRow }) {
         <Dot r={r} />
         <span className="min-w-0 truncate text-sm font-medium">{r.title}</span>
         <span className="text-xs text-muted-foreground">{st.percent}% · {st.percent_basis}</span>
-        <span className="text-xs text-muted-foreground" title="Written by the session itself; the platform does not verify it">
-          {st.charter ? `${st.charter} · self-reported` : 'self-reported'}
-        </span>
+        <Checked seat={st.seat} charter={st.charter} />
         {r.ownerCards > 0 ? <span className="text-xs font-medium text-warning">{r.ownerCards} for you</span> : null}
         {/* Older than the declared freshness is the vocabulary's Stale: fail. */}
         <span className={`ml-auto text-xs ${stale ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>

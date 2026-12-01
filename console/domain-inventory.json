@@ -93,6 +93,7 @@
         "console/src/api/__tests__/alertCount.test.ts",
         "console/src/api/__tests__/approvalGoStructParse.test.ts",
         "console/src/api/__tests__/approvals.test.ts",
+        "console/src/api/__tests__/auditConclusions.test.ts",
         "console/src/api/__tests__/deliveryStages.test.ts",
         "console/src/api/__tests__/engine.test.tsx",
         "console/src/api/__tests__/engineLive.test.ts",
@@ -108,6 +109,7 @@
         "console/src/api/agentRuntime.ts",
         "console/src/api/agentTypes.ts",
         "console/src/api/alertCount.ts",
+        "console/src/api/auditConclusions.ts",
         "console/src/api/ciDomains.ts",
         "console/src/api/ciScorecard.ts",
         "console/src/api/engine.ts",
@@ -5255,6 +5257,7 @@
       "path": "console/src/pages/shell/owner",
       "files": [
         "console/src/pages/shell/owner/AuditConclusions.tsx",
+        "console/src/pages/shell/owner/AuditRecords.tsx",
         "console/src/pages/shell/owner/CrewInstruments.tsx",
         "console/src/pages/shell/owner/HarnessPreview.tsx",
         "console/src/pages/shell/owner/LastRead.tsx",
@@ -5302,6 +5305,7 @@
         "console/src/pages/shell/owner/lawRegisterModel.ts",
         "console/src/pages/shell/owner/ownerModel.ts",
         "console/src/pages/shell/owner/standbyEvidence.ts",
+        "console/src/pages/shell/owner/useAuditConclusions.ts",
         "console/src/pages/shell/owner/useOwnerConsole.ts",
         "console/src/pages/shell/owner/useOwnerYours.ts"
       ],
@@ -5600,7 +5604,8 @@
         "console/src/lib/shell",
         "console/src/pages/ControlRoomPage.tsx",
         "console/src/pages/ObservabilityPage.tsx",
-        "console/src/pages/RocketHealthPage.tsx"
+        "console/src/pages/RocketHealthPage.tsx",
+        "console/src/pages/shell/owner"
       ],
       "test_imports": [
         "console/src/api",
