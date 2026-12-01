@@ -11,7 +11,7 @@ import (
 type Criteria struct {
 	// Index (perceive first 3): the table of contents' classes by check;
 	// every class carries one (ParseIndex refuses a class without), so
-	// Classes = Scanned + RegistryOnly + Unseen when Measured.
+	// Classes = Scanned + RegistryOnly + Unseen + OutOfScope when Measured.
 	Index CriteriaIndex `json:"index"`
 	// BlindSpots (perceive first 2): the cluster's workloads listed one by
 	// one and how many only a namespace's row covers; the platform
@@ -33,6 +33,7 @@ type CriteriaIndex struct {
 	Scanned      int  `json:"scanned"`
 	RegistryOnly int  `json:"registry_only"`
 	Unseen       int  `json:"unseen"`
+	OutOfScope   int  `json:"out_of_scope"`
 }
 
 type CriteriaBlindSpots struct {
@@ -58,7 +59,7 @@ func (s *Scanner) criteria(domains []contractDomain, inventory []RepoCount) Crit
 	if raw, err := s.kept().Read(keptIndex); err == nil && raw != nil {
 		var ix Index
 		if json.Unmarshal(raw, &ix) == nil {
-			c.Index = CriteriaIndex{Measured: true, Classes: len(ix.Classes), Scanned: ix.Scanned, RegistryOnly: ix.RegistryOnly, Unseen: ix.Unseen}
+			c.Index = CriteriaIndex{Measured: true, Classes: len(ix.Classes), Scanned: ix.Scanned, RegistryOnly: ix.RegistryOnly, Unseen: ix.Unseen, OutOfScope: ix.OutOfScope}
 		}
 	}
 	if p, _ := s.Last(ClusterRepo); p != nil && p.Measured {

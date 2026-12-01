@@ -102,3 +102,18 @@ func TestIndexRefusesAClassNamedTwice(t *testing.T) {
 		t.Fatal("a class named twice must be refused: one class, one source")
 	}
 }
+
+// 2026-12-01, the legislation line (LAW-20 two): a class a decision in force
+// leaves out of the review (tenant-data-table, #809) is out-of-scope,
+// counted apart and shown, never merged into scanned. The controls: an
+// out-of-scope class naming no ruling is refused; one whose ruling is not in
+// force counts as unseen again.
+func TestOutOfScopeClassesRestOnARulingInForce(t *testing.T) {
+	ix, err := ParseIndex([]byte(`{"classes":[{"class":"a","check":"scanned"},{"class":"b","check":"out-of-scope","ruling":"#809"},{"class":"c","check":"out-of-scope","ruling":"#1"}]}`), "c", nil, Table{})
+	if err != nil || ix.Scanned != 1 || ix.OutOfScope != 1 || ix.Unseen != 1 {
+		t.Errorf("%+v %v", ix, err)
+	}
+	if _, err := ParseIndex([]byte(`{"classes":[{"class":"b","check":"out-of-scope"}]}`), "c", nil, Table{}); err == nil {
+		t.Error("an out-of-scope class with no ruling was taken")
+	}
+}

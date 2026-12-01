@@ -67,8 +67,8 @@ export type DomainStatusInventory = {
 export type ClassCheck = { class: string; registered: number; live: number; not_registered: string[]; not_live: string[]; problems?: string[]; measured: boolean; note?: string }
 
 /** GET /api/v1/catalog/index: each class of thing and whether the machine reconciles it with the real system. */
-export type CatalogClass = { class: string; what: string; check: 'scanned' | 'registry' | 'unseen' | string; note?: string }
-export type CatalogIndexResponse = { classes: CatalogClass[]; scanned?: number; registry_only?: number; unseen?: number }
+export type CatalogClass = { class: string; what: string; check: 'scanned' | 'registry' | 'unseen' | 'out-of-scope' | string; ruling?: string; note?: string }
+export type CatalogIndexResponse = { classes: CatalogClass[]; scanned?: number; registry_only?: number; unseen?: number; out_of_scope?: number }
 
 export async function fetchCatalogIndex(): Promise<CatalogIndexResponse> {
   const r = await authedFetch('catalog index', '/api/v1/catalog/index')
