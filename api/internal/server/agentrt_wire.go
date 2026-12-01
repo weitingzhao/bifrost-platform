@@ -151,12 +151,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	s.wireThreadInbox(late)
 	if s.approvals != nil {
 		s.approvals.OwnerAsleep = func(ctx context.Context) (bool, time.Time) {
-			msgs, err := lawstore.OwnerSaidSince(ctx, late, time.Now().Add(-48*time.Hour), 1000)
-			if err != nil {
-				return false, time.Time{}
-			}
-			p := lawstore.PresenceOf(msgs)
-			if !p.Asleep || p.Since == nil {
+			p, err := lawstore.OwnerPresenceSince(ctx, late, time.Now().Add(-48*time.Hour))
+			if err != nil || !p.Asleep || p.Since == nil {
 				return false, time.Time{}
 			}
 			return true, *p.Since
