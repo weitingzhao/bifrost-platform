@@ -15,9 +15,12 @@ version: 1
 # means whoever needs a newer one changes this line (and, for infra, the copy
 # of its pipelines in api/internal/delivery/testdata in the same commit).
 # advance: stg means the platform plans the pin at the commit of that
-# repository in its current STG release, what ships next (TD-588); the line's
-# commit is used only where the release cannot be read (go run ./api/cmd/unitplan,
-# a process that has not read it yet), and the plan's pin says which.
+# repository in its current STG release, what ships next (TD-588), unless the
+# line names a newer one (a commit that needs a newer ui than STG ships): then,
+# and when the two diverged or which is newer cannot be read, at the line's.
+# The line's commit is also used where the release cannot be read (go run
+# ./api/cmd/unitplan, a process that has not read it yet); the plan's pin says
+# which and why.
 pins:
   bifrost-ui: {commit: 2552f036d3c82484cae6846c1ed3b616b7f646a1, advance: stg}
   bifrost-trade-infra: {commit: 69316d722cc064bb93497f0b20520349563d81ab, advance: manual}

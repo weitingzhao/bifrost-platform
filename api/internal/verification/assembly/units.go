@@ -2,6 +2,7 @@ package assembly
 
 import (
 	"context"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciconfig"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
@@ -25,4 +26,15 @@ func UnitConfig(ctx context.Context, trees unitexec.TreesFunc, repo, commit stri
 // once at start.
 func FollowRelease(release func(repo string) (commit, from string)) {
 	unitplan.SetFollower(release)
+}
+
+// KnowAncestry lets a pin with advance stg tell the newer of the release's
+// commit and the one its line names (unitplan.pinCommit); each read has ten
+// seconds. The server lends delivery's Gitea reader once at start.
+func KnowAncestry(isAncestor func(ctx context.Context, repo, older, newer string) (bool, error)) {
+	unitplan.SetAncestry(func(repo, older, newer string) (bool, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return isAncestor(ctx, repo, older, newer)
+	})
 }

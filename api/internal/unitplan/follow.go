@@ -12,7 +12,11 @@ import (
 // release, and the line's commit is only the fallback for a process that
 // cannot read the release (TD-588: on 2026-11-21 and 2026-11-23 the console's
 // ui pin lagged ui main, and every daily unit run between a console change and
-// the pin's move reported a regression that was not there).
+// the pin's move reported a regression that was not there). When the line
+// names a newer commit than the release (the commit needs a ui STG does not
+// ship yet), the line's commit is planned instead: planned at the release's,
+// such a commit is judged red, so it is never released to STG and the release
+// never moves on (2026-12-01, platform f5171d4b and 95be463f on ui 0a4195c7).
 const (
 	advanceManual = "manual"
 	advanceSTG    = "stg"
@@ -23,9 +27,44 @@ const (
 // the commit its line names.
 type Follower func(repo string) (commit, from string)
 
+// Ancestry says whether older is an ancestor of newer (or the same commit) in
+// repo's history.
+type Ancestry func(repo, older, newer string) (bool, error)
+
 var follow struct {
 	sync.RWMutex
 	f Follower
+	a Ancestry
+}
+
+// ancestors keeps the answers Ancestry gave: commits do not change, so an
+// answer holds for good. Failures are not kept.
+var ancestors sync.Map
+
+// SetAncestry sets how this process tells which of two commits is newer; nil
+// clears it, and a pin with advance stg then takes the release's commit as
+// before. The platform's assembly sets it once beside the follower.
+func SetAncestry(a Ancestry) {
+	follow.Lock()
+	follow.a = a
+	follow.Unlock()
+	ancestors.Range(func(k, _ any) bool { ancestors.Delete(k); return true })
+}
+
+func isAncestor(a Ancestry, repo, older, newer string) (bool, error) {
+	if older == newer {
+		return true, nil
+	}
+	key := repo + " " + older + " " + newer
+	if v, ok := ancestors.Load(key); ok {
+		return v.(bool), nil
+	}
+	yes, err := a(repo, older, newer)
+	if err != nil {
+		return false, err
+	}
+	ancestors.Store(key, yes)
+	return yes, nil
 }
 
 // SetFollower sets the follower of every plan this process builds, so the five
@@ -39,13 +78,16 @@ func SetFollower(f Follower) {
 }
 
 // pinCommit is the commit a pin is planned at: its line's commit, or for
-// advance stg the follower's, with a note saying which and why.
+// advance stg the newer of the follower's and the line's, with a note saying
+// which and why. The release's commit is taken when the line's is its
+// ancestor (or when this process cannot tell); the line's when it is newer,
+// when the two histories diverged, or when which is newer cannot be read.
 func pinCommit(repo string, p Pin) (commit, note string) {
 	if p.Advance != advanceSTG {
 		return p.Commit, ""
 	}
 	follow.RLock()
-	f := follow.f
+	f, a := follow.f, follow.a
 	follow.RUnlock()
 	if f == nil {
 		return p.Commit, "advance stg: no follower in this process; the line's commit"
@@ -54,5 +96,28 @@ func pinCommit(repo string, p Pin) (commit, note string) {
 	if !fullID.MatchString(got) {
 		return p.Commit, "advance stg: the STG release's commit could not be read; the line's commit"
 	}
-	return got, fmt.Sprintf("advance stg: %s", from)
+	if a == nil || got == p.Commit {
+		return got, fmt.Sprintf("advance stg: %s", from)
+	}
+	if older, err := isAncestor(a, repo, p.Commit, got); err != nil {
+		return p.Commit, fmt.Sprintf("advance stg: which of the line's commit and %s (%s) is newer could not be read (%v); the line's commit", short(got), from, err)
+	} else if older {
+		return got, fmt.Sprintf("advance stg: %s", from)
+	}
+	newer, err := isAncestor(a, repo, got, p.Commit)
+	switch {
+	case err != nil:
+		return p.Commit, fmt.Sprintf("advance stg: which of the line's commit and %s (%s) is newer could not be read (%v); the line's commit", short(got), from, err)
+	case newer:
+		return p.Commit, fmt.Sprintf("advance stg: the line's commit is newer than %s (%s); the line's commit", short(got), from)
+	default:
+		return p.Commit, fmt.Sprintf("advance stg: the line's commit and %s (%s) diverged; the line's commit", short(got), from)
+	}
+}
+
+func short(id string) string {
+	if len(id) > 12 {
+		return id[:12]
+	}
+	return id
 }

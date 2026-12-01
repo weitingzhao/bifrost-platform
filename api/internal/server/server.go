@@ -282,6 +282,7 @@ func New(cfg *config.Config) (*Server, error) {
 	// A unit plan's pin with advance stg follows what STG ships (TD-588).
 	verificationassembly.FollowRelease(releasesSvc.Follow("platform", "stg"))
 	if srv.delivery != nil {
+		verificationassembly.KnowAncestry(srv.delivery.IsAncestor)
 		releasesSvc.SetRunReader(srv.delivery.GateRuns)
 		srv.delivery.SetNodeMetricsReader(deliveryNodeMetrics(srv.buildNodeMetrics))
 		srv.delivery.SetProdPrepare(srv.migrateBeforeProd)
