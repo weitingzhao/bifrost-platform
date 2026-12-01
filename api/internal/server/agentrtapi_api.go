@@ -190,6 +190,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(propose, cfg).Post("/laws/{code}/text", laws.HandlePostLawText)
 		r.With(propose, cfg).Post("/laws/{code}/text/{version}/verdict", laws.HandlePostLawTextVerdict)
 		r.With(read, cfg).Get("/laws/maintenance", laws.HandleGetLawMaintenance)
+		r.With(external, cfg).Post("/laws/citers", laws.HandlePostLawCiters)
+		r.With(read, cfg).Get("/laws/citers", laws.HandleGetLawCiters)
 		// What the Owner says, posted by the session hook (2026-11-25); read by the legislation and audit lines.
 		r.With(external, cfg).Post("/owner-said", laws.HandlePostOwnerSaid)
 		r.With(read, cfg).Get("/owner-said", laws.HandleGetOwnerSaid)

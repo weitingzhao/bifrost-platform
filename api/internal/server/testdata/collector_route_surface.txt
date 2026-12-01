@@ -46,6 +46,8 @@ deny	GET /api/v1/agentrt/plan-view
 deny	GET /api/v1/agentrt/plan-pace
 deny	GET /api/v1/agentrt/laws
 deny	GET /api/v1/agentrt/laws/maintenance
+deny	POST /api/v1/agentrt/laws/citers
+deny	GET /api/v1/agentrt/laws/citers
 deny	POST /api/v1/agentrt/laws/{code}/text
 deny	POST /api/v1/agentrt/laws/{code}/text/{version}/verdict
 deny	POST /api/v1/agentrt/owner-said

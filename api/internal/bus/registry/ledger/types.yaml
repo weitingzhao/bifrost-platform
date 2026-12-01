@@ -65,6 +65,8 @@ types:
   - {type: note, domain: approvals, note: "a free note on a plan node or an architecture row; planstore (2026-11-17, TD-583: every other record that was a note has its own type)"}
   - {type: owner_issue, domain: plan, note: "one thing the Owner keeps saying and where it goes (owner-issue:<ISSUE-n>): drawn from owner_said by the legislation line, with its action and, once a law answers it, whether the pain came back; lawstore ownerissue (migration 0050, 2026-11-25)"}
   - {type: law_text_verdict, domain: plan, note: "the audit line's verdict on a law's text version (law-text:<n>), ok or meaning_changed; lawstore lawtext (migration 0053, LAW-20 三)"}
+  - {type: law_citers_indexed, domain: plan, note: "the places citing each law as the daily checkup computed them on the map's universe (law-citers), kept only when they changed; lawstore lawcite (migration 0054, LAW-20 三)"}
+  - {type: law_citers_notified, domain: plan, note: "the letters sent to the domains citing a law recorded since the first index, once per law_recorded event (law-citers-notice:<code>); lawstore lawcite (migration 0054, LAW-20 三)"}
   - {type: owner_said, domain: plan, note: "what the Owner said in a thread, recorded once (owner-said:<transcript>): his own words as the session transcript holds them, posted by the session hook, with the harness it was typed into; lawstore ownersaid (migration 0048, 2026-11-25)"}
   - {type: owner_signoff, domain: approvals}
   - {type: owner_wait_closed, domain: approvals}

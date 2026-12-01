@@ -13,12 +13,15 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
@@ -209,7 +212,42 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			pool.Close()
 			return
 		}
-		lent := agentRuntimeController(env, pool, s.agentRuntimeSources(), s.questionRuntime.Unacked())
+		src := s.agentRuntimeSources()
+		// The letters to a law's citers (lawstore.NotifyCiters): each thread
+		// that sits a domain as its own, as the map last read the roster, by
+		// coordination's message path from the controller, never registering or
+		// reviving a recipient (as windownotice does).
+		src.Register.Notify = lawstore.CitersNotify{
+			Owners: func(domain string) []string {
+				if rt.api.Roster == nil {
+					return nil
+				}
+				ro := rt.api.Roster()
+				if !ro.Known {
+					return nil
+				}
+				var out []string
+				for actorID, ds := range ro.Seats {
+					if len(ds) > 0 && ds[0] == domain {
+						out = append(out, actorID)
+					}
+				}
+				sort.Strings(out)
+				return out
+			},
+			Post: func(ctx context.Context, tx pgx.Tx, to, body string) error {
+				kind, err := actor.ActorKind(ctx, tx, to)
+				if errors.Is(err, pgx.ErrNoRows) || err == nil && kind != "thread" {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				_, err = coord.PostMessage(ctx, tx, "controller", to, "note", []byte(body))
+				return err
+			},
+		}
+		lent := agentRuntimeController(env, pool, src, s.questionRuntime.Unacked())
 		s.wireExternalRecords(&lent.Sources)
 		// The old landing lane is retired (ISSUE-24): its loops
 		// (drill, live claims, cards, grant requests, reconcile, the reading
@@ -312,7 +350,8 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 				return err
 			}
 			_, perr := p.Laws(ctx)
-			return errors.Join(err, perr)
+			_, nerr := lawstore.NotifyCiters(ctx, db, src.Register.Notify, time.Now())
+			return errors.Join(err, perr, nerr)
 		}},
 	}
 	c.Loops = []verificationassembly.Pass{{Name: "agentrt-plan-observations", Every: planloop.PlanObserveEvery, Run: passOf(p.PlanObservations)}}

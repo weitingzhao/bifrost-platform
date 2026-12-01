@@ -141,6 +141,9 @@ func init() {
 		"POST /api/v1/agentrt/laws/{code}/text",
 		"POST /api/v1/agentrt/laws/{code}/text/{version}/verdict",
 	)
+	exempt("who cites each law (LAW-20 三): the daily checkup posts the places citing each law on the map's universe, kept as law_citers_indexed only when they change; the letters to the citing domains are the controller's; information that grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/laws/citers",
+	)
 	exempt("where the Owner's complaints, pains and needs go: the legislation line records the issues it drew from what he said, each a new owner_issue version only when it changes; information for the legislation, administration and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-issues",
 	)

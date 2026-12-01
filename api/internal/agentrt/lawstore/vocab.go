@@ -20,6 +20,10 @@ var lawTypes = []string{
 	"owner_issue",
 	// The audit line's verdict on a law's text version (lawtext.go; migration 0053).
 	"law_text_verdict",
+	// The places citing each law, as the daily checkup computed them (lawcite.go; migration 0054).
+	"law_citers_indexed",
+	// The letters sent to the domains citing a law that was recorded (lawcite.go; migration 0054).
+	"law_citers_notified",
 }
 
 func field(name string, kind eventlog.Kind, optional bool) eventlog.Field {
@@ -47,6 +51,11 @@ var lawBodies = map[string][]eventlog.Field{
 		field("frame", eventlog.Any, true), field("code", eventlog.Str, true), field("maintenance", eventlog.Any, true)},
 	"law_text_verdict": {field("law", eventlog.Str, false), field("code", eventlog.Str, false), field("version", eventlog.Int, false),
 		field("verdict", eventlog.Str, false), field("by", eventlog.Str, false), field("note", eventlog.Str, true)},
+	"law_citers_indexed": {field("commit_set", eventlog.Any, false), field("checked_at", eventlog.Str, false), field("citers", eventlog.Any, false),
+		field("refs", eventlog.Int, false), field("digest", eventlog.Str, false), field("first_at", eventlog.Str, false)},
+	"law_citers_notified": {field("law", eventlog.Str, false), field("version", eventlog.Int, false), field("op", eventlog.Str, false),
+		field("recorded_event", eventlog.Int, false), field("index_at", eventlog.Str, false), field("domains", eventlog.IDs, true),
+		field("unseated", eventlog.IDs, true)},
 }
 
 func init() {
@@ -54,8 +63,9 @@ func init() {
 		Types:  lawTypes,
 		Bodies: lawBodies,
 		Values: map[string]map[string]eventlog.Value{
-			"law_recorded":     {"op": eventlog.OneOf("transcribed", "add", "amend", "repeal", "text", "text_revert")},
-			"law_text_verdict": {"verdict": eventlog.OneOf(TextVerdictOK, TextVerdictChanged)},
+			"law_recorded":        {"op": eventlog.OneOf("transcribed", "add", "amend", "repeal", "text", "text_revert")},
+			"law_text_verdict":    {"verdict": eventlog.OneOf(TextVerdictOK, TextVerdictChanged)},
+			"law_citers_notified": {"op": eventlog.OneOf("add", "amend", "repeal", "text", "text_revert")},
 		},
 	})
 }

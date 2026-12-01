@@ -185,6 +185,8 @@
           {"method": "POST", "path": "/api/v1/agentrt/laws/{code}/text", "handler": "api/internal/agentrt/lawapi.HandlePostLawText", "consumers": ["plan", "mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/laws/{code}/text/{version}/verdict", "handler": "api/internal/agentrt/lawapi.HandlePostLawTextVerdict", "consumers": ["audit", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/laws/maintenance", "handler": "api/internal/agentrt/lawapi.HandleGetLawMaintenance", "consumers": ["audit", "plan", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/laws/citers", "handler": "api/internal/agentrt/lawapi.HandlePostLawCiters", "consumers": ["agent-scripts"]},
+          {"method": "GET", "path": "/api/v1/agentrt/laws/citers", "handler": "api/internal/agentrt/lawapi.HandleGetLawCiters", "consumers": ["plan", "agent-scripts"]},
           {"method": "POST", "path": "/api/v1/agentrt/owner-said", "handler": "api/internal/agentrt/lawapi.HandlePostOwnerSaid", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/owner-said", "handler": "api/internal/agentrt/lawapi.HandleGetOwnerSaid", "consumers": ["audit", "plan"]},
           {"method": "POST", "path": "/api/v1/agentrt/owner-issues", "handler": "api/internal/agentrt/lawapi.HandlePostOwnerIssues", "consumers": ["plan", "audit"]},

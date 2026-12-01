@@ -59,6 +59,7 @@ var routeExpect = map[string]string{
 	"POST memories":              expectWrites,
 	"POST memories/local-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
+	"POST laws/citers":           expectWrites,
 	"POST rules/{rule_id}/check": expectAnswers, "POST rules/{rule_id}/proposals": expectWrites,
 	"POST rules/{rule_id}/sign": expectWrites, "POST rules/{rule_id}/tighten": expectWrites,
 	// A report names branches the cleanup offered, the attempt branches of
@@ -202,6 +203,8 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	tv := ok("POST laws/{code}/text", "operator", "POST", "laws/"+code+"/text", map[string]any{"before": "一、Agents answer within 2 days.",
 		"after": "一、Agents reply within 2 days.", "table": table, "batch": "fuzz"})
 	ok("POST laws/{code}/text/{version}/verdict", "operator", "POST", fmt.Sprintf("laws/%s/text/%v/verdict", code, tv["version"]), map[string]any{"verdict": "ok"})
+	// Who cites each law, as the daily checkup posts it (LAW-20 三).
+	ok("POST laws/citers", "operator", "POST", "laws/citers", citersFuzz("a"))
 	// Without a seq the server gives the next one; a heartbeat may name the commits pushed so far.
 	ok("POST external-work/{id}/events", "operator", "POST", "external-work/"+ext["external_work_id"].(string)+"/events", map[string]any{"idempotency_key": "ext-pushed", "type": "heartbeat", "commit_shas": []string{commitA}})
 
@@ -500,6 +503,8 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 			e["commit_shas"] = []string{commitA}
 		}
 		return e
+	case rt.pattern == "laws/citers":
+		return citersFuzz(f.pick([]string{"b", "c", "x"}))
 	case rt.pattern == "owner-issues":
 		return map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-9" + key[len(key)-1:])}}
 	case rt.pattern == "memories/local-counts":
@@ -548,4 +553,11 @@ func ownerIssueFuzz(code string) map[string]any {
 	return map[string]any{"issue": code, "title": "fuzz", "kinds": []string{"pain"}, "action": "enforce", "detail": "fuzz",
 		"status": "open", "evidence": []string{"11111111-1111-4111-8111-111111111111"}, "times": 1,
 		"first_at": "2026-11-25T13:00:00Z", "last_at": "2026-11-25T13:00:00Z"}
+}
+
+// citersFuzz is an index of who cites LAW-1; line x makes a refused one.
+func citersFuzz(line string) map[string]any {
+	n := map[string]int{"a": 3, "b": 4, "c": 5, "x": -1}[line]
+	return map[string]any{"commit_set": map[string]any{"bifrost-platform": "a409319ad37abd6f6a405f68d1438bd880639b0b"}, "checked_at": "2026-12-01T06:30:00Z",
+		"citers": map[string]any{"LAW-1.1": []any{map[string]any{"domain": "plan", "repo": "bifrost-platform", "file": "api/x.go", "line": n}}}}
 }

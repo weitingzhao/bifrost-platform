@@ -67,6 +67,9 @@ type agentrtSources struct {
 type lawSources struct {
 	Cards func(context.Context) ([]lawstore.LawCard, bool)
 	Table func(context.Context) (md, source string, ok bool)
+	// Notify is who sits each domain and how a letter is posted, for the
+	// letters to the places citing a law that was recorded (LAW-20 三).
+	Notify lawstore.CitersNotify
 }
 
 // The readers agentRuntimeSources takes; a nil one reads nothing.

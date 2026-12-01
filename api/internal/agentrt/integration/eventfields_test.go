@@ -60,6 +60,8 @@ func TestEventFieldValues(t *testing.T) {
 		{"memory_read", "id", "mem_" + ulid, "mem-1"},
 		// LAW-20 三 (2026-12-01): the audit line's two verdicts on a text version.
 		{"law_text_verdict", "verdict", "meaning_changed", "changed"},
+		// LAW-20 三 (2026-12-01): letters go out for the records that change what a law says, never a transcription.
+		{"law_citers_notified", "op", "text_revert", "transcribed"},
 		{"memory_local_counted", "host", "mac-mini-01.lan", "a b"},
 		{"memory_local_counted", "harness", "codex", "Codex"},
 		{"memory_read", "day", "2026-11-30", "11/30"},

@@ -54,6 +54,10 @@ var intendedRouteAdditions = map[string][]string{
 	"POST /api/v1/agentrt/laws/{code}/text":                   {"operator", "admin", "trade-satellite"},
 	"POST /api/v1/agentrt/laws/{code}/text/{version}/verdict": {"operator", "admin", "trade-satellite"},
 	"GET /api/v1/agentrt/laws/maintenance":                    {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	// 2026-12-01 (LAW-20 三): the daily checkup posts the index of who cites
+	// each law with a reporter token; every reader reads it.
+	"POST /api/v1/agentrt/laws/citers": {"reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/agentrt/laws/citers":  {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
 	// 2026-11-30 (LAW-18 一、六): the memory store; agents write as
 	// messages do, every reader reads.
 	"POST /api/v1/agentrt/memories":              {"operator", "admin", "trade-satellite"},

@@ -1,0 +1,124 @@
+package lawstore_test
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
+)
+
+func citersIndex(line int) lawstore.CitersIndex {
+	return lawstore.CitersIndex{
+		CommitSet: map[string]string{"bifrost-platform": "a409319ad37abd6f6a405f68d1438bd880639b0b", "bifrost-trade-infra": "433f19f73191832ce49abb013213dc824ba94c74"},
+		CheckedAt: "2026-12-01T06:30:00Z",
+		Citers: map[string][]lawstore.CiterRef{
+			"LAW-1.1":  {{Domain: "plan", Repo: "bifrost-platform", File: "api/internal/agentrt/lawstore/lawtext.go", Line: line}},
+			"LAW-1":    {{Domain: "audit", Repo: "bifrost-trade-infra", File: "scripts/laws/debt_scan.py", Line: 2}},
+			"LAW-10.1": {{Domain: "foundation", Repo: "bifrost-platform", File: "api/internal/catalog/domain.go", Line: 17}},
+		},
+	}
+}
+
+// LAW-20 三, 2026-12-01: a law that changes tells each domain citing it, once; the index is
+// kept only when it changes, and a letter says which day an index older than a week is of.
+func TestCitersIndexAndLetters(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	weekAgo := time.Now().Add(-10 * 24 * time.Hour)
+	old := eventlog.WithEventClock(ctx, func() time.Time { return weekAgo })
+	got, err := lawstore.RecordCiters(old, w.rt, "controller", citersIndex(5))
+	ok(t, err)
+	if !got.Recorded || got.Refs != 3 || got.Clauses != 3 {
+		t.Fatalf("first index: %+v", got)
+	}
+	again, err := lawstore.RecordCiters(ctx, w.rt, "controller", citersIndex(5))
+	ok(t, err)
+	if again.Recorded || again.Digest != got.Digest {
+		t.Fatalf("the same index again is kept: %+v", again)
+	}
+	v, err := lawstore.Citers(ctx, w.rt, "LAW-1")
+	ok(t, err)
+	if !v.Indexed || len(v.Citers) != 2 || v.Refs != 3 {
+		t.Fatalf("LAW-1 has its bare cite and clause 1: %+v", v)
+	}
+
+	lawsForText(t, w)
+	letters := map[string][]string{}
+	n := lawstore.CitersNotify{
+		Owners: func(d string) []string {
+			return map[string][]string{"plan": {"thread:plan"}, "audit": {"thread:audit"}}[d]
+		},
+		Post: func(_ context.Context, _ pgx.Tx, to, body string) error {
+			letters[to] = append(letters[to], body)
+			return nil
+		},
+	}
+	sent, err := lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if sent != 2 || len(letters["thread:plan"]) != 1 || len(letters["thread:audit"]) != 1 {
+		t.Fatalf("LAW-1's two citing domains each get one letter: %d %v", sent, letters)
+	}
+	var env struct{ Summary, Text string }
+	ok(t, json.Unmarshal([]byte(letters["thread:plan"][0]), &env))
+	if !strings.Contains(env.Text, "bifrost-platform:api/internal/agentrt/lawstore/lawtext.go:5") || !strings.Contains(env.Text, weekAgo.UTC().Format("2006-01-02")) {
+		t.Fatalf("the letter names the place and the index's day: %s", env.Text)
+	}
+	if strings.Contains(letters["thread:plan"][0], "LAW-10") {
+		t.Fatalf("LAW-10's citers are not LAW-1's: %s", env.Text)
+	}
+	sent, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if sent != 0 {
+		t.Fatalf("a law is told once per record, got %d more", sent)
+	}
+}
+
+// Laws recorded before any index was kept are not told: nothing said who cited them then.
+func TestCitersLettersWaitForAnIndex(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	lawsForText(t, w)
+	n := lawstore.CitersNotify{Owners: func(string) []string { return []string{"thread:x"} },
+		Post: func(context.Context, pgx.Tx, string, string) error { t.Fatal("no letter before an index"); return nil }}
+	sent, err := lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	_, err = lawstore.RecordCiters(ctx, w.rt, "controller", citersIndex(5))
+	ok(t, err)
+	sent2, err := lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if sent+sent2 != 0 {
+		t.Fatalf("letters for laws recorded before the first index: %d", sent+sent2)
+	}
+}
+
+func TestCitersIndexRefusals(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	for name, mut := range map[string]func(*lawstore.CitersIndex){
+		"clause": func(ix *lawstore.CitersIndex) { ix.Citers["law-1"] = ix.Citers["LAW-1"] },
+		"repo": func(ix *lawstore.CitersIndex) {
+			ix.Citers["LAW-2"] = []lawstore.CiterRef{{Domain: "plan", Repo: "bifrost-ui", File: "a.ts", Line: 1}}
+		},
+		"file": func(ix *lawstore.CitersIndex) {
+			ix.Citers["LAW-2"] = []lawstore.CiterRef{{Domain: "plan", Repo: "bifrost-platform", File: "../a", Line: 1}}
+		},
+		"commit":     func(ix *lawstore.CitersIndex) { ix.CommitSet["bifrost-platform"] = "main" },
+		"checked_at": func(ix *lawstore.CitersIndex) { ix.CheckedAt = "yesterday" },
+		"no commits": func(ix *lawstore.CitersIndex) { ix.CommitSet = nil },
+	} {
+		ix := citersIndex(5)
+		mut(&ix)
+		if _, err := lawstore.RecordCiters(ctx, w.rt, "controller", ix); err == nil {
+			t.Errorf("%s: an index that is not one is kept", name)
+		}
+	}
+	if _, err := lawstore.Citers(ctx, w.rt, "LAW 1"); err == nil {
+		t.Error("a clause that is not one is read")
+	}
+}
