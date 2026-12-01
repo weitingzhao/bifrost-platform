@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,10 +13,13 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
-// Handler serves GET /api/v1/readings/evaluation?days=7&name=&compare=1.
+// Handler serves GET /api/v1/readings/evaluation?days=7&to=&name=&compare=1&series=day.
 //
 // days is the window: the last `days` whole days in the Owner's zone that have
-// ended (1 to 31, default 7). name keeps only the readings of that name.
+// ended (1 to 31, default 7); to (YYYY-MM-DD, a day that has ended) is the
+// window's last day instead of yesterday. name keeps only the readings of
+// those names (comma-separated). series=day answers one reading per day of the
+// window for the named readings (Series).
 // compare=1 sets each reading beside the window just before it (Compare). db
 // and prom are read per request; nil leaves their readings unmeasured. tasks
 // names a failed CI run's failed tasks; nil leaves them unrecorded. read is a
@@ -35,7 +39,59 @@ func Handler(db func() eventlog.DB, prom func() Prom, tasks FailedTasks, read Co
 			}
 			days = n
 		}
-		win := ClosedWindow(now(), days)
+		end := now()
+		if v := q.Get("to"); v != "" {
+			day, err := time.ParseInLocation("2006-01-02", v, Zone)
+			if err != nil || !day.Before(ClosedWindow(now(), 1).From.Add(time.Nanosecond)) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "to is a day that has ended, YYYY-MM-DD in " + Zone.String()})
+				return
+			}
+			end = day.AddDate(0, 0, 1)
+		}
+		win := ClosedWindow(end, days)
+		names := map[string]bool{}
+		for _, n := range strings.Split(q.Get("name"), ",") {
+			if n = strings.TrimSpace(n); n != "" {
+				names[n] = true
+			}
+		}
+		keep := func(list []Reading) []Reading {
+			if len(names) == 0 {
+				return list
+			}
+			kept := list[:0]
+			for _, rd := range list {
+				if names[rd.Name] {
+					kept = append(kept, rd)
+				}
+			}
+			return kept
+		}
+		if q.Get("series") == "day" {
+			if len(names) == 0 || q.Get("compare") == "1" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "series=day needs name (comma-separated) and does not take compare"})
+				return
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			defer cancel()
+			var d eventlog.DB
+			if db != nil {
+				d = db()
+			}
+			list, err := Series(ctx, d, tasks, read, win, keep)
+			if err != nil {
+				writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"window":             win,
+				"series":             "day",
+				"definition_version": DefinitionVersion,
+				"readings":           list,
+				"note":               "LAW-8: numbers come only from the system. One reading per day; each carries its own day's window. A series reads the event ledger only: readings from Prometheus are not in it.",
+			})
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
 		var d eventlog.DB
@@ -71,15 +127,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, tasks FailedTasks, read Co
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 			return
 		}
-		if name := q.Get("name"); name != "" {
-			kept := list[:0]
-			for _, rd := range list {
-				if rd.Name == name {
-					kept = append(kept, rd)
-				}
-			}
-			list = kept
-		}
+		list = keep(list)
 		if compare {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"window":             win,
