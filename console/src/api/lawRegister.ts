@@ -1,5 +1,6 @@
 import { viewerRead } from '@/api/approvals'
 import { readEngine, engineUnreachableText } from '@/api/engine'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
  * GET /api/v1/agentrt/laws — the register of laws by number (lawapi/laws.go, lawstore/lawsview.go): each law as it
@@ -76,12 +77,8 @@ export type LawsAnswer = { framework: LawFramework | null; laws: RegisterLaw[]; 
 /** The engine's name for this read (UI / Engine 2026-11-24: one read, one name; it passes the platform's answer through). */
 export const ENGINE_LAWS_PATH = '/engine/v1/agents'
 export const ENGINE_LAWS_QUERY = { read: 'laws' } as const
-/** Where the laws page reads through the engine, by the platform's viewer_env. PROD has no engine yet. */
-export const ENGINE_LAWS: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-export const engineLawsOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_LAWS, key) && ENGINE_LAWS[key] === true
-}
+/** Where the laws page reads through the engine: where the engine lists agents?read=laws (GET /engine/v1/live). */
+export const engineLawsOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY.read)
 
 const answerOf = (body: unknown, via: LawsAnswer['via']): LawsAnswer => {
   const b = (body ?? {}) as { framework?: LawFramework | null; laws?: RegisterLaw[]; purge?: PurgeQueue | null }

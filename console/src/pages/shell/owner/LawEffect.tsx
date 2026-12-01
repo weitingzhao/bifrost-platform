@@ -1,5 +1,5 @@
 import type { LawEffect as Effect } from '@/api/ownerIssues'
-import { NO_ENGINE_READ, useOwnerIssues } from './OwnerIssues'
+import { useOwnerIssues } from './OwnerIssues'
 
 /** One line over the laws' effects: how many laws answer issues and how they went. */
 export function effectLine(effects: readonly Effect[]): string {
@@ -19,8 +19,7 @@ const perWeek = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : '—')
 const VERDICT_COLOR: Record<string, string> = { eased: 'var(--color-lamp-green, var(--primary))', 'not said again': 'var(--color-lamp-green, var(--primary))', 'not eased': 'var(--color-danger)' }
 
 export function LawEffect() {
-  const { q, viaEngine, loading } = useOwnerIssues()
-  if (viaEngine) return <p className="m-0 text-sm text-muted-foreground" data-law-effect="no-engine-read">{NO_ENGINE_READ}</p>
+  const { q, loading } = useOwnerIssues()
   if (loading) return <p className="m-0 text-sm text-muted-foreground">Reading the laws' effects…</p>
   if (q.isError || !q.data) {
     return <p className="m-0 text-sm text-muted-foreground" data-law-effect="unknown">{`The laws' effects could not be read${q.error instanceof Error ? `: ${q.error.message}` : ''}. Unknown.`}</p>

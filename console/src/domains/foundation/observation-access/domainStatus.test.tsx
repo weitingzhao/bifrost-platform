@@ -3,6 +3,8 @@ import { cleanup, render, screen, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { readQuality } from '@bifrost/ui/city/observation'
 import { domainStatusObservationOptions, engineDomainsOn, engineDomainStatusOptions, useDomainStatusObservation } from './domainStatus'
+import { engineLiveQuery } from '@/api/engineLive'
+import { STG_ENGINE } from '@/test/engineLive'
 
 const wire = vi.hoisted(() => ({ read: vi.fn(), env: 'prod' as string | undefined }))
 vi.mock('@/api/core', () => ({ fetchSelfHealth: async () => ({ viewer_env: wire.env }) }))
@@ -18,8 +20,8 @@ function Consumer({id}: {id:string}) {
 it('shares the raw response, preserves backend fields, and exposes stale/error/recovered evidence', async () => {
   wire.read.mockResolvedValue({ok:true,json:async()=>raw})
   const client = new QueryClient()
-  // Self-health answers first (PROD: no engine), so the one direct read below is the only one.
-  await client.fetchQuery({ queryKey: ['shell', 'self-health'], queryFn: async () => ({ viewer_env: 'prod' }) })
+  // The engine's live answer is in first (PROD: no engine), so the one direct read below is the only one.
+  client.setQueryData(engineLiveQuery.queryKey, null)
   const view = render(<QueryClientProvider client={client}><Consumer id="console"/><Consumer id="signals"/></QueryClientProvider>)
   await waitFor(() => expect(screen.getByTestId('console').textContent).toContain('source-commit'))
   expect(wire.read).toHaveBeenCalledTimes(1)
@@ -58,13 +60,12 @@ it('rejects malformed answers and does not publish cancelled domain reads', asyn
 describe('through the engine (STG)', () => {
   const envelope = (epoch = 'e1') => ({ version: 1, model: 'domains', capturedAt: '2026-11-24T07:00:00Z', provenance: 'live', identity: { epoch, role: 'viewer' },
     evidence: [{ source: '/api/v1/catalog/status', outcome: 'read', receivedAt: '2026-11-24T07:00:00Z', evaluatedAt: raw.at }], data: raw })
-  const stg = async (client: QueryClient) => client.fetchQuery({ queryKey: ['shell', 'self-health'], queryFn: async () => ({ viewer_env: 'stg' }) })
+  const stg = async (client: QueryClient) => client.setQueryData(engineLiveQuery.queryKey, STG_ENGINE)
 
-  it('switches only where the table says so', () => {
-    expect(engineDomainsOn('stg')).toBe(true)
-    expect(engineDomainsOn('STG')).toBe(true)
-    expect(engineDomainsOn('prod')).toBe(false)
-    expect(engineDomainsOn(undefined)).toBe(false)
+  // 2026-12-01 Console audit item 12: the engine's live answer decides, not a table of environments.
+  it('switches only where the engine serves /engine/v1/domains', () => {
+    expect(engineDomainsOn(STG_ENGINE)).toBe(true)
+    for (const live of [null, undefined, { routes: [], listed: {} }]) expect(engineDomainsOn(live)).toBe(false)
   })
 
   it('reads the engine as the viewer, hands the platform answer on unchanged, and its evidence', async () => {

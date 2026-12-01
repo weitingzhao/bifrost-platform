@@ -3,7 +3,6 @@ import { splitApprovals } from '@/pages/shell/needs-you/ticketKind'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { COORDINATOR_SIGN_IN, coordinatorThreadOf, fetchCoordinatorNote } from '@/api/agentRuntimeBus'
 import { engineSeatsOn, fetchSeatRoster, seatsQueryKey } from '@/domains/coordination/communication/seatRoster'
-import { fetchSelfHealth } from '@/api/core'
 import { operatorToken } from '@/api/client'
 import { fetchActionRecords } from '@/api/actionRecords'
 import { fetchDataFreshness } from '@/api/cluster'
@@ -29,6 +28,7 @@ import {
 } from './ownerModel'
 import { current, errorText, useOwnerYours } from './useOwnerYours'
 import { DONE_WINDOW_HOURS, doneForYou } from './doneForYou'
+import { useEngineLive } from '@/api/engineLive'
 
 /**
  * Every read the Owner Console makes. Query keys are the ones the detail pages use, so a page
@@ -71,10 +71,10 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const runtime = current(needsYou.runtimeQuery)
   // What the coordinating thread is doing: its latest note in the Owner's mailbox (2.5 G3).
   // Who the coordinator is now: the seat roster (the same read as Crew · Lines), not a session id in the code.
-  const healthQ = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const seatsViaEngine = engineSeatsOn(healthQ.data?.viewer_env)
+  const engineLive = useEngineLive()
+  const seatsViaEngine = engineSeatsOn(engineLive.data)
   const rosterQ = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal),
-    enabled: blocks.work && !healthQ.isLoading, staleTime: 300_000, retry: false })
+    enabled: blocks.work && !engineLive.isLoading, staleTime: 300_000, retry: false })
   const coordinatorThread = coordinatorThreadOf(rosterQ.data?.seats)
   const coordinatorQ = useQuery({ queryKey: ['agent-runtime-thread', coordinatorThread, 'note'], queryFn: ({ signal }) => fetchCoordinatorNote(coordinatorThread ?? '', signal),
     enabled: blocks.work && hasToken && coordinatorThread != null, retry: false, refetchInterval: 60_000 })

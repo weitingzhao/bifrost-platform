@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LedgerGrid } from '@bifrost/ui/city/ledger'
 import { engineQueryKey } from '@/api/engine'
-import { fetchSelfHealth } from '@/api/core'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer } from '@/api/lawRegister'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
 import { TAG_VARIANT } from '@/lib/shell/stateWords'
@@ -10,6 +9,7 @@ import { useHashParam } from '@/lib/shell/useHashSection'
 import { LawFrameworkView } from './LawFramework'
 import { frameworkLine, frameworkWord, inForceLaws } from './lawFrameworkModel'
 import { lawDetail, lawHref, lawRegisterTable } from './lawRegisterModel'
+import { useEngineLive } from '@/api/engineLive'
 
 const LAMP = { ok: 'ok', unknown: 'unknown', pending: 'unknown' } as const
 
@@ -22,15 +22,15 @@ const LAMP = { ok: 'ok', unknown: 'unknown', pending: 'unknown' } as const
  */
 /** reference: the framework alone, without the table of laws (the Loop frame reads the laws in Laws · In force). */
 export function LawRegister({ reference = false }: { reference?: boolean } = {}) {
-  const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const viaEngine = engineLawsOn(health.data?.viewer_env)
+  const engineLive = useEngineLive()
+  const viaEngine = engineLawsOn(engineLive.data)
   const q = useQuery({
     queryKey: viaEngine ? engineQueryKey(ENGINE_LAWS_PATH, { ...ENGINE_LAWS_QUERY }) : ['agentrt', 'laws', 'answer'],
     queryFn: ({ signal }) => fetchLawsAnswer(viaEngine, signal),
     refetchInterval: 60_000,
     retry: false,
-    // Until self-health answers the environment is unknown; wait rather than read one way and then the other.
-    enabled: !health.isLoading,
+    // Until the engine's live answer is in, which way to read is unknown; wait rather than read one way and then the other.
+    enabled: !engineLive.isLoading,
   })
   const answer = q.data ?? null
   const laws = answer?.laws ?? null
@@ -40,7 +40,7 @@ export function LawRegister({ reference = false }: { reference?: boolean } = {})
   const inForce = useMemo(() => inForceLaws(laws ?? []), [laws])
   const table = useMemo(() => lawRegisterTable(inForce), [inForce])
   const byLaw = useMemo(() => new Map((laws ?? []).map(l => [l.law, l])), [laws])
-  const loading = q.isLoading || health.isLoading
+  const loading = q.isLoading || engineLive.isLoading
   const word = loading ? 'pending' : unread ? 'unknown' : frameworkWord(answer?.framework)
   const via = answer ? (answer.via === 'engine' ? 'through the engine' : 'direct') : ''
   return (

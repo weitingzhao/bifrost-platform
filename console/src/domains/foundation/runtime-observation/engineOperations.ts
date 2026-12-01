@@ -1,4 +1,5 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
  * Signals' CI workshop read through the UI engine instead of straight from the
@@ -11,14 +12,8 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
  * comparison ran there as the viewer (bifrost-engine scripts/compare-report.ts and compare-listed.ts GROUP=delivery,
  * plus the CI panels compared on the page) and differed in nothing.
  */
-/** Keyed by the platform's own `viewer_env` (self-health): dev, stg, prod, dev-local. */
-// stg on 2026-11-24 (箭10: engine ab72963 on STG) for the comparison; dev and prod off, PROD has no engine yet.
-export const ENGINE_REPORT: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-
-export const engineReportOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_REPORT, key) && ENGINE_REPORT[key] === true
-}
+/** Whether this environment reads the operations report through the engine (its live answer lists /engine/v1/report). */
+export const engineReportOn = (live: EngineLive | null | undefined): boolean => engineServes(live, '/engine/v1/report')
 
 type Get = (path: string) => Promise<unknown>
 type Envelope<T> = { version: 1; evidence: ReadEvidence[]; data: T | null }

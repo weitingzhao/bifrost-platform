@@ -1,6 +1,7 @@
 import type { Member, Membership } from '@bifrost/ui/communication'
 import { viewerRead } from '@/api/approvals'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /*
  * Who sits which seat, read live (the map line's GET /api/v1/catalog/seats, platform 3f804e06/f2744415; through the
@@ -28,13 +29,9 @@ export type SeatRow = {
 export type HumanRow = { id?: string; role?: string; name?: string; harness?: string; mailbox?: string }
 export type SeatRoster = { commit?: string; at?: string; seats: SeatRow[]; domains?: Record<string, string>; humans?: HumanRow[] }
 
-/** Where Agents reads the roster through the engine, by the platform's viewer_env (PROD has no engine yet). */
-export const ENGINE_SEATS: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-export const engineSeatsOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_SEATS, key) && ENGINE_SEATS[key] === true
-}
 const PATH = '/engine/v1/catalog'
+/** The roster is read through the engine where the engine lists catalog?read=seats (GET /engine/v1/live). */
+export const engineSeatsOn = (live: EngineLive | null | undefined): boolean => engineServes(live, PATH, 'seats')
 export const seatsQueryKey = (viaEngine: boolean) => (viaEngine ? engineQueryKey(PATH, { read: 'seats' }) : ['catalog', 'seats'])
 
 function parse(body: unknown): SeatRoster {

@@ -12,11 +12,13 @@ const wire = vi.hoisted(() => ({ read: vi.fn(), env: 'prod' }))
 vi.mock('@/lib/platformAuth', () => ({ getPlatformOperatorToken: () => 'test-viewer' }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (...a: unknown[]) => wire.read(...a) }))
 vi.mock('@/api/core', () => ({ fetchSelfHealth: async () => ({ viewer_env: wire.env }) }))
+vi.mock('@/api/engineLive', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/engineLive')>()), useEngineLive: () => engineLiveFor(wire.env) }))
 
 import { engineLawsOn } from '@/api/lawRegister'
 import { LawRegister } from '@/pages/shell/owner/LawRegister'
 import { LawFrameworkView } from '@/pages/shell/owner/LawFramework'
 import { frameworkLine, inForceAt, inForceCount, inForceLaws, inForceWithoutLevel, purgeLine, requiredLabels, stateCounts, stateTally } from '@/pages/shell/owner/lawFrameworkModel'
+import { engineLiveFor, STG_ENGINE } from '@/test/engineLive'
 
 const framework: LawFramework = {
   version: 'v1', source: '法的框架 v1, approved by the Owner',
@@ -106,10 +108,10 @@ describe('Command → Laws reads', () => {
   const body = { framework, laws: [{ ...law('90', '现行', 2), code: 'LAW-5' }, { ...law('91', '现行', 2), code: 'LAW-6' }, law('11', '废止')] }
   const mount = () => render(<QueryClientProvider client={new QueryClient()}><LawRegister /></QueryClientProvider>)
 
-  it('through the engine on STG only', () => {
-    expect(engineLawsOn('stg')).toBe(true)
-    expect(engineLawsOn('prod')).toBe(false)
-    expect(engineLawsOn(undefined)).toBe(false)
+  it('through the engine only where it lists agents?read=laws', () => {
+    expect(engineLawsOn(STG_ENGINE)).toBe(true)
+    expect(engineLawsOn(null)).toBe(false)
+    expect(engineLawsOn({ routes: ['/engine/v1/agents'], listed: { agents: ['seats'] } })).toBe(false)
   })
   it('on STG reads /engine/v1/agents?read=laws and draws the frame and the laws in force only', async () => {
     wire.env = 'stg'

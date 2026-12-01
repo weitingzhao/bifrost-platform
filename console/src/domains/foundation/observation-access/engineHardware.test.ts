@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { captureReads, snapshotOf } from '../runtime-observation/read'
 import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
-import { capturedFromEngine, engineHardwareOn, ENGINE_HARDWARE, type EngineHardware } from './engineHardware'
+import { capturedFromEngine, engineHardwareOn, type EngineHardware } from './engineHardware'
+import { STG_ENGINE } from '@/test/engineLive'
 
 // 2026-11-24, 箭10: Signals reads the hardware through the engine (step 2) behind a switch, the direct read kept as the
 // way back. The switch is only safe if both sources make the same snapshot from the same platform answers.
@@ -57,9 +58,8 @@ it("keeps the engine's reason for a failed read and says a read the engine did n
   expect(down).toEqual({ [TOPOLOGY]: { error: 'platform unreachable: ECONNREFUSED', receivedAt: AT } })
 })
 
-it('reads through the engine only where switched on: STG, for the comparison; dev and prod read straight', () => {
-  expect(ENGINE_HARDWARE).toEqual({ stg: true })
-  expect(engineHardwareOn('stg')).toBe(true)
-  expect(engineHardwareOn(' STG ')).toBe(true)
-  for (const env of ['dev', 'prod', 'dev-local', '', undefined, 'constructor']) expect(engineHardwareOn(env)).toBe(false)
+// 2026-12-01 Console audit item 12: the engine's live answer decides, not a table of environments.
+it('reads through the engine only where it serves /engine/v1/hardware; no engine reads straight', () => {
+  expect(engineHardwareOn(STG_ENGINE)).toBe(true)
+  for (const live of [null, undefined, { routes: ['/engine/v1/domains'], listed: {} }]) expect(engineHardwareOn(live)).toBe(false)
 })

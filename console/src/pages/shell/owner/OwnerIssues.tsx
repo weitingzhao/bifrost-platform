@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchSelfHealth } from '@/api/core'
-import { engineLawsOn } from '@/api/lawRegister'
-import { fetchOwnerIssues, type OwnerIssue, type OwnerIssuesAnswer } from '@/api/ownerIssues'
+import { engineQueryKey } from '@/api/engine'
+import { useEngineLive } from '@/api/engineLive'
+import { ENGINE_ISSUES_PATH, ENGINE_ISSUES_QUERY, engineIssuesOn, fetchOwnerIssues, type OwnerIssue, type OwnerIssuesAnswer } from '@/api/ownerIssues'
 
 /** The ways an issue goes (LAW-1 七、八), in the order the page lists them. */
 export const ISSUE_ACTIONS: ReadonlyArray<[string, string]> = [
@@ -30,17 +30,19 @@ export function cameBack(i: OwnerIssue): string {
 }
 
 /**
- * The issues read once for both sections (Owner's issues, Law effect). Where the Console reads through the engine
- * (STG) it reads nothing directly; the engine has no read for the issues yet, so the sections say so.
+ * The issues read once for both sections (Owner's issues, Law effect): through the engine where it lists
+ * agents?read=owner-issues, the platform directly elsewhere. A failed read says why; never a quiet fall back.
  */
 export function useOwnerIssues() {
-  const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const viaEngine = engineLawsOn(health.data?.viewer_env)
-  const q = useQuery({ queryKey: ['agentrt', 'owner-issues'], queryFn: ({ signal }) => fetchOwnerIssues(signal), refetchInterval: 60_000, retry: false, enabled: !health.isLoading && !viaEngine })
-  return { q, viaEngine, loading: health.isLoading || q.isLoading }
+  const engineLive = useEngineLive()
+  const viaEngine = engineIssuesOn(engineLive.data)
+  const q = useQuery({
+    queryKey: viaEngine ? engineQueryKey(ENGINE_ISSUES_PATH, { ...ENGINE_ISSUES_QUERY }) : ['agentrt', 'owner-issues'],
+    queryFn: ({ signal }) => fetchOwnerIssues(viaEngine, signal),
+    refetchInterval: 60_000, retry: false, enabled: !engineLive.isLoading,
+  })
+  return { q, loading: engineLive.isLoading || q.isLoading }
 }
-
-export const NO_ENGINE_READ = 'The issues have no engine read yet: not shown here.'
 
 /**
  * Command → Owner's issues: his complaints, pains and needs, apart from the laws (ISSUE-新).
@@ -48,8 +50,7 @@ export const NO_ENGINE_READ = 'The issues have no engine read yet: not shown her
  * it, and whether he said it again after them. Read directly (GET /api/v1/agentrt/owner-issues).
  */
 export function OwnerIssues() {
-  const { q, viaEngine, loading } = useOwnerIssues()
-  if (viaEngine) return <p className="m-0 text-sm text-muted-foreground" data-owner-issues="no-engine-read">{NO_ENGINE_READ}</p>
+  const { q, loading } = useOwnerIssues()
   if (loading) return <p className="m-0 text-sm text-muted-foreground">Reading the Owner's issues…</p>
   if (q.isError || !q.data) {
     return <p className="m-0 text-sm text-muted-foreground" data-owner-issues="unknown">{`The Owner's issues could not be read${q.error instanceof Error ? `: ${q.error.message}` : ''}. Unknown.`}</p>

@@ -1,6 +1,7 @@
 import type { Block, Cell } from '@bifrost/ui/city/cards'
 import type { LawStep, RegisterLaw } from '@/api/lawRegister'
 import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /*
  * Command → Audit conclusions (ISSUE-20: the audit judges by the laws' standards and oversees the administration).
@@ -17,15 +18,12 @@ import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
  */
 
 /**
- * Where this page reads through the engine, by the platform's viewer_env (the Laws page's switch):
- * PROD has no engine yet, so it reads the platform directly there. Either way a failed read says why; never a quiet
- * fall back from one way to the other.
+ * Where this page reads through the engine: where the engine lists both of its reads (agents?read=plan-step and
+ * approval-readings, GET /engine/v1/live); elsewhere it reads the platform directly. Either way a failed read says
+ * why; never a quiet fall back from one way to the other.
  */
-export const ENGINE_AUDIT: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-export const engineAuditOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_AUDIT, key) && ENGINE_AUDIT[key] === true
-}
+export const engineAuditOn = (live: EngineLive | null | undefined): boolean =>
+  engineServes(live, '/engine/v1/agents', 'plan-step') && engineServes(live, '/engine/v1/agents', 'approval-readings')
 
 export type Result = 'reached' | 'missed' | 'unmeasured'
 const TONE: Record<Result, 'ok' | 'warn' | 'unknown'> = { reached: 'ok', missed: 'warn', unmeasured: 'unknown' }

@@ -11,9 +11,11 @@ const wire = vi.hoisted(() => ({ read: vi.fn(), env: 'stg' }))
 vi.mock('@/lib/platformAuth', () => ({ getPlatformOperatorToken: () => 'test-viewer' }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (...a: unknown[]) => wire.read(...a) }))
 vi.mock('@/api/core', () => ({ fetchSelfHealth: async () => ({ viewer_env: wire.env }) }))
+vi.mock('@/api/engineLive', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/engineLive')>()), useEngineLive: () => engineLiveFor(wire.env) }))
 
 import { DeliveryLanePage } from '@/pages/shell/delivery/DeliveryLanePage'
 import { deliveryHref, engineLanesOn, lanesLine, lineInCity, lineLanesHref, OPEN_IN_CITY } from '@/pages/shell/delivery/deliveryLanesModel'
+import { engineLiveFor, STG_ENGINE } from '@/test/engineLive'
 
 const envelope = (data: unknown) => new Response(JSON.stringify({ version: 1, model: 'delivery-lanes', capturedAt: '2026-11-24T21:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence: [], data }), { status: 200 })
 const mount = () => render(<QueryClientProvider client={new QueryClient()}><DeliveryLanePage /></QueryClientProvider>)
@@ -21,9 +23,9 @@ const mount = () => render(<QueryClientProvider client={new QueryClient()}><Deli
 afterEach(() => { cleanup(); wire.read.mockReset(); wire.env = 'stg'; window.location.hash = '' })
 
 describe('the delivery lanes model', () => {
-  it('reads through the engine on STG only', () => {
-    expect(engineLanesOn('stg')).toBe(true)
-    expect(engineLanesOn('prod')).toBe(false)
+  it('reads through the engine only where it serves the lanes', () => {
+    expect(engineLanesOn(STG_ENGINE)).toBe(true)
+    expect(engineLanesOn(null)).toBe(false)
     expect(engineLanesOn(undefined)).toBe(false)
   })
   it('has an address for the page and for one lane, and goes back to City', () => {

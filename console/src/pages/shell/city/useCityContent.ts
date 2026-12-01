@@ -23,6 +23,7 @@ import type { CityContent } from '@bifrost/ui/city/content'
 import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
 import { noteDevices, noteLaneLines } from './cityContext'
+import { useEngineLive } from '@/api/engineLive'
 
 const EVERY = 30_000
 // What a domain owns, read only when its district is entered (the map's domain read).
@@ -105,10 +106,11 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // the last hour, every minute; an environment with no platform namespace reads none and says so.
   const viewer = useShellStatusLine()
   const env = viewer.viewerEnvLoading ? null : viewer.viewerEnv
+  const engineLive = useEngineLive()
   // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
-  const viaEngine = engineSeatsOn(env)
-  const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: env != null, refetchInterval: 5 * 60_000, retry: false })
-  const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? (env == null ? 'the environment is not known yet' : 'reading') }, [seats.data, seats.error, env])
+  const viaEngine = engineSeatsOn(engineLive.data)
+  const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false })
+  const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? 'reading' }, [seats.data, seats.error])
   const counterQ = counterQueriesFor(env)
   const counterReads = useQuery({
     queryKey: ['city', 'gen2', 'counters', counterQ?.namespace ?? 'none'],

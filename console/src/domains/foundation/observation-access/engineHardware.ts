@@ -1,5 +1,6 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
 import type { CapturedReads } from '../runtime-observation/read'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
  * The hardware read through the UI engine (`GET /engine/v1/hardware`) instead of
@@ -7,17 +8,10 @@ import type { CapturedReads } from '../runtime-observation/read'
  * Turn an environment on only after `bifrost-engine/scripts/compare-hardware.ts` ran there as the viewer and differed
  * in nothing; turning it off again is this table, nothing else.
  */
-/** Keyed by the platform's own `viewer_env` (self-health): dev, stg, prod, dev-local. */
-// stg on 2026-11-24 (箭10: engine ab72963 on STG) for the comparison; dev and prod off, PROD has no engine yet.
-export const ENGINE_HARDWARE: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-
 export const ENGINE_HARDWARE_PATH = '/engine/v1/hardware'
 
-/** Whether this environment reads the hardware through the engine. Unknown (still loading) is the direct read. */
-export const engineHardwareOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_HARDWARE, key) && ENGINE_HARDWARE[key] === true
-}
+/** Whether this environment reads the hardware through the engine (its live answer lists the route); unknown is the direct read. */
+export const engineHardwareOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_HARDWARE_PATH)
 
 type EnginePoint = { labels?: Record<string, string>; value: number; timestamp?: number }
 /** The fields of the engine's v1 hardware envelope this adapter reads (bifrost-engine src/hardware.ts). */

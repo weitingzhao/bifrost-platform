@@ -1,6 +1,7 @@
 // 2026-11-24 箭10: Agents prepares to read the engine (step 5) with the direct read kept as the way back, per environment, off by default.
 import { expect, it } from 'vitest'
-import { ENGINE_COMMUNICATION, engineCommunicationOn, engineSnapshot, engineCommunicationOf, ENGINE_COMMUNICATION_KEY, type EngineCommunication } from '../engineRead'
+import { engineCommunicationOn, engineSnapshot, engineCommunicationOf, ENGINE_COMMUNICATION_KEY, type EngineCommunication } from '../engineRead'
+import { STG_ENGINE } from '@/test/engineLive'
 const at='2026-11-24T04:00:00Z'
 const read: EngineCommunication = {
  exchanges:[{id:'m1',channel:'message',from:'thread:a',to:'thread:b',stages:{sent:{id:'1',source:'agentrt/events',at}},facts:[]} as never],
@@ -8,12 +9,10 @@ const read: EngineCommunication = {
  coverage:{state:'ready',note:'Engine note.',updatedAt:at,truncated:false,history:{hasOlder:true,note:'Earlier letters exist.'}},
 }
 
-it('reads the engine on STG only and treats an unknown or unread environment as direct', () => {
- // 2026-11-24: STG on for the comparison; PROD has no engine yet.
- expect(ENGINE_COMMUNICATION).toEqual({dev:false,stg:true,prod:false})
- expect(engineCommunicationOn('stg')).toBe(true)
- expect(engineCommunicationOn(' STG ')).toBe(true)
- for (const env of ['prod','dev',undefined,null,'','qa','constructor']) expect(engineCommunicationOn(env)).toBe(false)
+it('reads the engine where it serves the route and treats no engine or an unread answer as direct', () => {
+ // 2026-12-01 Console audit item 12: the engine's live answer decides, not a table of environments.
+ expect(engineCommunicationOn(STG_ENGINE)).toBe(true)
+ for (const live of [null, undefined, { routes: [], listed: {} }]) expect(engineCommunicationOn(live)).toBe(false)
 })
 
 // 2026-11-24 UI / Engine: every view reads the engine through api/engine.ts (readEngine, engineQueryKey). The first

@@ -1,26 +1,19 @@
 import { exchangesOf, membersOf, type CommunicationFact, type CommunicationSnapshot, type Exchange, type Member } from '@bifrost/ui/communication'
 import { engineQueryKey, engineUnreachableText, readEngine, type EngineAnswer } from '@/api/engine'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
  * Agents reading the engine: the communication snapshot comes from
  * GET /engine/v1/communication instead of the Console's own reads of the platform. The Console's direct read stays
- * as the way back, chosen by environment below; every environment starts off. An environment is switched on only
- * after the engine runs there and the comparison (exchanges, members, each stage's evidence) came out equal.
+ * as the way back where the engine does not serve this read.
  *
- * The switch is keyed by the environment the platform says this Console views (/health viewer_env), so one image
- * behaves per environment and turning one on is a change here (default, 箭10 may veto).
+ * Whether it does is the engine's own word (GET /engine/v1/live lists /engine/v1/communication), so one image behaves
+ * per environment and nothing here changes when the engine reaches another one.
  */
-// STG on 2026-11-24 (箭10): the engine runs there; the comparison against the direct read is done on STG. PROD stays off
-// until the engine is deployed there and STG compared equal.
-export const ENGINE_COMMUNICATION: Record<string, boolean> = { dev: false, stg: true, prod: false }
-
-/** Whether this environment reads communication from the engine; an environment not known yet reads directly. */
-export const engineCommunicationOn = (viewerEnv: string | null | undefined): boolean => {
-  const env = (viewerEnv ?? '').trim().toLowerCase()
-  return env !== '' && Object.hasOwn(ENGINE_COMMUNICATION, env) && ENGINE_COMMUNICATION[env] === true
-}
-
 export const ENGINE_COMMUNICATION_PATH = '/engine/v1/communication'
+
+/** Whether this environment reads communication from the engine; not known yet reads directly. */
+export const engineCommunicationOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_COMMUNICATION_PATH)
 
 /** The engine's data for this read (engine-server/src/communication.ts CommunicationRead, the fields Agents uses). */
 export type EngineCommunication = {

@@ -9,6 +9,7 @@ const env = vi.hoisted(() => ({ viewer_env: 'prod', fail: false }))
 const direct = vi.hoisted(() => [] as string[])
 const engine = vi.hoisted(() => [] as string[])
 vi.mock('@/api/core', () => ({ fetchSelfHealth: async () => ({ viewer_env: env.viewer_env }) }))
+vi.mock('@/api/engineLive', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/engineLive')>()), useEngineLive: () => engineLiveFor(env.viewer_env) }))
 vi.mock('@/api/approvals', () => ({
   viewerRead: async (_label: string, path: string) => {
     direct.push(path)
@@ -27,6 +28,7 @@ vi.mock('@/api/engine', async importOriginal => ({
   },
 }))
 import { AuditConclusions } from '../AuditConclusions'
+import { engineLiveFor } from '@/test/engineLive'
 
 afterEach(() => { cleanup(); direct.length = 0; engine.length = 0; env.fail = false })
 const show = () => render(<QueryClientProvider client={new QueryClient()}><AuditConclusions /></QueryClientProvider>)

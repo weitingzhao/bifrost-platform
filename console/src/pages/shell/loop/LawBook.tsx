@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { engineQueryKey } from '@/api/engine'
-import { fetchSelfHealth } from '@/api/core'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
 import { filterGroups, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { useEngineLive } from '@/api/engineLive'
 
 /*
  * Laws · In force: the laws as a book. A contents by level (code and title only), and one
@@ -16,16 +16,16 @@ import { formatShellHash } from '@/lib/shell/consoleRoutes'
  */
 
 function useLaws() {
-  const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const viaEngine = engineLawsOn(health.data?.viewer_env)
+  const engineLive = useEngineLive()
+  const viaEngine = engineLawsOn(engineLive.data)
   const q = useQuery({
     queryKey: viaEngine ? engineQueryKey(ENGINE_LAWS_PATH, { ...ENGINE_LAWS_QUERY }) : ['agentrt', 'laws', 'answer'],
     queryFn: ({ signal }) => fetchLawsAnswer(viaEngine, signal),
     refetchInterval: 60_000,
     retry: false,
-    enabled: !health.isLoading,
+    enabled: !engineLive.isLoading,
   })
-  return { q, loading: q.isLoading || health.isLoading }
+  return { q, loading: q.isLoading || engineLive.isLoading }
 }
 
 const GRADE_COLOR = { ok: 'var(--color-lamp-green, var(--primary))', warn: 'var(--color-warning)', unknown: 'var(--muted-foreground)' } as const

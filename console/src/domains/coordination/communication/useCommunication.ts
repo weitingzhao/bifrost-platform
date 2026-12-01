@@ -9,8 +9,8 @@ import { fetchAgentThreads } from '@/api/agentThreads'
 import { fetchSeatStatuses } from '@/api/seatStatus'
 import { fetchLineage } from '@/api/lineage'
 import { communicationSnapshot } from './adapter'
-import { shellSelfHealthQuery } from '@/domains/foundation/shell/useShellStatusLine'
 import { ENGINE_COMMUNICATION_KEY, engineCommunicationOn, engineSnapshot, fetchEngineCommunication } from './engineRead'
+import { useEngineLive } from '@/api/engineLive'
 
 const TYPES = ['message_posted', 'seat.mail.arrived', 'message_acked'] as const
 const CAP = 10000
@@ -24,12 +24,11 @@ export function useCommunicationObservation() {
   const generation = readIdentityVersion()
   const queryKey = ['communication', 'messages', generation] as const
   // Engine or direct read, by the environment this Console views (engineRead.ts); not known yet → direct.
-  const health = useQuery(shellSelfHealthQuery)
-  const viewerEnv = health.data?.viewer_env
-  const viaEngine = engineCommunicationOn(viewerEnv)
+  const engineLive = useEngineLive()
+  const viaEngine = engineCommunicationOn(engineLive.data)
   // Who sits which seat, read live (the map line's roster); the frozen copy only when it is not read, said so.
-  const seatsViaEngine = engineSeatsOn(viewerEnv)
-  const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !health.isLoading })
+  const seatsViaEngine = engineSeatsOn(engineLive.data)
+  const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !engineLive.isLoading })
   const seated = seatSource(seats.data, seats.error)
   noteRosterMembers(seated.members)
   const bus = useBusStream()

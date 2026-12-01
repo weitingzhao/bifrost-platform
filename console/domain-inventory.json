@@ -95,6 +95,7 @@
         "console/src/api/__tests__/approvals.test.ts",
         "console/src/api/__tests__/deliveryStages.test.ts",
         "console/src/api/__tests__/engine.test.tsx",
+        "console/src/api/__tests__/engineLive.test.ts",
         "console/src/api/__tests__/lineageActivity.test.ts",
         "console/src/api/__tests__/pc2MixedVersions.test.ts",
         "console/src/api/__tests__/planSnapshot.test.ts",
@@ -110,6 +111,7 @@
         "console/src/api/ciDomains.ts",
         "console/src/api/ciScorecard.ts",
         "console/src/api/engine.ts",
+        "console/src/api/engineLive.ts",
         "console/src/api/governanceInstruments.ts",
         "console/src/api/lawRegister.ts",
         "console/src/api/lineageActivity.ts",
@@ -1686,7 +1688,8 @@
         "console/src/api/agentThreads.ts",
         "console/src/api/lineage.ts",
         "console/src/domains/owner/city",
-        "console/src/lib/shell"
+        "console/src/lib/shell",
+        "console/src/test"
       ],
       "external_imports": [
         "@bifrost/ui/city/WorldFrame",
@@ -2170,16 +2173,17 @@
         "console/src",
         "console/src/api",
         "console/src/api/client.ts",
-        "console/src/api/core.ts",
         "console/src/domains/foundation/runtime-observation"
       ],
       "test_imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/marketDataQueueHistory.ts",
         "console/src/domains/delivery/observation-report",
         "console/src/domains/foundation/runtime-observation",
         "console/src/domains/owner/city",
-        "console/src/domains/tenant/market-observation/observation-report"
+        "console/src/domains/tenant/market-observation/observation-report",
+        "console/src/test"
       ],
       "external_imports": [
         "@bifrost/ui/city/observation",
@@ -2426,8 +2430,8 @@
       ],
       "imports": [
         "console/src",
+        "console/src/api",
         "console/src/api/client.ts",
-        "console/src/api/core.ts",
         "console/src/components/shell",
         "console/src/domains/coordination/communication",
         "console/src/domains/delivery/api",
@@ -2440,7 +2444,8 @@
         "console/src/lib/shell"
       ],
       "test_imports": [
-        "console/src/lib/shell"
+        "console/src/lib/shell",
+        "console/src/test"
       ],
       "external_imports": [
         "@bifrost/ui/city/observation",
@@ -4668,7 +4673,8 @@
       ],
       "test_imports": [
         "console/src/api",
-        "console/src/api/approvals.ts"
+        "console/src/api/approvals.ts",
+        "console/src/test"
       ],
       "external_imports": [
         "@bifrost/ui",
@@ -5307,7 +5313,6 @@
         "console/src/api/cluster.ts",
         "console/src/api/clusterActuation.ts",
         "console/src/api/clusterTypes.ts",
-        "console/src/api/core.ts",
         "console/src/api/delivery.ts",
         "console/src/api/marketDataDimensions.ts",
         "console/src/api/marketDataPlugin.ts",
@@ -5359,7 +5364,8 @@
         "console/src/hooks/useIbGatewayLiveProbe.ts",
         "console/src/hooks/useMarketDataLiveProbe.ts",
         "console/src/lib/shell",
-        "console/src/pages/shell/agents"
+        "console/src/pages/shell/agents",
+        "console/src/test"
       ],
       "external_imports": [
         "@bifrost/ui",
@@ -5711,6 +5717,7 @@
         "console/src/test/__tests__/clockShiftEveryTest.test.ts",
         "console/src/test/agentrtPlanStream.ts",
         "console/src/test/clockShift.ts",
+        "console/src/test/engineLive.ts",
         "console/src/test/webStorage.ts"
       ],
       "imports": [

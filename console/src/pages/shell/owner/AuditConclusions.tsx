@@ -4,12 +4,12 @@ import { LedgerGrid } from '@bifrost/ui/city/ledger'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, fetchLawsAnswer } from '@/api/lawRegister'
 import { viewerRead } from '@/api/approvals'
-import { fetchSelfHealth } from '@/api/core'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
 import { TAG_VARIANT } from '@/lib/shell/stateWords'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { engineAuditOn, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, readsApprovals, standardsOf, unmeasuredList, withEvents, type ApprovalReadings, type PlanEvent, type StandardRow } from './auditConclusionsModel'
+import { useEngineLive } from '@/api/engineLive'
 
 const LAMP = { ok: 'ok', warn: 'degraded', unknown: 'unknown', pending: 'unknown' } as const
 const AGENTS = '/engine/v1/agents'
@@ -50,10 +50,10 @@ const auditHref = (step: string) => formatShellHash('command', new URLSearchPara
  * verdict note and cause are its own events (read=plan-step). What is not read says so; nothing is guessed.
  */
 export function AuditConclusions() {
-  const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const viaEngine = engineAuditOn(health.data?.viewer_env)
-  // Until self-health answers the environment is unknown; wait rather than read one way and then the other.
-  const ready = !health.isLoading
+  const engineLive = useEngineLive()
+  const viaEngine = engineAuditOn(engineLive.data)
+  // Until the engine's live answer is in, which way to read is unknown; wait rather than read one way and then the other.
+  const ready = !engineLive.isLoading
   const q = useQuery({
     // The Laws page's own query (same key, same answer): one read of the register for both, and one cache shape
     // (2026-11-24: this page once cached the laws array under that key and the two pages broke each other's data).

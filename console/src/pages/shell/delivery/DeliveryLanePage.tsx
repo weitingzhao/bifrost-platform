@@ -4,6 +4,7 @@ import { engineQueryKey } from '@/api/engine'
 import { fetchSelfHealth } from '@/api/core'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { deliveryHref, ENGINE_LANES_PATH, engineLanesOn, fetchLanes, LANES_LIMIT, lanesLine, lineInCity, lineLanesHref, OPEN_IN_CITY } from './deliveryLanesModel'
+import { useEngineLive } from '@/api/engineLive'
 
 /**
  * Work → Delivery: one lane per change from its branch to PROD, the stuck ones first, a picked lane in the address
@@ -11,7 +12,8 @@ import { deliveryHref, ENGINE_LANES_PATH, engineLanesOn, fetchLanes, LANES_LIMIT
  */
 export function DeliveryLanePage() {
   const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  const on = engineLanesOn(health.data?.viewer_env)
+  const engineLive = useEngineLive()
+  const on = engineLanesOn(engineLive.data)
   const q = useQuery({
     queryKey: engineQueryKey(ENGINE_LANES_PATH, { limit: String(LANES_LIMIT) }),
     queryFn: ({ signal }) => fetchLanes(signal),
@@ -33,10 +35,10 @@ export function DeliveryLanePage() {
         <span data-lanes-line>{on && q.data ? lanesLine({ lanes }) : on && q.isError ? lanesLine(null) : ''}</span>
         <a href={OPEN_IN_CITY} className="inline-flex min-h-11 items-center underline">Open in City</a>
       </div>
-      {health.isLoading ? <p className="m-0 text-sm text-muted-foreground">Reading…</p> : null}
-      {!health.isLoading && !on ? (
+      {engineLive.isLoading ? <p className="m-0 text-sm text-muted-foreground">Reading…</p> : null}
+      {!engineLive.isLoading && !on ? (
         <p className="m-0 text-sm" data-lanes-off>
-          {`boundary: the delivery lanes come only through the UI engine, which is not switched on here (${env ?? 'environment unknown'}). There is no direct read to fall back to.`}
+          {`boundary: the delivery lanes come only through the UI engine, which does not serve them here (${env ?? 'environment unknown'}). There is no direct read to fall back to.`}
         </p>
       ) : null}
       {session ? (

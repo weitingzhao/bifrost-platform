@@ -1,8 +1,8 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
-import { fetchSelfHealth } from '@/api/core'
 import { captureReads, snapshotOf } from '../runtime-observation/read'
 import { capturedFromEngine, engineHardwareOn, ENGINE_HARDWARE_PATH, type EngineHardware } from './engineHardware'
+import { useEngineLive } from '@/api/engineLive'
 
 /** Host adapter only. The engine receives ObservationSnapshot v1, never credentials or HTTP payloads.
  * viaEngine: the same snapshot from the UI engine's hardware read (engineHardware.ts; off everywhere until compared). */
@@ -29,9 +29,8 @@ export function useHardwareObservation() {
   // The shell's self-health query (same key, so one read): only its viewer_env is needed here. Not imported from the
   // shell, so a page mounting the hardware does not load the shell's module (2026-11-24: that import broke
   // domainMigration.test, whose @/api/core mock has no fetchSelfHealth, before any test in it ran).
-  const health = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
-  // Until self-health answers the environment is unknown: the direct read.
-  return useQuery(hardwareObservationOptions({ viaEngine: engineHardwareOn(health.data?.viewer_env) }))
+  const engineLive = useEngineLive()
+  return useQuery(hardwareObservationOptions({ viaEngine: engineHardwareOn(engineLive.data) }))
 }
 
 export { domainStatusObservationOptions, useDomainStatusObservation } from './domainStatus'

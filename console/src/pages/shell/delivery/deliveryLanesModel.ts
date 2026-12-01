@@ -1,6 +1,7 @@
 import type { DeliveryLanesData } from '@bifrost/ui/city/lanes'
 import { engineUnreachableText, readEngine } from '@/api/engine'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /*
  * Work → Delivery (ISSUE-66: release CI and the Gitea lineage on one page,
@@ -10,12 +11,8 @@ import { formatShellHash } from '@/lib/shell/consoleRoutes'
  */
 
 export const ENGINE_LANES_PATH = '/engine/v1/delivery/lanes'
-/** Where the lanes are read, by the platform's viewer_env. PROD has no engine yet. */
-export const ENGINE_LANES: Readonly<Partial<Record<string, boolean>>> = { stg: true }
-export const engineLanesOn = (env: string | null | undefined): boolean => {
-  const key = (env ?? '').trim().toLowerCase()
-  return key !== '' && Object.hasOwn(ENGINE_LANES, key) && ENGINE_LANES[key] === true
-}
+/** Where the lanes are read: where the engine lists the route (GET /engine/v1/live). */
+export const engineLanesOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_LANES_PATH)
 export const LANES_LIMIT = 30
 
 export async function fetchLanes(signal?: AbortSignal): Promise<DeliveryLanesData & { capturedAt: string }> {
