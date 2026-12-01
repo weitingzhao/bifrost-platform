@@ -5319,6 +5319,7 @@
         "console/src/components/layout",
         "console/src/components/market-data",
         "console/src/components/shell",
+        "console/src/domains/coordination/communication",
         "console/src/domains/foundation/backup",
         "console/src/domains/foundation/bus",
         "console/src/domains/foundation/observation-access",

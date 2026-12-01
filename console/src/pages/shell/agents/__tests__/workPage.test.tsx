@@ -70,6 +70,8 @@ beforeEach(() => {
     if (failing?.test(url)) return json({ error: 'unavailable', message: 'unavailable' }, 503)
     if (url.includes('/questions?')) return json({ questions: [] })
     if (url.includes('/approvals?')) return json({ approvals: [] })
+    // The coordinator is found through the seat roster (2026-12-01: no session id written into the console).
+    if (url.endsWith('/catalog/seats')) return json({ seats: [{ seat: 'company-coordinator', thread: 'thread:local_coordinator' }] })
     if (url.endsWith('/agentrt/progress') && holdProgress) {
       held ??= new Promise<void>(release => { holdProgress = release })
       await held

@@ -24,11 +24,18 @@ export function parseChiefThread(value: unknown): ChiefThread {
 const SIGN_IN_REFUSED = 'Connect with the Owner token to talk to the chief of staff.'
 export const COORDINATOR_SIGN_IN = 'Connect with the Owner token to read the coordinator’s notes.'
 /**
- * The coordinating thread (2.5 G3): it tells the Owner what it is doing and what is next as a note
- * in the Owner's mailbox (send_message to owner, kind note), and Work shows the latest one. Change it when
- * the coordinating thread changes.
+ * The coordinating thread (2.5 G3): it tells the Owner what it is doing and what is next as a note in the Owner's
+ * mailbox (send_message to owner, kind note), and Work shows the latest one. Which session that is comes from the
+ * seat roster (the seat below), never a session id written here: a new coordinator session is found the day it sits.
  */
-export const COORDINATOR_THREAD = import.meta.env.VITE_COORDINATOR_THREAD || 'thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a'
+export const COORDINATOR_SEAT = 'company-coordinator'
+
+/** The coordinator's thread as the roster names it ("thread:<session>"); null when the roster names none. */
+export function coordinatorThreadOf(seats: readonly { seat: string; thread?: string; ended?: string | null }[] | undefined): string | null {
+  const row = seats?.find(s => s.seat === COORDINATOR_SEAT && s.thread && !s.ended)
+  if (!row?.thread) return null
+  return row.thread.startsWith('thread:') ? row.thread : `thread:${row.thread}`
+}
 class ActionsUnavailable extends Error {}
 async function busError(prefix: string, response: Response, token = '') {
   if (prefix === 'Messages' && [400, 401, 403].includes(response.status)) return new Error(SIGN_IN_REFUSED)
@@ -69,7 +76,7 @@ export function latestNote(thread: ChiefThread, from: string): CoordinatorNote |
  * The coordinating thread's latest note to the Owner. The route answers any seat its own
  * conversation too, so an answer read as anyone but the Owner is refused (review 350 A5).
  */
-export async function fetchCoordinatorNote(signal?: AbortSignal, thread = COORDINATOR_THREAD): Promise<CoordinatorRead> {
+export async function fetchCoordinatorNote(thread: string, signal?: AbortSignal): Promise<CoordinatorRead> {
   const read = parseChiefThread(await request('Coordinator', `/messages/thread?with=${encodeURIComponent(thread)}&limit=${COORDINATOR_WINDOW}`, { signal }))
   if (read.actor !== 'owner') throw new Error(COORDINATOR_SIGN_IN)
   return { note: latestNote(read, thread), full: read.messages.length >= COORDINATOR_WINDOW }

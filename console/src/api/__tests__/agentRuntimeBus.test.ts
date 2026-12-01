@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }))
 vi.mock('@/api/client', () => ({ authedFetch: mocks.fetch }))
-import { COORDINATOR_THREAD, COORDINATOR_WINDOW, fetchCoordinatorNote, latestNote, liftControl, parseAttemptActions, parseChiefThread, setGlobalStop } from '../agentRuntimeBus'
+import { COORDINATOR_WINDOW, coordinatorThreadOf, fetchCoordinatorNote, latestNote, liftControl, parseAttemptActions, parseChiefThread, setGlobalStop } from '../agentRuntimeBus'
 
 beforeEach(() => { mocks.fetch.mockReset(); mocks.fetch.mockResolvedValue(new Response('{}')) })
+const COORDINATOR_THREAD = 'thread:local_coordinator'
+
 describe('runtime bus', () => {
   it('parses result exit codes and safely defaults malformed fields', () => {
     expect(parseAttemptActions({ attempt_id: 'a_1', actions: [{ id: '1-0', kind: 'result', target: 'go test ./...', at: '2026-10-18T07:20:01.123Z', code: 2, truncated: true }], next: '1-0' }))
@@ -36,25 +38,31 @@ describe('runtime bus', () => {
       { message_id: 'm_4', from: 'owner', to: COORDINATOR_THREAD, kind: 'note', body: 'From the Owner', created_at: at(4) },
     ] }
     mocks.fetch.mockResolvedValueOnce(new Response(JSON.stringify(thread)))
-    expect(await fetchCoordinatorNote()).toEqual({ note: { body: 'Doing G8\nNext: G3', at: at(2) }, full: false })
+    expect(await fetchCoordinatorNote(COORDINATOR_THREAD)).toEqual({ note: { body: 'Doing G8\nNext: G3', at: at(2) }, full: false })
     expect(mocks.fetch.mock.calls[0][1]).toBe(`/api/v1/agentrt/messages/thread?with=${encodeURIComponent(COORDINATOR_THREAD)}&limit=${COORDINATOR_WINDOW}`)
     expect(latestNote(parseChiefThread({ messages: [thread.messages[2]] }), COORDINATOR_THREAD)).toBeNull()
-    expect(COORDINATOR_THREAD).toMatch(/^thread:[A-Za-z0-9._:-]{1,128}$/)
+  })
+  // 2026-12-01 audit: the coordinator's session was written into the console and went stale when it moved.
+  it('finds the coordinator in the seat roster, and none when the roster names none or the seat ended', () => {
+    expect(coordinatorThreadOf([{ seat: 'company-coordinator', thread: 'local_abc' }])).toBe('thread:local_abc')
+    expect(coordinatorThreadOf([{ seat: 'company-coordinator', thread: 'thread:local_abc', ended: '2026-12-01' }])).toBeNull()
+    expect(coordinatorThreadOf([{ seat: '1-plan', thread: 'thread:local_x' }])).toBeNull()
+    expect(coordinatorThreadOf(undefined)).toBeNull()
   })
   it('says the window was full when no note is among the latest messages (review 350 A4)', async () => {
     const messages = Array.from({ length: COORDINATOR_WINDOW }, (_, i) => ({ message_id: `m_${i}`, from: COORDINATOR_THREAD, to: 'owner', kind: 'help', body: 'x', created_at: '2026-10-19T12:00:00Z' }))
     mocks.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ actor: 'owner', with: COORDINATOR_THREAD, messages })))
-    expect(await fetchCoordinatorNote()).toEqual({ note: null, full: true })
+    expect(await fetchCoordinatorNote(COORDINATOR_THREAD)).toEqual({ note: null, full: true })
   })
   it('refuses a conversation read as a seat, and a note to anyone but the Owner (review 350 A5)', async () => {
     const toSeat = { message_id: 'm_1', from: COORDINATOR_THREAD, to: 'seat:chief_of_staff', kind: 'note', body: 'For the chief of staff', created_at: '2026-10-19T12:00:00Z' }
     mocks.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ actor: 'seat:chief_of_staff', with: COORDINATOR_THREAD, messages: [toSeat] })))
-    await expect(fetchCoordinatorNote()).rejects.toThrow('Connect with the Owner token to read the coordinator’s notes.')
+    await expect(fetchCoordinatorNote(COORDINATOR_THREAD)).rejects.toThrow('Connect with the Owner token to read the coordinator’s notes.')
     expect(latestNote(parseChiefThread({ actor: 'owner', messages: [toSeat] }), COORDINATOR_THREAD)).toBeNull()
   })
   it.each([400, 401, 403])('asks for the Owner token when the coordinator note is refused with HTTP %s', async status => {
     mocks.fetch.mockImplementationOnce(async (prefix, _path, _init, errorParser) => { throw await errorParser(prefix, new Response('{}', { status })) })
-    await expect(fetchCoordinatorNote()).rejects.toThrow('Connect with the Owner token to read the coordinator’s notes.')
+    await expect(fetchCoordinatorNote(COORDINATOR_THREAD)).rejects.toThrow('Connect with the Owner token to read the coordinator’s notes.')
   })
   it('shows the server error message', async () => {
     mocks.fetch.mockImplementationOnce(async (prefix, _path, _init, errorParser) => { throw await errorParser(prefix, new Response('{"error":"failed","message":"Try again later"}', { status: 500 })) })

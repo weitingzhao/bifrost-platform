@@ -1,7 +1,9 @@
 import { useRef } from 'react'
 import { splitApprovals } from '@/pages/shell/needs-you/ticketKind'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { COORDINATOR_SIGN_IN, COORDINATOR_THREAD, fetchCoordinatorNote } from '@/api/agentRuntimeBus'
+import { COORDINATOR_SIGN_IN, coordinatorThreadOf, fetchCoordinatorNote } from '@/api/agentRuntimeBus'
+import { engineSeatsOn, fetchSeatRoster, seatsQueryKey } from '@/domains/coordination/communication/seatRoster'
+import { fetchSelfHealth } from '@/api/core'
 import { operatorToken } from '@/api/client'
 import { fetchActionRecords } from '@/api/actionRecords'
 import { fetchDataFreshness } from '@/api/cluster'
@@ -68,8 +70,14 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   // A failed refresh voids the last answer: agents idle, nodes ready and so on are not shown from a cache (review 221 A7).
   const runtime = current(needsYou.runtimeQuery)
   // What the coordinating thread is doing: its latest note in the Owner's mailbox (2.5 G3).
-  const coordinatorQ = useQuery({ queryKey: ['agent-runtime-thread', COORDINATOR_THREAD, 'note'], queryFn: ({ signal }) => fetchCoordinatorNote(signal),
-    enabled: blocks.work && hasToken, retry: false, refetchInterval: 60_000 })
+  // Who the coordinator is now: the seat roster (the same read as Crew · Lines), not a session id in the code.
+  const healthQ = useQuery({ queryKey: ['shell', 'self-health'], queryFn: () => fetchSelfHealth(), staleTime: 10_000 })
+  const seatsViaEngine = engineSeatsOn(healthQ.data?.viewer_env)
+  const rosterQ = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal),
+    enabled: blocks.work && !healthQ.isLoading, staleTime: 300_000, retry: false })
+  const coordinatorThread = coordinatorThreadOf(rosterQ.data?.seats)
+  const coordinatorQ = useQuery({ queryKey: ['agent-runtime-thread', coordinatorThread, 'note'], queryFn: ({ signal }) => fetchCoordinatorNote(coordinatorThread ?? '', signal),
+    enabled: blocks.work && hasToken && coordinatorThread != null, retry: false, refetchInterval: 60_000 })
 
   const core = nodes.filter(n => n.elastic_mode !== 'standby')
   // An empty node list is a read that found nothing (no cluster access), not a cluster with no nodes.
@@ -130,6 +138,8 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
     runtimeReadAt: typeof needsYou.runtimeQuery.dataUpdatedAt === 'number' && needsYou.runtimeQuery.dataUpdatedAt > 0 ? needsYou.runtimeQuery.dataUpdatedAt : null,
     runtimeOpenedAt: openedAt.current,
     coordinator: !hasToken ? { state: 'error' as const, error: COORDINATOR_SIGN_IN }
+      : rosterQ.isError ? { state: 'error' as const, error: `the seat roster could not be read, so who the coordinator is is unknown: ${errorText(rosterQ.error) ?? 'request failed'}` }
+      : rosterQ.data && coordinatorThread == null ? { state: 'error' as const, error: 'the seat roster names no coordinator session' }
       : coordinatorQ.isError ? { state: 'error' as const, error: errorText(coordinatorQ.error) ?? 'Request failed' }
       : coordinatorQ.isPaused ? { state: 'error' as const, error: 'offline' }
       : coordinatorQ.data === undefined ? { state: 'loading' as const }
