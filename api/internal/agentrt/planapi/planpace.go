@@ -10,6 +10,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planreadings"
 )
 
+// lands: LAW-8.6 kind: answer
+
 // HandleGetPlanPace is GET /plan-pace?root=: a round's steps left, its steps done
 // on each of the last days in the Owner's time zone, and at that pace how many
 // days remain, with the one sentence every page and report reads
