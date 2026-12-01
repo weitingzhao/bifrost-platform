@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"path"
@@ -929,5 +930,103 @@ func (s *Scanner) domainCheck(domains []contractDomain) ClassCheck {
 	sort.Strings(c.NotLive)
 	c.Measured, c.Registered, c.Live = true, len(domains), len(domains)-len(c.NotLive)
 	c.Note = "the table's domains, against the seats the roster says sit them; not live is a domain no owner seat sits (domain_id or also_domain_ids)"
+	return c
+}
+
+const keptReleaseRules = "release-rules"
+
+// keptReleaseRuleSet is the release rules' matches: the pipelines named by
+// match.pipeline and the run name prefixes named by match.name_prefix, in
+// the namespace the rules read.
+type keptReleaseRuleSet struct {
+	Namespace string   `json:"namespace"`
+	Pipelines []string `json:"pipelines"`
+	Prefixes  []string `json:"prefixes"`
+}
+
+// ReleasePipelinePrefix names the Pipelines that deliver: each should be
+// matched by a release rule, or its runs record no release.
+const ReleasePipelinePrefix = "bifrost-deliver-"
+
+// keepReleaseRules keeps the release rules' matches when repo holds the
+// index's class release-rule.
+func (s *Scanner) keepReleaseRules(repo string, t Tree) {
+	src, file, ok := s.classSource("release-rule")
+	if !ok || src != repo {
+		return
+	}
+	raw, found, err := t.Read(file)
+	if err != nil || !found {
+		return
+	}
+	var doc struct {
+		Namespace string `yaml:"namespace"`
+		Rules     []struct {
+			Match struct {
+				Pipeline   string `yaml:"pipeline"`
+				NamePrefix string `yaml:"name_prefix"`
+			} `yaml:"match"`
+		} `yaml:"rules"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		slog.Warn("catalog: release rules", "err", err)
+		return
+	}
+	k := keptReleaseRuleSet{Namespace: doc.Namespace, Pipelines: []string{}, Prefixes: []string{}}
+	for _, r := range doc.Rules {
+		if r.Match.Pipeline != "" {
+			k.Pipelines = append(k.Pipelines, r.Match.Pipeline)
+		}
+		if r.Match.NamePrefix != "" {
+			k.Prefixes = append(k.Prefixes, r.Match.NamePrefix)
+		}
+	}
+	if out, err := json.Marshal(k); err == nil {
+		_ = s.kept().Write(keptReleaseRules, out)
+	}
+}
+
+// releaseRuleCheck compares the release rules with the Pipelines the cluster
+// has in the rules' namespace: a rule's pipeline the cluster has not (not
+// live), a delivering Pipeline (ReleasePipelinePrefix) no rule names (not
+// registered: its runs record no release). Name prefixes match inline runs,
+// which have no Pipeline object, and are not compared.
+func (s *Scanner) releaseRuleCheck(ctx context.Context, pipelines func(context.Context, string) ([]string, bool)) ClassCheck {
+	c := ClassCheck{Class: "release-rule", NotRegistered: []string{}, NotLive: []string{}}
+	raw, err := s.kept().Read(keptReleaseRules)
+	var k keptReleaseRuleSet
+	if err != nil || raw == nil || json.Unmarshal(raw, &k) != nil {
+		c.Note = "no scan has kept the release rules yet"
+		return c
+	}
+	if pipelines == nil {
+		c.Note = "this platform does not read the cluster's Pipelines"
+		return c
+	}
+	live, ok := pipelines(ctx, k.Namespace)
+	if !ok {
+		c.Note = "the cluster's Pipelines in " + k.Namespace + " could not be read"
+		return c
+	}
+	have := map[string]bool{}
+	for _, p := range live {
+		have[p] = true
+	}
+	named := map[string]bool{}
+	for _, p := range k.Pipelines {
+		named[p] = true
+		if !have[p] {
+			c.NotLive = append(c.NotLive, p)
+		}
+	}
+	for _, p := range live {
+		if strings.HasPrefix(p, ReleasePipelinePrefix) && !named[p] {
+			c.NotRegistered = append(c.NotRegistered, p)
+		}
+	}
+	sort.Strings(c.NotLive)
+	sort.Strings(c.NotRegistered)
+	c.Measured, c.Registered, c.Live = true, len(k.Pipelines), len(k.Pipelines)-len(c.NotLive)
+	c.Note = fmt.Sprintf("the rules' match.pipeline against the cluster's Pipelines in %s (%d); not registered are the %s* Pipelines no rule names; the %d name_prefix rules match inline runs and are not compared", k.Namespace, len(live), ReleasePipelinePrefix, len(k.Prefixes))
 	return c
 }

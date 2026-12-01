@@ -117,6 +117,9 @@ type StatusInputs struct {
 	// EventTypes is how many events of each type the ledger holds from the
 	// last seven days; false when not read.
 	EventTypes func(ctx context.Context) (map[string]int, bool)
+	// Pipelines is the names of the cluster's Tekton Pipelines in a
+	// namespace; false when not read.
+	Pipelines func(ctx context.Context, namespace string) ([]string, bool)
 	// Namespaces is the cluster's namespaces; false when not read.
 	Namespaces func(ctx context.Context) ([]string, bool)
 	// Actions is the ids of the actions this platform serves.
@@ -301,7 +304,7 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	}
 	st.Checks = []ClassCheck{s.nodeCheck(ctx, in.ClusterNodes), s.seatCheck(domains), s.mcpToolCheck(domains), s.ruleCheck(ctx, in.RuleGroups), eventCheck(ctx, in.EventTypes)}
 	st.Checks = append(st.Checks, s.placeChecks(ctx, in.Namespaces)...)
-	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))
+	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.releaseRuleCheck(ctx, in.Pipelines), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))
 	alive := s.aliveLights(k.Repo, domains, in)
 	ifaces := interfaceLights(ctx, domains, in)
 	bound := boundaryLights(ctx, k.Repo, domains, in)

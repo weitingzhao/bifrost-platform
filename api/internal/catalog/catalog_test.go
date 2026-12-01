@@ -624,3 +624,32 @@ func TestActionsAndDomainsAreCompared(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+// 2026-12-01, the UI line's survey (item 15): release-rules.yaml was a hand
+// list compared with nothing, and a delivering Pipeline no rule matches
+// records no release and drops off the Console's release views without an
+// error. The check names a rule whose pipeline the cluster has not, and a
+// bifrost-deliver-* Pipeline no rule names. The controls: a Pipeline that
+// does not deliver (ci-*) is not asked a rule; a name_prefix rule is not
+// compared; unread Pipelines leave the check unmeasured.
+func TestReleaseRulesAreComparedWithTheClustersPipelines(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "release-rule", Sources: []string{"plat:config/release-rules.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	body := "namespace: cicd\nrules:\n  - match: { pipeline: bifrost-deliver-stg }\n  - match: { pipeline: bifrost-deliver-gone }\n  - match: { name_prefix: bifrost-build-apis-dev- }\n"
+	s.keepReleaseRules("plat", Tree{Commit: "c", Files: []string{"config/release-rules.yaml"}, Read: func(string) ([]byte, bool, error) { return []byte(body), true, nil }})
+	var asked string
+	c := s.releaseRuleCheck(context.Background(), func(_ context.Context, ns string) ([]string, bool) {
+		asked = ns
+		return []string{"bifrost-deliver-stg", "bifrost-deliver-new", "ci-platform"}, true
+	})
+	if asked != "cicd" || !c.Measured || c.Registered != 2 || c.Live != 1 {
+		t.Errorf("%+v (namespace %q)", c, asked)
+	}
+	if strings.Join(c.NotLive, ",") != "bifrost-deliver-gone" || strings.Join(c.NotRegistered, ",") != "bifrost-deliver-new" {
+		t.Errorf("not live %v, not registered %v", c.NotLive, c.NotRegistered)
+	}
+	if u := s.releaseRuleCheck(context.Background(), func(context.Context, string) ([]string, bool) { return nil, false }); u.Measured {
+		t.Errorf("unread: %+v", u)
+	}
+}

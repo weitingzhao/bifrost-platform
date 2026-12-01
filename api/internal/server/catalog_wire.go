@@ -486,6 +486,31 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			}
 			return out, true
 		}
+		in.Pipelines = func(ctx context.Context, namespace string) ([]string, bool) {
+			kube, _, err := s.cluster.Service().KubernetesClient()
+			if err != nil || namespace == "" {
+				return nil, false
+			}
+			raw, err := kube.Discovery().RESTClient().Get().AbsPath("/apis/tekton.dev/v1/namespaces/" + namespace + "/pipelines").DoRaw(ctx)
+			if err != nil {
+				return nil, false
+			}
+			var list struct {
+				Items []struct {
+					Metadata struct {
+						Name string `json:"name"`
+					} `json:"metadata"`
+				} `json:"items"`
+			}
+			if json.Unmarshal(raw, &list) != nil {
+				return nil, false
+			}
+			out := make([]string, 0, len(list.Items))
+			for _, p := range list.Items {
+				out = append(out, p.Metadata.Name)
+			}
+			return out, true
+		}
 		in.ClusterNodes = func(ctx context.Context) (map[string]string, bool) {
 			live := s.liveHosts(ctx)
 			return live.ClusterNodes, live.ClusterKnown
