@@ -37,6 +37,24 @@ func TestADailyCardTellsItsRequesterItShouldNotReachTheOwner(t *testing.T) {
 	if six["owner_class"] != "H3" || six["to_owner"] != "" {
 		t.Fatalf("six-class answer = %v", six)
 	}
+	// 2026-12-01: cards #827, #828 (auto mode, H6) and #830, #831 (trust root,
+	// Secrets) were created from MCP clients started before owner_class was in
+	// their schema; the field was dropped and the readings counted them daily.
+	// Such a client can still send params, so owner_class there is honoured
+	// and kept out of the signed params.
+	inParams := create(`{"action":"ib_maintenance","reason":"backup","params":{"owner_class":"H2"}}`)
+	if inParams["owner_class"] != "H2" || inParams["to_owner"] != "" {
+		t.Fatalf("owner_class in params answer = %v", inParams)
+	}
+	if inParams["params_hash"] != daily["params_hash"] {
+		t.Fatalf("owner_class stayed in the signed params: hash %v, want %v", inParams["params_hash"], daily["params_hash"])
+	}
+	bad := httptest.NewRecorder()
+	badReq := httptest.NewRequest(http.MethodPost, "/approvals", strings.NewReader(`{"action":"ib_maintenance","reason":"backup","params":{"owner_class":"H9"}}`))
+	svc.HandleCreate(bad, badReq.WithContext(actuation.WithPrincipal(badReq.Context(), actuation.Principal{Role: actuation.RoleOperator})))
+	if bad.Code != http.StatusBadRequest {
+		t.Fatalf("owner_class H9 in params = %d, want 400", bad.Code)
+	}
 	law := create(`{"action":"law_amend","reason":"law","params":{"op":"repeal","law":"1","before":"old text","revert":"add it again"}}`)
 	if law["track"] != TrackLaw || law["to_owner"] != "" {
 		t.Fatalf("law ticket answer = %v", law)

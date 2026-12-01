@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"regexp"
@@ -185,6 +186,16 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 	thread := strings.TrimSpace(in.Thread)
 	work := strings.TrimSpace(in.WorkID)
 	ownerClass := strings.TrimSpace(in.OwnerClass)
+	// A client whose request schema lacks owner_class can send it inside
+	// params; it is taken out so it is not signed as an action parameter.
+	params := in.Params
+	if v, ok := params["owner_class"].(string); ok {
+		params = maps.Clone(params)
+		delete(params, "owner_class")
+		if ownerClass == "" {
+			ownerClass = strings.TrimSpace(v)
+		}
+	}
 	if action == "" {
 		return fail(400, "action is required")
 	}
@@ -204,7 +215,7 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 	if !ok {
 		return fail(404, "unknown action")
 	}
-	norm, err := act.Normalize(in.Params)
+	norm, err := act.Normalize(params)
 	if err != nil {
 		return fail(400, err.Error())
 	}
