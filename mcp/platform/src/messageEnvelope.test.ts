@@ -56,6 +56,44 @@ describe('envelope', () => {
   })
 })
 
+// Origin: 2026-12-01, Audit (LAW-7 three, LAW-9 six): of 205 deliver letters from
+// 11-24 to 11-30 none carried all six parts; the type had no place for them.
+describe('deliver parts', () => {
+  const all = { done: 'd', evidence: 'e', where: 'w', unverified: 'u', cost: 'c', after: 'a' }
+
+  it('a whole hand-over keeps its six parts as fields and the receiver sees them', async () => {
+    const { d, calls } = deps()
+    const out = await send({ to: 'thread:x', type: 'deliver', summary: 's', deliver: { ...all, cost: '  c  ' } }, d) as Record<string, unknown>
+    assert.equal(out.missing_parts, undefined)
+    const body = (calls[0].body as { body: string }).body
+    assert.deepEqual(parseEnvelope(body)?.deliver, all)
+    assert.deepEqual(present({ message_id: 'm_1', kind: 'handover', body }, 'auto').deliver, all)
+  })
+
+  it('a hand-over lacking parts is still sent and the answer names what it lacks', async () => {
+    const { d, calls } = deps()
+    const out = await send({ to: 'thread:x', type: 'deliver', summary: 's', deliver: { done: 'd', where: ' ' } }, d) as Record<string, unknown>
+    assert.equal(calls.length, 1)
+    assert.equal(out.message_id, 'm_new')
+    assert.deepEqual(out.missing_parts, ['evidence', 'where', 'unverified', 'cost', 'after'])
+    const none = await send({ to: 'thread:x', type: 'deliver', summary: 's' }, deps().d) as Record<string, unknown>
+    assert.equal((none.missing_parts as string[]).length, 6)
+  })
+
+  it('parts go only with type deliver and stay short', async () => {
+    const { d, calls } = deps()
+    assert.match(String(((await send({ to: 'x', type: 'note', summary: 's', deliver: all }, d)) as { error: string }).error), /type deliver/)
+    assert.match(String(((await send({ to: 'x', kind: 'note', body: 'b', deliver: all }, d)) as { error: string }).error), /go with a type/)
+    assert.match(String(((await send({ to: 'x', type: 'deliver', summary: 's', deliver: { done: 'x'.repeat(1501) } }, d)) as { error: string }).error), /deliver.done/)
+    assert.equal(calls.length, 0)
+  })
+
+  it('other types answer as before', async () => {
+    const out = await send({ to: 'x', type: 'status', summary: 's' }, deps().d) as Record<string, unknown>
+    assert.deepEqual(out, { message_id: 'm_new' })
+  })
+})
+
 describe('summaries', () => {
   const status = { message_id: 'm_1', from: 'seat:ci', kind: 'note', body: JSON.stringify({ v: 1, type: 'status', summary: 'green', text: 'long detail '.repeat(100) }) }
   const handover = { message_id: 'm_2', from: 'thread:liaison', kind: 'handover', body: 'Block 55: read-only checks\nstep 1 …' }

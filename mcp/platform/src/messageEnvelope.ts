@@ -32,6 +32,16 @@ export const SUMMARY_MAX = 200
 export const LEDGER_SUMMARY_MAX = 140
 export const BODY_MAX = 8192
 
+/**
+ * The six parts of a hand-over (LAW-7 three): what got done, the evidence, where
+ * on Ops to see it, what was not verified, what it cost, and what comes after.
+ * Each is a field so the receiver and Audit read them without parsing headings.
+ */
+export const DELIVER_PARTS = ['done', 'evidence', 'where', 'unverified', 'cost', 'after'] as const
+export type DeliverPart = (typeof DELIVER_PARTS)[number]
+export type DeliverParts = Partial<Record<DeliverPart, string>>
+export const DELIVER_PART_MAX = 1500
+
 export interface Envelope {
   v: 1
   type: EnvelopeType
@@ -40,6 +50,7 @@ export interface Envelope {
   about?: string[]
   reply_to?: string
   text?: string
+  deliver?: DeliverParts
 }
 
 export interface EnvelopeInput {
@@ -49,6 +60,12 @@ export interface EnvelopeInput {
   refs?: string[]
   about?: string[]
   reply_to?: string
+  deliver?: DeliverParts
+}
+
+/** The parts of a deliver envelope that are missing or blank, in DELIVER_PARTS order. */
+export function missingDeliverParts(parts: DeliverParts | undefined): DeliverPart[] {
+  return DELIVER_PARTS.filter((k) => !parts?.[k]?.trim())
 }
 
 /** The kind and body to send for an envelope, or why it cannot be sent. */
@@ -62,6 +79,17 @@ export function buildEnvelope(input: EnvelopeInput): { kind: string; body: strin
   if (input.about?.length) env.about = input.about
   if (input.reply_to) env.reply_to = input.reply_to
   if (input.text) env.text = input.text
+  if (input.deliver) {
+    if (input.type !== 'deliver') return { error: 'deliver parts go with type deliver' }
+    const parts: DeliverParts = {}
+    for (const k of DELIVER_PARTS) {
+      const v = input.deliver[k]?.trim()
+      if (!v) continue
+      if (v.length > DELIVER_PART_MAX) return { error: `deliver.${k} is at most ${DELIVER_PART_MAX} characters: put the long part in an artifact and pass its id in refs` }
+      parts[k] = v
+    }
+    if (Object.keys(parts).length) env.deliver = parts
+  }
   const body = JSON.stringify(env)
   if (Buffer.byteLength(body) > BODY_MAX) {
     return { error: `the message is ${Buffer.byteLength(body)} bytes; at most ${BODY_MAX}: put the long part in an artifact (put_artifact) and pass its id in refs` }
@@ -124,6 +152,7 @@ export function present(m: InboxMessage, detail: Detail): Record<string, unknown
     if (env.about) head.about = env.about
     if (env.reply_to) head.reply_to = env.reply_to
     if (whole) head.text = env.text ?? ''
+    if (whole && env.deliver) head.deliver = env.deliver
   } else {
     head.summary = firstLine(body)
     if (whole) head.body = body

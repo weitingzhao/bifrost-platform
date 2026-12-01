@@ -7,7 +7,7 @@
  * no longer read the body: read it first.
  */
 import { MESSAGE_DATA_NOTE, ackMessages, defaultRuntimeDeps, sendMessage, waitForMessages, type RuntimeDeps } from './runtimeTools.js'
-import { SUMMARY_MAX, buildEnvelope, present, type Detail, type EnvelopeInput, type InboxMessage } from './messageEnvelope.js'
+import { DELIVER_PARTS, SUMMARY_MAX, buildEnvelope, missingDeliverParts, present, type DeliverParts, type Detail, type EnvelopeInput, type InboxMessage } from './messageEnvelope.js'
 import { ROSTER_PREFIX, loadRoster, resolveRoster, type RosterSeat } from './roster.js'
 
 const KEEP = 500
@@ -38,6 +38,8 @@ export interface SendInput {
   reply_to?: string
   /** The domain the letter's matter belongs to (a domain id or unknown), on message_posted. */
   matter?: string
+  /** A hand-over's six parts (type deliver only). */
+  deliver?: DeliverParts
 }
 
 /**
@@ -66,15 +68,21 @@ export async function send(
     if (input.summary == null) return { error: 'a message with a type needs a summary (one line)' }
     const built = buildEnvelope({
       type: input.type, summary: input.summary, text: input.body, refs: input.refs, about: input.about, reply_to: input.reply_to,
+      deliver: input.deliver,
     })
     if ('error' in built) return built
     if (input.kind && input.kind !== built.kind) {
       return { error: `type ${input.type} is sent as kind ${built.kind}, not ${input.kind}: leave kind out` }
     }
-    return sendMessage({ to: input.to, kind: built.kind, body: built.body, matter: input.matter }, d)
+    const sent = await sendMessage({ to: input.to, kind: built.kind, body: built.body, matter: input.matter }, d)
+    if (input.type !== 'deliver') return sent
+    // A hand-over goes out whatever it lacks; the answer names what is missing so the next one is whole.
+    const missing = missingDeliverParts(input.deliver)
+    if (!missing.length || !sent || typeof sent !== 'object' || 'error' in (sent as object)) return sent
+    return { ...(sent as Record<string, unknown>), missing_parts: missing, missing_note: `sent; a hand-over has six parts (deliver: ${DELIVER_PARTS.join(', ')}): this one lacks ${missing.join(', ')}` }
   }
-  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to) {
-    return { error: 'summary, refs, about and reply_to go with a type' }
+  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to || input.deliver) {
+    return { error: 'summary, refs, about, reply_to and deliver go with a type' }
   }
   if (!input.kind || !input.body) return { error: 'a message without a type needs kind and body' }
   return sendMessage({ to: input.to, kind: input.kind, body: input.body, matter: input.matter }, d)
