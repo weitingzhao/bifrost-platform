@@ -44,6 +44,7 @@ var budget = map[string]int{
 // new vocabulary is still refused.
 const ceiling = 27
 
+// wall: tradevocab.budget law: LAW-10.7 reviewed: 2026-12-01 guards: Trade symbols, Redis keys, streams and namespaces compiled into platform-api, each a place where the platform cannot be pointed at another application revoke: when budget is empty and the pattern has no hit
 func TestTradeVocabularyBudgetMovesButNeverGrows(t *testing.T) {
 	sum := 0
 	for _, n := range budget {
@@ -57,6 +58,7 @@ func TestTradeVocabularyBudgetMovesButNeverGrows(t *testing.T) {
 	}
 }
 
+// wall: tradevocab.only-shrinks dup-of: tradevocab.budget
 func TestTradeVocabularyOnlyShrinks(t *testing.T) {
 	root, err := filepath.Abs("..")
 	if err != nil {
