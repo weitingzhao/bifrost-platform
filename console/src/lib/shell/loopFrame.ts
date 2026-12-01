@@ -1,0 +1,162 @@
+import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
+
+/*
+ * The Loop frame (design log, cockpit/ui-console/console-design-log.md, 2026-12-01): the menus follow the two loops
+ * drawn as one figure eight. Loop is home; Laws, Plan and Audit are where the Owner takes part; Crew, Work, Payload
+ * and Platform are where he watches. Each menu has one row of tabs. A tab opens a page that already exists (its
+ * address is the old one, so links and bookmarks keep working) or a page of this frame (#loop…); what is not built
+ * yet says so.
+ *
+ * A skeleton behind a switch: ?frame=loop turns it on for this browser, ?frame=classic turns it off.
+ */
+
+const FLAG = 'bifrost.console.frame'
+
+export function loopFrameOn(): boolean {
+  if (typeof window === 'undefined') return false
+  const asked = new URLSearchParams(window.location.search).get('frame')
+  try {
+    if (asked === 'loop' || asked === 'classic') localStorage.setItem(FLAG, asked)
+    return (asked ?? localStorage.getItem(FLAG)) === 'loop'
+  } catch {
+    return asked === 'loop'
+  }
+}
+
+export type LoopGroup = 'home' | 'take-part' | 'watch'
+export type LoopTab = { label: string; href: string }
+export type LoopMenu = { id: string; label: string; group: LoopGroup; segment: string; question: string; tabs: LoopTab[] }
+
+export const LOOP_MENU: readonly LoopMenu[] = [
+  { id: 'loop', label: 'Loop', group: 'home', segment: 'The whole loop', question: 'Is the loop moving, where is it stuck, and what waits for me?', tabs: [
+    { label: 'Overview', href: '#loop' },
+    { label: 'Waiting', href: '#command?section=waiting' },
+    { label: 'For you', href: '#command' },
+    { label: 'Decided', href: '#records?tab=closed' },
+  ] },
+  { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
+    { label: 'In force', href: '#command?section=laws' },
+    { label: 'Issues', href: '#loop-issues' },
+    { label: 'Amendments', href: '#loop-soon?id=amendments' },
+  ] },
+  { id: 'plan', label: 'Plan', group: 'take-part', segment: 'Administration', question: 'What is in the plan, who has it, how far along, what got through?', tabs: [
+    { label: 'Plan', href: '#work?section=plan' },
+    { label: 'Dispatch', href: '#loop-soon?id=dispatch' },
+    { label: 'Sign-offs', href: '#work?section=signoff' },
+    { label: 'Enforcement', href: '#loop-soon?id=enforcement' },
+    { label: 'Handled for you', href: '#loop-soon?id=done-for-you' },
+  ] },
+  { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
+    { label: 'Readings', href: '#loop-soon?id=readings' },
+    { label: 'Conclusions', href: '#command?section=audit' },
+    { label: 'Pains', href: '#loop-soon?id=pains' },
+    { label: 'Log', href: '#records?tab=audit' },
+    { label: 'Patrol', href: '#records?tab=patrol' },
+  ] },
+  { id: 'crew', label: 'Crew', group: 'watch', segment: 'Lines take the work', question: 'Who is working, and what can they do?', tabs: [
+    { label: 'Lines', href: '#collaboration?look=console' },
+    { label: 'Capability', href: '#crew?section=capability-evidence' },
+    { label: 'Skills & tools', href: '#crew?section=instruments' },
+    { label: 'References', href: '#crew?section=references' },
+  ] },
+  { id: 'work', label: 'Work', group: 'watch', segment: 'Build and release', question: 'Is the work getting built and released?', tabs: [
+    { label: 'Activity', href: '#work?section=activity' },
+    { label: 'CI', href: '#work?section=ci' },
+    { label: 'Delivery', href: '#work?section=delivery' },
+    { label: 'Boundaries', href: '#work?section=delivery-boundaries' },
+    { label: 'Releases', href: '#releases' },
+    { label: 'Lineage', href: '#work?section=commit-lineage' },
+    { label: 'History', href: '#records?tab=work' },
+  ] },
+  // One tab per payload. Fixed for now; to come from the tenant registry so a new payload adds itself.
+  { id: 'payload', label: 'Payload', group: 'watch', segment: 'Results: the business', question: 'How is what we deliver doing?', tabs: [
+    { label: 'Overview', href: '#services' },
+    { label: 'Trade', href: '#services?section=applications' },
+    { label: 'IB', href: '#ib' },
+    { label: 'Market data', href: '#data?section=market-data' },
+    { label: 'Flex', href: '#data?section=flex' },
+    { label: 'Research', href: '#data?section=research' },
+    { label: 'Plugins', href: '#data?section=plugins' },
+    { label: 'Versions', href: '#services?section=versions' },
+  ] },
+  { id: 'platform', label: 'Platform', group: 'watch', segment: 'Results: the rocket', question: 'Is the machine that carries the payload fine?', tabs: [
+    { label: 'Health', href: '#status' },
+    { label: 'Overview', href: '#system' },
+    { label: 'Cluster', href: '#infrastructure?section=cluster' },
+    { label: 'Network', href: '#infrastructure?section=network' },
+    { label: 'Hosts', href: '#infrastructure?section=hosts' },
+    { label: 'Storage & backup', href: '#infrastructure?section=backup' },
+    { label: 'Bus', href: '#bus' },
+  ] },
+]
+
+/** The frame's own pages: not in the classic routes, so the shell must not send them home. */
+export const LOOP_ONLY_ROUTES = ['loop', 'loop-issues', 'loop-soon', 'loop-search'] as const
+export type LoopOnlyRoute = (typeof LOOP_ONLY_ROUTES)[number]
+
+export function loopOnlyRoute(hash: string): LoopOnlyRoute | null {
+  const route = hash.replace(/^#/, '').split('?')[0]
+  return (LOOP_ONLY_ROUTES as readonly string[]).includes(route) ? route as LoopOnlyRoute : null
+}
+
+const canonicalOf = (hash: string): string => loopOnlyRoute(hash) ? (hash.startsWith('#') ? hash : `#${hash}`) : resolveConsoleHash(hash.replace(/^#/, '')).canonical
+
+/** Whether a tab's address is the one open: same route, and every parameter the tab names is there with its value. */
+function tabMatches(tab: string, here: string): boolean {
+  if (tab === here) return true
+  const [path, query] = tab.split('?')
+  const [herePath, hereQuery = ''] = here.split('?')
+  if (path !== herePath) return false
+  const params = new URLSearchParams(hereQuery)
+  if (!query) return ![...params.keys()].some(k => k === 'section' || k === 'tab' || k === 'id')
+  return [...new URLSearchParams(query)].every(([k, v]) => params.get(k) === v)
+}
+
+/** The menu and tab an address belongs to. An address no tab names falls under the menu of its route, without a tab. */
+export function loopPlaceOf(hash: string): { menu: LoopMenu; tab: LoopTab | null } {
+  const here = canonicalOf(hash)
+  for (const menu of LOOP_MENU) for (const tab of menu.tabs) if (tabMatches(tab.href, here)) return { menu, tab }
+  const route = here.replace(/^#/, '').split('?')[0]
+  const menu = LOOP_MENU.find(m => m.tabs.some(t => t.href.replace(/^#/, '').split('?')[0] === route)) ?? LOOP_MENU[0]
+  return { menu, tab: null }
+}
+
+export const loopMenu = (id: string): LoopMenu => LOOP_MENU.find(m => m.id === id) ?? LOOP_MENU[0]
+
+// --- recent: the places opened on this device, newest first ---------------------------------------------------
+
+const RECENT = 'bifrost.console.recent'
+const RECENT_MAX = 8
+
+export function readRecent(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT) ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export function noteRecent(hash: string): void {
+  if (!hash || hash === '#' || loopOnlyRoute(hash) === 'loop-search') return
+  const here = canonicalOf(hash)
+  const next = [here, ...readRecent().filter(h => h !== here)].slice(0, RECENT_MAX)
+  try { localStorage.setItem(RECENT, JSON.stringify(next)) } catch { /* not kept: fine */ }
+}
+
+/** How a place reads in a list: "Work · CI". */
+export function placeLabel(hash: string): string {
+  const { menu, tab } = loopPlaceOf(hash)
+  return tab ? `${menu.label} · ${tab.label}` : menu.label
+}
+
+/** Every tab, for the search box: what can be found now is the menus themselves; the map comes later. */
+export function searchTabs(text: string): { menu: LoopMenu; tab: LoopTab }[] {
+  const q = text.trim().toLowerCase()
+  if (!q) return []
+  const out: { menu: LoopMenu; tab: LoopTab }[] = []
+  for (const menu of LOOP_MENU) for (const tab of menu.tabs) {
+    if (`${menu.label} ${tab.label} ${menu.segment}`.toLowerCase().includes(q)) out.push({ menu, tab })
+  }
+  return out
+}

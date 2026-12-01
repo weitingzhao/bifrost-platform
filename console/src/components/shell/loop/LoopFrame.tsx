@@ -1,0 +1,167 @@
+import { cn } from '@bifrost/ui'
+import { Activity, BookOpen, ChevronDown, Eye, Gauge, Infinity as InfinityIcon, ListChecks, Package, Rocket, Search, ShieldCheck, Users } from 'lucide-react'
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { AppearanceMenu } from '@/components/shell/AppearanceMenu'
+import { ConsoleNavBadgeMark, type ConsoleNavBadge } from '@/components/shell/ConsoleNavSlotItem'
+import { VERDICT_DOT_COLOR, type VerdictTone } from '@/lib/shell/shellStatusLine'
+import { LOOP_MENU, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/loopFrame'
+import type { ShellLayout } from '@/lib/shell/useShellLayout'
+
+/*
+ * The Loop frame's chrome (design log 2026-12-01). Three layers, each in one place: the view (Console, City, Signals,
+ * Agents) is the top bar's menu; the menus are the bottom bar on a phone and the side on wider screens; a menu's
+ * tabs are one row under the top bar that scrolls sideways and never wraps. On a phone the top bar and the tabs
+ * slide away while reading down and come back on the way up.
+ */
+
+const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  loop: InfinityIcon, laws: BookOpen, plan: ListChecks, audit: ShieldCheck, crew: Users, work: Rocket, payload: Package, platform: Gauge,
+}
+
+const VIEWS = [
+  { id: 'console', label: 'Console', href: '#loop', note: 'You, on the loop' },
+  { id: 'city', label: 'City', href: '#city?look=city', note: 'The system as a city' },
+  { id: 'signals', label: 'Signals', href: '#observation', note: 'Readings as they come' },
+  { id: 'agents', label: 'Agents', href: '#collaboration', note: 'Who is talking' },
+] as const
+
+export type LoopFrameStatus = {
+  line: string
+  tone: VerdictTone
+  env: string | null
+  waiting?: ConsoleNavBadge
+  onRefresh: () => void
+}
+
+function Sheet({ open, onClose, side, children, label }: { open: boolean; onClose: () => void; side: 'top' | 'bottom'; children: ReactNode; label: string }) {
+  // Closes when the place changes or on Escape.
+  useEffect(() => {
+    if (!open) return
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('hashchange', onClose)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('hashchange', onClose); window.removeEventListener('keydown', key) }
+  }, [open, onClose])
+  if (!open) return null
+  return <div className="fixed inset-0 z-40" role="dialog" aria-label={label}>
+    <button type="button" aria-label="Close" className="absolute inset-0 border-0 bg-black/30" onClick={onClose} />
+    <div className={cn('absolute inset-x-2 rounded-xl border border-[var(--card-border)] bg-card p-2 shadow-lg',
+      side === 'top' ? 'top-14' : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]')}>{children}</div>
+  </div>
+}
+
+const go = (href: string) => { window.location.hash = href }
+
+/** Up while reading down, back on the way up (phone only). */
+function useHideOnScroll(enabled: boolean): boolean {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    if (!enabled) { setHidden(false); return }
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      if (Math.abs(y - last) < 8) return
+      setHidden(y > last && y > 120)
+      last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [enabled])
+  return hidden
+}
+
+export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab: LoopTab | null; status: LoopFrameStatus; layout: ShellLayout }) {
+  const [views, setViews] = useState(false)
+  const [more, setMore] = useState(false)
+  const hidden = useHideOnScroll(layout === 'tabs')
+  return <div data-loop-chrome className={cn('sticky top-0 z-30 bg-card transition-transform duration-200', hidden && '-translate-y-full')}>
+    <div className="flex h-12 items-center gap-2 border-b border-[var(--table-rule)] px-3">
+      <button type="button" aria-haspopup="dialog" aria-expanded={views} onClick={() => setViews(v => !v)}
+        className="inline-flex min-h-11 items-center gap-1 rounded-[var(--control-radius)] border-0 bg-transparent px-1 text-[15px] font-semibold">
+        Console <ChevronDown className="size-4" aria-hidden />
+      </button>
+      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{tab ? `${menu.label} · ${tab.label}` : menu.label}</span>
+      <a href="#loop-search" aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-[var(--control-radius)] text-foreground"><Search className="size-5" aria-hidden /></a>
+      <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(v => !v)} title={status.line}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-transparent px-2.5 text-xs font-semibold">
+        <span className="uppercase">{status.env ?? '…'}</span>
+        <span className="size-2 rounded-full" style={{ backgroundColor: VERDICT_DOT_COLOR[status.tone] }} aria-hidden />
+        {status.waiting && <ConsoleNavBadgeMark badge={status.waiting} />}
+      </button>
+    </div>
+    <LoopTabsRow menu={menu} tab={tab} />
+    <Sheet open={views} onClose={() => setViews(false)} side="top" label="Views">
+      <ul className="m-0 flex list-none flex-col p-0">
+        {VIEWS.map(v => <li key={v.id}><a href={v.href} onClick={() => setViews(false)} aria-current={v.id === 'console' ? 'page' : undefined}
+          className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 text-foreground no-underline aria-[current=page]:bg-secondary">
+          <span className="font-semibold">{v.label}{v.id === 'console' ? ' ✓' : ''}</span>
+          <span className="text-xs text-muted-foreground">{v.id === 'console' && status.waiting ? `${status.waiting.title}` : v.note}</span>
+        </a></li>)}
+      </ul>
+    </Sheet>
+    <Sheet open={more} onClose={() => setMore(false)} side="top" label="Status and settings">
+      <div className="flex flex-col gap-2 p-2 text-sm">
+        <p className="m-0"><span className="font-semibold uppercase">{status.env ?? 'Environment not read yet'}</span> · {status.line}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => { status.onRefresh(); setMore(false) }} className="min-h-11 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-transparent px-3 text-sm">Refresh</button>
+          <AppearanceMenu />
+          <a href="?frame=classic" className="inline-flex min-h-11 items-center px-2 text-sm">Classic frame</a>
+        </div>
+      </div>
+    </Sheet>
+  </div>
+}
+
+export function LoopTabsRow({ menu, tab }: { menu: LoopMenu; tab: LoopTab | null }) {
+  return <nav aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto border-b border-[var(--table-rule)] bg-card px-2 [scrollbar-width:none]">
+    {menu.tabs.map(t => <a key={t.href} href={t.href} aria-current={tab?.href === t.href ? 'page' : undefined}
+      className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-2.5 text-sm text-muted-foreground no-underline aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground">{t.label}</a>)}
+  </nav>
+}
+
+function MenuButton({ m, on, badge, onClick, wide }: { m: { id: string; label: string }; on: boolean; badge?: ConsoleNavBadge; onClick: () => void; wide?: boolean }) {
+  const Icon = m.id === 'observe' ? Eye : ICONS[m.id] ?? Activity
+  return <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} data-loop-menu={m.id}
+    className={cn('relative flex items-center rounded-xl border-0 bg-transparent font-semibold',
+      wide ? 'min-h-11 w-full gap-3 px-3 text-sm' : 'min-h-[54px] min-w-0 flex-col justify-center gap-1 text-[11px]',
+      on ? 'text-primary' : 'text-muted-foreground', on && wide && 'bg-[var(--control-fill)]')}>
+    <Icon className={wide ? 'size-5' : 'size-6'} aria-hidden />
+    <span className="truncate">{m.label}</span>
+    {badge && <span className={wide ? 'ml-auto' : 'absolute left-[calc(50%+6px)] top-1'}><ConsoleNavBadgeMark badge={badge} /></span>}
+  </button>
+}
+
+const WATCH = LOOP_MENU.filter(m => m.group === 'watch')
+
+/** Phone: Loop, the three menus that take part, and Observe for the four that watch. */
+export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?: ConsoleNavBadge }) {
+  const [observe, setObserve] = useState(false)
+  const bar = ['loop', 'laws', 'plan', 'audit'].map(loopMenu)
+  return <>
+    <Sheet open={observe} onClose={() => setObserve(false)} side="bottom" label="Observe">
+      <ul className="m-0 flex list-none flex-col p-0">
+        {WATCH.map(m => { const Icon = ICONS[m.id]; return <li key={m.id}><a href={m.tabs[0].href} onClick={() => setObserve(false)} aria-current={m.id === active.id ? 'page' : undefined}
+          className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-foreground no-underline aria-[current=page]:bg-secondary">
+          <Icon className="size-5" /><span className="font-semibold">{m.label}</span><span className="ml-auto truncate text-xs text-muted-foreground">{m.segment}</span>
+        </a></li> })}
+      </ul>
+    </Sheet>
+    <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-[var(--table-rule)] bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
+      {bar.map(m => <MenuButton key={m.id} m={m} on={m.id === active.id} badge={m.id === 'loop' ? waiting : undefined} onClick={() => go(m.tabs[0].href)} />)}
+      <MenuButton m={{ id: 'observe', label: 'Observe' }} on={active.group === 'watch'} onClick={() => setObserve(v => !v)} />
+    </nav>
+  </>
+}
+
+/** Tablet and desktop: the menus down the side, in two groups. */
+export function LoopSideNav({ active, waiting }: { active: LoopMenu; waiting?: ConsoleNavBadge }) {
+  const group = (g: 'take-part' | 'watch', title: string) => <div className="flex flex-col gap-1">
+    <p className="m-0 px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+    {LOOP_MENU.filter(m => m.group === g).map(m => <MenuButton key={m.id} wide m={m} on={m.id === active.id} onClick={() => go(m.tabs[0].href)} />)}
+  </div>
+  return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[200px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3">
+    <MenuButton wide m={loopMenu('loop')} on={active.id === 'loop'} badge={waiting} onClick={() => go('#loop')} />
+    {group('take-part', 'Take part')}
+    {group('watch', 'Watch')}
+  </nav>
+}

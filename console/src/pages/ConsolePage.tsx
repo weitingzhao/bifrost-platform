@@ -48,6 +48,9 @@ import {
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
+import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
+import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
+import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
 
 import { readCommunicationLook } from '@/domains/coordination/communication/looks'
 
@@ -142,15 +145,25 @@ function ConsolePageInner() {
   const layout = useShellLayout()
   const { yours } = useOwnerYours(Date.now())
   const [location, setLocation] = useState<ConsoleLocation>(readLocation)
+  // The Loop frame (a skeleton behind ?frame=loop): its own pages are not classic routes.
+  const [loop] = useState(loopFrameOn)
+  const [loopOnly, setLoopOnly] = useState<LoopOnlyRoute | null>(() => loop ? loopOnlyRoute(window.location.hash) : null)
 
   const applyHash = useCallback(() => {
     const raw = window.location.hash.replace(/^#/, '')
+    if (loop) {
+      if (raw === '') window.history.replaceState(null, '', '#loop')
+      const own = loopOnlyRoute(raw === '' ? 'loop' : raw)
+      setLoopOnly(own)
+      noteRecent(window.location.hash)
+      if (own) return
+    }
     const resolved = resolveConsoleHash(raw)
     setLocation(resolved.location)
     if (window.location.hash !== resolved.canonical) {
       window.history.replaceState(null, '', resolved.canonical)
     }
-  }, [])
+  }, [loop])
 
   // A newer build live: the frame says so, an idle page reloads itself (lib/shell/newVersion).
   useIdleReloadWhenStale()
@@ -236,6 +249,32 @@ function ConsolePageInner() {
   if (agentsLook) return <Suspense fallback={<RouteLoading full place="Agents" />}><AgentScreen /></Suspense>
   // The City wears the world frame, whose four places include Signals: no floating link over it.
   if (cityLook) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
+  if (loop) {
+    const place = loopPlaceOf(window.location.hash)
+    const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: yoursBadge, onRefresh: () => { void status.refetch() } }
+    return (
+      <TooltipProvider>
+        <SidebarProvider>
+          {layout !== 'tabs' ? <LoopSideNav active={place.menu} waiting={yoursBadge} /> : null}
+          <SidebarInset data-shell-layout={layout} data-frame="loop" className={cn('ops-console-main min-w-0 overflow-x-clip', layout === 'tabs' && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]')}>
+            <LoopTopBar menu={place.menu} tab={place.tab} status={loopStatus} layout={layout} />
+            <PageShell padding="compact" className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">
+              {loopOnly === 'loop' ? <LoopOverview /> : null}
+              {loopOnly === 'loop-issues' ? <LoopIssues /> : null}
+              {loopOnly === 'loop-soon' ? <LoopSoon /> : null}
+              {loopOnly === 'loop-search' ? <LoopSearch /> : null}
+              {loopOnly == null && location.kind === 'approval' ? <ApprovalsPage /> : null}
+              {loopOnly == null && location.kind === 'question' ? <QuestionPage /> : null}
+              {loopOnly == null && location.kind === 'more' ? <MorePage viewerEnv={status.viewerEnv} viewerEnvLoading={status.viewerEnvLoading} /> : null}
+              <div hidden={loopOnly != null || entry == null}><OwnerConsolePage entry={entry} /></div>
+              {loopOnly == null && Page != null ? <Page /> : null}
+            </PageShell>
+          </SidebarInset>
+          {layout === 'tabs' ? <LoopBottomBar active={place.menu} waiting={yoursBadge} /> : null}
+        </SidebarProvider>
+      </TooltipProvider>
+    )
+  }
   return (
     <TooltipProvider>
       <SidebarProvider>
