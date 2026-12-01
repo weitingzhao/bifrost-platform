@@ -97,14 +97,18 @@ export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: Ow
   const [folded, setFolded] = useState<ReadonlySet<WaitingSegment>>(new Set())
   const [chosen, setChosen] = useState<WaitingSegment | null>(null)
   const firstBusy = groups.find(g => g.rows.length > 0)?.segment ?? groups[0]?.segment ?? null
-  const isOpen = (seg: WaitingSegment) => only != null || mode === 'all' ? !folded.has(seg) : (chosen ?? firstBusy) === seg
+  // One at a time: the summary's buttons choose the one group shown; nothing else is drawn and nothing scrolls.
+  const one = only == null && mode === 'one'
+  const current = chosen ?? firstBusy
+  const isOpen = (seg: WaitingSegment) => only != null || one || !folded.has(seg)
+  const shown = one ? groups.filter(g => g.segment === current) : groups
   const setMode = (m: OpenMode) => { setModeState(m); setFolded(new Set()); try { localStorage.setItem(MODE_KEY, m) } catch { /* not kept */ } }
   const toggle = (seg: WaitingSegment) => {
-    if (mode === 'one') { setChosen(isOpen(seg) ? null : seg); return }
     setFolded(f => { const n = new Set(f); if (n.has(seg)) n.delete(seg); else n.add(seg); return n })
   }
   const jump = (seg: WaitingSegment) => {
-    if (mode === 'one') setChosen(seg); else setFolded(f => { const n = new Set(f); n.delete(seg); return n })
+    if (one) { setChosen(seg); return }
+    setFolded(f => { const n = new Set(f); n.delete(seg); return n })
     window.setTimeout(() => document.getElementById(`waiting-${seg}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0)
   }
   const modeButton = (m: OpenMode, label: string) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
@@ -116,9 +120,9 @@ export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: Ow
         <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
-        {groups.map(g => <button key={g.segment} type="button" onClick={() => jump(g.segment)}
-          className="inline-flex min-h-11 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)]">
-          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /><span aria-hidden className="text-muted-foreground">↓</span></button>)}
+        {groups.map(g => <button key={g.segment} type="button" aria-pressed={one ? current === g.segment : undefined} onClick={() => jump(g.segment)}
+          className="inline-flex min-h-11 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)] aria-[pressed=true]:border-2 aria-[pressed=true]:border-[var(--primary)] aria-[pressed=true]:bg-[color-mix(in_srgb,var(--primary)_18%,transparent)]">
+          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />{!one && <span aria-hidden className="text-muted-foreground">↓</span>}</button>)}
       </div>
     </div>}
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
@@ -130,17 +134,19 @@ export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: Ow
         {modeButton('all', 'All open')}{modeButton('one', 'One at a time')}
       </div>
     </div>}
-    <div className={only == null ? 'grid grid-cols-1 items-start gap-3 xl:grid-cols-2' : 'flex flex-col gap-3'}>
-    {groups.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
+    <div className={only == null && !one ? 'grid grid-cols-1 items-start gap-3 xl:grid-cols-2' : 'flex flex-col gap-3'}>
+    {shown.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
       className="flex scroll-mt-28 flex-col gap-2 rounded-xl border border-[var(--card-border)] p-3"
       style={g.rows.length > 0 ? { borderColor: COUNT_COLOR[groupTone(g.rows, now)] } : undefined}>
       <h3 className="m-0">
-        <button type="button" aria-expanded={isOpen(g.segment)} aria-controls={`waiting-${g.segment}-body`} onClick={() => toggle(g.segment)}
-          className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent p-0 text-left text-base font-semibold text-foreground">
-          <span aria-hidden className="inline-block w-4 text-muted-foreground">{isOpen(g.segment) ? '▾' : '▸'}</span>
-          <span>{SEGMENT_TITLE[g.segment]}</span>
-          <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />
-        </button>
+        {one || only != null
+          ? <span className="flex min-h-11 items-center gap-2 text-base font-semibold"><span>{SEGMENT_TITLE[g.segment]}</span><CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /></span>
+          : <button type="button" aria-expanded={isOpen(g.segment)} aria-controls={`waiting-${g.segment}-body`} onClick={() => toggle(g.segment)}
+              className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent p-0 text-left text-base font-semibold text-foreground">
+              <span aria-hidden className="inline-block w-4 text-muted-foreground">{isOpen(g.segment) ? '▾' : '▸'}</span>
+              <span>{SEGMENT_TITLE[g.segment]}</span>
+              <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />
+            </button>}
       </h3>
       {isOpen(g.segment) && <div id={`waiting-${g.segment}-body`} className="flex flex-col gap-2">
         <p className="m-0 text-xs text-muted-foreground">{SEGMENT_WHAT[g.segment]}</p>

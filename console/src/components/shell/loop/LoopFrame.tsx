@@ -145,8 +145,10 @@ export function LoopTabsRow({ menu, tab }: { menu: LoopMenu; tab: LoopTab | null
     const sync = () => setMore({ left: nav.scrollLeft > 4, right: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 })
     sync()
     nav.addEventListener('scroll', sync, { passive: true })
-    window.addEventListener('resize', sync)
-    return () => { nav.removeEventListener('scroll', sync); window.removeEventListener('resize', sync) }
+    // The row's own size, not the window's: fonts loading and the side nav change it too.
+    const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null
+    seen?.observe(nav)
+    return () => { nav.removeEventListener('scroll', sync); seen?.disconnect() }
   }, [menu.id, tab?.href])
   return <div className="relative border-b border-[var(--table-rule)] bg-card">
     <nav ref={ref} aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
