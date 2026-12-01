@@ -32,6 +32,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'check_release_policy',
   'wait_for_pipeline_run',
   'get_delivery',
+  'get_delivery_released',
   'delete_pipeline_run',
   'cordon_node',
   'uncordon_node',

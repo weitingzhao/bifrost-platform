@@ -21,6 +21,7 @@ import {
   RUN_WAIT_MAX_SECONDS,
   checkReleasePolicy,
   getDelivery,
+  getReleased,
   waitForPipelineRun,
 } from './deliveryTools.js'
 import { AUDIT_MAX_LIMIT, REQUESTS_DEFAULT_LIMIT, REQUESTS_MAX_LIMIT, filterAudit } from './readFilters.js'
@@ -315,12 +316,29 @@ reg(
 
 reg(
   'get_delivery',
-  'Read the delivery progress strip of one change (handed in → CI → on main → STG → PROD). Name exactly one of commit or task. Returns the server body: {schema, commit, task_id, attempt_id, plan_node_id, repo, operation, stages: [{stage, state, entered_at, left_at, actor, actor_role, waits_on, reason, source}], warnings, as_of}; warnings say which stages could not be read. Read-only.',
+  'Read the delivery progress strip of one change (handed in → CI → on main → STG → PROD). Name exactly one of commit or task. ' +
+    'A commit no work named is answered only with repo (its repository, e.g. bifrost-trade-api) and the full 40-character SHA: its stages are then read from its recorded CI and landing runs, main on Gitea, and what each environment runs (release records). ' +
+    'Without repo such a commit is 404. Returns the server body: {schema, commit, task_id, attempt_id, plan_node_id, repo, operation, stages: [{stage, state, entered_at, left_at, actor, actor_role, waits_on, reason, source}], warnings, as_of}; warnings say which stages could not be read. Read-only.',
   {
-    commit: z.string().optional().describe('Commit SHA, or a prefix of 7 or more lowercase hex characters'),
+    commit: z.string().optional().describe('Commit SHA, or a prefix of 7 or more lowercase hex characters (the full SHA with repo)'),
     task: z.string().optional().describe('Agent runtime task id (t_…)'),
+    repo: z.string().optional().describe('With commit only: the repository the commit is in, to read a commit no work named'),
   },
   async (input) => jsonResult(await getDelivery(input)),
+)
+
+reg(
+  'get_delivery_released',
+  'What each environment runs, read now (read-only). Without commit: {repo, head_release, as_of, running: [{deliverable, environment, pipeline, source, run, commits: {repo: sha}, since, read_at, reason}]}, ' +
+    'one row per environment (platform and Trade STG/PROD). source says where it was read: release_records (the newest deploying release record) or delivery_runs (the newest successful run of a deliverables.yaml row). ' +
+    'A lane whose records are image builds (research, the plugins) is one row with environment empty and the reason: what it runs is not read. ' +
+    'reason says why an environment was not read. repo keeps the environments holding a commit of that repository. ' +
+    'With commit (and repo): {released: [{deliverable, environment, commit, run, contains}]} over the head-release table\'s rows only (the platform); for any repository\'s commit use get_delivery with repo.',
+  {
+    repo: z.string().optional().describe('Repository name, e.g. bifrost-trade-api; required with commit'),
+    commit: z.string().regex(/^[0-9a-f]{40}$/, 'a 40-character lowercase git SHA').optional().describe('With repo: the commit to look for'),
+  },
+  async (input) => jsonResult(await getReleased(input)),
 )
 
 reg(

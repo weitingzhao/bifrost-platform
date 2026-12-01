@@ -46,14 +46,42 @@ export async function checkReleasePolicy(input: PipelineRunRequest, get: Get = p
 }
 
 export const DELIVERY_ONE_OF_ERROR = 'name exactly one of commit or task'
+export const DELIVERY_REPO_WITH_COMMIT_ERROR = 'repo goes with commit, not with task'
 
-/** GET /api/v1/agentrt/delivery: the delivery stages of one commit or one task. */
-export async function getDelivery(input: { commit?: string; task?: string }, get: Get = platformGet): Promise<unknown> {
+/**
+ * GET /api/v1/agentrt/delivery: the delivery stages of one commit or one task.
+ * repo, only with commit, reads a commit no work named from its repository's
+ * runs, main and what each environment runs.
+ */
+export async function getDelivery(
+  input: { commit?: string; task?: string; repo?: string },
+  get: Get = platformGet,
+): Promise<unknown> {
   const commit = trimmed(input.commit)
   const task = trimmed(input.task)
+  const repo = trimmed(input.repo)
   if ((commit === '') === (task === '')) return { error: DELIVERY_ONE_OF_ERROR }
-  const query = commit !== '' ? `commit=${encodeURIComponent(commit)}` : `task=${encodeURIComponent(task)}`
+  if (repo !== '' && commit === '') return { error: DELIVERY_REPO_WITH_COMMIT_ERROR }
+  let query = commit !== '' ? `commit=${encodeURIComponent(commit)}` : `task=${encodeURIComponent(task)}`
+  if (repo !== '') query += `&repo=${encodeURIComponent(repo)}`
   return get(`/api/v1/agentrt/delivery?${query}`)
+}
+
+export const RELEASED_COMMIT_NEEDS_REPO_ERROR = 'commit goes with repo'
+
+/**
+ * GET /api/v1/delivery/released. Without commit: what each environment runs
+ * (repo, when given, keeps those holding a commit of it). With commit (and
+ * repo): whether each deliverable's environment has that commit.
+ */
+export async function getReleased(input: { repo?: string; commit?: string }, get: Get = platformGet): Promise<unknown> {
+  const repo = trimmed(input.repo)
+  const commit = trimmed(input.commit)
+  if (commit !== '' && repo === '') return { error: RELEASED_COMMIT_NEEDS_REPO_ERROR }
+  const q: string[] = []
+  if (repo !== '') q.push(`repo=${encodeURIComponent(repo)}`)
+  if (commit !== '') q.push(`commit=${encodeURIComponent(commit)}`)
+  return get(q.length > 0 ? `/api/v1/delivery/released?${q.join('&')}` : '/api/v1/delivery/released')
 }
 
 export const RUN_WAIT_DEFAULT_SECONDS = 600

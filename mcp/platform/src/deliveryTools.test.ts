@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { DELIVERY_ONE_OF_ERROR, checkReleasePolicy, getDelivery, policyCheckPath, waitForPipelineRun } from './deliveryTools.js'
+import {
+  DELIVERY_ONE_OF_ERROR,
+  DELIVERY_REPO_WITH_COMMIT_ERROR,
+  RELEASED_COMMIT_NEEDS_REPO_ERROR,
+  checkReleasePolicy,
+  getDelivery,
+  getReleased,
+  policyCheckPath,
+  waitForPipelineRun,
+} from './deliveryTools.js'
 import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
 import { WRITE_SPECS } from './actionTiers.js'
 
@@ -82,6 +91,40 @@ describe('get_delivery', () => {
     }
     assert.equal(r.paths.length, 0)
   })
+
+  // 决定 2026-12-01：交付页收拢，提交走向只接一个读口
+  it('reads a commit no work named by its repository; repo goes with commit only', async () => {
+    const r = recorder()
+    await getDelivery({ commit: SHA, repo: ' bifrost-trade-api ' }, r.get)
+    await getDelivery({ commit: SHA, repo: '' }, r.get)
+    assert.deepEqual(r.paths, [
+      `/api/v1/agentrt/delivery?commit=${SHA}&repo=bifrost-trade-api`,
+      `/api/v1/agentrt/delivery?commit=${SHA}`,
+    ])
+    assert.deepEqual(await getDelivery({ task: 't_x', repo: 'bifrost-platform' }, r.get), { error: DELIVERY_REPO_WITH_COMMIT_ERROR })
+    assert.equal(r.paths.length, 2)
+  })
+})
+
+describe('get_delivery_released', () => {
+  // 决定 2026-12-01：交付页收拢，提交走向只接一个读口
+  it('reads what each environment runs, filtered by repo, or one commit with its repo', async () => {
+    const r = recorder({ running: [] })
+    assert.deepEqual(await getReleased({}, r.get), { running: [] })
+    await getReleased({ repo: 'bifrost-research', commit: ' ' }, r.get)
+    await getReleased({ repo: 'bifrost-platform', commit: SHA }, r.get)
+    assert.deepEqual(r.paths, [
+      '/api/v1/delivery/released',
+      '/api/v1/delivery/released?repo=bifrost-research',
+      `/api/v1/delivery/released?repo=bifrost-platform&commit=${SHA}`,
+    ])
+  })
+
+  it('refuses a commit without its repo without asking the platform', async () => {
+    const r = recorder()
+    assert.deepEqual(await getReleased({ commit: SHA }, r.get), { error: RELEASED_COMMIT_NEEDS_REPO_ERROR })
+    assert.equal(r.paths.length, 0)
+  })
 })
 
 describe('wait_for_pipeline_run wiring', () => {
@@ -117,12 +160,12 @@ describe('the delivery read tools are served', () => {
     const index = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
     const listed = new Set<string>(PLATFORM_STDIO_TOOL_NAMES)
     const actions = new Set(WRITE_SPECS.map((spec) => spec.action))
-    for (const name of ['check_release_policy', 'wait_for_pipeline_run', 'get_delivery']) {
+    for (const name of ['check_release_policy', 'wait_for_pipeline_run', 'get_delivery', 'get_delivery_released']) {
       assert.equal(listed.has(name), true, name)
       assert.match(index, new RegExp(`reg\\(\\s*'${name}'`), name)
       assert.equal(actions.has(name), false, name)
     }
-    // Read-only: none of the three reaches a write helper.
+    // Read-only: none of them reaches a write helper.
     const tools = readFileSync(new URL('./deliveryTools.ts', import.meta.url), 'utf8')
     const poll = readFileSync(new URL('./pollPipelineRun.ts', import.meta.url), 'utf8')
     assert.equal(/platform(Post|Put|Delete|Patch|Send|Upload)\b/.test(tools + poll), false)

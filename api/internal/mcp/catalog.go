@@ -207,6 +207,7 @@ func Catalog() []ToolView {
 		tool("get_trust_matrix", "Flight Director — per-task trust & autonomy matrix with earned autonomy hints", "read", "GET", "/api/v1/agent/governance/trust-matrix", "viewer", "Agent", true),
 		tool("get_stg_smoke", "STG environment HTTP smoke probes", "read", "GET", "/api/v1/delivery/stg/smoke", "viewer", "P4", true),
 		tool("get_delivery_revisions", "Available Gitea tags for deploy revision selection", "read", "GET", "/api/v1/delivery/revisions", "viewer", "P4", true),
+		tool("get_delivery_released", "What each environment runs (release records, delivery runs); with repo and commit, whether each head-release row has it", "read", "GET", "/api/v1/delivery/released", "viewer", "P4", true),
 		tool("get_commit_lineage", "Agent threads and the commits they stamped (Claude-Session / Change-Id trailers); filter by session or change_id to ask whether a change landed", "read", "GET", "/api/v1/lineage", "viewer", "P4", true),
 		tool("get_checklist_signals", "Latest Daily Ops Checklist per-item signals + KPIs", "read", "GET", "/api/v1/checklist/signals", "viewer", "Agent", true),
 		tool("get_telemetry_overview", "Prometheus telemetry overview snapshot (preset metrics)", "read", "GET", "/api/v1/telemetry/overview", "viewer", "P4", true),
