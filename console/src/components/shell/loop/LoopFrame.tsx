@@ -197,17 +197,22 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
       </ul>
     </Sheet>
     <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-[var(--table-rule)] bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
+      {/* The bar rises softly under Loop instead of a button jumping out of it. */}
+      <svg aria-hidden viewBox="0 0 120 16" preserveAspectRatio="none" className="pointer-events-none absolute -top-[15px] left-1/2 h-4 w-[120px] -translate-x-1/2">
+        <path d="M0 16 C 30 16, 35 1, 60 1 C 85 1, 90 16, 120 16 Z" fill="var(--card)" />
+        <path d="M0 16 C 30 16, 35 1, 60 1 C 85 1, 90 16, 120 16" fill="none" stroke="var(--table-rule)" strokeWidth="1" />
+      </svg>
       <MenuButton m={laws} on={active.id === 'laws'} onClick={() => go(laws.tabs[0].href)} />
       <MenuButton m={plan} on={active.id === 'plan'} onClick={() => go(plan.tabs[0].href)} />
-      {/* Loop, the whole of the Console, sits in the middle: a raised round button above the bar. */}
+      {/* Loop, the whole of the Console, sits in the middle: a round button resting in a gentle rise of the bar. */}
       <button type="button" data-loop-menu="loop" aria-current={onLoop ? 'page' : undefined} aria-label={waiting ? `Loop, ${waiting.title}` : 'Loop'} onClick={() => go(loop.tabs[0].href)}
-        className="relative -mt-6 flex flex-col items-center justify-start gap-0.5 border-0 bg-transparent p-0 text-[11px] font-semibold text-foreground">
-        <span className={cn('flex size-14 items-center justify-center rounded-full border-4 border-[var(--card)] shadow-lg',
-          onLoop ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_75%,var(--card))] text-[var(--primary-foreground)]')}>
-          <InfinityIcon className="size-7" aria-hidden />
+        className="relative -mt-3 flex flex-col items-center justify-start gap-0.5 border-0 bg-transparent p-0 text-[11px] font-semibold text-foreground">
+        <span className={cn('flex size-12 items-center justify-center rounded-full shadow-md ring-1 ring-[var(--table-rule)] transition-colors',
+          onLoop ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_22%,var(--card))] text-[var(--primary)]')}>
+          <InfinityIcon className="size-6" aria-hidden />
         </span>
         <span className={onLoop ? 'text-primary' : 'text-muted-foreground'}>Loop</span>
-        {waiting && <span className="absolute left-[calc(50%+14px)] top-0"><ConsoleNavBadgeMark badge={waiting} /></span>}
+        {waiting && <span className="absolute left-[calc(50%+12px)] -top-1"><ConsoleNavBadgeMark badge={waiting} /></span>}
       </button>
       <MenuButton m={audit} on={active.id === 'audit'} onClick={() => go(audit.tabs[0].href)} />
       <MenuButton m={{ id: 'observe', label: 'Observe' }} on={active.group === 'watch'} onClick={() => setObserve(v => !v)} />
@@ -223,7 +228,16 @@ export function LoopSideNav({ active, waiting }: { active: LoopMenu; waiting?: C
     {LOOP_MENU.filter(m => m.group === g).map(m => <MenuButton key={m.id} wide m={m} on={m.id === active.id} onClick={() => go(m.tabs[0].href)} />)}
   </div>
   return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[88px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3 xl:w-[200px]">
-    <MenuButton wide m={loopMenu('loop')} on={active.id === 'loop'} badge={waiting} onClick={() => go('#command')} />
+    {/* Loop leads the side nav as its own block: the round mark of the phone's bar, the whole Console behind it. */}
+    <button type="button" data-loop-menu="loop" aria-current={active.id === 'loop' ? 'page' : undefined} aria-label={waiting ? `Loop, ${waiting.title}` : 'Loop'} onClick={() => go('#command')}
+      className={cn('relative flex w-full flex-col items-center gap-1 rounded-2xl border-0 px-1 py-2 text-[11px] font-semibold xl:flex-row xl:gap-3 xl:px-3 xl:text-sm',
+        active.id === 'loop' ? 'bg-[color-mix(in_srgb,var(--primary)_22%,transparent)] text-foreground' : 'bg-[color-mix(in_srgb,var(--primary)_9%,transparent)] text-foreground hover:bg-[color-mix(in_srgb,var(--primary)_16%,transparent)]')}>
+      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full shadow-sm', active.id === 'loop' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_30%,var(--card))] text-[var(--primary)]')}>
+        <InfinityIcon className="size-5" aria-hidden />
+      </span>
+      <span className="flex flex-col items-center xl:items-start"><span>Loop</span><span className="hidden text-[11px] font-normal text-muted-foreground xl:inline">The whole loop</span></span>
+      {waiting && <span className="absolute right-1.5 top-1.5 xl:static xl:ml-auto"><ConsoleNavBadgeMark badge={waiting} /></span>}
+    </button>
     {group('take-part', 'Take part')}
     {group('watch', 'Watch')}
   </nav>
