@@ -105,3 +105,63 @@ func TestDefinitionRowsExemptAClause(t *testing.T) {
 		t.Errorf("refused %q", got)
 	}
 }
+
+// 2026-12-01, the audit line (ISSUE-20): law_landing_by_domain was
+// unmeasured because the map kept only the day's totals. A landed clause is
+// now counted for the domain of each file it lands in (by the ownership
+// tables, here the claim of the whole repository), by kind; an unlanded
+// clause for the domain the assignment list names, else unassigned. The
+// controls: a clause landing in two domains counts for both; an assignment
+// row naming a clause the register has not, or no domain, is listed and
+// assigns nothing.
+func TestLandingIsSplitByDomain(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{
+		{Class: "wall", Sources: []string{"infra:scripts/", "plat:api/"}, Check: CheckScanned},
+		{Class: "law-assign", Sources: []string{"infra:scripts/laws/assign.yaml"}, Check: CheckScanned},
+	}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra", "plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	claims, _ := json.Marshal(map[string]map[string]Review{
+		"infra": {".": {Verdict: VerdictClaim, Domain: "cicd"}},
+		"plat":  {".": {Verdict: VerdictClaim, Domain: "map"}},
+	})
+	_ = s.kept().Write(keptOthers, claims)
+	keep := func(repo string, files map[string]string) {
+		var list []string
+		for f := range files {
+			list = append(list, f)
+		}
+		s.keepWalls(repo, Tree{Commit: "c1", Files: list, Read: func(p string) ([]byte, bool, error) {
+			v, ok := files[p]
+			return []byte(v), ok, nil
+		}}, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	}
+	keep("infra", map[string]string{"scripts/code-health/baselines.env": "# wall: baseline.a law: LAW-9.2 guards: x\nA_BASELINE=1\n"})
+	keep("plat", map[string]string{"api/x.go": "// lands: LAW-9.2 kind: measure\n// lands: LAW-8.2 kind: do\npackage x\n"})
+	body := "assign:\n  - {clause: LAW-8.3, to: audit}\n  - {clause: LAW-77.1, to: audit}\n  - {clause: LAW-8.4}\n"
+	s.keepLawAssign("infra", Tree{Commit: "c", Files: []string{"scripts/laws/assign.yaml"}, Read: func(string) ([]byte, bool, error) { return []byte(body), true, nil }})
+	r := s.landing([]LawClause{{ID: "LAW-9.2", Law: "LAW-9"}, {ID: "LAW-8.2", Law: "LAW-8"}, {ID: "LAW-8.3", Law: "LAW-8"}, {ID: "LAW-8.4", Law: "LAW-8"}})
+	got := map[string]DomainLanding{}
+	for d, sh := range r.ByDomain {
+		got[d] = *sh
+	}
+	want := map[string]DomainLanding{
+		"cicd":           {Landed: 1, ByKind: map[string]int{"block": 1}},
+		"map":            {Landed: 2, ByKind: map[string]int{"measure": 1, "do": 1}},
+		"audit":          {Unlanded: 1, ByKind: map[string]int{}},
+		UnassignedDomain: {Unlanded: 1, ByKind: map[string]int{}},
+	}
+	g, _ := json.Marshal(got)
+	w, _ := json.Marshal(want)
+	if string(g) != string(w) {
+		t.Errorf("by domain %s, want %s", g, w)
+	}
+	if want := "LAW-77.1: not a clause of the register|LAW-8.4: names no domain"; strings.Join(r.AssignRefused, "|") != want {
+		t.Errorf("refused %v", r.AssignRefused)
+	}
+	if d := r.List[0].Domains; strings.Join(d, ",") != "cicd,map" {
+		t.Errorf("domains of LAW-9.2 %v", d)
+	}
+}

@@ -71,6 +71,8 @@ type DailyLanding struct {
 	Exempt   int `json:"exempt"`
 	Landed   int `json:"landed"`
 	Unlanded int `json:"unlanded"`
+	// ByDomain is the day's LandingReading.ByDomain.
+	ByDomain map[string]DomainLanding `json:"by_domain,omitempty"`
 }
 
 // DailyClaims is one day's claim counts.
@@ -145,6 +147,12 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 	}
 	if landing != nil && landing.Measured {
 		p.Landing = &DailyLanding{Rule: landing.Rule, Total: landing.TotalClauses, Exempt: landing.Exempt, Landed: landing.Landed, Unlanded: landing.Unlanded}
+		if len(landing.ByDomain) > 0 {
+			p.Landing.ByDomain = map[string]DomainLanding{}
+			for d, sh := range landing.ByDomain {
+				p.Landing.ByDomain[d] = *sh
+			}
+		}
 	}
 	if c != nil {
 		unknown := 0

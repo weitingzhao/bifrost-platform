@@ -31,6 +31,12 @@ const ExemptWhy = "definition"
 
 const keptLawExempt = "law-exempt"
 
+const keptLawAssign = "law-assign"
+
+// UnassignedDomain is where an unlanded clause no row of the assignment
+// list names is counted.
+const UnassignedDomain = "unassigned"
+
 // ExemptRow is one row of the exemption list.
 type ExemptRow struct {
 	Clause string `json:"clause" yaml:"clause"`
@@ -69,6 +75,45 @@ func (s *Scanner) keepLawExempt(repo string, t Tree) {
 	}
 }
 
+// AssignRow is one row of the assignment list: the domain that carries a
+// clause out.
+type AssignRow struct {
+	Clause string `json:"clause" yaml:"clause"`
+	To     string `json:"to" yaml:"to"`
+	Note   string `json:"note,omitempty" yaml:"note"`
+	By     string `json:"by,omitempty" yaml:"by"`
+	At     string `json:"at,omitempty" yaml:"at"`
+}
+
+// keepLawAssign keeps the assignment list when repo holds the index's class
+// law-assign.
+func (s *Scanner) keepLawAssign(repo string, t Tree) {
+	src, file, ok := s.classSource("law-assign")
+	if !ok || src != repo {
+		return
+	}
+	rows := []AssignRow{}
+	raw, found, err := t.Read(file)
+	if err != nil {
+		return
+	}
+	if found {
+		var doc struct {
+			Assign []AssignRow `yaml:"assign"`
+		}
+		if err := yaml.Unmarshal(raw, &doc); err != nil {
+			slog.Warn("catalog: law assignment list", "err", err)
+			return
+		}
+		if doc.Assign != nil {
+			rows = doc.Assign
+		}
+	}
+	if out, err := json.Marshal(rows); err == nil {
+		_ = s.kept().Write(keptLawAssign, out)
+	}
+}
+
 // LawClause is one clause of the register, as the platform hands it.
 type LawClause struct {
 	ID      string   `json:"id"`
@@ -85,6 +130,21 @@ type ClauseLanding struct {
 	Exempt bool           `json:"exempt,omitempty"`
 	Kinds  map[string]int `json:"kinds,omitempty"` // block, do, answer, prompt, measure
 	Where  []string       `json:"where,omitempty"` // "<kind> <repo>:<file>:<line>", at most LandingWhere
+	// Domains are the domains of every place the clause lands, by the
+	// ownership tables, sorted.
+	Domains []string `json:"domains,omitempty"`
+	// To is the domain the assignment list names for the clause.
+	To string `json:"to,omitempty"`
+}
+
+// DomainLanding is one domain's share of the clauses: Landed counts the
+// clauses landing in a file of the domain (a clause landing in several
+// domains counts for each), ByKind those clauses by each kind they land by
+// there, Unlanded the unlanded clauses the assignment list gives it.
+type DomainLanding struct {
+	Landed   int            `json:"landed"`
+	Unlanded int            `json:"unlanded"`
+	ByKind   map[string]int `json:"by_kind,omitempty"`
 }
 
 // LandingWhere is how many places a clause's line names.
@@ -110,14 +170,20 @@ type LandingReading struct {
 	Unmatched []string `json:"unmatched"`
 	// ExemptRefused are rows of the exemption list that exempt nothing,
 	// "<clause>: <why it is refused>".
-	ExemptRefused []string        `json:"exempt_refused"`
+	ExemptRefused []string `json:"exempt_refused"`
+	// ByDomain splits Landed and Unlanded by domain (DomainLanding);
+	// unlanded clauses no assignment row names are under UnassignedDomain.
+	ByDomain map[string]*DomainLanding `json:"by_domain"`
+	// AssignRefused are rows of the assignment list naming a clause the
+	// register has not, or no domain.
+	AssignRefused []string        `json:"assign_refused"`
 	List          []ClauseLanding `json:"list"`
 }
 
 // landing gathers the kept walls and landings against the register's
 // clauses; clauses nil when the register was not read.
 func (s *Scanner) landing(clauses []LawClause) *LandingReading {
-	r := &LandingReading{Rule: LandingRule, Rules: LandingRules, ByKind: map[string]int{}, LawOnly: []string{}, Unmatched: []string{}, ExemptRefused: []string{}, List: []ClauseLanding{}}
+	r := &LandingReading{Rule: LandingRule, Rules: LandingRules, ByKind: map[string]int{}, LawOnly: []string{}, Unmatched: []string{}, ExemptRefused: []string{}, ByDomain: map[string]*DomainLanding{}, AssignRefused: []string{}, List: []ClauseLanding{}}
 	if clauses == nil {
 		r.Note = "the clauses are PROD's law register alone (LAW-1 one): this environment does not judge where they land"
 		return r
@@ -148,7 +214,25 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 			lines[cid].Exempt = true
 		}
 	}
-	note := func(ref, law, kind, where string) {
+	var assign []AssignRow
+	if raw, err := s.kept().Read(keptLawAssign); err == nil && raw != nil {
+		_ = json.Unmarshal(raw, &assign)
+	}
+	for _, a := range assign {
+		cid, ok := id[a.Clause]
+		switch {
+		case !ok:
+			r.AssignRefused = append(r.AssignRefused, a.Clause+": not a clause of the register")
+		case a.To == "":
+			r.AssignRefused = append(r.AssignRefused, a.Clause+": names no domain")
+		default:
+			lines[cid].To = a.To
+		}
+	}
+	// at[clause][domain][kind] counts the places of each clause by domain.
+	at := map[string]map[string]map[string]int{}
+	note := func(ref, law, kind, repo, file string, line int) {
+		where := repo + ":" + file + lineSuffix(line)
 		if ref == "" {
 			if law != "" {
 				r.LawOnly = append(r.LawOnly, law+" "+where)
@@ -165,6 +249,17 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 			l.Kinds = map[string]int{}
 		}
 		l.Kinds[kind]++
+		d := s.domainAt(repo, file)
+		if d == "" {
+			d = "unknown"
+		}
+		if at[cid] == nil {
+			at[cid] = map[string]map[string]int{}
+		}
+		if at[cid][d] == nil {
+			at[cid][d] = map[string]int{}
+		}
+		at[cid][d][kind]++
 		if len(l.Where) < LandingWhere {
 			l.Where = append(l.Where, kind+" "+where)
 		}
@@ -182,11 +277,17 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 			if pt.Excluded != "" || pt.D == nil {
 				continue
 			}
-			note(pt.D.Clause, pt.D.Law, "block", repo+":"+pt.File+lineSuffix(pt.Line))
+			note(pt.D.Clause, pt.D.Law, "block", repo, pt.File, pt.Line)
 		}
 		for _, ld := range k.Lands {
-			note(ld.Clause, "", ld.Kind, repo+":"+ld.File+lineSuffix(ld.Line))
+			note(ld.Clause, "", ld.Kind, repo, ld.File, ld.Line)
 		}
+	}
+	share := func(d string) *DomainLanding {
+		if r.ByDomain[d] == nil {
+			r.ByDomain[d] = &DomainLanding{ByKind: map[string]int{}}
+		}
+		return r.ByDomain[d]
 	}
 	for _, c := range clauses {
 		l := lines[c.ID]
@@ -197,15 +298,30 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 			for k := range l.Kinds {
 				r.ByKind[k]++
 			}
+			for d, kinds := range at[c.ID] {
+				l.Domains = append(l.Domains, d)
+				sh := share(d)
+				sh.Landed++
+				for k := range kinds {
+					sh.ByKind[k]++
+				}
+			}
+			sort.Strings(l.Domains)
 		case l.Exempt:
 			r.Exempt++
 		default:
 			r.Unlanded++
+			d := l.To
+			if d == "" {
+				d = UnassignedDomain
+			}
+			share(d).Unlanded++
 		}
 		r.List = append(r.List, *l)
 	}
 	sort.Strings(r.LawOnly)
 	sort.Strings(r.Unmatched)
 	sort.Strings(r.ExemptRefused)
+	sort.Strings(r.AssignRefused)
 	return r
 }
