@@ -159,3 +159,21 @@ func TestSessionsOfBudget(t *testing.T) {
 		t.Fatalf("next readout: %v unread %d", got, unread)
 	}
 }
+
+// Origin: 2026-12-01, line_ci_success_ratio and the lane readings each
+// waited the 5-second budget on a cold cache and the readout answered 502
+// (plan: deadline exceeded). Under one readout's deadline the second wait
+// does not start a new budget.
+func TestSessionsShareOneDeadline(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	block := make(chan struct{})
+	defer close(block)
+	read := func(context.Context, string, string) (string, bool, error) { <-block; return "", false, nil }
+	ctx := withSessionDeadline(context.Background(), time.Now().Add(50*time.Millisecond))
+	start := time.Now()
+	_, u1 := trailersOf(ctx, read, map[[2]string]bool{{"r", "a"}: true})
+	_, u2 := trailersOf(ctx, read, map[[2]string]bool{{"r", "b"}: true})
+	if took := time.Since(start); took > 300*time.Millisecond || u1 != 1 || u2 != 1 {
+		t.Fatalf("two waits took %s (unread %d, %d)", took, u1, u2)
+	}
+}

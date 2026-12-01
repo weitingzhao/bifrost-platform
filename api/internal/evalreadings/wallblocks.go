@@ -63,6 +63,23 @@ var sessions sync.Map
 // and reading them all within the request took the whole 15-second budget.
 var sessionReadBudget = 5 * time.Second
 
+type sessionDeadlineKey struct{}
+
+// withSessionDeadline makes every trailersOf under ctx stop waiting at t, so
+// the readings that read commits share one budget per readout (two waits of
+// 5s each on a cold cache, with the rest, passed the 15-second budget).
+func withSessionDeadline(ctx context.Context, t time.Time) context.Context {
+	return context.WithValue(ctx, sessionDeadlineKey{}, t)
+}
+
+// sessionWait is how long trailersOf may still wait under ctx.
+func sessionWait(ctx context.Context) time.Duration {
+	if t, ok := ctx.Value(sessionDeadlineKey{}).(time.Time); ok {
+		return time.Until(t)
+	}
+	return sessionReadBudget
+}
+
 // sessionReading marks the commits being read, so two readouts at once do not
 // read the same commit twice.
 var sessionReading sync.Map
@@ -141,7 +158,7 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 		}
 		wg.Wait()
 	})
-	timer := time.NewTimer(sessionReadBudget)
+	timer := time.NewTimer(max(sessionWait(ctx), 0))
 	defer timer.Stop()
 	select {
 	case <-done:

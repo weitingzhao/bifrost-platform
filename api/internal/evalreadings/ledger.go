@@ -17,6 +17,7 @@ import (
 // and ratios are computed here.
 
 func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]Reading, error) {
+	ctx = withSessionDeadline(ctx, time.Now().Add(sessionReadBudget))
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return nil, err
