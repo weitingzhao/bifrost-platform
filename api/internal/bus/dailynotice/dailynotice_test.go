@@ -30,6 +30,15 @@ const readout = `{"window":{"from":"2026-12-01T06:00:00Z"},"readings":[
  {"name":"delivery_success_ratio","value":1,"unit":"ratio","status":"ok","prev":1,"prev_status":"ok","delta":null,"prev_note":"definition version 1 then, 2 now: not compared"}
 ]}`
 
+// The map's kept status, as GET /catalog/status gives it: daily points,
+// oldest first; a point without landing was not measured that day.
+const status = `{"daily":[
+ {"date":"2026-11-29","landing":{"rule":2,"total_clauses":60,"exempt":7,"landed":39,"unlanded":14}},
+ {"date":"2026-11-30","landing":{"rule":2,"total_clauses":60,"exempt":7,"landed":39,"unlanded":14}},
+ {"date":"2026-12-01","landing":{"rule":2,"total_clauses":60,"exempt":7,"landed":41,"unlanded":12}},
+ {"date":"2026-12-02"}
+]}`
+
 // Origin: ISSUE-1, LAW-8.6 (2026-12-01): the pace was only answered when
 // asked. The notice carries the headline readings in their fixed order, each
 // with the readout's own change; a reading outside the headline is left out
@@ -37,13 +46,13 @@ const readout = `{"window":{"from":"2026-12-01T06:00:00Z"},"readings":[
 func TestTheNoticeSaysEachHeadlineReadingAndItsChange(t *testing.T) {
 	d := dailynotice.Deps{Zone: chicago,
 		Readings: func(context.Context) ([]byte, error) { return []byte(readout), nil },
-		Pace:     func(context.Context) (string, error) { return "R5: 12 steps left, 3 a day, about 4 days", nil }}
+		Laws:     func(context.Context) ([]byte, error) { return []byte(status), nil }}
 	title, body := dailynotice.Compose(context.Background(), d, "2026-12-02")
 	if title != "Daily readings · 2026-12-01" {
 		t.Errorf("title %q: it names the day the readings cover", title)
 	}
 	want := []string{
-		"R5: 12 steps left, 3 a day, about 4 days",
+		"Laws: 41 of 60 landed (+2), 12 unlanded (-2)",
 		"prod_deploys: 25 (no row the day before)",
 		"delivery_success_ratio: 100% (definition changed)",
 		"owner_wait_p50_seconds: 8m (-3m)",
@@ -60,9 +69,9 @@ func TestTheNoticeSaysEachHeadlineReadingAndItsChange(t *testing.T) {
 func TestASourceThatFailsIsSaidNotHidden(t *testing.T) {
 	d := dailynotice.Deps{Zone: chicago,
 		Readings: func(context.Context) ([]byte, error) { return nil, errors.New("readout 502") },
-		Pace:     func(context.Context) (string, error) { return "", errors.New("no round") }}
+		Laws:     func(context.Context) ([]byte, error) { return nil, errors.New("map 503") }}
 	_, body := dailynotice.Compose(context.Background(), d, "2026-12-02")
-	if body != "Pace: unknown (no round)\nReadings: unknown (readout 502)" {
+	if body != "Laws: unknown (map 503)\nReadings: unknown (readout 502)" {
 		t.Errorf("body %q", body)
 	}
 }
@@ -141,19 +150,22 @@ func TestOneNoticeADayPG(t *testing.T) {
 	}
 }
 
-// Same origin: the pace is the round the Console's Work page shows, the
-// highest R<n> among /progress's rounds; an entry of another kind or id is not one.
-func TestNewestRoundIsTheHighestNumber(t *testing.T) {
-	plan := []any{
-		map[string]any{"kind": "round", "plan_node_id": "R9"},
-		map[string]any{"kind": "round", "plan_node_id": "R10"},
-		map[string]any{"kind": "item", "plan_node_id": "R11"},
-		map[string]any{"kind": "round", "plan_node_id": "X12"},
+// Same origin, 2026-12-01: the plan tree stopped being the source of
+// progress (homes.yaml v4: progress is the map's landed clauses), so the
+// first line is the clause counts. A day the map did not measure is skipped;
+// a rule change is said, not compared.
+func TestLawsLine(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{status, "Laws: 41 of 60 landed (+2), 12 unlanded (-2)"},
+		{`{"daily":[{"landing":{"rule":2,"total_clauses":60,"landed":41,"unlanded":12}},{"landing":{"rule":2,"total_clauses":60,"landed":41,"unlanded":12}}]}`, "Laws: 41 of 60 landed (same), 12 unlanded (same)"},
+		{`{"daily":[{"landing":{"rule":1,"total_clauses":60,"landed":30,"unlanded":20}},{"landing":{"rule":2,"total_clauses":60,"landed":41,"unlanded":12}}]}`, "Laws: 41 of 60 landed, 12 unlanded (definition changed)"},
+		{`{"daily":[{"landing":{"rule":2,"total_clauses":60,"landed":41,"unlanded":12}}]}`, "Laws: 41 of 60 landed, 12 unlanded (no day before)"},
+	} {
+		if got, err := dailynotice.LawsLine([]byte(c.in)); err != nil || got != c.want {
+			t.Errorf("LawsLine = %q, %v; want %q", got, err, c.want)
+		}
 	}
-	if got := dailynotice.NewestRound(plan); got != "R10" {
-		t.Fatalf("NewestRound = %q, want R10", got)
-	}
-	if got := dailynotice.NewestRound(nil); got != "" {
-		t.Fatalf("no plan: %q", got)
+	if _, err := dailynotice.LawsLine([]byte(`{"daily":[{"date":"2026-12-01"}]}`)); err == nil {
+		t.Error("no day with counts gave a line")
 	}
 }

@@ -1,7 +1,8 @@
-// Package dailynotice pushes the Owner one phone notice a day: the round's
-// pace sentence and a fixed set of evaluation readings, each beside the day
-// before. It computes no number: the readings are the evaluation readout's
-// answer to days=1&compare=1, the pace is the plan-pace answer's summary.
+// Package dailynotice pushes the Owner one phone notice a day: how many law
+// clauses have landed and a fixed set of evaluation readings, each beside the
+// day before. It computes no number: the readings are the evaluation
+// readout's answer to days=1&compare=1, the clause counts the map's kept
+// status (GET /catalog/status, its daily points' landing).
 // Each push is said on the bus as owner.daily.notified (the ledger says
 // whether the day's notice reached the relay).
 package dailynotice
@@ -50,7 +51,7 @@ const (
 	every    = time.Minute
 	busActor = "controller"
 	ref      = "/api/v1/readings/evaluation"
-	// ClickURL is the Console page with the round's pace.
+	// ClickURL is the Console's Work page.
 	ClickURL = "http://ops.bifrost.lan/#work"
 	// priority 2 is ntfy's "low": no sound, the notice waits in the list.
 	priority = 2
@@ -87,13 +88,12 @@ type Readout struct {
 }
 
 // Deps is what a pass reads and writes. Readings answers GET
-// /readings/evaluation?days=1&compare=1 (its JSON); Pace the newest round's
-// plan-pace summary ("" with an error when it cannot be read). Send pushes;
-// nil is notice.Send.
+// /readings/evaluation?days=1&compare=1 (its JSON); Laws GET /catalog/status
+// (its JSON, the map's kept status). Send pushes; nil is notice.Send.
 type Deps struct {
 	DB       eventlog.DB
 	Readings func(ctx context.Context) ([]byte, error)
-	Pace     func(ctx context.Context) (string, error)
+	Laws     func(ctx context.Context) ([]byte, error)
 	Send     func(ctx context.Context, m notice.Message) ([]notice.Delivery, error)
 	Zone     *time.Location
 	At       string
@@ -197,12 +197,16 @@ func tries(ctx context.Context, tx pgx.Tx, day string) (sent bool, pushed int, e
 // said so in its place; the notice still goes.
 func Compose(ctx context.Context, d Deps, day string) (string, string) {
 	var lines []string
-	if d.Pace != nil {
-		if s, err := d.Pace(ctx); err != nil || s == "" {
-			lines = append(lines, "Pace: unknown ("+errText(err)+")")
-		} else {
-			lines = append(lines, s)
+	if d.Laws != nil {
+		raw, err := d.Laws(ctx)
+		line := ""
+		if err == nil {
+			line, err = LawsLine(raw)
 		}
+		if err != nil {
+			line = "Laws: unknown (" + errText(err) + ")"
+		}
+		lines = append(lines, line)
 	}
 	title := "Daily readings · " + day
 	if d.Readings == nil {
@@ -328,19 +332,17 @@ func durText(s float64) string {
 
 // Sources is what the server lends the notice. Readout is the evaluation
 // readout's route handler, served in process for its days=1&compare=1
-// answer; Progress answers GET /progress (its plan list names the rounds);
-// Pace is a round's plan-pace summary; Zone the briefs' time zone.
+// answer; Status the map's kept status (catalog.Scanner.KeptStatus); Zone the
+// briefs' time zone.
 type Sources struct {
-	DB       func() eventlog.DB
-	Readout  http.HandlerFunc
-	Progress func(ctx context.Context, db eventlog.DB) (map[string]any, error)
-	Pace     func(ctx context.Context, db eventlog.DB, root string) (string, error)
-	Zone     string
+	DB      func() eventlog.DB
+	Readout http.HandlerFunc
+	Status  func() ([]byte, error)
+	Zone    string
 }
 
 // StartOnProd runs the notice where AGENTRT_ENV is prod (one platform
-// pushes it) and Settings has it on; the pace is the newest round's, the
-// round the Console's Work page shows.
+// pushes it) and Settings has it on.
 func StartOnProd(ctx context.Context, getenv func(string) string, src Sources) {
 	if getenv("AGENTRT_ENV") != "prod" {
 		return
@@ -368,51 +370,62 @@ func StartOnProd(ctx context.Context, getenv func(string) string, src Sources) {
 			}
 			return rec.Body.Bytes(), nil
 		},
-		Pace: func(ctx context.Context) (string, error) {
-			if src.Progress == nil || src.Pace == nil {
-				return "", errors.New("no plan source")
+		Laws: func(context.Context) ([]byte, error) {
+			if src.Status == nil {
+				return nil, errors.New("no map status")
 			}
-			progress, err := src.Progress(ctx, db)
-			if err != nil {
-				return "", err
-			}
-			root := NewestRound(progress["plan"])
-			if root == "" {
-				return "", errors.New("no round")
-			}
-			return src.Pace(ctx, db, root)
+			return src.Status()
 		},
 	}
 	Start(ctx, d)
 	slog.Info("bus daily notice: on", "at", at, "zone", src.Zone)
 }
 
-var roundID = regexp.MustCompile(`^R([0-9]+)$`)
-
-// NewestRound is the round of the highest number among /progress's plan
-// entries of kind round (the Console's rule, domains/plan/readings/rounds.ts),
-// read as their JSON, the shape the route answers.
-func NewestRound(plan any) string {
-	raw, err := json.Marshal(plan)
-	if err != nil {
-		return ""
+// LawsLine is the clause counts of the map's newest daily point that has
+// them, beside the point before it: "Laws: 41 of 60 landed (+2), 12 unlanded
+// (-2)". Points measured under another rule are not compared.
+func LawsLine(status []byte) (string, error) {
+	var st struct {
+		Daily []struct {
+			Date    string `json:"date"`
+			Landing *struct {
+				Rule     int `json:"rule"`
+				Total    int `json:"total_clauses"`
+				Landed   int `json:"landed"`
+				Unlanded int `json:"unlanded"`
+			} `json:"landing"`
+		} `json:"daily"`
 	}
-	var list []struct {
-		Kind string `json:"kind"`
-		ID   string `json:"plan_node_id"`
+	if err := json.Unmarshal(status, &st); err != nil {
+		return "", err
 	}
-	if json.Unmarshal(raw, &list) != nil {
-		return ""
-	}
-	best, newest := -1, ""
-	for _, e := range list {
-		if sm := roundID.FindStringSubmatch(e.ID); e.Kind == "round" && sm != nil {
-			if n, _ := strconv.Atoi(sm[1]); n > best {
-				best, newest = n, e.ID
-			}
+	type point = struct{ rule, total, landed, unlanded int }
+	var got []point
+	for _, p := range st.Daily {
+		if l := p.Landing; l != nil {
+			got = append(got, point{l.Rule, l.Total, l.Landed, l.Unlanded})
 		}
 	}
-	return newest
+	if len(got) == 0 {
+		return "", errors.New("no day with clause counts")
+	}
+	now := got[len(got)-1]
+	line := fmt.Sprintf("Laws: %d of %d landed", now.landed, now.total)
+	if len(got) == 1 {
+		return line + fmt.Sprintf(", %d unlanded (no day before)", now.unlanded), nil
+	}
+	prev := got[len(got)-2]
+	if prev.rule != now.rule {
+		return line + fmt.Sprintf(", %d unlanded (definition changed)", now.unlanded), nil
+	}
+	return line + countChange(now.landed-prev.landed) + fmt.Sprintf(", %d unlanded", now.unlanded) + countChange(now.unlanded-prev.unlanded), nil
+}
+
+func countChange(d int) string {
+	if d == 0 {
+		return " (same)"
+	}
+	return fmt.Sprintf(" (%+d)", d)
 }
 
 // Start runs a pass every minute until ctx ends.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
@@ -62,7 +63,7 @@ type limitProgressDoc struct {
 func (w *world) limitProgress(t *testing.T) limitProgressDoc {
 	t.Helper()
 	ctx := ctxOf(t)
-	out, err := planstore.Progress(ctx, w.rt)
+	out, err := planstore.ProgressSince(ctx, w.rt, time.Time{})
 	ok(t, err)
 	raw, err := json.Marshal(out)
 	ok(t, err)

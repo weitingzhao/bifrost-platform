@@ -67,7 +67,7 @@ type ledgerProgressDoc struct {
 func (w *world) progress(t *testing.T) ledgerProgressDoc {
 	t.Helper()
 	ctx := ctxOf(t)
-	out, err := planstore.Progress(ctx, w.rt)
+	out, err := planstore.ProgressSince(ctx, w.rt, time.Time{})
 	ok(t, err)
 	raw, err := json.Marshal(out)
 	ok(t, err)

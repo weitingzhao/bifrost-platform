@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/loopalert"
 
@@ -33,7 +34,7 @@ type schemaDoc struct {
 
 func progressOf(t *testing.T, db eventlog.DB) (schemaDoc, json.RawMessage) {
 	t.Helper()
-	out, err := planstore.Progress(ctx, db)
+	out, err := planstore.ProgressSince(ctx, db, time.Time{})
 	ok(t, err)
 	raw, err := json.Marshal(out)
 	ok(t, err)

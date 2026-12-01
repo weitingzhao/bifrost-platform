@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -64,7 +65,7 @@ func TestConsoleArchFixture(t *testing.T) {
 	ok(t, err)
 	_, err = planstore.PostPlanNote(ctx, w.rt, owner, "n2", "ARCH:gateway", "还没有：模型直连厂商")
 	ok(t, err)
-	out, err := planstore.Progress(ctx, w.rt)
+	out, err := planstore.ProgressSince(ctx, w.rt, time.Time{})
 	ok(t, err)
 	raw, err := json.MarshalIndent(out, "", "  ")
 	ok(t, err)

@@ -240,7 +240,7 @@ func TestArchImportBesideTheRound(t *testing.T) {
 	if noteText != "两个环境都在用" || evidence != res.Request || cause != head {
 		t.Fatalf("first note %q, evidence %s, caused by %d; want the line's text, the request %s, the head %d", noteText, evidence, cause, res.Request, head)
 	}
-	out, err := planstore.Progress(ctx, pool)
+	out, err := planstore.ProgressSince(ctx, pool, time.Time{})
 	ok(t, err)
 	var kinds []string
 	for _, r := range out["plan"].([]any) {

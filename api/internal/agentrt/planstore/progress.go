@@ -124,12 +124,6 @@ func ProgressSince(ctx context.Context, db eventlog.DB, since time.Time) (map[st
 	return progressAt(ctx, db, time.Time{}, since)
 }
 
-// Progress computes the projection. A read that fails returns an error and
-// nothing else.
-func Progress(ctx context.Context, db eventlog.DB) (map[string]any, error) {
-	return progressAt(ctx, db, time.Time{}, time.Time{})
-}
-
 // progressAt is the projection at at (zero: the database's clock).
 func progressAt(ctx context.Context, db eventlog.DB, at, since time.Time) (map[string]any, error) {
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})

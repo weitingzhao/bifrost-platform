@@ -229,7 +229,7 @@ func TestRecorderImportRefused(t *testing.T) {
 // recorderCard is the needs_you item of question q, or nil.
 func recorderCard(t *testing.T, pool *pgxpool.Pool, q string) map[string]any {
 	t.Helper()
-	prog, err := planstore.Progress(ctx, pool)
+	prog, err := planstore.ProgressSince(ctx, pool, time.Time{})
 	ok(t, err)
 	raw, err := json.Marshal(prog["needs_you"])
 	ok(t, err)
