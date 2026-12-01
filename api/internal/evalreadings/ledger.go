@@ -320,6 +320,8 @@ var privilegeSince = time.Date(2026, 11, 21, 21, 6, 32, 0, time.UTC)
 // the privilege must exist, its uses should fall, and the count is the fixed
 // reference for every before-and-after. The facts are the coordinator's, the
 // definition Audit's; this only counts what the ledger holds.
+//
+// lands: LAW-6.6 kind: measure
 func (s ledgerSource) privilegeReading(w Window) (Reading, error) {
 	const name = "owner_privilege_uses"
 	d := def("event ledger owner.privilege.used (one per time the Owner stepped in)",
