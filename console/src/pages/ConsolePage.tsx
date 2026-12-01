@@ -1,4 +1,5 @@
 import { WorldJourney } from '@/components/shell/world-journey/WorldJourney'
+import { worldLocation } from '@/components/shell/world-journey/location'
 import { usePublishFrameWaiting } from '@/lib/shell/frameWaiting'
 import { useEngineEpochReset } from '@/lib/shell/engineEpoch'
 import { registerContextAdapters } from '@/lib/shell/contextAdapters'
@@ -337,7 +338,18 @@ function useSignalsOpened(): boolean {
   return opened
 }
 
+/** Whether the address is a page inside the Console (not the City, Signals or the Agents scene). */
+function useInsideConsole(): boolean {
+  const read = () => { const p = worldLocation(window.location.hash).place; return p === 'Console' || p === 'Communication ledger' }
+  const [inside, setInside] = useState(read)
+  useEffect(() => { const sync = () => setInside(read()); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync) }, [])
+  return inside
+}
+
 export function ConsolePage() {
+  const insideConsole = useInsideConsole()
+  const [loopOn] = useState(loopFrameOn)
+  const showJourney = !(loopOn && insideConsole)
   // The shared observation context sits here, above every route (World's gap table item 9, 2026-11-23): a Signals
   // pin, selection and time carry over to the City, Agents and the Console. Started by the first visit to Signals,
   // so the Console does not run the composite reads for someone who never opens it.
@@ -345,7 +357,8 @@ export function ConsolePage() {
   return (
     <>
       <ConsolePageInner />
-      <WorldJourney />
+      {/* The Loop frame's top bar holds the views and the way back; the Places panel is the classic frame's. */}
+      {showJourney && <WorldJourney />}
       {signalsOpened ? <Suspense fallback={null}><SharedObservationHost /></Suspense> : null}
     </>
   )

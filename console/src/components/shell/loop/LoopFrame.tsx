@@ -7,6 +7,8 @@ import { UserMenu } from '@/components/UserMenu'
 import { ConsoleNavBadgeMark, type ConsoleNavBadge } from '@/components/shell/ConsoleNavSlotItem'
 import { VERDICT_DOT_COLOR, type VerdictTone } from '@/lib/shell/shellStatusLine'
 import { LOOP_MENU, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/loopFrame'
+import { useJourneyBack } from '@/components/shell/world-journey/journeyTrail'
+import { worldLocation } from '@/components/shell/world-journey/location'
 import type { ShellLayout } from '@/lib/shell/useShellLayout'
 
 /*
@@ -92,8 +94,13 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
   const [views, setViews] = useState(false)
   const [more, setMore] = useState(false)
   const hidden = useHideOnScroll(layout === 'tabs')
+  // The way back, only when you came from another view (the City, Signals, the Agents scene).
+  const back = useJourneyBack()
+  const backPlace = back ? worldLocation(back.href).place : null
+  const showBack = back != null && backPlace != null && backPlace !== 'Console' && backPlace !== 'Communication ledger'
   return <div data-loop-chrome className={cn('sticky top-0 z-30 bg-card transition-transform duration-200', hidden && '-translate-y-full')}>
     <div className="flex h-12 items-center gap-2 border-b border-[var(--table-rule)] px-3">
+      {showBack && <a href={back.href} aria-label={`Return to ${backPlace}`} className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--control-radius)] px-1 text-sm text-[var(--primary)] no-underline">‹<span className="ml-1 hidden sm:inline">{backPlace}</span></a>}
       <button type="button" aria-haspopup="dialog" aria-expanded={views} onClick={() => setViews(v => !v)}
         className="inline-flex min-h-11 items-center gap-1 rounded-[var(--control-radius)] border-0 bg-transparent px-1 text-[15px] font-semibold">
         Console <ChevronDown className="size-4" aria-hidden />
