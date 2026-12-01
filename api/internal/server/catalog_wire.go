@@ -411,6 +411,29 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			}
 			return codes, true
 		}
+		// The clauses of the laws in force, for where each lands (s-land).
+		in.LawClauses = func(ctx context.Context) ([]catalog.LawClause, bool) {
+			if strings.TrimSpace(os.Getenv("AGENTRT_ENV")) != "prod" {
+				return nil, false
+			}
+			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
+				return nil, false
+			}
+			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late, lawPlans)
+			if err != nil {
+				return nil, false
+			}
+			out := []catalog.LawClause{}
+			for _, l := range laws {
+				if l.Code == "" || l.State != "现行" {
+					continue
+				}
+				for _, c := range l.Clauses {
+					out = append(out, catalog.LawClause{ID: c.ID, Law: l.Code, Aliases: c.Aliases, Head: c.Head, Exempt: c.Exempt})
+				}
+			}
+			return out, true
+		}
 	}
 	if s.telemetry != nil {
 		in.RuleGroups = func(ctx context.Context) ([]catalog.RuleGroup, bool) {
