@@ -85,18 +85,6 @@ export function membersOfRoster(r: SeatRoster): Member[] {
   return [...out.values()]
 }
 
-/**
- * The tool and mailbox of the roster's members onto members read elsewhere (the engine's communication read, which
- * does not carry them yet), by id; nothing else of a member changes.
- */
-export function withToolAndMailbox(members: readonly Member[], roster: readonly Member[]): Member[] {
-  const byId = new Map(roster.map(m => [m.id, m]))
-  return members.map(m => {
-    const r = byId.get(m.id)
-    return r && (r.tool || r.mailbox) ? { ...m, ...(m.tool ? {} : r.tool ? { tool: r.tool } : {}), ...(m.mailbox ? {} : r.mailbox ? { mailbox: r.mailbox } : {}) } : m
-  })
-}
-
 /** The members to show, and one sentence on where they come from (unknown, and why, when the roster is not read). */
 export function seatSource(read: SeatRoster | undefined, error: unknown): { members: Member[]; note: string } {
   if (read) return { members: membersOfRoster(read), note: `Seats from the seat roster (read ${read.at ?? 'at an unknown time'}${read.commit ? ', infra ' + read.commit.slice(0, 8) : ''}); it says who sits which seat, not who is online.` }
