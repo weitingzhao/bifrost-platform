@@ -17,12 +17,14 @@ function Architecture({ table }: { table: RuntimeArchTable }) {
   return <div className="mt-3 flex flex-col gap-3">
     <h4>{table.title || 'Architecture'} · {counts.passed} passed · {counts.notYet} not yet · {counts.noGate} no gate yet · {counts.unknown} unknown</h4>
     {table.rows.length === 0 && <p>No architecture rows in the runtime.</p>}
+    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
     {table.rows.map(row => <details key={row.id} data-arch-row={row.id} data-tick={row.tick} className="rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-2 text-sm">
       <summary className="cursor-pointer pointer-coarse:min-h-11 pointer-coarse:py-3"><span aria-hidden style={{ color: TICK[row.tick].color }}>{TICK[row.tick].mark}</span> <strong>{TICK[row.tick].word}</strong> · {row.title || row.id}</summary>
       <p className="break-words text-xs text-muted-foreground">{row.reason}</p>
       {row.note ? <p className="break-words whitespace-pre-line">{row.note.text} <span className="text-xs text-muted-foreground" title={row.note.at}>· {row.note.by}, {row.note.at.slice(0, 16).replace('T', ' ')}Z</span></p>
         : <p className="text-xs text-muted-foreground">No note on what it is now.</p>}
     </details>)}
+    </div>
   </div>
 }
 export function CapabilityEvidence() {

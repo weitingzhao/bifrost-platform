@@ -151,13 +151,15 @@ export function NetworkPage({ context }: { context: OpsContextResponse | undefin
         description="Spine network streams and live UniFi probe detail (GET /api/v1/network/status + audit + health, Session v2 / D9)."
       />
 
-      <NetworkSlaPanel
-        sla={slaQuery.data}
-        anomalies={anomaliesQuery.data}
-        isLoading={slaQuery.isLoading || anomaliesQuery.isLoading}
-      />
-
-      <NetworkFirewallPanel />
+      {/* Service levels beside the firewall where there is room. */}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 2xl:grid-cols-2">
+        <NetworkSlaPanel
+          sla={slaQuery.data}
+          anomalies={anomaliesQuery.data}
+          isLoading={slaQuery.isLoading || anomaliesQuery.isLoading}
+        />
+        <NetworkFirewallPanel />
+      </div>
 
       <NetworkDevicesPanel data={devicesQuery.data} isLoading={devicesQuery.isLoading} />
 

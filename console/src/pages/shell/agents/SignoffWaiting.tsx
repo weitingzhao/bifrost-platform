@@ -36,7 +36,7 @@ export function SignoffWaiting({ deferScroll = false }: { deferScroll?: boolean 
   const waiting = read.waits.length > 0
   return <section ref={ref} id="signoff" aria-label="Waiting for your sign-off" className={`${box} ${waiting ? 'border-[var(--color-warning)]' : 'border-[var(--card-border)]'}`}>
     <h3 className="m-0 text-base font-semibold">Waiting for your sign-off{read.acceptanceRoots.length === 0 ? ` · ${read.waits.length}` : ''}</h3>
-    {waiting && <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">{read.waits.map(w =>
+    {waiting && <ul className="m-0 grid min-w-0 list-none grid-cols-1 items-start gap-2 p-0 xl:grid-cols-2">{read.waits.map(w =>
       <li key={w.node} data-signoff-wait={w.node}
         className="flex min-w-0 flex-col gap-2 rounded-[var(--control-radius)] bg-[var(--control-fill)] p-2.5 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm"><StepBadge label={w.label} /><StepTitle text={w.title} /></div>
