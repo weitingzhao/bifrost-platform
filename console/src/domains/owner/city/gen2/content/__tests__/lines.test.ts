@@ -39,10 +39,11 @@ describe('lines on the City', () => {
     expect(t.kind === 'table' && t.rows[0].ghost).toBe(true)
   })
 
-  // 2026-11-23, UI / Console: from the City's card the Owner lands on the same line in Commit lineage.
-  it('links each line to the same line on Commit lineage', () => {
-    const t = townLines({ data: lineage([thread('local_a b', '2026-11-23T11:00:00Z', [commit('y', true)])]) }, {}, now)[1]
-    expect(t.kind === 'table' && t.rows[0].href).toBe('#work?section=commit-lineage&thread=local_a%20b')
+  // 2026-12-01, the shared context (cockpit/ui-console/shared-context-design.md): a row is a line, so it opens that
+  // line's lanes on Work → Delivery (session=), the focus line the other views read; Commit lineage gives way.
+  it("links each line to its lanes on Work → Delivery", () => {
+    const t = townLines({ data: lineage([thread('local_ab', '2026-11-23T11:00:00Z', [commit('y', true)])]) }, {}, now)[1]
+    expect(t.kind === 'table' && t.rows[0].href).toBe('#work?section=delivery&session=local_ab')
   })
 
   it('lists the newest line first and counts the moving ones', () => {

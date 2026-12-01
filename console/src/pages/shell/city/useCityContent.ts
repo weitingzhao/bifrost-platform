@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { authedFetch } from '@/api/client'
 import { fetchCiDomains } from '@/api/ciDomains'
 import { fetchDomainPage, fetchDomainStatus } from '@/domains/foundation/catalog/api/domainStatus'
@@ -21,6 +21,7 @@ import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import type { CityContent } from '@bifrost/ui/city/content'
 import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
+import { noteDevices, noteLaneLines } from './cityContext'
 
 const EVERY = 30_000
 // What a domain owns, read only when its district is entered (the map's domain read).
@@ -85,6 +86,9 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   }, [holdingsKey])
   // What each line did (the lineage read), over the window the Console's Commit lineage opens with, so both count the same.
   const lineage = useQuery({ queryKey: ['city', 'gen2', 'lineage', LINES_DAYS], queryFn: () => fetchLineage(LINES_DAYS), refetchInterval: 5 * 60_000, retry: false })
+  // What the shared context's City adapter needs to place a lane or a device (cityContext.ts): only what City has read.
+  useEffect(() => { if (lineage.data) noteLaneLines(lineage.data.threads) }, [lineage.data])
+  useEffect(() => { const t = reads.data?.hardware.topology; if (t) noteDevices(t.map(n => n.id)) }, [reads.data])
   // The counters' readings for this environment's platform (counterQueriesFor): requests and 5xx a minute per route over
   // the last hour, every minute; an environment with no platform namespace reads none and says so.
   const viewer = useShellStatusLine()

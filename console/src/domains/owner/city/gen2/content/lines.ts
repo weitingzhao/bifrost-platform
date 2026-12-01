@@ -2,6 +2,7 @@ import type { Block, Cell, Tone } from '@bifrost/ui/city/cards'
 import type { Panel } from '@bifrost/ui/city/content'
 import type { LineageResponse } from '@/api/lineage'
 import { linesActivity, quietLabel, type LineActivity } from '@/api/lineageActivity'
+import { lineLanesHref } from '@/pages/shell/delivery/deliveryLanesModel'
 
 /**
  * What each line did, on the City (the chief of staff's brief, 2026-11-22, ISSUE-61: the City shows, as the
@@ -10,15 +11,14 @@ import { linesActivity, quietLabel, type LineActivity } from '@/api/lineageActiv
  * over the same window it opens with (14 days): one number on both sides.
  *
  * Coming from the Console with a line picked (`sel=<session>` in the address), that line's row comes first, marked;
- * each row's name opens the same line on Commit lineage (`thread=<session>`), so the two look at one line.
+ * each row opens that line's lanes on Work → Delivery (`session=<session>`, the shared context's focus line), and a
+ * picked line (`sel=<session>`) comes back here marked.
  *
  * Which domain a line sits is the seat roster's (Crew's seats.yaml). The platform does not serve it yet: until it
  * does, the lines stand on the city level only and a district says so; nothing is matched here by hand.
  */
 export const LINES_DAYS = 14
 
-/** The same line on the Console's Commit lineage (it reads `thread=` from its address). */
-export const lineageHref = (session: string): string => `#work?section=commit-lineage&thread=${encodeURIComponent(session)}`
 
 /** One row of the seat roster, in the shape Crew fixed (2026-11-23, m_01M84GG2…); served by the map's scan. */
 export type RosterSeat = {
@@ -66,7 +66,7 @@ function table(rows: LineActivity[], focus?: string, domainCol?: (r: LineActivit
     rows: ordered.map(r => ({
       key: r.session,
       title: r.session,
-      href: lineageHref(r.session),
+      href: lineLanesHref(r.session),
       ghost: !r.movingToday,
       cells: [
         { text: r.title, title: r.session, ...(r.session === focus ? { mark: { text: 'picked' } } : {}) },
