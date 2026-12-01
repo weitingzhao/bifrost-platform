@@ -24,6 +24,14 @@
       "version": 1,
       "hash": "ba76373feab91722"
     },
+    "catalog.users.changed": {
+      "version": 1,
+      "hash": "1ef3e68da05ea4f6"
+    },
+    "checkup.coverage.recorded": {
+      "version": 1,
+      "hash": "233c454d9e0eaf96"
+    },
     "ci.run.finished": {
       "version": 1,
       "hash": "07d82110aab68a9b"
@@ -127,6 +135,10 @@
     "schema.migration.applied": {
       "version": 1,
       "hash": "45e8a122b5c8129c"
+    },
+    "seat.ask.overdue": {
+      "version": 1,
+      "hash": "b414435fad9374b5"
     },
     "seat.liveness.changed": {
       "version": 1,

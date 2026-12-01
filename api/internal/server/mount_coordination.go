@@ -24,4 +24,8 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// records over a closed window, with its definition version, window,
 	// sample count and source. Read-only; viewer and above.
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, nil))
+	// A checker's raw record of what one audit check read of a repository
+	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
+	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)
+	r.With(writers).Post("/readings/checkup-coverage", s.guard("record_checkup_coverage", s.checkup.HandleRecord))
 }

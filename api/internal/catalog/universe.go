@@ -85,6 +85,10 @@ func (s *Scanner) universe() UniverseDoc {
 	return d
 }
 
+// Universe is what GET /api/v1/catalog/universe serves: the kept universe,
+// read from the scanner's store (no Gitea read).
+func (s *Scanner) Universe() UniverseDoc { return s.universe() }
+
 // UniverseRoute is GET /api/v1/catalog/universe.
 type UniverseRoute struct{ Scanner *Scanner }
 

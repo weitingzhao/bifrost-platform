@@ -172,6 +172,12 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (_m, body) => asRecord(body),
   },
   {
+    action: 'record_checkup_coverage',
+    method: 'POST',
+    pattern: /^\/api\/v1\/readings\/checkup-coverage$/,
+    paramsFrom: (_m, body) => asRecord(body),
+  },
+  {
     action: 'record_guard_block',
     method: 'POST',
     pattern: /^\/api\/v1\/bus\/guard-blocks$/,

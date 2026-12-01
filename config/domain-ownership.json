@@ -586,7 +586,7 @@
       "tier": 1,
       "source": "domains/8-2-comm-desk/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/threadinbox"],
+        "public_packages": ["api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/threadinbox"],
         "measured_at": "d8dc802c",
         "request_response": [
           {"method": "POST", "path": "/api/v1/agentrt/controls", "handler": "api/internal/agentrt/coordapi.HandleSetControl", "consumers": ["console", "mcp"]},
@@ -599,7 +599,8 @@
           {"method": "POST", "path": "/api/v1/agentrt/messages", "handler": "api/internal/agentrt/coordapi.HandleSendMessage", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/messages/ack", "handler": "api/internal/agentrt/coordapi.HandleAckMessages", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/messages/thread", "handler": "api/internal/agentrt/coordapi.HandleThreadMessages", "consumers": ["console"]},
-          {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]}
+          {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/readings/checkup-coverage", "handler": "api/internal/evalreadings/checkup.API.HandleRecord", "consumers": ["agent-scripts"]}
         ],
         "events": [
           {"type": "seat.liveness.changed", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.seat.liveness.changed", "consumers": ["console"]},
@@ -1983,6 +1984,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-20: the evaluation readout (LAW-8), GET /api/v1/readings/evaluation; the coordinator gave it to the metrics line (coordination). Reads the event ledger only through eventlog.LatestByKey and OfType, Prometheus through a query lent by server, and a failed CI run's failed tasks through a lookup lent by server (evidence.EvidenceByCommit, verification); writes nothing."
+    },
+    "api/internal/evalreadings/checkup": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-11-30 metrics line, part of the evaluation readout (api/internal/evalreadings): records each audit check's coverage of a repository (checkup.coverage.recorded, POST /api/v1/readings/checkup-coverage, action record_checkup_coverage); should and the universe entry are computed at ingest from a tree and universe lent by server. Imports only foundation packages (actor, eventlog)."
     },
     "api/internal/elasticreadings": {
       "domains": [

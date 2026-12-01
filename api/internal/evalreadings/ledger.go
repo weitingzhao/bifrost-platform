@@ -69,6 +69,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, blocks)
+	checkups, err := s.checkupCoverageReading(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checkups)
 	asks, err := s.askWaitReadings(w)
 	if err != nil {
 		return nil, err

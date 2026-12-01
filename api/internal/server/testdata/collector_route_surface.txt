@@ -207,6 +207,7 @@ deny	GET /api/v1/readings/approvals
 deny	GET /api/v1/readings/waits
 deny	GET /api/v1/readings/wall-blocks
 deny	GET /api/v1/readings/evaluation
+deny	POST /api/v1/readings/checkup-coverage
 deny	GET /api/v1/records
 deny	GET /api/v1/release-policy
 deny	PUT /api/v1/release-policy

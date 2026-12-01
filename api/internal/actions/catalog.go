@@ -242,6 +242,22 @@ var catalog = []Action{
 		},
 	},
 	{
+		ID: "record_checkup_coverage", Tier: TierB, Domain: "coordination",
+		Description: "Record what one audit check read of one repository: item is the check (residual, comments, walls, homes, claims, landing), rule its script or rule version, repo and commit (40 hex) what it read, files_sha256 the sha256 of the enumerated paths sorted and joined by newlines, read how many files it read, excluded the [{glob, why}] it left out on purpose (at most 50), checked_at when it ran, session the session id. The platform lists the tree of repo@commit and reads the catalog universe itself to compute should; 503 when either is unreadable, and nothing is recorded. Appends checkup.coverage.recorded to the event log as the caller (the evaluation reading checkup_coverage); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
+		Method:      "POST", Pattern: "/api/v1/readings/checkup-coverage",
+		Params: []Param{
+			{Name: "item", Type: "string", Required: true, In: "body"},
+			{Name: "rule", Type: "string", Required: true, In: "body"},
+			{Name: "repo", Type: "string", Required: true, In: "body"},
+			{Name: "commit", Type: "string", Required: true, In: "body"},
+			{Name: "files_sha256", Type: "string", Required: true, In: "body"},
+			{Name: "read", Type: "integer", Required: true, In: "body"},
+			{Name: "excluded", Type: "array", In: "body"},
+			{Name: "checked_at", Type: "string", Required: true, In: "body"},
+			{Name: "session", Type: "string", In: "body"},
+		},
+	},
+	{
 		ID: "record_privilege_use", Tier: TierB, Domain: "foundation",
 		Description: "Record one use of the Owner's privilege: the Owner stepped in to push work that lines waited on, or that no contract gave to anyone. what was pushed and why it was stuck (one line each, at most 300 characters); who defaults to owner; cause, when judged, is contract, owner_undecided or tool. Appends owner.privilege.used to the event log as the caller, which the evaluation readout counts per day (owner_privilege_uses); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/privilege",

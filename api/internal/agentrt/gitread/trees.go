@@ -2,13 +2,16 @@ package gitread
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"path"
+	"sort"
 	"strings"
 	"sync"
 
@@ -70,6 +73,33 @@ func (g *Trees) Get(ctx context.Context, path string, limit int64) ([]byte, erro
 // Listing is every entry of the tree of a commit of repo, by path.
 func (g *Trees) Listing(ctx context.Context, repo, commit string) (map[string]TreeEntry, error) {
 	return ListTree(func(u string, limit int64) ([]byte, error) { return g.Get(ctx, u, limit) }, url.PathEscape(repo)+"/git/trees/"+commit)
+}
+
+// FilePaths are the files of a listing, sorted: its blobs (regular files,
+// executables and symlinks). Directories (tree) and submodules (commit) are
+// not files of the repository. This is the same set the catalog counts for a
+// repository's universe: unitexec.GiteaTrees drops submodules and keeps
+// trees as directories, and the catalog lists the tree's non-directory
+// entries.
+func FilePaths(listing map[string]TreeEntry) []string {
+	out := make([]string, 0, len(listing))
+	for p, e := range listing {
+		if e.Type == "blob" {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// FilesSHA256 is the digest of a list of file paths that checkup coverage
+// compares with the checker's: the sha256, in hex, of the paths sorted and
+// joined by "\n" (no trailing newline).
+func FilesSHA256(files []string) string {
+	sorted := append([]string(nil), files...)
+	sort.Strings(sorted)
+	h := sha256.Sum256([]byte(strings.Join(sorted, "\n")))
+	return hex.EncodeToString(h[:])
 }
 
 // coldBlobs is how many Go files of a tree may be missing from the cache

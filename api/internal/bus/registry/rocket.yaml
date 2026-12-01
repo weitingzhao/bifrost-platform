@@ -749,6 +749,47 @@ channels:
         - {name: blocked_at, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^recorded$'}
+  checkup.coverage.recorded:
+    address: ev.rocket.{env}.checkup.coverage.recorded
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<item>/<repo>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/bus/events?type=checkup.coverage.recorded"
+      reconcile: "the ledger is the truth; a checker posts its record again (same item, repo, commit, rule and checked_at is recorded once)"
+      on_unread: stale
+      retention: 400d
+      # How much of a repository one audit check read, one record per (item,
+      # repository) (POST /api/v1/readings/checkup-coverage,
+      # evalreadings/checkup). The checker gives the raw record; the
+      # platform_ fields are computed by the platform at ingest from the tree
+      # of repo@commit and the catalog universe, so the evaluation reading
+      # checkup_coverage keeps its value over a closed window.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str}
+        - {name: item, kind: str, pattern: '^(residual|comments|walls|homes|claims|landing)$'}
+        - {name: rule, kind: str}
+        - {name: repo, kind: str, pattern: '^[A-Za-z0-9_.-]{1,100}$'}
+        - {name: commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: files_sha256, kind: str, pattern: '^[0-9a-f]{64}$'}
+        - {name: read, kind: int}
+        # [{glob, why}]: files left out on purpose, glob relative to the repository root
+        - {name: excluded, kind: any, optional: true}
+        - {name: checked_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: session, kind: str, pattern: '^([A-Za-z0-9_.:-]{1,80}|-)$'}
+        - {name: platform_tree_files, kind: int}
+        - {name: platform_tree_files_sha256, kind: str, pattern: '^[0-9a-f]{64}$'}
+        - {name: platform_should, kind: int}
+        - {name: platform_universe_commit, kind: str, optional: true, pattern: '^[0-9a-f]{40}$'}
+        - {name: platform_universe_repos, kind: any}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^recorded$'}
   catalog.users.changed:
     address: ev.rocket.{env}.catalog.users.changed
     x-bifrost:

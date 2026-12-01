@@ -45,6 +45,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/devsession"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ibgateway"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -70,6 +71,9 @@ import (
 )
 
 type Server struct {
+	// checkup is POST /readings/checkup-coverage (evalreadings/checkup),
+	// set in New.
+	checkup checkup.API
 	// fullCIRun starts the full CI of a revision with the daily full CI's runner
 	// (verification/assembly wireFullCI, PROD only); nil elsewhere.
 	fullCIRun func(ctx context.Context, revision string) (string, error)
@@ -230,6 +234,27 @@ func New(cfg *config.Config) (*Server, error) {
 		audit:           audit,
 		httpMetrics:     newHTTPMetrics(),
 	}
+	// An audit check's coverage records: the platform lists repo@commit from
+	// Gitea and reads the catalog universe kept by the map at ingest.
+	srv.checkup = checkup.API{DB: srv.bus.db, Who: writerOf,
+		Tree: checkup.TreeOf(func() (checkup.Listing, error) {
+			if srv.delivery == nil {
+				return nil, errors.New("this platform does not read Gitea")
+			}
+			srv.unitTreesOf()
+			return srv.unitTrees.Listing, nil
+		}),
+		Universe: func(context.Context) ([]checkup.UniverseRepo, error) {
+			u := srv.catalogScanner().Universe()
+			if len(u.Repos) == 0 {
+				return nil, errors.New("the catalog universe holds no repository yet")
+			}
+			out := make([]checkup.UniverseRepo, 0, len(u.Repos))
+			for _, r := range u.Repos {
+				out = append(out, checkup.UniverseRepo{Repo: r.Repo, Commit: r.Commit})
+			}
+			return out, nil
+		}}
 	// The compute domain's readings, served on /telemetry/overview?group=compute.
 	srv.telemetry.SetGroup(computereadings.Group, computereadings.Queries)
 	srv.checklist.BindHusbandry(checklistview.Source(tenantA.Husbandry.Service()))
