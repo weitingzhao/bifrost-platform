@@ -1,5 +1,4 @@
 import { cn } from '@bifrost/ui'
-import { NeedsYouPage } from '@/pages/shell/needs-you/NeedsYouPage'
 import { needsYouCountText } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
@@ -34,9 +33,10 @@ function Row({ row, now }: { row: WaitingRow; now: number }) {
   </li>
 }
 
-export function LoopWaiting({ data }: { data: OwnerConsoleData }) {
+/** extra: rows read elsewhere (plan sign-offs); extraUnknown: why some of them could not be read. */
+export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerConsoleData; extra?: WaitingRow[]; extraUnknown?: string }) {
   const { needsYou } = data
-  const rows = loopWaitingRows(data)
+  const rows = [...loopWaitingRows(data), ...extra]
   const groups = groupWaiting(rows)
   const unknown = needsYou.count.state === 'unknown' ? needsYou.count.reason : null
   return <section aria-label="Waiting" className="flex min-w-0 flex-col gap-4">
@@ -45,15 +45,13 @@ export function LoopWaiting({ data }: { data: OwnerConsoleData }) {
       {groups.length > 0 && <span className="text-muted-foreground"> · {groups.map(g => `${SEGMENT_TITLE[g.segment]} ${g.rows.length}`).join(' · ')}</span>}
     </p>
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so this list may be short: {unknown}</p>}
+    {extraUnknown && <p role="alert" className="m-0 text-sm">{extraUnknown}</p>}
     {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
     {groups.length === 0 && needsYou.count.state === 'known' && <p className="m-0 text-sm">Nothing waits on you.</p>}
     {groups.map(g => <div key={g.segment} className="flex flex-col gap-2">
       <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{SEGMENT_TITLE[g.segment]} · {g.rows.length}</h3>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={needsYou.now} />)}</ul>
     </div>)}
-    <details className="rounded-lg border border-[var(--card-border)] px-3 py-2">
-      <summary className="min-h-11 cursor-pointer text-sm font-semibold">Full detail and recently handled</summary>
-      <NeedsYouPage />
-    </details>
+    <a href="#records?tab=closed" className="text-sm">What you decided recently → Decided</a>
   </section>
 }

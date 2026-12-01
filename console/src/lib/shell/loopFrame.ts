@@ -46,6 +46,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Sign-offs', href: '#work?section=signoff' },
     { label: 'Enforcement', href: '#command?section=law-walls' },
     { label: 'Done for you', href: '#command?section=done-for-you' },
+    { label: 'Stop & resume', href: '#command?section=work-control' },
   ] },
   { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
     { label: 'Readings', href: '#command?section=law-effect' },
@@ -88,6 +89,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Hosts', href: '#infrastructure?section=hosts' },
     { label: 'Storage & backup', href: '#infrastructure?section=backup' },
     { label: 'Bus', href: '#bus' },
+    { label: 'GPU power', href: '#command?section=gpu-power' },
   ] },
 ]
 
