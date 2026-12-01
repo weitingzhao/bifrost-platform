@@ -669,15 +669,21 @@ reg(
 
 reg(
   'get_evaluation_readings',
-  'The evaluation readout (LAW-8, read-only): the numbers an evaluation uses, computed by the system from kept records over a closed window (the last `days` whole days in America/Chicago that have ended; default 7, max 31), the same value whoever reads it and whenever. Returns {window, definition_version, readings: [{name, labels, value, unit, status, samples, min_samples, window, definition: {version, source, rule, code}, provenance, note}]}. status ok has a value; too_few means fewer samples than min_samples (no percentile is given) or a record that covers too little of the window; unmeasured means no records (value null; say "unmeasured", never compute it yourself). Names include ci_run_p50_seconds, ci_queue_p50_seconds, ci_success_ratio (per pipeline), ci_failures (failed CI runs per pipeline and failed task, e.g. test-api or code-health; unrecorded when the evidence ledger names none), delivery_success_ratio, owner_actions, owner_wait_p50_seconds, prod_deploys, main_to_prod_p50_seconds, metric_coverage_ratio (per scope), bus_events (per env and event type), bus_outage_minutes, alert_activations (per alertname and severity), agent_actions (per law and outcome), action_rollback_declared_ratio (per law), post_release_fixes, plan_nodes_done. name keeps only that reading.',
+  'The evaluation readout (LAW-8, read-only): the numbers an evaluation uses, computed by the system from kept records over a closed window (the last `days` whole days in America/Chicago that have ended; default 7, max 31), the same value whoever reads it and whenever. Returns {window, definition_version, readings: [{name, labels, value, unit, status, samples, min_samples, window, definition: {version, source, rule, code}, provenance, note}]}. status ok has a value; too_few means fewer samples than min_samples (no percentile is given) or a record that covers too little of the window; unmeasured means no records (value null; say "unmeasured", never compute it yourself). Names include ci_run_p50_seconds, ci_queue_p50_seconds, ci_success_ratio (per pipeline), ci_failures (failed CI runs per pipeline and failed task, e.g. test-api or code-health; unrecorded when the evidence ledger names none), delivery_success_ratio, owner_actions, owner_wait_p50_seconds, prod_deploys, main_to_prod_p50_seconds, metric_coverage_ratio (per scope), bus_events (per env and event type), bus_outage_minutes, alert_activations (per alertname and severity), agent_actions (per law and outcome), action_rollback_declared_ratio (per law), post_release_fixes, plan_nodes_done, wall_blocks (per kind, wall and seat), guard_blocks, checkup_coverage, law_scan_<scan>. name keeps only those readings (comma-separated). to (YYYY-MM-DD, a day that has ended) is the window\'s last day instead of yesterday. compare=true sets each reading beside the window before it (prev, prev_status, delta). series=day answers one reading per day of the window for the named readings, from the event ledger only (needs name; not with compare).',
   {
     days: z.number().int().min(1).max(31).optional().describe('Default 7'),
-    name: z.string().regex(/^[a-z0-9_]{1,64}$/).optional(),
+    name: z.string().regex(/^[a-z0-9_]{1,64}(,[a-z0-9_]{1,64}){0,15}$/).optional().describe('One name or several, comma-separated'),
+    to: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/).optional().describe('Last day of the window, YYYY-MM-DD in America/Chicago'),
+    compare: z.boolean().optional(),
+    series: z.enum(['day']).optional(),
   },
-  async ({ days, name }) => {
+  async ({ days, name, to, compare, series }) => {
     const q = new URLSearchParams()
     if (days !== undefined) q.set('days', String(days))
     if (name) q.set('name', name)
+    if (to) q.set('to', to)
+    if (compare) q.set('compare', '1')
+    if (series) q.set('series', series)
     const qs = q.toString()
     return jsonResult(await platformGet('/api/v1/readings/evaluation' + (qs ? '?' + qs : '')))
   },
