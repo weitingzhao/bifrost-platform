@@ -74,6 +74,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, checkups)
+	scans, err := s.lawScanReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, scans...)
 	asks, err := s.askWaitReadings(w)
 	if err != nil {
 		return nil, err

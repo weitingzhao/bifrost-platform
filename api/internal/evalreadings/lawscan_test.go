@@ -1,0 +1,62 @@
+package evalreadings
+
+import (
+	"testing"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// Origin: 2026-12-01, the four law scanners (infra scripts/laws/) ran by hand
+// and kept no record. Per scan: each repository's latest record in the window
+// counts, an earlier one is replaced, one checked before the window is
+// ignored, a commit behind the universe is named stale, and a scan with no
+// record is unmeasured, not zero.
+func TestLawScanReadings(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), 1)
+	posted := day.To.Add(time.Hour)
+	const cA, cB = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	h := func(n int) time.Time { return day.From.Add(time.Duration(n) * time.Hour) }
+	rec := func(scan, repo string, at time.Time, commit, uni string, n int) eventlog.Row {
+		return row("law.scan.recorded", posted, map[string]any{
+			"scan": scan, "repo": repo, "commit": commit, "platform_universe_commit": uni, "rule": "debt_scan.py 1",
+			"count": float64(n), "checked_at": ts(at),
+		})
+	}
+	rows := []eventlog.Row{
+		rec("debt", "infra", h(1), cA, cA, 9), // replaced by the later one
+		rec("debt", "infra", h(2), cA, cA, 4),
+		rec("debt", "platform", h(1), cA, cB, 3),                // stale
+		rec("debt", "ui", day.From.Add(-time.Hour), cA, cA, 50), // before the window
+		rec("origin", "infra", h(1), cA, cA, 0),
+	}
+	src := ledgerSource{ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+		if typ != "law.scan.recorded" {
+			t.Fatalf("read %s", typ)
+		}
+		return rows, nil
+	}}
+	rs, err := src.lawScanReadings(day)
+	if err != nil || len(rs) != 4 {
+		t.Fatalf("readings %d, %v", len(rs), err)
+	}
+	by := map[string]Reading{}
+	for _, r := range rs {
+		by[r.Name] = r
+		if r.Definition.Version != LawScanDefinitionVersion {
+			t.Errorf("%s version %q", r.Name, r.Definition.Version)
+		}
+	}
+	d := by["law_scan_debt"]
+	if d.Status != StatusOK || *d.Value != 7 || d.Samples != 3 || d.Labels["by_repo"] != "infra 4, platform 3" || d.Labels["stale"] != "platform" {
+		t.Fatalf("debt: %+v", d)
+	}
+	if o := by["law_scan_origin"]; o.Status != StatusOK || *o.Value != 0 {
+		t.Fatalf("a scan that found nothing is 0, measured: %+v", o)
+	}
+	for _, name := range []string{"law_scan_label", "law_scan_clause_refs"} {
+		if r := by[name]; r.Status != StatusUnmeasured || r.Value != nil || r.Note == "" {
+			t.Fatalf("%s with no record is unmeasured: %+v", name, r)
+		}
+	}
+}

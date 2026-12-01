@@ -790,6 +790,41 @@ channels:
         - {name: platform_universe_repos, kind: any}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^recorded$'}
+  law.scan.recorded:
+    address: ev.rocket.{env}.law.scan.recorded
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<scan>/<repo>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/bus/events?type=law.scan.recorded"
+      reconcile: "the ledger is the truth; a scanner posts its record again (same scan, repo, commit, rule and checked_at is recorded once)"
+      on_unread: stale
+      retention: 400d
+      # One law scanner run over one repository (POST /api/v1/readings/law-scan,
+      # evalreadings/checkup): the places it found, count the full number and
+      # records the first 2000. platform_universe_commit is the catalog
+      # universe's commit of the repository at ingest. The evaluation readings
+      # law_scan_<scan> count them.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str}
+        - {name: scan, kind: str, pattern: '^(debt|origin|label|clause_refs)$'}
+        - {name: rule, kind: str}
+        - {name: repo, kind: str, pattern: '^[A-Za-z0-9_.-]{1,100}$'}
+        - {name: commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: checked_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: session, kind: str, pattern: '^([A-Za-z0-9_.:-]{1,80}|-)$'}
+        - {name: count, kind: int}
+        # [{file, line, clause?, kind?, ref?}], at most 2000
+        - {name: records, kind: any}
+        - {name: platform_universe_commit, kind: str, optional: true, pattern: '^[0-9a-f]{40}$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^recorded$'}
   catalog.users.changed:
     address: ev.rocket.{env}.catalog.users.changed
     x-bifrost:

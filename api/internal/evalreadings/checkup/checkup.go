@@ -309,9 +309,9 @@ func Record(ctx context.Context, db eventlog.DB, w actor.Writer, body map[string
 	return id, dup, err
 }
 
-// API is the route's dependencies: the ledger (nil while it is not
-// connected), who the request writes as, the tree of repo@commit and the
-// catalog universe. Tree and Universe returning an error answer 503.
+// API is the routes' dependencies (checkup-coverage and law-scan): the
+// ledger (nil while it is not connected), who the request writes as, the
+// tree of repo@commit and the catalog universe. Tree and Universe returning an error answer 503.
 type API struct {
 	DB       func() eventlog.DB
 	Who      func(*http.Request) (actor.Writer, error)
@@ -319,6 +319,8 @@ type API struct {
 	Universe func(ctx context.Context) ([]UniverseRepo, error)
 	// Record defaults to the package's Record; tests replace it.
 	Record func(ctx context.Context, db eventlog.DB, w actor.Writer, body map[string]any) (int64, bool, error)
+	// RecordLawScan defaults to the package's RecordLawScan; tests replace it.
+	RecordLawScan func(ctx context.Context, db eventlog.DB, w actor.Writer, body map[string]any) (int64, bool, error)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

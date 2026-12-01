@@ -352,6 +352,10 @@ func (s *Server) bindActionExecutors() {
 	reg("record_checkup_coverage", http.MethodPost,
 		func(map[string]any) string { return "/api/v1/readings/checkup-coverage" },
 		nil, fields("item", "rule", "repo", "commit", "files_sha256", "read", "excluded", "checked_at", "session"), s.checkup.HandleRecord)
+	// The law scanners' raw records (evalreadings/checkup): tier B, called directly.
+	reg("record_law_scan", http.MethodPost,
+		func(map[string]any) string { return "/api/v1/readings/law-scan" },
+		nil, fields("scan", "rule", "repo", "commit", "checked_at", "session", "count", "records", "truncated"), s.checkup.HandleLawScan)
 
 	// The Owner's arrangement of the home's city (home_layout.go).
 	reg("save_home_layout", http.MethodPut,

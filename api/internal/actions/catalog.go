@@ -258,6 +258,22 @@ var catalog = []Action{
 		},
 	},
 	{
+		ID: "record_law_scan", Tier: TierB, Domain: "coordination",
+		Description: "Record one law scanner run over one repository: scan is the scanner (debt, origin, label, clause_refs), rule its definition version, repo and commit (40 hex) what it scanned, checked_at when it ran, session the session id, count the full number of places found, records the places [{file, line, clause?, kind?, ref?}] (all of them, or the first 2000 with truncated true). The platform adds the catalog universe's commit of the repository; 503 when the universe is unreadable, and nothing is recorded. Appends law.scan.recorded to the event log as the caller (the evaluation readings law_scan_<scan>); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
+		Method:      "POST", Pattern: "/api/v1/readings/law-scan",
+		Params: []Param{
+			{Name: "scan", Type: "string", Required: true, In: "body"},
+			{Name: "rule", Type: "string", Required: true, In: "body"},
+			{Name: "repo", Type: "string", Required: true, In: "body"},
+			{Name: "commit", Type: "string", Required: true, In: "body"},
+			{Name: "checked_at", Type: "string", Required: true, In: "body"},
+			{Name: "session", Type: "string", In: "body"},
+			{Name: "count", Type: "integer", Required: true, In: "body"},
+			{Name: "records", Type: "array", Required: true, In: "body"},
+			{Name: "truncated", Type: "boolean", In: "body"},
+		},
+	},
+	{
 		ID: "record_privilege_use", Tier: TierB, Domain: "foundation",
 		Description: "Record one use of the Owner's privilege: the Owner stepped in to push work that lines waited on, or that no contract gave to anyone. what was pushed and why it was stuck (one line each, at most 300 characters); who defaults to owner; cause, when judged, is contract, owner_undecided or tool. Appends owner.privilege.used to the event log as the caller, which the evaluation readout counts per day (owner_privilege_uses); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/privilege",

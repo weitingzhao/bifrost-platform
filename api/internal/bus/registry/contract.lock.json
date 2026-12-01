@@ -80,6 +80,10 @@
       "version": 1,
       "hash": "a5e2aec8d6a1bd18"
     },
+    "law.scan.recorded": {
+      "version": 1,
+      "hash": "2a5948561155ba70"
+    },
     "loop.health.changed": {
       "version": 1,
       "hash": "a12a9f12598878ab"

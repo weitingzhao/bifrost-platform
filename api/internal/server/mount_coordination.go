@@ -28,4 +28,6 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)
 	r.With(writers).Post("/readings/checkup-coverage", s.guard("record_checkup_coverage", s.checkup.HandleRecord))
+	// A law scanner's raw record of the places it found in a repository.
+	r.With(writers).Post("/readings/law-scan", s.guard("record_law_scan", s.checkup.HandleLawScan))
 }

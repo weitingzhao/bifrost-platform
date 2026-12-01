@@ -1,0 +1,265 @@
+package checkup
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// A law scan's raw record: one scanner run over one repository at one
+// commit, the places it found that break the clauses it checks
+// (POST /api/v1/readings/law-scan). The scanner gives the places; the
+// evaluation readings law_scan_<scan> count them.
+const (
+	LawScanType   = "law.scan.recorded"
+	LawScanStream = "law-scan"
+	LawScanRef    = "/api/v1/bus/events?type=law.scan.recorded"
+)
+
+// LawScans are the scanners that report (infra scripts/laws/): debt_scan,
+// origin_scan, label_scan and clause_refs.
+var LawScans = []string{"debt", "origin", "label", "clause_refs"}
+
+// Limits of a law scan record.
+const (
+	MaxLawScanRecords = 2000
+	maxScanFile       = 300
+	maxScanKind       = 60
+	maxScanRef        = 120
+	maxLawScanBody    = 1 << 20
+)
+
+var clauseR = regexp.MustCompile(`^(DAO|CORE|LAW|ZONE)-[0-9]+(\.[0-9]{1,2})?$`)
+
+// LawScanRecord is one place a scanner found: file relative to the
+// repository root, line (0 when the finding is the whole file), the clause
+// it breaks, the scanner's own kind and the reference text it found (a card
+// number, an issue id).
+type LawScanRecord struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Clause string `json:"clause"`
+	Kind   string `json:"kind"`
+	Ref    string `json:"ref"`
+}
+
+// LawScanReport is one scanner run as the scanner states it. Count is the
+// full number of places; Records holds them, the first MaxLawScanRecords
+// when there are more (Truncated says so and must agree).
+type LawScanReport struct {
+	Scan      string          `json:"scan"`
+	Rule      string          `json:"rule"`
+	Repo      string          `json:"repo"`
+	Commit    string          `json:"commit"`
+	CheckedAt string          `json:"checked_at"`
+	Session   string          `json:"session"`
+	Count     *int            `json:"count"`
+	Records   []LawScanRecord `json:"records"`
+	Truncated bool            `json:"truncated"`
+}
+
+func clean(s string, max int) (string, bool) {
+	s = strings.TrimSpace(s)
+	return s, len(s) <= max && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+// LawScanBody is the scanner's part of the event body, or why it is refused.
+func LawScanBody(r LawScanReport) (map[string]any, error) {
+	scan := strings.TrimSpace(r.Scan)
+	known := false
+	for _, s := range LawScans {
+		known = known || s == scan
+	}
+	if !known {
+		return nil, fmt.Errorf("scan is one of %s", strings.Join(LawScans, ", "))
+	}
+	rule, ok := clean(r.Rule, maxRule)
+	if !ok || rule == "" {
+		return nil, fmt.Errorf("rule is the scanner's definition version, 1 to %d characters, no control characters", maxRule)
+	}
+	repo := strings.TrimSpace(r.Repo)
+	if !repoR.MatchString(repo) || strings.Trim(repo, ".") == "" {
+		return nil, fmt.Errorf("repo is a repository name, letters, digits and _.- only")
+	}
+	commit := strings.TrimSpace(r.Commit)
+	if !commitR.MatchString(commit) {
+		return nil, fmt.Errorf("commit is the full 40-character lower-case hex commit id")
+	}
+	at, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(r.CheckedAt))
+	if err != nil {
+		return nil, fmt.Errorf("checked_at is an RFC 3339 time")
+	}
+	s := strings.TrimSpace(r.Session)
+	if s == "" {
+		s = "-"
+	}
+	if s != "-" && !sessionR.MatchString(s) {
+		return nil, fmt.Errorf("session is the session id, letters, digits and _.:- only")
+	}
+	if r.Count == nil || *r.Count < 0 {
+		return nil, fmt.Errorf("count is the number of places found, 0 or more")
+	}
+	count := *r.Count
+	if len(r.Records) > MaxLawScanRecords {
+		return nil, fmt.Errorf("records holds at most %d places; send the first %d with truncated true", MaxLawScanRecords, MaxLawScanRecords)
+	}
+	want := count
+	if want > MaxLawScanRecords {
+		want = MaxLawScanRecords
+	}
+	if len(r.Records) != want {
+		return nil, fmt.Errorf("records holds every place (%d) or, past %d, the first %d; got %d", count, MaxLawScanRecords, MaxLawScanRecords, len(r.Records))
+	}
+	if r.Truncated != (count > len(r.Records)) {
+		return nil, fmt.Errorf("truncated is true exactly when count is more than the records sent")
+	}
+	recs := make([]any, 0, len(r.Records))
+	for i, x := range r.Records {
+		file, ok := clean(x.File, maxScanFile)
+		if !ok || file == "" || strings.HasPrefix(file, "/") || strings.Contains(file, "..") {
+			return nil, fmt.Errorf("records[%d].file is a path relative to the repository root, 1 to %d characters", i, maxScanFile)
+		}
+		if x.Line < 0 {
+			return nil, fmt.Errorf("records[%d].line is 0 or more", i)
+		}
+		rec := map[string]any{"file": file, "line": x.Line}
+		if c := strings.TrimSpace(x.Clause); c != "" {
+			if !clauseR.MatchString(c) {
+				return nil, fmt.Errorf("records[%d].clause is a clause id such as LAW-9.7", i)
+			}
+			rec["clause"] = c
+		}
+		kind, ok := clean(x.Kind, maxScanKind)
+		if !ok {
+			return nil, fmt.Errorf("records[%d].kind is at most %d characters", i, maxScanKind)
+		}
+		if kind != "" {
+			rec["kind"] = kind
+		}
+		ref, ok := clean(x.Ref, maxScanRef)
+		if !ok {
+			return nil, fmt.Errorf("records[%d].ref is at most %d characters", i, maxScanRef)
+		}
+		if ref != "" {
+			rec["ref"] = ref
+		}
+		recs = append(recs, rec)
+	}
+	return map[string]any{
+		"subject": scan + "/" + repo, "scan": scan, "rule": rule, "repo": repo, "commit": commit,
+		"checked_at": at.UTC().Format(time.RFC3339Nano), "session": s,
+		"count": count, "records": recs, "ref": LawScanRef, "change": "recorded",
+	}, nil
+}
+
+// RecordLawScan appends one complete law scan body as the writer; 0 with
+// true when the same scan, repo, commit, rule and checked_at is already on
+// the stream (a scanner posting again after a lost reply appends nothing).
+func RecordLawScan(ctx context.Context, db eventlog.DB, w actor.Writer, body map[string]any) (int64, bool, error) {
+	var id int64
+	var dup bool
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		if err := actor.Ensure(ctx, tx, w, false); err != nil {
+			return err
+		}
+		if err := eventlog.LockStream(ctx, tx, LawScanStream); err != nil {
+			return err
+		}
+		same := map[string]string{}
+		for _, k := range []string{"scan", "repo", "commit", "rule", "checked_at"} {
+			same[k], _ = body[k].(string)
+		}
+		var err error
+		if dup, err = eventlog.Has(ctx, tx, LawScanStream, LawScanType, same); err != nil || dup {
+			return err
+		}
+		a, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: LawScanStream, Type: LawScanType, Actor: w.Actor, Body: body})
+		id = a.EventID
+		return err
+	})
+	return id, dup, err
+}
+
+// SubmitLawScan records one law scan report as who, with the universe's
+// commit of the repository beside it (platform_universe_commit, absent when
+// the universe does not hold the repository). It does not register who.
+func (a API) SubmitLawScan(ctx context.Context, who actor.Writer, rep LawScanReport) (int64, bool, error) {
+	var db eventlog.DB
+	if a.DB != nil {
+		db = a.DB()
+	}
+	if db == nil {
+		return 0, false, UnavailableError{"the ledger is not connected"}
+	}
+	body, err := LawScanBody(rep)
+	if err != nil {
+		return 0, false, err
+	}
+	if a.Universe == nil {
+		return 0, false, UnavailableError{"this platform does not read the catalog universe"}
+	}
+	universe, err := a.Universe(ctx)
+	if err != nil {
+		return 0, false, UnavailableError{"the catalog universe is not readable, nothing recorded: " + err.Error()}
+	}
+	for _, u := range universe {
+		if u.Repo == body["repo"] && u.Commit != "" {
+			body["platform_universe_commit"] = u.Commit
+		}
+	}
+	record := a.RecordLawScan
+	if record == nil {
+		record = RecordLawScan
+	}
+	return record(ctx, db, who, body)
+}
+
+// HandleLawScan is POST /readings/law-scan.
+func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
+	if a.DB == nil || a.DB() == nil || a.Who == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the ledger is not connected"})
+		return
+	}
+	var rep LawScanReport
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLawScanBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&rep); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, records: [{file, line, clause?, kind?, ref?}], truncated?}: " + err.Error()})
+		return
+	}
+	if _, err := LawScanBody(rep); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	who, err := a.Who(r)
+	if err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+		return
+	}
+	id, dup, err := a.SubmitLawScan(r.Context(), who, rep)
+	var down UnavailableError
+	if errors.As(err, &down) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": down.Msg})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if dup {
+		writeJSON(w, http.StatusOK, map[string]any{"type": LawScanType, "already_recorded": true})
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"event": id, "type": LawScanType, "by": who.Actor, "count": *rep.Count})
+}

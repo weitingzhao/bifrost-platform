@@ -26,6 +26,7 @@
     "record_acceptance_reading",
     "record_checkup_coverage",
     "record_guard_block",
+    "record_law_scan",
     "record_privilege_use",
     "release_freeze",
     "release_policy_install",

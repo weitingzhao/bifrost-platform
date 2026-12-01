@@ -178,6 +178,12 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (_m, body) => asRecord(body),
   },
   {
+    action: 'record_law_scan',
+    method: 'POST',
+    pattern: /^\/api\/v1\/readings\/law-scan$/,
+    paramsFrom: (_m, body) => asRecord(body),
+  },
+  {
     action: 'record_guard_block',
     method: 'POST',
     pattern: /^\/api\/v1\/bus\/guard-blocks$/,
