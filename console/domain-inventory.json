@@ -1474,6 +1474,7 @@
         "console/src",
         "console/src/api/agentThreads.ts",
         "console/src/components/ToolsMenu.tsx",
+        "console/src/components/UserMenu.tsx",
         "console/src/components/layout",
         "console/src/components/ui",
         "console/src/domains/foundation/observation-access",

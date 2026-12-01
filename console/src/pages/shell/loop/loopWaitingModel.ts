@@ -103,3 +103,12 @@ export function waitingRows(input: WaitingInput): WaitingRow[] {
 export function groupWaiting(rows: readonly WaitingRow[]): { segment: WaitingSegment; rows: WaitingRow[] }[] {
   return SEGMENT_ORDER.map(segment => ({ segment, rows: rows.filter(r => r.segment === segment) })).filter(g => g.rows.length > 0)
 }
+
+/** The figure's segments: Results stands for platform and runs; your hands are on no segment. */
+const FIGURE: Partial<Record<WaitingSegment, string>> = { laws: 'laws', plan: 'plan', work: 'work', platform: 'payload', crew: 'crew' }
+
+export function loopCounts(rows: readonly WaitingRow[]): Partial<Record<string, number>> {
+  const out: Partial<Record<string, number>> = {}
+  for (const r of rows) { const at = FIGURE[r.segment]; if (at) out[at] = (out[at] ?? 0) + 1 }
+  return out
+}

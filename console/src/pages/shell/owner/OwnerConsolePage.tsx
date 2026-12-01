@@ -13,7 +13,10 @@ import { useEffect } from 'react'
 import { GovernanceReferences } from '../progress/GovernanceReferences'
 import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
-import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
+import { LoopWaiting, loopWaitingRows } from '@/pages/shell/loop/LoopWaiting'
+import { loopCounts } from '@/pages/shell/loop/loopWaitingModel'
+import { LoopOverview } from '@/pages/shell/loop/LoopPages'
+import { OwnerStop } from './OwnerStop'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
 import { useWorkView } from '@/pages/shell/agents/workViewModel'
 import { CrewInstruments } from './CrewInstruments'
@@ -112,7 +115,9 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <AuditConclusions />
-    : part === 'waiting' ? <LoopWaiting data={data} />
-    : <><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /><OwnerYou data={data} /><OwnerForYourInfo data={data} /></>
+    : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
+    : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
+    // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner, then his controls.
+    : <><LoopOverview counts={loopCounts(loopWaitingRows(data))} /><LoopWaiting data={data} /><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></>
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }

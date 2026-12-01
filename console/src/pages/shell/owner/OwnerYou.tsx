@@ -86,7 +86,7 @@ export function OwnerYou({ data }: { data: OwnerConsoleData }) {
  * What is only to know about, and what was done for him (ISSUE-53: low priority, so below): its
  * own block, drawn below the laws and the audit on Command.
  */
-export function OwnerForYourInfo({ data }: { data: OwnerConsoleData }) {
+export function OwnerForYourInfo({ data, only }: { data: OwnerConsoleData; only?: 'info' | 'done' }) {
   const [showAll, setShowAll] = useState(false)
   const [showAllDone, setShowAllDone] = useState(false)
   const done = data.done
@@ -97,7 +97,7 @@ export function OwnerForYourInfo({ data }: { data: OwnerConsoleData }) {
     tone: 'muted' as const, whose: 'The coordinator checks them', href: NEEDS_YOU_HREF, action: 'See them',
   }] : [])]
   return <div className="ops-you-side">
-      <Card label="For your information" title={`For your information · ${alerts ? worth.length : data.alertsError ? 'Unknown' : '…'}`} more={{ href: '#status', text: 'Status' }}>
+      {only !== 'done' && <Card label="For your information" title={`For your information · ${alerts ? worth.length : data.alertsError ? 'Unknown' : '…'}`} more={{ href: '#status', text: 'Status' }}>
         <p className="m-0 text-sm text-muted-foreground">To know about; not yours to fix.</p>
         {data.alertsError && <p role="alert" className="m-0 text-sm">Alerts could not be read: {data.alertsError}</p>}
         {worth.length > 0
@@ -108,8 +108,8 @@ export function OwnerForYourInfo({ data }: { data: OwnerConsoleData }) {
         {data.standbyEvidence === 'unread' && <p className="m-0 text-xs text-muted-foreground">A node is on planned standby, but the cluster could not show which alerts are its; they are listed here.</p>}
         {alerts && (alerts.noise > 0 || alerts.merged > 0) && <p className="m-0 text-xs text-muted-foreground">
           Not listed: {plural(alerts.noise, 'alert')} from planned standby, info and the watchdog{alerts.merged > 0 ? `; ${alerts.merged} told with the row above it` : ''}.</p>}
-      </Card>
-      <Card label="Done for you" title={`Done for you · ${done ? `${done.more ? '≥' : ''}${done.done}` : data.doneError ? 'Unknown' : '…'}`} more={{ href: '#records', text: 'Records' }}>
+      </Card>}
+      {only !== 'info' && <Card label="Done for you" title={`Done for you · ${done ? `${done.more ? '≥' : ''}${done.done}` : data.doneError ? 'Unknown' : '…'}`} more={{ href: '#records', text: 'Records' }}>
         <p className="m-0 text-sm text-muted-foreground">Done without a card, each with how to undo it. Nothing here waits on you.</p>
         {data.doneError && <p role="alert" className="m-0 text-sm">The action record could not be read: {data.doneError}</p>}
         {done && <p className="m-0 text-sm">{doneSummary(done)}</p>}
@@ -117,6 +117,6 @@ export function OwnerForYourInfo({ data }: { data: OwnerConsoleData }) {
           {(showAllDone ? done.rows : done.rows.slice(0, WORTH_SHOWN)).map(row => <DoneRow key={row.id} row={row} />)}</ul>}
         {done && done.rows.length > WORTH_SHOWN && <button type="button" onClick={() => setShowAllDone(v => !v)} className="min-h-11 rounded-[var(--control-radius)] border border-[var(--card-border)] text-sm font-semibold">
           {showAllDone ? 'Show fewer' : `Show ${done.rows.length - WORTH_SHOWN} more`}</button>}
-      </Card>
+      </Card>}
   </div>
 }

@@ -152,8 +152,9 @@ function ConsolePageInner() {
   const applyHash = useCallback(() => {
     const raw = window.location.hash.replace(/^#/, '')
     if (loop) {
-      if (raw === '') window.history.replaceState(null, '', '#loop')
-      const own = loopOnlyRoute(raw === '' ? 'loop' : raw)
+      // Home is Overview (#command); the old #loop address opens it too.
+      if (raw === '' || raw === 'loop') window.history.replaceState(null, '', '#command')
+      const own = loopOnlyRoute(raw === 'loop' ? '' : raw)
       setLoopOnly(own)
       noteRecent(window.location.hash)
       // A tab is a page of its own: it opens at its top.

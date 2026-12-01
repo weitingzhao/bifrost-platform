@@ -34,13 +34,20 @@ function Row({ row, now }: { row: WaitingRow; now: number }) {
   </li>
 }
 
-export function LoopWaiting({ data }: { data: OwnerConsoleData }) {
+/** Every row waiting on the Owner, from the Console's reads. */
+export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
   const { needsYou, alerts } = data
-  const rows = waitingRows({
+  return waitingRows({
     decide: needsYou.decide, terminal: needsYou.terminal, check: needsYou.check,
     openQuestions: needsYou.openQuestions, runtimeItems: needsYou.runtimeItems,
-    silent: needsYou.silent, hands: alerts?.yours ?? [],
+    // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info.
+    silent: [], hands: alerts?.yours ?? [],
   })
+}
+
+export function LoopWaiting({ data }: { data: OwnerConsoleData }) {
+  const { needsYou } = data
+  const rows = loopWaitingRows(data)
   const groups = groupWaiting(rows)
   const unknown = needsYou.count.state === 'unknown' ? needsYou.count.reason : null
   return <section aria-label="Waiting" className="flex min-w-0 flex-col gap-4">

@@ -21,7 +21,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
 }
 
 const VIEWS = [
-  { id: 'console', label: 'Console', href: '#loop', note: 'You, on the loop' },
+  { id: 'console', label: 'Console', href: '#command', note: 'You, on the loop' },
   { id: 'city', label: 'City', href: '#city?look=city', note: 'The system as a city' },
   { id: 'signals', label: 'Signals', href: '#observation', note: 'Readings as they come' },
   { id: 'agents', label: 'Agents', href: '#collaboration', note: 'Who is talking' },
@@ -181,7 +181,7 @@ export function LoopSideNav({ active, waiting }: { active: LoopMenu; waiting?: C
     {LOOP_MENU.filter(m => m.group === g).map(m => <MenuButton key={m.id} wide m={m} on={m.id === active.id} onClick={() => go(m.tabs[0].href)} />)}
   </div>
   return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[200px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3">
-    <MenuButton wide m={loopMenu('loop')} on={active.id === 'loop'} badge={waiting} onClick={() => go('#loop')} />
+    <MenuButton wide m={loopMenu('loop')} on={active.id === 'loop'} badge={waiting} onClick={() => go('#command')} />
     {group('take-part', 'Take part')}
     {group('watch', 'Watch')}
   </nav>

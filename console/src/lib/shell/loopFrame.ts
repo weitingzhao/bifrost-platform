@@ -24,14 +24,15 @@ export function loopFrameOn(): boolean {
 }
 
 export type LoopGroup = 'home' | 'take-part' | 'watch'
-export type LoopTab = { label: string; href: string }
+/** aliases: other addresses that open this tab (old links, notifications). */
+export type LoopTab = { label: string; href: string; aliases?: string[] }
 export type LoopMenu = { id: string; label: string; group: LoopGroup; segment: string; question: string; tabs: LoopTab[] }
 
 export const LOOP_MENU: readonly LoopMenu[] = [
   { id: 'loop', label: 'Loop', group: 'home', segment: 'The whole loop', question: 'Is the loop moving, where is it stuck, and what waits for me?', tabs: [
-    { label: 'Overview', href: '#loop' },
-    { label: 'Waiting', href: '#command?section=waiting' },
-    { label: 'For you', href: '#command' },
+    // The whole loop and everything waiting on the Owner, on one page.
+    { label: 'Overview', href: '#command', aliases: ['#command?section=waiting', '#loop'] },
+    { label: 'For your info', href: '#command?section=for-your-info' },
     { label: 'Decided', href: '#records?tab=closed' },
   ] },
   { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
@@ -44,7 +45,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Dispatch', href: '#loop-soon?id=dispatch' },
     { label: 'Sign-offs', href: '#work?section=signoff' },
     { label: 'Enforcement', href: '#command?section=law-walls' },
-    { label: 'Handled for you', href: '#loop-soon?id=done-for-you' },
+    { label: 'Done for you', href: '#command?section=done-for-you' },
   ] },
   { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
     { label: 'Readings', href: '#command?section=law-effect' },
@@ -115,7 +116,7 @@ function tabMatches(tab: string, here: string): boolean {
 /** The menu and tab an address belongs to. An address no tab names falls under the menu of its route, without a tab. */
 export function loopPlaceOf(hash: string): { menu: LoopMenu; tab: LoopTab | null } {
   const here = canonicalOf(hash)
-  for (const menu of LOOP_MENU) for (const tab of menu.tabs) if (tabMatches(tab.href, here)) return { menu, tab }
+  for (const menu of LOOP_MENU) for (const tab of menu.tabs) if ([tab.href, ...(tab.aliases ?? [])].some(h => tabMatches(h, here))) return { menu, tab }
   const route = here.replace(/^#/, '').split('?')[0]
   const menu = LOOP_MENU.find(m => m.tabs.some(t => t.href.replace(/^#/, '').split('?')[0] === route)) ?? LOOP_MENU[0]
   return { menu, tab: null }

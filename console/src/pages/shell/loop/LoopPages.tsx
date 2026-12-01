@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { OwnerIssues } from '@/pages/shell/owner/OwnerIssues'
-import { LOOP_MENU, loopMenu, placeLabel, readRecent, searchTabs } from '@/lib/shell/loopFrame'
+import { loopMenu, placeLabel, readRecent, searchTabs } from '@/lib/shell/loopFrame'
 
 /*
  * The Loop frame's own pages (design log 2026-12-01). Overview draws the figure eight: the governance loop on the
@@ -20,29 +20,22 @@ const SEGMENTS: Segment[] = [
   { menu: 'payload', x: 481, y: 325, side: 'work', title: 'Results', line: 'Payload, platform' },
 ]
 
-const ROLE: Record<string, string> = { 'take-part': 'You take part', watch: 'You watch', home: '' }
+/** How many items wait on the Owner at each segment of the figure (Results counts platform and runs). */
+export type LoopCounts = Partial<Record<string, number>>
 
-export function LoopOverview() {
-  return <section aria-label="Loop" className="flex flex-col gap-4">
+export function LoopOverview({ counts }: { counts?: LoopCounts }) {
+  return <section aria-label="Loop" className="flex flex-col gap-2">
     <svg viewBox="20 135 640 230" role="img" aria-label="The two loops as one figure eight" className="w-full max-w-[560px] self-center">
       <path fill="none" stroke="var(--muted-foreground)" strokeWidth="2.5" strokeDasharray="8 10"
         d="M340 250 C410 160 570 140 570 250 C570 360 410 340 340 250 C270 160 110 140 110 250 C110 360 270 340 340 250" />
-      {SEGMENTS.map(s => <a key={s.menu} href={loopMenu(s.menu).tabs[0].href} aria-label={`${s.title}: ${s.line}`}>
+      {SEGMENTS.map(s => { const n = counts?.[s.menu] ?? 0; return <a key={s.menu} href={loopMenu(s.menu).tabs[0].href} aria-label={`${s.title}: ${s.line}${n ? `, ${n} waiting on you` : ''}`}>
         <rect x={s.x - 82} y={s.y - 32} width="164" height="64" rx="10" fill="var(--card)" stroke={s.side === 'govern' ? 'var(--primary)' : 'var(--muted-foreground)'} strokeWidth="1.5" />
         <text x={s.x} y={s.y - 6} textAnchor="middle" fontSize="22" fontWeight="600" fill="var(--foreground)">{s.title}</text>
         <text x={s.x} y={s.y + 18} textAnchor="middle" fontSize="16" fill="var(--muted-foreground)">{s.line}</text>
-      </a>)}
+        {n > 0 && <g><circle cx={s.x + 78} cy={s.y - 30} r="15" fill="var(--primary)" /><text x={s.x + 78} y={s.y - 24} textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--primary-foreground)">{n}</text></g>}
+      </a> })}
     </svg>
-    <p className="m-0 text-center text-xs text-muted-foreground">Left: the governance loop, where you are. Right: the work loop, run by the agents. Work goes out and results come back where they cross.</p>
-    <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {LOOP_MENU.filter(m => m.group !== 'home').map(m => <li key={m.id}>
-        <a href={m.tabs[0].href} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg border border-[var(--card-border)] px-3 py-2 text-foreground no-underline">
-          <span className="w-20 font-semibold">{m.label}</span>
-          <span className="text-xs text-muted-foreground">{m.segment} · {ROLE[m.group]}</span>
-          <span className="ml-auto text-xs text-muted-foreground">Last flow: not measured yet</span>
-        </a>
-      </li>)}
-    </ul>
+    <p className="m-0 text-center text-xs text-muted-foreground">Left: the governance loop, where you are. Right: the work loop, run by the agents. A number is what waits on you there. How long since work last flowed through each segment is not measured yet.</p>
   </section>
 }
 
