@@ -14,6 +14,7 @@ import (
 )
 
 // lands: LAW-1.4 kind: do
+// lands: LAW-20.1 kind: do
 // What the Owner says in the threads, collected automatically (ISSUE-104). A
 // session
 // hook reads his own messages from the transcript and posts them; each is
