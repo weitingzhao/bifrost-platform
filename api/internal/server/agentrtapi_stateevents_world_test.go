@@ -24,7 +24,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planimport"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/rules"
@@ -186,27 +185,19 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	// The memory store (LAW-18 六).
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
-	// A law's text kept and judged (LAW-20 三): one basic law from a card, a wording version, its verdict.
-	lv := 2
-	_, err := lawstore.TranscribeLaws(ctx, f.pool, []lawstore.LawRow{{Law: "85", Text: "material", Status: "废止"}}, "fuzz")
-	must(t, err)
-	nreg, err := lawstore.RegisterCards(ctx, f.pool, []lawstore.LawCard{{ApprovalID: "appr_000000000000fe01", Number: 990, Op: "add_many", Adds: []lawstore.LawCard{
-		{Op: "add", After: "一、Agents answer within 2 days.", Standards: []lawstore.LawStandard{{ID: "s1", Standard: "x", Measure: "y"}}, Frame: &lawstore.LawFrame{Level: &lv}}}}})
-	if nreg != 1 {
-		t.Fatalf("the law for the text routes was not registered")
-	}
-	must(t, err)
+	// A law's text kept and judged (LAW-20 三): one basic law as the register holds it, a wording
+	// version, its verdict. The law is written as its record, the way the register's readers find it.
+	code := "LAW-1"
+	must(t, eventlog.InTx(ctx, f.pool, func(tx pgx.Tx) error {
+		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "law:86", Type: "law_recorded", Actor: "controller", Body: map[string]any{
+			"law": "86", "version": 1, "op": "add", "code": code, "text": "一、Agents answer within 2 days.", "status": "已批",
+			"source": "law_amend appr_000000000000fe01", "approval_id": "appr_000000000000fe01",
+			"standards": []any{map[string]any{"id": "s1", "standard": "x", "measure": "y"}}, "frame": map[string]any{"level": 2}}})
+		return err
+	}))
 	table := map[string]any{}
-	for _, k := range lawstore.TextTableKeys {
+	for _, k := range []string{"scope", "modality", "condition", "executor", "enforcement", "numbers", "standard", "frame"} {
 		table[k] = "不变：同前"
-	}
-	laws, err := lawstore.CurrentLaws(ctx, f.pool)
-	must(t, err)
-	code := ""
-	for _, l := range laws {
-		if l.ApprovalID == "appr_000000000000fe01" {
-			code = l.Code
-		}
 	}
 	tv := ok("POST laws/{code}/text", "operator", "POST", "laws/"+code+"/text", map[string]any{"before": "一、Agents answer within 2 days.",
 		"after": "一、Agents reply within 2 days.", "table": table, "batch": "fuzz"})
