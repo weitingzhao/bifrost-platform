@@ -520,7 +520,26 @@ export async function judgeLawText(
 }
 /** GET /laws/maintenance: LAW-20's readings (s-living). */
 export async function getLawMaintenance(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return note(await d.get(`${BASE}/laws/maintenance`))
+  const out = (await d.get(`${BASE}/laws/maintenance`)) as Record<string, unknown>
+  // Interpretations and precedents live in the memory store (LAW-20 四): their count is read
+  // from its readings now, a provisional reading until the metrics line keeps a series.
+  try {
+    const mr = (await d.get(`${BASE}/memories/readings`)) as { by_clause?: Record<string, Record<string, number>> }
+    const byClause = mr.by_clause ?? {}
+    let interpretations = 0
+    let precedents = 0
+    for (const c of Object.values(byClause)) {
+      interpretations += c.interpretation ?? 0
+      precedents += c.precedent ?? 0
+    }
+    const day30 = { ...((out.day30 as Record<string, unknown>) ?? {}) }
+    day30.interpretations = { interpretation: interpretations, precedent: precedents, total: interpretations + precedents,
+      clauses: Object.keys(byClause).length, provisional: 'read now from GET /memories/readings by_clause; no series kept yet' }
+    out.day30 = day30
+  } catch {
+    // the memory readings could not be read: day30.interpretations stays as the platform gave it (unmeasured)
+  }
+  return note(out)
 }
 /** GET /memories: with id, domain or clause the entries with text (a read by another domain is recorded); otherwise an index. */
 export async function getMemories(
