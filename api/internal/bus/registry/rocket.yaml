@@ -629,7 +629,7 @@ channels:
         - {name: unparsed, kind: any}
         # [{kind, objects}]: kinds defined there that a pass does not compare
         - {name: unread, kind: any}
-        # {read, same, cicd_sha256, platform_sha256, error}
+        # {read, same (the rules), text_same (the bytes), cicd_sha256, platform_sha256, error}
         - {name: policy, kind: any}
         - {name: policy_same, kind: bool}
   reconcile.drift.found:

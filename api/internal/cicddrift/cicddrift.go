@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -55,8 +56,12 @@ type Differ struct {
 
 // Policy is the actuation policy check.
 type Policy struct {
-	Read           bool   `json:"read"`
+	Read bool `json:"read"`
+	// Same is whether the two copies hold the same rules: their YAML decoded,
+	// so comments and key order do not count. TextSame is whether the bytes
+	// are the same.
 	Same           bool   `json:"same"`
+	TextSame       bool   `json:"text_same"`
 	CicdSHA256     string `json:"cicd_sha256,omitempty"`
 	PlatformSHA256 string `json:"platform_sha256,omitempty"`
 	Error          string `json:"error,omitempty"`
@@ -176,13 +181,20 @@ func Compare(files map[string][]byte, live []Live) Result {
 	return res
 }
 
-// ComparePolicy compares the two copies of the actuation policy by their bytes.
+// ComparePolicy compares the two copies of the actuation policy: by the rules
+// they decode to, and by their bytes. A copy that is not YAML is compared by
+// its bytes only.
 func ComparePolicy(cicd, platform []byte, err error) Policy {
 	if err != nil {
 		return Policy{Error: err.Error()}
 	}
 	c, p := sum(cicd), sum(platform)
-	return Policy{Read: true, Same: c == p, CicdSHA256: c, PlatformSHA256: p}
+	same := c == p
+	var dc, dp any
+	if yaml.Unmarshal(cicd, &dc) == nil && yaml.Unmarshal(platform, &dp) == nil {
+		same = reflect.DeepEqual(dc, dp)
+	}
+	return Policy{Read: true, Same: same, TextSame: c == p, CicdSHA256: c, PlatformSHA256: p}
 }
 
 func sum(b []byte) string {

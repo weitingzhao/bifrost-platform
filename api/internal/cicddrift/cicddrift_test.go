@@ -106,6 +106,22 @@ func TestComparePolicy(t *testing.T) {
 	}
 }
 
+// 2026-12-01, the first recorded PROD pass said the copies differ: the cicd
+// copy held the same rules with older comments and another key order. Rules
+// that decode the same are the same; the text is reported apart. Positive
+// control: a changed value still differs.
+func TestComparePolicyBySameRules(t *testing.T) {
+	a := []byte("actions:\n  apply:\n    # old note\n    data: C\n    monitoring: B\n")
+	b := []byte("actions:\n  apply:\n    monitoring: B\n    # wall: new note\n    data: C\n")
+	if p := ComparePolicy(a, b, nil); !p.Same || p.TextSame {
+		t.Fatalf("%+v", p)
+	}
+	c := []byte("actions:\n  apply:\n    data: B\n    monitoring: B\n")
+	if p := ComparePolicy(a, c, nil); p.Same {
+		t.Fatalf("%+v", p)
+	}
+}
+
 // A record with nothing apart still carries its lists, empty, so a reading
 // tells "read, none" from "not read".
 func TestBodyCarriesCountsAndEmptyLists(t *testing.T) {
