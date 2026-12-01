@@ -120,7 +120,7 @@ export function LinesNow() {
   } else if (rows.length === 0) {
     body = <p className="m-0 text-sm text-muted-foreground">No line has reported its status, and none was active in the last {LINE_ACTIVE_HOURS} h.</p>
   } else {
-    body = <ul className="m-0 flex w-full min-w-0 flex-col gap-2 p-0" aria-label="Lines">{rows.map(r => <LineItem key={r.session} r={r} />)}</ul>
+    body = <ul className="m-0 grid w-full min-w-0 grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Lines">{rows.map(r => <LineItem key={r.session} r={r} />)}</ul>
   }
   return (
     <section aria-label="Lines" className="flex w-full min-w-0 flex-col">

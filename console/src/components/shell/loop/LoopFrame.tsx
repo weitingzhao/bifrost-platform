@@ -164,11 +164,12 @@ function MenuButton({ m, on, badge, onClick, wide }: { m: { id: string; label: s
   const Icon = m.id === 'observe' ? Eye : ICONS[m.id] ?? Activity
   return <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} data-loop-menu={m.id}
     className={cn('relative flex items-center rounded-xl border-0 bg-transparent font-semibold',
-      wide ? 'min-h-11 w-full gap-3 px-3 text-sm' : 'min-h-[54px] min-w-0 flex-col justify-center gap-1 text-[11px]',
+      // wide: the side nav. A narrow rail (icon over label) on a tablet, icon beside label from 1280.
+      wide ? 'min-h-[56px] w-full flex-col justify-center gap-1 px-1 text-[11px] xl:min-h-11 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-sm' : 'min-h-[54px] min-w-0 flex-col justify-center gap-1 text-[11px]',
       on ? 'text-primary' : 'text-muted-foreground', on && wide && 'bg-[var(--control-fill)]')}>
     <Icon className={wide ? 'size-5' : 'size-6'} aria-hidden />
     <span className="truncate">{m.label}</span>
-    {badge && <span className={wide ? 'ml-auto' : 'absolute left-[calc(50%+6px)] top-1'}><ConsoleNavBadgeMark badge={badge} /></span>}
+    {badge && <span className={wide ? 'absolute right-2 top-1 xl:static xl:ml-auto' : 'absolute left-[calc(50%+6px)] top-1'}><ConsoleNavBadgeMark badge={badge} /></span>}
   </button>
 }
 
@@ -197,10 +198,11 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
 /** Tablet and desktop: the menus down the side, in two groups. */
 export function LoopSideNav({ active, waiting }: { active: LoopMenu; waiting?: ConsoleNavBadge }) {
   const group = (g: 'take-part' | 'watch', title: string) => <div className="flex flex-col gap-1">
-    <p className="m-0 px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+    <p className="m-0 hidden px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground xl:block">{title}</p>
+    <hr className="mx-2 my-1 border-[var(--table-rule)] xl:hidden" />
     {LOOP_MENU.filter(m => m.group === g).map(m => <MenuButton key={m.id} wide m={m} on={m.id === active.id} onClick={() => go(m.tabs[0].href)} />)}
   </div>
-  return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[200px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3">
+  return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[88px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3 xl:w-[200px]">
     <MenuButton wide m={loopMenu('loop')} on={active.id === 'loop'} badge={waiting} onClick={() => go('#command')} />
     {group('take-part', 'Take part')}
     {group('watch', 'Watch')}

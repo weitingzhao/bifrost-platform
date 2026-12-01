@@ -71,7 +71,7 @@ function Row({ d, picked }: { d: DomainStatusRow; picked: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <li
-      className={`list-none border-t border-[var(--table-rule)] first:border-t-0 ${picked ? 'bg-muted pl-2 shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
+      className={`list-none border-t border-[var(--table-rule)] ${picked ? 'bg-muted pl-2 shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
       data-domain={d.id}
       data-picked={picked || undefined}
       aria-current={picked ? 'true' : undefined}
@@ -324,7 +324,7 @@ function DomainRows({ s, head }: { s: DomainStatusResponse; head: ReactNode }) {
             {s.at ? ` · computed ${new Date(s.at).toLocaleString()}` : ''}
             {s.commit ? ` · table ${s.commit.slice(0, 8)}` : ''}
           </p>
-          <ul className="m-0 p-0">{rows.map(d => <Row key={d.id} d={d} picked={d.id === picked} />)}</ul>
+          <ul className="m-0 grid grid-cols-1 items-start gap-x-8 p-0 lg:grid-cols-2 2xl:grid-cols-3">{rows.map(d => <Row key={d.id} d={d} picked={d.id === picked} />)}</ul>
           {/* Map coverage and who uses whom are the map's detail: folded in the Loop frame. */}
           {loopFrameOn() ? <div className="mt-2"><Fold title="Map coverage and who uses whom"><Coverage s={s} /><References s={s} /><PackageUsersBlock /></Fold></div> : <><Coverage s={s} /><References s={s} /><PackageUsersBlock /></>}
         </>

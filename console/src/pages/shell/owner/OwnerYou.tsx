@@ -101,7 +101,7 @@ export function OwnerForYourInfo({ data, only }: { data: OwnerConsoleData; only?
         <p className="m-0 text-sm text-muted-foreground">To know about; not yours to fix.</p>
         {data.alertsError && <p role="alert" className="m-0 text-sm">Alerts could not be read: {data.alertsError}</p>}
         {worth.length > 0
-          ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{(showAll ? worth : worth.slice(0, WORTH_SHOWN)).map(row => <Row key={row.id} row={row} />)}</ul>
+          ? <ul className="m-0 grid list-none grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2">{(showAll ? worth : worth.slice(0, WORTH_SHOWN)).map(row => <Row key={row.id} row={row} />)}</ul>
           : alerts && <p className="m-0 text-sm">Nothing else is firing.</p>}
         {worth.length > WORTH_SHOWN && <button type="button" onClick={() => setShowAll(v => !v)} className="min-h-11 rounded-[var(--control-radius)] border border-[var(--card-border)] text-sm font-semibold">
           {showAll ? 'Show fewer' : `Show ${worth.length - WORTH_SHOWN} more`}</button>}
@@ -113,7 +113,7 @@ export function OwnerForYourInfo({ data, only }: { data: OwnerConsoleData; only?
         <p className="m-0 text-sm text-muted-foreground">Done without a card, each with how to undo it. Nothing here waits on you.</p>
         {data.doneError && <p role="alert" className="m-0 text-sm">The action record could not be read: {data.doneError}</p>}
         {done && <p className="m-0 text-sm">{doneSummary(done)}</p>}
-        {done && done.rows.length > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {done && done.rows.length > 0 && <ul className="m-0 grid list-none grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2">
           {(showAllDone ? done.rows : done.rows.slice(0, WORTH_SHOWN)).map(row => <DoneRow key={row.id} row={row} />)}</ul>}
         {done && done.rows.length > WORTH_SHOWN && <button type="button" onClick={() => setShowAllDone(v => !v)} className="min-h-11 rounded-[var(--control-radius)] border border-[var(--card-border)] text-sm font-semibold">
           {showAllDone ? 'Show fewer' : `Show ${done.rows.length - WORTH_SHOWN} more`}</button>}

@@ -70,6 +70,6 @@ export function IssueDesk() {
     <p className="m-0 text-xs text-muted-foreground">{TAB_WHAT[tab]}</p>
     {list.length === 0
       ? <p className="m-0 flex min-h-12 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-sm text-muted-foreground">None here</p>
-      : <ul className="m-0 flex list-none flex-col gap-2 p-0">{list.map(i => <Ticket key={i.issue} i={i} now={now} />)}</ul>}
+      : <ul className="m-0 grid list-none grid-cols-1 items-start gap-2 p-0 xl:grid-cols-2">{list.map(i => <Ticket key={i.issue} i={i} now={now} />)}</ul>}
   </section>
 }
