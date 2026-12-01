@@ -167,7 +167,10 @@ subscriptions:
     # The IB gateway's second path is left down on purpose (决定 2026-11-12):
     # its alert keeps the Owner page's notice but asks no one for a verdict
     # (metrics, 2026-11-26). Take it out when the second path is to be fixed.
-    except: [ComputePain, BifrostIBGatewaySecondaryDisconnected]
+    # BifrostElasticStandbyMarker is a marker for inhibition rules: it fires
+    # whenever an elastic node sleeps by design, so it asks no one for a
+    # verdict (ev-243303).
+    except: [ComputePain, BifrostIBGatewaySecondaryDisconnected, BifrostElasticStandbyMarker]
     change: firing
     deliver: wake
     to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
