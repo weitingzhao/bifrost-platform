@@ -587,6 +587,51 @@ channels:
       console_keys: [[records], [audit]]
       # Recorded actions come in bursts; 60 s keeps their refresh at or under the old 60 s poll (11-19).
       console_settle_ms: 60000
+  cicd.drift.read:
+    address: ev.rocket.{env}.cicd.drift.read
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "cicd"
+      publisher: gate-db
+      domain: delivery
+      ref: "/api/v1/delivery/cicd-drift"
+      reconcile: "the ledger is the truth; the next pass reads again"
+      on_unread: stale
+      retention: 90d
+      # One pass of the cicd drift check (api/internal/cicddrift), hourly on
+      # PROD's workers: the Pipelines, Tasks and CronJobs that bifrost-trade-infra
+      # main defines under k8s/cicd/ against the cluster's cicd objects, and the
+      # apply pipeline's actuation policy copy against the one PROD mounts. A raw
+      # record; readings over a window are the evaluation readout's.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str, pattern: '^cicd$'}
+        - {name: ref, kind: str}
+        - {name: key, kind: str, pattern: '^cicd$'}
+        - {name: change, kind: str, pattern: '^read$'}
+        - {name: infra_commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: read_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: compared, kind: int}
+        - {name: differ_count, kind: int}
+        - {name: not_live_count, kind: int}
+        - {name: not_in_file_count, kind: int}
+        # [{kind, name, file, paths}]: the file's fields the cluster does not hold
+        - {name: differ, kind: any}
+        # [{kind, name, file}]: defined in a file, not in the cluster
+        - {name: not_live, kind: any}
+        # [{kind, name}]: in the cluster, of a compared kind, defined in no file
+        - {name: not_in_file, kind: any}
+        # [path]: files under k8s/cicd/ that are not YAML
+        - {name: unparsed, kind: any}
+        # [{kind, objects}]: kinds defined there that a pass does not compare
+        - {name: unread, kind: any}
+        # {read, same, cicd_sha256, platform_sha256, error}
+        - {name: policy, kind: any}
+        - {name: policy_same, kind: bool}
   reconcile.drift.found:
     address: ev.rocket.{env}.reconcile.drift.found
     x-bifrost:

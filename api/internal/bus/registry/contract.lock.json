@@ -44,6 +44,10 @@
       "version": 1,
       "hash": "32da46ba12d63395"
     },
+    "cicd.drift.read": {
+      "version": 1,
+      "hash": "655a56625323a3f5"
+    },
     "cluster.database.changed": {
       "version": 2,
       "hash": "68e7dfa1475b4912"

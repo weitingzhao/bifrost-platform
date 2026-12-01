@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/cicddrift"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 )
@@ -32,5 +33,6 @@ func (s *Server) mountDelivery(r chi.Router) {
 		ReleaseContext:       s.handleReleaseContext,
 		AgentrtMigration:     s.handleAgentrtMigration,
 		ProdJudgements:       headrelease.ProdJudgementsRoute{DB: s.recordDB},
+		CicdDrift:            cicddrift.Route{DB: s.recordDB},
 	})
 }

@@ -64,6 +64,8 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-11-22 (LAW-8, seen and felt; the CI line): why the PROD head-release
 	// loop released or held PROD, from the ledger, read-only, like the delivery reads.
 	"GET /api/v1/delivery/prod-judgements": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	// LAW-8: the newest cicd drift record (cicddrift), read-only, like the delivery reads.
+	"GET /api/v1/delivery/cicd-drift": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-20 (every module's state on the bus; ISSUE-29): each subject's
 	// latest state for a registered state type, read-only, like the other bus reads.
 	"GET /api/v1/bus/states": {"viewer", "reporter", "operator", "admin", "trade-satellite"},

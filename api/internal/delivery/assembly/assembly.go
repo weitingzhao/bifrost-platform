@@ -72,6 +72,8 @@ type Handlers struct {
 	AgentrtMigration     http.HandlerFunc
 	// ProdJudgements is the PROD head-release loop's judgements (headrelease.ProdJudgementsRoute).
 	ProdJudgements http.Handler
+	// CicdDrift is the newest cicd drift record (cicddrift.Route).
+	CicdDrift http.Handler
 }
 
 // Mount registers the delivery domain's routes under /api/v1. They were lines
@@ -103,6 +105,10 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	// Why PROD was or was not released (headrelease.ProdJudgementsRoute, 2026-11-22):
 	// read-only, viewer and above.
 	r.With(g.Viewer).Method(http.MethodGet, "/delivery/prod-judgements", h.ProdJudgements)
+	// Whether cicd runs what infra main defines (cicddrift): read-only, viewer and above.
+	if h.CicdDrift != nil {
+		r.With(g.Viewer).Method(http.MethodGet, "/delivery/cicd-drift", h.CicdDrift)
+	}
 	r.Get("/delivery/runs/{id}/logs", d.HandleRunLogs)
 	r.Get("/delivery/runs/{id}/steps", d.HandleRunSteps)
 	r.Group(func(r chi.Router) {

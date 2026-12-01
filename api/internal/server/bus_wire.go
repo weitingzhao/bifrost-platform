@@ -11,6 +11,7 @@ import (
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
+	"github.com/weitingzhao/bifrost-platform/api/internal/cicddrift"
 	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
@@ -271,6 +272,13 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
 	coord.StartAskWatch(ctx, s.bus.db)
 	s.startBusDrill(ctx)
+	// The cicd drift pass runs on PROD's workers only: one platform records
+	// it, and the actuation policy it compares is the one PROD mounts.
+	if s.delivery != nil && os.Getenv("AGENTRT_ENV") == "prod" {
+		s.unitTreesOf()
+		cicddrift.Start(ctx, cicddrift.Deps{Trees: s.unitTrees, Dynamic: s.clusterDynamic,
+			Namespace: s.delivery.PipelinesNamespace(), ConfigDir: s.cfg.ConfigDir(), DB: s.bus.db})
+	}
 	if (hookOn || natsOn) && s.delivery != nil {
 		rec := &bushook.Reconciler{DB: s.bus.db, Repos: bushook.ReposFromEnv(), Head: s.agentRuntimeMains(), Logf: busLogf}
 		safego.Go("bus-gate-git-reconcile", func() { rec.Run(ctx) })

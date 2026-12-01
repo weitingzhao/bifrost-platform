@@ -301,11 +301,12 @@
       "tier": 2,
       "source": "domains/3-4-verify-release-ci/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/delivery/assembly", "api/internal/delivery", "api/internal/releasepolicy", "api/internal/releases", "api/internal/agentrt/deliveryapi", "api/internal/agentrt/deliveryview", "api/internal/agentrt/deliveryreadings", "api/internal/agentrt/deliverymetrics", "api/internal/agentrt/deploysource", "api/internal/agentrt/migraterun", "api/internal/headrelease"],
+        "public_packages": ["api/internal/delivery/assembly", "api/internal/delivery", "api/internal/cicddrift", "api/internal/releasepolicy", "api/internal/releases", "api/internal/agentrt/deliveryapi", "api/internal/agentrt/deliveryview", "api/internal/agentrt/deliveryreadings", "api/internal/agentrt/deliverymetrics", "api/internal/agentrt/deploysource", "api/internal/agentrt/migraterun", "api/internal/headrelease"],
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/context", "handler": "api/internal/promote.HandleOpsContext", "consumers": ["agent-scripts", "console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/agentrt/migrations/run", "handler": "api/internal/server.handleAgentrtMigration", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/delivery/cicd-drift", "handler": "api/internal/cicddrift.Route", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/compare", "handler": "api/internal/delivery.HandleCompare", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/delivery/context", "handler": "api/internal/server.handleReleaseContext", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/delivery/mirrors/sync", "handler": "api/internal/delivery.HandleSyncMirrors", "consumers": ["trade-infra"]},
@@ -335,6 +336,7 @@
           {"method": "GET", "path": "/api/v1/releases/running-images", "handler": "api/internal/releases.HandleRunningImages", "consumers": ["console"]}
         ],
         "events": [
+          {"type": "cicd.drift.read", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.cicd.drift.read", "consumers": ["console"]},
           {"type": "release.deploy.finished", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.release.deploy.finished", "consumers": ["console"]},
           {"type": "release.gitops.changed", "version": 1, "guarantee": "best-effort", "address": "ev.rocket.{env}.release.gitops.changed", "consumers": ["console"]},
           {"type": "release.policy.expiring", "version": 1, "guarantee": "best-effort", "address": "ev.rocket.{env}.release.policy.expiring", "consumers": ["console"]}
@@ -1468,6 +1470,7 @@
       "status": "assigned",
       "basis": "2026-11-16 source and caller audit: Owner charter explicitly owns the command adapter for ownerexec; startup, credentials and admission unchanged"
     },
+    "api/internal/cicddrift": {"domains": ["delivery"], "status": "assigned", "basis": "the cicd drift pass: k8s/cicd/ at bifrost-trade-infra main against the cluster's cicd objects and the apply pipeline's actuation policy copy against the platform's, one raw record per pass (cicd.drift.read) and GET /api/v1/delivery/cicd-drift; read-only"},
     "api/internal/headrelease": {
       "domains": [
         "delivery"
