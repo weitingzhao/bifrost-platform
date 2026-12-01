@@ -64,11 +64,20 @@ export function nodeToHardwareMeta(nodeId: string) {
   return HARDWARE_ROWS.find(h => h.id === nodeId)
 }
 
-export function hostRoleSummary(nodeId: string, roleView: 'compose' | 'k3s'): string | undefined {
-  const hw = nodeToHardwareMeta(nodeId)
-  if (!hw) return undefined
-  return roleView === 'compose' ? hw.roleCompose : hw.roleK3s
+/**
+ * A host's roles as the topology the platform serves says them (config/topology.yaml through GET /api/v1/topology),
+ * never a description written into the console: "k3s_agent · cicd_build" reads "k3s agent · cicd build".
+ * No roles is said as such.
+ */
+export function hostRoleSummary(node: Pick<TopologyNode, 'compose_roles' | 'k3s_roles'>, roleView: 'compose' | 'k3s'): string | undefined {
+  const roles = roleView === 'compose' ? node.compose_roles : node.k3s_roles
+  if (!roles || roles.length === 0) return undefined
+  return roles.map(r => r.replace(/_/g, ' ')).join(' · ')
 }
+
+/** A K3s server (control plane) per the topology's roles: where the cluster's own page is reached from. */
+export const isK3sServer = (node: Pick<TopologyNode, 'k3s_roles' | 'in_k3s_cluster'>): boolean =>
+  node.in_k3s_cluster && node.k3s_roles.some(r => r.startsWith('k3s_server'))
 
 export function filterTargetsForNode(
   node: TopologyNode | undefined,

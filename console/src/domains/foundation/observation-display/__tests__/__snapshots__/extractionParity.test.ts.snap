@@ -315,7 +315,7 @@ exports[`environment and observation extraction parity > preserves full catalog 
       "component": "Bifrost Ops Platform (control plane)",
       "notes": "Control plane — Go API :8780, React Ops Console :5180, MCP tools. Probes matrix/topology/spine; no Monitor POST /control/* or ib:operator:cmd.",
       "tag": "PLATFORM",
-      "technology": "Go API :8780 · React Ops Console :5180 · Dense UI tokens",
+      "technology": "Go API · React Ops Console",
     },
     {
       "component": "bifrost-trade-frontend",
@@ -324,10 +324,10 @@ exports[`environment and observation extraction parity > preserves full catalog 
       "technology": "React 18 · Vite · TanStack Query · shadcn/ui",
     },
     {
-      "component": "bifrost-trade-api (path domains; massive retired)",
+      "component": "bifrost-trade-api",
       "notes": "monitor · docs · ops · trading · strategy · portfolio · market · research (massive REST retired → Market Data Plugin). Platform probes health endpoints only.",
       "tag": "TRADE-API",
-      "technology": "FastAPI · ports 8765–8773 via nginx /api/{domain}/",
+      "technology": "FastAPI",
     },
     {
       "component": "bifrost-trade-worker",
@@ -345,7 +345,7 @@ exports[`environment and observation extraction parity > preserves full catalog 
       "component": "bifrost-trade-infra",
       "notes": "Prod: docker-compose.yml on mini-pc-a. Dev: docker-compose.dev.yml. make prod-health · prod-preflight · release_gate (planned).",
       "tag": "INFRA",
-      "technology": "Docker Compose · nginx · Makefile · config/*.yaml",
+      "technology": "Docker Compose · config/*.yaml",
     },
     {
       "component": "PostgreSQL",
@@ -357,7 +357,7 @@ exports[`environment and observation extraction parity > preserves full catalog 
       "component": "Redis",
       "notes": "Streams: ib:ingester:tick:* · RPC: ib:operator:cmd · Health keys bifrost:health:ws_*",
       "tag": "REDIS",
-      "technology": "Prod on mini-pc-a :6379 · Dev local or co-located",
+      "technology": "Redis",
     },
     {
       "component": "Interactive Brokers TWS / Gateway",

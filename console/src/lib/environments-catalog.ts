@@ -18,7 +18,7 @@ export const SCOPE_ROWS: ScopeRow[] = [
   {
     tag: 'PLATFORM',
     component: 'Bifrost Ops Platform (control plane)',
-    technology: 'Go API :8780 · React Ops Console :5180 · Dense UI tokens',
+    technology: 'Go API · React Ops Console',
     notes:
       'Control plane — Go API :8780, React Ops Console :5180, MCP tools. Probes matrix/topology/spine; no Monitor POST /control/* or ib:operator:cmd.',
   },

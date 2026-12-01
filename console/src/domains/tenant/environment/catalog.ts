@@ -9,8 +9,8 @@ export const tenantScopeRows: Record<string, ScopeRow> = {
   },
   'TRADE-API': {
     tag: 'TRADE-API',
-    component: 'bifrost-trade-api (path domains; massive retired)',
-    technology: 'FastAPI · ports 8765–8773 via nginx /api/{domain}/',
+    component: 'bifrost-trade-api',
+    technology: 'FastAPI',
     notes:
       'monitor · docs · ops · trading · strategy · portfolio · market · research (massive REST retired → Market Data Plugin). Platform probes health endpoints only.',
   },
@@ -29,14 +29,14 @@ export const tenantScopeRows: Record<string, ScopeRow> = {
   'INFRA': {
     tag: 'INFRA',
     component: 'bifrost-trade-infra',
-    technology: 'Docker Compose · nginx · Makefile · config/*.yaml',
+    technology: 'Docker Compose · config/*.yaml',
     notes:
       'Prod: docker-compose.yml on mini-pc-a. Dev: docker-compose.dev.yml. make prod-health · prod-preflight · release_gate (planned).',
   },
   'REDIS': {
     tag: 'REDIS',
     component: 'Redis',
-    technology: 'Prod on mini-pc-a :6379 · Dev local or co-located',
+    technology: 'Redis',
     notes: 'Streams: ib:ingester:tick:* · RPC: ib:operator:cmd · Health keys bifrost:health:ws_*',
   },
 }

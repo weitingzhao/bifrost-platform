@@ -9,7 +9,6 @@ import {
   getNode,
   getScopeLayer,
   getTarget,
-  nodeToHardwareMeta,
   buildScopeLayers,
   type RuntimeMapSelection,
   type ScopeTag,
@@ -78,7 +77,6 @@ function selectionSection(
   if (selection.kind === 'node' && topology != null) {
     const node = getNode(topology, selection.id)
     if (!node) return `## Selection\nnode: ${selection.id} (not found)`
-    const hw = nodeToHardwareMeta(node.id)
     const targets = filterTargetsForNode(node, matrix)
     const out = [
       `## Selected hardware node: ${node.id}`,
@@ -89,10 +87,6 @@ function selectionSection(
       `- compose_roles: ${node.compose_roles.join(', ')}`,
       `- k3s_roles: ${node.k3s_roles.join(', ')}`,
     ]
-    if (hw) {
-      out.push(`- hardware_compose: ${hw.roleCompose}`)
-      out.push(`- hardware_k3s: ${hw.roleK3s}`)
-    }
     if (targets.length > 0) {
       out.push('', '### Matrix services on node')
       for (const t of targets) {
@@ -123,7 +117,6 @@ function selectionSection(
       `## Selected scope layer: ${layer.tag}`,
       `- component: ${layer.component}`,
       `- technology: ${layer.technology}`,
-      `- notes: ${layer.notes}`,
       layer.targetIds.length > 0 ? `- targets: ${layer.targetIds.join(', ')}` : '- targets: (planned only)',
     ].join('\n')
   }

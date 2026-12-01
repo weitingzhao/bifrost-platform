@@ -11,7 +11,7 @@ import type { NodeRect } from '@/domains/foundation/runtime-map/lib/infraMapLayo
 import { nodeRectStyle } from '@/domains/foundation/runtime-map/lib/infraMapLayout'
 import type { InfraMapViewBox } from '@/domains/foundation/runtime-map/lib/infraMapLayout'
 import { chipsForNode, type RoleView, type StackChipModel } from '@/domains/foundation/runtime-map/lib/roleComponentRegistry'
-import { countServiceStats, hostRoleSummary } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
+import { countServiceStats, hostRoleSummary, isK3sServer } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
 import { StackChip } from './StackChip'
 
 function pctClass(pct: number): string {
@@ -89,12 +89,12 @@ export function HostBay({
   const visibleTiles = chips.filter(c => !c.ghost).slice(0, TILE_LIMIT)
   const overflowCount = Math.max(0, chips.filter(c => !c.ghost).length - TILE_LIMIT)
   const selfLoops = localEdges.length > 0 ? localEdges : []
-  const roleSummary = hostRoleSummary(node.id, roleView)
+  const roleSummary = hostRoleSummary(node, roleView)
 
   const showLiveBadge =
     clusterLive === true &&
     roleView === 'k3s' &&
-    (node.id === 'mini-pc-c' || node.host === '192.168.10.73')
+    isK3sServer(node)
 
   return (
     <div

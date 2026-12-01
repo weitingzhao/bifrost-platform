@@ -9,7 +9,7 @@ import {
   getEdge,
   getNode,
   getTarget,
-  nodeToHardwareMeta,
+  hostRoleSummary,
   type RuntimeMapSelection,
 } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
 
@@ -97,7 +97,6 @@ function NodeDetail({
 }) {
   const node = getNode(topology, nodeId)
   if (!node) return <p className="m-0 text-[var(--muted-foreground)]">Node not found.</p>
-  const hw = nodeToHardwareMeta(nodeId)
   const targets = filterTargetsForNode(node, matrix)
   const edges = topology.edges.filter(e => e.from === nodeId || e.to === nodeId)
 
@@ -107,16 +106,12 @@ function NodeDetail({
         Host: <span className="font-mono-tabular">{node.host ?? '—'}</span>
       </p>
       <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">{node.detail}</p>
-      {hw != null && (
-        <>
-          <p className="m-0 mt-2 text-[var(--text-dense-meta)]">
-            Compose: {hw.roleCompose}
-          </p>
-          <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            K3s target: {hw.roleK3s}
-          </p>
-        </>
-      )}
+      <p className="m-0 mt-2 text-[var(--text-dense-meta)]">
+        Compose: {hostRoleSummary(node, 'compose') ?? 'none'}
+      </p>
+      <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+        K3s: {hostRoleSummary(node, 'k3s') ?? 'none'}
+      </p>
       {targets.length > 0 && (
         <DenseDataTable wrapClassName="mt-3">
           <DenseTableHeader>
@@ -218,7 +213,6 @@ function ScopeDetail({
     <>
       <p className="m-0 font-medium">{layer.component}</p>
       <p className="m-0 mt-1 text-[var(--text-dense)]">{layer.technology}</p>
-      <p className="m-0 mt-2 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">{layer.notes}</p>
     </>
   )
 }

@@ -250,7 +250,6 @@ function ScopeLayerCard({
               {layer.plannedOnly ? 'Planning target — no live matrix probes yet.' : 'No probes in this environment.'}
             </p>
           )}
-          <p className="m-0 mt-2 text-dense-caption text-[var(--muted-foreground)] line-clamp-2">{layer.notes}</p>
         </div>
       )}
     </div>
