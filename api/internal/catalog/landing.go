@@ -2,7 +2,10 @@ package catalog
 
 import (
 	"encoding/json"
+	"log/slog"
 	"sort"
+
+	"gopkg.in/yaml.v3"
 )
 
 // Where each clause of the laws lands (s-land, LAW-1 ten): every clause
@@ -16,10 +19,54 @@ import (
 // (the index's class wall). Measures only.
 
 // LandingRule is the version of the measure; LandingRules what each did.
-const LandingRule = 1
+const LandingRule = 2
 
 var LandingRules = []string{
 	"1 (11-30): block is a declared wall (anchored or dup) whose law: names the clause by id or alias; do, answer, prompt and measure are lands: declarations; the clauses are the register's with their exempt flags",
+	"2 (12-01, the legislation line): a clause is also exempt by a row of the index's class law-exempt whose why is definition; a row with another why, or naming a clause the register has not, exempts nothing and is listed in exempt_refused",
+}
+
+// ExemptWhy is the one reason a row of the exemption list may give.
+const ExemptWhy = "definition"
+
+const keptLawExempt = "law-exempt"
+
+// ExemptRow is one row of the exemption list.
+type ExemptRow struct {
+	Clause string `json:"clause" yaml:"clause"`
+	Why    string `json:"why" yaml:"why"`
+	Note   string `json:"note,omitempty" yaml:"note"`
+	By     string `json:"by,omitempty" yaml:"by"`
+	At     string `json:"at,omitempty" yaml:"at"`
+}
+
+// keepLawExempt keeps the exemption list when repo holds the index's
+// class law-exempt.
+func (s *Scanner) keepLawExempt(repo string, t Tree) {
+	src, file, ok := s.classSource("law-exempt")
+	if !ok || src != repo {
+		return
+	}
+	rows := []ExemptRow{}
+	raw, found, err := t.Read(file)
+	if err != nil {
+		return
+	}
+	if found {
+		var doc struct {
+			Exempt []ExemptRow `yaml:"exempt"`
+		}
+		if err := yaml.Unmarshal(raw, &doc); err != nil {
+			slog.Warn("catalog: law exemption list", "err", err)
+			return
+		}
+		if doc.Exempt != nil {
+			rows = doc.Exempt
+		}
+	}
+	if out, err := json.Marshal(rows); err == nil {
+		_ = s.kept().Write(keptLawExempt, out)
+	}
 }
 
 // LawClause is one clause of the register, as the platform hands it.
@@ -60,14 +107,17 @@ type LandingReading struct {
 	// LawOnly are declarations naming a law but no clause, "<law> <where>".
 	LawOnly []string `json:"law_only"`
 	// Unmatched are declarations naming a clause the register has not.
-	Unmatched []string        `json:"unmatched"`
-	List      []ClauseLanding `json:"list"`
+	Unmatched []string `json:"unmatched"`
+	// ExemptRefused are rows of the exemption list that exempt nothing,
+	// "<clause>: <why it is refused>".
+	ExemptRefused []string        `json:"exempt_refused"`
+	List          []ClauseLanding `json:"list"`
 }
 
 // landing gathers the kept walls and landings against the register's
 // clauses; clauses nil when the register was not read.
 func (s *Scanner) landing(clauses []LawClause) *LandingReading {
-	r := &LandingReading{Rule: LandingRule, Rules: LandingRules, ByKind: map[string]int{}, LawOnly: []string{}, Unmatched: []string{}, List: []ClauseLanding{}}
+	r := &LandingReading{Rule: LandingRule, Rules: LandingRules, ByKind: map[string]int{}, LawOnly: []string{}, Unmatched: []string{}, ExemptRefused: []string{}, List: []ClauseLanding{}}
 	if clauses == nil {
 		r.Note = "the clauses are PROD's law register alone (LAW-1 one): this environment does not judge where they land"
 		return r
@@ -82,6 +132,21 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 		}
 		l := &ClauseLanding{ID: c.ID, Head: c.Head, Exempt: c.Exempt}
 		lines[c.ID] = l
+	}
+	var rows []ExemptRow
+	if raw, err := s.kept().Read(keptLawExempt); err == nil && raw != nil {
+		_ = json.Unmarshal(raw, &rows)
+	}
+	for _, e := range rows {
+		cid, ok := id[e.Clause]
+		switch {
+		case !ok:
+			r.ExemptRefused = append(r.ExemptRefused, e.Clause+": not a clause of the register")
+		case e.Why != ExemptWhy:
+			r.ExemptRefused = append(r.ExemptRefused, e.Clause+": why is "+orNone(e.Why)+", only "+ExemptWhy+" exempts")
+		default:
+			lines[cid].Exempt = true
+		}
 	}
 	note := func(ref, law, kind, where string) {
 		if ref == "" {
@@ -141,5 +206,6 @@ func (s *Scanner) landing(clauses []LawClause) *LandingReading {
 	}
 	sort.Strings(r.LawOnly)
 	sort.Strings(r.Unmatched)
+	sort.Strings(r.ExemptRefused)
 	return r
 }

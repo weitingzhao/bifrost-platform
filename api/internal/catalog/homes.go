@@ -139,6 +139,8 @@ type RepoHomes struct {
 }
 
 // keepHomes classes repo's files when it is in the review's scope.
+//
+// lands: LAW-18.2 kind: measure
 func (s *Scanner) keepHomes(repo string, t Tree, now time.Time) {
 	raw, err := s.kept().Read(keptHomesList)
 	if err != nil || raw == nil {

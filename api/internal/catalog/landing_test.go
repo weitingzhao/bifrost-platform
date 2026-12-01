@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,5 +81,27 @@ func TestZoneClausesLand(t *testing.T) {
 	r := s.landing([]LawClause{{ID: "ZONE-1.1", Law: "ZONE-1"}, {ID: "ZONE-1.2", Law: "ZONE-1"}, {ID: "LAW-8.2", Law: "LAW-8"}})
 	if r.Landed != 3 || r.Unlanded != 0 || r.ByKind["do"] != 1 || r.ByKind["block"] != 1 {
 		t.Errorf("%+v", r)
+	}
+}
+
+// 2026-12-01, the legislation line (LAW-1 ten): a clause that defines rather
+// than directs may be marked as needing no landing point in the index's
+// class law-exempt, and only why definition exempts (the audit judged any
+// other reason a loosening of the measure). The controls: a row with another
+// why and a row naming no clause of the register exempt nothing and are
+// listed; a clause with no row stays unlanded.
+func TestDefinitionRowsExemptAClause(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "law-exempt", Sources: []string{"infra:scripts/laws/exempt.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	body := "version: 1\nexempt:\n  - {clause: LAW-5.1, why: definition, by: plan, at: 2026-12-01}\n  - {clause: LAW-5.2, why: hard to measure}\n  - {clause: LAW-77.1, why: definition}\n"
+	s.keepLawExempt("infra", Tree{Commit: "c", Files: []string{"scripts/laws/exempt.yaml"}, Read: func(string) ([]byte, bool, error) { return []byte(body), true, nil }})
+	r := s.landing([]LawClause{{ID: "LAW-5.1", Law: "LAW-5"}, {ID: "LAW-5.2", Law: "LAW-5"}, {ID: "LAW-5.3", Law: "LAW-5"}})
+	if r.Rule != 2 || r.Exempt != 1 || r.Unlanded != 2 {
+		t.Errorf("%+v", r)
+	}
+	want := "LAW-5.2: why is hard to measure, only definition exempts|LAW-77.1: not a clause of the register"
+	if got := strings.Join(r.ExemptRefused, "|"); got != want {
+		t.Errorf("refused %q", got)
 	}
 }

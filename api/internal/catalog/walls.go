@@ -38,7 +38,13 @@ const keptWallsPrefix = "walls-"
 // reading of another rule is read again even when the commit is the same,
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
-// one changed (LAW-1 five, #804: the measure carries its version).
+// one changed (LAW-1 five, #804: the measure carries its version). The
+// reading counts the walls (total, anchored, excluded) and the points no
+// law carries (orphan).
+//
+// lands: LAW-1.5 kind: measure
+// lands: LAW-1.9 kind: measure
+// lands: LAW-15.2 kind: measure
 const WallsRule = 15
 
 // WallsRules are the rules so far: what each counts that the one before did

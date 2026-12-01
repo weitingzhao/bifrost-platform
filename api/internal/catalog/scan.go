@@ -234,6 +234,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepSelf(repo, t)
 				s.keepWalls(repo, t, now)
 				s.keepHomesList(repo, t)
+				s.keepLawExempt(repo, t)
 				s.keepHomes(repo, t, now)
 				s.keepClaims(repo, t, table, now)
 				s.keepUniverse(repo, t, now)
