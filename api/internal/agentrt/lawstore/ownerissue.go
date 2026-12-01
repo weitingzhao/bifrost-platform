@@ -79,6 +79,75 @@ type OwnerIssueRead struct {
 	// SaidAfterLowerFix counts the evidence he said after LowerFixedAt (nil
 	// while no lower layer was fixed for it).
 	SaidAfterLowerFix *int `json:"said_after_lower_fix,omitempty"`
+	// Stage is where the issue stands, computed on every read (IssueStage*):
+	// open, watching, solved or dropped. StageSince is when it entered that
+	// stage; Archived is true once solved or dropped for IssueArchiveDays.
+	// Nothing is deleted: an archived issue said again is open again.
+	Stage      string     `json:"stage"`
+	StageSince *time.Time `json:"stage_since,omitempty"`
+	Archived   bool       `json:"archived"`
+}
+
+// The stages of an issue.
+const (
+	// IssueStageOpen: no law answers it, or he said it again after the law
+	// (or after the last lower fix, LAW-20 五).
+	IssueStageOpen = "open"
+	// IssueStageWatching: the law (or lower fix) is in force under
+	// EffectMinDays and he has not said it since.
+	IssueStageWatching = "watching"
+	// IssueStageSolved: in force EffectMinDays or more and not said since, or
+	// closed without a law.
+	IssueStageSolved = "solved"
+	// IssueStageDropped: its way is drop.
+	IssueStageDropped = "dropped"
+)
+
+// IssueArchiveDays is how long an issue stays solved or dropped before the
+// default list leaves it out.
+const IssueArchiveDays = 30
+
+// stageIssues sets Stage, StageSince and Archived from the issue's fields and
+// the times of what the Owner said (said: message id to time; it holds every
+// message said since the earliest law or lower fix).
+func stageIssues(issues []OwnerIssueRead, said map[string]time.Time, now time.Time) {
+	day := 24 * time.Hour
+	for i := range issues {
+		m := &issues[i]
+		var since time.Time
+		switch {
+		case m.Action == "drop" || m.Status == "dropped":
+			m.Stage, since = IssueStageDropped, m.At
+		case m.LawInForceAt == nil && m.Status == "closed":
+			m.Stage, since = IssueStageSolved, m.At
+		case m.LawInForceAt == nil:
+			m.Stage, since = IssueStageOpen, m.FirstAt
+		default:
+			from := *m.LawInForceAt
+			if m.LowerFixedAt != nil && m.LowerFixedAt.After(from) {
+				from = *m.LowerFixedAt
+			}
+			var again time.Time
+			for _, id := range m.Evidence {
+				if at, ok := said[id]; ok && at.After(from) && (again.IsZero() || at.Before(again)) {
+					again = at
+				}
+			}
+			switch {
+			case !again.IsZero():
+				m.Stage, since = IssueStageOpen, again
+			case now.Sub(from) < EffectMinDays*day:
+				m.Stage, since = IssueStageWatching, from
+			default:
+				m.Stage, since = IssueStageSolved, from.Add(EffectMinDays*day)
+			}
+		}
+		if !since.IsZero() {
+			t := since.UTC()
+			m.StageSince = &t
+		}
+		m.Archived = (m.Stage == IssueStageSolved || m.Stage == IssueStageDropped) && !since.IsZero() && now.Sub(since) >= IssueArchiveDays*day
+	}
 }
 
 var (
@@ -293,9 +362,11 @@ func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := countSaidAfterLaw(ctx, db, out); err != nil {
+	said, err := countSaidAfterLaw(ctx, db, out)
+	if err != nil {
 		return nil, err
 	}
+	stageIssues(out, said, time.Now())
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Times != out[j].Times {
 			return out[i].Times > out[j].Times
@@ -311,8 +382,9 @@ func issueNumber(code string) int { n, _ := strconv.Atoi(strings.TrimPrefix(code
 // lands: LAW-15.2 kind: measure   (candidate ②: whether an issue came back after its law)
 // countSaidAfterLaw fills SaidAfterLaw for the issues a law answers, and
 // SaidAfterLowerFix for those with a lower layer fixed, from
-// what the Owner said since the earliest of those laws.
-func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueRead) error {
+// what the Owner said since the earliest of those laws; it answers those
+// messages' times by id.
+func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueRead) (map[string]time.Time, error) {
 	var since *time.Time
 	for _, m := range issues {
 		for _, t := range []*time.Time{m.LawInForceAt, m.LowerFixedAt} {
@@ -322,14 +394,14 @@ func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueR
 		}
 	}
 	if since == nil {
-		return nil
+		return nil, nil
 	}
 	said := map[string]time.Time{}
 	from := *since
 	for {
 		page, err := OwnerSaidSince(ctx, db, from, 1000)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		fresh := 0
 		for _, s := range page {
@@ -360,7 +432,7 @@ func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueR
 			issues[i].SaidAfterLowerFix = after(m, *m.LowerFixedAt)
 		}
 	}
-	return nil
+	return said, nil
 }
 
 // LawEffect is whether the issues a law answers eased after it went in force

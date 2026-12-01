@@ -3,6 +3,7 @@ package lawstore
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -75,6 +76,26 @@ type LawView struct {
 	Steps  []LawStep  `json:"steps,omitempty"`
 	// Clauses are the law's clauses with their ids (LAW-1 十).
 	Clauses []LawClause `json:"clauses,omitempty"`
+	// Domains are the domain ids of the places citing the law or any of its
+	// clauses, by the newest citers index (lawcite.go), sorted; null while
+	// no index is recorded or the law has no code. DomainsAsOf is when that
+	// index was recorded.
+	Domains     []string `json:"domains"`
+	DomainsAsOf string   `json:"domains_as_of,omitempty"`
+}
+
+// citingDomains are the sorted domain ids citing code in the index.
+func citingDomains(s storedIndex, code string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, r := range citersOf(s, code) {
+		if r.Domain != "" && !seen[r.Domain] {
+			seen[r.Domain] = true
+			out = append(out, r.Domain)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // LawsView is the register, by number, with each law's numbers; plans is
@@ -84,9 +105,15 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 		return nil, ErrPlansUnbound
 	}
 	var laws []Law
+	var index storedIndex
+	var indexAt time.Time
+	var indexed bool
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		var err error
-		laws, err = currentLaws(ctx, tx)
+		if laws, err = currentLaws(ctx, tx); err != nil {
+			return err
+		}
+		index, indexAt, indexed, err = lastIndex(ctx, tx)
 		return err
 	}); err != nil {
 		return nil, err
@@ -95,6 +122,9 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 	var ids []string
 	for _, l := range laws {
 		v := LawView{Law: l, State: LawState(l, time.Now()), Clauses: Clauses(l.Code, l.Text)}
+		if indexed && l.Code != "" {
+			v.Domains, v.DomainsAsOf = citingDomains(index, l.Code), indexAt.UTC().Format(time.RFC3339)
+		}
 		// A repealed law is not in the register's view: it is not read,
 		// cited, enforced or measured: a repealed law does not linger
 		// (LAW-1); it stays only in the ledger.

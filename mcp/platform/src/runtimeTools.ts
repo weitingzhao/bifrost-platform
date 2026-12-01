@@ -483,9 +483,10 @@ export async function lawClause(clause: string, d: RuntimeDeps): Promise<unknown
   }
   return { clause: id, law: code, version: law.version, text, landing }
 }
-/** GET /owner-issues[?to=]: the Owner's complaints, pains and needs as issues (ISSUE-新). */
-export async function getOwnerIssues(input: { to?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return note(await d.get(input.to ? `${BASE}/owner-issues?to=${id(input.to)}` : `${BASE}/owner-issues`))
+/** GET /owner-issues[?to=][&archived=1]: the Owner's complaints, pains and needs as issues (ISSUE-新). */
+export async function getOwnerIssues(input: { to?: string; archived?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const q = [input.to ? `to=${id(input.to)}` : '', input.archived ? 'archived=1' : ''].filter(Boolean).join('&')
+  return note(await d.get(q ? `${BASE}/owner-issues?${q}` : `${BASE}/owner-issues`))
 }
 /** One memory entry as written (LAW-18 一、六). */
 export interface MemoryInput {
