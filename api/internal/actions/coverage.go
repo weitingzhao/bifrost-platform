@@ -137,6 +137,9 @@ func init() {
 	exempt("the memory store's s4 count (LAW-18): a machine reports how many of its own memory files have no entry, one memory_local_counted record per report; information for the workshop and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/memories/local-counts",
 	)
+	exempt("a checkup's coverage report (LAW-10, LAW-1 ten): a scan run outside the map reports, per repository, the commit it read, how many files and what it left out; the map keeps the last report per item and repository for its coverage matrix; information for the legislation and audit lines that grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/catalog/checkup",
+	)
 	exempt("where the Owner's complaints, pains and needs go: the legislation line records the issues it drew from what he said, each a new owner_issue version only when it changes; information for the legislation, administration and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-issues",
 	)

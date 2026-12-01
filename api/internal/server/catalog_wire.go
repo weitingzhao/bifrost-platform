@@ -308,6 +308,10 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
+	// A checkup's coverage report: reporter and above, as the other reports.
+	r.With(s.auth.Require(actuation.RoleReporter)).Method(http.MethodPost, "/catalog/checkup", catalog.CheckupRoute{Scanner: s.catalogScanner(), By: func(req *http.Request) string {
+		return actuation.PrincipalFromContext(req.Context()).Name
+	}})
 	viewer.Method(http.MethodGet, "/catalog/domain", catalog.DomainRoute{Scanner: s.catalogScanner()})
 }
 

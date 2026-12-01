@@ -226,8 +226,8 @@ func (s *Scanner) coverage() *CoverageReading {
 		}
 		r.Rows = append(r.Rows, row)
 	}
-	for _, item := range []string{"residual", "comments"} {
-		r.Rows = append(r.Rows, CoverageRow{Item: item, Cells: []CoverageCell{}, Note: "not measured: the legislation domain's scan reports over POST /api/v1/catalog/checkup (not yet served)"})
+	for _, item := range ReportedItems {
+		r.Rows = append(r.Rows, s.reportedRow(item, u))
 	}
 	for _, row := range r.Rows {
 		if row.Measured {

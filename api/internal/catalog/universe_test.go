@@ -2,6 +2,9 @@ package catalog
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,5 +54,52 @@ func TestUniverseAndCheckupCoverage(t *testing.T) {
 	}
 	if byItem["residual"].Measured || c.Cells != 4 || c.Good != 2 {
 		t.Errorf("rows %+v cells %d good %d", byItem["residual"], c.Cells, c.Good)
+	}
+}
+
+// 2026-12-01, the legislation line's two scans run outside the map and
+// report their coverage per repository; the matrix puts the last report in
+// their row. The controls: a built-in item, an unknown item and a
+// repository outside the universe are refused; a report of an older commit
+// is kept but not fresh.
+func TestCheckupReportsFillTheirRow(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 1, 1, 0, 0, 0, time.UTC) }}
+	repos, _ := json.Marshal([]string{"plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	reg, _ := json.Marshal(keptRepoRows{Rows: []repoRow{{Name: "plat", Tier: "foundation"}}})
+	_ = s.kept().Write(keptRepoRegistry, reg)
+	s.keepUniverse("plat", Tree{Commit: "c2", Files: []string{"a.go", "b.md", "c.sql"}}, time.Now())
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		CheckupRoute{Scanner: s}.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/catalog/checkup", strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post(`{"item":"walls","rule":"1","repo":"plat","commit":"c2","read":3}`); c != http.StatusBadRequest {
+		t.Errorf("built-in item: %d", c)
+	}
+	if c := post(`{"item":"other","rule":"1","repo":"plat","commit":"c2","read":3}`); c != http.StatusBadRequest {
+		t.Errorf("unknown item: %d", c)
+	}
+	if c := post(`{"item":"residual","rule":"1","repo":"elsewhere","commit":"c2","read":3}`); c != http.StatusBadRequest {
+		t.Errorf("outside the universe: %d", c)
+	}
+	if c := post(`{"item":"residual","rule":"3","repo":"plat","commit":"c2","read":2,"excluded":[{"path":"*.sql","why":"applied migrations are not edited","files":1}]}`); c != http.StatusOK {
+		t.Fatalf("report: %d", c)
+	}
+	if c := post(`{"item":"comments","rule":"1","repo":"plat","commit":"c1","read":3}`); c != http.StatusOK {
+		t.Fatalf("old commit kept: %d", c)
+	}
+	cov := s.coverage()
+	got := map[string]CoverageCell{}
+	for _, r := range cov.Rows {
+		if len(r.Cells) > 0 {
+			got[r.Item] = r.Cells[0]
+		}
+	}
+	if c := got["residual"]; !c.Complete || !c.Fresh || c.Read != 2 {
+		t.Errorf("residual %+v", c)
+	}
+	if c := got["comments"]; c.Fresh {
+		t.Errorf("comments at c1 is not fresh: %+v", c)
 	}
 }
