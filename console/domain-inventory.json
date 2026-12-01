@@ -4640,6 +4640,7 @@
       "imports": [
         "console/src",
         "console/src/api",
+        "console/src/api/agentRuntimePlan.ts",
         "console/src/api/approvals.ts",
         "console/src/api/client.ts",
         "console/src/api/core.ts",
