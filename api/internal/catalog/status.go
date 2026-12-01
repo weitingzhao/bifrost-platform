@@ -123,6 +123,8 @@ type StatusInputs struct {
 	Actions func() []string
 	// LawCodes are the laws in force (LAW-k, CORE-k); false when not read.
 	LawCodes func(ctx context.Context) (map[string]bool, bool)
+	// LawClauses are the clauses of the laws in force; false when not read.
+	LawClauses func(ctx context.Context) ([]LawClause, bool)
 }
 
 // Light is one light of one domain.
@@ -183,7 +185,9 @@ type Status struct {
 	Homes *HomesReading `json:"homes,omitempty"`
 	// Claims is how clearly each file is claimed (claims.go).
 	Claims *ClaimsReading `json:"claims,omitempty"`
-	Note   string         `json:"note,omitempty"`
+	// LawsLanding is where each clause of the laws lands (landing.go).
+	LawsLanding *LandingReading `json:"laws_landing,omitempty"`
+	Note        string          `json:"note,omitempty"`
 }
 
 // RepoCount is one repository's (or the cluster's) equation.
@@ -676,7 +680,14 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	}
 	st.Homes = s.homes()
 	st.Claims = s.claims(st.Domains)
-	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims)
+	var clauses []LawClause
+	if in.LawClauses != nil {
+		if c, ok := in.LawClauses(ctx); ok {
+			clauses = c
+		}
+	}
+	st.LawsLanding = s.landing(clauses)
+	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding)
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return

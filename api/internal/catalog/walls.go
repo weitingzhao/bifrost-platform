@@ -39,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 13
+const WallsRule = 14
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -57,6 +57,7 @@ var WallsRules = []string{
 	"11 (11-30, the legislation line and the workshop): a sidecar may also stand under a walls/ directory (<any>.walls.yaml) with each entry's file: naming the JSON it declares, so the declarations of a file kept by the Owner live outside it; a file-level point (git-hook, claude-hook, workflow) is excluded by not-a-wall: or control-of: in the file's first lines, as a wall is declared there",
 	"12 (11-30, the audit's sample of rule 11): a point is judged by the declaration found beside it (or the sidecar entry that matched it), kept on the point; rule 11 looked the declaration up by id and took the first, so a dup-of sharing its main wall's id was read as the main wall (PROD 22:09Z: 16 points, anchored 106 for 90, dup 16 for 32)",
 	"13 (11-30, the legislation line): in config/actuation-policy.yaml a wall: declaration right above a namespace starts a wall of its own within its section and tier, up to the next such declaration (the rest merge as by rule 5)",
+	"14 (11-30, s-land, LAW-1 ten): a declaration's law: is read to its clause when it names one (LAW-1.5, or an alias as LAW-1 五 / LAW-1 5); lands: <clause> kind: do|answer|prompt|measure on a comment line (or a sidecar entry's lands and kind) is kept as a landing point",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -67,9 +68,13 @@ var (
 	// its text) and its id has a dot ("preflight.shared-worktree-add"), so
 	// prose ("policy: delivery") and bare references ("wall: 106") are not
 	// declarations.
-	declRe       = regexp.MustCompile(`(?:^\s*(?://+|#+|/\*+|\*+|--)\s*|^\s*|\s)(wall|policy):\s*([A-Za-z0-9_-]+\.[A-Za-z0-9_.:/-]*[A-Za-z0-9_-])`)
-	commentRe    = regexp.MustCompile(`^\s*(?://|#|/\*|\*|--)`)
-	declLawRe    = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
+	declRe    = regexp.MustCompile(`(?:^\s*(?://+|#+|/\*+|\*+|--)\s*|^\s*|\s)(wall|policy):\s*([A-Za-z0-9_-]+\.[A-Za-z0-9_.:/-]*[A-Za-z0-9_-])`)
+	commentRe = regexp.MustCompile(`^\s*(?://|#|/\*|\*|--)`)
+	declLawRe = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
+	// declClauseRe reads a law: down to its clause: "LAW-1.5", or the
+	// alias forms "LAW-1 五" and "LAW-1 5".
+	declClauseRe = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)(?:\.(\d{1,2})\b|[ \t]+([一二三四五六七八九十]{1,3}|\d{1,2})(?:[^0-9.]|$))?`)
+	landsRe      = regexp.MustCompile(`(?:^|\s)lands:\s*((?:LAW|CORE)-\d+(?:\.\d{1,2})?)\s+kind:\s*(do|answer|prompt|measure)\b`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
 	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
 	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of):\s*`)
@@ -97,8 +102,48 @@ type WallDecl struct {
 	Guards   string `json:"guards,omitempty"`
 	Revoke   string `json:"revoke,omitempty"`
 	Reviewed string `json:"reviewed,omitempty"`
-	File     string `json:"file"`
-	Line     int    `json:"line"`
+	// Clause is the clause law: names, "LAW-1.5" or an alias as written
+	// ("LAW-1 五"); "" when it names the law only (rule 14).
+	Clause string `json:"clause,omitempty"`
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+}
+
+// Landing is a lands: declaration: a clause landed by something other than
+// a wall (s-land, LAW-1 ten).
+type Landing struct {
+	Clause string `json:"clause"`
+	Kind   string `json:"kind"` // do, answer, prompt, measure
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+}
+
+// clauseOf is the clause a law: text names, "" for the law only.
+func clauseOf(text string) string {
+	m := declClauseRe.FindStringSubmatch(text)
+	switch {
+	case m == nil:
+		return ""
+	case m[2] != "":
+		return m[1] + "." + m[2]
+	case m[3] != "":
+		return m[1] + " " + m[3]
+	}
+	return ""
+}
+
+// landingsIn reads the lands: declarations of a file's comment lines.
+func landingsIn(file string, lines []string) []Landing {
+	var out []Landing
+	for i, l := range lines {
+		if !commentRe.MatchString(l) {
+			continue
+		}
+		for _, m := range landsRe.FindAllStringSubmatch(l, -1) {
+			out = append(out, Landing{Clause: m[1], Kind: m[2], File: file, Line: i + 1})
+		}
+	}
+	return out
 }
 
 // WallPoint is one enforcement point found by structure.
@@ -175,6 +220,8 @@ type keptWalls struct {
 	DeclDomains map[string]string `json:"decl_domains"`
 	// Unmatched are the sidecar entries that match no rule (rule 10).
 	Unmatched []string `json:"unmatched,omitempty"`
+	// Lands are the lands: declarations (rule 14).
+	Lands []Landing `json:"lands,omitempty"`
 }
 
 // sidecarEntry is one entry of a JSON file's <name>.walls.yaml.
@@ -229,7 +276,7 @@ func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDe
 		}
 		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, File: side, Line: n.Line}
 		if m := declLawRe.FindStringSubmatch("law: " + e.Law); m != nil {
-			d.Law = m[1]
+			d.Law, d.Clause = m[1], clauseOf("law: "+e.Law)
 		}
 		if dateRe.MatchString(e.Reviewed) {
 			d.Reviewed = e.Reviewed
@@ -376,7 +423,7 @@ func readDecls(file string, lines []string, rule bool) []WallDecl {
 				rest = rest[:next[0]]
 			}
 			if lm := declLawRe.FindStringSubmatch(rest); lm != nil {
-				d.Law = lm[1]
+				d.Law, d.Clause = lm[1], clauseOf(rest)
 			}
 			if dm := declDupRe.FindStringSubmatch(rest); dm != nil {
 				d.DupOf = strings.TrimRight(dm[1], ".,;")
@@ -816,6 +863,9 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		var decls []WallDecl
 		if strings.Contains(text, "wall:") || strings.Contains(text, "policy:") {
 			decls = declsIn(f, lines)
+		}
+		if strings.Contains(text, "lands:") {
+			k.Lands = append(k.Lands, landingsIn(f, lines)...)
 		}
 		points := pointsIn(f, raw, lines)
 		if len(points) > 0 && path.Ext(f) == ".json" {
