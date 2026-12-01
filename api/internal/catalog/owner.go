@@ -315,7 +315,10 @@ func (rt OwnerRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // IndexRoute is GET /catalog/index: the index as the last scan of the
-// platform's repository read it.
+// platform's repository read it. It is what an agent new to the system reads
+// first: which kinds of things exist and the one source of each.
+//
+// lands: LAW-10.5 kind: answer
 type IndexRoute struct{ Scanner *Scanner }
 
 func (rt IndexRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sort"
+	"strconv"
 
 	"gopkg.in/yaml.v3"
 )
@@ -14,7 +15,15 @@ import (
 // index names where it is ("<repo>:<path>"), never this code. Each round the
 // map compares it with the Gitea organization's listing (the round's
 // repositories) and keeps both differences. It registers and answers; it
-// judges nothing.
+// judges nothing. A repository enters the registry before the organization
+// and stays in it as retired after it leaves, so additions and removals both
+// show as differences.
+//
+// It also counts the live repositories of each tier: a tier of more than
+// LayerMax is split too fine and shows as a problem.
+//
+// lands: LAW-11.1 kind: measure
+// lands: LAW-11.2 kind: measure
 
 const keptRepoRegistry = "repo-registry"
 
@@ -22,6 +31,10 @@ const keptRepoRegistry = "repo-registry"
 // retired: it is not expected on the organization's live listing, and one
 // still listed there is a problem.
 const RetiredTier = "retired"
+
+// LayerMax is the most repositories one tier holds before it reads as split
+// too fine (LAW-11.2).
+const LayerMax = 16
 
 // repoRow is one row of the registry as far as the check reads it.
 type repoRow struct {
@@ -137,6 +150,20 @@ func (s *Scanner) repositoryCheck(domains []contractDomain) ClassCheck {
 		}
 		if cl, ok := claims[r.Name]["."]; ok && cl.Verdict == VerdictClaim && cl.Domain != "" && r.Domain != cl.Domain {
 			c.Problems = append(c.Problems, r.Name+": domain "+orNone(r.Domain)+" but the map's claim is "+cl.Domain)
+		}
+	}
+	c.Tiers = map[string]int{}
+	seen := map[string]bool{}
+	for _, r := range k.Rows {
+		if r.Name == "" || r.Tier == RetiredTier || !listed[r.Name] || seen[r.Name] {
+			continue
+		}
+		seen[r.Name] = true
+		c.Tiers[orNone(r.Tier)]++
+	}
+	for tier, n := range c.Tiers {
+		if n > LayerMax {
+			c.Problems = append(c.Problems, "tier "+tier+": "+strconv.Itoa(n)+" repositories, more than "+strconv.Itoa(LayerMax))
 		}
 	}
 	for _, r := range live {

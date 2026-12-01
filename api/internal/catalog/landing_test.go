@@ -53,3 +53,32 @@ func TestClausesLandByWallsAndLandsDeclarations(t *testing.T) {
 		t.Errorf("outside PROD: %+v", u)
 	}
 }
+
+// 2026-12-01, the UI line: law codes are DAO, CORE, LAW and ZONE, and the
+// scan read LAW and CORE only, so ZONE-1.1 to 1.4 declared in agent-config
+// stayed unlanded. A lands: and a law: naming a ZONE clause now land it; the
+// control is the LAW clause beside them, landed as before.
+func TestZoneClausesLand(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"scripts/code-health/baselines.env": "# wall: baseline.z law: ZONE-1.2 guards: x\nZ_BASELINE=1\n",
+		"scripts/readings.py":               "# lands: ZONE-1.1 kind: do\n# lands: LAW-8.2 kind: measure\nx = 1\n",
+	}
+	var list []string
+	for f := range files {
+		list = append(list, f)
+	}
+	tree := Tree{Commit: "c1", Files: list, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+	r := s.landing([]LawClause{{ID: "ZONE-1.1", Law: "ZONE-1"}, {ID: "ZONE-1.2", Law: "ZONE-1"}, {ID: "LAW-8.2", Law: "LAW-8"}})
+	if r.Landed != 3 || r.Unlanded != 0 || r.ByKind["do"] != 1 || r.ByKind["block"] != 1 {
+		t.Errorf("%+v", r)
+	}
+}

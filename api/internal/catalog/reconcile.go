@@ -37,8 +37,11 @@ type ClassCheck struct {
 	NotLive       []string `json:"not_live"`
 	// Problems are rows the registry holds that break its own rules.
 	Problems []string `json:"problems,omitempty"`
-	Measured bool     `json:"measured"`
-	Note     string   `json:"note,omitempty"`
+	// Tiers counts the live repositories of each registry tier (class
+	// repository only).
+	Tiers    map[string]int `json:"tiers,omitempty"`
+	Measured bool           `json:"measured"`
+	Note     string         `json:"note,omitempty"`
 }
 
 const keptTopology = "topology"

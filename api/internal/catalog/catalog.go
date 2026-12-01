@@ -8,7 +8,9 @@
 // It decides nothing and gates nothing. In particular the ownership table's
 // default (a package with no row belongs to foundation) still holds for the
 // domain walls; here such a package is in the pool, because no row names it
-// (coordinator ruling 2026-11-20: changing the default is a referee rule).
+// (changing the default is a referee rule, LAW-9).
+//
+// lands: LAW-10.1 kind: measure
 package catalog
 
 import (

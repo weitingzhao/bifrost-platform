@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -51,6 +52,43 @@ func TestRepositoriesAreComparedWithTheOrganization(t *testing.T) {
 		"wrong: domain foundation but the map's claim is payload",
 	}
 	if strings.Join(c.Problems, "|") != strings.Join(want, "|") {
+		t.Errorf("problems %q", c.Problems)
+	}
+}
+
+// 2026-12-01, LAW-11.2 dispatched to the map unlanded (laws_landing rule 1):
+// a tier of more than 16 repositories is split too fine, and nothing counted
+// a tier. The control: the 16th live repository of a tier raises nothing; the
+// 17th does, and retired or unlisted rows are not counted.
+func TestATierOfMoreThanSixteenRepositoriesIsAProblem(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "repository", Sources: []string{"infra:k/repositories.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	var live []string
+	var yml strings.Builder
+	yml.WriteString("repositories:\n")
+	for i := 0; i < LayerMax; i++ {
+		n := fmt.Sprintf("p%02d", i)
+		live = append(live, n)
+		yml.WriteString("  - {name: " + n + ", tier: payload}\n")
+	}
+	yml.WriteString("  - {name: gone, tier: payload}\n  - {name: old, tier: retired}\n  - {name: f, tier: foundation}\n")
+	live = append(live, "f")
+	run := func() ClassCheck {
+		raw, _ := json.Marshal(live)
+		_ = s.kept().Write(keptRepos, raw)
+		body := yml.String()
+		s.keepRepoRegistry("infra", Tree{Commit: "c", Files: []string{"k/repositories.yaml"}, Read: func(string) ([]byte, bool, error) { return []byte(body), true, nil }})
+		return s.repositoryCheck(nil)
+	}
+	c := run()
+	if c.Tiers["payload"] != LayerMax || c.Tiers["foundation"] != 1 || len(c.Problems) != 0 {
+		t.Fatalf("control: %+v", c)
+	}
+	yml.WriteString("  - {name: p16, tier: payload}\n")
+	live = append(live, "p16")
+	c = run()
+	if strings.Join(c.Problems, "|") != "tier payload: 17 repositories, more than 16" {
 		t.Errorf("problems %q", c.Problems)
 	}
 }

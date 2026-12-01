@@ -8,11 +8,14 @@ import (
 	"strings"
 )
 
-// One domain's whole page of the map (2026-11-20, LAW-10: the domains, what
-// each owns and what it opens are in one small module): what it owns in the
-// table's repository and in the cluster, its contract as written, and its
-// lights. Everything comes from what the scan kept; nothing is listed at
-// request time.
+// One domain's whole page of the map (LAW-10: the domains, what each owns
+// and what it opens are in one small module): what it owns in the table's
+// repository and in the cluster, its contract as written in the table's one
+// format, and its lights. Everything comes from what the scan kept; nothing
+// is listed at request time.
+//
+// lands: LAW-10.1 kind: answer
+// lands: LAW-10.2 kind: answer
 
 // Domain is the answer of GET /catalog/domain?id=….
 type Domain struct {

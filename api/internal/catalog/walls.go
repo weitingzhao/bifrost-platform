@@ -39,7 +39,7 @@ const keptWallsPrefix = "walls-"
 // so a change of rule reaches every repository at once. Readings of
 // different rules do not compare as they stand; WallsRules says what each
 // one changed (LAW-1 five, #804: the measure carries its version).
-const WallsRule = 14
+const WallsRule = 15
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -58,6 +58,7 @@ var WallsRules = []string{
 	"12 (11-30, the audit's sample of rule 11): a point is judged by the declaration found beside it (or the sidecar entry that matched it), kept on the point; rule 11 looked the declaration up by id and took the first, so a dup-of sharing its main wall's id was read as the main wall (PROD 22:09Z: 16 points, anchored 106 for 90, dup 16 for 32)",
 	"13 (11-30, the legislation line): in config/actuation-policy.yaml a wall: declaration right above a namespace starts a wall of its own within its section and tier, up to the next such declaration (the rest merge as by rule 5)",
 	"14 (11-30, s-land, LAW-1 ten): a declaration's law: is read to its clause when it names one (LAW-1.5, or an alias as LAW-1 五 / LAW-1 5); lands: <clause> kind: do|answer|prompt|measure on a comment line (or a sidecar entry's lands and kind) is kept as a landing point",
+	"15 (12-01, the UI line): law: and lands: read every law code (DAO, CORE, LAW, ZONE); rule 14 read LAW and CORE only, so a ZONE clause could not land",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -70,11 +71,11 @@ var (
 	// declarations.
 	declRe    = regexp.MustCompile(`(?:^\s*(?://+|#+|/\*+|\*+|--)\s*|^\s*|\s)(wall|policy):\s*([A-Za-z0-9_-]+\.[A-Za-z0-9_.:/-]*[A-Za-z0-9_-])`)
 	commentRe = regexp.MustCompile(`^\s*(?://|#|/\*|\*|--)`)
-	declLawRe = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)`)
+	declLawRe = regexp.MustCompile(`\blaw:\s*((?:DAO|CORE|LAW|ZONE)-\d+)`)
 	// declClauseRe reads a law: down to its clause: "LAW-1.5", or the
 	// alias forms "LAW-1 五" and "LAW-1 5".
-	declClauseRe = regexp.MustCompile(`\blaw:\s*((?:LAW|CORE)-\d+)(?:\.(\d{1,2})\b|[ \t]+([一二三四五六七八九十]{1,3}|\d{1,2})(?:[^0-9.]|$))?`)
-	landsRe      = regexp.MustCompile(`(?:^|\s)lands:\s*((?:LAW|CORE)-\d+(?:\.\d{1,2})?)\s+kind:\s*(do|answer|prompt|measure)\b`)
+	declClauseRe = regexp.MustCompile(`\blaw:\s*((?:DAO|CORE|LAW|ZONE)-\d+)(?:\.(\d{1,2})\b|[ \t]+([一二三四五六七八九十]{1,3}|\d{1,2})(?:[^0-9.]|$))?`)
+	landsRe      = regexp.MustCompile(`(?:^|\s)lands:\s*((?:DAO|CORE|LAW|ZONE)-\d+(?:\.\d{1,2})?)\s+kind:\s*(do|answer|prompt|measure)\b`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
 	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
 	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of):\s*`)
