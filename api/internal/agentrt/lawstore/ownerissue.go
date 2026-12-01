@@ -58,6 +58,12 @@ type OwnerIssue struct {
 	// LawInForceAt is when the law that answers the issue went in force.
 	LawInForceAt *time.Time `json:"law_in_force_at,omitempty"`
 	Round        int        `json:"round,omitempty"`
+	// LowerFixedAt is when a lower layer (a landing point, a RULE, an
+	// interpretation, the text) was last changed because the issue came back
+	// after its law; LowerFix says which and where. LAW-20 五: the meaning of
+	// the law changes only when, after this, the issue does not come back less.
+	LowerFixedAt *time.Time `json:"lower_fixed_at,omitempty"`
+	LowerFix     string     `json:"lower_fix,omitempty"`
 }
 
 // OwnerIssueRead is an issue as read: the record, its version and who wrote
@@ -70,6 +76,9 @@ type OwnerIssueRead struct {
 	// SaidAfterLaw counts the evidence he said after LawInForceAt (nil while
 	// no law answers the issue): above zero, the law did not end the pain.
 	SaidAfterLaw *int `json:"said_after_law,omitempty"`
+	// SaidAfterLowerFix counts the evidence he said after LowerFixedAt (nil
+	// while no lower layer was fixed for it).
+	SaidAfterLowerFix *int `json:"said_after_lower_fix,omitempty"`
 }
 
 var (
@@ -115,6 +124,8 @@ func checkOwnerIssue(m OwnerIssue) error {
 		return bad("first_at is required and last_at is not before it")
 	case m.Status == "in_force" && m.LawInForceAt == nil:
 		return bad("an issue in force names law_in_force_at")
+	case (m.LowerFixedAt == nil) != (m.LowerFix == ""), m.LowerFix != "" && !fitsIn(m.LowerFix, 400):
+		return bad("lower_fixed_at and lower_fix go together; lower_fix at most 400 bytes")
 	}
 	for _, k := range m.Kinds {
 		if !issueKinds[k] {
@@ -159,6 +170,10 @@ func ownerIssueBody(m OwnerIssue) map[string]any {
 	}
 	if m.Round > 0 {
 		b["round"] = m.Round
+	}
+	if m.LowerFixedAt != nil {
+		b["lower_fixed_at"] = m.LowerFixedAt.UTC().Format(time.RFC3339)
+		b["lower_fix"] = m.LowerFix
 	}
 	return b
 }
@@ -248,6 +263,9 @@ func issueFromBody(b map[string]any) OwnerIssue {
 	if t := at("law_in_force_at"); !t.IsZero() {
 		m.LawInForceAt = &t
 	}
+	if t := at("lower_fixed_at"); !t.IsZero() {
+		m.LowerFixedAt, m.LowerFix = &t, s("lower_fix")
+	}
 	return m
 }
 
@@ -289,13 +307,18 @@ func OwnerIssues(ctx context.Context, db eventlog.DB) ([]OwnerIssueRead, error) 
 
 func issueNumber(code string) int { n, _ := strconv.Atoi(strings.TrimPrefix(code, "ISSUE-")); return n }
 
-// countSaidAfterLaw fills SaidAfterLaw for the issues a law answers, from
+// lands: LAW-20.5 kind: measure
+// lands: LAW-15.2 kind: measure   (candidate ②: whether an issue came back after its law)
+// countSaidAfterLaw fills SaidAfterLaw for the issues a law answers, and
+// SaidAfterLowerFix for those with a lower layer fixed, from
 // what the Owner said since the earliest of those laws.
 func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueRead) error {
 	var since *time.Time
 	for _, m := range issues {
-		if m.LawInForceAt != nil && (since == nil || m.LawInForceAt.Before(*since)) {
-			since = m.LawInForceAt
+		for _, t := range []*time.Time{m.LawInForceAt, m.LowerFixedAt} {
+			if t != nil && (since == nil || t.Before(*since)) {
+				since = t
+			}
 		}
 	}
 	if since == nil {
@@ -320,17 +343,22 @@ func countSaidAfterLaw(ctx context.Context, db eventlog.DB, issues []OwnerIssueR
 		}
 		from = page[len(page)-1].SaidAt
 	}
-	for i, m := range issues {
-		if m.LawInForceAt == nil {
-			continue
-		}
+	after := func(m OwnerIssueRead, from time.Time) *int {
 		n := 0
 		for _, id := range m.Evidence {
-			if at, ok := said[id]; ok && at.After(*m.LawInForceAt) {
+			if at, ok := said[id]; ok && at.After(from) {
 				n++
 			}
 		}
-		issues[i].SaidAfterLaw = &n
+		return &n
+	}
+	for i, m := range issues {
+		if m.LawInForceAt != nil {
+			issues[i].SaidAfterLaw = after(m, *m.LawInForceAt)
+		}
+		if m.LowerFixedAt != nil {
+			issues[i].SaidAfterLowerFix = after(m, *m.LowerFixedAt)
+		}
 	}
 	return nil
 }

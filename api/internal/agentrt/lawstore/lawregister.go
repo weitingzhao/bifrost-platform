@@ -158,6 +158,7 @@ func frameBody(f *LawFrame) map[string]any {
 			m[k] = l
 		}
 	}
+	// lands: LAW-15.2 kind: measure   (candidate ③: each law's review verdict, read from the register)
 	if r := f.Review; r != nil {
 		rv := map[string]any{"by": r.By, "at": r.At, "verdict": r.Verdict}
 		if r.Note != "" {

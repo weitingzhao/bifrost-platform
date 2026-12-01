@@ -124,3 +124,40 @@ func TestLawEffects(t *testing.T) {
 		t.Fatalf("LAW-6 %+v", got[0])
 	}
 }
+
+// LAW-20 五 (2026-12-01): after a lower layer is fixed for an issue that came back, the
+// reading counts what he said after that fix, apart from what he said after the law.
+func TestOwnerIssueSaidAfterLowerFix(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	tr := "7274b722-9792-4ba2-bd5c-2dd8aff76cb5"
+	law := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	fix := law.Add(24 * time.Hour)
+	a, b := "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"
+	_, err := lawstore.RecordOwnerSaid(ctx, w.rt, "controller", []lawstore.OwnerSaid{
+		{MessageID: a, Transcript: tr, SaidAt: law.Add(time.Hour), Text: "又停了"},
+		{MessageID: b, Transcript: tr, SaidAt: fix.Add(time.Hour), Text: "还是停了"},
+	})
+	ok(t, err)
+	issue := lawstore.OwnerIssue{Issue: "ISSUE-2", Title: "停下", Kinds: []string{"pain"}, Action: "enforce", Detail: "x",
+		To: "plan", Status: "in_force", LawRef: "LAW-6 三", LawInForceAt: &law, Evidence: []string{a, b}, Times: 2,
+		FirstAt: law.Add(time.Hour), LastAt: fix.Add(time.Hour), LowerFixedAt: &fix, LowerFix: "landing: doorbell hook"}
+	_, err = lawstore.RecordOwnerIssues(ctx, w.rt, issuer, []lawstore.OwnerIssue{issue})
+	ok(t, err)
+	got, err := lawstore.OwnerIssues(ctx, w.rt)
+	ok(t, err)
+	var g *lawstore.OwnerIssueRead
+	for i := range got {
+		if got[i].Issue == "ISSUE-2" {
+			g = &got[i]
+		}
+	}
+	if g == nil || g.SaidAfterLaw == nil || *g.SaidAfterLaw != 2 || g.SaidAfterLowerFix == nil || *g.SaidAfterLowerFix != 1 {
+		t.Fatalf("after the law 2 and after the fix 1, got %+v", g)
+	}
+	// Control for the case above: a fix time without saying what was fixed is refused.
+	issue.Issue, issue.LowerFix = "ISSUE-3", ""
+	if _, err := lawstore.RecordOwnerIssues(ctx, w.rt, issuer, []lawstore.OwnerIssue{issue}); err == nil {
+		t.Fatal("lower_fixed_at without lower_fix must be refused")
+	}
+}
