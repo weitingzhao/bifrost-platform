@@ -1,5 +1,6 @@
 # Network / platform topology — aligned with Ops Console Architecture → K3s Architecture catalog
 # Status is enriched at runtime from connectivity matrix probes.
+# lands: LAW-11.3 kind: do
 
 deployment_phase: k3s_partial   # compose | k3s_partial | k3s_ha
 
