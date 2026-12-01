@@ -187,9 +187,7 @@ type Status struct {
 	Claims *ClaimsReading `json:"claims,omitempty"`
 	// LawsLanding is where each clause of the laws lands (landing.go).
 	LawsLanding *LandingReading `json:"laws_landing,omitempty"`
-	// CheckupCoverage is each checkup's coverage of the universe (universe.go).
-	CheckupCoverage *CoverageReading `json:"checkup_coverage,omitempty"`
-	Note            string           `json:"note,omitempty"`
+	Note        string          `json:"note,omitempty"`
 }
 
 // RepoCount is one repository's (or the cluster's) equation.
@@ -689,8 +687,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 		}
 	}
 	st.LawsLanding = s.landing(clauses)
-	st.CheckupCoverage = s.coverage()
-	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding, st.CheckupCoverage)
+	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding)
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return

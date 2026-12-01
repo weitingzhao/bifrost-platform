@@ -62,14 +62,6 @@ type DailyPoint struct {
 	Claims *DailyClaims `json:"claims,omitempty"`
 	// Landing is the day's clause counts (landing.go), when measured.
 	Landing *DailyLanding `json:"landing,omitempty"`
-	// Coverage is the day's checkup matrix: cells measured and good.
-	Coverage *DailyCoverage `json:"coverage,omitempty"`
-}
-
-// DailyCoverage is one day's checkup coverage counts.
-type DailyCoverage struct {
-	Cells int `json:"cells"`
-	Good  int `json:"good"`
 }
 
 // DailyLanding is one day's clause counts.
@@ -139,7 +131,7 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 }
 
 // keepDaily writes today's point and returns the kept days, oldest first.
-func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading, cov ...*CoverageReading) []DailyPoint {
+func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
@@ -150,9 +142,6 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
 			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,
 			Primary: walls.Primary, Complete: walls.Complete, Overdue: walls.Overdue}
-	}
-	if len(cov) > 0 && cov[0] != nil {
-		p.Coverage = &DailyCoverage{Cells: cov[0].Cells, Good: cov[0].Good}
 	}
 	if landing != nil && landing.Measured {
 		p.Landing = &DailyLanding{Rule: landing.Rule, Total: landing.TotalClauses, Exempt: landing.Exempt, Landed: landing.Landed, Unlanded: landing.Unlanded}
