@@ -419,8 +419,69 @@ export async function ackMessages(input: { message_ids: string[] }, d: RuntimeDe
 export async function getPlanView(input: { root: string; recent_cursor?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   return note(await d.get(`${BASE}/plan-view?root=${id(input.root)}${input.recent_cursor ? `&recent_cursor=${id(input.recent_cursor)}` : ''}`))
 }
-export async function getLaws(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return note(await d.get(`${BASE}/laws`))
+export async function getLaws(input: { clause?: string } = {}, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  if (!input.clause) return note(await d.get(`${BASE}/laws`))
+  return note(await lawClause(input.clause, d))
+}
+
+const CN_DIGITS = '一二三四五六七八九'
+
+/** cnNumber reads 一 to 九十九, as the register's clause heads are numbered. */
+function cnNumber(s: string): number {
+  const d = (c: string) => CN_DIGITS.indexOf(c) + 1
+  if (s === '十') return 10
+  if (s.startsWith('十')) return 10 + d(s[1])
+  if (s.endsWith('十')) return d(s[0]) * 10
+  if (s.includes('十')) { const [a, b] = s.split('十'); return d(a) * 10 + d(b) }
+  return d(s)
+}
+
+/**
+ * clauseText cuts clause n out of a law's text the way the register cuts it
+ * (lawstore.Clauses): heads 一、 at a line start, else 1. heads; a law with
+ * neither is one clause, 0.
+ */
+export function clauseText(text: string, n: number): string | undefined {
+  for (const re of [/^([一二三四五六七八九十]{1,3})、/gm, /^([0-9]{1,2})\.\s/gm]) {
+    const heads = [...text.matchAll(re)]
+    if (heads.length === 0) continue
+    for (let i = 0; i < heads.length; i++) {
+      const h = heads[i]
+      const num = /^[0-9]/.test(h[1]) ? Number(h[1]) : cnNumber(h[1])
+      if (num !== n) continue
+      const end = i + 1 < heads.length ? heads[i + 1].index : text.length
+      return text.slice(h.index, end).trim()
+    }
+    return undefined
+  }
+  return n === 0 ? text.trim() : undefined
+}
+
+/**
+ * lawClause is one clause (LAW-6.5, CORE-1.2, or LAW-6 五) as it stands: its
+ * law's code and version, the clause's text, and where it lands as the map
+ * reads it (the catalog's laws_landing: kinds, where, exempt). The register and
+ * the map are two reads; a clause the map has not seen yet has no landing.
+ */
+export async function lawClause(clause: string, d: RuntimeDeps): Promise<unknown> {
+  const m = /^((?:DAO|CORE|LAW|ZONE)-[1-9][0-9]*)(?:\.([0-9]{1,2})|\s+([一二三四五六七八九十]{1,3}))?$/.exec(clause.trim())
+  if (!m) return { error: 'clause is a law code with a clause number: LAW-6.5, CORE-1.2 or LAW-6 五' }
+  const code = m[1]
+  const n = m[2] !== undefined ? Number(m[2]) : m[3] !== undefined ? cnNumber(m[3]) : 0
+  const reg = (await d.get(`${BASE}/laws`)) as { laws?: Array<Record<string, unknown>> }
+  const law = (reg.laws ?? []).find((l) => l.code === code && l.state === '现行')
+  if (!law) return { error: `no law ${code} in force` }
+  const text = clauseText(String(law.text ?? ''), n)
+  if (text === undefined) return { error: `${code} has no clause ${n}` }
+  const id = `${code}.${n}`
+  let landing: unknown = null
+  try {
+    const st = (await d.get('/api/v1/catalog/status')) as { laws_landing?: { list?: Array<{ id: string }> } }
+    landing = st.laws_landing?.list?.find((c) => c.id === id) ?? null
+  } catch {
+    landing = 'unavailable'
+  }
+  return { clause: id, law: code, version: law.version, text, landing }
 }
 /** GET /owner-issues[?to=]: the Owner's complaints, pains and needs as issues (ISSUE-新). */
 export async function getOwnerIssues(input: { to?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
