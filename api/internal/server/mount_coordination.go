@@ -1,6 +1,8 @@
 package server
 
 import (
+	"strings"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
@@ -28,7 +30,18 @@ func (s *Server) mountCoordination(r chi.Router) {
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
 	}
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, commitMessage, nil))
+	// The line_* readings name a session's domain from the seat roster the
+	// map last kept: the first of its seats that has one (a thread may sit a
+	// seat with no domain and one with a domain).
+	domainOf := func(session string) string {
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
+				return st.Domain
+			}
+		}
+		return ""
+	}
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, s.evalFailedTasks, commitMessage, domainOf, nil))
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)

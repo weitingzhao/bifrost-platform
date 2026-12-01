@@ -60,7 +60,7 @@ func TestCompare(t *testing.T) {
 
 // Origin: 2026-12-01, compare=1 answers the window before beside the window.
 func TestHandlerCompare(t *testing.T) {
-	h := Handler(nil, nil, nil, nil, func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) })
+	h := Handler(nil, nil, nil, nil, nil, func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) })
 	rec := httptest.NewRecorder()
 	h(rec, httptest.NewRequest(http.MethodGet, "/?days=1&compare=1", nil))
 	if rec.Code != http.StatusOK {

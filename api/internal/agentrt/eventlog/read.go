@@ -187,6 +187,34 @@ func OfType(ctx context.Context, tx pgx.Tx, eventType string, from, to time.Time
 	  FROM agentrt.event WHERE event_type = $1 AND at >= $2 AND at < $3 ORDER BY event_id`, eventType, from, to))
 }
 
+// PlanStateChange is a plan_node_state_changed event: the node, the state it
+// went to, and when.
+type PlanStateChange struct {
+	Node, To string
+	At       time.Time
+}
+
+// PlanStateChanges are the plan_node_state_changed events before to, in the
+// ledger's order, with the node Row does not carry: for replaying the plan
+// steps' states at a time.
+func PlanStateChanges(ctx context.Context, tx pgx.Tx, to time.Time) ([]PlanStateChange, error) {
+	rows, err := tx.Query(ctx, `SELECT plan_node_id, coalesce(body_json->>'to', ''), at FROM agentrt.event
+	  WHERE event_type = 'plan_node_state_changed' AND plan_node_id IS NOT NULL AND at < $1 ORDER BY event_id`, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PlanStateChange
+	for rows.Next() {
+		var c PlanStateChange
+		if err := rows.Scan(&c.Node, &c.To, &c.At); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // TypeCounts is how many events of each type the ledger holds since a time
 // (2026-11-22: the map compares the written types with the register).
 func TypeCounts(ctx context.Context, tx pgx.Tx, since time.Time) (map[string]int, error) {

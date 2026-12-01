@@ -1,0 +1,105 @@
+package evalreadings
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// Origin: 2026-12-01, the audit line's definition of the line readings
+// (spec-line-scorecard-readings-2026-12-01.md). Landing runs of two sessions
+// (one seated in a domain, one not in the roster) and one whose commit names
+// no session; asks to the Owner by letter and by card, one answered by him,
+// one decided by its own requester (not his answer), one card created before
+// the window.
+func TestLineReadings(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	day := ClosedWindow(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), 1)
+	h := func(n float64) time.Time { return day.From.Add(time.Duration(n * float64(time.Hour))) }
+	const seated, stranger = "local_aaaa", "local_bbbb"
+	land := func(commit, outcome string, at time.Time) eventlog.Row {
+		return row("pipeline_seen", at, map[string]any{"pipeline": "bifrost-land", "repo": "bifrost-platform",
+			"revision": commit, "outcome": outcome, "completed_at": ts(at)})
+	}
+	runs := []eventlog.Row{
+		land("c1", "landed", h(1)), land("c2", "refused", h(2)), land("c3", "landed", h(3)),
+		land("c4", "landed", h(4)), land("c5", "landed", h(5)),
+		land("c1", "landed", day.From.Add(-time.Hour)), // before the window
+	}
+	msgs := map[string]string{"c1": seated, "c2": seated, "c3": stranger, "c4": ""}
+	read := func(_ context.Context, _, sha string) (string, bool, error) {
+		s, ok := msgs[sha]
+		if !ok {
+			return "", false, nil
+		}
+		if s == "" {
+			return "fix: x", true, nil
+		}
+		return "fix: x\n\nClaude-Session: " + s + "\n", true, nil
+	}
+	domainOf := func(s string) string {
+		if s == seated {
+			return "coordination"
+		}
+		return ""
+	}
+	card := func(n int, created time.Time, requester, decidedBy string, decided time.Time) eventlog.Row {
+		b := map[string]any{"approval": float64(n), "created_at": ts(created), "requester": requester, "decided_by": decidedBy, "decided_at": ts(decided)}
+		return row("approval_seen", created, b)
+	}
+	replied := h(2)
+	src := ledgerSource{
+		ctx: context.Background(), read: read, domainOf: domainOf,
+		ownerAsks: func(from, to time.Time) ([]ownerAsk, error) {
+			return []ownerAsk{{From: "thread:" + seated, At: h(1), Replied: &replied}, {From: "thread:" + stranger, At: h(3)}}, nil
+		},
+		ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+			return []eventlog.Row{
+				row(typ, h(1), map[string]any{"kind": "created", "number": float64(1)}),
+				row(typ, h(2), map[string]any{"kind": "created", "number": float64(2)}),
+				row(typ, h(2), map[string]any{"kind": "reminder_waiting", "number": float64(3)}),
+				row(typ, h(2), map[string]any{"kind": "created", "number": float64(4)}),
+			}, nil
+		},
+		latestByKey: func(string, string, time.Time) ([]eventlog.Row, error) {
+			return []eventlog.Row{
+				card(1, h(1), seated, "owner", h(4)),                     // 3 hours
+				card(2, h(2), seated, seated, h(2.5)),                    // withdrawn: no answer
+				card(3, h(2), seated, "owner", h(3)),                     // never pushed as created
+				card(4, day.From.Add(-time.Hour), seated, "owner", h(1)), // created before the window
+			}, nil
+		},
+	}
+	ci := src.lineCIReadings(context.Background(), runs, day)
+	if len(ci) != 2 || ci[0].Labels["domain"] != "coordination" || *ci[0].Value != 0.5 || ci[0].Samples != 2 {
+		t.Fatalf("seated line: %+v", ci)
+	}
+	if ci[1].Labels["domain"] != lineUnknown || *ci[1].Value != 1 || ci[1].Samples != 3 {
+		t.Fatalf("unknown line (not in roster, no trailer, unreadable): %+v", ci[1])
+	}
+	rs, err := src.lineOwnerReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rs) != 4 {
+		t.Fatalf("%+v", rs)
+	}
+	if r := rs[0]; r.Name != "line_owner_asks" || r.Labels["domain"] != "coordination" || *r.Value != 3 || r.Note != "letters 1, cards 2" {
+		t.Fatalf("coordination asks: %+v", r)
+	}
+	if r := rs[1]; r.Labels["domain"] != lineUnknown || *r.Value != 1 {
+		t.Fatalf("unknown asks: %+v", r)
+	}
+	// Two answers (1 hour by letter, 3 hours by card): under the floor of 3.
+	if r := rs[2]; r.Name != "line_owner_wait_p50_seconds" || r.Status != StatusTooFew || r.Samples != 2 {
+		t.Fatalf("wait: %+v", r)
+	}
+	if lineRollbackReading(day).Status != StatusUnmeasured {
+		t.Fatal("rollbacks have no record")
+	}
+	if rs, _ := (ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil }}).lineOwnerReadings(day); rs[0].Status != StatusUnmeasured {
+		t.Fatalf("no reader must be unmeasured: %+v", rs[0])
+	}
+}

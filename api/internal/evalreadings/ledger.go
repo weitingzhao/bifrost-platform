@@ -16,7 +16,7 @@ import (
 // (LatestByKey, OfType): this package writes no SQL on it, and the medians
 // and ratios are computed here.
 
-func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitMessage, w Window) ([]Reading, error) {
+func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read CommitMessage, domainOf DomainOf, w Window) ([]Reading, error) {
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return nil, err
@@ -31,7 +31,9 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, tasks FailedTasks, read
 		},
 	}
 	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
-	src.ctx, src.read = ctx, read
+	src.plan = func(to time.Time) ([]planStep, error) { return readPlan(ctx, tx, to) }
+	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
+	src.ctx, src.read, src.domainOf = ctx, read, memoDomains(domainOf)
 	if tasks != nil {
 		src.tasks = func(repo, commit, run string) ([]string, error) { return tasks(ctx, repo, commit, run) }
 	}
@@ -52,6 +54,12 @@ type ledgerSource struct {
 	// every seat unknown.
 	ctx  context.Context
 	read CommitMessage
+	// plan reads the plan tree's steps before a time; ownerAsks the asks to
+	// the Owner; domainOf a session's domain. nil leaves their readings
+	// unmeasured (domainOf nil: every line unknown).
+	plan      func(to time.Time) ([]planStep, error)
+	ownerAsks func(from, to time.Time) ([]ownerAsk, error)
+	domainOf  DomainOf
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -73,6 +81,18 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
 	out = append(out, deliveryReading(runs, w))
 	out = append(out, landReadings(runs, w)...)
+	out = append(out, s.lineCIReadings(ctx, runs, w)...)
+	lines, err := s.lineOwnerReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, lines...)
+	out = append(out, lineRollbackReading(w))
+	plan, err := s.planReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, plan...)
 	owner, err := s.ownerReadings(w)
 	if err != nil {
 		return nil, err

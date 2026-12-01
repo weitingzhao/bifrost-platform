@@ -1,0 +1,268 @@
+package evalreadings
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// LineDefinitionVersion is the version of the line_* readings; the
+// definition is shared notes domains/2-lineage/audit/
+// spec-line-scorecard-readings-2026-12-01.md. Each line's numbers are read
+// apart; nothing here adds them into one score.
+const LineDefinitionVersion = "1"
+
+// DomainOf names the domain (an id of config/domain-ownership.json) of the
+// seat a session sits, from the seat roster (charters/seats.yaml) as the map
+// last kept it; "" when the roster names no domain for it. The session is
+// "local_…" (a commit's Claude-Session, a card's requester) or the mailbox's
+// "thread:local_…". nil leaves every line unknown.
+type DomainOf func(session string) string
+
+const lineUnknown = "unknown"
+
+// memoDomains asks the roster once per session within one readout.
+func memoDomains(f DomainOf) DomainOf {
+	if f == nil {
+		return nil
+	}
+	var mu sync.Mutex
+	seen := map[string]string{}
+	return func(session string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if d, ok := seen[session]; ok {
+			return d
+		}
+		d := f(session)
+		seen[session] = d
+		return d
+	}
+}
+
+func (s ledgerSource) domain(session string) string {
+	session = strings.TrimPrefix(strings.TrimSpace(session), "thread:")
+	if s.domainOf == nil || session == "" || session == seatUnknown {
+		return lineUnknown
+	}
+	if d := s.domainOf(session); d != "" {
+		return d
+	}
+	return lineUnknown
+}
+
+func lineDef(source, rule string) Definition {
+	d := def(source, rule+"; domain = the seat roster's domain_id for the session, as the map last kept the roster; unknown when the session or its domain is not there")
+	d.Version, d.Code = LineDefinitionVersion, "api/internal/evalreadings/lines.go"
+	return d
+}
+
+// ownerAsk is a letter of kind ask to the Owner and the first letter he sent
+// back to its sender after it (nil: none before the read's end).
+type ownerAsk struct {
+	From    string
+	At      time.Time
+	Replied *time.Time
+}
+
+// readOwnerAsks reads the asks to the Owner sent in [from, to) and, for
+// each, the Owner's first letter back to its sender before to.
+func readOwnerAsks(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]ownerAsk, error) {
+	rows, err := tx.Query(ctx, `SELECT m.from_actor_id, m.created_at,
+	    (SELECT min(r.created_at) FROM agentrt.message r WHERE r.from_actor_id = 'owner' AND r.to_actor_id = m.from_actor_id
+	       AND r.created_at > m.created_at AND r.created_at < $2)
+	  FROM agentrt.message m
+	  WHERE m.message_kind = 'ask' AND m.to_actor_id = 'owner' AND m.created_at >= $1 AND m.created_at < $2`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ownerAsk
+	for rows.Next() {
+		var a ownerAsk
+		if err := rows.Scan(&a.From, &a.At, &a.Replied); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// lineCIReadings: line_ci_success_ratio, landing runs (bifrost-land) that
+// landed over all landing runs completed in the window, by the domain of
+// the run commit's Claude-Session.
+func (s ledgerSource) lineCIReadings(ctx context.Context, runs []eventlog.Row, w Window) []Reading {
+	const name = "line_ci_success_ratio"
+	d := lineDef("event ledger pipeline_seen pipeline="+landPipeline+", latest fact per run uid, completed in window; session from the Claude-Session trailer of the run's revision, read from Gitea",
+		"runs with outcome landed / runs, by domain")
+	type run struct {
+		repo, commit string
+		landed       bool
+	}
+	var list []run
+	commits := map[[2]string]bool{}
+	for _, r := range runs {
+		b := r.Body
+		if str(b, "pipeline") != landPipeline {
+			continue
+		}
+		done, ok := instant(b, "completed_at")
+		if !ok || !in(done, w) {
+			continue
+		}
+		x := run{repo: str(b, "repo"), commit: str(b, "revision"), landed: str(b, "outcome") == "landed"}
+		list = append(list, x)
+		commits[[2]string{x.repo, x.commit}] = true
+	}
+	if len(list) == 0 {
+		return []Reading{finish(Reading{Name: name, Unit: "ratio", Window: w, Definition: d, Note: "no landing run completed in the window"}, false)}
+	}
+	sess := sessionsOf(ctx, s.read, commits)
+	type tally struct{ runs, landed int }
+	by := map[string]*tally{}
+	for _, x := range list {
+		dom := s.domain(sess[[2]string{x.repo, x.commit}])
+		t := by[dom]
+		if t == nil {
+			t = &tally{}
+			by[dom] = t
+		}
+		t.runs++
+		if x.landed {
+			t.landed++
+		}
+	}
+	out := make([]Reading, 0, len(by))
+	for _, dom := range sortedKeys(by) {
+		t := by[dom]
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom},
+			Value: ratio(t.landed, t.runs), Unit: "ratio", Samples: t.runs, Window: w, Definition: d, Note: fmt.Sprintf("landed %d of %d", t.landed, t.runs)}, false))
+	}
+	return out
+}
+
+// lineOwnerReadings: line_owner_asks and line_owner_wait_p50_seconds, by
+// domain. An ask is a letter of kind ask to the Owner (by its sender) or an
+// approval card pushed to his phone (approval.card.notified kind created; by
+// the card's requester, which approval_seen carries from 2026-11-25), sent
+// in the window. The wait is from sending to his answer: the Owner's first
+// letter back to the sender, or the card's decided_at when decided_by is
+// owner; only answers before the window's end count.
+func (s ledgerSource) lineOwnerReadings(w Window) ([]Reading, error) {
+	adef := lineDef("agentrt.message (kind ask, to owner) and event ledger approval.card.notified kind created joined to approval_seen (latest fact per card: created_at, requester)",
+		"asks sent in the window, by domain; the note splits letters and cards")
+	wdef := lineDef("as line_owner_asks; answer = the Owner's first letter back to the sender, or a card's decided_at with decided_by owner, before the window's end",
+		"median of answer - sent over the asks of the window answered before its end, by domain")
+	type tally struct {
+		letters, cards int
+		waits          []float64
+	}
+	by := map[string]*tally{}
+	at := func(dom string) *tally {
+		if by[dom] == nil {
+			by[dom] = &tally{}
+		}
+		return by[dom]
+	}
+	measured := false
+	if s.ownerAsks != nil {
+		measured = true
+		asks, err := s.ownerAsks(w.From, w.To)
+		if err != nil {
+			return nil, fmt.Errorf("owner asks: %w", err)
+		}
+		for _, a := range asks {
+			t := at(s.domain(a.From))
+			t.letters++
+			if a.Replied != nil {
+				t.waits = append(t.waits, a.Replied.Sub(a.At).Seconds())
+			}
+		}
+	}
+	note := ""
+	if w.From.Before(notifiedSince) {
+		note = "the ledger keeps the pushes about cards only since " + notifiedSince.Format(time.RFC3339) + "; cards before it are not counted"
+	}
+	// A card is pushed when it is created; read the pushes a day past the
+	// window so a card created just before its end is found.
+	pushed, err := s.ofType("approval.card.notified", w.From, w.To.Add(24*time.Hour))
+	if err != nil {
+		return nil, fmt.Errorf("approval.card.notified: %w", err)
+	}
+	cards := map[string]bool{}
+	for _, r := range pushed {
+		if str(r.Body, "kind") == "created" {
+			if n, ok := r.Body["number"].(float64); ok {
+				cards[fmt.Sprint(int64(n))] = true
+			}
+		}
+	}
+	if len(cards) > 0 {
+		measured = true
+		facts, err := s.latestByKey("approval_seen", "approval", time.Time{})
+		if err != nil {
+			return nil, fmt.Errorf("approval_seen: %w", err)
+		}
+		for _, r := range facts {
+			n, ok := r.Body["approval"].(float64)
+			if !ok || !cards[fmt.Sprint(int64(n))] {
+				continue
+			}
+			created, ok := instant(r.Body, "created_at")
+			if !ok || !in(created, w) {
+				continue
+			}
+			t := at(s.domain(str(r.Body, "requester")))
+			t.cards++
+			if decided, ok := instant(r.Body, "decided_at"); ok && str(r.Body, "decided_by") == "owner" && decided.Before(w.To) {
+				t.waits = append(t.waits, decided.Sub(created).Seconds())
+			}
+		}
+	}
+	if !measured {
+		return []Reading{
+			finish(Reading{Name: "line_owner_asks", Unit: "count", Window: w, Definition: adef, Note: "the messages are not readable on this platform"}, false),
+			finish(Reading{Name: "line_owner_wait_p50_seconds", Unit: "seconds", Window: w, Definition: wdef, Note: "the messages are not readable on this platform"}, true),
+		}, nil
+	}
+	if len(by) == 0 {
+		z := finish(Reading{Name: "line_owner_asks", Unit: "count", Window: w, Definition: adef, Note: note}, false)
+		measuredZero(&z)
+		return []Reading{z, finish(Reading{Name: "line_owner_wait_p50_seconds", Unit: "seconds", Window: w, Definition: wdef, Note: "no ask to the Owner in the window"}, true)}, nil
+	}
+	var asks, waits []Reading
+	for _, dom := range sortedKeys(by) {
+		t := by[dom]
+		n := t.letters + t.cards
+		asks = append(asks, finish(Reading{Name: "line_owner_asks", Labels: map[string]string{"domain": dom},
+			Value: count(n), Unit: "count", Samples: n, Window: w, Definition: adef, Note: joinNotes(fmt.Sprintf("letters %d, cards %d", t.letters, t.cards), note)}, false))
+		// A line asks the Owner a few times a week: the median is given from 3 answers.
+		waits = append(waits, finish(Reading{Name: "line_owner_wait_p50_seconds", Labels: map[string]string{"domain": dom},
+			Value: median(t.waits), Unit: "seconds", Samples: len(t.waits), MinSamples: 3, Window: w, Definition: wdef}, true))
+	}
+	return append(asks, waits...), nil
+}
+
+// lineRollbackReading: line_rollbacks has no record that names who rolled
+// back; unmeasured until one does.
+func lineRollbackReading(w Window) Reading {
+	return finish(Reading{Name: "line_rollbacks", Unit: "count", Window: w,
+		Definition: lineDef("none", "gitops_rollback_app and reverts in the action audit, by the domain of who started them"),
+		Note:       "no record yet names a rollback's initiator by session; post_release_fixes has no record either"}, false)
+}
+
+func joinNotes(parts ...string) string {
+	var kept []string
+	for _, p := range parts {
+		if p != "" {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, "; ")
+}
