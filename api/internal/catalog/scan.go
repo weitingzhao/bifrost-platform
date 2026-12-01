@@ -151,6 +151,9 @@ type Scanner struct {
 	// AfterRound runs after each round of Run (the status, kept from what
 	// the round scanned).
 	AfterRound func(context.Context)
+	// Coverage records what one check read of a repository (coverage.go);
+	// nil reports nothing.
+	Coverage func(context.Context, Coverage) error
 	// UsersChanged is handed each round's measured package users (nil: no
 	// one is told).
 	UsersChanged func(context.Context, UsersDoc)
@@ -238,6 +241,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepHomes(repo, t, now)
 				s.keepClaims(repo, t, table, now)
 				s.keepUniverse(repo, t, now)
+				s.reportCoverage(ctx, repo, t, now)
 			}
 			if repo != DatabaseRepo {
 				s.keepRepoRefs(repo, t, now)

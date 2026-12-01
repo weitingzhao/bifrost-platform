@@ -22,11 +22,13 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -40,6 +42,25 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 		s.catalog = &catalog.Scanner{Source: s.catalogSource}
 		s.catalog.AfterRound = func(ctx context.Context) { s.catalog.KeepStatus(ctx, s.catalogStatusInputs()) }
 		s.catalog.UsersChanged = catalogusers.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
+		// The map's coverage records go to the evaluation domain's checkup
+		// coverage, written by the map's scan.
+		s.catalog.Coverage = func(ctx context.Context, c catalog.Coverage) error {
+			if db := s.bus.db(); db != nil {
+				if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+					return actor.RegisterController(ctx, tx, catalogusers.Actor, "Map scan", "the map's scan")
+				}); err != nil {
+					return err
+				}
+			}
+			read := c.Read
+			rep := checkup.Report{Item: c.Item, Rule: c.Rule, Repo: c.Repo, Commit: c.Commit, FilesSHA256: c.FilesSHA256,
+				Read: &read, CheckedAt: c.CheckedAt.UTC().Format(time.RFC3339Nano), Session: "-"}
+			for _, x := range c.Excluded {
+				rep.Excluded = append(rep.Excluded, checkup.Excluded{Glob: x.Glob, Why: x.Why})
+			}
+			_, _, err := s.checkup.Submit(ctx, actor.Writer{Actor: catalogusers.Actor}, rep)
+			return err
+		}
 		// When a commit landed (its committer date, which the landing
 		// writes): how long a new main commit waits to be on the map.
 		s.catalog.CommitTime = func(ctx context.Context, repo, commit string) (time.Time, error) {
