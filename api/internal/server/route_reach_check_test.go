@@ -150,6 +150,7 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-11-25 (map line, Foundation R0D): who uses each repository, from
 	// the dependency files each round reads (read-only).
 	"GET /api/v1/catalog/repo-users": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/catalog/universe":   {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-14: the approval records counted, for the Ops page (read-only).
 	"GET /api/v1/readings/approvals": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-30 (LAW-6 八, s16, #797): what the system waits on, read by

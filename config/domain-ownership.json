@@ -84,6 +84,7 @@
           {"method": "GET", "path": "/api/v1/catalog/users", "handler": "api/internal/catalog.UsersRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/seats", "handler": "api/internal/catalog.SeatsRoute.ServeHTTP", "consumers": ["mcp", "engine"]},
           {"method": "GET", "path": "/api/v1/catalog/repo-users", "handler": "api/internal/catalog.RepoUsersRoute.ServeHTTP", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/catalog/universe", "handler": "api/internal/catalog.UniverseRoute.ServeHTTP", "consumers": ["checkups"]},
           {"method": "GET", "path": "/api/v1/catalog/owner", "handler": "api/internal/catalog.OwnerRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/unperceived", "handler": "api/internal/catalog.Route.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/checklist/signals", "handler": "api/internal/checklist.HandleGetSignals", "consumers": ["agent-scripts", "console", "mcp"]},
