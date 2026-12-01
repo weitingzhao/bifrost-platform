@@ -4,18 +4,63 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
+	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 )
 
-// What each environment runs, read for the delivery page: per deliverable of
-// the table, the commits its newest successful delivery shipped (RunningOf);
-// and for one commit of one repository, whether main and each environment
-// have it (ReachOf). Both read the world each time and keep nothing.
+// What each environment runs, read for the delivery page: per environment,
+// the commits the delivery that put them there shipped (RunningOf); and for
+// one commit of one repository, whether main and each environment have it
+// (ReachOf). Both read the world each time and keep nothing.
+//
+// Where an environment is read from, first that answers:
+//   - the release records (Recorded.Records): every lane and environment a
+//     deploying rule of release-rules.yaml names, the newest record of it;
+//   - a lane whose rules deploy nothing (its records are image builds that
+//     a pin and a GitOps sync deploy: research, the plugins) is listed once,
+//     environment unknown, with the reason: no record says what runs;
+//   - the delivery runs of deliverables.yaml's rows whose pipeline no
+//     deploying rule covers, or all of them when the records are not read.
+// deliverables.yaml says what is released by itself; it is not widened to
+// be read.
 
-// Placement is what one deliverable's environment runs of a repository, read
-// for one commit of it.
+// Recorded is what the release records say each environment runs.
+type Recorded struct {
+	// Rules are release-rules.yaml's rules, in order.
+	Rules []releases.Rule
+	// Records lists every retained record, newest completion first.
+	Records func(ctx context.Context) ([]releases.Record, error)
+}
+
+// RecordsOf is Recorded on the release records' handler: their rules and
+// the records; nil when this process has no release records.
+func RecordsOf(h *releases.Handler) *Recorded {
+	if h == nil || h.Service() == nil {
+		return nil
+	}
+	svc := h.Service()
+	return &Recorded{Rules: svc.Status().RuleList, Records: svc.List}
+}
+
+// Sources are what ReachOf and RunningOf read.
+type Sources struct {
+	World World
+	Table Table
+	// Records is nil when the release records are not wired.
+	Records *Recorded
+}
+
+// The sources an environment is read from, as Running.Source names them.
+const (
+	SourceRecords = "release_records"
+	SourceRuns    = "delivery_runs"
+)
+
+// Placement is what one deliverable's environment runs of a repository,
+// read for one commit of it.
 type Placement struct {
 	Deliverable, Environment, Pipeline string
 	// Prod: the row is a PROD row (environment or pipeline names prod).
@@ -35,6 +80,12 @@ type Placement struct {
 	Underway, Failed string
 	// Reason says what this environment runs was not read; "" when it was.
 	Reason string
+	// BroughtStarted and BroughtCompleted are when Brought ran, when the
+	// release record of it says; zero otherwise.
+	BroughtStarted, BroughtCompleted time.Time
+	// Unplaced: which environment this is, is not known (a lane whose
+	// records say nothing of what runs); it stands for STG and PROD both.
+	Unplaced bool
 }
 
 // Reach is where one commit of one repository is: on main, and in what each
@@ -56,10 +107,246 @@ const broughtWalk = 12
 // merge-base --is-ancestor).
 type Within func(ctx context.Context, repo, ancestor, commit string) (bool, error)
 
-// ReachOf reads whether main and each deliverable holding repo have commit.
+// shipment is what one successful delivery put in an environment.
+type shipment struct {
+	run                string
+	commits            map[string]string
+	started, completed time.Time
+}
+
+// environment is one environment as read: where from, what runs, and the
+// deliveries before.
+type environment struct {
+	deliverable, environment, pipeline, source string
+	prod                                       bool
+	// shipped is newest first; shipped[0] is what runs, and each before it
+	// ran there in turn, so the one that brought a commit is read by walking
+	// back.
+	shipped []shipment
+	// holds are the repositories the environment holds a commit of; nil
+	// when not known (reason says why).
+	holds  map[string]bool
+	reason string
+	// param is the run parameter of a repository's commit (deliverables.yaml);
+	// nil: a run is of the commit when any parameter is the commit.
+	param func(repo string) string
+	// runs are the pipeline's runs when they were read for the shipments.
+	runs     []Run
+	runsErr  error
+	runsRead bool
+}
+
+// named says whether a run delivers exactly commit of repo.
+func (e environment) named(r Run, repo, commit string) bool {
+	if e.param != nil {
+		p := e.param(repo)
+		return p != "" && r.Params[p] == commit
+	}
+	for _, v := range r.Params {
+		if v == commit {
+			return true
+		}
+	}
+	return false
+}
+
+func isProd(environment, pipeline string) bool {
+	return strings.Contains(strings.ToLower(environment), "prod") || strings.Contains(strings.ToLower(pipeline), "prod")
+}
+
+// laneEnv is one lane and environment a deploying rule names, with the
+// pipeline of the first such rule that names one.
+type laneEnv struct{ lane, env, pipeline string }
+
+func deployingLanes(rules []releases.Rule) []laneEnv {
+	var out []laneEnv
+	at := map[string]int{}
+	for _, r := range rules {
+		if !r.Deploys {
+			continue
+		}
+		key := r.Lane + "/" + r.Env
+		if i, ok := at[key]; ok {
+			if out[i].pipeline == "" {
+				out[i].pipeline = r.Match.Pipeline
+			}
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, laneEnv{r.Lane, r.Env, r.Match.Pipeline})
+	}
+	return out
+}
+
+// readEnvironments reads every environment, keeping those that may hold a
+// commit of repo ("" keeps all). An environment whose holdings were not read
+// is kept only when no environment that was read holds repo.
+func readEnvironments(ctx context.Context, src Sources, repo string) []environment {
+	var all []environment
+	covered := map[string]bool{}
+	if rec := src.Records; rec != nil && rec.Records != nil {
+		records, err := rec.Records(ctx)
+		if err == nil {
+			for _, le := range deployingLanes(rec.Rules) {
+				if le.pipeline != "" {
+					covered[le.pipeline] = true
+				}
+			}
+		}
+		// Records not read: a row of deliverables.yaml answers for its
+		// pipeline from its runs, and the record environment of that
+		// pipeline is not listed beside it.
+		rows := map[string]bool{}
+		for _, d := range src.Table.Deliverables {
+			rows[d.Pipeline] = err != nil
+		}
+		for _, e := range recordEnvironments(rec, records, err) {
+			if !rows[e.pipeline] {
+				all = append(all, e)
+			}
+		}
+		all = append(all, undeployedLanes(rec, records, err)...)
+	}
+	for _, d := range src.Table.Deliverables {
+		if !covered[d.Pipeline] {
+			all = append(all, runEnvironment(ctx, src.World, d))
+		}
+	}
+	var held, unknown []environment
+	for _, e := range all {
+		switch {
+		case repo == "" || e.holds[repo]:
+			held = append(held, e)
+		case e.holds == nil:
+			unknown = append(unknown, e)
+		}
+	}
+	if repo != "" && len(held) == 0 {
+		held = unknown
+	}
+	sort.SliceStable(held, func(i, j int) bool { return held[i].deliverable < held[j].deliverable })
+	return held
+}
+
+// recordEnvironments are the lanes and environments the deploying rules
+// name, each from its deploying records.
+func recordEnvironments(rec *Recorded, records []releases.Record, err error) []environment {
+	var out []environment
+	for _, le := range deployingLanes(rec.Rules) {
+		e := environment{deliverable: le.lane + "-" + le.env, environment: le.env, pipeline: le.pipeline,
+			source: SourceRecords, prod: isProd(le.env, le.pipeline)}
+		if err != nil {
+			e.reason = "the release records were not read: " + err.Error()
+			out = append(out, e)
+			continue
+		}
+		for _, r := range records {
+			if r.Deploys && r.Lane == le.lane && r.Env == le.env {
+				e.shipped = append(e.shipped, shipmentOf(r))
+			}
+		}
+		if len(e.shipped) == 0 {
+			e.reason = "no deployment of " + le.lane + "/" + le.env + " is recorded"
+		} else {
+			e.holds = map[string]bool{}
+			for name := range e.shipped[0].commits {
+				e.holds[name] = true
+			}
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func shipmentOf(r releases.Record) shipment {
+	s := shipment{run: r.Run, commits: map[string]string{}, started: r.StartedAt.UTC(), completed: r.CompletedAt.UTC()}
+	for name, b := range r.Repos {
+		if b.SHA != "" {
+			s.commits[name] = b.SHA
+		}
+	}
+	return s
+}
+
+// undeployedLanes are the lanes whose rules deploy nothing: their records
+// are image builds that a pin and a GitOps sync deploy, so no record says
+// what their environment runs. Each is one entry, its environment not
+// known, holding the repositories of the lane's newest record.
+func undeployedLanes(rec *Recorded, records []releases.Record, err error) []environment {
+	deploys, seen := map[string]bool{}, map[string]bool{}
+	var lanes []string
+	for _, r := range rec.Rules {
+		deploys[r.Lane] = deploys[r.Lane] || r.Deploys
+		if !seen[r.Lane] {
+			seen[r.Lane] = true
+			lanes = append(lanes, r.Lane)
+		}
+	}
+	var out []environment
+	for _, lane := range lanes {
+		if deploys[lane] {
+			continue
+		}
+		e := environment{deliverable: lane, source: SourceRecords,
+			reason: "the release records of lane " + lane + " are image builds that a pin and a GitOps sync deploy: what its environment runs is not read"}
+		if err != nil {
+			e.reason = "the release records were not read: " + err.Error()
+			out = append(out, e)
+			continue
+		}
+		for _, r := range records {
+			if r.Lane == lane {
+				e.holds = map[string]bool{}
+				for name := range r.Repos {
+					e.holds[name] = true
+				}
+				break
+			}
+		}
+		if e.holds == nil {
+			e.holds = map[string]bool{}
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// runEnvironment is one row of deliverables.yaml, from its pipeline's runs:
+// the successful ones, newest first, by the parameters its commits name.
+func runEnvironment(ctx context.Context, w World, d Deliverable) environment {
+	e := environment{deliverable: d.Name, environment: d.Environment, pipeline: d.Pipeline, source: SourceRuns,
+		prod: d.prod(), holds: map[string]bool{}, param: func(repo string) string { return paramOf(d, repo) }}
+	for _, c := range d.Commits {
+		e.holds[c.Repo] = true
+	}
+	runs, err := w.Runs(ctx, d.Pipeline)
+	e.runs, e.runsErr, e.runsRead = runs, err, true
+	if err != nil {
+		e.reason = fmt.Sprintf("the runs of %s were not read: %v", d.Pipeline, err)
+		return e
+	}
+	for _, r := range runs {
+		if r.Status != RunSucceeded {
+			continue
+		}
+		s := shipment{run: r.Name, commits: map[string]string{}, completed: r.Completed.UTC()}
+		for _, c := range d.Commits {
+			if v := r.Params[c.Param]; v != "" {
+				s.commits[c.Repo] = v
+			}
+		}
+		e.shipped = append(e.shipped, s)
+	}
+	if len(e.shipped) == 0 {
+		e.reason = "no successful delivery of " + d.Pipeline + " is kept"
+	}
+	return e
+}
+
+// ReachOf reads whether main and each environment holding repo have commit.
 // A read that fails leaves its part unread with the reason; nothing is
 // inferred from the parts around it.
-func ReachOf(ctx context.Context, w World, t Table, repo, commit string, within Within) Reach {
+func ReachOf(ctx context.Context, src Sources, repo, commit string, within Within) Reach {
 	type pair struct{ ancestor, commit string }
 	known := map[pair]bool{}
 	has := func(ctx context.Context, of string) (bool, error) {
@@ -74,7 +361,7 @@ func ReachOf(ctx context.Context, w World, t Table, repo, commit string, within 
 		return v, err
 	}
 	var out Reach
-	if head, err := w.Head(ctx, repo); err != nil || head == "" {
+	if head, err := src.World.Head(ctx, repo); err != nil || head == "" {
 		out.MainReason = fmt.Sprintf("main of %s was not read: %v", repo, err)
 		if err == nil {
 			out.MainReason = "main of " + repo + " was not read: no head"
@@ -84,56 +371,48 @@ func ReachOf(ctx context.Context, w World, t Table, repo, commit string, within 
 	} else {
 		out.MainRead, out.OnMain = true, on
 	}
-	for _, d := range t.Deliverables {
-		param := paramOf(d, repo)
-		if param == "" {
-			continue
+	for _, e := range readEnvironments(ctx, src, repo) {
+		p := Placement{Deliverable: e.deliverable, Environment: e.environment, Pipeline: e.pipeline, Prod: e.prod, Reason: e.reason, Unplaced: e.environment == ""}
+		// A delivery of exactly this commit running, or failed. The runs of a
+		// record's pipeline are read here; failing that read leaves both "".
+		if !e.runsRead && e.pipeline != "" && e.reason == "" {
+			e.runs, e.runsErr = src.World.Runs(ctx, e.pipeline)
 		}
-		p := Placement{Deliverable: d.Name, Environment: d.Environment, Pipeline: d.Pipeline, Prod: d.prod()}
-		runs, err := w.Runs(ctx, d.Pipeline)
-		if err != nil {
-			p.Reason = fmt.Sprintf("the runs of %s were not read: %v", d.Pipeline, err)
-			out.Placements = append(out.Placements, p)
-			continue
-		}
-		var succeeded []Run
-		for _, r := range runs {
-			switch {
-			case r.Status == RunSucceeded:
-				succeeded = append(succeeded, r)
-			case r.Params[param] != commit:
-			case r.Status == RunRunning && p.Underway == "":
-				p.Underway = r.Name
-			case r.Status == RunFailed && p.Failed == "":
-				p.Failed = r.Name
+		if e.runsErr == nil {
+			for _, r := range e.runs {
+				switch {
+				case r.Status == RunSucceeded || !e.named(r, repo, commit):
+				case r.Status == RunRunning && p.Underway == "":
+					p.Underway = r.Name
+				case r.Status == RunFailed && p.Failed == "":
+					p.Failed = r.Name
+				}
 			}
 		}
-		if len(succeeded) == 0 {
-			p.Reason = "no successful delivery of " + d.Pipeline + " is kept"
-		}
-		// Walk back from the newest successful delivery while each has the
-		// commit: the last that has it, before one that does not, brought it.
-		for i, r := range succeeded {
-			of := r.Params[param]
+		// Walk back from what runs while each delivery has the commit: the
+		// last that has it, before one that does not, brought it.
+		for i, s := range e.shipped {
+			of := s.commits[repo]
 			if of == "" {
 				if i == 0 {
-					p.Reason = "the newest successful delivery of " + d.Pipeline + " names no " + param
+					p.Reason = "what " + s.run + " shipped names no commit of " + repo
 				}
 				break
 			}
 			in, err := has(ctx, of)
 			if err != nil {
 				if i == 0 {
-					p.Reason = "whether " + r.Name + " has this commit was not read: " + err.Error()
+					p.Reason = "whether " + s.run + " has this commit was not read: " + err.Error()
 				}
 				break
 			}
 			if i == 0 {
-				p.Running, p.Run, p.Has = of, r.Name, in
+				p.Running, p.Run, p.Has = of, s.run, in
 			}
 			if !in {
 				if i > 0 {
-					p.Brought = succeeded[i-1].Name
+					b := e.shipped[i-1]
+					p.Brought, p.BroughtStarted, p.BroughtCompleted = b.run, b.started, b.completed
 				}
 				break
 			}
@@ -143,14 +422,14 @@ func ReachOf(ctx context.Context, w World, t Table, repo, commit string, within 
 		}
 		out.Placements = append(out.Placements, p)
 	}
-	sort.SliceStable(out.Placements, func(i, j int) bool { return out.Placements[i].Deliverable < out.Placements[j].Deliverable })
 	return out
 }
 
-// CommitReach is ReachOf on one pass's world and the table that ships, as
-// the delivery read takes it: nil world (no delivery service or ledger) or a
-// table that does not load leaves all of it unread with the reason.
-func CommitReach(ctx context.Context, w *Live, repo, commit string, within Within) deliveryview.CommitReach {
+// CommitReach is ReachOf on one pass's world, the table that ships and the
+// release records, as the delivery read takes it: nil world (no delivery
+// service or ledger) or a table that does not load leaves all of it unread
+// with the reason.
+func CommitReach(ctx context.Context, w *Live, rec *Recorded, repo, commit string, within Within) deliveryview.CommitReach {
 	if w == nil {
 		return deliveryview.CommitReach{Reason: "the delivery service or the evidence ledger is not connected"}
 	}
@@ -158,7 +437,7 @@ func CommitReach(ctx context.Context, w *Live, repo, commit string, within Withi
 	if err != nil {
 		return deliveryview.CommitReach{Reason: "the deliverables table does not load: " + err.Error()}
 	}
-	r := ReachOf(ctx, w, table, repo, commit, within)
+	r := ReachOf(ctx, Sources{World: w, Table: table, Records: rec}, repo, commit, within)
 	out := deliveryview.CommitReach{Main: deliveryview.MainReach{Read: r.MainRead, On: r.OnMain, Reason: r.MainReason}}
 	for _, p := range r.Placements {
 		out.Placements = append(out.Placements, deliveryview.Placement(p))
@@ -177,54 +456,37 @@ func paramOf(d Deliverable, repo string) string {
 	return ""
 }
 
-// Running is what one deliverable's environment runs: the commits its newest
-// successful delivery shipped, by repository.
+// Running is what one environment runs: the commits the delivery that put
+// them there shipped, by repository.
 type Running struct {
 	Deliverable string `json:"deliverable"`
 	Environment string `json:"environment"`
 	Pipeline    string `json:"pipeline"`
+	// Source is where it was read from: release_records or delivery_runs.
+	Source string `json:"source"`
 	// Run is the delivery that put the commits there; Since when it ended
-	// (omitted when the cluster does not say).
+	// (omitted when that is not known).
 	Run     string            `json:"run,omitempty"`
 	Commits map[string]string `json:"commits,omitempty"`
 	Since   time.Time         `json:"since,omitzero"`
-	// ReadAt is when the runs were read.
+	// ReadAt is when it was read.
 	ReadAt time.Time `json:"read_at"`
 	// Reason says why what it runs is not known; "" when it is.
 	Reason string `json:"reason,omitempty"`
 }
 
-// RunningOf reads what every deliverable's environment runs; repo, when not
-// empty, keeps the deliverables that hold a commit of it.
-func RunningOf(ctx context.Context, w World, t Table, repo string, now func() time.Time) []Running {
+// RunningOf reads what every environment runs; repo, when not empty, keeps
+// the environments that hold a commit of it.
+func RunningOf(ctx context.Context, src Sources, repo string, now func() time.Time) []Running {
 	out := []Running{}
-	for _, d := range t.Deliverables {
-		if repo != "" && paramOf(d, repo) == "" {
-			continue
-		}
-		row := Running{Deliverable: d.Name, Environment: d.Environment, Pipeline: d.Pipeline}
-		runs, err := w.Runs(ctx, d.Pipeline)
-		row.ReadAt = now().UTC().Truncate(time.Second)
-		if err != nil {
-			row.Reason = fmt.Sprintf("the runs of %s were not read: %v", d.Pipeline, err)
-			out = append(out, row)
-			continue
-		}
-		row.Reason = "no successful delivery of " + d.Pipeline + " is kept"
-		for _, r := range runs {
-			if r.Status != RunSucceeded {
-				continue
-			}
-			row.Run, row.Since, row.Reason, row.Commits = r.Name, r.Completed.UTC(), "", map[string]string{}
-			for _, c := range d.Commits {
-				if v := r.Params[c.Param]; v != "" {
-					row.Commits[c.Repo] = v
-				}
-			}
-			break
+	for _, e := range readEnvironments(ctx, src, repo) {
+		row := Running{Deliverable: e.deliverable, Environment: e.environment, Pipeline: e.pipeline, Source: e.source,
+			ReadAt: now().UTC().Truncate(time.Second), Reason: e.reason}
+		if e.reason == "" && len(e.shipped) > 0 {
+			s := e.shipped[0]
+			row.Run, row.Commits, row.Since = s.run, s.commits, s.completed
 		}
 		out = append(out, row)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Deliverable < out[j].Deliverable })
 	return out
 }

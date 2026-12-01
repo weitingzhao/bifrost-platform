@@ -54,31 +54,31 @@ func TestReachOfSaysMainAndEachEnvironment(t *testing.T) {
 	}
 	table := Table{Deliverables: []Deliverable{prodRow, platform}}
 	o := &ordered{}
-	r := ReachOf(context.Background(), w, table, "bifrost-platform", "b", o.within)
+	r := ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "b", o.within)
 	if !r.MainRead || !r.OnMain || r.MainReason != "" || len(r.Placements) != 2 {
 		t.Fatalf("%+v", r)
 	}
 	prod, stg := r.Placements[0], r.Placements[1]
 	// STG runs d (s4), which has b; s3 (c) has it too, s1 (a) does not: s3 brought it.
-	if stg.Deliverable != "platform-stg" || stg.Prod || !stg.Has || stg.Running != "d" || stg.Run != "s4" || stg.Brought != "s3" || stg.Reason != "" {
+	if stg.Deliverable != "platform-stg" || stg.Prod || !stg.Has || stg.Running != "d" || stg.Run != "s4" || stg.Brought != "s3" || stg.Reason != "" || stg.Underway != "" {
 		t.Errorf("stg %+v", stg)
 	}
 	if prod.Deliverable != "platform-prod" || !prod.Prod || prod.Has || prod.Running != "a" || prod.Brought != "" || prod.Failed != "" {
 		t.Errorf("prod %+v", prod)
 	}
 	// A delivery of exactly this commit running, or failed, is named.
-	r = ReachOf(context.Background(), w, table, "bifrost-platform", "d", o.within)
+	r = ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "d", o.within)
 	if p := r.Placements[1]; !p.Has || p.Brought != "s4" || p.Underway != "s5" {
 		t.Errorf("stg of d %+v", p)
 	}
-	if r = ReachOf(context.Background(), w, table, "bifrost-platform", "c", o.within); r.Placements[0].Failed != "p2" || r.Placements[0].Has {
+	if r = ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "c", o.within); r.Placements[0].Failed != "p2" || r.Placements[0].Has {
 		t.Errorf("prod of c %+v", r.Placements[0])
 	}
 	// Not on main is read as such; a repository no row holds has no placement.
-	if r = ReachOf(context.Background(), w, table, "bifrost-platform", "f", o.within); !r.MainRead || r.OnMain {
+	if r = ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "f", o.within); !r.MainRead || r.OnMain {
 		t.Errorf("f %+v", r)
 	}
-	if r = ReachOf(context.Background(), w, table, "another-repo", "a", o.within); len(r.Placements) != 0 {
+	if r = ReachOf(context.Background(), Sources{World: w, Table: table}, "another-repo", "a", o.within); len(r.Placements) != 0 {
 		t.Errorf("another repo %+v", r.Placements)
 	}
 }
@@ -93,7 +93,7 @@ func TestReachOfLeavesUnreadPartsUnread(t *testing.T) {
 	w.heads["bifrost-platform"] = "e"
 	o := &ordered{fail: "e"}
 	table := Table{Deliverables: []Deliverable{prodRow, platform}}
-	r := ReachOf(context.Background(), w, table, "bifrost-platform", "b", o.within)
+	r := ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "b", o.within)
 	if r.MainRead || !strings.Contains(r.MainReason, "502") {
 		t.Errorf("main %+v", r)
 	}
@@ -109,7 +109,7 @@ func TestReachOfLeavesUnreadPartsUnread(t *testing.T) {
 	}
 	w.runs["bifrost-deliver-platform"] = many
 	o = &ordered{}
-	r = ReachOf(context.Background(), w, table, "bifrost-platform", "b", o.within)
+	r = ReachOf(context.Background(), Sources{World: w, Table: table}, "bifrost-platform", "b", o.within)
 	if p := r.Placements[1]; !p.Has || p.Brought != "" || o.calls != broughtWalk+1 {
 		t.Errorf("walk bound: %+v after %d reads", p, o.calls)
 	}
@@ -139,7 +139,7 @@ func TestRunningOfEveryDeliverable(t *testing.T) {
 		{Name: "s1", Params: map[string]string{"revision": "a", "uiRevision": "u", "infraRevision": "i"}, Status: RunSucceeded, Completed: at.Add(-time.Hour)},
 	}
 	table := Table{Deliverables: []Deliverable{platform, prodRow}}
-	got := RunningOf(context.Background(), w, table, "", func() time.Time { return at })
+	got := RunningOf(context.Background(), Sources{World: w, Table: table}, "", func() time.Time { return at })
 	if len(got) != 2 || got[0].Deliverable != "platform-prod" || got[1].Deliverable != "platform-stg" {
 		t.Fatalf("%+v", got)
 	}
@@ -150,11 +150,11 @@ func TestRunningOfEveryDeliverable(t *testing.T) {
 		!s.Since.Equal(at.Add(-time.Hour)) || s.Reason != "" || s.Environment != "stg" {
 		t.Errorf("stg %+v", s)
 	}
-	if got = RunningOf(context.Background(), w, table, "bifrost-trade-infra", func() time.Time { return at }); len(got) != 1 || got[0].Deliverable != "platform-stg" {
+	if got = RunningOf(context.Background(), Sources{World: w, Table: table}, "bifrost-trade-infra", func() time.Time { return at }); len(got) != 1 || got[0].Deliverable != "platform-stg" {
 		t.Errorf("filtered by infra %+v", got)
 	}
 	w.fail = ""
-	if got = RunningOf(context.Background(), w, table, "bifrost-ui", func() time.Time { return at }); len(got) != 2 || !strings.Contains(got[0].Reason, "no successful delivery") {
+	if got = RunningOf(context.Background(), Sources{World: w, Table: table}, "bifrost-ui", func() time.Time { return at }); len(got) != 2 || !strings.Contains(got[0].Reason, "no successful delivery") {
 		t.Errorf("prod with no kept success %+v", got)
 	}
 }

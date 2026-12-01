@@ -131,6 +131,7 @@ func (s *Server) headHands() headrelease.Hands {
 // handleReleased is GET /api/v1/delivery/released (headrelease.ReleasedRoute).
 func (s *Server) handleReleased(w http.ResponseWriter, r *http.Request) {
 	headrelease.ReleasedRoute{RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString, World: s.headWorldOf,
+		Recorded: func() *headrelease.Recorded { return headrelease.RecordsOf(s.releases) },
 		ChangedFiles: func(ctx context.Context, repo, from, to string) ([]string, error) {
 			return s.delivery.PolicyFacts().ChangedFiles(ctx, repo, from, to)
 		}}.ServeHTTP(w, r)

@@ -14,9 +14,11 @@ import (
 //     it is or that landed it;
 //   - on_main: whether main's history has it (Gitea), and when a recorded
 //     landing put it there;
-//   - stg, prod_release, on_prod: what each deliverable's environment runs
-//     (deliverables.yaml and the delivery runs the cluster keeps), with the
-//     times of the delivery that brought it as recorded.
+//   - stg, prod_release, on_prod: what each environment runs (the release
+//     records, or the delivery runs of deliverables.yaml:
+//     headrelease.ReachOf), with the times of the
+//     delivery that brought it as its recorded run or its release record
+//     has them.
 //
 // owner_wait is not recorded for any commit. A read that failed leaves its
 // stages unknown with the reason, never inferred from the stages around them.
@@ -39,6 +41,12 @@ type Placement struct {
 	Running, Run                       string
 	Has                                bool
 	Brought, Underway, Failed, Reason  string
+	// BroughtStarted and BroughtCompleted are when Brought ran, when its
+	// release record says; zero otherwise.
+	BroughtStarted, BroughtCompleted time.Time
+	// Unplaced: which environment this is, is not known (a lane whose
+	// records say nothing of what runs); it stands for STG and PROD both.
+	Unplaced bool
 }
 
 // CommitReach is where the commit is beyond the recorded runs. Reason, when
@@ -213,12 +221,12 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 		}
 		var mine []Placement
 		for _, p := range in.Reach.Placements {
-			if p.Prod == prod {
+			if p.Prod == prod || p.Unplaced {
 				mine = append(mine, p)
 			}
 		}
 		if len(mine) == 0 {
-			return Placement{}, false, "no deliverable of deliverables.yaml delivers " + in.Repo + " to " + name
+			return Placement{}, false, "no environment the platform reads (release records, deliverables.yaml) delivers " + in.Repo + " to " + name
 		}
 		for _, p := range mine {
 			if p.Has {
@@ -232,17 +240,22 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 		}
 		return mine[0], false, ""
 	}
-	brought := func(p Placement) (Run, bool) {
+	// brought is when the delivery that brought it ran: its recorded run,
+	// else its release record.
+	brought := func(p Placement) (Run, string, bool) {
 		r, ok := byRun[p.Brought]
 		if p.Brought != "" && ok && r.Result == "Succeeded" {
-			return r, true
+			return r, "pipeline_seen", true
+		}
+		if p.Brought != "" && !p.BroughtStarted.IsZero() && !p.BroughtCompleted.IsZero() {
+			return Run{Run: p.Brought, StartedAt: p.BroughtStarted, CompletedAt: p.BroughtCompleted}, "release_record", true
 		}
 		why := "the delivery that brought it is not kept"
 		if p.Brought != "" {
 			why = "the run of the delivery that brought it (" + p.Brought + ") is not recorded"
 		}
 		warnings = append(warnings, p.Deliverable+" runs "+shortCommit(p.Running)+" ("+p.Run+"), which has this commit; when it got there is unknown: "+why)
-		return Run{}, false
+		return Run{}, "", false
 	}
 	for _, prod := range []bool{false, true} {
 		i, name := 4, "STG"
@@ -255,8 +268,8 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 		switch {
 		case has:
 			reached[i] = true
-			if r, ok := brought(p); ok {
-				s.EnteredAt, s.LeftAt, s.Source = r.StartedAt, r.CompletedAt, "pipeline_seen"
+			if r, source, ok := brought(p); ok {
+				s.EnteredAt, s.LeftAt, s.Source = r.StartedAt, r.CompletedAt, source
 			}
 		case why != "":
 			unknown[i] = why

@@ -12,8 +12,9 @@ import (
 // deliverable of deliverables.yaml that holds the repository, what its
 // environment runs and whether that has the commit: so a line asks "is my
 // commit released" instead of guessing a run's name (ci-feedback 2026-11-13).
-// Without commit (repo optional, a filter) it answers what every
-// deliverable's environment runs (RunningOf). Read-only; viewer and above.
+// Without commit (repo optional, a filter) it answers what every environment
+// runs (RunningOf: the release records first, then the delivery runs of
+// deliverables.yaml). Read-only; viewer and above.
 type ReleasedRoute struct {
 	RepoOK, CommitOK func(string) bool
 	// Now is the clock of a reading; nil is time.Now.
@@ -21,6 +22,9 @@ type ReleasedRoute struct {
 	// World is one pass's world, nil when the delivery service or the evidence
 	// ledger is not connected.
 	World func() *Live
+	// Recorded is the release records, read without a commit only; nil, or
+	// one that gives nil, reads none.
+	Recorded func() *Recorded
 	// ChangedFiles fails when from is not in to's history, and when it cannot
 	// tell (the mirror is down, the walk is too long): neither is "released".
 	ChangedFiles func(ctx context.Context, repo, from, to string) ([]string, error)
@@ -66,8 +70,8 @@ func (rt ReleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeRouteJSON(w, http.StatusOK, map[string]any{"repo": repo, "commit": commit, "head_release": On(), "released": released})
 }
 
-// serveRunning answers what every deliverable's environment runs; repo, when
-// given, keeps the deliverables that hold a commit of it.
+// serveRunning answers what every environment runs; repo, when given, keeps
+// the environments that hold a commit of it.
 func (rt ReleasedRoute) serveRunning(w http.ResponseWriter, r *http.Request, repo string) {
 	if repo != "" && (!rt.RepoOK(repo) || strings.HasSuffix(repo, ".git")) {
 		writeRouteJSON(w, http.StatusBadRequest, map[string]string{"error": "repo is a repository name"})
@@ -89,7 +93,11 @@ func (rt ReleasedRoute) serveRunning(w http.ResponseWriter, r *http.Request, rep
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	running := RunningOf(ctx, world, table, repo, now)
+	var rec *Recorded
+	if rt.Recorded != nil {
+		rec = rt.Recorded()
+	}
+	running := RunningOf(ctx, Sources{World: world, Table: table, Records: rec}, repo, now)
 	writeRouteJSON(w, http.StatusOK, map[string]any{"repo": repo, "head_release": On(), "running": running,
 		"as_of": now().UTC().Truncate(time.Second).Format(time.RFC3339)})
 }

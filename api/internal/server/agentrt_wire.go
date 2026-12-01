@@ -136,7 +136,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		})
 		rt.api.ConfigurationBoundaries = s.delivery.ConfigurationBoundaries
 		rt.api.CommitReach = func(ctx context.Context, repo, commit string) deliveryview.CommitReach {
-			return headrelease.CommitReach(ctx, s.headWorldOf(), repo, commit, s.delivery.IsAncestor)
+			return headrelease.CommitReach(ctx, s.headWorldOf(), headrelease.RecordsOf(s.releases), repo, commit, s.delivery.IsAncestor)
 		}
 	}
 	if s.approvals != nil {
