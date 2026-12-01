@@ -26,7 +26,7 @@ function findWorkload(workloads: ClusterWorkload[], name: string): ClusterWorklo
   return workloads.find(w => w.name === name && w.kind.toLowerCase().includes('deploy'))
 }
 
-/** Display only: spine decisions[id=D10].status as GET /api/v1/context reports it; anything unread is unknown. */
+/** Display only: decisions[id=D10].status (config/d10.yaml) as GET /api/v1/context reports it; anything unread is unknown. */
 function useD10Status(): string {
   const q = useQuery({ queryKey: ['ops-context'], queryFn: fetchContext, staleTime: 60_000 })
   const status = q.isError ? undefined : q.data?.decisions?.find(d => d.id === 'D10')?.status?.trim()
@@ -171,7 +171,7 @@ export function TradeDaemonOperatePanel({
             size="sm"
             variant="outline"
             disabled
-            title={`D10 ${d10Status} (spine, GET /api/v1/context). Daemon scale-up requires Owner unlock.`}
+            title={`D10 ${d10Status} (config/d10.yaml, GET /api/v1/context). Daemon scale-up requires Owner unlock.`}
           >
             Start
           </Button>

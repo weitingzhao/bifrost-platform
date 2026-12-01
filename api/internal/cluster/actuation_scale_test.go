@@ -132,8 +132,9 @@ func TestScaleDaemonUpBlockedWhenSpineMissingD10(t *testing.T) {
 	}
 }
 
-// 决定 2026-12-01 #826: either file still BLOCKED keeps the guard shut.
-func TestScaleDaemonUpBlockedWhenD10FileStillBlocked(t *testing.T) {
+// 决定 2026-12-01 #826: the guard reads d10.yaml; an UNLOCKED entry left in
+// ops-context.yaml, or no d10.yaml at all, keeps it shut.
+func TestScaleDaemonUpBlockedWithoutD10FileUnlocked(t *testing.T) {
 	path := writeSpine(t, "UNLOCKED")
 	d10 := "decisions:\n  - id: D10\n    status: BLOCKED\n    conclusion: test\n"
 	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "d10.yaml"), []byte(d10), 0o644); err != nil {
@@ -181,8 +182,9 @@ func scaleDaemon(t *testing.T, namespace string, from, to int32, spinePath strin
 	})
 }
 
-// writeSpine writes a minimal ops-context.yaml and d10.yaml beside it, both
-// with d10Status. An empty d10Status omits D10 from both.
+// writeSpine writes a minimal ops-context.yaml and d10.yaml beside it with
+// d10Status (the ops-context entry shows it is ignored). An empty d10Status
+// omits D10 from both.
 func writeSpine(t *testing.T, d10Status string) string {
 	t.Helper()
 	decisions := ""

@@ -22,8 +22,8 @@ func (s *Service) refuseDaemonScaleUp(name string, current, requested int32) err
 	return fmt.Errorf("Trading execution is BLOCKED (D10). Daemon scale-up requires Owner unlock.")
 }
 
-// d10Unlocked reports whether D10 is UNLOCKED in both ops-context.yaml and
-// d10.yaml beside it (opscontext.D10Status). Anything else, including a
+// d10Unlocked reports whether D10 is UNLOCKED in d10.yaml beside
+// ops-context.yaml (opscontext.D10Status). Anything else, including a
 // missing or unreadable file, is locked.
 func (s *Service) d10Unlocked() bool {
 	if s != nil && s.d10StatusFn != nil {

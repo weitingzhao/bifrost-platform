@@ -11,7 +11,7 @@ import (
 
 // D10FileName is the file that holds the D10 trade-execution freeze status,
 // next to ops-context.yaml. It is the path the signed no_d10_paths list
-// guards, so the rest of ops-context.yaml can change through normal landing.
+// guards, so ops-context.yaml changes through normal landing.
 const D10FileName = "d10.yaml"
 
 // D10PathBeside returns d10.yaml in the directory of opsContextPath.
@@ -19,8 +19,8 @@ func D10PathBeside(opsContextPath string) string {
 	return filepath.Join(filepath.Dir(opsContextPath), D10FileName)
 }
 
-// LoadD10 reads decisions[id=D10] from d10.yaml. The file has the same
-// decisions list shape as ops-context.yaml and holds one entry.
+// LoadD10 reads decisions[id=D10] from d10.yaml: a decisions list with one
+// entry, the shape ops-context.yaml uses for the others.
 func LoadD10(path string) (*Decision, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -38,50 +38,45 @@ func LoadD10(path string) (*Decision, error) {
 	return nil, fmt.Errorf("d10 %s: no decisions[id=D10]", path)
 }
 
-// D10Status is UNLOCKED only when ops-context.yaml and d10.yaml beside it
-// both say UNLOCKED. A missing file, a missing entry or any other value is
-// BLOCKED. Both files are read until the D10 entry leaves ops-context.yaml
-// (决定 2026-12-01 #826).
+// D10Status reads decisions[id=D10].status from d10.yaml beside
+// opsContextPath: UNLOCKED only when it says UNLOCKED; a missing file, a
+// missing entry or any other value is BLOCKED (决定 2026-12-01 #826).
 func D10Status(opsContextPath string) string {
 	opsContextPath = strings.TrimSpace(opsContextPath)
 	if opsContextPath == "" {
 		return "BLOCKED"
 	}
-	var spine string
-	if f, err := Load(opsContextPath); err == nil {
-		if d := findD10(f.Decisions); d != nil {
-			spine = d.Status
-		}
+	d, err := LoadD10(D10PathBeside(opsContextPath))
+	if err != nil || !isUnlocked(d.Status) {
+		return "BLOCKED"
 	}
-	var own string
-	if d, err := LoadD10(D10PathBeside(opsContextPath)); err == nil {
-		own = d.Status
-	}
-	return stricterD10(spine, own)
+	return "UNLOCKED"
 }
 
-// MergeD10 makes the D10 entry that ops-context readers see carry the
-// combined status of both files, so GET /api/v1/context keeps its shape.
-// d may be nil when d10.yaml could not be read; the entry is then BLOCKED.
+// MergeD10 puts the d10.yaml entry into the decisions ops-context readers
+// see, so GET /api/v1/context keeps serving D10. d is nil when d10.yaml could
+// not be read; the entry is then BLOCKED. An entry ops-context.yaml still
+// carries is replaced, its text kept.
 func MergeD10(f *File, d *Decision) {
 	if f == nil {
 		return
 	}
-	own := ""
-	if d != nil {
-		own = d.Status
+	status := "BLOCKED"
+	if d != nil && isUnlocked(d.Status) {
+		status = "UNLOCKED"
 	}
 	for i := range f.Decisions {
 		if strings.TrimSpace(f.Decisions[i].ID) == "D10" {
-			f.Decisions[i].Status = stricterD10(f.Decisions[i].Status, own)
+			f.Decisions[i].Status = status
 			return
 		}
 	}
+	entry := Decision{ID: "D10", Conclusion: "d10.yaml could not be read"}
 	if d != nil {
-		entry := *d
-		entry.Status = stricterD10("", own)
-		f.Decisions = append(f.Decisions, entry)
+		entry = *d
 	}
+	entry.Status = status
+	f.Decisions = append(f.Decisions, entry)
 }
 
 func findD10(ds []Decision) *Decision {
@@ -92,13 +87,6 @@ func findD10(ds []Decision) *Decision {
 		}
 	}
 	return nil
-}
-
-func stricterD10(a, b string) string {
-	if isUnlocked(a) && isUnlocked(b) {
-		return "UNLOCKED"
-	}
-	return "BLOCKED"
 }
 
 func isUnlocked(s string) bool {

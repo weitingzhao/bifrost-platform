@@ -256,12 +256,6 @@ decisions:
       conclusion: "Integration API Key on UCG Max 10.4.57 does not return site UUID in /sites response; firewall/zone write impossible via Integration path. Primary actuation path is bifrost-agent Session (Super Admin local account) via v2 API with CSRF token. Unlock condition: Ubiquiti fixes Integration /sites or UCG firmware upgrade."
       signed_at: "2026-07-02"
       authority: "scripts/unifi_firewall_setup.py + console/src/lib/architecture/blueprintCatalog.ts (Principle 8)"
-    - id: D10
-      status: BLOCKED
-      topic: Trade execution — intentional freeze until Owner unlock
-      conclusion: "Post TIBM-PC rollout may deploy observe + data-path surfaces only (W1–W3). Live order placement, daemon auto-trade scale-up, and S08 execution wiring remain BLOCKED. Rocket (Ops Platform) and satellite (Trade) must stabilize; research/analysis precede trading. Owner unlock requires explicit written command to Agent AND D10 status → UNLOCKED in spine. Authority: tradeIbClientMigrationRolloutCatalog.ts · agentProtocolCatalog.ts · trade-execution-freeze.mdc."
-      signed_at: "2026-07-04"
-      authority: "console/src/lib/architecture/tradeIbClientMigrationRolloutCatalog.ts"
     - id: D11
       status: SIGNED
       topic: Operate Queue — post-completion handoff contract (Wave 3 P0)
@@ -857,7 +851,7 @@ decisions:
     - id: D-Journal-Stores
       status: SIGNED
       topic: Notes / Feedback / Memory store placement (design Rev .99 §20 contracts) — amends D13's writable set
-      conclusion: "Owner 2026-09-27, both options A. (1) notes + memory + visits live in bifrost_golden_source under a new `journal.*` schema, keyed by research user (Spec §20.5: the portrait is the person's); research-api is the sole writer/reader and the Dagster nightly distillation reads its sources in the same database. D13's Research writable set therefore extends to dw_stock.* / features.* / research.* / journal.* — everything else in D13 stands unchanged, including never writing Trade DB. (2) feedback lives in bifrost_golden_source under `ops_feedback.*`, keyed to the installation (Spec §20.5: reports are the system's, one stream across dev/stg/prod); it is written and read by trade-api over its existing Golden Source connection (the analytics_reader path), following the ops_jobs.* precedent of non-Research schemas hosted in Golden Source. Research does not write ops_feedback.*; Trade does not write journal.*. A third service was considered and rejected at single-trader scale. Behaviour contracts for all three stores are design Shell Spec §20 (notes lock on distillation-reference; Forget is a topic-level tombstone; fading archives, never auto-deletes; visits roll 90 days with evidence-referenced rows kept; Not-relevant counts live in the store)."
+      conclusion: "决定 2026-09-27, both options A. (1) notes + memory + visits live in bifrost_golden_source under a new `journal.*` schema, keyed by research user (Spec §20.5: the portrait is the person's); research-api is the sole writer/reader and the Dagster nightly distillation reads its sources in the same database. D13's Research writable set therefore extends to dw_stock.* / features.* / research.* / journal.* — everything else in D13 stands unchanged, including never writing Trade DB. (2) feedback lives in bifrost_golden_source under `ops_feedback.*`, keyed to the installation (Spec §20.5: reports are the system's, one stream across dev/stg/prod); it is written and read by trade-api over its existing Golden Source connection (the analytics_reader path), following the ops_jobs.* precedent of non-Research schemas hosted in Golden Source. Research does not write ops_feedback.*; Trade does not write journal.*. A third service was considered and rejected at single-trader scale. Behaviour contracts for all three stores are design Shell Spec §20 (notes lock on distillation-reference; Forget is a topic-level tombstone; fading archives, never auto-deletes; visits roll 90 days with evidence-referenced rows kept; Not-relevant counts live in the store)."
       signed_at: "2026-09-27"
       authority: "design/trade/Shell Spec.md §20 · bifrost-research (journal.* DDL + API) · bifrost-trade-api (ops_feedback.*) · workspace CLAUDE.md §2 Research row"
 platform_phases:
@@ -1211,7 +1205,7 @@ tracks:
               total: 5
               done: 5
               status: closed
-              note: "① AP hardware + 4× U7-Pro-Wall adopted (1F/2F/3F/B1) ✓ ② SSIDs Bifrost/Family/vision ✓ ③ Per-floor rollout live ✓ ④ VLAN placement + Ring Alarm Pro P18→VLAN 50 + Bridge mode ✓ ⑤ Eero decommission ✓ — Owner 2026-07-11: all Eero powered off; Ring Alarm Pro Bridge mode; cameras on vision/VLAN50"
+              note: "① AP hardware + 4× U7-Pro-Wall adopted (1F/2F/3F/B1) ✓ ② SSIDs Bifrost/Family/vision ✓ ③ Per-floor rollout live ✓ ④ VLAN placement + Ring Alarm Pro P18→VLAN 50 + Bridge mode ✓ ⑤ Eero decommission ✓ — 决定 2026-07-11: all Eero powered off; Ring Alarm Pro Bridge mode; cameras on vision/VLAN50"
               prerequisites:
                 - "network-upgrade-core stream ③ switch swap complete"
             - id: unifi-mcp-server
