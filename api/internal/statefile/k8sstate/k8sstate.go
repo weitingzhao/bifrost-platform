@@ -221,11 +221,28 @@ func ClientsFromEnv() func() (kubernetes.Interface, error) {
 				cfg, err = rest.InClusterConfig()
 			}
 			if err == nil {
-				core, err = kubernetes.NewForConfig(kubemetrics.Instrument(cfg))
+				core, err = kubernetes.NewForConfig(kubemetrics.Instrument(limited(cfg)))
 			}
 		})
 		return core, err
 	}
+}
+
+// The state store's request budget. Every domain's state (approvals,
+// mailbox, questions, plans) shares this one client, so client-go's default
+// of 5 requests a second with a burst of 10 queued page reads behind each
+// other for 1-2 seconds. The API server's priority and fairness still
+// bounds the client.
+const (
+	stateQPS   = 50
+	stateBurst = 100
+)
+
+// limited sets the state store's request budget on a client config.
+func limited(cfg *rest.Config) *rest.Config {
+	cfg.QPS = stateQPS
+	cfg.Burst = stateBurst
+	return cfg
 }
 
 // Wanted: PLATFORM_STATE_BACKEND=configmap|file overrides; otherwise
