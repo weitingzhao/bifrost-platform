@@ -4125,6 +4125,7 @@
         "console/src/pages/ApprovalsPage.tsx",
         "console/src/pages/QuestionPage.tsx",
         "console/src/pages/shell",
+        "console/src/pages/shell/agents",
         "console/src/pages/shell/owner",
         "console/src/pages/shell/shellPages.tsx",
         "console/src/pwa"
