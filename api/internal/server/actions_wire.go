@@ -148,7 +148,7 @@ func (s *Server) lookupDaemonReplicas(ctx context.Context, namespace string) (in
 	return 0, false
 }
 
-// d10Paths is what owner_run_command is classified against: the spine's D10
+// d10Paths is what owner_run_command is classified against: the D10
 // status and the no_d10_paths globs of the signed release policy. Anything
 // unreadable counts as locked and unknown, which classifies as tier X.
 func (s *Server) d10Paths(ctx context.Context) actions.D10Paths {

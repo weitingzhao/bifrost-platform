@@ -161,8 +161,8 @@ func (s *Service) Scale(ctx context.Context, req ScaleRequest) (ActuationRespons
 		current = *deploy.Spec.Replicas
 	}
 	// D10 freeze: any replica increase of the Trade daemon is refused until
-	// spine decisions[id=D10].status is UNLOCKED. Scale-down stays allowed.
-	// Fail closed when the spine cannot be read (same field preflight.js reads).
+	// D10 is UNLOCKED (opscontext.D10Status). Scale-down stays allowed.
+	// Fail closed when either file cannot be read (preflight.js reads the same two).
 	if err := s.refuseDaemonScaleUp(req.Name, current, req.Replicas); err != nil {
 		return ActuationResponse{OK: false, Action: "scale", Target: req.Target(), Message: err.Error(), GeneratedAt: now}, err
 	}

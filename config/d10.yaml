@@ -1,0 +1,13 @@
+# D10 trade-execution freeze status. This file is the path the signed
+# release policy's no_d10_paths guards; ops-context.yaml also carries the
+# D10 entry until its readers move here, and every reader takes the stricter
+# of the two (UNLOCKED only when both say so; missing or unreadable is BLOCKED).
+# Readers: platform opscontext.D10Status, infra preflight.js d10Status and
+# check-governance-consistency.sh section 4. (决定 2026-12-01 #826)
+decisions:
+  - id: D10
+    status: BLOCKED
+    topic: Trade execution — intentional freeze until Owner unlock
+    conclusion: "Post TIBM-PC rollout may deploy observe + data-path surfaces only (W1–W3). Live order placement, daemon auto-trade scale-up, and S08 execution wiring remain BLOCKED. Rocket (Ops Platform) and satellite (Trade) must stabilize; research/analysis precede trading. Owner unlock requires explicit written command to Agent AND D10 status → UNLOCKED in spine. Authority: tradeIbClientMigrationRolloutCatalog.ts · agentProtocolCatalog.ts · trade-execution-freeze.mdc."
+    signed_at: "2026-07-04"
+    authority: "console/src/lib/architecture/tradeIbClientMigrationRolloutCatalog.ts"

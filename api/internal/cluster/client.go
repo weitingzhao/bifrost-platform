@@ -25,10 +25,10 @@ type Service struct {
 	minioHealthProbe func(ctx context.Context, endpoint string) (int, error)
 	// dynamicFactory replaces the CRD client (unit tests only).
 	dynamicFactory func() (dynamic.Interface, error)
-	// opsContextPath is the spine file (ops-context.yaml). Empty means D10
-	// stays BLOCKED: the scale guard fails closed.
+	// opsContextPath is ops-context.yaml; d10.yaml is read beside it. Empty
+	// means D10 stays BLOCKED: the scale guard fails closed.
 	opsContextPath string
-	// d10StatusFn overrides the spine read (unit tests only).
+	// d10StatusFn overrides the D10 read (unit tests only).
 	d10StatusFn func() string
 	// appEnvs are the application environments from environments.yaml; the
 	// probes iterate their namespaces and databases instead of Go literals.
@@ -61,7 +61,8 @@ func (s *Service) SetDynamicFactoryForTest(factory func() (dynamic.Interface, er
 	s.dynamicFactory = factory
 }
 
-// SetOpsContextPath is the spine file the D10 scale guard reads.
+// SetOpsContextPath is ops-context.yaml; the D10 scale guard reads it and
+// d10.yaml beside it.
 func (s *Service) SetOpsContextPath(path string) {
 	s.opsContextPath = path
 }

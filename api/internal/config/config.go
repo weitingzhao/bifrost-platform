@@ -114,6 +114,10 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The D10 entry served to readers is the stricter of the two files; an
+	// unreadable d10.yaml serves BLOCKED and does not stop startup.
+	d10, _ := opscontext.LoadD10(opscontext.D10PathBeside(opsCtxPath))
+	opscontext.MergeD10(opsCtx, d10)
 
 	return &Config{
 		Environments:     file.Environments,

@@ -132,6 +132,26 @@ func TestScaleDaemonUpBlockedWhenSpineMissingD10(t *testing.T) {
 	}
 }
 
+// 决定 2026-12-01 #826: either file still BLOCKED keeps the guard shut.
+func TestScaleDaemonUpBlockedWhenD10FileStillBlocked(t *testing.T) {
+	path := writeSpine(t, "UNLOCKED")
+	d10 := "decisions:\n  - id: D10\n    status: BLOCKED\n    conclusion: test\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "d10.yaml"), []byte(d10), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := scaleDaemon(t, "bifrost-prod", 0, 1, path)
+	if err == nil || resp.OK {
+		t.Fatalf("d10.yaml BLOCKED must refuse scale-up, resp=%+v", resp)
+	}
+	if err := os.Remove(filepath.Join(filepath.Dir(path), "d10.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	resp, err = scaleDaemon(t, "bifrost-prod", 0, 1, path)
+	if err == nil || resp.OK {
+		t.Fatalf("missing d10.yaml must refuse scale-up, resp=%+v", resp)
+	}
+}
+
 func TestScaleDaemonDownAllowedWhenSpineUnreadable(t *testing.T) {
 	resp, err := scaleDaemon(t, "bifrost-prod", 2, 0, filepath.Join(t.TempDir(), "missing.yaml"))
 	if err != nil || !resp.OK || !resp.Changed {
@@ -161,7 +181,8 @@ func scaleDaemon(t *testing.T, namespace string, from, to int32, spinePath strin
 	})
 }
 
-// writeSpine writes a minimal ops-context.yaml. An empty d10Status omits D10.
+// writeSpine writes a minimal ops-context.yaml and d10.yaml beside it, both
+// with d10Status. An empty d10Status omits D10 from both.
 func writeSpine(t *testing.T, d10Status string) string {
 	t.Helper()
 	decisions := ""
@@ -180,9 +201,16 @@ milestones:
     status: OPEN
 decisions:
 %s`, decisions)
-	path := filepath.Join(t.TempDir(), "ops-context.yaml")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "ops-context.yaml")
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	if d10Status != "" {
+		d10 := fmt.Sprintf("decisions:\n  - id: D10\n    status: %s\n    conclusion: test\n", d10Status)
+		if err := os.WriteFile(filepath.Join(dir, "d10.yaml"), []byte(d10), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return path
 }
