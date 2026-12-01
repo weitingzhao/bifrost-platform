@@ -85,6 +85,6 @@ describe('memory sync', () => {
     assert.equal(Buffer.byteLength(cutBytes('记'.repeat(100), 200)) <= 200, true)
     assert.equal(cutBytes('short', 200), 'short')
     assert.equal(seatDomainOf('local_a', [{ id: 'x', session: 'local_a' }, { id: 'y', session: 'local_a', domain_id: 'coordination' }]), 'coordination')
-    assert.equal(memoryDir('/Users/u/Desktop/stocks', '/h'), '/h/.claude/projects/-Users-u-Desktop-stocks/memory')
+    assert.equal(memoryDir('/w/Desktop/stocks', '/h'), '/h/.claude/projects/-w-Desktop-stocks/memory')
   })
 })
