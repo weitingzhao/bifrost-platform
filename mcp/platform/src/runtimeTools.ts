@@ -491,6 +491,7 @@ export async function getOwnerIssues(input: { to?: string }, d: RuntimeDeps = de
 export interface MemoryInput {
   id?: string; domain: string; layer: 'all' | 'between' | 'domain'; title: string; text: string
   source?: string; contract?: string; status?: 'active' | 'retired'
+  clause?: string; kind?: 'interpretation' | 'precedent'
 }
 /** POST /memories: write entries of the memory store; an entry posted as it stands records nothing. */
 export async function writeMemories(input: { memories: MemoryInput[] }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
@@ -498,13 +499,13 @@ export async function writeMemories(input: { memories: MemoryInput[] }, d: Runti
   if (refused) return refused
   return d.send('POST', `${BASE}/memories`, { memories: input.memories })
 }
-/** GET /memories: with id or domain the entries with text (a read by another domain is recorded); otherwise an index. */
+/** GET /memories: with id, domain or clause the entries with text (a read by another domain is recorded); otherwise an index. */
 export async function getMemories(
-  input: { id?: string; domain?: string; layer?: string; source?: string; retired?: boolean },
+  input: { id?: string; domain?: string; layer?: string; source?: string; clause?: string; kind?: string; retired?: boolean },
   d: RuntimeDeps = defaultRuntimeDeps(),
 ): Promise<unknown> {
   const q = new URLSearchParams()
-  for (const k of ['id', 'domain', 'layer', 'source'] as const) {
+  for (const k of ['id', 'domain', 'layer', 'source', 'clause', 'kind'] as const) {
     const v = input[k]
     if (v) q.set(k, v)
   }

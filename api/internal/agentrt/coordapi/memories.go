@@ -48,7 +48,7 @@ func (rt Routes) HandleWriteMemories(w http.ResponseWriter, r *http.Request) {
 // domain is recorded; without either, an index without text.
 func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Retired: q.Get("retired") == "1"}
+	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Clause: q.Get("clause"), Kind: q.Get("kind"), Retired: q.Get("retired") == "1"}
 	who, err := rt.Host.Writer(r)
 	if err != nil {
 		rt.Host.Fail(w, err)

@@ -64,7 +64,20 @@ type Memory struct {
 	Contract string `json:"contract,omitempty"`
 	// Status is active or retired; empty is active.
 	Status string `json:"status,omitempty"`
+	// Clause is the clause of the register of laws this entry is about,
+	// LAW-<n> or LAW-<n>.<k> (LAW-20 四: a clause's interpretations and
+	// precedents are entries of the store, found by clause).
+	Clause string `json:"clause,omitempty"`
+	// Kind is what the entry is to its clause: interpretation or precedent.
+	// It needs Clause.
+	Kind string `json:"kind,omitempty"`
 }
+
+// Kinds of entry about a clause.
+const (
+	MemoryKindInterpretation = "interpretation"
+	MemoryKindPrecedent      = "precedent"
+)
 
 // MemoryEntry is an entry as read.
 type MemoryEntry struct {
@@ -124,6 +137,8 @@ var (
 	memoryDomainRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
 	memorySourceRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,19}:[^\s][^\n\r]{0,299}$`)
 	memoryLayers   = map[string]bool{MemoryLayerAll: true, MemoryLayerBetween: true, MemoryLayerDomain: true}
+	memoryClauseRE = regexp.MustCompile(`^LAW-[1-9][0-9]{0,3}(\.[1-9][0-9]{0,3})?$`)
+	memoryKinds    = map[string]bool{MemoryKindInterpretation: true, MemoryKindPrecedent: true}
 )
 
 func checkMemory(m Memory) error {
@@ -146,6 +161,10 @@ func checkMemory(m Memory) error {
 		return bad("contract is one line of at most 300 bytes")
 	case m.Status != "" && m.Status != "active" && m.Status != "retired":
 		return bad("status is active or retired")
+	case m.Clause != "" && !memoryClauseRE.MatchString(m.Clause):
+		return bad("clause is LAW-<n> or LAW-<n>.<k>")
+	case m.Kind != "" && (m.Clause == "" || !memoryKinds[m.Kind]):
+		return bad("kind is interpretation or precedent, and needs clause")
 	}
 	return nil
 }
@@ -155,7 +174,7 @@ func memoryBody(m Memory, writerDomain string, cross bool) map[string]any {
 	if b["status"] == "" {
 		b["status"] = "active"
 	}
-	for k, v := range map[string]string{"source": m.Source, "contract": m.Contract, "writer_domain": writerDomain} {
+	for k, v := range map[string]string{"source": m.Source, "contract": m.Contract, "clause": m.Clause, "kind": m.Kind, "writer_domain": writerDomain} {
 		if v != "" {
 			b[k] = v
 		}
@@ -171,7 +190,7 @@ func memoryBody(m Memory, writerDomain string, cross bool) map[string]any {
 func sameMemory(recorded, b map[string]any) bool {
 	content := func(m map[string]any) string {
 		c := map[string]any{}
-		for _, k := range []string{"domain", "layer", "title", "text", "status", "source", "contract"} {
+		for _, k := range []string{"domain", "layer", "title", "text", "status", "source", "contract", "clause", "kind"} {
 			if v, ok := m[k]; ok {
 				c[k] = v
 			}
@@ -267,12 +286,12 @@ func memoryFromRow(r eventlog.Row) MemoryEntry {
 	cross, _ := r.Body["cross_domain"].(bool)
 	return MemoryEntry{
 		Memory: Memory{ID: s("id"), Domain: s("domain"), Layer: s("layer"), Title: s("title"), Text: s("text"),
-			Source: s("source"), Contract: s("contract"), Status: s("status")},
+			Source: s("source"), Contract: s("contract"), Status: s("status"), Clause: s("clause"), Kind: s("kind")},
 		Version: v, By: r.Actor, At: r.At, WriterDomain: s("writer_domain"), CrossDomain: cross,
 	}
 }
 
-// MemoryFilter narrows a read. With Domain or ID the entries come with their
+// MemoryFilter narrows a read. With Domain, ID or Clause the entries come with their
 // text, and a reader of another domain is recorded; without either they come
 // as an index (no text, no read recorded): another domain's memory is not
 // pushed, it is read when needed (LAW-18 六 3).
@@ -281,11 +300,13 @@ type MemoryFilter struct {
 	Domain  string
 	Layer   string
 	Source  string
+	Clause  string
+	Kind    string
 	Retired bool
 }
 
 // WithText says whether the read returns the entries' text.
-func (f MemoryFilter) WithText() bool { return f.ID != "" || f.Domain != "" }
+func (f MemoryFilter) WithText() bool { return f.ID != "" || f.Domain != "" || f.Clause != "" }
 
 func allMemories(ctx context.Context, tx pgx.Tx) ([]MemoryEntry, error) {
 	rows, err := eventlog.LatestOfStreams(ctx, tx, "memory_written", "memory:", time.Time{})
@@ -309,6 +330,12 @@ func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro R
 	if f.Layer != "" && !memoryLayers[f.Layer] {
 		return nil, eventlog.Invalid("layer is all, between or domain")
 	}
+	if f.Clause != "" && !memoryClauseRE.MatchString(f.Clause) {
+		return nil, eventlog.Invalid("clause is LAW-<n> or LAW-<n>.<k>")
+	}
+	if f.Kind != "" && !memoryKinds[f.Kind] {
+		return nil, eventlog.Invalid("kind is interpretation or precedent")
+	}
 	var out []MemoryEntry
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		all, err := allMemories(ctx, tx)
@@ -322,6 +349,8 @@ func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro R
 				f.Domain != "" && e.Domain != f.Domain,
 				f.Layer != "" && e.Layer != f.Layer,
 				f.Source != "" && e.Source != f.Source,
+				f.Clause != "" && e.Clause != f.Clause,
+				f.Kind != "" && e.Kind != f.Kind,
 				!f.Retired && f.ID == "" && e.Status == "retired":
 				continue
 			}

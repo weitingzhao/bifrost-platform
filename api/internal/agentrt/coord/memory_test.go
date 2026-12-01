@@ -58,6 +58,9 @@ func TestMemoryRefusesWhatHasNoLayerOrDomain(t *testing.T) {
 	for _, m := range []coord.Memory{
 		{Domain: "coordination", Layer: "team", Title: "t", Text: "x"},
 		{Domain: "", Layer: coord.MemoryLayerDomain, Title: "t", Text: "x"},
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "t", Text: "x", Clause: "law-20.4"},
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "t", Text: "x", Kind: coord.MemoryKindPrecedent},
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "t", Text: "x", Clause: "LAW-20.4", Kind: "example"},
 		{Domain: "coordination", Layer: coord.MemoryLayerDomain, Title: "two\nlines", Text: "x"},
 		{Domain: "coordination", Layer: coord.MemoryLayerDomain, Title: "t", Text: ""},
 	} {
@@ -143,5 +146,33 @@ func TestMemoryLocalCountsPG(t *testing.T) {
 	ok2(t, err)
 	if len(r.ByHost) != 2 || r.ByHost[0].Host != "mac-pro" || r.ByHost[0].WithoutEntry != 4 || r.WithoutEntry != 7 {
 		t.Fatalf("by host: %+v, without entry %d", r.ByHost, r.WithoutEntry)
+	}
+}
+
+// LAW-20 四 (#832, 2026-12-01): a clause's interpretations and precedents are
+// entries of the store, read by clause with their text and narrowed by kind;
+// an entry without a clause is not among them.
+func TestMemoryByClausePG(t *testing.T) {
+	t.Parallel()
+	_, pool, _ := conclusionDB(t)
+	plan := actor.Writer{Actor: "thread:local_plan", Token: "plan"}
+	_, err := coord.WriteMemories(ctx, pool, plan, memoryRoster, []coord.Memory{
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "what 6.5 means", Text: "a card names one decision", Clause: "LAW-6.5", Kind: coord.MemoryKindInterpretation},
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "card 820", Text: "withdrawn: the rule covered it", Clause: "LAW-6.5", Kind: coord.MemoryKindPrecedent},
+		{Domain: "plan", Layer: coord.MemoryLayerAll, Title: "no clause", Text: "x"},
+	})
+	ok2(t, err)
+	got, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Clause: "LAW-6.5"})
+	ok2(t, err)
+	if len(got) != 2 || got[0].Text == "" || got[1].Text == "" {
+		t.Fatalf("by clause: %+v", got)
+	}
+	got, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Clause: "LAW-6.5", Kind: coord.MemoryKindPrecedent})
+	ok2(t, err)
+	if len(got) != 1 || got[0].Title != "card 820" || got[0].Kind != coord.MemoryKindPrecedent {
+		t.Fatalf("by clause and kind: %+v", got)
+	}
+	if _, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Clause: "6.5"}); !errors.Is(err, eventlog.ErrInvalid) {
+		t.Fatalf("a malformed clause: %v", err)
 	}
 }

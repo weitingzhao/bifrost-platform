@@ -55,6 +55,8 @@ func TestEventFieldValues(t *testing.T) {
 		{"memory_written", "id", "mem_" + ulid, "m_" + ulid},
 		{"memory_written", "layer", "between", "team"},
 		{"memory_written", "status", "retired", "deleted"},
+		{"memory_written", "clause", "LAW-20.4", "law-20"},
+		{"memory_written", "kind", "precedent", "example"},
 		{"memory_read", "id", "mem_" + ulid, "mem-1"},
 		{"memory_local_counted", "host", "mac-mini-01.lan", "a b"},
 		{"memory_local_counted", "harness", "codex", "Codex"},
