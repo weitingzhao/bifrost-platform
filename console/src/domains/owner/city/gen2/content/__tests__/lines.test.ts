@@ -74,6 +74,18 @@ describe('lines on the City', () => {
     expect(districtLines(read, { data: roster }, 'audit', now)).toContainEqual({ kind: 'note', text: expect.stringContaining('1 seat of this domain committed nothing') })
   })
 
+  // 2026-12-01, PROD walk at 390 wide: a Domain column of its own made the city's Lines card six columns, 426px in a
+  // 334px card. The domains go under the line's name, so the card keeps the district's five columns.
+  it('says a line\'s domains under its name, not in a sixth column', () => {
+    const roster: RosterSeat[] = [{ id: '3-4', kind: 'owner', session: 's3', domain_id: 'verification', also_domain_ids: ['delivery'] }]
+    const read = { data: lineage([thread('s3', '2026-11-23T11:00:00Z', [commit('z', true)], 'CI'), thread('s9', '2026-11-23T10:00:00Z', [commit('q', true)], 'other')]) }
+    const t = townLines(read, { data: roster }, now)[1]
+    if (t.kind !== 'table') throw new Error('not a table')
+    expect(t.head?.map(h => h.label)).toEqual(['Line', 'Moved', 'Main', 'STG', 'PROD'])
+    expect(t.rows[0].cells[0]).toEqual({ lines: [{ text: 'CI', title: 's3' }, 'verification', 'delivery'] })
+    expect(t.rows[1].cells[0]).toEqual({ lines: [{ text: 'other', title: 's9' }, { text: 'no seat', tone: 'unknown' }] })
+  })
+
   it('a district without the roster says so and points to the city level', () => {
     expect(districtLines({ data: lineage([]) }, { error: 'no read yet' }, 'plan', now)[0]).toMatchObject({ kind: 'note', text: expect.stringContaining('The lines are on the city level') })
   })

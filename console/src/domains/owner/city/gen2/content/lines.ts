@@ -1,4 +1,4 @@
-import type { Block, Cell, Tone } from '@bifrost/ui/city/cards'
+import type { Block, Cell, Tone, Word } from '@bifrost/ui/city/cards'
 import type { Panel } from '@bifrost/ui/city/content'
 import type { LineageResponse } from '@/api/lineage'
 import { linesActivity, quietLabel, type LineActivity } from '@/api/lineageActivity'
@@ -54,14 +54,20 @@ export function domainsOf(roster: readonly RosterSeat[], session: string): strin
   return [...out]
 }
 
+function nameCell(r: LineActivity, focus: string | undefined, domainsOf?: (r: LineActivity) => Word[]): Cell {
+  const name: Word = { text: r.title, title: r.session, ...(r.session === focus ? { mark: { text: 'picked' } } : {}) }
+  return domainsOf ? { lines: [name, ...domainsOf(r)] } : name
+}
+
 const whyOf = (e: unknown) => e instanceof Error ? e.message : e ? String(e) : 'reading'
 
-function table(rows: LineActivity[], focus?: string, domainCol?: (r: LineActivity) => Cell): Block {
+/** A line's domains, said under its name (not a column of their own: six columns do not fit a phone's card). */
+function table(rows: LineActivity[], focus?: string, domainsOf?: (r: LineActivity) => Word[]): Block {
   // Newest first (linesActivity's order); the line picked in the Console first of all.
   const ordered = focus ? [...rows.filter(r => r.session === focus), ...rows.filter(r => r.session !== focus)] : rows
   return {
     kind: 'table',
-    head: [{ label: 'Line' }, { label: 'Moved' }, ...(domainCol ? [{ label: 'Domain' }] : []), { label: 'Main', num: true }, { label: 'STG', num: true }, { label: 'PROD', num: true }],
+    head: [{ label: 'Line' }, { label: 'Moved' }, { label: 'Main', num: true }, { label: 'STG', num: true }, { label: 'PROD', num: true }],
     empty: `No line committed in the last ${LINES_DAYS} days`,
     rows: ordered.map(r => ({
       key: r.session,
@@ -69,8 +75,8 @@ function table(rows: LineActivity[], focus?: string, domainCol?: (r: LineActivit
       href: lineLanesHref(r.session),
       ghost: !r.movingToday,
       cells: [
-        { text: r.title, title: r.session, ...(r.session === focus ? { mark: { text: 'picked' } } : {}) },
-        paceOf(r), ...(domainCol ? [domainCol(r)] : []), r.merged, r.stg, r.prod,
+        nameCell(r, focus, domainsOf),
+        paceOf(r), r.merged, r.stg, r.prod,
       ],
     })),
   }
@@ -85,9 +91,9 @@ export function townLines(read: LinesRead, roster: RosterRead, now: Date, focus?
   const rows = linesActivity(read.data.threads, now)
   const moving = rows.filter(r => r.movingToday).length
   const seats = roster.data
-  const col = seats ? (r: LineActivity): Cell => {
+  const col = seats ? (r: LineActivity): Word[] => {
     const ds = domainsOf(seats, r.session)
-    return ds.length > 0 ? { lines: ds } : { text: 'no seat', tone: 'unknown' }
+    return ds.length > 0 ? ds : [{ text: 'no seat', tone: 'unknown' }]
   } : undefined
   const missing = focus && focus.startsWith('local_') && !rows.some(r => r.session === focus)
   return [
