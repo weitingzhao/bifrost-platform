@@ -208,10 +208,11 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
       </p>
     </div>
     <div className="flex flex-wrap items-start gap-2 [&_button]:min-h-11">
-      <Button type="button" variant="outline" size="sm" disabled={!canWake} onClick={() => setConfirmWake(true)}>
+      {/* The one that can be pressed now is filled; the other stays an outline. */}
+      <Button type="button" variant={canWake ? 'default' : 'outline'} size="sm" disabled={!canWake} onClick={() => setConfirmWake(true)}>
         <Zap size={16} aria-hidden="true" /> Wake
       </Button>
-      <Button type="button" variant="outline" size="sm" disabled={!canShutdown} onClick={() => setConfirmShutdown(true)}>
+      <Button type="button" variant={canShutdown ? 'default' : 'outline'} size="sm" disabled={!canShutdown} onClick={() => setConfirmShutdown(true)}>
         <Power size={16} aria-hidden="true" /> Shut down
       </Button>
     </div>

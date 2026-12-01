@@ -33,6 +33,8 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     // The whole loop and everything waiting on the Owner, on one page.
     { label: 'Overview', href: '#command', aliases: ['#command?section=waiting', '#loop'] },
     { label: 'For your info', href: '#command?section=for-your-info' },
+    // The switches the Owner works himself (the GPU machine's power); the old Platform address opens it too.
+    { label: 'Controls', href: '#command?section=controls', aliases: ['#command?section=gpu-power'] },
     { label: 'Decided', href: '#records?tab=closed' },
   ] },
   { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
@@ -90,7 +92,6 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Hosts', href: '#infrastructure?section=hosts' },
     { label: 'Storage & backup', href: '#infrastructure?section=backup' },
     { label: 'Bus', href: '#bus' },
-    { label: 'GPU power', href: '#command?section=gpu-power' },
   ] },
 ]
 
