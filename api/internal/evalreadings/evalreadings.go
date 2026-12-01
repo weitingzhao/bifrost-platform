@@ -1,5 +1,7 @@
 // Package evalreadings is the evaluation readout: GET /api/v1/readings/evaluation.
 //
+// lands: LAW-8.3 kind: answer
+//
 // LAW-8: the numbers an evaluation uses come only from the
 // system. Each number here is computed from records that are kept (the event
 // ledger, read only through its declared read shape: eventlog.ReadShape) or
