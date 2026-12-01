@@ -16,9 +16,9 @@ export const DOMAIN_GLYPH: Record<string, string> = {
   compute: 'chip', // the machines
   payload: 'plug', // the tenants plugged in
   coordination: 'signal', // the bus, the letters, the metrics
-  crew: 'people', // who sits which seat
   station: 'wrench', // the workshop
   audit: 'gauge', // measuring the work
-  triage: 'funnel', // sorting what comes in
   assembly: 'gears', // the layer that wires the domains together
+  owner: 'people', // held by a person
+  ui: 'funnel', // many reads, one way to look
 }

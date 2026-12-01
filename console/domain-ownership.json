@@ -17,8 +17,20 @@
     "root": "console/src",
     "inventory": "console/domain-inventory.json",
     "groups": {
-      "console/src/domains/foundation/observation-access": {"domains": ["foundation"], "status": "assigned", "basis": "Shared observation access: opt-in host query composition over existing runtime snapshot contract; no new ingestion, authority or health rules."},
-      "console/src/domains/foundation/runtime-observation": {"domains": ["foundation"], "status": "assigned", "basis": "Generic observation composition; consumes existing City hardware and coordination communication contracts, no ingestion or health rules."},
+      "console/src/domains/foundation/observation-access": {
+        "domains": [
+          "ui"
+        ],
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
+      },
+      "console/src/domains/foundation/runtime-observation": {
+        "domains": [
+          "ui"
+        ],
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
+      },
       "console/src/domains/coordination/communication": {
         "domains": ["coordination"],
         "status": "assigned",
@@ -767,31 +779,52 @@
       },
       "console/src/components/ui": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/components/layout": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/components/shell": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
+      },
+      "console/src/pages/shell/shellPages.tsx": {
+        "domains": [
+          "ui"
+        ],
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
+      },
+      "console/src/components/shell/clusterActionRequests.tsx": {
+        "domains": [
+          "compute"
+        ],
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: cluster action requests, compute behaviour inside the shell"
+      },
+      "console/src/components/shell/RequestActionButton.tsx": {
+        "domains": [
+          "approvals"
+        ],
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: raises approval requests"
       },
       "console/src/lib/shell": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/lib/architecture": {
         "domains": [
@@ -816,24 +849,24 @@
       },
       "console/src/pwa": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/styles": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/assets": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: shared platform UI infrastructure and observations; authentication and refusals unchanged"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/test": {
         "domains": [
@@ -1083,10 +1116,10 @@
       },
       "console/src/domains/owner/city": {
         "domains": [
-          "approvals"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-18 cockpit line: the Owner's city page, presentation over the platform's reads and /api/v1/home/layout"
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/domains/foundation/bus": {
         "domains": [
@@ -1097,10 +1130,10 @@
       },
       "console/src/domains/foundation/control-room": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "决定 2026-11-16: ownership; complete read-only implementation and callers moved from shared hooks/components. Cross-domain observation inputs remain visible; execution, permission and gate logic unchanged.; 2026-11-16 complete bay observation, attention, display formatting and local accordion/hash navigation model moved unchanged; compatibility entry preserves existing readers."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/domains/foundation/network": {
         "domains": [
@@ -1125,10 +1158,10 @@
       },
       "console/src/domains/foundation/shell": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "决定 2026-11-16: ownership; complete read-only implementation and callers moved from shared hooks/components. Cross-domain observation inputs remain visible; execution, permission and gate logic unchanged."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/domains/delivery/policy": {
         "domains": [
@@ -1251,10 +1284,10 @@
       },
       "console/src/domains/foundation/observation-ui": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 complete read-only display implementations moved with compatibility entries; callbacks, request polling and local display settings preserved. No authentication, execution or refusal callers changed."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/domains/foundation/patrol-view": {
         "domains": [
@@ -1298,10 +1331,10 @@
       },
       "console/src/domains/foundation/observation-display": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "决定 2026-11-16: extraction of complete read-only catalog/display/navigation/observation responsibilities. Original compatibility exports retained; D10/action types, readiness exclusions and default refusals remain at original paths and unchanged. Output/order parity frozen before extraction. 2026-11-16 fleet navigation/viewer environment helpers extracted whole, unchanged; original paths preserve all consumers and protected fleet builders remain untouched."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/domains/tenant/readiness": {
         "domains": [
@@ -1380,31 +1413,31 @@
       },
       "console/src/components/ConsoleHeader.tsx": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 exhaustive file audit: Retained shell composition for navigation and identity entry points. ViewerEnvChip only presents the environment and does not read credentials."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/components/ConsoleSidebar.tsx": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 exhaustive file audit: Retained shell navigation and Tenant peer-link composition; domain implementations are already external."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/components/ToolsMenu.tsx": {
         "domains": [
-          "foundation"
+          "ui"
         ],
         "status": "assigned",
-        "basis": "2026-11-16 exhaustive file audit: Retained external-tool navigation composition, including the Grafana URL read when opened."
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/components/UserMenu.tsx": {
         "domains": [
-          "foundation"
+          "ui"
         ],
-        "status": "mixed",
-        "basis": "2026-11-16 exhaustive file audit: Credential and identity implementation remains unchanged; this does not block unrelated component extraction."
+        "status": "assigned",
+        "basis": "\u51b3\u5b9a 2026-12-01: presentation any system could use, owned by the UI domain"
       },
       "console/src/lib/environments-catalog.ts": {
         "domains": [

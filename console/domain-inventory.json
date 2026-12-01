@@ -1062,7 +1062,8 @@
         "console/src/components",
         "console/src/components/layout",
         "console/src/components/market-data",
-        "console/src/components/shell",
+        "console/src/components/shell/RequestActionButton.tsx",
+        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/domains/foundation/mission",
         "console/src/hooks/useIbGatewayLiveProbe.ts",
         "console/src/hooks/usePlatformAuth.ts",
@@ -1385,7 +1386,7 @@
       "imports": [
         "console/src/api/networkTypes.ts",
         "console/src/components/layout",
-        "console/src/components/shell",
+        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/hooks/useNetworkLiveProbe.ts",
         "console/src/hooks/usePlatformAuth.ts"
       ],
@@ -1449,7 +1450,6 @@
         "console/src/components/shell/EntryNav.tsx",
         "console/src/components/shell/HostHeartbeatRow.tsx",
         "console/src/components/shell/MorePage.tsx",
-        "console/src/components/shell/RequestActionButton.tsx",
         "console/src/components/shell/SystemVerdictLine.tsx",
         "console/src/components/shell/__tests__/CollapsibleSection.test.tsx",
         "console/src/components/shell/__tests__/DomainName.test.tsx",
@@ -1457,7 +1457,6 @@
         "console/src/components/shell/__tests__/MorePage.test.tsx",
         "console/src/components/shell/__tests__/RequestActionButton.test.tsx",
         "console/src/components/shell/__tests__/domainVerdict.test.ts",
-        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/components/shell/domainVerdict.ts",
         "console/src/components/shell/world-journey/CameWithNote.tsx",
         "console/src/components/shell/world-journey/SignalsPinNote.tsx",
@@ -1471,10 +1470,7 @@
       ],
       "imports": [
         "console/src",
-        "console/src/api/actions.ts",
         "console/src/api/agentThreads.ts",
-        "console/src/api/approvals.ts",
-        "console/src/api/client.ts",
         "console/src/components/ToolsMenu.tsx",
         "console/src/components/layout",
         "console/src/components/ui",
@@ -1489,6 +1485,7 @@
       "test_imports": [
         "console/src",
         "console/src/api/approvals.ts",
+        "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/foundation/runtime-observation",
         "console/src/domains/owner/city",
         "console/src/lib/tradeFrontendUrls.ts"
@@ -1504,6 +1501,41 @@
         "radix-ui",
         "react",
         "vitest"
+      ],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
+      "path": "console/src/components/shell/clusterActionRequests.tsx",
+      "files": [
+        "console/src/components/shell/clusterActionRequests.tsx"
+      ],
+      "imports": [
+        "console/src/components/shell/RequestActionButton.tsx"
+      ],
+      "test_imports": [],
+      "external_imports": [],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
+      "path": "console/src/components/shell/RequestActionButton.tsx",
+      "files": [
+        "console/src/components/shell/RequestActionButton.tsx"
+      ],
+      "imports": [
+        "console/src/api/actions.ts",
+        "console/src/api/approvals.ts",
+        "console/src/api/client.ts",
+        "console/src/lib/shell"
+      ],
+      "test_imports": [],
+      "external_imports": [
+        "@bifrost/ui",
+        "@tanstack/react-query",
+        "react"
       ],
       "source_inputs": [],
       "test_inputs": [],
@@ -4010,7 +4042,7 @@
         "console/src/components",
         "console/src/components/cluster",
         "console/src/components/layout",
-        "console/src/components/shell",
+        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/lib/activity",
         "console/src/lib/cluster"
       ],
@@ -4088,6 +4120,7 @@
         "console/src/pages/QuestionPage.tsx",
         "console/src/pages/shell",
         "console/src/pages/shell/owner",
+        "console/src/pages/shell/shellPages.tsx",
         "console/src/pwa"
       ],
       "test_imports": [],
@@ -4462,7 +4495,7 @@
         "console/src/components",
         "console/src/components/activity",
         "console/src/components/layout",
-        "console/src/components/shell",
+        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/hooks/useFleetSnapshot.ts",
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib/activity",
@@ -4591,8 +4624,7 @@
         "console/src/pages/shell/city/useCityContent.ts",
         "console/src/pages/shell/delivery/DeliveryLanePage.tsx",
         "console/src/pages/shell/delivery/__tests__/deliveryLanes.test.tsx",
-        "console/src/pages/shell/delivery/deliveryLanesModel.ts",
-        "console/src/pages/shell/shellPages.tsx"
+        "console/src/pages/shell/delivery/deliveryLanesModel.ts"
       ],
       "imports": [
         "console/src",
@@ -4607,16 +4639,7 @@
         "console/src/domains/foundation/observation-display",
         "console/src/domains/foundation/shell",
         "console/src/domains/owner/city",
-        "console/src/lib/shell",
-        "console/src/pages/shell/data",
-        "console/src/pages/shell/ib",
-        "console/src/pages/shell/infrastructure",
-        "console/src/pages/shell/needs-you",
-        "console/src/pages/shell/owner",
-        "console/src/pages/shell/progress",
-        "console/src/pages/shell/records",
-        "console/src/pages/shell/releases",
-        "console/src/pages/shell/status"
+        "console/src/lib/shell"
       ],
       "test_imports": [],
       "external_imports": [
@@ -5055,7 +5078,7 @@
         "console/src/api/core.ts",
         "console/src/api/satelliteBusTypes.ts",
         "console/src/components/layout",
-        "console/src/components/shell",
+        "console/src/components/shell/clusterActionRequests.tsx",
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib/satellite",
         "console/src/lib/shell",
@@ -5443,7 +5466,7 @@
         "console/src/components",
         "console/src/components/delivery",
         "console/src/components/layout",
-        "console/src/components/shell",
+        "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/delivery/policy",
         "console/src/lib/delivery",
         "console/src/lib/shell"
@@ -5453,7 +5476,7 @@
         "console/src/api/auditTypes.ts",
         "console/src/api/deliveryTypes.ts",
         "console/src/api/releases.ts",
-        "console/src/components/shell",
+        "console/src/components/shell/RequestActionButton.tsx",
         "console/src/lib/platformAuth.ts",
         "console/src/pages/shell/services"
       ],
@@ -5485,6 +5508,28 @@
         "@bifrost/ui",
         "@tanstack/react-query"
       ],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
+      "path": "console/src/pages/shell/shellPages.tsx",
+      "files": [
+        "console/src/pages/shell/shellPages.tsx"
+      ],
+      "imports": [
+        "console/src/pages/shell/data",
+        "console/src/pages/shell/ib",
+        "console/src/pages/shell/infrastructure",
+        "console/src/pages/shell/needs-you",
+        "console/src/pages/shell/owner",
+        "console/src/pages/shell/progress",
+        "console/src/pages/shell/records",
+        "console/src/pages/shell/releases",
+        "console/src/pages/shell/status"
+      ],
+      "test_imports": [],
+      "external_imports": [],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []

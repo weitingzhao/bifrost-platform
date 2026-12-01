@@ -11,7 +11,7 @@ import { DOMAIN_GLYPH } from '@/domains/owner/city/gen2/content/domainGlyphs'
 type Get = (path: string) => Promise<unknown>
 /** The domain status's own freshness: three catalog scan rounds of 10 minutes (catalog.Every; status.go 3*Every). */
 export const DOMAIN_STATUS_FRESH = 3 * 10 * 60000
-const DOMAINS = 'foundation plan lineage verification delivery approvals compute payload coordination crew station audit triage assembly'.split(' ')
+const DOMAINS = 'foundation plan lineage verification delivery approvals compute payload coordination station audit assembly owner ui'.split(' ')
 const note = (text: string): ObservationPanel['blocks'][number] => ({ kind: 'note', text, title: text })
 /** Projection of existing public reads only. No health judgments, ingestion or workflow actions. */
 export async function readOperations(get: Get) {

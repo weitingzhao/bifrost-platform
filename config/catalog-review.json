@@ -6,10 +6,10 @@
     "bifrost-engine": {
       ".": {
         "verdict": "claim",
-        "domain": "foundation",
-        "reason": "the UI engine's backend (shared layer: every front-end view reads through it, and it reads the platform); the UI department has no domain row yet, so like the console it is held by foundation, the default maintainer (Foundation 2026-11-30, the repository registry infra 78720744). Its own table puts its inside on the map; until then the whole repository is one entry",
-        "by": "seat:catalog",
-        "on": "2026-11-30"
+        "domain": "ui",
+        "reason": "the UI backend every front-end view reads through; the UI domain builds and releases it (decision 2026-12-01)",
+        "by": "seat:cockpit",
+        "on": "2026-12-01"
       }
     },
     "bifrost-finance": {
@@ -96,10 +96,10 @@
     "bifrost-ui": {
       ".": {
         "verdict": "claim",
-        "reason": "@bifrost/ui, the shared monitoring shell; the platform console builds against it (console/package.json file:../../bifrost-ui) as the Trade UI does, so it is a shared base, not tenant business; its own table (segment 5) puts its internal domains on the map; until then the whole repository is one entry",
-        "by": "seat:catalog",
-        "on": "2026-11-20",
-        "domain": "foundation"
+        "reason": "@bifrost/ui, the shared component library and the City engine; the UI domain builds and releases it (decision 2026-12-01)",
+        "by": "seat:cockpit",
+        "on": "2026-12-01",
+        "domain": "ui"
       }
     },
     "bifrost-trade-infra": {
