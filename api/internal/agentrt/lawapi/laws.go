@@ -7,6 +7,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
 
+// lands: LAW-1.1 kind: answer
+// lands: LAW-1.10 kind: answer
 // HandleGetLaws is GET /laws: the register of laws by number, each as it
 // stands (its version, text, status and the card that last changed it), and
 // for a law an approved card changed, its plan item and how many of its
