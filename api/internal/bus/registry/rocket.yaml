@@ -902,6 +902,38 @@ channels:
         - {name: digest, kind: str, pattern: '^[0-9a-f]{16}$'}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^changed$'}
+  catalog.landing.changed:
+    address: ev.rocket.{env}.catalog.landing.changed
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<clause>"
+      publisher: gate-db
+      domain: foundation
+      ref: "/api/v1/catalog/status"
+      reconcile: "GET /api/v1/catalog/status laws_landing is the truth; each clause's stream holds its landing over time"
+      on_unread: stale
+      retention: 30d
+      # After each scan round the map writes one event for each clause of
+      # the law register whose landing changed since that clause's last event
+      # (bus/cataloglanding): its state, how many places it lands at by kind,
+      # the landing rule it was measured by, and a digest that also tells
+      # moved places apart. The places are served by the ref, never carried.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str}
+        - {name: clause, kind: str, pattern: '^[A-Z]+-[0-9]+(\.[0-9]{1,2})?$'}
+        - {name: state, kind: str, pattern: '^(landed|unlanded|exempt)$'}
+        - {name: places, kind: int}
+        # {do|answer|prompt|measure|block: count}
+        - {name: kinds, kind: any}
+        - {name: rule, kind: int}
+        - {name: digest, kind: str, pattern: '^[0-9a-f]{16}$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^changed$'}
   seat.ask.overdue:
     address: ev.rocket.{env}.seat.ask.overdue
     x-bifrost:

@@ -157,6 +157,9 @@ type Scanner struct {
 	// UsersChanged is handed each round's measured package users (nil: no
 	// one is told).
 	UsersChanged func(context.Context, UsersDoc)
+	// LandingChanged is handed each round's measured laws landing (nil: no
+	// one is told).
+	LandingChanged func(context.Context, LandingReading)
 	// CommitTime is when a repository's commit landed (nil: new commits are
 	// not timed, the daily points carry no waits).
 	CommitTime func(ctx context.Context, repo, commit string) (time.Time, error)

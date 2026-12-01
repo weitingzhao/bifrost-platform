@@ -25,6 +25,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
@@ -42,6 +43,7 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 		s.catalog = &catalog.Scanner{Source: s.catalogSource}
 		s.catalog.AfterRound = func(ctx context.Context) { s.catalog.KeepStatus(ctx, s.catalogStatusInputs()) }
 		s.catalog.UsersChanged = catalogusers.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
+		s.catalog.LandingChanged = cataloglanding.Writer{DB: func() eventlog.DB { return s.bus.db() }}.Kept
 		// The map's coverage records go to the evaluation domain's checkup
 		// coverage, written as the controller (the in-process writer; the
 		// record's rule names the map).

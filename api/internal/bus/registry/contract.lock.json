@@ -24,6 +24,10 @@
       "version": 1,
       "hash": "ba76373feab91722"
     },
+    "catalog.landing.changed": {
+      "version": 1,
+      "hash": "a25bc064a2cfc7e2"
+    },
     "catalog.users.changed": {
       "version": 1,
       "hash": "1ef3e68da05ea4f6"
