@@ -259,9 +259,12 @@ function installFetch() {
       }
       if (url.endsWith('/api/v1/actions')) {
         return json([
+          { id: 'start_pipeline_run', tier: 'B', domain: 'delivery', description: 'run', params: [] },
+          { id: 'gitops_sync_app', tier: 'B', domain: 'delivery', description: 'sync', params: [] },
           {
             id: 'gitops_rollback_app',
             tier: 'B',
+            domain: 'delivery',
             description: 'PROD application names are tier C',
             params: [{ name: 'name', type: 'string', required: true }],
           },

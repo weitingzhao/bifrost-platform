@@ -1,3 +1,4 @@
+import { actionCatalogQuery, actionDomainsOf } from '@/api/actions'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow } from '@bifrost/ui'
 import { fetchApprovalList } from '@/api/approvals'
@@ -159,7 +160,8 @@ export function ReleasesPage() {
   const runError = runQueries.map(query => errorText(query.error)).find(message => message != null) ?? null
   const runsLoading = pipelines.isLoading || runQueries.some(query => query.isLoading)
   const runErrors = [errorText(pipelines.error), runError].filter((message): message is string => message != null)
-  const pending = pendingReleaseApprovals(approvals.data ?? [])
+  const actionCatalog = useQuery({ ...actionCatalogQuery, retry: false })
+  const pending = pendingReleaseApprovals(approvals.data ?? [], actionDomainsOf(actionCatalog.data))
   // A 200 can still carry an unread list: records and images say so in `error`, pipelines and runs in `reachability`.
   const pipelinesUnreached = pipelines.data != null && pipelines.data.reachability !== 'ok' ? pipelines.data.detail || pipelines.data.reachability || null : null
   // The release lines come from release-rules.yaml as loaded; a rules error or a platform-api older than rule_list leaves them unknown.

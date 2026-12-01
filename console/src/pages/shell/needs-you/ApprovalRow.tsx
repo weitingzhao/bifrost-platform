@@ -11,12 +11,11 @@ import { approvalRowTitle, tierWords } from '@/pages/approvalDecision'
 import { partOfLine, type ProgressPart } from '@/pages/shell/progress/progressPart'
 import { ApprovalRowPlanSteps } from '@/pages/shell/needs-you/ApprovalPlanSteps'
 import { lawHref } from '@/pages/shell/owner/lawRegisterModel'
-import { LAW_ACTIONS } from '@/pages/shell/needs-you/ticketKind'
 
 /** The law a law card changes (params.law), or null for any other card. */
 function lawOf(item: { action: string; params: Record<string, unknown> }): string | null {
   const law = item.params?.law
-  return LAW_ACTIONS.has(item.action) && typeof law === 'string' && law.trim() !== '' ? law.trim() : null
+  return item.action === 'law_amend' && typeof law === 'string' && law.trim() !== '' ? law.trim() : null
 }
 
 /**

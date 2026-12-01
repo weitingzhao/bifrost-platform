@@ -272,17 +272,10 @@ export function releaseWindowView(input: {
   return { state: 'held', text: `Held by ${held.who}`, detail: parts.join(' · ') }
 }
 
-/** Approval actions that ship or roll back a release. */
-const RELEASE_APPROVAL_ACTIONS: ReadonlySet<string> = new Set([
-  'start_pipeline_run',
-  'gitops_sync_app',
-  'gitops_rollback_app',
-])
-
-/** Pending release requests, longest waiting first. A drill is none: it ships nothing and waits for no one (review 480 B1). */
-export function pendingReleaseApprovals(items: ApprovalItem[]): ApprovalItem[] {
+/** Pending release requests (actions the delivery domain owns, per the actions catalogue), longest waiting first. A drill is none: it ships nothing and waits for no one (review 480 B1). */
+export function pendingReleaseApprovals(items: ApprovalItem[], domains: ReadonlyMap<string, string> | null): ApprovalItem[] {
   return items
-    .filter(item => item.status === 'pending' && item.drill !== true && RELEASE_APPROVAL_ACTIONS.has(item.action))
+    .filter(item => item.status === 'pending' && item.drill !== true && domains?.get(item.action) === 'delivery')
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
 }
 

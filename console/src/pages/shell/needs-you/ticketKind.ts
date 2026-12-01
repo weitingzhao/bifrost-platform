@@ -4,23 +4,21 @@ import type { Question } from '@/api/questions'
 /*
  * Laws and actions apart (ISSUE-3): a change of law or of
  * direction and a piece of executive work do not share one queue. The kind comes from the data, never from a title:
- * - a request's action: law_amend is the one card the Owner approves for a change of law (platform
- *   actions/law_amend.go); every other action is executive work;
+ * - a request's track, as the platform sets it (approvals.TrackOf): law for a change of law or one of his decisions,
+ *   daily for executive work;
  * - a question's owner_duty: goal and rule set direction and law; irreversible is executive. A question without one
  *   is filed under actions and says "kind not declared" until its source declares it.
- * When the approvals line and Plan agree a declared field, this reads that instead.
  */
 
 export type TicketKind = 'law' | 'action'
 
-export const LAW_ACTIONS: ReadonlySet<string> = new Set(['law_amend'])
 const LAW_DUTIES: ReadonlySet<string> = new Set(['goal', 'rule'])
 const ACTION_DUTIES: ReadonlySet<string> = new Set(['irreversible'])
 
 export const KIND_NOT_DECLARED = 'kind not declared'
 
-export function approvalKind(item: Pick<ApprovalItem, 'action'>): TicketKind {
-  return LAW_ACTIONS.has(item.action.trim()) ? 'law' : 'action'
+export function approvalKind(item: Pick<ApprovalItem, 'track'>): TicketKind {
+  return item.track === 'law' ? 'law' : 'action'
 }
 
 /** A question's kind and whether its source declared it (owner_duty set to a known duty). */
@@ -30,7 +28,7 @@ export function questionKind(q: Pick<Question, 'owner_duty'>): { kind: TicketKin
   return { kind: 'action', declared: ACTION_DUTIES.has(duty) }
 }
 
-export function splitApprovals<T extends Pick<ApprovalItem, 'action'>>(items: readonly T[]): { laws: T[]; actions: T[] } {
+export function splitApprovals<T extends Pick<ApprovalItem, 'track'>>(items: readonly T[]): { laws: T[]; actions: T[] } {
   const laws: T[] = []
   const actions: T[] = []
   for (const item of items) (approvalKind(item) === 'law' ? laws : actions).push(item)
@@ -66,9 +64,9 @@ export function waitingKinds(input: {
   approvalsKnown: boolean
   questionsKnown: boolean
   runtimeCount: number | null
-  decide: readonly Pick<ApprovalItem, 'action'>[]
-  terminal: readonly Pick<ApprovalItem, 'action'>[]
-  check: readonly Pick<ApprovalItem, 'action'>[]
+  decide: readonly Pick<ApprovalItem, 'track'>[]
+  terminal: readonly Pick<ApprovalItem, 'track'>[]
+  check: readonly Pick<ApprovalItem, 'track'>[]
   openQuestions: readonly Pick<Question, 'owner_duty'>[]
 }): { laws: number | null; actions: number | null } {
   if (!input.approvalsKnown || !input.questionsKnown) return { laws: null, actions: null }

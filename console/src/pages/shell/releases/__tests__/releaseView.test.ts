@@ -320,16 +320,19 @@ describe('pending release approvals', () => {
     }
   }
 
+  const RELEASE_DOMAINS = new Map([['start_pipeline_run', 'delivery'], ['gitops_rollback_app', 'delivery'], ['drain_node', 'foundation']])
   it('keeps pending release actions, longest waiting first', () => {
     const rows = pendingReleaseApprovals([
       approval({ id: 'a', action: 'start_pipeline_run', created_at: '2026-10-10T05:00:00Z' }),
       approval({ id: 'b', action: 'drain_node' }),
       approval({ id: 'c', action: 'gitops_rollback_app', created_at: '2026-10-10T01:00:00Z' }),
       approval({ id: 'd', action: 'start_pipeline_run', status: 'approved' }),
-    ])
+    ], RELEASE_DOMAINS)
     expect(rows.map(row => row.id)).toEqual(['c', 'a'])
     // A drill ships nothing and waits for no one (W-31 2.5 gap 2, review 480 B1).
-    expect(pendingReleaseApprovals([approval({ id: 'drill', action: 'start_pipeline_run', drill: true })])).toEqual([])
+    expect(pendingReleaseApprovals([approval({ id: 'drill', action: 'start_pipeline_run', drill: true })], RELEASE_DOMAINS)).toEqual([])
+    // 2026-12-01 Console audit item 14: which actions are releases is the catalogue's domain; unread, none is assumed.
+    expect(pendingReleaseApprovals([approval({ id: 'a', action: 'start_pipeline_run' })], null)).toEqual([])
   })
 
   it('describes what the request ships and links to its detail page', () => {

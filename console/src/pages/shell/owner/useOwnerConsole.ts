@@ -12,6 +12,7 @@ import { fetchDeliveryPipelines, fetchPipelineRuns, fetchReleaseWindow } from '@
 import { fetchCoverageDimensions } from '@/api/marketDataDimensions'
 import { fetchMarketStatus, isProxyError } from '@/api/marketDataPlugin'
 import { fetchReleaseRecords } from '@/api/releases'
+import { actionCatalogQuery, actionDomainsOf } from '@/api/actions'
 import { fetchOrchestrationStatus, isResearchProxyError } from '@/api/researchEngine'
 import { useFlexQueryLiveProbe } from '@/hooks/useFlexQueryLiveProbe'
 import { useIbGatewayLiveProbe } from '@/hooks/useIbGatewayLiveProbe'
@@ -50,6 +51,7 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const windowQ = useQuery({ queryKey: ['delivery', 'release-window'], queryFn: fetchReleaseWindow, enabled: hasToken, refetchInterval: live15 })
   const recordsQ = useQuery({ queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT], queryFn: () => fetchReleaseRecords(RELEASE_RECORD_LIMIT),
     enabled: blocks.work, refetchInterval: live30 })
+  const actionsQ = useQuery({ ...actionCatalogQuery, retry: false })
   const pipelinesQ = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, enabled: blocks.work, refetchInterval: live15 })
   const releaseNames = releasePipelines(current(recordsQ)?.status.rule_list)
   const pipelineNames = (current(pipelinesQ)?.pipelines ?? []).map(p => p.name).filter(name => releaseNames?.has(name) ?? false).sort()
@@ -121,6 +123,7 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
 
   return {
     now,
+    actionDomains: actionDomainsOf(actionsQ.data),
     needsYou,
     yours,
     verdict,

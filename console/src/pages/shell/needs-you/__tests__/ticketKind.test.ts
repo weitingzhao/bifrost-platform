@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { approvalKind, kindSummary, questionKind, splitApprovals, splitQuestions, waitingKinds } from '@/pages/shell/needs-you/ticketKind'
 
 describe('ticket kind', () => {
-  it('files law_amend under laws and every other action under actions', () => {
-    expect(approvalKind({ action: 'law_amend' })).toBe('law')
-    expect(approvalKind({ action: 'apply_manifest' })).toBe('action')
-    const { laws, actions } = splitApprovals([{ action: 'law_amend' }, { action: 'owner_run_command' }, { action: 'start_pipeline_run' }])
-    expect([laws.length, actions.length]).toEqual([1, 2])
+  // 2026-12-01 Console audit item 14: the page kept its own list (law_amend only) and filed owner_decision cards as
+  // actions; the kind is now the track the platform sets on each card.
+  it('files a law-track card under laws and a daily card under actions', () => {
+    expect(approvalKind({ track: 'law' })).toBe('law')
+    expect(approvalKind({ track: 'daily' })).toBe('action')
+    const { laws, actions } = splitApprovals([{ track: 'law' }, { track: 'law' }, { track: 'daily' }])
+    expect([laws.length, actions.length]).toEqual([2, 1])
   })
   it('reads a question by its owner duty, and says when the source did not declare one', () => {
     expect(questionKind({ owner_duty: 'goal' })).toEqual({ kind: 'law', declared: true })
@@ -32,7 +34,7 @@ describe('ticket kind', () => {
 // 2026-11-24 箭10: every view's frame says "N laws · M actions" from the same numbers as the page; a list that could
 // not be read makes its side "?" (null), never 0.
 describe('waitingKinds', () => {
-  const base = { approvalsKnown: true, questionsKnown: true, runtimeCount: 1, decide: [{ action: 'law_amend' }], terminal: [], check: [{ action: 'apply_manifest' }], openQuestions: [{ owner_duty: 'goal' }, {}] }
+  const base = { approvalsKnown: true, questionsKnown: true, runtimeCount: 1, decide: [{ track: 'law' as const }], terminal: [], check: [{ track: 'daily' as const }], openQuestions: [{ owner_duty: 'goal' }, {}] }
   it('counts laws and actions from the lists, the runtime cards among the actions', () => {
     expect(waitingKinds(base)).toEqual({ laws: 2, actions: 3 })
   })

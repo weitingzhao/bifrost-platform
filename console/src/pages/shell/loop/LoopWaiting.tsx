@@ -88,7 +88,7 @@ export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: Ow
   const now = needsYou.now
   const rows = [...loopWaitingRows(data), ...extra]
   const groups = groupWaiting(rows).filter(g => only == null || g.segment === only)
-  const decided = decidedRows(needsYou.recent)
+  const decided = decidedRows(needsYou.recent, data.actionDomains)
   const decidedOf = (segment: WaitingSegment) => decided.filter(d => d.segment === segment)
   const unknown = needsYou.count.state === 'unknown' ? needsYou.count.reason : null
   const known = needsYou.count.state === 'known'

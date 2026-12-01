@@ -224,7 +224,7 @@ describe('ReleaseLanesSection', () => {
       if (url.includes('/releases?limit')) return json({ status: { rules: RULES.length, rule_list: RULES }, records: [] })
       if (url.endsWith('/releases/running-images')) return json({ cells: [{ lane: 'research', env: 'stg', absent: true, text: 'No STG' }, { lane: 'research', env: 'prod', text: 'research-api 0.205.0' }] })
       if (url.endsWith('/gitops/apps')) return json({ apps: [{ name: 'bifrost-prod', namespace: 'argocd', destination_namespace: 'bifrost-prod', revision: P, sync_status: 'Synced', health_status: 'Healthy' }] })
-      if (url.endsWith('/api/v1/actions')) return json([{ id: 'gitops_rollback_app', tier: 'B', description: 'rollback', params: [{ name: 'name', type: 'string', required: true }] }])
+      if (url.endsWith('/api/v1/actions')) return json([{ id: 'start_pipeline_run', tier: 'B', domain: 'delivery', description: 'run', params: [] }, { id: 'gitops_rollback_app', tier: 'B', domain: 'delivery', description: 'rollback', params: [{ name: 'name', type: 'string', required: true }] }])
       return json({ runs: [], records: [], cells: [], approvals: [], open: false, targets: [] })
     }))
     const { unmount } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReleasesPage /></QueryClientProvider>)

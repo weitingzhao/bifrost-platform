@@ -5260,6 +5260,7 @@
       ],
       "imports": [
         "console/src/api",
+        "console/src/api/actions.ts",
         "console/src/api/agentRuntimeBus.ts",
         "console/src/api/approvals.ts",
         "console/src/api/client.ts",
@@ -5444,6 +5445,7 @@
         "console/src/pages/shell/releases/releaseView.ts"
       ],
       "imports": [
+        "console/src/api/actions.ts",
         "console/src/api/approvals.ts",
         "console/src/api/auditTypes.ts",
         "console/src/api/client.ts",

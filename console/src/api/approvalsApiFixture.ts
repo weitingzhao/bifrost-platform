@@ -26,7 +26,8 @@ export function buildPlatformApproval(
     work_id: '',
     owner_class: '',
     decided_by: '',
-    track: 'daily',
+    // The platform sets the track from the action (approvals.TrackOf).
+    track: partial.action === 'law_amend' || partial.action === 'owner_decision' ? 'law' : 'daily',
     drill: false,
     inline_gpu_shutdown: false,
     execution: null,

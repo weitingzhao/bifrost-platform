@@ -10,11 +10,17 @@ const approval = (over: Partial<ApprovalItem>): ApprovalItem => ({
   created_at: '2026-12-01T00:00:00Z', expires_at: '2026-12-02T00:00:00Z', ...over,
 })
 
+const DOMAINS = new Map([['start_pipeline_run', 'delivery'], ['delete_pipeline_run', 'delivery'], ['gitops_sync_app', 'delivery'], ['owner_run_command', 'foundation']])
+
 describe('loop waiting', () => {
   it('puts a change of law under Laws, a release under Build and release, anything else under Platform', () => {
     expect(approvalSegment(approval({ track: 'law', action: 'law_amend' }))).toBe('laws')
-    expect(approvalSegment(approval({ action: 'start_pipeline_run' }))).toBe('work')
-    expect(approvalSegment(approval({ action: 'owner_run_command' }))).toBe('platform')
+    // 2026-12-01 Console audit item 14: a release is an action the delivery domain owns in the actions catalogue,
+    // not a name on a list here (two such lists had already drifted apart).
+    expect(approvalSegment(approval({ action: 'start_pipeline_run' }), DOMAINS)).toBe('work')
+    expect(approvalSegment(approval({ action: 'delete_pipeline_run' }), DOMAINS)).toBe('work')
+    expect(approvalSegment(approval({ action: 'owner_run_command' }), DOMAINS)).toBe('platform')
+    expect(approvalSegment(approval({ action: 'start_pipeline_run' }), null)).toBe('platform')
   })
 
   it('tags a row with its owner class, level, environment and drill; what to press is its action, not a tag', () => {
@@ -26,7 +32,7 @@ describe('loop waiting', () => {
     const rows = waitingRows({
       decide: [approval({ id: 'r', action: 'gitops_sync_app' }), approval({ id: 'l', track: 'law', action: 'law_amend' })],
       terminal: [], check: [], openQuestions: [], runtimeItems: [{ id: 's', title: 'Sign off step', href: '#x', instruction: '', kind: 'signoff' }],
-      silent: [], hands: [{ id: 'tws', title: 'Log in to TWS', detail: '', tone: 'warn' as never }],
+      silent: [], hands: [{ id: 'tws', title: 'Log in to TWS', detail: '', tone: 'warn' as never }], domains: DOMAINS,
     })
     expect(groupWaiting(rows).map(g => [g.segment, g.rows.length])).toEqual([['laws', 1], ['plan', 1], ['work', 1], ['platform', 0], ['hands', 1]])
   })

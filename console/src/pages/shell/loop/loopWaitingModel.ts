@@ -52,12 +52,13 @@ export const OWNER_CLASS: Record<string, string> = {
   HW: 'Hardware', NR: 'No way back',
 }
 
-/** Actions that build, deliver or roll back: the Work segment. */
-const RELEASE_ACTIONS: ReadonlySet<string> = new Set(['start_pipeline_run', 'gitops_sync_app', 'gitops_rollback_app', 'delete_pipeline_run'])
-
-export function approvalSegment(item: Pick<ApprovalItem, 'action' | 'track'>): WaitingSegment {
-  if (item.track === 'law' || approvalKind(item) === 'law') return 'laws'
-  if (RELEASE_ACTIONS.has(item.action)) return 'work'
+/**
+ * A card's segment: a law card goes to Laws; an action the delivery domain owns (the actions catalogue's domain:
+ * build, ship, roll back) goes to Work; the rest to Platform. With the catalogue unread, every non-law card is Platform.
+ */
+export function approvalSegment(item: Pick<ApprovalItem, 'action' | 'track'>, domains?: ReadonlyMap<string, string> | null): WaitingSegment {
+  if (approvalKind(item) === 'law') return 'laws'
+  if (domains?.get(item.action) === 'delivery') return 'work'
   return 'platform'
 }
 
@@ -102,11 +103,13 @@ export type WaitingInput = {
   runtimeItems: readonly WaitingItem[]
   silent: readonly { thread: string; title?: string }[]
   hands: readonly OwnerRow[]
+  /** Each action's owning domain from the actions catalogue; null while unread. */
+  domains?: ReadonlyMap<string, string> | null
 }
 
 export function waitingRows(input: WaitingInput): WaitingRow[] {
   const approvals = (['decide', 'terminal', 'check'] as const).flatMap(how => input[how].map(item => ({
-    id: item.id, segment: approvalSegment(item), title: item.summary || item.action, href: approvalHref(item.id), action: HOW[how],
+    id: item.id, segment: approvalSegment(item, input.domains), title: item.summary || item.action, href: approvalHref(item.id), action: HOW[how],
     since: item.created_at, tags: approvalTags(item), note: item.reason || undefined,
   }) satisfies WaitingRow))
   const silent = input.silent.map(t => ({ id: `silent-${t.thread}`, segment: 'crew' as const, title: t.title || t.thread, href: '#collaboration?look=console', action: 'Open',
@@ -135,7 +138,7 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
     decide: needsYou.decide, terminal: needsYou.terminal, check: needsYou.check,
     openQuestions: needsYou.openQuestions, runtimeItems: needsYou.runtimeItems,
     // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info.
-    silent: [], hands: alerts?.yours ?? [],
+    silent: [], hands: alerts?.yours ?? [], domains: data.actionDomains,
   })
 }
 
@@ -149,9 +152,9 @@ export function signoffRow(w: Pick<SignoffWait, 'node' | 'label' | 'title'>): Wa
 /** What the Owner decided recently, by the same segments (agent threads are not his decisions). */
 export type DecidedRow = { id: string; segment: WaitingSegment; title: string; line: string; href: string; at: number }
 
-export function decidedRows(recent: readonly HandledRow[]): DecidedRow[] {
+export function decidedRows(recent: readonly HandledRow[], domains?: ReadonlyMap<string, string> | null): DecidedRow[] {
   return recent.flatMap((r): DecidedRow[] => r.kind === 'approval'
-    ? [{ id: r.item.id, segment: approvalSegment(r.item), title: r.item.summary || r.item.action, line: r.line, href: approvalHref(r.item.id), at: r.at }]
+    ? [{ id: r.item.id, segment: approvalSegment(r.item, domains), title: r.item.summary || r.item.action, line: r.line, href: approvalHref(r.item.id), at: r.at }]
     : r.kind === 'question' ? [{ id: r.id, segment: 'plan', title: r.line, line: '', href: questionHref(r.id), at: r.at }] : [])
 }
 
