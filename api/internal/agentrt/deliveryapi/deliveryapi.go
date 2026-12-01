@@ -1,7 +1,7 @@
 // Package deliveryapi is the delivery domain's HTTP under /agentrt: GET
-// /agentrt/delivery, the delivery stages of one commit an external work
-// handed in, the boundaries snapshot (view=boundaries) and the configuration
-// snapshot (view=configuration).
+// /agentrt/delivery, the delivery stages of one commit (one an external work
+// handed in, or any commit of a named repository), the boundaries snapshot
+// (view=boundaries) and the configuration snapshot (view=configuration).
 //
 // The handler was agentrtapi's (getDelivery of timeline.go) and is the same
 // code (LAW-10, 2026-11-19: a domain's routes sit in its own package,
@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,15 +56,24 @@ type Routes struct {
 	// registry, the landing waits and the release gate's cap (bound by the
 	// assembly).
 	Boundaries deliveryview.BoundarySource
+	// Reach is, read at each request, what reads whether main and each
+	// environment have a commit of a repository no work named; nil, or a
+	// nil reader, means not wired, and those stages say so.
+	Reach func() func(ctx context.Context, repo, commit string) deliveryview.CommitReach
 }
 
 // listLimit is the most rows a list answers, as every list of the agent
 // runtime's routes.
 const listLimit = 500
 
-// HandleGetDelivery is GET /delivery: the delivery stages of one commit an
-// external work handed in, from its recorded pipeline runs and the current
-// PROD release.
+// reachTimeout bounds the reads of main and of what each environment runs
+// for one commit (Gitea ancestry reads, the delivery runs).
+const reachTimeout = 20 * time.Second
+
+// HandleGetDelivery is GET /delivery: the delivery stages of one commit, from
+// its recorded pipeline runs and the current PROD release when an external
+// work handed it in; any other commit is read by its repository (repo=) from
+// its recorded runs, main and what each environment runs.
 func (rt Routes) HandleGetDelivery(w http.ResponseWriter, r *http.Request) {
 	h := rt.Host
 	if r.URL.Query().Get("view") == "configuration" {
@@ -111,11 +121,27 @@ func (rt Routes) HandleGetDelivery(w http.ResponseWriter, r *http.Request) {
 		h.Error(w, 400, "bad_request", "commit is required")
 		return
 	}
+	repo := r.URL.Query().Get("repo")
+	if r.URL.Query().Has("repo") && !deliveryreadings.RepoName(repo) {
+		h.Error(w, 400, "bad_request", "repo is a repository name")
+		return
+	}
 	if production := h.ProductionDelivery(); production != nil {
 		observed := production(r.Context())
 		q.Production = &observed
 	}
 	out, err := deliveryreadings.ReadDelivery(r.Context(), h.DB(), q)
+	if errors.Is(err, pgx.ErrNoRows) {
+		switch {
+		case repo == "":
+			h.Error(w, 400, "bad_request", "no work named this commit; name its repository (repo=) to read it from its runs, main and the environments")
+			return
+		case !deliveryreadings.FullCommit(q.Commit):
+			h.Error(w, 400, "bad_request", "a commit no work named is read by its full 40-character SHA")
+			return
+		}
+		out, err = rt.readCommit(r.Context(), repo, q.Commit)
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
@@ -129,4 +155,20 @@ func (rt Routes) HandleGetDelivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.JSON(w, 200, out)
+}
+
+// readCommit reads a commit no work named: where it is (main, each
+// environment) outside the transaction, then its recorded runs.
+func (rt Routes) readCommit(ctx context.Context, repo, commit string) (map[string]any, error) {
+	reach := deliveryview.CommitReach{Reason: "the readers of main and of the environments are not connected"}
+	var read func(ctx context.Context, repo, commit string) deliveryview.CommitReach
+	if rt.Reach != nil {
+		read = rt.Reach()
+	}
+	if read != nil {
+		rctx, cancel := context.WithTimeout(ctx, reachTimeout)
+		reach = read(rctx, repo, commit)
+		cancel()
+	}
+	return deliveryreadings.ReadCommitDelivery(ctx, rt.Host.DB(), deliveryreadings.CommitQuery{Repo: repo, Commit: commit, Reach: reach})
 }

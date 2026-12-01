@@ -77,6 +77,9 @@ type agentrtAPI struct {
 	// ProductionDelivery reads the current PROD release for GET /delivery;
 	// nil means not wired, and the PROD stages say so.
 	ProductionDelivery func(context.Context) deliveryview.DeliveryProduction
+	// CommitReach reads, for GET /delivery of a commit no work named, whether
+	// main and each environment have it; nil means not wired.
+	CommitReach func(ctx context.Context, repo, commit string) deliveryview.CommitReach
 	// Roster is the memory store's view of the roster (nil: no writer is
 	// seated, no domain judged).
 	Roster func() coord.Roster
@@ -163,7 +166,13 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	}}
 	lineage := lineageapi.Routes{Host: host{a}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
-	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource}
+	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource,
+		Reach: func() func(context.Context, string, string) deliveryview.CommitReach {
+			if a == nil {
+				return nil
+			}
+			return a.CommitReach
+		}}
 	records := recordsapi.Routes{Host: host{a}}
 	r.Route("/agentrt", func(r chi.Router) {
 		r.With(read, cfg).Get("/whoami", a.whoami)

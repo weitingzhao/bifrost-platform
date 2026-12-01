@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -132,17 +133,77 @@ type ExternalDelivery struct {
 
 // FoldExternalDelivery adapts recorded runs to the pure delivery view.
 func FoldExternalDelivery(in ExternalDelivery) []deliveryview.DeliveryStage {
-	var runs []deliveryview.Run
-	// nil means unread; a non-nil empty slice means read and no runs found.
-	if in.Runs != nil {
-		runs = make([]deliveryview.Run, len(in.Runs))
-		for i, r := range in.Runs {
-			runs[i] = deliveryview.Run{Run: r.Run, Pipeline: r.Pipeline, Kind: r.Kind, Result: r.Result, Revision: r.Revision,
-				CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, CompletedAt: r.CompletedAt}
-		}
-	}
 	return deliveryview.FoldExternalDelivery(deliveryview.ExternalDelivery{
 		Work: in.Work, Registrant: in.Registrant, Repo: in.Repo, Commit: in.Commit, NamedAt: in.NamedAt,
-		Runs: runs, Production: in.Production,
+		Runs: viewRuns(in.Runs), Production: in.Production,
 	})
+}
+
+// viewRuns adapts recorded runs to the view's; nil (unread) stays nil, and a
+// non-nil empty slice (read, none found) stays empty.
+func viewRuns(in []Run) []deliveryview.Run {
+	if in == nil {
+		return nil
+	}
+	runs := make([]deliveryview.Run, len(in))
+	for i, r := range in {
+		runs[i] = deliveryview.Run{Run: r.Run, Pipeline: r.Pipeline, Kind: r.Kind, Result: r.Result, Revision: r.Revision,
+			CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, CompletedAt: r.CompletedAt,
+			Outcome: r.Outcome, LandedCommit: r.LandedCommit, RefusalID: r.RefusalID}
+	}
+	return runs
+}
+
+// CommitQuery names a commit no work named: its repository and its full SHA.
+type CommitQuery struct {
+	Repo, Commit string
+	// Reach is supplied by the server's readers of main and of what each
+	// environment runs, never URL input.
+	Reach deliveryview.CommitReach
+}
+
+var (
+	fullCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	repoName   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+)
+
+// RepoName says whether repo is a repository name (no path, no .git).
+func RepoName(repo string) bool {
+	return repoName.MatchString(repo) && !strings.HasSuffix(repo, ".git")
+}
+
+// FullCommit says whether commit is a full 40-character lowercase SHA.
+func FullCommit(commit string) bool { return fullCommit.MatchString(commit) }
+
+// ReadCommitDelivery reads the delivery stages of a commit no work named, in
+// the same answer as ReadDelivery: no work, task, attempt or operation; the
+// stages from its recorded runs and q.Reach.
+func ReadCommitDelivery(ctx context.Context, db DB, q CommitQuery) (map[string]any, error) {
+	if !RepoName(q.Repo) || !FullCommit(q.Commit) {
+		return nil, fmt.Errorf("%w: repo must be a repository name and commit 40 lowercase hex characters", eventlog.ErrInvalid)
+	}
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	var now time.Time
+	if err = tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+		return nil, err
+	}
+	var named []string
+	for _, p := range q.Reach.Placements {
+		if p.Brought != "" {
+			named = append(named, p.Brought)
+		}
+	}
+	runs, err := CommitRuns(ctx, tx, q.Commit, named)
+	if err != nil {
+		return nil, err
+	}
+	stages, warnings := deliveryview.FoldCommitDelivery(deliveryview.CommitDelivery{Repo: q.Repo, Commit: q.Commit, Runs: viewRuns(runs), Reach: q.Reach})
+	out := map[string]any{"schema": "agentrt.delivery_response/v1", "commit": q.Commit, "task_id": "", "attempt_id": "",
+		"plan_node_id": "", "repo": q.Repo, "operation": "", "external_work_id": "",
+		"stages": stages, "warnings": warnings, "as_of": now.UTC().Truncate(time.Microsecond).Format(eventlog.TimeLayout)}
+	return out, tx.Commit(ctx)
 }

@@ -17,6 +17,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/workregistration"
 )
 
+// onMain is the stage as the answer names it.
+const onMain = "on_main"
+
 const (
 	externalCommit = "9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d"
 	externalOther  = "9d9d9d9d9d9d0000000000000000000000000000"
@@ -249,6 +252,56 @@ func TestReadExternalDeliveryFromHeartbeat(t *testing.T) {
 	is(t, err, eventlog.ErrInvalid)
 	if !strings.Contains(err.Error(), externalOther) {
 		t.Fatalf("ambiguous prefix does not name both: %v", err)
+	}
+}
+
+// GET /delivery?repo=&commit= of a commit no work named, against the migrated
+// database: its CI and landing runs (by revision and by landed_commit) and
+// the delivery that brought it, named by the reach, give the times; nothing
+// of another commit is read.
+//
+// 决定 2026-12-01：交付页收拢，提交走向只接一个读口
+func TestReadCommitDelivery(t *testing.T) {
+	t.Parallel()
+	ctx := ownClock(t)
+	w := newKernelWorld(t)
+	at := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	ci := externalRun("ci-platform-c", "bifrost-ci-platform", "Succeeded", at, 5*time.Minute)
+	ci.Revision = externalOther
+	ready := strings.Repeat("7", 40)
+	land := seenfacts.PipelineRun{Run: "bifrost-land-c", UID: "uid-land-c", Pipeline: "bifrost-land", Kind: "other", Result: "Succeeded", Repo: "bifrost-platform",
+		Revision: ready, LandedCommit: externalOther, Outcome: "landed", CreatedAt: at.Add(6 * time.Minute), StartedAt: at.Add(6 * time.Minute), CompletedAt: at.Add(8 * time.Minute)}
+	brought := externalRun("bifrost-deliver-platform-c", "bifrost-deliver-platform", "Succeeded", at.Add(20*time.Minute), 6*time.Minute)
+	other := externalRun("ci-platform-other", "bifrost-ci-platform", "Failed", at, time.Minute)
+	recordRuns(t, w, ci, land, brought, other)
+
+	doc, err := deliveryreadings.ReadCommitDelivery(ctx, w.rt, deliveryreadings.CommitQuery{Repo: "bifrost-platform", Commit: externalOther,
+		Reach: deliveryview.CommitReach{Main: deliveryview.MainReach{Read: true, On: true}, Placements: []deliveryview.Placement{
+			{Deliverable: "platform-stg", Has: true, Running: externalCommit, Run: brought.Run, Brought: brought.Run},
+			{Deliverable: "platform-prod", Prod: true, Running: externalCommit, Run: "p1"}}}})
+	ok(t, err)
+	if doc["schema"] != "agentrt.delivery_response/v1" || doc["commit"] != externalOther || doc["repo"] != "bifrost-platform" ||
+		doc["external_work_id"] != "" || doc["task_id"] != "" || doc["plan_node_id"] != "" || doc["as_of"] == "" {
+		t.Fatalf("response %+v", doc)
+	}
+	st := externalStages(t, doc["stages"].([]deliveryview.DeliveryStage))
+	if s := st[deliveryview.StageLandingCI]; s.State != deliveryview.StageDone || !s.EnteredAt.Equal(ci.StartedAt) || !s.LeftAt.Equal(land.CompletedAt) {
+		t.Errorf("landing %+v", s)
+	}
+	if s := st[onMain]; s.State != deliveryview.StageDone || !s.EnteredAt.Equal(land.CompletedAt) {
+		t.Errorf("on main %+v", s)
+	}
+	if s := st[deliveryview.StageSTG]; s.State != deliveryview.StageDone || !s.LeftAt.Equal(brought.CompletedAt) {
+		t.Errorf("stg %+v", s)
+	}
+	if s := st[deliveryview.StageProdRelease]; s.State != deliveryview.StageCurrent {
+		t.Errorf("prod release %+v", s)
+	}
+	// No record of it: unknown with the reason, not an error.
+	doc, err = deliveryreadings.ReadCommitDelivery(ctx, w.rt, deliveryreadings.CommitQuery{Repo: "bifrost-platform", Commit: strings.Repeat("8", 40)})
+	ok(t, err)
+	if s := externalStages(t, doc["stages"].([]deliveryview.DeliveryStage))[deliveryview.StageLandingCI]; s.State != deliveryview.StageUnknown {
+		t.Errorf("unrecorded %+v", s)
 	}
 }
 

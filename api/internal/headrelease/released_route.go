@@ -12,9 +12,12 @@ import (
 // deliverable of deliverables.yaml that holds the repository, what its
 // environment runs and whether that has the commit: so a line asks "is my
 // commit released" instead of guessing a run's name (ci-feedback 2026-11-13).
-// Read-only; viewer and above.
+// Without commit (repo optional, a filter) it answers what every
+// deliverable's environment runs (RunningOf). Read-only; viewer and above.
 type ReleasedRoute struct {
 	RepoOK, CommitOK func(string) bool
+	// Now is the clock of a reading; nil is time.Now.
+	Now func() time.Time
 	// World is one pass's world, nil when the delivery service or the evidence
 	// ledger is not connected.
 	World func() *Live
@@ -25,6 +28,10 @@ type ReleasedRoute struct {
 
 func (rt ReleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	repo, commit := strings.TrimSpace(r.URL.Query().Get("repo")), strings.TrimSpace(r.URL.Query().Get("commit"))
+	if commit == "" {
+		rt.serveRunning(w, r, repo)
+		return
+	}
 	if !rt.RepoOK(repo) || strings.HasSuffix(repo, ".git") || !rt.CommitOK(commit) {
 		writeRouteJSON(w, http.StatusBadRequest, map[string]string{"error": "repo is a repository name, commit a 40-character lowercase SHA"})
 		return
@@ -57,6 +64,34 @@ func (rt ReleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		released = []Released{}
 	}
 	writeRouteJSON(w, http.StatusOK, map[string]any{"repo": repo, "commit": commit, "head_release": On(), "released": released})
+}
+
+// serveRunning answers what every deliverable's environment runs; repo, when
+// given, keeps the deliverables that hold a commit of it.
+func (rt ReleasedRoute) serveRunning(w http.ResponseWriter, r *http.Request, repo string) {
+	if repo != "" && (!rt.RepoOK(repo) || strings.HasSuffix(repo, ".git")) {
+		writeRouteJSON(w, http.StatusBadRequest, map[string]string{"error": "repo is a repository name"})
+		return
+	}
+	world := rt.World()
+	if world == nil {
+		writeRouteJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the delivery service or the evidence ledger is not connected"})
+		return
+	}
+	table, _, err := LoadTable()
+	if err != nil {
+		writeRouteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	now := rt.Now
+	if now == nil {
+		now = time.Now
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	running := RunningOf(ctx, world, table, repo, now)
+	writeRouteJSON(w, http.StatusOK, map[string]any{"repo": repo, "head_release": On(), "running": running,
+		"as_of": now().UTC().Truncate(time.Second).Format(time.RFC3339)})
 }
 
 func writeRouteJSON(w http.ResponseWriter, status int, v any) {

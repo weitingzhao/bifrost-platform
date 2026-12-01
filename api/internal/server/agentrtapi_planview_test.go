@@ -53,7 +53,8 @@ func TestExternalWorkRoutesAndPlanView(t *testing.T) {
 	// may name commits, and GET /delivery answers for one before submitted.
 	events := "external-work/" + id + "/events"
 	commit := "4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
-	if code, _ = call(t, s, "viewer", "GET", "delivery?commit="+commit, nil); code != 404 {
+	// No work names it yet: without its repository the read is refused.
+	if code, _ = call(t, s, "viewer", "GET", "delivery?commit="+commit, nil); code != 400 {
 		t.Fatalf("a commit no one names %d", code)
 	}
 	for _, bad := range []map[string]any{

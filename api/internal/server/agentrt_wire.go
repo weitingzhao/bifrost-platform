@@ -36,6 +36,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
+	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
@@ -134,6 +135,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 		})
 		rt.api.ConfigurationBoundaries = s.delivery.ConfigurationBoundaries
+		rt.api.CommitReach = func(ctx context.Context, repo, commit string) deliveryview.CommitReach {
+			return headrelease.CommitReach(ctx, s.headWorldOf(), repo, commit, s.delivery.IsAncestor)
+		}
 	}
 	if s.approvals != nil {
 		s.approvals.Assessment = s.assessmentReader(assessmentreadings.AssessApproval)

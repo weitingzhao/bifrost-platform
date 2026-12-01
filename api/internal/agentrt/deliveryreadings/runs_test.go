@@ -52,6 +52,26 @@ func TestRunsPreserveOrderTimesAndEmpty(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+// A commit no work named is read with its landings (landed_commit) and the
+// deliveries that brought it, named; a landing's outcome, landed commit and
+// refusal id are kept.
+//
+// 决定 2026-12-01：交付页收拢，提交走向只接一个读口
+func TestCommitRunsNamesTheBroughtRunsAndKeepsLandings(t *testing.T) {
+	rows := &fakeRows{data: [][]byte{[]byte(`{"run":"bifrost-land-x","pipeline":"bifrost-land","outcome":"refused","refusal_id":"change-id-missing","revision":"abc"}`)}}
+	tx := &fakeTx{rows: rows}
+	got, err := CommitRuns(context.Background(), tx, "abc", nil)
+	if err != nil || len(got) != 1 || got[0].Outcome != "refused" || got[0].RefusalID != "change-id-missing" || !reflect.DeepEqual(tx.args, []any{"abc", []string{}}) {
+		t.Fatalf("%+v %v %v", got, err, tx.args)
+	}
+	tx.rows = &fakeRows{data: [][]byte{[]byte(`{"run":"bifrost-land-y","landed_commit":"abc","outcome":"landed"}`)}}
+	got, err = CommitRuns(context.Background(), tx, "abc", []string{"bifrost-deliver-platform-9"})
+	if err != nil || got[0].LandedCommit != "abc" || !reflect.DeepEqual(tx.args, []any{"abc", []string{"bifrost-deliver-platform-9"}}) {
+		t.Fatalf("%+v %v %v", got, err, tx.args)
+	}
+}
+
 func TestRunReadErrorsAndPartialIteration(t *testing.T) {
 	failure := errors.New("read failed")
 	for _, stage := range []string{"query", "scan", "decode", "iteration"} {

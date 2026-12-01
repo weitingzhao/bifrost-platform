@@ -11,6 +11,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 const adapterCommit = "9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d"
@@ -82,5 +83,24 @@ func TestReadDeliveryRefusesUnbound(t *testing.T) {
 	_, err := deliveryreadings.ReadDelivery(context.Background(), db, deliveryreadings.DeliveryQuery{Commit: adapterCommit})
 	if !errors.Is(err, deliveryreadings.ErrPortUnbound) || db.called {
 		t.Fatalf("err %v, opened a transaction %v", err, db.called)
+	}
+}
+
+// A commit no work named is read by its repository and full SHA; anything
+// else is refused before a transaction opens.
+//
+// 决定 2026-12-01：交付页收拢，提交走向只接一个读口
+func TestReadCommitDeliveryRefusesBeforeItReads(t *testing.T) {
+	for _, q := range []deliveryreadings.CommitQuery{
+		{Repo: "bifrost-platform", Commit: adapterCommit[:12]},
+		{Repo: "", Commit: adapterCommit},
+		{Repo: "bifrost-platform.git", Commit: adapterCommit},
+		{Repo: "../etc", Commit: adapterCommit},
+	} {
+		db := &noDB{}
+		_, err := deliveryreadings.ReadCommitDelivery(context.Background(), db, q)
+		if !errors.Is(err, eventlog.ErrInvalid) || db.called {
+			t.Errorf("%+v: err %v, opened a transaction %v", q, err, db.called)
+		}
 	}
 }

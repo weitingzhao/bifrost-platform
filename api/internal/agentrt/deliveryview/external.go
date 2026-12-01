@@ -7,6 +7,10 @@ import "time"
 type Run struct {
 	Run, Pipeline, Kind, Result, Revision string
 	CreatedAt, StartedAt, CompletedAt     time.Time
+	// Outcome, LandedCommit and RefusalID are a bifrost-land run's: landed,
+	// landed-not-as-tested or refused; the commit it put on main; the
+	// admission refusal it matched.
+	Outcome, LandedCommit, RefusalID string
 }
 
 // External delivery: the delivery stages of a commit that no landing

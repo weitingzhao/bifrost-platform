@@ -110,6 +110,9 @@ func headRuns(items []unstructured.Unstructured, pipeline string) []Run {
 	out := make([]Run, 0, len(picked))
 	for _, item := range picked {
 		r := Run{Name: item.GetName(), Params: map[string]string{}, Status: RunRunning, Age: time.Since(item.GetCreationTimestamp().Time)}
+		if done, _, _ := unstructured.NestedString(item.Object, "status", "completionTime"); done != "" {
+			r.Completed, _ = time.Parse(time.RFC3339, done)
+		}
 		params, _, _ := unstructured.NestedSlice(item.Object, "spec", "params")
 		for _, value := range params {
 			p, _ := value.(map[string]any)

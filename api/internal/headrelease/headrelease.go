@@ -119,6 +119,9 @@ type Run struct {
 	Status string
 	// Age is how long ago the run was created.
 	Age time.Duration
+	// Completed is when the run ended; zero while it runs, or when the
+	// cluster does not say.
+	Completed time.Time
 }
 
 const (
