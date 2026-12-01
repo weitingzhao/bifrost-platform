@@ -253,7 +253,7 @@ function ConsolePageInner() {
   if (cityLook) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
   if (loop) {
     const place = loopPlaceOf(window.location.hash)
-    const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: yoursBadge, onRefresh: () => { void status.refetch() } }
+    const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: yoursBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }
     return (
       <TooltipProvider>
         <SidebarProvider>

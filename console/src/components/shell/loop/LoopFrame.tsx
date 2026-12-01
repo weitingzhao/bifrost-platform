@@ -2,6 +2,8 @@ import { cn } from '@bifrost/ui'
 import { Activity, BookOpen, ChevronDown, Eye, Gauge, Infinity as InfinityIcon, ListChecks, Package, Rocket, Search, ShieldCheck, Users } from 'lucide-react'
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { AppearanceMenu } from '@/components/shell/AppearanceMenu'
+import { ToolsMenu } from '@/components/ToolsMenu'
+import { UserMenu } from '@/components/UserMenu'
 import { ConsoleNavBadgeMark, type ConsoleNavBadge } from '@/components/shell/ConsoleNavSlotItem'
 import { VERDICT_DOT_COLOR, type VerdictTone } from '@/lib/shell/shellStatusLine'
 import { LOOP_MENU, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/loopFrame'
@@ -30,6 +32,7 @@ export type LoopFrameStatus = {
   tone: VerdictTone
   env: string | null
   waiting?: ConsoleNavBadge
+  healthy?: boolean
   onRefresh: () => void
 }
 
@@ -103,6 +106,8 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
         <span className="size-2 rounded-full" style={{ backgroundColor: VERDICT_DOT_COLOR[status.tone] }} aria-hidden />
         {status.waiting && <ConsoleNavBadgeMark badge={status.waiting} />}
       </button>
+      {/* Who you are and signing in: always on the bar, never inside a menu. */}
+      <UserMenu opsApiHealthy={status.healthy} onRefresh={status.onRefresh} />
     </div>
     <LoopTabsRow menu={menu} tab={tab} />
     <Sheet open={views} onClose={() => setViews(false)} side="top" label="Views">
@@ -120,6 +125,7 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => { status.onRefresh(); setMore(false) }} className="min-h-11 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-transparent px-3 text-sm">Refresh</button>
           <AppearanceMenu />
+          <ToolsMenu />
           <a href="?frame=classic" className="inline-flex min-h-11 items-center px-2 text-sm">Classic frame</a>
         </div>
       </div>
