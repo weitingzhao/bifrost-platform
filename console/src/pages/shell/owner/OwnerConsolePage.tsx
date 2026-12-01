@@ -11,7 +11,8 @@ import { ServiceVersions } from '../services/ServiceVersions'
 import { SatelliteHealthPage } from '@/pages/SatelliteHealthPage'
 import { useEffect } from 'react'
 import { GovernanceReferences } from '../progress/GovernanceReferences'
-import { canonicalQuery, scrollAfterShell } from '@/lib/shell/useHashSection'
+import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
+import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
 import { useWorkView } from '@/pages/shell/agents/workViewModel'
 import { CrewInstruments } from './CrewInstruments'
@@ -68,6 +69,8 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
   const workView = useWorkView()
   const activity = blocks.work && workView.kind === 'section' && workView.section === 'activity'
   const data = useOwnerConsole({ system: blocks.system, services: blocks.services, work: activity })
+  const section = useDomainSection()
+  if (entry === 'command' && loopFrameOn()) return <LoopCommandPart part={section} data={data} />
   return <div id="owner-console" data-testid="owner-console" data-entry={entry} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">
     <VerdictBanner verdict={data.verdict} compact={entry !== 'command'} updatedAt={data.updatedAt} now={data.now} />
     {blocks.you && <HarnessPreview />}
@@ -96,4 +99,16 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
       <GovernanceReferences />
     </>}
   </div>
+}
+
+/** Command in the Loop frame: each tab one part, from the top (design log 2026-12-01). */
+function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType<typeof useOwnerConsole> }) {
+  const body = part === 'laws' ? <LawRegister />
+    : part === 'issues' ? <OwnerIssues />
+    : part === 'law-walls' ? <LawWalls />
+    : part === 'law-effect' ? <LawEffect />
+    : part === 'audit' ? <AuditConclusions />
+    : part === 'waiting' ? <OwnerWaiting />
+    : <><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /><OwnerYou data={data} /><OwnerForYourInfo data={data} /></>
+  return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }

@@ -52,20 +52,35 @@ function Sheet({ open, onClose, side, children, label }: { open: boolean; onClos
 
 const go = (href: string) => { window.location.hash = href }
 
-/** Up while reading down, back on the way up (phone only). */
+/**
+ * Up while reading down, back on the way up (phone only). Only the reader's own scrolling counts: a scroll the page
+ * makes itself (opening a tab, jumping to a row) does not hide the bar.
+ */
 function useHideOnScroll(enabled: boolean): boolean {
   const [hidden, setHidden] = useState(false)
   useEffect(() => {
     if (!enabled) { setHidden(false); return }
     let last = window.scrollY
+    let touchedAt = 0
+    const touched = () => { touchedAt = Date.now() }
     const onScroll = () => {
       const y = window.scrollY
+      const byReader = Date.now() - touchedAt < 800
+      if (!byReader || y < 120) { setHidden(false); last = y; return }
       if (Math.abs(y - last) < 8) return
-      setHidden(y > last && y > 120)
+      setHidden(y > last)
       last = y
     }
+    const show = () => setHidden(false)
+    const events = ['touchmove', 'wheel', 'keydown'] as const
+    events.forEach(e => window.addEventListener(e, touched, { passive: true }))
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    window.addEventListener('hashchange', show)
+    return () => {
+      events.forEach(e => window.removeEventListener(e, touched))
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('hashchange', show)
+    }
   }, [enabled])
   return hidden
 }

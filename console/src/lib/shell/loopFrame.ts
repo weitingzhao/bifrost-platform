@@ -36,18 +36,18 @@ export const LOOP_MENU: readonly LoopMenu[] = [
   ] },
   { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
     { label: 'In force', href: '#command?section=laws' },
-    { label: 'Issues', href: '#loop-issues' },
+    { label: 'Issues', href: '#command?section=issues' },
     { label: 'Amendments', href: '#loop-soon?id=amendments' },
   ] },
   { id: 'plan', label: 'Plan', group: 'take-part', segment: 'Administration', question: 'What is in the plan, who has it, how far along, what got through?', tabs: [
     { label: 'Plan', href: '#work?section=plan' },
     { label: 'Dispatch', href: '#loop-soon?id=dispatch' },
     { label: 'Sign-offs', href: '#work?section=signoff' },
-    { label: 'Enforcement', href: '#loop-soon?id=enforcement' },
+    { label: 'Enforcement', href: '#command?section=law-walls' },
     { label: 'Handled for you', href: '#loop-soon?id=done-for-you' },
   ] },
   { id: 'audit', label: 'Audit', group: 'take-part', segment: 'Audit', question: 'Do the results match the plan and the laws, and where does each finding go?', tabs: [
-    { label: 'Readings', href: '#loop-soon?id=readings' },
+    { label: 'Readings', href: '#command?section=law-effect' },
     { label: 'Conclusions', href: '#command?section=audit' },
     { label: 'Pains', href: '#loop-soon?id=pains' },
     { label: 'Log', href: '#records?tab=audit' },
@@ -120,6 +120,9 @@ export function loopPlaceOf(hash: string): { menu: LoopMenu; tab: LoopTab | null
   const menu = LOOP_MENU.find(m => m.tabs.some(t => t.href.replace(/^#/, '').split('?')[0] === route)) ?? LOOP_MENU[0]
   return { menu, tab: null }
 }
+
+/** Whether the Loop frame is drawn now (its tabs are pages, not places to scroll to). */
+export const loopFrameDrawn = (): boolean => typeof document !== 'undefined' && document.querySelector('[data-frame="loop"]') != null
 
 export const loopMenu = (id: string): LoopMenu => LOOP_MENU.find(m => m.id === id) ?? LOOP_MENU[0]
 

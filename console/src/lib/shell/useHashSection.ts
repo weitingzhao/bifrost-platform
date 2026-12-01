@@ -22,6 +22,8 @@ export function hashNamesSection(hash: string, id: string): boolean {
  * looked for again for up to a second. Returns a cancel for an effect's cleanup.
  */
 export function scrollAfterShell(target: () => Element | null | undefined, options: ScrollIntoViewOptions = { block: 'start' }): () => void {
+  // The Loop frame shows a tab as its own page from the top; nothing to scroll to.
+  if (typeof document !== 'undefined' && document.querySelector('[data-frame="loop"]') != null) return () => {}
   let tries = 0
   let timer = 0
   const attempt = () => {

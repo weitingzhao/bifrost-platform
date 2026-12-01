@@ -156,6 +156,8 @@ function ConsolePageInner() {
       const own = loopOnlyRoute(raw === '' ? 'loop' : raw)
       setLoopOnly(own)
       noteRecent(window.location.hash)
+      // A tab is a page of its own: it opens at its top.
+      document.scrollingElement?.scrollTo?.({ top: 0 })
       if (own) return
     }
     const resolved = resolveConsoleHash(raw)
