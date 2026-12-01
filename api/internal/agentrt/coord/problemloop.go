@@ -15,6 +15,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/problemloop"
 )
 
+// lands: LAW-8.5 kind: do
+// lands: LAW-8.5 kind: measure
 // The problem loop (2026-11-18, LAW-8): a problem is sent (a letter of
 // a row with params.ask_verdict), seen (the receiver acknowledged it), judged
 // (a verdict), then handled or fixed at the source. A verdict is a message,
