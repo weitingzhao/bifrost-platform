@@ -123,7 +123,7 @@ func (s ledgerSource) lineCIReadings(ctx context.Context, runs []eventlog.Row, w
 	if len(list) == 0 {
 		return []Reading{finish(Reading{Name: name, Unit: "ratio", Window: w, Definition: d, Note: "no landing run completed in the window"}, false)}
 	}
-	sess := sessionsOf(ctx, s.read, commits)
+	sess, unread := sessionsOf(ctx, s.read, commits)
 	type tally struct{ runs, landed int }
 	by := map[string]*tally{}
 	for _, x := range list {
@@ -142,7 +142,7 @@ func (s ledgerSource) lineCIReadings(ctx context.Context, runs []eventlog.Row, w
 	for _, dom := range sortedKeys(by) {
 		t := by[dom]
 		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom},
-			Value: ratio(t.landed, t.runs), Unit: "ratio", Samples: t.runs, Window: w, Definition: d, Note: fmt.Sprintf("landed %d of %d", t.landed, t.runs)}, false))
+			Value: ratio(t.landed, t.runs), Unit: "ratio", Samples: t.runs, Window: w, Definition: d, Note: joinNotes(fmt.Sprintf("landed %d of %d", t.landed, t.runs), unreadSessions(unread))}, false))
 	}
 	return out
 }

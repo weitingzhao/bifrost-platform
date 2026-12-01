@@ -2,10 +2,12 @@ package evalreadings
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
@@ -30,10 +32,22 @@ var sessionTrailer = regexp.MustCompile(`(?m)^Claude-Session:\s*(local_[A-Za-z0-
 // does not change, so a read that succeeded is never read again.
 var sessions sync.Map
 
+// sessionReadBudget is how long one readout waits for commit messages. The
+// reads go on after it in the background and fill the cache, so the next
+// readout has them: a cold cache (a fresh process) holds hundreds of commits,
+// and reading them all within the request took the whole 15-second budget.
+var sessionReadBudget = 5 * time.Second
+
+// sessionReading marks the commits being read, so two readouts at once do not
+// read the same commit twice.
+var sessionReading sync.Map
+
 // sessionsOf names the session of each commit, reading at most 8 at a time;
 // a commit whose message cannot be read or names no session is seatUnknown.
-func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) map[[2]string]string {
-	out := make(map[[2]string]string, len(commits))
+// unread counts the commits whose message was not read before the budget
+// ran out (they are seatUnknown in this readout).
+func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (out map[[2]string]string, unread int) {
+	out = make(map[[2]string]string, len(commits))
 	var todo [][2]string
 	for c := range commits {
 		if v, ok := sessions.Load(c[0] + "@" + c[1]); ok {
@@ -45,31 +59,75 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 			todo = append(todo, c)
 		}
 	}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 8)
-	for _, c := range todo {
-		wg.Add(1)
-		slots <- struct{}{}
-		safego.Go("evalreadings.session", func() {
-			defer wg.Done()
-			defer func() { <-slots }()
-			msg, ok, err := read(ctx, c[0], c[1])
-			if err != nil || !ok {
-				return
-			}
-			seat := seatUnknown
-			if m := sessionTrailer.FindStringSubmatch(msg); m != nil {
-				seat = m[1]
-			}
-			sessions.Store(c[0]+"@"+c[1], seat)
-			mu.Lock()
-			out[c] = seat
-			mu.Unlock()
-		})
+	if len(todo) == 0 {
+		return out, 0
 	}
-	wg.Wait()
-	return out
+	var mu sync.Mutex
+	pending := map[[2]string]bool{}
+	for _, c := range todo {
+		pending[c] = true
+	}
+	closed := false
+	done := make(chan struct{})
+	safego.Go("evalreadings.sessions", func() {
+		defer close(done)
+		bg, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 8)
+		for _, c := range todo {
+			key := c[0] + "@" + c[1]
+			if _, busy := sessionReading.LoadOrStore(key, true); busy {
+				continue
+			}
+			wg.Add(1)
+			slots <- struct{}{}
+			safego.Go("evalreadings.session", func() {
+				defer wg.Done()
+				defer func() { <-slots }()
+				defer sessionReading.Delete(key)
+				msg, ok, err := read(bg, c[0], c[1])
+				if err != nil || !ok {
+					mu.Lock()
+					delete(pending, c)
+					mu.Unlock()
+					return
+				}
+				seat := seatUnknown
+				if m := sessionTrailer.FindStringSubmatch(msg); m != nil {
+					seat = m[1]
+				}
+				sessions.Store(key, seat)
+				mu.Lock()
+				delete(pending, c)
+				if !closed {
+					out[c] = seat
+				}
+				mu.Unlock()
+			})
+		}
+		wg.Wait()
+	})
+	timer := time.NewTimer(sessionReadBudget)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	closed = true
+	for c := range pending {
+		if _, ok := sessions.Load(c[0] + "@" + c[1]); !ok {
+			unread++
+		}
+	}
+	snap := make(map[[2]string]string, len(out))
+	for k, v := range out {
+		snap[k] = v
+	}
+	return snap, unread
 }
 
 // landRefusals are the landing's refusals as infra scripts/landing/
@@ -219,7 +277,8 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 	for _, b := range blocks {
 		commits[[2]string{b.repo, b.commit}] = true
 	}
-	seats := sessionsOf(ctx, read, commits)
+	seats, unread := sessionsOf(ctx, read, commits)
+	unreadNote := unreadSessions(unread)
 	type key struct{ kind, wall, class, seat string }
 	counts := map[key]int{}
 	for _, b := range blocks {
@@ -252,7 +311,15 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 			labels["class"] = k.class
 		}
 		out = append(out, finish(Reading{Name: "wall_blocks", Labels: labels, Value: count(counts[k]), Unit: "count",
-			Samples: counts[k], Window: w, Definition: d}, false))
+			Samples: counts[k], Window: w, Definition: d, Note: unreadNote}, false))
 	}
 	return out
+}
+
+// unreadSessions says how many commits' sessions were not read in time.
+func unreadSessions(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the sessions of %d commits were not read in time and are counted as unknown; they are being read for the next readout", n)
 }

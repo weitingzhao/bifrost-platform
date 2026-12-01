@@ -124,3 +124,38 @@ func withID(r eventlog.Row, id string) eventlog.Row {
 	r.Body["refusal_id"] = id
 	return r
 }
+
+// Origin: 2026-12-01, the readout's first call on a fresh PROD process read
+// about 470 commit messages within the request and answered 502 (deadline
+// exceeded). A slow read now leaves the commit unknown and unread in this
+// readout, and the background read fills the cache for the next one.
+func TestSessionsOfBudget(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	old := sessionReadBudget
+	sessionReadBudget = 20 * time.Millisecond
+	defer func() { sessionReadBudget = old }()
+	release := make(chan struct{})
+	read := func(_ context.Context, _, sha string) (string, bool, error) {
+		if sha == "slow" {
+			<-release
+		}
+		return "x\n\nClaude-Session: local_" + sha + "\n", true, nil
+	}
+	commits := map[[2]string]bool{{"r", "fast"}: true, {"r", "slow"}: true}
+	got, unread := sessionsOf(context.Background(), read, commits)
+	if unread != 1 || got[[2]string{"r", "slow"}] != seatUnknown || got[[2]string{"r", "fast"}] != "local_fast" {
+		t.Fatalf("first readout: %v unread %d", got, unread)
+	}
+	close(release)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if _, ok := sessions.Load("r@slow"); ok || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	got, unread = sessionsOf(context.Background(), read, commits)
+	if unread != 0 || got[[2]string{"r", "slow"}] != "local_slow" {
+		t.Fatalf("next readout: %v unread %d", got, unread)
+	}
+}
