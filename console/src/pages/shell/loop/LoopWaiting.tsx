@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { needsYouCountText, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
@@ -71,6 +72,15 @@ function Decided({ rows, now }: { rows: DecidedRow[]; now: number }) {
   </div>
 }
 
+type OpenMode = 'all' | 'one'
+const MODE_KEY = 'bifrost.console.waiting.open'
+
+/** All open on a wide screen, one at a time on a phone, unless this device was told otherwise. */
+function readMode(): OpenMode {
+  try { const v = localStorage.getItem(MODE_KEY); if (v === 'all' || v === 'one') return v } catch { /* not kept */ }
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 768px)').matches ? 'one' : 'all'
+}
+
 /** extra: rows read elsewhere (plan sign-offs); extraUnknown: why some of them could not be read. */
 export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerConsoleData; extra?: WaitingRow[]; extraUnknown?: string }) {
   const { needsYou } = data
@@ -81,6 +91,23 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
   const decidedOf = (segment: WaitingSegment) => decided.filter(d => d.segment === segment)
   const unknown = needsYou.count.state === 'unknown' ? needsYou.count.reason : null
   const known = needsYou.count.state === 'known'
+  const [mode, setModeState] = useState<OpenMode>(readMode)
+  // All open: the groups folded by hand. One at a time: the one open (the first with something waiting, until chosen).
+  const [folded, setFolded] = useState<ReadonlySet<WaitingSegment>>(new Set())
+  const [chosen, setChosen] = useState<WaitingSegment | null>(null)
+  const firstBusy = groups.find(g => g.rows.length > 0)?.segment ?? groups[0]?.segment ?? null
+  const isOpen = (seg: WaitingSegment) => mode === 'all' ? !folded.has(seg) : (chosen ?? firstBusy) === seg
+  const setMode = (m: OpenMode) => { setModeState(m); setFolded(new Set()); try { localStorage.setItem(MODE_KEY, m) } catch { /* not kept */ } }
+  const toggle = (seg: WaitingSegment) => {
+    if (mode === 'one') { setChosen(isOpen(seg) ? null : seg); return }
+    setFolded(f => { const n = new Set(f); if (n.has(seg)) n.delete(seg); else n.add(seg); return n })
+  }
+  const jump = (seg: WaitingSegment) => {
+    if (mode === 'one') setChosen(seg); else setFolded(f => { const n = new Set(f); n.delete(seg); return n })
+    window.setTimeout(() => document.getElementById(`waiting-${seg}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0)
+  }
+  const modeButton = (m: OpenMode, label: string) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
+    className="min-h-9 rounded-[var(--control-radius)] border-0 bg-transparent px-3 text-xs font-semibold text-muted-foreground aria-[pressed=true]:bg-[var(--card-fill)] aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-sm">{label}</button>
   return <section aria-label="Waiting on you" className="flex min-w-0 flex-col gap-3">
     <div data-waiting-summary className="flex flex-col gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
       <p className="m-0 flex items-baseline gap-2">
@@ -88,7 +115,7 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
         <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {groups.map(g => <button key={g.segment} type="button" onClick={() => document.getElementById(`waiting-${g.segment}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+        {groups.map(g => <button key={g.segment} type="button" onClick={() => jump(g.segment)}
           className="inline-flex min-h-11 items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)]">
           {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /><span aria-hidden className="text-muted-foreground">↓</span></button>)}
       </div>
@@ -96,18 +123,30 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
     {extraUnknown && <p role="alert" className="m-0 text-sm">{extraUnknown}</p>}
     {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
+    <div className="flex items-center justify-end gap-2">
+      <span className="text-xs text-muted-foreground">Show</span>
+      <div role="group" aria-label="How the groups open" className="inline-flex rounded-[var(--control-radius)] bg-[var(--control-fill)] p-0.5">
+        {modeButton('all', 'All open')}{modeButton('one', 'One at a time')}
+      </div>
+    </div>
     {groups.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
       className="flex scroll-mt-28 flex-col gap-2 rounded-xl border border-[var(--card-border)] p-3"
       style={g.rows.length > 0 ? { borderColor: COUNT_COLOR[groupTone(g.rows, now)] } : undefined}>
-      <h3 className="m-0 flex items-center gap-2 text-base font-semibold">
-        <span>{SEGMENT_TITLE[g.segment]}</span>
-        <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />
+      <h3 className="m-0">
+        <button type="button" aria-expanded={isOpen(g.segment)} aria-controls={`waiting-${g.segment}-body`} onClick={() => toggle(g.segment)}
+          className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent p-0 text-left text-base font-semibold text-foreground">
+          <span aria-hidden className="inline-block w-4 text-muted-foreground">{isOpen(g.segment) ? '▾' : '▸'}</span>
+          <span>{SEGMENT_TITLE[g.segment]}</span>
+          <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />
+        </button>
       </h3>
-      <p className="m-0 text-xs text-muted-foreground">{SEGMENT_WHAT[g.segment]}</p>
-      {g.rows.length > 0
-        ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={now} />)}</ul>
-        : <p className="m-0 flex min-h-12 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-sm text-muted-foreground">{known ? 'Nothing waits here now' : 'Not read yet'}</p>}
-      {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} />}
+      {isOpen(g.segment) && <div id={`waiting-${g.segment}-body`} className="flex flex-col gap-2">
+        <p className="m-0 text-xs text-muted-foreground">{SEGMENT_WHAT[g.segment]}</p>
+        {g.rows.length > 0
+          ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={now} />)}</ul>
+          : <p className="m-0 flex min-h-12 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-sm text-muted-foreground">{known ? 'Nothing waits here now' : 'Not read yet'}</p>}
+        {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} />}
+      </div>}
     </div>)}
   </section>
 }
