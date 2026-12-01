@@ -23,6 +23,7 @@
       ],
       "test_imports": [],
       "external_imports": [
+        "@bifrost/ui",
         "@bifrost/ui/city/cards",
         "@bifrost/ui/city/ledger",
         "@bifrost/ui/city/observation",

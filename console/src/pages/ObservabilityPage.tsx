@@ -341,7 +341,7 @@ export function ObservabilityPage({
             </span>
           </summary>
           <div className="border-t border-[var(--table-rule)]">
-            <DenseDataTable>
+            <DenseDataTable compactKeep={[2, 5]}>
               <DenseTableHeader>
                 <DenseTableHeadRow>
                   <DenseTableHead>Domain</DenseTableHead>
@@ -395,7 +395,7 @@ export function ObservabilityPage({
         bodyPadding="none"
         overflow="hidden"
       >
-        <DenseDataTable>
+        <DenseDataTable compactKeep={[2, 5]}>
           <DenseTableHeader>
             <DenseTableHeadRow>
               <DenseTableHead>Domain</DenseTableHead>

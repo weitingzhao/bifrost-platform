@@ -113,9 +113,10 @@ function PlaceRow({ c }: { c: RepoCount }) {
           ) : c.repo}
           {c.whole ? ' (tenant: inside not looked at)' : ''}{c.measured ? '' : ' (not measured)'}
         </td>
-        <td className="text-right">{c.total}</td>
-        <td className="text-right">{c.on_map}</td>
-        <td className="text-right">{c.off_map}</td>
+        {/* On a phone On map and Off map fold into Total's cell (World's 390 walk, 2026-11-25): nothing is dropped. */}
+        <td className="text-right">{c.total}<span className="block text-[10px] text-muted-foreground sm:hidden">{`${c.on_map} on · ${c.off_map} off`}</span></td>
+        <td className="hidden text-right sm:table-cell">{c.on_map}</td>
+        <td className="hidden text-right sm:table-cell">{c.off_map}</td>
         <td className={`text-right ${c.gap !== 0 ? 'text-destructive' : ''}`} data-gap={c.gap}>{c.gap}</td>
         <td className="text-right" data-stale={c.stale_rows ?? ''}>{c.stale_rows ?? ''}</td>
       </tr>
@@ -233,11 +234,10 @@ function Coverage({ s }: { s: DomainStatusResponse }) {
   return (
     <div className="flex flex-col gap-1 pt-2" aria-label="Map coverage">
       <h3 className="m-0 text-xs font-medium text-foreground">Map coverage</h3>
-      <p className="m-0 text-xs text-muted-foreground sm:hidden">Scroll the coverage table horizontally to read every column.</p>
       <div className="overflow-x-auto" role="region" aria-label="Coverage table" tabIndex={0}>
-      <table className="w-full min-w-[36rem] text-xs tabular-nums [&_th]:px-2 [&_td]:px-2 [&_th]:py-2 [&_td]:py-2">
+      <table className="w-full text-xs tabular-nums sm:min-w-[36rem] [&_th]:px-2 [&_td]:px-2 [&_th]:py-2 [&_td]:py-2">
         <thead>
-          <tr className="text-left text-muted-foreground"><th className="font-normal">Place</th><th className="text-right font-normal">Total</th><th className="text-right font-normal">On map</th><th className="text-right font-normal">Off map</th><th className="text-right font-normal">Gap</th><th className="text-right font-normal">Rows covering nothing</th></tr>
+          <tr className="text-left text-muted-foreground"><th className="font-normal">Place</th><th className="text-right font-normal">Total</th><th className="hidden text-right font-normal sm:table-cell">On map</th><th className="hidden text-right font-normal sm:table-cell">Off map</th><th className="text-right font-normal">Gap</th><th className="text-right font-normal"><span className="sm:hidden">Stale rows</span><span className="hidden sm:inline">Rows covering nothing</span></th></tr>
         </thead>
         <tbody>
           {inv.map(c => <PlaceRow key={c.repo} c={c} />)}

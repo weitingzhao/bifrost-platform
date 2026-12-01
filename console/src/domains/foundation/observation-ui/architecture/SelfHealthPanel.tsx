@@ -93,7 +93,7 @@ export function SelfHealthPanel({
         </p>
       )}
       {probes.length > 0 && (
-        <DenseDataTable>
+        <DenseDataTable compactKeep={[1, 3, 5]}>
           <DenseTableHeader>
             <DenseTableHeadRow>
               <DenseTableHead>Component</DenseTableHead>

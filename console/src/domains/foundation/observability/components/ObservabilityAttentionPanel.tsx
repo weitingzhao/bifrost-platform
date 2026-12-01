@@ -103,7 +103,7 @@ export function ObservabilityAttentionPanel({
         ) : null
       }
     >
-      <DenseDataTable>
+      <DenseDataTable compactKeep={[1, 4, 7]}>
         <DenseTableHeader>
           <DenseTableHeadRow>
             <DenseTableHead>Severity</DenseTableHead>

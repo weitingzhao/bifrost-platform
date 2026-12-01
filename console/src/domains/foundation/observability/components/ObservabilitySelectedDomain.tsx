@@ -130,7 +130,7 @@ export function ObservabilitySelectedDomain({
           bodyPadding="compact"
           overflow="hidden"
         >
-          <DenseDataTable>
+          <DenseDataTable compactKeep={[1, 4, 5]}>
             <DenseTableHeader>
               <DenseTableHeadRow>
                 <DenseTableHead>Checkpoint</DenseTableHead>
@@ -256,7 +256,7 @@ export function ObservabilitySelectedDomain({
             bodyPadding="compact"
             overflow="hidden"
           >
-            <DenseDataTable>
+            <DenseDataTable compactKeep={[1, 2, 3]}>
               <DenseTableHeader>
                 <DenseTableHeadRow>
                   <DenseTableHead>Signal</DenseTableHead>
