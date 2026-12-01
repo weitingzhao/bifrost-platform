@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -70,6 +71,10 @@ func ensureAgentTasks() error {
 	}
 	if wd, err := os.Getwd(); err == nil {
 		candidates = append(candidates, filepath.Join(wd, "..", "..", "..", "config"))
+	}
+	// The image's bundled copy comes last: a mounted or checked-out file wins.
+	if bundled := config.BundledFile("agent-tasks.yaml"); bundled != "" {
+		candidates = append(candidates, filepath.Dir(bundled))
 	}
 	var last error
 	for _, c := range candidates {

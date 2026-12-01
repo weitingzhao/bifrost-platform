@@ -3,9 +3,9 @@ package devsession
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -44,8 +44,9 @@ type SessionsCatalog struct {
 
 // LoadSessionsCatalog reads config/sessions-catalog.yaml from configDir.
 // Missing file returns an empty catalog (not an error) so local bdev mode is unaffected.
+// When configDir has no catalog, the image's bundled copy is read instead.
 func LoadSessionsCatalog(configDir string) (*SessionsCatalog, error) {
-	path := filepath.Join(configDir, sessionsCatalogFile)
+	path := config.SharedConfigFile(configDir, sessionsCatalogFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

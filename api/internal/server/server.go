@@ -291,8 +291,9 @@ func New(cfg *config.Config) (*Server, error) {
 		core, _, err := clusterH.Service().KubernetesClient()
 		return core, err
 	})
-	srv.agentgovernance.UseTrustOverrideStore(agentgovernance.NewYAMLTrustOverrideStore(
+	srv.agentgovernance.UseTrustOverrideStore(agentgovernance.NewYAMLTrustOverrideStoreWithFallback(
 		filepath.Join(cfg.ConfigDir(), "trust-overrides.yaml"),
+		config.BundledFile("trust-overrides.yaml"),
 	))
 	slog.Info("trust overrides store", "location", srv.agentgovernance.TrustOverrideLocation())
 	srv.wireLineage(releasesSvc, titleStore)

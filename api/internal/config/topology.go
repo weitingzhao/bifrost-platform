@@ -48,7 +48,7 @@ func LoadTopology(configDir string) (*TopologyFile, string, error) {
 	path := os.Getenv("PLATFORM_TOPOLOGY")
 	if path == "" {
 		if configDir != "" {
-			path = filepath.Join(configDir, "topology.yaml")
+			path = SharedConfigFile(configDir, "topology.yaml")
 		} else {
 			path = defaultTopologyPath()
 		}
