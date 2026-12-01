@@ -70,7 +70,7 @@ export function IbGatewayCutoverStatusPanel({
   const okCount = envs.filter(envOk).length
   const partial = envs.filter(e => !envOk(e) && e.redis_ib_external_name_ok).length
   const bad = envs.length - okCount - partial
-  // The caption says what the probe read, never a state written here (2026-12-01 audit).
+  // The caption says what the probe read, never a state written here.
   const externalNameOk = envs.filter(e => e.redis_ib_external_name_ok).length
   const caption = cutover == null ? 'Cutover not read yet'
     : `${cutover.legacy_socket_retired ? 'Legacy IB socket retired' : 'Legacy IB socket still in use'} · redis-ib ExternalName ok in ${externalNameOk} of ${envs.length} Trade namespaces`

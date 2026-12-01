@@ -3,7 +3,7 @@ import { OwnerIssues } from '@/pages/shell/owner/OwnerIssues'
 import { loopMenu, placeLabel, readRecent, searchTabs } from '@/lib/shell/loopFrame'
 
 /*
- * The Loop frame's own pages (design log 2026-12-01). Overview draws the figure eight: the governance loop on the
+ * The Loop frame's own pages. Overview draws the figure eight: the governance loop on the
  * left (Audit → Laws → Plan), the work loop on the right (Crew → Work → results), crossing where work goes out and
  * results come back. Each segment opens its menu. How long since work last flowed through a segment is not measured
  * yet, and the page says so rather than drawing a light it cannot back.

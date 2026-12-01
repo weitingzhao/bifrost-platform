@@ -1,7 +1,7 @@
 import type { RegisterLaw } from '@/api/lawRegister'
 
 /*
- * Laws · In force as a book (design log 2026-12-01): a contents of the laws by level, and one law read at a time with
+ * Laws · In force as a book: a contents of the laws by level, and one law read at a time with
  * its clauses apart. A law's text is one string: its title is what comes before the first clause (or its first
  * sentence), and its clauses start with a Chinese numeral and 、 ("一、…", "二、…").
  */

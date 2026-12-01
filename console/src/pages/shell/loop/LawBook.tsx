@@ -9,7 +9,7 @@ import { filterGroups, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, 
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 
 /*
- * Laws · In force (design log 2026-12-01): the laws as a book. A contents by level (code and title only), and one
+ * Laws · In force: the laws as a book. A contents by level (code and title only), and one
  * law read at a time: its title, where it sits, how its standards stand, and its clauses one by one. Side by side on a
  * wide screen; on a phone the contents, then the law on its own with the way back. The framework's own reference
  * (fields, forms, rules between laws) is its own tab.

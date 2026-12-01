@@ -47,10 +47,11 @@ function runnerCards(
   }))
 }
 
-function seatLabel(role: string): string {
-  if (role === 'primary') return 'primary (.50)'
-  if (role === 'standby') return 'standby (.52)'
-  return role
+/** The role the deploy target reports, and the host its runner answers on: never a host written here. */
+function seatLabel(role: string, url?: string): string {
+  let host = ''
+  try { host = url ? new URL(url).hostname : '' } catch { /* no address: the role alone */ }
+  return host ? `${role} (${host})` : role
 }
 
 /** Two Mac mini seats: operator-plane status and version, plus mutual watch. */
@@ -84,7 +85,7 @@ export function MiniCards() {
   return (
     <OpsSection
       title="Mac mini"
-      description="Operator plane status and version for primary (.50) and standby (.52), plus mutual watch. Release actions live on Releases."
+      description="Operator plane status and version on each Mac mini, as its deploy target reports its role, plus mutual watch. Release actions live on Releases."
       bodyPadding="default"
       overflow="visible"
     >
@@ -107,7 +108,7 @@ export function MiniCards() {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusLamp value={reach} kind="reach" />
-                  <span className="text-sm font-semibold">{seatLabel(card.role)}</span>
+                  <span className="text-sm font-semibold">{seatLabel(card.role, card.runner.url)}</span>
                   <DenseTag variant={reach === 'ok' ? 'success' : reach === 'fail' ? 'danger' : 'neutral'}>
                     {card.runner.status || 'unknown'}
                   </DenseTag>

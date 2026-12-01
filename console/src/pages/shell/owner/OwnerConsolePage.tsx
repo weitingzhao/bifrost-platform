@@ -26,7 +26,7 @@ import { useWorkView } from '@/pages/shell/agents/workViewModel'
 import { CrewInstruments } from './CrewInstruments'
 import { OwnerData } from './OwnerData'
 import { HarnessPreview } from './HarnessPreview'
-import { OwnerGpuPower } from './OwnerGpuPower'
+import { OwnerComputePower } from './OwnerGpuPower'
 import { Dot } from './OwnerParts'
 import { OwnerSystem } from './OwnerSystem'
 import { RuntimeHealthNotice } from './RuntimeHealthNotice'
@@ -86,7 +86,7 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
     {/* The Loop frame says what waits on Overview; a second verdict here would disagree with it. */}
     {!loop && <VerdictBanner verdict={data.verdict} compact={entry !== 'command'} updatedAt={data.updatedAt} now={data.now} />}
     {blocks.you && <HarnessPreview />}
-    {blocks.you && <OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} />}
+    {blocks.you && <OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} />}
     {blocks.you && <OwnerYou data={data} />}
     {/* (ISSUE-53) the laws up (right after what he approves), For your info down; every section folds, open by default. */}
     {blocks.you && <CollapsibleSection id="laws" label="Laws"><LawRegister /></CollapsibleSection>}
@@ -113,7 +113,7 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
   </div>
 }
 
-/** Command in the Loop frame: each tab one part, from the top (design log 2026-12-01). */
+/** Command in the Loop frame: each tab one part, from the top. */
 function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType<typeof useOwnerConsole> }) {
   // Plan steps waiting on his sign-off are his to do too (they were a separate card before).
   const signoffs = useSignoffWaits(part == null || part === 'waiting')
@@ -132,7 +132,7 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
     : part === 'gpu-power' || part === 'controls' || part === 'work-control' ? <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
       <section aria-label="Stop and resume" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></section>
-      <section aria-label="GPU power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">The GPU machine (4090) is kept on standby to save power: wake it before work that needs it, shut it down after.</p><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
+      <section aria-label="Machine power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">Machines the platform powers on demand stay on standby to save power: wake one before work that needs it, shut it down after.</p><OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
     </div>
     // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
     : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} extra={signoffRows} extraUnknown={signoffUnknown} /></>

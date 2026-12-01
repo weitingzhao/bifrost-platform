@@ -17,14 +17,13 @@ import { useConsoleBuildDrift } from '@/pwa/useConsoleBuildDrift'
 import { Dot } from './OwnerParts'
 import { current, errorText } from './useOwnerYours'
 
-const GPU_NODE = 'gpu-server'
 const SHUTDOWN_ACTION = 'poweroff_compute_node'
 const TRANSITION_WAIT_MS = 3 * 60_000
 const RECENT_SHUTDOWN_MS = 15 * 60_000
 const REFRESH_MS = 5_000
 
-function isGpuShutdown(card: ApprovalItem) {
-  return card.action === SHUTDOWN_ACTION && card.params?.name === GPU_NODE && Object.keys(card.params).length === 1 && !card.drill
+function isGpuShutdown(card: ApprovalItem, name: string) {
+  return card.action === SHUTDOWN_ACTION && card.params?.name === name && Object.keys(card.params).length === 1 && !card.drill
 }
 
 function activeShutdown(status?: string) {
@@ -61,8 +60,13 @@ function describeShutdown(card: ApprovalItem, offline: boolean, overdue: boolean
   }
 }
 
-export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
+/**
+ * One machine the platform powers on demand (a node the cluster marks compute_managed): its name comes from the
+ * nodes read, never from the console.
+ */
+export function OwnerGpuPower({ nodes, name, openApprovals, recentApprovals, now }: {
   nodes: ClusterNode[]
+  name: string
   openApprovals?: ApprovalItem[]
   recentApprovals?: ApprovalItem[]
   now: number
@@ -79,14 +83,14 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
   const [shutdownNotice, setShutdownNotice] = useState<string | null>(null)
   const [requestedId, setRequestedId] = useState<string>()
   const [expiredDeadline, setExpiredDeadline] = useState(0)
-  const node = nodes.find(candidate => candidate.name === GPU_NODE && candidate.compute_managed)
+  const node = nodes.find(candidate => candidate.name === name && candidate.compute_managed)
   const online = node?.status === 'Ready'
   const offline = node?.elastic_mode === 'standby' && !online
   const nodeStatus = online ? 'Online' : offline ? 'Standby' : node ? 'Not ready' : 'Status unavailable'
 
   const wake = useMutation({
     mutationFn: async () => {
-      const result = await wakeComputeNode(GPU_NODE)
+      const result = await wakeComputeNode(name)
       if (!result.ok) throw new Error(result.message)
       return Date.now()
     },
@@ -105,9 +109,9 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
       if (id == null) {
         const response = await createApprovalRequest({
           action: SHUTDOWN_ACTION,
-          params: { name: GPU_NODE },
-          reason: 'Confirmed 4090 shutdown in the Ops Console.',
-          rollback: 'Wake the 4090 from Command.',
+          params: { name: name },
+          reason: `Confirmed ${name} shutdown in the Ops Console.`,
+          rollback: `Wake ${name} from Loop · Controls.`,
           inlineGpuShutdown: true,
         })
         if (response.kind !== 'pending') {
@@ -118,9 +122,9 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
       setRequestedId(id)
       const requestId = id
       const record = await queryClient.fetchQuery({ queryKey: ['approvals', 'item', requestId], queryFn: () => fetchApproval(requestId), retry: false })
-      if (record.id !== id || !isGpuShutdown(record) || record.tier !== 'D' || record.runner !== 'platform' ||
+      if (record.id !== id || !isGpuShutdown(record, name) || record.tier !== 'D' || record.runner !== 'platform' ||
           !record.approval_line || !record.params_hash || !record.number) {
-        throw new Error('The platform did not return the confirmed 4090 shutdown.')
+        throw new Error(`The platform did not return the confirmed ${name} shutdown.`)
       }
       if (record.status !== 'pending') return record
       assertConfirmedSession()
@@ -141,8 +145,8 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
     },
   })
   const wakeInView = wake.isPending || wake.isSuccess || wake.isError
-  const openCard = openApprovals?.find(card => isGpuShutdown(card) && activeShutdown(card.status))
-  const recentCard = recentApprovals?.find(card => isGpuShutdown(card) && now - Date.parse(card.created_at) < RECENT_SHUTDOWN_MS)
+  const openCard = openApprovals?.find(card => isGpuShutdown(card, name) && activeShutdown(card.status))
+  const recentCard = recentApprovals?.find(card => isGpuShutdown(card, name) && now - Date.parse(card.created_at) < RECENT_SHUTDOWN_MS)
   const approvalId = openCard?.id ?? (wakeInView ? undefined : requestedId ?? recentCard?.id)
   const approval = useQuery({
     queryKey: ['approvals', 'item', approvalId],
@@ -196,13 +200,13 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
   else if (approvalId) progress = { title: 'Preparing confirmation', tone: 'waiting' }
   else if (wake.isPending) progress = { title: 'Sending wake signal', tone: 'busy' }
   else if (wake.isError) progress = { title: 'Wake failed', detail: errorText(wake.error) ?? undefined, tone: 'fail' }
-  else if (wake.isSuccess && online) progress = { title: 'Online', detail: 'Kubernetes reports the 4090 ready.', tone: 'ok' }
-  else if (awaitWake && overdue) progress = { title: 'Still waiting for the 4090', detail: 'The wake signal was sent. The node has not reported ready yet.', tone: 'waiting' }
+  else if (wake.isSuccess && online) progress = { title: 'Online', detail: `Kubernetes reports ${name} ready.`, tone: 'ok' }
+  else if (awaitWake && overdue) progress = { title: `Still waiting for ${name}`, detail: 'The wake signal was sent. The node has not reported ready yet.', tone: 'waiting' }
   else if (awaitWake) progress = { title: 'Starting up', detail: 'Wake signal sent. Waiting for Kubernetes to report ready.', tone: 'busy' }
 
-  return <section aria-label="4090 power" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-4 py-3">
+  return <section aria-label={`${name} power`} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-4 py-3">
     <div>
-      <h2 className="m-0 text-base font-semibold">4090 power</h2>
+      <h2 className="m-0 text-base font-semibold">{name} power</h2>
       <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
         <Dot tone={online ? 'ok' : 'muted'} />{nodeStatus}
       </p>
@@ -229,9 +233,9 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
     </div>
     {confirmWake && <ConfirmDialog
       open
-      title="Wake the 4090"
-      message="Send a wake signal to the 4090. This can take a few minutes."
-      confirmLabel="Wake 4090"
+      title={`Wake ${name}`}
+      message={`Send a wake signal to ${name}. This can take a few minutes.`}
+      confirmLabel={`Wake ${name}`}
       onConfirm={() => {
         setConfirmWake(false)
         if (canWake) { shutdown.reset(); wake.mutate() }
@@ -240,11 +244,19 @@ export function OwnerGpuPower({ nodes, openApprovals, recentApprovals, now }: {
     />}
     {confirmShutdown && <ConfirmDialog
       open
-      title="Shut down 4090?"
+      title={`Shut down ${name}?`}
       message="Confirm to shut down gpu-server if the platform finds no active work."
       confirmLabel="Confirm shutdown"
       onConfirm={submitShutdown}
       onCancel={() => setConfirmShutdown(false)}
     />}
   </section>
+}
+
+/** Every machine the cluster marks compute_managed, one power card each; an empty node read is unknown, not "none". */
+export function OwnerComputePower({ nodes, ...rest }: Omit<Parameters<typeof OwnerGpuPower>[0], 'name'>) {
+  if (nodes.length === 0) return <p className="m-0 text-sm text-muted-foreground">The nodes could not be read, so which machines power on demand is unknown.</p>
+  const managed = nodes.filter(n => n.compute_managed)
+  if (managed.length === 0) return <p className="m-0 text-sm text-muted-foreground">No machine is powered on demand.</p>
+  return <>{managed.map(n => <OwnerGpuPower key={n.name} nodes={nodes} name={n.name} {...rest} />)}</>
 }

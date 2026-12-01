@@ -5,7 +5,7 @@ import { ISSUE_ACTIONS, NO_ENGINE_READ, useOwnerIssues } from '@/pages/shell/own
 import { TAB_TITLE, TAB_WHAT, issueStage, issuesIn, tabCounts, type IssueStage, type IssueTab } from './issueDeskModel'
 
 /*
- * Laws · Issues as a desk of tickets (design log 2026-12-01): Open first (no law yet, or the law did not stop it),
+ * Laws · Issues as a desk of tickets: Open first (no law yet, or the law did not stop it),
  * then Watching, Solved and Dropped, each its own list with its count, so the open ones never drown in the rest.
  */
 

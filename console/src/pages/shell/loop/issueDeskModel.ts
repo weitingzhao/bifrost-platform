@@ -1,7 +1,7 @@
 import type { OwnerIssue } from '@/api/ownerIssues'
 
 /*
- * Laws · Issues as a desk of tickets (design log 2026-12-01). An issue is something the Owner kept saying; it is
+ * Laws · Issues as a desk of tickets. An issue is something the Owner kept saying; it is
  * solved when a law answers it and he stops saying it. Its stage comes from the fields it already carries (laws,
  * when they went in force, how often it was said after, where it goes), so the open ones stand apart from the
  * solved and the dropped. Archiving the solved ones is the legislation line's record; the page only sorts them.

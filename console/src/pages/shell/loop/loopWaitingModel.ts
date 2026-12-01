@@ -12,7 +12,7 @@ import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
 
 /*
  * Everything waiting on the Owner, in one list, grouped by the segment of the loop it comes from, each row with the
- * tags that say what kind it is (design log 2026-12-01: one place to approve, told apart at a glance). The groups
+ * tags that say what kind it is. The groups
  * and tags come from fields the records already carry: track and action (a change of law or a daily action),
  * owner_class (one of the six that stay the Owner's, hardware, no way back), tier, environment, drill.
  */

@@ -1,7 +1,7 @@
 import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
 
 /*
- * The Loop frame (design log, cockpit/ui-console/console-design-log.md, 2026-12-01): the menus follow the two loops
+ * The Loop frame: the menus follow the two loops
  * drawn as one figure eight. Loop is home; Laws, Plan and Audit are where the Owner takes part; Crew, Work, Payload
  * and Platform are where he watches. Each menu has one row of tabs. A tab opens a page that already exists (its
  * address is the old one, so links and bookmarks keep working) or a page of this frame (#loop…); what is not built

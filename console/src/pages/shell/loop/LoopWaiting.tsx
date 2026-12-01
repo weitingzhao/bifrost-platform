@@ -8,7 +8,7 @@ import {
 } from './loopWaitingModel'
 
 /*
- * Loop · Overview's queue (design log 2026-12-01): first a summary of how much waits on the Owner and where; then one
+ * Loop · Overview's queue: first a summary of how much waits on the Owner and where; then one
  * card per segment of the loop, always there, each with what waits now (or an empty slot that keeps its place) and
  * what he decided recently there, with the way to the whole history.
  */

@@ -12,7 +12,7 @@ import { worldLocation } from '@/components/shell/world-journey/location'
 import type { ShellLayout } from '@/lib/shell/useShellLayout'
 
 /*
- * The Loop frame's chrome (design log 2026-12-01). Three layers, each in one place: the view (Console, City, Signals,
+ * The Loop frame's chrome. Three layers, each in one place: the view (Console, City, Signals,
  * Agents) is the top bar's menu; the menus are the bottom bar on a phone and the side on wider screens; a menu's
  * tabs are one row under the top bar that scrolls sideways and never wraps. On a phone the top bar and the tabs
  * slide away while reading down and come back on the way up.
