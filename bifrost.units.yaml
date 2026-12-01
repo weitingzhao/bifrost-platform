@@ -280,6 +280,10 @@ modules:
       - mcp/platform
       - mcp/trade/src
       - config/trade-api-domains.yaml
+      # domainGlyphs.test.ts reads the ownership table's domains; without this
+      # entry a commit changing only the table skipped the console's tests and
+      # landed red (事故 2026-12-01, 39d0f0c6).
+      - config/domain-ownership.json
       - scripts/ci/console_reads_api.txt
     image: docker.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
     template: bifrost-unit-run
