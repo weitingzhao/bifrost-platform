@@ -134,7 +134,8 @@ func (rt Routes) HandleGetDelivery(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		switch {
 		case repo == "":
-			h.Error(w, 400, "bad_request", "no work named this commit; name its repository (repo=) to read it from its runs, main and the environments")
+			// 404 stays the answer a reader without repo= already takes as "none".
+			h.Error(w, 404, "not_found", "no work named this commit; name its repository (repo=) to read it from its runs, main and the environments")
 			return
 		case !deliveryreadings.FullCommit(q.Commit):
 			h.Error(w, 400, "bad_request", "a commit no work named is read by its full 40-character SHA")

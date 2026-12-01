@@ -39,8 +39,9 @@ func TestDeliveryRoute(t *testing.T) {
 	if code, out := call(t, s, "viewer", "GET", "delivery?commit=XYZ", nil); code != http.StatusUnprocessableEntity || out["error"] != "invalid" {
 		t.Fatalf("a bad commit %d %v", code, out)
 	}
-	// A commit no work named needs its repository (and then its full SHA).
-	if code, out := call(t, s, "viewer", "GET", "delivery?commit=fedcba9876543", nil); code != http.StatusBadRequest || !strings.Contains(fmt.Sprint(out["message"]), "repo=") {
+	// A commit no work named, asked without its repository: still not found
+	// (a reader takes 404 as none), and the answer says to name repo=.
+	if code, out := call(t, s, "viewer", "GET", "delivery?commit=fedcba9876543", nil); code != http.StatusNotFound || !strings.Contains(fmt.Sprint(out["message"]), "repo=") {
 		t.Fatalf("an unknown commit %d %v", code, out)
 	}
 	for _, q := range []string{"?commit=fedcba9876543&repo=bifrost-platform", "?commit=" + pushedAt + "&repo=../x", "?commit=" + pushedAt + "&repo="} {
@@ -63,7 +64,7 @@ func TestDeliveryRouteCurrentEvidenceIsServerSupplied(t *testing.T) {
 		}
 	})
 	code, _ := call(t, s, "viewer", "GET", "delivery?commit=fedcba9876543&production=done", nil)
-	if code != http.StatusBadRequest || !called {
+	if code != http.StatusNotFound || !called {
 		t.Fatalf("trusted reader not called: status=%d called=%v", code, called)
 	}
 	called = false
