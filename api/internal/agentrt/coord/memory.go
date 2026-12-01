@@ -17,6 +17,10 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
+// lands: LAW-18.1 kind: do
+// lands: LAW-18.1 kind: measure
+// lands: LAW-18.3 kind: do
+// lands: LAW-18.6 kind: do
 // The platform's memory store (LAW-18 一、六): what an agent learned and
 // judged is written here, in the system, so that any agent of any harness
 // on any machine reads and writes the same entry; a machine's own memory
