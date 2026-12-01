@@ -237,7 +237,7 @@ export function formatGapForLlm(gap: GapOverview, roleView: RoleView): string {
         ? 'LIVE'
         : scope.status === 'partial'
           ? 'PARTIAL'
-          : 'PLANNED'
+          : 'NOT PROBED'
     lines.push(`- **${scope.tag}** ${scope.component}: ${statusLabel}`)
     if (scope.status !== 'planned') {
       lines.push(`  - Probes: ${scope.liveTargets}/${scope.totalTargets} live`)

@@ -30,23 +30,23 @@ Overall completion: 0% (0 live / 16 total)
 ### Scope layer status
 - **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
   - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: PLANNED
+- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
 - **TRADE-API** bifrost-trade-api: PARTIAL
   - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: PLANNED
-- **CORE** bifrost-trade-core: PLANNED
+- **WORKER** bifrost-trade-worker: NOT PROBED
+- **CORE** bifrost-trade-core: NOT PROBED
 - **INFRA** bifrost-trade-infra: PARTIAL
   - Probes: 0/1 live
 - **PG** PostgreSQL: PARTIAL
   - Probes: 0/1 live
 - **REDIS** Redis: PARTIAL
   - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: PLANNED
-- **GITHUB** Source control & CI: PLANNED
-- **K3S** K3s cluster: PLANNED
-- **OBSERVE** Observability: PLANNED
-- **AI** Inference & MCP: PLANNED
-- **AGENT** Out-of-Band Operator Plane (L-1): PLANNED
+- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
+- **GITHUB** Source control & CI: NOT PROBED
+- **K3S** K3s cluster: NOT PROBED
+- **OBSERVE** Observability: NOT PROBED
+- **AI** Inference & MCP: NOT PROBED
+- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
 
 ## Selection
 (none — full environment view)
@@ -86,23 +86,23 @@ Overall completion: 0% (0 live / 16 total)
 ### Scope layer status
 - **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
   - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: PLANNED
+- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
 - **TRADE-API** bifrost-trade-api: PARTIAL
   - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: PLANNED
-- **CORE** bifrost-trade-core: PLANNED
+- **WORKER** bifrost-trade-worker: NOT PROBED
+- **CORE** bifrost-trade-core: NOT PROBED
 - **INFRA** bifrost-trade-infra: PARTIAL
   - Probes: 0/1 live
 - **PG** PostgreSQL: PARTIAL
   - Probes: 0/1 live
 - **REDIS** Redis: PARTIAL
   - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: PLANNED
-- **GITHUB** Source control & CI: PLANNED
-- **K3S** K3s cluster: PLANNED
-- **OBSERVE** Observability: PLANNED
-- **AI** Inference & MCP: PLANNED
-- **AGENT** Out-of-Band Operator Plane (L-1): PLANNED
+- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
+- **GITHUB** Source control & CI: NOT PROBED
+- **K3S** K3s cluster: NOT PROBED
+- **OBSERVE** Observability: NOT PROBED
+- **AI** Inference & MCP: NOT PROBED
+- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
 
 ## Selected matrix target: api-ops
 - reachability: fail
@@ -145,23 +145,23 @@ Overall completion: 0% (0 live / 16 total)
 ### Scope layer status
 - **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
   - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: PLANNED
+- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
 - **TRADE-API** bifrost-trade-api: PARTIAL
   - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: PLANNED
-- **CORE** bifrost-trade-core: PLANNED
+- **WORKER** bifrost-trade-worker: NOT PROBED
+- **CORE** bifrost-trade-core: NOT PROBED
 - **INFRA** bifrost-trade-infra: PARTIAL
   - Probes: 0/1 live
 - **PG** PostgreSQL: PARTIAL
   - Probes: 0/1 live
 - **REDIS** Redis: PARTIAL
   - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: PLANNED
-- **GITHUB** Source control & CI: PLANNED
-- **K3S** K3s cluster: PLANNED
-- **OBSERVE** Observability: PLANNED
-- **AI** Inference & MCP: PLANNED
-- **AGENT** Out-of-Band Operator Plane (L-1): PLANNED
+- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
+- **GITHUB** Source control & CI: NOT PROBED
+- **K3S** K3s cluster: NOT PROBED
+- **OBSERVE** Observability: NOT PROBED
+- **AI** Inference & MCP: NOT PROBED
+- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
 
 ## Selected hardware node: fixture
 - label: Fixture
@@ -214,23 +214,23 @@ Overall completion: 0% (0 live / 16 total)
 ### Scope layer status
 - **PLATFORM** Bifrost Ops Platform (control plane): PARTIAL
   - Probes: 0/1 live
-- **TRADE-FE** bifrost-trade-frontend: PLANNED
+- **TRADE-FE** bifrost-trade-frontend: NOT PROBED
 - **TRADE-API** bifrost-trade-api: PARTIAL
   - Probes: 0/2 live
-- **WORKER** bifrost-trade-worker: PLANNED
-- **CORE** bifrost-trade-core: PLANNED
+- **WORKER** bifrost-trade-worker: NOT PROBED
+- **CORE** bifrost-trade-core: NOT PROBED
 - **INFRA** bifrost-trade-infra: PARTIAL
   - Probes: 0/1 live
 - **PG** PostgreSQL: PARTIAL
   - Probes: 0/1 live
 - **REDIS** Redis: PARTIAL
   - Probes: 0/1 live
-- **TWS** Interactive Brokers TWS / Gateway: PLANNED
-- **GITHUB** Source control & CI: PLANNED
-- **K3S** K3s cluster: PLANNED
-- **OBSERVE** Observability: PLANNED
-- **AI** Inference & MCP: PLANNED
-- **AGENT** Out-of-Band Operator Plane (L-1): PLANNED
+- **TWS** Interactive Brokers TWS / Gateway: NOT PROBED
+- **GITHUB** Source control & CI: NOT PROBED
+- **K3S** K3s cluster: NOT PROBED
+- **OBSERVE** Observability: NOT PROBED
+- **AI** Inference & MCP: NOT PROBED
+- **AGENT** Out-of-Band Operator Plane (L-1): NOT PROBED
 
 ## Selected scope layer: TWS
 - component: Interactive Brokers TWS / Gateway

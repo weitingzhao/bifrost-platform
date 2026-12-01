@@ -212,11 +212,11 @@ function ScopeLayerCard({
               ? 'LIVE'
               : scopeGap.status === 'partial'
                 ? 'PARTIAL'
-                : 'PLANNED'}
+                : 'NOT PROBED'}
           </span>
         )}
         {scopeGap == null && layer.plannedOnly && (
-          <span className="gap-badge gap-badge--planned shrink-0">PLANNED</span>
+          <span className="gap-badge gap-badge--planned shrink-0">NOT PROBED</span>
         )}
         <span className="text-[var(--muted-foreground)] text-xs shrink-0">{isOpen ? '−' : '+'}</span>
       </button>
@@ -247,7 +247,8 @@ function ScopeLayerCard({
             </ul>
           ) : (
             <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-              {layer.plannedOnly ? 'Planning target — no live matrix probes yet.' : 'No probes in this environment.'}
+              {/* No probe watches it: whether it runs is not measured here, which says nothing about a plan. */}
+              No probe watches this layer here, so whether it runs is not measured.
             </p>
           )}
         </div>
