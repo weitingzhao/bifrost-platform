@@ -306,6 +306,8 @@ type MemoryFilter struct {
 }
 
 // WithText says whether the read returns the entries' text.
+//
+// lands: LAW-20.4 kind: answer
 func (f MemoryFilter) WithText() bool { return f.ID != "" || f.Domain != "" || f.Clause != "" }
 
 func allMemories(ctx context.Context, tx pgx.Tx) ([]MemoryEntry, error) {
@@ -419,6 +421,11 @@ type MemoryReadings struct {
 	// WithSource counts the entries a machine's copy names (s4: a machine
 	// counts its own files against these).
 	WithSource int `json:"with_source"`
+	// ByClause counts the active entries about each clause by kind
+	// (interpretation, precedent; an entry with a clause and no kind counts
+	// under "none"), for LAW-20's count of a clause's interpretations and
+	// precedents. Computed now; a series by week is the archive's.
+	ByClause map[string]map[string]int `json:"by_clause"`
 	// TableKnown is false while the map has not read the ownership table:
 	// then NoHome is not judged.
 	TableKnown bool `json:"table_known"`
@@ -448,7 +455,7 @@ type MemoryReadings struct {
 
 // ReadMemoryReadings computes the readings from the ledger.
 func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryReadings, error) {
-	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, ByHost: []LocalCount{}, TableKnown: ro.Known && len(ro.Domains) > 0}
+	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, ByHost: []LocalCount{}, ByClause: map[string]map[string]int{}, TableKnown: ro.Known && len(ro.Domains) > 0}
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		all, err := allMemories(ctx, tx)
 		if err != nil {
@@ -465,6 +472,16 @@ func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryR
 			out.ByLayer[e.Layer]++
 			if e.Source != "" {
 				out.WithSource++
+			}
+			if e.Clause != "" && e.Status != "retired" {
+				k := e.Kind
+				if k == "" {
+					k = "none"
+				}
+				if out.ByClause[e.Clause] == nil {
+					out.ByClause[e.Clause] = map[string]int{}
+				}
+				out.ByClause[e.Clause][k]++
 			}
 			if out.TableKnown && !ro.Domains[e.Domain] {
 				out.NoHome = append(out.NoHome, e.ID)

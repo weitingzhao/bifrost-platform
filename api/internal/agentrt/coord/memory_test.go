@@ -175,4 +175,10 @@ func TestMemoryByClausePG(t *testing.T) {
 	if _, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Clause: "6.5"}); !errors.Is(err, eventlog.ErrInvalid) {
 		t.Fatalf("a malformed clause: %v", err)
 	}
+	// The readings count a clause's entries by kind (LAW-20 s-living).
+	rd, err := coord.ReadMemoryReadings(ctx, pool, memoryRoster)
+	ok2(t, err)
+	if c := rd.ByClause["LAW-6.5"]; c[coord.MemoryKindInterpretation] < 1 || c[coord.MemoryKindPrecedent] < 1 {
+		t.Fatalf("by clause: %+v", rd.ByClause)
+	}
 }
