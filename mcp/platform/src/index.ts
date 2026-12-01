@@ -45,6 +45,7 @@ import {
   whoami,
 } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
+import { startMemorySync } from './memorySync.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
 import { registerPlanImportTools } from './registerPlanImport.js'
@@ -1052,6 +1053,7 @@ if (!allow || allow.has('record_external_work_event')) {
 }
 
 registerMessageTools(reg)
+startMemorySync()
 
 reg(
   'get_release_window',
