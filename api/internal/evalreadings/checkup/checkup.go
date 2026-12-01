@@ -18,6 +18,7 @@ package checkup
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -326,13 +327,59 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// HandleRecord is POST /readings/checkup-coverage.
-func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
+// UnavailableError is a Submit error on the platform's side: no ledger, no
+// tree or universe reader, or one that failed. Nothing was recorded; the
+// route answers it 503. Any other Submit error is the report's (400).
+type UnavailableError struct{ Msg string }
+
+func (e UnavailableError) Error() string { return e.Msg }
+
+// Submit records one report as who: the report's body, the platform's count
+// of the repository at that commit and the catalog universe, appended once
+// (dup is true when the same item, repo, commit, rule and checked_at is
+// already on the stream). The route and in-process checkers (the catalog's
+// own coverage items) both go through it. It does not register who: a
+// service writer must already be an actor.
+func (a API) Submit(ctx context.Context, who actor.Writer, rep Report) (id int64, dup bool, err error) {
+	id, dup, _, err = a.submit(ctx, who, rep)
+	return id, dup, err
+}
+
+func (a API) submit(ctx context.Context, who actor.Writer, rep Report) (int64, bool, map[string]any, error) {
 	var db eventlog.DB
 	if a.DB != nil {
 		db = a.DB()
 	}
-	if db == nil || a.Who == nil {
+	if db == nil {
+		return 0, false, nil, UnavailableError{"the ledger is not connected"}
+	}
+	body, err := Body(rep)
+	if err != nil {
+		return 0, false, nil, err
+	}
+	if a.Tree == nil || a.Universe == nil {
+		return 0, false, nil, UnavailableError{"this platform does not read repository trees or the catalog universe"}
+	}
+	tree, err := a.Tree(ctx, body["repo"].(string), body["commit"].(string))
+	if err != nil {
+		return 0, false, nil, UnavailableError{"the tree of the commit is not readable, nothing recorded: " + err.Error()}
+	}
+	universe, err := a.Universe(ctx)
+	if err != nil {
+		return 0, false, nil, UnavailableError{"the catalog universe is not readable, nothing recorded: " + err.Error()}
+	}
+	Platform(body, rep, tree, universe)
+	record := a.Record
+	if record == nil {
+		record = Record
+	}
+	id, dup, err := record(ctx, db, who, body)
+	return id, dup, body, err
+}
+
+// HandleRecord is POST /readings/checkup-coverage.
+func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
+	if a.DB == nil || a.DB() == nil || a.Who == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the ledger is not connected"})
 		return
 	}
@@ -343,8 +390,7 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {item, rule, repo, commit, files_sha256, read, excluded?, checked_at, session?}: " + err.Error()})
 		return
 	}
-	body, err := Body(rep)
-	if err != nil {
+	if _, err := Body(rep); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -353,26 +399,12 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}
-	if a.Tree == nil || a.Universe == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "this platform does not read repository trees or the catalog universe"})
+	id, dup, body, err := a.submit(r.Context(), who, rep)
+	var down UnavailableError
+	if errors.As(err, &down) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": down.Msg})
 		return
 	}
-	tree, err := a.Tree(r.Context(), body["repo"].(string), body["commit"].(string))
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the tree of the commit is not readable, nothing recorded: " + err.Error()})
-		return
-	}
-	universe, err := a.Universe(r.Context())
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the catalog universe is not readable, nothing recorded: " + err.Error()})
-		return
-	}
-	Platform(body, rep, tree, universe)
-	record := a.Record
-	if record == nil {
-		record = Record
-	}
-	id, dup, err := record(r.Context(), db, who, body)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return

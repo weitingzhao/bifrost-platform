@@ -238,3 +238,48 @@ func TestZeroAPIAnswers503(t *testing.T) {
 		t.Fatalf("zero API: %d", rec.Code)
 	}
 }
+
+// Origin: 2026-12-01, the catalog records its own coverage items in-process;
+// copying the route's steps into the server package grew the assembly layer.
+// Submit is the route's path without HTTP: same platform fields, a broken
+// tree is an UnavailableError and records nothing, a bad report is not.
+func TestSubmitIsTheRoutesPath(t *testing.T) {
+	var got map[string]any
+	calls := 0
+	api := API{
+		DB: func() eventlog.DB { return fakeDB{} },
+		Tree: func(context.Context, string, string) (Tree, error) {
+			return Tree{Files: []string{"go.mod", "main.go", "vendor/a/b.go", "vendor/c.go"}, FilesSHA256: shaB}, nil
+		},
+		Universe: func(context.Context) ([]UniverseRepo, error) {
+			return []UniverseRepo{{Repo: "bifrost-engine", Commit: commitA}}, nil
+		},
+		Record: func(_ context.Context, _ eventlog.DB, w actor.Writer, body map[string]any) (int64, bool, error) {
+			calls++
+			got = body
+			if w.Actor != "service:catalog" {
+				t.Fatalf("writer %q", w.Actor)
+			}
+			return 9, false, nil
+		},
+	}
+	who := actor.Writer{Actor: "service:catalog"}
+	id, dup, err := api.Submit(context.Background(), who, good())
+	if err != nil || dup || id != 9 || got["platform_should"] != 2 || got["platform_universe_commit"] != commitA {
+		t.Fatalf("Submit = %d %v %v, body %+v", id, dup, err, got)
+	}
+	broken := api
+	broken.Tree = func(context.Context, string, string) (Tree, error) { return Tree{}, errors.New("gitea down") }
+	var down UnavailableError
+	if _, _, err := broken.Submit(context.Background(), who, good()); !errors.As(err, &down) || calls != 1 {
+		t.Fatalf("unreadable tree: %v, records %d", err, calls)
+	}
+	bad := good()
+	bad.Item = "nope"
+	if _, _, err := api.Submit(context.Background(), who, bad); err == nil || errors.As(err, &down) || calls != 1 {
+		t.Fatalf("bad report: %v, records %d", err, calls)
+	}
+	if _, _, err := (API{}).Submit(context.Background(), who, good()); !errors.As(err, &down) {
+		t.Fatalf("zero API: %v", err)
+	}
+}
