@@ -58,8 +58,24 @@ export function OwnerIssues() {
   return (
     <section className="flex min-w-0 flex-col gap-2" data-owner-issues={a.total}>
       <p className="m-0 text-sm" data-owner-issues-line>{issuesLine(a)}</p>
+      {a.total > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0 sm:hidden" data-owner-issue-cards>
+        {a.issues.map(i => <li key={i.issue} className="rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
+          <details>
+            <summary className="flex min-h-11 cursor-pointer flex-col gap-1 py-1">
+              <span className="font-semibold">{`${i.issue} ${i.title}`}</span>
+              <span className="text-xs text-muted-foreground">{`${i.times} times · last ${day(i.last_at)} · ${ISSUE_ACTIONS.find(([k]) => k === i.action)?.[1] ?? i.action}${i.laws?.length ? ` · ${i.laws.join(', ')}` : ''}`}</span>
+            </summary>
+            <div className="flex flex-col gap-1 pt-2 text-xs">
+              {(i.quotes ?? []).map((qt, k) => <q key={k} className="block text-muted-foreground">{qt}</q>)}
+              <span>{i.detail}</span>
+              {i.gap ? <span className="text-muted-foreground">{`Gap: ${i.gap}`}</span> : null}
+              <span className="text-muted-foreground">{`Who acts: ${i.to ?? '—'} · status ${i.status} · after the law: ${cameBack(i)}`}</span>
+            </div>
+          </details>
+        </li>)}
+      </ul>}
       {a.total > 0 ? (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="hidden min-w-0 overflow-x-auto sm:block">
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="text-left text-muted-foreground">

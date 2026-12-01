@@ -6,6 +6,19 @@ const Unknown = ({ what }: { what: string }) => (
   <span className="text-muted-foreground" title={`${what}: not sent by this platform`}>{UNKNOWN}</span>
 )
 
+/** One law: its code and first sentence; the whole text opens on a tap. */
+function LawItem({ name, text, law }: { name: string; text: string; law: string }) {
+  const first = text.split(/(?<=[。.;；])\s*/)[0] ?? text
+  const more = first.length < text.length
+  if (!more) return <li data-in-force-law={law}><span className="font-semibold">{name}</span>: {text}</li>
+  return <li data-in-force-law={law}>
+    <details>
+      <summary className="cursor-pointer py-1"><span className="font-semibold">{name}</span>: {first} <span className="text-xs text-[var(--primary)]">Read all</span></summary>
+      <p className="m-0 whitespace-pre-wrap pt-1 text-muted-foreground">{text}</p>
+    </details>
+  </li>
+}
+
 const H = ({ children }: { children: string }) => <h3 className="m-0 text-sm font-semibold">{children}</h3>
 
 function Block({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -48,7 +61,7 @@ export function LawFrameworkView({ framework: fw, laws, purge }: { framework: Fr
                   <p className="m-0 text-xs text-muted-foreground">Required: {level.required ? requiredLabels(level, fw.fields).join(' · ') : UNKNOWN}</p>
                   {here.length > 0 ? (
                     <ul className="m-0 flex flex-col gap-1 pl-4 text-sm">{here.map(l => (
-                      <li key={l.law} data-in-force-law={l.law}>{`${lawName(l)}: ${l.text}`}</li>
+                      <LawItem key={l.law} law={l.law} name={lawName(l)} text={l.text} />
                     ))}</ul>
                   ) : null}
                 </li>
@@ -60,7 +73,7 @@ export function LawFrameworkView({ framework: fw, laws, purge }: { framework: Fr
           <div className="flex min-w-0 flex-col gap-1 border-l-2 border-[var(--table-rule)] pl-3" data-no-level>
             <span className="text-xs text-muted-foreground">{`In force, level missing ${noLevel.length}`}</span>
             <ul className="m-0 flex flex-col gap-1 pl-4 text-sm">{noLevel.map(l => (
-              <li key={l.law} data-in-force-law={l.law}>{`${lawName(l)}: ${l.text}`}</li>
+              <LawItem key={l.law} law={l.law} name={lawName(l)} text={l.text} />
             ))}</ul>
           </div>
         ) : null}

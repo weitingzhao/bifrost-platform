@@ -35,7 +35,7 @@ export function LoopOverview({ counts, colors }: { counts?: LoopCounts; colors?:
         {n > 0 && <g><circle cx={s.x + 78} cy={s.y - 30} r="16" fill={colors?.[s.menu] ?? 'var(--color-warning)'} /><text x={s.x + 78} y={s.y - 24} textAnchor="middle" fontSize="17" fontWeight="700" fill="#000">{n}</text></g>}
       </a> })}
     </svg>
-    <p className="m-0 text-center text-xs text-muted-foreground">Left: the governance loop, where you are. Right: the work loop, run by the agents. A number is what waits on you there. How long since work last flowed through each segment is not measured yet.</p>
+    <p className="m-0 text-center text-xs text-muted-foreground">Left, your loop: laws, plan, audit. Right, the agents&apos; loop. A number is what waits on you there.</p>
   </section>
 }
 

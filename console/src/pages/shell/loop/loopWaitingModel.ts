@@ -142,7 +142,7 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
 
 /** A plan step whose done rule waits on the Owner's sign-off: signed on Plan · Sign-offs. */
 export function signoffRow(w: Pick<SignoffWait, 'node' | 'label' | 'title'>): WaitingRow {
-  return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#work?section=signoff', action: 'Sign off',
+  return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#command?section=signoffs', action: 'Sign off',
     tags: [{ text: `Plan step ${w.label}`, tone: 'level' }] }
 }
 

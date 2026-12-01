@@ -15,6 +15,9 @@ const perWeek = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : '—')
  * of its own, apart from the laws and from the issues: a law
  * never names an issue; each issue names the laws that answer it, and the platform groups them (by_law).
  */
+/** Whether the law eased what it was made for: eased and gone are good, not eased is the one to look at. */
+const VERDICT_COLOR: Record<string, string> = { eased: 'var(--color-lamp-green, var(--primary))', 'not said again': 'var(--color-lamp-green, var(--primary))', 'not eased': 'var(--color-danger)' }
+
 export function LawEffect() {
   const { q, viaEngine, loading } = useOwnerIssues()
   if (viaEngine) return <p className="m-0 text-sm text-muted-foreground" data-law-effect="no-engine-read">{NO_ENGINE_READ}</p>
@@ -26,8 +29,18 @@ export function LawEffect() {
   return (
     <section className="flex min-w-0 flex-col gap-2" data-law-effect={effects.length}>
       <p className="m-0 text-sm" data-law-effect-line>{effectLine(effects)}</p>
+      {effects.length > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0 sm:hidden" data-law-effect-cards>
+        {effects.map(e => <li key={e.law} className="flex flex-col gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="font-semibold">{e.law}</span>
+            <span className="text-sm font-semibold" style={{ color: VERDICT_COLOR[e.verdict] ?? 'var(--muted-foreground)' }}>{e.verdict === 'too early' && e.days_after != null ? `too early (${e.days_after.toFixed(1)} of 7 days)` : e.verdict}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">{e.verdict === 'no law time' ? `${e.times} times said` : `${e.times} times · ${perWeek(e.per_week_before)} → ${perWeek(e.per_week_after)} a week · said ${e.said_after} times after`}</span>
+          <details className="text-xs"><summary className="min-h-9 cursor-pointer py-2 text-muted-foreground">{e.issues.length} issues</summary><span>{e.issues.join(', ')}</span></details>
+        </li>)}
+      </ul>}
       {effects.length > 0 ? (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="hidden min-w-0 overflow-x-auto sm:block">
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="text-left text-muted-foreground">

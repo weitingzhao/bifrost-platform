@@ -16,6 +16,7 @@ import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
 import { loopColors, loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
+import { SignoffWaiting } from '@/pages/shell/agents/SignoffWaiting'
 import { LoopOverview } from '@/pages/shell/loop/LoopPages'
 import { OwnerStop } from './OwnerStop'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
@@ -80,7 +81,8 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
   // In the Loop frame a tab shows its one part; the classic frame shows them all and scrolls.
   const shows = (id: string) => !loop || section == null || section === id
   return <div id="owner-console" data-testid="owner-console" data-entry={entry} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">
-    <VerdictBanner verdict={data.verdict} compact={entry !== 'command'} updatedAt={data.updatedAt} now={data.now} />
+    {/* The Loop frame says what waits on Overview; a second verdict here would disagree with it. */}
+    {!loop && <VerdictBanner verdict={data.verdict} compact={entry !== 'command'} updatedAt={data.updatedAt} now={data.now} />}
     {blocks.you && <HarnessPreview />}
     {blocks.you && <OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} />}
     {blocks.you && <OwnerYou data={data} />}
@@ -121,6 +123,8 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <AuditConclusions />
+    : part === 'signoffs' ? <SignoffWaiting />
+    : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
     : part === 'work-control' ? <><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></>

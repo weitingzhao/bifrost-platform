@@ -82,11 +82,12 @@ function readMode(): OpenMode {
 }
 
 /** extra: rows read elsewhere (plan sign-offs); extraUnknown: why some of them could not be read. */
-export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerConsoleData; extra?: WaitingRow[]; extraUnknown?: string }) {
+/** only: one group alone, open, without the summary (Laws · Amendments shows the Laws group). */
+export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: OwnerConsoleData; extra?: WaitingRow[]; extraUnknown?: string; only?: WaitingSegment }) {
   const { needsYou } = data
   const now = needsYou.now
   const rows = [...loopWaitingRows(data), ...extra]
-  const groups = groupWaiting(rows)
+  const groups = groupWaiting(rows).filter(g => only == null || g.segment === only)
   const decided = decidedRows(needsYou.recent)
   const decidedOf = (segment: WaitingSegment) => decided.filter(d => d.segment === segment)
   const unknown = needsYou.count.state === 'unknown' ? needsYou.count.reason : null
@@ -96,7 +97,7 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
   const [folded, setFolded] = useState<ReadonlySet<WaitingSegment>>(new Set())
   const [chosen, setChosen] = useState<WaitingSegment | null>(null)
   const firstBusy = groups.find(g => g.rows.length > 0)?.segment ?? groups[0]?.segment ?? null
-  const isOpen = (seg: WaitingSegment) => mode === 'all' ? !folded.has(seg) : (chosen ?? firstBusy) === seg
+  const isOpen = (seg: WaitingSegment) => only != null || mode === 'all' ? !folded.has(seg) : (chosen ?? firstBusy) === seg
   const setMode = (m: OpenMode) => { setModeState(m); setFolded(new Set()); try { localStorage.setItem(MODE_KEY, m) } catch { /* not kept */ } }
   const toggle = (seg: WaitingSegment) => {
     if (mode === 'one') { setChosen(isOpen(seg) ? null : seg); return }
@@ -109,26 +110,27 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
   const modeButton = (m: OpenMode, label: string) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
     className="min-h-9 rounded-[var(--control-radius)] border-0 bg-transparent px-3 text-xs font-semibold text-muted-foreground aria-[pressed=true]:bg-[var(--card-fill)] aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-sm">{label}</button>
   return <section aria-label="Waiting on you" className="flex min-w-0 flex-col gap-3">
-    <div data-waiting-summary className="flex flex-col gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
+    {only == null && <div data-waiting-summary className="flex flex-col gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
       <p className="m-0 flex items-baseline gap-2">
         <span className="text-2xl font-bold" style={rows.length > 0 ? { color: COUNT_COLOR[groupTone(rows, now)] } : undefined}>{known ? rows.length : needsYouCountText(needsYou.count)}</span>
         <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
         {groups.map(g => <button key={g.segment} type="button" onClick={() => jump(g.segment)}
-          className="inline-flex min-h-11 items-center justify-between gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)]">
+          className="inline-flex min-h-11 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)]">
           {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /><span aria-hidden className="text-muted-foreground">↓</span></button>)}
       </div>
-    </div>
+    </div>}
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
     {extraUnknown && <p role="alert" className="m-0 text-sm">{extraUnknown}</p>}
     {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
-    <div className="flex items-center justify-end gap-2">
+    {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>
       <div role="group" aria-label="How the groups open" className="inline-flex rounded-[var(--control-radius)] bg-[var(--control-fill)] p-0.5">
         {modeButton('all', 'All open')}{modeButton('one', 'One at a time')}
       </div>
-    </div>
+    </div>}
+    <div className={only == null ? 'grid grid-cols-1 items-start gap-3 xl:grid-cols-2' : 'flex flex-col gap-3'}>
     {groups.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
       className="flex scroll-mt-28 flex-col gap-2 rounded-xl border border-[var(--card-border)] p-3"
       style={g.rows.length > 0 ? { borderColor: COUNT_COLOR[groupTone(g.rows, now)] } : undefined}>
@@ -148,5 +150,6 @@ export function LoopWaiting({ data, extra = [], extraUnknown }: { data: OwnerCon
         {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} />}
       </div>}
     </div>)}
+    </div>
   </section>
 }

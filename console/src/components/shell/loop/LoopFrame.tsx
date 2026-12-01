@@ -1,6 +1,6 @@
 import { cn } from '@bifrost/ui'
 import { Activity, BookOpen, ChevronDown, Eye, Gauge, Infinity as InfinityIcon, ListChecks, Package, Rocket, Search, ShieldCheck, Users } from 'lucide-react'
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { AppearanceMenu } from '@/components/shell/AppearanceMenu'
 import { ToolsMenu } from '@/components/ToolsMenu'
 import { UserMenu } from '@/components/UserMenu'
@@ -98,7 +98,8 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
         className="inline-flex min-h-11 items-center gap-1 rounded-[var(--control-radius)] border-0 bg-transparent px-1 text-[15px] font-semibold">
         Console <ChevronDown className="size-4" aria-hidden />
       </button>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{tab ? `${menu.label} · ${tab.label}` : menu.label}</span>
+      {/* On a phone the tabs below already say where you are. */}
+      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground"><span className="hidden sm:inline">{tab ? `${menu.label} · ${tab.label}` : menu.label}</span></span>
       <a href="#loop-search" aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-[var(--control-radius)] text-foreground"><Search className="size-5" aria-hidden /></a>
       <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(v => !v)} title={status.line}
         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-transparent px-2.5 text-xs font-semibold">
@@ -134,10 +135,27 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
 }
 
 export function LoopTabsRow({ menu, tab }: { menu: LoopMenu; tab: LoopTab | null }) {
-  return <nav aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto border-b border-[var(--table-rule)] bg-card px-2 [scrollbar-width:none]">
-    {menu.tabs.map(t => <a key={t.href} href={t.href} aria-current={tab?.href === t.href ? 'page' : undefined}
-      className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-2.5 text-sm text-muted-foreground no-underline aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground">{t.label}</a>)}
-  </nav>
+  // The open tab is always in view, and an edge fades where more tabs are off screen.
+  const ref = useRef<HTMLElement>(null)
+  const [more, setMore] = useState({ left: false, right: false })
+  useEffect(() => {
+    const nav = ref.current
+    if (!nav) return
+    nav.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+    const sync = () => setMore({ left: nav.scrollLeft > 4, right: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 })
+    sync()
+    nav.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync)
+    return () => { nav.removeEventListener('scroll', sync); window.removeEventListener('resize', sync) }
+  }, [menu.id, tab?.href])
+  return <div className="relative border-b border-[var(--table-rule)] bg-card">
+    <nav ref={ref} aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
+      {menu.tabs.map(t => <a key={t.href} href={t.href} aria-current={tab?.href === t.href ? 'page' : undefined}
+        className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm text-muted-foreground no-underline aria-[current=page]:border-[var(--primary)] aria-[current=page]:font-semibold aria-[current=page]:text-foreground">{t.label}</a>)}
+    </nav>
+    {more.left && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[var(--card)] to-transparent" />}
+    {more.right && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-end bg-gradient-to-l from-[var(--card)] to-transparent pr-1 text-muted-foreground">›</span>}
+  </div>
 }
 
 function MenuButton({ m, on, badge, onClick, wide }: { m: { id: string; label: string }; on: boolean; badge?: ConsoleNavBadge; onClick: () => void; wide?: boolean }) {

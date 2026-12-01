@@ -98,7 +98,7 @@ function SignOffAction({ node, label, signoffRef, named, reviewContext, candidat
         <button type="button" style={{ minHeight: 44 }} className="rounded-[var(--card-radius)] border border-[var(--card-border)] px-3 text-sm"
           disabled={phase.kind === 'sending'} onClick={() => setPhase({ kind: 'idle' })}>Cancel</button>
       </div>
-    </div> : <button type="button" style={{ minHeight: 44 }} className="self-start rounded-[var(--card-radius)] border border-[var(--card-border)] px-3 text-sm"
+    </div> : <button type="button" style={{ minHeight: 44 }} className="self-start rounded-[var(--control-radius)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-sm hover:opacity-90 disabled:opacity-50"
       disabled={blocked !== null || !!block} onClick={() => setPhase({ kind: 'confirm', identity })}>{what}</button>}
     {block && <p className="m-0 text-xs text-muted-foreground">{block}</p>}
     {blocked !== null ? <p className="m-0 break-words text-xs text-muted-foreground">{blocked}</p> : null}
