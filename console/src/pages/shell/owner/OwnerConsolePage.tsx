@@ -14,7 +14,7 @@ import { GovernanceReferences } from '../progress/GovernanceReferences'
 import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
-import { loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
+import { loopColors, loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 import { LoopOverview } from '@/pages/shell/loop/LoopPages'
 import { OwnerStop } from './OwnerStop'
@@ -126,6 +126,6 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'work-control' ? <><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></>
     : part === 'gpu-power' ? <><p className="m-0 text-sm text-muted-foreground">The GPU machine (4090) is kept on standby to save power: wake it before work that needs it, shut it down after.</p><OwnerGpuPower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></>
     // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
-    : <><LoopOverview counts={loopCounts(rows)} /><LoopWaiting data={data} extra={signoffRows} extraUnknown={signoffUnknown} /></>
+    : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} extra={signoffRows} extraUnknown={signoffUnknown} /></>
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }

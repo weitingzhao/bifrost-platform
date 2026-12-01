@@ -23,7 +23,7 @@ const SEGMENTS: Segment[] = [
 /** How many items wait on the Owner at each segment of the figure (Results counts platform and runs). */
 export type LoopCounts = Partial<Record<string, number>>
 
-export function LoopOverview({ counts }: { counts?: LoopCounts }) {
+export function LoopOverview({ counts, colors }: { counts?: LoopCounts; colors?: Partial<Record<string, string>> }) {
   return <section aria-label="Loop" className="flex flex-col gap-2">
     <svg viewBox="20 135 640 230" role="img" aria-label="The two loops as one figure eight" className="w-full max-w-[560px] self-center">
       <path fill="none" stroke="var(--muted-foreground)" strokeWidth="2.5" strokeDasharray="8 10"
@@ -32,7 +32,7 @@ export function LoopOverview({ counts }: { counts?: LoopCounts }) {
         <rect x={s.x - 82} y={s.y - 32} width="164" height="64" rx="10" fill="var(--card)" stroke={s.side === 'govern' ? 'var(--primary)' : 'var(--muted-foreground)'} strokeWidth="1.5" />
         <text x={s.x} y={s.y - 6} textAnchor="middle" fontSize="22" fontWeight="600" fill="var(--foreground)">{s.title}</text>
         <text x={s.x} y={s.y + 18} textAnchor="middle" fontSize="16" fill="var(--muted-foreground)">{s.line}</text>
-        {n > 0 && <g><circle cx={s.x + 78} cy={s.y - 30} r="15" fill="var(--primary)" /><text x={s.x + 78} y={s.y - 24} textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--primary-foreground)">{n}</text></g>}
+        {n > 0 && <g><circle cx={s.x + 78} cy={s.y - 30} r="16" fill={colors?.[s.menu] ?? 'var(--color-warning)'} /><text x={s.x + 78} y={s.y - 24} textAnchor="middle" fontSize="17" fontWeight="700" fill="#000">{n}</text></g>}
       </a> })}
     </svg>
     <p className="m-0 text-center text-xs text-muted-foreground">Left: the governance loop, where you are. Right: the work loop, run by the agents. A number is what waits on you there. How long since work last flowed through each segment is not measured yet.</p>

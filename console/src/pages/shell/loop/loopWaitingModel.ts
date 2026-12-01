@@ -1,7 +1,9 @@
 import type { ApprovalItem } from '@/api/approvals'
 import type { Question } from '@/api/questions'
 import type { SignoffWait } from '@/api/agentRuntimePlan'
-import { approvalHref } from '@/lib/shell/consoleRoutes'
+import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
+import type { HandledRow } from '@/pages/shell/needs-you/needsYouGroups'
+import { waitTone, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import type { WaitingItem } from '@/pages/shell/needs-you/mergedNeedsYou'
 import { approvalKind, questionKind } from '@/pages/shell/needs-you/ticketKind'
 import { openQuestionItem } from '@/pages/shell/needs-you/mergedNeedsYou'
@@ -142,4 +144,38 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
 export function signoffRow(w: Pick<SignoffWait, 'node' | 'label' | 'title'>): WaitingRow {
   return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#work?section=signoff',
     tags: [{ text: 'Sign-off', tone: 'how' }, { text: `Step ${w.label}`, tone: 'level' }] }
+}
+
+/** What the Owner decided recently, by the same segments (agent threads are not his decisions). */
+export type DecidedRow = { id: string; segment: WaitingSegment; title: string; line: string; href: string; at: number }
+
+export function decidedRows(recent: readonly HandledRow[]): DecidedRow[] {
+  return recent.flatMap((r): DecidedRow[] => r.kind === 'approval'
+    ? [{ id: r.item.id, segment: approvalSegment(r.item), title: r.item.summary || r.item.action, line: r.line, href: approvalHref(r.item.id), at: r.at }]
+    : r.kind === 'question' ? [{ id: r.id, segment: 'plan', title: r.line, line: '', href: questionHref(r.id), at: r.at }] : [])
+}
+
+/** The worst wait in a group: an item waiting long turns the group's number amber, then red. */
+export function groupTone(rows: readonly WaitingRow[], now: number): WaitTone {
+  let worst: WaitTone = 'normal'
+  for (const r of rows) {
+    const t = r.since ? waitTone(r.since, now) : 'normal'
+    if (t === 'red') return 'red'
+    if (t === 'yellow') worst = 'yellow'
+  }
+  return worst
+}
+
+/** A count's colour: anything waiting is amber; two weeks old, red. Nothing waiting shows no number. */
+export const COUNT_COLOR: Record<WaitTone, string> = { normal: 'var(--color-warning)', yellow: 'var(--color-warning)', red: 'var(--color-danger)' }
+
+/** The figure's colour per segment, from the oldest item waiting there. */
+export function loopColors(rows: readonly WaitingRow[], now: number): Partial<Record<string, string>> {
+  const out: Partial<Record<string, string>> = {}
+  for (const seg of SEGMENT_ORDER) {
+    const at = FIGURE[seg]
+    const mine = rows.filter(r => r.segment === seg)
+    if (at && mine.length > 0) out[at] = COUNT_COLOR[groupTone(mine, now)]
+  }
+  return out
 }
