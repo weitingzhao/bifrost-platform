@@ -1459,6 +1459,7 @@
         "console/src/components/shell/__tests__/RequestActionButton.test.tsx",
         "console/src/components/shell/__tests__/domainVerdict.test.ts",
         "console/src/components/shell/domainVerdict.ts",
+        "console/src/components/shell/loop/LoopFrame.tsx",
         "console/src/components/shell/world-journey/CameWithNote.tsx",
         "console/src/components/shell/world-journey/SignalsPinNote.tsx",
         "console/src/components/shell/world-journey/WorldJourney.tsx",
@@ -3688,6 +3689,7 @@
         "console/src/lib/shell/engineEpoch.ts",
         "console/src/lib/shell/frameWaiting.ts",
         "console/src/lib/shell/governanceReferences.ts",
+        "console/src/lib/shell/loopFrame.ts",
         "console/src/lib/shell/newVersion.ts",
         "console/src/lib/shell/sharedContext.ts",
         "console/src/lib/shell/shellNavItems.ts",
@@ -4628,7 +4630,8 @@
         "console/src/pages/shell/city/useCityContent.ts",
         "console/src/pages/shell/delivery/DeliveryLanePage.tsx",
         "console/src/pages/shell/delivery/__tests__/deliveryLanes.test.tsx",
-        "console/src/pages/shell/delivery/deliveryLanesModel.ts"
+        "console/src/pages/shell/delivery/deliveryLanesModel.ts",
+        "console/src/pages/shell/loop/LoopPages.tsx"
       ],
       "imports": [
         "console/src",
@@ -4644,7 +4647,8 @@
         "console/src/domains/foundation/observation-display",
         "console/src/domains/foundation/shell",
         "console/src/domains/owner/city",
-        "console/src/lib/shell"
+        "console/src/lib/shell",
+        "console/src/pages/shell/owner"
       ],
       "test_imports": [],
       "external_imports": [
