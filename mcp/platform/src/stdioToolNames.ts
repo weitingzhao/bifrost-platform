@@ -104,6 +104,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'judge_law_text',
   'get_law_maintenance',
   'get_owner_issues',
+  'record_owner_issues',
   'write_memory',
   'get_memories',
   'get_memory_readings',

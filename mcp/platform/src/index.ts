@@ -35,7 +35,7 @@ import {
   getPlanView, getLaws, getOwnerIssues,
   writeMemories,
   getMemories,
-  getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, maintainLawText, judgeLawText, getLawMaintenance, registerExternalWork, recordExternalWorkEvent,
+  getMemoryReadings, reportLocalMemoryCounts, getOwnerSaid, recordOwnerIssues, maintainLawText, judgeLawText, getLawMaintenance, registerExternalWork, recordExternalWorkEvent,
   COMMIT_SHA,
   defaultRuntimeDeps,
   isRFC3339,
@@ -1017,6 +1017,15 @@ reg('judge_law_text', `The audit line's verdict on one text version of a law (LA
   async (input) => jsonResult(await judgeLawText(input)))
 reg('get_law_maintenance', `LAW-20's readings (s-living), computed from the ledger now: every text version (must_check and why, verdict and when), versions per ISO week, reverts, versions with no verdict two working days on (overdue_open) and verdicts that came later than that (checked_late), whether sampling is on (two weeks in a row over ten versions), and the count over LAW-20's first 30 days. ${RUNTIME_DATA_NOTE}`,
   {}, async () => jsonResult(await getLawMaintenance()))
+reg('record_owner_issues', `Record issues in the Owner's issue book (the legislation line files them; the audit line too): each issue is a whole replacement, not a patch, so read it first with get_owner_issues (archived true finds every one) and send it back with your change; a field left out is cleared. Leave out the read-only fields (version, by, at, said_after_law, stage, stage_since, archived). An issue sent as it stands records nothing. 1 to 500 a call; each version names its writer.`,
+  { issues: z.array(z.object({
+    issue: z.string(), title: z.string(), kinds: z.array(z.string()).optional(), action: z.string(), detail: z.string().optional(),
+    to: z.string().optional(), law_ref: z.string().optional(), gap: z.string().optional(), status: z.string(),
+    evidence: z.array(z.string()), quotes: z.array(z.string()).optional(), times: z.number().int().min(0),
+    first_at: z.string(), last_at: z.string(), laws: z.array(z.string()).optional(), law_in_force_at: z.string().optional(),
+    round: z.number().int().optional(), lower_fixed_at: z.string().optional(), lower_fix: z.string().optional(),
+  }).strict()).min(1).max(500) },
+  async (input) => jsonResult(await recordOwnerIssues(input)))
 reg('get_owner_said', `What the Owner said in the agent threads, as the session transcripts hold it (read-only): his own typed messages, collected automatically by the session hook and recorded once, secrets replaced before they left the machine. since is RFC 3339 (default the last 7 days), limit at most 1000, oldest first. The issues (get_owner_issues) are drawn from these. ${RUNTIME_DATA_NOTE}`,
   { since: z.string().optional(), limit: z.number().int().min(1).max(1000).optional() }, async (input) => jsonResult(await getOwnerSaid(input)))
 // registerTool accepts an intact Zod object; legacy tool(rawShape) would

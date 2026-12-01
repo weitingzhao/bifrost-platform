@@ -488,6 +488,19 @@ export async function getOwnerIssues(input: { to?: string; archived?: boolean },
   const q = [input.to ? `to=${id(input.to)}` : '', input.archived ? 'archived=1' : ''].filter(Boolean).join('&')
   return note(await d.get(q ? `${BASE}/owner-issues?${q}` : `${BASE}/owner-issues`))
 }
+/** One issue as recorded (lawstore.OwnerIssue). */
+export interface OwnerIssueInput {
+  issue: string; title: string; kinds?: string[]; action: string; detail?: string; to?: string
+  law_ref?: string; gap?: string; status: string; evidence: string[]; quotes?: string[]
+  times: number; first_at: string; last_at: string; laws?: string[]; law_in_force_at?: string
+  round?: number; lower_fixed_at?: string; lower_fix?: string
+}
+/** POST /owner-issues: record issues as written, each a whole replacement; one as it stands records nothing. */
+export async function recordOwnerIssues(input: { issues: OwnerIssueInput[] }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('POST', `${BASE}/owner-issues`, { issues: input.issues })
+}
 /** One memory entry as written (LAW-18 一、六). */
 export interface MemoryInput {
   id?: string; domain: string; layer: 'all' | 'between' | 'domain'; title: string; text: string
