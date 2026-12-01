@@ -11,7 +11,7 @@ import (
 
 // Origin: 2026-12-01, LAW-9 二 asks which walls stopped which seat how often
 // and the CI-side kinds had no reading. One window holds: two land refusals
-// (one CI-of, one rebase conflict), a CI run red on two tasks and its rerun
+// (one CI-of, one rebase conflict) without refusal_id and one with it, a CI run red on two tasks and its rerun
 // red on one of them again (counted once per commit and task), a PROD
 // judgement held on soaked and ci_strict and judged again (once per commit and
 // condition), a differs_from_prod hold (not counted), a run outside the window,
@@ -33,6 +33,7 @@ func TestWallBlocks(t *testing.T) {
 		land(cA, "refused: CI of 27cb629cd20b82d50eefc96fd5c620d6a37766ce failed (ci-platform-2kzgn); fix it and push ready/ again", h(1)),
 		land(cB, "refused: the branch is behind main and Gitea could not rebase it (409 rebase failed because of conflict).", h(2)),
 		land(cA, "refused: CI of x failed", day.From.Add(-time.Hour)), // before the window
+		withID(land(cC, "refused: no CI run of cccc that counts succeeded", h(2)), "ci-not-green"),
 		ci(cA, "ci-1", h(1)),
 		ci(cA, "ci-2", h(3)), // rerun of the same commit
 		ci(cC, "ci-3", h(4)),
@@ -78,6 +79,7 @@ func TestWallBlocks(t *testing.T) {
 	want := map[string]float64{
 		"land_refused|CI of|local_seat-a|":                                              1,
 		"land_refused|the branch is behind main and Gitea could not rebase it|unknown|": 1,
+		"land_refused|ci-not-green|unknown|":                                            1,
 		"ci_red|test-api|local_seat-a|":                                                 1,
 		"ci_red|code-health|local_seat-a|":                                              1,
 		"ci_red|unrecorded|unknown|":                                                    1,
@@ -114,4 +116,11 @@ func TestRefusalWall(t *testing.T) {
 			t.Errorf("refusalWall(%q) = %q, want %q", text, got, want)
 		}
 	}
+}
+
+// withID gives a landing run the refusal_id pipeline_seen carries from
+// 2026-12-01 on; the wall is that id, not the prefix match.
+func withID(r eventlog.Row, id string) eventlog.Row {
+	r.Body["refusal_id"] = id
+	return r
 }

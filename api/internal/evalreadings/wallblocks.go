@@ -12,7 +12,9 @@ import (
 )
 
 // WallBlocksDefinitionVersion is wall_blocks' own version.
-const WallBlocksDefinitionVersion = "1"
+// 2: a land refusal's wall is the refusal_id the landing recorded; the
+// prefix match is kept only for runs recorded before it carried one.
+const WallBlocksDefinitionVersion = "2"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -71,8 +73,9 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 }
 
 // landRefusals are the landing's refusals as infra scripts/landing/
-// admission.yaml lists them (its refusals[].match): a wall is the match with
-// "refused: " left off; %s stands for a commit or a number.
+// admission.yaml listed them (its refusals[].match) before pipeline_seen
+// carried refusal_id: a wall is the match with "refused: " left off; %s
+// stands for a commit or a number. Only runs without refusal_id use it.
 var landRefusals = []string{
 	"refused: not a ready/ branch with a full commit id",
 	"refused: this repository is not in LANDING_REPOS",
@@ -135,8 +138,8 @@ const prodRepo = "bifrost-platform"
 // wallBlockReadings: wall_blocks, the times in the window a wall stopped a
 // commit, by kind, wall and seat (the commit's Claude-Session trailer):
 //   - land_refused: a landing run (pipeline_seen, pipeline bifrost-land)
-//     completed in the window with a refusal; wall = the admission refusal
-//     it matched.
+//     completed in the window with a refusal; wall = its refusal_id (the
+//     admission refusal it matched), or for older runs the matched prefix.
 //   - ci_red: a failed CI run (pipeline_seen kind=ci) completed in the
 //     window; wall = each failed task (as ci_failures); one per commit and
 //     task, so reruns do not add.
@@ -148,7 +151,7 @@ const prodRepo = "bifrost-platform"
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run; ci_red once per (commit, failed task); prod_refused once per (commit, failing condition), differs_from_prod not counted")
+		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task); prod_refused once per (commit, failing condition), differs_from_prod not counted")
 	d.Version = WallBlocksDefinitionVersion
 	type block struct{ kind, wall, class, repo, commit string }
 	var blocks []block
@@ -161,7 +164,11 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 		}
 		repo, commit := str(b, "repo"), str(b, "revision")
 		if str(b, "pipeline") == "bifrost-land" && str(b, "refusal") != "" {
-			blocks = append(blocks, block{kind: "land_refused", wall: refusalWall(str(b, "refusal")), repo: repo, commit: commit})
+			wall := str(b, "refusal_id")
+			if wall == "" {
+				wall = refusalWall(str(b, "refusal"))
+			}
+			blocks = append(blocks, block{kind: "land_refused", wall: wall, repo: repo, commit: commit})
 			continue
 		}
 		if str(b, "kind") != "ci" || str(b, "result") != "Failed" {
