@@ -8,7 +8,8 @@ import {
   approvalSubject,
   catalogProdApp,
   formatDuration,
-  isReleasePipeline,
+  releasePipelines,
+  versionLanes,
   pendingReleaseApprovals,
   prodRollbackApps,
   releaseWindowView,
@@ -47,6 +48,22 @@ function run(partial: Partial<DeliveryPipelineRunView> & Pick<DeliveryPipelineRu
     ...partial,
   }
 }
+
+const RULES = [
+  { match: { name_prefix: 'bifrost-deliver-prod-pinned-' }, lane: 'trade', env: 'prod', deploys: true },
+  { match: { pipeline: 'bifrost-deliver-stg' }, lane: 'trade', env: 'stg', deploys: true },
+  { match: { pipeline: 'bifrost-deliver-platform' }, lane: 'platform', env: 'stg', deploys: true },
+  { match: { pipeline: 'bifrost-build-market-data' }, lane: 'market-data', env: 'image', deploys: false },
+]
+
+// 2026-12-01 Console audit item 11: the version rows and the release pipelines were written into the console;
+// they come from the release rules the platform loaded (and the running-images read) instead.
+describe('versionLanes', () => {
+  it('lists every line the rules name, then lines only the running images report, in the order first seen', () => {
+    expect(versionLanes(RULES, [{ lane: 'agent', env: 'prod', text: 'v1' }, { lane: 'trade', env: 'stg', text: 'x' }])).toEqual(['trade', 'platform', 'market-data', 'agent'])
+    expect(versionLanes(undefined, undefined)).toEqual([])
+  })
+})
 
 describe('catalogProdApp', () => {
   it('matches the actions catalog PROD name rule', () => {
@@ -106,11 +123,11 @@ describe('versionCell', () => {
         repos: { 'bifrost-research': { sha: SHA, source: 'result' } },
       }),
     ]
-    expect(versionCell({ records, lane: 'research', env: 'stg' }).text).toBe('—')
-    expect(versionCell({ records, lane: 'research', env: 'prod' }).text).toBe('—')
-    expect(versionCell({ records, lane: 'agent', env: 'stg' }).text).toBe('—')
-    expect(versionCell({ records, lane: 'agent', env: 'prod' }).text).toBe('—')
-    expect(versionCell({ records, lane: 'market-data', env: 'prod' }).text).toBe('—')
+    expect(versionCell({ records, lane: 'research', env: 'stg' }).text).toBe('Unknown')
+    expect(versionCell({ records, lane: 'research', env: 'prod' }).text).toBe('Unknown')
+    expect(versionCell({ records, lane: 'agent', env: 'stg' }).text).toBe('Unknown')
+    expect(versionCell({ records, lane: 'agent', env: 'prod' }).text).toBe('Unknown')
+    expect(versionCell({ records, lane: 'market-data', env: 'prod' }).text).toBe('Unknown')
   })
 
   it('renders live image text, including an absent research cell', () => {
@@ -148,10 +165,12 @@ describe('prodRollbackApps', () => {
 
 describe('splitReleaseRuns', () => {
   it('keeps running and failed release runs and drops succeeded ones', () => {
-    expect(isReleasePipeline('bifrost-deliver-stg')).toBe(true)
-    expect(isReleasePipeline('bifrost-build-market-data')).toBe(true)
-    expect(isReleasePipeline('bifrost-ci-platform')).toBe(false)
-    expect(isReleasePipeline('bifrost-smoke')).toBe(false)
+    const names = releasePipelines(RULES)!
+    expect(names.has('bifrost-deliver-stg')).toBe(true)
+    expect(names.has('bifrost-build-market-data')).toBe(true)
+    expect(names.has('bifrost-ci-platform')).toBe(false)
+    expect(names.has('bifrost-deliver-prod-pinned-')).toBe(false)
+    expect(releasePipelines(undefined)).toBeNull()
     const { inProgress, superseded } = splitReleaseRuns([
       {
         pipeline: 'bifrost-deliver-stg',

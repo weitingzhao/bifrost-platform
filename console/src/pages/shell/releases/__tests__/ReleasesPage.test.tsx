@@ -86,7 +86,13 @@ function installFetch() {
       }
       if (url.includes('/api/v1/releases')) {
         return json({
-          status: {},
+          status: { rule_list: [
+            { match: { pipeline: 'bifrost-deliver-stg' }, lane: 'trade', env: 'stg', deploys: true },
+            { match: { pipeline: 'bifrost-deliver-prod' }, lane: 'trade', env: 'prod', deploys: true },
+            { match: { pipeline: 'bifrost-deliver-platform' }, lane: 'platform', env: 'stg', deploys: true },
+            { match: { pipeline: 'bifrost-deliver-research' }, lane: 'research', env: 'image', deploys: false },
+            { match: { pipeline: 'bifrost-build-agent' }, lane: 'agent', env: 'image', deploys: false },
+          ] },
           records: [
             {
               run: 'platform-stg-1',
@@ -291,13 +297,14 @@ describe('ReleasesPage', () => {
       expect(screen.getAllByText('platform abcd123').length).toBeGreaterThan(0)
     })
 
-    const research = screen.getByText('Research').closest('tr')
+    // 2026-12-01 Console audit item 11: the rows are the lines the release rules name, by their own names.
+    const research = screen.getAllByText('research').map(e => e.closest('tr')).find(tr => tr?.textContent?.includes('No STG'))
     expect(research?.textContent).toContain('No STG')
     expect(research?.textContent).toContain('research-api 0.205.0')
     expect(research?.textContent).not.toContain('2026.10.07')
 
-    const agent = screen.getByText('Mac mini agent').closest('tr')
-    expect(agent?.textContent).toContain('—')
+    const agent = screen.getAllByText('agent').map(e => e.closest('tr')).find(tr => tr?.cells.length === 3)
+    expect(agent?.textContent).toContain('Unknown')
 
     expect(screen.getByText('run-live')).toBeTruthy()
     expect(screen.getByText('run-bad')).toBeTruthy()

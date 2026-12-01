@@ -266,8 +266,10 @@ describe('ReleaseLanesSection', () => {
       await waitFor(() => expect(state.calls.filter(c => hung.test(c.url)).length).toBe(2))
       expect(state.calls.some(c => c.url.endsWith('/delivery/pipelines'))).toBe(false)
       await vi.advanceTimersByTimeAsync(10_001)
-      await waitFor(() => expect(state.calls.filter(c => c.url.includes('/runs')).length).toBe(5))
-      expect(state.calls.filter(c => hung.test(c.url)).every(c => c.signal?.aborted)).toBe(true)
+      await waitFor(() => expect(state.calls.filter(c => hung.test(c.url)).every(c => c.signal?.aborted)).toBe(true))
+      // 2026-12-01 Console audit item 11: which pipelines are releases comes from the rules in the releases read; with
+      // that read given up, no run list is read (unknown), instead of guessing by a name prefix written here.
+      expect(state.calls.filter(c => c.url.includes('/runs')).length).toBe(0)
     } finally {
       vi.useRealTimers()
     }

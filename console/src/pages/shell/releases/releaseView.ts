@@ -1,7 +1,7 @@
 import type { Block } from '@bifrost/ui/city/cards'
 import { formatTimeRemaining, type ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, GitOpsApplicationView, ReleaseWindowResponse } from '@/api/deliveryTypes'
-import type { ReleaseRecord, RunningImageCell } from '@/api/releases'
+import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
 import {
   formatPipelineRunStatus,
   isPipelineRunFailed,
@@ -16,18 +16,16 @@ export const REQUEST_ROLLBACK_LABEL = 'Request rollback'
 
 export const RELEASE_RECORD_LIMIT = 40
 
-export const VERSION_ROWS = [
-  { lane: 'platform', label: 'Platform' },
-  { lane: 'trade', label: 'Trade' },
-  { lane: 'research', label: 'Research' },
-  { lane: 'market-data', label: 'Plugins' },
-  { lane: 'agent', label: 'Mac mini agent' },
-] as const
-
-export type VersionLane = (typeof VERSION_ROWS)[number]['lane']
-
-/** Lanes whose STG/PROD cells come from GET /api/v1/releases/running-images. */
-export const LIVE_IMAGE_LANES = new Set<VersionLane>(['research', 'market-data', 'agent'])
+/**
+ * The rows of the version table: every line the release rules name (config/release-rules.yaml, as the platform
+ * loaded it), then any other line the running-images read reports, in the order first seen. A line added to the
+ * rules shows up here without a change to the console.
+ */
+export function versionLanes(rules: readonly ReleaseRule[] | undefined, cells: readonly RunningImageCell[] | undefined): string[] {
+  const out: string[] = []
+  for (const lane of [...(rules ?? []).map(r => r.lane), ...(cells ?? []).map(c => c.lane)]) if (lane && !out.includes(lane)) out.push(lane)
+  return out
+}
 
 export type VersionCell = {
   text: string
@@ -62,9 +60,13 @@ export function rollbackUndo(): string {
   return 'Sync the application forward to its target revision'
 }
 
-/** Deliver and image-build pipelines. CI and smoke runs are not release runs. */
-export function isReleasePipeline(name: string): boolean {
-  return name.startsWith('bifrost-deliver-') || name.startsWith('bifrost-build-')
+/**
+ * The pipelines whose runs are releases: those the release rules name by pipeline (rules matched by run-name prefix
+ * are inline runs with no pipeline of their own). Null while the rules are not read: which pipelines count is unknown.
+ */
+export function releasePipelines(rules: readonly ReleaseRule[] | undefined): Set<string> | null {
+  if (rules == null) return null
+  return new Set(rules.map(r => r.match.pipeline ?? '').filter(name => name !== ''))
 }
 
 export function formatInstant(iso: string | undefined): string {
@@ -126,13 +128,9 @@ export function versionCell(input: {
   env: 'stg' | 'prod'
   runningImages?: RunningImageCell[]
 }): VersionCell {
-  if (LIVE_IMAGE_LANES.has(input.lane as VersionLane)) {
-    const cell = input.runningImages?.find(item => item.lane === input.lane && item.env === input.env)
-    if (cell != null && cell.text !== '') {
-      return { text: cell.text, title: cell.title ?? '' }
-    }
-    return { text: '—', title: '' }
-  }
+  // The live image or operator-plane version, where the running-images read reports this line and environment.
+  const cell = input.runningImages?.find(item => item.lane === input.lane && item.env === input.env)
+  if (cell != null && cell.text !== '') return { text: cell.text, title: cell.title ?? '' }
   const record = newestDeploy(input.records, input.lane, input.env)
   if (record != null) {
     const text = formatReleaseVersion(record)

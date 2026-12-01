@@ -23,7 +23,7 @@ import { runCommit } from './timingModel'
 
 /*
  * Work > CI (read-only). Top to bottom: how to read the page; the verdict about right now and the pipeline
- * CI › Land › STG › PROD; the three-day scores on one line; the runs arranged by time, by domain or by dependency
+ * CI › Land › STG › PROD; the window scores on one line; the runs arranged by time, by domain or by dependency
  * with ONE selection (domain, run) shared by all three and by the details; what the page could not measure, in one
  * folded list; and the tables, each folded.
  *

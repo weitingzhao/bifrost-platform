@@ -18,7 +18,7 @@ import { useIbGatewayLiveProbe } from '@/hooks/useIbGatewayLiveProbe'
 import { useMarketDataLiveProbe } from '@/hooks/useMarketDataLiveProbe'
 import {
   RELEASE_RECORD_LIMIT,
-  isReleasePipeline,
+  releasePipelines,
   releaseWindowView,
   splitReleaseRuns,
 } from '@/pages/shell/releases/releaseView'
@@ -51,7 +51,8 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const recordsQ = useQuery({ queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT], queryFn: () => fetchReleaseRecords(RELEASE_RECORD_LIMIT),
     enabled: blocks.work, refetchInterval: live30 })
   const pipelinesQ = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, enabled: blocks.work, refetchInterval: live15 })
-  const pipelineNames = (current(pipelinesQ)?.pipelines ?? []).map(p => p.name).filter(isReleasePipeline).sort()
+  const releaseNames = releasePipelines(current(recordsQ)?.status.rule_list)
+  const pipelineNames = (current(pipelinesQ)?.pipelines ?? []).map(p => p.name).filter(name => releaseNames?.has(name) ?? false).sort()
   const runQs = useQueries({ queries: pipelineNames.map(name => ({ queryKey: ['delivery', 'runs', name], queryFn: () => fetchPipelineRuns(name),
     enabled: blocks.work, refetchInterval: live15 })) })
 

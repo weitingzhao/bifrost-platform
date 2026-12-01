@@ -132,7 +132,7 @@ export const onMain = (run: PageRun, input: Pick<VerdictInput, 'mainHead' | 'lan
   run.full || (!!input.mainHead && run.commit === input.mainHead) || (input.landed?.has(run.commit) ?? false)
 
 /**
- * Right now, not three days:
+ * Right now, not the score window:
  * Blocked — the newest finished CI run on main is red, or a delivery stage's newest finished run failed (it failed last
  * and nothing newer succeeded). Degraded — any of the last 20 own-test runs is red, or a run has been in flight longer
  * than three times the 24 h median. Otherwise Healthy. `waitsFor` names the step, or the window's holder when the

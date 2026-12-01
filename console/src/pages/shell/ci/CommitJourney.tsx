@@ -30,10 +30,7 @@ export function CommitJourney({ commit, selectedRun, autoRead = false }: { commi
         {run && <p className="mb-0 break-all text-xs text-muted-foreground">{run.name}</p>}
       </li>)}</ol>
       {selectedRun && <p className="break-all text-xs">Attempt: {selectedRun} · commit {commit.slice(0,8)}. Later CI retries for the same commit may contribute to delivery; this is not proof that the selected attempt alone released it.</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div><p className="mb-1 text-xs text-muted-foreground">{selectedRun ? 'Selected CI start → successful STG' : 'First retained CI → first successful STG'}</p><strong className="font-mono text-lg">{view.total == null ? 'Not completed / not retained' : secondsText(view.total)}</strong></div>
-        <div><p className="mb-1 text-xs text-muted-foreground">Design scenario · estimate</p><strong className="font-mono text-lg">~220s to STG</strong><p className="text-xs text-muted-foreground">45s leaf backend CI + 10s merge + 165s STG, without waits. A full/shared change is not a like-for-like comparison.</p></div>
-      </div>
+      <div><p className="mb-1 text-xs text-muted-foreground">{selectedRun ? 'Selected CI start → successful STG' : 'First retained CI → first successful STG'}</p><strong className="font-mono text-lg">{view.total == null ? 'Not completed / not retained' : secondsText(view.total)}</strong></div>
       <dl className="grid gap-2 text-xs sm:grid-cols-3">{[
         ['CI → main',secondsText(view.toMain)], ['After main → STG starts',secondsText(view.afterMain)], ['STG delivery',secondsText(view.delivery)],
       ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd className="m-0 font-mono">{value}</dd></div>)}</dl>

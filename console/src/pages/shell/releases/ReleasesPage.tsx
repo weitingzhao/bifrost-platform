@@ -26,7 +26,7 @@ import {
   RELEASE_RECORD_LIMIT,
   RELEASE_ROLLBACK_ACTION,
   REQUEST_ROLLBACK_LABEL,
-  isReleasePipeline,
+  releasePipelines,
   pendingReleaseApprovals,
   prodRollbackApps,
   releaseWindowView,
@@ -124,10 +124,11 @@ export function ReleasesPage() {
     refetchInterval: 30_000,
   })
 
-  const releasePipelines = (pipelines.data?.pipelines ?? [])
-    .filter(pipeline => isReleasePipeline(pipeline.name))
+  const releaseNames = releasePipelines(releases.data?.status.rule_list)
+  const releasePipelineList = (pipelines.data?.pipelines ?? [])
+    .filter(pipeline => releaseNames?.has(pipeline.name) ?? false)
     .sort((a, b) => a.name.localeCompare(b.name))
-  const pipelineNames = releasePipelines.map(pipeline => pipeline.name)
+  const pipelineNames = releasePipelineList.map(pipeline => pipeline.name)
 
   const runQueries = useQueries({
     queries: pipelineNames.map(name => ({
@@ -200,7 +201,7 @@ export function ReleasesPage() {
         window={windowView}
         records={{ data: releases.data?.error ? undefined : releases.data?.records, error: errorText(releases.error) ?? (releases.data?.error || null) }}
         rules={{ data: rulesError == null ? releases.data?.status?.rule_list : undefined, error: rulesError }}
-        pipelines={{ data: pipelines.data == null || pipelinesUnreached != null ? undefined : releasePipelines, error: errorText(pipelines.error) ?? pipelinesUnreached }}
+        pipelines={{ data: pipelines.data == null || pipelinesUnreached != null ? undefined : releasePipelineList, error: errorText(pipelines.error) ?? pipelinesUnreached }}
         runs={laneRuns}
         images={{ data: images.data == null || images.data.error ? undefined : (images.data.cells ?? []), error: errorText(images.error) ?? (images.data?.error || null) }}
         approvals={pending}

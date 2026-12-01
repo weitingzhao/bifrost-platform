@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow } from '@bifrost/ui'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { fetchReleaseRecords, fetchRunningImages } from '@/api/releases'
-import { RELEASE_RECORD_LIMIT, LIVE_IMAGE_LANES, VERSION_ROWS, versionCell } from '../releases/releaseView'
+import { RELEASE_RECORD_LIMIT, versionCell, versionLanes } from '../releases/releaseView'
 function errorText(error: unknown): string | null { return error instanceof Error ? error.message : null }
 export function ServiceVersions() {
   const releases = useQuery({
@@ -16,11 +16,13 @@ export function ServiceVersions() {
     refetchInterval: 30_000,
   })
   const records = releases.data?.records ?? []
+  const imageCells = runningImages.data?.cells
+  const lanes = versionLanes(releases.data?.status.rule_list, imageCells)
   const releaseError = errorText(releases.error) ?? releases.data?.error ?? releases.data?.status.rules_error ?? null
   return <div className="flex min-w-0 flex-col gap-3">
       <OpsSection
         title="Versions"
-        description="Platform and Trade use the newest deploying release record; without one the version is unknown. Research, Plugins, and Mac mini agent show the live image or operator-plane version."
+        description="One row per line the release rules name. A cell shows the live image or operator-plane version where the platform reads one, otherwise the newest deploying release record; without either the version is unknown."
         bodyPadding="none"
         overflow="visible"
         bodyClassName="ops-section-body--table"
@@ -40,14 +42,16 @@ export function ServiceVersions() {
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
-            {VERSION_ROWS.map(row => {
-              const imageCells = runningImages.data?.cells
-              const stg = versionCell({ records, lane: row.lane, env: 'stg', runningImages: imageCells })
-              const prod = versionCell({ records, lane: row.lane, env: 'prod', runningImages: imageCells })
-              const loading = LIVE_IMAGE_LANES.has(row.lane) ? runningImages.isLoading : releases.isLoading
+            {lanes.length === 0 && (
+              <DenseTableRow><DenseTableCell colSpan={3} className="text-muted-foreground">{releases.isLoading || runningImages.isLoading ? '…' : 'No release rules read: which lines ship is unknown.'}</DenseTableCell></DenseTableRow>
+            )}
+            {lanes.map(lane => {
+              const stg = versionCell({ records, lane, env: 'stg', runningImages: imageCells })
+              const prod = versionCell({ records, lane, env: 'prod', runningImages: imageCells })
+              const loading = releases.isLoading || runningImages.isLoading
               return (
-                <DenseTableRow key={row.lane}>
-                  <DenseTableCell className="font-medium">{row.label}</DenseTableCell>
+                <DenseTableRow key={lane}>
+                  <DenseTableCell className="font-medium">{lane}</DenseTableCell>
                   <DenseTableCell className="max-w-[280px] truncate font-mono-tabular" title={stg.title}>
                     {loading && (stg.text === '—' || stg.text === 'Unknown') ? '…' : stg.text}
                   </DenseTableCell>

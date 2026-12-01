@@ -56,7 +56,7 @@ beforeEach(() => {
   api.window.mockResolvedValue({ open: false })
   api.pipelines.mockResolvedValue({ pipelines: [{ name: 'bifrost-deliver-platform' }] })
   api.runs.mockResolvedValue({ runs: [] })
-  api.records.mockResolvedValue({ records: [] })
+  api.records.mockResolvedValue({ status: { rule_list: [{ match: { pipeline: 'bifrost-deliver-platform' }, lane: 'platform', env: 'stg', deploys: true }] }, records: [] })
   api.goal.mockResolvedValue({ mission: { goal: 'Add a comment' }, tasks: [], events: [] })
 })
 

@@ -10,7 +10,7 @@ import type { Step, Verdict } from './ciPageModel'
 const GUIDE: [string, ReactNode][] = [
   ['What is CI doing now, where is it stuck, is it good?', <>verdict line and pipeline strip → click the lit step → its bar opens in <i className="not-italic text-[var(--primary)]">By time</i></>],
   ['If this domain changes, whose tests move, and how long?', <><i className="not-italic text-[var(--primary)]">By dependency</i> → click the domain → it stays selected in By domain and By time; to see exactly which packages a run tested, click its bar in By time → the run panel</>],
-  ['Did CI get faster or slower, and in which part?', <><i className="not-italic text-[var(--primary)]">By time</i> → long and red bars stand out → click one → its phases in numbers; the score strip has the three-day verdicts</>],
+  ['Did CI get faster or slower, and in which part?', <><i className="not-italic text-[var(--primary)]">By time</i> → long and red bars stand out → click one → its phases in numbers; the score strip has the verdicts over its window</>],
 ]
 
 export function CiGuide() {
@@ -64,7 +64,7 @@ export function CiFirstScreen({ verdict, loading, error, stages }: { verdict: Ve
           <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{verdict.sentence}</span>
         </div>
         {verdict.reasons.length > 0 && <p className="m-0 mb-1 ml-5 text-xs" data-testid="ci-verdict-reasons">{`Because ${verdict.reasons.join('; ')}.`}</p>}
-        <p className="m-0 mb-3.5 ml-5 text-xs text-[var(--muted-foreground)]">Healthy / Degraded / Blocked is about right now: is anything stuck or red at this moment, and who it waits for. The score strip below is three days — it can be red while this is green.</p>
+        <p className="m-0 mb-3.5 ml-5 text-xs text-[var(--muted-foreground)]">Healthy / Degraded / Blocked is about right now: is anything stuck or red at this moment, and who it waits for. The score strip below judges the days it names — it can be red while this is green.</p>
       </>}
       <div className="grid min-w-0 gap-3.5 lg:grid-cols-4 lg:gap-0">
         {stages.map((stage, i) => (
