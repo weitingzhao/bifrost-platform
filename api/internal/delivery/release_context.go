@@ -715,6 +715,8 @@ func mainAheadOfSTG(main Fact[MainRef], stg Fact[Deployed], asOf string) Fact[bo
 	return fact
 }
 
+// verdicts answers, before a PROD release, whether STG runs this commit.
+// lands: LAW-16.1 kind: answer
 func verdicts(f *ContextFacts, commit string) *ContextVerdicts {
 	yes, no := true, false
 	out := &ContextVerdicts{}
