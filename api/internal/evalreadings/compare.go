@@ -35,18 +35,37 @@ func readingKey(r Reading) string {
 	return b.String()
 }
 
-// Compare pairs each current reading with the previous window's. A reading
-// the previous window does not have is "absent" there: for a labelled count
-// (one row per wall or task) that means none, not an unmeasured window.
+// Compare pairs each current reading with the previous window's. A name
+// with one row in both windows is paired whatever its labels say: such a
+// reading's labels carry that window's breakdown ("approvals_decided": "44"),
+// not a dimension, and change every day. A name with several rows (one per
+// wall, task or repo) pairs row by row on name and labels. A row the previous
+// window does not have is "absent" there: for a labelled count that means
+// none, not an unmeasured window.
 func Compare(cur, prev []Reading) []Compared {
+	rows := func(list []Reading) map[string]int {
+		n := map[string]int{}
+		for _, r := range list {
+			n[r.Name]++
+		}
+		return n
+	}
+	nowRows, prevRows := rows(cur), rows(prev)
+	single := func(name string) bool { return nowRows[name] == 1 && prevRows[name] == 1 }
+	key := func(r Reading) string {
+		if single(r.Name) {
+			return r.Name
+		}
+		return readingKey(r)
+	}
 	before := make(map[string]Reading, len(prev))
 	for _, r := range prev {
-		before[readingKey(r)] = r
+		before[key(r)] = r
 	}
 	out := make([]Compared, 0, len(cur))
 	for _, r := range cur {
 		c := Compared{Reading: r, PrevStatus: "absent"}
-		p, ok := before[readingKey(r)]
+		p, ok := before[key(r)]
 		if ok {
 			c.PrevStatus = p.Status
 			c.Prev = p.Value

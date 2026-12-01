@@ -23,12 +23,14 @@ func TestCompare(t *testing.T) {
 		r("guard_blocks", "2", v(63), nil),
 		r("checkup_coverage", "1", v(0.5), nil),
 		r("land_run_p50_seconds", "1", nil, nil),
+		r("owner_actions", "1", v(44), map[string]string{"approvals_decided": "44"}),
 	}
 	prev := []Reading{
 		r("ci_failures", "1", v(8), map[string]string{"failed_task": "test-api", "pipeline": "p"}),
 		r("guard_blocks", "1", v(46), nil),
 		r("checkup_coverage", "1", v(0.333), nil),
 		r("land_run_p50_seconds", "1", v(120), nil),
+		r("owner_actions", "1", v(40), map[string]string{"approvals_decided": "40"}),
 	}
 	got := map[string]Compared{}
 	for _, c := range Compare(cur, prev) {
@@ -48,6 +50,11 @@ func TestCompare(t *testing.T) {
 	}
 	if c := got["land_run_p50_seconds"]; c.Delta != nil || c.Prev == nil {
 		t.Errorf("no value now, no delta: %+v", c)
+	}
+	// 2026-12-01: a one-row reading whose labels carry the day's breakdown
+	// (owner_actions, prod_deploys, guard_blocks) never paired; it pairs by name.
+	if c := got["owner_actions|approvals_decided=44"]; c.Delta == nil || *c.Delta != 4 {
+		t.Errorf("a one-row reading pairs whatever its labels: %+v", c)
 	}
 }
 
