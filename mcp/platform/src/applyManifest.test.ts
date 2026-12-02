@@ -30,6 +30,7 @@ describe('apply_manifest is a tool, judged by the server and not by an approvals
     status = 202
     reply = JSON.stringify({ apply_run: 'apply-002bb598-1', tier: 'C' })
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/classify')) return new Response('{"error":"not found"}', { status: 404 })
       const target = String(url)
       calls.push({ url: target, method: init?.method ?? 'GET', body: init?.body == null ? undefined : JSON.parse(String(init.body)) })
       if (target.endsWith('/api/v1/approvals')) {

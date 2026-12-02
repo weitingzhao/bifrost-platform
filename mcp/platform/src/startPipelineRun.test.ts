@@ -55,6 +55,7 @@ describe('start_pipeline_run is judged by the server, not by an approvals consul
     runStatus = 200
     runBody = JSON.stringify({ ok: true, action: 'delivery.pipeline.run', run: { name: 'bifrost-deliver-platform-prod-1' } })
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/classify')) return new Response('{"error":"not found"}', { status: 404 })
       const target = String(url)
       calls.push({
         url: target,

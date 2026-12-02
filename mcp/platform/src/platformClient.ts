@@ -103,8 +103,35 @@ function asObject(value: unknown): Record<string, unknown> {
   return {}
 }
 
-/** Ask the API which tier this action is. 400 call-directly means the original route. */
+/**
+ * The tier a request with these params would get, from the platform's classify
+ * route (it creates nothing), or undefined when the platform has no such route
+ * or cannot answer: then the caller asks by creating, as before.
+ */
+async function classifyTier(action: string, params: Record<string, unknown>): Promise<string | undefined> {
+  try {
+    const r = await fetch(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
+      method: 'POST',
+      headers: requestHeaders(true),
+      body: JSON.stringify({ params }),
+    })
+    if (r.status !== 200) return undefined
+    const parsed = asObject(JSON.parse(await r.text()) as unknown)
+    const tier = parsed.tier
+    return typeof tier === 'string' && ['B', 'C', 'D', 'X'].includes(tier) ? tier : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Ask which tier this action is. The classify route answers without creating
+ * anything: a tier B action goes to its own route. Any other tier, or a
+ * platform without the route, asks by creating: 400 call-directly means the
+ * original route, 201 is the card the Owner decides.
+ */
 async function consultApproval(action: string, params: Record<string, unknown>): Promise<ApprovalAnswer> {
+  if ((await classifyTier(action, params)) === 'B') return { kind: 'direct' }
   const r = await fetch(`${apiBase()}/api/v1/approvals`, {
     method: 'POST',
     headers: requestHeaders(true),

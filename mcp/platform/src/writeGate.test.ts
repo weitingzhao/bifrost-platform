@@ -112,6 +112,7 @@ describe('platformClient write gate', () => {
     approvalStatus = 201
     approvalBody = { id: 'apr-test', status: 'pending', action: 'gitops_sync_app' }
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/classify')) return new Response('{"error":"not found"}', { status: 404 })
       const headers = new Headers(init?.headers)
       const raw = init?.body == null ? undefined : JSON.parse(String(init.body))
       calls.push({
@@ -260,6 +261,7 @@ describe('platformClient write gate', () => {
   it('approve_request posts channel chat and is not a full-server tool', async () => {
     const mocked = globalThis.fetch
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes('/classify')) return new Response('{"error":"not found"}', { status: 404 })
       if ((init?.method ?? 'GET') === 'GET' && String(url).endsWith('/api/v1/approvals/9')) {
         calls.push({ url: String(url), method: 'GET', body: undefined })
         const rec = {
@@ -338,5 +340,53 @@ describe('session and poll', () => {
     })
     assert.equal(timed.wait, 'timeout')
     assert.equal(timed.status, 'pending')
+  })
+})
+
+// Origin 2026-12-02: POST /approvals answered 121 4xx to 49 2xx in seven days
+// on PROD, most of them the 400 "call directly" a tier B action gets when the
+// client asks its tier by creating. The client now asks the classify route
+// first, which creates nothing; only a tier C or D request creates a card.
+describe('tier asked of the classify route', () => {
+  const originalFetch = globalThis.fetch
+  let calls: { url: string; method: string }[]
+  let tier: string
+  beforeEach(() => {
+    process.env.PLATFORM_API_URL = 'http://192.168.10.100:30876'
+    process.env.PLATFORM_OPERATOR_TOKEN = 'test-operator-not-a-real-token'
+    process.env.CLAUDE_CODE_HOST_SESSION_ID = 'local_test_session'
+    resetClientCacheForTests()
+    calls = []
+    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      const target = String(url)
+      calls.push({ url: target, method: init?.method ?? 'GET' })
+      if (target.includes('/classify')) return new Response(JSON.stringify({ action: 'x', tier, base_tier: 'B' }), { status: 200 })
+      if (target.endsWith('/api/v1/approvals')) return new Response(JSON.stringify({ id: 'apr-c', status: 'pending' }), { status: 201 })
+      return new Response(JSON.stringify({ status: 'executed' }), { status: 200 })
+    }) as typeof fetch
+  })
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    resetClientCacheForTests()
+  })
+
+  it('a tier B action goes to its route without creating anything', async () => {
+    tier = 'B'
+    const result = (await platformPost('/api/v1/cluster/workloads/rollout-restart', { namespace: 'bifrost-stg', kind: 'Deployment', name: 'api' })) as { status: string }
+    assert.equal(result.status, 'executed')
+    assert.equal(calls.length, 2)
+    assert.ok(calls[0].url.endsWith('/api/v1/actions/rollout_restart_deployment/classify'))
+    assert.ok(calls[1].url.endsWith('/api/v1/cluster/workloads/rollout-restart'))
+    assert.equal(calls.some((c) => c.url.endsWith('/api/v1/approvals')), false)
+  })
+
+  // Positive control for the case above: a tier C action still creates its card.
+  it('a tier C action creates its card and never calls the route', async () => {
+    tier = 'C'
+    const created = (await platformPost('/api/v1/gitops/apps/demo/sync')) as { id: string }
+    assert.equal(created.id, 'apr-c')
+    assert.equal(calls.length, 2)
+    assert.ok(calls[1].url.endsWith('/api/v1/approvals'))
+    assert.equal(calls.some((c) => c.url.endsWith('/sync')), false)
   })
 })
