@@ -147,7 +147,10 @@ type Scorecard struct {
 	WindowDays  int         `json:"window_days"`
 	Standards   []Standard  `json:"standards"`
 	Repos       []RepoScore `json:"repos"`
-	Provider    Provider    `json:"provider"`
+	// ReposFrom says where the list of repositories came from: the landing
+	// pipeline's table, or the built-in pair and why.
+	ReposFrom string   `json:"repos_from,omitempty"`
+	Provider  Provider `json:"provider"`
 }
 
 var standards = []Standard{

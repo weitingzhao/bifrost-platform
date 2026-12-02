@@ -10,11 +10,11 @@ func buildPipelineRunSpec(pipelineName, rev, tag string, extra map[string]string
 	if isInfraPipeline(pipelineName) {
 		return infraPipelineRunSpec(pipelineName, rev, tag, extra, pipe)
 	}
-	if isCIPipeline(pipelineName) {
+	if declared := declaredCIRepo(pipelineName, pipe); isCIPipeline(pipelineName) || declared != "" {
 		if tag != "" {
 			return nil, rev, fmt.Errorf("tag %q cannot be set for CI: CI builds no image", tag)
 		}
-		commit, repo, err := ciRunInputs(pipelineName, rev, extra)
+		commit, repo, err := ciRunInputsOf(pipelineName, declared, rev, extra)
 		if err != nil {
 			return nil, rev, err
 		}

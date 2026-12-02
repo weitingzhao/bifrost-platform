@@ -1,13 +1,22 @@
 package delivery
 
 import (
+	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
+	"strings"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 var pythonCIRepos = []string{"bifrost-trade-core", "bifrost-trade-api", "bifrost-trade-worker", "bifrost-research"}
 
+// isCIPipeline names the four CI pipelines whose inputs are their own (a
+// repo param, a repo-url, the infra check's refs). A repository's CI
+// rendered from infra's template is recognised by declaredCIRepo instead.
 func isCIPipeline(name string) bool {
 	switch name {
 	case "bifrost-ci-platform", "bifrost-ci-frontend", "bifrost-ci-python", "bifrost-ci-infra":
@@ -16,9 +25,65 @@ func isCIPipeline(name string) bool {
 	return false
 }
 
+// A repository's CI rendered from infra's template (scripts/cicd/new_repo_ci.py,
+// R0C) is a Pipeline named bifrost-ci-<short> that says in its own labels
+// which repository it tests. The Pipeline is the declaration: the platform
+// keeps no list of these repositories.
+const (
+	ciPipelinePrefix   = "bifrost-ci-"
+	ciPurposeLabel     = "bifrost.io/purpose"
+	ciPurposeTemplated = "ci"
+	ciRepoLabel        = "bifrost.io/repo"
+)
+
+var ciRepoName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,98}[a-z0-9])?$`)
+
+// declaredCIRepo is the repository pipe tests when it is a templated CI
+// Pipeline: named bifrost-ci-<short>, labelled bifrost.io/purpose=ci and
+// bifrost.io/repo=<repository>. "" for every other Pipeline: the four of
+// isCIPipeline, bifrost-ci-cache-trim (purpose ci-cache), and any name or
+// label that does not fit.
+func declaredCIRepo(name string, pipe *unstructured.Unstructured) string {
+	if pipe == nil || isCIPipeline(name) || !strings.HasPrefix(name, ciPipelinePrefix) || pipe.GetName() != name {
+		return ""
+	}
+	labels := pipe.GetLabels()
+	if labels[ciPurposeLabel] != ciPurposeTemplated || !ciRepoName.MatchString(labels[ciRepoLabel]) {
+		return ""
+	}
+	return labels[ciRepoLabel]
+}
+
+// declaredCIRepoOf reads the Pipeline name when it may be a templated CI and
+// returns the repository it declares. A Pipeline that cannot be read is not
+// one: the run then takes the general path, whose ref check refuses a commit
+// missing from the tracked repositories.
+func (s *Service) declaredCIRepoOf(ctx context.Context, name string) string {
+	if isCIPipeline(name) || !strings.HasPrefix(name, ciPipelinePrefix) {
+		return ""
+	}
+	dyn, err := s.buildDynamicClient()
+	if err != nil {
+		return ""
+	}
+	pipe, err := dyn.Resource(pipelineGVR).Namespace(s.PipelinesNamespace()).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return ""
+	}
+	return declaredCIRepo(name, pipe)
+}
+
 // Resolve the effective commit before probing its repository. CI callers cannot
 // override the trigger's other refs or source settings.
 func ciRunInputs(name, revision string, extra map[string]string) (string, string, error) {
+	return ciRunInputsOf(name, "", revision, extra)
+}
+
+// ciRunInputsOf is ciRunInputs with declared, the repository a templated CI
+// declares ("" for the four of isCIPipeline). A templated CI takes the
+// revision only: its ref stays the pipeline's default, so a run started here
+// never builds the image a push to main builds.
+func ciRunInputsOf(name, declared, revision string, extra map[string]string) (string, string, error) {
 	if name == "bifrost-ci-infra" {
 		params, err := infraPipelineInputs(name, revision, extra)
 		return params["revision"], "bifrost-trade-infra", err
@@ -53,6 +118,11 @@ func ciRunInputs(name, revision string, extra map[string]string) (string, string
 		if !slices.Contains(pythonCIRepos, repo) {
 			return "", "", fmt.Errorf("param repo %q is not an accepted python-ci repository", repo)
 		}
+	default:
+		if declared == "" {
+			return "", "", fmt.Errorf("pipeline %q is not a CI pipeline", name)
+		}
+		repo = declared
 	}
 	return revision, repo, nil
 }
@@ -64,9 +134,10 @@ const platformCIRepoURL = giteaInClusterBase + "/" + giteaOrg + "/bifrost-platfo
 
 func ciRunSpec(name, revision, repo string) map[string]any {
 	params := []map[string]any{{"name": "revision", "value": revision}}
-	if name == "bifrost-ci-python" {
+	switch {
+	case name == "bifrost-ci-python":
 		params = append(params, map[string]any{"name": "repo", "value": repo})
-	} else {
+	case isCIPipeline(name):
 		params = append(params, map[string]any{"name": "uiRevision", "value": "stable"})
 	}
 	if name == "bifrost-ci-platform" {

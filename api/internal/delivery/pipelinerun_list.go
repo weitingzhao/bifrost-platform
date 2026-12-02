@@ -51,6 +51,22 @@ func (s *Service) PipelineRunObservation(ctx context.Context, name string) (unst
 	return *run, true, nil
 }
 
+// PipelineObject reads one Pipeline of the pipelines namespace as the cluster
+// has it: the CI scorecard reads the landing pipeline's table of repositories
+// (ciscore.LandingRepos).
+func (s *Service) PipelineObject(ctx context.Context, name string) (*unstructured.Unstructured, error) {
+	if errs := validation.IsDNS1123Subdomain(name); len(errs) > 0 {
+		return nil, fmt.Errorf("pipeline %q is not a resource name", name)
+	}
+	ctx, cancel := stgContext(ctx)
+	defer cancel()
+	dyn, err := s.buildDynamicClient()
+	if err != nil {
+		return nil, err
+	}
+	return dyn.Resource(pipelineGVR).Namespace(s.PipelinesNamespace()).Get(ctx, name, metav1.GetOptions{})
+}
+
 // PipelineRunsOf lists the retained runs of one pipeline, by the label
 // Tekton puts on every run of a named pipeline. A loop that follows one
 // pipeline reads this and not every run: on 2026-11-14 the cluster kept 1073
@@ -114,6 +130,11 @@ func (h *Handler) PipelineRunObservation(ctx context.Context, name string) (unst
 // PipelineRunsOf exposes the service's read of one pipeline's runs to wiring.
 func (h *Handler) PipelineRunsOf(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error) {
 	return h.svc.PipelineRunsOf(ctx, pipeline)
+}
+
+// PipelineObject exposes the service's read of one Pipeline to wiring.
+func (h *Handler) PipelineObject(ctx context.Context, name string) (*unstructured.Unstructured, error) {
+	return h.svc.PipelineObject(ctx, name)
 }
 
 // FailedTask is a task of a run that failed: its pipeline task name, the

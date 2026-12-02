@@ -285,13 +285,15 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 		revision = params["revision"]
 	}
 	ciRepo := ""
-	if isCIPipeline(pipelineName) {
+	declared := s.declaredCIRepoOf(ctx, pipelineName)
+	ci := isCIPipeline(pipelineName) || declared != ""
+	if ci {
 		if tag != "" {
 			resp.Message = fmt.Sprintf("tag %q cannot be set for CI: CI builds no image", tag)
 			return resp, empty, fmt.Errorf("%s", resp.Message)
 		}
 		var inputErr error
-		revision, ciRepo, inputErr = ciRunInputs(pipelineName, revision, extra)
+		revision, ciRepo, inputErr = ciRunInputsOf(pipelineName, declared, revision, extra)
 		if inputErr != nil {
 			resp.Message = inputErr.Error()
 			return resp, empty, inputErr
@@ -348,7 +350,7 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 
 	// Keep the original pre-build gate and single top-level revision for all
 	// non-platform, non-CI pipelines, including unknown pipeline fallback.
-	if !isPlatformDelivery(pipelineName) && !isCIPipeline(pipelineName) {
+	if !isPlatformDelivery(pipelineName) && !ci {
 		if msg := s.legacyRunRefPreflight(ctx, pipelineName, rev); msg != "" {
 			resp.Message = msg
 			return resp, empty, fmt.Errorf("%s", msg)
@@ -364,6 +366,12 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 	pipe, getErr := dyn.Resource(pipelineGVR).Namespace(ns).Get(ctx, pipelineName, metav1.GetOptions{})
 	if getErr != nil {
 		resp.Message = fmt.Sprintf("pipeline %s not found in %s: %v", pipelineName, ns, getErr)
+		return resp, empty, fmt.Errorf("%s", resp.Message)
+	}
+	// The checks above took the Pipeline as read at the start; one relabelled
+	// since then would be started under rules it no longer declares.
+	if declaredCIRepo(pipelineName, pipe) != declared {
+		resp.Message = fmt.Sprintf("pipeline %s changed its CI labels while the run was being started; start it again", pipelineName)
 		return resp, empty, fmt.Errorf("%s", resp.Message)
 	}
 
@@ -429,7 +437,7 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 		return resp, empty, err
 	}
 
-	if isPlatformDelivery(pipelineName) || isCIPipeline(pipelineName) {
+	if isPlatformDelivery(pipelineName) || ci {
 		if msg := s.runRefPreflight(ctx, pipelineName, rev, ciRepo, spec, pipe); msg != "" {
 			resp.Message = msg
 			return resp, empty, fmt.Errorf("%s", msg)

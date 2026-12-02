@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -33,11 +34,87 @@ import (
 // poll starved PROD's platform.
 const scorecardKeep = 10 * time.Minute
 
-// Repos are the repositories of the thin version, with the pipeline
-// that tests each; landPipeline merges for both.
-var Repos = []struct{ Repo, Pipeline string }{
+// RepoPipeline is a repository that lands through landPipeline and the CI
+// pipeline that tests it.
+type RepoPipeline struct{ Repo, Pipeline string }
+
+// Repos are the scorecard's repositories when the landing pipeline's own
+// list cannot be read (LandingRepos), and the ones read ahead before it is.
+var Repos = []RepoPipeline{
 	{"bifrost-platform", "bifrost-ci-platform"},
 	{"bifrost-trade-infra", "bifrost-ci-infra"},
+}
+
+// landingReposEnv is the landing step's table of the repositories it lands,
+// each with its CI ({"<repo>": {"ci": {"pipeline": "<name>"}, ...}}): infra's
+// pipeline-land.yaml writes it once, and its check holds it to the registry's
+// ready: true rows.
+const landingReposEnv = "LANDING_REPOS"
+
+// LandingRepos are the repositories pipe, the landing Pipeline, lands and the
+// CI pipeline of each, sorted by repository. An error when the Pipeline has
+// no single LANDING_REPOS, it does not parse, or a repository names no CI
+// pipeline: the table is read whole or not at all.
+func LandingRepos(pipe *unstructured.Unstructured) ([]RepoPipeline, error) {
+	if pipe == nil {
+		return nil, fmt.Errorf("no %s Pipeline", landPipeline)
+	}
+	var values []string
+	for _, field := range []string{"tasks", "finally"} {
+		tasks, _, _ := unstructured.NestedSlice(pipe.Object, "spec", field)
+		for _, task := range tasks {
+			steps, _, _ := unstructured.NestedSlice(task.(map[string]any), "taskSpec", "steps")
+			for _, step := range steps {
+				env, _, _ := unstructured.NestedSlice(step.(map[string]any), "env")
+				for _, e := range env {
+					if m, _ := e.(map[string]any); m["name"] == landingReposEnv {
+						v, _ := m["value"].(string)
+						values = append(values, v)
+					}
+				}
+			}
+		}
+	}
+	if len(values) != 1 {
+		return nil, fmt.Errorf("%s declares %s %d times, not once", pipe.GetName(), landingReposEnv, len(values))
+	}
+	var table map[string]struct {
+		CI struct {
+			Pipeline string `json:"pipeline"`
+		} `json:"ci"`
+	}
+	if err := json.Unmarshal([]byte(values[0]), &table); err != nil {
+		return nil, fmt.Errorf("%s of %s: %w", landingReposEnv, pipe.GetName(), err)
+	}
+	if len(table) == 0 {
+		return nil, fmt.Errorf("%s of %s names no repository", landingReposEnv, pipe.GetName())
+	}
+	out := make([]RepoPipeline, 0, len(table))
+	for repo, row := range table {
+		if strings.TrimSpace(repo) == "" || strings.TrimSpace(row.CI.Pipeline) == "" {
+			return nil, fmt.Errorf("%s of %s: repository %q names no CI pipeline", landingReposEnv, pipe.GetName(), repo)
+		}
+		out = append(out, RepoPipeline{Repo: repo, Pipeline: row.CI.Pipeline})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Repo < out[j].Repo })
+	return out, nil
+}
+
+// scoredRepos are the repositories ReadScorecard scores and where that list
+// came from: the landing Pipeline's table, else Repos with the reason.
+func scoredRepos(ctx context.Context, src Source) ([]RepoPipeline, string) {
+	if src.Pipeline == nil {
+		return Repos, "built-in: this platform does not read the landing pipeline"
+	}
+	pipe, err := src.Pipeline(ctx, landPipeline)
+	if err != nil {
+		return Repos, "built-in: " + landPipeline + " unread: " + err.Error()
+	}
+	repos, err := LandingRepos(pipe)
+	if err != nil {
+		return Repos, "built-in: " + err.Error()
+	}
+	return repos, landPipeline + " " + landingReposEnv
 }
 
 const (
@@ -65,6 +142,8 @@ type Source struct {
 	Declaration func(ctx context.Context, repo string) Declaration
 	// Cleanup is when the cleanup CronJob last succeeded; zero when it never did.
 	Cleanup func(ctx context.Context) (time.Time, error)
+	// Pipeline reads a Pipeline of the CI namespace; nil scores Repos.
+	Pipeline func(ctx context.Context, name string) (*unstructured.Unstructured, error)
 }
 
 func timeOf(obj unstructured.Unstructured, field string) time.Time {
@@ -136,7 +215,8 @@ func stepStarted(obj unstructured.Unstructured) time.Time {
 func ReadScorecard(ctx context.Context, src Source, now time.Time) (Scorecard, error) {
 	in := Input{Now: now}
 	var failed []string
-	for _, r := range Repos {
+	repos, from := scoredRepos(ctx, src)
+	for _, r := range repos {
 		items, err := src.Runs(ctx, r.Pipeline)
 		if err != nil {
 			return Scorecard{}, fmt.Errorf("runs of %s: %w", r.Pipeline, err)
@@ -168,7 +248,9 @@ func ReadScorecard(ctx context.Context, src Source, now time.Time) (Scorecard, e
 	if in.Cleanup, err = src.Cleanup(ctx); err != nil {
 		in.CleanupErr = err.Error()
 	}
-	return Score(in), nil
+	out := Score(in)
+	out.ReposFrom = from
+	return out, nil
 }
 
 // Cache keeps the last answer, and each repository's declaration

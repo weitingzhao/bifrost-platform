@@ -34,8 +34,10 @@ func (s *Service) CheckRequestRefs(ctx context.Context, params map[string]any) e
 		return fmt.Errorf("the run would not read these params: %v", err)
 	}
 	revision, ciRepo := req.Revision, ""
-	if isCIPipeline(name) {
-		if revision, ciRepo, err = ciRunInputs(name, revision, req.Params); err != nil {
+	declared := s.declaredCIRepoOf(ctx, name)
+	ci := isCIPipeline(name) || declared != ""
+	if ci {
+		if revision, ciRepo, err = ciRunInputsOf(name, declared, revision, req.Params); err != nil {
 			return err
 		}
 	}
@@ -63,7 +65,7 @@ func (s *Service) CheckRequestRefs(ctx context.Context, params map[string]any) e
 			signed[strings.TrimSpace(value)] = true
 		}
 	}
-	if !isPlatformDelivery(name) && !isCIPipeline(name) {
+	if !isPlatformDelivery(name) && !ci {
 		// The run's legacy check: the one top-level revision in every
 		// repository; it reads no *Revision param.
 		if !signed[rev] {

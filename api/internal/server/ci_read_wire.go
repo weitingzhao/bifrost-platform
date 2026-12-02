@@ -88,6 +88,7 @@ func (s *Server) ciScoreSourceOf() ciscore.Source {
 			}
 			return ciscore.LastCleanup(ctx, client, s.delivery.PipelinesNamespace())
 		},
+		Pipeline: s.delivery.PipelineObject,
 	}
 }
 
