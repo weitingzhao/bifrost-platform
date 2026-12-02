@@ -120,7 +120,7 @@ export function districtLines(read: LinesRead, roster: RosterRead, id: string, n
 }
 
 export const linesPanel = (read: LinesRead, roster: RosterRead, now: Date, focus?: string): Panel =>
-  ({ id: 'lines', title: `Lines · what each did (${LINES_DAYS} d)`, dock: 'right', cards: townLines(read, roster, now, focus) })
+  ({ id: 'lines', title: `Lines · ${LINES_DAYS} days`, dock: 'right', cards: townLines(read, roster, now, focus) })
 
 export const districtLinesPanel = (read: LinesRead, roster: RosterRead, id: string, now: Date): Panel =>
   ({ id: 'lines', title: 'Lines in this domain', dock: 'right', cards: districtLines(read, roster, id, now) })

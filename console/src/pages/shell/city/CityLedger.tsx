@@ -15,6 +15,18 @@ const glyphOf = (p: Place) => (p.kind === 'district' ? DOMAIN_GLYPH[p.id] : unde
 /** What a place reads now: its meter, its state, or that it is read inside or not wired (nothing made up). */
 const nowOf = (p: Place) => (p.meter ? meterText(p.meter) : p.state ?? (isWired(p) ? 'read inside' : 'not wired'))
 
+/**
+ * Where a reading comes from, said by name: a platform path as it is; a Prometheus query as "Prometheus · <its metric>"
+ * (the first metric it names), the query itself kept in the title. A raw query cut off mid-way answers nothing.
+ */
+export function sourceName(source: string | undefined): string {
+  if (!source) return '—'
+  if (source.startsWith('/')) return source
+  // Label lists (by (…), on (…), group_left (…)) name labels, not metrics.
+  const metric = source.replace(/\b(by|without|on|ignoring|group_left|group_right)\s*\([^)]*\)/g, '').match(/\b[a-z][a-z0-9]*_[a-z0-9_]+(?=\s*[{[(]|\s*$|\s*[)*/+-])/)
+  return metric ? `Prometheus · ${metric[0]}` : 'Prometheus'
+}
+
 type Row = { place: Place; path: Path; depth: number }
 
 /** The place's own row, then what it holds two levels down: a computer and its rooms, a district and its buildings. */
@@ -78,7 +90,7 @@ export default function CityLedger() {
             return (
               <DenseTableRow key={r.path.join('/')} data-picked={picked || undefined}
                 className={cn(!wired && 'opacity-45', picked && 'bg-muted shadow-[inset_3px_0_0_var(--primary)]')}>
-                <DenseTableCell className="max-sm:whitespace-normal" title={r.place.meter?.source}>
+                <DenseTableCell className="whitespace-nowrap max-sm:whitespace-normal" title={r.place.meter?.source}>
                   <span style={{ paddingLeft: `${r.depth * 1.25}rem` }} className="inline-flex items-center gap-1 font-mono-tabular" data-domain-name={glyphOf(r.place) ? r.place.id : undefined}>
                     {glyphOf(r.place) ? <span className="shrink-0 text-muted-foreground" aria-hidden><Glyph name={glyphOf(r.place)!} size={14} /></span> : null}
                     {r.depth === 0 ? <b className="font-semibold">{r.place.label}</b> : <a href={href} className="text-inherit hover:text-foreground">{r.place.label}</a>}
@@ -88,7 +100,7 @@ export default function CityLedger() {
                 <DenseTableCell>{KIND[r.place.kind]}</DenseTableCell>
                 <DenseTableCell className={cn('font-mono-tabular', r.place.state === 'down' && 'text-[var(--destructive)]')}>{nowOf(r.place)}</DenseTableCell>
                 <DenseTableCell className="font-mono-tabular max-sm:hidden">{r.place.shape.replace('x', '×')}</DenseTableCell>
-                <DenseTableCell className="max-w-[24rem] truncate max-sm:hidden font-mono-tabular text-[var(--muted-foreground)]" title={r.place.meter?.source}>{r.place.meter?.source ?? '—'}</DenseTableCell>
+                <DenseTableCell className="max-w-[24rem] truncate max-sm:hidden font-mono-tabular text-[var(--muted-foreground)]" title={r.place.meter?.source}>{sourceName(r.place.meter?.source)}</DenseTableCell>
               </DenseTableRow>
             )
           })}

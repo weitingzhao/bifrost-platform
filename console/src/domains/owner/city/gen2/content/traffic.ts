@@ -51,8 +51,8 @@ export function trafficPanel(read: TrafficRead): Panel {
     kind: 'facts',
     rows: [
       { label: 'Stream', value: { text: read.connection, tone: live ? 'ok' : read.connection === 'connecting' ? 'pending' : 'unknown' }, note: read.detail ?? '' },
-      { label: 'Deliveries seen', value: read.trips.length, note: 'since this page opened, from a reader the bus registry places; one inside a single domain is that district’s own business, not driven on the town' },
-      { label: 'Not placed', value: read.unplaced ? { text: read.unplaced, tone: 'warn' } : 0, note: 'a topic or reader that declares no domain the map serves' },
+      { label: 'Deliveries seen', value: read.trips.length, note: { text: 'since opened', title: 'Since this page opened, from a reader the bus registry places; one inside a single domain is that district’s own business, not driven on the town.' } },
+      { label: 'Not placed', value: read.unplaced ? { text: read.unplaced, tone: 'warn' } : 0, note: { text: 'no domain', title: 'A topic or reader that declares no domain the map serves.' } },
     ],
   }
   const note: Block = { kind: 'note', text: 'A coral bus is one event taken by one reader, from the topic’s domain to the reader’s. The stream starts when the page opens; nothing before it is replayed.' }
