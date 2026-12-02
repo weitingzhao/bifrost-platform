@@ -1,3 +1,6 @@
+import { fetchLineReadings, LINE_READING_DAYS, lineReadingText } from '@/api/lineReadings'
+import { useEngineLive } from '@/api/engineLive'
+import { engineSeatsOn, fetchSeatRoster, seatsQueryKey } from '@/domains/coordination/communication/seatRoster'
 import { STATUS } from '@bifrost/ui/city/world'
 import { lineDot, linesTitle } from './linesNowModel'
 import { useQuery } from '@tanstack/react-query'
@@ -44,7 +47,7 @@ function age(minutes: number): string {
   return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`
 }
 
-function NotYetItem({ r }: { r: LineRow }) {
+function NotYetItem({ r, system }: { r: LineRow; system: string }) {
   const c = r.commits
   return (
     <li className="flex w-full min-w-0 list-none flex-col gap-1 rounded-[var(--card-radius)] border border-dashed border-[var(--card-border)] px-3 py-2" data-line={r.session} data-not-reporting>
@@ -60,13 +63,14 @@ function NotYetItem({ r }: { r: LineRow }) {
       <p className="m-0 text-xs text-muted-foreground">
         Active in the last {LINE_ACTIVE_HOURS} h, not yet reporting its status. Commits (last {LINEAGE_DAYS} days): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
       </p>
+      <p className="m-0 text-xs" data-line-system><span className="text-muted-foreground">System, {LINE_READING_DAYS} days </span>{system}</p>
     </li>
   )
 }
 
-function LineItem({ r }: { r: LineRow }) {
+function LineItem({ r, system }: { r: LineRow; system: string }) {
   const st = r.status
-  if (!st) return <NotYetItem r={r} />
+  if (!st) return <NotYetItem r={r} system={system} />
   const minutes = r.statusAgeMinutes ?? 0
   const stale = minutes > SEAT_STATUS_STALE_MINUTES
   const c = r.commits
@@ -89,6 +93,7 @@ function LineItem({ r }: { r: LineRow }) {
       <p className="m-0 text-sm"><span className="text-muted-foreground">Doing </span>{st.doing}</p>
       {st.waiting_on ? <p className="m-0 text-sm"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
       <p className="m-0 text-sm"><span className="text-muted-foreground">Next </span>{st.next}</p>
+      <p className="m-0 text-xs" data-line-system><span className="text-muted-foreground">System, {LINE_READING_DAYS} days </span>{system}</p>
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">Goal, commits, session</summary>
         <p className="m-0 mt-1">Goal: {st.goal}</p>
@@ -115,6 +120,13 @@ export function LinesNow() {
   const threads = useQuery({ queryKey: ['agent-threads'], queryFn: fetchAgentThreads, refetchInterval: REFRESH_MS, retry: false })
   const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => fetchApprovalList('pending'), refetchInterval: REFRESH_MS, retry: false })
   const lineage = useQuery({ queryKey: ['lineage-lines', LINEAGE_DAYS], queryFn: () => fetchLineage(LINEAGE_DAYS), staleTime: 60_000, retry: false })
+  // The evaluation readout's numbers per domain, beside each line's own report; a line's domain is its seat's in the roster.
+  const readings = useQuery({ queryKey: ['readings', 'lines', LINE_READING_DAYS], queryFn: ({ signal }) => fetchLineReadings(signal), staleTime: 300_000, retry: false })
+  const engineLive = useEngineLive()
+  const seatsViaEngine = engineSeatsOn(engineLive.data)
+  const roster = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), enabled: !engineLive.isLoading, staleTime: 300_000, retry: false })
+  const domainOf = (session: string) => roster.data?.seats.find(seat => seat.thread === session || seat.thread === `thread:${session}`)?.domain ?? null
+  const systemOf = (session: string) => readings.isError ? `could not be read: ${readings.error instanceof Error ? readings.error.message : 'request failed'}` : lineReadingText(readings.data, domainOf(session))
 
   const rows = linesOf(statuses.data ?? [], threads.data?.threads ?? [], approvals.data ?? [], lineage.data?.threads ?? [], new Date())
   const forOwner = rows.reduce((n, r) => n + r.ownerCards, 0)
@@ -133,7 +145,7 @@ export function LinesNow() {
   } else if (rows.length === 0) {
     body = <p className="m-0 text-sm text-muted-foreground">No line has reported its status, and none was active in the last {LINE_ACTIVE_HOURS} h.</p>
   } else {
-    body = <ul className="m-0 grid w-full min-w-0 grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Lines">{rows.map(r => <LineItem key={r.session} r={r} />)}</ul>
+    body = <ul className="m-0 grid w-full min-w-0 grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Lines">{rows.map(r => <LineItem key={r.session} r={r} system={systemOf(r.session)} />)}</ul>
   }
   return (
     <section aria-label="Lines" className="flex w-full min-w-0 flex-col">
