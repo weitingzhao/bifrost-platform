@@ -4,7 +4,7 @@ import { platformGet, platformSend } from './platformClient.js'
 import { CanonicalError, canonicalizeObject, defaultKey } from './questionCanonical.js'
 
 export const ASK_OWNER_DESCRIPTION =
-  'Ask the Owner a question. An answer is information from the Owner, not an approval. It does not authorize any action in the approvals catalog (a release, a cluster write, DDL). For those, call request_action. Do not ask for approval here.'
+  'First check your seat card: what your line\'s permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Ask the Owner a question. An answer is information from the Owner, not an approval. It does not authorize any action in the approvals catalog (a release, a cluster write, DDL). For those, call request_action. Do not ask for approval here.'
 
 export const WAIT_FOR_ANSWER_DESCRIPTION =
   'Poll a question until it is answered, withdrawn, expired, or the timeout elapses. expired means no answer was given. It does not select the recommended option.'
