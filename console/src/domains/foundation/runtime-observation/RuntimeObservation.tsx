@@ -10,6 +10,7 @@ import { worldLocation } from '@/components/shell/world-journey/location'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useOpenedSignal } from './signalsContext'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
 
 const links = [{label: 'Agents', href: '#collaboration'}, {label: 'City', href: '#city'}, {label: 'Console', href: '#system'}]
 /** Controlled mode does not mount readers or own observation state. Keep the host above routing.
@@ -24,8 +25,12 @@ function HostedObservation() {
   const shared = useSharedObservation()
   const [opened, open] = useOpenedSignal()
   if (shared.state === 'ready') return <RuntimeWorld observation={shared.observation} links={links} frame={frame} focus={opened} onFocus={open}/>
-  const error = shared.state === 'reading' ? shared.error : undefined
-  return <p role="status">{error ? 'Read failed: ' + String(error) : 'Reading platform telemetry…'}</p>
+  return <ReadState error={shared.state === 'reading' ? shared.error : undefined}/>
+}
+/** Before the first snapshot: reading, or why it was not read (the engine's reason when the engine is down). */
+function ReadState({error}: {error: unknown}) {
+  if (!error) return <p role="status">Reading platform telemetry…</p>
+  return <StateRow kind="failed" title="Signals not read" detail={error instanceof Error ? error.message : String(error)}/>
 }
 const WORLD_HREFS = { city: '#city', agents: '#collaboration', console: '#system' }
 /** The one world frame: the other places and the environment, as City gives them. */
@@ -51,6 +56,6 @@ function IndependentObservation() {
   const frame = useWorldFrame()
   const {snapshot,error} = useRuntimeObservationSnapshot()
   const [opened, open] = useOpenedSignal()
-  if (!snapshot) return <p role="status">{error ? 'Read failed: ' + String(error) : 'Reading platform telemetry…'}</p>
+  if (!snapshot) return <ReadState error={error}/>
   return <RuntimeWorld snapshot={snapshot} links={links} frame={frame} focus={opened} onFocus={open}/>
 }

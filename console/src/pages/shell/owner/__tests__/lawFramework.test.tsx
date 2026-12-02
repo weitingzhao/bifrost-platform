@@ -128,11 +128,12 @@ describe('Command → Laws reads', () => {
     expect(screen.queryByText('law 11')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
-  it('says engine unreachable on STG and does not read the platform instead', async () => {
+  it('says UI engine not reached on STG and does not read the platform instead', async () => {
     wire.env = 'stg'
     wire.read.mockRejectedValue(new TypeError('Failed to fetch'))
     mount()
-    await waitFor(() => expect(screen.getByText(/engine unreachable: Failed to fetch/)).toBeTruthy())
+    // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+    await waitFor(() => expect(screen.getByText(/UI engine not reached: Failed to fetch/)).toBeTruthy())
     expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/agents?read=laws'])
   })
   it('elsewhere reads the platform directly; an older platform without the framework says unknown', async () => {

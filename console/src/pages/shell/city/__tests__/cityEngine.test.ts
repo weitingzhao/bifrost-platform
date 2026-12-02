@@ -25,9 +25,10 @@ describe("the engine read, through the shell's api/engine.ts", () => {
     answer = env('hardware', null, [{ source: '/api/v1/topology?env=prod', outcome: 'error', detail: 'HTTP 502' }])
     await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow('engine hardware: /api/v1/topology?env=prod: HTTP 502')
   })
-  it('says "engine unreachable" when the engine cannot be read', async () => {
+  it('says "UI engine not reached" when the engine cannot be read', async () => {
     status = 502; answer = { error: 'bad gateway' }
-    await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow(/^engine unreachable/)
+    // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+    await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow(/^UI engine not reached/)
   })
 })
 

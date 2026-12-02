@@ -59,7 +59,7 @@ export function engineSnapshot(read: EngineCommunication | undefined, error: unk
       state: error ? 'error' : read ? (read.coverage.state === 'error' ? 'error' : 'ready') : 'loading',
       updatedAt: read?.coverage.updatedAt,
       truncated: read?.coverage.truncated ?? false,
-      note: (error ? String(error) + '. ' : '') + 'Read through the engine (/engine/v1/communication). ' + (read?.coverage.note ?? '') + ' ' + busNote,
+      note: (error ? (error instanceof Error ? error.message : String(error)) + '. ' : '') + 'Read through the engine (/engine/v1/communication). ' + (read?.coverage.note ?? '') + ' ' + busNote,
     },
   }
 }

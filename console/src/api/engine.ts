@@ -7,7 +7,7 @@ import { serverFetch } from '@/api/serverContact'
  * reads the UI engine. GET /engine/v1/… with the viewer's own token (the engine forwards it, so it can never read
  * more than the viewer); the envelope opened and its evidence handed on as it came; the identity epoch watched, and
  * when it changes everything read under the old one is dropped (engine-backend.md §4). When the engine cannot be
- * read the answer says "engine unreachable" and why: never a quiet fall back to the platform, so it is always clear
+ * read the answer says "UI engine not reached" and why: never a quiet fall back to the platform, so it is always clear
  * which way a view read. Each view's switch stays its own commit and uses this.
  */
 
@@ -33,7 +33,7 @@ export const ENGINE_PREFIX = '/engine/v1/'
 
 /** The words a view shows when the engine cannot be read. */
 export const engineUnreachableText = (a: Extract<EngineAnswer<unknown>, { reached: false }>): string =>
-  `engine unreachable: ${a.reason}` + (a.lastReachedAt ? ` (last answer ${a.lastReachedAt})` : ' (no answer yet)')
+  `UI engine not reached: ${a.reason}` + (a.lastReachedAt ? ` (last answer ${a.lastReachedAt})` : ' (no answer yet)')
 
 // --- identity epoch -------------------------------------------------------------------------------------------
 

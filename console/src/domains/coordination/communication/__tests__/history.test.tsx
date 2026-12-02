@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AgentWorld, WorkingStudio, exchangesOf } from '@bifrost/ui/communication'
 import { useCommunicationObservation } from '../useCommunication'
+import { engineLiveQuery } from '@/api/engineLive'
 import type { RuntimeEventRow } from '@/api/agentRuntimeEvents'
 const api=vi.hoisted(()=>({latest:vi.fn(),after:vi.fn(),identity:'test-A'}))
 vi.mock('@/api/agentRuntimeEvents',()=>({fetchLatestEvents:api.latest,fetchEventsAfter:api.after}))
@@ -38,6 +39,8 @@ it('loads older pages into the same cache without replacing the forward cursor',
  api.latest.mockResolvedValueOnce({events:Array.from({length:500},(_,i)=>row(1000-i)),next:'100.1000'}).mockResolvedValueOnce({events:[row(500)],next:'1.500'})
  api.after.mockResolvedValue({events:[row(1001)],next:'101.1001'})
  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})
+ // 2026-12-02 PROD engine observation: the ledger reads wait for the engine's live answer; here there is no engine.
+ client.setQueryData(engineLiveQuery.queryKey,null)
  const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>
  const {result}=renderHook(()=>useCommunicationObservation(),{wrapper})
  await waitFor(()=>expect(result.current.snapshot.coverage.state).toBe('ready'))
@@ -116,6 +119,8 @@ it.each(['success','failure'])('discards old-identity history %s after switching
  const pending=new Promise((yes,no)=>{resolve=yes;reject=no})
  api.latest.mockReset();api.latest.mockResolvedValueOnce({events:[row(100)],next:'1.100'}).mockReturnValueOnce(pending).mockResolvedValueOnce({events:[row(200)],next:'2.200'})
  const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})
+ // 2026-12-02 PROD engine observation: the ledger reads wait for the engine's live answer; here there is no engine.
+ client.setQueryData(engineLiveQuery.queryKey,null)
  const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>
  const {result,rerender,unmount}=renderHook(()=>useCommunicationObservation(),{wrapper})
  await waitFor(()=>expect(result.current.snapshot.exchanges.some(x=>x.id==='m100')).toBe(true))

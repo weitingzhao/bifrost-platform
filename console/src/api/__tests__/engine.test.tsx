@@ -1,6 +1,6 @@
 // 2026-11-24 箭10 / UI / Engine: step 0 of the view switch is one shared engine read in the Console shell. It reads
 // /engine/v1/… as the viewer, opens the envelope, hands the evidence on as it came, drops everything when the
-// identity epoch changes, and says "engine unreachable" with the reason instead of quietly reading the platform.
+// identity epoch changes, and says "UI engine not reached" with the reason instead of quietly reading the platform.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -39,11 +39,12 @@ describe('readEngine', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/engine/v1/delivery?read=pipelines')
   })
 
-  it('says engine unreachable with the reason, never an empty answer', async () => {
+  it('says UI engine not reached with the reason, never an empty answer', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Load failed'))
     const a = await readEngine('/engine/v1/domains')
     expect(a).toEqual({ reached: false, reason: 'Load failed', status: null, lastReachedAt: null })
-    if (!a.reached) expect(engineUnreachableText(a)).toBe('engine unreachable: Load failed (no answer yet)')
+    // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+    if (!a.reached) expect(engineUnreachableText(a)).toBe('UI engine not reached: Load failed (no answer yet)')
     fetchMock.mockResolvedValueOnce(json({ error: 'upstream down' }, 502))
     expect(await readEngine('/engine/v1/domains')).toMatchObject({ reached: false, status: 502, reason: 'HTTP 502: upstream down' })
     // An HTML page where the engine should be (no /engine route on this host) is not an engine answer.

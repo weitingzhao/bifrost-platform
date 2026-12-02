@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { engineUnreachableText, readEngine } from '@/api/engine'
-import { type EngineLive, engineLiveQuery, engineServes, fetchEngineLive } from '@/api/engineLive'
+import { type EngineLive, engineDown, engineLiveQuery, engineServes, fetchEngineLive } from '@/api/engineLive'
 import { engineLiveGeneration, engineLiveSnapshot, setEngineLiveSnapshot } from '@/api/engineLiveSnapshot'
 
 /*
@@ -9,14 +9,15 @@ import { engineLiveGeneration, engineLiveSnapshot, setEngineLiveSnapshot } from 
  * serves (GET /engine/v1/live) is loaded once at app start and held in engineLiveSnapshot.ts, so a fetcher does not
  * need a flag threaded through its hooks. A read the engine lists goes through the engine, and when the engine cannot
  * answer it the read fails with the engine's reason (never a quiet fall back to the platform). A read it does not
- * list, or every read where no engine runs, reads the platform directly as before.
+ * list, or every read where no engine runs, reads the platform directly as before; where the engine is down it lists
+ * every read, so each one fails with the engine's reason.
  */
 
 let pending: { generation: number; read: Promise<EngineLive | null> } | null = null
 
 export { setEngineLiveSnapshot }
 
-/** The engine's answer, read once if nothing set it yet; a failed read counts as no engine. */
+/** The engine's answer, read once if nothing set it yet; a read that fails says the engine is down (never no engine). */
 function engineLiveNow(): Promise<EngineLive | null> {
   const held = engineLiveSnapshot()
   if (held !== undefined) return Promise.resolve(held)
@@ -24,7 +25,7 @@ function engineLiveNow(): Promise<EngineLive | null> {
   if (pending?.generation !== generation) {
     pending = {
       generation,
-      read: fetchEngineLive().catch(() => null).then(live => {
+      read: fetchEngineLive().catch((e: unknown) => engineDown(e instanceof Error ? e.message : String(e))).then(live => {
         if (engineLiveGeneration() === generation) setEngineLiveSnapshot(live)
         return engineLiveSnapshot() ?? null
       }),
@@ -38,8 +39,8 @@ export function useLoadEngineLive(): void {
   const q = useQuery(engineLiveQuery)
   useEffect(() => {
     if (q.data !== undefined) setEngineLiveSnapshot(q.data)
-    else if (q.isError) setEngineLiveSnapshot(null)
-  }, [q.data, q.isError])
+    else if (q.isError) setEngineLiveSnapshot(engineDown(q.error instanceof Error ? q.error.message : String(q.error)))
+  }, [q.data, q.isError, q.error])
 }
 
 /** The engine's answer for `group`/`read`, or null when the engine does not serve it (read the platform then). */

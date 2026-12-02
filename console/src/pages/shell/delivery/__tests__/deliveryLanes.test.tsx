@@ -47,10 +47,11 @@ describe('Work → Delivery', () => {
     expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/delivery/lanes?limit=30'])
     expect(screen.getByRole('link', { name: 'Open in City' }).getAttribute('href')).toBe('#city?at=delivery')
   })
-  it('says engine unreachable and reads nothing else', async () => {
+  it('says UI engine not reached and reads nothing else', async () => {
     wire.read.mockRejectedValue(new TypeError('Failed to fetch'))
     mount()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('engine unreachable: Failed to fetch'))
+    // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('UI engine not reached: Failed to fetch'))
     expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/delivery/lanes?limit=30'])
   })
   it('on PROD (no engine yet) says boundary with why, and makes no read', async () => {

@@ -5,7 +5,8 @@ import { objectsIn, pathKey, readingView, readQuality, type ObservationSnapshot 
 import { useHardwareObservation } from '@/domains/foundation/observation-access'
 import { useNowMs } from '@/hooks/useNowMs'
 import { SectionBand } from '@bifrost/ui'
-import { Panel } from '@/components/layout/consoleLayoutV0'
+import { Panel, StateRow } from '@/components/layout/consoleLayoutV0'
+import { engineNotReachedText, useEngineLive } from '@/api/engineLive'
 
 /** Console presentation only: all identity, measurements and quality come from the shared snapshot. */
 export function HardwareSnapshot({ snapshot, at }: { snapshot: ObservationSnapshot; at: string }) {
@@ -41,10 +42,13 @@ export function HardwareSnapshot({ snapshot, at }: { snapshot: ObservationSnapsh
 
 function HardwareRead() {
   const query = useHardwareObservation()
+  const engineLive = useEngineLive()
   const at = new Date(useNowMs()).toISOString()
+  // A down engine is said as such, and what it answered before is not shown as if it were current.
+  if (engineLive.state === 'down') return <StateRow kind="failed" title="Hardware not read" detail={engineNotReachedText(engineLive.downReason ?? 'no reason given')} />
   return <>
     {query.isPending && <p>Loading hardware evidence…</p>}
-    {query.isError && <p role="status">Hardware refresh failed: {String(query.error)}. Retained data, if shown, is from its displayed capture time.</p>}
+    {query.isError && <StateRow kind="failed" title="Hardware refresh failed" detail={`${query.error instanceof Error ? query.error.message : String(query.error)}.${query.data ? ' The data below is from its displayed capture time.' : ''}`} />}
     {query.data && <HardwareSnapshot snapshot={query.data} at={at} />}
   </>
 }

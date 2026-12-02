@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const wire = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (...a: unknown[]) => wire.read(...a) }))
@@ -8,7 +8,11 @@ import { fetchClusterEvents } from '@/api/cluster'
 import { fetchNetworkStatus } from '@/api/network'
 import { fetchMatrix } from '@/api/core'
 
-afterEach(() => wire.read.mockReset())
+import { ENGINE_LIVE_RETRY } from '@/api/engineLive'
+
+const delays = ENGINE_LIVE_RETRY.delaysMs
+beforeEach(() => { ENGINE_LIVE_RETRY.delaysMs = [0, 0, 0] })
+afterEach(() => { wire.read.mockReset(); ENGINE_LIVE_RETRY.delaysMs = delays })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const envelope = (data: unknown, evidence: unknown[] = []) => ({ version: 1, model: 'infra', capturedAt: '2026-12-02T00:00:00Z', provenance: 'live', evidence, data })
@@ -31,7 +35,8 @@ it('fails with the engine reason, and never reads the platform, when the engine 
   setEngineLiveSnapshot(INFRA)
   const platform = vi.fn()
   wire.read.mockResolvedValue(json({ error: 'upstream down' }, 502))
-  await expect(readThroughEngine('infra', 'cluster', {}, platform)).rejects.toThrow(/engine unreachable: HTTP 502: upstream down/)
+  // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+  await expect(readThroughEngine('infra', 'cluster', {}, platform)).rejects.toThrow(/UI engine not reached: HTTP 502: upstream down/)
   wire.read.mockResolvedValue(json(envelope(null, [{ source: '/api/v1/cluster', outcome: 'error', receivedAt: 'x', detail: 'HTTP 503' }])))
   await expect(readThroughEngine('infra', 'cluster', {}, platform)).rejects.toThrow(/HTTP 503/)
   expect(platform).not.toHaveBeenCalled()
@@ -80,7 +85,7 @@ it('throws with the engine reason when the engine cannot answer or the failed re
   setEngineLiveSnapshot(INFRA)
   const platform = vi.fn()
   wire.read.mockResolvedValue(json({ error: 'upstream down' }, 502))
-  await expect(responseThroughEngine('infra', 'network.status', {}, platform)).rejects.toThrow(/engine unreachable: HTTP 502: upstream down/)
+  await expect(responseThroughEngine('infra', 'network.status', {}, platform)).rejects.toThrow(/UI engine not reached: HTTP 502: upstream down/)
   wire.read.mockResolvedValue(json(envelope(null, [{ source: '/api/v1/network/status', outcome: 'error', receivedAt: 'x', detail: 'platform unreachable: timed out' }])))
   await expect(responseThroughEngine('infra', 'network.status', {}, platform)).rejects.toThrow(/platform unreachable: timed out/)
   expect(platform).not.toHaveBeenCalled()
@@ -114,4 +119,15 @@ it('takes a kept failure body\'s status from the evidence', async () => {
   const r = await responseThroughEngine('infra', 'ib-gateway.status', {}, vi.fn())
   expect(r.status).toBe(504)
   expect(await r.json()).toEqual({ error: 'gateway down' })
+})
+
+// 2026-12-02 PROD engine observation (risk 1): a live read that gets no answer is an engine that is down, not no
+// engine: the grouped read goes to the engine and fails with its reason, and the platform is not read in its place.
+it('takes a live read with no answer as a down engine and never reads the platform instead', async () => {
+  setEngineLiveSnapshot(undefined)
+  const platform = vi.fn()
+  wire.read.mockResolvedValue(json({ error: 'bad gateway' }, 502))
+  await expect(readThroughEngine('infra', 'cluster', {}, platform)).rejects.toThrow(/cluster \(engine\): UI engine not reached: HTTP 502/)
+  expect(platform).not.toHaveBeenCalled()
+  expect(wire.read.mock.calls.map(c => String(c[0]).split('?')[0])).toEqual([...Array(4).fill('/engine/v1/live'), '/engine/v1/infra'])
 })

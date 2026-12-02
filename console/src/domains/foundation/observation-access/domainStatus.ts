@@ -9,7 +9,7 @@ import { useEngineLive } from '@/api/engineLive'
  * Engine switch 1b + 1d (UI / Engine 2026-11-24: one row, the Console line's): Console Status, the shell's verdict
  * strip and Signals share this one reader, so it switches once. On in an environment, the four lights come from
  * GET /engine/v1/domains (bifrost-engine domains.ts passes /api/v1/catalog/status through unchanged) and the evidence
- * is the engine's. Off, the direct read below, unchanged. The engine unreachable is said so, never a quiet fall back.
+ * is the engine's. Off, the direct read below, unchanged. The engine not reached is said so, never a quiet fall back.
  */
 export const ENGINE_DOMAINS_PATH = '/engine/v1/domains'
 

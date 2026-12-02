@@ -10,7 +10,7 @@ import { fetchSeatStatuses } from '@/api/seatStatus'
 import { fetchLineage } from '@/api/lineage'
 import { communicationSnapshot } from './adapter'
 import { ENGINE_COMMUNICATION_KEY, engineCommunicationOn, engineSnapshot, fetchEngineCommunication } from './engineRead'
-import { useEngineLive } from '@/api/engineLive'
+import { engineNotReachedText, useEngineLive } from '@/api/engineLive'
 import { withLetters } from '@bifrost/ui/communication'
 import { engineLettersOn, fetchLetters, lettersQueryKey, lettersSince } from './letters'
 import { useState } from 'react'
@@ -26,9 +26,10 @@ export function useCommunicationObservation() {
   const client = useQueryClient()
   const generation = readIdentityVersion()
   const queryKey = ['communication', 'messages', generation] as const
-  // Engine or direct read, by the environment this Console views (engineRead.ts); not known yet → direct.
+  // Engine or direct read, by the engine's own live answer (engineRead.ts); not known yet → neither, both wait.
   const engineLive = useEngineLive()
   const viaEngine = engineCommunicationOn(engineLive.data)
+  const direct = !viaEngine && engineLive.state !== 'loading'
   // Who sits which seat, read live (the map line's roster); the frozen copy only when it is not read, said so.
   const seatsViaEngine = engineSeatsOn(engineLive.data)
   const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !engineLive.isLoading })
@@ -51,7 +52,7 @@ export function useCommunicationObservation() {
       for (const event of page.events) unique.set(event.event_id, event)
       const rows = [...unique.values()].sort((a,b) => b.event_id - a.event_id)
       return { rows: rows.slice(0, CAP), cursor: page.next, truncated: Boolean((current?.hasOlder ?? page.events.length === 500) || rows.length >= CAP), hasOlder: current?.hasOlder ?? page.events.length === 500 }
-    }, refetchInterval: 15000, enabled: !viaEngine,
+    }, refetchInterval: 15000, enabled: direct,
   })
   const engine = useQuery({ queryKey: ENGINE_COMMUNICATION_KEY, queryFn: ({ signal }) => fetchEngineCommunication(signal), refetchInterval: 15000, enabled: viaEngine, retry: false })
   const older = useMutation({
@@ -80,9 +81,9 @@ export function useCommunicationObservation() {
     },
   })
   const historyIsCurrent = older.variables?.key[2] === generation
-  const threads = useQuery({ queryKey: ['agent-threads'], queryFn: fetchAgentThreads, refetchInterval: 30000, enabled: !viaEngine })
-  const statuses=useQuery({queryKey:['seat-statuses'],queryFn:fetchSeatStatuses,refetchInterval:30000,retry:false,enabled:!viaEngine})
-  const lineage=useQuery({queryKey:['lineage-lines',2],queryFn:()=>fetchLineage(2),staleTime:60000,retry:false,enabled:!viaEngine})
+  const threads = useQuery({ queryKey: ['agent-threads'], queryFn: fetchAgentThreads, refetchInterval: 30000, enabled: direct })
+  const statuses=useQuery({queryKey:['seat-statuses'],queryFn:fetchSeatStatuses,refetchInterval:30000,retry:false,enabled:direct})
+  const lineage=useQuery({queryKey:['lineage-lines',2],queryFn:()=>fetchLineage(2),staleTime:60000,retry:false,enabled:direct})
   const snapshot = communicationSnapshot(events.data?.rows ?? [], threads.data?.threads ?? [], {
     state: events.error ? 'error' : events.data ? 'ready' : 'loading',
     updatedAt: events.dataUpdatedAt ? new Date(events.dataUpdatedAt).toISOString() : undefined,
@@ -95,7 +96,9 @@ export function useCommunicationObservation() {
     // The engine reads the same seat roster for its members (engine 17c30a7, compared on STG 2026-11-25: the same 18
     // memberships plus the Owner) and says so in its own note.
     // The engine's members carry the roster's memberships, tool and mailbox itself (engine 17c30a7, d2cde09).
-    return { snapshot: lettered(engineSnapshot(engine.data, engine.error, facts, busNote)), history: {
+    // A down engine is said as such; the letters it gave before are not shown as if they were current.
+    const down = engineLive.state === 'down' ? new Error(engineNotReachedText(engineLive.downReason ?? 'no reason given')) : undefined
+    return { snapshot: lettered(engineSnapshot(down ? undefined : engine.data, down ?? engine.error, facts, busNote)), history: {
       loadOlder: () => {}, loading: false, hasOlder: false,
       // The engine's history note is written for programs ("read again with before=…"); the page says it plainly.
       note: !engine.data ? 'Reading letters; how far back they go is not known yet.' : engine.data.coverage.history.hasOlder ? 'Earlier letters exist; loading them on this page is not available yet.' : 'This is as far back as the letters are kept.',

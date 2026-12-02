@@ -21,7 +21,7 @@ type UnitPoint = NonNullable<UnitReads[string][string]>[number]
  * The engine gives facts and shapes; City's words, layout, colours and icons stay in City.
  */
 
-/** One engine read's data: "engine unreachable: …" when the engine cannot be read, never a quiet fall back. */
+/** One engine read's data: "UI engine not reached: …" when the engine cannot be read, never a quiet fall back. */
 export async function engineGet<T>(model: string, path: string, query?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const a = await readEngine<T>(path, { query, signal })
   if (!a.reached) throw new Error(engineUnreachableText(a))
@@ -108,7 +108,7 @@ export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean):
           const headers = authHeaders()
           if (cursor) headers.set('Last-Event-ID', cursor)
           const r = await serverFetch('/engine/v1/traffic', { headers, signal: abort.signal, cache: 'no-store' })
-          if (!r.ok || !r.body) throw new Error(`engine unreachable: HTTP ${r.status}`)
+          if (!r.ok || !r.body) throw new Error(`UI engine not reached: HTTP ${r.status}`)
           const parser = new SseParser(), reader = r.body.getReader(), dec = new TextDecoder()
           for (;;) {
             const { value, done } = await reader.read()
@@ -125,7 +125,7 @@ export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean):
         } catch (error) {
           if (abort.signal.aborted) return
           const why = error instanceof Error ? error.message : String(error)
-          setConn({ connection: 'reconnecting', detail: why.startsWith('engine unreachable') ? why : `engine unreachable: ${why}` })
+          setConn({ connection: 'reconnecting', detail: why.startsWith('UI engine not reached') ? why : `UI engine not reached: ${why}` })
         }
         await new Promise(res => setTimeout(res, RETRY_MS))
       }

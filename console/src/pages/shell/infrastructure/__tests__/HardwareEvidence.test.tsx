@@ -7,6 +7,8 @@ import { HardwareEvidence, HardwareSnapshot } from '../HardwareEvidence'
 
 const access = vi.hoisted(() => vi.fn())
 vi.mock('@/domains/foundation/observation-access', () => ({ useHardwareObservation: access }))
+// 2026-12-02 PROD engine observation: the view also asks the engine's live state; here the engine answers.
+vi.mock('@/api/engineLive', async importOriginal => ({ ...await importOriginal<typeof import('@/api/engineLive')>(), useEngineLive: () => ({ state: 'live', data: { routes: [], listed: {} } }) }))
 afterEach(() => { cleanup(); access.mockReset() })
 // A cell as it reads on screen: a word, or a word with a tone (2026-11-23: readingView cells say the seven words,
 // "ok · online", as objects; comparing String(cell) would read "[object Object]").
@@ -58,7 +60,8 @@ it('mounts only the public hardware reader when opened, and preserves retained d
   expect(access).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Show hardware evidence' }))
   expect(access).toHaveBeenCalledTimes(1)
-  expect(screen.getByText(/Hardware refresh failed:/)).toHaveTextContent('offline')
+  // 2026-12-02 PROD engine observation: the failure is a StateRow (title, then the reason) over the retained data.
+  expect(screen.getByRole('alert')).toHaveTextContent('Hardware refresh failedoffline. The data below is from its displayed capture time.')
   expect(screen.getByText(/same-source-snapshot/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /ACK|Approve|Accept/ })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Hide hardware evidence' }))

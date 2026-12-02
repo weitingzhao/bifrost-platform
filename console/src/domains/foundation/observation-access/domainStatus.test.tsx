@@ -57,7 +57,7 @@ it('rejects malformed answers and does not publish cancelled domain reads', asyn
 })
 
 // 2026-11-24 UI / Engine: switch 1b+1d is one row. On STG the shared reader takes the four lights from
-// /engine/v1/domains with the engine's evidence; the engine unreachable is said so, never a quiet direct read.
+// /engine/v1/domains with the engine's evidence; the UI engine not reached is said so, never a quiet direct read.
 describe('through the engine (STG)', () => {
   const envelope = (epoch = 'e1') => ({ version: 1, model: 'domains', capturedAt: '2026-11-24T07:00:00Z', provenance: 'live', identity: { epoch, role: 'viewer' },
     evidence: [{ source: '/api/v1/catalog/status', outcome: 'read', receivedAt: '2026-11-24T07:00:00Z', evaluatedAt: raw.at }], data: raw })
@@ -83,12 +83,13 @@ describe('through the engine (STG)', () => {
     client.clear()
   })
 
-  it('says engine unreachable and does not read the platform instead', async () => {
+  it('says UI engine not reached and does not read the platform instead', async () => {
     wire.read.mockRejectedValue(new TypeError('Failed to fetch'))
     const client = new QueryClient()
     await stg(client)
     render(<QueryClientProvider client={client}><Consumer id="console"/></QueryClientProvider>)
-    await waitFor(() => expect(screen.getByTestId('console').textContent).toContain('engine unreachable: Failed to fetch'))
+    // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+    await waitFor(() => expect(screen.getByTestId('console').textContent).toContain('UI engine not reached: Failed to fetch'))
     expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/domains'])
     expect(JSON.parse(screen.getByTestId('console').textContent!).evidence).toMatchObject({ source: '/engine/v1/domains', outcome: 'error' })
     client.clear()

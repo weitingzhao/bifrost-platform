@@ -39,7 +39,8 @@ it('reads the platform directly on PROD and never the engine', async () => {
   await waitFor(() => expect(direct).toContain('/api/v1/agentrt/plan/R6%3A6.11-4'))
   expect(direct).toContain('/api/v1/agentrt/laws')
   expect(engine).toEqual([])
-  expect(screen.queryByText(/engine unreachable/)).toBeNull()
+  // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+  expect(screen.queryByText(/UI engine not reached/)).toBeNull()
 })
 
 it('says why when the direct read fails, never a quiet fall back to the engine', async () => {

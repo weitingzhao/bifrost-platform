@@ -21,7 +21,8 @@ it('takes the data of a reached answer and says a failed or unreached read as fa
  const reached=(data:EngineCommunication|null, evidence:{source:string;outcome:'read'|'missing'|'error';receivedAt:string;detail?:string}[]=[])=>({reached:true as const,model:'communication',capturedAt:at,identity:null,evidence,data})
  expect(engineCommunicationOf(reached(read)).members).toHaveLength(2)
  expect(()=>engineCommunicationOf(reached(null,[{source:'/api/v1/agentrt/events',outcome:'error',receivedAt:at,detail:'HTTP 502'}]))).toThrow(/agentrt\/events: HTTP 502/)
- expect(()=>engineCommunicationOf({reached:false,reason:'HTTP 404',status:404,lastReachedAt:null})).toThrow(/engine unreachable: HTTP 404/)
+ // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
+ expect(()=>engineCommunicationOf({reached:false,reason:'HTTP 404',status:404,lastReachedAt:null})).toThrow(/UI engine not reached: HTTP 404/)
  // The read sits under ['engine', …] so the shell drops it when the identity changes.
  expect(ENGINE_COMMUNICATION_KEY[0]).toBe('engine')
 })
