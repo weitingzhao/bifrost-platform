@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fitsBudget, sidesOf, TAPPABLE } from '@bifrost/ui/city/grid'
 import { rulesBroken } from '@bifrost/ui/city/rules'
-import type { Place } from '@bifrost/ui/city/places'
+import { emptyInsideText, insideCount, type Place } from '@bifrost/ui/city/places'
 import { consoleContent } from '../console'
 import { consoleFunctions } from '../consolePlaces'
 import { COMPUTE, domainConsoleHref, domainTree, styleOf } from '../domainPlaces'
@@ -88,5 +88,29 @@ describe('a district says when its buildings are still being read', () => {
     expect(by('audit').inside).toEqual({ why: 'HTTP 502' })
     expect(by('lineage').inside).toBeUndefined()
     expect(rulesBroken({ tree: t })).toEqual([])
+  })
+})
+
+// 2026-12-02 (engine copies deleted, platform 47b174902): City reads its domains only through the engine, so an engine
+// that is down or reverted leaves the town empty. On a phone the town's question (which carried the reason) folds away and
+// the scene said "Nothing inside yet", which reads as an empty system. The town now says why where its districts would
+// stand and on its card, and draws nothing made up.
+describe('the engine unreachable', () => {
+  const down = new Error('engine unreachable: HTTP 502 (no answer from the engine)')
+  it('the town says why in the scene and on its card, holding nothing', () => {
+    const c = consoleContent({ error: down }), t = c.tree
+    expect(t.children).toEqual([])
+    expect(emptyInsideText(t)).toBe('Not read: the domains: engine unreachable: HTTP 502 (no answer from the engine)')
+    expect(insideCount(t)).toBe('not read')
+    expect(t.question).toContain('engine unreachable')
+    expect(rulesBroken(c)).toEqual([])
+  })
+  it('still reading says so, not empty', () => {
+    expect(emptyInsideText(consoleContent({}).tree)).toBe('Reading what is inside…')
+  })
+  it('the hardware read without the domains keeps standing, its count as read', () => {
+    const t = consoleContent({ error: down }, hardware).tree
+    expect(t.children.map(c => c.id)).toEqual(['utilities'])
+    expect(t.inside).toBeUndefined()
   })
 })

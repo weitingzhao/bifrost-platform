@@ -60,5 +60,8 @@ export function domainTree(status: MapStatus | undefined, hardware: Place | null
     question: status ? 'The whole system, one district per domain.' : `The whole system. The domains are not known${why ? `: ${why}` : ''}.`,
     dashboard: formatShellHash('command'),
     children,
+    // Nothing read inside (the domains not known, no hardware): the scene and the card say why ("Not read: …"), seen on
+    // a phone too, where the town's question folds away; still reading says so. Never an empty town that looks fine.
+    ...(children.length === 0 && !status ? { inside: why ? { why: `the domains: ${why}` } : 'reading' as const } : {}),
   }
 }
