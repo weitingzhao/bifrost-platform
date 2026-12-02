@@ -16,7 +16,7 @@ const runs: Record<string, { reachability: string; detail: string; runs: Run[] }
   'bifrost-ci-infra': { reachability: 'degraded', detail: 'partial list: tekton results slow', runs: [] },
 }
 const platform = async (path: string): Promise<unknown> => {
-  if (path === '/api/v1/delivery/pipelines') return { pipelines: [{ name: 'bifrost-ci-platform' }, { name: 'bifrost-ci-infra' }, { name: 'bifrost-ci-gone' }, { name: 'bifrost-deliver-stg' }], generated_at: GEN }
+  if (path === '/api/v1/delivery/pipelines') return { pipelines: [{ name: 'bifrost-ci-platform', kind: 'ci' }, { name: 'bifrost-ci-infra', kind: 'ci' }, { name: 'bifrost-ci-gone', kind: 'ci' }, { name: 'bifrost-deliver-stg', kind: 'deliver' }], generated_at: GEN }
   const m = /pipelines\/([^/]+)\/runs$/.exec(path)
   if (m && runs[decodeURIComponent(m[1])]) return { cluster_id: 'k3s', namespace: 'cicd', pipeline: decodeURIComponent(m[1]), ...runs[decodeURIComponent(m[1])], generated_at: GEN }
   if (m) throw new Error('HTTP 502')
@@ -45,7 +45,7 @@ it('makes the same CI workshop as the direct read from the same platform answers
   const viaEngine = await readOperations(engineOperationsGet(engine, platform))
   expect(viaEngine.panels.ci).toEqual(direct.panels.ci)
   expect(viaEngine.evidence).toEqual(direct.evidence)
-  expect(direct.panels.ci.map(p => p.label)).toEqual(['platform', 'infra', 'gone'])
+  expect(direct.panels.ci.map(p => p.label)).toEqual(['bifrost-ci-platform', 'bifrost-ci-infra', 'bifrost-ci-gone'])
 })
 
 it('says a report not in the pipeline report shape is an error, not an empty list', async () => {

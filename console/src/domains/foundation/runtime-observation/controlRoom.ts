@@ -68,7 +68,7 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
   // CI: each registered CI pipeline's latest retained run.
   if (input.operations && input.operations.raw.ciCatalog === false) items.push({ id: '@ci', stage: 'ci', name: 'CI catalog', word: 'unknown', plain: 'The CI pipeline list could not be read', source: ev['@ci']?.[0]?.detail, evidence: ev['@ci'] ?? [] })
   for (const { name, data } of input.operations?.raw.ci ?? []) {
-    const key = 'ci:' + name, label = name.replace('bifrost-ci-', '')
+    const key = 'ci:' + name, label = name
     if (!Array.isArray(data?.runs)) { items.push({ id: key, stage: 'ci', name: label, word: 'unknown', plain: 'Its runs could not be read', source: ev[key]?.[0]?.detail, evidence: ev[key] ?? [] }); continue }
     const runs = [...data.runs].sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? '')), latest = runs[0]
     const end = Date.parse(data.generated_at), day = runs.filter(r => r.start_time && Date.parse(r.start_time) > end - 864e5)

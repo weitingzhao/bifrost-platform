@@ -65,6 +65,12 @@ export interface DeliveryPipelineView {
   repos?: string[]
   /** The one repository its `revision` parameter clones; absent when none or several are. */
   revision_repo?: string
+  /** What the pipeline is for, as the platform reads it (its bifrost.io/purpose label, else its name): ci, land, deliver, build or other. */
+  kind?: 'ci' | 'land' | 'deliver' | 'build' | 'other' | string
+  kind_from?: string
+  /** The land pipeline: the repositories it lands and each one's CI pipeline. */
+  lands?: { repo: string; ci_pipeline?: string }[]
+  lands_error?: string
 }
 
 

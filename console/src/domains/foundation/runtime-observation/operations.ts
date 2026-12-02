@@ -68,19 +68,20 @@ export async function readOperations(get: Get) {
       const catalog = await read<DeliveryPipelinesResponse>(id, '/api/v1/delivery/pipelines')
       raw.ciCatalog = Array.isArray(catalog?.pipelines)
       if (!Array.isArray(catalog?.pipelines)) { panels.ci = [{id, label: 'CI workshop', blocks: [failure(id)]}]; return }
-      const pipelines = catalog.pipelines.filter(p => p.name.startsWith('bifrost-ci-'))
+      // The CI pipelines are the ones the platform says are CI (kind), not a name prefix.
+      const pipelines = catalog.pipelines.filter(p => p.kind === 'ci')
       // Bounded by the registered CI catalog, not every delivery pipeline or every historical run.
       panels.ci = await Promise.all(pipelines.map(async p => {
         const key = 'ci:' + p.name
         const data = await read<DeliveryPipelineRunsResponse>(key, '/api/v1/delivery/pipelines/' + encodeURIComponent(p.name) + '/runs')
         raw.ci.push({ name: p.name, data })
-        if (!Array.isArray(data?.runs) || (data.runs.length === 0 && ['fail','unknown'].includes(data.reachability))) return {id:key,label:p.name.replace('bifrost-ci-', ''),blocks:[failure(key)]}
+        if (!Array.isArray(data?.runs) || (data.runs.length === 0 && ['fail','unknown'].includes(data.reachability))) return {id:key,label:p.name,blocks:[failure(key)]}
         const end = Date.parse(data.generated_at)
         const recent = data.runs.filter(r => r.start_time && Date.parse(r.start_time) >= end - 86400000 && Date.parse(r.start_time) <= end)
         const counts = new Map<string,number>()
         for (const r of recent) { const status = formatPipelineRunStatus(r); counts.set(status, (counts.get(status) ?? 0) + 1) }
         const latest = [...data.runs].sort((a,b) => (b.start_time ?? '').localeCompare(a.start_time ?? ''))[0]
-        return {id:key,label:p.name.replace('bifrost-ci-', ''),blocks:[
+        return {id:key,label:p.name,blocks:[
           {kind:'facts' as const,rows:[{label:'Observed / 24h',value:Number.isFinite(end) ? recent.length : 'Unknown time'},...Array.from(counts,([label,value]) => ({label,value})),{label:'Latest',value:latest ? formatPipelineRunStatus(latest) : 'No retained runs'}]},
           note('Retained records only; not a complete history.'),
           ...(latest ? [note(latest.name + ' · ' + (latest.start_time ?? 'Unknown time') + (latest.reason ? ' · ' + latest.reason : ''))] : []),

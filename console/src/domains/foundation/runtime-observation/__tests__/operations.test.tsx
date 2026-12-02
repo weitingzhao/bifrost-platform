@@ -6,7 +6,7 @@ describe('existing operations contracts', () => {
   it('keeps unknown domains, zero counts, partial history and source verdicts distinct', async () => {
     const result = await readOperations(async path => {
       if (path.endsWith('/catalog/status')) return {at,domains:[{id:'compute',alive:light,interfaces:{value:'unknown',why:'No traffic samples'},boundary:light,fresh:light}]}
-      if (path.endsWith('/pipelines')) return {generated_at:at,pipelines:[{name:'bifrost-ci-platform'},{name:'bifrost-deliver-platform'}]}
+      if (path.endsWith('/pipelines')) return {generated_at:at,pipelines:[{name:'bifrost-ci-platform',kind:'ci'},{name:'bifrost-deliver-platform',kind:'deliver'}]}
       if (path.endsWith('/runs')) return {generated_at:at,runs:[{name:'old',status:'False',start_time:'2026-11-20T12:00:00Z'},{name:'now',status:'True',start_time:at,reason:'Succeeded'}]}
       return {generated_at:at,overall:'healthy',detail:'Source verdict',lanes:[{id:'batch',label:'Batch',verdict:'healthy',detail:'0 waiting'}]}
     })
