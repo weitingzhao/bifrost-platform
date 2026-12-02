@@ -241,6 +241,31 @@ func TestProdShadowRecordsADecisionOnceAndAgainWhenItChanges(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-02, the Console showed the PROD judgements only on the
+// platform's page because a record did not say which repository it judged.
+// Each record names the loop's repo; a loop with none writes no repo key.
+func TestProdShadowRecordNamesItsRepo(t *testing.T) {
+	repoOf := func(h *shadowHarness) (string, bool) {
+		if _, recorded := h.loop.Pass(context.Background()); !recorded || len(h.records) != 1 {
+			t.Fatalf("records %v", h.records)
+		}
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(h.records[0], "would_release ")), &rec); err != nil {
+			t.Fatal(err)
+		}
+		repo, ok := rec["repo"].(string)
+		return repo, ok
+	}
+	h := newShadowHarness("shadow")
+	h.loop.Repo = "bifrost-platform"
+	if repo, _ := repoOf(h); repo != "bifrost-platform" {
+		t.Fatalf("repo %q, want bifrost-platform: %s", repo, h.records[0])
+	}
+	if _, ok := repoOf(newShadowHarness("shadow")); ok {
+		t.Fatal("a loop with no repo wrote one")
+	}
+}
+
 // Origin: see the top of the file. Guards "a read that fails is a decision":
 // it is recorded once as unknown with what could not be read, however the
 // error's words change from pass to pass, and it is never a release. The

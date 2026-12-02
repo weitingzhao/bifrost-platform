@@ -60,6 +60,36 @@ func TestProdJudgementsGoToTheLedgerWithTheirReasons(t *testing.T) {
 	if got[2].Result != "wait" || json.Unmarshal(got[2].Record, &rec) != nil || rec.Commits != 15 || len(rec.Failing) != 1 || rec.Reasons["soaked"] == "" {
 		t.Fatalf("oldest %+v", got[2])
 	}
+	// 2026-12-02: a record that names its repo reads back with it; the ones
+	// above, written without, read back with none.
+	if err := NoteProdJudged(ctx, pool, "wait", `{"repo":"bifrost-platform","verdict":"wait"}`); err != nil {
+		t.Fatal(err)
+	}
+	got, err = ProdJudgements(ctx, pool, time.Now().Add(-time.Hour), 10)
+	if err != nil || len(got) != 4 || got[0].Repo != "bifrost-platform" || got[1].Repo != "" || got[3].Repo != "" {
+		t.Fatalf("repos %+v, %v", got, err)
+	}
+}
+
+// Origin: 2026-12-02, the Console showed the PROD judgements only on the
+// platform's page because the read did not say which repository was judged.
+// The repo is the record's own; a record without one (written before
+// records named it, or kept as text) has none, never a guess.
+func TestJudgedRepoIsTheRecordsOwn(t *testing.T) {
+	for _, c := range []struct {
+		record any
+		want   string
+	}{
+		{map[string]any{"repo": "bifrost-platform", "verdict": "wait"}, "bifrost-platform"},
+		{map[string]any{"verdict": "wait"}, ""},
+		{map[string]any{"text": "not json"}, ""},
+		{map[string]any{"repo": 7}, ""},
+		{nil, ""},
+	} {
+		if got := judgedRepo(c.record); got != c.want {
+			t.Errorf("judgedRepo(%v) = %q, want %q", c.record, got, c.want)
+		}
+	}
 }
 
 // Origin: 2026-11-22, LAW-8 (seen and felt): the judgements were in the ledger

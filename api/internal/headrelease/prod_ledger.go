@@ -70,9 +70,19 @@ func NoteProdJudged(ctx context.Context, db eventlog.DB, result, detail string) 
 
 // ProdJudgement is one judgement read back, newest first.
 type ProdJudgement struct {
-	At     time.Time       `json:"at"`
-	Result string          `json:"result"`
+	At     time.Time `json:"at"`
+	Result string    `json:"result"`
+	// Repo is the repository judged, the record's repo; empty for a record
+	// written before records named it (2026-12-02), never guessed.
+	Repo   string          `json:"repo"`
 	Record json.RawMessage `json:"record"`
+}
+
+// judgedRepo is the repo a judgement's record names, or "".
+func judgedRepo(record any) string {
+	obj, _ := record.(map[string]any)
+	repo, _ := obj["repo"].(string)
+	return repo
 }
 
 // ProdJudgements reads the judgements written since, newest first, at most
@@ -98,7 +108,7 @@ func ProdJudgements(ctx context.Context, db eventlog.DB, since time.Time, limit 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ProdJudgement{At: r.At, Result: result, Record: record})
+		out = append(out, ProdJudgement{At: r.At, Result: result, Repo: judgedRepo(r.Body["record"]), Record: record})
 	}
 	return out, nil
 }

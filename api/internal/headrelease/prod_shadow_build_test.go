@@ -38,4 +38,21 @@ func TestNewProdShadowIsBuiltOnlyWhenOnAndWithItsRows(t *testing.T) {
 	if len(got) != 1 || got[0] != (audited{"deliverable/" + ProdRowName, "wait", "why"}) {
 		t.Fatalf("audited %+v", got)
 	}
+	if loop.Repo != "" {
+		t.Fatalf("a PROD row with no commits judged repo %q", loop.Repo)
+	}
+}
+
+// Origin: 2026-12-02, the Console showed the PROD judgements only on the
+// platform's page because the read did not say which repository was judged;
+// the loop now carries the PROD row's repository (ProdRepo), the one whose
+// own head it releases, not one it is tested with.
+func TestNewProdShadowJudgesThePRODRowsRepo(t *testing.T) {
+	t.Setenv(prodShadowEnv, ProdShadow)
+	prod := Deliverable{Name: ProdRowName, Commits: []Commit{{Repo: "bifrost-ui", Param: "ui", TestedWith: "bifrost-platform"}, {Repo: "bifrost-platform", Param: "rev"}}}
+	table := Table{Deliverables: []Deliverable{prod, {Name: ProdSourceName}}}
+	loop := NewProdShadow(table, ProdShadowHands{Reads: func() ProdReads { return ProdReads{} }})
+	if loop == nil || loop.Repo != "bifrost-platform" {
+		t.Fatalf("loop %+v: want repo bifrost-platform", loop)
+	}
 }

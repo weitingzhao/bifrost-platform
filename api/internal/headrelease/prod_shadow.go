@@ -293,6 +293,9 @@ const ProdBatchMax = 50
 
 // prodRecord is the audit entry's detail.
 type prodRecord struct {
+	// Repo is the repository the judgement is about (ProdRepo of the PROD
+	// row); empty when the row names none.
+	Repo         string            `json:"repo,omitempty"`
 	WouldRelease bool              `json:"would_release"`
 	Verdict      string            `json:"verdict"`
 	From         string            `json:"from"`
@@ -321,6 +324,9 @@ type ProdShadowLoop struct {
 	// Mode is ProdMode's answer; ProdOff makes Pass do nothing at all, and
 	// only ProdOn ever calls Release.
 	Mode string
+	// Repo is the repository the loop judges (ProdRepo of the PROD row); each
+	// record names it.
+	Repo string
 	// Gather reads the facts of this moment.
 	Gather func(ctx context.Context) ProdFacts
 	// Batch reads the commits between two commits; nil records "unknown".
@@ -380,7 +386,7 @@ func (s *ProdShadowLoop) Pass(ctx context.Context) (d ProdDecision, recorded boo
 	if same || s.Record == nil {
 		return d, false
 	}
-	rec := prodRecord{WouldRelease: d.WouldRelease, Verdict: d.Verdict, From: d.From, To: d.To, Commits: "unknown",
+	rec := prodRecord{Repo: s.Repo, WouldRelease: d.WouldRelease, Verdict: d.Verdict, From: d.From, To: d.To, Commits: "unknown",
 		Failing: d.Failing, Skipped: d.Skipped, Reasons: d.Reasons, At: f.Now.UTC().Format(time.RFC3339),
 		Release: done.result, Run: done.run, ReleaseWhy: done.why}
 	if rec.Failing == nil {

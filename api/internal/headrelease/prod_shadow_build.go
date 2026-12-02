@@ -58,6 +58,7 @@ func NewProdShadow(table Table, hands ProdShadowHands) *ProdShadowLoop {
 		Release: release,
 		FullCI:  fullCI,
 		Mode:    mode,
+		Repo:    repo,
 		// Five minutes. Each judgement asks the release records what STG and
 		// what PROD run, and each of those answers lists every run of the
 		// pipelines' namespace a hundred a page: on 2026-11-17, with 2,058 runs
