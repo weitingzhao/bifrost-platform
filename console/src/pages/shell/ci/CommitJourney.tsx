@@ -3,20 +3,28 @@ import { useQueries } from '@tanstack/react-query'
 import { fetchCITimings } from '@/api/ciTimings'
 import { commitJourney } from './journeyModel'
 import { elapsed, reusedBy, runStatus, secondsText } from './timingModel'
+import type { DeliveryChain } from './ciPageModel'
 
-const pipelines = ['bifrost-ci-platform', 'bifrost-land', 'bifrost-deliver-platform']
-export function CommitJourney({ commit, selectedRun, autoRead = false }: { commit: string; selectedRun?: string; autoRead?: boolean }) {
-  const [enabled, setEnabled] = useState(autoRead)
-  const queries = useQueries({ queries: pipelines.map(pipeline => ({
-    queryKey: ['ci-timings', pipeline], queryFn: ({ signal }: {signal: AbortSignal}) => fetchCITimings(pipeline, undefined, signal),
-    enabled, staleTime:30_000, refetchInterval: enabled ? 30_000 : false as const,
-  })) })
+export function CommitJourney({ chain, commit, selectedRun, autoRead = false }: { chain: DeliveryChain; commit: string; selectedRun?: string; autoRead?: boolean }) {
+  const [readAsked, setEnabled] = useState(autoRead)
+  // CI, merge and STG as the platform names them for this repository; the land pipeline is read for this repository only.
+  const pipelines = [chain.ci ?? '', chain.land ?? '', chain.stg ?? '']
+  const named = pipelines.every(p => p !== '')
+  const enabled = readAsked && named
+  const queries = useQueries({ queries: pipelines.map(pipeline => {
+    const forRepo = pipeline === chain.land ? chain.repo : undefined
+    return {
+      queryKey: ['ci-timings', pipeline, forRepo ?? ''], queryFn: ({ signal }: {signal: AbortSignal}) => fetchCITimings(pipeline, undefined, signal, forRepo),
+      enabled, staleTime:30_000, refetchInterval: enabled ? 30_000 : false as const,
+    }
+  }) })
   const available = queries.every(q => q.data != null)
   const view = available ? commitJourney(commit, queries[0].data!.runs, queries[1].data!.runs, queries[2].data!.runs, selectedRun) : null
   return <div className="m-3 min-w-0 rounded border border-[var(--table-rule)] p-3">
     <h4 className="m-0 text-sm font-medium">{selectedRun ? 'Selected CI → main → STG' : 'This commit: CI → main → STG'}</h4>
     <p className="text-xs text-muted-foreground">Same-commit retained timestamps. Elapsed time is measured between start and finish, including waits; overlapping stages are not added. No production release is included.</p>
-    {!enabled && <button className="min-h-11 rounded bg-[var(--control-fill)] px-3 text-sm" onClick={() => setEnabled(true)}>Read this commit’s delivery journey</button>}
+    {!named && <p className="text-sm">The platform names no {['CI', 'merge', 'STG delivery'].filter((_, i) => pipelines[i] === '').join(', ')} pipeline for {chain.repo}: the journey is not drawn.</p>}
+    {named && !enabled && <button className="min-h-11 rounded bg-[var(--control-fill)] px-3 text-sm" onClick={() => setEnabled(true)}>Read this commit’s delivery journey</button>}
     {enabled && queries.some(q => q.error) && <p role="alert" className="text-sm">Some journey records could not be read. {queries.filter(q => q.error).map(q => q.error!.message).join('; ')}{available ? ' Showing the last successful reads.' : ' End-to-end time is unknown.'}</p>}
     {enabled && !available && !queries.some(q => q.error) && <p className="text-sm">Reading CI, merge and STG records…</p>}
     {enabled && view && <>

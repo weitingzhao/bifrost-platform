@@ -1,4 +1,8 @@
 import type { TimingRun } from '@/api/ciTimings'
+import type { DeliveryChain } from '../ciPageModel'
+
+// 2026-12-02 ledger item 22: pipeline names come from GET /delivery/pipelines; this is the chain it gives the platform.
+export const platformChain: DeliveryChain = { repo: 'bifrost-platform', ci: 'bifrost-ci-platform', land: 'bifrost-land', stg: 'bifrost-deliver-platform', prod: 'bifrost-deliver-platform-prod', namespace: 'cicd' }
 
 export const timingRun = (): TimingRun => ({
   name:'ci-one', pipeline:'bifrost-ci-platform', revision:'a'.repeat(40), status:'Succeeded',

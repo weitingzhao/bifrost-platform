@@ -8,6 +8,7 @@ import { PlatformTimings } from './PlatformTimings'
 import { ModuleExplorer } from './ModuleExplorer'
 import { DomainMapView } from './DomainMapView'
 import { CommitJourney } from './CommitJourney'
+import type { DeliveryChain } from './ciPageModel'
 import { ApprovalReadingsBlock } from './ApprovalReadingsBlock'
 import { NO_FULL_RUN_TEXT, NO_RUNS_TEXT, fullCiView, runRow, matchesModule, runsLedgerTable } from './ciViewModel'
 import { LedgerGrid } from '@bifrost/ui/city/ledger'
@@ -140,14 +141,18 @@ export function CiWideFolds({ note = false }: { note?: boolean }) {
 
 export type DetailsSelection = { domain: string; domainLabel: string; domainCommits?: Set<string>; run: string; runCommit?: string }
 
-export function CiDetails({ repo, config, configError, selection, onSelectRun, newestRun }: {
-  repo: string; config?: UnitsConfig; configError?: string; selection: DetailsSelection; onSelectRun: (name: string) => void
+export function CiDetails({ repo, chain, config, configError, selection, onSelectRun, newestRun }: {
+  repo: string
+  /** The pipelines this repository passes through, as the platform names them. */
+  chain: DeliveryChain
+  config?: UnitsConfig; configError?: string; selection: DetailsSelection; onSelectRun: (name: string) => void
   /** The run the journey and the timings open on when none is selected: the newest that tested itself. */
   newestRun?: { name: string; commit: string }
 }) {
   const [module, setModule] = useState('')
   const selectedModule = config?.modules.some(m => m.name === module) ? module : ''
-  const platform = repo === 'bifrost-platform'
+  // The journey needs CI, merge and STG named; the timings need the CI pipeline at least.
+  const journeys = chain.ci != null && chain.land != null && chain.stg != null
   const run = selection.run ? { name: selection.run, commit: selection.runCommit ?? '' } : newestRun
   const keep = selection.domain && selection.domainCommits ? { label: selection.domainLabel, commits: selection.domainCommits } : undefined
   const scope = `${repo}${selection.domain ? ` · ${selection.domainLabel}` : ''}${selection.run ? ` · ${selection.run}` : ''}`
@@ -167,7 +172,7 @@ export function CiDetails({ repo, config, configError, selection, onSelectRun, n
             const label = hasDependencies ? 'Uses shared files or other projects' : 'No extra module-wide dependencies'
             return <div key={label} role="group" aria-label={label}>
               <p className="mb-2 mt-0 text-xs font-medium text-muted-foreground">{label}</p>
-              <div className="flex flex-wrap gap-2">{modules.map(m => <ScopeChip key={m.name} name={m.name} detail={platform ? ({api: 'Backend', console: 'Ops frontend', repo: 'Repository checks'} as Record<string,string>)[m.name] : `${m.kind ?? 'checks'} · ${m.root}`} selected={selectedModule === m.name} onClick={() => setModule(m.name)} />)}</div>
+              <div className="flex flex-wrap gap-2">{modules.map(m => <ScopeChip key={m.name} name={m.name} detail={`${m.kind ?? 'checks'} · ${m.root}`} selected={selectedModule === m.name} onClick={() => setModule(m.name)} />)}</div>
             </div>
           })}
           {configError ? <p className="m-0 text-sm">Module list unavailable — configuration could not be read. Dependencies are unknown.</p>
@@ -179,12 +184,12 @@ export function CiDetails({ repo, config, configError, selection, onSelectRun, n
         <ModuleExplorer key={`config:${repo}`} repo={repo} module={selectedModule} />
         <DomainMapView key={repo} config={config} module={selectedModule} error={configError} />
       </Fold>
-      {platform && <Fold title="Commit journey · CI → main → STG for the selected run" testId="ci-fold-journey">
-        {run?.commit ? <CommitJourney key={`${repo}:${run.name}`} commit={run.commit} selectedRun={run.name} autoRead />
+      {journeys && <Fold title="Commit journey · CI → main → STG for the selected run" testId="ci-fold-journey">
+        {run?.commit ? <CommitJourney key={`${repo}:${run.name}`} chain={chain} commit={run.commit} selectedRun={run.name} autoRead />
           : <p className="m-0 px-3 text-sm text-[var(--muted-foreground)]">No run is selected and none that tested itself is retained.</p>}
       </Fold>}
-      {platform && <Fold title="Phase timings and slow tests · per pipeline, per task, per step" testId="ci-fold-timings">
-        <PlatformTimings key={`${repo}:${selectedModule}:${run?.name ?? ''}`} module={selectedModule} ciRun={run?.name} ciCommit={run?.commit} onPickCI={onSelectRun} />
+      {chain.ci != null && <Fold title="Phase timings and slow tests · per pipeline, per task, per step" testId="ci-fold-timings">
+        <PlatformTimings key={`${repo}:${selectedModule}:${run?.name ?? ''}`} chain={chain} module={selectedModule} ciRun={run?.name} ciCommit={run?.commit} onPickCI={onSelectRun} />
       </Fold>}
       <CiWideFolds note={selectedModule !== ''} />
     </section>

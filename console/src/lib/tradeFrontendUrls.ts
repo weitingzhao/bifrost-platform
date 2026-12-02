@@ -18,14 +18,19 @@ export type TradeFrontendEnvId = TradeFrontendEnv
 
 export type TradeFrontendUrlMap = Record<TradeFrontendEnv, string>
 
-export const TRADE_FRONTEND_ENV_OPTIONS: ReadonlyArray<{
-  id: TradeFrontendEnv
-  label: string
-}> = [
-  { id: 'dev', label: 'Dev' },
-  { id: 'stg', label: 'Stg' },
-  { id: 'prod', label: 'Prod' },
-]
+const KNOWN: readonly string[] = ['dev', 'stg', 'prod'] satisfies readonly TradeFrontendEnv[]
+const isTradeFrontendEnv = (id: string): id is TradeFrontendEnv => KNOWN.includes(id)
+
+/**
+ * The environments the registry names, in its order, labelled by their id; empty while it is unread. Only ids this
+ * Console has a URL slot and a colour token for are offered: a new one is left out until it gets them.
+ */
+export function tradeFrontendEnvOptions(): { id: TradeFrontendEnv; label: string }[] {
+  return environmentRegistry()
+    .map(e => e.id)
+    .filter(isTradeFrontendEnv)
+    .map(id => ({ id, label: `${id[0].toUpperCase()}${id.slice(1)}` }))
+}
 
 /** Map Fleet Viewer seat → Trade Monitoring env chip. */
 export function tradeFrontendEnvFromViewer(

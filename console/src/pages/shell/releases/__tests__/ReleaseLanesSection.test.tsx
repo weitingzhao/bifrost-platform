@@ -115,7 +115,7 @@ describe('ReleaseLanesSection', () => {
 
   it('1: says it is the last successful delivery, and names a newer run that ended unsuccessfully', () => {
     const { unmount } = render(<ReleaseLanesSection {...props()} />)
-    expect(screen.getByText(/the last successful STG and PROD delivery \(what runs now is not confirmed\)/)).toBeTruthy()
+    expect(screen.getByText(/the last successful delivery to each environment \(what runs now is not confirmed\)/)).toBeTruthy()
     expect(screen.getByRole('list', { name: 'Release lanes: last successful delivery per environment' })).toBeTruthy()
     unmount()
     const text = show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: null, data: [
@@ -134,8 +134,12 @@ describe('ReleaseLanesSection', () => {
 
   // 2026-11-17, LAW-8: the lines were a hand-kept LANES list in this file; they now come from release-rules.yaml.
   it('builds the lines from the release rules, and says Unknown when the rules are not read', () => {
-    expect(show('platform', { rules: { data: [rule('platform', 'stg', true, 'bifrost-deliver-platform')], error: null } }))
+    expect(show('platform', { rules: { data: [rule('platform', 'stg', true, 'bifrost-deliver-platform'), rule('trade', 'prod', true, 'bifrost-deliver-prod')], error: null } }))
       .toContain('PROD · last successful deliveryNo PRODrelease-rules.yaml has no deploying prod rule for platform')
+    // 2026-12-02 ledger item 23: the columns are the registry's environments some rule deploys; none deploys dev or prod here.
+    const stgOnly = show('platform', { rules: { data: [rule('platform', 'stg', true, 'bifrost-deliver-platform')], error: null } })
+    expect(stgOnly).not.toContain('PROD ·')
+    expect(stgOnly).not.toContain('DEV ·')
     const { unmount } = render(<ReleaseLanesSection {...props({ rules: { error: 'releases: HTTP 502' } })} />)
     expect(lane('platform')).toBeNull()
     expect(lane('unread').textContent).toBe('Unknown: the release lines come from release-rules.yaml, which was not read (releases: HTTP 502)')

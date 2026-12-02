@@ -2,10 +2,6 @@ import { Button } from '@bifrost/ui'
 import { ExternalLink, GitBranch } from 'lucide-react'
 import { ELEMENTARY_REPORT_URL, type ElementaryStatus } from '@/api/researchEngine'
 import { OpsSection } from '@/components/layout/OpsSection'
-import {
-  RESEARCH_DBT_LINEAGE,
-  RESEARCH_ENGINE_SUMMARY,
-} from '@/lib/architecture/researchEngineCatalog'
 
 function formatWhen(iso?: string | null): string {
   if (!iso) return '—'
@@ -59,45 +55,6 @@ export function ResearchDbtCatalogTab({
             </a>
           </Button>
         </div>
-      </OpsSection>
-
-      <OpsSection title="Pipeline shape" collapsible defaultCollapsed={false}>
-        <ol className="flex flex-col gap-2">
-          {RESEARCH_DBT_LINEAGE.map((layer, idx) => (
-            <li
-              key={layer.id}
-              className="flex gap-3 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-3 py-2"
-            >
-              <span className="text-dense-meta font-mono text-muted-foreground tabular-nums">
-                {idx + 1}
-              </span>
-              <div className="min-w-0">
-                <div className="text-dense-label font-medium text-foreground">{layer.title}</div>
-                <div className="text-dense-meta text-muted-foreground">{layer.detail}</div>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </OpsSection>
-
-      <OpsSection title="Data depth" collapsible defaultCollapsed>
-        <p className="text-dense-body text-muted-foreground">
-          Technical / CRS / composite marts need ≥252 trading days of{' '}
-          <code className="font-mono">raw_market.stock_daily</code>. Until then those tables stay
-          empty while fundamental / structure / sentiment marts remain populated. Depth grows with
-          daily Massive ingest + Dagster <code className="font-mono">dbt-sepa</code>.
-        </p>
-      </OpsSection>
-
-      <OpsSection title="Data quality" collapsible defaultCollapsed>
-        <p className="text-dense-body text-muted-foreground">
-          Pass/fail history, freshness, and volume anomalies live in the Elementary report. Mart
-          schema YAML includes <code className="font-mono">elementary.volume_anomalies</code> /{' '}
-          <code className="font-mono">elementary.freshness_anomalies</code> (warn severity until
-          history accumulates). Canonical output is{' '}
-          <code className="font-mono">dw_stock.mart_sepa_*</code> on{' '}
-          {RESEARCH_ENGINE_SUMMARY.goldenSource}.
-        </p>
       </OpsSection>
     </>
   )

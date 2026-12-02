@@ -11,6 +11,7 @@ import type { StgSmokeResponse } from '@/api/deliveryTypes'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
 import { StatusLamp } from '@/components/StatusLamp'
+import { useEnvironmentRegistry } from '@/api/environmentRegistry'
 
 interface StgSmokePanelProps {
   data: StgSmokeResponse | undefined
@@ -31,14 +32,18 @@ export function StgSmokePanel({
   errorMessage,
   onRefresh,
   title = 'Stg smoke',
-  description = 'HTTP probes for bifrost-stg via Traefik gateway (Host: stg.trader.bifrost.lan). APIs: /health (monitor also /status). Auto-refresh every 30s.',
+  description,
   collapsible = false,
   defaultCollapsed = false,
 }: StgSmokePanelProps) {
+  // The default names STG's namespace and host as the environment registry gives them; unread, it says so.
+  const stg = useEnvironmentRegistry().find(e => e.id === 'stg')
+  const shown = description
+    ?? `HTTP probes for ${stg?.namespace || 'the STG namespace (registry not read)'} via Traefik gateway (Host: ${stg?.ingress_host || 'not given'}). APIs: /health (monitor also /status). Auto-refresh every 30s.`
   return (
     <OpsSection
       title={title}
-      description={description}
+      description={shown}
       actions={
         onRefresh != null ? (
           <SectionRefreshButton isFetching={isFetching} onClick={onRefresh} />

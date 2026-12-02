@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CiScorecard } from '@/api/ciScorecard'
 import type { TimingRun } from '@/api/ciTimings'
 import {
-  deliveryPipelinesFor,
+  defaultRepo, deliveryChainOf, deliveryPipelinesFor,
   changeMap, ciSteps, phaseOf, stageSteps, domainCards, domainDirections, domainPanel, edgeSides, graphLayout, graphSize, notMeasured, ownRuns, selectiveFact, startsAfterMain, timelineGeometry, verdict,
   type DeliveryStage, type VerdictInput,
 } from '../ciPageModel'
@@ -222,5 +222,25 @@ describe('deliveryPipelinesFor', () => {
     expect(deliveryPipelinesFor('bifrost-platform', rules, pipelines)).toEqual({ stg: 'bifrost-deliver-platform', prod: undefined })
     expect(deliveryPipelinesFor('bifrost-platform-plugin-market-data', rules, pipelines)).toEqual({ stg: undefined, prod: undefined })
     expect(deliveryPipelinesFor('bifrost-trade-api', undefined, pipelines)).toEqual({})
+  })
+})
+
+// 2026-12-02 ledger item 22: pipeline names come from GET /delivery/pipelines (shape of the PROD answer that day).
+describe('deliveryChainOf and defaultRepo', () => {
+  const read = { namespace: 'cicd', pipelines: [
+    { name: 'bifrost-land', kind: 'land', lands: [{ repo: 'bifrost-engine', ci_pipeline: 'bifrost-ci-engine' }, { repo: 'bifrost-platform', ci_pipeline: 'bifrost-ci-platform' }] },
+    { name: 'bifrost-deliver-platform', kind: 'deliver', revision_repo: 'bifrost-platform', repos: ['bifrost-platform', 'bifrost-ui'] },
+    { name: 'bifrost-ci-finance', kind: 'ci', revision_repo: 'bifrost-finance' },
+  ] }
+  it('names each stage from the pipelines read, and leaves out what none names', () => {
+    expect(deliveryChainOf('bifrost-platform', '', read, { stg: 'bifrost-deliver-platform' }))
+      .toEqual({ repo: 'bifrost-platform', ci: 'bifrost-ci-platform', land: 'bifrost-land', stg: 'bifrost-deliver-platform', prod: undefined, namespace: 'cicd' })
+    expect(deliveryChainOf('bifrost-finance', 'bifrost-ci-finance', read, {})).toEqual({ repo: 'bifrost-finance', ci: 'bifrost-ci-finance', land: undefined, stg: undefined, prod: undefined, namespace: 'cicd' })
+    expect(deliveryChainOf('r', '', undefined, {})).toEqual({ repo: 'r', ci: undefined, land: undefined, stg: undefined, prod: undefined, namespace: undefined })
+  })
+  it('opens on the first landed repository a deliver pipeline ships, else the first tracked one', () => {
+    expect(defaultRepo(['bifrost-engine', 'bifrost-finance', 'bifrost-platform'], read.pipelines)).toBe('bifrost-platform')
+    expect(defaultRepo(['bifrost-engine', 'bifrost-finance'], read.pipelines)).toBe('bifrost-engine')
+    expect(defaultRepo(['a', 'b'], undefined)).toBe('a')
   })
 })

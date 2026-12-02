@@ -1147,6 +1147,7 @@
         "console/src/components/delivery/StgSmokePanel.tsx"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/dataHusbandry.ts",
         "console/src/api/deliveryTypes.ts",
         "console/src/components",
@@ -1430,7 +1431,6 @@
         "console/src/api/researchEngine.ts",
         "console/src/components/layout",
         "console/src/components/market-data",
-        "console/src/lib/architecture",
         "console/src/lib/research"
       ],
       "test_imports": [],
@@ -2091,9 +2091,7 @@
         "console/src/domains/foundation/observability/alertMapping.ts",
         "console/src/domains/foundation/observability/types.ts"
       ],
-      "imports": [
-        "console/src/lib/architecture"
-      ],
+      "imports": [],
       "test_imports": [],
       "external_imports": [
         "vitest"
@@ -3070,26 +3068,19 @@
         "console/src/lib/architecture/__tests__/mcpStdioParity.test.ts",
         "console/src/lib/architecture/__tests__/opsToolRackCatalog.test.ts",
         "console/src/lib/architecture/__tests__/tradeGatewayRoutesParity.test.ts",
-        "console/src/lib/architecture/dataLayerCatalog.ts",
         "console/src/lib/architecture/dataLayerCatalogTypes.ts",
         "console/src/lib/architecture/migrateWaves.generated.ts",
         "console/src/lib/architecture/opsToolRackCatalog.ts",
-        "console/src/lib/architecture/researchEngineCatalog.ts",
-        "console/src/lib/architecture/systemDomainCatalog.ts",
         "console/src/lib/architecture/tradeK8sNativeCatalogTypes.ts",
-        "console/src/lib/architecture/waveProjection.ts",
-        "console/src/lib/architecture/workloadPlacementCatalog.ts"
+        "console/src/lib/architecture/waveProjection.ts"
       ],
       "imports": [
         "console/src/api/cluster.ts",
-        "console/src/api/clusterTypes.ts",
-        "console/src/api/opsContextTypes.ts"
+        "console/src/api/clusterTypes.ts"
       ],
       "test_imports": [],
       "external_imports": [
-        "@bifrost/ui",
         "@tanstack/react-query",
-        "lucide-react",
         "node:fs",
         "node:path",
         "node:url",
@@ -3126,6 +3117,7 @@
     {
       "path": "console/src/lib/cluster",
       "files": [
+        "console/src/lib/cluster/__tests__/buildClusterCategoryLlmContext.test.ts",
         "console/src/lib/cluster/__tests__/clusterBootstrap.test.ts",
         "console/src/lib/cluster/__tests__/clusterHealth.test.ts",
         "console/src/lib/cluster/__tests__/namespaceGroups.test.ts",
@@ -5163,6 +5155,7 @@
         "console/src/pages/shell/releases/releaseView.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/actions.ts",
         "console/src/api/approvals.ts",
         "console/src/api/auditTypes.ts",

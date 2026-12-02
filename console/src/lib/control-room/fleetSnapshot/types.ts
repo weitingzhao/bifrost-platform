@@ -162,5 +162,4 @@ export type FleetSnapshot = {
 }
 
 export const FLEET_ROLES: FleetRole[] = ['rocket', 'satellite', 'engineer', 'ground', 'vendor']
-export const FLEET_COLUMNS: FleetEnvColumn[] = ['dev', 'stg', 'prod']
 

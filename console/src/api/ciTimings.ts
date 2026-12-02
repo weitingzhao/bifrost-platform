@@ -15,9 +15,8 @@ export type PipelineTimings = { as_of: string; retained: number; limit: number; 
 
 export async function fetchCITimings(pipeline: string, run?: string, signal?: AbortSignal, repo?: string): Promise<PipelineTimings> {
   const query = new URLSearchParams({ limit: '60' })
-  // The landing pipeline serves every landing repository; a caller that knows which one names it.
+  // The landing pipeline serves every landing repository; a caller reading it names which one.
   if (repo) query.set('repo', repo)
-  else if (pipeline === 'bifrost-land') query.set('repo', 'bifrost-platform')
   if (run) query.set('run', run)
   const response = await authedFetch('CI timings', `/api/v1/delivery/pipelines/${encodeURIComponent(pipeline)}/timings?${query}`, { signal })
   const body = await response.json() as PipelineTimings

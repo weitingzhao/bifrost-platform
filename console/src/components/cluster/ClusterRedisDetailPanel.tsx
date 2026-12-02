@@ -159,7 +159,7 @@ export function ClusterRedisDetailPanel({
 
       <div className="grid gap-3">
         <OpsSection
-          title="Environment isolation (R-DV1)"
+          title="Environment isolation"
           description="Separate live / queue endpoints per env @ data namespace"
           bodyPadding="none"
         >

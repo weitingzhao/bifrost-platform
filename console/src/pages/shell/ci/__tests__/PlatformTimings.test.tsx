@@ -5,12 +5,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { fetchCITimings } from '@/api/ciTimings'
 import { fetchCompare, fetchPipelineRunLogs } from '@/api/delivery'
 import { PlatformTimings } from '../PlatformTimings'
-import { timingRun } from './timingFixture'
+import { platformChain, timingRun } from './timingFixture'
 
 vi.mock('@/api/ciTimings',()=>({fetchCITimings:vi.fn()}))
 vi.mock('@/api/delivery',()=>({fetchCompare:vi.fn(),fetchPipelineRunLogs:vi.fn()}))
 afterEach(()=>{cleanup();vi.resetAllMocks()})
-function renderPage(){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PlatformTimings /></QueryClientProvider>)}
+function renderPage(){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PlatformTimings chain={platformChain} /></QueryClientProvider>)}
 // Origin: relay F brief, 2026-11-15 (ISSUE-29): seconds, scope, selected
 // packages, reuse and missing history are seen on a phone, without triggering writes.
 it('shows source scope and timing and reads logs only on request',async()=>{
@@ -77,7 +77,7 @@ it('follows the selected CI attempt and limits delivery stages to its commit', a
   const chosen = {...timingRun(), name:'chosen-ci'}
   const other = {...timingRun(), name:'other-ci', revision:'f'.repeat(40)}
   vi.mocked(fetchCITimings).mockImplementation(async pipeline => ({as_of:'2026-11-15T20:04:00Z',retained:2,limit:60,runs: pipeline === 'bifrost-ci-platform' ? [other,chosen] : [{...other,name:'other-delivery',pipeline},{...chosen,name:'chosen-delivery',pipeline}]}))
-  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PlatformTimings ciRun="chosen-ci" ciCommit={chosen.revision} onPickCI={vi.fn()} /></QueryClientProvider>)
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PlatformTimings chain={platformChain} ciRun="chosen-ci" ciCommit={chosen.revision} onPickCI={vi.fn()} /></QueryClientProvider>)
   expect(await screen.findByText('Following selected CI run: chosen-ci')).toBeInTheDocument()
   expect(screen.queryByRole('combobox',{name:'Run'})).toBeNull()
   expect(screen.getByText('chosen-ci',{exact:true})).toBeInTheDocument()

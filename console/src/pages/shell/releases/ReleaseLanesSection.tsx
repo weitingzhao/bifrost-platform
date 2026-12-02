@@ -1,9 +1,11 @@
+import type { CSSProperties } from 'react'
 import { DenseTag } from '@bifrost/ui'
 import { TAG_VARIANT } from '@/lib/shell/stateWords'
 import type { ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, DeliveryPipelineView } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { environmentRegistry, useEnvironmentRegistry } from '@/api/environmentRegistry'
 import { formatPipelineRunStatus, isPipelineRunFailed, isPipelineRunRunning, isPipelineRunSucceeded } from '@/lib/delivery/pipelineRunAskPack'
 import { RELEASE_RECORD_LIMIT, approvalHref, formatBuiltFrom, formatBuiltFromTitle, formatDuration, formatInstant, shortSha,
   type ReleaseWindowView, releaseWindowWord } from '@/pages/shell/releases/releaseView'
@@ -28,30 +30,37 @@ export type ReleaseLanesProps = {
 }
 
 /**
- * One release line, read from release-rules.yaml (LAW-8, 2026-11-17: no hand-kept list): `stg` and `prod` are the
- * pipelines whose runs deploy that environment, `prefixes` the run-name rules of an environment (runs no pipeline label
+ * One release line, read from release-rules.yaml (LAW-8, 2026-11-17: no hand-kept list): `deploy` maps each
+ * environment the platform's registry names (GET /api/v1/environments) to the pipeline whose runs deploy it, `prefixes` the run-name rules of an environment (runs no pipeline label
  * finds), `builds` the image builds a pin or GitOps sync deploys later. A line with neither STG nor PROD shows live images.
  */
-type Line = { id: string; stg?: string; prod?: string; prefixes: { env: string; prefix: string }[]; builds: string[] }
+type Line = { id: string; deploy: Record<string, string>; prefixes: { env: string; prefix: string }[]; builds: string[] }
+
+const isEnvironment = (env: string) => environmentRegistry().some(e => e.id === env)
+
+/** The registry's environments, in its order, that some rule deploys: one column each. */
+function laneEnvs(rules: ReleaseRule[]): string[] {
+  return environmentRegistry().map(e => e.id).filter(env => rules.some(r => r.deploys && r.env === env))
+}
 
 function releaseLines(rules: ReleaseRule[]): Line[] {
   const lines: Line[] = []
   for (const rule of rules) {
     let line = lines.find(l => l.id === rule.lane)
-    if (line == null) lines.push(line = { id: rule.lane, prefixes: [], builds: [] })
+    if (line == null) lines.push(line = { id: rule.lane, deploy: {}, prefixes: [], builds: [] })
     const pipeline = rule.match.pipeline ?? ''
-    const env = rule.env === 'stg' || rule.env === 'prod' ? rule.env : null
+    const env = isEnvironment(rule.env) ? rule.env : null
     if (rule.deploys && env != null) {
-      if (pipeline !== '' && line[env] == null) line[env] = pipeline
+      if (pipeline !== '' && line.deploy[env] == null) line.deploy[env] = pipeline
       if ((rule.match.name_prefix ?? '') !== '') line.prefixes.push({ env, prefix: rule.match.name_prefix! })
     } else if (pipeline !== '' && !line.builds.includes(pipeline)) line.builds.push(pipeline)
   }
   return lines
 }
 
-const deploys = (line: Line) => line.stg != null || line.prod != null
+const deploys = (line: Line) => Object.keys(line.deploy).length > 0
 /** The pipelines whose results a line's cells show. */
-const shown = (line: Line) => (deploys(line) ? [line.stg, line.prod].filter((n): n is string => n != null) : line.builds)
+const shown = (line: Line) => (deploys(line) ? Object.values(line.deploy) : line.builds)
 
 type Note = { text: string; title?: string; href?: string }
 /** `at`: when what the cell shows finished, NaN when unknown. */
@@ -152,8 +161,8 @@ function inFlight(pipeline: string | undefined, verb: string, p: ReleaseLanesPro
 }
 
 /** The last successful delivery. deliver-* roll out before they verify, so a later run that ended unsuccessfully may have rolled out. */
-function deployCell(row: Line, env: 'stg' | 'prod', p: ReleaseLanesProps): Cell {
-  const pipeline = row[env]
+function deployCell(row: Line, env: string, p: ReleaseLanesProps): Cell {
+  const pipeline = row.deploy[env]
   if (pipeline == null) return { text: `No ${env.toUpperCase()}`, notes: [{ text: `release-rules.yaml has no deploying ${env} rule for ${row.id}` }] }
   const cell = shipped(p, pipeline, r => r.deploys && r.lane === row.id && r.env === env) ?? missing(p, pipeline)
   const shownAt = cell.at ?? Number.NaN
@@ -168,14 +177,14 @@ function deployCell(row: Line, env: 'stg' | 'prod', p: ReleaseLanesProps): Cell 
   return { ...cell, notes: [...cell.notes, ...risk, ...inFlight(pipeline, 'Delivering', p), ...prefixed] }
 }
 
-/** Lines without a deploying pipeline: the live images (running-images), and under PROD each image build's last success. */
-function imageCell(row: Line, env: 'stg' | 'prod', p: ReleaseLanesProps): Cell {
+/** Lines without a deploying pipeline: the live images (running-images), and under the last column each image build's last success. */
+function imageCell(row: Line, env: string, last: boolean, p: ReleaseLanesProps): Cell {
   const live = p.images.data?.find(c => c.lane === row.id && c.env === env)
   const cell = p.images.error != null ? unknown(`running-images: ${p.images.error}`) : p.images.data == null ? READING
     : live == null ? unknown(`running-images has no ${env} cell for ${row.id}`)
     : live.absent === true ? { text: live.text, notes: [] }
     : { mono: true, text: live.text, title: live.title, notes: [{ text: 'image in the Deployment spec; rollout state not read' }] }
-  if (env === 'stg') return cell
+  if (!last) return cell
   const built = row.builds.flatMap(build => {
     const last = shipped(p, build, r => r.pipeline === build)
     return [...(last == null ? [] : [{ text: `last ${short(build)} ${last.text} · ${last.notes.map(n => n.text).join('; ')}`, title: last.title }]),
@@ -206,7 +215,7 @@ function LaneCell({ label, cell }: { label: string; cell: Cell }) {
 
 /** The line's runs, newest first: its run records, opened in place (Console has no page per run). */
 function LaneRuns({ row, p }: { row: Line; p: ReleaseLanesProps }) {
-  const runs = [row.stg, row.prod, ...row.builds].flatMap(name => (name != null ? (p.runs[name]?.data ?? []) : []))
+  const runs = [...Object.values(row.deploy), ...row.builds].flatMap(name => p.runs[name]?.data ?? [])
     .sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? '')).slice(0, 6)
   return <details className="col-span-full text-xs">
     <summary className="cursor-pointer text-muted-foreground">{`${row.id} runs · ${runs.length}`}</summary>
@@ -220,7 +229,7 @@ function LaneRuns({ row, p }: { row: Line; p: ReleaseLanesProps }) {
 
 /** Release pipelines no rule names: their runs are never recorded, so which line and environment they ship is unknown. */
 function Unruled({ lines, p }: { lines: Line[]; p: ReleaseLanesProps }) {
-  const named = new Set(lines.flatMap(l => [l.stg, l.prod, ...l.builds]))
+  const named = new Set(lines.flatMap(l => [...Object.values(l.deploy), ...l.builds]))
   const rest = (p.pipelines.data ?? []).map(x => x.name).filter(name => !named.has(name)).sort()
   if (rest.length === 0) return null
   return <li data-lane="no-rule" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
@@ -237,9 +246,11 @@ function Unruled({ lines, p }: { lines: Line[]; p: ReleaseLanesProps }) {
 
 export function ReleaseLanesSection(p: ReleaseLanesProps) {
   const w = p.window
-  const lines = p.rules.data == null ? [] : releaseLines(p.rules.data)
+  const registry = useEnvironmentRegistry()
+  const lines = p.rules.data == null || registry.length === 0 ? [] : releaseLines(p.rules.data)
+  const envs = p.rules.data == null ? [] : laneEnvs(p.rules.data)
   return <OpsSection id="release-lanes" title="Release lanes" bodyPadding="none" overflow="visible"
-    description="Each release line: the last successful STG and PROD delivery (what runs now is not confirmed), and the one release window every repository shares.">
+    description="Each release line: the last successful delivery to each environment (what runs now is not confirmed), and the one release window every repository shares.">
     <div className="@container flex min-w-0 flex-col">
       <div data-testid="release-lanes-window" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
         <DenseTag variant={TAG_VARIANT[releaseWindowWord(w.state)]} title={w.state}>{releaseWindowWord(w.state)}</DenseTag>
@@ -250,16 +261,18 @@ export function ReleaseLanesSection(p: ReleaseLanesProps) {
       <ul aria-label="Release lanes: last successful delivery per environment" className="m-0 list-none p-0">
         {p.rules.data == null && <li data-lane="unread" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
           {p.rules.error != null ? `Unknown: the release lines come from release-rules.yaml, which was not read (${p.rules.error})` : 'Reading…'}</li>}
+        {p.rules.data != null && registry.length === 0 && <li data-lane="unread" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
+          Unknown: which environments a rule deploys is read from the environment registry (GET /api/v1/environments), not read yet.</li>}
         {p.rules.data?.length === 0 && <li data-lane="none" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">release-rules.yaml has no rules: no release line.</li>}
         {lines.map(row => <li key={row.id} data-lane={row.id}
-          className="grid gap-x-4 gap-y-1 border-t border-[var(--card-border)] px-3 py-2 @3xl:grid-cols-[minmax(0,9rem)_repeat(2,minmax(0,1fr))]">
+          className="grid gap-x-4 gap-y-1 border-t border-[var(--card-border)] px-3 py-2 @3xl:grid-cols-[minmax(0,9rem)_repeat(var(--lane-envs,1),minmax(0,1fr))]" style={{ '--lane-envs': Math.max(1, envs.length) } as CSSProperties}>
           <div className="min-w-0"><strong>{row.id}</strong><div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{lineRepos(row, p)}</div></div>
-          {(['stg', 'prod'] as const).map(env => (deploys(row)
+          {envs.map((env, i) => (deploys(row)
             ? <LaneCell key={env} label={`${env.toUpperCase()} · last successful delivery`} cell={deployCell(row, env, p)} />
-            : <LaneCell key={env} label={`${env.toUpperCase()} · image in Deployment spec`} cell={imageCell(row, env, p)} />))}
+            : <LaneCell key={env} label={`${env.toUpperCase()} · image in Deployment spec`} cell={imageCell(row, env, i === envs.length - 1, p)} />))}
           <LaneRuns row={row} p={p} />
         </li>)}
-        {p.rules.data != null && <Unruled lines={lines} p={p} />}
+        {p.rules.data != null && registry.length > 0 && <Unruled lines={lines} p={p} />}
       </ul>
     </div>
   </OpsSection>

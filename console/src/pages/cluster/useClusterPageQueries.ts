@@ -29,6 +29,7 @@ import {
 } from '@/lib/cluster/clusterCategories'
 import { buildClusterCategoryLlmContext } from '@/lib/cluster/buildClusterCategoryLlmContext'
 import { buildClusterLlmContext } from '@/lib/cluster/buildClusterLlmContext'
+import { useNamespaceGroups } from '@/lib/cluster/useNamespaceGroups'
 
 export type CopyState = 'idle' | 'copied' | 'error'
 
@@ -61,6 +62,7 @@ export function useClusterPageQueries(input: ClusterPageQueriesInput) {
   } = input
 
   const qc = useQueryClient()
+  const namespaceGroups = useNamespaceGroups()
   const [copyState, setCopyState] = useState<CopyState>('idle')
   const [categoryCopyId, setCategoryCopyId] = useState<ClusterCategory | null>(null)
   const [categoryCopyState, setCategoryCopyState] = useState<CopyState>('idle')
@@ -322,6 +324,7 @@ export function useClusterPageQueries(input: ClusterPageQueriesInput) {
         opsContext,
         postgresStatus,
         redisStatus,
+        namespaceGroups,
       })
 
       try {
@@ -341,7 +344,7 @@ export function useClusterPageQueries(input: ClusterPageQueriesInput) {
         }, 3000)
       }
     },
-    [clusterLlmInput],
+    [clusterLlmInput, namespaceGroups],
   )
 
   return {

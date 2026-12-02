@@ -43,46 +43,37 @@ export type ResearchEngineAgentPackSnapshot = {
   elementaryError: string | null
 }
 
-/** Feature table → owning Dagster job (not Cron). */
-const RESEARCH_SIGNAL_OWNERS: Record<
-  string,
-  { table: string; schedule: string; job: string; note: string }
-> = {
+/** Feature table → owning Dagster schedule/job, so a stale row names what to look at. No Research read serves this yet. */
+const RESEARCH_SIGNAL_OWNERS: Record<string, { table: string; schedule: string; job: string }> = {
   scan: {
     table: 'features.stock_signal_scan_daily',
     schedule: 'research_trading_day_schedule',
     job: 'research_trading_day',
-    note: 'engines.scan is inside trading_day (not a separate schedule)',
   },
   canonical_pnl: {
     table: 'features.stock_signal_canonical_pnl_daily',
     schedule: 'research_canonical_pnl_schedule',
     job: 'research_canonical_pnl_job',
-    note: 'EXCLUDED from research_trading_day — 23:40 UTC Mon–Fri',
   },
   vrp: {
     table: 'features.stock_signal_vrp_daily',
     schedule: 'research_trading_day_schedule',
     job: 'research_trading_day',
-    note: 'engines.vrp is inside trading_day, after engines.volatility — the 23:10 UTC aux schedule was retired',
   },
   iv_reconstructed: {
     table: 'features.option_iv_reconstructed_daily',
     schedule: 'research_iv_solver_schedule',
     job: 'research_iv_solver_job',
-    note: 'IDS iv_solver — not SVI surface (SVI writes option_surface_*)',
   },
   playbook_trigger: {
     table: 'features.stock_signal_playbook_trigger_intraday',
     schedule: 'research_intraday_schedule',
     job: 'research_intraday_job',
-    note: 'emitted from terrain-intraday after spot resolve',
   },
   forecast_settlement: {
     table: 'features.stock_backtest_settlement',
     schedule: 'research_settlement_schedule',
     job: 'research_settlement_job',
-    note: 'needs research_forecast_schedule sessions first',
   },
 }
 
@@ -156,7 +147,7 @@ export function analyzeResearchEngine(snap: ResearchEngineAgentPackSnapshot): Re
         row.sla_hours != null ? `age=${age} vs ${row.sla_hours}h SLA (Research's)` : `age=${age}; Research gave no SLA`,
         `computed=${row.max_computed_at ?? '—'}`,
         owner
-          ? `owner=${owner.schedule} / ${owner.job} (${owner.note})`
+          ? `owner=${owner.schedule} / ${owner.job}`
           : 'owner=unknown schedule',
         owner ? `table=${owner.table}` : row.table ? `table=${row.table}` : null,
       ]
@@ -172,7 +163,7 @@ export function analyzeResearchEngine(snap: ResearchEngineAgentPackSnapshot): Re
       title: 'Elementary report pending',
       detail:
         snap.elementaryError ||
-        `${snap.elementary.path ?? '/report/elementary_report.html'} not present on this Research API. Cluster PVC is served by research-api /analytics/elementary/files — local :8795 without the file is expected Pending.`,
+        `${snap.elementary.path ?? '/report/elementary_report.html'} not present on this Research API.`,
     })
   }
 

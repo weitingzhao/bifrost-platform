@@ -18,7 +18,7 @@ import { CiTimeline } from './CiTimeline'
 import { OpenRegressions } from './OpenRegressions'
 import { ProdJudgement } from './ProdJudgement'
 import {
-  changeMap, ciSteps, deliveryPipelinesFor, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
+  changeMap, ciSteps, defaultRepo, deliveryChainOf, deliveryPipelinesFor, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
   stageMedian, stageRuns, stageSteps, startsAfterMain, touchedRuns, verdict, type DeliveryStage,
 } from './ciPageModel'
 import { runCommit } from './timingModel'
@@ -48,13 +48,14 @@ export function CiSection() {
   const reposUnread = projects.data?.tracked_repos_error || null
   const repos = reposUnread != null ? undefined : projects.data?.tracked_repos
   const [pickedRepo, setPickedRepo] = useState('')
-  const repo = repos?.includes(pickedRepo) ? pickedRepo : repos?.includes('bifrost-platform') ? 'bifrost-platform' : repos?.[0]
+  const pipelinesRead = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, staleTime: 60_000 })
+  // Until the pipelines are read (or their read failed) the page does not guess which project to open on.
+  const repo = repos?.includes(pickedRepo) ? pickedRepo : repos && !pipelinesRead.isPending ? defaultRepo(repos, pipelinesRead.data?.pipelines) : undefined
   const [view, setView] = useState<View>('time')
   const [domain, setDomain] = useState('')
   const [run, setRun] = useState('')
   // This repository's STG and PROD delivery pipelines, from the release rules and the pipelines' repositories.
   const rulesRead = useQuery({ queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT], queryFn: () => fetchReleaseRecords(RELEASE_RECORD_LIMIT), staleTime: 60_000 })
-  const pipelinesRead = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, staleTime: 60_000 })
   const delivery = deliveryPipelinesFor(repo, rulesRead.data?.status.rule_list, pipelinesRead.data?.pipelines)
   const delivers = delivery.stg != null || delivery.prod != null
   // The landing pipeline is the one the platform says lands (kind land); this repository lands through it when its lands list names it.
@@ -74,6 +75,7 @@ export function CiSection() {
     queryKey: ['ci-timings', pipeline, forRepo ?? ''], queryFn: ({ signal }: { signal: AbortSignal }) => fetchCITimings(pipeline, undefined, signal, forRepo), enabled, staleTime: 30_000, refetchInterval: 30_000,
   })
   const ciDetail = useQuery(timings(ciPipeline, ciPipeline !== ''))
+  const chain = repo ? deliveryChainOf(repo, ciPipeline, pipelinesRead.data, delivery) : undefined
   const land = useQuery(timings(landPipeline?.name ?? '', delivers && landsHere, repo))
   const stg = useQuery(timings(delivery.stg ?? '', delivery.stg != null))
   const prod = useQuery(timings(delivery.prod ?? '', delivery.prod != null))
@@ -156,7 +158,7 @@ export function CiSection() {
 
   // ── What could not be measured ──
   const unread = [
-    ['The release window', windowRead.error], ['Main\'s head and the configuration', config.error], ['The detailed records of the CI pipeline (what each run tested)', ciDetail.error],
+    ['The pipelines (which project opens first, and its merge and delivery stages)', pipelinesRead.error], ['The release window', windowRead.error], ['Main\'s head and the configuration', config.error], ['The detailed records of the CI pipeline (what each run tested)', ciDetail.error],
     ['The merge runs', land.error], ['The STG deliveries', stg.error], ['The PROD deliveries', prod.error], ['The release policy', policy.error],
     ['Who depends on whom', graph.error], ['What each commit changed', changesRead.error],
   ].filter(([, error]) => error != null).map(([what, error]) => `${what as string}: could not be read (${errorText(error)})`)
@@ -211,7 +213,7 @@ export function CiSection() {
       <Fold title={`Not measured — the one place that says so (${missing.length})`} testId="ci-not-measured">
         <ul aria-label="Not measured" className={`m-0 list-disc space-y-1 pl-7 pr-3 text-sm ${MUTED}`}>{missing.map(line => <li key={line} className="[overflow-wrap:anywhere]">{line}</li>)}</ul>
       </Fold>
-      {repo && <CiDetails key={repo} repo={repo} config={config.data} configError={config.error?.message}
+      {repo && chain && <CiDetails key={repo} repo={repo} chain={chain} config={config.data} configError={config.error?.message}
         selection={{ domain, domainLabel: placeLabel(domain), domainCommits: domain && changesRead.data ? new Set(touchedRuns(runs, domain, changes).map(r => r.commit)) : undefined, run, runCommit: history.data?.runs.find(r => r.name === run)?.revision }}
         onSelectRun={setRun} newestRun={runs[0] ? { name: runs[0].name, commit: runs[0].commit } : undefined} />}
       {!repo && <section aria-label="Details" className="flex min-w-0 flex-col gap-2"><CiWideFolds /></section>}

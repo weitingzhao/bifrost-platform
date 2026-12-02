@@ -1,6 +1,6 @@
 /**
  * Shared wave projection — single source of truth for deriving a wave's status
- * from spine progress (dataLayerCatalog.ts spine appendix). Mirrors
+ * from spine progress (cluster category LLM pack). Mirrors
  * api/internal/migratewave/projection.go and agent/drift/scan_layer3.py.
  *
  *   - D-A: spine holds done + ready_for_signoff (catalogs hold NO progress)

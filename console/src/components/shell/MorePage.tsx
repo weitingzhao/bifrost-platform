@@ -6,7 +6,7 @@ import type { FleetViewerEnv } from '@/lib/control-room/fleetSnapshot'
 import {
   resolveTradeFrontendUrls,
   tradeFrontendEnvFromViewer,
-  TRADE_FRONTEND_ENV_OPTIONS,
+  tradeFrontendEnvOptions,
 } from '@/lib/tradeFrontendUrls'
 
 /**
@@ -23,7 +23,7 @@ export function MorePage({ viewerEnv, viewerEnvLoading = false }: { viewerEnv: F
       <nav aria-label="Trade" className="flex flex-col gap-2">
         <h2 className="m-0 text-base font-semibold">Trade</h2>
         <ul className="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
-          {TRADE_FRONTEND_ENV_OPTIONS.map(opt => (
+          {tradeFrontendEnvOptions().map(opt => (
             <li key={opt.id}>
               <a
                 href={urls[opt.id]}

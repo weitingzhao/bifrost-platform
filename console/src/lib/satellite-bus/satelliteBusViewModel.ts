@@ -19,6 +19,7 @@ import type { Reachability } from '@/api/matrixTypes'
 import type { SatelliteBusDeepResponse } from '@/api/satelliteBusTypes'
 import {
   buildSocketHealthRows,
+  busEnvIds,
   resolveSharedRocketRow,
   SOCKET_MATRIX_LABELS,
   type BusEnvId,
@@ -356,8 +357,7 @@ function collectCrossEnvIssues(
   selectedEnv: TradeEnvId,
 ): BusAttentionIssue[] {
   const issues: BusAttentionIssue[] = []
-  const envs: BusEnvId[] = ['dev', 'stg', 'prod', 'dev-local']
-  for (const env of envs) {
+  for (const env of busEnvIds()) {
     if (env === selectedEnv) continue
     const rows = rowsForEnv(buses, env)
     if (rows == null) continue
@@ -392,7 +392,7 @@ export function buildSatelliteBusViewModel(
 
   /* Shared gateway — best reach across trade envs (cluster-shared resource). */
   const slices = Object.fromEntries(
-    (['dev', 'stg', 'prod', 'dev-local'] as const).flatMap(env => {
+    busEnvIds().flatMap(env => {
       const bus = buses[env]
       if (bus == null) return []
       return [
@@ -486,7 +486,7 @@ export function buildSatelliteBusViewModel(
       health: redisHealth,
       stateLabel: nodeStateLabel(redisHealth),
       headline: redisHeadline,
-      detail: 'Shared IB data Redis (redis-ib.data.svc) — derived from gateway publish + consumer reads',
+      detail: 'Shared IB data Redis — derived from gateway publish + consumer reads',
       probePath: 'derived: gateway status + selected-env consumer connectivity',
     },
     {

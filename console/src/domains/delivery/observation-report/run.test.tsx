@@ -17,7 +17,11 @@ const logReport={version:1,id:'["run-logs","host-cluster","cicd","run-one"]',cap
 const logEnvelope={version:1,model:'report',capturedAt:'2026-11-23T06:01:05Z',provenance:'live',evidence:logReport.evidence,data:logReport}
 // 2026-11-23 real workflow audit: preserve separate input/output revisions, missing steps and independent log timestamps.
 it('keeps exact task identities, source values and independent log evidence',()=>{
-  const report=runReport(raw,'bifrost-ci-platform','run-one','2026-11-23T06:00:10Z')
+  // 2026-12-02 ledger item 22: the namespace is the one GET /delivery/pipelines gives, not a literal in the projection.
+  const report=runReport(raw,'bifrost-ci-platform','run-one','2026-11-23T06:00:10Z',{namespace:'cicd'})
+  expect(report.scope).toBe('Current Platform host / cicd / bifrost-ci-platform / run-one')
+  expect(runReport(raw,'bifrost-ci-platform','run-one',raw.as_of).scope).toContain('namespace not given')
+  expect(runReport({...raw,runs:[{...raw.runs[0],pipeline:'bifrost-land'}]},'bifrost-land','run-one',raw.as_of,{repo:'bifrost-engine'}).evidence[0].source).toContain('repo=bifrost-engine')
   expect(report.evidence[0].evaluatedAt).toBe(raw.as_of)
   expect(report.evidence[0].expiresAt).toBeUndefined()
   const text=JSON.stringify(report)

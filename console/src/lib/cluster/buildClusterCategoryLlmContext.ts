@@ -1,6 +1,7 @@
 import type { OpsContextResponse } from '@/api/opsContextTypes'
 import type { ServiceDomain, ClusterPostgresStatusResponse, ClusterRedisStatusResponse } from '@/api/clusterTypes'
-import { formatDataLayerSpineAppendix } from '@/lib/architecture/dataLayerCatalog'
+import { GENERATED_DATA_LAYER_PHASES } from '@/lib/architecture/migrateWaves.generated'
+import { projectWaveStatus } from '@/lib/architecture/waveProjection'
 import type { ClusterCategory } from '@/lib/cluster/clusterCategories'
 import {
   FACILITY_CATEGORY_LABELS,
@@ -9,9 +10,9 @@ import {
   isInfrastructureCategory,
   INFRASTRUCTURE_CATEGORY_LABELS,
 } from '@/lib/cluster/clusterCategories'
-import { buildPlacementLlmPack } from '@/lib/architecture/workloadPlacementCatalog'
 import { clusterHealthHint } from '@/lib/cluster/clusterHealthHint'
 import type { ClusterLlmContextInput } from '@/lib/cluster/buildClusterLlmContext'
+import { NO_GROUPS, nsFilterForNamespace, type NamespaceGroups } from '@/lib/cluster/namespaceCatalog'
 import {
   clusterProbeHeaderLines,
   gapAnalysisGuidance,
@@ -25,6 +26,8 @@ export interface ClusterCategoryLlmInput extends ClusterLlmContextInput {
   opsContext?: OpsContextResponse
   postgresStatus?: ClusterPostgresStatusResponse
   redisStatus?: ClusterRedisStatusResponse
+  /** Namespaces by owning domain, from the map (useNamespaceGroups). */
+  namespaceGroups?: NamespaceGroups
 }
 
 function resolveCategoryLabel(category: ClusterCategory, title?: string, domain?: ServiceDomain): string {
@@ -98,7 +101,7 @@ function buildRedisLiveSection(redis: ClusterRedisStatusResponse): string[] {
     `- targets: ${redis.targets_ready}/${redis.targets_total} ready`,
     `- embedded_active: ${redis.embedded_active}`,
     '',
-    'Env endpoints (R-DV1):',
+    'Env endpoints:',
     llmTableRow(['Env', 'Live', 'Queue', 'Live reach', 'Queue reach']),
     llmTableRow(['---', '---', '---', '---', '---']),
     ...redis.env_endpoints.map(e =>
@@ -128,75 +131,87 @@ function buildRedisLiveSection(redis: ClusterRedisStatusResponse): string[] {
   return llmSection('Live · Redis (data namespace targets + embedded interim)', lines)
 }
 
-/** The data layer's migration as the spine serves it (GET /api/v1/context); no static target architecture here. */
+const DATA_LAYER_MIGRATE_STREAM_ID = 'data-layer-k3s'
+
+/** The data layer's migration phases (config/migrate-waves) with progress as the spine serves it (GET /api/v1/context). */
 function buildDataLayerSpineSection(ctx?: OpsContextResponse): string[] {
-  return llmSection('Data layer migration (spine)', [formatDataLayerSpineAppendix(ctx)])
-}
-
-function relatedNamespacesForDomain(domainId: string): string[] {
-  switch (domainId) {
-    case 'database':
-    case 'redis':
-      return ['data', 'bifrost-dev', 'bifrost-stg', 'bifrost-prod', 'cnpg-system']
-    case 'gpu':
-      return ['ai']
-    case 'warehouse':
-      return ['data-warehouse']
-    case 'workers':
-      return ['bifrost-dev', 'bifrost-stg', 'bifrost-prod']
-    case 'applications':
-      return ['bifrost-dev', 'bifrost-stg', 'bifrost-prod']
-    case 'cicd':
-      return ['cicd', 'tekton-pipelines', 'gitea']
-    default:
-      return []
-  }
-}
-
-function buildRelatedWorkloadsSection(
-  domainId: string,
-  input: ClusterLlmContextInput,
-): string[] {
-  const hints = relatedNamespacesForDomain(domainId)
-  if (input.namespaces == null || hints.length === 0) return []
-
-  const nsRows = input.namespaces.filter(ns => hints.includes(ns.name))
-  if (nsRows.length === 0) return []
-
+  const stream = ctx?.tracks?.migrate?.streams.find(s => s.id === DATA_LAYER_MIGRATE_STREAM_ID)
   const lines = [
-    llmTableRow(['Namespace', 'Status', 'Pods', 'Running', 'Failing']),
-    llmTableRow(['---', '---', '---', '---', '---']),
-    ...nsRows.map(ns =>
-      llmTableRow([
+    stream != null
+      ? `Spine progress: ${stream.done}/${stream.total} · status=${stream.status}${stream.next_task != null ? ` · next: ${stream.next_task}` : ''}`
+      : `Spine stream ${DATA_LAYER_MIGRATE_STREAM_ID}: not read`,
+    '',
+  ]
+  for (const p of GENERATED_DATA_LAYER_PHASES) {
+    const projected =
+      stream != null
+        ? projectWaveStatus(p.spineIndex, {
+            done: stream.done,
+            readyForSignoff: stream.ready_for_signoff ?? 0,
+            streamStatus: stream.status,
+          })
+        : 'unknown'
+    lines.push(`${p.displayCode}. **${p.label}** · ${projected}`)
+    lines.push(`   - id: ${p.id} · repo: ${p.repo}`)
+    lines.push(`   - verify: ${p.verify}`)
+    if (p.blockedBy) lines.push(`   - blocked_by: ${p.blockedBy}`)
+  }
+  return llmSection('Data layer migration (spine)', lines)
+}
+
+/** Placement as GET /api/v1/cluster/placement evaluates it; without that read, nothing is claimed. */
+function buildPlacementSection(placement: ClusterLlmContextInput['placement']): string[] {
+  if (placement == null) return llmSection('Placement', ['Not read (GET /api/v1/cluster/placement).'])
+  const lines = [`- reachability: ${placement.reachability}`]
+  if (placement.detail !== '') lines.push(`- detail: ${placement.detail}`)
+  lines.push('', 'Node pools:')
+  for (const p of placement.pools) {
+    const arch = p.arch != null && p.arch !== '' ? ` (arch=${p.arch})` : ''
+    const wl = p.workload_label != null && p.workload_label !== '' ? ` (workload=${p.workload_label})` : ''
+    const planned = p.planned_host != null && p.planned_host !== '' ? ` → planned ${p.planned_host}` : ''
+    lines.push(`- ${p.id}: ${p.label}${arch}${wl} [${p.status}] ready ${p.nodes_ready}/${p.nodes_total}${planned}`)
+  }
+  lines.push('', 'Placement rules:')
+  for (const r of placement.rules) {
+    const gap = r.gap_reason != null && r.gap_reason !== '' ? ` · gap: ${r.gap_reason}` : ''
+    lines.push(`- ${r.workload_class} · ns ${r.namespace}: ${r.required_selector} · pool ${r.pool_id} · ${r.satisfied ? 'OK' : 'Gap'}${gap}`)
+  }
+  if (placement.violations.length > 0) {
+    lines.push('', 'Violations:')
+    for (const v of placement.violations) lines.push(`- [${v.severity}] ${v.message}`)
+  }
+  return llmSection('Placement (GET /api/v1/cluster/placement)', lines)
+}
+
+/** Live namespaces with the domain that owns each one in the map, plus the selected namespace's workloads. */
+function buildNamespacesSection(input: ClusterCategoryLlmInput): string[] {
+  if (input.namespaces == null || input.namespaces.length === 0) return []
+  const groups = input.namespaceGroups ?? NO_GROUPS
+  const lines = [
+    llmTableRow(['Namespace', 'Owner (map)', 'Status', 'Pods', 'Running', 'Failing']),
+    llmTableRow(['---', '---', '---', '---', '---', '---']),
+    ...input.namespaces.map(ns => {
+      const owner = nsFilterForNamespace(ns.name, groups)
+      return llmTableRow([
         ns.name,
+        owner === 'all' ? '—' : owner,
         ns.status,
         String(ns.pod_count),
         String(ns.running_pods),
         String(ns.failing_pods),
-      ]),
-    ),
+      ])
+    }),
   ]
-
-  if (
-    input.selectedNamespace != null &&
-    hints.includes(input.selectedNamespace) &&
-    input.workloads != null &&
-    input.workloads.length > 0
-  ) {
+  if (input.selectedNamespace != null && input.workloads != null && input.workloads.length > 0) {
     lines.push(
       '',
       `Workloads in selected namespace (${input.selectedNamespace}):`,
       llmTableRow(['Kind', 'Name', 'Ready', 'Status', 'Restarts', 'Age']),
       llmTableRow(['---', '---', '---', '---', '---', '---']),
-      ...input.workloads.map(w =>
-        llmTableRow([w.kind, w.name, w.ready, w.status, String(w.restarts), w.age]),
-      ),
+      ...input.workloads.map(w => llmTableRow([w.kind, w.name, w.ready, w.status, String(w.restarts), w.age])),
     )
-  } else {
-    lines.push('', 'Tip: select a namespace under Workloads in Console to include pod-level detail in this pack.')
   }
-
-  return llmSection('Related namespaces (live)', lines)
+  return llmSection('Namespaces (live)', lines)
 }
 
 export function buildClusterCategoryLlmContext(input: ClusterCategoryLlmInput): string {
@@ -214,20 +229,7 @@ export function buildClusterCategoryLlmContext(input: ClusterCategoryLlmInput): 
   ]
 
   if (isFacilityCategory(category)) {
-    lines.push(
-      '',
-      buildPlacementLlmPack(
-        placement != null
-          ? {
-              reachability: placement.reachability,
-              detail: placement.detail,
-              violations: placement.violations,
-              pools: placement.pools,
-              rules: placement.rules,
-            }
-          : undefined,
-      ),
-    )
+    lines.push(...buildPlacementSection(placement))
     return lines.join('\n')
   }
 
@@ -242,7 +244,7 @@ export function buildClusterCategoryLlmContext(input: ClusterCategoryLlmInput): 
       if (category === 'redis' && redisStatus != null) {
         lines.push(...buildRedisLiveSection(redisStatus))
       }
-      lines.push(...buildRelatedWorkloadsSection(category, input))
+      lines.push(...buildNamespacesSection(input))
       if (category === 'database' || category === 'redis') lines.push(...buildDataLayerSpineSection(opsContext))
     }
   } else if (isInfrastructureCategory(category)) {

@@ -516,3 +516,33 @@ export function deliveryPipelinesFor(
   const pick = (env: string) => rules.find(r => r.env === env && r.deploys && r.match.pipeline && ships(r.match.pipeline))?.match.pipeline
   return { stg: pick('stg'), prod: pick('prod') }
 }
+
+type PipelineFacts = { name: string; kind?: string; revision_repo?: string; repos?: string[]; lands?: { repo: string; ci_pipeline?: string }[] }
+
+/**
+ * The pipelines one repository's change passes through (CI, merge, STG, PROD) and the namespace they run in, as the
+ * platform names them: the land pipeline (kind land) names the repository's CI pipeline; else the pipeline its own
+ * runs report. A stage no read names is absent and not drawn.
+ */
+export type DeliveryChain = { repo: string; ci?: string; land?: string; stg?: string; prod?: string; namespace?: string }
+
+export function deliveryChainOf(
+  repo: string,
+  ranPipeline: string,
+  pipelines: { namespace?: string; pipelines: readonly PipelineFacts[] } | undefined,
+  delivery: { stg?: string; prod?: string },
+): DeliveryChain {
+  const land = pipelines?.pipelines.find(p => p.kind === 'land' && (p.lands ?? []).some(l => l.repo === repo))
+  const ci = land?.lands?.find(l => l.repo === repo)?.ci_pipeline || ranPipeline || undefined
+  return { repo, ci, land: land?.name, stg: delivery.stg, prod: delivery.prod, namespace: pipelines?.namespace || undefined }
+}
+
+/**
+ * The project the CI page opens on: the first repository the land pipeline lands that a deliver pipeline ships (its
+ * revision_repo, else one of its repos); else the first tracked one. Read from GET /delivery/pipelines.
+ */
+export function defaultRepo(repos: readonly string[], pipelines: readonly PipelineFacts[] | undefined): string | undefined {
+  const ships = (repo: string) => (pipelines ?? []).some(p => p.kind === 'deliver' && (p.revision_repo ? p.revision_repo === repo : (p.repos ?? []).includes(repo)))
+  const landed = (pipelines ?? []).filter(p => p.kind === 'land').flatMap(p => (p.lands ?? []).map(l => l.repo))
+  return landed.find(r => repos.includes(r) && ships(r)) ?? repos[0]
+}

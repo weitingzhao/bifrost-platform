@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { fetchCITimings, type PipelineTimings } from '@/api/ciTimings'
 import { RunTimingDetail } from '../RunTimingDetail'
-import { timingRun } from './timingFixture'
+import { platformChain, timingRun } from './timingFixture'
 
 vi.mock('@/api/ciTimings', () => ({ fetchCITimings: vi.fn() }))
 afterEach(() => { cleanup(); vi.resetAllMocks() })
@@ -15,7 +15,7 @@ const input: PipelineTimings = { as_of: '2026-11-23T06:00:00Z', retained: 1, lim
 }] }
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const view = (name = 'exact-run') => <QueryClientProvider client={client}><RunTimingDetail run={{ ...input.runs[0], name }} showJourney={false} /></QueryClientProvider>
+  const view = (name = 'exact-run') => <QueryClientProvider client={client}><RunTimingDetail chain={platformChain} run={{ ...input.runs[0], name }} showJourney={false} /></QueryClientProvider>
   return { client, view, ...render(view()) }
 }
 
@@ -30,7 +30,7 @@ it('reads only the selected run on demand and preserves the original timing and 
   const report = within(await screen.findByRole('region', { name: 'Observation report' }))
   await waitFor(() => expect(report.getByText('input-revision')).toBeInTheDocument())
   expect(fetchCITimings).toHaveBeenCalledTimes(1)
-  expect(fetchCITimings).toHaveBeenCalledWith('bifrost-ci-platform', 'exact-run', expect.any(AbortSignal))
+  expect(fetchCITimings).toHaveBeenCalledWith('bifrost-ci-platform', 'exact-run', expect.any(AbortSignal), undefined)
   expect(report.getByText('output-commit')).toBeInTheDocument()
   expect(report.getByText('(empty)')).toBeInTheDocument()
   expect(report.getByText('VendorWaiting')).toBeInTheDocument()

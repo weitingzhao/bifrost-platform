@@ -1,5 +1,3 @@
-import type { SystemDomainId } from '@/lib/architecture/systemDomainCatalog'
-
 /** The alert shape the Owner view builds from telemetry alerts (shell/owner ownerModel). */
 export type ObservabilityEnvId = 'dev' | 'stg' | 'prod' | 'shared'
 
@@ -10,7 +8,8 @@ export type MappedAlert = {
   name: string
   state: string
   severity: AlertSeverity
-  domain: SystemDomainId | null
+  /** Owning domain id from the map, when known. */
+  domain: string | null
   /** null = unmapped — does not affect verdict until domain+severity mapped. */
   mapped: boolean
   env: ObservabilityEnvId

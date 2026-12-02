@@ -107,9 +107,6 @@ describe('analyzeResearchEngine', () => {
     expect(a.findings.find(f => f.id === 'stale-canonical_pnl')?.detail).toContain(
       'research_canonical_pnl_schedule',
     )
-    expect(a.findings.find(f => f.id === 'stale-canonical_pnl')?.detail).toContain(
-      'EXCLUDED from research_trading_day',
-    )
     expect(a.findings.find(f => f.id === 'stale-scan')?.detail).toContain(
       'research_trading_day_schedule',
     )

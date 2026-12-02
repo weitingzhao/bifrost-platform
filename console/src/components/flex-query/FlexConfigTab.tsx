@@ -29,7 +29,7 @@ export function FlexConfigTab() {
     <div className="flex flex-col gap-2">
       <OpsSection
         title="Tokens"
-        description="Masked · K8s Secret bifrost-flex-tokens (Wave 11)"
+        description="Masked"
         bodyPadding="compact"
         overflow="visible"
         collapsible
@@ -170,9 +170,7 @@ export function FlexConfigTab() {
       </OpsSection>
 
       <p className="m-0 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-        Read-only. Tokens via <span className="font-mono">make sync-flex-tokens</span> / K8s
-        Secret <span className="font-mono">bifrost-flex-tokens</span> only (Wave 11 — Trade Settings
-        token columns retired).
+        Read-only. Tokens via <span className="font-mono">make sync-flex-tokens</span>.
       </p>
     </div>
   )

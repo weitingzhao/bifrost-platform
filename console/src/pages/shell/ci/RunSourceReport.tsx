@@ -8,11 +8,13 @@ import { compareRunReports, engineRunReportOptions, reportSource, type ReportSou
 type Read = { report?: ObservationReport; failure?: Error; at: number }
 
 /** The Console's own read of the run (the way back while the engine's report is checked). */
-function usePlatformRead(pipeline: string, run: string, enabled: boolean): Read {
-  const query = useQuery({ ...runReportOptions(pipeline, run), enabled: enabled && !!pipeline && !!run })
+type Where = { repo?: string; namespace?: string }
+
+function usePlatformRead(pipeline: string, run: string, enabled: boolean, where: Where): Read {
+  const query = useQuery({ ...runReportOptions(pipeline, run, where.repo), enabled: enabled && !!pipeline && !!run })
   let report: ObservationReport | undefined, failure = query.error ?? undefined
   try {
-    if (query.data) report = runReport(query.data, pipeline, run, new Date(query.dataUpdatedAt).toISOString())
+    if (query.data) report = runReport(query.data, pipeline, run, new Date(query.dataUpdatedAt).toISOString(), where)
   } catch (error) {
     failure = error instanceof Error ? error : new Error(String(error))
   }
@@ -32,8 +34,8 @@ function ReportView({ read, source }: { read: Read; source: string }) {
 }
 
 /** Opt-in exact source evidence; the existing timing analysis and log reader remain independent. */
-function SourceRead({ pipeline, run, mode }: { pipeline: string; run: string; mode: ReportSource }) {
-  const platform = usePlatformRead(pipeline, run, mode !== 'engine')
+function SourceRead({ pipeline, run, mode, where }: { pipeline: string; run: string; mode: ReportSource; where: Where }) {
+  const platform = usePlatformRead(pipeline, run, mode !== 'engine', where)
   const engine = useEngineRead(pipeline, run, mode !== 'platform')
   if (mode === 'platform') return <ReportView read={platform} source="Selected run timings" />
   if (mode === 'engine') return <ReportView read={engine} source="Engine run report" />
@@ -49,7 +51,8 @@ function SourceRead({ pipeline, run, mode }: { pipeline: string; run: string; mo
   </section>
 }
 
-export function RunSourceReport({ pipeline, run }: { pipeline: string; run: string }) {
+/** repo: the repository a multi-repository (land) pipeline is read for; namespace: where the platform says its pipelines run. */
+export function RunSourceReport({ pipeline, run, repo, namespace }: { pipeline: string; run: string; repo?: string; namespace?: string }) {
   const [open, setOpen] = useState(false)
   // Whether the engine serves the report here, as the engine itself says (GET /engine/v1/live).
   const self = useEngineLive()
@@ -58,6 +61,6 @@ export function RunSourceReport({ pipeline, run }: { pipeline: string; run: stri
   return <div className="min-w-0 px-3 py-2 text-xs [overflow-wrap:anywhere]">
     <button type="button" className="min-h-11 underline" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Hide run source report' : 'Read run source report'}</button>
     {open && self.isPending && <p>…</p>}
-    {open && !self.isPending && <><p>{`Independent exact-run read from ${from}. Source times may differ from the retained history above. Logs are read separately.`}</p><SourceRead key={JSON.stringify([pipeline, run, mode])} pipeline={pipeline} run={run} mode={mode} /></>}
+    {open && !self.isPending && <><p>{`Independent exact-run read from ${from}. Source times may differ from the retained history above. Logs are read separately.`}</p><SourceRead key={JSON.stringify([pipeline, run, mode])} pipeline={pipeline} run={run} mode={mode} where={{ repo, namespace }} /></>}
   </div>
 }

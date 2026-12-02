@@ -13,7 +13,7 @@ import {
   resolveTradeFrontendUrls,
   tradeEnvChipClass,
   tradeFrontendEnvFromViewer,
-  TRADE_FRONTEND_ENV_OPTIONS,
+  tradeFrontendEnvOptions,
   type TradeFrontendEnvId,
 } from '@/lib/tradeFrontendUrls'
 
@@ -84,7 +84,7 @@ export function TradeMonitoringPeerLinks({
         role="group"
         aria-label="Trade Monitoring environments"
       >
-        {TRADE_FRONTEND_ENV_OPTIONS.map(opt => {
+        {tradeFrontendEnvOptions().map(opt => {
           const href = urls[opt.id]
           const active = opt.id === preferred
           return (

@@ -1,5 +1,5 @@
 import { useEnvironmentRegistry } from '@/api/environmentRegistry'
-import { resolveTradeFrontendUrls } from '@/lib/tradeFrontendUrls'
+import { resolveTradeFrontendUrls, tradeFrontendEnvOptions } from '@/lib/tradeFrontendUrls'
 import { useEffect, useState } from 'react'
 import { resolveConsoleHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
 
@@ -25,7 +25,7 @@ export function DomainNav({ entry, vertical = false }: { entry: EntryRouteId; ve
     return [...new URLSearchParams(query)].every(([key, value]) => params.get(key) === value)
   }
   return <nav aria-label={`${entry[0].toUpperCase()}${entry.slice(1)} navigation`} className={vertical ? 'flex min-w-0 flex-col gap-1 px-3 pb-3' : 'flex min-w-0 flex-wrap gap-1 border-b border-[var(--table-rule)] px-3 py-2'}>
-    {entry === 'services' && (['dev', 'stg', 'prod'] as const).map(env => <a key={env} href={trade[env]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 text-sm">Trade · {env} ↗</a>)}
+    {entry === 'services' && tradeFrontendEnvOptions().map(({ id: env }) => <a key={env} href={trade[env]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center px-2 text-sm">Trade · {env} ↗</a>)}
     {links.map(([label, href]) => <a key={href} href={href} aria-current={current(href) ? 'page' : undefined}
       className="inline-flex min-h-11 items-center rounded px-2 py-2 text-sm text-foreground no-underline hover:bg-secondary aria-[current=page]:bg-secondary">{label}</a>)}
   </nav>

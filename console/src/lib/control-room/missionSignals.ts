@@ -1,4 +1,5 @@
 import type { AgentBridgeResponse } from '@/api/agentTypes'
+import { environmentRegistry } from '@/api/environmentRegistry'
 import type { ClusterSummary } from '@/api/clusterTypes'
 import type { MatrixResponse, SelfHealthResponse } from '@/api/matrixTypes'
 import type { StgSmokeResponse, SupplyChainResponse } from '@/api/deliveryTypes'
@@ -75,31 +76,18 @@ function collectRocketDegradationItems(snap: MissionSnapshot): MissionDegradatio
     }))
 }
 
+/** The Trade signal the snapshot holds for an environment; none for an environment it has no field for. */
+function tradeSignalOf(snap: MissionSnapshot, env: string): ModuleState | undefined {
+  return env === 'dev' ? snap.tradeDev : env === 'stg' ? snap.tradeStg : env === 'prod' ? snap.tradeProd : undefined
+}
+
+/** One item per environment the registry (GET /api/v1/environments) names whose Trade signal is not ok, in its order. */
 function collectPayloadDegradationItems(snap: MissionSnapshot): MissionDegradationItem[] {
   const out: MissionDegradationItem[] = []
-  if (snap.tradeDev.signal !== 'ok') {
-    out.push({
-      segment: 'payload',
-      id: 'Trade · dev',
-      signal: snap.tradeDev.signal,
-      detail: snap.tradeDev.detail,
-    })
-  }
-  if (snap.tradeStg.signal !== 'ok') {
-    out.push({
-      segment: 'payload',
-      id: 'Trade · stg',
-      signal: snap.tradeStg.signal,
-      detail: snap.tradeStg.detail,
-    })
-  }
-  if (snap.tradeProd.signal !== 'ok') {
-    out.push({
-      segment: 'payload',
-      id: 'Trade · prod',
-      signal: snap.tradeProd.signal,
-      detail: snap.tradeProd.detail,
-    })
+  for (const { id } of environmentRegistry()) {
+    const state = tradeSignalOf(snap, id)
+    if (state == null || state.signal === 'ok') continue
+    out.push({ segment: 'payload', id: `Trade · ${id}`, signal: state.signal, detail: state.detail })
   }
   return out
 }

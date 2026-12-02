@@ -1,4 +1,5 @@
 import type { Reachability } from '@/api/matrixTypes'
+import { environmentRegistry } from '@/api/environmentRegistry'
 import type { SatelliteBusIngestService, SatelliteBusMonitorDaemon, SatelliteBusSocketComponent } from '@/api/satelliteBusTypes'
 
 import '@/lib/control-room/missionSignals'
@@ -24,7 +25,15 @@ export type TradeEnvId = TradeEnv
 /** Matrix columns: K3s dev (cluster pull) + Mac thin-client (satellite-probe-bridge). */
 export type BusEnvId = TradeEnv | 'dev-local'
 
-const SOCKET_MATRIX_ENVS: BusEnvId[] = ['dev', 'stg', 'prod', 'dev-local']
+const isTradeEnvId = (id: string): id is TradeEnv => id === 'dev' || id === 'stg' || id === 'prod'
+
+/**
+ * The matrix columns: the environments the registry (GET /api/v1/environments) names that the matrix row has a cell
+ * for, then the Owner's Mac ('dev-local'), which is no registry environment and stays a local extra.
+ */
+export function busEnvIds(): BusEnvId[] {
+  return [...environmentRegistry().map(e => e.id).filter(isTradeEnvId), 'dev-local']
+}
 
 export const SOCKET_MATRIX_LABELS: Record<BusEnvId, string> = {
   dev: 'K3s Dev',
@@ -438,7 +447,7 @@ export function computeEnvDiverges(
   cells: Pick<SocketHealthMatrixRow, 'dev' | 'stg' | 'prod' | 'local'>,
 ): boolean {
   const buckets = new Set<string>()
-  for (const env of SOCKET_MATRIX_ENVS) {
+  for (const env of busEnvIds()) {
     const bucket = matrixDivergeBucket(cells[matrixCellKey(env)])
     if (bucket == null) continue
     buckets.add(bucket)
@@ -453,7 +462,7 @@ export function resolveSharedRocketRow(
   let best: SocketHealthRow | null = null
   let bestRank = 0
 
-  for (const env of SOCKET_MATRIX_ENVS) {
+  for (const env of busEnvIds()) {
     if (env === 'dev-local') continue
     const gateway = buses[env]?.socket?.platform_ib_gateway
     if (gateway == null) continue

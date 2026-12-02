@@ -43,9 +43,6 @@ import {
   type OpsVerdictTagVariant,
 } from '@/components/layout/OpsVerdictStrip'
 import {
-  RESEARCH_ENGINE_SUMMARY,
-} from '@/lib/architecture/researchEngineCatalog'
-import {
   consumeResearchEngineLandingTab,
   type ResearchEngineTab,
 } from '@/lib/research/researchEngineLanding'
@@ -357,11 +354,6 @@ export function ResearchEnginePage({
             </Button>
           </>
         }
-        meta={
-          <span className="text-dense-meta text-muted-foreground">
-            NS {RESEARCH_ENGINE_SUMMARY.namespace} · :{RESEARCH_ENGINE_SUMMARY.apiPort}
-          </span>
-        }
       />
 
       <ResearchHealthLayersStrip
@@ -383,9 +375,6 @@ export function ResearchEnginePage({
             { value: 'runs', label: 'Runs' },
           ]}
         />
-        <span className="text-dense-meta text-muted-foreground font-mono">
-          {RESEARCH_ENGINE_SUMMARY.platformProxy}
-        </span>
       </PageToolbar>
 
       {tab === 'accuracy' && (
@@ -812,31 +801,6 @@ export function ResearchEnginePage({
                 </DenseDataTable>
               </>
             )}
-          </OpsSection>
-
-          <OpsSection title="Engine surface map" collapsible defaultCollapsed>
-            <ul className="grid gap-1 sm:grid-cols-2">
-              {RESEARCH_ENGINE_SUMMARY.engines.map(name => (
-                <li
-                  key={name}
-                  className="rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-2 py-1 text-dense-meta"
-                >
-                  <span className="font-mono text-foreground">{name}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-dense-meta text-muted-foreground">
-              Schemas: {RESEARCH_ENGINE_SUMMARY.schemas.join(' · ')} on{' '}
-              {RESEARCH_ENGINE_SUMMARY.goldenSource}. SEPA dbt inventory lives on the{' '}
-              <button
-                type="button"
-                className="font-medium text-foreground underline-offset-2 hover:underline"
-                onClick={() => setTab('catalog')}
-              >
-                dbt / Lineage
-              </button>{' '}
-              tab.
-            </p>
           </OpsSection>
         </>
       )}

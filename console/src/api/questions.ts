@@ -485,8 +485,8 @@ export async function postQuestionAnswer(id: string, option: string, text: strin
   return parsed.posted
 }
 
-/** A relative link resolves on the console it is read on. */
-const linkBase = () => (typeof window !== 'undefined' ? window.location.origin + '/' : 'https://ops.bifrost.lan/')
+/** A relative link resolves on the console it is read on; outside a page there is none, and only an absolute link parses. */
+const linkBase = (): string | undefined => (typeof window !== 'undefined' ? window.location.origin + '/' : undefined)
 
 /** WHATWG parse. A hash or a relative link is resolved on the console host so the fragment is real. */
 function parseConsoleLink(raw: string): { url: URL; hashOnly: boolean } | null {

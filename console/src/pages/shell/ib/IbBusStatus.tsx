@@ -8,15 +8,14 @@ import { OpsSection } from '@/components/layout/OpsSection'
 import { RequestRestartDeployment } from '@/components/shell/clusterActionRequests'
 import { usePluginRestart } from '@/api/plugins'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
-import { tradeNamespace } from '@/api/environmentRegistry'
+import { environmentRegistry, tradeNamespace, useEnvironmentRegistry } from '@/api/environmentRegistry'
 import type { TradeEnv } from '@/pages/satellite-bus/useSatelliteBusQueries'
 import { IB_SELF_HEALTH_PATH, ibBusDeepPath } from '@/pages/shell/ib/ibHealthRequests'
 import { TradeDaemonOperatePanel } from '@/pages/satellite-bus/TradeDaemonOperatePanel'
 
-const TRADE_ENVS: readonly TradeEnv[] = ['dev', 'stg', 'prod']
-
+/** An environment the platform's registry (GET /api/v1/environments) names; unread, none is. */
 function isTradeEnv(env: string): env is TradeEnv {
-  return (TRADE_ENVS as readonly string[]).includes(env)
+  return env !== '' && environmentRegistry().some(e => e.id === env)
 }
 
 function busForViewer(
@@ -71,6 +70,7 @@ export function IbBusStatus() {
     enabled: viewerEnv !== '',
     refetchInterval: 30_000,
   })
+  useEnvironmentRegistry()
   const tradeEnv = isTradeEnv(viewerEnv) ? viewerEnv : null
   const namespace = tradeEnv != null ? tradeNamespace(tradeEnv) || null : null
   const workloadsQ = useQuery({
