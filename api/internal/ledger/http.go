@@ -45,6 +45,53 @@ type LineView struct {
 	LastEvidenceAt *time.Time     `json:"last_evidence_at"`
 	LastWriteAt    time.Time      `json:"last_write_at"`
 	Liveness       Liveness       `json:"liveness"`
+	// Headline is the one thing on the line most worth a look, or nil when
+	// nothing is open but ok, info and done.
+	Headline *Headline `json:"headline,omitempty"`
+}
+
+// Headline names the entry a line's row leads with: a failing item, then a
+// warning item or reading, then pending, waiting (the soonest to run out
+// first) and unmeasured.
+type Headline struct {
+	ID     string     `json:"id"`
+	Title  string     `json:"title"`
+	Status string     `json:"status"`
+	Reason string     `json:"status_reason"`
+	Until  *time.Time `json:"until,omitempty"`
+}
+
+// headlineRank orders states for a headline; states not listed never lead.
+var headlineRank = map[string]int{StateFail: 0, StateWarn: 1, StatePending: 2, StateBoundary: 3, StateUnknown: 4}
+
+func headline(d LineDetail) *Headline {
+	var best *Headline
+	better := func(h Headline) bool {
+		if best == nil {
+			return true
+		}
+		if headlineRank[h.Status] != headlineRank[best.Status] {
+			return headlineRank[h.Status] < headlineRank[best.Status]
+		}
+		if h.Until != nil && best.Until != nil {
+			return h.Until.Before(*best.Until)
+		}
+		return h.Until != nil && best.Until == nil
+	}
+	consider := func(h Headline) {
+		if _, ok := headlineRank[h.Status]; ok && better(h) {
+			best = &h
+		}
+	}
+	for _, it := range d.Items {
+		consider(Headline{ID: it.ID, Title: it.Title, Status: it.Status, Reason: it.Reason, Until: it.Until})
+	}
+	for _, s := range d.Standards {
+		if s.Reading != nil && s.Reading.Status == StateWarn {
+			consider(Headline{ID: s.ID, Title: s.Title, Status: StateWarn, Reason: s.Reading.Reason})
+		}
+	}
+	return best
 }
 
 // StandardView is a standard of a line, with its version and, when it names
@@ -283,7 +330,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	out := []LineView{}
 	for _, line := range lines(latest) {
 		d := rt.detail(r.Context(), line, latest, all, commits)
-		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness,
+		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d),
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
 		for _, it := range d.Items {
 			lv.Counts[it.Status]++

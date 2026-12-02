@@ -119,6 +119,9 @@ type State struct {
 	Status   string        `json:"status"`
 	Reason   string        `json:"status_reason"`
 	Evidence []EvidenceRef `json:"evidence"`
+	// Until is when a wait runs out (its since plus max_minutes), for a page
+	// to show in its own time zone.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // Audit verdicts as the audit writes them (audit.conclusion/v1).
@@ -179,7 +182,8 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 	}
 	if w := e.Wait; w != nil {
-		until := w.Since.Add(time.Duration(w.MaxMinutes) * time.Minute)
+		until := w.Since.Add(time.Duration(w.MaxMinutes) * time.Minute).UTC()
+		st.Until = &until
 		if now.After(until) {
 			st.Status, st.Reason = StateWarn, fmt.Sprintf("waited on %s past %s; call %s", w.What, until.UTC().Format(time.RFC3339), w.EscalateTo)
 		} else {

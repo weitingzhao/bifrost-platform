@@ -99,3 +99,37 @@ func TestStateFromNamedCommitsApplyAndDropped(t *testing.T) {
 		t.Errorf("dropped: %s", got.Status)
 	}
 }
+
+// Origin: the UI ledger line (12-02) parsed the wait's end out of the
+// reason's UTC ISO text; the Owner (12-02) found the all-lines page without
+// focus. A wait gives until; a line leads with its worst open entry.
+func TestUntilAndHeadline(t *testing.T) {
+	since := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	e := Entry{ID: "5-approvals/I1", Kind: KindItem, Wait: &Wait{What: "rows", Since: since, MaxMinutes: 60, EscalateTo: "1-plan"}}
+	st := stateOf(e, nil, Verdict{}, false, since.Add(time.Minute))
+	if st.Until == nil || !st.Until.Equal(since.Add(time.Hour)) {
+		t.Fatalf("until: %v", st.Until)
+	}
+	soon, late := since.Add(time.Hour), since.Add(2*time.Hour)
+	d := LineDetail{
+		Items: []ItemView{
+			{ID: "x/I1", State: State{Status: StateBoundary, Until: &late}},
+			{ID: "x/I2", State: State{Status: StateBoundary, Until: &soon}},
+			{ID: "x/I3", State: State{Status: StateInfo}},
+		},
+	}
+	if h := headline(d); h == nil || h.ID != "x/I2" {
+		t.Fatalf("soonest wait leads: %+v", h)
+	}
+	d.Standards = []StandardView{{ID: "x/S1", Reading: &ReadingView{Status: StateWarn, Reason: "5 over the target 0"}}}
+	if h := headline(d); h == nil || h.ID != "x/S1" {
+		t.Fatalf("a warning reading leads a wait: %+v", h)
+	}
+	d.Items = append(d.Items, ItemView{ID: "x/I4", State: State{Status: StateFail}})
+	if h := headline(d); h == nil || h.ID != "x/I4" {
+		t.Fatalf("fail leads: %+v", h)
+	}
+	if h := headline(LineDetail{Items: []ItemView{{ID: "x/I5", State: State{Status: StateOK}}}}); h != nil {
+		t.Fatalf("nothing to look at: %+v", h)
+	}
+}
