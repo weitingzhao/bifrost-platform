@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useQueries } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import {
   DenseDataTable,
   DenseTableBody,
@@ -26,7 +26,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { ClusterNamespace, ClusterWorkload } from '@/api/clusterTypes'
-import { fetchClusterWorkloads } from '@/api/cluster'
+import { fetchClusterPlacement, fetchClusterWorkloads } from '@/api/cluster'
 import { groupNeedsAttention, groupWorkloadsByDeployment } from '@/lib/cluster/workloadTree'
 import { buildNamespacePodInventory } from '@/lib/cluster/workloadPodInventory'
 import {
@@ -43,7 +43,6 @@ import { StatusLamp } from '@/components/StatusLamp'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { WorkloadExpandToggle } from '@/components/cluster/WorkloadExpandToggle'
 import { NodeArchLabel } from '@/components/cluster/NodeArchLabel'
-import { getNamespacePlacementSummary } from '@/lib/cluster/namespacePlacement'
 import {
   allowedNamespaceNames,
   type NamespaceGroups,
@@ -451,12 +450,15 @@ function WorkloadStatusCell({ workload }: { workload: ClusterWorkload }) {
   )
 }
 
+/** The architectures the platform's placement rules require for a namespace (rule → pool → pool arch). */
 function NamespaceIdealArchCell({ namespace }: { namespace: string }) {
-  const summary = getNamespacePlacementSummary(namespace)
-  if (!summary.mapped) {
+  const placement = useQuery({ queryKey: ['cluster', 'placement'], queryFn: fetchClusterPlacement, staleTime: 60_000 })
+  const pools = new Map((placement.data?.pools ?? []).map(p => [p.id, p.arch]))
+  const ruled = (placement.data?.rules ?? []).filter(r => r.namespace === namespace).map(r => pools.get(r.pool_id)).filter((a): a is string => !!a)
+  if (ruled.length === 0) {
     return <DenseTableCell className="text-[var(--muted-foreground)]">—</DenseTableCell>
   }
-  const archs = summary.idealArchs.filter(arch => arch !== 'amd64')
+  const archs = [...new Set(ruled)].filter(arch => arch !== 'amd64') as ('arm64' | 'amd64')[]
   if (archs.length === 0) {
     return <DenseTableCell className="text-[var(--muted-foreground)]">—</DenseTableCell>
   }

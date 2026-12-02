@@ -3227,7 +3227,6 @@
         "console/src/lib/cluster/collectClusterIssues.ts",
         "console/src/lib/cluster/namespaceCatalog.ts",
         "console/src/lib/cluster/namespaceIcons.ts",
-        "console/src/lib/cluster/namespacePlacement.ts",
         "console/src/lib/cluster/nodeObservedState.ts",
         "console/src/lib/cluster/nodeWizard.ts",
         "console/src/lib/cluster/storageServiceCatalog.ts",
