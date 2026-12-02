@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
@@ -92,7 +93,7 @@ func ComputeWaits(cards []approvals.Approval, qs []questions.Question, seats []S
 			WaitingFor: "an answer to question: " + q.Title, EscalateTo: "owner"}, q.CreatedAt, q.ExpiresAt)
 	}
 	for _, s := range seats {
-		if !s.HasWait && s.WaitingOn == "" {
+		if !s.HasWait && saysNoWait(s.WaitingOn) {
 			continue
 		}
 		if !s.HasWait {
@@ -156,4 +157,12 @@ func (rt WaitsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 		now = rt.Now()
 	}
 	writeJSON(w, http.StatusOK, ComputeWaits(cards, qs, seats, now))
+}
+
+// noWaitWords are what a seat writes in waiting_on to say it waits on nothing.
+var noWaitWords = map[string]bool{"": true, "none": true, "nothing": true, "n/a": true, "na": true, "-": true, "无": true, "没有": true, "无等待": true, "不等": true}
+
+// saysNoWait is whether a waiting_on text says the seat waits on nothing.
+func saysNoWait(text string) bool {
+	return noWaitWords[strings.ToLower(strings.Trim(strings.TrimSpace(text), ".。"))]
 }

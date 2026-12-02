@@ -72,3 +72,19 @@ func TestSeatsWaitWithFourPartsOrWithout(t *testing.T) {
 		t.Fatalf("ratio %v overdue %d", got.CompleteRatio, got.OverdueNotRung)
 	}
 }
+
+// Origin: 2026-12-02, the audit line's s16 reading: a seat status whose
+// waiting_on was the literal "none" was counted as a wait missing its four
+// parts, so the complete share read 1 of 2.
+func TestWaitingOnNoneIsNoWait(t *testing.T) {
+	now := time.Date(2026, 12, 2, 22, 0, 0, 0, time.UTC)
+	got := ComputeWaits(nil, nil, []SeatWait{{Seat: "0-foundation", WaitingOn: "none"}, {Seat: "x", WaitingOn: " 无。"}}, now)
+	if len(got.Waits) != 0 {
+		t.Fatalf("none counted as a wait: %+v", got.Waits)
+	}
+	// Positive control for the line above: a real waiting_on text is a wait.
+	got = ComputeWaits(nil, nil, []SeatWait{{Seat: "x", WaitingOn: "the audit's verdict"}}, now)
+	if len(got.Waits) != 1 || got.Waits[0].Complete {
+		t.Fatalf("a real wait: %+v", got.Waits)
+	}
+}
