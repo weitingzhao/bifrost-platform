@@ -5020,6 +5020,7 @@
         "console/src/pages/shell/owner/OwnerReleaseLane.tsx",
         "console/src/pages/shell/owner/OwnerStop.tsx",
         "console/src/pages/shell/owner/OwnerSystem.tsx",
+        "console/src/pages/shell/owner/OwnerTickets.tsx",
         "console/src/pages/shell/owner/OwnerWaiting.tsx",
         "console/src/pages/shell/owner/OwnerWork.tsx",
         "console/src/pages/shell/owner/OwnerYou.tsx",
@@ -5027,6 +5028,7 @@
         "console/src/pages/shell/owner/__tests__/AuditConclusions.test.tsx",
         "console/src/pages/shell/owner/__tests__/HarnessPreview.test.tsx",
         "console/src/pages/shell/owner/__tests__/OwnerConsolePage.test.tsx",
+        "console/src/pages/shell/owner/__tests__/OwnerTickets.test.tsx",
         "console/src/pages/shell/owner/__tests__/auditConclusionsModel.test.ts",
         "console/src/pages/shell/owner/__tests__/crewInstruments.test.tsx",
         "console/src/pages/shell/owner/__tests__/doneForYou.test.ts",
@@ -5120,6 +5122,7 @@
       ],
       "external_imports": [
         "@bifrost/ui",
+        "@bifrost/ui/city/administration",
         "@bifrost/ui/city/cards",
         "@bifrost/ui/city/ledger",
         "@bifrost/ui/city/world",

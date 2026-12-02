@@ -47,6 +47,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
   ] },
   { id: 'plan', label: 'Plan', group: 'take-part', segment: 'Administration', question: 'What is in the plan, who has it, how far along, what got through?', tabs: [
     { label: 'Plan', href: '#work?section=plan' },
+    { label: 'Tickets', href: '#command?section=tickets' },
     { label: 'Dispatch', href: '#loop-soon?id=dispatch' },
     { label: 'Enforcement', href: '#command?section=law-walls' },
     { label: 'Done for you', href: '#command?section=done-for-you' },

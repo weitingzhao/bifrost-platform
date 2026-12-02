@@ -6,6 +6,7 @@ import { LawWalls } from './LawWalls'
 import { OwnerIssues } from './OwnerIssues'
 import { AuditRecords } from './AuditRecords'
 import { AuditConclusions } from './AuditConclusions'
+import { OwnerTickets } from './OwnerTickets'
 import { DomainSection } from '@/components/shell/DomainSection'
 import { CapabilityEvidence } from '../agents/CapabilityEvidence'
 import { ServiceVersions } from '../services/ServiceVersions'
@@ -87,6 +88,8 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
     {blocks.you && <HarnessPreview />}
     {blocks.you && <OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} />}
     {blocks.you && <OwnerYou data={data} />}
+    {/* What reached the Owner today, by channel (law, six classes, daily: target 0), and the cards still open. */}
+    {blocks.you && <CollapsibleSection id="tickets" label="Tickets"><OwnerTickets /></CollapsibleSection>}
     {/* (ISSUE-53) the laws up (right after what he approves), For your info down; every section folds, open by default. */}
     {blocks.you && <CollapsibleSection id="laws" label="Laws"><LawRegister /></CollapsibleSection>}
     {/* The walls under the laws, counted by the map line (LAW-1 九): read-only numbers beside the register. */}
@@ -121,6 +124,7 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <div className="flex flex-col gap-5"><AuditRecords /><AuditConclusions /></div>
+    : part === 'tickets' ? <OwnerTickets />
     : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
