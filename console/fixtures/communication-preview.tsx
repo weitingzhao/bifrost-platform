@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { DOMAIN_GLYPH } from '../src/domains/owner/city/gen2/content/domainGlyphs'
+import { roomLandmark } from '../src/domains/coordination/communication/roomLandmarks'
 import { AgentWorld, WorkingStudio, exchangesOf, type Member, type CommunicationFact, type Stage } from '@bifrost/ui/communication'
 import '@fontsource-variable/geist'
 // The host's appearance tokens (light and dark), as the Console sets them; ?theme=dark previews the night.
@@ -34,7 +35,7 @@ function Demo(){
   const snapshot={version:1 as const,members:active,exchanges,coverage:{state:'ready' as const,updatedAt:`2026-11-22T${times[step]}Z`,note:'Illustrative scenario only. No platform requests. Work status, delivery and issue evidence are demonstration data.',truncated:false}}
   const controls=<><button onClick={()=>{setStep(0);setRun(r=>r+1);setPlaying(true)}}>{playing?'Restart':'Play sequence'}</button><button onClick={()=>setPlaying(p=>!p)} disabled={step>=3}>{playing?'Pause':'Resume'}</button><button onClick={()=>{setPlaying(false);setStep(4)}}>Show recovery</button><small>{['Request recorded · delivery unknown','Delivery recorded','ACK recorded','Request blocked · other work continues','Completion recorded'][step]}</small></>
   if(look==='console')return <main style={{fontFamily:'Arial,sans-serif',maxWidth:1400,margin:'0 auto',padding:24}}><header style={{display:'flex',justifyContent:'space-between'}}><h2>Communication records</h2><nav aria-label="Observation mode"><a href="#agents" style={button}>Agents</a> <a href="/#city" style={button}>City</a> <span>Console</span></nav></header><p>Illustrative scenario · same data, record view</p><WorkingStudio snapshot={snapshot} stationImage="/communication/station.png" ledgerOnly selectedId={selected} onSelected={setSelected}/></main>
-  return <AgentWorld snapshot={snapshot} stationImage="/communication/station.png" cityHref="/#city" glyphOf={d=>DOMAIN_GLYPH[d]} consoleHref="#console" selectedId={selected} onSelected={setSelected} through={through} onThrough={setThrough} notice="Design preview · illustrative data" controls={controls}/>
+  return <AgentWorld snapshot={snapshot} stationImage="/communication/station.png" cityHref="/#city" glyphOf={d=>DOMAIN_GLYPH[d]} landmarkOf={roomLandmark} consoleHref="#console" selectedId={selected} onSelected={setSelected} through={through} onThrough={setThrough} notice="Design preview · illustrative data" controls={controls}/>
 
 }
 const button={background:'#31464c',color:'#e2e9e5',border:'1px solid #496067',borderRadius:8,padding:'10px 14px',cursor:'pointer'}

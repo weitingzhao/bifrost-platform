@@ -13,6 +13,7 @@ import { useSharedObservation } from '@/domains/foundation/runtime-observation/s
 import { cityLanding, crumbsOf, frameAlerts, frameTime, signalsPin } from './frame'
 import { useJourneyBack } from '@/components/shell/world-journey/journeyTrail'
 import { DOMAIN_GLYPH } from '@/domains/owner/city/gen2/content/domainGlyphs'
+import { roomLandmark } from './roomLandmarks'
 import { cameWith, noteAddress, usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import './agentScreen.css'
@@ -69,7 +70,7 @@ export default function AgentScreen() {
       env={status.viewerEnvLoading ? undefined : viewerEnvBadgeLabel(status.viewerEnv)}
       time={frameTime(snapshot, through)} alerts={frameAlerts(alerts.data, alerts.error)} />
     <div className="agent-screen-body">
-      <AgentWorld framed snapshot={snapshot} history={history} stationImage="/communication/station.png" cityHref={city} glyphOf={glyphOf} consoleHref={communicationHref('console', selected)} selectedId={selected}
+      <AgentWorld framed snapshot={snapshot} history={history} stationImage="/communication/station.png" cityHref={city} glyphOf={glyphOf} landmarkOf={roomLandmark} consoleHref={communicationHref('console', selected)} selectedId={selected}
         through={through} onThrough={setThrough} onProjection={setProjection}
         scope={scope} onScopeChange={next=>{setScope(next);writeAddress(selected,next.member)}}
         onSelected={id=>{setSelected(id);writeAddress(id,scope.member)}} />

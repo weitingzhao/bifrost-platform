@@ -68,6 +68,19 @@ it('marks each station with its domain, tool and how recently the member itself 
   expect(bob.classList.contains('is-quiet')).toBe(true)
 })
 
+// 2026-12-02 (Agents design review): a room shows the City landmark of its member's domain; no domain, the plain room.
+it('draws the domain landmark in a member room, larger for the two that lose detail (control: no domain, no landmark)', () => {
+  const seat=(domain:string)=>({seat:'s',organization:'Platform',domain,role:'owner' as const})
+  const members=[{id:'thread:a',label:'Alice',memberships:[seat('audit')]},{id:'thread:b',label:'Bob',memberships:[]}]
+  const landmarkOf=(d:string)=>d==='audit'?'measuring-office':undefined
+  const {container}=render(<AgentWorld snapshot={{...snapshot,members}} stationImage="" cityHref="#city" consoleHref="#console" selectedId="message:m_early" landmarkOf={landmarkOf}/>)
+  const [alice,bob]=[...container.querySelectorAll('.agent-city-station')]
+  const mark=alice.querySelector('.agent-room-landmark')
+  expect(mark?.getAttribute('data-landmark')).toBe('measuring-office')
+  expect(mark?.classList.contains('is-large')).toBe(true)
+  expect(bob.querySelector('.agent-room-landmark')).toBeNull()
+})
+
 // 2026-12-02 (Agents design list item 6): on a phone the directory was a 98px strip that cut names; it is now a sheet.
 it('opens the people sheet from the find button, closes it when a person is picked, and names that person on the button', () => {
   const {container}=world({})
