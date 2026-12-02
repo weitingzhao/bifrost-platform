@@ -31,6 +31,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'start_pipeline_run',
   'check_release_policy',
   'wait_for_pipeline_run',
+  'wait_for_shippable',
   'get_delivery',
   'get_delivery_released',
   'delete_pipeline_run',

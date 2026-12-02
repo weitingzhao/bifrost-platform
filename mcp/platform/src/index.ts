@@ -47,6 +47,7 @@ import {
 import { registerMessageTools } from './registerMessages.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
+import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
@@ -302,6 +303,19 @@ reg(
     params: z.record(z.string(), z.string()).optional().describe('Pipeline params, as for start_pipeline_run'),
   },
   async (input) => jsonResult(await checkReleasePolicy(input)),
+)
+
+reg(
+  'wait_for_shippable',
+  `Wait until a bifrost-platform commit can go to PROD, or is stuck, reading GET /api/v1/delivery/shippable (the CI line's judgement: not_on_main, ci_full_pending or ci_full_red, stg_pending or stg_red, policy_refused, shippable; unknown when the read failed). Returns that route's answer as it is (stage, shippable_revision, ui_revision, policy {covered, needs_approval, reasons, window_only}, detail, read_at) plus first_stage, waited_seconds and timed_out, as soon as the stage moves from the first one read, reaches a final one (shippable, ci_full_red, stg_red, policy_refused), or the timeout passes. Give commit (7 to 40 hex) or change_id (I + 40 hex); who is the release-window holder, passed to the policy check. shippable with window_only true means: hold the window and start the run with shippable_revision and ui_revision. Read-only. If your own tool timeout is shorter, set a smaller timeout_seconds and call again.`,
+  {
+    commit: z.string().regex(/^[0-9a-f]{7,40}$/).optional(),
+    change_id: z.string().regex(/^I[0-9a-f]{40}$/).optional(),
+    who: z.string().max(200).optional(),
+    timeout_seconds: z.number().int().min(1).max(SHIPPABLE_WAIT_MAX_SECONDS).optional().describe(`Default ${SHIPPABLE_WAIT_DEFAULT_SECONDS}, max ${SHIPPABLE_WAIT_MAX_SECONDS}`),
+    poll_seconds: z.number().int().min(SHIPPABLE_POLL_MIN_SECONDS).max(120).optional(),
+  },
+  async (input) => jsonResult(await waitForShippable(input)),
 )
 
 reg(
