@@ -15,10 +15,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,12 +107,26 @@ type Handed struct {
 }
 
 // ReadingRef names a number the platform computes for a standard: its
-// source (approvals or evaluation), its name, and the target it is held to.
+// source (approvals or evaluation), its name, the target it is held to, and
+// which way is better: "lower" (the default: at most the target) or "higher"
+// (at least the target). Labels pick one row of a reading that has a row per
+// label set (ci_success_ratio by pipeline); without labels the row that has
+// none is read.
 type ReadingRef struct {
-	Source string  `json:"source"`
-	Name   string  `json:"name"`
-	Target float64 `json:"target"`
-	Unit   string  `json:"unit,omitempty"`
+	Source string            `json:"source"`
+	Name   string            `json:"name"`
+	Target float64           `json:"target"`
+	Better string            `json:"better,omitempty"`
+	Labels map[string]string `json:"labels,omitempty"`
+	Unit   string            `json:"unit,omitempty"`
+}
+
+// Met says whether v meets the target in the reading's better direction.
+func (r ReadingRef) Met(v float64) bool {
+	if r.Better == "higher" {
+		return v >= r.Target
+	}
+	return v <= r.Target
 }
 
 // Version is an entry as stored: its version, who wrote it and when.
@@ -160,8 +176,9 @@ func (e Entry) check() error {
 	if h := e.HandedTo; h != nil && (!lineRE.MatchString(h.Line) || h.At.IsZero()) {
 		return eventlog.Invalid("handed_to is {line: a seat id, at}")
 	}
-	if r := e.Reading; r != nil && (r.Source != "approvals" && r.Source != "evaluation" || strings.TrimSpace(r.Name) == "") {
-		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target}")
+	if r := e.Reading; r != nil && (r.Source != "approvals" && r.Source != "evaluation" || strings.TrimSpace(r.Name) == "" ||
+		math.IsNaN(r.Target) || math.IsInf(r.Target, 0) || r.Better != "" && r.Better != "higher" && r.Better != "lower" || !labelsOK(r.Labels)) {
+		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target: a finite number, better: higher or lower, labels: at most 8 non-empty name/value pairs}")
 	}
 	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 {
 		return eventlog.Invalid("at most 20 work ids, commits, standards and refs")
@@ -206,17 +223,41 @@ func (e Entry) body() map[string]any {
 		if r.Unit != "" {
 			rb["unit"] = r.Unit
 		}
+		if r.Better != "" {
+			rb["better"] = r.Better
+		}
+		if len(r.Labels) > 0 {
+			lb := make(map[string]any, len(r.Labels))
+			for k, v := range r.Labels {
+				lb[k] = v
+			}
+			rb["labels"] = lb
+		}
 		b["reading"] = rb
 	}
 	return b
 }
 
-// canonNumber keeps a whole target an integer in the canonical body.
+// canonNumber keeps a whole target an integer in the canonical body and
+// writes any other as its shortest decimal string: canonical JSON takes no
+// floats.
 func canonNumber(f float64) any {
-	if f == float64(int64(f)) {
+	if f == math.Trunc(f) && math.Abs(f) < 1<<53 {
 		return int64(f)
 	}
-	return f
+	return strconv.FormatFloat(f, 'g', -1, 64)
+}
+
+func labelsOK(l map[string]string) bool {
+	if len(l) > 8 {
+		return false
+	}
+	for k, v := range l {
+		if strings.TrimSpace(k) == "" || strings.TrimSpace(v) == "" || len(k) > 64 || len(v) > 128 {
+			return false
+		}
+	}
+	return true
 }
 
 // Stream is a line's stream.
@@ -360,6 +401,9 @@ func fromRow(r eventlog.Row) Version {
 		case json.Number:
 			f, _ := n.Float64()
 			return f
+		case string:
+			f, _ := strconv.ParseFloat(n, 64)
+			return f
 		}
 		return 0
 	}
@@ -376,7 +420,13 @@ func fromRow(r eventlog.Row) Version {
 		v.HandedTo = &Handed{Line: sv(h, "line"), At: at(h, "at")}
 	}
 	if rd := obj("reading"); rd != nil {
-		v.Reading = &ReadingRef{Source: sv(rd, "source"), Name: sv(rd, "name"), Target: num(rd, "target"), Unit: sv(rd, "unit")}
+		v.Reading = &ReadingRef{Source: sv(rd, "source"), Name: sv(rd, "name"), Target: num(rd, "target"), Better: sv(rd, "better"), Unit: sv(rd, "unit")}
+		if lb, _ := rd["labels"].(map[string]any); len(lb) > 0 {
+			v.Reading.Labels = make(map[string]string, len(lb))
+			for k, x := range lb {
+				v.Reading.Labels[k], _ = x.(string)
+			}
+		}
 	}
 	switch n := r.Body["version"].(type) {
 	case int64:

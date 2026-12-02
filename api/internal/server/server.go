@@ -80,7 +80,7 @@ type Server struct {
 	fullCIRun func(ctx context.Context, revision string) (string, error)
 	// evalLatest is one evaluation reading over the last ended day, set where
 	// /readings/evaluation is mounted; a ledger standard's reading reads it.
-	evalLatest func(ctx context.Context, name string) (float64, bool, error)
+	evalLatest func(ctx context.Context, name string, labels map[string]string) (float64, bool, error)
 	cfg        *config.Config
 	prober     *probe.Prober
 	cluster    *cluster.Handler

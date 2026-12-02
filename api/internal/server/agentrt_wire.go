@@ -232,7 +232,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				if s.evalLatest == nil {
 					return 0, false, nil
 				}
-				return s.evalLatest(ctx, r.Name)
+				return s.evalLatest(ctx, r.Name, r.Labels)
 			}
 			if s.approvals == nil {
 				return 0, false, nil

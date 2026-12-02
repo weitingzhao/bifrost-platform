@@ -224,9 +224,12 @@ func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
 		return rv
 	}
 	rv.Value = &v
-	if v <= r.Target {
+	switch {
+	case r.Met(v):
 		rv.Status, rv.Reason = StateOK, fmt.Sprintf("%g, target %g", v, r.Target)
-	} else {
+	case r.Better == "higher":
+		rv.Status, rv.Reason = StateWarn, fmt.Sprintf("%g under the target %g", v, r.Target)
+	default:
 		rv.Status, rv.Reason = StateWarn, fmt.Sprintf("%g over the target %g", v, r.Target)
 	}
 	return rv
