@@ -119,6 +119,10 @@ type Advanced struct {
 	Lost    []string `json:"lost"`
 }
 
+// dispatchMu makes Advance's count of the runs going and its creates one
+// step for every Advance of this process (TD-570).
+var dispatchMu sync.Mutex
+
 func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, cfg Config, repo, commit, tier string) (Advanced, error) {
 	out := Advanced{Repo: repo, Commit: commit, Mode: cfg.Mode, Created: []string{}, Retried: []string{}, Refused: []string{}, Lost: []string{}}
 	if cfg.Mode == "off" {
@@ -129,20 +133,13 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 		return out, err
 	}
 	out.Plan, out.Tasks = PlanID(plan), len(plan.Units)
-	all, err := cl.List(ctx, "")
-	if err != nil {
-		return out, err
+	// The tasks the ledger has no verdict on, with their first job number
+	// and number of parts; asked before the cluster is, outside the lock.
+	type pending struct {
+		u            unitplan.PlannedTask
+		first, parts int
 	}
-	byName := map[string]TaskRun{}
-	running := 0
-	for _, tr := range all {
-		if tr.Metadata.Labels[LabelPlan] == out.Plan {
-			byName[tr.Metadata.Name] = tr
-		}
-		if !Finished(tr) {
-			running++
-		}
-	}
+	var toRun []pending
 	seq := 0
 	for _, u := range plan.Units {
 		parts := u.Shards
@@ -158,7 +155,31 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 		if evidence.EvidenceVerdict(rows) != evidence.EvidenceNone {
 			continue
 		}
-		out.ToRun++
+		toRun = append(toRun, pending{u: u, first: first, parts: parts})
+	}
+	out.ToRun = len(toRun)
+	// Counting the runs going and creating more is one step in this process
+	// (TD-570): two commits advanced at once would otherwise each read the
+	// same room and both fill it. Another process dispatching against the
+	// same cluster is not held by this lock.
+	dispatchMu.Lock()
+	defer dispatchMu.Unlock()
+	all, err := cl.List(ctx, "")
+	if err != nil {
+		return out, err
+	}
+	byName := map[string]TaskRun{}
+	running := 0
+	for _, tr := range all {
+		if tr.Metadata.Labels[LabelPlan] == out.Plan {
+			byName[tr.Metadata.Name] = tr
+		}
+		if !Finished(tr) {
+			running++
+		}
+	}
+	for _, p := range toRun {
+		u, first, parts := p.u, p.first, p.parts
 		for i := 0; i < parts; i++ {
 			job := Job{Plan: plan, Task: u, ShardIndex: i, ShardTotal: parts, Attempt: 1, Seq: first + i, Tier: tier,
 				GiteaBase: cfg.GiteaBase, NodeSelector: cfg.NodeSelector, Namespace: cfg.Namespace}

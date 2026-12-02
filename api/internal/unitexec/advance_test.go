@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -129,11 +130,12 @@ func unitTestTreesWith(t *testing.T, extra map[string]string) TreesFunc {
 			entries = append(entries, unitplan.Entry{Path: d, Dir: true, ID: dirID(d)})
 		}
 	}
+	rootID := dirID("") // once, so trees read at once share nothing they write
 	return func(_ context.Context, repo, _ string) (*unitplan.Tree, error) {
 		if repo != "r" {
 			return nil, fmt.Errorf("no %s", repo)
 		}
-		return unitplan.NewTree(dirID(""), entries, func(id string) ([]byte, error) { return []byte(blobs[id]), nil })
+		return unitplan.NewTree(rootID, entries, func(id string) ([]byte, error) { return []byte(blobs[id]), nil })
 	}
 }
 
@@ -427,6 +429,75 @@ func TestUnitsContinueBeyondTheWindow(t *testing.T) {
 	}
 	if lost.runs[step.Created[0]+"-r2"] == nil {
 		t.Fatalf("t=30m: no attempt 2 among %d runs", len(lost.runs))
+	}
+}
+
+// lockedUnitCluster is fakeUnitCluster safe for concurrent use; each List of
+// all runs waits (up to a bound) until `meet` such Lists have begun, so two
+// dispatchers read the cluster before either creates when nothing keeps them
+// apart.
+type lockedUnitCluster struct {
+	mu     sync.Mutex
+	inner  *fakeUnitCluster
+	listed chan struct{}
+	meet   int
+}
+
+func (c *lockedUnitCluster) List(ctx context.Context, plan string) ([]TaskRun, error) {
+	if plan == "" {
+		c.listed <- struct{}{}
+		deadline := time.After(300 * time.Millisecond)
+		for len(c.listed) < c.meet {
+			select {
+			case <-deadline:
+				goto read
+			case <-time.After(time.Millisecond):
+			}
+		}
+	}
+read:
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inner.List(ctx, plan)
+}
+
+func (c *lockedUnitCluster) Create(ctx context.Context, obj map[string]any) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inner.Create(ctx, obj)
+}
+
+// TD-570: two commits dispatched at once each counted the room as theirs:
+// both read no run going and both created, past MaxRunning 1.
+func TestConcurrentAdvancesHoldMaxRunning(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	cfg := Config{Mode: "on", MaxRunning: 1, GiteaBase: "http://gitea.cicd.svc.cluster.local:3000/bifrost", Namespace: "cicd"}
+	trees := unitTestTrees(t)
+	cl := &lockedUnitCluster{inner: &fakeUnitCluster{runs: map[string]*TaskRun{}}, listed: make(chan struct{}, 8), meet: 2}
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i, commit := range []string{strings.Repeat("1", 40), strings.Repeat("2", 40)} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = Advance(ctx, pool, trees, cl, cfg, "r", commit, "branch")
+		}()
+	}
+	wg.Wait()
+	if errs[0] != nil || errs[1] != nil {
+		t.Fatal(errs)
+	}
+	running := 0
+	for _, tr := range cl.inner.runs {
+		if !Finished(*tr) {
+			running++
+		}
+	}
+	if running > 1 {
+		t.Fatalf("%d runs going under MaxRunning 1", running)
 	}
 }
 
