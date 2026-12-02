@@ -15,6 +15,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
@@ -50,6 +51,9 @@ func init() {
 		IsUncertain:         actions.IsUncertain,
 		NotRecordedHeader:   actions.NotRecordedHeader,
 	})
+	// Which Argo CD applications are PROD is the actions catalog's one rule;
+	// the gitops read says it per application (gitops.BindProdApp).
+	deliveryassembly.BindProdApp(actions.ProdApp)
 }
 
 func bindDeliveryVerification() {

@@ -31,12 +31,25 @@ type Service struct {
 	entry          *config.ClusterEntry
 	cluster        Kube
 	dynamicFactory func() (dynamic.Interface, error)
+	// prodApp says whether an application deploys to PROD (ApplicationView.Prod);
+	// nil leaves every application's Prod false.
+	prodApp func(name string) bool
 }
+
+// boundProdApp is the PROD application rule the server binds (BindProdApp);
+// the rule lives in the actions catalog, which gitops does not import.
+var boundProdApp func(name string) bool
+
+// BindProdApp binds the rule that says whether an Argo CD application
+// deploys to PROD. Services built after it read each application's Prod
+// with it; unbound, Prod is false.
+func BindProdApp(rule func(name string) bool) { boundProdApp = rule }
 
 func NewService(entry *config.ClusterEntry, kube Kube) *Service {
 	return &Service{
 		entry:   entry,
 		cluster: kube,
+		prodApp: boundProdApp,
 	}
 }
 
@@ -221,7 +234,11 @@ func (s *Service) listApplications(ctx context.Context, namespace string) ([]App
 
 	views := make([]ApplicationView, 0, len(list.Items))
 	for _, item := range list.Items {
-		views = append(views, applicationFromUnstructured(item))
+		view := applicationFromUnstructured(item)
+		if s.prodApp != nil {
+			view.Prod = s.prodApp(view.Name)
+		}
+		views = append(views, view)
 	}
 	if len(views) == 0 {
 		return views, "Argo CD installed; no Application resources yet", probe.ReachOK

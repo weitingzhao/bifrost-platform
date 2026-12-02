@@ -326,3 +326,55 @@ func TestRollbackRefusesAnApplicationThatSyncsItself(t *testing.T) {
 		}
 	}
 }
+
+// Origin: 2026-12-02, the Console's release view kept its own copy of the
+// PROD application rule (catalogProdApp) because the read did not say which
+// applications are PROD; each application now carries prod by the rule the
+// server binds, and false when none is bound.
+func TestAppsSayWhichArePROD(t *testing.T) {
+	replicas := int32(1)
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "cicd"}}
+	deploy := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: "argocd-server", Namespace: "cicd"},
+		Spec:       appsv1.DeploymentSpec{Replicas: &replicas},
+		Status:     appsv1.DeploymentStatus{ReadyReplicas: 1, AvailableReplicas: 1},
+	}
+	newApp := func(name string) *unstructured.Unstructured {
+		app := &unstructured.Unstructured{}
+		app.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application"})
+		app.SetName(name)
+		app.SetNamespace("cicd")
+		return app
+	}
+	entry := &config.ClusterEntry{ID: "test", GitOps: config.GitOpsConfig{ArgoCDNamespace: "cicd", ApplicationsNamespace: "cicd"}}
+	build := func() *Service {
+		dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{
+			applicationGVR: "ApplicationList",
+		}, newApp("prod-trade"), newApp("bifrost-stg"))
+		return newTestService(entry, k8sfake.NewSimpleClientset(ns, deploy), dyn)
+	}
+	prodOf := func(resp AppsResponse) map[string]bool {
+		out := map[string]bool{}
+		for _, a := range resp.Apps {
+			out[a.Name] = a.Prod
+		}
+		return out
+	}
+	// A stand-in for the catalog's rule (gitops does not import actions).
+	rule := func(name string) bool { return strings.HasPrefix(name, "prod-") }
+
+	t.Run("unbound", func(t *testing.T) {
+		got := prodOf(build().Apps(t.Context()))
+		if len(got) != 2 || got["prod-trade"] || got["bifrost-stg"] {
+			t.Fatalf("prod without a rule: %v, want both false", got)
+		}
+	})
+	t.Run("bound", func(t *testing.T) {
+		BindProdApp(rule)
+		t.Cleanup(func() { BindProdApp(nil) })
+		got := prodOf(build().Apps(t.Context()))
+		if !got["prod-trade"] || got["bifrost-stg"] {
+			t.Fatalf("prod: %v, want prod-trade true and bifrost-stg false", got)
+		}
+	})
+}

@@ -30,6 +30,11 @@ func Build(cfg *config.Config, audit *actuation.AuditLog, kube gitops.Kube) *Bui
 	return &Built{GitOps: gitops.NewHandler(cfg, audit, kube), Promote: promote.NewHandler(cfg)}
 }
 
+// BindProdApp binds the rule that says whether an Argo CD application
+// deploys to PROD (each application's prod on GET /gitops/apps); server
+// binds the actions catalog's rule before Build.
+func BindProdApp(rule func(name string) bool) { gitops.BindProdApp(rule) }
+
 // ArgoApp is one Argo CD application as the platform's self-health reads it.
 type ArgoApp struct{ Name, SyncStatus, HealthStatus string }
 

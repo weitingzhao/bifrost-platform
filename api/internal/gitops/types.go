@@ -45,7 +45,11 @@ type ApplicationResourceView struct {
 }
 
 type ApplicationView struct {
-	Name                 string                     `json:"name"`
+	Name string `json:"name"`
+	// Prod is true when the application deploys to PROD, by the platform's
+	// one rule for that (the actions catalog's PROD application test, bound
+	// in by the server: BindProdApp). false when nothing is bound.
+	Prod                 bool                       `json:"prod"`
 	Namespace            string                     `json:"namespace"`
 	Project              string                     `json:"project,omitempty"`
 	SyncStatus           string                     `json:"sync_status"`
