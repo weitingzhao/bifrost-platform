@@ -105,3 +105,17 @@ prompt_template: nope
 		t.Fatal("expected unknown tool error")
 	}
 }
+
+// MCP plan D (2026-12-02): when the tool directory became the MCP registrations, tools without a level or a
+// method would have counted as reads, since an empty level and method used to mean read.
+func TestIsReadToolUnknownCountsAsWrite(t *testing.T) {
+	if isReadTool("", "") {
+		t.Fatal("a tool with no level and no method must count as a write")
+	}
+	if !isReadTool("read", "") || !isReadTool("", "GET") {
+		t.Fatal("level read or method GET is a read")
+	}
+	if isReadTool("routine", "POST") {
+		t.Fatal("routine POST is a write")
+	}
+}

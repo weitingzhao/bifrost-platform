@@ -1,3 +1,4 @@
+import type { Reg } from './toolRegistry.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { jsonResult } from './platformClient.js'
@@ -15,7 +16,7 @@ import {
 } from './questionTools.js'
 
 // Owner question workflow; reg preserves the bridge's focus allow-list.
-export function registerQuestionTools(reg: McpServer['tool']): void {
+export function registerQuestionTools(reg: Reg): void {
   reg(
     'ask_owner',
     ASK_OWNER_DESCRIPTION,
@@ -40,6 +41,7 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
       idempotency_key: z.string().optional(),
     },
     async (input) => jsonResult(await askOwner(input)),
+  { level: 'routine', method: 'POST', route: '/api/v1/questions', role: 'reporter', phase: 'Agent' },
   )
 
   reg(
@@ -47,6 +49,7 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
     `Read one Owner question by id (q_…) or number (Q12 or 12). ${QUESTION_DATA_NOTE}`,
     { id: z.string() },
     async ({ id }) => jsonResult(await getQuestion(id)),
+  { level: 'read', method: 'GET', route: '/api/v1/questions/{id}', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -54,6 +57,7 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
     `List Owner questions. status inbox (default) is this thread's open questions and unread answers. ${QUESTION_DATA_NOTE} ${ACK_ANSWER_NOTE}`,
     { status: z.enum(['inbox', 'open', 'all']).optional() },
     async ({ status }) => jsonResult(await listQuestions(status ?? 'inbox')),
+  { level: 'read', method: 'GET', route: '/api/v1/questions', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -64,6 +68,7 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
       timeout_seconds: z.number().int().min(1).max(600).optional().describe('Default 120, max 600'),
     },
     async ({ id, timeout_seconds }) => jsonResult(await waitForAnswer(id, timeout_seconds ?? 120)),
+  { level: 'read', method: 'GET', route: '/api/v1/questions/{id}', role: 'viewer', phase: 'Agent' },
   )
 
   reg(
@@ -71,6 +76,7 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
     `Report that this thread has used the answer. ${ACK_ANSWER_NOTE}`,
     { id: z.string() },
     async ({ id }) => jsonResult(await ackAnswer(id)),
+  { level: 'routine', method: 'POST', route: '/api/v1/questions/{id}/ack', role: 'reporter', phase: 'Agent' },
   )
 
   reg(
@@ -78,5 +84,6 @@ export function registerQuestionTools(reg: McpServer['tool']): void {
     'Withdraw this thread\'s own open question. reason is required, for example answered in thread.',
     { id: z.string(), reason: z.string() },
     async ({ id, reason }) => jsonResult(await withdrawQuestion(id, reason)),
+  { level: 'routine', method: 'POST', route: '/api/v1/questions/{id}/withdraw', role: 'reporter', phase: 'Agent' },
   )
 }

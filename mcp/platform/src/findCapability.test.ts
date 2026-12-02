@@ -2,7 +2,8 @@
 // server had no "which tool for this" answer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findCapability, recordTool } from './findCapability.js'
+import { findCapability } from './findCapability.js'
+import { recordTool } from './toolRegistry.js'
 
 test('finds a registered tool by English words and a directory row by Chinese words', () => {
   recordTool('send_message', 'Send a letter to a thread or seat. Body is the text.')

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { recordTool } from './toolRegistry.js'
 
 /**
  * Which MCP tool and which harness a platform request comes from (MCP plan A, standard 1: every call can be
@@ -33,6 +34,8 @@ export function scopeToolHandlers(server: unknown): void {
     const original = s[method].bind(s)
     s[method] = (...args: unknown[]) => {
       const name = String(args[0])
+      const desc = method === 'tool' ? args[1] : (args[1] as { description?: unknown } | undefined)?.description
+      recordTool(name, typeof desc === 'string' ? desc : '')
       const last = args.length - 1
       const handler = args[last]
       if (typeof handler === 'function') {

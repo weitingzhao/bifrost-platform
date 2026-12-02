@@ -4,6 +4,7 @@ import { actionTraceFields } from './actionTraceFields.js'
  * Bifrost Ops Platform MCP server (P5).
  * Proxies platform-api — same routes, Bearer auth, audit on actuation side.
  */
+import { writeFileSync } from 'node:fs'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
@@ -58,7 +59,8 @@ import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICh
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
 import { withConsequence } from './consequenceNotes.js'
-import { FIND_CAPABILITY_DESCRIPTION, findCapability, recordTool } from './findCapability.js'
+import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
+import { recordMeta, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -91,11 +93,15 @@ try {
 // 保留 server.tool 的重载签名，否则各 handler 的解构参数无法从 zod schema 推断类型。
 const reg = ((...args: unknown[]) => {
   if (allow && !allow.has(String(args[0]))) return undefined
+  // A trailing plain object after the handler is the tool's directory metadata (toolRegistry.ts).
+  const last = args[args.length - 1]
+  if (args.length >= 5 && typeof args[args.length - 2] === 'function' && last && typeof last === 'object') {
+    recordMeta(String(args[0]), args.pop() as ToolMeta)
+  }
   // Consequential tools carry the tier note, effect and undo (consequenceNotes.ts).
   if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
-  if (typeof args[1] === 'string') recordTool(String(args[0]), args[1])
   return (server.tool as unknown as (...a: unknown[]) => unknown)(...args)
-}) as unknown as typeof server.tool
+}) as unknown as Reg
 
 reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
   jsonResult({
@@ -106,12 +112,14 @@ reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
     tools_scoped: allow ? allow.size : null,
     platform_api_url: process.env.PLATFORM_API_URL ?? 'http://127.0.0.1:8780',
   }),
+  { level: 'read', role: 'viewer', phase: 'P5' },
 )
 
 reg('find_capability', FIND_CAPABILITY_DESCRIPTION, { query: z.string() }, async ({ query }) => jsonResult(findCapability(query)))
 
 reg('get_connectivity_matrix', 'Environment connectivity matrix', {}, async () =>
   jsonResult(await platformGet('/api/v1/matrix')),
+  { level: 'read', method: 'GET', route: '/api/v1/matrix', role: 'viewer', phase: 'P0' },
 )
 
 reg(
@@ -119,6 +127,7 @@ reg(
   'Matrix vs cluster datastore classification (NOMINAL/PROBE_DRIFT/DATA_LAYER/HTTP_FAIL per env)',
   {},
   async () => jsonResult(await platformGet('/api/v1/mission/verify-payload')),
+  { level: 'read', method: 'GET', route: '/api/v1/mission/verify-payload', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -126,18 +135,22 @@ reg(
   'Fresh matrix reprobe + verify_payload + post_fix_verification (required before closing remediation jobs)',
   {},
   async () => jsonResult(await platformGet('/api/v1/mission/verify-snapshot')),
+  { level: 'read', method: 'GET', route: '/api/v1/mission/verify-snapshot', role: 'viewer', phase: 'Agent' },
 )
 
 reg('list_environments', 'Registered environments', {}, async () =>
   jsonResult(await platformGet('/api/v1/environments')),
+  { level: 'read', method: 'GET', route: '/api/v1/environments', role: 'viewer', phase: 'P0' },
 )
 
 reg('get_ops_context', 'Spine context (milestones, tracks)', {}, async () =>
   jsonResult(await platformGet('/api/v1/context')),
+  { level: 'read', method: 'GET', route: '/api/v1/context', role: 'viewer', phase: 'P0' },
 )
 
 reg('get_auth_capabilities', 'Bearer token role and capabilities', {}, async () =>
   jsonResult(await platformGet('/api/v1/auth/capabilities')),
+  { level: 'read', method: 'GET', route: '/api/v1/auth/capabilities', role: 'viewer', phase: 'P1' },
 )
 
 reg(
@@ -151,14 +164,17 @@ reg(
     limit: z.number().int().min(1).max(AUDIT_MAX_LIMIT).optional().describe(`At most this many, newest first (max ${AUDIT_MAX_LIMIT}). Omitted: all that matched`),
   },
   async (filter) => jsonResult(filterAudit(await platformGet('/api/v1/audit'), filter, Date.now())),
+  { level: 'read', method: 'GET', route: '/api/v1/audit', role: 'viewer', phase: 'P1' },
 )
 
 reg('get_cluster_summary', 'Cluster summary probe', {}, async () =>
   jsonResult(await platformGet('/api/v1/cluster/')),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/', role: 'viewer', phase: 'P0' },
 )
 
 reg('get_cluster_nodes', 'Kubernetes node list', {}, async () =>
   jsonResult(await platformGet('/api/v1/cluster/nodes')),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/nodes', role: 'viewer', phase: 'P0' },
 )
 
 reg(
@@ -166,6 +182,7 @@ reg(
   'CNPG logical DB activity freshness (dev/stg vs prod)',
   {},
   async () => jsonResult(await platformGet('/api/v1/cluster/data-freshness')),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/data-freshness', role: 'viewer', phase: 'Data' },
 )
 
 reg(
@@ -176,6 +193,7 @@ reg(
     jsonResult(
       await platformGet(`/api/v1/plugins/market-data/api/market/doctor${probes === false ? '?probes=false' : ''}`),
     ),
+  { level: 'read', method: 'GET', route: '/api/v1/plugins/market-data/api/market/doctor', role: 'viewer', phase: 'Data' },
 )
 
 reg(
@@ -189,6 +207,7 @@ reg(
         ...(finding_ids != null && finding_ids.length > 0 ? { finding_ids } : {}),
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/plugins/market-data/api/market/doctor/heal', role: 'operator', phase: 'Data' },
 )
 
 reg(
@@ -196,6 +215,7 @@ reg(
   'CNPG Backup CR freshness (completed < 48h)',
   {},
   async () => jsonResult(await platformGet('/api/v1/cluster/postgres/backup-status')),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/postgres/backup-status', role: 'viewer', phase: 'Data' },
 )
 
 reg(
@@ -203,6 +223,7 @@ reg(
   'Create on-demand CNPG Backup CR (barmanObjectStore)',
   {},
   async () => jsonResult(await platformPost('/api/v1/cluster/postgres/backup', {})),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/postgres/backup', role: 'operator', phase: 'Data' },
 )
 
 reg(
@@ -210,6 +231,7 @@ reg(
   'Repair MinIO WAL object store, delete stuck Backup CRs, trigger on-demand backup',
   {},
   async () => jsonResult(await platformPost('/api/v1/cluster/postgres/wal-store/repair', {})),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/postgres/wal-store/repair', role: 'operator', phase: 'Data' },
 )
 
 reg(
@@ -234,6 +256,7 @@ reg(
         confirm,
       }),
     ),
+  { level: 'confirm', method: 'POST', route: '/api/v1/cluster/data-clone', role: 'admin', phase: 'Data' },
 )
 
 reg(
@@ -242,14 +265,17 @@ reg(
   { id: z.string() },
   async ({ id }) =>
     jsonResult(await platformGet(`/api/v1/cluster/data-clone/${encodeURIComponent(id)}`)),
+  { level: 'read', method: 'GET', route: '/api/v1/cluster/data-clone/{id}', role: 'viewer', phase: 'Data' },
 )
 
 reg('get_gitops_apps', 'Argo CD applications', {}, async () =>
   jsonResult(await platformGet('/api/v1/gitops/apps')),
+  { level: 'read', method: 'GET', route: '/api/v1/gitops/apps', role: 'viewer', phase: 'P3' },
 )
 
 reg('get_delivery_pipelines', 'Tekton pipeline catalog', {}, async () =>
   jsonResult(await platformGet('/api/v1/delivery/pipelines')),
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/pipelines', role: 'viewer', phase: 'P3' },
 )
 
 reg(
@@ -260,6 +286,7 @@ reg(
     const qs = namespace != null && namespace !== '' ? `?ns=${encodeURIComponent(namespace)}` : ''
     return jsonResult(await platformGet(`/api/v1/delivery/runs/${encodeURIComponent(run_id)}/logs${qs}`))
   },
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/runs/{id}/logs', role: 'viewer', phase: 'P3' },
 )
 
 reg(
@@ -268,6 +295,7 @@ reg(
   { name: z.string() },
   async ({ name }) =>
     jsonResult(await platformPost(`/api/v1/gitops/apps/${encodeURIComponent(name)}/sync`)),
+  { level: 'routine', method: 'POST', route: '/api/v1/gitops/apps/{name}/sync', role: 'operator', phase: 'P3' },
 )
 
 reg(
@@ -280,6 +308,7 @@ reg(
         revision: revision ?? '',
       }),
     ),
+  { level: 'confirm', method: 'POST', route: '/api/v1/gitops/apps/{name}/rollback', role: 'admin', phase: 'P3' },
 )
 
 reg(
@@ -303,6 +332,7 @@ reg(
         ...(params != null && Object.keys(params).length > 0 ? { params } : {}),
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/delivery/pipelines/{name}/runs', role: 'operator', phase: 'P3' },
 )
 
 reg(
@@ -369,6 +399,7 @@ reg(
     commit: z.string().regex(/^[0-9a-f]{40}$/, 'a 40-character lowercase git SHA').optional().describe('With repo: the commit to look for'),
   },
   async (input) => jsonResult(await getReleased(input)),
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/released', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -381,6 +412,7 @@ reg(
       await platformDelete(`/api/v1/delivery/runs/${encodeURIComponent(id)}${qs}`),
     )
   },
+  { level: 'routine', method: 'DELETE', route: '/api/v1/delivery/runs/{id}', role: 'operator', phase: 'P3' },
 )
 
 reg(
@@ -389,6 +421,7 @@ reg(
   { name: z.string() },
   async ({ name }) =>
     jsonResult(await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/cordon`)),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/nodes/{name}/cordon', role: 'operator', phase: 'P2' },
 )
 
 reg(
@@ -397,6 +430,7 @@ reg(
   { name: z.string() },
   async ({ name }) =>
     jsonResult(await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/uncordon`)),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/nodes/{name}/uncordon', role: 'operator', phase: 'P2' },
 )
 
 reg(
@@ -411,6 +445,7 @@ reg(
     jsonResult(
       await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/labels`, { set: set ?? {}, remove: remove ?? [] }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/nodes/{name}/labels', role: 'operator', phase: 'P2' },
 )
 
 reg(
@@ -424,6 +459,7 @@ reg(
         grace_period_seconds: grace_period_seconds ?? 300,
       }),
     ),
+  { level: 'confirm', method: 'POST', route: '/api/v1/cluster/nodes/{name}/drain', role: 'admin', phase: 'P2' },
 )
 
 reg(
@@ -431,6 +467,7 @@ reg(
   'Create the named Bifrost namespaces that do not exist yet (tier C). Each name must be under bifrost_namespaces in the platform config.',
   { names: z.array(z.string()).min(1) },
   async ({ names }) => jsonResult(await platformPost('/api/v1/cluster/namespaces/ensure-bifrost', { names })),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/namespaces/ensure-bifrost', role: 'operator', phase: 'P1' },
 )
 
 reg(
@@ -445,6 +482,7 @@ reg(
         name,
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/workloads/rollout-restart', role: 'operator', phase: 'P1' },
 )
 
 reg(
@@ -460,6 +498,7 @@ reg(
         replicas,
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/workloads/scale', role: 'operator', phase: 'P1' },
 )
 
 reg(
@@ -472,6 +511,7 @@ reg(
         `/api/v1/cluster/workloads/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
       ),
     ),
+  { level: 'routine', method: 'DELETE', route: '/api/v1/cluster/workloads/pods/{ns}/{name}', role: 'operator', phase: 'P1' },
 )
 
 reg(
@@ -480,6 +520,7 @@ reg(
   { name: z.string() },
   async ({ name }) =>
     jsonResult(await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/wake`)),
+  { level: 'routine', method: 'POST', route: '/api/v1/cluster/nodes/{name}/wake', role: 'operator', phase: 'P1' },
 )
 
 reg(
@@ -488,10 +529,12 @@ reg(
   { name: z.string() },
   async ({ name }) =>
     jsonResult(await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/poweroff`)),
+  { level: 'confirm', method: 'POST', route: '/api/v1/cluster/nodes/{name}/poweroff', role: 'admin', phase: 'P1' },
 )
 
 reg('get_agent_bridge', 'Agent host + MCP bridge status', {}, async () =>
   jsonResult(await platformGet('/api/v1/agent/bridge')),
+  { level: 'read', method: 'GET', route: '/api/v1/agent/bridge', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -499,10 +542,12 @@ reg(
   'Flight Director — trust & autonomy matrix with earned autonomy hints',
   {},
   async () => jsonResult(await platformGet('/api/v1/agent/governance/trust-matrix')),
+  { level: 'read', method: 'GET', route: '/api/v1/agent/governance/trust-matrix', role: 'viewer', phase: 'Agent' },
 )
 
 reg('get_stg_smoke', 'STG environment HTTP smoke probes', {}, async () =>
   jsonResult(await platformGet('/api/v1/delivery/stg/smoke')),
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/stg/smoke', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -513,6 +558,7 @@ reg(
     const qs = repos != null && repos !== '' ? `?repos=${encodeURIComponent(repos)}` : ''
     return jsonResult(await platformGet(`/api/v1/delivery/revisions${qs}`))
   },
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/revisions', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -561,6 +607,7 @@ reg(
     const qs = q.toString()
     return jsonResult(await platformGet(`/api/v1/lineage${qs ? `?${qs}` : ''}`))
   },
+  { level: 'read', method: 'GET', route: '/api/v1/lineage', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -568,6 +615,7 @@ reg(
   'Latest Daily Ops Checklist per-item signals + KPIs',
   {},
   async () => jsonResult(await platformGet('/api/v1/checklist/signals')),
+  { level: 'read', method: 'GET', route: '/api/v1/checklist/signals', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -747,6 +795,7 @@ reg(
   'The approval readings (read-only, viewer): what the approval records say, counted by day in the Owner\'s zone. Returns {as_of, zone, retained, oldest, days: [{day, groups: [{requester, requests, approved, executed, failed, ...}], to_owner: {law, six, hardware, decision, no_undo, daily}}], open: [cards not finished, whose move and since when], wait_timeouts}. to_owner splits each day\'s cards that reached the Owner: law (a change of law), six (the requester named one of the six classes, owner_class H1-H6), hardware (a hardware, network or architecture change: owner_class HW, or an action that always is one), decision (decision cards, owner_decision), no_undo (owner_class NR: no way back could be added) and daily (everything else: the gap LAW-6 二 closes to 0). Each list holds card numbers. Days before oldest are not kept, not zero.',
   {},
   async () => jsonResult(await platformGet('/api/v1/readings/approvals')),
+  { level: 'read', method: 'GET', route: '/api/v1/readings/approvals', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -754,6 +803,7 @@ reg(
   'What the system is waiting on now (read-only, viewer; LAW-6 八): the approval cards still pending, the questions to the Owner still open, and each seat whose latest status says it waits. Each wait carries source (approval, question or seat), ref, waiting_for, waiter, and the four LAW-6 八 asks for: since, until (the latest it waits), and whom to call when until passes; a seat that gave only its waiting_on text counts as the four missing. s16 reads the share of waits with all four and the waits past their until that no bell rang for.',
   {},
   async () => jsonResult(await platformGet('/api/v1/readings/waits')),
+  { level: 'read', method: 'GET', route: '/api/v1/readings/waits', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -763,6 +813,7 @@ reg(
     days: z.number().int().min(1).max(90).optional().describe('Default 30'),
   },
   async ({ days }) => jsonResult(await platformGet('/api/v1/readings/wall-blocks' + (days !== undefined ? '?days=' + days : ''))),
+  { level: 'read', method: 'GET', route: '/api/v1/readings/wall-blocks', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -898,6 +949,7 @@ reg(
     const qs = namespace != null && namespace !== '' ? `?ns=${encodeURIComponent(namespace)}` : ''
     return jsonResult(await platformGet(`/api/v1/telemetry/overview${qs}`))
   },
+  { level: 'read', method: 'GET', route: '/api/v1/telemetry/overview', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -905,6 +957,7 @@ reg(
   'Prometheus firing and pending alerts',
   {},
   async () => jsonResult(await platformGet('/api/v1/telemetry/alerts')),
+  { level: 'read', method: 'GET', route: '/api/v1/telemetry/alerts', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -920,6 +973,7 @@ reg(
     const qs = state != null && state !== 'any' ? `?state=${encodeURIComponent(state)}` : ''
     return jsonResult(await platformGet(`/api/v1/telemetry/targets${qs}`))
   },
+  { level: 'read', method: 'GET', route: '/api/v1/telemetry/targets', role: 'viewer', phase: 'P4' },
 )
 
 reg(
@@ -932,6 +986,7 @@ reg(
   },
   async ({ repo, path, commit }) =>
     jsonResult(await platformPost('/api/v1/actuation/manifests/plan', { repo, path, commit })),
+  { level: 'routine', method: 'POST', route: '/api/v1/actuation/manifests/plan', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -943,6 +998,7 @@ reg(
   },
   async ({ plan_id, reason, unchecked, rollback }) =>
     jsonResult(await platformPost('/api/v1/actuation/manifests/apply', { plan_id, reason, unchecked, rollback })),
+  { level: 'confirm', method: 'POST', route: '/api/v1/actuation/manifests/apply', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -954,6 +1010,7 @@ reg(
   },
   async ({ namespace, cronjob }) =>
     jsonResult(await platformPost('/api/v1/actuation/jobs/from-cronjob', { namespace, cronjob })),
+  { level: 'routine', method: 'POST', route: '/api/v1/actuation/jobs/from-cronjob', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -972,6 +1029,7 @@ reg(
         ...(label_selector != null && label_selector !== '' ? { label_selector } : {}),
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/actuation/jobs/delete-finished', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -996,6 +1054,7 @@ reg(
         ...(timeout_seconds != null ? { timeout_seconds } : {}),
       }),
     ),
+  { level: 'routine', method: 'POST', route: '/api/v1/actuation/probes', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -1013,6 +1072,7 @@ reg(
   },
   async ({ action, params, reason, rollback, work_id, requester_thread, drill, owner_class }) =>
     jsonResult(await requestAction({ action, params, reason, rollback, work_id, requester_thread, drill, owner_class })),
+  { level: 'routine', method: 'POST', route: '/api/v1/approvals', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -1030,6 +1090,7 @@ reg(
   'Read one approval request by id (appr_…) or number (57 or #57)',
   { id: z.string() },
   async ({ id }) => jsonResult(await getRequest(id)),
+  { level: 'read', method: 'GET', route: '/api/v1/approvals/{id}', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -1041,6 +1102,7 @@ reg(
     limit: z.number().int().min(1).max(REQUESTS_MAX_LIMIT).optional().describe(`Newest first; default ${REQUESTS_DEFAULT_LIMIT} when action is given, max ${REQUESTS_MAX_LIMIT}`),
   },
   async ({ status, action, limit }) => jsonResult(await listRequests(status ?? 'pending', { action, limit })),
+  { level: 'read', method: 'GET', route: '/api/v1/approvals', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -1051,6 +1113,7 @@ reg(
     timeout_seconds: z.number().int().min(1).max(600).optional().describe('Default 120, max 600'),
   },
   async ({ id, timeout_seconds }) => jsonResult(await waitForRequest(id, timeout_seconds ?? 120)),
+  { level: 'read', method: 'GET', route: '/api/v1/approvals/{id}', role: 'viewer', phase: 'Agent' },
 )
 
 registerQuestionTools(reg)
@@ -1082,10 +1145,12 @@ reg('write_memory', `Write what you learned or judged to the platform's memory s
   async (input) => jsonResult(await writeMemories(input)))
 reg('get_ledger', `The lines' ledgers in the system (each line's goals, standards and items, decision 2026-12-02). Without line: every line with its goal and its items counted by state; with line (a seat id such as 5-approvals): its goals, its standards with their versions, its items each with status, status_reason and evidence, and refs (items citing a standard changed since). A state is computed from the commits whose Work trailer names the item's work and from the audit's conclusions, never written: ok, pending, warn, fail, unknown (unmeasured, with the reason), boundary (waits on someone), info (a note). ${RUNTIME_DATA_NOTE}`,
   { line: z.string().optional() },
-  async (input) => jsonResult(await getLedger(input)))
+  async (input) => jsonResult(await getLedger(input)),
+  { level: 'read', method: 'GET', route: '/api/v1/agentrt/ledger/lines', role: 'viewer', phase: 'Agent' })
 reg('get_ledger_entry', `One ledger entry by its id (<line>/<G|S|I|N><n>, e.g. 5-approvals/S2), every version oldest first: cite a standard by id and read here whether it changed. ${RUNTIME_DATA_NOTE}`,
   { id: z.string() },
-  async (input) => jsonResult(await getLedgerEntry(input)))
+  async (input) => jsonResult(await getLedgerEntry(input)),
+  { level: 'read', method: 'GET', route: '/api/v1/agentrt/ledger/entry', role: 'viewer', phase: 'Agent' })
 reg('put_ledger_entry', `Write an entry of your own line's ledger as its next version (a thread that sits the line in the roster only; another line's is refused). id is <line>/<letter><n>: G goal, S standard (text says it, measure says how it is measured), I item (work names its Work trailer ids TD-n, W-n or LANE-name, so its commits are its evidence; commits names repo@sha for commits made without that trailer; dropped says why an item is no longer pursued and lists it with the decided ones; standards cites standard ids of any line; waiting_on says whom it waits on), N note (e.g. where an old Artifact ledger went), D decided (weighed and not done: text says why, revisit when to weigh it again). parent names the goal. wait {what, since, max_minutes, escalate_to} is what an item waits on (past it the item reads warn); handed_to {line, at} hands an item to another line; reading {source approvals, name to_owner.<kind>, target} binds a standard to a number the platform computes. There is no state or percent to write: reads compute them; an item whose commits are all on PROD (or, for a manifest, applied by apply_manifest) reads ok and folds into done. An entry sent unchanged records nothing.`,
   { id: z.string(), line: z.string(), kind: z.enum(['goal', 'standard', 'item', 'note', 'decided']), title: z.string(), text: z.string().optional(), measure: z.string().optional(),
     parent: z.string().optional(), standards: z.array(z.string()).max(20).optional(), work: z.array(z.string()).max(20).optional(), commits: z.array(z.string()).max(20).optional(), dropped: z.string().optional(), waiting_on: z.string().optional(), refs: z.array(z.string()).max(20).optional(),
@@ -1093,7 +1158,8 @@ reg('put_ledger_entry', `Write an entry of your own line's ledger as its next ve
     handed_to: z.object({ line: z.string(), at: z.string() }).strict().optional(),
     reading: z.object({ source: z.enum(['approvals', 'evaluation']), name: z.string(), target: z.number(), unit: z.string().optional() }).strict().optional(),
     revisit: z.string().optional() },
-  async (input) => jsonResult(await putLedgerEntry(input)))
+  async (input) => jsonResult(await putLedgerEntry(input)),
+  { level: 'routine', method: 'PUT', route: '/api/v1/agentrt/ledger/entry', role: 'operator', phase: 'Agent' })
 reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; clause (LAW-<n> or LAW-<n>.<k>) gives that clause's entries with their text, kind narrows them to interpretation or precedent; retired true includes retired entries. ${RUNTIME_DATA_NOTE}`,
   { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional(), retired: z.boolean().optional() },
   async (input) => jsonResult(await getMemories(input)))
@@ -1256,6 +1322,15 @@ reg(
 } // end platform tools (non-prometheus focus)
 
 async function main() {
+  // npm run gen:tools: write the directory of the tools just registered and stop (toolRegistry.ts).
+  if (process.env.MCP_DUMP_TOOLS) {
+    // The laptop tools (bifrost-local) are listed too: patrol skills name restart_dev_session.
+    const local = new McpServer({ name: 'tool-directory-local', version: SERVER_VERSION })
+    scopeToolHandlers(local)
+    registerLocalBridge(local)
+    writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ tools: toolDirectory() }, null, 1) + '\n')
+    return
+  }
   const transport = new StdioServerTransport()
   await server.connect(transport)
   // Register this thread so others can message it (presence.ts); never blocks or stops the server.

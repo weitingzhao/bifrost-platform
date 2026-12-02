@@ -1,3 +1,4 @@
+import type { Reg } from './toolRegistry.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { MESSAGE_DATA_NOTE } from './runtimeTools.js'
@@ -13,7 +14,7 @@ function compact(data: unknown) {
  * The inbox (W-31 2.3; envelope and summaries: LANE-agent-tool-comm). reg is
  * the server's tool registration, already scoped to the bridge's focus.
  */
-export function registerMessageTools(reg: McpServer['tool']): void {
+export function registerMessageTools(reg: Reg): void {
   reg(
     'send_message',
     `Agent runtime: send a message to another actor — owner, seat:<name> (seat:chief_of_staff is the chief of staff), thread:<session>, or roster:<seat id or name> (the thread that sits that seat now, per the roster seats.yaml; the answer names it as resolved_to). Prefer a typed message: type (ask = you expect a letter back: one with no letter back in 4 hours rings the coordinator, so a decision or an instruction goes as note or deliver; decide = a question for a ruling, deliver = handing work over, status, note) with a one-line summary (≤${SUMMARY_MAX} chars) the receiver sees first — the summary is public: its first ${LEDGER_SUMMARY_MAX} chars go on the event ledger (message_posted) that Ops shows, while the body stays the receiver's — body as the optional full text, refs for artifact ids (sha256:…) or links instead of long text; kind is then left out. A deliver carries its six parts in deliver (done, evidence, where = how to see it on Ops, unverified, cost, after); it is sent without them, and the answer lists the missing ones. Untyped: kind (ask, answer, help, handover or note) and body. At most 8 KiB in all. Recorded as this thread. The answer's recipient counts the receiver's other unread letters and when it last read one; its note says when nobody may be reading that mailbox. ${MESSAGE_DATA_NOTE}`,

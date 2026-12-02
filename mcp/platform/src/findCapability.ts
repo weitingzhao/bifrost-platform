@@ -6,11 +6,7 @@ import { fileURLToPath } from 'node:url'
  * registered (every tool's name and description, recorded as it registers) and from the capability directory
  * rows in infra (agent-config/CAPABILITIES.md, Chinese task names), so a search in either language finds it.
  */
-const registered = new Map<string, string>()
-
-export function recordTool(name: string, description: string): void {
-  registered.set(name, description)
-}
+import { registeredTools } from './toolRegistry.js'
 
 export const FIND_CAPABILITY_DESCRIPTION =
   'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, where its tier comes from) and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
@@ -35,7 +31,7 @@ function firstSentence(d: string): string {
 export function findCapability(query: string, capabilitiesText?: string): unknown {
   const ts = terms(query)
   if (ts.length === 0) return { error: 'give one or more words' }
-  const tools = [...registered.entries()]
+  const tools = [...registeredTools().entries()].map(([n, t]) => [n, t.description] as [string, string])
     .filter(([name]) => name !== 'find_capability')
     .map(([name, d]) => ({ name, s: score(name.replace(/_/g, ' ') + ' ' + name + ' ' + d, ts), d }))
     .filter((x) => x.s > 0)

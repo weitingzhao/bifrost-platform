@@ -1,3 +1,4 @@
+import type { Reg } from './toolRegistry.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { jsonResult } from './platformClient.js'
@@ -8,7 +9,7 @@ import { NOTE_KEY_RULE, PROPOSAL_KEY_RULE, postPlanNote, proposePlanImport } fro
  * and notes on the architecture table's rows (W-31 2.5 G2 A). reg is the
  * server's tool registration, already scoped to the bridge's focus.
  */
-export function registerPlanImportTools(reg: McpServer['tool']): void {
+export function registerPlanImportTools(reg: Reg): void {
   reg(
     'propose_plan_import',
     `Agent runtime: propose a plan's first import, or a recorder log's import (POST /plan/imports). request_file is the JSON file agentrt-plan-import generate (or agentrt-recorder-import) wrote, read only from the request folder (AGENTRT_PLAN_IMPORT_DIR, default ~/agent-work/plan-import). The platform tries the import whole and rolls it back, keeps the request, and puts it to the Owner on one decision card; on Import the controller lands it. The same request again answers with the waiting card, or, once imported, says so; another request for an existing plan is refused. ${PROPOSAL_KEY_RULE}`,

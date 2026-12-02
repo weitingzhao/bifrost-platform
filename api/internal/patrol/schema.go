@@ -176,12 +176,13 @@ func writeToolSet() map[string]struct{} {
 	return out
 }
 
+// isReadTool is true only for a tool whose directory entry says read or GET; a tool without a level or a
+// method counts as a write, so patrol never treats an unknown tool as safe.
 func isReadTool(level, method string) bool {
 	if strings.EqualFold(level, "read") {
 		return true
 	}
-	m := strings.ToUpper(strings.TrimSpace(method))
-	return m == "GET" || m == "" && level == ""
+	return strings.ToUpper(strings.TrimSpace(method)) == "GET"
 }
 
 func writeToolsIn(tools []string, writeSet map[string]struct{}) []string {
