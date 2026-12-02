@@ -24,7 +24,8 @@ type LabelNodeRequest struct {
 }
 
 // LabelNodeResponse carries each touched key's value before and after (null
-// when absent), so calling again with Before undoes the change.
+// when absent), so calling again with Before undoes the change: a key that
+// was absent goes in Remove.
 type LabelNodeResponse struct {
 	ActuationResponse
 	Before map[string]*string `json:"before"`

@@ -360,7 +360,7 @@ var catalog = []Action{
 	},
 	{
 		ID: "label_node", Tier: TierB, Domain: "foundation",
-		Description: "Set or remove bifrost.io/ labels of a node (only that prefix). Tier B (LAW-6: undone by the same call with the before values it returns; running Pods stay, only later scheduling reads them).",
+		Description: "Set or remove bifrost.io/ labels of a node (only that prefix). Tier B (LAW-6: undone by calling again with the before values it returns, a key that was absent going in remove; running Pods stay, only later scheduling reads them).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/labels",
 		Params: []Param{
 			{Name: "name", Type: "string", Required: true, In: "path"},

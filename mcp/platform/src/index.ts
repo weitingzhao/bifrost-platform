@@ -372,7 +372,7 @@ reg(
 
 reg(
   'label_node',
-  'Set or remove bifrost.io/ labels of a node (operator). Only that prefix; the answer carries each key\'s value before, so the same call with those values undoes it.',
+  'Set or remove bifrost.io/ labels of a node (operator). Only that prefix; the answer carries each key\'s value before, so calling again with those values undoes it (a key that was absent goes in remove).',
   {
     name: z.string(),
     set: z.record(z.string()).optional(),
