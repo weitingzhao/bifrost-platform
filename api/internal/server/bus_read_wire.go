@@ -56,7 +56,7 @@ func (s *Server) busObserve() observe.Handler {
 			return relay.CursorAt(pool)
 		},
 		Gate:  s.bus.gate.Load,
-		Cache: observe.NewCache(time.Minute),
+		Cache: observe.NewCache(time.Minute, 10*time.Minute),
 	}
 }
 

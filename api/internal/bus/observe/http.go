@@ -51,7 +51,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, code, body)
 		return
 	}
-	code, raw := h.Cache.get(hours, time.Now(), func(now time.Time) (int, any) { return h.picture(r.Context(), hours, now) })
+	code, raw := h.Cache.get(r.Context(), hours, time.Now(), func(ctx context.Context, now time.Time) (int, any) { return h.picture(ctx, hours, now) })
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_, _ = w.Write(raw)
