@@ -46,6 +46,7 @@ import {
 import { registerMessageTools } from './registerMessages.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
+import { loadLawBrief } from './lawBrief.js'
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import { scopeToolHandlers } from './toolContext.js'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
@@ -62,7 +63,10 @@ const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
 
-const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION })
+// The full server carries the register of laws in brief as its instructions (lawBrief.ts); the bridges do not repeat it.
+// MCP_LAW_BRIEF=off skips the read (tests whose fake platform answers only their own routes).
+const instructions = bridgeFocus === '' && process.env.MCP_LAW_BRIEF !== 'off' ? await loadLawBrief(platformGet) : undefined
+const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, instructions ? { instructions } : undefined)
 // Every handler runs in its tool's scope, so each platform request names the tool (toolContext.ts).
 scopeToolHandlers(server)
 
