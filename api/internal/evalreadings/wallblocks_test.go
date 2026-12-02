@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -175,5 +176,49 @@ func TestSessionsShareOneDeadline(t *testing.T) {
 	_, u2 := trailersOf(ctx, read, map[[2]string]bool{{"r", "b"}: true})
 	if took := time.Since(start); took > 300*time.Millisecond || u1 != 1 || u2 != 1 {
 		t.Fatalf("two waits took %s (unread %d, %d)", took, u1, u2)
+	}
+}
+
+// Origin: PROD 2026-12-02 22:37Z, the first readout after a release: 1933 commits unread in 0.65 s. A compare computes
+// two windows at once; the second skipped every commit the first was reading, finished at once and counted them
+// unread without waiting its budget. It now waits for the other read and takes its result.
+func TestTwoReadoutsShareACommitRead(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	release := make(chan struct{})
+	reads := 0
+	var mu sync.Mutex
+	read := func(context.Context, string, string) (string, bool, error) {
+		mu.Lock()
+		reads++
+		mu.Unlock()
+		<-release
+		return "subject\n\nClaude-Session: local_shared\n", true, nil
+	}
+	ctx := withSessionDeadline(context.Background(), time.Now().Add(2*time.Second))
+	commits := map[[2]string]bool{{"r", "shared"}: true}
+	type res struct {
+		out    map[[2]string]commitTrailers
+		unread int
+	}
+	first := make(chan res, 1)
+	go func() { o, u := trailersOf(ctx, read, commits); first <- res{o, u} }()
+	for {
+		if _, busy := sessionReading.Load("r@shared"); busy {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	second := make(chan res, 1)
+	go func() { o, u := trailersOf(ctx, read, commits); second <- res{o, u} }()
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	for _, ch := range []chan res{first, second} {
+		r := <-ch
+		if r.unread != 0 || r.out[[2]string{"r", "shared"}].Session != "local_shared" {
+			t.Fatalf("a readout lost the shared read: unread %d, %+v", r.unread, r.out)
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("the commit was read %d times, want once", reads)
 	}
 }

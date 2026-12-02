@@ -131,6 +131,38 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 		for _, c := range todo {
 			key := c[0] + "@" + c[1]
 			if _, busy := sessionReading.LoadOrStore(key, true); busy {
+				// Another readout is reading this commit (a compare reads two
+				// windows at once): wait for that read instead of counting the
+				// commit unread.
+				wg.Add(1)
+				safego.Go("evalreadings.sessionShared", func() {
+					defer wg.Done()
+					tick := time.NewTicker(50 * time.Millisecond)
+					defer tick.Stop()
+					for {
+						if v, ok := sessions.Load(key); ok {
+							mu.Lock()
+							delete(pending, c)
+							if !closed {
+								out[c] = v.(commitTrailers)
+							}
+							mu.Unlock()
+							return
+						}
+						if _, still := sessionReading.Load(key); !still {
+							// The other read ended without a message, as a failed read of our own would.
+							mu.Lock()
+							delete(pending, c)
+							mu.Unlock()
+							return
+						}
+						select {
+						case <-bg.Done():
+							return
+						case <-tick.C:
+						}
+					}
+				})
 				continue
 			}
 			wg.Add(1)
