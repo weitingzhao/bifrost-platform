@@ -50,8 +50,8 @@ var matterRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 // matter is the domain the letter's matter belongs to, as the sender says
 // ("" for none): it goes on message_posted, so the
 // ledger can count, per day, asks about a matter of the sender's own domain
-// and hand-overs of the receiver's own (2026-11-21, Audit's privilege
-// readings, LAW-6 in the coordinator's notes). It grants and checks nothing.
+// and hand-overs of the receiver's own, for the privilege readings (LAW-6).
+// It grants and checks nothing.
 func SendMessage(ctx context.Context, db eventlog.DB, w writer.Writer, to, kind string, body []byte, matter string) (string, error) {
 	switch {
 	case matter != "" && !matterRE.MatchString(matter):
@@ -103,9 +103,8 @@ func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int) ([]
 		if err := writer.HoldsSessionTx(ctx, tx, w); err != nil {
 			return err
 		}
-		// The newest limit of them, in the order they came: a backlog no
-		// longer hides what just arrived (2026-11-19, the coordinator found 33
-		// of its 38 unread letters were receipts from ten days before).
+		// The newest limit of them, in the order they came: a backlog of old
+		// receipts does not hide what just arrived.
 		rows, err := tx.Query(ctx, `SELECT * FROM (SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.message_kind,
 		    COALESCE(m.mission_id, '') AS mission_id, COALESCE(m.task_id, '') AS task_id, b.body, m.created_at
 		  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
@@ -312,7 +311,7 @@ func postMessageAs(ctx context.Context, tx pgx.Tx, from, to, kind string, body [
 		return "", err
 	}
 	// The bus learns of it in the same transaction (seat.mail.arrived): a seat
-	// waits for its own mail with one doorbell, whoever sent it (2026-11-16).
+	// waits for its own mail with one doorbell, whoever sent it.
 	if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "mbox:" + to, Type: SeatMailType, Actor: from, MissionID: mission, TaskID: task,
 		Body: SeatMailBody(to, id, kind), Cause: cause}); err != nil {
 		return "", err

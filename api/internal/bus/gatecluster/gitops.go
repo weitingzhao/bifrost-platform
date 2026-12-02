@@ -18,8 +18,8 @@ import (
 )
 
 // The Argo CD Applications, said on the bus when their sync or health state
-// changes (release.gitops.changed; channel X-A16, 2026-11-18: whoever wanted
-// to know polled the Application every 2 seconds). The workers' gate watches
+// changes (release.gitops.changed), so whoever wants to know does not poll
+// the Application every 2 seconds (X-A16). The workers' gate watches
 // them; the ledger's last event of an application is what "changed" compares
 // with, so a restart neither repeats a state nor loses one.
 

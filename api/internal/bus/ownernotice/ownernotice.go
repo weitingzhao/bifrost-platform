@@ -3,7 +3,7 @@
 // N04) and a seat or host gone quiet (seat.liveness.changed; L18, N03). The
 // code that decides stays where it is and pushes as before; each decision it
 // has pushed is also written here, so the notifier can take the push over
-// after a side-by-side run (2026-11-18).
+// after a side-by-side run.
 package ownernotice
 
 import (

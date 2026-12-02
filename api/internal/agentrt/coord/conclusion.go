@@ -24,7 +24,7 @@ func PostConclusion(ctx context.Context, db eventlog.DB, key, to, body string) e
 }
 
 // PostConclusionCaused is PostConclusion for a conclusion that answers a
-// ledger event (the bus dispatcher's wake, 2026-11-17): the letter's events
+// ledger event (the bus dispatcher's wake): the letter's events
 // name it as their cause.
 func PostConclusionCaused(ctx context.Context, db eventlog.DB, key, to, body string, cause int64) error {
 	if to == "" || threadinbox.Recipient(to) != to {
@@ -32,7 +32,7 @@ func PostConclusionCaused(ctx context.Context, db eventlog.DB, key, to, body str
 	}
 	// approval: and question: are those flows' conclusions; sub: is the bus
 	// dispatcher's wake (sub:<row>:<event>, bus/subscribe), one per row and
-	// event (2026-11-16: the tenant drill found the dispatcher refused here).
+	// event; without the sub: prefix the dispatcher's wake is refused.
 	if !strings.HasPrefix(key, "approval:") && !strings.HasPrefix(key, "question:") && !strings.HasPrefix(key, "sub:") {
 		return eventlog.Invalid("a conclusion names its approval, question or subscription")
 	}

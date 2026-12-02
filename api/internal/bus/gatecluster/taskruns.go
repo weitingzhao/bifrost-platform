@@ -16,8 +16,8 @@ import (
 )
 
 // The TaskRuns of the namespace, kept for the display reads of what a run did
-// (a run's steps, a pipeline's timings; bus step 2, 2026-11-18: each page poll
-// listed them, up to 296 LISTs in 10 minutes). Only a cache-reading api process
+// (a run's steps, a pipeline's timings), so a page poll does not list them
+// (hundreds of LISTs in 10 minutes). Only a cache-reading api process
 // watches them (Gate.WatchTasks). What gates a verdict keeps its own read.
 
 // TaskRunGVR is Tekton's TaskRun.
@@ -43,7 +43,7 @@ type TaskStep struct {
 
 // TaskRun is a TaskRun as the cache keeps it: what the display reads show and
 // nothing more (the copy of the Task in status.taskSpec is most of a listed
-// one: 117 MB for 9,799 TaskRuns, 8 MB of steps and results, 2026-11-18).
+// one: about 117 MB for 10,000 TaskRuns, against 8 MB of steps and results).
 type TaskRun struct {
 	Name, Namespace, PipelineRun, Task string
 	Created                            time.Time

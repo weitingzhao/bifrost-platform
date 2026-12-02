@@ -1,9 +1,9 @@
 // Package readerseen records, in the process doing it, that a reader the
 // source switch calls moved (bus/effect readers.yaml) really answered from
 // its new source: the run cache, or the ledger's main. The readings go out as
-// metrics, so the Bus page can show when each last did it in this environment
-// (2026-11-18, the coordinator: "moved" was proven only by text in the code,
-// not that it runs on PROD). A reader that fell back to its old source leaves
+// metrics, so the Bus page can show when each last did it in this environment:
+// text in the code alone does not prove a reader moved on PROD. A reader
+// that fell back to its old source leaves
 // no mark.
 package readerseen
 

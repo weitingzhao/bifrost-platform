@@ -1,5 +1,5 @@
-// Package regressions keeps the known regressions on main (2026-11-17, the
-// coordinator: information, no gate). A line that finds main broken records
+// Package regressions keeps the known regressions on main (information, no
+// gate). A line that finds main broken records
 // it (main.regression.known); the line that fixes it records the fix
 // (main.regression.fixed). Both are keyed <repo>@<introduced commit>, the
 // event's subject: a known and its fixed pair on it. A PROD release's

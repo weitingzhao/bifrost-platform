@@ -9,9 +9,9 @@ import (
 // Agree says whether the body a publisher declared for typ carries what the
 // rocket register promises its subscribers: subject, ref, change, and the key
 // field when the entry names one. Each publisher's tests call it for its own
-// types, so a gate can be rewritten freely as long as this stays green
-// (2026-11-16: the approval cards' decided body missed its key "card"; the
-// shared check only saw the types its own test binary imported).
+// types, so a gate can be rewritten freely as long as this stays green. A
+// shared check sees only the types its own test binary imports, so a body
+// missing its key field would pass it.
 func Agree(typ string) error {
 	all, err := Load()
 	if err != nil {

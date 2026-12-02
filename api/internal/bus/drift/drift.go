@@ -1,7 +1,7 @@
 // Package drift is the bus's entry for a reconciliation that found two
 // answers apart: reconcile.drift.found.
 //
-// 2026-11-16: the landing lets a platform commit in on an incremental CI run
+// The landing lets a platform commit in on an incremental CI run
 // and the full run of the push to main is the check on it. A full run that
 // fails where the incremental run passed is such a drift: the commit is
 // failed in the evidence ledger, PROD is held, and the line that pushed the

@@ -66,9 +66,9 @@ func normalizeClaim(s string) string {
 
 // identifierRE is a lower-case snake_case name (owner_signoff, plan_tree_changed):
 // the name of an event, a field or a function, never prose. Such names are
-// dropped before a text is normalized (2026-11-30, ev-227741: a status letter
-// listing the event type owner_signoff normalized to "ownersignoff", which is
-// "owner sign-off", and the duty seat was asked to judge a claim nobody made).
+// dropped before a text is normalized: a letter listing the event type
+// owner_signoff would otherwise normalize to "ownersignoff", which reads as
+// "owner sign-off", a claim nobody made.
 // A sentence that claims an approval is written with spaces and is still
 // found; the runtime never acts on what a text says, so a claim written as an
 // identifier grants nothing either.

@@ -2,8 +2,7 @@
 // (approved, rejected, superseded, expired) and executed (executed, failed,
 // unknown). A seat that waits on its card follows match=#<number> and is
 // woken when the Owner decides it or the platform finishes it, instead of
-// being nudged (2026-11-16: the lanes stopped after creating a card and the
-// coordinator or the duty seat pushed them every 30 minutes).
+// stopping after creating a card and being nudged on a timer.
 //
 // The approval store stays the truth (register: reconcile "approval store
 // is the truth"); an event is a pointer to /api/v1/approvals/{id}.
@@ -29,10 +28,9 @@ const (
 	TypeDecided  = "approval.card.decided"
 	TypeExecuted = "approval.card.executed"
 	// TypeNotified is one push about a card to the Owner's phone (created,
-	// reminder, result). 2026-11-20, the metrics line: the pushes were kept
-	// only in the card's deliveries and the last 500 audit records, so how
-	// often the Owner was interrupted could not be counted across a
-	// relaxation of the law; the ledger keeps them.
+	// reminder, result). A card's deliveries and the last 500 audit records
+	// cannot count how often the Owner was interrupted over a longer span;
+	// the ledger keeps every push.
 	TypeNotified = "approval.card.notified"
 )
 

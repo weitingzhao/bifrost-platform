@@ -4,7 +4,6 @@
 // (readers.yaml), and the baselines its readings are compared with
 // (baselines.yaml). The Bus page shows them; nothing on it is typed in by
 // hand beyond these files, and their tests hold them to the code (ISSUE-18).
-// Folded in from bus/nextgen 2026-11-20, unchanged.
 
 package effect
 

@@ -25,14 +25,13 @@ const (
 	// LabelCause names the bus event a run was started for (ev-<n>): whoever
 	// starts a run in answer to an event labels it so, and the run's
 	// ci.run.started and ci.run.finished carry that event as their cause, so
-	// the loop event → run → result can be followed (2026-11-17: of a day's
-	// 2,464 bus events none had a cause).
+	// the loop event → run → result can be followed.
 	LabelCause = "bifrost.io/cause"
 	// LabelCauseEnv is the environment whose ledger the cause's number is in.
 	LabelCauseEnv = "bifrost.io/cause-env"
 	// AnnotationRequester names who asked for the run (a thread or seat
-	// address), set by delivery when a run is started over HTTP (2026-11-17,
-	// the CI line): the run's start is that actor's act on the bus.
+	// address), set by delivery when a run is started over HTTP: the run's
+	// start is that actor's act on the bus.
 	AnnotationRequester = "bifrost.io/requester"
 )
 

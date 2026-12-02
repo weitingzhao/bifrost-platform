@@ -1,5 +1,5 @@
 // Package opsevents says on the bus what the platform's own work has just
-// come to (2026-11-18, the publishers left in step 3 of the generation change):
+// come to:
 // a background loop turning healthy or failing (loop.health.changed; S14,
 // X-A26), a commit reaching or missing the Git mirror after a sync
 // (git.mirror.settled; X-A13), a data clone ending (data.job.finished; L13), a

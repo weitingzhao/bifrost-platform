@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/watch"
 )
 
-// The unit TaskRuns, kept whole for the unit loops (reader unit-taskruns,
-// 2026-11-18: each pass listed them, about 116 LISTs an hour for 10 objects).
+// The unit TaskRuns, kept whole for the unit loops (reader unit-taskruns), so
+// a pass does not list them (about a hundred LISTs an hour for 10 objects).
 // They have a watch of their own, under their label: they belong to no
 // PipelineRun, what is read of them is more than the display cache keeps, and
 // the workers need no watch of the namespace's 10,000 TaskRuns for them.

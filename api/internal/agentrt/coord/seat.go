@@ -12,9 +12,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// Seats the platform registers itself (W-31 round 4, core block C-2; the
-// coordinating thread 2026-10-29, closing the gap C-1 left: how the
-// coordinator's proposer seat comes to be). Seats are otherwise only the
+// Seats the platform registers itself: this is how the coordinator's
+// proposer seat comes to be (C-2). Seats are otherwise only the
 // seed's (seed.go), and the seed runs once, on an empty database. A seat
 // here is registered at the platform's start, once, and only while the
 // platform's own token table names a token of that seat (platform-auth.yaml:

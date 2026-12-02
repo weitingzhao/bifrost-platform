@@ -2,10 +2,9 @@
 // platform's webhook receives is written to the ledger as alert.rule.fired,
 // so the seat that owns its namespace can subscribe to it.
 //
-// 2026-11-16: the TTL cleanup job's two warnings fired for 43 hours and
-// reached nobody. Only critical alerts and a few backup names go to the
-// Owner's phone; every other alert ends at this webhook, which only wrote
-// the audit log. The CI line found it and asked for a topic it can follow.
+// Only critical alerts and a few backup names go to the Owner's phone; every
+// other alert ends at this webhook, and an audit log entry alone reaches
+// nobody, so each alert is also a topic a seat can follow.
 package alerts
 
 import (
@@ -44,13 +43,11 @@ var (
 // Alert is what the bus keeps of one alert: no annotations, no values. Host
 // is the machine the alert is about, "" for one about no machine.
 //
-// 2026-11-20 (comm line): a hardware alert has no namespace, so it was written
-// as <alertname>@cluster and its machine was lost. In the week to 11-21 00:18Z
-// firing alerts named one (BifrostClusterNodeDown node=ubt-k3s-05,
-// BifrostElasticStandbyMarker node=gpu-server; Prometheus ALERTS, ad-hoc
-// reading). The duty
-// seat's letter said only "@cluster", and the same alert on a second machine
-// within 6 hours shared the first one's letter and was not told.
+// A hardware alert has no namespace, so without Host it is written as
+// <alertname>@cluster and its machine is lost (BifrostClusterNodeDown and
+// BifrostElasticStandbyMarker name a node): the letter would say only
+// "@cluster", and the same alert on a second machine within 6 hours would
+// share the first one's letter and not be told.
 type Alert struct {
 	Name, Namespace, Severity, Status, Host string
 }
@@ -59,8 +56,7 @@ type Alert struct {
 // scrape label), else node (Kubernetes rules). "" when neither is a host name
 // or address.
 //
-// The instance label is not read. 2026-11-21 (comm line, the first PROD
-// events with a host): KubeJobFailed@cicd/10.42.6.28 named the
+// The instance label is not read: on KubeJobFailed it names the
 // kube-state-metrics pod that exports the series, not a machine the alert
 // is about. instance is the scrape target, which is a machine only for
 // node-level exporters.

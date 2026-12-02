@@ -103,8 +103,8 @@ type Envelope struct {
 	Change      string `json:"change,omitempty"`
 	CauseID     string `json:"causeid,omitempty"`
 	// OnBehalfOf is whom the event tells of an act for (a thread or seat
-	// address): the seat that asked for a run (2026-11-17), from the body's
-	// on_behalf_of. The actor stays who wrote the event.
+	// address): the seat that asked for a run, from the body's on_behalf_of.
+	// The actor stays who wrote the event.
 	OnBehalfOf string `json:"onbehalfof,omitempty"`
 }
 
@@ -164,8 +164,8 @@ func Build(row Row, ch registry.Channel, tenant, env string) (Envelope, []byte, 
 }
 
 // PlatformRead says whether ref is a read of the platform: a route under
-// /api/v1/, or /health (2026-11-19: schema.migration.applied names /health,
-// where the applied migrations are read, and every one of them was passed over).
+// /api/v1/, or /health (schema.migration.applied names /health, where the
+// applied migrations are read; without it every one of them is passed over).
 func PlatformRead(ref string) bool {
 	return strings.HasPrefix(ref, "/api/v1/") || ref == "/health"
 }

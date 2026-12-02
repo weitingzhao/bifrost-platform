@@ -11,9 +11,8 @@ import (
 
 // The reads other packages ask of the ledger. The table is this package's:
 // a package that names agentrt.event in SQL of its own has to follow every
-// change of the table, and on 2026-11-16 fourteen packages did (the review
-// in shared notes brain/foundation-code-quality-review-2026-11-16.md). These
-// are the questions that were asked the same way in several places; a
+// change of the table. These are the questions that were asked the same way
+// in several places; a
 // projection that joins the ledger to its own tables still writes its own
 // SQL, and codeguard counts those lines.
 
@@ -163,8 +162,8 @@ func DaysWithSubject(ctx context.Context, tx pgx.Tx, eventType, subject string, 
 // of one type written since a time: a fact recorded again on every
 // reconciliation pass (pipeline_seen by uid, approval_seen by approval) read
 // once, as it stands. Events without the key are left out. Asked by the
-// evaluation readout (2026-11-20, LAW-8), which reads the ledger only through
-// this package.
+// evaluation readout (LAW-8), which reads the ledger only through this
+// package.
 func LatestByKey(ctx context.Context, tx pgx.Tx, eventType, key string, since time.Time) ([]Row, error) {
 	return scanRows(tx.Query(ctx, `SELECT DISTINCT ON (body_json->>$2) event_stream_id, event_id, seq, event_type, actor_id, at, body_json
 	  FROM agentrt.event WHERE event_type = $1 AND at >= $3 AND body_json ? $2
@@ -172,8 +171,8 @@ func LatestByKey(ctx context.Context, tx pgx.Tx, eventType, key string, since ti
 }
 
 // LatestOfStreams is, for each stream whose name starts with prefix, its
-// latest event of one type written since a time. Asked by the cluster gate
-// (2026-11-21): after a full list it takes back the objects the list no
+// latest event of one type written since a time. Asked by the cluster gate:
+// after a full list it takes back the objects the list no
 // longer holds, one stream per object.
 func LatestOfStreams(ctx context.Context, tx pgx.Tx, eventType, prefix string, since time.Time) ([]Row, error) {
 	return scanRows(tx.Query(ctx, `SELECT DISTINCT ON (event_stream_id) event_stream_id, event_id, seq, event_type, actor_id, at, body_json
@@ -216,7 +215,7 @@ func PlanStateChanges(ctx context.Context, tx pgx.Tx, to time.Time) ([]PlanState
 }
 
 // TypeCounts is how many events of each type the ledger holds since a time
-// (2026-11-22: the map compares the written types with the register).
+// (the map compares the written types with the register).
 func TypeCounts(ctx context.Context, tx pgx.Tx, since time.Time) (map[string]int, error) {
 	rows, err := tx.Query(ctx, `SELECT event_type, count(*) FROM agentrt.event WHERE at >= $1 GROUP BY event_type`, since)
 	if err != nil {

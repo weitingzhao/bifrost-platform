@@ -24,8 +24,8 @@ const (
 	// from what Prometheus reports, as it does for the relay.
 	NameWebhookFailing = "BifrostAlertmanagerWebhookFailing"
 	// NameRuleGroupsMissing is fewer alert rule groups loaded than in the last
-	// day (Y-6): 2026-11-14 a rule file lost the label Prometheus selects on and
-	// its 71 rules were silent for 4.5 days, the standby marker among them.
+	// day (Y-6): a rule file that loses the label Prometheus selects on
+	// silences all its rules without any other alert saying so.
 	NameRuleGroupsMissing = "BifrostRuleGroupsMissing"
 
 	// platformNamespace is the "namespace" of what the platform says of its

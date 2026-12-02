@@ -50,9 +50,9 @@ type Link struct {
 	OldestOpen string   `json:"oldest_open,omitempty"`
 	// OpenAsks are the asks on this link that nobody answered: no letter
 	// came back from To to From after them (read or not). OldestAsk is when
-	// the oldest of them was sent. 2026-11-21 (the main line "seen and
-	// felt", LAW-8): which line waits on whose answer was not discoverable;
-	// an unread letter (Unacked) said nothing of a read one left unanswered.
+	// the oldest of them was sent (LAW-8): which line waits on whose answer
+	// is otherwise not discoverable; an unread letter (Unacked) says nothing
+	// of a read one left unanswered.
 	OpenAsks  int    `json:"open_asks,omitempty"`
 	OldestAsk string `json:"oldest_ask,omitempty"`
 }
@@ -117,7 +117,7 @@ func NewRate(minutes int, types []string) *Rate {
 // Owner is the actor the cards wait on.
 const Owner = "owner"
 
-// unmeasured are the readings asked for (the coordinator, 14:5x) that no record holds.
+// unmeasured are the readings asked for that no record holds.
 var unmeasured = []Unmeasured{
 	{What: "blocked by auto mode", Why: "auto mode refuses on the seat's own machine and writes nothing to the platform; preflight's refusals are on the bus as guard.block.recorded, sent by each machine's doorbell"},
 	{What: "backlog per subscription", Why: "measured in Prometheus (bifrost_bus_consumer_pending and _ack_pending, by consumer, every minute) but not drawn on this page yet"},

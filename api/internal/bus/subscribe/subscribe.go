@@ -1,9 +1,8 @@
 // Package subscribe is the bus's one dispatcher: it reads the tenants'
 // subscription tables (bus/registry/subscriptions) and, for each row the
 // dispatcher delivers, runs a durable consumer and hands each matching event
-// to its delivery. New reactions are new rows, not new code (2026-11-16, the
-// coordinator for the Owner). A row decides who is told, never what may be
-// done.
+// to its delivery. New reactions are new rows, not new code. A row decides
+// who is told, never what may be done.
 //
 // This version delivers wake only: a message to the seat's inbox, which
 // announces seat.mail.arrived; the seat's doorbell waits on that.
@@ -26,7 +25,7 @@ import (
 type Event struct {
 	ID, Type, Subject, Ref, Change string
 	// OnBehalfOf is whom the event tells of an act for (the envelope's
-	// onbehalfof: the seat that asked for a run, 2026-11-17), the address
+	// onbehalfof: the seat that asked for a run), the address
 	// "requester" wakes.
 	OnBehalfOf string
 }
@@ -67,7 +66,7 @@ type CommitMessage func(ctx context.Context, repo, sha string) (string, bool, er
 
 // Sender posts a message to an inbox once per key (coord.PostConclusion).
 // cause is the ledger number of the event the wake answers (its ev-<n>), so
-// the letter names what woke it (2026-11-17: the bus's loops).
+// the letter names what woke it and the bus's loops can be followed.
 type Sender func(ctx context.Context, key, to, body string, cause int64) error
 
 var (
@@ -212,7 +211,7 @@ const (
 // Deliver is one row's handling of one event: a nil error acknowledges it;
 // an error asks for it again. A wake whose recipient is not known here is
 // not dropped silently: it goes to the tenant's undeliverable_to, naming the
-// row, the event and the address (2026-11-16, the tenant drill).
+// row, the event and the address.
 func Deliver(ctx context.Context, row registry.Subscription, ev Event, read CommitMessage, detail Detail, send Sender, known Known, undeliverableTo string) (Outcome, error) {
 	if row.Deliver != registry.DeliverWake || !Matches(row, ev) {
 		return Skipped, nil

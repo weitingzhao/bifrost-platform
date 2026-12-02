@@ -19,7 +19,7 @@ func checkBody(c Channel, where func(string, ...any)) {
 	if len(c.Body) == 0 {
 		// A body declared in Go (eventlog.Declare in the publisher's package)
 		// may still be a state type: the publisher's tests hold its fields to
-		// subject_from and change_from (2026-11-23: bus/opsevents'
+		// subject_from and change_from (e.g. bus/opsevents'
 		// TestTheStateTypesNameFieldsOfTheirBody).
 		return
 	}

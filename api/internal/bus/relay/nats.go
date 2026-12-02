@@ -80,8 +80,8 @@ func EnsureEventStream(ctx context.Context, js jetstream.JetStream, tenant, env 
 		MaxAge:    30 * 24 * time.Hour,
 		// The ROCKET account holds 10 GB of file store for every stream of both
 		// environments (k8s/bus/nats-config.yaml): EV 2 GiB + RCPT 512 MiB each,
-		// 5 GiB in all. At 5 GiB each the two EV streams took it all and the
-		// first receipt stream was refused (PROD, 2026-11-16).
+		// 5 GiB in all. At 5 GiB each the two EV streams would take it all and
+		// the receipt streams would be refused.
 		MaxBytes:   EventStreamBytes,
 		Discard:    jetstream.DiscardOld,
 		Duplicates: 2 * time.Minute,

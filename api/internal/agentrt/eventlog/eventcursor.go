@@ -127,8 +127,8 @@ func EventsAfter(ctx context.Context, tx pgx.Tx, after EventCursor, limit int, f
 	return doc, next, err
 }
 
-// CursorAt is a read-on position from about time t (the Bus page's replay,
-// 2026-11-17): reading on from it lists every event written at or after t,
+// CursorAt is a read-on position from about time t (the Bus page's replay):
+// reading on from it lists every event written at or after t,
 // and may list a few written just before it by transactions that committed
 // later. Without an event at or after t it is the horizon: reading on lists
 // only what comes. It walks back from the newest event, so it is cheap for a

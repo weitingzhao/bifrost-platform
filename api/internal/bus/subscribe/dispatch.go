@@ -53,8 +53,8 @@ type Dispatcher struct {
 
 // notifyPush is a notify row's push: the same relay as the approvals' own
 // (notice.Send); the relay's answer per target is logged, the evidence that
-// the bus's path reached the phone (2026-11-17: the old direct push stays
-// until it has, several times).
+// the bus's path reached the phone (the old direct push stays until it has,
+// several times).
 func notifyPush(ctx context.Context, key, title, body, click string) error {
 	ds, err := notice.Send(ctx, notice.Message{Title: title, Message: body, ClickURL: click, Priority: 4, Fallback: "Bus notice", Kind: "bus", ID: key})
 	for _, d := range ds {
@@ -136,7 +136,7 @@ func (d Dispatcher) Run(ctx context.Context, js jetstream.JetStream, env string)
 }
 
 // DeliverDirect delivers ev to the tenant's rows marked by: webhook, now, in
-// the caller's request (2026-11-20, TD-588): the alert webhook calls it for
+// the caller's request (TD-588): the alert webhook calls it for
 // each alert it wrote, so an alarm about the bus reaches its seat while the
 // bus is down. Those rows have no durable consumer; the bus never delivers
 // them a second time. Each row's outcome is returned; an error stops nothing

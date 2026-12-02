@@ -17,7 +17,7 @@ import (
 
 // lands: LAW-8.5 kind: do
 // lands: LAW-8.5 kind: measure
-// The problem loop (2026-11-18, LAW-8): a problem is sent (a letter of
+// The problem loop (LAW-8): a problem is sent (a letter of
 // a row with params.ask_verdict), seen (the receiver acknowledged it), judged
 // (a verdict), then handled or fixed at the source. A verdict is a message,
 // as a seat's status is (seatstatus.go): a typed envelope of type
@@ -141,8 +141,8 @@ type ProblemCounts struct {
 	AckMedianMinutes     *float64 `json:"ack_median_minutes"`
 	VerdictMedianMinutes *float64 `json:"verdict_median_minutes"`
 	// ClosedMedianMinutes is letter to the verdict that closed it, over the
-	// closed cases; nil when none is closed (2026-11-19, the coordinator: the
-	// loop showed time to verdict but not time to handled).
+	// closed cases; nil when none is closed. Time to verdict alone does not
+	// say how long a problem took to be handled.
 	ClosedMedianMinutes *float64 `json:"closed_median_minutes"`
 }
 
@@ -283,8 +283,8 @@ func countProblems(cases []ProblemCase) ProblemCounts {
 			n.False++
 		}
 		// A real problem is closed when handled or fixed at its source; a false
-		// one only when its source is fixed (2026-11-19: real+source_fixed was
-		// counted open, though fixing the source is the better end).
+		// one only when its source is fixed. real+source_fixed is closed too:
+		// fixing the source is the better end.
 		c.Closed = c.Verdict == problemloop.VerdictReal && (c.Outcome == problemloop.OutcomeHandled || c.Outcome == problemloop.OutcomeSourceFixed) ||
 			c.Verdict == problemloop.VerdictFalse && c.Outcome == problemloop.OutcomeSourceFixed
 		switch {

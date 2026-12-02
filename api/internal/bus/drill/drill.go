@@ -44,7 +44,7 @@ func Stream(id string) string { return StreamPrefix + id }
 // Every is how often one channel is drilled at most; the stream's last event
 // says when it was, so a restart does not repeat one. It is short enough that a
 // drill published just before a rollout, whose count went with the old process
-// before anyone read it, is soon followed by one that is read (2026-11-19).
+// before anyone read it, is soon followed by one that is read.
 const Every = 6 * time.Hour
 
 // checkEvery is how often the loop looks for a drill that is due.

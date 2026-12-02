@@ -12,9 +12,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// Letters to the duty seat (2026-11-18, agreed with it): 63 letters in a day,
-// nearly all the same few alerts firing and resolving, and it read none of them
-// one by one. A repeat now shares its letter: one per alert per 6 hours, one a
+// Letters to the duty seat: a day can bring dozens of letters, nearly all the
+// same few alerts firing and resolving, too many to read one by one. A repeat
+// shares its letter: one per alert per 6 hours, one a
 // day for an alert that keeps coming back. What must not wait gets a letter
 // each time. A new alert is always first in its period, so it always gets one.
 const (
@@ -66,11 +66,10 @@ func (r Rule) LetterKey(eventID string, a Alert, at time.Time, days int) string 
 	if r.alwaysLetter(a) {
 		return "sub:" + r.Row + ":" + eventID
 	}
-	// An info alert gets one letter a day (2026-11-19). It had none for a few
-	// hours after the duty seat first judged CPUThrottlingHigh false; it then
-	// found the alert real (gitea held at its CPU limit for about 23.8 hours of
-	// 7 days), and a real problem must reach someone. 83 of the week's 243
-	// firings were info, so a day per alert keeps them from crowding the inbox.
+	// An info alert gets one letter a day: an info alert can be a real
+	// problem (CPUThrottlingHigh on a workload held at its CPU limit), and a
+	// real problem must reach someone. Info alerts are about a third of all
+	// firings, so a day per alert keeps them from crowding the inbox.
 	window := letterWindow
 	if days >= chronicDays || a.Severity == "info" {
 		window = chronicLetterWindow

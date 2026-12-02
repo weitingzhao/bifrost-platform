@@ -30,8 +30,8 @@ const MaxLetterSummary = 140
 
 // letterSummary is the one line the sender declared as the v1 envelope's
 // summary, folded to one line and cut to MaxLetterSummary characters, for
-// message_posted (2026-11-24: cockpit asked for it so a timeline card can say
-// what a letter is about). Only what the sender wrote as the letter's subject
+// message_posted, so a timeline card can say what a letter is about. Only
+// what the sender wrote as the letter's subject
 // is published; the text stays the receiver's to read (TD-370), so a letter
 // with no envelope publishes nothing rather than its first line.
 func letterSummary(body []byte) string {

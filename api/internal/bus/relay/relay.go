@@ -250,8 +250,8 @@ func listenOnce(ctx context.Context, pool *pgxpool.Pool, wake func()) error {
 var metricPublished, metricSkipped, metricDrift, metricErrors atomic.Int64
 
 // byType is what was published of each event type and when the last one was
-// (2026-11-17: whether the first release.deploy.finished went out could not
-// be told without a token; the total does not name types). Types are the
+// (the total does not name types, so whether a given type went out could not
+// be told without a token). Types are the
 // register's, a few dozen at most.
 var byType = struct {
 	sync.Mutex
@@ -280,8 +280,8 @@ func publishedType(typ string, at time.Time) {
 // WriteMetrics writes the relay's counters in the exposition format; a
 // process that runs no relay writes zeros.
 // publishBuckets are the upper bounds, in seconds, of the time from handing an
-// event to the stream to its acknowledgement (2026-11-18, the CI line: the
-// stream's disk is slow at times and nothing here measured what that costs).
+// event to the stream to its acknowledgement: the stream's disk is slow at
+// times, and this measures what that costs.
 var publishBuckets = []float64{0.005, 0.01, 0.05, 0.1, 0.5, 1, 5}
 
 var (

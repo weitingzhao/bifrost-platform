@@ -18,7 +18,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 )
 
-// The watch rows (registry/watches/<tenant>.yaml, 2026-11-20): each row is a
+// The watch rows (registry/watches/<tenant>.yaml): each row is a
 // kind of cluster object whose state the gate says on the bus when it
 // changes. The row names the resource, the fields that make the state and
 // the topic; the topic's body is checked against the register. No kind of
@@ -38,8 +38,8 @@ type WatchSpec struct {
 var braceField = regexp.MustCompile(`\{([^}]*)\}`)
 
 // fieldAt reads a dot path from an object; a segment may pick a list item by
-// [key=value] or by its position, [0] (2026-11-21: a workload's version is
-// its first container's image, spec.template.spec.containers[0].image). A
+// [key=value] or by its position, [0] (a workload's version is its first
+// container's image, spec.template.spec.containers[0].image). A
 // bool or a number is read as its text; a missing field is "".
 func fieldAt(obj map[string]any, path string) (string, bool) {
 	var cur any = obj
@@ -118,7 +118,7 @@ func stateOf(w registry.Watch, obj map[string]any) (subject string, values []str
 			// A field the object leaves out or empty (a cluster with no primary
 			// yet, no successful backup yet, a pod template with no image) is
 			// said as none: the ledger refuses an empty string, and the state
-			// would otherwise never be written (2026-11-21).
+			// would otherwise never be written.
 			v = None
 		}
 		if s.Map != nil {

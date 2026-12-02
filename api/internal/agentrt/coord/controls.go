@@ -41,11 +41,11 @@ func RequestControl(ctx context.Context, db eventlog.DB, w writer.Writer, key, s
 	case !ok:
 		return nil, eventlog.Invalid("scope %q is not global, mission, task or host", scope)
 	case scope == "task":
-		// Nothing runs a task any more (store cut 4, 2026-11-14).
+		// Nothing runs a task any more.
 		return nil, eventlog.Invalid("a control of a task is retired: stop its mission")
 	case scope == "host":
-		// No host takes work any more (the dispatch lane, retired 2026-11-13;
-		// measured 2026-11-15: no host control in force on PROD).
+		// No host takes work any more (the dispatch lane is retired), so a
+		// host control has nothing to act on.
 		return nil, eventlog.Invalid("a control of a host is retired: no host takes work")
 	case !slices.Contains(kinds, kind):
 		return nil, eventlog.Invalid("a %s control is one of %v, not %q", scope, kinds, kind)

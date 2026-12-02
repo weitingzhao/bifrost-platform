@@ -30,11 +30,11 @@ const (
 	MaxWait  = 25 * time.Second
 	MaxLimit = 100
 	// MaxReplay is how far back since= may start a read (the Bus page's
-	// replay of the last day, 2026-11-17).
+	// replay of the last day).
 	MaxReplay = 24 * time.Hour
 	// ReplayGrace: a client asking for exactly the last MaxReplay reaches
-	// the gate a moment later (STG, 2026-11-17: "since reaches back at most
-	// 24h0m0s" for a request of now minus 24 hours).
+	// the gate a moment later, so a request of now minus 24 hours would
+	// otherwise be refused as reaching back too far.
 	ReplayGrace = 5 * time.Minute
 )
 

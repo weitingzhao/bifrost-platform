@@ -1,5 +1,4 @@
-// Package catalogusers writes catalog.users.changed to the ledger
-// (2026-11-21, Foundation's ask, the topic as the communication line set it):
+// Package catalogusers writes catalog.users.changed to the ledger:
 // after each scan round the map compares every package's users with the last
 // event of the package's stream and writes one event where they changed. The
 // event carries how many users of each kind (prod, test, event) and a digest

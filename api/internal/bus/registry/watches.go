@@ -26,12 +26,10 @@ var watchFiles embed.FS
 // Gone is the value of every state field of an object that left the cluster:
 // the watch writes it when the object is deleted, or when a full list no
 // longer holds an object the ledger still says is there, and the state
-// readout (GET /api/v1/bus/states) leaves such subjects out. Origin:
-// 2026-11-21, the metrics line counted the readout's workloads against the
-// cluster: 392 objects for 82 real Deployments and StatefulSets. The watch
-// dropped deletions, so every Tekton affinity-assistant StatefulSet (one per
-// run, deleted when the run ends) stayed "there" for the 30 days the readout
-// looks back.
+// readout (GET /api/v1/bus/states) leaves such subjects out. Without it a
+// deleted object stays "there" for the 30 days the readout looks back, and
+// every Tekton affinity-assistant StatefulSet (one per run, deleted when the
+// run ends) would swell the readout's workloads several times over.
 const Gone = "gone"
 
 type Watch struct {
@@ -79,7 +77,7 @@ type watchFile struct {
 var (
 	watchIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	// A segment may pick a list item by [key=value] or by position, [0]
-	// (2026-11-21: a workload's version is its first container's image).
+	// (a workload's version is its first container's image).
 	pathRE  = regexp.MustCompile(`^[a-zA-Z0-9_]+(\[([a-zA-Z0-9_]+=[^\]]+|[0-9]+)\])?(\.[a-zA-Z0-9_]+(\[([a-zA-Z0-9_]+=[^\]]+|[0-9]+)\])?)*$`)
 	braceRE = regexp.MustCompile(`\{([^}]*)\}`)
 )

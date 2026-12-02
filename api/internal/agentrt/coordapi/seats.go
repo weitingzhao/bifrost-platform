@@ -29,7 +29,7 @@ func (rt Routes) HandleSeatStatuses(w http.ResponseWriter, r *http.Request) {
 }
 
 // compareSeatRecords reads the seat records beside the board and says where
-// they differ (2026-11-18, side by side before the board's read is replaced).
+// they differ (side by side before the board's read is replaced).
 // The answer stays the board's.
 func (rt Routes) compareSeatRecords(ctx context.Context, board []coord.SeatStatusRecord) {
 	records, err := coord.SeatRecords(ctx, rt.Host.DB(), time.Now().Add(-SeatStatusWindow))

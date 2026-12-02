@@ -1,7 +1,7 @@
 // Package runhooks lets a reader of pipeline runs be woken by the bus
-// instead of listing them on a timer (2026-11-16, the gate readers' switch:
-// the CI line writes the handling, this package gives it the durable
-// consumer). A hook names itself, a pipeline-name prefix and a handler; the
+// instead of listing them on a timer: the reader writes the handling, this
+// package gives it the durable consumer. A hook names itself, a
+// pipeline-name prefix and a handler; the
 // workers' bus runs one durable consumer of ci.run.finished per hook and
 // calls the handler with the run's name and commit for each matching run. A
 // hook registered before the bus starts is started with it; one registered

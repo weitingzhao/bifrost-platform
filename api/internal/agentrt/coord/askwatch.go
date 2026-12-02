@@ -12,9 +12,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
-// The asks nobody answers, said on the bus (2026-11-21, the main line "seen
-// and felt", LAW-8: who waits on whom was on the Bus page's panel, seen only
-// by whoever looked, and chasing it is the coordinator's job). An ask is open
+// The asks nobody answers, said on the bus (LAW-8): who waits on whom is on
+// the Bus page's panel, seen only by whoever looks, so an overdue ask is
+// published as an event instead. An ask is open
 // until any letter comes back from its recipient to its sender after it, as
 // the Bus page counts it. An open ask older than AskOverdueAfter, or one
 // whose recipient waits on its sender too (a cycle, at once), is said once as
@@ -23,9 +23,9 @@ import (
 // AskOverdueType is the registered event (bus/registry rocket.yaml).
 const AskOverdueType = "seat.ask.overdue"
 
-// AskOverdueAfter is how long an ask may stay unanswered (2026-11-21 05:5xZ
-// reading: 7 of 8 waiting links were past 60 minutes, mostly one seat's
-// broadcast asks, so 60 minutes would have rung 7 letters at once).
+// AskOverdueAfter is how long an ask may stay unanswered. Most waiting links
+// run past 60 minutes, largely broadcast asks, so a 60-minute threshold would
+// ring for nearly all of them at once.
 const AskOverdueAfter = 4 * time.Hour
 
 // askWatchEvery is how often the asks are read; askLookBack how far back.

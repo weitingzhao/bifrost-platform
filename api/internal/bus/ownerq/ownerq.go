@@ -1,7 +1,7 @@
 // Package ownerq writes the Owner's questions to the bus: asked, and answered
 // (answered, withdrawn or expired). A seat waiting on its question follows
 // match=<id> and reads the answer when the event comes, instead of reading the
-// question every two seconds (channel W03, 2026-11-18). The question store
+// question every two seconds (W03). The question store
 // stays the truth; an event is a pointer to /api/v1/questions/{id}.
 package ownerq
 

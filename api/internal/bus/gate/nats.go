@@ -131,7 +131,7 @@ func (j *JSJourney) ReceiptsOf(ctx context.Context, events []relay.Envelope) ([]
 
 // ReceiptsByEvent is who took each event, from one scan of the receipt stream
 // from a time to now (at most max messages): event id → consumers. The Bus
-// page's "is anyone listening" readings (2026-11-17).
+// page's "is anyone listening" readings.
 func (j *JSJourney) ReceiptsByEvent(ctx context.Context, from time.Time, max int) (map[string][]string, bool, error) {
 	rows, cut, err := j.recentReceipts(ctx, from, max)
 	if err != nil {

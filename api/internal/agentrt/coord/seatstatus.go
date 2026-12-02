@@ -14,13 +14,12 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// A seat's status is a message it sends with the existing message route
-// (2026-11-17, the coordinator after card #587: no new write route, no list
-// changed, no migration): a typed envelope of type "status" to the status
-// board, its text the status as JSON. The board reads each seat's latest
-// one; the fields are checked here, on read, and a status that does not
-// parse is shown as such, naming its sender. The Owner reads where every
-// line stands on Ops instead of asking the coordinator.
+// A seat's status is a message it sends with the existing message route (no
+// new write route, no list changed, no migration): a typed envelope of type
+// "status" to the status board, its text the status as JSON. The board reads
+// each seat's latest one; the fields are checked here, on read, and a status
+// that does not parse is shown as such, naming its sender. Where every line
+// stands is read on Ops.
 
 // StatusBoard is the fixed recipient of statuses: the runtime's controller,
 // a registered actor whose inbox nobody reads (no route registers a new
@@ -30,8 +29,8 @@ const StatusBoard = "controller"
 // MaxSeatStatusField is the longest text of one field, in bytes.
 const MaxSeatStatusField = 600
 
-// SeatStatus is what a seat says of its line: the five things the Owner
-// asks (11-15) and how its percent is counted.
+// SeatStatus is what a seat says of its line: the five things every status
+// carries and how its percent is counted.
 type SeatStatus struct {
 	Goal         string `json:"goal"`
 	Doing        string `json:"doing"`
@@ -39,8 +38,8 @@ type SeatStatus struct {
 	PercentBasis string `json:"percent_basis"`
 	WaitingOn    string `json:"waiting_on,omitempty"`
 	// Wait is what waiting_on says, in the four parts LAW-6 八 asks of every
-	// wait (2026-11-30, the approvals line's s16 waits reading): what, since
-	// when, for at most how long, and whom to wake when it runs over.
+	// wait: what, since when, for at most how long, and whom to wake when it
+	// runs over.
 	// waiting_on stays the text the pages show; a status without wait is a
 	// wait with its parts missing.
 	Wait *Wait  `json:"wait,omitempty"`

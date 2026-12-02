@@ -29,8 +29,8 @@ var (
 
 // keptParam says whether the cache keeps a param: the display ones, and every
 // *Revision (uiRevision, infraRevision), which head-release reads to know
-// what a delivery shipped (2026-11-17: its reads listed every run of its
-// pipeline each pass, ~470 LISTs in 10 minutes).
+// what a delivery shipped; without it, its reads would list every run of its
+// pipeline each pass (hundreds of LISTs in 10 minutes).
 func keptParam(name string) bool {
 	for _, k := range displayParams {
 		if k == name {
@@ -42,8 +42,8 @@ func keptParam(name string) bool {
 
 // Run is a run as the gate keeps it, for itself and for the read cache: what
 // the gate and the display reads use of it and nothing more. Everything else
-// is left behind: status.pipelineSpec (77% of a listed run, measured
-// 2026-11-15 on 1182 runs; the workers were OOMKilled at 512Mi listing them),
+// is left behind: status.pipelineSpec (about three quarters of a listed run;
+// keeping it gets the workers OOMKilled at 512Mi listing runs),
 // status.childReferences, metadata.managedFields, annotations, the
 // condition's message, the other params, labels and conditions.
 // A Run handed out is read-only; its maps are shared.

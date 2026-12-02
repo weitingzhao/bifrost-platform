@@ -1,10 +1,9 @@
 // Package acceptance records each reading of the decoupling acceptance on
-// the bus (foundation.acceptance.measured, 2026-11-21). By 决定 2026-11-21
-// Foundation's state goes on the coordination bus, whoever consumes it: the ten
-// items' reading lived only in the Foundation seat's notes and its script's
-// output, which is no system archive (LAW-8). The reading carries the
-// ruler's version, because the ruler is Foundation's own script and changed
-// three times on 2026-11-21; a score without its version is not comparable.
+// the bus (foundation.acceptance.measured). By 决定 2026-11-21 Foundation's
+// state goes on the coordination bus, whoever consumes it: a seat's notes and
+// a script's output are no system archive (LAW-8). The reading carries the
+// ruler's version, because the ruler is Foundation's own script and changes;
+// a score without its version is not comparable.
 //
 //	POST /api/v1/bus/acceptance   {ruler, score, passed, items, platform_commit, read_at}: one reading
 package acceptance

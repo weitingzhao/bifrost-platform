@@ -12,8 +12,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// The known regressions on main (2026-11-17, the coordinator: information,
-// no gate). Any seat records one or its fix, as itself; anyone with a viewer
+// The known regressions on main (information, no gate). Any seat records one
+// or its fix, as itself; anyone with a viewer
 // token reads them. The release context lists the open ones of its
 // repository (the server reads them with Open).
 //

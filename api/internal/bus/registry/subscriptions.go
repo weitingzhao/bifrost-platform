@@ -30,7 +30,7 @@ const (
 const ByDispatcher = "dispatcher"
 
 // ByWebhook marks a row the alert webhook delivers itself, in the request
-// that wrote the alert, without the bus (2026-11-20, TD-588): an alarm about
+// that wrote the alert, without the bus (TD-588): an alarm about
 // the bus must not ride the bus, or it is lost exactly when it matters. Only
 // alert.rule.fired rows may say it.
 const ByWebhook = "webhook"
@@ -41,7 +41,7 @@ type Subscription struct {
 	On    []string `yaml:"on"`
 	Match string   `yaml:"match"`
 	// Except: an event whose subject holds any of these is not this row's,
-	// though it matches the rest (2026-11-19, LAW-12: a line's own alerts wake
+	// though it matches the rest (LAW-12: a line's own alerts wake
 	// that line, not the duty row that hears every alert). One value or a list.
 	Except    Substrings        `yaml:"except"`
 	Change    string            `yaml:"change"`
@@ -89,8 +89,8 @@ func (r Subscription) InEnv(env string) bool {
 // Client is one declared user of the bus: a reader of the gate (its name is
 // the receipt consumer, gate:<route>:<client>) or a durable consumer. A
 // client that has not come for longer than LostAfter is shown as lost; a
-// name that comes without being declared is shown as new (2026-11-16,
-// ISSUE-34: the bus recognises users coming and going).
+// name that comes without being declared is shown as new (ISSUE-34: the bus
+// recognises users coming and going).
 type Client struct {
 	Name      string `yaml:"name"`
 	Kind      string `yaml:"kind"`
@@ -101,7 +101,7 @@ type Client struct {
 	Envs []string `yaml:"envs"`
 	// Domain is the domain whose code runs a durable client (config/
 	// domain-ownership.json), for the Bus page's map: an arc runs from a
-	// topic's domain to its readers' (2026-11-17).
+	// topic's domain to its readers'.
 	Domain string `yaml:"domain"`
 }
 
@@ -122,8 +122,8 @@ func (c Client) InEnv(env string) bool {
 type Subscriptions struct {
 	Tenant string `yaml:"tenant"`
 	// UndeliverableTo is where a wake goes when its recipient is not a
-	// registered thread in this environment (2026-11-16, the tenant drill:
-	// such a wake was dropped without a word). Empty: logged only.
+	// registered thread in this environment, so such a wake is not dropped
+	// without a word. Empty: logged only.
 	UndeliverableTo string         `yaml:"undeliverable_to"`
 	Rows            []Subscription `yaml:"subscriptions"`
 	Clients         []Client       `yaml:"clients"`
@@ -307,15 +307,15 @@ func mayHear(tenants map[string]Tenant, name string, own Tenant, typ string) boo
 const ParamDetail = "detail"
 
 // ParamRequire names one of the detail's names: the row wakes only when it
-// is not empty (2026-11-17: a landing that touched a watched path, the
-// tripwire; every other landing wakes nobody). A detail that cannot be read
+// is not empty (e.g. a landing that touched a watched path, the tripwire;
+// every other landing wakes nobody). A detail that cannot be read
 // still wakes, saying so.
 const ParamRequire = "require"
 
 // ParamTitle and ParamClick are a notify row's push: its title and the link
 // it opens, each with {type}, {subject}, {change} and {ref_id} (the last
-// segment of the event's ref) filled in (2026-11-17, approval.card.created
-// pages the Owner through the bus).
+// segment of the event's ref) filled in (approval.card.created pages the
+// Owner through the bus).
 const (
 	ParamTitle = "title"
 	ParamClick = "click"
@@ -334,8 +334,8 @@ var (
 // task-result:<task>/<name>[,<name>…].
 // DetailOpenRegressions is the detail of the known regressions on main still
 // open (bus/regressions), one name: open, a line per regression, empty when
-// none (2026-11-17: the seat starting a PROD release is woken with them, and
-// only when there are any). It reads no run, so any topic may ask for it.
+// none (the seat starting a PROD release is woken with them, and only when
+// there are any). It reads no run, so any topic may ask for it.
 const DetailOpenRegressions = "regressions:open"
 
 // DetailNames is the names a detail answers: a run's task results, or open.
@@ -361,8 +361,8 @@ func TaskResults(detail string) (task string, names []string, ok bool) {
 	return m[1], names, true
 }
 
-// Substrings is a row field written as one string or a list of them
-// (2026-11-26: the duty row needed a second exception beside ComputePain).
+// Substrings is a row field written as one string or a list of them (a row
+// may need more than one exception, as the duty row does beside ComputePain).
 type Substrings []string
 
 // UnmarshalYAML takes a scalar as a one-item list.

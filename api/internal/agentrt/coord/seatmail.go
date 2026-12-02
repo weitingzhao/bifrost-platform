@@ -9,8 +9,8 @@ import (
 // SeatMailType is the bus's announcement that a message reached an inbox
 // (bus/registry/rocket.yaml, seat.mail.arrived). A seat that stops while it
 // waits arms one doorbell on its own address; a card decided, a sub-task
-// handed back or another seat's reply all arrive as mail (2026-11-16: the
-// lanes were pushed every 30 minutes because nothing woke them).
+// handed back or another seat's reply all arrive as mail, so a waiting seat
+// is woken instead of being polled on a timer.
 const SeatMailType = "seat.mail.arrived"
 
 var mailToRE = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,160}$`)

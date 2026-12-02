@@ -88,8 +88,8 @@ func (h Handler) picture(ctx context.Context, hours int, now time.Time) (int, an
 }
 
 // observePage is how many ledger events one read takes: a day is a few
-// thousand, so a handful of reads instead of dozens (2026-11-19: /bus/observe
-// still took about a second once its receipt scan was warm).
+// thousand, so a handful of reads instead of dozens (with a smaller page
+// /bus/observe takes about a second even with its receipt scan warm).
 const observePage = 1000
 
 // listenHours is the window of the listening readings: the last day.

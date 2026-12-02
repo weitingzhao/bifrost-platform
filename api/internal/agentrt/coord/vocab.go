@@ -9,7 +9,7 @@ import (
 )
 
 // The coordination domain's events, declared to the event log from here: the
-// domain brought its vocabulary with it when it left the store (2026-11-14).
+// domain owns its vocabulary rather than the store.
 func init() {
 	messageID := eventlog.Shaped("a message id", regexp.MustCompile(`^m_[0-9A-HJKMNP-TV-Z]{26}$`))
 	memID := eventlog.Shaped("a memory id", memoryID)
@@ -30,8 +30,8 @@ func init() {
 			// policy_alert: a text that claims the Owner's approval (a letter,
 			// or a plan note through the plan's port): the rule, where the text
 			// came in, the closed phrase it holds, the text's artifact (a
-			// letter's) and the letter. Coordination's since 2026-11-17 (one
-			// owning domain per event type, TD-583): the store declared it with
+			// letter's) and the letter. Coordination's (one owning domain per
+			// event type, TD-583): the store declared it with
 			// every rule other domains once wrote, each now its own type or
 			// retired; their old rows stay and are read as before.
 			// The memory store (memory.go, LAW-18 六; migration 0051).

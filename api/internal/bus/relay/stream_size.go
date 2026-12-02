@@ -19,9 +19,8 @@ var streamSizes = struct {
 	bytes, msgs map[string]uint64
 }{bytes: map[string]uint64{}, msgs: map[string]uint64{}}
 
-// The backlog of each durable consumer of the events stream (2026-11-21, the
-// Bus page's own list of what it does not measure: "backlog per
-// subscription"): pending is what the stream holds for it and it has not
+// The backlog of each durable consumer of the events stream (the Bus page's
+// "backlog per subscription"): pending is what the stream holds for it and it has not
 // been handed yet, ack_pending what it was handed and has not acknowledged.
 // A reader that stopped shows as a pending that only grows.
 var consumerBacklog = struct {

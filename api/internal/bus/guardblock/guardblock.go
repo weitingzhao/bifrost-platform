@@ -1,8 +1,8 @@
 // Package guardblock records each refusal by the agent guard on the bus
-// (guard.block.recorded, 2026-11-21). The guard (preflight.js, run on the
-// Owner's machines before every tool call) refuses actions; how often each
-// rule refuses whom was read only from session transcripts on one Mac, which
-// is no system archive (LAW-8), and the wall list the law-reform seat reads
+// (guard.block.recorded). The guard (preflight.js, run on the Owner's
+// machines before every tool call) refuses actions; how often each rule
+// refuses whom is otherwise only in session transcripts on one machine,
+// which is no system archive (LAW-8), and the list of walls under review
 // needs it. A block carries the rule and the session, never the command:
 // a command can hold paths and names that must not leave the machine.
 //
@@ -11,8 +11,7 @@
 //
 // blocked_at is when the guard refused (the block log's first column): a
 // reporter replays the log later, so the event's own time is when it was
-// posted, and a reading by day needs the refusal's (2026-11-21, the metrics
-// line).
+// posted, and a reading by day needs the refusal's.
 package guardblock
 
 import (

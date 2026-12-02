@@ -3,9 +3,8 @@ package eventlog
 import "strings"
 
 // retiredNoteFields are the records of the landing lane, the B5 STG release
-// and the platform's waves. Their writers were removed on 2026-11-14
-// (LANE-BIZ-ALIGN, store cut 1); rows already written stay readable until
-// the table clean-up.
+// and the platform's waves. Their writers are removed (LANE-BIZ-ALIGN);
+// rows already written stay readable until the table clean-up.
 var retiredNoteFields = []string{"landing", "stg_release", "stg_sample", "landing_answer", "landing_gate", "landing_grant_request",
 	"landing_grant", "landing_grant_revoked", "landing_grant_use", "landing_grant_refused", "landing_ci_key", "landing_rule_clear",
 	"landing_batch_grant", "landing_anomaly", "landing_main", "landing_stop", "landing_resume", "landing_card_prepared",

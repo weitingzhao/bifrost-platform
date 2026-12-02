@@ -1,10 +1,9 @@
 // Package privilege records the Owner's uses of privilege on the bus
-// (owner.privilege.used, 2026-11-21): each time the Owner steps in to push
-// work that lines wait on, or that no contract gives to anyone. The Owner
-// wants the count as low as possible and kept every day as a fixed
-// reference; a count in a note is not a system archive (LAW-8), so the
-// fact goes to the ledger and the evaluation readout counts it
-// (owner_privilege_uses, the metrics line). The coordinator records the
+// (owner.privilege.used): each time the Owner steps in to push work that
+// lines wait on, or that no contract gives to anyone. The count is meant to
+// stay low and is kept every day as a fixed reference; a count in a note is
+// not a system archive (LAW-8), so the fact goes to the ledger and the
+// evaluation readout counts it (owner_privilege_uses). The coordinator records the
 // fact; the body's shape is declared in the register (rocket.yaml).
 //
 //	POST /api/v1/bus/privilege   {what, stuck_because, who?, cause?}: one use

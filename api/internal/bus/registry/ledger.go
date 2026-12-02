@@ -9,8 +9,8 @@ import (
 )
 
 // The event ledger's own types (agentrt.event rows that are not bus topics),
-// registered with the bus topics in this one register (the coordinator,
-// 2026-11-17: one register, each domain registers its own events). Bodies,
+// registered with the bus topics in this one register (one register, each
+// domain registers its own events). Bodies,
 // value checks and hooks stay with eventlog.Declare in the owning domain's
 // package; this says only which types exist and whose they are.
 //
