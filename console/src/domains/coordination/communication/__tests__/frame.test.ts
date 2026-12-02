@@ -26,6 +26,13 @@ it('pins the time at the cutoff, follows the last read live, and never turns an 
  expect(frameAlerts({alerts:[firing('warning'),firing('critical'),firing('none')],generated_at:at} as never, null)).toEqual(expect.objectContaining({count:2,worst:'fail'}))
 })
 
+// 2026-12-02 (Agents design list item 3): a session nobody named headed the crumbs as its raw thread:local_… id.
+it('names a session nobody named by a short name in the crumbs (control: a named member keeps its name)', () => {
+ const s={...snapshot,members:[{id:'a',label:'Alice',memberships:[]},{id:'thread:local_ff908947-49a5-4532-a3ef-8211219ec1d4',label:'thread:local_ff908947-49a5-4532-a3ef-8211219ec1d4',memberships:[]}],
+  exchanges:exchangesOf([{id:'s',communication:'m2',channel:'message',stage:'sent',from:'a',to:'thread:local_ff908947-49a5-4532-a3ef-8211219ec1d4',evidence:{id:'s',source:'ledger',at}}])}
+ expect(crumbsOf(s, projectCommunication(s.exchanges,'',{channel:'message',member:''},'message:m2')).at(-1)).toEqual({label:'Alice → Session ff908947'})
+})
+
 // 2026-11-23 World's gap table item 9: Agents had its own time only; a Signals pin was invisible from here.
 it('says the Signals pin only when the shared context is ready and pinned', () => {
  const observation=(pinned:boolean)=>({pinned,snapshot:{capturedAt:'2026-11-23T21:02:00Z'}}) as never

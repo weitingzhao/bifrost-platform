@@ -1,5 +1,5 @@
 import type { StatusWord, WorldTime } from '@bifrost/ui/city/world'
-import type { CommunicationProjection, CommunicationSnapshot } from '@bifrost/ui/communication'
+import { shortName, type CommunicationProjection, type CommunicationSnapshot } from '@bifrost/ui/communication'
 import type { TelemetryAlertsResponse } from '@/api/clusterTypes'
 import { alertCount } from '@/api/alertCount'
 import type { SharedObservation } from '@/domains/foundation/runtime-observation/sharedObservationStore'
@@ -13,7 +13,7 @@ import { cityHref } from '@/domains/owner/city/gen2/content/looks'
 /** Agents › the person in focus › the selected letter, by name; a request not in the loaded window says so. */
 export function crumbsOf(snapshot: CommunicationSnapshot, projection: CommunicationProjection | null): { label: string; href?: string }[] {
   const out: { label: string; href?: string }[] = [{ label: 'Agents', href: '#collaboration' }]
-  const name = (id?: string) => snapshot.members.find(m => m.id === id)?.label ?? id ?? 'Unknown'
+  const name = (id?: string) => { const label = snapshot.members.find(m => m.id === id)?.label ?? id; return label === undefined ? 'Unknown' : label === id && id ? shortName(id) : label }
   if (projection?.scope.member) out.push({ label: name(projection.scope.member) })
   if (!projection?.requested) return out
   const x = projection.resolved ? projection.exchanges.find(e => e.channel + ':' + e.id === projection.resolved) : undefined
