@@ -1,3 +1,9 @@
+import { useEffect, useState } from 'react'
+import { authHeaders } from '@/api/client'
+import { serverFetch } from '@/api/serverContact'
+import { SseParser } from '@/domains/foundation/bus/sseParser'
+import type { Traffic, TrafficRead } from '@/domains/owner/city/gen2/content/traffic'
+import type { Trip } from '@bifrost/ui/city/traffic'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { ENGINE_HARDWARE_PATH } from '@/domains/foundation/observation-access/engineHardware'
 import { HARDWARE_QUERIES, type HardwareReads, type PromPoint, type TopoNode } from '@/domains/owner/city/gen2/content/hardware'
@@ -66,4 +72,71 @@ export const ENGINE_UNITS_PATH = '/engine/v1/units'
 export async function readUnitsViaEngine(ids: Readonly<Record<string, readonly string[]>>, signal?: AbortSignal): Promise<UnitReads> {
   const d = await engineGet<{ units: Record<string, Record<string, UnitPoint[] | null>> | null }>('units', ENGINE_UNITS_PATH, undefined, signal)
   return Object.fromEntries(Object.entries(ids).map(([u, details]) => [u, Object.fromEntries(details.map(id => [id, d.units?.[u]?.[id] ?? null]))]))
+}
+
+export const ENGINE_TRAFFIC_PATH = '/engine/v1/traffic'
+
+/** One trip as the engine streams it (bifrost-engine src/traffic.ts): the delivery and both ends' domains, or null. */
+export type EngineTrip = { communication: string; id: string; type: string; consumer: string; at: string; from: string | null; to: string | null }
+
+/** The engine's trips as City's traffic (tripsOf's rule): one drive per delivery; an end the map does not serve is counted, not drawn. */
+export function tripsOfEngine(arrived: readonly EngineTrip[], places: ReadonlySet<string>): Traffic {
+  const trips: Trip[] = []
+  let unplaced = 0
+  const seen = new Set<string>()
+  for (const t of arrived) {
+    if (seen.has(t.communication)) continue
+    seen.add(t.communication)
+    if (!t.from || !t.to || !places.has(t.from) || !places.has(t.to)) { unplaced++; continue }
+    trips.push({ id: t.communication, kind: 'event', from: [t.from], to: [t.to], what: `${t.type} → ${t.consumer}` })
+  }
+  return { trips, unplaced }
+}
+
+const TRIP_CAP = 500
+const RETRY_MS = 2000
+
+/**
+ * The traffic from the engine's stream (GET /engine/v1/traffic, SSE: hello, trip, state; a heartbeat comment): the
+ * trips newest first, how the stream stands, resumed from the last trip id. The engine's reader replaces the
+ * Console's own (BUS_CLIENT console), so City opens one stream or the other, never both (useCityContent): off, it opens nothing.
+ */
+export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean): TrafficRead {
+  const [arrived, setArrived] = useState<EngineTrip[]>([])
+  const [conn, setConn] = useState<{ connection: string; detail: string | null }>({ connection: 'connecting', detail: null })
+  useEffect(() => {
+    if (!enabled) return
+    const abort = new AbortController()
+    let cursor: string | undefined
+    void (async () => {
+      while (!abort.signal.aborted) {
+        try {
+          const headers = authHeaders()
+          if (cursor) headers.set('Last-Event-ID', cursor)
+          const r = await serverFetch('/engine/v1/traffic', { headers, signal: abort.signal, cache: 'no-store' })
+          if (!r.ok || !r.body) throw new Error(`engine unreachable: HTTP ${r.status}`)
+          const parser = new SseParser(), reader = r.body.getReader(), dec = new TextDecoder()
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            for (const m of parser.push(dec.decode(value, { stream: true })).messages) {
+              const body = JSON.parse(m.data) as unknown
+              if (m.event === 'trip') setArrived(list => [body as EngineTrip, ...list].slice(0, TRIP_CAP))
+              else if (m.event === 'state') setConn(body as { connection: string; detail: string | null })
+              else if (m.event === 'hello') setConn({ connection: 'live', detail: null })
+            }
+            cursor = parser.lastEventId ?? cursor
+          }
+          setConn({ connection: 'reconnecting', detail: 'the engine ended the stream' })
+        } catch (error) {
+          if (abort.signal.aborted) return
+          const why = error instanceof Error ? error.message : String(error)
+          setConn({ connection: 'reconnecting', detail: why.startsWith('engine unreachable') ? why : `engine unreachable: ${why}` })
+        }
+        await new Promise(res => setTimeout(res, RETRY_MS))
+      }
+    })()
+    return () => abort.abort()
+  }, [enabled])
+  return { ...tripsOfEngine(arrived, places), ...conn }
 }

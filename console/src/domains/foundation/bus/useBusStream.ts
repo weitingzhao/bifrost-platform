@@ -75,10 +75,12 @@ function setState(update: (state: BusStreamState) => BusStreamState) {
   subscribers.forEach(listener => listener())
 }
 /** One reader per authenticated Console, shared by City, Bus and collaboration. */
-export function useBusStream(): BusStreamState {
+export function useBusStream(enabled = true): BusStreamState {
   const state = useSyncExternalStore(subscribeStream, getStream, getStream)
   const identity = operatorToken()
   useEffect(() => {
+    // A reader that takes its stream elsewhere (City through the UI engine) holds none of this one open.
+    if (!enabled) return
     if (scope !== identity) {
       stopStream?.()
       stopStream = undefined
@@ -88,7 +90,7 @@ export function useBusStream(): BusStreamState {
     users++
     if (!stopStream) stopStream = startStream()
     return () => { if (--users === 0) { stopStream?.(); stopStream = undefined } }
-  }, [identity])
+  }, [identity, enabled])
   return state
 }
 function startStream(): () => void {

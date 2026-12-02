@@ -25,7 +25,7 @@ import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLin
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
-import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_UNITS_PATH, hardwareEngineKey, readDistrictViaEngine, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, ENGINE_UNITS_PATH, useEngineTraffic, hardwareEngineKey, readDistrictViaEngine, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
@@ -88,10 +88,16 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
     enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000,
   })
   // The traffic (the comm line's contract and stream): who said it, who took it, the moment a receipt comes.
-  const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, refetchInterval: 5 * 60_000 })
-  const bus = useBusStream()
+  // Through the engine's stream where it serves /engine/v1/traffic (the engine places both ends); else the Console's own
+  // bus stream and the contract to place them. One stream or the other, never both.
+  const trafficViaEngine = engineServes(engineLive.data, ENGINE_TRAFFIC_PATH)
+  const directTraffic = !engineLive.isLoading && !trafficViaEngine
+  const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, enabled: directTraffic, refetchInterval: 5 * 60_000 })
+  const bus = useBusStream(directTraffic)
   const places = useMemo(() => new Set((domains.data?.domains ?? []).map(x => x.id)), [domains.data])
-  const traffic = useMemo(() => ({ ...tripsOf(contract.data, bus.events, bus.receipts, places), connection: bus.connection, detail: bus.detail }), [contract.data, bus.events, bus.receipts, bus.connection, bus.detail, places])
+  const engineTraffic = useEngineTraffic(places, !engineLive.isLoading && trafficViaEngine)
+  const directRead = useMemo(() => ({ ...tripsOf(contract.data, bus.events, bus.receipts, places), connection: bus.connection, detail: bus.detail }), [contract.data, bus.events, bus.receipts, bus.connection, bus.detail, places])
+  const traffic = trafficViaEngine ? engineTraffic : directRead
   // The monitoring's own judgment (the metrics line's alert rules), on the hardware's beat.
   // Through the engine they come with the hardware read (one read, one moment); directly, from the alerts read.
   const firingDirect = useQuery({ queryKey: ['city', 'gen2', 'alerts'], queryFn: fetchTelemetryAlerts, enabled: !engineLive.isLoading && !hardwareViaEngine, refetchInterval: EVERY })
