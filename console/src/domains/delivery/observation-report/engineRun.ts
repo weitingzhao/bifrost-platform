@@ -1,3 +1,4 @@
+import { engineServes, type EngineLive } from '@/api/engineLive'
 import { queryOptions } from '@tanstack/react-query'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import type { ObservationReport } from '@bifrost/ui/city/observationReport'
@@ -16,7 +17,6 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
  */
 export type ReportSource = 'platform' | 'engine' | 'compare'
 export const REPORT_SOURCE_KEY = 'bifrost.ledger.report-source'
-export const REPORT_SOURCE_BY_ENV: Readonly<Record<'dev' | 'stg' | 'prod', ReportSource>> = { dev: 'platform', stg: 'engine', prod: 'platform' }
 
 const isSource = (value: unknown): value is ReportSource => value === 'platform' || value === 'engine' || value === 'compare'
 
@@ -31,14 +31,13 @@ export function reportSourceOverride(): ReportSource | null {
 }
 
 /**
- * The source for an environment as the platform names it (self-health viewer_env). An environment the table does not
- * know, or one not read yet, reads the Console's own way: the switch is never turned on by a guess.
+ * The source where the engine serves /engine/v1/report (its own live answer); elsewhere, or not read yet, the
+ * Console's own way: the switch is never turned on by a guess. A viewer override comes first.
  */
-export function reportSource(viewerEnv?: string | null): ReportSource {
+export function reportSource(live?: EngineLive | null): ReportSource {
   const override = reportSourceOverride()
   if (override) return override
-  const env = (viewerEnv ?? '').trim().toLowerCase()
-  return env === 'dev' || env === 'stg' || env === 'prod' ? REPORT_SOURCE_BY_ENV[env] : 'platform'
+  return engineServes(live, '/engine/v1/report') ? 'engine' : 'platform'
 }
 
 /** What /engine/v1/report reads: a pipeline's retained runs, one run's record, or one run's log tail. */

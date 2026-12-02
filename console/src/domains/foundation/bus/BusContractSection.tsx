@@ -1,3 +1,4 @@
+import { shellSelfHealthQuery } from '@/domains/foundation/shell/useShellStatusLine'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
@@ -97,7 +98,9 @@ export function BusContractSection() {
   const contract = useQuery({ queryKey: ['bus-contract'], queryFn: fetchBusContract, staleTime: 300_000, retry: false })
   const clients = useQuery({ queryKey: ['bus', 'clients'], queryFn: fetchBusClients, refetchInterval: 60_000 })
   const roster = useMemo(() => new Map((clients.data?.clients ?? []).map(c => [c.name, c.status])), [clients.data])
-  const week = useQuery({ queryKey: ['bus', 'week-counts'], queryFn: () => fetchBusWeekCounts('prod'), staleTime: 3_600_000, retry: false })
+  // The counts of the environment this Console views (self-health viewer_env), not a fixed one.
+  const viewerEnv = useQuery(shellSelfHealthQuery).data?.viewer_env
+  const week = useQuery({ queryKey: ['bus', 'week-counts', viewerEnv], queryFn: () => fetchBusWeekCounts(viewerEnv!), enabled: !!viewerEnv, staleTime: 3_600_000, retry: false })
   const c = contract.data
   let body
   if (contract.isError) body = <p className="m-0 text-sm text-muted-foreground">{`Could not read the contract: ${contract.error instanceof Error ? contract.error.message : 'request failed'}`}</p>

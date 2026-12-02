@@ -129,7 +129,7 @@ export type WeekCounts = { counts: Map<string, number>; window?: { from: string;
  * system's readout, not from this page): events the relay published per
  * type in the last closed 7 days. A missing reading is not a zero.
  */
-export async function fetchBusWeekCounts(env = 'prod'): Promise<WeekCounts> {
+export async function fetchBusWeekCounts(env: string): Promise<WeekCounts> {
   const r = await authedFetch('bus events, 7 days', '/api/v1/readings/evaluation?days=7&name=bus_events')
   const b = (await r.json()) as { readings?: EvalReading[]; window?: { from: string; to: string } }
   return { counts: weekCounts(b.readings ?? [], env), window: b.window }

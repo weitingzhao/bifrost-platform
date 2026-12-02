@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PipelineTimings } from '@/api/ciTimings'
 import { runReport } from './run'
-import { compareRunReports, fetchEngineReport, REPORT_SOURCE_BY_ENV, REPORT_SOURCE_KEY, reportSource } from './engineRun'
+import { compareRunReports, fetchEngineReport, REPORT_SOURCE_KEY, reportSource } from './engineRun'
 import { RunSourceReport } from '@/pages/shell/ci/RunSourceReport'
 
 const wire = vi.hoisted(() => ({ read: vi.fn() }))
@@ -20,7 +20,7 @@ const engineReport = () => runReport(raw, 'bifrost-ci-platform', 'run-one', '202
 const envelope = (data: unknown, evidence = [{ source: '/api/v1/delivery/pipelines/bifrost-ci-platform/timings', outcome: 'read', receivedAt: '2026-11-24T04:00:05Z' }]) =>
   ({ version: 1, model: 'report', capturedAt: '2026-11-24T04:00:05Z', provenance: 'live', evidence, data })
 let viewerEnv = 'dev'
-const answer = (url: string) => Response.json(url.startsWith('/engine/') ? envelope(engineReport()) : url.startsWith('/api/v1/self-health') ? { viewer_env: viewerEnv } : raw)
+const answer = (url: string) => Response.json(url === '/engine/v1/live' ? (viewerEnv === 'stg' ? { live: true, reads: { routes: ['/engine/v1/report'], listed: {} } } : { live: false }) : url.startsWith('/engine/') ? envelope(engineReport()) : url.startsWith('/api/v1/self-health') ? { viewer_env: viewerEnv } : raw)
 const show = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<QueryClientProvider client={client}><RunSourceReport pipeline="bifrost-ci-platform" run="run-one" /></QueryClientProvider>)
@@ -35,7 +35,8 @@ it('reads only the Console source while the switch is off', async () => {
   wire.read.mockImplementation(async (url: string) => answer(url))
   show()
   await screen.findAllByText('input-sha')
-  expect(wire.read.mock.calls.map(call => String(call[0])).some(url => url.startsWith('/engine/'))).toBe(false)
+  // Asking the engine whether it serves the report (/engine/v1/live) is not reading the report from it.
+  expect(wire.read.mock.calls.map(call => String(call[0])).some(url => url.startsWith('/engine/') && url !== '/engine/v1/live')).toBe(false)
 })
 
 // Same task: switched to engine, the report is the engine's and the Console's timings route is not read.
@@ -45,8 +46,8 @@ it('reads the engine report with the viewer token when switched to engine', asyn
   show()
   await screen.findAllByText('input-sha')
   const urls = wire.read.mock.calls.map(call => String(call[0]))
-  const engineCalls = wire.read.mock.calls.filter(call => String(call[0]).startsWith('/engine/'))
-  expect(urls.filter(url => !url.startsWith('/api/v1/self-health'))).toEqual(['/engine/v1/report?kind=run&pipeline=bifrost-ci-platform&run=run-one'])
+  const engineCalls = wire.read.mock.calls.filter(call => String(call[0]).startsWith('/engine/') && String(call[0]) !== '/engine/v1/live')
+  expect(urls.filter(url => !url.startsWith('/api/v1/self-health') && url !== '/engine/v1/live')).toEqual(['/engine/v1/report?kind=run&pipeline=bifrost-ci-platform&run=run-one'])
   expect(new Headers(engineCalls[0][1].headers).get('Authorization')).toBe('Bearer test-viewer')
 })
 
@@ -75,16 +76,14 @@ it('turns an engine answer with no report into an error naming its evidence', as
   await expect(fetchEngineReport({ kind: 'run', pipeline: 'p', run: 'r' })).rejects.toThrow('engine unreachable: the answer is not an engine v1 envelope')
 })
 
-// 2026-11-24, 箭10: the engine runs on STG, so STG's cell is on; DEV and PROD stay on the Console's read (PROD has no
-// engine yet), and an environment not read or not known never turns the engine on by a guess.
-it('takes the source from the environment table, with the viewer override first', async () => {
-  expect(REPORT_SOURCE_BY_ENV).toEqual({ dev: 'platform', stg: 'engine', prod: 'platform' })
-  expect(reportSource('stg')).toBe('engine')
-  expect(reportSource('PROD')).toBe('platform')
+// 2026-12-01 Console audit item 4: the engine's live answer decides, not a table of environments; no answer never
+// turns the engine on by a guess, and the viewer override comes first.
+it('takes the source from the engine live answer, with the viewer override first', async () => {
+  expect(reportSource({ routes: ['/engine/v1/report'], listed: {} })).toBe('engine')
+  expect(reportSource({ routes: [], listed: {} })).toBe('platform')
   expect(reportSource(undefined)).toBe('platform')
-  expect(reportSource('dev-local')).toBe('platform')
   localStorage.setItem(REPORT_SOURCE_KEY, 'compare')
-  expect(reportSource('prod')).toBe('compare')
+  expect(reportSource(null)).toBe('compare')
   localStorage.clear()
   viewerEnv = 'stg'
   wire.read.mockImplementation(async (url: string) => answer(url))
