@@ -1,0 +1,92 @@
+/**
+ * Which code this session's MCP server runs, and whether the checkout it was
+ * started from has moved on since. An MCP server loads its tools once, at
+ * the session's start; tools and parameters that land later are not there
+ * until the server is restarted, and nothing said so (a session could not
+ * pass report_status's wait for that reason).
+ *
+ * The server writes the commit it started from to
+ * ~/.cache/bifrost-mcp/<session>.json. The doorbell, which every session runs
+ * from the current checkout each time it is armed, reads it and says how many
+ * commits since then changed mcp/platform/src: a restart of the MCP server
+ * picks them up.
+ */
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export interface StampDeps {
+  dir: string
+  /** The repository the MCP code is in. */
+  repo: string
+  git: (args: string[]) => string
+  read: (path: string) => string | undefined
+  write: (path: string, text: string) => void
+}
+
+export function defaultStampDeps(): StampDeps {
+  const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const dir = join(homedir(), '.cache', 'bifrost-mcp')
+  return {
+    dir,
+    repo,
+    git: (args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(),
+    read: (p) => {
+      try {
+        return readFileSync(p, 'utf8')
+      } catch {
+        return undefined
+      }
+    },
+    write: (p, t) => {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(p, t)
+    },
+  }
+}
+
+const SAFE = /^[A-Za-z0-9_-]{1,120}$/
+const SHA = /^[0-9a-f]{7,40}$/
+
+function stampFile(d: StampDeps, session: string): string | undefined {
+  return SAFE.test(session) ? join(d.dir, `${session}.json`) : undefined
+}
+
+/** Records the commit this MCP server started from; a failure is silent (the doorbell then says nothing). */
+export function writeStamp(session: string, d: StampDeps = defaultStampDeps()): void {
+  const file = stampFile(d, session)
+  if (!file) return
+  try {
+    const sha = d.git(['rev-parse', 'HEAD'])
+    if (SHA.test(sha)) d.write(file, JSON.stringify({ sha, at: new Date().toISOString() }))
+  } catch {
+    // no git, no stamp
+  }
+}
+
+/**
+ * One line when this session's MCP server runs older MCP code than the
+ * checkout now holds, else undefined.
+ */
+export function staleLine(session: string, d: StampDeps = defaultStampDeps()): string | undefined {
+  const file = stampFile(d, session)
+  const text = file ? d.read(file) : undefined
+  if (!text) return undefined
+  let sha = ''
+  try {
+    sha = String((JSON.parse(text) as { sha?: unknown }).sha ?? '')
+  } catch {
+    return undefined
+  }
+  if (!SHA.test(sha)) return undefined
+  try {
+    const out = d.git(['log', '--format=%h', `${sha}..HEAD`, '--', 'mcp/platform/src'])
+    const n = out === '' ? 0 : out.split('\n').length
+    if (n === 0) return undefined
+    return `doorbell: this session's MCP server runs ${sha.slice(0, 9)}; ${n} commit(s) since changed mcp/platform/src: restart the MCP server to use them`
+  } catch {
+    return undefined
+  }
+}

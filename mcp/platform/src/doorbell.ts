@@ -35,6 +35,7 @@ import { defaultRuntimeDeps, putArtifact, waitForMessages, type RuntimeDeps } fr
 import { presenceBody } from './presence.js'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { claimOwn, defaultOwnDeps, releaseOwn, stopOwn } from './doorbellOwn.js'
+import { staleLine } from './codeStamp.js'
 
 export { presenceBody }
 
@@ -180,10 +181,13 @@ export async function main(argv: string[]): Promise<number> {
   }
   const deps = defaultRuntimeDeps()
   if (!argv.includes('--no-guard-ship')) shipGuardBlocksEvery(deps, GUARD_SHIP_MS)
-  return ring(
+  const code = await ring(
     { minutes, register: !argv.includes('--no-register') },
     { deps, out: (l) => console.log(l), now: Date.now },
   )
+  const stale = own ? staleLine(own) : undefined
+  if (stale) console.log(stale)
+  return code
 }
 
 /** How often a waiting doorbell sends the machine's new guard refusals. */
