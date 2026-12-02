@@ -45,7 +45,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 15
+const WallsRule = 16
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -67,6 +67,7 @@ var WallsRules = []string{
 	"13: in config/actuation-policy.yaml a wall: declaration right above a namespace starts a wall of its own within its section and tier, up to the next such declaration (the rest merge as by rule 5)",
 	"14: a declaration's law: is read to its clause when it names one (LAW-1.5, or an alias as LAW-1 五 / LAW-1 5); lands: <clause> kind: do|answer|prompt|measure on a comment line (or a sidecar entry's lands and kind) is kept as a landing point",
 	"15: law: and lands: read every law code (DAO, CORE, LAW, ZONE); rule 14 read LAW and CORE only, so a ZONE clause could not land",
+	"16: new kinds: refusal (a Go function that writes a refusing status, 401, 403, 409, 413, 423 or 429, or caps a request body; one wall per function, declared in the comment block above it), rbac (a Role or ClusterRole), network-policy (a NetworkPolicy), argo-project (an Argo AppProject), script (a non-zero exit of a release or landing script); and declared: a wall: declaration no point took is a wall of its own, so a gate no structure finds counts once its domain declares it",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -586,6 +587,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 			out = append(out, WallPoint{Kind: "admission", Name: name, File: file, Line: i + 1})
 		}
+		out = append(out, accessPoints(file, lines)...)
 		if strings.Contains(file, "k8s/cicd/") {
 			out = append(out, tektonSteps(file, lines)...)
 		}
@@ -622,6 +624,10 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				out = append(out, WallPoint{Kind: "releasepolicy", Name: base + ":" + itoa(i+1), File: file, Line: i + 1})
 			}
 		}
+	case path.Ext(file) == ".go" && !strings.HasSuffix(base, "_test.go"):
+		out = append(out, refusalPoints(file, lines)...)
+	case gateScript(file):
+		out = append(out, scriptPoints(file, lines)...)
 	}
 	out = mergeTiers(out)
 	// A declaration in the few lines above a point (or on its line) is its,
@@ -674,7 +680,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 			}
 		}
 	}
-	return out
+	return append(out, declaredPoints(file, lines, out)...)
 }
 
 // tektonSteps are a Tekton file's check steps (a step whose name says check,
@@ -1029,6 +1035,14 @@ var WallKinds = []CoverageKind{
 	{Kind: "workflow", Read: true, Source: ".gitea/workflows/ and .github/workflows/ of every repository"},
 	{Kind: "admission", Read: true, Source: "ValidatingAdmissionPolicy, webhook configurations, Kyverno policies in the manifests under k8s/",
 		Note: "read from git, not from the cluster: the platform's cluster identity may not list admission policies (granting it is RBAC, the Owner's), so what is installed but not in git is not compared here"},
+	{Kind: "refusal", Read: true, Source: "Go functions that write 401, 403, 409, 413, 423 or 429 or call http.MaxBytesReader, outside the actions and release policy packages (read as action and releasepolicy)"},
+	{Kind: "rbac", Read: true, Source: "Roles and ClusterRoles in the manifests under k8s/"},
+	{Kind: "network-policy", Read: true, Source: "NetworkPolicies in the manifests under k8s/"},
+	{Kind: "argo-project", Read: true, Source: "Argo AppProjects in the manifests under k8s/"},
+	{Kind: "script", Read: true, Source: "non-zero exits of the shell scripts under scripts/release/ and scripts/landing/"},
+	{Kind: "declared", Read: true, Source: "a wall: declaration no point took, in any file the wall sources hold"},
+	{Kind: "client-check", Read: false, Source: "refusals in the MCP server, the Console, the ui library and the UI engine (TypeScript)",
+		Note: "not read by structure: a client's refusal stands in front of the server's, which is read as refusal; one that refuses what the server would let through counts once declared with wall: (kind declared)"},
 	{Kind: "branch-protection", Read: false, Source: "Gitea branch protection and merge rules",
 		Note: "not read: they live in Gitea's settings, not in git. The way is a read-only host recipe (LAW-6 seven 1) that reads them on a schedule into git or the platform for the scan; it needs a recipe registered by the compute line and a Gitea credential with the repositories' settings (admin) read on the execution port, which is the Owner's"},
 	{Kind: "other-repo-ci", Read: false, Source: "the other repositories' own CI checks",

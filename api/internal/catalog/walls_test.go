@@ -51,12 +51,13 @@ func TestWallsAreFoundByStructureAndJudgedByTheirDeclaration(t *testing.T) {
 	}
 	// preflight: shared (anchored), push-main (orphan: the dup elsewhere is not beside it);
 	// tekton freeze-check (stale: LAW-99); codeguard TestWalls (dup), TestMore (broken);
-	// action scale_deployment (orphan).
-	want := WallCounts{Total: 6, Anchored: 1, Orphan: 2, Stale: 1, Dup: 1, Broken: 1}
+	// action scale_deployment (orphan); other.js's declaration no point took
+	// is a declared wall of its own (rule 16), broken: its dup-of names nothing.
+	want := WallCounts{Total: 7, Anchored: 1, Orphan: 2, Stale: 1, Dup: 1, Broken: 2}
 	if w.WallCounts != want {
 		t.Errorf("walls %+v, want %+v; orphans %v", w.WallCounts, want, w.Orphans)
 	}
-	if len(w.ByKind) != 4 || w.ByKind["preflight"].Total != 2 || w.ByKind["action"].Orphan != 1 {
+	if len(w.ByKind) != 5 || w.ByKind["declared"].Broken != 1 || w.ByKind["preflight"].Total != 2 || w.ByKind["action"].Orphan != 1 {
 		t.Errorf("by kind %+v", w.ByKind)
 	}
 	if p.Total != 1 || p.Anchored != 1 {
@@ -64,19 +65,19 @@ func TestWallsAreFoundByStructureAndJudgedByTheirDeclaration(t *testing.T) {
 	}
 	{
 		w2, _ := s.walls(nil)
-		if w2.LawsRead || w2.Stale != 0 || w2.Anchored != 2 || len(w2.BrokenList) != 1 {
+		if w2.LawsRead || w2.Stale != 0 || w2.Anchored != 2 || len(w2.BrokenList) != 2 {
 			t.Errorf("laws unread: no stale by law %+v", w2.WallCounts)
 		}
 	}
 	files["scripts/agent-guard/preflight.js"] = "if (pm) return { deny: true, kind: 'push-main', reason: pm }\n"
 	s.keepWalls("infra", tree("infra"), now)
-	if w3, _ := s.walls(map[string]bool{"LAW-5": true}); w3.Total != 6 {
+	if w3, _ := s.walls(map[string]bool{"LAW-5": true}); w3.Total != 7 {
 		t.Errorf("an unchanged commit is not read again: %+v", w3.WallCounts)
 	}
 	old, _ := json.Marshal(keptWalls{Rule: WallsRule - 1, Repo: "infra", Commit: "c-infra", Points: []WallPoint{}, Decls: []WallDecl{}})
 	_ = s.kept().Write(keptWallsPrefix+"infra", old)
 	s.keepWalls("infra", tree("infra"), now)
-	if w4, _ := s.walls(map[string]bool{"LAW-5": true}); w4.Total != 5 {
+	if w4, _ := s.walls(map[string]bool{"LAW-5": true}); w4.Total != 6 {
 		t.Errorf("a reading of another rule is read again on the same commit: %+v", w4.WallCounts)
 	}
 }
@@ -238,7 +239,7 @@ func TestWallsCarryTheirReviewAndCompleteness(t *testing.T) {
 // Claude hooks, workflows and admission policies are read from git; a hook,
 // workflow or Claude hook declares itself in its first lines. The controls:
 // a hook helper and a test of a Claude hook are not walls; a NetworkPolicy is
-// not an admission policy.
+// not an admission policy (from rule 16 it is a wall of its own kind).
 func TestTheOtherKindsOfWallAreReadFromGit(t *testing.T) {
 	cases := map[string]string{
 		"agent-config/RATCHETS.md":                       "# x\n## 现有防线\n\n| 防线 | 位置 |\n|---|---|\n| 平台动作不建成执行卡 wall: ratchet.covered law: LAW-6 二 | x |\n| 写死的事实只许减 | y |\n## 其他\n| not | a ratchet |\n",
@@ -270,6 +271,7 @@ func TestTheOtherKindsOfWallAreReadFromGit(t *testing.T) {
 		"claude-hook on-session-stop.js":                        "",
 		"workflow .gitea/workflows/ci.yml":                      "",
 		"admission ValidatingAdmissionPolicy/release-freeze":    "",
+		"network-policy NetworkPolicy/deny":                     "",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %v", got)
