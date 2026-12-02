@@ -176,10 +176,23 @@ type Lookups struct {
 // Compute returns every reading of the window. db nil leaves the ledger
 // readings unmeasured; prom nil leaves the Prometheus readings unmeasured.
 func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Window) ([]Reading, error) {
+	// The Prometheus readings do not wait for the ledger: both run at once.
+	var promOut []Reading
+	promDone := make(chan struct{})
+	safego.Go("evalreadings.promGroups", func() {
+		defer close(promDone)
+		t := time.Now()
+		promOut = promGroups(ctx, prom, w)
+		if st := statsOf(ctx); st != nil {
+			st.prom.Store(int64(time.Since(t)))
+		}
+	})
+	ledgerStart := time.Now()
 	var out []Reading
 	if db != nil {
 		rs, err := ledgerReadings(ctx, db, lk, w)
 		if err != nil {
+			<-promDone
 			return nil, err
 		}
 		out = append(out, rs...)
@@ -192,7 +205,11 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 			out = append(out, finish(Reading{Name: name, Window: w, Note: "the event ledger is not connected on this platform"}, false))
 		}
 	}
-	out = append(out, promGroups(ctx, prom, w)...)
+	if st := statsOf(ctx); st != nil {
+		st.ledger.Store(int64(time.Since(ledgerStart)))
+	}
+	<-promDone
+	out = append(out, promOut...)
 	out = append(out, unmeasured(w)...)
 	return out, nil
 }

@@ -173,6 +173,9 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 			unread++
 		}
 	}
+	if st := statsOf(ctx); st != nil {
+		st.unread.Add(int64(unread))
+	}
 	snap := make(map[[2]string]commitTrailers, len(out))
 	for k, v := range out {
 		snap[k] = v

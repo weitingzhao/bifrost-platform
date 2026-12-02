@@ -27,6 +27,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 	if now == nil {
 		now = time.Now
 	}
+	cache := newResultCache(now)
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		days := 7
@@ -112,15 +113,15 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			wg.Add(1)
 			safego.Go("evalreadings.compare", func() {
 				defer wg.Done()
-				prevList, prevErr = Compute(ctx, d, p, lk, prevWin)
+				prevList, prevErr = cache.readings(ctx, d, p, lk, prevWin)
 			})
-			list, err = Compute(ctx, d, p, lk, win)
+			list, err = cache.readings(ctx, d, p, lk, win)
 			wg.Wait()
 			if err == nil {
 				err = prevErr
 			}
 		} else {
-			list, err = Compute(ctx, d, p, lk, win)
+			list, err = cache.readings(ctx, d, p, lk, win)
 		}
 		if err != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
