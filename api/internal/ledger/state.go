@@ -48,6 +48,57 @@ type Evidence struct {
 	// Window says how far back Commits reaches, for the reason of an item
 	// with no commit.
 	Window string
+	// Reading is the number a standard's reading names, ok false when the
+	// platform cannot give it now.
+	Reading func(ctx context.Context, r ReadingRef) (float64, bool, error)
+	// Live is what the platform's own records say of a line's thread.
+	Live func(ctx context.Context, line string) (Liveness, error)
+	// Now is the clock (nil: time.Now).
+	Now func() time.Time
+}
+
+// Liveness is whether a line is alive, from the platform's own records: its
+// thread's last commit, its last read of its mailbox, its last status, its
+// last ledger write. Lamp is ok within six hours of the newest, warn within a
+// day, fail after; unread mail left a day also warns. Nobody has to ask.
+type Liveness struct {
+	Thread         string     `json:"thread,omitempty"`
+	LastCommitAt   *time.Time `json:"last_commit_at"`
+	LastMailReadAt *time.Time `json:"last_mail_read_at"`
+	LastStatusAt   *time.Time `json:"last_status_at"`
+	LastLedgerAt   *time.Time `json:"last_ledger_at"`
+	Unread         int        `json:"unread"`
+	Lamp           string     `json:"lamp"`
+	Reason         string     `json:"reason"`
+}
+
+// The lamp's thresholds.
+const (
+	liveOK   = 6 * time.Hour
+	liveWarn = 24 * time.Hour
+)
+
+func (l *Liveness) judge(now time.Time) {
+	var newest *time.Time
+	for _, t := range []*time.Time{l.LastCommitAt, l.LastMailReadAt, l.LastStatusAt, l.LastLedgerAt} {
+		if t != nil && (newest == nil || t.After(*newest)) {
+			newest = t
+		}
+	}
+	switch {
+	case newest == nil:
+		l.Lamp, l.Reason = StateUnknown, "no commit, mail read, status or ledger write on record"
+		return
+	case now.Sub(*newest) <= liveOK:
+		l.Lamp, l.Reason = StateOK, "active "+now.Sub(*newest).Round(time.Minute).String()+" ago"
+	case now.Sub(*newest) <= liveWarn:
+		l.Lamp, l.Reason = StateWarn, "quiet for "+now.Sub(*newest).Round(time.Minute).String()
+	default:
+		l.Lamp, l.Reason = StateFail, "quiet for "+now.Sub(*newest).Round(time.Hour).String()
+	}
+	if l.Unread > 0 && (l.LastMailReadAt == nil || now.Sub(*l.LastMailReadAt) > liveWarn) && l.Lamp == StateOK {
+		l.Lamp, l.Reason = StateWarn, fmt.Sprintf("%d letters unread and mail not read for a day", l.Unread)
+	}
 }
 
 // EvidenceRef is one piece of an item's evidence on the page.
@@ -72,11 +123,21 @@ const (
 	auditMissed  = "没达到"
 )
 
-// stateOf computes one item's state from the commits and the audit.
-func stateOf(e Entry, commits []Commit, v Verdict, audited bool) State {
+// stateOf computes one item's state from the commits and the audit at now.
+func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) State {
 	st := State{Evidence: []EvidenceRef{}}
-	if e.Kind == KindNote {
+	switch {
+	case e.Kind == KindNote:
 		st.Status, st.Reason = StateInfo, "a note: it makes no commit"
+		return st
+	case e.Kind == KindDecided:
+		st.Status, st.Reason = StateInfo, "weighed and not done"
+		if e.Revisit != "" {
+			st.Reason += "; revisit: " + e.Revisit
+		}
+		return st
+	case e.HandedTo != nil:
+		st.Status, st.Reason = StateInfo, "handed to "+e.HandedTo.Line
 		return st
 	}
 	var mine []Commit
@@ -109,6 +170,15 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool) State {
 			st.Status, st.Reason = StateWarn, "the audit concluded 部分"
 			return st
 		}
+	}
+	if w := e.Wait; w != nil {
+		until := w.Since.Add(time.Duration(w.MaxMinutes) * time.Minute)
+		if now.After(until) {
+			st.Status, st.Reason = StateWarn, fmt.Sprintf("waited on %s past %s; call %s", w.What, until.UTC().Format(time.RFC3339), w.EscalateTo)
+		} else {
+			st.Status, st.Reason = StateBoundary, fmt.Sprintf("waits on %s until %s", w.What, until.UTC().Format(time.RFC3339))
+		}
+		return st
 	}
 	if e.WaitingOn != "" {
 		st.Status, st.Reason = StateBoundary, "waits on "+e.WaitingOn

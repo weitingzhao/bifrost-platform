@@ -12,8 +12,10 @@ package ledger
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -35,9 +37,12 @@ const (
 	KindStandard = "standard"
 	KindItem     = "item"
 	KindNote     = "note"
+	// KindDecided is an item weighed and not done: Text says why, Revisit
+	// when to weigh it again. It is not owed and is not counted.
+	KindDecided = "decided"
 )
 
-var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N"}
+var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N", KindDecided: "D"}
 
 var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -64,6 +69,40 @@ type Entry struct {
 	WaitingOn string `json:"waiting_on,omitempty"`
 	// Refs are links or artifact ids hung on the entry.
 	Refs []string `json:"refs,omitempty"`
+	// Wait is what an item waits on, in the four parts of a seat's status
+	// wait; past since+max_minutes the item reads warn.
+	Wait *Wait `json:"wait,omitempty"`
+	// HandedTo is the line an item was handed to; that line's page lists it
+	// as handed in.
+	HandedTo *Handed `json:"handed_to,omitempty"`
+	// Reading binds a standard to a number the platform computes.
+	Reading *ReadingRef `json:"reading,omitempty"`
+	// Revisit says when a decided item is weighed again.
+	Revisit string `json:"revisit,omitempty"`
+}
+
+// Wait is what an item waits on: what, since when, at most how long, and
+// whom to call when that passes.
+type Wait struct {
+	What       string    `json:"what"`
+	Since      time.Time `json:"since"`
+	MaxMinutes int       `json:"max_minutes"`
+	EscalateTo string    `json:"escalate_to"`
+}
+
+// Handed is the line an item went to and when.
+type Handed struct {
+	Line string    `json:"line"`
+	At   time.Time `json:"at"`
+}
+
+// ReadingRef names a number the platform computes for a standard: its
+// source (approvals or evaluation), its name, and the target it is held to.
+type ReadingRef struct {
+	Source string  `json:"source"`
+	Name   string  `json:"name"`
+	Target float64 `json:"target"`
+	Unit   string  `json:"unit,omitempty"`
 }
 
 // Version is an entry as stored: its version, who wrote it and when.
@@ -99,6 +138,15 @@ func (e Entry) check() error {
 			return eventlog.Invalid("work %q is not TD-n, W-n or LANE-name", w)
 		}
 	}
+	if w := e.Wait; w != nil && (strings.TrimSpace(w.What) == "" || w.Since.IsZero() || w.MaxMinutes < 1 || w.MaxMinutes > 43200 || strings.TrimSpace(w.EscalateTo) == "") {
+		return eventlog.Invalid("wait is {what, since, max_minutes 1..43200, escalate_to}")
+	}
+	if h := e.HandedTo; h != nil && (!lineRE.MatchString(h.Line) || h.At.IsZero()) {
+		return eventlog.Invalid("handed_to is {line: a seat id, at}")
+	}
+	if r := e.Reading; r != nil && (r.Source != "approvals" && r.Source != "evaluation" || strings.TrimSpace(r.Name) == "") {
+		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target}")
+	}
 	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 {
 		return eventlog.Invalid("at most 20 work ids, standards and refs")
 	}
@@ -128,7 +176,29 @@ func (e Entry) body() map[string]any {
 	list("standards", e.Standards)
 	list("work", e.Work)
 	list("refs", e.Refs)
+	put("revisit", e.Revisit)
+	if w := e.Wait; w != nil {
+		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
+	}
+	if h := e.HandedTo; h != nil {
+		b["handed_to"] = map[string]any{"line": h.Line, "at": h.At.UTC().Format(time.RFC3339)}
+	}
+	if r := e.Reading; r != nil {
+		rb := map[string]any{"source": r.Source, "name": r.Name, "target": canonNumber(r.Target)}
+		if r.Unit != "" {
+			rb["unit"] = r.Unit
+		}
+		b["reading"] = rb
+	}
 	return b
+}
+
+// canonNumber keeps a whole target an integer in the canonical body.
+func canonNumber(f float64) any {
+	if f == float64(int64(f)) {
+		return int64(f)
+	}
+	return f
 }
 
 // Stream is a line's stream.
@@ -137,6 +207,18 @@ func Stream(line string) string { return "ledger:" + line }
 // Write stores e as the next version of its id when the writer sits its line
 // and it differs from the newest version; it answers the version stored.
 func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e Entry) (Version, error) {
+	// Times are kept to the second, as the body stores them, so an entry sent
+	// again as it was read is the same entry.
+	if e.Wait != nil {
+		w := *e.Wait
+		w.Since = w.Since.UTC().Truncate(time.Second)
+		e.Wait = &w
+	}
+	if e.HandedTo != nil {
+		h := *e.HandedTo
+		h.At = h.At.UTC().Truncate(time.Second)
+		e.HandedTo = &h
+	}
 	if err := e.check(); err != nil {
 		return Version{}, err
 	}
@@ -178,7 +260,8 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
-		a.WaitingOn == b.WaitingOn && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs)
+		a.WaitingOn == b.WaitingOn && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
+		a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
 // Read answers every entry's newest version, by id.
@@ -245,7 +328,37 @@ func fromRow(r eventlog.Row) Version {
 	v := Version{By: r.Actor, At: r.At}
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"),
-		Standards: list("standards"), Work: list("work"), Refs: list("refs")}
+		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit")}
+	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
+	num := func(m map[string]any, k string) float64 {
+		switch n := m[k].(type) {
+		case int64:
+			return float64(n)
+		case float64:
+			return n
+		case int:
+			return float64(n)
+		case json.Number:
+			f, _ := n.Float64()
+			return f
+		}
+		return 0
+	}
+	at := func(m map[string]any, k string) time.Time {
+		s, _ := m[k].(string)
+		t, _ := time.Parse(time.RFC3339, s)
+		return t
+	}
+	sv := func(m map[string]any, k string) string { s, _ := m[k].(string); return s }
+	if w := obj("wait"); w != nil {
+		v.Wait = &Wait{What: sv(w, "what"), Since: at(w, "since"), MaxMinutes: int(num(w, "max_minutes")), EscalateTo: sv(w, "escalate_to")}
+	}
+	if h := obj("handed_to"); h != nil {
+		v.HandedTo = &Handed{Line: sv(h, "line"), At: at(h, "at")}
+	}
+	if rd := obj("reading"); rd != nil {
+		v.Reading = &ReadingRef{Source: sv(rd, "source"), Name: sv(rd, "name"), Target: num(rd, "target"), Unit: sv(rd, "unit")}
+	}
 	switch n := r.Body["version"].(type) {
 	case int64:
 		v.Version = int(n)
@@ -281,6 +394,8 @@ func init() {
 			{Name: "parent", Kind: eventlog.ID, Optional: true}, {Name: "waiting_on", Kind: eventlog.Str, Optional: true},
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
 			{Name: "refs", Kind: eventlog.IDs, Optional: true},
+			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
+			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},
 		}},
 	})
 }

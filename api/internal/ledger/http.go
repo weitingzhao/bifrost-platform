@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -32,26 +33,40 @@ type Routes struct {
 	Evidence Evidence
 }
 
-// LineView is one line on the all-lines page.
+// LineView is one line on the all-lines page: its goal, its open items
+// counted by state, how many are done, and whether the line is alive.
 type LineView struct {
 	ID             string         `json:"id"`
 	Goal           string         `json:"goal"`
 	Counts         map[string]int `json:"counts"`
 	Unmeasured     int            `json:"unmeasured"`
 	Items          int            `json:"items"`
+	Done           int            `json:"done"`
 	LastEvidenceAt *time.Time     `json:"last_evidence_at"`
 	LastWriteAt    time.Time      `json:"last_write_at"`
+	Liveness       Liveness       `json:"liveness"`
 }
 
-// StandardView is a standard of a line, with its version.
+// StandardView is a standard of a line, with its version and, when it names
+// a reading, the number the platform gives for it now.
 type StandardView struct {
-	ID        string    `json:"id"`
-	Version   int       `json:"version"`
-	Title     string    `json:"title"`
-	Text      string    `json:"text"`
-	Measure   string    `json:"measure"`
-	Parent    string    `json:"parent,omitempty"`
-	ChangedAt time.Time `json:"changed_at"`
+	ID        string       `json:"id"`
+	Version   int          `json:"version"`
+	Title     string       `json:"title"`
+	Text      string       `json:"text"`
+	Measure   string       `json:"measure"`
+	Parent    string       `json:"parent,omitempty"`
+	ChangedAt time.Time    `json:"changed_at"`
+	Reading   *ReadingView `json:"reading,omitempty"`
+}
+
+// ReadingView is a standard's reading now: ok when the value is at or under
+// its target, warn over it, unknown when the platform cannot give it.
+type ReadingView struct {
+	ReadingRef
+	Value  *float64 `json:"value"`
+	Status string   `json:"status"`
+	Reason string   `json:"reason"`
 }
 
 // ItemView is an item of a line with its computed state.
@@ -67,7 +82,18 @@ type ItemView struct {
 	Refs      []string  `json:"refs"`
 	Version   int       `json:"version"`
 	Since     time.Time `json:"since"`
+	Wait      *Wait     `json:"wait,omitempty"`
+	HandedTo  *Handed   `json:"handed_to,omitempty"`
+	Revisit   string    `json:"revisit,omitempty"`
+	// Line is the line an item handed in comes from.
+	Line string `json:"line,omitempty"`
 	State
+}
+
+// DoneView is how many of a line's items are done, and the latest few.
+type DoneView struct {
+	Count  int        `json:"count"`
+	Recent []ItemView `json:"recent"`
 }
 
 // RefView flags an item citing a standard that changed after the item was
@@ -81,14 +107,23 @@ type RefView struct {
 
 // LineDetail is one line's page.
 type LineDetail struct {
-	ID         string         `json:"id"`
-	Goals      []ItemView     `json:"goals"`
-	Goal       string         `json:"goal"`
-	Standards  []StandardView `json:"standards"`
-	Items      []ItemView     `json:"items"`
-	Refs       []RefView      `json:"refs"`
-	ComputedAt time.Time      `json:"computed_at"`
+	ID        string         `json:"id"`
+	Goals     []ItemView     `json:"goals"`
+	Goal      string         `json:"goal"`
+	Standards []StandardView `json:"standards"`
+	// Items are the open items (and notes); done ones are folded into Done.
+	Items      []ItemView `json:"items"`
+	Done       DoneView   `json:"done"`
+	Decided    []ItemView `json:"decided"`
+	HandedOut  []ItemView `json:"handed_out"`
+	HandedIn   []ItemView `json:"handed_in"`
+	Refs       []RefView  `json:"refs"`
+	Liveness   Liveness   `json:"liveness"`
+	ComputedAt time.Time  `json:"computed_at"`
 }
+
+// recentDone is how many done items a line's page lists.
+const recentDone = 5
 
 func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Version, []Commit, error) {
 	var latest map[string]Version
@@ -108,51 +143,132 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 	return latest, all, commits, nil
 }
 
+func (rt Routes) now() time.Time {
+	if rt.Evidence.Now != nil {
+		return rt.Evidence.Now()
+	}
+	return time.Now()
+}
+
 func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	var v Verdict
 	audited := false
 	if rt.Evidence.Audit != nil {
 		v, audited, _ = rt.Evidence.Audit(ctx, e.ID)
 	}
-	return stateOf(e, commits, v, audited)
+	return stateOf(e, commits, v, audited, rt.now())
+}
+
+func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
+	if r == nil {
+		return nil
+	}
+	rv := &ReadingView{ReadingRef: *r, Status: StateUnknown, Reason: "the platform gives no such reading now"}
+	if rt.Evidence.Reading == nil {
+		return rv
+	}
+	v, ok, err := rt.Evidence.Reading(ctx, *r)
+	if err != nil || !ok {
+		if err != nil {
+			rv.Reason = err.Error()
+		}
+		return rv
+	}
+	rv.Value = &v
+	if v <= r.Target {
+		rv.Status, rv.Reason = StateOK, fmt.Sprintf("%g, target %g", v, r.Target)
+	} else {
+		rv.Status, rv.Reason = StateWarn, fmt.Sprintf("%g over the target %g", v, r.Target)
+	}
+	return rv
+}
+
+func (rt Routes) liveness(ctx context.Context, line string, latest map[string]Version) Liveness {
+	var l Liveness
+	if rt.Evidence.Live != nil {
+		l, _ = rt.Evidence.Live(ctx, line)
+	}
+	for _, v := range latest {
+		if v.Line == line && (l.LastLedgerAt == nil || v.At.After(*l.LastLedgerAt)) {
+			at := v.At
+			l.LastLedgerAt = &at
+		}
+	}
+	l.judge(rt.now())
+	return l
 }
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
-	d := LineDetail{ID: line, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Refs: []RefView{}, ComputedAt: time.Now().UTC()}
+	d := LineDetail{ID: line, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
+		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, ComputedAt: time.Now().UTC()}
 	ids := make([]string, 0)
 	for id, v := range latest {
-		if v.Line == line {
+		if v.Line == line || v.HandedTo != nil && v.HandedTo.Line == line {
 			ids = append(ids, id)
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
+	var done []ItemView
 	for _, id := range ids {
 		v := latest[id]
+		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work),
+			WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), Wait: v.Wait, HandedTo: v.HandedTo,
+			Revisit: v.Revisit}
+		if v.Line != line { // handed in from another line
+			iv.Line = v.Line
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Wait: v.Wait, WaitingOn: v.WaitingOn}, commits)
+			d.HandedIn = append(d.HandedIn, iv)
+			continue
+		}
 		switch v.Kind {
 		case KindStandard:
-			d.Standards = append(d.Standards, StandardView{ID: v.ID, Version: v.Version, Title: v.Title, Text: v.Text, Measure: v.Measure, Parent: v.Parent, ChangedAt: v.At})
-		default:
-			iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work),
-				WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id])}
-			if v.Kind == KindGoal {
-				iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
-				d.Goals = append(d.Goals, iv)
-				if d.Goal == "" {
-					d.Goal = v.Title
-				}
-				continue
+			d.Standards = append(d.Standards, StandardView{ID: v.ID, Version: v.Version, Title: v.Title, Text: v.Text, Measure: v.Measure,
+				Parent: v.Parent, ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
+			continue
+		case KindGoal:
+			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
+			d.Goals = append(d.Goals, iv)
+			if d.Goal == "" {
+				d.Goal = v.Title
 			}
-			iv.State = rt.state(ctx, v.Entry, commits)
+			continue
+		}
+		iv.State = rt.state(ctx, v.Entry, commits)
+		switch {
+		case v.Kind == KindDecided:
+			d.Decided = append(d.Decided, iv)
+		case v.HandedTo != nil:
+			d.HandedOut = append(d.HandedOut, iv)
+		case iv.Status == StateOK:
+			done = append(done, iv)
+		default:
 			d.Items = append(d.Items, iv)
-			for _, s := range v.Standards {
-				seen, now := versionAt(all[s], v.At), latest[s].Version
-				if now > 0 && seen < now {
-					d.Refs = append(d.Refs, RefView{Item: v.ID, Standard: s, VersionSeen: seen, VersionNow: now})
-				}
+		}
+		for _, s := range v.Standards {
+			seen, now := versionAt(all[s], v.At), latest[s].Version
+			if now > 0 && seen < now {
+				d.Refs = append(d.Refs, RefView{Item: v.ID, Standard: s, VersionSeen: seen, VersionNow: now})
 			}
 		}
 	}
+	sort.Slice(done, func(i, j int) bool { return latestEvidence(done[i]).After(latestEvidence(done[j])) })
+	d.Done.Count = len(done)
+	if len(done) > recentDone {
+		done = done[:recentDone]
+	}
+	d.Done.Recent = append(d.Done.Recent, done...)
+	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
+}
+
+func latestEvidence(iv ItemView) time.Time {
+	var t time.Time
+	for _, e := range iv.Evidence {
+		if e.At.After(t) {
+			t = e.At
+		}
+	}
+	return t
 }
 
 // HandleLines is GET /ledger/lines.
@@ -165,7 +281,8 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	out := []LineView{}
 	for _, line := range lines(latest) {
 		d := rt.detail(r.Context(), line, latest, all, commits)
-		lv := LineView{ID: line, Goal: d.Goal, Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
+		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness,
+			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
 		for _, it := range d.Items {
 			lv.Counts[it.Status]++
 			lv.Items++
@@ -198,7 +315,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := rt.detail(r.Context(), line, latest, all, commits)
-	if len(d.Goals)+len(d.Standards)+len(d.Items) == 0 {
+	if len(d.Goals)+len(d.Standards)+len(d.Items)+d.Done.Count+len(d.Decided)+len(d.HandedOut)+len(d.HandedIn) == 0 {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -56,5 +57,25 @@ func TestWriteIsTheLinesOwnAndVersioned(t *testing.T) {
 	bad.ID = "3-ci/I1"
 	if _, err = ledger.Write(ctx, rt, seats, a, bad); err == nil {
 		t.Fatal("an id of another line was written")
+	}
+
+	// A waiting item with a reading written twice as read is one version.
+	w := ledger.Entry{ID: "5-approvals/I2", Line: "5-approvals", Kind: ledger.KindItem, Title: "waits",
+		Wait: &ledger.Wait{What: "the audit", Since: time.Date(2026, 12, 2, 12, 0, 0, 123456789, time.UTC), MaxMinutes: 60, EscalateTo: "owner"}}
+	if v, err = ledger.Write(ctx, rt, seats, a, w); err != nil || v.Version != 1 {
+		t.Fatalf("wait write: %+v %v", v, err)
+	}
+	all, _ = ledger.Read(ctx, rt)
+	if v, err = ledger.Write(ctx, rt, seats, a, all["5-approvals/I2"].Entry); err != nil || v.Version != 1 {
+		t.Fatalf("the wait read back and written again is a new version: %+v %v", v, err)
+	}
+	s := ledger.Entry{ID: "5-approvals/S1", Line: "5-approvals", Kind: ledger.KindStandard, Title: "daily cards",
+		Reading: &ledger.ReadingRef{Source: "approvals", Name: "to_owner.daily", Target: 0}}
+	if v, err = ledger.Write(ctx, rt, seats, a, s); err != nil || v.Version != 1 {
+		t.Fatalf("standard write: %+v %v", v, err)
+	}
+	all, _ = ledger.Read(ctx, rt)
+	if got := all["5-approvals/S1"].Reading; got == nil || got.Name != "to_owner.daily" {
+		t.Fatalf("reading read back: %+v", got)
 	}
 }

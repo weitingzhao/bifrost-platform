@@ -156,6 +156,52 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			return out, nil
 		},
+		// A line's liveness from the platform's own records: its thread's
+		// last commit (the lineage), last read of its mailbox, last status.
+		Live: func(ctx context.Context, line string) (lineledger.Liveness, error) {
+			var l lineledger.Liveness
+			for _, st := range s.catalogScanner().Seats().Seats {
+				if st.Seat == line && st.Thread != "" && st.Ended == "" {
+					l.Thread = st.Thread
+				}
+			}
+			if l.Thread == "" {
+				return l, nil
+			}
+			if s.lineage != nil {
+				session := strings.TrimPrefix(l.Thread, "thread:")
+				for _, c := range s.lineage.Commits(14) {
+					if c.Session == session && (l.LastCommitAt == nil || c.At.After(*l.LastCommitAt)) {
+						at := c.At
+						l.LastCommitAt = &at
+					}
+				}
+			}
+			db := rt.api.DB
+			if db == nil {
+				return l, nil
+			}
+			now := time.Now()
+			if mail, err := coord.ReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
+				l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
+			}
+			if sts, err := coord.SeatStatuses(ctx, db, now.AddDate(0, 0, -30)); err == nil {
+				for _, st := range sts {
+					if st.Seat == l.Thread {
+						at := st.At
+						l.LastStatusAt = &at
+						break
+					}
+				}
+			}
+			return l, nil
+		},
+		Reading: func(ctx context.Context, r lineledger.ReadingRef) (float64, bool, error) {
+			if s.approvals == nil {
+				return 0, false, nil
+			}
+			return lineledger.ApprovalsReading(s.approvals.Observations, planpace.BriefZone)(ctx, r)
+		},
 		Audit: func(ctx context.Context, item string) (lineledger.Verdict, bool, error) {
 			db := rt.api.DB
 			if db == nil {

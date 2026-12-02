@@ -191,6 +191,18 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 				return lineledger.Verdict{}, false, nil
 			}
 			return a.LedgerEvidence.Audit(ctx, item)
+		},
+		Live: func(ctx context.Context, line string) (lineledger.Liveness, error) {
+			if a == nil || a.LedgerEvidence.Live == nil {
+				return lineledger.Liveness{}, nil
+			}
+			return a.LedgerEvidence.Live(ctx, line)
+		},
+		Reading: func(ctx context.Context, r lineledger.ReadingRef) (float64, bool, error) {
+			if a == nil || a.LedgerEvidence.Reading == nil {
+				return 0, false, nil
+			}
+			return a.LedgerEvidence.Reading(ctx, r)
 		}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
 	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource,
