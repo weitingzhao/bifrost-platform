@@ -149,14 +149,22 @@ type DomainStatus struct {
 	Interfaces Light  `json:"interfaces"`
 	Boundary   Light  `json:"boundary"`
 	Fresh      Light  `json:"fresh"`
+	// Stale is set when the route answers: the kept status is older than
+	// Status.FreshWithinSeconds, so these lights describe a past round.
+	Stale bool `json:"stale"`
 }
 
 // Status is the answer of GET /catalog/status.
 type Status struct {
-	Version int            `json:"version"`
-	At      time.Time      `json:"at"`
-	Commit  string         `json:"commit"`
-	Domains []DomainStatus `json:"domains"`
+	Version int       `json:"version"`
+	At      time.Time `json:"at"`
+	// FreshWithinSeconds is how old this answer may be and still count as
+	// fresh: three scan rounds. Stale is set when the route answers, from
+	// At and this threshold.
+	FreshWithinSeconds int            `json:"fresh_within_seconds"`
+	Stale              bool           `json:"stale"`
+	Commit             string         `json:"commit"`
+	Domains            []DomainStatus `json:"domains"`
 	// Inventory is the equation of every repository the last round scanned
 	// and of the cluster: total = on map + off map, gap 0 (2026-11-20,
 	// perceive first). A gap that is not 0 turns every fresh light bad.
@@ -269,7 +277,7 @@ type contractDomain struct {
 // ComputeStatus reads the kept table, pools and owners, and in.
 func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	now := s.now()
-	st := Status{Version: Version, At: now, Domains: []DomainStatus{}}
+	st := Status{Version: Version, At: now, FreshWithinSeconds: FreshWithinSeconds, Domains: []DomainStatus{}}
 	k, ok := s.keptSections()
 	var domains []contractDomain
 	if ok {
@@ -328,6 +336,13 @@ func worst(vs ...string) string {
 	return out
 }
 
+// FreshWithin is how old a scan or a kept status may be and still count as
+// fresh: three rounds.
+const FreshWithin = 3 * Every
+
+// FreshWithinSeconds is FreshWithin in seconds, as the status carries it.
+const FreshWithinSeconds = int(FreshWithin / time.Second)
+
 // freshLight: the table's repository and the cluster were scanned, measured,
 // within three rounds.
 func (s *Scanner) freshLight(repo string, now time.Time) Light {
@@ -343,7 +358,7 @@ func (s *Scanner) freshLight(repo string, now time.Time) Light {
 			parts = append(parts, fmt.Sprintf("%s: last scan not measured (%s)", r, p.Note))
 		default:
 			age := now.Sub(p.ScannedAt)
-			if age > 3*Every {
+			if age > FreshWithin {
 				value = worst(value, Problem)
 			}
 			parts = append(parts, fmt.Sprintf("%s: scanned %d min ago at %.8s", r, int(age.Minutes()), p.Commit))
@@ -721,9 +736,25 @@ func (rt StatusRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if raw == nil {
-		writeJSON(w, http.StatusOK, Status{Version: Version, Domains: []DomainStatus{}, Note: "not computed yet"})
+		writeJSON(w, http.StatusOK, Status{Version: Version, FreshWithinSeconds: FreshWithinSeconds, Stale: true, Domains: []DomainStatus{}, Note: "not computed yet"})
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(raw)
+	var st Status
+	if err := json.Unmarshal(raw, &st); err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "kept status unreadable: " + err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, rt.Scanner.markStale(st))
+}
+
+// markStale sets Stale on the status and its domains from its age when read.
+func (s *Scanner) markStale(st Status) Status {
+	if st.FreshWithinSeconds == 0 {
+		st.FreshWithinSeconds = FreshWithinSeconds
+	}
+	st.Stale = st.At.IsZero() || s.now().Sub(st.At) > time.Duration(st.FreshWithinSeconds)*time.Second
+	for i := range st.Domains {
+		st.Domains[i].Stale = st.Stale
+	}
+	return st
 }

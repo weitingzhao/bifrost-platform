@@ -10,12 +10,18 @@ export type DomainStatusRow = {
   interfaces: DomainLight
   boundary: DomainLight
   fresh: DomainLight
+  /** Set by the route when it answers: the kept status is older than fresh_within_seconds. */
+  stale?: boolean
 }
 
 /** GET /api/v1/catalog/status: the four lights per domain the workers kept after the last scan round. */
 export type DomainStatusResponse = {
   version: number
   at?: string
+  /** How old this answer may be and still count as fresh (three scan rounds). */
+  fresh_within_seconds?: number
+  /** Set by the route when it answers, from at and fresh_within_seconds. */
+  stale?: boolean
   commit?: string
   domains: DomainStatusRow[]
   note?: string
