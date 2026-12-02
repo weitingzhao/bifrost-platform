@@ -21,8 +21,8 @@ import type { OffContractRead } from '@bifrost/ui/city/offContract'
  * A route with no series is shuttered (not asked since its process started: not measured, not zero); a route the
  * metric cannot name (a wildcard proxy) is shuttered with why. A package with no route is a room that says so.
  */
-export type CounterQueries = { perMin: string; failPerMin: string; namespace: string }
-const Q = QUERIES as { perMin: string; failPerMin: string; namespaces: Record<string, string> }
+export type CounterQueries = { perMin: string; failPerMin: string; failRedFrom: string; namespace: string }
+const Q = QUERIES as { perMin: string; failPerMin: string; failRedFrom: string; namespaces: Record<string, string> }
 
 /**
  * The two readings for the platform of the environment this Console runs in (a namespace written as
@@ -33,16 +33,18 @@ export function counterQueriesFor(env: string | null | undefined): CounterQuerie
   const namespace = env ? Q.namespaces[env] : undefined
   if (!namespace) return null
   const at = (q: string) => q.replace('{namespace}', namespace)
-  return { perMin: at(Q.perMin), failPerMin: at(Q.failPerMin), namespace }
+  return { perMin: at(Q.perMin), failPerMin: at(Q.failPerMin), failRedFrom: Q.failRedFrom, namespace }
 }
 
 /** Per "METHOD path": the reading, from the two queries; null when a query was not read. */
-export type CounterReads = { perMin: Map<string, number> | null; failPerMin: Map<string, number> | null; source?: string; why?: string }
+/** failRedFrom: the 5xx share at which monitoring alerts (its threshold series); null when not read: no red band. */
+export type CounterReads = { perMin: Map<string, number> | null; failPerMin: Map<string, number> | null; failRedFrom?: number | null; source?: string; why?: string }
 const keyOf = (method: string, path: string) => `${method.toUpperCase()} ${path}`
 
-export function readingsOf(perMin: PromPoint[] | null, failPerMin: PromPoint[] | null, source?: string): CounterReads {
+export function readingsOf(perMin: PromPoint[] | null, failPerMin: PromPoint[] | null, source?: string, failRedFrom?: PromPoint[] | null): CounterReads {
   const map = (pts: PromPoint[] | null) => pts ? new Map(pts.filter(p => p.labels?.handler && p.labels?.method).map(p => [keyOf(p.labels!.method, p.labels!.handler), p.value] as const)) : null
-  return { perMin: map(perMin), failPerMin: map(failPerMin), ...(source ? { source } : {}) }
+  const line = failRedFrom?.[0]?.value
+  return { perMin: map(perMin), failPerMin: map(failPerMin), failRedFrom: line != null && Number.isFinite(line) ? line : null, ...(source ? { source } : {}) }
 }
 
 /** Not read, and why (an environment with no platform namespace). */
@@ -87,8 +89,8 @@ const shapeOf = ([w, d]: [number, number]) => (w <= d ? `${w}x${d}` : `${d}x${w}
  */
 export const roomIdOf = (pkg: string) => pkg.replace(/[/#?\s]/g, '.')
 
-export function counterPlace(pkg: string, routes: CounterRoute[], state: Place['state']): Place {
-  const r: CounterRoomReadings = { routes }
+export function counterPlace(pkg: string, routes: CounterRoute[], state: Place['state'], failRedFrom: number | null = null): Place {
+  const r: CounterRoomReadings = { routes, failRedFrom }
   const [w, d] = counterRoomShape(routes.length)
   const name = pkg.split('/').at(-1) ?? pkg
   return {
@@ -106,8 +108,8 @@ const MOST = 16
  * 16 units of 4×4): the packages with the most routes first, one slot kept for Other; the rest in one Other room
  * that names them, drawn without a picture (not drawn here, never dropped).
  */
-export function counterRooms(packages: string[], routes: Map<string, CounterRoute[]>, state: Place['state']): Place[] {
-  const rooms = packages.map(p => counterPlace(p, routes.get(p) ?? [], state))
+export function counterRooms(packages: string[], routes: Map<string, CounterRoute[]>, state: Place['state'], failRedFrom: number | null = null): Place[] {
+  const rooms = packages.map(p => counterPlace(p, routes.get(p) ?? [], state, failRedFrom))
   const routesOf = new Map(packages.map(p => [roomIdOf(p), routes.get(p)?.length ?? 0]))
   const units = (xs: Place[]) => xs.reduce((u, r) => u + (UNITS[r.shape] ?? 1), 0)
   if (rooms.length <= MOST && units(rooms) <= MOST) return rooms

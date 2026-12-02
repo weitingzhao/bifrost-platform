@@ -101,3 +101,16 @@ describe('the counters read the platform of their own environment', () => {
     expect(counterQueriesFor(null)).toBeNull()
   })
 })
+
+// 2026-12-02 (written-in facts scan item 36): the 5XX dial's red band is the share monitoring alerts at (its threshold
+// series, 0.05 that day), not the 1% the room had written in; not read, null, and the dial has no red band.
+describe('the 5xx line comes from monitoring', () => {
+  it('read: the threshold series’ value; not read or not a number: null', () => {
+    expect(counterQueriesFor('stg')?.failRedFrom).toContain('bifrost_threshold:http_5xx_ratio')
+    expect(readingsOf([], [], 'q', [{ labels: { alert: 'BifrostAPIHighErrorRate' }, value: 0.05 }]).failRedFrom).toBe(0.05)
+    expect(readingsOf([], [], 'q', null).failRedFrom).toBeNull()
+    expect(readingsOf([], [], 'q', [{ labels: {}, value: Number.NaN }]).failRedFrom).toBeNull()
+    const room = counterRooms(['pkg/a'], new Map([['pkg/a', [{ method: 'GET', path: '/x', perMin: 2, failPerMin: 0.2 }]]]), 'ok', 0.05)[0]
+    expect(room.picture?.key).toContain(':0.05')
+  })
+})

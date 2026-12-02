@@ -4413,6 +4413,7 @@
         "@bifrost/ui/city/WorldFrame",
         "@bifrost/ui/city/content",
         "@bifrost/ui/city/lanes",
+        "@bifrost/ui/city/lanesSample",
         "@bifrost/ui/city/places",
         "@bifrost/ui/city/rulers",
         "@bifrost/ui/city/worldGlyphs",

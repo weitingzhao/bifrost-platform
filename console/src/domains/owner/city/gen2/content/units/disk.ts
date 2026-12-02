@@ -33,6 +33,8 @@ export const DISK_UNIT: UnitSpec = {
     { id: 'ops', label: 'Operations', meaning: 'How many reads and writes each drive does a second.', query: `rate(node_disk_reads_completed_total{${DRIVE}}[5m]) + rate(node_disk_writes_completed_total{${DRIVE}}[5m])`, unit: 'per second', per: 'disk', known: 'hardware' },
     { id: 'latency', label: 'Time per operation', meaning: 'How long each read or write took on average.', query: `(rate(node_disk_read_time_seconds_total{${DRIVE}}[5m]) + rate(node_disk_write_time_seconds_total{${DRIVE}}[5m])) / (rate(node_disk_reads_completed_total{${DRIVE}}[5m]) + rate(node_disk_writes_completed_total{${DRIVE}}[5m]))`, unit: 'seconds', per: 'disk', known: 'hardware' },
     { id: 'temp', label: 'Drive temperature', meaning: 'What a drive’s own sensors read (NVMe drives report theirs).', query: 'node_hwmon_temp_celsius * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"nvme|drivetemp"}', unit: '°C', per: 'sensor', known: 'hardware' },
+    { id: 'temp.max', label: 'Drive temperature limit', meaning: 'The highest temperature a drive reports for itself (its max, else its critical); none where it reports none.', query: '(node_hwmon_temp_max_celsius or node_hwmon_temp_crit_celsius) * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"nvme|drivetemp"}', unit: '°C', per: 'sensor', known: 'hardware' },
+    { id: 'full.line', label: 'Disk alert line', meaning: 'How full a volume may get before monitoring warns (the disk rule’s line), on the machines a rule watches; none on the others.', query: '(1 - scalar(max(bifrost_threshold:disk_free_ratio{scope="external"}))) + 0 * max by (instance) (up{job="node-exporter",scope="external"})', unit: 'share', per: 'unit', known: 'system' },
     { id: 'errors', label: 'Drive errors', meaning: 'Read, write and corruption errors a drive has had, as the file system counts them (btrfs, on the NAS).', query: 'sum by (instance, device) (node_btrfs_device_errors_total)', unit: 'count', per: 'disk', known: 'hardware' },
     { id: 'array.state', label: 'Array state', meaning: 'Each RAID array: working, rebuilding, or degraded (missing a drive).', query: 'node_md_state == 1', unit: 'kind', per: 'array', known: 'hardware' },
     { id: 'array.disks', label: 'Array drives', meaning: 'Each array’s drives, by state: active, failed, spare.', query: 'node_md_disks', unit: 'count', per: 'array', known: 'hardware' },
@@ -51,7 +53,7 @@ export const DISK_UNIT: UnitSpec = {
     { detail: 'drives', thing: 'Rack', shows: 'One rack per drive, its form its kind. Spinning: high-bay pallet racking along the wall, five levels, a stacker crane on its rail (a load waits for the crane to drive over and climb). Solid state: a low line-side rack of blue parts bins by the line, reached by hand. A plain low pallet rack when the kind is not read. The model (or the device) on its end plate.', where: 'racks' },
     { detail: 'size', thing: 'Pallet places', shows: 'One pallet place (or bin) per 256 GB, the standard part; a volume is as many whole places as it is big: on its drive’s rack, or on the receiving floor where its drive is not reported.', where: 'racks' },
     { detail: 'used', thing: 'Cartons stacked', shows: 'Every place a cell on the rack’s face, to count: cartons (amber) stacked from the bottom level up, as much as is taken; a part-full place a lower stack, a bin its parts up its front; empty places dark.', where: 'racks' },
-    { detail: 'used', thing: 'Red zone', shows: 'The volume’s last places, past 85% of it, are red: empty ones a red hole, cartons in them red. How close the disk is to full shows where the stack meets the red.', where: 'racks' },
+    { detail: 'used', thing: 'Red zone', shows: 'The volume’s last places, past the disk alert rule’s line, are red: empty ones a red hole, cartons in them red. How close the disk is to full shows where the stack meets the red; a machine no rule watches has no red zone.', where: 'racks' },
     { detail: 'readonly', thing: 'Chain across the rack', shows: 'A volume that can only be read: a red chain across its rack and READ ONLY beneath; none when it can be written.', where: 'racks' },
     { detail: 'errors', thing: 'Red tape on the rack', shows: 'Errors the file system counted on a volume (btrfs counts them per volume): red tape across its rack and the count beneath; none when there are none.', where: 'racks' },
     { detail: 'rpm', thing: 'RPM on the plate', shows: 'A spinning drive’s speed after its model on the end plate.', where: 'end plates' },
@@ -82,6 +84,8 @@ export function diskRoomReadings(reads: Record<string, Point[] | null> | undefin
   // A drive's own temperature: an NVMe drive's controller reports as hwmon chip nvme_nvmeN (namespace
   // nvmeNn1); its first sensor is the composite the drive itself gives as its temperature.
   const temp = new Map(mine('temp').filter(p => p.labels.sensor === 'temp1').map(p => [p.labels.chip?.replace(/^nvme_(nvme\d+)$/, '$1n1'), p.value]))
+  // The limit the same sensor reports for itself; the drive's red line (none reported, never red).
+  const tempMax = new Map(mine('temp.max').filter(p => p.labels.sensor === 'temp1').map(p => [p.labels.chip?.replace(/^nvme_(nvme\d+)$/, '$1n1'), p.value]))
   const devices = [...new Set([...info.keys(), ...per.flatMap(([, m]) => [...m.keys()])])].filter(Boolean).sort()
   const num = (v: number | undefined) => v == null || !Number.isFinite(v) ? null : v
   const drives: DriveReading[] = devices.map(d => {
@@ -89,7 +93,7 @@ export function diskRoomReadings(reads: Record<string, Point[] | null> | undefin
     const v = Object.fromEntries(per.map(([id, m]) => [id, num(m.get(d)?.value)]))
     return {
       device: d, kind: i ? (i.rotational === '1' ? 'hdd' : 'ssd') : null, model: i?.model || null, rpm: num(rpm.get(d)?.value),
-      read: v.read, write: v.write, busy: v.busy, ops: v.ops, latency: v.latency, temp: temp.get(d) ?? null,
+      read: v.read, write: v.write, busy: v.busy, ops: v.ops, latency: v.latency, temp: temp.get(d) ?? null, tempMax: num(tempMax.get(d)),
     }
   })
   const used = by('used', 'mountpoint'), ro = by('readonly', 'mountpoint'), errs = mine('errors')
@@ -103,5 +107,7 @@ export function diskRoomReadings(reads: Record<string, Point[] | null> | undefin
     const n = p.labels.device, count = (s: string) => num(disks.find(x => x.labels.device === n && x.labels.state === s)?.value)
     return { name: n, state: p.labels.state ?? null, active: count('active'), failed: count('failed'), spare: count('spare'), sync: num(sync.get(n)?.value) }
   }).sort((a, b) => a.name.localeCompare(b.name))
-  return { drives, volumes, arrays }
+  // The disk rule's line, on a machine a rule watches; null where none does, or where it was not read (never a written-in line).
+  const fullFrom = num(mine('full.line')[0]?.value)
+  return { drives, volumes, arrays, fullFrom }
 }

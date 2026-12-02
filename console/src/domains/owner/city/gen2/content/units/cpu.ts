@@ -33,6 +33,7 @@ export const CPU_UNIT: UnitSpec = {
     // 2026-11-19 the room hung all seven a node reports; one was the CPU — three were its NVMe disk, one
     // the integrated graphics, two the board. Those belong to their own units (the hardware shows itself).
     { id: 'temp', label: 'CPU temperature', meaning: 'What the CPU chip’s own sensors read.', query: 'node_hwmon_temp_celsius * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"k10temp|coretemp|cpu_thermal|zenpower"} * on (instance, chip, sensor) group_left (label) node_hwmon_sensor_label', unit: '°C', per: 'sensor', known: 'hardware' },
+    { id: 'temp.max', label: 'CPU temperature limit', meaning: 'The highest temperature each CPU sensor reports for itself (its max, else its critical); none where the chip reports none.', query: '(node_hwmon_temp_max_celsius or node_hwmon_temp_crit_celsius) * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"k10temp|coretemp|cpu_thermal|zenpower"}', unit: '°C', per: 'sensor', known: 'hardware' },
     { id: 'switches', label: 'Context switches', meaning: 'How often the cores switch from one task to another.', query: 'rate(node_context_switches_total[5m])', unit: 'per second', per: 'unit', known: 'system' },
     { id: 'interrupts', label: 'Interrupts', meaning: 'How often devices interrupt the cores.', query: 'rate(node_intr_total[5m])', unit: 'per second', per: 'unit', known: 'system' },
     { id: 'guest', label: 'Lent to virtual machines', meaning: 'Time the cores spent running virtual machines.', query: 'sum by (instance) (rate(node_cpu_guest_seconds_total[5m])) / on (instance) ' + CORES, unit: 'share', per: 'unit', known: 'system' },
@@ -54,7 +55,7 @@ export const CPU_UNIT: UnitSpec = {
     { detail: 'busy.core', thing: 'Lit folds on the console desk', shows: 'All the cores together: the average, in the same folds as each lathe, with the percent on the plate.', where: 'CPU console' },
     { detail: 'freq', thing: 'CLOCK on the console', shows: 'How fast the cores run (their average), in GHz.', where: 'CPU console' },
     { detail: 'freq.max', thing: 'The CLOCK dial’s end', shows: 'The dial runs up to the fastest the cores can run.', where: 'CPU console' },
-    { detail: 'temp', thing: 'CHIP TEMP on the console', shows: 'The chip’s own temperature (one sensor for the whole chip), in °C; red from 80 °C. A sensor per core would stand on its machine.', where: 'CPU console' },
+    { detail: 'temp', thing: 'CHIP TEMP on the console', shows: 'The chip’s own temperature (one sensor for the whole chip), in °C; red at the limit the chip reports for it, none where it reports none. A sensor per core would stand on its machine.', where: 'CPU console' },
   ],
   // The summary (stage 3): what the console shows, and what the CPU passes up to its building. Each item
   // from chosen details only, how it is made, and the dictionary row it shows through; computed by
@@ -92,11 +93,14 @@ export function cpuRoomReadings(reads: Record<string, ReadPoint[] | null> | unde
   const byCore = (id: string) => new Map(of(id).map(p => [p.labels.cpu, p.value]))
   const busy = byCore('busy.core'), freq = byCore('freq'), max = byCore('freq.max')
   const ids = [...busy.keys()].sort((a, b) => Number(a) - Number(b))
+  // The limit a sensor reports for itself (by chip and sensor), its red line; none reported, never red.
+  const limit = new Map(of('temp.max').filter(p => Number.isFinite(p.value)).map(p => [`${p.labels.chip} ${p.labels.sensor}`, p.value]))
   return {
     cores: ids.map(c => ({ busy: busy.get(c) ?? null, freq: freq.get(c) ?? null, max: max.get(c) ?? null })),
     temps: of('temp').map(p => {
       const core = /^Core (\d+)$/i.exec(p.labels.label ?? '')
-      return { name: p.labels.label ?? `${p.labels.chip_name ?? ''} ${p.labels.sensor ?? ''}`.trim(), c: p.value, core: core ? Number(core[1]) : undefined }
+      const max = limit.get(`${p.labels.chip} ${p.labels.sensor}`)
+      return { name: p.labels.label ?? `${p.labels.chip_name ?? ''} ${p.labels.sensor ?? ''}`.trim(), c: p.value, core: core ? Number(core[1]) : undefined, ...(max != null ? { max } : {}) }
     }),
   }
 }

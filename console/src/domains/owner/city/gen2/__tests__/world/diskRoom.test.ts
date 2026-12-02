@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rowsDrawn, setRuler } from '@bifrost/ui/city/library/dictionary'
-import { baysOf, LOW_RACK, WARN_FROM, diskRoom, diskRoomShape, diskSummaryOf, volumeName, type DiskRoomReadings } from '@bifrost/ui/city/units/diskRoom'
+import { baysOf, LOW_RACK, diskRoom, diskRoomShape, diskSummaryOf, volumeName, type DiskRoomReadings } from '@bifrost/ui/city/units/diskRoom'
 import { diskRoomReadings } from '../../content/units/disk'
 
 // 2026-11-19, the disk unit's room, the warehouse (shelves, 决定 2026-11-19), drawn against the room standards. The readings are one
@@ -55,12 +55,14 @@ describe('the disk room', () => {
     expect(b.out.svg).toContain('3 ERRORS')
   })
   // 2026-11-19 (ISSUE-9): the stack must be countable, and the last places red: a warning zone for a disk nearly full.
-  it('the last places past 85% of a volume are red; a nearly full disk has red cartons', () => {
-    expect(WARN_FROM).toBe(0.85)
-    expect(rowsDrawn(() => diskRoom(node)).ids).toContain('vol.redzone')
-    const full: DiskRoomReadings = { ...node, volumes: [{ ...node.volumes[0], size: 4 * TB, used: 3.6 * TB }] }
+  // 2026-12-02 (written-in facts scan item 36): the line is the disk alert rule's (fullFrom), not 85% written here; a
+  // machine no rule watches (null) has no red zone.
+  it('the last places past the rule’s line are red; no rule, no red zone', () => {
+    const full: DiskRoomReadings = { ...node, fullFrom: 0.85, volumes: [{ ...node.volumes[0], size: 4 * TB, used: 3.6 * TB }] }
+    expect(rowsDrawn(() => diskRoom({ ...node, fullFrom: 0.85 })).ids).toContain('vol.redzone')
     expect(diskRoom(full).svg).toContain('#e0533d')
-    expect(diskRoom(node).svg).not.toContain('#e0533d')
+    expect(diskRoom({ ...node, fullFrom: 0.85 }).svg).not.toContain('#e0533d')
+    expect(diskRoom({ ...full, fullFrom: null }).svg).not.toContain('#e0533d')
   })
   it('nothing read, nothing drawn but the word', () => {
     const { ids, out } = rowsDrawn(() => diskRoom({ drives: [], volumes: [], arrays: [] }))
@@ -103,5 +105,19 @@ describe('the disk room', () => {
     expect(r.drives.map(d => [d.device, d.kind, d.temp, d.rpm])).toEqual([['nvme0n1', 'ssd', 43, null], ['sda', 'hdd', null, 7200]])
     expect(r.volumes[0]).toMatchObject({ name: '/volume1', used: 668e9, errors: 0 })
     expect(r.arrays[0]).toMatchObject({ name: 'md1', state: 'active', active: 3, sync: 1 })
+  })
+  // 2026-12-02 (written-in facts scan item 36; the metrics line's ruling): a drive is red at the limit its own sensor
+  // reports, a volume past the disk rule's line on the machines the rule watches; neither read, null, never a number.
+  it('readings: the drive’s own temperature limit and the disk rule’s line, null where not read', () => {
+    const p = (instance: string, labels: Record<string, string>, value: number) => ({ labels: { instance, ...labels }, value })
+    const h = '192.168.10.20', i = `${h}:9100`
+    const base = { drives: [p(i, { device: 'nvme0n1', rotational: '0', model: 'K' }, 1)], temp: [p(i, { chip: 'nvme_nvme0', sensor: 'temp1' }, 43)] }
+    const r = diskRoomReadings({ ...base, 'temp.max': [p(i, { chip: 'nvme_nvme0', sensor: 'temp1' }, 74.85), p(i, { chip: 'nvme_nvme0', sensor: 'temp2' }, 65261.85)],
+      'full.line': [p(i, {}, 0.85), p('192.168.10.50:9100', {}, 0.85)] }, h)
+    expect(r.drives[0].tempMax).toBe(74.85)
+    expect(r.fullFrom).toBe(0.85)
+    const none = diskRoomReadings({ ...base, 'temp.max': null, 'full.line': [p('192.168.10.50:9100', {}, 0.85)] }, h)
+    expect(none.drives[0].tempMax).toBeNull()
+    expect(none.fullFrom).toBeNull()
   })
 })

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { SAMPLE_LANES_DATA } from '@bifrost/ui/city/lanes'
+import { SAMPLE_LANES_DATA } from '@bifrost/ui/city/lanesSample'
 
 const wire = vi.hoisted(() => ({ read: vi.fn(), env: 'stg' }))
 vi.mock('@/lib/platformAuth', () => ({ getPlatformOperatorToken: () => 'test-viewer' }))

@@ -131,8 +131,8 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
     queryFn: async () => {
       if (!counterQ) return readingsNotRead(`no platform namespace for the ${env ?? 'unknown'} environment`)
       const q = (query: string) => getJson(`/api/v1/telemetry/promql?q=${encodeURIComponent(query)}`).then(v => (v as { points?: PromPoint[] }).points ?? null, () => null)
-      const [perMin, failPerMin] = await Promise.all([q(counterQ.perMin), q(counterQ.failPerMin)])
-      return readingsOf(perMin, failPerMin, counterQ.perMin)
+      const [perMin, failPerMin, failRedFrom] = await Promise.all([q(counterQ.perMin), q(counterQ.failPerMin), q(counterQ.failRedFrom)])
+      return readingsOf(perMin, failPerMin, counterQ.perMin, failRedFrom)
     },
     enabled: env != null,
     refetchInterval: 60_000,
@@ -152,6 +152,6 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       : null
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readDomain, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
-      { read: { data: lineage.data, error: lineage.error }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead)
-  }, [roster, insideRead, counterQ?.perMin, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data])
+      { read: { data: lineage.data, error: lineage.error }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null)
+  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data])
 }
