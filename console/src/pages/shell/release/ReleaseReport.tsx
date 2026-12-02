@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
@@ -9,6 +9,18 @@ async function fetchReadout(signal: AbortSignal): Promise<Readout> {
   const q = new URLSearchParams({ days: String(REPORT_DAYS), compare: '1', name: REPORT_READINGS.join(',') })
   return (await authedFetch('release readings', `/api/v1/readings/evaluation?${q}`, { signal })).json()
 }
+type Queued = { branch: string; head: string; title?: string; pushed_at?: string; state: string; reason?: string }
+type QueueRepo = { repo: string; waiting: Queued[]; on_main: Queued[]; reason?: string }
+type Unreleased = { repo: string; count?: number; complete?: boolean; oldest?: { commit: string; title?: string; waiting_seconds?: number }; reason?: string }
+
+async function fetchQueue(signal: AbortSignal): Promise<QueueRepo[]> {
+  const b = (await (await authedFetch('ready queue', '/api/v1/delivery/ready-queue', { signal })).json()) as { repos?: QueueRepo[] }
+  return b.repos ?? []
+}
+async function fetchUnreleased(repo: string, signal: AbortSignal): Promise<Unreleased> {
+  return (await authedFetch('unreleased', `/api/v1/delivery/unreleased?repo=${encodeURIComponent(repo)}`, { signal })).json()
+}
+
 async function fetchRunning(signal: AbortSignal): Promise<Running[]> {
   const b = (await (await authedFetch('released', '/api/v1/delivery/released', { signal })).json()) as { running?: Running[] }
   return b.running ?? []
@@ -41,6 +53,10 @@ const detail = (label: string, hash: string) => <a key={label} href={hash} class
 export function ReleaseReport() {
   const readout = useQuery({ queryKey: ['release-report', 'readings'], queryFn: ({ signal }) => fetchReadout(signal), staleTime: 300_000, retry: 1 })
   const running = useQuery({ queryKey: ['release-report', 'running'], queryFn: ({ signal }) => fetchRunning(signal), refetchInterval: 60_000, retry: 1 })
+  const queue = useQuery({ queryKey: ['release-report', 'queue'], queryFn: ({ signal }) => fetchQueue(signal), refetchInterval: 60_000, retry: 1 })
+  // Not yet on PROD, for every repository that lands through ready/ (the queue read names them).
+  const repos = (queue.data ?? []).map(q => q.repo)
+  const unreleased = useQueries({ queries: repos.map(repo => ({ queryKey: ['release-report', 'unreleased', repo], queryFn: ({ signal }: { signal: AbortSignal }) => fetchUnreleased(repo, signal), refetchInterval: 60_000, retry: 1 })) })
   const r = readout.data
   const w = r?.window
   const landed = sumBy(rowsOf(r, 'land_outcomes'), 'outcome')
@@ -74,6 +90,35 @@ export function ReleaseReport() {
             : <p className="m-0 break-all font-mono text-xs">{Object.entries(x.commits ?? {}).map(([repo, sha]) => `${repo.replace(/^bifrost-/, '')} ${sha.slice(0, 8)}`).join(' · ')}{x.since ? <span className="text-muted-foreground">{` · since ${day(x.since)}`}</span> : null}</p>}
         </li>)}</ul>}
     </Section>
+
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <Section title="Waiting to land" source="GET /api/v1/delivery/ready-queue (ready/ branches of each landing repository)">
+        {queue.isError ? <p role="alert" className="m-0 text-sm">Not read.</p> : !queue.data ? <p className={`m-0 ${MUTED}`}>Reading…</p>
+          : queue.data.every(q => q.waiting.length === 0) ? <p className={`m-0 ${MUTED}`}>Nothing waiting: every ready/ branch is on main.</p>
+          : (() => {
+            // Newest pushed first; the first eight shown, the rest folded.
+            const all = queue.data.flatMap(q => q.waiting.map(x => ({ repo: q.repo, x }))).sort((a, b) => (b.x.pushed_at ?? '').localeCompare(a.x.pushed_at ?? ''))
+            const item = ({ repo, x }: { repo: string; x: Queued }) => <li key={`${repo}-${x.branch}`} className="border-t border-[var(--table-rule)] py-1.5 first:border-t-0">
+              <span className="font-semibold">{x.state}</span><span className={MUTED}>{` · ${repo.replace(/^bifrost-/, '')} · ${x.branch}${x.pushed_at ? ` · pushed ${day(x.pushed_at)}` : ''}`}</span>
+              {x.title ? <p className="m-0 text-xs">{x.title}</p> : null}{x.reason ? <p className={`m-0 ${MUTED}`}>{x.reason}</p> : null}
+            </li>
+            return <>
+              <p className={`m-0 ${MUTED}`}>{`${all.length} branches not on main: ${Object.entries(all.reduce((m, a) => ({ ...m, [a.x.state]: (m[a.x.state] ?? 0) + 1 }), {} as Record<string, number>)).map(([k, v]) => `${k} ${v}`).join(' · ')}`}</p>
+              <ul className="m-0 list-none p-0 text-sm">{all.slice(0, 8).map(item)}</ul>
+              {all.length > 8 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${all.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{all.slice(8).map(item)}</ul></details>}
+            </>
+          })()}
+      </Section>
+      <Section title="On main, not yet on PROD" source="GET /api/v1/delivery/unreleased?repo= (per landing repository)">
+        {repos.length === 0 ? <p className={`m-0 ${MUTED}`}>{queue.data ? 'No landing repository named.' : 'Reading…'}</p>
+          : <ul className="m-0 list-none p-0 text-sm">{repos.map((repo, k) => { const u = unreleased[k]?.data; return <li key={repo} className="border-t border-[var(--table-rule)] py-1.5 first:border-t-0">
+            <span className="font-semibold">{repo.replace(/^bifrost-/, '')}</span>{' '}
+            {unreleased[k]?.isError ? <span className={MUTED}>not read</span> : !u ? <span className={MUTED}>…</span>
+              : u.reason ? <span className={MUTED}>{u.reason}</span>
+              : <span>{`${u.count ?? 0}${u.complete === false ? '+' : ''} commits`}{u.oldest?.waiting_seconds != null ? <span className={MUTED}>{` · oldest waiting ${byUnit(u.oldest.waiting_seconds, 'seconds')}`}</span> : null}</span>}
+          </li> })}</ul>}
+      </Section>
+    </div>
 
     <Section title="CI by pipeline" source="ci_success_ratio, ci_run_p50_seconds, ci_failures (label pipeline, failed_task)">
       <div className="overflow-x-auto" role="region" aria-label="CI by pipeline" tabIndex={0}>

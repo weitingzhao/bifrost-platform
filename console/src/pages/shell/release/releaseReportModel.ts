@@ -26,7 +26,7 @@ export function shown(x: Pick<Reading, 'value' | 'unit' | 'status' | 'note'> | u
 }
 export function byUnit(v: number, unit?: string): string {
   if (unit === 'ratio') return `${Math.round(v * 1000) / 10}%`
-  if (unit === 'seconds') return v >= 120 ? `${Math.round(v / 60)} min` : `${Math.round(v)} s`
+  if (unit === 'seconds') return v >= 2 * 86400 ? `${Math.round(v / 86400)} d` : v >= 2 * 3600 ? `${Math.round(v / 3600)} h` : v >= 120 ? `${Math.round(v / 60)} min` : `${Math.round(v)} s`
   return String(Math.round(v * 10) / 10)
 }
 /** The previous window's value beside this one, when the readout gives it. */
