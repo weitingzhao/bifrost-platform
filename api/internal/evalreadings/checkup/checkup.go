@@ -379,6 +379,7 @@ func (a API) submit(ctx context.Context, who actor.Writer, rep Report) (int64, b
 	return id, dup, body, err
 }
 
+// wall: checkup.record law: LAW-8 二 reviewed: 2026-12-02 guards: a coverage reading recorded under no known writer (the readout could not attribute it), or a body past maxBody held in memory and written to the ledger revoke: when the route's auth refuses an unknown writer before the handler and the body cap moves to the router
 // HandleRecord is POST /readings/checkup-coverage.
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {

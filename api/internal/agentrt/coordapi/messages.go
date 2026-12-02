@@ -128,6 +128,7 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too
 // HandleThreadMessages is the caller's conversation with another actor, both
 // directions, read or not (GET /messages/thread?with=…&limit=1..100), for the
 // Console's chief of staff page.

@@ -225,6 +225,7 @@ func (a API) SubmitLawScan(ctx context.Context, who actor.Writer, rep LawScanRep
 	return record(ctx, db, who, body)
 }
 
+// wall: checkup.lawscan law: LAW-8 二 reviewed: 2026-12-02 guards: a law-scan reading recorded under no known writer (the readout could not attribute it), or a body past maxLawScanBody held in memory and written to the ledger revoke: when the route's auth refuses an unknown writer before the handler and the body cap moves to the router
 // HandleLawScan is POST /readings/law-scan.
 func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {
