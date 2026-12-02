@@ -158,28 +158,6 @@ func TestFoldReadyBranchStatesInOrder(t *testing.T) {
 	}
 }
 
-// 决定 2026-12-01：系统看得见合入和发布这条路. The repositories that land are
-// read from the landing pipeline's LANDING_REPOS where it sits (a step's
-// environment), not written in the platform.
-func TestLandingReposOfReadsThePipeline(t *testing.T) {
-	obj := map[string]any{"spec": map[string]any{"tasks": []any{
-		map[string]any{"name": "land", "taskSpec": map[string]any{"steps": []any{map[string]any{"env": []any{
-			map[string]any{"name": "REPO", "value": "$(params.repo)"},
-			map[string]any{"name": "LANDING_REPOS", "value": `{"b-repo": {"ci": {"pipeline": "ci-b"}}, "a-repo": {"ci": {"pipeline": "ci-a"}}, "c-repo": {}}`},
-		}}}}},
-	}}}
-	got, err := LandingReposOf(obj)
-	if err != nil || len(got) != 3 || got[0] != (LandingRepo{"a-repo", "ci-a"}) || got[1] != (LandingRepo{"b-repo", "ci-b"}) || got[2] != (LandingRepo{"c-repo", ""}) {
-		t.Fatalf("%+v %v", got, err)
-	}
-	if _, err := LandingReposOf(map[string]any{"spec": map[string]any{}}); err == nil {
-		t.Error("a pipeline without LANDING_REPOS read")
-	}
-	if _, err := LandingReposOf(map[string]any{"env": []any{map[string]any{"name": "LANDING_REPOS", "value": "{"}}}); err == nil {
-		t.Error("LANDING_REPOS that is not JSON read")
-	}
-}
-
 // fakeGitea answers pages from a map of path to body and counts the reads.
 type fakeGitea struct {
 	bodies map[string]string

@@ -64,6 +64,12 @@ func TestLandingReposRefusesWhatItCannotPlace(t *testing.T) {
 		"not JSON":         landPipe("{"),
 		"empty table":      landPipe("{}"),
 		"a row without CI": landPipe(`{"bifrost-platform": {"ci": {"pipeline": "bifrost-ci-platform"}}, "bifrost-foo": {"merger": "gitea-merger"}}`),
+		// TD-600 (2026-12-01): the ready queue's own reader listed these
+		// rows with an empty pipeline; it now reads through this one. The
+		// landing itself refuses a row whose ci is not an object.
+		"an empty row":        landPipe(`{"bifrost-platform": {"ci": {"pipeline": "bifrost-ci-platform"}}, "bifrost-foo": {}}`),
+		"a blank CI pipeline": landPipe(`{"bifrost-platform": {"ci": {"pipeline": " "}}}`),
+		"a blank repository":  landPipe(`{"": {"ci": {"pipeline": "bifrost-ci-platform"}}}`),
 	}
 	for about, pipe := range cases {
 		if got, err := LandingRepos(pipe); err == nil {

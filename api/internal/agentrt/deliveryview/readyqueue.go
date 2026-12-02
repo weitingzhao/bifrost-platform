@@ -1,9 +1,6 @@
 package deliveryview
 
 import (
-	"encoding/json"
-	"errors"
-	"sort"
 	"strings"
 	"time"
 )
@@ -26,63 +23,10 @@ const (
 )
 
 // LandingRepo is a repository the landing pipeline lands, and the pipeline
-// of its CI gate.
+// of its CI gate. The table is read by deliveryapi.LandingTableReader.
 type LandingRepo struct {
 	Name       string `json:"repo"`
 	CIPipeline string `json:"ci_pipeline,omitempty"`
-}
-
-// LandingReposOf reads LANDING_REPOS out of the landing Pipeline object
-// (any value named LANDING_REPOS in it: the land task's environment), sorted
-// by name.
-func LandingReposOf(pipeline map[string]any) ([]LandingRepo, error) {
-	raw, ok := findNamedValue(pipeline, LandingVar)
-	if !ok {
-		return nil, errors.New("the landing pipeline has no " + LandingVar)
-	}
-	var doc map[string]struct {
-		CI struct {
-			Pipeline string `json:"pipeline"`
-		} `json:"ci"`
-	}
-	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-		return nil, errors.New(LandingVar + " is not JSON: " + err.Error())
-	}
-	out := make([]LandingRepo, 0, len(doc))
-	for name, row := range doc {
-		out = append(out, LandingRepo{Name: name, CIPipeline: row.CI.Pipeline})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
-}
-
-// findNamedValue walks v for a map {name: <name>, value: <string>}.
-func findNamedValue(v any, name string) (string, bool) {
-	switch t := v.(type) {
-	case map[string]any:
-		if t["name"] == name {
-			if s, ok := t["value"].(string); ok {
-				return s, true
-			}
-		}
-		keys := make([]string, 0, len(t))
-		for k := range t {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if s, ok := findNamedValue(t[k], name); ok {
-				return s, true
-			}
-		}
-	case []any:
-		for _, x := range t {
-			if s, ok := findNamedValue(x, name); ok {
-				return s, true
-			}
-		}
-	}
-	return "", false
 }
 
 // LiveRun is a pipeline run the cluster keeps now.
