@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { PageAnswer, SectionBand, type PageAnswerAction, type PageAnswerStatus, type PageAnswerView } from '@bifrost/ui'
+import { PageAnswer, SectionBand, type PageAnswerAction, type PageAnswerCause, type PageAnswerStatus, type PageAnswerView } from '@bifrost/ui'
 import { CI_CHANGES_MAX, fetchCiChanges, fetchCiDomains } from '@/api/ciDomains'
 import { fetchCiScorecard } from '@/api/ciScorecard'
 import { fetchCITimings, type TimingRun } from '@/api/ciTimings'
@@ -25,6 +25,8 @@ import {
   stageMedian, stageRuns, stageSteps, startsAfterMain, touchedRuns, verdict, type DeliveryStage,
 } from './ciPageModel'
 import { runCommit } from './timingModel'
+import { judgementCause, regressionCause, useOpenRegressions, useProdJudgements } from './ciAnswerCauses'
+import { useNarrow } from './useNarrow'
 
 /*
  * Work > CI (read-only), in the Console layout rules v0. Top to bottom: the page's answer about right now (PageAnswer:
@@ -102,6 +104,10 @@ export function CiSection() {
   })
   const changes = useMemo(() => changeMap(changesRead.data?.repo === repo ? changesRead.data?.changes : undefined), [changesRead.data, repo])
 
+  const narrow = useNarrow()
+  // Read here as well as by their cards (one key, one fetch): on a phone they are causes of the answer.
+  const regressions = useOpenRegressions(repo ?? '', narrow)
+  const judgements = useProdJudgements(narrow && repo === 'bifrost-platform')
   const pickRepo = (name: string) => { setPickedRepo(name); setDomain(''); setRun('') }
   const selectedRun = runs.find(r => r.name === run)
   const landRuns = newestFirst(land.data?.runs), stgRuns = newestFirst(stg.data?.runs), prodRuns = newestFirst(prod.data?.runs)
@@ -131,17 +137,34 @@ export function CiSection() {
         ...(leftOut ? [{ label: 'Sides skipped', text: `${leftOut.leftOut} of ${leftOut.reported} runs left a module out (its key was its base's)` }] : []),
       ],
       onClickNow: flying[0] ? () => openInTime(flying[0].name) : undefined,
+      summary: flying.length > 0 ? `${flying[0].nowTasks.join(', ') || 'running'} · ${flying.map(r => r.sha).join(', ')}`
+        : lastDone ? `idle · last ${lastDone.sha} ${lastDone.ok ? 'passed' : 'failed'} at ${hhmm(lastDone.at)}` : 'no run retained',
+      attention: lastDone?.ok === false && flying.length === 0 ? 'failing' : flying.length > 0 ? 'running' : undefined,
     })
   }
   if (delivers) {
     const stageOf = (id: string, title: string, read: typeof land, list: TimingRun[], color?: string): Stage => {
       const m = read.data ? stageMedian(list, read.data.as_of) : { seconds: null, samples: 0 }
-      return { id, title, color, median: m.seconds != null ? `median ${Math.round(m.seconds)} s · 24 h` : null, steps: stageSteps(list), where: null, facts: [] }
+      // The newest finished run failed and nothing newer succeeded: the stage is failing (as the verdict reads it).
+      const finished = stageRuns(list).find(r => r.status === 'Succeeded' || r.status === 'Failed')
+      const failed = finished?.status === 'Failed' ? finished : undefined
+      return { id, title, color, median: m.seconds != null ? `median ${Math.round(m.seconds)} s · 24 h` : null, steps: stageSteps(list), where: null, facts: [],
+        summary: failed ? `failed${failed.failedTasks.length ? ` in ${failed.failedTasks.join(', ')}` : ''} · ${failed.commit.slice(0, 8) || failed.name}` : '',
+        attention: inFlightOf(list) ? 'running' : failed ? 'failing' : undefined }
     }
     const landStage = stageOf('land', 'Land', land, landRuns)
     const merging = inFlightOf(landRuns), merged = lastSucceeded(landRuns)
-    landStage.where = merging ? `merging ${runCommit(merging).slice(0, 8)}` : flying.length > 0 ? <span className={MUTED}>waits for CI</span>
-      : merged ? <span className={MUTED}>{`last merged ${runCommit(merged).slice(0, 8)} at ${hhmm(merged.completion_time ?? merged.created_at)}`}</span> : null
+    const landText = merging ? `merging ${runCommit(merging).slice(0, 8)}` : flying.length > 0 ? 'waits for CI'
+      : merged ? `last merged ${runCommit(merged).slice(0, 8)} at ${hhmm(merged.completion_time ?? merged.created_at)}` : ''
+    landStage.where = merging ? landText : landText ? <span className={MUTED}>{landText}</span> : null
+    landStage.summary ||= landText
+    const deliveredText = (list: TimingRun[]) => {
+      const going = inFlightOf(list), last = lastSucceeded(list)
+      if (going) return `delivering ${runCommit(going).slice(0, 8)}`
+      if (!last) return ''
+      const commit = runCommit(last)
+      return commit !== '' && commit === config.data?.commit ? 'last delivered the head of main' : `last delivered ${commit.slice(0, 8) || last.name}`
+    }
     const delivered = (list: TimingRun[]) => {
       const going = inFlightOf(list), last = lastSucceeded(list)
       if (going) return <>delivering <span className="font-mono-tabular text-[var(--primary)]">{runCommit(going).slice(0, 8)}</span></>
@@ -151,10 +174,12 @@ export function CiSection() {
     }
     const stgStage = stageOf('stg', 'STG', stg, stgRuns, 'var(--color-env-stg)')
     stgStage.where = delivered(stgRuns)
+    stgStage.summary ||= deliveredText(stgRuns)
     const starts = land.data && stg.data ? startsAfterMain(landRuns, stgRuns) : { seconds: null, samples: 0 }
     if (starts.seconds != null) stgStage.facts.push({ label: 'Starts', text: `median ${Math.round(starts.seconds)} s after main moves (${starts.samples} ${starts.samples === 1 ? 'delivery' : 'deliveries'} whose merge is loaded)` })
     const prodStage = stageOf('prod', 'PROD', prod, prodRuns, 'var(--color-env-prod)')
     prodStage.where = delivered(prodRuns)
+    prodStage.summary ||= deliveredText(prodRuns)
     if (policy.data) {
       prodStage.facts.push({ label: 'Policy', text: policy.data.frozen ? `releases are frozen${policy.data.freeze_reason ? `: ${policy.data.freeze_reason}` : ''}`
         : policy.data.valid ? `${policy.data.policy_id ?? 'the signed policy'} is valid for ${Math.floor(policy.data.remaining_seconds / 86400)} more days`
@@ -178,6 +203,7 @@ export function CiSection() {
   const projectsError = errorText(projects.error) ?? reposUnread
 
   // ── The page's answer ──
+  const windowCause = now != null && now.window.startsWith('The release window is held') && !(now.step == null && now.waitsFor)
   let answer: { view?: PageAnswerView; text: string; reason?: ReactNode; status?: PageAnswerStatus }
   const alertLine = (text: string, error: unknown) => isSignedOut(error) ? text : <span role="alert">{text}</span>
   if (repos == null) {
@@ -194,15 +220,30 @@ export function CiSection() {
         reason: alertLine(`The CI runs could not be read: ${error}. What CI is doing now is not known.`, history.error) }
       : { view: 'loading', text: `Reading the CI runs of ${repo}` }
   } else {
-    const head = now.level === 'Blocked' ? `Blocked — waits for ${now.waitsFor ?? 'a red run'}`
-      : now.waitsFor ? `Waits for ${now.waitsFor}`
-        : now.level === 'Degraded' ? `${now.reasons[0].charAt(0).toUpperCase()}${now.reasons[0].slice(1)}` : 'Nothing is stuck or red right now'
-    answer = { status: LEVEL_WORD[now.level], text: head, reason: now.sentence }
+    // The headline names the step it waits on; who holds the release window is said once, as a cause — unless the
+    // window is all it waits for, and then the headline says it.
+    const head = now.level === 'Blocked' ? `Blocked — waits for ${now.step ?? 'a red run'}`
+      : now.step ? `Waits for ${now.step}`
+        : now.waitsFor ? `Waits for ${now.waitsFor}`
+          : now.level === 'Degraded' ? `${now.reasons[0].charAt(0).toUpperCase()}${now.reasons[0].slice(1)}` : 'Nothing is stuck or red right now'
+    answer = { status: LEVEL_WORD[now.level], text: head, reason: windowCause ? now.situation : now.sentence }
   }
+  // On a phone the regressions and the PROD loop are rows of the answer's causes instead of cards under the pipeline.
+  const causesInAnswer = narrow && now != null
+  const extra = causesInAnswer ? [regressionCause(regressions), repo === 'bifrost-platform' ? judgementCause(judgements) : null].filter((c): c is PageAnswerCause => c != null) : []
+  const urgentWord = (c: PageAnswerCause) => c.status === 'failing' || c.status === 'degraded'
+  const causes: PageAnswerCause[] = [
+    ...(now ? now.reasons.map(text => ({ text, status: LEVEL_WORD[now.level] })) : []),
+    ...extra.filter(urgentWord),
+    ...(windowCause && now ? [{ key: 'window', text: now.window }] : []),
+    ...extra.filter(c => !urgentWord(c)),
+  ]
+  // Failing and degraded rows are never folded behind "N more".
+  const urgent = causes.filter(urgentWord).length
   const actions: PageAnswerAction[] = flying[0] ? [{ label: flying.length === 1 ? 'Show the run in CI' : `Show the newest of ${flying.length} runs in CI`, onClick: () => openInTime(flying[0].name), primary: true }] : []
   const pageAnswer = (
     <PageAnswer answer={answer.text} status={answer.status} view={answer.view} reason={answer.reason} actions={actions}
-      causes={now?.reasons.map(text => ({ text, status: LEVEL_WORD[now.level] }))}
+      causes={causes} maxCauses={Math.max(3, urgent)}
       asOf={now && asOf ? formatInstant(asOf) : undefined} source={now && repo ? `CI, merge and delivery runs of ${repo}` : undefined} />
   )
 
@@ -220,9 +261,9 @@ export function CiSection() {
       {repo && <>
         <SectionBand id="ci-pipeline" {...BAND} title="Pipeline" meta="CI › Land › STG › PROD" note="Where the change is now, stage by stage, with the medians of the last 24 hours." />
         <div className="flex min-w-0 flex-col gap-3">
-          <CiStages stages={stages} />
-          <OpenRegressions repo={repo} />
-          {repo === 'bifrost-platform' && <ProdJudgement />}
+          <CiStages stages={stages} narrow={narrow} />
+          {!causesInAnswer && <OpenRegressions repo={repo} />}
+          {!causesInAnswer && repo === 'bifrost-platform' && <ProdJudgement />}
         </div>
       </>}
       <CiScoreStrip />

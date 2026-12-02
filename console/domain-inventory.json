@@ -4776,6 +4776,7 @@
         "console/src/pages/shell/ci/__tests__/timingFixture.ts",
         "console/src/pages/shell/ci/__tests__/timingModel.test.ts",
         "console/src/pages/shell/ci/approvalReadingsModel.ts",
+        "console/src/pages/shell/ci/ciAnswerCauses.tsx",
         "console/src/pages/shell/ci/ciPageModel.ts",
         "console/src/pages/shell/ci/ciReadState.tsx",
         "console/src/pages/shell/ci/ciStatusWords.ts",

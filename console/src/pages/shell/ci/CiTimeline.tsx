@@ -6,7 +6,8 @@ import { TIMELINE_DEFAULT, hhmm, timelineGeometry, touches, type ChangeMap, type
  * Work > CI > By time: one row a run that tested itself, newest on top. The bar's width is seconds; its segments are
  * waiting to start, everything before the tests, and the tests coloured by the side that took longest. Under the bar:
  * the commit, the seconds, and for a red run the task that failed, for a running one where it is, for a selective
- * one that it was. The whole row (at least 40px tall) selects the run; the bar itself stays thin.
+ * one that it was. The whole row (at least 40px tall) selects the run; the bar itself stays thin. A phone draws the
+ * newest 10 and the rest behind "Show N more".
  */
 
 const PHASE = {
@@ -18,7 +19,7 @@ const PHASE = {
 } as const
 
 /** Runs drawn before "show all" at phone width, where each row is a full touch target. */
-export const TIMELINE_NARROW = 20
+export const TIMELINE_NARROW = 10
 
 type Segment = { phase: keyof typeof PHASE; seconds: number }
 function segments(run: PageRun): Segment[] {
@@ -90,7 +91,7 @@ export function CiTimeline({ runs, changes, domain, selectedRun, onSelectRun, na
           <span key={phase}><i className="mr-1 inline-block size-2 rounded-sm" style={{ background: PHASE[phase] }} />{text}</span>)}
         <span><i className="mr-1 inline-block size-2 rounded-full bg-[var(--destructive)]" />failed, with the task</span>
         <span>newest on top · times Chicago</span>
-        {drawable.length > first && <button type="button" className="min-h-10 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 text-xs text-[var(--foreground)]" onClick={() => setAll(v => !v)}>{all ? `show the newest ${first}` : `show all ${drawable.length}`}</button>}
+        {drawable.length > first && <button type="button" className="min-h-10 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 text-xs text-[var(--foreground)]" onClick={() => setAll(v => !v)}>{narrow ? (all ? 'Show fewer' : `Show ${drawable.length - first} more`) : all ? `show the newest ${first}` : `show all ${drawable.length}`}</button>}
       </div>
     </div>
   )

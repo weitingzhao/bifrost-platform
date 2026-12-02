@@ -11,6 +11,9 @@ import { fetchApprovalReadings } from '@/api/readings'
 import { fetchReleasePolicy, type ReleasePolicyStatus } from '@/api/releasePolicy'
 import { fetchFullCi, fetchUnitsConfig, fetchUnitsRuns, fetchUnitsPlan, type UnitsRuns } from '@/api/units'
 import { CiSection } from '../CiSection'
+import { useNarrow } from '../useNarrow'
+import { fetchOpenRegressions } from '@/api/regressions'
+import { fetchProdJudgements } from '@/api/prodJudgements'
 import { AS_OF, graph, running, sha, unitsRun } from './ciPageFixture'
 import { contract } from './contract'
 
@@ -56,6 +59,8 @@ vi.mock('@/api/ciScorecard', () => ({ fetchCiScorecard: vi.fn() }))
 vi.mock('@/api/releasePolicy', () => ({ fetchReleasePolicy: vi.fn() }))
 vi.mock('@/api/regressions', () => ({ fetchOpenRegressions: vi.fn(async () => []) }))
 vi.mock('@/api/prodJudgements', () => ({ fetchProdJudgements: vi.fn(async () => ({ mode: 'on', judgements: [] })) }))
+// The phone layout is chosen by the viewport; the phone cases turn it on.
+vi.mock('../useNarrow', () => ({ useNarrow: vi.fn(() => false) }))
 vi.mock('@/api/ciDomains', async original => ({ ...(await original<typeof import('@/api/ciDomains')>()), fetchCiDomains: vi.fn(), fetchCiChanges: vi.fn() }))
 // The graph library measures the DOM to draw; here it is a list of the nodes and edges it was given.
 vi.mock('@xyflow/react', () => ({
@@ -370,8 +375,11 @@ it('draws the verdict and the pipeline, and opens the run in flight from its lit
   const verdict = await screen.findByTestId('ci-verdict')
   await screen.findByText(/median 84 s/)
   expect(verdict).toHaveAttribute('data-level', 'Blocked')
-  expect(verdict).toHaveTextContent('waits for PROD delivery › promote; the release window is held by agent-8-comm')
-  expect(verdict).toHaveTextContent('One change is in CI, at test-api. Of the last 4 runs 3 are green, 1 red. The release window is held by agent-8-comm (bifrost-platform).')
+  // 2026-12-02: the headline names only the step; who holds the release window is said once, as a cause.
+  expect(within(verdict).getByRole('heading', { level: 1 })).not.toHaveTextContent('release window')
+  expect(verdict).toHaveTextContent('One change is in CI, at test-api. Of the last 4 runs 3 are green, 1 red.')
+  expect(within(verdict).getByRole('list', { name: 'Causes' })).toHaveTextContent('The release window is held by agent-8-comm (bifrost-platform).')
+  expect(verdict.textContent!.split('The release window is held by agent-8-comm').length - 1).toBe(1)
   // 2026-12-02 layout rules v0: the verdict is the PageAnswer; Blocked reads failing, its reasons are the causes.
   expect(within(verdict).getByText('failing')).toBeInTheDocument()
   expect(within(verdict).getByRole('heading', { level: 1 })).toHaveTextContent('Blocked — waits for PROD delivery › promote')
@@ -549,4 +557,46 @@ it('keeps the how-to-read strip to one line, with the three questions inside', a
   expect(guide).not.toHaveAttribute('open')
   expect(within(guide).getAllByRole('listitem')).toHaveLength(3)
   expect(guide).toHaveTextContent('to see exactly which packages a run tested, click its bar in By time → the run panel')
+})
+
+// Origin: 2026-12-02 — at 390 px the pipeline's four stages took several lines each and the page grew longer than before
+// the layout change. On a phone each stage is one row that opens in place (a failing one starts open), and
+// the known regressions and the PROD loop are rows of the answer's causes, never folded; nothing they said is dropped.
+it('on a phone: one row a stage, the failing one open; regressions and the PROD loop are causes of the answer', async () => {
+  vi.mocked(useNarrow).mockReturnValue(true)
+  vi.mocked(fetchOpenRegressions).mockResolvedValue([{ introduced: sha(41), impact: 'the module list is empty' }] as Awaited<ReturnType<typeof fetchOpenRegressions>>)
+  vi.mocked(fetchProdJudgements).mockResolvedValue({ mode: 'on', judgements: [{ at: AS_OF, result: 'held', record: { verdict: 'wait', failing: ['spaced'], reasons: { spaced: '910s ago, of 1200s' } } }] })
+  setup({
+    repos: ['bifrost-platform', 'plain'], runs: history(), window: 'held',
+    timings: {
+      'bifrost-land': [stageRun('land-1', sha(2), 'True', '2026-11-16T19:40:00Z', '2026-11-16T19:40:14Z', [['merge', 'succeeded']])],
+      'bifrost-deliver-platform': [stageRun('stg-2', sha(2), 'True', '2026-11-16T19:40:25Z', '2026-11-16T19:44:10Z', [['rollout', 'succeeded']])],
+      'bifrost-deliver-platform-prod': [stageRun('prod-2', sha(5), 'False', '2026-11-16T19:50:00Z', '2026-11-16T19:51:00Z', [['promote', 'failed']])],
+    },
+  })
+  const verdict = await screen.findByTestId('ci-verdict')
+  const causes = await within(verdict).findByText(/Known regressions on main: 1/)
+  expect(causes.closest('ul')).toHaveTextContent('the module list is empty')
+  expect(await within(verdict).findByTestId('ci-prod-failing-spaced')).toHaveTextContent('spaced 910s ago, of 1200s')
+  expect(screen.queryByRole('region', { name: 'Known regressions on main' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'PROD release' })).toBeNull()
+  // Failing and degraded causes are never behind the fold (folded causes are not drawn, so finding them proves it).
+  await screen.findByText(/last delivered the head of main|last delivered/)
+  const row = (id: string) => within(screen.getByTestId(`ci-stage-${id}`)).getAllByRole('button')[0]
+  // 2026-12-02: only a failing stage starts open on a phone; a running one is a row, opened by a tap.
+  expect(row('ci')).toHaveAttribute('aria-expanded', 'false')
+  expect(row('ci')).toHaveTextContent('test-api')
+  // 2026-12-02: the phone row keeps the median's window, so each row says what the number counts.
+  expect(row('ci')).toHaveTextContent('s · 24 h')
+  fireEvent.click(row('ci'))
+  expect(row('ci')).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByTestId('ci-stage-ci')).toHaveTextContent('setup')
+  expect(row('prod')).toHaveAttribute('aria-expanded', 'true')
+  expect(row('prod')).toHaveTextContent('failed in promote')
+  expect(row('stg')).toHaveAttribute('aria-expanded', 'false')
+  expect(row('stg')).toHaveTextContent('last delivered')
+  expect(screen.getByTestId('ci-stage-stg')).not.toHaveTextContent('rollout')
+  fireEvent.click(row('stg'))
+  expect(row('stg')).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByTestId('ci-stage-stg')).toHaveTextContent('rollout')
 })

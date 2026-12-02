@@ -1,15 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { StatusChip } from '@bifrost/ui'
-import { fetchOpenRegressions } from '@/api/regressions'
+import { useOpenRegressions } from './ciAnswerCauses'
 import { ReadFailed } from './ciReadState'
 
 /** What main of this project is known to have broken and nobody has fixed yet. Not read is not none. */
 export function OpenRegressions({ repo }: { repo: string }) {
-  const read = useQuery({
-    queryKey: ['ci', 'open-regressions', repo],
-    queryFn: ({ signal }) => fetchOpenRegressions(repo, signal),
-    refetchInterval: 60_000,
-  })
+  const read = useOpenRegressions(repo)
   if (read.isPending) return null
   if (read.data == null) return <ReadFailed title="Couldn't read known regressions" sentence="Known regressions on main could not be read" error={read.error} onRetry={() => void read.refetch()} />
   if (read.data.length === 0) return <p className="m-0 flex items-center gap-2 text-xs text-[var(--muted-foreground)]" data-testid="ci-regressions-none"><StatusChip status="ok">none open</StatusChip>No known regressions open on main</p>

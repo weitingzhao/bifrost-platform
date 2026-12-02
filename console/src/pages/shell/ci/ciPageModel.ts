@@ -122,7 +122,14 @@ export type VerdictInput = {
 }
 
 export type VerdictLevel = 'Healthy' | 'Degraded' | 'Blocked'
-export type Verdict = { level: VerdictLevel; waitsFor: string | null; sentence: string; reasons: string[] }
+export type Verdict = {
+  level: VerdictLevel; waitsFor: string | null; sentence: string; reasons: string[]
+  /** `waitsFor` without the release window's holder: the step or run it waits on, or null. */
+  step: string | null
+  /** `sentence` without the release window's clause, which is `window` (empty when the window was not read). */
+  situation: string
+  window: string
+}
 
 const LAST = 20
 const SLOW_FACTOR = 3
@@ -176,6 +183,7 @@ export function verdict(input: VerdictInput): Verdict {
       reasons.push(`${slow.sha} has been in flight ${slow.took} s, more than ${SLOW_FACTOR}× the 24 h median of ${Math.round(typical!)} s`)
     }
   }
+  const step = waitsFor
   if (input.window) waitsFor = waitsFor ? `${waitsFor}; the release window is held by ${input.window.who}` : `the release window, held by ${input.window.who}`
 
   const flight = inFlight.length === 0 ? 'Nothing is in CI.'
@@ -183,7 +191,7 @@ export function verdict(input: VerdictInput): Verdict {
       : `${inFlight.length} changes are in CI.`
   const recent = last.length ? ` Of the last ${last.length} runs ${last.length - red} ${last.length - red === 1 ? 'is' : 'are'} green, ${red} red.` : ''
   const window = input.window === undefined ? '' : input.window === null ? ' Nobody holds the release window.' : ` The release window is held by ${input.window.who}${input.window.what ? ` (${input.window.what})` : ''}.`
-  return { level, waitsFor, sentence: `${flight}${recent}${window}`, reasons }
+  return { level, waitsFor, sentence: `${flight}${recent}${window}`, reasons, step, situation: `${flight}${recent}`, window: window.trim() }
 }
 
 // ── Pipeline strip ──────────────────────────────────────────────────────────

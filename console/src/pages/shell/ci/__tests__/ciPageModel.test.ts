@@ -70,6 +70,16 @@ describe('verdict', () => {
     expect(held.sentence).toContain('The release window is held by agent-8-comm (bifrost-platform).')
     expect(verdict(input({ window: undefined })).sentence).not.toContain('window')
   })
+
+  // 2026-12-02: the page's headline names only the step, and the window's clause is said once elsewhere; the verdict
+  // gives both apart, and joined they are still waitsFor and sentence.
+  it('gives the step and the window clause apart', () => {
+    const held = verdict(input({ window: { who: 'agent-8-comm', what: 'bifrost-platform' } }))
+    expect(held.step).toBeNull()
+    expect(held.window).toBe('The release window is held by agent-8-comm (bifrost-platform).')
+    expect(held.sentence).toBe(`${held.situation} ${held.window}`)
+    expect(verdict(input({ window: undefined })).window).toBe('')
+  })
 })
 
 describe('runs', () => {

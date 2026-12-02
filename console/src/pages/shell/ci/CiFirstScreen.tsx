@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Step } from './ciPageModel'
 
 /*
@@ -44,6 +44,10 @@ export type Stage = {
   where: ReactNode
   facts: Fact[]
   onClickNow?: () => void
+  /** The stage's state in one line, for its row on a phone: where the change is or what it last did. */
+  summary: string
+  /** Something is happening here (running) or went wrong last (failing); the phone opens a failing stage by default. */
+  attention?: 'running' | 'failing'
 }
 
 const STEP: Record<Step['state'], string> = {
@@ -54,9 +58,62 @@ const STEP: Record<Step['state'], string> = {
   idle: 'bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] text-[var(--muted-foreground)]',
 }
 
-/** The pipeline CI › Land › STG › PROD: under each stage its steps, where the change is, and the facts computed. */
-export function CiStages({ stages }: { stages: Stage[] }) {
+/** A stage's body under its title: steps (the lit one opens its run), where the change is, and the facts computed. */
+function StageBody({ stage }: { stage: Stage }) {
+  return <>
+    {stage.steps.length > 0 && <div className="my-2 flex flex-wrap gap-1">
+      {stage.steps.map(step => {
+        const className = `flex h-8 min-w-12 flex-1 items-center justify-center whitespace-nowrap rounded-[var(--control-radius)] px-2 text-xs ${STEP[step.state]}`
+        // The lit step is a button: its 32px face reaches 40px with an invisible margin of 4px above and below.
+        return step.state === 'now' && stage.onClickNow
+          ? <button key={step.label} type="button" title={`${step.title}: running — open its bar in By time`} data-state={step.state} className={`${className} relative !min-h-0 cursor-pointer after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']`} onClick={stage.onClickNow}>{step.label}</button>
+          : <div key={step.label} title={`${step.title}: ${step.state}`} data-state={step.state} className={className}>{step.label}</div>
+      })}
+    </div>}
+    {stage.where != null && stage.where !== '' && <div className="mt-1 text-xs [overflow-wrap:anywhere]">{stage.where}</div>}
+    {stage.facts.length > 0 && <div className="mt-2 flex flex-col gap-1">
+      {stage.facts.map(fact => <div key={fact.label} className="border-l-2 border-[var(--table-rule)] pl-2 text-xs text-[var(--muted-foreground)]"><b className="font-medium text-[var(--foreground)]">{`${fact.label}:`}</b>{` ${fact.text}`}</div>)}
+    </div>}
+  </>
+}
+
+const shortMedian = (median: string | null) => median?.replace(/^median /, '') ?? null
+/** Running is the accent (it is not a status); failing is the red lamp. The word is always read with it. */
+const MARK = { running: 'bg-[var(--primary)]', failing: 'bg-[var(--color-lamp-red)]' } as const
+
+/**
+ * The pipeline CI › Land › STG › PROD. On a desk: four columns, each with its steps, where the change is, and the facts
+ * computed. On a phone: one 44px row a stage (name, median with its window, its state in a line, ›) that opens in place to the same
+ * body (its row already carries the median); a failing stage starts open, a running one stays a row until tapped.
+ */
+export function CiStages({ stages, narrow = false }: { stages: Stage[]; narrow?: boolean }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   if (stages.length === 0) return null
+  if (narrow) {
+    return (
+      <section aria-label="Pipeline" data-narrow="yes" className="flex min-w-0 flex-col rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-3">
+        {stages.map((stage, i) => {
+          const expanded = open[stage.id] ?? stage.attention === 'failing'
+          const bodyId = `ci-stage-body-${stage.id}`
+          return (
+            <div key={stage.id} data-testid={`ci-stage-${stage.id}`} data-open={expanded ? 'yes' : 'no'} className={`min-w-0 ${i > 0 ? 'border-t border-[var(--table-rule)]' : ''}`}>
+              <button type="button" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setOpen(o => ({ ...o, [stage.id]: !expanded }))}
+                className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+                <span className="w-12 flex-none text-[13px] font-semibold" style={stage.color ? { color: stage.color } : undefined}>{stage.title}</span>
+                <span className="flex-none whitespace-nowrap font-mono-tabular text-[var(--muted-foreground)]">{shortMedian(stage.median) ?? '—'}</span>
+                {stage.attention && <span className="inline-flex flex-none items-center"><i aria-hidden="true" className={`inline-block size-2 rounded-full ${MARK[stage.attention]}`} /><span className="sr-only">{stage.attention}</span></span>}
+                <span className="min-w-0 flex-1 truncate">{stage.summary || <span className="text-[var(--muted-foreground)]">no run read</span>}</span>
+                <span aria-hidden="true" className={`flex-none text-[var(--muted-foreground)] transition-transform ${expanded ? 'rotate-90' : ''}`}>›</span>
+              </button>
+              {expanded && <div id={bodyId} className="min-w-0 pb-3">
+                <StageBody stage={stage} />
+              </div>}
+            </div>
+          )
+        })}
+      </section>
+    )
+  }
   return (
     <section aria-label="Pipeline" className="grid min-w-0 gap-4 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:p-4 lg:grid-cols-4 lg:gap-0">
       {stages.map((stage, i) => (
@@ -65,19 +122,7 @@ export function CiStages({ stages }: { stages: Stage[] }) {
           <h3 className="m-0 flex flex-wrap items-baseline gap-2 text-[13px] font-semibold" style={stage.color ? { color: stage.color } : undefined}>
             {stage.title}{stage.median && <small className="text-xs font-normal text-[var(--muted-foreground)]">{stage.median}</small>}
           </h3>
-          {stage.steps.length > 0 && <div className="my-2 flex flex-wrap gap-1">
-            {stage.steps.map(step => {
-              const className = `flex h-8 min-w-12 flex-1 items-center justify-center whitespace-nowrap rounded-[var(--control-radius)] px-2 text-xs ${STEP[step.state]}`
-              // The lit step is a button: its 32px face reaches 40px with an invisible margin of 4px above and below.
-              return step.state === 'now' && stage.onClickNow
-                ? <button key={step.label} type="button" title={`${step.title}: running — open its bar in By time`} data-state={step.state} className={`${className} relative !min-h-0 cursor-pointer after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']`} onClick={stage.onClickNow}>{step.label}</button>
-                : <div key={step.label} title={`${step.title}: ${step.state}`} data-state={step.state} className={className}>{step.label}</div>
-            })}
-          </div>}
-          {stage.where != null && stage.where !== '' && <div className="mt-1 text-xs [overflow-wrap:anywhere]">{stage.where}</div>}
-          {stage.facts.length > 0 && <div className="mt-2 flex flex-col gap-1">
-            {stage.facts.map(fact => <div key={fact.label} className="border-l-2 border-[var(--table-rule)] pl-2 text-xs text-[var(--muted-foreground)]"><b className="font-medium text-[var(--foreground)]">{`${fact.label}:`}</b>{` ${fact.text}`}</div>)}
-          </div>}
+          <StageBody stage={stage} />
         </div>
       ))}
     </section>

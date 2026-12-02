@@ -60,7 +60,7 @@ it('dims the runs of other domains and selects a run on click', () => {
 })
 
 // Guards "legible and touchable at 390 px". 2026-12-02 layout rules v0: the 13px-tall SVG bars were too small to tap;
-// every run is now a row at least 40px tall with its labels in HTML, the phone draws the newest 20 first, and the
+// every run is now a row at least 40px tall with its labels in HTML, the phone draws the newest few first, and the
 // failed task, the commit and the seconds are text under the bar; tick labels stay apart.
 it('draws touchable rows at phone width with the failed task as text and the ticks apart', () => {
   const red = unitsRun(3, 5, { api: 900 })
@@ -76,12 +76,15 @@ it('draws touchable rows at phone width with the failed task as text and the tic
   for (let i = 1; i < ticks.length; i++) expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(20)
 })
 
-// Guards the phone's first screen of runs: the newest 20, and all of them on request.
-it('draws the newest 20 runs at phone width and all of them on request', () => {
+// Guards the phone's first screen of runs: the newest 10, and the rest on request.
+// 2026-12-02: 20 rows of 40px made the phone page longer than before the layout change; the phone now opens on 10.
+it('draws the newest 10 runs at phone width and the rest on request', () => {
   render(<CiTimeline runs={many(45)} changes={new Map()} domain="" selectedRun="" onSelectRun={() => {}} narrow />)
-  expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(20)
-  fireEvent.click(screen.getByRole('button', { name: 'show all 45' }))
+  expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(10)
+  fireEvent.click(screen.getByRole('button', { name: 'Show 35 more' }))
   expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(45)
+  fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+  expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(10)
 })
 
 // Guards By domain: one card a domain plus the three places, one dot a run, the red count and median, and click selects.
