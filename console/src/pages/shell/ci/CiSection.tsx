@@ -37,8 +37,6 @@ const errorText = (error: unknown): string | null => (error == null ? null : err
 const MUTED = 'text-[var(--muted-foreground)]'
 const CARD = 'min-w-0 rounded-xl border border-[var(--table-rule)] bg-[var(--card-fill)] p-3.5'
 
-/** The platform's landing pipeline: it lands every repository that goes through ready/ (timings by repo). */
-const LAND_PIPELINE = 'bifrost-land'
 const newestFirst = (runs: TimingRun[] | undefined) => [...(runs ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 
 type View = 'time' | 'domain' | 'dep'
@@ -59,6 +57,9 @@ export function CiSection() {
   const pipelinesRead = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, staleTime: 60_000 })
   const delivery = deliveryPipelinesFor(repo, rulesRead.data?.status.rule_list, pipelinesRead.data?.pipelines)
   const delivers = delivery.stg != null || delivery.prod != null
+  // The landing pipeline is the one the platform says lands (kind land); this repository lands through it when its lands list names it.
+  const landPipeline = pipelinesRead.data?.pipelines.find(p => p.kind === 'land')
+  const landsHere = landPipeline != null && (landPipeline.lands ?? []).some(l => l.repo === repo)
 
   const config = useQuery({ queryKey: ['units', 'config', repo], queryFn: ({ signal }) => fetchUnitsConfig(repo!, signal), enabled: !!repo, staleTime: 60_000 })
   const history = useQuery({ queryKey: ['units', 'runs', repo], queryFn: ({ signal }) => fetchUnitsRuns(repo!, signal, CI_RUNS_LIMIT), enabled: !!repo, refetchInterval: 30_000 })
@@ -73,7 +74,7 @@ export function CiSection() {
     queryKey: ['ci-timings', pipeline, forRepo ?? ''], queryFn: ({ signal }: { signal: AbortSignal }) => fetchCITimings(pipeline, undefined, signal, forRepo), enabled, staleTime: 30_000, refetchInterval: 30_000,
   })
   const ciDetail = useQuery(timings(ciPipeline, ciPipeline !== ''))
-  const land = useQuery(timings(LAND_PIPELINE, delivers, repo))
+  const land = useQuery(timings(landPipeline?.name ?? '', delivers && landsHere, repo))
   const stg = useQuery(timings(delivery.stg ?? '', delivery.stg != null))
   const prod = useQuery(timings(delivery.prod ?? '', delivery.prod != null))
   const windowRead = useQuery({ queryKey: ['ci', 'release-window'], queryFn: fetchReleaseWindow, refetchInterval: 30_000 })

@@ -46,7 +46,7 @@ vi.mock('@/api/units', () => ({ fetchUnitsConfig: vi.fn(), fetchUnitsRuns: vi.fn
 vi.mock('@/api/readings', () => ({ fetchApprovalReadings: vi.fn() }))
 vi.mock('@/api/delivery', () => ({ fetchSupplyChain: vi.fn(), fetchReleaseWindow: vi.fn(), fetchCompare: vi.fn(), fetchPipelineRunLogs: vi.fn(),
   // 2026-12-01 Console audit item 5: which pipelines deliver a repository comes from the rules and the pipelines' repos.
-  fetchDeliveryPipelines: vi.fn(async () => ({ pipelines: [{ name: 'bifrost-deliver-platform', revision_repo: 'bifrost-platform' }, { name: 'bifrost-deliver-platform-prod', repos: ['bifrost-platform'] }] })) }))
+  fetchDeliveryPipelines: vi.fn(async () => ({ pipelines: [{ name: 'bifrost-land', kind: 'land', lands: [{ repo: 'bifrost-platform', ci_pipeline: 'bifrost-ci-platform' }] }, { name: 'bifrost-deliver-platform', kind: 'deliver', revision_repo: 'bifrost-platform' }, { name: 'bifrost-deliver-platform-prod', kind: 'deliver', repos: ['bifrost-platform'] }] })) }))
 vi.mock('@/api/releases', () => ({ fetchReleaseRecords: vi.fn(async () => ({ status: { rule_list: [
   { match: { pipeline: 'bifrost-deliver-platform' }, lane: 'platform', env: 'stg', deploys: true },
   { match: { pipeline: 'bifrost-deliver-platform-prod' }, lane: 'platform', env: 'prod', deploys: true },
