@@ -16,7 +16,7 @@ const glyphOf = (p: Place) => (p.kind === 'district' ? DOMAIN_GLYPH[p.id] : unde
 const nowOf = (p: Place) => (p.meter ? meterText(p.meter) : p.state ?? (isWired(p) ? 'read inside' : 'not wired'))
 
 /**
- * Where a reading comes from, said by name: a platform path as it is; a Prometheus query as "Prometheus · <its metric>"
+ * Where a reading comes from, said by name: a platform path as it is; a Prometheus query as the metric it reads
  * (the first metric it names), the query itself kept in the title. A raw query cut off mid-way answers nothing.
  */
 export function sourceName(source: string | undefined): string {
@@ -24,7 +24,7 @@ export function sourceName(source: string | undefined): string {
   if (source.startsWith('/')) return source
   // Label lists (by (…), on (…), group_left (…)) name labels, not metrics.
   const metric = source.replace(/\b(by|without|on|ignoring|group_left|group_right)\s*\([^)]*\)/g, '').match(/\b[a-z][a-z0-9]*_[a-z0-9_]+(?=\s*[{[(]|\s*$|\s*[)*/+-])/)
-  return metric ? `Prometheus · ${metric[0]}` : 'Prometheus'
+  return metric ? metric[0] : 'Prometheus'
 }
 
 type Row = { place: Place; path: Path; depth: number }

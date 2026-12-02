@@ -65,9 +65,16 @@ describe('frameOf', () => {
   })
 
   // 2026-11-19 (ISSUE-9): the trail repeated the levels and the minimap; notices go up by the minimap, as in a game.
-  it('keeps the right column in order: minimap, levels, alerts', () => {
+  // 2026-12-02 (City ugly list item 12): on a phone held upright the levels join the place card (a breadcrumb in it) and
+  // claim no corner of their own: frameOf gives them a zero-area rect under the card. Everywhere else the column stands.
+  it('keeps the right column in order: minimap, levels, alerts; on an upright phone the levels claim no corner', () => {
     for (const [, w, h] of SIZES) {
       const f = frameOf(w, h)
+      if (f.levels.w === 0 && f.levels.h === 0) {
+        expect(f.summary.compact).toBe(true)
+        expect([f.levels.x, f.levels.y]).toEqual([f.summary.x, f.summary.y + f.summary.h])
+        continue
+      }
       expect(f.levels.y).toBeGreaterThan(f.mini.y + f.mini.h)
       expect(f.alerts.y).toBeGreaterThan(f.levels.y + f.levels.h)
       expect(f.alerts.x).toBe(f.levels.x)

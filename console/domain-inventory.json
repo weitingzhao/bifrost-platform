@@ -2536,6 +2536,7 @@
         "console/src/domains/owner/city/gen2/__tests__/world/viewport.test.ts",
         "console/src/domains/owner/city/gen2/content/__tests__/alerts.test.ts",
         "console/src/domains/owner/city/gen2/content/__tests__/boundary.test.ts",
+        "console/src/domains/owner/city/gen2/content/__tests__/cardWrap.test.tsx",
         "console/src/domains/owner/city/gen2/content/__tests__/contentDrawsNothing.test.ts",
         "console/src/domains/owner/city/gen2/content/__tests__/counters.test.ts",
         "console/src/domains/owner/city/gen2/content/__tests__/districtBuildings.test.ts",

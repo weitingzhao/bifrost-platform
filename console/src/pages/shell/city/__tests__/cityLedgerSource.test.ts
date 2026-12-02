@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { sourceName } from '../CityLedger'
 
 describe('the Table look names where a reading comes from', () => {
-  it('a Prometheus query by the first metric it reads; a platform path as it is; none as a dash', () => {
-    expect(sourceName('max by (instance) (bifrost_node_cpu_cores{job="node"})')).toBe('Prometheus · bifrost_node_cpu_cores')
-    expect(sourceName('1 - avg by (instance, cpu) (rate(node_cpu_seconds_total{mode="idle"}[5m]))')).toBe('Prometheus · node_cpu_seconds_total')
-    expect(sourceName('max by (node) (kube_node_spec_unschedulable)')).toBe('Prometheus · kube_node_spec_unschedulable')
-    expect(sourceName('max by (node, internal_ip) (kube_node_info)')).toBe('Prometheus · kube_node_info')
-    expect(sourceName('node_hwmon_temp_celsius * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"k10temp"}')).toBe('Prometheus · node_hwmon_temp_celsius')
+  it('a Prometheus query by the first metric it reads (no prefix: it was cut off at 1280); a platform path as it is; none as a dash', () => {
+    expect(sourceName('max by (instance) (bifrost_node_cpu_cores{job="node"})')).toBe('bifrost_node_cpu_cores')
+    expect(sourceName('1 - avg by (instance, cpu) (rate(node_cpu_seconds_total{mode="idle"}[5m]))')).toBe('node_cpu_seconds_total')
+    expect(sourceName('max by (node) (kube_node_spec_unschedulable)')).toBe('kube_node_spec_unschedulable')
+    expect(sourceName('max by (node, internal_ip) (kube_node_info)')).toBe('kube_node_info')
+    expect(sourceName('node_hwmon_temp_celsius * on (instance, chip) group_left (chip_name) node_hwmon_chip_names{chip_name=~"k10temp"}')).toBe('node_hwmon_temp_celsius')
     expect(sourceName('/api/v1/topology?env=prod')).toBe('/api/v1/topology?env=prod')
     expect(sourceName(undefined)).toBe('—')
   })
