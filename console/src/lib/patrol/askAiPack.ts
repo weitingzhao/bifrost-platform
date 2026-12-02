@@ -20,12 +20,12 @@ export function buildPatrolAskAiPack(input: {
       ? [
           '# Patrol run pack (paste into Cursor IDE Agent)',
           '',
-          'Analyze this Patrol run in English. Check whether Result matches the dispatch log, name the root cause, and propose next steps. Read-only advice only. D10 freeze: no live trading / place_order / daemon scale-up.',
+          'Analyze this Patrol run in English. Check whether Result matches the dispatch log, name the root cause, and propose next steps. Read-only advice only: no live trading, place_order or daemon scale-up.',
         ]
       : [
           '# Patrol 运行分析包（粘贴到 Cursor IDE Agent）',
           '',
-          '请用中文分析这次 Patrol 运行：核对 Result 与 Dispatch log 是否一致、给出根因、建议下一步。只读建议。D10 冻结：禁止实盘下单 / place_order / 拉高 daemon。',
+          '请用中文分析这次 Patrol 运行：核对 Result 与 Dispatch log 是否一致、给出根因、建议下一步。只读建议：不实盘下单、不 place_order、不拉高 daemon。',
         ]
 
   const questions =

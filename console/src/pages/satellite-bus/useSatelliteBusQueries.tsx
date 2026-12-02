@@ -9,7 +9,6 @@ import '@/hooks/usePlatformAuth'
 
 import '@/lib/activity/activityPageFocus'
 import '@/components/activity/useInFlightBusWorkload'
-import '@/lib/control-room/payloadReadiness'
 import '@/lib/satellite/socketHealthSemantics'
 import '@/lib/satellite/tradeApiTargets'
 

@@ -2208,7 +2208,6 @@
         "console/src/api",
         "console/src/lib",
         "console/src/lib/control-room",
-        "console/src/lib/control-room/fleetSnapshot.ts",
         "console/src/lib/task-mode/readinessChipActions.ts"
       ],
       "external_imports": [
@@ -2853,13 +2852,9 @@
     {
       "path": "console/src/domains/tenant/readiness",
       "files": [
-        "console/src/domains/tenant/readiness/payloadReadiness.ts",
         "console/src/domains/tenant/readiness/payloadVerification.ts"
       ],
-      "imports": [
-        "console/src/lib/control-room",
-        "console/src/lib/control-room/fleetSnapshot.ts"
-      ],
+      "imports": [],
       "test_imports": [],
       "external_imports": [],
       "source_inputs": [],
@@ -3283,7 +3278,6 @@
         "console/src/lib/control-room/__tests__/controlRoomBays.test.ts",
         "console/src/lib/control-room/__tests__/fleetSnapshot.test.ts",
         "console/src/lib/control-room/__tests__/missionSignals.test.ts",
-        "console/src/lib/control-room/__tests__/payloadReadiness.test.ts",
         "console/src/lib/control-room/controlRoomBays.ts",
         "console/src/lib/control-room/controlRoomOperatePack.ts",
         "console/src/lib/control-room/dailyOpsChecklistCatalog.ts",
@@ -3292,7 +3286,6 @@
         "console/src/lib/control-room/fleetSnapshot/types.ts",
         "console/src/lib/control-room/matrixSummary.ts",
         "console/src/lib/control-room/missionSignals.ts",
-        "console/src/lib/control-room/payloadReadiness.ts",
         "console/src/lib/control-room/payloadVerification.ts"
       ],
       "imports": [
@@ -4380,7 +4373,6 @@
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib/activity",
         "console/src/lib/cluster",
-        "console/src/lib/control-room",
         "console/src/lib/satellite"
       ],
       "test_imports": [],

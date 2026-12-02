@@ -1,15 +1,8 @@
 import type { OpsContextResponse } from '@/api/opsContextTypes'
 import type { ServiceDomain, ClusterPostgresStatusResponse, ClusterRedisStatusResponse } from '@/api/clusterTypes'
-import {
-  PG_DEPLOY_PRINCIPLES,
-  REDIS_DEPLOY_PRINCIPLES,
-  DATA_LAYER_SESSION_CONSTRAINTS,
-  formatDataLayerSpineAppendix,
-} from '@/lib/architecture/dataLayerCatalog'
+import { formatDataLayerSpineAppendix } from '@/lib/architecture/dataLayerCatalog'
 import type { ClusterCategory } from '@/lib/cluster/clusterCategories'
 import {
-  APPLICATION_DOMAIN_PURPOSE,
-  applicationDomainPurpose,
   FACILITY_CATEGORY_LABELS,
   isApplicationDomainCategory,
   isFacilityCategory,
@@ -43,17 +36,12 @@ function resolveCategoryLabel(category: ClusterCategory, title?: string, domain?
 }
 
 function buildApplicationDomainSection(domain: ServiceDomain): string[] {
-  const purpose =
-    applicationDomainPurpose(domain.id) ??
-    (isApplicationDomainCategory(domain.id) ? APPLICATION_DOMAIN_PURPOSE[domain.id] : undefined)
-
   const lines = [
     `- domain_id: ${domain.id}`,
     `- label: ${domain.label}`,
     `- status: ${domain.status}`,
     `- reachability: ${domain.reachability}`,
     `- summary: ${domain.summary || '—'}`,
-    ...(purpose != null ? [`- planned_purpose: ${purpose}`] : []),
     '',
     'Dependencies:',
     llmTableRow(['ID', 'Label', 'Reach', 'Detail']),
@@ -140,23 +128,9 @@ function buildRedisLiveSection(redis: ClusterRedisStatusResponse): string[] {
   return llmSection('Live · Redis (data namespace targets + embedded interim)', lines)
 }
 
-function buildDatabaseTargetSection(ctx?: OpsContextResponse): string[] {
-  return [
-    ...llmSection('Target architecture (PostgreSQL · static catalog)', [
-      ...PG_DEPLOY_PRINCIPLES.map(p => `- **${p.dimension}**: ${p.principle} — ${p.note}`),
-    ]),
-    ...llmSection('Data layer migration (spine)', [formatDataLayerSpineAppendix(ctx)]),
-    ...llmSection('Session constraints', DATA_LAYER_SESSION_CONSTRAINTS.map(c => `- ${c}`)),
-  ]
-}
-
-function buildRedisTargetSection(ctx?: OpsContextResponse): string[] {
-  return [
-    ...llmSection('Target architecture (Redis · static catalog)', [
-      ...REDIS_DEPLOY_PRINCIPLES.map(p => `- **${p.dimension}**: ${p.principle} — ${p.note}`),
-    ]),
-    ...llmSection('Data layer migration (spine)', [formatDataLayerSpineAppendix(ctx)]),
-  ]
+/** The data layer's migration as the spine serves it (GET /api/v1/context); no static target architecture here. */
+function buildDataLayerSpineSection(ctx?: OpsContextResponse): string[] {
+  return llmSection('Data layer migration (spine)', [formatDataLayerSpineAppendix(ctx)])
 }
 
 function relatedNamespacesForDomain(domainId: string): string[] {
@@ -269,12 +243,7 @@ export function buildClusterCategoryLlmContext(input: ClusterCategoryLlmInput): 
         lines.push(...buildRedisLiveSection(redisStatus))
       }
       lines.push(...buildRelatedWorkloadsSection(category, input))
-      if (category === 'database') {
-        lines.push(...buildDatabaseTargetSection(opsContext))
-      } else if (category === 'redis') {
-        lines.push(...buildRedisTargetSection(opsContext))
-        lines.push(...llmSection('Session constraints', DATA_LAYER_SESSION_CONSTRAINTS.map(c => `- ${c}`)))
-      }
+      if (category === 'database' || category === 'redis') lines.push(...buildDataLayerSpineSection(opsContext))
     }
   } else if (isInfrastructureCategory(category)) {
     switch (category) {

@@ -74,7 +74,7 @@ describe('buildPatrolAskAiPack', () => {
     expect(pack).toContain('**success**')
     expect(pack).toContain('运行时：platform-api 本地探针')
     expect(pack).toContain('请用中文分析')
-    expect(pack).toContain('D10')
+    expect(pack).toContain('不实盘下单')
   })
 
   it('builds an English pack when lang=en', () => {
