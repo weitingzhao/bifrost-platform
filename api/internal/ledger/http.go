@@ -341,6 +341,7 @@ func (rt Routes) HandleEntry(w http.ResponseWriter, r *http.Request) {
 
 // HandlePut is PUT /ledger/entry: the writer's line's entry, as its next
 // version. A line writes only its own entries; nothing here writes a state.
+// wall: ledger.own_line law: LAW-5 四 guards: one line writing another line's entries, which would make a ledger say what its line did not revoke: never reviewed: 2026-12-02
 func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 	var e Entry
 	if !rt.Host.Decode(w, r, &e) {
