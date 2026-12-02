@@ -401,7 +401,7 @@ func embeddedPostgresProbe(snap Snapshot) []PostgresLegacyView {
 		if !ok {
 			out = append(out, PostgresLegacyView{
 				Kind: "embedded", Namespace: env.Namespace, Reach: probe.ReachOK,
-				Detail: "removed — cutover complete",
+				Detail: "not deployed (no " + key + " Deployment)",
 			})
 			continue
 		}
@@ -437,7 +437,7 @@ func summarizePostgresStatus(r PostgresStatusResponse) (probe.Reachability, stri
 	}
 	embeddedActive := 0
 	for _, e := range r.Embedded {
-		if e.Reach != probe.ReachOK && !strings.Contains(e.Detail, "removed") && !strings.Contains(e.Detail, "scaled to zero") {
+		if e.Reach != probe.ReachOK && !strings.Contains(e.Detail, "not deployed") && !strings.Contains(e.Detail, "scaled to zero") {
 			embeddedActive++
 		}
 	}

@@ -202,9 +202,9 @@ func evalDatabaseDomain(snap readinessSnapshot) ServiceDomainView {
 	if embedded != nil && domain.Status == "ready" {
 		domain.Status = "partial"
 		domain.Reachability = probe.ReachDegraded
-		domain.Summary = "CNPG infra ready · embedded postgres still serving apps (cutover pending)"
+		domain.Summary = "CNPG infra ready · embedded postgres still serving apps"
 	} else if embedded == nil && domain.Status == "ready" {
-		domain.Summary = "CNPG HA ready · STG on data NS · dev/prod cutover pending"
+		domain.Summary = "CNPG HA ready · no embedded postgres serving apps"
 	}
 	return domain
 }
@@ -253,7 +253,7 @@ func evalRedisDomain(snap readinessSnapshot) ServiceDomainView {
 		}
 	}
 
-	domain := finalizeDomain("redis", "Redis", deps, "Bitnami live @ data NS · Celery queue retired Wave 5")
+	domain := finalizeDomain("redis", "Redis", deps, "Bitnami live @ data NS · queue role not required")
 	targetsReady := 0
 	embeddedActive := 0
 	for _, d := range deps {
@@ -271,7 +271,7 @@ func evalRedisDomain(snap readinessSnapshot) ServiceDomainView {
 	if domain.Status == "ready" || domain.Reachability == probe.ReachOK {
 		if embeddedActive > 0 {
 			domain.Summary = fmt.Sprintf(
-				"Embedded redis in %d env(s) · queue retired Wave 5 · Bitnami live optional",
+				"Embedded redis in %d env(s) · queue role not required · Bitnami live optional",
 				embeddedActive,
 			)
 		} else if targetsReady > 0 {
@@ -407,7 +407,8 @@ func dependencyIsStandby(d ServiceDependencyView) bool {
 	lower := strings.ToLower(d.Detail)
 	standbyText := strings.Contains(lower, "standby") ||
 		strings.Contains(lower, "scaled to zero") ||
-		strings.Contains(lower, "retired wave 5")
+		strings.Contains(lower, "retired wave 5") ||
+		strings.Contains(lower, "not required")
 	if !standbyText {
 		return false
 	}

@@ -124,7 +124,7 @@ func ReadRedis(ctx context.Context, src Source) RedisStatusResponse {
 	resp.LanEndpoints = redisLanAccessProbe(ctx, clientset)
 	resp.Embedded = embeddedRedisProbe(snap)
 	for _, e := range resp.Embedded {
-		if e.Reach == probe.ReachOK && !strings.Contains(e.Detail, "removed") {
+		if e.Reach == probe.ReachOK && !strings.Contains(e.Detail, "not deployed") {
 			resp.EmbeddedActive++
 		}
 	}
@@ -181,11 +181,11 @@ func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]c
 		return view
 	}
 
-	// Celery redis-queue-* retired (Wave 5) — PG-as-broker owns ingest. Missing
-	// Bitnami queue targets must not yellow the Redis domain forever.
+	// Queue-role targets are not required: ingest's broker is PostgreSQL. A
+	// missing one must not yellow the Redis domain.
 	if spec.role == "queue" {
 		view.Reach = probe.ReachOK
-		view.Detail = "retired Wave 5 (Celery queue) — standby · not required"
+		view.Detail = "no ready queue workload · queue role not required (PostgreSQL is the broker)"
 		return view
 	}
 
@@ -246,7 +246,7 @@ func buildRedisEnvEndpoints(targets []RedisTargetInstanceView) []RedisEnvEndpoin
 		case row.LiveReach == probe.ReachOK:
 			// Queue Bitnami optional after Celery retirement — live OK is enough.
 			row.QueueReach = probe.ReachOK
-			row.Detail = "live ok · queue retired Wave 5 (PG-as-broker)"
+			row.Detail = "live ok · queue role not required (PostgreSQL is the broker)"
 		default:
 			row.Detail = "Live target not ready"
 		}
@@ -264,7 +264,7 @@ func embeddedRedisProbe(snap Snapshot) []RedisEmbeddedView {
 		if !ok {
 			out = append(out, RedisEmbeddedView{
 				Namespace: ns, Host: "redis", Reach: probe.ReachOK,
-				Detail: "removed — cutover complete",
+				Detail: "not deployed (no " + key + " Deployment)",
 			})
 			continue
 		}
