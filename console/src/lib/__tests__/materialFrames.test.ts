@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -33,16 +33,28 @@ const KNOWN_NEUTRAL_CSS: ReadonlyMap<string, string> = new Map([
 ])
 
 function walk(dir: string, test: (name: string) => boolean, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) walk(full, test, out)
-    else if (test(entry)) out.push(full)
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walk(full, test, out)
+    else if (test(entry.name)) out.push(full)
   }
   return out
 }
 
+/** Each scan reads the whole tree once; the tests share the result instead of walking it again. */
+function once<T>(compute: () => T): () => T {
+  let value: T | undefined
+  let done = false
+  return () => {
+    if (!done) { value = compute(); done = true }
+    return value as T
+  }
+}
+
 /** Neutral frame classes per file, skipping string literals that draw a dashed or dotted frame. */
-function neutralClassCounts(): Map<string, string[]> {
+const neutralClassCounts = once(scanNeutralClasses)
+
+function scanNeutralClasses(): Map<string, string[]> {
   const found = new Map<string, string[]>()
   const sources = walk(SRC, (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
   for (const file of sources) {
@@ -67,7 +79,9 @@ function neutralClassCounts(): Map<string, string[]> {
  * dotted frame. Backgrounds are not checked: resize grips and stepper dots
  * paint with `--border` and are not frames.
  */
-function neutralCssDeclarations(): { selector: string; where: string }[] {
+const neutralCssDeclarations = once(scanNeutralCss)
+
+function scanNeutralCss(): { selector: string; where: string }[] {
   const out: { selector: string; where: string }[] = []
   for (const file of walk(SRC, (name) => name.endsWith('.css'))) {
     const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -96,6 +110,8 @@ function neutralCssDeclarations(): { selector: string; where: string }[] {
   return out
 }
 
+// 2026-12-02: the class scan timed out at 15 s twice on loaded CI shards (ci-platform-4mhhf, r7l9l); two tests
+// each walked and read every source file. One walk per scan, shared by the tests.
 describe('1a material: no neutral 1px --border frames in Ops-owned markup', () => {
   it('has no neutral frame classes beyond the known marks', () => {
     const over = [...neutralClassCounts()]
