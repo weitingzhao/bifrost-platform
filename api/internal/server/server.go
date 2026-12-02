@@ -32,7 +32,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentthreads"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
@@ -136,7 +135,7 @@ type Server struct {
 	// agentrt/questionbridge.
 	questionRuntime *questionbridge.Runtime
 	releasePolicy   *releasepolicy.Engine
-	agentThreads    *agentthreads.Handler
+	agentThreads    *lineageassembly.Threads
 	agentRuntime    *agentRuntime
 	bus             busWiring // the event bus, step 1 (bus_wire.go)
 	// landingHealth is what the workers wired for landing (S3): each reach

@@ -5,11 +5,11 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"net/http"
 	"strings"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentthreads"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
@@ -46,7 +46,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	verificationassembly.WriteMetrics(&b, full)
 	releasepolicy.WriteMetrics(&b)
-	agentthreads.WriteMetrics(&b)
+	lineageassembly.WriteThreadMetrics(&b)
 	relay.WriteMetrics(&b)
 	gatecluster.WriteMetrics(&b)
 	delivery.WriteBusReaderMetrics(&b)
