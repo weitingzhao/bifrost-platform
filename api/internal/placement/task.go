@@ -331,13 +331,46 @@ func (pl Placer) nodeProfiles(ctx context.Context, task TaskProfile) ([]NodeProf
 	if err != nil {
 		return nil, fmt.Errorf("the nodes could not be read: %w", err)
 	}
+	primaries, err := databasePrimaryNodes(ctx, cs, task)
+	if err != nil {
+		return nil, err
+	}
 	nodes := make([]NodeProfile, 0, len(list.Items))
 	for i := range list.Items {
-		if !task.Excludes(list.Items[i].Labels) {
+		if !task.Excludes(list.Items[i].Labels) && !primaries[list.Items[i].Name] {
 			nodes = append(nodes, nodeProfile(ctx, cs, &list.Items[i], metrics))
 		}
 	}
 	return nodes, nil
+}
+
+// cnpgPrimarySelector names the pod CNPG runs as an instance's primary; CNPG
+// moves the label at a failover, which the node label does not follow.
+const cnpgPrimarySelector = "cnpg.io/instanceRole=primary"
+
+// databasePrimaryNodes is the nodes running a database primary now, when the
+// task excludes the primary; nil when it does not. Nothing moves the node label at
+// a failover, so the running primary is excluded as well as the labelled node. A
+// failed read places nothing.
+func databasePrimaryNodes(ctx context.Context, cs kubernetes.Interface, task TaskProfile) (map[string]bool, error) {
+	wanted := false
+	for _, r := range task.ExcludeLabels {
+		wanted = wanted || r == PostgresPrimary
+	}
+	if !wanted {
+		return nil, nil
+	}
+	pods, err := cs.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{LabelSelector: cnpgPrimarySelector})
+	if err != nil {
+		return nil, fmt.Errorf("the database primary could not be read: %w", err)
+	}
+	out := map[string]bool{}
+	for _, p := range pods.Items {
+		if p.Spec.NodeName != "" {
+			out[p.Spec.NodeName] = true
+		}
+	}
+	return out, nil
 }
 
 func nodeProfile(ctx context.Context, cs kubernetes.Interface, node *corev1.Node, metrics map[string]NodeMetrics) NodeProfile {

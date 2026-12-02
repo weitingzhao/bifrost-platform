@@ -254,3 +254,36 @@ func TestATierOneTaskRefusesTheSlowDisk(t *testing.T) {
 		t.Fatalf("tier 2: %+v", p)
 	}
 }
+
+// 2026-12-02: the CNPG primary moved from ubt-k3s-02 to ubt-k3s-04 on 2026-11-24
+// and the bifrost.io/postgres-role label stayed on 02, so for a week CI runs kept
+// off the standby and could land on the primary. The running primary pod's node is
+// excluded whatever the label says. Positive control: unitTask, which does not
+// exclude the primary, still gets the primary's node.
+func TestACIRunKeepsOffTheRunningPrimaryWhateverTheLabelSays(t *testing.T) {
+	stale, primary := placementNode("ubt-k3s-02", true, false, "8"), placementNode("ubt-k3s-04", true, false, "8")
+	stale.Labels[PostgresPrimary.Key] = PostgresPrimary.Value
+	pod := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "bifrost-postgres-3", Namespace: "data", Labels: map[string]string{"cnpg.io/instanceRole": "primary"}},
+		Spec:       corev1.PodSpec{NodeName: primary.Name},
+		Status:     corev1.PodStatus{Phase: corev1.PodRunning},
+	}
+	metrics := func(context.Context) (map[string]NodeMetrics, error) {
+		m := NodeMetrics{WriteLatencySeconds: 0.001, CPUBusy: 0.1, DiskBusy: 0.1, MemoryAvailable: 0.8}
+		return map[string]NodeMetrics{"ip-ubt-k3s-02": m, "ip-ubt-k3s-04": m}, nil
+	}
+	pl := fakePlacer([]runtime.Object{stale, primary, pod}, metrics)
+	run := ciRunTask
+	run.MinAvailableMemory = 0
+	if p, _ := pl.Place(context.Background(), run, ""); p.Node != "" {
+		t.Fatalf("a CI run went to %q: one node carries the label, the other runs the primary", p.Node)
+	}
+	stale.Labels[PostgresPrimary.Key] = "standby"
+	pl = fakePlacer([]runtime.Object{stale, primary, pod}, metrics)
+	if p, _ := pl.Place(context.Background(), run, ""); p.Node != "ubt-k3s-02" {
+		t.Fatalf("with the label right the standby takes the run, got %+v", p)
+	}
+	if p, _ := pl.Place(context.Background(), unitTask, ""); p.Node == "" {
+		t.Fatalf("a unit task does not exclude the primary, got %+v", p)
+	}
+}
