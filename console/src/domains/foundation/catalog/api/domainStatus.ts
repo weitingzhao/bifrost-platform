@@ -32,6 +32,8 @@ export type DomainStatusResponse = {
   fresh_within_seconds?: number
   /** Set by the route when it answers, from at and fresh_within_seconds. */
   stale?: boolean
+  /** The scan round this status was computed after: its start, seconds in all and by repository, and the repositories whose scan failed. */
+  round?: { started: string; seconds: number; repos: Record<string, number>; failed: string[] }
   commit?: string
   domains: DomainStatusRow[]
   note?: string

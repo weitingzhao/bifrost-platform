@@ -168,6 +168,22 @@ type Scanner struct {
 
 	stateOnce sync.Once
 	state     *cachedKept
+
+	// pages are the domain pages assembled in the last KeptTTL (domain.go).
+	pagesMu sync.Mutex
+	pages   map[string]domainPage
+
+	// round is the last round Run finished scanning (Round).
+	roundMu sync.Mutex
+	round   *Round
+
+	// The status answers rendered from the kept read statusOf (status.go).
+	statusMu    sync.Mutex
+	statusOf    *byte
+	statusLen   int
+	statusAt    time.Time
+	statusFresh int
+	statusOut   map[string][]byte
 }
 
 func (s *Scanner) kept() Kept {
@@ -184,6 +200,19 @@ func (s *Scanner) now() time.Time {
 	}
 	return time.Now().UTC()
 }
+
+// Round is how the last scan round went: when it started, how long the
+// whole round and each repository's scan took, and the repositories whose
+// scan failed. The status carries it, so a slow or failing round is seen
+// where the lights are.
+type Round struct {
+	Started time.Time          `json:"started"`
+	Seconds float64            `json:"seconds"`
+	Repos   map[string]float64 `json:"repos"`
+	Failed  []string           `json:"failed"`
+}
+
+func roundSeconds(d time.Duration) float64 { return float64(d.Milliseconds()) / 1000 }
 
 // Last is the pool last kept for repo, nil when none.
 func (s *Scanner) Last(repo string) (*Pool, error) {
@@ -407,13 +436,21 @@ func (s *Scanner) Run(ctx context.Context, repos Repos, fallback []string) {
 				}
 				cancel()
 			}
+			round := Round{Started: s.now(), Repos: map[string]float64{}, Failed: []string{}}
 			for _, repo := range last {
 				c, cancel := context.WithTimeout(ctx, 2*time.Minute)
+				t0 := time.Now()
 				if _, err := s.ScanOnce(c, repo); err != nil {
 					slog.Warn("catalog: scan", "repo", repo, "err", err)
+					round.Failed = append(round.Failed, repo)
 				}
+				round.Repos[repo] = roundSeconds(time.Since(t0))
 				cancel()
 			}
+			round.Seconds = roundSeconds(s.now().Sub(round.Started))
+			s.roundMu.Lock()
+			s.round = &round
+			s.roundMu.Unlock()
 			// Only a real listing is kept as the round's repositories (the
 			// fallback is a guess, and keeping it would write on a platform
 			// that reads nothing).

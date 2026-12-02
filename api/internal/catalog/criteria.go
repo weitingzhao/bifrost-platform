@@ -79,7 +79,7 @@ func (s *Scanner) criteria(domains []contractDomain, inventory []RepoCount) Crit
 		}
 	}
 	for _, d := range domains {
-		page, ok := s.DomainOf(d.ID)
+		page, ok := s.assembleDomain(d.ID) // this round's writes, not a cached page
 		if !ok {
 			continue
 		}

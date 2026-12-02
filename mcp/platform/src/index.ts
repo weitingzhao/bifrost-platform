@@ -645,9 +645,15 @@ reg(
 reg(
   'get_domain_status',
   GET_DOMAIN_STATUS_DESCRIPTION,
-  {},
-  async () =>
-    jsonResult(await platformGet(CATALOG_STATUS_PATH)),
+  {
+    parts: z
+      .array(z.string().regex(/^[a-z_]{1,40}$/))
+      .max(20)
+      .optional()
+      .describe('Top-level fields to answer besides the head (version, at, commit, fresh_within_seconds, stale, note), e.g. ["domains"]; leave out for every field (the whole status is about 240 KB)'),
+  },
+  async ({ parts }) =>
+    jsonResult(await platformGet(CATALOG_STATUS_PATH + (parts && parts.length ? '?parts=' + encodeURIComponent(parts.join(',')) : ''))),
 )
 
 reg(

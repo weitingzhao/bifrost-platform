@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -199,6 +200,9 @@ type Status struct {
 	// LawsLanding is where each clause of the laws lands (landing.go).
 	LawsLanding *LandingReading `json:"laws_landing,omitempty"`
 	Note        string          `json:"note,omitempty"`
+	// Round is the scan round this status was computed after (Round); nil
+	// when it was computed outside a round.
+	Round *Round `json:"round,omitempty"`
 }
 
 // RepoCount is one repository's (or the cluster's) equation.
@@ -278,6 +282,9 @@ type contractDomain struct {
 func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	now := s.now()
 	st := Status{Version: Version, At: now, FreshWithinSeconds: FreshWithinSeconds, Domains: []DomainStatus{}}
+	s.roundMu.Lock()
+	st.Round = s.round
+	s.roundMu.Unlock()
 	k, ok := s.keptSections()
 	var domains []contractDomain
 	if ok {
@@ -730,6 +737,11 @@ const StatusSource = "catalog.status"
 type StatusRoute struct{ Scanner *Scanner }
 
 func (rt StatusRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	parts, bad := statusParts(r.URL.Query().Get("parts"))
+	if bad != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "parts names the status's top-level fields to answer, comma separated; unknown: " + bad})
+		return
+	}
 	raw, err := rt.Scanner.kept().Read(keptStatus)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
@@ -739,22 +751,118 @@ func (rt StatusRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, Status{Version: Version, FreshWithinSeconds: FreshWithinSeconds, Stale: true, Domains: []DomainStatus{}, Note: "not computed yet"})
 		return
 	}
-	var st Status
-	if err := json.Unmarshal(raw, &st); err != nil {
+	out, err := rt.Scanner.renderStatus(raw, r.URL.Query().Get("parts"), parts)
+	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "kept status unreadable: " + err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, rt.Scanner.markStale(st))
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(out)
 }
 
-// markStale sets Stale on the status and its domains from its age when read.
-func (s *Scanner) markStale(st Status) Status {
-	if st.FreshWithinSeconds == 0 {
-		st.FreshWithinSeconds = FreshWithinSeconds
+// renderStatus is the answer for one kept status, parts and staleness,
+// rendered once: the kept read is the same slice until the store is read
+// again, so a later request with the same parts writes the same bytes.
+func (s *Scanner) renderStatus(raw []byte, key string, parts map[string]bool) ([]byte, error) {
+	var head struct {
+		At                 time.Time `json:"at"`
+		FreshWithinSeconds int       `json:"fresh_within_seconds"`
 	}
-	st.Stale = st.At.IsZero() || s.now().Sub(st.At) > time.Duration(st.FreshWithinSeconds)*time.Second
-	for i := range st.Domains {
-		st.Domains[i].Stale = st.Stale
+	s.statusMu.Lock()
+	if s.statusOf != &raw[0] || s.statusLen != len(raw) {
+		s.statusOf, s.statusLen, s.statusOut = &raw[0], len(raw), map[string][]byte{}
+		if err := json.Unmarshal(raw, &head); err != nil {
+			s.statusMu.Unlock()
+			return nil, err
+		}
+		s.statusAt, s.statusFresh = head.At, head.FreshWithinSeconds
 	}
-	return st
+	at, fresh := s.statusAt, s.statusFresh
+	s.statusMu.Unlock()
+	if fresh == 0 {
+		fresh = FreshWithinSeconds
+	}
+	stale := at.IsZero() || s.now().Sub(at) > time.Duration(fresh)*time.Second
+	k := key
+	if stale {
+		k += "|stale"
+	}
+	s.statusMu.Lock()
+	out, ok := s.statusOut[k]
+	s.statusMu.Unlock()
+	if ok {
+		return out, nil
+	}
+	doc, err := markStale(raw, parts, fresh, stale)
+	if err != nil {
+		return nil, err
+	}
+	if out, err = json.Marshal(doc); err != nil {
+		return nil, err
+	}
+	s.statusMu.Lock()
+	if s.statusOf == &raw[0] && s.statusLen == len(raw) {
+		if len(s.statusOut) >= 32 { // parts are a few lists; a flood of spellings is not kept
+			s.statusOut = map[string][]byte{}
+		}
+		s.statusOut[k] = out
+	}
+	s.statusMu.Unlock()
+	return out, nil
+}
+
+// statusHead are the fields every answer carries, whatever parts names.
+var statusHead = map[string]bool{"version": true, "at": true, "commit": true, "fresh_within_seconds": true, "stale": true, "note": true}
+
+// statusParts reads ?parts=: the top-level fields of Status to answer besides
+// the head (nil: all of them); bad is the first name Status has not.
+func statusParts(q string) (map[string]bool, string) {
+	if strings.TrimSpace(q) == "" {
+		return nil, ""
+	}
+	known := map[string]bool{}
+	t := reflect.TypeOf(Status{})
+	for i := 0; i < t.NumField(); i++ {
+		known[strings.Split(t.Field(i).Tag.Get("json"), ",")[0]] = true
+	}
+	out := map[string]bool{}
+	for _, p := range strings.Split(q, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if !known[p] {
+			return nil, p
+		}
+		out[p] = true
+	}
+	return out, ""
+}
+
+// markStale is the kept status with stale set on it and on its domains,
+// keeping only the head and parts (nil: every field). Only the domains are
+// decoded; the other fields pass through as kept.
+func markStale(raw []byte, parts map[string]bool, fresh int, stale bool) (map[string]json.RawMessage, error) {
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	for k := range doc {
+		if parts != nil && !parts[k] && !statusHead[k] {
+			delete(doc, k)
+		}
+	}
+	doc["fresh_within_seconds"], _ = json.Marshal(fresh)
+	doc["stale"], _ = json.Marshal(stale)
+	if d, ok := doc["domains"]; ok {
+		var domains []map[string]json.RawMessage
+		if err := json.Unmarshal(d, &domains); err != nil {
+			return nil, err
+		}
+		for _, x := range domains {
+			x["stale"], _ = json.Marshal(stale)
+		}
+		doc["domains"], _ = json.Marshal(domains)
+	}
+	return doc, nil
 }

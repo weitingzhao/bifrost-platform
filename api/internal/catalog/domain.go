@@ -6,6 +6,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 )
 
 // One domain's whole page of the map (LAW-10: the domains, what each owns
@@ -284,8 +285,35 @@ func rowsOf(id string, m map[string][]string) []Row {
 	return out
 }
 
-// DomainOf assembles one domain from the kept table, owners and status.
+type domainPage struct {
+	d  Domain
+	ok bool
+	at time.Time
+}
+
+// DomainOf is one domain's page: assembled from the kept table, owners and
+// status, and answered from memory for KeptTTL, as the reads it is made of
+// are (the map changes once a round).
 func (s *Scanner) DomainOf(id string) (Domain, bool) {
+	now := s.now()
+	s.pagesMu.Lock()
+	if p, ok := s.pages[id]; ok && now.Sub(p.at) < KeptTTL && !p.at.After(now) {
+		s.pagesMu.Unlock()
+		return p.d, p.ok
+	}
+	s.pagesMu.Unlock()
+	d, ok := s.assembleDomain(id)
+	s.pagesMu.Lock()
+	if s.pages == nil {
+		s.pages = map[string]domainPage{}
+	}
+	s.pages[id] = domainPage{d: d, ok: ok, at: now}
+	s.pagesMu.Unlock()
+	return d, ok
+}
+
+// assembleDomain assembles one domain from the kept table, owners and status.
+func (s *Scanner) assembleDomain(id string) (Domain, bool) {
 	out := Domain{Version: Version, ID: id, Packages: []Row{}, Groups: []Row{}, Paths: []Row{}, Workloads: []Row{}, Tables: []Row{}, Buildings: []Building{}, Tasks: []Task{}}
 	k, ok := s.keptSections()
 	if !ok {
@@ -324,7 +352,9 @@ func (s *Scanner) DomainOf(id string) (Domain, bool) {
 		out.Tables = rowsOf(id, o.Paths)
 	}
 	if raw, err := s.kept().Read(keptStatus); err == nil && raw != nil {
-		var st Status
+		var st struct {
+			Domains []DomainStatus `json:"domains"`
+		}
 		if json.Unmarshal(raw, &st) == nil {
 			for _, d := range st.Domains {
 				if d.ID == id {
