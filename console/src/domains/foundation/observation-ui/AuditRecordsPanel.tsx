@@ -176,7 +176,7 @@ export function AuditRecordsPanel({
           <div
             className="flex flex-wrap items-center gap-1.5"
             role="group"
-            aria-label="Actuation role filter"
+            aria-label="Actuation origin filter"
           >
             <span className="mr-1 shrink-0 text-[var(--text-dense-meta)] font-medium text-muted-foreground">
               Role:
@@ -210,7 +210,7 @@ export function AuditRecordsPanel({
               table={ledgerTable}
               selected={selected}
               onSelect={key => setSelected(key === selected ? '' : key)}
-              scope={`Platform audit · the newest ${records.length} records the platform keeps${filtersActive ? ' · category/role filter on' : ''}`}
+              scope={`Platform audit · the newest ${records.length} records the platform keeps${filtersActive ? ' · category/origin filter on' : ''}`}
             />
           )}
           {selectedRecord != null && (
@@ -282,7 +282,7 @@ export function AuditRecordsPanel({
                       <DenseTag
                         variant="neutral"
                         className={actuationOriginTagClass(rowOrigin)}
-                        title="The role the platform recorded for this write"
+                        title="Who made this write, as the platform recorded it"
                       >
                         {actuationOriginLabel(rowOrigin)}
                       </DenseTag>

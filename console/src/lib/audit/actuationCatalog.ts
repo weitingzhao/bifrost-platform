@@ -4,8 +4,8 @@ import type { DenseTagVariant } from '@bifrost/ui'
 /** Filter chips for AuditRecordsPanel — same taxonomy as WRITE_PATHS actors. */
 export type ActuationCategory = 'all' | 'migrate-wave' | 'drift' | 'gitops' | 'cluster' | 'other'
 
-/** The role the platform recorded for the write (AuditRecord.role); who a person, agent or system is is not guessed here. */
-export type ActuationOrigin = AuditRecord['role']
+/** Who made the write, as the platform records it (AuditRecord.origin); older records without it are unknown, not guessed. */
+export type ActuationOrigin = NonNullable<AuditRecord['origin']>
 
 export const ACTUATION_CATEGORY_OPTIONS: { id: ActuationCategory; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -72,16 +72,16 @@ export function actuationCategoryLabel(category: Exclude<ActuationCategory, 'all
   return CATEGORY_ROW_LABEL[category]
 }
 
-/** The role the platform recorded for the write. */
 export function actuationOrigin(record: AuditRecord): ActuationOrigin {
-  return record.role
+  return record.origin ?? 'unknown'
 }
 
 export const ACTUATION_ORIGIN_OPTIONS: { id: ActuationOrigin | 'all'; label: string }[] = [
-  { id: 'all', label: 'All roles' },
-  { id: 'admin', label: 'Admin' },
-  { id: 'operator', label: 'Operator' },
-  { id: 'viewer', label: 'Viewer' },
+  { id: 'all', label: 'All origins' },
+  { id: 'human', label: 'Human' },
+  { id: 'agent', label: 'Agent' },
+  { id: 'system', label: 'System' },
+  { id: 'unknown', label: 'Unknown' },
 ]
 
 /**
@@ -90,9 +90,9 @@ export const ACTUATION_ORIGIN_OPTIONS: { id: ActuationOrigin | 'all'; label: str
  */
 export function actuationOriginTagClass(origin: ActuationOrigin): string {
   switch (origin) {
-    case 'admin':
+    case 'human':
       return 'border-transparent bg-sky-500/18 text-sky-800 dark:text-sky-200 font-semibold tracking-wide'
-    case 'operator':
+    case 'agent':
       return 'border-transparent bg-violet-500/18 text-violet-800 dark:text-violet-200 font-semibold tracking-wide'
     default:
       return 'border-transparent bg-[color-mix(in_srgb,currentColor_15%,transparent)] text-muted-foreground font-semibold tracking-wide'
@@ -100,7 +100,7 @@ export function actuationOriginTagClass(origin: ActuationOrigin): string {
 }
 
 export function actuationOriginLabel(origin: ActuationOrigin): string {
-  return origin ? origin.charAt(0).toUpperCase() + origin.slice(1) : 'Unknown'
+  return origin.charAt(0).toUpperCase() + origin.slice(1)
 }
 
 function filterAuditByCategory(

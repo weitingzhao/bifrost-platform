@@ -3199,15 +3199,19 @@
     {
       "path": "console/src/lib/audit",
       "files": [
+        "console/src/lib/audit/__tests__/actuationOrigin.test.ts",
         "console/src/lib/audit/actuationCatalog.ts",
         "console/src/lib/audit/downloadAuditJson.ts"
       ],
       "imports": [
         "console/src/api/auditTypes.ts"
       ],
-      "test_imports": [],
+      "test_imports": [
+        "console/src/api/auditTypes.ts"
+      ],
       "external_imports": [
-        "@bifrost/ui"
+        "@bifrost/ui",
+        "vitest"
       ],
       "source_inputs": [],
       "test_inputs": [],
