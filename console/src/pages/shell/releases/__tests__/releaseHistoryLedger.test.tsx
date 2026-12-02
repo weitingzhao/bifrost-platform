@@ -20,7 +20,8 @@ it('puts every release record in the Ledger and finds one lane by filter', () =>
   render(<QueryClientProvider client={new QueryClient()}><ReleaseHistorySection records={records} recordsLoading={false} recordsError={null} superseded={[]} /></QueryClientProvider>)
   expect(screen.getByText(/Supplied rows: 100/)).toBeTruthy()
   fireEvent.change(screen.getByLabelText('Filter supplied rows'), { target: { value: 'market-data' } })
-  expect(screen.getByText(/Showing 1–50 of 50 matching rows/)).toBeTruthy()
+  // 2026-12-02, Ledger line: the count became one line, "50 of 100 rows" (ui 0.83.1).
+  expect(screen.getByRole('status').textContent).toMatch(/Showing 1–50 of 50 matching rows|^50 of 100 rows$/)
 })
 
 // Same change: the dense table's kind tag was info for a deploying run and plain for a build; the cell keeps that.
