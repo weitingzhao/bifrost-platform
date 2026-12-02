@@ -6,6 +6,7 @@
  */
 export const PLATFORM_STDIO_TOOL_NAMES = [
   'platform_mcp_health',
+  'find_capability',
   'get_connectivity_matrix',
   'verify_payload',
   'verify_mission_snapshot',

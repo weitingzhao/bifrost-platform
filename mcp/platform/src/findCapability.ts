@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+/**
+ * find_capability (MCP plan D, standard 2 and 3): "I want to do X, which tool?" answered from what this server
+ * registered (every tool's name and description, recorded as it registers) and from the capability directory
+ * rows in infra (agent-config/CAPABILITIES.md, Chinese task names), so a search in either language finds it.
+ */
+const registered = new Map<string, string>()
+
+export function recordTool(name: string, description: string): void {
+  registered.set(name, description)
+}
+
+export const FIND_CAPABILITY_DESCRIPTION =
+  'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, where its tier comes from) and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
+
+const CAPABILITIES = fileURLToPath(new URL('../../../../bifrost-trade-infra/agent-config/CAPABILITIES.md', import.meta.url))
+const TIER = 'tier per action, namespace and environment: GET /api/v1/actions (B runs, C/D become a card); reads have no tier'
+
+function terms(q: string): string[] {
+  return q.toLowerCase().split(/[\s,，、/]+/).map((t) => t.trim()).filter((t) => t.length > 0)
+}
+
+function score(text: string, ts: string[]): number {
+  const low = text.toLowerCase()
+  return ts.reduce((n, t) => n + (low.includes(t) ? 1 : 0), 0)
+}
+
+function firstSentence(d: string): string {
+  const m = d.match(/^.*?[.。](\s|$)/)
+  return (m ? m[0] : d).trim().slice(0, 240)
+}
+
+export function findCapability(query: string, capabilitiesText?: string): unknown {
+  const ts = terms(query)
+  if (ts.length === 0) return { error: 'give one or more words' }
+  const tools = [...registered.entries()]
+    .filter(([name]) => name !== 'find_capability')
+    .map(([name, d]) => ({ name, s: score(name.replace(/_/g, ' ') + ' ' + name + ' ' + d, ts), d }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name))
+    .slice(0, 8)
+    .map((x) => ({ tool: x.name, what: firstSentence(x.d), tier: TIER }))
+  let text = capabilitiesText
+  if (text === undefined) {
+    try {
+      text = readFileSync(CAPABILITIES, 'utf8')
+    } catch {
+      text = ''
+    }
+  }
+  const rows = text
+    .split('\n')
+    .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l) && !l.includes('要办的事'))
+    .map((l) => ({ l, s: score(l, ts) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 6)
+    .map((x) => x.l.split('|').map((c) => c.trim()).filter(Boolean).slice(0, 4).join(' | '))
+  return {
+    query,
+    tools,
+    directory_rows: rows,
+    flows: 'bifrost-trade-infra/docs/AGENT_FLOWS.md',
+    note: tools.length || rows.length ? undefined : 'nothing matched: try other words, or ask Station (roster:11-station)',
+  }
+}

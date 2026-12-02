@@ -7,5 +7,6 @@ import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
 
 test('api/internal/mcp/toolnames.json lists exactly the full server tools', () => {
   const doc = JSON.parse(readFileSync(new URL('../../../api/internal/mcp/toolnames.json', import.meta.url), 'utf8'))
-  assert.deepEqual([...doc.tools].sort(), [...PLATFORM_STDIO_TOOL_NAMES].sort())
+  // Adding or removing a tool: copy the new list into toolnames.json's tools (same order as stdioToolNames.ts).
+  assert.deepEqual([...doc.tools].sort(), [...PLATFORM_STDIO_TOOL_NAMES].sort(), 'api/internal/mcp/toolnames.json is out of step with stdioToolNames.ts: copy the tool names across')
 })

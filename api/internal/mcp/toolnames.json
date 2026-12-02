@@ -2,6 +2,7 @@
  "_comment": "Tool names of the full platform MCP server, kept equal to mcp/platform/src/stdioToolNames.ts by toolNamesJson.test.ts; platform-api counts MCP calls by these names (httpmetrics).",
  "tools": [
   "platform_mcp_health",
+  "find_capability",
   "get_connectivity_matrix",
   "verify_payload",
   "verify_mission_snapshot",
@@ -108,6 +109,9 @@
   "get_owner_issues",
   "record_owner_issues",
   "write_memory",
+  "get_ledger",
+  "get_ledger_entry",
+  "put_ledger_entry",
   "get_memories",
   "get_memory_readings",
   "report_local_memory_counts",

@@ -57,6 +57,7 @@ import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICh
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
 import { withConsequence } from './consequenceNotes.js'
+import { FIND_CAPABILITY_DESCRIPTION, findCapability, recordTool } from './findCapability.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -88,6 +89,7 @@ const reg = ((...args: unknown[]) => {
   if (allow && !allow.has(String(args[0]))) return undefined
   // Consequential tools carry the tier note, effect and undo (consequenceNotes.ts).
   if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
+  if (typeof args[1] === 'string') recordTool(String(args[0]), args[1])
   return (server.tool as unknown as (...a: unknown[]) => unknown)(...args)
 }) as unknown as typeof server.tool
 
@@ -101,6 +103,8 @@ reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
     platform_api_url: process.env.PLATFORM_API_URL ?? 'http://127.0.0.1:8780',
   }),
 )
+
+reg('find_capability', FIND_CAPABILITY_DESCRIPTION, { query: z.string() }, async ({ query }) => jsonResult(findCapability(query)))
 
 reg('get_connectivity_matrix', 'Environment connectivity matrix', {}, async () =>
   jsonResult(await platformGet('/api/v1/matrix')),
