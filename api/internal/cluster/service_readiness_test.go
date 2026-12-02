@@ -329,6 +329,9 @@ func TestPostgresDatabasesComeFromEnvironments(t *testing.T) {
 func TestEvalRedisDomainPartial(t *testing.T) {
 	replicas := int32(1)
 	snap := readinessSnapshot{
+		datastores: config.DatastoreSpec{Redis: []config.RedisInstanceSpec{
+			{Name: "redis-live-stg", Environment: "stg", Role: "live"},
+		}},
 		clusterCaps: map[string]ClusterCapabilityView{
 			"storage-class-local-path": {Reachability: probe.ReachOK},
 			"storage-class-nfs-hot":    {Reachability: probe.ReachOK},

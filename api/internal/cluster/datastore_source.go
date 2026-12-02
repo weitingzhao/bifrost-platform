@@ -39,6 +39,7 @@ type Snapshot struct {
 	MinIO           MinIOReading
 	NFSHot          ServiceDependencyView // StorageClass nfs-hot
 	PostgresRole    ServiceDependencyView // nodes that can host PostgreSQL
+	Datastores      config.DatastoreSpec  // the cluster's datastore instances (clusters.yaml)
 	DeploymentReach func(*appsv1.Deployment) (probe.Reachability, string)
 	DeploymentDep   func(namespace, name, label string) ServiceDependencyView
 }

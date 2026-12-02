@@ -45,6 +45,7 @@ type readinessSnapshot struct {
 	ingressRoutes map[string]bool // "namespace/name" → present
 	minio         minioBackend    // where Service data/minio points (in-cluster vs external)
 	appEnvs       []config.AppEnv // application environments (environments.yaml)
+	datastores    config.DatastoreSpec
 }
 
 func (s *Service) ServiceReadiness(ctx context.Context) ServiceReadinessResponse {
@@ -98,6 +99,7 @@ func (s *Service) buildReadinessSnapshot(ctx context.Context) (readinessSnapshot
 	}
 	snap := readinessSnapshot{
 		appEnvs:       s.appEnvs,
+		datastores:    s.datastores(),
 		minio:         minio,
 		nodes:         nodesResp.Nodes,
 		clusterCaps:   capMap,

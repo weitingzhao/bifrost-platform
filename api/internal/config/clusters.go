@@ -103,6 +103,41 @@ type ClusterEntry struct {
 	StgSmoke          StgSmokeConfig    `yaml:"stg_smoke" json:"stg_smoke"`
 	ProdSmoke         StgSmokeConfig    `yaml:"prod_smoke" json:"prod_smoke"`
 	DevSmoke          StgSmokeConfig    `yaml:"dev_smoke" json:"dev_smoke"`
+	Datastores        DatastoreSpec     `yaml:"datastores" json:"datastores"`
+}
+
+// DatastoreSpec says where the cluster's shared datastores run. The Redis
+// reading, the connectivity matrix and service readiness read their instance
+// lists from here, so another cluster lists its own.
+type DatastoreSpec struct {
+	// Namespace holds the shared Redis instances.
+	Namespace string              `yaml:"namespace" json:"namespace"`
+	Redis     []RedisInstanceSpec `yaml:"redis" json:"redis"`
+}
+
+// RedisInstanceSpec is one Redis instance an application environment uses.
+type RedisInstanceSpec struct {
+	// Name is the Deployment and Service name in Namespace.
+	Name        string `yaml:"name" json:"name"`
+	Environment string `yaml:"environment" json:"environment"`
+	// Role is live, queue, or live+queue (one instance serving both).
+	Role    string `yaml:"role" json:"role"`
+	Service string `yaml:"service" json:"service"`
+	// Endpoint is how the environment's applications address it.
+	Endpoint string `yaml:"endpoint" json:"endpoint,omitempty"`
+	// NetworkPolicy says who may reach it.
+	NetworkPolicy string `yaml:"network_policy" json:"network_policy,omitempty"`
+	// LanService, when set, is the NodePort Service that opens it to the LAN.
+	LanService  string `yaml:"lan_service" json:"lan_service,omitempty"`
+	LanDatabase string `yaml:"lan_database" json:"lan_database,omitempty"`
+}
+
+// RedisNamespace is Namespace, or "data" when the file leaves it out.
+func (d DatastoreSpec) RedisNamespace() string {
+	if d.Namespace == "" {
+		return "data"
+	}
+	return d.Namespace
 }
 
 type ClustersFile struct {

@@ -124,3 +124,30 @@ clusters:
       gateway_host: dev.trader.bifrost.lan
       api_monitor_url: http://192.168.10.73:30882/api/monitor/status
       frontend_url: http://192.168.10.73:30882/
+    # The shared Redis instances in the data namespace, one per environment
+    # (checked against the cluster 2026-12-02). The queue-role instances
+    # retired in Wave 5: PostgreSQL is the broker. Only DEV has a LAN
+    # NodePort; STG and PROD lost theirs (TD-205).
+    datastores:
+      namespace: data
+      redis:
+        - name: redis-dev
+          environment: dev
+          role: live+queue
+          service: redis-dev.data.svc.cluster.local:6379
+          endpoint: redis-dev.data.svc
+          network_policy: Never writes Prod/STG Redis
+          lan_service: redis-dev-lan
+          lan_database: db=0 live · db=1 queue
+        - name: redis-live-stg
+          environment: stg
+          role: live
+          service: redis-live-stg.data.svc.cluster.local:6379
+          endpoint: redis-live-stg.data.svc
+          network_policy: Only bifrost-stg Pods egress allowed
+        - name: redis-live-prod
+          environment: prod
+          role: live
+          service: redis-live-prod.data.svc.cluster.local:6379
+          endpoint: redis-live-prod.data.svc
+          network_policy: Only bifrost-prod Pods egress allowed

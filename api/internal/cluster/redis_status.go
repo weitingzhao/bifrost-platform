@@ -3,6 +3,7 @@ package cluster
 import (
 	"context"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"strings"
 	"time"
 
@@ -14,24 +15,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 )
 
-const (
-	redisDataNamespace = "data"
-)
-
-type redisTargetSpec struct {
-	name        string
-	environment string
-	role        string
-	service     string
-}
-
-var redisTargetCatalog = []redisTargetSpec{
-	{name: "redis-live-stg", environment: "stg", role: "live", service: "redis-live-stg.data.svc.cluster.local:6379"},
-	{name: "redis-queue-stg", environment: "stg", role: "queue", service: "redis-queue-stg.data.svc.cluster.local:6379"},
-	{name: "redis-live-prod", environment: "prod", role: "live", service: "redis-live-prod.data.svc.cluster.local:6379"},
-	{name: "redis-queue-prod", environment: "prod", role: "queue", service: "redis-queue-prod.data.svc.cluster.local:6379"},
-	{name: "redis-dev", environment: "dev", role: "live+queue", service: "redis-dev.data.svc.cluster.local:6379"},
-}
+type redisTargetSpec = config.RedisInstanceSpec
 
 type RedisTargetInstanceView struct {
 	Name            string             `json:"name"`
@@ -95,9 +79,8 @@ type RedisStatusResponse struct {
 func ReadRedis(ctx context.Context, src Source) RedisStatusResponse {
 	now := time.Now().UTC()
 	resp := RedisStatusResponse{
-		ClusterID:    src.ClusterID,
-		TargetsTotal: len(redisTargetCatalog),
-		GeneratedAt:  now,
+		ClusterID:   src.ClusterID,
+		GeneratedAt: now,
 	}
 
 	clientset, err := src.Client()
@@ -108,20 +91,23 @@ func ReadRedis(ctx context.Context, src Source) RedisStatusResponse {
 	}
 
 	snap := src.Snapshot(ctx)
+	targets := snap.Datastores.Redis
+	ns := snap.Datastores.RedisNamespace()
+	resp.TargetsTotal = len(targets)
 	resp.MinIO = minioDep(snap)
 	resp.Backup = redisBackupDep(snap, resp.MinIO.Reachability)
 
-	services := listDataRedisServices(ctx, clientset)
-	for _, spec := range redisTargetCatalog {
-		inst := probeRedisTarget(spec, snap, services)
+	services := listDataRedisServices(ctx, clientset, ns)
+	for _, spec := range targets {
+		inst := probeRedisTarget(spec, ns, snap, services)
 		resp.TargetInstances = append(resp.TargetInstances, inst)
 		if inst.Reach == probe.ReachOK {
 			resp.TargetsReady++
 		}
 	}
 
-	resp.EnvEndpoints = buildRedisEnvEndpoints(resp.TargetInstances)
-	resp.LanEndpoints = redisLanAccessProbe(ctx, clientset)
+	resp.EnvEndpoints = buildRedisEnvEndpoints(targets, resp.TargetInstances)
+	resp.LanEndpoints = redisLanAccessProbe(ctx, clientset, ns, targets)
 	resp.Embedded = embeddedRedisProbe(snap)
 	for _, e := range resp.Embedded {
 		if e.Reach == probe.ReachOK && !strings.Contains(e.Detail, "not deployed") {
@@ -133,9 +119,9 @@ func ReadRedis(ctx context.Context, src Source) RedisStatusResponse {
 	return resp
 }
 
-func listDataRedisServices(ctx context.Context, clientset kubernetes.Interface) map[string]corev1.Service {
+func listDataRedisServices(ctx context.Context, clientset kubernetes.Interface, ns string) map[string]corev1.Service {
 	out := make(map[string]corev1.Service)
-	list, err := clientset.CoreV1().Services(redisDataNamespace).List(ctx, metav1.ListOptions{})
+	list, err := clientset.CoreV1().Services(ns).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		return out
 	}
@@ -147,10 +133,10 @@ func listDataRedisServices(ctx context.Context, clientset kubernetes.Interface) 
 	return out
 }
 
-func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]corev1.Service) RedisTargetInstanceView {
+func probeRedisTarget(spec redisTargetSpec, ns string, snap Snapshot, services map[string]corev1.Service) RedisTargetInstanceView {
 	policy := "noeviction"
-	if spec.role == "queue" || spec.role == "live+queue" {
-		if spec.role == "queue" {
+	if spec.Role == "queue" || spec.Role == "live+queue" {
+		if spec.Role == "queue" {
 			policy = "allkeys-lru"
 		} else {
 			policy = "noeviction (live) · db=1 queue on dev"
@@ -158,14 +144,14 @@ func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]c
 	}
 
 	view := RedisTargetInstanceView{
-		Name:            spec.name,
-		Environment:     spec.environment,
-		Role:            spec.role,
-		Service:         spec.service,
+		Name:            spec.Name,
+		Environment:     spec.Environment,
+		Role:            spec.Role,
+		Service:         spec.Service,
 		MaxmemoryPolicy: policy,
 	}
 
-	key := redisDataNamespace + "/" + spec.name
+	key := ns + "/" + spec.Name
 	if dep, ok := snap.Deployments[key]; ok {
 		reach, detail := snap.DeploymentReach(&dep)
 		view.Reach = reach
@@ -175,7 +161,7 @@ func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]c
 		}
 		return view
 	}
-	if _, ok := services[spec.name]; ok {
+	if _, ok := services[spec.Name]; ok {
 		view.Reach = probe.ReachDegraded
 		view.Detail = "Service exists · workload not ready"
 		return view
@@ -183,7 +169,7 @@ func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]c
 
 	// Queue-role targets are not required: ingest's broker is PostgreSQL. A
 	// missing one must not yellow the Redis domain.
-	if spec.role == "queue" {
+	if spec.Role == "queue" {
 		view.Reach = probe.ReachOK
 		view.Detail = "no ready queue workload · queue role not required (PostgreSQL is the broker)"
 		return view
@@ -194,23 +180,29 @@ func probeRedisTarget(spec redisTargetSpec, snap Snapshot, services map[string]c
 	return view
 }
 
-func buildRedisEnvEndpoints(targets []RedisTargetInstanceView) []RedisEnvEndpointView {
-	byEnv := map[string]*RedisEnvEndpointView{
-		"prod": {
-			Environment: "prod", LiveService: "redis-live-prod.data.svc",
-			QueueService:  "redis-queue-prod.data.svc",
-			NetworkPolicy: "Only bifrost-prod Pods egress allowed",
-		},
-		"stg": {
-			Environment: "stg", LiveService: "redis-live-stg.data.svc",
-			QueueService:  "redis-queue-stg.data.svc",
-			NetworkPolicy: "Only bifrost-stg Pods egress allowed",
-		},
-		"dev": {
-			Environment: "dev", LiveService: "redis-dev.data.svc or Mac local",
-			QueueService:  "same instance db=1 (dev simplicity)",
-			NetworkPolicy: "Never writes Prod/STG Redis",
-		},
+func buildRedisEnvEndpoints(specs []redisTargetSpec, targets []RedisTargetInstanceView) []RedisEnvEndpointView {
+	byEnv := map[string]*RedisEnvEndpointView{}
+	var order []string
+	for _, spec := range specs {
+		row, ok := byEnv[spec.Environment]
+		if !ok {
+			row = &RedisEnvEndpointView{Environment: spec.Environment}
+			byEnv[spec.Environment] = row
+			order = append(order, spec.Environment)
+		}
+		endpoint := spec.Endpoint
+		if endpoint == "" {
+			endpoint = spec.Service
+		}
+		if spec.Role == "live" || spec.Role == "live+queue" {
+			row.LiveService = endpoint
+		}
+		if spec.Role == "queue" || spec.Role == "live+queue" {
+			row.QueueService = endpoint
+		}
+		if row.NetworkPolicy == "" {
+			row.NetworkPolicy = spec.NetworkPolicy
+		}
 	}
 
 	for _, t := range targets {
@@ -229,8 +221,8 @@ func buildRedisEnvEndpoints(targets []RedisTargetInstanceView) []RedisEnvEndpoin
 		}
 	}
 
-	out := make([]RedisEnvEndpointView, 0, 3)
-	for _, env := range []string{"dev", "stg", "prod"} {
+	out := make([]RedisEnvEndpointView, 0, len(order))
+	for _, env := range order {
 		row := byEnv[env]
 		if row.LiveReach == "" {
 			row.LiveReach = probe.ReachDegraded
@@ -315,38 +307,27 @@ func redisBackupDep(snap Snapshot, minioReach probe.Reachability) ServiceDepende
 	}
 }
 
-type redisLanSpec struct {
-	lanService  string
-	targetName  string
-	environment string
-	role        string
-	database    string
-}
-
-// Only DEV Redis has a LAN NodePort. STG and PROD lost theirs on 2026-10-07
-// (TD-205: no password, the PROD daemon's control stream, open to the whole
-// LAN); reach them with kubectl port-forward. The queue instances retired in
-// Wave 5.
-var redisLanCatalog = []redisLanSpec{
-	{lanService: "redis-dev-lan", targetName: "redis-dev", environment: "dev", role: "live+queue", database: "db=0 live · db=1 queue"},
-}
-
-func redisLanAccessProbe(ctx context.Context, clientset kubernetes.Interface) []RedisLanEndpointView {
+// redisLanAccessProbe reads the NodePort Service of each instance the
+// datastores config opens to the LAN (lan_service).
+func redisLanAccessProbe(ctx context.Context, clientset kubernetes.Interface, ns string, specs []redisTargetSpec) []RedisLanEndpointView {
 	host := firstReadyNodeInternalIP(ctx, clientset)
-	out := make([]RedisLanEndpointView, 0, len(redisLanCatalog))
+	var out []RedisLanEndpointView
 
-	for _, spec := range redisLanCatalog {
+	for _, spec := range specs {
+		if spec.LanService == "" {
+			continue
+		}
 		view := RedisLanEndpointView{
-			Name:        spec.targetName,
-			Environment: spec.environment,
-			Role:        spec.role,
-			Database:    spec.database,
+			Name:        spec.Name,
+			Environment: spec.Environment,
+			Role:        spec.Role,
+			Database:    spec.LanDatabase,
 			Reach:       probe.ReachDegraded,
 		}
 
-		svc, err := clientset.CoreV1().Services(redisDataNamespace).Get(ctx, spec.lanService, metav1.GetOptions{})
+		svc, err := clientset.CoreV1().Services(ns).Get(ctx, spec.LanService, metav1.GetOptions{})
 		if err != nil {
-			view.Detail = fmt.Sprintf("NodePort service %s not found — apply k8s/data/redis/redis-nodeport.yaml", spec.lanService)
+			view.Detail = fmt.Sprintf("NodePort service %s not found — apply k8s/data/redis/redis-nodeport.yaml", spec.LanService)
 			out = append(out, view)
 			continue
 		}
@@ -359,7 +340,7 @@ func redisLanAccessProbe(ctx context.Context, clientset kubernetes.Interface) []
 			}
 		}
 		if nodePort == 0 {
-			view.Detail = fmt.Sprintf("%s has no NodePort assigned", spec.lanService)
+			view.Detail = fmt.Sprintf("%s has no NodePort assigned", spec.LanService)
 			out = append(out, view)
 			continue
 		}
@@ -411,25 +392,19 @@ func summarizeRedisStatus(r RedisStatusResponse) (probe.Reachability, string) {
 // RedisTargetDependencies is one dependency per Redis instance the platform
 // expects in the data namespace, in catalog order.
 func RedisTargetDependencies(snap Snapshot) []ServiceDependencyView {
-	out := make([]ServiceDependencyView, 0, len(redisTargetCatalog))
-	for _, spec := range redisTargetCatalog {
-		out = append(out, redisTargetDep(snap, spec.name, spec.role, spec.environment))
+	ns := snap.Datastores.RedisNamespace()
+	out := make([]ServiceDependencyView, 0, len(snap.Datastores.Redis))
+	for _, spec := range snap.Datastores.Redis {
+		out = append(out, redisTargetDep(snap, ns, spec))
 	}
 	return out
 }
 
-func redisTargetDep(snap Snapshot, name, role, env string) ServiceDependencyView {
-	spec := redisTargetSpec{name: name, role: role, environment: env}
-	for _, s := range redisTargetCatalog {
-		if s.name == name {
-			spec = s
-			break
-		}
-	}
-	inst := probeRedisTarget(spec, snap, nil)
+func redisTargetDep(snap Snapshot, ns string, spec redisTargetSpec) ServiceDependencyView {
+	inst := probeRedisTarget(spec, ns, snap, nil)
 	return ServiceDependencyView{
-		ID:           "redis-target-" + name,
-		Label:        fmt.Sprintf("%s (%s · %s)", name, env, role),
+		ID:           "redis-target-" + spec.Name,
+		Label:        fmt.Sprintf("%s (%s · %s)", spec.Name, spec.Environment, spec.Role),
 		Reachability: inst.Reach,
 		Detail:       inst.Detail,
 	}

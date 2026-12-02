@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"context"
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -40,6 +41,14 @@ func (s *Service) DatastoreSnapshot(ctx context.Context) probe.DatastoreSnapshot
 	return MatrixSnapshot(ctx, s.datastoreSource())
 }
 
+// datastores is the cluster entry's datastores block; empty without an entry.
+func (s *Service) datastores() config.DatastoreSpec {
+	if s.entry == nil {
+		return config.DatastoreSpec{}
+	}
+	return s.entry.Datastores
+}
+
 func (s *Service) datastoreSource() Source {
 	return Source{
 		ClusterID:    s.baseMeta(time.Now().UTC()).ClusterID,
@@ -59,6 +68,7 @@ func (s *Service) datastoreSource() Source {
 func (snap readinessSnapshot) datastoreSnapshot() Snapshot {
 	return Snapshot{
 		Environments:    snap.appEnvs,
+		Datastores:      snap.datastores,
 		Deployments:     snap.deployments,
 		MinIO:           MinIOReading{External: snap.minio.External, Reach: snap.minio.Reach, Detail: snap.minio.Detail},
 		NFSHot:          clusterCapDep(snap, "storage-class-nfs-hot", "nfs-hot"),
