@@ -56,6 +56,7 @@ import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTIO
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
+import { withConsequence } from './consequenceNotes.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -85,6 +86,8 @@ try {
 // 保留 server.tool 的重载签名，否则各 handler 的解构参数无法从 zod schema 推断类型。
 const reg = ((...args: unknown[]) => {
   if (allow && !allow.has(String(args[0]))) return undefined
+  // Consequential tools carry the tier note, effect and undo (consequenceNotes.ts).
+  if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
   return (server.tool as unknown as (...a: unknown[]) => unknown)(...args)
 }) as unknown as typeof server.tool
 
