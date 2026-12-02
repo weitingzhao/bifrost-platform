@@ -52,7 +52,7 @@ export function CiScoreStrip() {
           {picked.item.verdict === 'fail' ? <span className="text-[var(--destructive)]">fail</span> : picked.item.verdict === 'pass' ? 'pass' : 'not measured'}
           {` · ${picked.item.value}`}
           <span className="block text-xs text-[var(--muted-foreground)]">
-            {`Pass line: ${data.standards.find(s => s.id === picked.item.id)?.pass_when ?? 'not published for this item'} · ${picked.item.samples} samples · runs completed in the last ${data.window_days} days · read ${formatInstant(data.generated_at)}, kept up to 10 min`}
+            {`Pass line: ${data.standards.find(s => s.id === picked.item.id)?.pass_when ?? 'not published for this item'} · ${picked.item.samples} samples · runs completed in the last ${data.window_days} days · read ${formatInstant(data.generated_at)}`}
           </span>
         </div>
       )}

@@ -164,7 +164,7 @@ describe('step state now (model)', () => {
 
   it('external work submitted whose verification reads Stale is Unknown now, named, with the note; running still comes first', () => {
     // A Stale reading is Unknown and does not show that an earlier failure cleared (store/planfactssnapshot.go reading).
-    const STALE = /^external work “.+” submitted: its verification reading is stale \(the last recorded successful read is over 25 min old; an earlier failure is not known to have cleared\)$/
+    const STALE = /^external work “.+” submitted: its verification reading is stale \(an earlier failure is not known to have cleared\)$/
     const stale = cell(on514(raw => external(raw, { state: 'Submitted', status: 'Submitted', verification: 'Stale' })), '5.1-4')
     expect(stale).toMatchObject({ state: 'active-unknown', now: { kind: 'unknown', why: [expect.stringMatching(STALE)], queued: [], held: [], unverified: [{ verification: 'Stale' }] } })
     expect(spokenState(stale)).toBe('active, what runs on it now is Unknown')

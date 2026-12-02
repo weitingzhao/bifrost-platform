@@ -117,7 +117,7 @@ function shipped(p: ReleaseLanesProps, pipeline: string, keep: (r: ReleaseRecord
   const run = (p.runs[pipeline]?.data ?? []).filter(isPipelineRunSucceeded).sort((a, b) => rank(b.completion_time) - rank(a.completion_time))[0]
   // Records are written only for successful runs, every five minutes (releases.Service.Tick); an unread run list hides what came since.
   const unread = unreadWhy(p, pipeline)
-  const stale = record != null && unread != null ? [{ text: `runs not read: ${unread}; a newer run may not be recorded yet (the recorder runs every 5 minutes)` }] : []
+  const stale = record != null && unread != null ? [{ text: `runs not read: ${unread}; a newer run may not be recorded yet` }] : []
   const pick = (): Cell | null => {
     if (record == null || run == null) return record != null ? recordCell(record, p.now) : run != null ? runCell(run, p.now, rev) : null
     const [fromRecord, fromRun] = [recordCell(record, p.now), runCell(run, p.now, rev)]
@@ -164,7 +164,7 @@ function deployCell(row: Line, env: 'stg' | 'prod', p: ReleaseLanesProps): Cell 
     text: `${Number.isFinite(shownAt) ? 'newer ' : ''}run ${failed.name} ${formatPipelineRunStatus(failed)} at ${when(ended(failed), p.now)} — it may have rolled out; what runs now is not confirmed` }]
   // Run-name rules (release-rules.yaml name_prefix) find runs this pipeline's run list does not hold.
   const prefixed = row.prefixes.filter(x => x.env === env).map(x => ({ text: `runs named ${x.prefix}* are releases too but not in this run list: `
-    + 'one shows here only once the recorder (every 5 minutes) has recorded it, so one in flight or one that failed its checks after rolling out does not' }))
+    + 'one shows here only once the recorder has recorded it, so one in flight or one that failed its checks after rolling out does not' }))
   return { ...cell, notes: [...cell.notes, ...risk, ...inFlight(pipeline, 'Delivering', p), ...prefixed] }
 }
 

@@ -62,7 +62,7 @@ export function taskTitles(runtime: RuntimeProgress | undefined): Map<string, st
 function alertText(e: RuntimeEventRow, task: string): string {
   const source = text(e.body.source), phrase = text(e.body.phrase)
   switch (text(e.body.rule)) {
-    case 'repeated_failure': return `An executor failed ${task || 'a task'} three times in a row; it is not offered that task again`
+    case 'repeated_failure': return `An executor failed ${task || 'a task'} repeatedly; it is not offered that task again`
     case 'local_path':
     case 'workspace_ref': return `${e.event_stream_id.replace(/^host:/, 'Host ')} had ${REPORT[source] ?? 'a report'} refused: it named ${phrase}`
     case 'approval_claim': {

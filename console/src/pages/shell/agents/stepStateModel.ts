@@ -15,7 +15,7 @@ import { viewOldReason } from './readAge'
  * - running: liveStepModel's reasons (stepRunning: external work Running with its heartbeat confirmed);
  * - unknown: registered external work with no heartbeat confirmed (needsCleanupModel heartbeatUnconfirmed, the Live
  *   tab's 60 s rule); external work submitted whose verification reads Stale (a binding on it exists, its last
- *   successful read is over 25 min old: a stale reading is Unknown and does not show that an earlier failure cleared,
+ *   successful read is stale: a stale reading is Unknown and does not show that an earlier failure cleared,
  *   and Stale is told before a failure on another binding: store/planfactssnapshot.go reading, planobservations.go
  *   planObservationTTL, planverificationview.go externalVerification);
  * - queued: external work registered and not started;
@@ -92,7 +92,7 @@ function judgeNow(step: PlanNode, ctx: RunContext, asks: OwnerAsks | undefined):
     } else if (w.state === 'Submitted' && w.verification === 'Verification failed') {
       held.push({ kind: 'verify-failed', text: `${what} submitted · verification failed` })
     } else if (w.state === 'Submitted' && w.verification === 'Stale') {
-      unknown.push(`${what} submitted: its verification reading is stale (the last recorded successful read is over 25 min old; an earlier failure is not known to have cleared)`)
+      unknown.push(`${what} submitted: its verification reading is stale (an earlier failure is not known to have cleared)`)
     }
   }
   // An acceptance sign-off Ready for the step is his to give (plan-view owner_waiting).

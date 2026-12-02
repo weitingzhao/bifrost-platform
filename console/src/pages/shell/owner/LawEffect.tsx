@@ -32,7 +32,7 @@ export function LawEffect() {
         {effects.map(e => <li key={e.law} className="flex flex-col gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
           <span className="flex items-baseline justify-between gap-2">
             <span className="font-semibold">{e.law}</span>
-            <span className="text-sm font-semibold" style={{ color: VERDICT_COLOR[e.verdict] ?? 'var(--muted-foreground)' }}>{e.verdict === 'too early' && e.days_after != null ? `too early (${e.days_after.toFixed(1)} of 7 days)` : e.verdict}</span>
+            <span className="text-sm font-semibold" style={{ color: VERDICT_COLOR[e.verdict] ?? 'var(--muted-foreground)' }}>{e.verdict === 'too early' && e.days_after != null ? `too early (${e.days_after.toFixed(1)} days in force)` : e.verdict}</span>
           </span>
           <span className="text-xs text-muted-foreground">{e.verdict === 'no law time' ? `${e.times} times said` : `${e.times} times · ${perWeek(e.per_week_before)} → ${perWeek(e.per_week_after)} a week · said ${e.said_after} times after`}</span>
           <details className="text-xs"><summary className="min-h-9 cursor-pointer py-2 text-muted-foreground">{e.issues.length} issues</summary><span>{e.issues.join(', ')}</span></details>
@@ -56,7 +56,7 @@ export function LawEffect() {
                   <td className="p-1 tabular-nums">{e.verdict === 'no law time' ? '—' : perWeek(e.per_week_before)}</td>
                   <td className="p-1 tabular-nums">{e.verdict === 'no law time' ? '—' : perWeek(e.per_week_after)}</td>
                   <td className="p-1 tabular-nums">{e.verdict === 'no law time' ? '—' : e.said_after}</td>
-                  <td className="p-1">{e.verdict === 'too early' && e.days_after != null ? `too early (${e.days_after.toFixed(1)} of 7 days)` : e.verdict}</td>
+                  <td className="p-1">{e.verdict === 'too early' && e.days_after != null ? `too early (${e.days_after.toFixed(1)} days in force)` : e.verdict}</td>
                 </tr>
               ))}
             </tbody>

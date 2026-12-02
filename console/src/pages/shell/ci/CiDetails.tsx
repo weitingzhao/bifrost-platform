@@ -38,7 +38,7 @@ function RunsBlock({ repos, module, selectedRun, onSelectRun, keep }: { repos: s
   const error = errorText(runs.error)
   const rows = runs.data?.runs.filter(r => matchesModule(r, module)).filter(r => !keep || keep.commits.has(r.revision)).map(runRow)
   const description = `${repo}${module ? ` / ${module}` : ""}${keep ? ` · ${keep.label}` : ""}. Matching own runs plus reused or unreported scope (not proof this module ran). The CI runs the cluster still retains for one project, newest first: what each ran, why, and how long each task took.${
-    runs.data != null ? ` Read ${formatInstant(runs.data.as_of)}; kept up to 30 s.` : ''}`
+    runs.data != null ? ` Read ${formatInstant(runs.data.as_of)}.` : ''}`
   if (error != null || rows == null) {
     return (
       <OpsSection title="Runs" description={description}  bodyPadding="compact">

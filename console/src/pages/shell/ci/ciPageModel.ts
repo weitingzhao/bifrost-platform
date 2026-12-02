@@ -1,4 +1,4 @@
-import type { CiChange, CiDomainGraph } from '@/api/ciDomains'
+import { CI_CHANGES_MAX, type CiChange, type CiDomainGraph } from '@/api/ciDomains'
 import type { CiScorecard, CiScoreItem } from '@/api/ciScorecard'
 import type { TimingRun } from '@/api/ciTimings'
 import type { UnitsRun } from '@/api/units'
@@ -480,7 +480,7 @@ export function notMeasured(input: NotMeasuredInput): string[] {
     const gone = runs.filter(r => input.changes!.get(r.commit)?.read === false).length
     const unasked = runs.filter(r => !input.changes!.has(r.commit)).length
     if (gone > 0) out.push(`What changed in ${gone} of ${runs.length} runs: their commits are not in the repository (they never reached a kept branch) or could not be read, so they appear By time but under no domain`)
-    if (unasked > 0) out.push(`What changed in ${unasked} of ${runs.length} runs: not asked (one read names at most 120 commits)`)
+    if (unasked > 0) out.push(`What changed in ${unasked} of ${runs.length} runs: not asked (one read names at most ${CI_CHANGES_MAX} commits)`)
   }
   const finished = runs.filter(r => r.ok != null)
   const noScope = finished.filter(r => r.scope == null).length

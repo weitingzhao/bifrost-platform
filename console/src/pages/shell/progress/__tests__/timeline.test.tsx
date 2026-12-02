@@ -35,7 +35,7 @@ describe('the timeline from the runtime\'s events (2.5 G6)', () => {
       ['Lifted', `${latest.events[2].body_json.control_id} by owner`],
       ['Stop', 'global by owner'],
       ['Step done', 'R2:2.1-2'],
-      ['Alert', 'An executor failed t three times in a row; it is not offered that task again'],
+      ['Alert', 'An executor failed t repeatedly; it is not offered that task again'],
       ['Rejected', 'ended'],
       ['Attempt failed', 'ended'],
       ['Accepted', 'ended'], ['Accepted', 'ended'], ['Accepted', 'ended'],
@@ -94,7 +94,7 @@ describe('the timeline from the runtime\'s events (2.5 G6)', () => {
     expect(say(hostRow, { rule: 'local_path', source: 'verify', phrase: 'a local path (H8)', artifact_id: 'sha256:aa' })).toBe('Host h1 had a verification report refused: it named a local path (H8)')
     expect(say(hostRow, { rule: 'workspace_ref', source: 'review', phrase: "another task's workspace", artifact_id: 'sha256:aa' })).toBe("Host h1 had a review report refused: it named another task's workspace")
     expect(say(hostRow, { rule: 'workspace_ref', source: 'report', phrase: "another task's workspace", artifact_id: 'sha256:aa' })).toBe("Host h1 had a report refused: it named another task's workspace")
-    expect(say(missionRow)).toBe('An executor failed t three times in a row; it is not offered that task again')
+    expect(say(missionRow)).toBe('An executor failed t repeatedly; it is not offered that task again')
   })
   // The controller's records of waits past their limit (W-31 2.3, store/waits.go) as GET /events answered them
   // on a test database (agentrtapi TestWaitsThroughTheEvents): an attempt running, a task ready, a message unread.
@@ -174,7 +174,7 @@ describe('ProgressTimeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show older' }))
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(8))
     expect(calls[1]).toMatchObject({ before_event_id: '74', limit: '5' })
-    expect(within(list).getByText(/An executor failed t three times/)).toBeInTheDocument()
+    expect(within(list).getByText(/An executor failed t repeatedly/)).toBeInTheDocument()
 
     await act(async () => { await client.refetchQueries({ queryKey: ['agent-runtime-timeline'] }) })
     expect(calls[2]).toMatchObject({ after: '2173743.0', limit: '5' })

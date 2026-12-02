@@ -128,7 +128,7 @@ describe('ReleaseLanesSection', () => {
 
   it('2: says runs a name_prefix rule finds are not in the run list, in flight, failed after rollout or not yet recorded', () => {
     expect(show('trade', {})).toContain('runs named bifrost-deliver-prod-pinned-* are releases too but not in this run list: '
-      + 'one shows here only once the recorder (every 5 minutes) has recorded it, so one in flight or one that failed its checks after rolling out does not')
+      + 'one shows here only once the recorder has recorded it, so one in flight or one that failed its checks after rolling out does not')
     expect(show('platform', {})).not.toContain('runs named')
   })
 
@@ -148,7 +148,7 @@ describe('ReleaseLanesSection', () => {
 
   it('3: under a recorded release, says when its run list was not read', () => {
     expect(show('platform', { runs: {} }))
-      .toContain(`${STG}platform abcd123 · ui 12345672026-11-01 03:00Z · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet (the recorder runs every 5 minutes)`)
+      .toContain(`${STG}platform abcd123 · ui 12345672026-11-01 03:00Z · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet`)
     expect(show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: 'pipeline runs: HTTP 502' } } }))
       .toContain('runs not read: pipeline runs: HTTP 502; a newer run may not be recorded yet')
     // While the pipelines or a run list are read: Reading, and no note.

@@ -10,7 +10,7 @@ export function ProdJudgement() {
   if (read.isPending) return null
   if (read.data == null) return <p role="alert" className="m-0 text-xs text-[var(--destructive)]">Why PROD is held could not be read</p>
   const last = read.data.judgements[0]
-  if (last == null) return <p className="m-0 text-xs text-[var(--muted-foreground)]" data-testid="ci-prod-judgement-none">{`PROD release loop (${read.data.mode}): no judgement in the last 7 days`}</p>
+  if (last == null) return <p className="m-0 text-xs text-[var(--muted-foreground)]" data-testid="ci-prod-judgement-none">{`PROD release loop (${read.data.mode}): no judgement in the window the platform reads`}</p>
   const r = last.record
   const failing = r.failing ?? []
   const title = last.result === 'released' ? `PROD released${r.run ? ` (${r.run})` : ''}` : `PROD ${r.verdict ?? last.result}`
