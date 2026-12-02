@@ -8,10 +8,9 @@ import (
 )
 
 // tenantAdapter supplies no target-to-node mapping: which machine an API runs on is
-// a pod's spec.nodeName, and this projection reads no pods. A hand-written map
-// (api-* on mini-pc-a, or on macbook and mac-mini-1 in dev) used to stand in
-// for it; targets now attach to nodes only through edges and the node's own
-// matrix_targets in topology.yaml, and are otherwise not placed (unknown).
+// a pod's spec.nodeName, and this projection reads no pods. Targets attach to
+// nodes only through edges and the node's own matrix_targets in topology.yaml,
+// and are otherwise not placed (unknown).
 func tenantAdapter() topologyview.Adapter {
 	return topologyview.Adapter{EdgeDetail: edgeDetail}
 }

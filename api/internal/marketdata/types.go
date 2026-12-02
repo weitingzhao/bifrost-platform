@@ -42,7 +42,7 @@ type ReadinessRollup struct {
 	SnapshotRows   int    `json:"snapshot_rows"`
 	SnapshotCovered int   `json:"snapshot_covered"`
 	// VendorGapCount is null: this probe does not measure vendor gaps (see
-	// probeReadinessRollup). A timed-out call used to read 0 — a count not taken.
+	// probeReadinessRollup); a timed-out call is null too, never 0.
 	VendorGapCount *int   `json:"vendor_gap_count"`
 	AsOf           string `json:"as_of"`
 	Source         string `json:"source"` // "plugin"

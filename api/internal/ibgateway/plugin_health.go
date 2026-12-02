@@ -39,11 +39,9 @@ func (h *Handler) PluginHealth(ctx context.Context) probe.PluginHealth {
 
 // slotConnectedGauges reports one gauge per slot from the per-account
 // ib:health:<account> keys (readSlots), which the gateway rewrites every 10s
-// with a 25s TTL. It used to read host_connected / secondary_connected from
-// bifrost:health:ws_ib_account_agent, a hash with no TTL: a gateway that hung
-// without exiting left "true" there and this gauge stayed 1, so
-// BifrostIBGatewayDisconnected could not fire (2026-09-28). A slot whose key
-// has expired, or that never reported, is not connected.
+// with a 25s TTL, so a gateway that hangs without exiting stops reporting
+// within 25s and BifrostIBGatewayDisconnected can fire. A slot whose key has
+// expired, or that never reported, is not connected.
 func slotConnectedGauges(slots []SlotStatus) []probe.Gauge {
 	out := make([]probe.Gauge, 0, 2)
 	for _, slot := range []string{"host", "secondary"} {

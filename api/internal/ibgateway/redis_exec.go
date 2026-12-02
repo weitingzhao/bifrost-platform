@@ -8,12 +8,9 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// These reads used to run `kubectl exec -n data deploy/redis-ib -- redis-cli`.
-// The platform-api image carries neither kubectl nor redis-cli, so every one of
-// them failed in the cluster and the ib-gateway probe reported "redis-ib probe
-// failed" permanently — it only ever worked on a developer's machine, where
-// kubectl happens to be on PATH. It was also the one shell-out left in this
-// codebase; everything else reaches the cluster through client-go.
+// These reads dial redis-ib directly through go-redis: the platform-api image
+// carries neither kubectl nor redis-cli, and everything else reaches the
+// cluster through client-go.
 //
 // redis-ib is an ordinary ClusterIP in the data namespace and its NetworkPolicy
 // already admits bifrost-platform-{prod,stg} on 6379, so platform-api can dial
