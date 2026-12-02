@@ -2,6 +2,7 @@ package coordapi
 
 import (
 	"context"
+	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"net/http"
 	"strconv"
 	"strings"
@@ -38,6 +39,9 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{"message_id": id, "from": who.Actor, "to": b.To}
 	// The letter is sent; a failed count only leaves the receiver's state out.
+	if coord.Leaks([]byte(b.Body)) {
+		out["secret_note"] = "this letter looks like it holds a secret (a key, token or password); Ops shows letters masked, but the stored text keeps it: do not write secrets into letters"
+	}
 	if coord.ReadsMail(b.To) {
 		if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), b.To, id, time.Now()); err == nil {
 			out["recipient"] = rm
@@ -126,6 +130,50 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 		case <-time.After(poll):
 		}
 	}
+}
+
+// wall: coord.letters-read law: LAW-5 四 reviewed: 2026-12-02 guards: an agent thread reading every letter between agents, which would undo coord.thread-read revoke: when a thread's identity is bound to its token for reads too
+// HandleLetters is the letters between agents for the Ops page (GET
+// /letters?since=&with=&kind=&limit=): the Console's viewer token, the Owner and
+// seats read it; an agent thread does not, as for a conversation
+// (coord.thread-read). Texts are masked (coord.ReadAllLetters).
+func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
+	if actuation.PrincipalFromContext(r.Context()).Role != actuation.RoleViewer {
+		who, err := rt.Host.Writer(r)
+		if err != nil || (who.Actor != "owner" && !strings.HasPrefix(who.Actor, "seat:")) {
+			rt.Host.Error(w, http.StatusForbidden, "forbidden", "the letters are read on Ops by the Console, the Owner or a seat, not by an agent thread")
+			return
+		}
+	}
+	q := r.URL.Query()
+	f := coord.LetterFilter{Actor: q.Get("with"), Kind: q.Get("kind")}
+	if s := q.Get("since"); s != "" {
+		t, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			rt.Host.Error(w, http.StatusBadRequest, "bad_request", "since is an RFC 3339 time")
+			return
+		}
+		f.Since = t
+	}
+	if s := q.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > 500 {
+			rt.Host.Error(w, http.StatusBadRequest, "bad_request", "limit is 1 to 500")
+			return
+		}
+		f.Limit = n
+	}
+	now := time.Now()
+	letters, err := coord.ReadAllLetters(r.Context(), rt.Host.DB(), f, now)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	if letters == nil {
+		letters = []coord.Letter{}
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"letters": letters, "read_at": now.UTC().Format(time.RFC3339),
+		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught"})
 }
 
 // wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too

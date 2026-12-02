@@ -1,7 +1,9 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +48,42 @@ func TestMailRoutesRecipientAndArchiveByAge(t *testing.T) {
 	}
 	if code, _ := as("POST", "messages/ack", map[string]any{"older_than_days": 91}); code < 400 || code >= 500 {
 		t.Errorf("an age past 90 days: %d, want a 4xx", code)
+	}
+}
+
+// Origin: 2026-12-02, the letters between agents go on the Ops page: the
+// Console's viewer token and the Owner read them; an agent thread does not,
+// as it does not read another's conversation (coord.thread-read). A send whose
+// text looks like a secret gets a note (a plain one does not: its control).
+func TestLettersAreReadByTheConsoleNotByAThread(t *testing.T) {
+	t.Parallel()
+	pool, _ := world(t)
+	s := server(t, pool)
+	first := map[string]any{"idempotency_key": "k1", "scope": "mission", "scope_ref": "M-1", "kind": "pause", "reason": "the first write of the session"}
+	if code, out := call(t, s, "operator", "POST", "controls", first, session, "s1"); code != http.StatusOK {
+		t.Fatalf("the first write registers the session: %d %v", code, out)
+	}
+	_, out := call(t, s, "admin", "POST", "messages", map[string]any{"to": "thread:s1", "kind": "note", "body": "api_key=abcdef0123456789xyz"})
+	if out["secret_note"] == nil {
+		t.Errorf("a letter with a key: no secret_note in %v", out)
+	}
+	_, plain := call(t, s, "admin", "POST", "messages", map[string]any{"to": "thread:s1", "kind": "note", "body": "hello"})
+	if plain["secret_note"] != nil {
+		t.Errorf("a plain letter got a secret_note: %v", plain)
+	}
+	for _, who := range []string{"viewer", "admin"} {
+		code, got := call(t, s, who, "GET", "letters", nil)
+		ls, _ := got["letters"].([]any)
+		if code != http.StatusOK || len(ls) < 2 {
+			t.Fatalf("%s reads the letters: %d %v", who, code, got)
+		}
+		for _, l := range ls {
+			if strings.Contains(fmt.Sprint(l.(map[string]any)["text"]), "abcdef0123456789xyz") {
+				t.Fatalf("%s got an unmasked key: %v", who, l)
+			}
+		}
+	}
+	if code, got := call(t, s, "operator", "GET", "letters", nil, session, "s1"); code != http.StatusForbidden {
+		t.Errorf("an agent thread read the letters: %d %v", code, got)
 	}
 }

@@ -93,6 +93,7 @@ viewer	GET /api/v1/agentrt/controls
 viewer	GET /api/v1/agentrt/events
 viewer	GET /api/v1/agentrt/messages
 viewer	GET /api/v1/agentrt/messages/thread
+viewer	GET /api/v1/agentrt/letters
 viewer	GET /api/v1/agentrt/plan
 viewer	GET /api/v1/agentrt/plan/{id}
 viewer	GET /api/v1/agentrt/progress
@@ -205,6 +206,7 @@ reporter	GET /api/v1/agentrt/controls
 reporter	GET /api/v1/agentrt/events
 reporter	GET /api/v1/agentrt/messages
 reporter	GET /api/v1/agentrt/messages/thread
+reporter	GET /api/v1/agentrt/letters
 reporter	GET /api/v1/agentrt/plan
 reporter	GET /api/v1/agentrt/plan/{id}
 reporter	GET /api/v1/agentrt/progress
@@ -337,6 +339,7 @@ operator	GET /api/v1/agentrt/controls
 operator	GET /api/v1/agentrt/events
 operator	GET /api/v1/agentrt/messages
 operator	GET /api/v1/agentrt/messages/thread
+operator	GET /api/v1/agentrt/letters
 operator	GET /api/v1/agentrt/plan
 operator	GET /api/v1/agentrt/plan/{id}
 operator	GET /api/v1/agentrt/progress
@@ -508,6 +511,7 @@ admin	GET /api/v1/agentrt/controls
 admin	GET /api/v1/agentrt/events
 admin	GET /api/v1/agentrt/messages
 admin	GET /api/v1/agentrt/messages/thread
+admin	GET /api/v1/agentrt/letters
 admin	GET /api/v1/agentrt/plan
 admin	GET /api/v1/agentrt/plan/{id}
 admin	GET /api/v1/agentrt/progress
@@ -691,6 +695,7 @@ trade-satellite	GET /api/v1/agentrt/controls
 trade-satellite	GET /api/v1/agentrt/events
 trade-satellite	GET /api/v1/agentrt/messages
 trade-satellite	GET /api/v1/agentrt/messages/thread
+trade-satellite	GET /api/v1/agentrt/letters
 trade-satellite	GET /api/v1/agentrt/plan
 trade-satellite	GET /api/v1/agentrt/plan/{id}
 trade-satellite	GET /api/v1/agentrt/progress
@@ -855,6 +860,7 @@ agentd:h1	GET /api/v1/agentrt/controls
 agentd:h1	GET /api/v1/agentrt/events
 agentd:h1	GET /api/v1/agentrt/messages
 agentd:h1	GET /api/v1/agentrt/messages/thread
+agentd:h1	GET /api/v1/agentrt/letters
 agentd:h1	GET /api/v1/agentrt/plan
 agentd:h1	GET /api/v1/agentrt/plan/{id}
 agentd:h1	GET /api/v1/agentrt/progress
