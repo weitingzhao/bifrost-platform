@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -148,10 +149,21 @@ func TestCIQueueFromPods(t *testing.T) {
 	var asked []string
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		asked = append(asked, expr)
-		if strings.HasPrefix(expr, "count") {
-			return []Sample{{Labels: map[string]string{"prefix": "ci-platform"}, Value: 197}, {Labels: map[string]string{"prefix": "land"}, Value: 3}}, nil
+		// One sample per run: 197 ci-platform runs (median 4 s), 3 land runs, one series with no prefix.
+		var out []Sample
+		for i := 0; i < 197; i++ {
+			v := 4.0
+			if i < 98 {
+				v = 1
+			} else if i > 98 {
+				v = 9
+			}
+			out = append(out, Sample{Labels: map[string]string{"prefix": "ci-platform", "run": fmt.Sprintf("ci-platform-%05d", i)}, Value: v})
 		}
-		return []Sample{{Labels: map[string]string{"prefix": "land"}, Value: 0}, {Labels: map[string]string{}, Value: 113}, {Labels: map[string]string{"prefix": "ci-platform"}, Value: 4}}, nil
+		for i := 0; i < 3; i++ {
+			out = append(out, Sample{Labels: map[string]string{"prefix": "land", "run": fmt.Sprintf("land-%05d", i)}, Value: 0})
+		}
+		return append(out, Sample{Labels: map[string]string{}, Value: 113}), nil
 	}
 	rs := ciQueueReadings(context.Background(), prom, w)
 	if len(rs) != 2 {
@@ -163,8 +175,8 @@ func TestCIQueueFromPods(t *testing.T) {
 	if r := rs[1]; r.Labels["run_prefix"] != "land" || r.Status != StatusTooFew || r.Samples != 3 {
 		t.Fatalf("3 runs must be too_few: %+v", r)
 	}
-	if !strings.Contains(asked[0], "@ "+itoa(w.To.Unix())) || !strings.Contains(asked[0], `namespace="cicd"`) {
-		t.Fatalf("query: %s", asked[0])
+	if len(asked) != 1 || !strings.Contains(asked[0], "@ "+itoa(w.To.Unix())) || !strings.Contains(asked[0], `namespace="cicd"`) {
+		t.Fatalf("one query expected (12-02: the quantile and the count read the same 7 days twice): %q", asked)
 	}
 	if rs := ciQueueReadings(context.Background(), nil, w); rs[0].Status != StatusUnmeasured {
 		t.Fatalf("no Prometheus: %+v", rs[0])

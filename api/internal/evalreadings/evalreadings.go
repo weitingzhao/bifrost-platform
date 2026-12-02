@@ -349,25 +349,28 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, true)}
 	}
 	span := int(w.To.Sub(w.From).Seconds())
-	runs := ciQueueRuns(span, w.To.Unix())
-	meds, err := prom(ctx, "quantile by (prefix) (0.5, "+runs+")")
+	// One query gives each run's wait; the median and the count per prefix are
+	// taken here, so the seven days of pod series are read once, not once for
+	// the quantile and again for the count. median interpolates as Prometheus'
+	// quantile does.
+	runs, err := prom(ctx, ciQueueRuns(span, w.To.Unix()))
 	if err != nil {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, true)}
 	}
-	counts, _ := prom(ctx, "count by (prefix) ("+runs+")")
-	n := map[string]int{}
-	for _, c := range counts {
-		n[c.Labels["prefix"]] = int(c.Value)
-	}
-	sort.Slice(meds, func(i, j int) bool { return meds[i].Labels["prefix"] < meds[j].Labels["prefix"] })
-	var out []Reading
-	for _, m := range meds {
-		p := m.Labels["prefix"]
-		if p == "" {
-			continue
+	waits := map[string][]float64{}
+	for _, r := range runs {
+		if p := r.Labels["prefix"]; p != "" {
+			waits[p] = append(waits[p], r.Value)
 		}
-		v := m.Value
-		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": p}, Value: &v, Unit: "seconds", Samples: n[p], Window: w, Definition: d}, true))
+	}
+	prefixes := make([]string, 0, len(waits))
+	for p := range waits {
+		prefixes = append(prefixes, p)
+	}
+	sort.Strings(prefixes)
+	var out []Reading
+	for _, p := range prefixes {
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": p}, Value: median(waits[p]), Unit: "seconds", Samples: len(waits[p]), Window: w, Definition: d}, true))
 	}
 	if len(out) == 0 {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "no CI pod in the window"}, true)}
