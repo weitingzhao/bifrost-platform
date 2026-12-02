@@ -149,8 +149,11 @@ type Scorecard struct {
 	Repos       []RepoScore `json:"repos"`
 	// ReposFrom says where the list of repositories came from: the landing
 	// pipeline's table, or the built-in pair and why.
-	ReposFrom string   `json:"repos_from,omitempty"`
-	Provider  Provider `json:"provider"`
+	ReposFrom string `json:"repos_from,omitempty"`
+	// Registry compares the scored landing table with the repository
+	// registry; nil on a platform that does not read the registry.
+	Registry *RegistryCheck `json:"registry,omitempty"`
+	Provider Provider       `json:"provider"`
 }
 
 var standards = []Standard{

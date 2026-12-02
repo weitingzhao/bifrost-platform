@@ -89,6 +89,14 @@ func (s *Server) ciScoreSourceOf() ciscore.Source {
 			return ciscore.LastCleanup(ctx, client, s.delivery.PipelinesNamespace())
 		},
 		Pipeline: s.delivery.PipelineObject,
+		Registry: func() ciscore.Registry {
+			doc := s.catalogScanner().Repositories()
+			reg := ciscore.Registry{Measured: doc.Measured, Note: doc.Note}
+			for _, r := range doc.Rows {
+				reg.Rows = append(reg.Rows, ciscore.RegistryRow{Name: r.Name, Tier: r.Tier, Ready: r.Ready != nil && *r.Ready})
+			}
+			return reg
+		},
 	}
 }
 

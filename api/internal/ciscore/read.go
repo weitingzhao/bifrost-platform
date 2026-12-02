@@ -144,6 +144,83 @@ type Source struct {
 	Cleanup func(ctx context.Context) (time.Time, error)
 	// Pipeline reads a Pipeline of the CI namespace; nil scores Repos.
 	Pipeline func(ctx context.Context, name string) (*unstructured.Unstructured, error)
+	// Registry is the repository registry as the map last read it; nil
+	// leaves the scorecard without its registry check.
+	Registry func() Registry
+}
+
+// Registry is the organisation's repository registry as the map reads it
+// (catalog's GET /api/v1/catalog/repositories). Measured is false before
+// the map has read it once.
+type Registry struct {
+	Measured bool
+	Note     string
+	Rows     []RegistryRow
+}
+
+// RegistryRow is one repository of the registry: its tier ("retired" for
+// one kept after it left) and whether it lands through ready/.
+type RegistryRow struct {
+	Name  string
+	Tier  string
+	Ready bool
+}
+
+// retiredTier is the registry's tier of a repository kept after it left.
+const retiredTier = "retired"
+
+// RegistryCheck holds the landing table the scorecard scores against the
+// registry: what each says that the other does not.
+type RegistryCheck struct {
+	Measured bool   `json:"measured"`
+	Note     string `json:"note,omitempty"`
+	// ReadyNotLanding are registered ready and not retired, and missing from
+	// the landing table: their ready/ pushes are not landed or scored.
+	ReadyNotLanding []string `json:"ready_not_landing"`
+	// LandingNotRegistered are in the landing table with no registry row.
+	LandingNotRegistered []string `json:"landing_not_registered"`
+	// LandingRetired are in the landing table and registered retired.
+	LandingRetired []string `json:"landing_retired"`
+}
+
+// checkRegistry compares the scored repositories with the registry. landed
+// says the repositories came from the landing table; when they did not,
+// there is nothing to compare and the note says so.
+func checkRegistry(reg Registry, repos []RepoPipeline, landed bool) *RegistryCheck {
+	c := &RegistryCheck{ReadyNotLanding: []string{}, LandingNotRegistered: []string{}, LandingRetired: []string{}}
+	switch {
+	case !reg.Measured:
+		c.Note = "the registry is not read yet: " + reg.Note
+		return c
+	case !landed:
+		c.Note = "the landing table was not read; the built-in pair is not compared"
+		return c
+	}
+	c.Measured = true
+	rows := map[string]RegistryRow{}
+	for _, r := range reg.Rows {
+		rows[r.Name] = r
+	}
+	in := map[string]bool{}
+	for _, r := range repos {
+		in[r.Repo] = true
+		row, ok := rows[r.Repo]
+		switch {
+		case !ok:
+			c.LandingNotRegistered = append(c.LandingNotRegistered, r.Repo)
+		case row.Tier == retiredTier:
+			c.LandingRetired = append(c.LandingRetired, r.Repo)
+		}
+	}
+	for _, r := range reg.Rows {
+		if r.Ready && r.Tier != retiredTier && !in[r.Name] {
+			c.ReadyNotLanding = append(c.ReadyNotLanding, r.Name)
+		}
+	}
+	sort.Strings(c.ReadyNotLanding)
+	sort.Strings(c.LandingNotRegistered)
+	sort.Strings(c.LandingRetired)
+	return c
 }
 
 func timeOf(obj unstructured.Unstructured, field string) time.Time {
@@ -250,6 +327,9 @@ func ReadScorecard(ctx context.Context, src Source, now time.Time) (Scorecard, e
 	}
 	out := Score(in)
 	out.ReposFrom = from
+	if src.Registry != nil {
+		out.Registry = checkRegistry(src.Registry(), repos, from == landPipeline+" "+landingReposEnv)
+	}
 	return out, nil
 }
 
