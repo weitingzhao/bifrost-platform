@@ -79,6 +79,8 @@ var stdioMirroredTools = map[string]bool{
 	"get_request":                true,
 	"list_requests":              true,
 	"get_approval_readings":      true,
+	"get_waits":                  true,
+	"get_wall_blocks":            true,
 	"wait_for_request":           true,
 	"ask_owner":                  true,
 	"get_question":               true,
@@ -114,8 +116,8 @@ func TestCatalogImplementedAllHaveStdioMirror(t *testing.T) {
 			t.Errorf("%s: catalog Implemented=true but missing from stdioMirroredTools (wire mcp/platform or drop Implemented)", tool.Name)
 		}
 	}
-	if len(stdioMirroredTools) != 61 {
-		t.Errorf("stdioMirroredTools size=%d want 61 (sync with stdioToolNames.ts)", len(stdioMirroredTools))
+	if len(stdioMirroredTools) != 63 {
+		t.Errorf("stdioMirroredTools size=%d want 63 (sync with stdioToolNames.ts)", len(stdioMirroredTools))
 	}
 }
 

@@ -715,6 +715,22 @@ reg(
 )
 
 reg(
+  'get_waits',
+  'What the system is waiting on now (read-only, viewer; LAW-6 八): the approval cards still pending, the questions to the Owner still open, and each seat whose latest status says it waits. Each wait carries source (approval, question or seat), ref, waiting_for, waiter, and the four LAW-6 八 asks for: since, until (the latest it waits), and whom to call when until passes; a seat that gave only its waiting_on text counts as the four missing. s16 reads the share of waits with all four and the waits past their until that no bell rang for.',
+  {},
+  async () => jsonResult(await platformGet('/api/v1/readings/waits')),
+)
+
+reg(
+  'get_wall_blocks',
+  'The times a platform action\'s tier stopped an action and made it a card (read-only, viewer; LAW-1 五 5), over the last days (default 30, at most 90): folded into walls (one tier of one action), each with its count, the seats that hit it and the cards\' scopes. From the event ledger\'s approval_seen, so pruned approval records still count; a card recorded before the requester was carried counts for its wall with the seat unmeasured. The evaluation readout\'s wall_blocks adds the agent guard\'s blocks; this one is the cards alone.',
+  {
+    days: z.number().int().min(1).max(90).optional().describe('Default 30'),
+  },
+  async ({ days }) => jsonResult(await platformGet('/api/v1/readings/wall-blocks' + (days !== undefined ? '?days=' + days : ''))),
+)
+
+reg(
   'get_evaluation_readings',
   'The evaluation readout (LAW-8, read-only): the numbers an evaluation uses, computed by the system from kept records over a closed window (the last `days` whole days in America/Chicago that have ended; default 7, max 31), the same value whoever reads it and whenever. Returns {window, definition_version, readings: [{name, labels, value, unit, status, samples, min_samples, window, definition: {version, source, rule, code}, provenance, note}]}. status ok has a value; too_few means fewer samples than min_samples (no percentile is given) or a record that covers too little of the window; unmeasured means no records (value null; say "unmeasured", never compute it yourself). Names include ci_run_p50_seconds, ci_queue_p50_seconds, ci_success_ratio (per pipeline), ci_failures (failed CI runs per pipeline and failed task, e.g. test-api or code-health; unrecorded when the evidence ledger names none), delivery_success_ratio, owner_actions, owner_wait_p50_seconds, prod_deploys, main_to_prod_p50_seconds, metric_coverage_ratio (per scope), bus_events (per env and event type), bus_outage_minutes, alert_activations (per alertname and severity), agent_actions (per law and outcome), action_rollback_declared_ratio (per law), post_release_fixes, plan_nodes_done, wall_blocks (per kind, wall and seat), guard_blocks, checkup_coverage, law_scan_<scan>. name keeps only those readings (comma-separated). to (YYYY-MM-DD, a day that has ended) is the window\'s last day instead of yesterday. compare=true sets each reading beside the window before it (prev, prev_status, delta). series=day answers one reading per day of the window for the named readings, from the event ledger only (needs name; not with compare).',
   {

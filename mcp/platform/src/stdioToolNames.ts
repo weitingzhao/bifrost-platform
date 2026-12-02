@@ -75,6 +75,8 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'list_records',
   'get_evaluation_readings',
   'get_approval_readings',
+  'get_waits',
+  'get_wall_blocks',
   'get_full_ci',
   'get_ci_scorecard',
   'check_full_ci_landings',
