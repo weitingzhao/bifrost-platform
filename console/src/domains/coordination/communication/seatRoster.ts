@@ -70,7 +70,7 @@ export function membersOfRoster(r: SeatRoster): Member[] {
   for (const s of r.seats) {
     // A temporary seat that ended is nobody's now (the engine's rule too, 17c30a7).
     if (!s.thread || s.ended) continue
-    const membership: Membership = { seat: s.seat, organization: 'Platform', domain: s.domain || null, role: ROLE[s.kind ?? ''] ?? 'temporary' }
+    const membership: Membership = { seat: s.seat, organization: s.domain_name || s.domain || 'no domain', domain: s.domain || null, role: ROLE[s.kind ?? ''] ?? 'temporary' }
     const old = out.get(s.thread)
     out.set(s.thread, old
       // The owner seat names the member when a session sits several.
@@ -78,7 +78,7 @@ export function membersOfRoster(r: SeatRoster): Member[] {
       : { id: s.thread, label: s.name || s.seat, memberships: [membership], ...toolOf(s.harness), ...mailboxOf(s.mailbox) })
   }
   // The people (the Owner): a member each, with no domain.
-  for (const h of r.humans ?? []) if (h.id && !out.has(h.id)) out.set(h.id, { id: h.id, label: h.name || h.id, memberships: [{ seat: h.role || h.id, organization: 'Platform', domain: null, role: 'human' }], ...toolOf(h.harness), ...mailboxOf(h.mailbox) })
+  for (const h of r.humans ?? []) if (h.id && !out.has(h.id)) out.set(h.id, { id: h.id, label: h.name || h.id, memberships: [{ seat: h.role || h.id, organization: 'people', domain: null, role: 'human' }], ...toolOf(h.harness), ...mailboxOf(h.mailbox) })
   return [...out.values()]
 }
 

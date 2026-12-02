@@ -13,7 +13,7 @@ export function RuntimeHealthNotice({ progress, now }: { progress: RuntimeProgre
   const lines: { key: string; text: string; detail?: string }[] = []
   if (schema.state === 'behind') {
     lines.push({ key: 'schema', text: `The agent runtime's database is missing migration${schema.missing.length === 1 ? '' : 's'} ${schema.missing.join(', ')}: `
-      + 'parts of the controller have stopped. Run the agentrt-migrate Job for this environment.' })
+      + 'parts of the controller have stopped. Run the agentrt migration for this environment.' })
   } else if (schema.state === 'edited') {
     lines.push({ key: 'schema', text: `The agent runtime's database applied ${schema.edited.join(', ')} with other contents than this platform's: `
       + 'the migrator refuses to run until that is resolved.' })

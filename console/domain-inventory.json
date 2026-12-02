@@ -3309,9 +3309,6 @@
       ],
       "test_imports": [
         "console/src/api",
-        "console/src/api/clusterTypes.ts",
-        "console/src/api/deliveryTypes.ts",
-        "console/src/lib/agent",
         "console/src/lib/control-room/fleetSnapshot.ts"
       ],
       "external_imports": [
@@ -3584,6 +3581,7 @@
         "console/src/components/shell",
         "console/src/domains/coordination/communication",
         "console/src/domains/foundation/runtime-observation",
+        "console/src/lib/architecture",
         "console/src/lib/control-room",
         "console/src/lib/control-room/fleetSnapshot.ts",
         "console/src/pages/shell",

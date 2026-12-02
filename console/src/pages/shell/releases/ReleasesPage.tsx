@@ -240,7 +240,7 @@ export function ReleasesPage() {
         errorMessage={errorText(smoke.error)}
         onRefresh={() => void smoke.refetch()}
         title="STG smoke"
-        description="HTTP probes for bifrost-stg via the trade gateway."
+        description="HTTP probes the STG smoke check runs."
       />
 
       <OpsSection

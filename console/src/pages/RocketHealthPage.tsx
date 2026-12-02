@@ -115,7 +115,7 @@ export function RocketHealthPage({
     const stgN = probes.filter(p => p.env === 'stg').length
     const prodN = probes.filter(p => p.env === 'prod').length
     verdictSummary = lockToViewer
-      ? `${filteredCount} ${viewerLabel} probe${filteredCount === 1 ? '' : 's'} · platform-api · console · Argo`
+      ? `${filteredCount} ${viewerLabel} probe${filteredCount === 1 ? '' : 's'}`
       : env === 'all'
         ? `${probes.length} probes · STG ${stgN} · PROD ${prodN} · overall ${overall}`
         : `${filteredCount} ${env.toUpperCase()} probe${filteredCount === 1 ? '' : 's'} · overall ${overall}`

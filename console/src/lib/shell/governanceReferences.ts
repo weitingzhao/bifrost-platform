@@ -1,11 +1,13 @@
+import { resolveOpsToolUrl } from '@/lib/architecture/opsToolRackCatalog'
 /**
  * Links to the repository documents that hold the rules. No summaries, review dates or
  * status words live here: the documents on main are the source (LAW-8).
  * The ids keep the retired page addresses resolvable.
  */
+// The repositories' main home is Gitea (the tool rack's one address for it), not a GitHub mirror.
 const doc = (repo: string, path: string) => ({
   label: `${repo}/${path}`,
-  href: `https://github.com/weitingzhao/${repo}/blob/main/${path}`,
+  href: `${resolveOpsToolUrl('gitea')}/bifrost/${repo}/src/branch/main/${path}`,
 })
 const platform = (path: string) => doc('bifrost-platform', path)
 const infra = (path: string) => doc('bifrost-trade-infra', `agent-config/${path}`)

@@ -2,12 +2,12 @@ import { Button } from '@bifrost/ui'
 import type { RuntimeMapSelection } from '@/domains/foundation/runtime-map/contracts'
 import type { OpsContextResponse } from '@/api/opsContextTypes'
 
-const TRADE_APP_URL = import.meta.env.VITE_TRADE_FRONTEND_URL ?? 'http://127.0.0.1:5173'
+const TRADE_APP_URL: string | undefined = import.meta.env.VITE_TRADE_FRONTEND_URL
 
 export function TenantRuntimeLink({ selection }: { selection: RuntimeMapSelection }) {
   const showTradeReactor = selection?.kind === 'target' && (selection.id.startsWith('api-') || selection.id.includes('socket'))
   return <>
-        {showTradeReactor && (
+        {showTradeReactor && TRADE_APP_URL && (
           <Button size="sm" asChild>
             <a
               href={TRADE_APP_URL}

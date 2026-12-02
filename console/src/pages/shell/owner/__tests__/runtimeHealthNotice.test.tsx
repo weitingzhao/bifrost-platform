@@ -25,7 +25,7 @@ describe('what stops the agent runtime controller', () => {
   it('says the database misses the migrations, and what to run', () => {
     render(<RuntimeHealthNotice progress={behind} now={Date.now()} />)
     expect(screen.getByRole('alert', { name: 'Agent runtime health' })).toHaveTextContent(
-      "The agent runtime's database is missing migrations 0007_gate_tasks, 0008_attempt_prepare_failed: parts of the controller have stopped. Run the agentrt-migrate Job for this environment.")
+      "The agent runtime's database is missing migrations 0007_gate_tasks, 0008_attempt_prepare_failed: parts of the controller have stopped. Run the agentrt migration for this environment.")
   })
 
   it('says which loop fails since when, with its error', () => {

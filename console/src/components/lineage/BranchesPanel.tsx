@@ -20,7 +20,7 @@ const STALE_DAYS = 7
 type Filter = 'all' | 'open' | 'stale' | 'landed' | 'even'
 
 const FILTERS: { id: Filter; label: string; hint: string }[] = [
-  { id: 'all', label: 'All', hint: 'Every non-default branch on GitHub, unlanded work first' },
+  { id: 'all', label: 'All', hint: 'Every non-default branch in Gitea, unlanded work first' },
   { id: 'open', label: 'Unlanded work', hint: 'Branches with changes that are not on main in any form' },
   { id: 'stale', label: 'Stale', hint: 'Head older than the 60-day read and not on main inside it — not measured' },
   { id: 'landed', label: 'Leftovers', hint: 'Every change already landed on main another way (rebased, re-versioned, squashed) — safe to clean up' },
@@ -93,7 +93,7 @@ export function BranchesPanel({ branches, showHelp }: { branches: BranchHealth[]
       </div>
       {showHelp && (
         <p className="text-[var(--text-dense-meta)] text-muted-foreground">
-          Every branch except each repo&apos;s main, as the Gitea mirror of GitHub has it — a branch that was never pushed is
+          Every branch except each repo&apos;s main, as Gitea has it — a branch that was never pushed is
           not here, and archiving a session does not hide its branch. Read 60 days back. Ahead = commits main does not have; Open = those whose
           change is not on main in any form (Change-Id, else subject) — real unlanded work. Behind = main commits since the
           branch forked (&quot;+&quot; = forked before what was read). Waiting = age of the oldest open change: yellow after{' '}
@@ -178,7 +178,7 @@ export function BranchesPanel({ branches, showHelp }: { branches: BranchHealth[]
                           {b.commits.length === 0 && (
                             <span className="text-[var(--text-dense-meta)] text-muted-foreground">
                               {stale
-                                ? `Head ${b.head_sha.slice(0, 9)} is older than the 60-day read and not on main within it — not measured. Check the branch on GitHub.`
+                                ? `Head ${b.head_sha.slice(0, 9)} is older than the 60-day read and not on main within it — not measured. Check the branch in Gitea.`
                                 : `Nothing ahead of main: head ${b.head_sha.slice(0, 9)} is on main.`}
                             </span>
                           )}

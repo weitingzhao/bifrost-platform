@@ -54,7 +54,7 @@ function seatLabel(role: string, url?: string): string {
   return host ? `${role} (${host})` : role
 }
 
-/** Two Mac mini seats: operator-plane status and version, plus mutual watch. */
+/** The operator-plane runners the deploy targets report: status and version, plus mutual watch. */
 export function MiniCards() {
   const healthQ = useQuery({
     queryKey: ['platform', 'health', 'operator-plane'],
@@ -84,8 +84,8 @@ export function MiniCards() {
 
   return (
     <OpsSection
-      title="Mac mini"
-      description="Operator plane status and version on each Mac mini, as its deploy target reports its role, plus mutual watch. Release actions live on Releases."
+      title="Operator plane"
+      description="Operator plane status and version on each runner its deploy target reports, plus mutual watch. Release actions live on Releases."
       bodyPadding="default"
       overflow="visible"
     >

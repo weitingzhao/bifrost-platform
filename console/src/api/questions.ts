@@ -485,7 +485,8 @@ export async function postQuestionAnswer(id: string, option: string, text: strin
   return parsed.posted
 }
 
-const LINK_BASE = 'https://ops.bifrost.lan/'
+/** A relative link resolves on the console it is read on. */
+const linkBase = () => (typeof window !== 'undefined' ? window.location.origin + '/' : 'https://ops.bifrost.lan/')
 
 /** WHATWG parse. A hash or a relative link is resolved on the console host so the fragment is real. */
 function parseConsoleLink(raw: string): { url: URL; hashOnly: boolean } | null {
@@ -493,7 +494,7 @@ function parseConsoleLink(raw: string): { url: URL; hashOnly: boolean } | null {
   if (trimmed === '') return null
   try {
     if (/^[a-zA-Z][a-zA-Z+\-.]*:/.test(trimmed)) return { url: new URL(trimmed), hashOnly: false }
-    return { url: new URL(trimmed, LINK_BASE), hashOnly: trimmed.startsWith('#') }
+    return { url: new URL(trimmed, linkBase()), hashOnly: trimmed.startsWith('#') }
   } catch {
     return null
   }

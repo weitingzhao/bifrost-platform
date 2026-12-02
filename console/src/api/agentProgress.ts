@@ -10,7 +10,7 @@ import { boundDocumentText, sanitizeDocumentText } from '@/pages/shell/progress/
 /** How often the agents pages re-read their runtime data. */
 export const AGENT_PROGRESS_POLL_MS = 15_000
 
-/** Hosts an action's link may open on (http(s), default port). */
+/** Hosts an action's link may open on (http(s), default port): the PROD console, where every approval lives, and the console it is read on. */
 const TRUSTED_PROGRESS_HOSTS = ['ops.bifrost.lan'] as const
 
 /** An action with an optional link (a question's or a card's next step). */
@@ -85,7 +85,7 @@ export function actionLink(action: Pick<ProgressAction, 'text' | 'link' | 'link_
     // not a URL; shown as text
   }
   const host = url?.hostname.toLowerCase() ?? ''
-  const trusted = (TRUSTED_PROGRESS_HOSTS as readonly string[]).includes(host)
+  const trusted = (TRUSTED_PROGRESS_HOSTS as readonly string[]).includes(host) || (typeof window !== 'undefined' && host === window.location.hostname.toLowerCase())
   const http = url != null && (url.protocol === 'http:' || url.protocol === 'https:')
   if (url != null && http && trusted && isDefaultPort(url)) {
     url.username = ''

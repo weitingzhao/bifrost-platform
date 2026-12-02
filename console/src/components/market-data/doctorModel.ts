@@ -10,6 +10,9 @@ import type {
 } from '@/api/marketDataDoctor'
 import { isDoctorComputing } from '@/api/marketDataDoctor'
 
+/** The platform API as this console reaches it (the console serves /api). */
+const apiBase = () => (typeof window !== 'undefined' ? window.location.origin : '')
+
 // A boundary reads after everything actionable and before the plain passes:
 // nothing to do about it, but it says why a number looks the way it does.
 const SEVERITY_ORDER: Record<DoctorSeverity, number> = { crit: 0, warn: 1, boundary: 2, ok: 3 }
@@ -129,8 +132,8 @@ export function buildDoctorAgentReport(report: DoctorReport): string {
     '3. Wait for the queue to drain (`get_market_data_plugin_status`), then `market_data_doctor` again; healthy = done.',
     '4. Not auto-fixable: worker unreachable → `rollout_restart_deployment` for that Deployment only; vendor 401/403 → rotate the Polygon key (Owner).',
     '',
-    'Without MCP: `curl -s http://127.0.0.1:8780/api/v1/plugins/market-data/api/market/doctor` and',
-    '`curl -s -X POST -H "Authorization: Bearer $PLATFORM_OPERATOR_TOKEN" -H "Content-Type: application/json" -d \'{"dry_run":false}\' http://127.0.0.1:8780/api/v1/plugins/market-data/api/market/doctor/heal`',
+    `Without MCP: \`curl -s ${apiBase()}/api/v1/plugins/market-data/api/market/doctor\` and`,
+    `\`curl -s -X POST -H "Authorization: Bearer $PLATFORM_OPERATOR_TOKEN" -H "Content-Type: application/json" -d '{"dry_run":false}' ${apiBase()}/api/v1/plugins/market-data/api/market/doctor/heal\``,
     '',
     'Observe and data surfaces only: never scale daemon, never touch live trading.',
   )

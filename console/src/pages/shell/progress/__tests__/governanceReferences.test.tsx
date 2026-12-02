@@ -32,7 +32,8 @@ describe('P1 reference reachability', () => {
     // 2026-11-17 LAW-8 (audit row #35): the hand-written summaries were deleted; each reference
     // now only links to its documents on main, so the link is what this address must still open.
     expect(screen.getAllByRole('link').some(link => link.getAttribute('href') === item.sources[0].href)).toBe(true)
-    expect(item.sources.every(source => source.href.includes('/blob/main/'))).toBe(true)
+    // 2026-12-01 Console audit item 3: the documents link to Gitea, the repositories' main home, not a GitHub mirror.
+    expect(item.sources.every(source => source.href.includes('/src/branch/main/'))).toBe(true)
   })
 
   it('keeps the four-entry shell, entity links and the separate Market Data blueprint', () => {

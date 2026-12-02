@@ -35,7 +35,7 @@ export function OwnerSystem({ data }: { data: OwnerConsoleData }) {
         const tone = nodeTone(node.status, node.elastic_mode)
         const standby = node.elastic_mode === 'standby'
         return <li key={node.name} className="flex min-w-0 flex-col gap-1.5 rounded-[var(--control-radius)] border-t-4 bg-[var(--control-fill)] p-2.5" style={{ borderTopColor: `var(${tone === 'ok' ? '--color-lamp-green' : tone === 'fail' ? '--color-lamp-red' : '--color-lamp-gray'})` }}>
-          <div className="flex justify-between gap-1"><span className="truncate font-mono text-sm font-semibold" title={node.name}>{node.name.replace(/^ubt-/, '')}</span><span className="text-xs font-semibold">{standby ? 'Standby' : node.status}</span></div>
+          <div className="flex justify-between gap-1"><span className="truncate font-mono text-sm font-semibold" title={node.name}>{node.name}</span><span className="text-xs font-semibold">{standby ? 'Standby' : node.status}</span></div>
           <span className="truncate text-xs text-muted-foreground" title={node.roles}>{node.roles || node.workload_label || '—'}</span>
           {!standby && <>
             <div className="flex justify-between text-xs"><span>CPU</span><span className="font-mono">{node.cpu_usage_percent != null ? `${node.cpu_usage_percent.toFixed(1)}%` : '—'}</span></div>
