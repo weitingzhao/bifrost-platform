@@ -34,16 +34,3 @@ export function operatorInstant(iso: string | undefined, opts: { seconds?: boole
 export function instantTitle(iso: string | undefined): string | undefined {
   return iso == null || iso === '' || iso.startsWith('0001-') ? undefined : iso
 }
-
-/**
- * The same clock written so that ordering the text orders the time: "2026-12-02 13:12 CST". Only for tables that can
- * sort by nothing but their displayed text.
- */
-export function operatorSortable(iso: string | undefined, opts: { seconds?: boolean } = {}): string {
-  if (missing(iso)) return '—'
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: OPERATOR_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    ...(opts.seconds ? { second: '2-digit' } : {}), hourCycle: 'h23', timeZoneName: 'short',
-  }).formatToParts(new Date(iso!)).map(p => [p.type, p.value]))
-  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}${opts.seconds ? `:${parts.second}` : ''} ${parts.timeZoneName}`
-}

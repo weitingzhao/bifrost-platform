@@ -1,5 +1,5 @@
 import type { Block } from '@bifrost/ui/city/cards'
-import { instantTitle, operatorInstant, operatorSortable } from '@/lib/shell/operatorClock'
+import { instantTitle, operatorInstant } from '@/lib/shell/operatorClock'
 import { formatTimeRemaining, type ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, GitOpsApplicationView, ReleaseWindowResponse } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
@@ -359,9 +359,8 @@ export function releaseLedgerTable(records: ReleaseRecord[]): Extract<Block, { k
         record.lane,
         record.deploys ? record.env.toUpperCase() : record.env,
         record.deploys ? { text: 'deploy', tone: 'info' as const } : 'build',
-        // The Ledger sorts by displayed text, so this column keeps the sortable form of the operator's clock; it moves
-        // to the shared form once the Ledger takes a per-column sort key.
-        { text: operatorSortable(record.completed_at), title: instantTitle(record.completed_at) },
+        // Shown on the operator's clock; the Ledger sorts the column by the ISO time behind it.
+        { text: operatorInstant(record.completed_at), title: instantTitle(record.completed_at), sort: record.completed_at ?? '' },
         record.run,
         record.tag?.trim() || '—',
         { text: formatBuiltFrom(record), title: formatBuiltFromTitle(record) },

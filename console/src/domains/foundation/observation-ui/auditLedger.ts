@@ -1,5 +1,5 @@
 import type { Block, Tone } from '@bifrost/ui/city/cards'
-import { instantTitle, operatorSortable } from '@/lib/shell/operatorClock'
+import { instantTitle, operatorTime } from '@/lib/shell/operatorClock'
 import type { AuditRecord } from '@/api/auditTypes'
 import {
   actuationCategory,
@@ -63,12 +63,9 @@ export function detailSummary(detail: string): string {
   const line = plain.map(([k, v]) => `${k.replace(/_/g, ' ')} ${String(v).replace(/\s+/g, ' ')}`).join(' · ')
   return line || text
 }
-/**
- * `2026-11-23 13:17:47 CST`: the operator's clock in one width, so sorting the text sorts the time (the Ledger sorts by
- * displayed text; this moves to the shared form once it takes a per-column sort key). Unreadable: as given.
- */
-function secondsOnClock(iso: string): string {
-  return Number.isNaN(Date.parse(iso)) ? iso : operatorSortable(iso, { seconds: true })
+/** The operator's clock with seconds; the Ledger column sorts by the ISO time behind it. Unreadable: as given. */
+function secondsOnClock(iso: string): { text: string; sort: string } {
+  return { text: Number.isNaN(Date.parse(iso)) ? iso : operatorTime(iso, { seconds: true }), sort: iso }
 }
 
 /**
@@ -96,7 +93,7 @@ export function auditLedgerTable(records: AuditRecord[]): LedgerTable {
         open: record.id,
         title: instantTitle(record.at) ?? record.at,
         cells: [
-          { text: secondsOnClock(record.at), title: relativeTime(record.at) },
+          { ...secondsOnClock(record.at), title: relativeTime(record.at) },
           actuationCategoryLabel(actuationCategory(record.action)),
           actuationOriginLabel(actuationOrigin(record)),
           record.actor,
