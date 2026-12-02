@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import prod from '@/api/__fixtures__/agentrt-plan-r2.prod.json'
@@ -8,7 +8,6 @@ import { PLAN_ROOT, currentRound, planRounds } from '@/api/agentRuntimePlan'
 import type { AuthCapabilities } from '@/api/matrixTypes'
 import { PlatformAuthProvider } from '@/hooks/PlatformAuthProvider'
 import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
-import { SignoffWaiting } from '../SignoffWaiting'
 import { useRuntimePlan } from '../useRuntimePlan'
 
 // (ISSUE-29) round 3's steps had sign-off rules on PROD, yet the Console showed and listed round 2 only
@@ -113,34 +112,3 @@ describe('the plan pane follows the newest round', () => {
   })
 })
 
-describe('the steps waiting on the Owner\'s sign-off, from every round', () => {
-  it('lists round 2\'s and round 3\'s, round by round, each by number', async () => {
-    show(<SignoffWaiting />)
-    const block = await screen.findByRole('region', { name: 'Waiting for your sign-off' })
-    // Seven started steps wait in each round; the three planned ones of each are under Not started, not counted (TD-425).
-    await waitFor(() => expect(within(block).getByRole('heading', { name: 'Waiting for your sign-off · 14' })).toBeInTheDocument())
-    const badges = (rows: string) => [...block.querySelectorAll(`${rows} [data-step-badge]`)].map(b => b.textContent)
-    const waiting = ['2.2-28', '2.3-2', '2.3-3', '2.3-4', '2.4-1', '2.4-2', '2.5-1']
-    expect(badges('[data-signoff-wait]')).toEqual([...waiting, ...waiting.map(l => l.replace(/^2/, '3'))])
-    expect(badges('[data-signoff-not-started]')).toEqual(['2.5-2', '2.5-3', '2.5-4', '3.5-2', '3.5-3', '3.5-4'])
-    expect(planReads().some(u => u.includes('root=R2'))).toBe(true)
-    expect(planReads().some(u => u.includes('root=R3'))).toBe(true)
-  })
-
-  it('lists round 2\'s alone while it is the only round', async () => {
-    rounds = [r2]
-    show(<SignoffWaiting />)
-    expect(await screen.findByRole('heading', { name: 'Waiting for your sign-off · 7' })).toBeInTheDocument()
-  })
-
-  it('a round whose plan cannot be read makes the list a failed read, not a shorter list', async () => {
-    rounds = [r2, r3]
-    const missing = fetchMock.getMockImplementation()!
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
-      String(input).includes('root=R3') ? json({ error: 'unavailable', message: 'down' }, 503) : missing(input))
-    show(<SignoffWaiting />)
-    await waitFor(() => expect(screen.queryByRole('heading', { name: /Waiting for your sign-off · \d+/ })).toBeNull())
-    expect(await screen.findByText(/could not be read|not known/i)).toBeInTheDocument()
-    fetchMock.mockImplementation(missing)
-  })
-})

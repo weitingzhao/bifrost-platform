@@ -17,9 +17,7 @@ import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
 import { LawBook } from '@/pages/shell/loop/LawBook'
 import { IssueDesk } from '@/pages/shell/loop/IssueDesk'
-import { loopColors, loopCounts, loopWaitingRows, signoffRow } from '@/pages/shell/loop/loopWaitingModel'
-import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
-import { SignoffWaiting } from '@/pages/shell/agents/SignoffWaiting'
+import { loopColors, loopCounts, loopWaitingRows } from '@/pages/shell/loop/loopWaitingModel'
 import { LoopOverview } from '@/pages/shell/loop/LoopPages'
 import { OwnerStop } from './OwnerStop'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
@@ -116,18 +114,13 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
 
 /** Command in the Loop frame: each tab one part, from the top. */
 function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType<typeof useOwnerConsole> }) {
-  // Plan steps waiting on his sign-off are his to do too (they were a separate card before).
-  const signoffs = useSignoffWaits(part == null || part === 'waiting')
-  const signoffRows = signoffs.read === 'ok' ? signoffs.waits.map(signoffRow) : []
-  const signoffUnknown = signoffs.read === 'error' ? 'The plan could not be read: which steps wait for your sign-off is not known.' : undefined
-  const rows = [...loopWaitingRows(data), ...signoffRows]
+  const rows = loopWaitingRows(data)
   const body = part === 'laws' ? <LawBook />
     : part === 'law-framework' ? <LawRegister reference />
     : part === 'issues' ? <IssueDesk />
     : part === 'law-walls' ? <LawWalls />
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <div className="flex flex-col gap-5"><AuditRecords /><AuditConclusions /></div>
-    : part === 'signoffs' ? <SignoffWaiting />
     : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />
@@ -136,6 +129,6 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
       <section aria-label="Machine power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">Machines the platform powers on demand stay on standby to save power: wake one before work that needs it, shut it down after.</p><OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
     </div>
     // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
-    : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} extra={signoffRows} extraUnknown={signoffUnknown} /></>
+    : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} /></>
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }

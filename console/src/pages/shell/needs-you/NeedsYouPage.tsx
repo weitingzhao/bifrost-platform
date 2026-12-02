@@ -19,9 +19,7 @@ import {
 import { resolveSilentThread, SILENT_THREAD_EXPLANATION } from '@/pages/shell/needs-you/silentThread'
 import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 import { kindSummary, splitApprovals, splitQuestions, waitingKinds } from '@/pages/shell/needs-you/ticketKind'
-import { SIGNOFF_SECTION_HREF, approvalPart } from '@/pages/shell/progress/progressPart'
-import { SignoffWaitingLink } from '@/pages/shell/agents/SignoffWaiting'
-import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
+import { approvalPart } from '@/pages/shell/progress/progressPart'
 import { NowClock, Tick } from '@/pages/shell/progress/progressClock'
 import { runtimeUnreadLine } from '@/pages/shell/owner/ownerModel'
 
@@ -51,25 +49,6 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="m-0 text-sm text-muted-foreground">{children}</p>
 }
 
-/**
- * How many steps wait on the Owner's sign-off, and the way to them (ISSUE-3); they are signed on Work's
- * plan, not here. It reads the plan itself, so the plan's answer repaints this group only (CI 2026-10-21).
- */
-function SignoffGroup() {
-  const read = useSignoffWaits()
-  const count = read.read === 'ok' ? String(read.waits.length) : read.read === 'error' ? 'Unknown' : '…'
-  return (
-    <Group label="Sign off" count={count}>
-      {read.read === 'ok' && read.waits.length > 0 ? <SignoffWaitingLink /> : null}
-      {read.read === 'ok' && read.waits.length === 0 ? <Note>No step waits for your sign-off.</Note> : null}
-      {read.read === 'error' ? <Note>The plan could not be read: which steps wait on your sign-off is not known.</Note> : null}
-      {read.read === 'loading' ? <Note>Reading the plan…</Note> : null}
-      <Note>
-        Steps are signed on <a className="underline" href={SIGNOFF_SECTION_HREF}>Work › Plan</a>.
-      </Note>
-    </Group>
-  )
-}
 
 function ApprovalList({ children }: { children: ReactNode }) {
   return <ul className="m-0 flex w-full min-w-0 flex-col gap-2 p-0">{children}</ul>
@@ -218,8 +197,6 @@ export function NeedsYouPage() {
   const dr = useMemo(() => splitApprovals(drills), [drills])
   const q = useMemo(() => splitQuestions(openQuestions), [openQuestions])
   const qAll = useMemo(() => splitQuestions(questions), [questions])
-  const signoffRead = useSignoffWaits()
-  const signoffCount = signoffRead.read === 'ok' ? signoffRead.waits.length : null
   const { laws: lawCount, actions: actionCount } = waitingKinds({
     approvalsKnown: openCount.state === 'known',
     questionsKnown: !questionsLoading && !questionsUnreadable && !questionsStale,
@@ -279,7 +256,7 @@ export function NeedsYouPage() {
         <p className="m-0 text-sm text-muted-foreground">{EARLIER_NOTIFICATIONS}</p>
       ) : null}
       {openBody}
-      <p className="m-0 text-sm font-medium" data-kind-summary>{kindSummary(lawCount, actionCount, signoffCount)}</p>
+      <p className="m-0 text-sm font-medium" data-kind-summary>{kindSummary(lawCount, actionCount)}</p>
       {questionsLoading ? (
         <p className="m-0 text-sm text-muted-foreground" data-questions-state="loading">
           Loading…
@@ -328,11 +305,6 @@ export function NeedsYouPage() {
         <Note>Claude sessions that went quiet.</Note>
         {stalled}
       </Group>
-      <section aria-label="Sign-offs" data-ticket-kind="signoff" className="flex w-full min-w-0 flex-col gap-3">
-        <h3 className="m-0 text-sm font-semibold">Sign-offs · {signoffCount ?? '?'}</h3>
-        <p className="m-0 text-xs text-muted-foreground">Accepting what others delivered: plan steps that wait on your sign-off.</p>
-        <SignoffGroup />
-      </section>
       <Note>
         Closed requests, audit, and patrol runs are in{' '}
         <a href="#records?tab=closed" className="underline">

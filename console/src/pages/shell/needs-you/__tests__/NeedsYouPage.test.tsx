@@ -208,9 +208,10 @@ describe('NeedsYouPage', () => {
     expect(within(actions).getAllByRole('link')).toHaveLength(2)
     expect(laws.querySelector(':scope > h3')?.textContent).toBe('Laws · 1')
     await waitFor(() => expect(actions.querySelector(':scope > h3')?.textContent).toBe('Actions · 2'))
-    await waitFor(() => expect(document.querySelector('[data-kind-summary]')?.textContent).toBe('1 law · 2 actions · ? sign-offs waiting'))
+    await waitFor(() => expect(document.querySelector('[data-kind-summary]')?.textContent).toBe('1 law · 2 actions waiting'))
     // Sign-offs stand in their own section (2026-11-24); the plan read fails in this stub, so its count is "?".
-    expect(document.querySelector('[data-ticket-kind="signoff"] > h3')?.textContent).toBe('Sign-offs · ?')
+    // 2026-12-02: plan steps no longer wait on the Owner's sign-off; audit conclusions judge them.
+    expect(document.querySelector('[data-ticket-kind="signoff"]')).toBeNull()
   })
 
   it('lists pending requests as links with waited and remaining time, and no approve button', async () => {
@@ -239,10 +240,7 @@ describe('NeedsYouPage', () => {
     expect(screen.queryByRole('button', { name: /Approve|Reject/ })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Run in a terminal' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Check' })).toBeNull()
-    // Sign-off is on the plan, not gathered here (review 488 C1): the group says how many wait and where.
-    const signOff = within(screen.getByRole('region', { name: 'Sign off' }))
-    expect(signOff.getByText(/^Steps are signed on/)).toBeTruthy()
-    expect(signOff.getByRole('link', { name: 'Work › Plan' }).getAttribute('href')).toBe('#work?section=signoff')
+    expect(screen.queryByRole('region', { name: 'Sign off' })).toBeNull()
     expect(screen.queryByText('Not connected yet.')).toBeNull()
     // The system verdict is the shell header's and For you's, not repeated in this section (W-31 2.2b).
     expect(screen.queryByText('Degraded — 1 warning alert')).toBeNull()

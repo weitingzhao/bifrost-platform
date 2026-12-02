@@ -3494,7 +3494,6 @@
         "console/src/domains/foundation/runtime-observation",
         "console/src/lib/control-room/fleetSnapshot.ts",
         "console/src/pages/shell",
-        "console/src/pages/shell/agents",
         "console/src/pages/shell/needs-you",
         "console/src/pwa"
       ],
@@ -3908,7 +3907,6 @@
         "console/src/pages/ApprovalsPage.tsx",
         "console/src/pages/QuestionPage.tsx",
         "console/src/pages/shell",
-        "console/src/pages/shell/agents",
         "console/src/pages/shell/owner",
         "console/src/pages/shell/shellPages.tsx",
         "console/src/pwa"
@@ -4386,7 +4384,6 @@
       "imports": [
         "console/src",
         "console/src/api",
-        "console/src/api/agentRuntimePlan.ts",
         "console/src/api/approvals.ts",
         "console/src/api/client.ts",
         "console/src/api/core.ts",

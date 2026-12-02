@@ -161,14 +161,13 @@ function stubRuntimeReads() {
 }
 
 describe('Owner Console entries', () => {
-  it('keeps sign-offs separate from Yours and full waiting information available in Detail', async () => {
+  it('keeps full waiting information available in Detail, with no sign-off card', async () => {
     stubRuntimeReads()
     show('#you')
     const yours = screen.getByRole('region', { name: 'To approve' })
     expect(yours.querySelector('[data-signoff-link]')).toBeNull()
-    const signoffs = screen.getByRole('region', { name: 'Plan sign-offs' })
-    expect(signoffs).toHaveTextContent('separate from Needs you')
-    expect(within(signoffs).getByRole('link', { name: /Review steps/ })).toHaveAttribute('href', '#work?section=signoff')
+    // 2026-12-02: the Plan sign-offs card is gone; audit conclusions judge plan steps.
+    expect(screen.queryByRole('region', { name: 'Plan sign-offs' })).toBeNull()
     const detail = screen.getByRole('region', { name: 'Everything waiting on you' }).querySelector('details')!
     expect(detail.open).toBe(false)
     const allWaiting = within(yours).getByRole('link', { name: /All waiting/ })
@@ -329,7 +328,7 @@ describe('Owner Console entries', () => {
     const waiting = screen.getByRole('region', { name: 'Everything waiting on you' })
     expect(waiting).toHaveAttribute('id', 'waiting')
     expect(within(waiting).getByTestId('needs-you-page')).toBeInTheDocument()
-    expect(within(waiting).getByRole('region', { name: 'Sign off' })).toBeInTheDocument()
+    expect(within(waiting).queryByRole('region', { name: 'Sign off' })).toBeNull()
     expect(within(screen.getByRole('region', { name: 'To approve' })).getByRole('link', { name: /All waiting/ })).toHaveAttribute('href', '#command?section=waiting')
     await waitFor(() => expect(scroll).toHaveBeenCalled())
     expect(scroll.mock.contexts.some(el => el === waiting)).toBe(true)

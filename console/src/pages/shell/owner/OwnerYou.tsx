@@ -1,6 +1,4 @@
-import { SIGNOFF_SECTION_HREF } from '@/pages/shell/progress/progressPart'
 import { OwnerStop } from './OwnerStop'
-import { SignoffWaitingLink } from '@/pages/shell/agents/SignoffWaiting'
 import { useState } from 'react'
 import { NEEDS_YOU_HREF } from '@/lib/shell/consoleRoutes'
 import { needsYouCountText } from '@/pages/shell/needs-you/needsYouModel'
@@ -72,10 +70,6 @@ export function OwnerYou({ data }: { data: OwnerConsoleData }) {
         {hands.length > 0
           ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{hands.map(row => <Row key={row.id} row={row} />)}</ul>
           : alerts && <p className="m-0 text-sm">Nothing needs your hands right now.</p>}
-      </Card>
-      <Card label="Plan sign-offs" title="Plan sign-offs" more={{ href: SIGNOFF_SECTION_HREF, text: 'Review steps' }}>
-        <p className="m-0 text-sm text-muted-foreground">Tracked in Work; separate from Needs you.</p>
-        <SignoffWaitingLink />
       </Card>
       <OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} />
     </div>

@@ -1,6 +1,5 @@
 import type { ApprovalItem } from '@/api/approvals'
 import type { Question } from '@/api/questions'
-import type { SignoffWait } from '@/api/agentRuntimePlan'
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
 import type { HandledRow } from '@/pages/shell/needs-you/needsYouGroups'
 import { waitTone, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
@@ -143,11 +142,6 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
 }
 
 
-/** A plan step whose done rule waits on the Owner's sign-off: signed on Plan · Sign-offs. */
-export function signoffRow(w: Pick<SignoffWait, 'node' | 'label' | 'title'>): WaitingRow {
-  return { id: `signoff-${w.node}`, segment: 'plan', title: w.title, href: '#command?section=signoffs', action: 'Sign off',
-    tags: [{ text: `Plan step ${w.label}`, tone: 'level' }] }
-}
 
 /** What the Owner decided recently, by the same segments (agent threads are not his decisions). */
 export type DecidedRow = { id: string; segment: WaitingSegment; title: string; line: string; href: string; at: number }

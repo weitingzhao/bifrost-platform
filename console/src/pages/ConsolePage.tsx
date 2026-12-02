@@ -53,7 +53,6 @@ import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
 import { LoopMap } from '@/pages/shell/loop/LoopMap'
-import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 
 import { readCommunicationLook } from '@/domains/coordination/communication/looks'
 
@@ -216,10 +215,8 @@ function ConsolePageInner() {
       ? NEEDS_YOU_ROUTE
       : locationId(location)
   const yoursBadge = yoursNavBadge(yours)
-  // The Loop frame counts what Overview lists: approvals and hands, plus plan steps waiting for sign-off.
-  const signoffWaits = useSignoffWaits(loop)
-  const loopBadge = loop && yours.state === 'known' && signoffWaits.read === 'ok'
-    ? yoursNavBadge({ state: 'known', count: yours.count + signoffWaits.waits.length }) : yoursBadge
+  // The Loop frame counts what Overview lists: approvals and hands.
+  const loopBadge = yoursBadge
   // The entry this page sits under: the frame's crumb on every layout (on a phone, the way back).
   const back = backFor(location)
   const domain = entryOf(location, window.location.hash.split('?')[1])
