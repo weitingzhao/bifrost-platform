@@ -3,8 +3,10 @@ package catalog
 import (
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"sort"
 	"strconv"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -36,8 +38,8 @@ const RetiredTier = "retired"
 // too fine (LAW-11.2).
 const LayerMax = 16
 
-// repoRow is one row of the registry as far as the check reads it.
-type repoRow struct {
+// RepositoryRow is one row of the registry as the map keeps it.
+type RepositoryRow struct {
 	Name    string `json:"name" yaml:"name"`
 	Tier    string `json:"tier,omitempty" yaml:"tier"`
 	Domain  string `json:"domain,omitempty" yaml:"domain"`
@@ -47,10 +49,11 @@ type repoRow struct {
 }
 
 type keptRepoRows struct {
-	Repo   string    `json:"repo"`
-	Commit string    `json:"commit"`
-	Path   string    `json:"path"`
-	Rows   []repoRow `json:"rows"`
+	Repo   string          `json:"repo"`
+	Commit string          `json:"commit"`
+	Path   string          `json:"path"`
+	At     time.Time       `json:"at"`
+	Rows   []RepositoryRow `json:"rows"`
 }
 
 // keepRepoRegistry keeps the registry when repo is the one the index names
@@ -65,15 +68,15 @@ func (s *Scanner) keepRepoRegistry(repo string, t Tree) {
 		return
 	}
 	var doc struct {
-		Repositories []repoRow `yaml:"repositories"`
+		Repositories []RepositoryRow `yaml:"repositories"`
 	}
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		slog.Warn("catalog: repository registry", "err", err)
 		return
 	}
-	k := keptRepoRows{Repo: repo, Commit: t.Commit, Path: file, Rows: doc.Repositories}
+	k := keptRepoRows{Repo: repo, Commit: t.Commit, Path: file, At: time.Now().UTC(), Rows: doc.Repositories}
 	if k.Rows == nil {
-		k.Rows = []repoRow{}
+		k.Rows = []RepositoryRow{}
 	}
 	if out, err := json.Marshal(k); err == nil {
 		if err := s.kept().Write(keptRepoRegistry, out); err != nil {
@@ -183,4 +186,42 @@ func orNone(s string) string {
 		return "(none)"
 	}
 	return s
+}
+
+// Repositories is the answer of GET /catalog/repositories: the registry's
+// rows as the last round read them, with where they were read from. Measured
+// is false before any round kept the registry.
+type Repositories struct {
+	Version  int             `json:"version"`
+	Measured bool            `json:"measured"`
+	Note     string          `json:"note,omitempty"`
+	Repo     string          `json:"repo,omitempty"`
+	Commit   string          `json:"commit,omitempty"`
+	Path     string          `json:"path,omitempty"`
+	At       *time.Time      `json:"at,omitempty"`
+	Rows     []RepositoryRow `json:"rows"`
+}
+
+// Repositories reads the kept registry; it never reads Gitea.
+func (s *Scanner) Repositories() Repositories {
+	out := Repositories{Version: Version, Rows: []RepositoryRow{}}
+	raw, err := s.kept().Read(keptRepoRegistry)
+	var k keptRepoRows
+	if err != nil || raw == nil || json.Unmarshal(raw, &k) != nil {
+		out.Note = "no round has kept the repository registry yet"
+		return out
+	}
+	out.Measured, out.Repo, out.Commit, out.Path, out.Rows = true, k.Repo, k.Commit, k.Path, k.Rows
+	if !k.At.IsZero() {
+		at := k.At
+		out.At = &at
+	}
+	return out
+}
+
+// RepositoriesRoute is GET /catalog/repositories.
+type RepositoriesRoute struct{ Scanner *Scanner }
+
+func (rt RepositoriesRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, rt.Scanner.Repositories())
 }

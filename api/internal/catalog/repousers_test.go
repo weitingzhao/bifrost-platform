@@ -72,7 +72,7 @@ func TestRetiredRepositoriesAreLookedFor(t *testing.T) {
 	_ = s.kept().Write(keptIndex, ix)
 	repos, _ := json.Marshal([]string{"infra", "bifrost-platform"})
 	_ = s.kept().Write(keptRepos, repos)
-	reg, _ := json.Marshal(keptRepoRows{Rows: []repoRow{{Name: "bifrost-analytics", Tier: RetiredTier}, {Name: "gone-quietly", Tier: RetiredTier}, {Name: "bifrost-platform", Tier: RetiredTier}}})
+	reg, _ := json.Marshal(keptRepoRows{Rows: []RepositoryRow{{Name: "bifrost-analytics", Tier: RetiredTier}, {Name: "gone-quietly", Tier: RetiredTier}, {Name: "bifrost-platform", Tier: RetiredTier}}})
 	_ = s.kept().Write(keptRepoRegistry, reg)
 	s.keepRepoRefs("infra", Tree{Commit: "c", Files: []string{"scripts/guard.sh", "k8s/cicd/repositories.yaml"}, Read: func(string) ([]byte, bool, error) {
 		return []byte("refuse bifrost-analytics\n"), true, nil
