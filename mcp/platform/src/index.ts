@@ -50,7 +50,7 @@ import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './win
 import { presenceSkip, registerPresence } from './presence.js'
 import { registerPlanImportTools } from './registerPlanImport.js'
 import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
-import { FULL_CI_PATH, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
+import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
 const SERVER_NAME = 'mcp-server-platform'
@@ -663,6 +663,13 @@ reg(
   GET_SEATS_DESCRIPTION,
   {},
   async () => jsonResult(await platformGet(SEATS_PATH)),
+)
+
+reg(
+  'get_ci_scorecard',
+  GET_CI_SCORECARD_DESCRIPTION,
+  {},
+  async () => jsonResult(await platformGet(CI_SCORECARD_PATH)),
 )
 
 reg(

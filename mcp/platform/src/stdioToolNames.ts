@@ -76,6 +76,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_evaluation_readings',
   'get_approval_readings',
   'get_full_ci',
+  'get_ci_scorecard',
   'check_full_ci_landings',
   'request_unit_evidence',
   'run_agentrt_migration',
