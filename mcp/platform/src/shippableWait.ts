@@ -6,8 +6,8 @@
  *
  * It reads the route, then reads again every poll_seconds, and answers the
  * route's latest reading as it is when the stage changes from the first one
- * read, when the stage is final (shippable, ci_full_red, stg_red,
- * policy_refused), or at the timeout (timed_out: true). Read-only.
+ * read, when the stage is final (on_prod, not_found, shippable, ci_full_red,
+ * stg_red, policy_refused), or at the timeout (timed_out: true). Read-only.
  */
 import { platformGet } from './platformClient.js'
 
@@ -17,7 +17,7 @@ export const SHIPPABLE_POLL_DEFAULT_SECONDS = 30
 export const SHIPPABLE_POLL_MIN_SECONDS = 10
 
 /** Stages after which waiting longer changes nothing by itself. */
-export const FINAL_STAGES = new Set(['shippable', 'ci_full_red', 'stg_red', 'policy_refused'])
+export const FINAL_STAGES = new Set(['on_prod', 'not_found', 'shippable', 'ci_full_red', 'stg_red', 'policy_refused'])
 
 export interface ShippableInput {
   commit?: string

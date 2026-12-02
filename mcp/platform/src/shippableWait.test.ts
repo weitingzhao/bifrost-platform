@@ -42,6 +42,17 @@ test('wait_for_shippable answers when the stage moves or is final, and times out
   const c = (await waitForShippable({ commit: 'abcdef1', timeout_seconds: 60, poll_seconds: 10 }, stuck.d)) as Record<string, unknown>
   assert.equal(c.timed_out, true)
 
+  // 2026-12-02: a commit already on PROD and one the repository lacks are
+  // final too (on_prod, not_found); unknown is a failed read and is waited on.
+  for (const stage of ['on_prod', 'not_found']) {
+    const done = deps([stage])
+    const r = (await waitForShippable({ commit: 'abcdef1' }, done.d)) as Record<string, unknown>
+    assert.equal(r.timed_out, false)
+    assert.equal(done.paths.length, 1)
+  }
+  const unknown = deps(['unknown'])
+  assert.equal(((await waitForShippable({ commit: 'abcdef1', timeout_seconds: 30, poll_seconds: 10 }, unknown.d)) as Record<string, unknown>).timed_out, true)
+
   assert.ok(((await waitForShippable({}, stuck.d)) as { error?: string }).error)
   assert.match(shippablePath({ commit: 'abc1234', who: 'local_x' }), /&who=local_x$/)
 })
