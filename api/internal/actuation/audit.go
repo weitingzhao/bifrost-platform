@@ -230,11 +230,75 @@ func (l *AuditLog) HandleAppend(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": record.ID, "at": record.At})
 }
 
+// HandleList answers GET /audit. The stored table is the default when it is
+// bound: newest first, and when it holds fewer than the limit, the records
+// the document keeps from before the table began follow. source=configmap
+// reads only the document (and the other processes' files); source=table
+// only the table, paged.
 func (l *AuditLog) HandleList(w http.ResponseWriter, r *http.Request) {
-	if r != nil && r.URL.Query().Get("source") == "table" {
+	source := ""
+	if r != nil {
+		source = r.URL.Query().Get("source")
+	}
+	if source == "table" {
 		l.handleTable(w, r)
 		return
 	}
+	records := l.documentRecords()
+	if source != "configmap" {
+		if merged, ok := l.tableThenDocument(r, records); ok {
+			records = merged
+		}
+	}
+	if records == nil {
+		records = []AuditRecord{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"records": records})
+}
+
+// tableThenDocument reads the newest maxAuditRecords from the table and,
+// when the table runs out first, continues with the document's records older
+// than the table's oldest. false when no table is bound or it failed; the
+// caller then answers from the document alone.
+func (l *AuditLog) tableThenDocument(r *http.Request, document []AuditRecord) ([]AuditRecord, bool) {
+	l.mu.Lock()
+	read := l.table
+	l.mu.Unlock()
+	if read == nil || r == nil {
+		return nil, false
+	}
+	rows, more, err := read(r.Context(), 0, maxAuditRecords)
+	if err != nil {
+		slog.Warn("audit table read failed; answering from the document", "error", err.Error())
+		return nil, false
+	}
+	if more || len(rows) >= maxAuditRecords || len(rows) == 0 {
+		if len(rows) == 0 {
+			return document, true
+		}
+		return rows, true
+	}
+	oldest := rows[len(rows)-1].At
+	seen := make(map[string]bool, len(rows))
+	for _, x := range rows {
+		seen[x.ID+"|"+x.Action] = true
+	}
+	out := rows
+	for _, x := range document {
+		if len(out) >= maxAuditRecords {
+			break
+		}
+		if seen[x.ID+"|"+x.Action] || !x.At.Before(oldest) {
+			continue
+		}
+		out = append(out, x)
+	}
+	return out, true
+}
+
+// documentRecords is the document's records merged with the other
+// processes' files, newest first, at most maxAuditRecords.
+func (l *AuditLog) documentRecords() []AuditRecord {
 	l.mu.Lock()
 	records := append([]AuditRecord(nil), l.records...)
 	others := append([]string(nil), l.alsoList...)
@@ -265,10 +329,7 @@ func (l *AuditLog) HandleList(w http.ResponseWriter, r *http.Request) {
 			records = records[:maxAuditRecords]
 		}
 	}
-	if records == nil {
-		records = []AuditRecord{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"records": records})
+	return records
 }
 
 func (l *AuditLog) load() error {
