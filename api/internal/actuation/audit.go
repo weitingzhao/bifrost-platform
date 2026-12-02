@@ -17,14 +17,16 @@ import (
 )
 
 type AuditRecord struct {
-	ID     string    `json:"id"`
-	At     time.Time `json:"at"`
-	Actor  string    `json:"actor"`
-	Role   Role      `json:"role"`
-	Action string    `json:"action"`
-	Target string    `json:"target"`
-	Status string    `json:"status"`
-	Detail string    `json:"detail"`
+	ID    string    `json:"id"`
+	At    time.Time `json:"at"`
+	Actor string    `json:"actor"`
+	Role  Role      `json:"role"`
+	// Origin is who acted: human, agent, system, or unknown (see OriginOf).
+	Origin string `json:"origin,omitempty"`
+	Action string `json:"action"`
+	Target string `json:"target"`
+	Status string `json:"status"`
+	Detail string `json:"detail"`
 }
 
 type AuditLog struct {
@@ -97,6 +99,7 @@ func (l *AuditLog) Record(r *http.Request, action, target, status, detail string
 		At:     time.Now().UTC(),
 		Actor:  principal.Name,
 		Role:   principal.Role,
+		Origin: OriginOf(principal),
 		Action: action,
 		Target: target,
 		Status: status,
@@ -123,6 +126,7 @@ func (l *AuditLog) RecordDirect(actor string, role Role, action, target, status,
 		At:     time.Now().UTC(),
 		Actor:  actor,
 		Role:   role,
+		Origin: directOrigin(actor, role),
 		Action: action,
 		Target: target,
 		Status: status,
@@ -280,4 +284,41 @@ func (l *AuditLog) persistLocked() error {
 		return err
 	}
 	return statefile.WriteFile(l.path, data, 0o600)
+}
+
+// The origins of an audit record.
+const (
+	OriginHuman   = "human"
+	OriginAgent   = "agent"
+	OriginSystem  = "system"
+	OriginUnknown = "unknown"
+)
+
+var origins = map[string]bool{OriginHuman: true, OriginAgent: true, OriginSystem: true}
+
+// OriginOf is who a request's principal is: what the token file declares;
+// otherwise agent for the roles and names only agents hold (agentd,
+// executor, intake, seat:); otherwise unknown.
+func OriginOf(p Principal) string {
+	if p.Origin != "" {
+		return p.Origin
+	}
+	switch {
+	case p.Role == RoleAgentd, p.Role == RoleExecutor, p.Role == RoleIntake,
+		strings.HasPrefix(p.Name, SeatPrefix):
+		return OriginAgent
+	}
+	return OriginUnknown
+}
+
+// systemActors are the names the platform's own loops record under.
+var systemActors = map[string]bool{"platform": true, "controller": true, "platform-auto-repair": true}
+
+// directOrigin is the origin of a record written without a request: system
+// for the platform's own loops, agent for an agent's name, otherwise unknown.
+func directOrigin(actor string, role Role) string {
+	if systemActors[actor] {
+		return OriginSystem
+	}
+	return OriginOf(Principal{Name: actor, Role: role})
 }

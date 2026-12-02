@@ -150,6 +150,9 @@ func collectorsValid(tokens []TokenConfig) error {
 type Principal struct {
 	Name string `json:"name"`
 	Role Role   `json:"role"`
+	// Origin is what the token file declares the holder to be (OriginHuman,
+	// OriginAgent, OriginSystem); empty when it declares nothing.
+	Origin string `json:"origin,omitempty"`
 }
 
 type TokenConfig struct {
@@ -157,6 +160,8 @@ type TokenConfig struct {
 	Role     Role   `yaml:"role"`
 	Token    string `yaml:"token"`
 	TokenEnv string `yaml:"token_env"`
+	// Origin declares who holds the token: human, agent or system.
+	Origin string `yaml:"origin"`
 }
 
 // IntakeTokenConfig is an intake token (§5.2): its name and the
@@ -272,7 +277,10 @@ func LoadAuth(path string) (*AuthService, error) {
 		if prev, dup := auth.principals[token]; dup {
 			return nil, fmt.Errorf("platform auth: %q and %q resolve to the same token", prev.Name, name)
 		}
-		auth.principals[token] = Principal{Name: name, Role: role}
+		if t.Origin != "" && !origins[t.Origin] {
+			return nil, fmt.Errorf("platform auth: token %q has origin %q, not one of human, agent, system", name, t.Origin)
+		}
+		auth.principals[token] = Principal{Name: name, Role: role, Origin: t.Origin}
 	}
 	for _, t := range file.IntakeTokens {
 		switch {
