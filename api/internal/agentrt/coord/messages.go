@@ -133,6 +133,51 @@ func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int) ([]
 // receiver acknowledges a message (AckMessage itself does not check who
 // asks); acknowledging one twice changes nothing. It returns the ids it
 // acknowledged now.
+// ArchiveOlder acknowledges the writer's own unread letters older than
+// days (1 to 90), at most archiveBatch a call, oldest first, each as
+// AckMessages does it, and answers their ids. A backlog of letters nobody
+// will act on is cleared in one call instead of in batches of a hundred ids;
+// nothing is deleted, the letters stay in the record as read.
+func ArchiveOlder(ctx context.Context, db eventlog.DB, w writer.Writer, days int, now time.Time) ([]string, error) {
+	if days < 1 || days > 90 {
+		return nil, eventlog.Invalid("archive letters older than 1 to 90 days")
+	}
+	var ids []string
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		ids = nil
+		rows, err := tx.Query(ctx, `SELECT message_id FROM agentrt.message WHERE to_actor_id = $1 AND acked_at IS NULL
+		  AND created_at < $2 ORDER BY created_at, message_id LIMIT $3`, w.Actor, now.Add(-time.Duration(days)*24*time.Hour), archiveBatch)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return rows.Err()
+	})
+	if err != nil || len(ids) == 0 {
+		return []string{}, err
+	}
+	var done []string
+	for start := 0; start < len(ids); start += 100 {
+		end := min(start+100, len(ids))
+		got, err := AckMessages(ctx, db, w, ids[start:end])
+		if err != nil {
+			return done, err
+		}
+		done = append(done, got...)
+	}
+	return done, nil
+}
+
+// archiveBatch is the most letters one ArchiveOlder call acknowledges.
+const archiveBatch = 500
+
 func AckMessages(ctx context.Context, db eventlog.DB, w writer.Writer, ids []string) ([]string, error) {
 	if len(ids) == 0 || len(ids) > 100 {
 		return nil, eventlog.Invalid("acknowledge 1 to 100 messages at a time")

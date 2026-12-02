@@ -165,6 +165,9 @@ func (rt Routes) HandleThreadMessages(w http.ResponseWriter, r *http.Request) {
 
 type ackBody struct {
 	MessageIDs []string `json:"message_ids"`
+	// OlderThanDays, in place of ids, acknowledges the caller's unread
+	// letters older than that many days (coord.ArchiveOlder).
+	OlderThanDays int `json:"older_than_days"`
 }
 
 // HandleAckMessages acknowledges the caller's own messages (POST /messages/ack).
@@ -178,7 +181,16 @@ func (rt Routes) HandleAckMessages(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	done, err := coord.AckMessages(r.Context(), rt.Host.DB(), who, b.MessageIDs)
+	var done []string
+	switch {
+	case b.OlderThanDays != 0 && len(b.MessageIDs) > 0:
+		rt.Host.Error(w, http.StatusBadRequest, "bad_request", "message_ids or older_than_days, not both")
+		return
+	case b.OlderThanDays != 0:
+		done, err = coord.ArchiveOlder(r.Context(), rt.Host.DB(), who, b.OlderThanDays, time.Now())
+	default:
+		done, err = coord.AckMessages(r.Context(), rt.Host.DB(), who, b.MessageIDs)
+	}
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return

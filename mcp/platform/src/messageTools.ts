@@ -119,7 +119,7 @@ export async function readMessage(input: { message_id: string }, d: RuntimeDeps 
   return { message: present(m, 'full'), note: MESSAGE_DATA_NOTE }
 }
 
-export async function ack(input: { message_ids: string[] }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function ack(input: { message_ids?: string[]; older_than_days?: number }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   const out = (await ackMessages(input, d)) as { acknowledged?: string[] } | undefined
   for (const id of out?.acknowledged ?? []) kept.delete(id)
   return out

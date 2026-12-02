@@ -81,8 +81,8 @@ export function registerMessageTools(reg: McpServer['tool']): void {
 
   reg(
     'ack_messages',
-    'Agent runtime: acknowledge this thread\'s own messages (1 to 100 ids, m_…); acknowledging one twice changes nothing. Its body cannot be read afterwards.',
-    { message_ids: z.array(z.string()).min(1).max(100) },
+    'Agent runtime: acknowledge this thread\'s own messages (1 to 100 ids, m_…); acknowledging one twice changes nothing. Its body cannot be read afterwards. Or, in place of ids, older_than_days (1 to 90): archive this thread\'s unread letters older than that, up to 500 a call, oldest first; they are kept as read, not deleted.',
+    { message_ids: z.array(z.string()).min(1).max(100).optional(), older_than_days: z.number().int().min(1).max(90).optional() },
     async (input) => compact(await ack(input)),
   )
 }

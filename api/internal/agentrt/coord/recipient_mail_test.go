@@ -1,6 +1,7 @@
 package coord_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -50,5 +51,43 @@ func TestASendTellsTheSenderTheReceiverIsIdlePG(t *testing.T) {
 func TestTheStatusBoardIsNotToldAsAMailbox(t *testing.T) {
 	if coord.ReadsMail(coord.StatusBoard) || !coord.ReadsMail("thread:local_0123abcd") {
 		t.Fatal("the board must be left out and a thread kept")
+	}
+}
+
+// Origin: 2026-12-02, three mailboxes held 78 to 153 unread letters, most a
+// week or more old, and a receiver could clear them only 100 ids at a time.
+// ArchiveOlder acknowledges the caller's own letters older than the days
+// given, and leaves newer ones (its control); the letters stay, as read.
+func TestArchiveOlderClearsOnlyTheOldBacklogPG(t *testing.T) {
+	t.Parallel()
+	_, pool, a := conclusionDB(t)
+	var ids []string
+	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		for _, b := range []string{"one", "two"} {
+			id, err := coord.PostMessage(ctx, tx, "owner", a.Actor, "note", []byte(b))
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return nil
+	}))
+	if _, err := coord.ArchiveOlder(ctx, pool, a, 0, time.Now()); !errors.Is(err, eventlog.ErrInvalid) {
+		t.Fatalf("0 days: %v, want invalid", err)
+	}
+	none, err := coord.ArchiveOlder(ctx, pool, a, 1, time.Now())
+	ok2(t, err)
+	if len(none) != 0 {
+		t.Fatalf("fresh letters archived: %v", none)
+	}
+	got, err := coord.ArchiveOlder(ctx, pool, a, 1, time.Now().Add(48*time.Hour))
+	ok2(t, err)
+	if len(got) != 2 || got[0] != ids[0] || got[1] != ids[1] {
+		t.Fatalf("archived %v, want %v", got, ids)
+	}
+	left, err := coord.Unread(ctx, pool, a, 100)
+	ok2(t, err)
+	if len(left) != 0 {
+		t.Fatalf("still unread: %d", len(left))
 	}
 }

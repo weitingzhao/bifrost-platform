@@ -344,6 +344,19 @@ describe('messages (W-31 2.3)', () => {
     assert.ok(((await ackMessages({ message_ids: ['m_1'] }, off)) as { error?: string }).error)
     assert.equal(none.length, 0)
   })
+
+  // Origin: 2026-12-02, mailboxes of 78 to 153 unread letters could only be
+  // cleared 100 ids at a time; older_than_days archives the old backlog in
+  // one call. Ids and days together, or neither, send nothing.
+  it('ack_messages archives by age in place of ids', async () => {
+    const { d, calls } = deps()
+    await ackMessages({ older_than_days: 7 }, d)
+    assert.deepEqual(calls, [{ kind: 'send', path: '/api/v1/agentrt/messages/ack', body: { older_than_days: 7 } }])
+    const { d: bad, calls: none } = deps()
+    assert.ok(((await ackMessages({ message_ids: ['m_1'], older_than_days: 7 }, bad)) as { error?: string }).error)
+    assert.ok(((await ackMessages({}, bad)) as { error?: string }).error)
+    assert.equal(none.length, 0)
+  })
 })
 
 describe('wait_for_messages and a server that answers empty at once (review 264 B4)', () => {

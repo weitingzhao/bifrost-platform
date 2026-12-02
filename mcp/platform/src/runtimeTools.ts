@@ -410,10 +410,12 @@ export async function waitForMessages(
 }
 
 /** Acknowledge this thread's own messages (1 to 100); acknowledging one twice changes nothing. */
-export async function ackMessages(input: { message_ids: string[] }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function ackMessages(input: { message_ids?: string[]; older_than_days?: number }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   const refused = refuseWrite(d)
   if (refused) return refused
-  return d.send('POST', `${BASE}/messages/ack`, { message_ids: input.message_ids })
+  const ids = input.message_ids ?? []
+  if ((ids.length > 0) === (input.older_than_days != null)) return { error: 'give message_ids or older_than_days, one of them' }
+  return d.send('POST', `${BASE}/messages/ack`, ids.length > 0 ? { message_ids: ids } : { older_than_days: input.older_than_days })
 }
 
 export async function getPlanView(input: { root: string; recent_cursor?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
