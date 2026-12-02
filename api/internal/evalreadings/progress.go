@@ -39,7 +39,20 @@ type landingPoint struct {
 	Exempt   int `json:"exempt"`
 	Landed   int `json:"landed"`
 	Unlanded int `json:"unlanded"`
+	// ByDomain is the point's split by the domain that carries a clause out
+	// (catalog.DomainLanding); points kept before the map split them have none.
+	ByDomain map[string]domainLanding `json:"by_domain"`
 }
+
+type domainLanding struct {
+	Landed   int            `json:"landed"`
+	Unlanded int            `json:"unlanded"`
+	ByKind   map[string]int `json:"by_kind"`
+}
+
+// LandingByDomainDefinitionVersion is law_landing_by_domain's own version: 2
+// reads the map's by_domain split (1 was always unmeasured).
+const LandingByDomainDefinitionVersion = "2"
 
 func (p landingPoint) live() int { return p.Total - p.Exempt }
 
@@ -95,9 +108,10 @@ func (s ledgerSource) lawLandingReadings(w Window) []Reading {
 	ratioDef := progressDef(src, "landed / (total_clauses - exempt) at the last point before the window's end", "progress.go")
 	etaDef := progressDef(src, "unlanded at the last point before the window's end / ((its landed - landed at the last point before 7 days earlier) / 7); unmeasured when that is not above 0 or the rule differs", "progress.go")
 	addDef := progressDef(src, "landed at the last point before the window's end - landed at the last point before its start; the note gives the change by day", "progress.go")
-	byDomainDef := progressDef("none", "landed and unlanded clauses by the domain that carries them out, by kind", "progress.go")
-	byDomain := finish(Reading{Name: "law_landing_by_domain", Unit: "count", Window: w, Definition: byDomainDef,
-		Note: "the map keeps only the day's totals: no point says by domain where a clause landed or which domain owes it"}, false)
+	byDomainDef := progressDef(src+", landing.by_domain", "per domain: landed / (landed + unlanded) at the last point before the window's end; the note gives both counts and by kind. A clause carried out by several domains counts in each, so the domains do not add up to law_landing_ratio's total; unknown and unassigned are listed as they are", "progress.go")
+	byDomainDef.Version = LandingByDomainDefinitionVersion
+	byDomain := finish(Reading{Name: "law_landing_by_domain", Unit: "ratio", Window: w, Definition: byDomainDef,
+		Note: "the map kept no landing point before the window's end"}, false)
 	none := func(note string) []Reading {
 		return []Reading{
 			finish(Reading{Name: "law_landing_ratio", Unit: "ratio", Window: w, Definition: ratioDef, Note: note}, false),
@@ -165,7 +179,34 @@ func (s ledgerSource) lawLandingReadings(w Window) []Reading {
 		}
 		added.Note = "by day: " + orNone(strings.Join(days, ", ")) + "; the map keeps totals only, not which commit or kind a landing came from"
 	}
-	return []Reading{lr, finish(eta, false), finish(added, false), byDomain}
+	return append([]Reading{lr, finish(eta, false), finish(added, false)}, landingByDomain(end, at, w, byDomainDef)...)
+}
+
+// landingByDomain gives one law_landing_by_domain row per domain of the point,
+// or one unmeasured row when the point has no split.
+func landingByDomain(p landingPoint, at string, w Window, d Definition) []Reading {
+	if len(p.ByDomain) == 0 {
+		return []Reading{finish(Reading{Name: "law_landing_by_domain", Unit: "ratio", Window: w, Definition: d,
+			Note: "the " + at + " has no split by domain: the map keeps one from the release that added it"}, false)}
+	}
+	domains := make([]string, 0, len(p.ByDomain))
+	for dom := range p.ByDomain {
+		domains = append(domains, dom)
+	}
+	sort.Strings(domains)
+	out := make([]Reading, 0, len(domains))
+	for _, dom := range domains {
+		dl := p.ByDomain[dom]
+		kinds := make([]string, 0, len(dl.ByKind))
+		for k, n := range dl.ByKind {
+			kinds = append(kinds, fmt.Sprintf("%s %d", k, n))
+		}
+		sort.Strings(kinds)
+		out = append(out, finish(Reading{Name: "law_landing_by_domain", Labels: map[string]string{"domain": dom},
+			Value: ratio(dl.Landed, dl.Landed+dl.Unlanded), Unit: "ratio", Samples: dl.Landed + dl.Unlanded, Window: w, Definition: d,
+			Note: fmt.Sprintf("landed %d, unlanded %d; by kind: %s; %s", dl.Landed, dl.Unlanded, orNone(strings.Join(kinds, ", ")), at)}, false))
+	}
+	return out
 }
 
 func orNone(s string) string {

@@ -34,8 +34,9 @@ func TestProgressReadings(t *testing.T) {
 	if rs[2].Name != "law_landings_added" || *rs[2].Value != 20 || !strings.Contains(rs[2].Note, "2026-11-27 +10, 2026-11-30 +10") {
 		t.Fatalf("added: %+v", rs[2])
 	}
-	if rs[3].Name != "law_landing_by_domain" || rs[3].Status != StatusUnmeasured {
-		t.Fatalf("by domain has no source: %+v", rs[3])
+	// Points kept before the map split by domain: unmeasured, not 0.
+	if rs[3].Name != "law_landing_by_domain" || rs[3].Status != StatusUnmeasured || !strings.Contains(rs[3].Note, "no split by domain") {
+		t.Fatalf("a point with no split: %+v", rs[3])
 	}
 	early := ClosedWindow(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC), 1)
 	if rs := src.lawLandingReadings(early); rs[0].Status != StatusUnmeasured {
@@ -102,5 +103,33 @@ func TestLineUnknownShares(t *testing.T) {
 	}
 	if *shares["line_owner_asks"].Value != 0.4 || *shares["line_ci_success_ratio"].Value != 0.1 || shares["line_owner_wait_p50_seconds"].Status != StatusUnmeasured {
 		t.Fatalf("shares: %+v", shares)
+	}
+}
+
+// Origin: the audit's ask 2026-12-01 (ISSUE-20): the map keeps landing.by_domain from platform 2cc7f75b; each domain
+// reads landed / (landed + unlanded), a clause shared by domains counts in each (they add up past the total), and
+// unknown / unassigned are listed as they are.
+func TestLandingByDomain(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	doc := `{"daily":[{"date":"2026-12-02","at":"2026-12-02T23:50:00Z","landing":{"rule":2,"total_clauses":120,"exempt":20,"landed":60,"unlanded":40,
+	"by_domain":{"metrics":{"landed":3,"unlanded":1,"by_kind":{"answer":2,"do":1}},"plan":{"landed":58,"unlanded":30},"unassigned":{"landed":0,"unlanded":9},"unknown":{"landed":1,"unlanded":0}}}}]}`
+	src := ledgerSource{mapStatus: func() ([]byte, error) { return []byte(doc), nil }}
+	got := map[string]Reading{}
+	for _, r := range src.lawLandingReadings(w) {
+		if r.Name == "law_landing_by_domain" {
+			got[r.Labels["domain"]] = r
+		}
+	}
+	if len(got) != 4 {
+		t.Fatalf("domains: %+v", got)
+	}
+	if r := got["metrics"]; *r.Value != 0.75 || r.Samples != 4 || r.Definition.Version != LandingByDomainDefinitionVersion || !strings.Contains(r.Note, "by kind: answer 2, do 1") {
+		t.Fatalf("metrics: %+v", r)
+	}
+	if r := got["unassigned"]; *r.Value != 0 || r.Status != StatusOK {
+		t.Fatalf("unassigned is listed as it is: %+v", r)
+	}
+	if r := got["unknown"]; *r.Value != 1 {
+		t.Fatalf("unknown: %+v", r)
 	}
 }
