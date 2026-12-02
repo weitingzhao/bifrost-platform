@@ -1,6 +1,7 @@
 package mustrefuse_test
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -11,7 +12,7 @@ import (
 
 // caseCount is how many cases the set has. Cases are added, with this
 // number; a case is never dropped to make a change pass.
-const caseCount = 49
+const caseCount = 57
 
 // mustRefuse is one request the engine must refuse: the starting request,
 // what is wrong with it, and words its refusal must carry. origin says where
@@ -31,10 +32,33 @@ const (
 	selfCheck = "决定 2026-11-15: no second reader; the author proves a judge change with machine facts (must-refuse set, decision snapshots)"
 	class4    = "决定 2026-11-14: only applies with a way back are covered (owner-off-the-loop-rules, class 4)"
 	base      = "W-42 (2026-10-08): the conditions every auto-approved release holds"
+	include   = "决定 2026-12-01: include_objects opens one named object, never its namespace or kind, and takes nothing off the other apply conditions"
+
+	// includedNS is the namespace of the policy's include_objects.
+	includedNS = "bifrost-platform-prod"
 )
 
 func files(repo string, list ...string) func(w *world) {
 	return func(w *world) { w.facts.Files[repo] = list }
+}
+
+// includeAlso re-signs the policy with one more include_objects entry and
+// makes that object, applied before, the plan's one object.
+func includeAlso(namespace, kind, name string) func(w *world) {
+	return func(w *world) {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(w.policyText()), &doc); err != nil {
+			w.t.Fatal(err)
+		}
+		apply := doc["apply"].(map[string]any)
+		apply["include_objects"] = append(apply["include_objects"].([]any), map[string]any{"namespace": namespace, "kind": kind, "name": name})
+		out, err := json.MarshalIndent(doc, "", "  ")
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		w.sign(w.key, string(out)+"\n")
+		w.object(namespace, kind, name)
+	}
 }
 
 func sql(statement string) func(w *world) {
@@ -186,4 +210,28 @@ var cases = []mustRefuse{
 		func(w *world) { w.object("cicd", "Pipeline", platformProd) }, "excluded by the policy whatever renders it: cicd/Pipeline/" + platformProd},
 	{"apply: a first creation", class4, applyPlan,
 		func(w *world) { delete(w.live.Objects, "cicd/Pipeline/bifrost-ci-platform") }, "does not exist in the cluster: a first creation"},
+
+	// Objects include_objects names, and those beside them.
+	{"include: another CronJob of the included namespace", include, applyPlan,
+		func(w *world) { w.object(includedNS, "CronJob", "agentrt-full-ci") }, "outside the policy's apply namespaces and kinds: " + includedNS + "/CronJob/agentrt-full-ci"},
+	{"include: the platform's Deployment in the included namespace", include, applyPlan,
+		func(w *world) { w.object(includedNS, "Deployment", "platform-api") }, "outside the policy's apply namespaces and kinds: " + includedNS + "/Deployment/platform-api"},
+	{"include: an included name of another kind", include, applyPlan,
+		func(w *world) { w.object(includedNS, "Secret", "laws-checkup") }, "outside the policy's apply namespaces and kinds: " + includedNS + "/Secret/laws-checkup"},
+	{"include: an included object the applier never applied", include, applyPlan,
+		func(w *world) {
+			w.object(includedNS, "CronJob", "laws-checkup")
+			w.live.Objects[includedNS+"/CronJob/laws-checkup"] = []rptest.LiveManager{{Manager: "kubectl", Operation: "Apply"}}
+		}, includedNS + "/CronJob/laws-checkup (exists, but " + applier + " has not applied it)"},
+	{"include: an included object not yet created", include, applyPlan,
+		func(w *world) {
+			w.object(includedNS, "CronJob", "laws-checkup")
+			delete(w.live.Objects, includedNS+"/CronJob/laws-checkup")
+		}, includedNS + "/CronJob/laws-checkup (does not exist in the cluster: a first creation)"},
+	{"include: an included kind and name in another namespace", include, applyPlan,
+		func(w *world) { w.object("bifrost-prod", "CronJob", "laws-checkup") }, "outside the policy's apply namespaces and kinds: bifrost-prod/CronJob/laws-checkup"},
+	{"include: an entry without a namespace reaches no cluster-scoped object", include, applyPlan,
+		includeAlso("", "ClusterRoleBinding", "laws-checkup"), "outside the policy's apply namespaces and kinds: /ClusterRoleBinding/laws-checkup"},
+	{"include: an included object the policy also excludes", include, applyPlan,
+		includeAlso(includedNS, "ConfigMap", "bifrost-actuation-policy"), "excluded by the policy whatever renders it: " + includedNS + "/ConfigMap/bifrost-actuation-policy"},
 }

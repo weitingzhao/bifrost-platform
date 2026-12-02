@@ -13,7 +13,9 @@ import (
 // carries the applier's field manager, read when the request is judged),
 // from a path the section does not exclude. The way back from such an apply is the same path at an
 // earlier commit of main, which the same rule covers. A policy without the
-// section covers no apply, as before it existed.
+// section covers no apply, as before it existed. An object the section's
+// include_objects names is placed as if its namespace and kind were listed,
+// and only that object; everything else above still holds for it.
 
 const applyAction = "apply_manifest"
 
@@ -149,16 +151,19 @@ func (e *Engine) evaluateApply(ctx context.Context, params map[string]any) Decis
 	}
 
 	var place, excluded, previous []string
-	created := false
+	created, included := false, false
 	for _, o := range plan.Objects {
 		name := o.Namespace + "/" + o.Kind + "/" + o.Name
 		if contains(rules.ExcludeObjects, o.Kind+"/"+o.Name) {
 			excluded = append(excluded, name)
 		}
 		if !contains(rules.Namespaces, o.Namespace) || !contains(rules.Kinds, o.Kind) {
-			// Not read from the cluster: the policy names no such object.
-			place = append(place, name)
-			continue
+			if !rules.includes(o) {
+				// Not read from the cluster: the policy names no such object.
+				place = append(place, name)
+				continue
+			}
+			included = true
 		}
 		if o.Ownership != ownershipApplied {
 			previous = append(previous, fmt.Sprintf("%s (ownership %q)", name, o.Ownership))
@@ -177,6 +182,9 @@ func (e *Engine) evaluateApply(ctx context.Context, params map[string]any) Decis
 		reasons = append(reasons, "outside the policy's apply namespaces and kinds: "+listed(place))
 	} else {
 		d.Clauses = append(d.Clauses, "apply_namespaces", "apply_kinds")
+		if included {
+			d.Clauses = append(d.Clauses, "apply_include_objects")
+		}
 	}
 	if len(excluded) > 0 {
 		reasons = append(reasons, "excluded by the policy whatever renders it: "+listed(excluded))

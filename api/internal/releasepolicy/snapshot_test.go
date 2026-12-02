@@ -93,6 +93,18 @@ func snapshotCases() []snapshotCase {
 		apply("apply-secret", func(f *applyFixture) {
 			f.editPlan(func(p *releasepolicy.ApplyPlan) { p.Objects[0].Kind = "Secret" })
 		}),
+		apply("apply-included-object", func(f *applyFixture) {
+			f.editPlan(func(p *releasepolicy.ApplyPlan) {
+				p.Objects = []releasepolicy.ApplyObject{{Namespace: includedNS, Kind: "CronJob", Name: "checkup", Ownership: "ssa"}}
+			})
+			f.live.Objects[includedNS+"/CronJob/checkup"] = applied
+		}),
+		apply("apply-beside-included-object", func(f *applyFixture) {
+			f.editPlan(func(p *releasepolicy.ApplyPlan) {
+				p.Objects = []releasepolicy.ApplyObject{{Namespace: includedNS, Kind: "CronJob", Name: "other", Ownership: "ssa"}}
+			})
+			f.live.Objects[includedNS+"/CronJob/other"] = applied
+		}),
 		release("refused-frozen", func(f *applyFixture) {
 			f.cms.Set(releasepolicy.FreezeConfigMap, map[string]string{"frozen": "true", "frozen_at": "2026-10-08T11:30:00Z", "who": "owner", "reason": "incident"})
 		}),
@@ -130,6 +142,7 @@ func TestDecisionSnapshots(t *testing.T) {
 			f := newApplyFixture(t, func(doc map[string]any) {
 				selfChecked(doc)
 				reversible(doc)
+				includeTwo(doc)
 			})
 			if tc.world != nil {
 				tc.world(f)

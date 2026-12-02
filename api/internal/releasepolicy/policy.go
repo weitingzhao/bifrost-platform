@@ -95,6 +95,15 @@ type ApplyRules struct {
 	// ExcludeObjects are "Kind/name": an object the policy never covers,
 	// whatever file rendered it.
 	ExcludeObjects []string `yaml:"exclude_objects"`
+	// IncludeObjects are single objects the section covers although their
+	// namespace or kind is not in Namespaces and Kinds. An entry opens
+	// exactly its own namespace, kind and name, and nothing else of that
+	// namespace or kind; every other condition holds for it as for any object
+	// (field_manager, require_previous_generation, first_creation_kinds,
+	// exclude_paths), and ExcludeObjects wins over it. An entry with an empty
+	// field matches no object. Absent (every policy signed before), only
+	// Namespaces and Kinds place an object.
+	IncludeObjects []ObjectRef `yaml:"include_objects"`
 	// FieldManager is the field manager the applier applies with. An object
 	// has a previous generation when the cluster's copy of it carries an
 	// Apply entry of this manager. Empty, the section covers nothing.
@@ -110,6 +119,27 @@ type ApplyRules struct {
 	// Apply entry: the section never takes over an object another manager
 	// wrote. Absent (every policy signed before), no first creation is covered.
 	FirstCreationKinds []string `yaml:"first_creation_kinds"`
+}
+
+// ObjectRef names one object of include_objects:
+// {"namespace": "...", "kind": "...", "name": "..."}.
+type ObjectRef struct {
+	Namespace string `yaml:"namespace"`
+	Kind      string `yaml:"kind"`
+	Name      string `yaml:"name"`
+}
+
+// includes reports whether o is one of the section's include_objects.
+func (r *ApplyRules) includes(o ApplyObject) bool {
+	for _, ref := range r.IncludeObjects {
+		if ref.Namespace == "" || ref.Kind == "" || ref.Name == "" {
+			continue
+		}
+		if ref.Namespace == o.Namespace && ref.Kind == o.Kind && ref.Name == o.Name {
+			return true
+		}
+	}
+	return false
 }
 
 // Pinned covers pipelines that ship the commits named in their params rather

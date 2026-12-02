@@ -55,6 +55,13 @@ func TestTheStartingRequestsAreCovered(t *testing.T) {
 	if d := w.decide(releasePlatform); !d.Auto || !strings.Contains(d.ClauseText(), "trust_anchor_self_checked") {
 		t.Errorf("a self-checked trust-anchor change: auto = %v clauses = %s reasons = %q", d.Auto, d.ClauseText(), d.Reasons)
 	}
+	// The positive control of the include cases: an object include_objects
+	// names, applied before, is covered.
+	w = newWorld(t)
+	w.object(includedNS, "CronJob", "laws-checkup")
+	if d := w.decide(applyPlan); !d.Auto || !strings.Contains(d.ClauseText(), "apply_include_objects") {
+		t.Errorf("an included object: auto = %v clauses = %s reasons = %q", d.Auto, d.ClauseText(), d.Reasons)
+	}
 	w = newWorld(t)
 	w.platformMigration(reversibleSQL)
 	if d := w.decide(releasePlatformProd); !d.Auto || !strings.Contains(d.ClauseText(), "ddl_reversible") {
