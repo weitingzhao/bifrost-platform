@@ -153,14 +153,15 @@ func sortedKeysStringMap(m map[string]map[string]string) []string {
 	return keys
 }
 
-// fixtureClones are the repositories each Pipeline of the fixture clones, as
-// infra's Pipelines of the same names declare them; the fixture keeps only
-// the clone tasks' names.
+// fixtureClones are the repositories each Pipeline of the fixture clones at a
+// run param, as infra's Pipelines of the same names declare them (the
+// research pipelines' infra clone at main is left out: fixedRefClones); the
+// fixture keeps only the clone tasks' names.
 var fixtureClones = map[string][]string{
 	"bifrost-deliver-stg":            {"bifrost-trade-api", "bifrost-trade-core", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-trade-worker", "bifrost-ui"},
 	"bifrost-deliver-prod":           {"bifrost-trade-api", "bifrost-trade-core", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-trade-worker", "bifrost-ui"},
-	"bifrost-deliver-research":       {"bifrost-research", "bifrost-trade-infra"},
-	"bifrost-build-research-dagster": {"bifrost-research", "bifrost-trade-infra"},
+	"bifrost-deliver-research":       {"bifrost-research"},
+	"bifrost-build-research-dagster": {"bifrost-research"},
 	"bifrost-build-frontend-stg":     {"bifrost-trade-frontend", "bifrost-ui"},
 	"bifrost-build-ib-gateway":       {"bifrost-platform-plugin"},
 	"bifrost-build-market-data":      {"bifrost-platform-plugin-market-data"},
@@ -198,5 +199,24 @@ func cloningPipelineIn(t *testing.T, dyn *dynfake.FakeDynamicClient, name string
 	}
 	if _, err := res.Update(context.Background(), withClones(pipe, repos...), metav1.UpdateOptions{}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Hardcode scan item 30: the research pipelines clone infra at main, so a
+// research commit was looked for in infra too and every run refused; ref
+// checks now skip a repository cloned only at a ref the Pipeline writes down.
+func TestCloneReposSkipFixedRefClones(t *testing.T) {
+	live := infraPipelines(t)
+	for name, want := range map[string][]string{
+		"bifrost-deliver-research":       {"bifrost-research"},
+		"bifrost-build-research-dagster": {"bifrost-research"},
+		"bifrost-deliver-stg":            {"bifrost-trade-api", "bifrost-trade-core", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-trade-worker", "bifrost-ui"},
+	} {
+		if live[name] == nil {
+			t.Fatal("infra Pipeline missing", name)
+		}
+		if got := cloneRepos(name, live[name]); !slices.Equal(got, want) {
+			t.Fatalf("%s: %v, want %v", name, got, want)
+		}
 	}
 }

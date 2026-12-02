@@ -46,7 +46,53 @@ func cloneRepos(pipelineName string, pipe *unstructured.Unstructured) []string {
 		return nil
 	}
 	repos, _ := pipelineClones(pipe.Object)
-	return repos
+	fixed := fixedRefClones(pipe.Object)
+	out := repos[:0:0]
+	for _, repo := range repos {
+		if !fixed[repo] {
+			out = append(out, repo)
+		}
+	}
+	return out
+}
+
+// fixedRefClones are the repositories a Pipeline clones only at a ref written
+// into the Pipeline (deliver-research's infra at main), never at a run
+// param: the run's revision names another repository's commit, so asking
+// those repositories for it would refuse every run.
+func fixedRefClones(obj map[string]any) map[string]bool {
+	spec, _ := obj["spec"].(map[string]any)
+	fixed, param := map[string]bool{}, map[string]bool{}
+	for _, key := range []string{"tasks", "finally"} {
+		for _, t := range anyList(spec[key]) {
+			tm, _ := t.(map[string]any)
+			repo, revision, hasRevision := "", "", false
+			for _, p := range anyList(tm["params"]) {
+				pm, _ := p.(map[string]any)
+				name, _ := pm["name"].(string)
+				value, _ := pm["value"].(string)
+				value = strings.TrimSpace(value)
+				if name == "revision" {
+					revision, hasRevision = value, true
+				}
+				if m := gitRepoURL.FindStringSubmatch(value); m != nil {
+					repo = m[1]
+				}
+			}
+			if repo == "" {
+				continue
+			}
+			if hasRevision && revision != "" && !strings.Contains(revision, "$(") {
+				fixed[repo] = true
+			} else {
+				param[repo] = true
+			}
+		}
+	}
+	for repo := range param {
+		delete(fixed, repo)
+	}
+	return fixed
 }
 
 func (s *Service) stgNamespace() string {
