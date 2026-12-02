@@ -50,7 +50,7 @@ export const CPU_UNIT: UnitSpec = {
   // workshop: the 16×16 floor holds the machine tools to the west, the order office to the east,
   // the thermometers on the walls.
   inside: [
-    { detail: 'cores', thing: 'Machine tools', shows: 'One machine tool per core, in pairs; 16 cores, 16 machines.', where: 'workshop floor' },
+    { detail: 'cores', thing: 'Machine tools', shows: 'One machine tool per core, in pairs: as many machines as the chip has cores.', where: 'workshop floor' },
     { detail: 'busy.core', thing: 'Each machine’s load bar', shows: 'A bar across each machine’s top, filled as far as that core is busy.', where: 'workshop floor' },
     { detail: 'busy.core', thing: 'Lit folds on the console desk', shows: 'All the cores together: the average, in the same folds as each lathe, with the percent on the plate.', where: 'CPU console' },
     { detail: 'freq', thing: 'CLOCK on the console', shows: 'How fast the cores run (their average), in GHz.', where: 'CPU console' },

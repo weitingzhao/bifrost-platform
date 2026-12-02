@@ -50,7 +50,7 @@ export const MEMORY_UNIT: UnitSpec = {
   // low, its glass lid on top showing what is inside now: goods in use, goods that can be cleared, the
   // empty cold floor. An overflow corner on the floor for swap; the room console.
   inside: [
-    { detail: 'total', thing: 'Chest freezers', shows: 'One freezer per 4 GB (the standard part); 24 GB, six freezers, in pairs; the last as long as its part.', where: 'cold store floor' },
+    { detail: 'total', thing: 'Chest freezers', shows: 'One freezer per 4 GB (the standard part), in pairs, as many as the memory fills; the last as long as its part.', where: 'cold store floor' },
     { detail: 'available', thing: 'Goods in use / goods that can be cleared', shows: 'Through the glass lid, from the left: goods in use (amber), as much as installed less available; then goods that can be cleared (pale), as much as available less empty.', where: 'cold store floor' },
     { detail: 'free', thing: 'Empty cold floor', shows: 'The rest of the freezer: nothing in it.', where: 'cold store floor' },
     { detail: 'corrupted', thing: 'Taped-off lid', shows: 'Damaged and out of use: red tape across the last freezers’ lids; none when nothing is damaged.', where: 'cold store floor' },
