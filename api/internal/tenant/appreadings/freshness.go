@@ -25,6 +25,7 @@ func FreshnessDatabases(databases []DataFreshnessDB, probes []ActivityObservatio
 	}
 	for i := range databases {
 		db := &databases[i]
+		db.FreshBelowDays, db.StaleFromDays = freshnessFreshDays, freshnessStaleDays
 		if lastCloneAt != nil && db.Name != referenceDB {
 			db.LastCloneAt = lastCloneAt
 		}

@@ -103,7 +103,7 @@ func TestFreshnessProjectionOriginalParity(t *testing.T) {
 					return []DataFreshnessDB{{Name: "bifrost_stg", Environment: "stg", Verdict: "unknown"}, {Name: "bifrost_prod", Environment: "prod", Verdict: "unknown"}}
 				}
 				got, want := appreadings.FreshnessDatabases(input(), obs, "bifrost_prod", cloned, now), baselineFreshnessDatabases(input(), obs, "bifrost_prod", cloned, now)
-				if !reflect.DeepEqual(got, want) {
+				if !reflect.DeepEqual(withoutThresholds(got), want) {
 					t.Fatalf("lag=%v mode=%s: %#v != %#v", lag, mode, got, want)
 				}
 			}
@@ -112,4 +112,15 @@ func TestFreshnessProjectionOriginalParity(t *testing.T) {
 	if got := appreadings.FreshnessDatabases(nil, nil, "prod", nil, now); got != nil {
 		t.Fatal("nil changed")
 	}
+}
+
+// withoutThresholds drops the verdict thresholds the projection now carries,
+// so parity compares only the fields the baseline produced.
+func withoutThresholds(rows []DataFreshnessDB) []DataFreshnessDB {
+	out := make([]DataFreshnessDB, len(rows))
+	for i, r := range rows {
+		r.FreshBelowDays, r.StaleFromDays = 0, 0
+		out[i] = r
+	}
+	return out
 }

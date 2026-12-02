@@ -34,6 +34,11 @@ type DataFreshnessDB struct {
 	Detail      string   `json:"detail,omitempty"`
 	Sources     []string `json:"sources,omitempty"`
 	LastCloneAt *string  `json:"last_clone_at,omitempty"`
+	// FreshBelowDays and StaleFromDays are the lag thresholds Verdict was
+	// judged against: fresh below the first, stale from the second, aging
+	// between.
+	FreshBelowDays float64 `json:"fresh_below_days,omitempty"`
+	StaleFromDays  float64 `json:"stale_from_days,omitempty"`
 }
 
 // ApplicationsSnapshot is what service readiness has gathered when it asks

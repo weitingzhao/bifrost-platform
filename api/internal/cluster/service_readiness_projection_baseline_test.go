@@ -224,7 +224,7 @@ func TestServiceReadinessProjectionOriginalParity(t *testing.T) {
 						snap.deployments["ns/frontend"] = d
 						snap.deployments["kube-system/traefik"] = d
 					}
-					got, want := evalApplicationsDomain(snap), baselineEvalApplicationsDomain(snap)
+					got, want := withoutFacts(evalApplicationsDomain(snap)), baselineEvalApplicationsDomain(snap)
 					if !reflect.DeepEqual(got, want) {
 						t.Fatalf("apps desired=%d ready=%d n=%d ingress=%v: %#v != %#v", desired, ready, n, ingress, got, want)
 					}
@@ -232,7 +232,19 @@ func TestServiceReadinessProjectionOriginalParity(t *testing.T) {
 			}
 		}
 	}
-	if got, want := evalApplicationsDomain(readinessSnapshot{}), baselineEvalApplicationsDomain(readinessSnapshot{}); !reflect.DeepEqual(got, want) {
+	if got, want := withoutFacts(evalApplicationsDomain(readinessSnapshot{})), baselineEvalApplicationsDomain(readinessSnapshot{}); !reflect.DeepEqual(got, want) {
 		t.Fatal("empty mismatch")
 	}
+}
+
+// withoutFacts drops the structured fields added beside Detail (2026-12-02,
+// for the UI engine to word); the baseline predates them, and the parity
+// asserted here is on the fields it has.
+func withoutFacts(d ServiceDomainView) ServiceDomainView {
+	deps := make([]ServiceDependencyView, len(d.Dependencies))
+	for i, dep := range d.Dependencies {
+		deps[i] = ServiceDependencyView{ID: dep.ID, Label: dep.Label, Reachability: dep.Reachability, Detail: dep.Detail}
+	}
+	d.Dependencies = deps
+	return d
 }

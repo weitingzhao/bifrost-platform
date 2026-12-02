@@ -87,3 +87,31 @@ func TestFreshnessReferenceLagBoundariesAndUnknown(t *testing.T) {
 		t.Fatal("nil changed")
 	}
 }
+
+// The structured fields beside Detail (2026-12-02, UI engine words them):
+// a counted API row carries ready, total and need; a missing route says so.
+func TestApplicationsDependenciesCarryFacts(t *testing.T) {
+	snap := appreadings.Snapshot{
+		Finalize: func(id, label string, deps []appreadings.ServiceDependencyView, _ string) appreadings.ServiceDomainView {
+			return appreadings.ServiceDomainView{ID: id, Label: label, Dependencies: deps}
+		},
+		Deployments:  map[string]appsv1.Deployment{},
+		Environments: []config.AppEnv{{ID: "stg", Namespace: "bifrost-stg"}},
+	}
+	d := appreadings.EvalApplicationsDomain(snap)
+	var api, route *appreadings.ServiceDependencyView
+	for i := range d.Dependencies {
+		switch d.Dependencies[i].ID {
+		case "apis-stg":
+			api = &d.Dependencies[i]
+		case "ingressroute-bifrost-stg-trade-gateway":
+			route = &d.Dependencies[i]
+		}
+	}
+	if api == nil || api.Observed != "counted" || api.Ready == nil || *api.Ready != 0 || *api.Total != 0 || *api.Need != 4 {
+		t.Fatalf("api row = %+v", api)
+	}
+	if route == nil || route.Observed != "missing" || route.Object != "IngressRoute/trade-gateway" || route.Namespace != "bifrost-stg" {
+		t.Fatalf("route row = %+v", route)
+	}
+}

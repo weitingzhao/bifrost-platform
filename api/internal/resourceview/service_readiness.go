@@ -10,6 +10,15 @@ type ServiceDependencyView struct {
 	Label        string             `json:"label"`
 	Reachability probe.Reachability `json:"reachability"`
 	Detail       string             `json:"detail,omitempty"`
+	// The facts Detail is written from, for a reader that words them itself.
+	// Observed is a code: present, missing, not_deployed, or counted (Ready
+	// of Total, Need wanted). Object is "<Kind>/<name>" in Namespace.
+	Observed  string `json:"observed,omitempty"`
+	Object    string `json:"object,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Ready     *int   `json:"ready,omitempty"`
+	Total     *int   `json:"total,omitempty"`
+	Need      *int   `json:"need,omitempty"`
 }
 
 type ServiceDomainView struct {
