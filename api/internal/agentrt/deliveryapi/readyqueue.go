@@ -1,0 +1,268 @@
+package deliveryapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
+)
+
+// ReadyQueueRoute is GET /api/v1/delivery/ready-queue?repo=…: for each
+// repository the landing pipeline lands (its LANDING_REPOS), the ready/
+// branches there now and where each is (deliveryview.FoldReadyBranch); the
+// ones whose change main already has are listed apart (on_main), since the
+// landing pipeline removes them. repo, when given, keeps that repository.
+// Read-only; viewer and above.
+type ReadyQueueRoute struct {
+	// Repos reads the repositories the landing pipeline lands; nil means
+	// not wired.
+	Repos func(ctx context.Context) ([]deliveryview.LandingRepo, error)
+	// Get reads Gitea's API (cached by the wiring): main's head, the
+	// branches, the commit lists; nil means not wired.
+	Get deliveryview.GiteaGet
+	// Runs reads the recorded runs of commits (pipeline_seen); nil means the
+	// evidence ledger is not connected.
+	Runs func(ctx context.Context, commits []string) ([]deliveryview.Run, error)
+	// Live reads one pipeline's runs the cluster keeps; nil means not
+	// connected.
+	Live func(ctx context.Context, pipeline string) ([]deliveryview.LiveRun, error)
+	// Now is the clock; nil is time.Now.
+	Now func() time.Time
+}
+
+// The bounds of one read of the queue, beside reachTimeout: each Gitea read
+// is one page of 50.
+const (
+	// readyMaxBranches is the most ready/ branches of one repository read;
+	// the rest are counted in not_read.
+	readyMaxBranches = 40
+	// readyBranchPages bounds the branch list of one repository.
+	readyBranchPages = 10
+	// readyAheadPages bounds the commits a branch has that main lacks.
+	readyAheadPages = 2
+	// readyMainPages bounds the commits main gained since a branch was cut,
+	// whose Change-Ids say whether main has the branch's change.
+	readyMainPages = 4
+)
+
+// ReadyRepo is one repository of the queue.
+type ReadyRepo struct {
+	Repo       string                     `json:"repo"`
+	CIPipeline string                     `json:"ci_pipeline,omitempty"`
+	Main       string                     `json:"main,omitempty"`
+	Waiting    []deliveryview.ReadyBranch `json:"waiting"`
+	OnMain     []deliveryview.ReadyBranch `json:"on_main"`
+	// NotRead counts the ready/ branches over the bound, or past the end of
+	// the branch pages read.
+	NotRead int `json:"not_read,omitempty"`
+	// Reason says why the repository's branches were not read.
+	Reason string `json:"reason,omitempty"`
+}
+
+func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	repo := strings.TrimSpace(r.URL.Query().Get("repo"))
+	if r.URL.Query().Has("repo") && !deliveryreadings.RepoName(repo) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "repo is a repository name"})
+		return
+	}
+	if rt.Get == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the Gitea reader is not connected"})
+		return
+	}
+	now := rt.Now
+	if now == nil {
+		now = time.Now
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), reachTimeout)
+	defer cancel()
+	out := map[string]any{"landing_repos": deliveryview.LandingVar + " of the " + deliveryview.LandPipeline + " Pipeline"}
+
+	var repos []deliveryview.LandingRepo
+	var err error
+	if rt.Repos == nil {
+		err = errNotWired
+	} else {
+		repos, err = rt.Repos(ctx)
+	}
+	if err != nil {
+		out["landing_repos_reason"] = "the repositories that land were not read: " + err.Error()
+		repos = nil
+		if repo != "" {
+			repos = []deliveryview.LandingRepo{{Name: repo}}
+		}
+	} else if repo != "" {
+		kept := []deliveryview.LandingRepo{{Name: repo}}
+		found := false
+		for _, l := range repos {
+			if l.Name == repo {
+				kept, found = []deliveryview.LandingRepo{l}, true
+			}
+		}
+		repos = kept
+		if !found {
+			out["repos"] = []ReadyRepo{{Repo: repo, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{},
+				Reason: repo + " is not in " + deliveryview.LandingVar + ": it does not land through ready/"}}
+			out["as_of"] = now().UTC().Truncate(time.Second).Format(time.RFC3339)
+			writeJSON(w, http.StatusOK, out)
+			return
+		}
+	}
+	out["repos"] = rt.readQueue(ctx, repos)
+	out["as_of"] = now().UTC().Truncate(time.Second).Format(time.RFC3339)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// readQueue reads the queue of each repository: Gitea first (branches, what
+// main has), then the recorded runs of every head in one read, then the runs
+// under way of each pipeline once.
+func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.LandingRepo) []ReadyRepo {
+	out := make([]ReadyRepo, len(repos))
+	ins := make([][]deliveryview.ReadyIn, len(repos))
+	var heads []string
+	for i, l := range repos {
+		out[i] = ReadyRepo{Repo: l.Name, CIPipeline: l.CIPipeline, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}}
+		main, err := deliveryview.ReadBranchHead(ctx, rt.Get, l.Name, "main")
+		if err != nil {
+			out[i].Reason = "main was not read: " + err.Error()
+			continue
+		}
+		out[i].Main = main
+		branches, complete, err := deliveryview.ReadBranches(ctx, rt.Get, l.Name, deliveryview.ReadyPrefix, readyBranchPages)
+		if err != nil {
+			out[i].Reason = "the branches were not read: " + err.Error()
+			continue
+		}
+		if !complete {
+			out[i].Reason = "more branches than the pages read: the list may be short"
+		}
+		if len(branches) > readyMaxBranches {
+			out[i].NotRead = len(branches) - readyMaxBranches
+			branches = branches[:readyMaxBranches]
+		}
+		for _, b := range branches {
+			in := deliveryview.ReadyIn{Branch: b, CIPipeline: l.CIPipeline}
+			in.Ahead, in.MainSince, in.AheadRead, in.MainReason = rt.mainHas(ctx, l.Name, b.Head.SHA, main)
+			ins[i] = append(ins[i], in)
+			heads = append(heads, b.Head.SHA)
+		}
+	}
+
+	runs, runsReason := rt.readRuns(ctx, heads)
+	live, liveReason := rt.readLive(ctx, repos)
+	for i := range repos {
+		for _, in := range ins[i] {
+			in.RunsRead, in.RunsReason = runs != nil, runsReason
+			if runs != nil {
+				in.Runs = runs[in.Branch.Head.SHA]
+			}
+			in.LiveRead, in.LiveReason, in.Live = live != nil, liveReason, live
+			b := deliveryview.FoldReadyBranch(in)
+			if b.OnMain {
+				out[i].OnMain = append(out[i].OnMain, b)
+			} else {
+				out[i].Waiting = append(out[i].Waiting, b)
+			}
+		}
+		sortReady(out[i].Waiting)
+		sortReady(out[i].OnMain)
+	}
+	return out
+}
+
+// mainHas reads the commits head has that main lacks and, when there are
+// some, the commits main gained since head was cut. A list cut short by its
+// bound reads as not read, unless what was read already answers.
+func (rt ReadyQueueRoute) mainHas(ctx context.Context, repo, head, main string) (ahead, since []deliveryview.GiteaCommit, read bool, reason string) {
+	ahead, complete, err := deliveryview.CommitsNotIn(ctx, rt.Get, repo, head, main, readyAheadPages)
+	switch {
+	case err != nil:
+		return nil, nil, false, err.Error()
+	case !complete:
+		return nil, nil, false, "the branch has more commits main lacks than the pages read"
+	case len(ahead) == 0:
+		return ahead, nil, true, ""
+	}
+	since, complete, err = deliveryview.CommitsNotIn(ctx, rt.Get, repo, main, head, readyMainPages)
+	if err != nil {
+		return nil, nil, false, err.Error()
+	}
+	if on, _ := deliveryview.OnMainOf(ahead, since); !on && !complete {
+		return nil, nil, false, "main gained more commits since the branch was cut than the pages read"
+	}
+	return ahead, since, true, ""
+}
+
+// readRuns reads the recorded runs of the heads, by revision; nil and the
+// reason when they were not read.
+func (rt ReadyQueueRoute) readRuns(ctx context.Context, heads []string) (map[string][]deliveryview.Run, string) {
+	if rt.Runs == nil {
+		return nil, "the evidence ledger is not connected"
+	}
+	out := map[string][]deliveryview.Run{}
+	if len(heads) == 0 {
+		return out, ""
+	}
+	runs, err := rt.Runs(ctx, heads)
+	if err != nil {
+		return nil, err.Error()
+	}
+	for _, r := range runs {
+		out[r.Revision] = append(out[r.Revision], r)
+	}
+	return out, ""
+}
+
+// readLive reads the runs under way of the landing pipeline and of each
+// repository's CI pipeline, each once; nil and the reason when any was not
+// read.
+func (rt ReadyQueueRoute) readLive(ctx context.Context, repos []deliveryview.LandingRepo) ([]deliveryview.LiveRun, string) {
+	if rt.Live == nil {
+		return nil, "the cluster's runs are not connected"
+	}
+	pipelines := []string{deliveryview.LandPipeline}
+	seen := map[string]bool{deliveryview.LandPipeline: true}
+	for _, l := range repos {
+		if l.CIPipeline != "" && !seen[l.CIPipeline] {
+			seen[l.CIPipeline] = true
+			pipelines = append(pipelines, l.CIPipeline)
+		}
+	}
+	out := []deliveryview.LiveRun{}
+	for _, p := range pipelines {
+		runs, err := rt.Live(ctx, p)
+		if err != nil {
+			return nil, "the runs of " + p + " were not read: " + err.Error()
+		}
+		out = append(out, runs...)
+	}
+	return out, ""
+}
+
+// sortReady puts the branches in the order they were pushed, oldest first;
+// a branch with no known push time last, by name.
+func sortReady(b []deliveryview.ReadyBranch) {
+	sort.SliceStable(b, func(i, j int) bool {
+		x, y := b[i].PushedAt, b[j].PushedAt
+		switch {
+		case x.IsZero() != y.IsZero():
+			return !x.IsZero()
+		case !x.Equal(y):
+			return x.Before(y)
+		}
+		return b[i].Branch < b[j].Branch
+	})
+}
+
+var errNotWired = errors.New("not wired")
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

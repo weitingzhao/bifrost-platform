@@ -305,6 +305,47 @@ func TestReadCommitDelivery(t *testing.T) {
 	}
 }
 
+// The ready queue and the unreleased list read the runs of many commits in
+// one read against the migrated database: each commit's runs by revision
+// and the landings by landed commit, the latest record of each run, a
+// refusal's id and text; nothing of another commit.
+//
+// 决定 2026-12-01：系统看得见合入和发布这条路
+func TestReadCommitsRuns(t *testing.T) {
+	t.Parallel()
+	ctx := ownClock(t)
+	w := newKernelWorld(t)
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	headA, headB, landedC, other := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40), strings.Repeat("d", 40)
+	ciA := externalRun("ci-platform-qa", "bifrost-ci-platform", "Succeeded", at, 5*time.Minute)
+	ciA.Revision = headA
+	refusedB := seenfacts.PipelineRun{Run: "bifrost-land-qb", UID: "uid-land-qb", Pipeline: "bifrost-land", Kind: "other", Result: "Failed", Repo: "bifrost-platform",
+		Revision: headB, Outcome: "refused", RefusalID: "behind-main", Refusal: "refused: the branch is behind main",
+		CreatedAt: at, StartedAt: at, CompletedAt: at.Add(time.Minute)}
+	landC := seenfacts.PipelineRun{Run: "bifrost-land-qc", UID: "uid-land-qc", Pipeline: "bifrost-land", Kind: "other", Result: "Succeeded", Repo: "bifrost-platform",
+		Revision: other, LandedCommit: landedC, Outcome: "landed", CreatedAt: at, StartedAt: at, CompletedAt: at.Add(2 * time.Minute)}
+	ciOther := externalRun("ci-platform-qd", "bifrost-ci-platform", "Failed", at, time.Minute)
+	ciOther.Revision = other
+	recordRuns(t, w, ciA, refusedB, landC, ciOther)
+	ciAEnd := ciA
+	ciAEnd.CompletedAt = ciA.CompletedAt.Add(time.Minute)
+	recordRuns(t, w, ciAEnd)
+
+	runs, err := deliveryreadings.ReadCommitsRuns(ctx, w.rt, []string{headA, headB, landedC})
+	ok(t, err)
+	byRun := map[string]deliveryview.Run{}
+	for _, r := range runs {
+		byRun[r.Run] = r
+	}
+	if len(runs) != 3 || !byRun[ciA.Run].CompletedAt.Equal(ciAEnd.CompletedAt) || byRun[refusedB.Run].RefusalID != "behind-main" ||
+		byRun[refusedB.Run].Refusal != refusedB.Refusal || byRun[landC.Run].LandedCommit != landedC {
+		t.Fatalf("runs %+v", runs)
+	}
+	if runs, err = deliveryreadings.ReadCommitsRuns(ctx, w.rt, nil); err != nil || len(runs) != 0 {
+		t.Fatalf("no commits: %+v %v", runs, err)
+	}
+}
+
 func anyContains(list []string, sub string) bool {
 	for _, s := range list {
 		if strings.Contains(s, sub) {

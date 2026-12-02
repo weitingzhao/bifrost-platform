@@ -72,6 +72,27 @@ func TestCommitRunsNamesTheBroughtRunsAndKeepsLandings(t *testing.T) {
 	}
 }
 
+// The ready queue and the unreleased list read the runs of many commits in
+// one read, by revision or landed commit; a landing's refusal text is kept
+// beside its id.
+//
+// 决定 2026-12-01：系统看得见合入和发布这条路
+func TestCommitsRunsReadsManyCommitsOnce(t *testing.T) {
+	rows := &fakeRows{data: [][]byte{[]byte(`{"run":"land-z","pipeline":"bifrost-land","outcome":"refused","refusal_id":"behind-main","refusal":"refused: the branch is behind main","revision":"b"}`)}}
+	tx := &fakeTx{rows: rows}
+	got, err := CommitsRuns(context.Background(), tx, []string{"a", "b"})
+	if err != nil || len(got) != 1 || got[0].Refusal != "refused: the branch is behind main" || got[0].RefusalID != "behind-main" || !reflect.DeepEqual(tx.args, []any{[]string{"a", "b"}}) {
+		t.Fatalf("%+v %v %v", got, err, tx.args)
+	}
+	tx.rows = &fakeRows{}
+	if _, err = CommitsRuns(context.Background(), tx, nil); err != nil || !reflect.DeepEqual(tx.args, []any{[]string{}}) {
+		t.Fatalf("nil commits: %v %v", err, tx.args)
+	}
+	if v := viewRuns(got); v[0].Refusal != got[0].Refusal {
+		t.Errorf("the view lost the refusal: %+v", v)
+	}
+}
+
 func TestRunReadErrorsAndPartialIteration(t *testing.T) {
 	failure := errors.New("read failed")
 	for _, stage := range []string{"query", "scan", "decode", "iteration"} {

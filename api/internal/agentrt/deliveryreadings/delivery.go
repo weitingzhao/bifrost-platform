@@ -149,7 +149,7 @@ func viewRuns(in []Run) []deliveryview.Run {
 	for i, r := range in {
 		runs[i] = deliveryview.Run{Run: r.Run, Pipeline: r.Pipeline, Kind: r.Kind, Result: r.Result, Revision: r.Revision,
 			CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, CompletedAt: r.CompletedAt,
-			Outcome: r.Outcome, LandedCommit: r.LandedCommit, RefusalID: r.RefusalID}
+			Outcome: r.Outcome, LandedCommit: r.LandedCommit, RefusalID: r.RefusalID, Refusal: r.Refusal}
 	}
 	return runs
 }

@@ -74,6 +74,12 @@ type Handlers struct {
 	ProdJudgements http.Handler
 	// CicdDrift is the newest cicd drift record (cicddrift.Route).
 	CicdDrift http.Handler
+	// ReadyQueue is the ready/ branches of each landing repository and
+	// where each is (deliveryapi.ReadyQueueRoute).
+	ReadyQueue http.Handler
+	// Unreleased is the commits main has that PROD does not run
+	// (headrelease.UnreleasedRoute).
+	Unreleased http.Handler
 }
 
 // Mount registers the delivery domain's routes under /api/v1. They were lines
@@ -108,6 +114,14 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	// Whether cicd runs what infra main defines (cicddrift): read-only, viewer and above.
 	if h.CicdDrift != nil {
 		r.With(g.Viewer).Method(http.MethodGet, "/delivery/cicd-drift", h.CicdDrift)
+	}
+	// Where each ready/ branch is on its way to main, and what main has
+	// that PROD does not run: read-only, viewer and above.
+	if h.ReadyQueue != nil {
+		r.With(g.Viewer).Method(http.MethodGet, "/delivery/ready-queue", h.ReadyQueue)
+	}
+	if h.Unreleased != nil {
+		r.With(g.Viewer).Method(http.MethodGet, "/delivery/unreleased", h.Unreleased)
 	}
 	r.Get("/delivery/runs/{id}/logs", d.HandleRunLogs)
 	r.Get("/delivery/runs/{id}/steps", d.HandleRunSteps)

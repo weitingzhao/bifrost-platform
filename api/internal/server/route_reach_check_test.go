@@ -127,6 +127,10 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/evidence/ci": {"", "viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1", "executor"},
 	// Head release (2026-11-13): "is my commit released" (read-only).
 	"GET /api/v1/delivery/released": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	// 决定 2026-12-01：系统看得见合入和发布这条路. Where each ready/ branch
+	// is, and what main has that PROD does not run (read-only).
+	"GET /api/v1/delivery/ready-queue": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/delivery/unreleased":  {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// Stage 2 block 2-B: CI's plan of one commit (read-only).
 	"GET /api/v1/units/plan": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// Stage 3: which modules of a commit run again, read by the in-cluster

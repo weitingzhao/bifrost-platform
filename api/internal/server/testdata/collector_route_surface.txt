@@ -143,6 +143,7 @@ deny	POST /api/v1/delivery/pipelines/{name}/runs
 deny	DELETE /api/v1/delivery/release-window
 deny	GET /api/v1/delivery/release-window
 deny	PUT /api/v1/delivery/release-window
+deny	GET /api/v1/delivery/ready-queue
 deny	GET /api/v1/delivery/released
 deny	GET /api/v1/delivery/revisions
 deny	DELETE /api/v1/delivery/runs/{id}
@@ -150,6 +151,7 @@ deny	GET /api/v1/delivery/runs/{id}/logs
 deny	GET /api/v1/delivery/runs/{id}/steps
 deny	GET /api/v1/delivery/stg/smoke
 deny	GET /api/v1/delivery/supply-chain
+deny	GET /api/v1/delivery/unreleased
 deny	POST /api/v1/delivery/supply-chain/dockerfile-configmaps/refresh
 deny	POST /api/v1/delivery/supply-chain/mirror-sync
 deny	GET /api/v1/dev-sessions/
