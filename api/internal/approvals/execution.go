@@ -541,6 +541,7 @@ func claimRunners(role actuation.Role, asked []string) map[string]bool {
 	return out
 }
 
+// wall: approvals.claim.runner law: LAW-6 二 guards: an executor claiming cards of a runner its token was not issued for revoke: never reviewed: 2026-12-02
 func (s *Service) claim(ctx context.Context, role actuation.Role, in claimInput) decided {
 	executor := strings.TrimSpace(in.ExecutorID)
 	if executor == "" || len(executor) > 80 || strings.ContainsAny(executor, "\r\n") {
@@ -557,6 +558,7 @@ func (s *Service) claim(ctx context.Context, role actuation.Role, in claimInput)
 	return s.claimOnce(ctx, executor, in.Host, strings.TrimSpace(in.ID), runners, wantActions)
 }
 
+// not-a-wall: a card claimed twice, or not approved, is not run twice: record integrity
 func (s *Service) claimOnce(ctx context.Context, executor, host, ref string, runners, wantActions map[string]bool) decided {
 	now := s.clock()
 	var rec Approval

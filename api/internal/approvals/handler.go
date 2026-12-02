@@ -49,6 +49,7 @@ func Mount(r chi.Router, auth *actuation.AuthService, svc *Service) {
 	})
 }
 
+// wall: approvals.create.inline_gpu law: LAW-6 二 guards: an inline shutdown confirmation by anyone but the Owner revoke: when hardware cards leave LAW-6 二 3 (LAW-15 一) reviewed: 2026-12-02
 func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action            string         `json:"action"`

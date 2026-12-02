@@ -50,6 +50,7 @@ func (s *Service) RuleCards(requester string) ([]Question, error) {
 // changes nothing, when the card recommends none or its AI assessment
 // differs), another of the question's options; why is kept as the answer's
 // text, so the record says why the rule took it.
+// wall: questions.answer.rule law: LAW-6 三 guards: a rule answering a question that is not its own runtime's, or answering against the recommended option without saying why revoke: never reviewed: 2026-12-02
 func (s *Service) AnswerAsRule(ctx context.Context, requester, rule, ref, option string, until time.Time, why string) Result {
 	if err := ValidSession(requester); err != nil {
 		return fail(http.StatusBadRequest, err.Error(), nil)

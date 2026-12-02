@@ -95,6 +95,7 @@ func (h *Handler) HandleGetPlan(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// not-a-wall: reports the apply's own refusal; the tiers that decide are the actions' walls
 func (h *Handler) HandleApply(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		PlanID    string `json:"plan_id"`

@@ -104,6 +104,7 @@ func (s *Service) HandleAnswer(w http.ResponseWriter, r *http.Request) {
 
 // writerFrom is callerFrom for a route that writes as its session: the
 // runtime's own session is not one a request may name.
+// not-a-wall: the runtime's own session is not one a request may name: identity of a record's author
 func writerFrom(w http.ResponseWriter, r *http.Request) (session, principal, role string, ok bool) {
 	session, principal, role, ok = callerFrom(w, r)
 	if ok && session == RuntimeSession {
@@ -123,6 +124,7 @@ func callerFrom(w http.ResponseWriter, r *http.Request) (session, principal, rol
 	return session, p.Name, string(p.Role), true
 }
 
+// not-a-wall: bounds a request body to 16 KiB: the store's capacity
 func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if r.Body == nil {
 		return nil, true

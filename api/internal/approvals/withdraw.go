@@ -33,6 +33,7 @@ func supersedable(a Approval, requester string) bool {
 // withdraw closes ref as withdrawn when caller built it and it has not been
 // claimed. A card the Owner approved but that no executor has leased yet
 // (waiting its turn, or waiting out a refusal) can still be withdrawn.
+// not-a-wall: a card is withdrawn by the thread that built it, before it runs: its own record
 func (s *Service) withdraw(ref, caller, reason string) decided {
 	reason = oneLine(Redact(strings.TrimSpace(reason)))
 	if reason == "" {

@@ -96,6 +96,7 @@ func (s *Service) HandleTicket(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, out.Status, out.Body)
 }
 
+// wall: approvals.ticket.verify law: LAW-6 二 guards: a host execution card run without the ticket the Owner's one-time code signs revoke: never reviewed: 2026-12-02
 func (s *Service) ticket(ref, host string, until time.Time, mac string) decided {
 	s.mu.Lock()
 	key := append([]byte(nil), s.ticketKey...)

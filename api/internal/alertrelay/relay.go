@@ -144,6 +144,7 @@ func (r *Relay) Mount(rt chi.Router) {
 	rt.Post("/alerts/notify", r.authed(r.handleNotify))
 }
 
+// not-a-wall: authenticates the relay's caller; what an alert may do is decided elsewhere
 func (r *Relay) authed(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		got := strings.TrimSpace(strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "))

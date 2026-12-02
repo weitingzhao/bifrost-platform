@@ -13,6 +13,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/notice"
 )
 
+// not-a-wall: a heartbeat with a lease the card no longer holds changes nothing: record integrity
 func (s *Service) heartbeat(ref, lease string) decided {
 	lease = strings.TrimSpace(lease)
 	if lease == "" {
@@ -55,6 +56,7 @@ type resultInput struct {
 
 var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+// not-a-wall: a result is accepted once, from the lease that ran it: record integrity
 func (s *Service) result(ref string, in resultInput) decided {
 	lease := strings.TrimSpace(in.LeaseID)
 	if lease == "" {

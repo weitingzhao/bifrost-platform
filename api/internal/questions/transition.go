@@ -12,6 +12,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 )
 
+// wall: questions.answer.owner law: LAW-6 三 guards: an answer to the Owner's question by anyone but him revoke: never reviewed: 2026-12-02
 func (s *Service) Answer(ctx context.Context, session, principal, role, ref string, raw []byte) Result {
 	// The route requires the same role. Keep the in-process entry equally
 	// strict so a stored Console answer is evidence of Owner authorization.
@@ -137,6 +138,7 @@ func hasOption(q Question, key string) bool {
 	return false
 }
 
+// not-a-wall: a question is withdrawn by the thread that asked it, while open: its own record
 func (s *Service) Withdraw(ctx context.Context, session, principal, role, ref string, raw []byte) Result {
 	if err := ValidSession(session); err != nil {
 		return fail(http.StatusBadRequest, err.Error(), nil)
@@ -195,6 +197,7 @@ func parseReason(raw []byte) (string, error) {
 	return reason, nil
 }
 
+// not-a-wall: an answer is acknowledged by the thread that asked, once answered: its own record
 func (s *Service) Ack(ctx context.Context, session, principal, role, ref string, raw []byte) Result {
 	if err := ValidSession(session); err != nil {
 		return fail(http.StatusBadRequest, err.Error(), nil)

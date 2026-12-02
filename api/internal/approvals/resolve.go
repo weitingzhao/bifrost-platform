@@ -13,6 +13,7 @@ const resolveNoteMax = 500
 // not_run become failed. The lease is cleared so a later result or heartbeat
 // with the old lease is a mismatch and changes nothing. No notice is sent:
 // the handler audits approval.resolve and does not call record.
+// not-a-wall: only a card whose result is unknown is resolved: record integrity
 func (s *Service) resolve(ref, outcome, note string) decided {
 	outcome = strings.TrimSpace(outcome)
 	switch outcome {

@@ -181,6 +181,7 @@ func (s *Service) create(ctx context.Context, requester, action, reason, rollbac
 	return s.createWith(ctx, createInput{Requester: requester, Action: action, Reason: reason, Rollback: rollback, Params: params})
 }
 
+// wall: approvals.create.home law: LAW-6 九 guards: a card that must be approved by a person created anywhere but the PROD platform revoke: never reviewed: 2026-12-02
 func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 	action := strings.TrimSpace(in.Action)
 	reason := strings.TrimSpace(in.Reason)
@@ -523,6 +524,7 @@ func (s *Service) approve(ctx context.Context, id, channel string) decided {
 	return s.approveWith(ctx, id, in)
 }
 
+// not-a-wall: an expired, decided or changed card is not approved: record integrity
 func (s *Service) approveWith(ctx context.Context, ref string, in approveInput) decided {
 	channel := strings.TrimSpace(in.Channel)
 	switch channel {
@@ -655,6 +657,7 @@ func keepSwept(evs []event) error {
 // value an admin-token caller sends: channel is a label, not proof that the
 // request came from the Console. Rejection carries no channel and stays open
 // on every route.
+// wall: approvals.approve.tier_d_console law: LAW-6 二 guards: a tier D card approved from a chat by any holder of a token revoke: never reviewed: 2026-12-02
 func consoleOnly(rec Approval, channel string) *decided {
 	if rec.Tier != string(actions.TierD) || channel != "chat" {
 		return nil
@@ -677,6 +680,7 @@ func consoleOnly(rec Approval, channel string) *decided {
 
 // checkConfirm: tier D (phone or console; chat is refused above) must repeat
 // the number.
+// wall: approvals.approve.tier_d_number law: LAW-6 二 guards: a tier D card approved by a mistap: the number is repeated revoke: when tier D cards carry a way back (LAW-6 一) reviewed: 2026-12-02
 func (s *Service) checkConfirm(rec Approval, channel string, confirm *int) *decided {
 	if rec.Tier != string(actions.TierD) || channel == "chat" || rec.Number == 0 {
 		return nil
@@ -735,6 +739,7 @@ func decisionBody(rec Approval) map[string]any {
 func (s *Service) reject(ref, reason string) decided { return s.rejectBy(ref, reason, "") }
 
 // rejectBy rejects and records who did (Approval.DecidedBy).
+// not-a-wall: an expired or decided card is not rejected again: record integrity
 func (s *Service) rejectBy(ref, reason, by string) decided {
 	reason = oneLine(Redact(strings.TrimSpace(reason)))
 	if reason == "" {

@@ -106,6 +106,7 @@ func (rt *Runtime) Question() func(context.Context, string) (seenfacts.Question,
 // proposal so a retry finds the same card. A planner's card and a mission's
 // card name their own options; only a planner's has a default and a task.
 // nil without a question store.
+// not-a-wall: reads the question store's answer to a duplicate; refuses nothing itself
 func (rt *Runtime) Ask() ownercard.Ask {
 	if rt == nil || rt.Svc == nil {
 		return nil
@@ -305,6 +306,7 @@ const requester = questions.RuntimeSession
 // round was refused (W-31 2.2b, review 216 B2). A card that is no longer
 // open (answered, withdrawn) or gone needs nothing. nil without a question
 // store.
+// not-a-wall: a card already closed or gone needs no withdrawal; refuses nothing itself
 func (rt *Runtime) Withdraw() ownercard.Withdraw {
 	if rt == nil || rt.Svc == nil {
 		return nil

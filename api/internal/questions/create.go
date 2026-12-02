@@ -20,6 +20,7 @@ func (s *Service) Create(ctx context.Context, session, principal, role string, r
 // While it is open it still counts in the store's capacity (20 open) for
 // every other question. Only the runtime's own session may; everything else
 // (the key, a duplicate, the size) is as Create.
+// not-a-wall: this path is the agent runtime's own; any other caller asks through create
 func (s *Service) CreateForRule(ctx context.Context, session, principal, role string, raw []byte) Result {
 	if session != RuntimeSession {
 		return fail(http.StatusForbidden, "only the agent runtime asks past the quotas, for cards its rule answers", nil)
@@ -27,6 +28,7 @@ func (s *Service) CreateForRule(ctx context.Context, session, principal, role st
 	return s.create(ctx, session, principal, role, raw, true)
 }
 
+// wall: questions.create.home law: LAW-6 九 guards: a question to the Owner created anywhere but the PROD platform revoke: never reviewed: 2026-12-02
 func (s *Service) create(ctx context.Context, session, principal, role string, raw []byte, byRule bool) Result {
 	// Only the internal runtime rule path is non-human; HTTP cannot set byRule.
 	if !byRule && !approvalhome.IsProd() {

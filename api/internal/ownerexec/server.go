@@ -101,6 +101,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 //  5. claim. platform-api re-hashes the params and re-classifies; tier X is refused there.
 //  6. the claimed command is hashed again. A mismatch hands the card back.
 //  7. run, heartbeat, post the result.
+//
+// wall: ownerexec.run law: LAW-6 二 guards: a command run as the Owner without his admin sign-in and one-time code revoke: never reviewed: 2026-12-02
 func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	if s.egressOpen.Load() {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "egress policy is not enforced; refusing to run"})
@@ -394,6 +396,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // Only this conflict acknowledges a result whose first reply may have been lost.
+// not-a-wall: reads a conflict as a result already delivered; refuses nothing itself
 func resultDelivered(err error) bool {
 	var status *StatusError
 	return err == nil || (errors.As(err, &status) && status.Status == http.StatusConflict && status.Body["error"] == "result already accepted")
