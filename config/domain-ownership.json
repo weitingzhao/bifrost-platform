@@ -1592,6 +1592,13 @@
       "status": "assigned",
       "basis": "2026-11-20 decoupling line: moved from foundation to compute; its only users are operatorplane and patrol (compute), besides the assembly root api/internal/server (go list on main 2737a064). A module that serves one domain is part of it. Before: 2026-11-16 source and caller audit: Go cross-domain discovery catalog and HTTP transport; distinct from communication-owned TypeScript message tools; implementation, authorization, refusal and dispatch behavior unchanged"
     },
+    "api/internal/agentrt/auditstore": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "TD-602: the platform's audit records as append-only rows (agentrt.audit_record); written and read for actuation's audit log"
+    },
     "api/internal/agentrt/actionrecord": {
       "domains": [
         "foundation"
@@ -2253,6 +2260,13 @@
       ],
       "status": "assigned",
       "basis": "TD-602: the approval cards as rows, one per version (migration 0056); approvals/store.go writes them"
+    },
+    "agentrt/audit_record": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "TD-602: migration 0057, written by agentrt/auditstore for actuation's audit log; append only"
     },
     "agentrt/action_record": {
       "domains": [

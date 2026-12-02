@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/auditstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
@@ -340,6 +341,7 @@ func New(cfg *config.Config) (*Server, error) {
 	}
 	srv.wireSessionBindings()
 	srv.wireOpsEvents()
+	auditstore.Bind(srv.audit, string(config.CurrentRole()), srv.bus.db)
 	srv.bindActionExecutors()
 	srv.startApprovalLoop(role.RunsWorkers())
 	return srv, nil

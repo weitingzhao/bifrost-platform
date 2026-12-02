@@ -1,6 +1,7 @@
 package actuation
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,10 +32,13 @@ type AuditRecord struct {
 }
 
 type AuditLog struct {
-	mu       sync.Mutex
-	path     string
-	records  []AuditRecord
-	observer func(AuditRecord)
+	mu        sync.Mutex
+	path      string
+	records   []AuditRecord
+	observers []func(AuditRecord)
+	// table reads the stored records newest first, before a record id (0:
+	// the newest); nil until a store is bound (UseTable).
+	table func(ctx context.Context, before int64, limit int) ([]AuditRecord, bool, error)
 	// also lists the records other processes keep (the workers pod's audit,
 	// read by the api pod that serves GET /audit)
 	alsoList []string
@@ -59,24 +64,36 @@ func emit(r AuditRecord) {
 		"target", r.Target, "status", r.Status, "detail", r.Detail)
 }
 
-// OnRecord is told of each record as it is written, on the caller's goroutine:
-// it must not block.
+// OnRecord adds fn to those told of each record as it is written, on the
+// caller's goroutine: it must not block.
 func (l *AuditLog) OnRecord(fn func(AuditRecord)) {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
-	l.observer = fn
+	l.observers = append(l.observers, fn)
 	l.mu.Unlock()
 }
 
 func (l *AuditLog) tell(r AuditRecord) {
 	l.mu.Lock()
-	fn := l.observer
+	fns := make([]func(AuditRecord), len(l.observers))
+	copy(fns, l.observers)
 	l.mu.Unlock()
-	if fn != nil {
+	for _, fn := range fns {
 		fn(r)
 	}
+}
+
+// UseTable binds the stored records GET /audit?source=table reads: every
+// record, not only the document's last maxAuditRecords.
+func (l *AuditLog) UseTable(read func(ctx context.Context, before int64, limit int) ([]AuditRecord, bool, error)) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.table = read
+	l.mu.Unlock()
 }
 
 func NewAuditLog(path string) *AuditLog {
@@ -213,7 +230,11 @@ func (l *AuditLog) HandleAppend(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"id": record.ID, "at": record.At})
 }
 
-func (l *AuditLog) HandleList(w http.ResponseWriter, _ *http.Request) {
+func (l *AuditLog) HandleList(w http.ResponseWriter, r *http.Request) {
+	if r != nil && r.URL.Query().Get("source") == "table" {
+		l.handleTable(w, r)
+		return
+	}
 	l.mu.Lock()
 	records := append([]AuditRecord(nil), l.records...)
 	others := append([]string(nil), l.alsoList...)
@@ -321,4 +342,33 @@ func directOrigin(actor string, role Role) string {
 		return OriginSystem
 	}
 	return OriginOf(Principal{Name: actor, Role: role})
+}
+
+// handleTable answers GET /audit?source=table[&before=<id>][&limit=<n>] from
+// the bound store: {records, more}. 503 when no store is bound.
+func (l *AuditLog) handleTable(w http.ResponseWriter, r *http.Request) {
+	l.mu.Lock()
+	read := l.table
+	l.mu.Unlock()
+	if read == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the audit table is not bound in this process"})
+		return
+	}
+	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 {
+		limit = maxAuditRecords
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	records, more, err := read(r.Context(), before, limit)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	if records == nil {
+		records = []AuditRecord{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"records": records, "more": more})
 }
