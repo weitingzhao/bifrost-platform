@@ -44,17 +44,6 @@ export type AttentionRun = {
   revision: string
 }
 
-/**
- * Name rule from the actions catalog (ProdApp): an application is PROD when
- * its name is "prod", starts with "prod-", ends with "-prod", or contains
- * "-prod-". Those classify as tier C. Every other name is tier B and would
- * run immediately, so this page does not offer a button for them.
- */
-export function catalogProdApp(name: string): boolean {
-  const n = name.trim().toLowerCase()
-  return n === 'prod' || n.startsWith('prod-') || n.endsWith('-prod') || n.includes('-prod-')
-}
-
 export function rollbackReason(appName: string): string {
   return `Roll back Argo CD application ${appName} to the previous revision`
 }
@@ -145,10 +134,19 @@ export function versionCell(input: {
   return { text: 'Unknown', title: `No deploying release record for ${input.lane} ${input.env} in the newest ${RELEASE_RECORD_LIMIT} records` }
 }
 
+/**
+ * The PROD applications a rollback is offered for: those the platform marks prod (GET /api/v1/gitops/apps, prod).
+ * Nothing here judges a name; an application without the mark is not offered a button (see unmarkedApps).
+ */
 export function prodRollbackApps(apps: GitOpsApplicationView[]): GitOpsApplicationView[] {
   return apps
-    .filter(app => catalogProdApp(app.name))
+    .filter(app => app.prod === true)
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The applications the platform did not mark either way (an older platform gives no prod field). */
+export function unmarkedApps(apps: GitOpsApplicationView[]): GitOpsApplicationView[] {
+  return apps.filter(app => typeof app.prod !== 'boolean').sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export type SupersededRun = AttentionRun & {

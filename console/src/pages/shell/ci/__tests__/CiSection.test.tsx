@@ -566,7 +566,8 @@ it('keeps the how-to-read strip to one line, with the three questions inside', a
 it('on a phone: one row a stage, the failing one open; regressions and the PROD loop are causes of the answer', async () => {
   vi.mocked(useNarrow).mockReturnValue(true)
   vi.mocked(fetchOpenRegressions).mockResolvedValue([{ introduced: sha(41), impact: 'the module list is empty' }] as Awaited<ReturnType<typeof fetchOpenRegressions>>)
-  vi.mocked(fetchProdJudgements).mockResolvedValue({ mode: 'on', judgements: [{ at: AS_OF, result: 'held', record: { verdict: 'wait', failing: ['spaced'], reasons: { spaced: '910s ago, of 1200s' } } }] })
+  // The judgement records the repository it judged (83a9ca5b); the page shows the one on screen's.
+  vi.mocked(fetchProdJudgements).mockResolvedValue({ mode: 'on', judgements: [{ at: AS_OF, repo: 'bifrost-platform', result: 'held', record: { verdict: 'wait', failing: ['spaced'], reasons: { spaced: '910s ago, of 1200s' } } }] })
   setup({
     repos: ['bifrost-platform', 'plain'], runs: history(), window: 'held',
     timings: {

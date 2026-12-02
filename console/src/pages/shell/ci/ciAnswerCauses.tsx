@@ -39,6 +39,14 @@ const CONDITION_WORDS: Record<string, string> = {
 export const conditionWords = (c: string): string => CONDITION_WORDS[c] ?? c
 
 /**
+ * The judgements of one repository, newest first, and how many in the window record no repository (older records):
+ * those are attributed to none, never to the repository on screen.
+ */
+export function judgementsFor(data: ProdJudgements, repo: string): { mine: ProdJudgement[]; unattributed: number } {
+  return { mine: data.judgements.filter(j => j.repo !== '' && j.repo === repo), unattributed: data.judgements.filter(j => j.repo === '').length }
+}
+
+/**
  * The judgement's title, its line of facts, and its word. Released is ok. When PROD already runs the candidate
  * (differs_from_prod failing: the platform's own readings count it as nothing held) there is nothing to release:
  * ok, not a wait. Any other hold is a wait, not a fault (degraded), its conditions said in plain words.
@@ -69,12 +77,23 @@ export function regressionCause(read: ReturnType<typeof useOpenRegressions>): Pa
   }
 }
 
-/** The PROD release loop as one cause row, with every fact its card shows. */
-export function judgementCause(read: ReturnType<typeof useProdJudgements>): PageAnswerCause | null {
+/**
+ * What to say when the repository has no judgement of its own in the window: none at all, or only older judgements that
+ * do not record their repository (attributed to none).
+ */
+export function judgementNone(data: ProdJudgements, repo: string, unattributed: number): string {
+  return unattributed > 0
+    ? `PROD release loop (${data.mode}): no judgement recorded for ${repo}; ${unattributed} older judgement${unattributed === 1 ? '' : 's'} in the window ${unattributed === 1 ? 'does' : 'do'} not record the repo`
+    : `PROD release loop (${data.mode}): no judgement for ${repo} in the window the platform reads`
+}
+
+/** The PROD release loop for one repository as one cause row, with every fact its card shows. */
+export function judgementCause(read: ReturnType<typeof useProdJudgements>, repo: string): PageAnswerCause | null {
   if (read.isPending) return null
   if (read.data == null) return { key: 'prod', status: 'unknown', text: 'Why PROD is held could not be read' }
-  const last = read.data.judgements[0]
-  if (last == null) return { key: 'prod', text: <span data-testid="ci-prod-judgement-none">{`PROD release loop (${read.data.mode}): no judgement in the window the platform reads`}</span> }
+  const { mine, unattributed } = judgementsFor(read.data, repo)
+  const last = mine[0]
+  if (last == null) return { key: 'prod', text: <span data-testid="ci-prod-judgement-none">{judgementNone(read.data, repo, unattributed)}</span> }
   const v = judgementView(read.data, last)
   return {
     key: 'prod', status: v.word,

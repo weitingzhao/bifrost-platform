@@ -107,7 +107,8 @@ export function CiSection() {
   const narrow = useNarrow()
   // Read here as well as by their cards (one key, one fetch): on a phone they are causes of the answer.
   const regressions = useOpenRegressions(repo ?? '', narrow)
-  const judgements = useProdJudgements(narrow && repo === 'bifrost-platform')
+  // Each judgement records the repository it judged: the one on screen reads its own (older records read as none's).
+  const judgements = useProdJudgements(narrow && !!repo)
   const pickRepo = (name: string) => { setPickedRepo(name); setDomain(''); setRun('') }
   const selectedRun = runs.find(r => r.name === run)
   const landRuns = newestFirst(land.data?.runs), stgRuns = newestFirst(stg.data?.runs), prodRuns = newestFirst(prod.data?.runs)
@@ -230,7 +231,7 @@ export function CiSection() {
   }
   // On a phone the regressions and the PROD loop are rows of the answer's causes instead of cards under the pipeline.
   const causesInAnswer = narrow && now != null
-  const extra = causesInAnswer ? [regressionCause(regressions), repo === 'bifrost-platform' ? judgementCause(judgements) : null].filter((c): c is PageAnswerCause => c != null) : []
+  const extra = causesInAnswer ? [regressionCause(regressions), repo ? judgementCause(judgements, repo) : null].filter((c): c is PageAnswerCause => c != null) : []
   const urgentWord = (c: PageAnswerCause) => c.status === 'failing' || c.status === 'degraded'
   const causes: PageAnswerCause[] = [
     ...(now ? now.reasons.map(text => ({ text, status: LEVEL_WORD[now.level] })) : []),
@@ -263,7 +264,7 @@ export function CiSection() {
         <div className="flex min-w-0 flex-col gap-3">
           <CiStages stages={stages} narrow={narrow} />
           {!causesInAnswer && <OpenRegressions repo={repo} />}
-          {!causesInAnswer && repo === 'bifrost-platform' && <ProdJudgement />}
+          {!causesInAnswer && <ProdJudgement repo={repo} />}
         </div>
       </>}
       <CiScoreStrip />

@@ -1,17 +1,19 @@
 import { StatusChip } from '@bifrost/ui'
-import { conditionWords, judgementView, useProdJudgements } from './ciAnswerCauses'
+import { conditionWords, judgementNone, judgementsFor, judgementView, useProdJudgements } from './ciAnswerCauses'
 import { ReadFailed } from './ciReadState'
 
 /**
- * Why the platform released PROD or is holding it: the newest judgement of the PROD head-release loop
+ * Why the platform released PROD or is holding it for the repository on screen: its newest judgement of the PROD head-release loop
  * (2026-11-22, LAW-8: the reasons were in the ledger and nothing showed them). Not read is not none.
  */
-export function ProdJudgement() {
+export function ProdJudgement({ repo }: { repo: string }) {
   const read = useProdJudgements()
   if (read.isPending) return null
   if (read.data == null) return <ReadFailed title="Couldn't read the PROD release loop" sentence="Why PROD is held could not be read" error={read.error} onRetry={() => void read.refetch()} />
-  const last = read.data.judgements[0]
-  if (last == null) return <p className="m-0 text-xs text-[var(--muted-foreground)]" data-testid="ci-prod-judgement-none">{`PROD release loop (${read.data.mode}): no judgement in the window the platform reads`}</p>
+  // The repository on screen's own judgements (each records the repo it judged); older records without one are none's.
+  const { mine, unattributed } = judgementsFor(read.data, repo)
+  const last = mine[0]
+  if (last == null) return <p className="m-0 text-xs text-[var(--muted-foreground)]" data-testid="ci-prod-judgement-none">{judgementNone(read.data, repo, unattributed)}</p>
   const { title, facts, word, failing, reasons, text } = judgementView(read.data, last)
   return (
     <section aria-label="PROD release" className={`min-w-0 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3 ${word === 'degraded' ? 'border-l-4 border-l-[var(--color-lamp-yellow)]' : ''}`} data-testid="ci-prod-judgement">

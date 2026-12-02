@@ -21,6 +21,8 @@ export interface GitOpsApplicationCondition {
 
 export interface GitOpsApplicationView {
   name: string
+  /** Whether the platform marks this application PROD (absent from an older platform: not marked). */
+  prod?: boolean
   namespace: string
   project?: string
   sync_status: string

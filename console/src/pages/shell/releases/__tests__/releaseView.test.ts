@@ -6,12 +6,12 @@ import {
   RELEASE_WINDOW_FREE,
   approvalHref,
   approvalSubject,
-  catalogProdApp,
   formatDuration,
   releasePipelines,
   versionLanes,
   pendingReleaseApprovals,
   prodRollbackApps,
+  unmarkedApps,
   releaseWindowView,
   splitReleaseRuns,
   versionCell,
@@ -62,19 +62,6 @@ describe('versionLanes', () => {
   it('lists every line the rules name, then lines only the running images report, in the order first seen', () => {
     expect(versionLanes(RULES, [{ lane: 'agent', env: 'prod', text: 'v1' }, { lane: 'trade', env: 'stg', text: 'x' }])).toEqual(['trade', 'platform', 'market-data', 'agent'])
     expect(versionLanes(undefined, undefined)).toEqual([])
-  })
-})
-
-describe('catalogProdApp', () => {
-  it('matches the actions catalog PROD name rule', () => {
-    expect(catalogProdApp('prod')).toBe(true)
-    expect(catalogProdApp('prod-trade')).toBe(true)
-    expect(catalogProdApp('bifrost-prod')).toBe(true)
-    expect(catalogProdApp('bifrost-platform-prod')).toBe(true)
-    expect(catalogProdApp('bifrost-prod-extra')).toBe(true)
-    expect(catalogProdApp('bifrost-stg')).toBe(false)
-    expect(catalogProdApp('bifrost-platform-stg')).toBe(false)
-    expect(catalogProdApp('bifrost-research')).toBe(false)
   })
 })
 
@@ -151,15 +138,25 @@ describe('versionCell', () => {
   })
 })
 
+// 2026-12-02, hardcoded item 16: the page copied the actions catalog's PROD name rule (catalogProdApp); the platform
+// now marks each application (GET /api/v1/gitops/apps prod, 83a9ca5b). Only marked PROD apps are offered a rollback;
+// an app without the mark is listed as unmarked, never guessed from its name.
 describe('prodRollbackApps', () => {
-  it('keeps only PROD application names', () => {
+  it('keeps only the applications the platform marks PROD', () => {
     const names = prodRollbackApps([
-      app({ name: 'bifrost-research' }),
-      app({ name: 'bifrost-prod' }),
-      app({ name: 'bifrost-stg' }),
-      app({ name: 'bifrost-platform-prod' }),
+      app({ name: 'bifrost-research', prod: false }),
+      app({ name: 'bifrost-prod', prod: true }),
+      app({ name: 'bifrost-stg', prod: false }),
+      app({ name: 'bifrost-platform-prod', prod: true }),
     ]).map(item => item.name)
     expect(names).toEqual(['bifrost-platform-prod', 'bifrost-prod'])
+  })
+
+  // Positive control: a name the old rule called PROD is not offered when the platform did not mark it.
+  it('offers nothing for an unmarked application, and lists it as unmarked', () => {
+    const apps = [app({ name: 'bifrost-prod' }), app({ name: 'bifrost-stg', prod: false })]
+    expect(prodRollbackApps(apps)).toEqual([])
+    expect(unmarkedApps(apps).map(a => a.name)).toEqual(['bifrost-prod'])
   })
 })
 

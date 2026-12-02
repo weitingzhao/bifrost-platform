@@ -114,6 +114,7 @@
         "console/src/api/__tests__/planSnapshotMixedVersions.test.ts",
         "console/src/api/__tests__/platformIdentity.test.ts",
         "console/src/api/__tests__/plugins.test.tsx",
+        "console/src/api/__tests__/prodJudgements.test.ts",
         "console/src/api/__tests__/progressReadings.test.ts",
         "console/src/api/__tests__/questions.test.tsx",
         "console/src/api/__tests__/recoveryConfirmation.test.ts",

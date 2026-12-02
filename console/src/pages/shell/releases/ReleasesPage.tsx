@@ -29,6 +29,7 @@ import {
   releasePipelines,
   pendingReleaseApprovals,
   prodRollbackApps,
+  unmarkedApps,
   releaseWindowView,
   rollbackReason,
   rollbackUndo,
@@ -158,6 +159,7 @@ export function ReleasesPage() {
   const records = releases.data?.records ?? []
   const apps = gitops.data?.apps ?? []
   const prodApps = prodRollbackApps(apps)
+  const unmarked = unmarkedApps(apps)
   const { inProgress, superseded } = splitReleaseRuns(
     pipelineNames.map((pipeline, index) => ({
       pipeline,
@@ -286,10 +288,16 @@ export function ReleasesPage() {
         <SectionBand id="release-rollback" title="Roll back a PROD application" {...band} />
         <Panel>
           <p className="m-0 text-xs text-muted-foreground">Ask to roll a PROD Argo CD application back to its previous revision. Approval runs the rollback; this page does not.</p>
+          {!gitops.isError && unmarked.length > 0 && unmarked.length < apps.length
+            ? <p className="m-0 text-xs text-muted-foreground" data-prod-unmarked>{`The platform did not mark these as PROD or not, so no rollback is offered for them: ${unmarked.map(a => a.name).join(', ')}.`}</p>
+            : null}
           {gitops.isLoading ? <ViewState kind="loading" title="Reading the Argo CD applications" rows={2} cols={3} />
             : gitops.isError || gitops.isPaused
               // Not read is not none: no rollback is offered from a list that could not be read (review 488 A5).
               ? <StateRow kind="failed" title={`Argo CD applications could not be read${gitops.error ? `: ${gitops.error.message}` : ' (offline)'}; whether one can be rolled back is not known.`} onAction={() => void gitops.refetch()} />
+              : apps.length > 0 && unmarked.length === apps.length
+                // The platform marks PROD (prod on GET /gitops/apps); without its mark no application is offered a rollback.
+                ? <p className="m-0 text-sm text-muted-foreground" data-prod-unmarked>The platform did not mark which Argo CD applications are PROD; no rollback is offered.</p>
               : prodApps.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No PROD Argo CD application to roll back.</p>
                 : (
                   <table className="w-full text-sm" data-phone="cards">

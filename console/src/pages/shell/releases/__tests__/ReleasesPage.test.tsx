@@ -66,6 +66,8 @@ function policyStatus(partial: Record<string, unknown> = {}) {
 
 let policyResponse: () => Response = () => json(policyStatus())
 let gitopsFails = false
+/** An older platform: no prod mark on any application. */
+let gitopsUnmarked = false
 let auditResponse: () => Response = () => json({ records: [] })
 
 function installFetch() {
@@ -122,10 +124,13 @@ function installFetch() {
       }
       if (url.endsWith('/api/v1/gitops/apps')) {
         if (gitopsFails) return json({ error: 'argocd unreachable' }, 503)
+        if (gitopsUnmarked) return json({ apps: [{ name: 'bifrost-prod', namespace: 'argocd', sync_status: 'Synced', health_status: 'Healthy', revision: '1111111111111111111111111111111111111111' }], generated_at: '2026-12-02T00:00:00Z' })
         return json({
           apps: [
             {
+              // The platform marks PROD itself (GET /gitops/apps prod, 83a9ca5b); the page judges no name.
               name: 'bifrost-prod',
+              prod: true,
               namespace: 'argocd',
               sync_status: 'Synced',
               health_status: 'Healthy',
@@ -134,6 +139,7 @@ function installFetch() {
             },
             {
               name: 'bifrost-stg',
+              prod: false,
               namespace: 'argocd',
               sync_status: 'Synced',
               health_status: 'Healthy',
@@ -283,6 +289,7 @@ describe('ReleasesPage', () => {
     installStorage()
     policyResponse = () => json(policyStatus())
     gitopsFails = false
+    gitopsUnmarked = false
     auditResponse = () => json({ records: [] })
     installFetch()
   })
@@ -436,6 +443,15 @@ describe('ReleasesPage', () => {
     render(wrapper(<ReleasesPage />))
     expect(await screen.findByText(/^Argo CD applications could not be read: .+; whether one can be rolled back is not known\.$/, undefined, { timeout: 4000 })).toBeTruthy()
     expect(screen.queryByText('No PROD Argo CD application to roll back.')).toBeNull()
+    expect(screen.queryByRole('button', { name: /rollback/i })).toBeNull()
+  })
+
+  // 2026-12-02, hardcoded item 16: without the platform's prod mark (an older platform) no application is offered a
+  // rollback by its name; the section says the platform did not mark them.
+  it('offers no rollback when the platform does not mark which applications are PROD', async () => {
+    gitopsUnmarked = true
+    render(wrapper(<ReleasesPage />))
+    expect(await screen.findByText('The platform did not mark which Argo CD applications are PROD; no rollback is offered.', undefined, { timeout: 4000 })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /rollback/i })).toBeNull()
   })
 
