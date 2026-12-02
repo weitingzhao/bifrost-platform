@@ -197,6 +197,7 @@ func Catalog() []ToolView {
 		tool("delete_pod", "Delete a Pod", "routine", "DELETE", "/api/v1/cluster/workloads/pods/{ns}/{name}", "operator", "P1", true),
 		tool("cordon_node", "Cordon node (no new scheduling)", "routine", "POST", "/api/v1/cluster/nodes/{name}/cordon", "operator", "P2", true),
 		tool("uncordon_node", "Uncordon node", "routine", "POST", "/api/v1/cluster/nodes/{name}/uncordon", "operator", "P2", true),
+		tool("label_node", "Set or remove bifrost.io/ node labels", "routine", "POST", "/api/v1/cluster/nodes/{name}/labels", "operator", "P2", true),
 		tool("wake_compute_node", "Wake-on-LAN compute node", "routine", "POST", "/api/v1/cluster/nodes/{name}/wake", "operator", "P1", true),
 		tool("gitops_sync_app", "Trigger Argo CD sync to HEAD", "routine", "POST", "/api/v1/gitops/apps/{name}/sync", "operator", "P3", true),
 		tool("start_pipeline_run", "Start Tekton PipelineRun", "routine", "POST", "/api/v1/delivery/pipelines/{name}/runs", "operator", "P3", true),

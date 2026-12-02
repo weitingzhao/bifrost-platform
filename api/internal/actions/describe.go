@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -49,6 +50,7 @@ var notifySafeKeys = map[string][]string{
 	"delete_pod":                 {"namespace", "name"},
 	"cordon_node":                {"name"},
 	"uncordon_node":              {"name"},
+	"label_node":                 {"name"},
 	"drain_node":                 {"name", "force", "delete_local_data", "grace_period_seconds"},
 	"poweroff_compute_node":      {"name"},
 	"wake_compute_node":          {"name"},
@@ -119,6 +121,9 @@ func (a Action) Describe(ctx context.Context, params map[string]any, approvalRea
 		if b, ok := asBool(params["force"]); ok && b {
 			d.Summary += " (force)"
 		}
+	case "label_node":
+		d.Env = "node"
+		d.Summary = "Label node " + p("name") + ": " + describeNodeLabels(params)
 	case "agentrt_rule_approve":
 		d.Env, d.Summary = p("env"), describeRuleApprove(ctx, params)
 	case LawAmendAction:
@@ -375,4 +380,22 @@ func orDefault(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// describeNodeLabels is "k=v" for each label set and "-k" for each removed,
+// sorted.
+func describeNodeLabels(params map[string]any) string {
+	var parts []string
+	if set, ok := params["set"].(map[string]any); ok {
+		for k, v := range set {
+			parts = append(parts, k+"="+scalar(v))
+		}
+	}
+	if rm, ok := params["remove"].([]any); ok {
+		for _, k := range rm {
+			parts = append(parts, "-"+scalar(k))
+		}
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ", ")
 }

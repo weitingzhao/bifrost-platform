@@ -15,6 +15,7 @@
     "ib_mode",
     "ib_reconnect",
     "ib_self_heal",
+    "label_node",
     "law_amend",
     "mark_regression_fixed",
     "market_data_delete",

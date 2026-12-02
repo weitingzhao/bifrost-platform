@@ -142,6 +142,12 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (m) => ({ name: dec(m[1]) }),
   },
   {
+    action: 'label_node',
+    method: 'POST',
+    pattern: /^\/api\/v1\/cluster\/nodes\/([^/]+)\/labels$/,
+    paramsFrom: (m) => ({ name: dec(m[1]) }),
+  },
+  {
     action: 'wake_compute_node',
     method: 'POST',
     pattern: /^\/api\/v1\/cluster\/nodes\/([^/]+)\/wake$/,

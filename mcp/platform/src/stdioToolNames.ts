@@ -36,6 +36,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'delete_pipeline_run',
   'cordon_node',
   'uncordon_node',
+  'label_node',
   'drain_node',
   'ensure_bifrost_namespaces',
   'rollout_restart_deployment',

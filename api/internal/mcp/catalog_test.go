@@ -52,6 +52,7 @@ var stdioMirroredTools = map[string]bool{
 	"delete_pipeline_run":        true,
 	"cordon_node":                true,
 	"uncordon_node":              true,
+	"label_node":                 true,
 	"drain_node":                 true,
 	"ensure_bifrost_namespaces":  true,
 	"rollout_restart_deployment": true,
@@ -113,8 +114,8 @@ func TestCatalogImplementedAllHaveStdioMirror(t *testing.T) {
 			t.Errorf("%s: catalog Implemented=true but missing from stdioMirroredTools (wire mcp/platform or drop Implemented)", tool.Name)
 		}
 	}
-	if len(stdioMirroredTools) != 60 {
-		t.Errorf("stdioMirroredTools size=%d want 60 (sync with stdioToolNames.ts)", len(stdioMirroredTools))
+	if len(stdioMirroredTools) != 61 {
+		t.Errorf("stdioMirroredTools size=%d want 61 (sync with stdioToolNames.ts)", len(stdioMirroredTools))
 	}
 }
 

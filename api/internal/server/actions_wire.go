@@ -419,6 +419,11 @@ func (s *Server) bindActionExecutors() {
 			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/cordon"
 		},
 		path("name"), nil, s.cluster.HandleCordonNode)
+	reg("label_node", http.MethodPost,
+		func(p map[string]any) string {
+			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/labels"
+		},
+		path("name"), fields("set", "remove"), s.cluster.HandleLabelNode)
 	reg("uncordon_node", http.MethodPost,
 		func(p map[string]any) string {
 			return "/api/v1/cluster/nodes/" + url.PathEscape(text(p["name"])) + "/uncordon"

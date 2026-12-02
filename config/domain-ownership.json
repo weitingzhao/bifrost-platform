@@ -70,6 +70,7 @@
           {"method": "GET", "path": "/api/v1/audit", "handler": "api/internal/actuation.HandleList", "consumers": ["console", "mcp", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/audit/append", "handler": "api/internal/actuation.HandleAppend", "consumers": ["trade-api"]},
           {"method": "GET", "path": "/api/v1/auth/capabilities", "handler": "api/internal/actuation.Capabilities", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/cluster/nodes/{name}/labels", "handler": "api/internal/cluster.HandleLabelNode", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/harness-preview/grants", "handler": "api/internal/harnesssession.IssueForAdmin", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/bus/clients", "handler": "api/internal/bus/gate.HandleClients", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/bus/contract", "handler": "api/internal/bus/registry.HandleContract", "consumers": ["console", "trade-infra"]},

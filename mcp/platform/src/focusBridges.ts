@@ -36,6 +36,7 @@ const KUBERNETES = [
   'delete_pod',
   'cordon_node',
   'uncordon_node',
+  'label_node',
   'wake_compute_node',
   // L2 需确认
   'drain_node',

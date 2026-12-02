@@ -371,6 +371,20 @@ reg(
 )
 
 reg(
+  'label_node',
+  'Set or remove bifrost.io/ labels of a node (operator). Only that prefix; the answer carries each key\'s value before, so the same call with those values undoes it.',
+  {
+    name: z.string(),
+    set: z.record(z.string()).optional(),
+    remove: z.array(z.string()).optional(),
+  },
+  async ({ name, set, remove }) =>
+    jsonResult(
+      await platformPost(`/api/v1/cluster/nodes/${encodeURIComponent(name)}/labels`, { set: set ?? {}, remove: remove ?? [] }),
+    ),
+)
+
+reg(
   'drain_node',
   'Drain node (admin)',
   { name: z.string(), force: z.boolean().optional(), grace_period_seconds: z.number().optional() },

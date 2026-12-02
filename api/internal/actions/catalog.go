@@ -359,6 +359,16 @@ var catalog = []Action{
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
+		ID: "label_node", Tier: TierB, Domain: "foundation",
+		Description: "Set or remove bifrost.io/ labels of a node (only that prefix). Tier B (LAW-6: undone by the same call with the before values it returns; running Pods stay, only later scheduling reads them).",
+		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/labels",
+		Params: []Param{
+			{Name: "name", Type: "string", Required: true, In: "path"},
+			{Name: "set", Type: "object", In: "body"},
+			{Name: "remove", Type: "array", In: "body"},
+		},
+	},
+	{
 		ID: "uncordon_node", Tier: TierB, Domain: "foundation",
 		Description: "Uncordon a node. Tier B (LAW-6, #729: undone by cordon_node in one call).",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/uncordon",

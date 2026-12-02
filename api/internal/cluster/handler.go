@@ -234,6 +234,29 @@ func (h *Handler) HandleCordonNode(w http.ResponseWriter, r *http.Request) {
 	writeActuationResponse(w, resp, err)
 }
 
+// HandleLabelNode sets and removes bifrost.io/ labels of a node; a refused
+// request is 400 and never reaches the cluster.
+func (h *Handler) HandleLabelNode(w http.ResponseWriter, r *http.Request) {
+	name := chi.URLParam(r, "name")
+	var req LabelNodeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	if err := req.Validate(); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp, err := h.svc.LabelNode(r.Context(), name, req)
+	h.recordAudit(r, resp.Action, resp.Target, auditStatus(err), resp.Message)
+	if err != nil {
+		resp.OK = false
+		writeJSON(w, http.StatusBadGateway, resp)
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
 func (h *Handler) HandleUncordonNode(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	resp, err := h.svc.UncordonNode(r.Context(), name)

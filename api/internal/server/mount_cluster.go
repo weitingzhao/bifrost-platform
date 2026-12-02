@@ -50,6 +50,7 @@ func (s *Server) mountCluster(r chi.Router) {
 			r.Post("/nodes/{name}/wake", s.guard("wake_compute_node", s.cluster.HandleWakeNode))
 			r.Post("/nodes/{name}/cordon", s.guard("cordon_node", s.cluster.HandleCordonNode))
 			r.Post("/nodes/{name}/uncordon", s.guard("uncordon_node", s.cluster.HandleUncordonNode))
+			r.Post("/nodes/{name}/labels", s.guard("label_node", s.cluster.HandleLabelNode))
 			r.Delete("/workloads/pods/{namespace}/{name}", s.guard("delete_pod", s.cluster.HandleDeletePod))
 		})
 		r.Group(func(r chi.Router) {

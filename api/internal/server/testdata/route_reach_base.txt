@@ -441,6 +441,7 @@ operator	POST /api/v1/audit/append
 operator	POST /api/v1/cluster/namespaces/ensure-bifrost
 operator	POST /api/v1/cluster/nodes/{name}/cordon
 operator	POST /api/v1/cluster/nodes/{name}/uncordon
+operator	POST /api/v1/cluster/nodes/{name}/labels
 operator	POST /api/v1/cluster/nodes/{name}/wake
 operator	POST /api/v1/cluster/postgres/backup
 operator	POST /api/v1/cluster/postgres/backups/sweep-failed
@@ -615,6 +616,7 @@ admin	POST /api/v1/cluster/nodes/{name}/cordon
 admin	POST /api/v1/cluster/nodes/{name}/drain
 admin	POST /api/v1/cluster/nodes/{name}/poweroff
 admin	POST /api/v1/cluster/nodes/{name}/uncordon
+admin	POST /api/v1/cluster/nodes/{name}/labels
 admin	POST /api/v1/cluster/nodes/{name}/wake
 admin	POST /api/v1/cluster/postgres/backup
 admin	POST /api/v1/cluster/postgres/backups/sweep-failed
@@ -781,6 +783,7 @@ trade-satellite	POST /api/v1/audit/append
 trade-satellite	POST /api/v1/cluster/namespaces/ensure-bifrost
 trade-satellite	POST /api/v1/cluster/nodes/{name}/cordon
 trade-satellite	POST /api/v1/cluster/nodes/{name}/uncordon
+trade-satellite	POST /api/v1/cluster/nodes/{name}/labels
 trade-satellite	POST /api/v1/cluster/nodes/{name}/wake
 trade-satellite	POST /api/v1/cluster/postgres/backup
 trade-satellite	POST /api/v1/cluster/postgres/backups/sweep-failed
