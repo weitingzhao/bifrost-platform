@@ -206,7 +206,7 @@ function servicesOf(s: ControlRoomInput['services']): SignalItem[] {
 
   const m = raw.monitoring
   if (m?.components) items.push(group('svc:monitoring', 'Monitoring', m.components.map(c => ({ label: c.label, word: statusOfWord(c.reachability), detail: `${c.ready} ${c.status}` })),
-    m.detail, ev['svc:monitoring'] ?? []))
+    m.detail, ev['svc:monitoring'] ?? [], m.grafana_url ? { links: [{ label: 'Grafana dashboards', href: m.grafana_url.replace(/\/$/, '') + '/dashboards' }] } : {}))
   else items.push(unread('svc:monitoring', 'Monitoring', 'The monitoring stack', ev['svc:monitoring']))
 
   const tg = raw.targets

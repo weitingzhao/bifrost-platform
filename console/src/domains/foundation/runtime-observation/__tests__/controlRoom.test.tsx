@@ -77,7 +77,7 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
 // 决定 2026-12-02（写死清账第 8 条）: the Observability page retires into Signals. What it answered and Signals did not
 // (Trade API, trade bus consumers, IB Gateway slots, network, monitoring stack, scrape targets, platform probes) is one
 // lamp group each in Services, worded by the source; shapes as PROD answered on 2026-12-02.
-it('words the services stage from the platform routes as they answer', () => {
+it('words the services stage from the platform routes as they answer, and names Grafana from the cluster config', () => {
   const services: ControlRoomInput['services'] = { evidence: { 'svc:trade-api': ev('/api/v1/telemetry/overview?ns=bifrost-prod') }, raw: {
     env: 'prod',
     telemetry: { namespace: 'bifrost-prod', generated_at: at, metrics: [
@@ -103,6 +103,7 @@ it('words the services stage from the platform routes as they answer', () => {
   expect(it_('svc:ib-gateway')?.plain).toBe('secondary: reconnecting')
   expect(it_('svc:network')?.word).toBe('ok')
   expect(it_('svc:targets')?.lamps?.map(l => [l.label, l.word])).toEqual([['smartctl', 'warn']])
+  expect(it_('svc:monitoring')?.links).toEqual([{ label: 'Grafana dashboards', href: 'http://grafana.lan/dashboards' }]) // from cluster config
   expect(it_('svc:self-health')?.word).toBe('unknown')                      // not read: said so, not dropped
 })
 
