@@ -30,6 +30,7 @@ func TestAssessSocketFeedQualityStaleHeartbeat(t *testing.T) {
 		map[string]string{"host_connected": "True", "host_client_id": "70", "last_msg_ts": "1699999800"},
 		`{"bid":100,"ask":101,"last":100.5,"ts":1699999900}`,
 		snap,
+		defaultSnapshotStaleSec,
 		now,
 	)
 	if q.Reach != probe.ReachFail {
@@ -46,6 +47,7 @@ func TestAssessSocketFeedQualityMissingClientID(t *testing.T) {
 		map[string]string{"host_connected": "True", "last_msg_ts": fmt.Sprintf("%d", now.Unix())},
 		`{"bid":100,"ask":101,"last":100.5,"ts":`+fmt.Sprintf("%d", now.Unix())+`}`,
 		snap,
+		defaultSnapshotStaleSec,
 		now,
 	)
 	if q.Reach != probe.ReachFail {
@@ -65,6 +67,7 @@ func TestAssessSocketFeedQualityEmptyAccountSnapshot(t *testing.T) {
 		map[string]string{"host_connected": "True", "host_client_id": "70", "last_msg_ts": fmt.Sprintf("%d", now.Unix())},
 		fmt.Sprintf(`{"bid":-1,"ask":-1,"last":201.26,"ts":%d}`, now.Unix()),
 		snap,
+		defaultSnapshotStaleSec,
 		now,
 	)
 	if q.Reach != probe.ReachFail {
@@ -76,7 +79,7 @@ func TestAssessSocketFeedQualityEmptyAccountSnapshot(t *testing.T) {
 }
 
 func TestAssessSocketFeedQualityMockSkips(t *testing.T) {
-	q := assessSocketFeedQuality("mock", map[string]string{"connected": "False"}, nil, "", "", time.Now().UTC())
+	q := assessSocketFeedQuality("mock", map[string]string{"connected": "False"}, nil, "", "", defaultSnapshotStaleSec, time.Now().UTC())
 	if q.Reach != probe.ReachOK {
 		t.Fatalf("mock mode should skip feed quality, got %s", q.Reach)
 	}
@@ -143,5 +146,23 @@ func TestSlotsAreOrderedHostFirst(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("slot order = %v, want %v", got, want)
 		}
+	}
+}
+
+// 2026-12-02, hardcode scan: the socket gate judged staleness at a written-in
+// 90s/180s while OPS_IB_SNAPSHOT_STALE_SEC set the same threshold elsewhere.
+// A 120s-old heartbeat fails at the default 90 and passes at 300 (the control).
+func TestSocketGateReadsTheConfiguredStaleness(t *testing.T) {
+	now := time.Now().UTC()
+	old := fmt.Sprintf("%d", now.Unix()-120)
+	snap := fmt.Sprintf(`{"host_connected":true,"accounts_snapshot":[{"account_id":"U1"}],"updated_at":%d}`, now.Unix())
+	tick := fmt.Sprintf(`{"bid":100,"ask":101,"last":100.5,"ts":%d}`, now.Unix())
+	ingestor := map[string]string{"connected": "True", "client_id": "70", "last_msg_ts": old}
+	account := map[string]string{"host_connected": "True", "host_client_id": "70", "last_msg_ts": fmt.Sprintf("%d", now.Unix())}
+	if q := assessSocketFeedQuality("live", ingestor, account, tick, snap, defaultSnapshotStaleSec, now); q.Reach != probe.ReachFail {
+		t.Fatalf("120s at 90: %s (%s)", q.Reach, q.Reason)
+	}
+	if q := assessSocketFeedQuality("live", ingestor, account, tick, snap, 300, now); q.Reach == probe.ReachFail {
+		t.Fatalf("120s at 300 still failed: %s", q.Reason)
 	}
 }

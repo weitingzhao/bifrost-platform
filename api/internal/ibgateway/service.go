@@ -101,7 +101,7 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 	resp.Summary = fmt.Sprintf("%s · ib-gateway %s · host=%t secondary=%t · redis-ib ok", mode, ready, hostOK, secOK)
 
 	// Socket-quality gate: Redis "connected" alone is not enough for Vendor GO.
-	if q := assessSocketFeedQuality(mode, resp.IngestorHealth, resp.AccountHealth, resp.SampleTick, resp.AccountSnapshot, now); q.Reach != probe.ReachOK {
+	if q := assessSocketFeedQuality(mode, resp.IngestorHealth, resp.AccountHealth, resp.SampleTick, resp.AccountSnapshot, s.snapshotStaleSec(), now); q.Reach != probe.ReachOK {
 		resp.Reachability = worseReach(resp.Reachability, q.Reach)
 		if q.Reach == probe.ReachFail {
 			resp.Reachable = false
@@ -538,6 +538,7 @@ func assessSocketFeedQuality(
 	ingestor, account map[string]string,
 	sampleTick string,
 	accountSnapshot string,
+	staleSec float64,
 	now time.Time,
 ) feedQuality {
 	if !strings.EqualFold(mode, "live") {
@@ -564,17 +565,17 @@ func assessSocketFeedQuality(
 	}
 	// Ghost-session detector: plugin may keep ib_insync "connected" while TWS has no
 	// live API clients — managedAccounts / account snapshot stay empty.
-	if q := assessAccountSnapshotQuality(accountSnapshot, now); q.Reach != probe.ReachOK {
+	if q := assessAccountSnapshotQuality(accountSnapshot, staleSec, now); q.Reach != probe.ReachOK {
 		return q
 	}
-	if age, ok := parseUnixAgeSec(ingestor["last_msg_ts"], now); ok && age > 90 {
+	if age, ok := parseUnixAgeSec(ingestor["last_msg_ts"], now); ok && age > staleSec {
 		return feedQuality{
 			Reach:  probe.ReachFail,
 			Reason: fmt.Sprintf("IB socket heartbeat stale (%.0fs)", age),
 			Hint:   "Redis health still marked connected but last_msg is stale — treat as dead TWS API socket",
 		}
 	}
-	if age, ok := parseUnixAgeSec(account["last_msg_ts"], now); ok && age > 90 {
+	if age, ok := parseUnixAgeSec(account["last_msg_ts"], now); ok && age > staleSec {
 		return feedQuality{
 			Reach:  probe.ReachFail,
 			Reason: fmt.Sprintf("IB account heartbeat stale (%.0fs)", age),
@@ -602,7 +603,7 @@ func assessSocketFeedQuality(
 			age = float64(now.UnixMilli()) - tickTS
 			age = age / 1000
 		}
-		if age > 180 {
+		if age > 2*staleSec {
 			return feedQuality{
 				Reach:  probe.ReachFail,
 				Reason: fmt.Sprintf("sample tick stale (%.0fs) — socket not delivering", age),
@@ -626,7 +627,7 @@ func assessSocketFeedQuality(
 
 // assessAccountSnapshotQuality fails when Redis claims a live IB session but the
 // account snapshot has zero managed accounts (ghost / half-dead TWS API client).
-func assessAccountSnapshotQuality(raw string, now time.Time) feedQuality {
+func assessAccountSnapshotQuality(raw string, staleSec float64, now time.Time) feedQuality {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return feedQuality{
@@ -644,7 +645,7 @@ func assessAccountSnapshotQuality(raw string, now time.Time) feedQuality {
 	}
 	if updated, ok := asFloatOK(m["updated_at"]); ok {
 		age := float64(now.Unix()) - updated
-		if age > 90 {
+		if age > staleSec {
 			return feedQuality{
 				Reach:  probe.ReachFail,
 				Reason: fmt.Sprintf("account snapshot stale (%.0fs)", age),
@@ -764,4 +765,14 @@ func inUSEquityRTH(now time.Time) bool {
 	}
 	mins := local.Hour()*60 + local.Minute()
 	return mins >= 9*60+30 && mins < 16*60
+}
+
+// snapshotStaleSec is OPS_IB_SNAPSHOT_STALE_SEC (default 90): a heartbeat or
+// account snapshot older than this is stale, a sample tick older than twice
+// it is.
+func (s *Service) snapshotStaleSec() float64 {
+	if s.cfg.SnapshotStaleSec > 0 {
+		return s.cfg.SnapshotStaleSec
+	}
+	return defaultSnapshotStaleSec
 }
