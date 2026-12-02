@@ -5,23 +5,21 @@ import { useCommunication } from '@/domains/coordination/communication/useCommun
 import { useHardwareObservation } from '@/domains/foundation/observation-access'
 import { communicationPanels } from './communication'
 import { readOperations } from './operations'
-import { engineOperationsGet, engineReportOn } from './engineOperations'
+import { engineOperationsGet } from './engineOperations'
 import { databasePanels, gitopsPanel, readCoverage, readStates, workloadPanels } from './states'
 import { readDomainEdges, readHistory, STEP_MINUTES } from './controlRoomReads'
 import { controlRoomOf } from './controlRoom'
 import { readServices } from './servicesReads'
 import { flowsOf, readFlows } from './flows'
-import { useEngineLive } from '@/api/engineLive'
 
 /** Both readers remain mounted when a display layer, animation, skin or view is switched. */
 export function useRuntimeObservationSnapshot() {
   const communication = useCommunication()
   const readings = useHardwareObservation()
-  const engineLive = useEngineLive()
-  const viaEngine = engineReportOn(engineLive.data)
-  const operations = useQuery({ queryKey: viaEngine ? ['runtime-observation', 'operations', 'engine'] : ['runtime-observation', 'operations'], queryFn: ({ signal }) => {
-    const direct = async (path: string) => (await authedFetch('Signal source', path, { signal })).json()
-    return readOperations(viaEngine ? engineOperationsGet(direct, direct) : direct)
+  // CI pipelines and runs through the UI engine; domain status and data husbandry are read direct (engineOperations.ts).
+  const operations = useQuery({ queryKey: ['runtime-observation', 'operations', 'engine'], queryFn: ({ signal }) => {
+    const get = async (path: string) => (await authedFetch('Signal source', path, { signal })).json()
+    return readOperations(engineOperationsGet(get, get))
   }, refetchInterval: 30000 })
   const states = useQuery({ queryKey: ['runtime-observation', 'bus-states'], queryFn: ({ signal }) => readStates(async path => (await authedFetch('Signal source', path, { signal })).json()), refetchInterval: 60000 })
   // The readout is a closed day computed on request with every other reading; it changes once a day.

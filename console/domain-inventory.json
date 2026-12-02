@@ -2203,7 +2203,6 @@
       ],
       "test_imports": [
         "console/src/api",
-        "console/src/api/client.ts",
         "console/src/api/marketDataQueueHistory.ts",
         "console/src/domains/delivery/observation-report",
         "console/src/domains/foundation/runtime-observation",
@@ -2478,8 +2477,7 @@
         "console/src/lib/shell"
       ],
       "test_imports": [
-        "console/src/lib/shell",
-        "console/src/test"
+        "console/src/lib/shell"
       ],
       "external_imports": [
         "@bifrost/ui/city/observation",

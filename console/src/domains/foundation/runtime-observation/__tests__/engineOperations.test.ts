@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { readOperations } from '../operations'
-import { engineOperationsGet, engineReportOn, runsFromReport } from '../engineOperations'
-import { STG_ENGINE } from '@/test/engineLive'
+import { engineOperationsGet, runsFromReport } from '../engineOperations'
 
 // 2026-11-24, 箭10: Signals' CI workshop reads through the engine (step 6) behind a switch, the direct read kept as
 // the way back. The switch is only safe if both make the same panels from the same platform answers.
@@ -52,10 +51,4 @@ it('says a report not in the pipeline report shape is an error, not an empty lis
   const report = ((await engine('/engine/v1/report?kind=pipeline&pipeline=bifrost-ci-platform')) as { data: Parameters<typeof runsFromReport>[0] }).data
   expect(() => runsFromReport({ ...report, evidence: [{ ...report.evidence[0], detail: 'something else' }] }, 'bifrost-ci-platform')).toThrow('pipeline report shape')
   expect(() => runsFromReport({ ...report, panels: [] }, 'bifrost-ci-platform')).toThrow('pipeline report shape')
-})
-
-// 2026-12-01 Console audit item 12: the engine's live answer decides, not a table of environments.
-it('reads through the engine only where it serves /engine/v1/report; no engine reads straight', () => {
-  expect(engineReportOn(STG_ENGINE)).toBe(true)
-  for (const live of [null, undefined, { routes: [], listed: {} }]) expect(engineReportOn(live)).toBe(false)
 })

@@ -3,10 +3,8 @@ import type { CapturedReads } from '../runtime-observation/read'
 import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
- * The hardware read through the UI engine (`GET /engine/v1/hardware`) instead of
- * straight from the platform. One switch per environment, all off: the direct read stays the way back.
- * Turn an environment on only after `bifrost-engine/scripts/compare-hardware.ts` ran there as the viewer and differed
- * in nothing; turning it off again is this table, nothing else.
+ * The hardware read through the UI engine (`GET /engine/v1/hardware`): Signals reads only this. engineHardwareOn says
+ * whether an environment's engine lists the route, for readers that still keep a direct read of their own.
  */
 export const ENGINE_HARDWARE_PATH = '/engine/v1/hardware'
 

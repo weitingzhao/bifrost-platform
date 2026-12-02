@@ -3,42 +3,45 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { readQuality, objectsIn, pathKey } from '@bifrost/ui/city/observation'
 import { hardwareObservationOptions } from './index'
-import { captureReads, snapshotOf } from '../runtime-observation/read'
-import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
+import { ENGINE_HARDWARE_PATH } from './engineHardware'
 
 const transport = vi.hoisted(() => ({ failed: false, calls: [] as string[], gate: undefined as Promise<void> | undefined }))
-vi.mock('@/api/client', () => ({ authedFetch: async (_prefix: string, path: string, init: RequestInit) => {
-  expect(init.method ?? 'GET').toBe('GET')
-  transport.calls.push(path)
-  await transport.gate
-  if (transport.failed) throw new Error('HTTP 503')
-  return { json: async () => path.includes('/topology') ? { generated_at: new Date().toISOString(), nodes: [{id:'node-a',host:'10.0.0.1'}] }
-    : path.includes('/alerts') ? {generated_at:new Date().toISOString(),alerts:[]}
-    : {points:[{labels:{instance:'10.0.0.1:9100',mountpoint:'/'},value:decodeURIComponent(path).includes('up{') ? 1 : 0,timestamp:Date.now()/1000}]} }
-} }))
+// The engine's hardware envelope for one node (bifrost-engine src/hardware.ts): topology, alerts and every query read;
+// failed: the engine could not reach the platform, so every capture carries its reason.
+vi.mock('@/api/client', async () => {
+  const { HARDWARE_QUERIES: Q } = await import('@/domains/owner/city/gen2/content/hardware')
+  const qp = (q: string) => '/api/v1/telemetry/promql?q=' + encodeURIComponent(q)
+  return { authedFetch: async (_prefix: string, path: string, init: RequestInit) => {
+    expect(init.method ?? 'GET').toBe('GET')
+    transport.calls.push(path)
+    await transport.gate
+    const at = new Date().toISOString()
+    if (transport.failed) return { json: async () => ({ version: 1, data: null, evidence: [{ source: '/api/v1/topology?env=prod', outcome: 'error', receivedAt: at, detail: 'HTTP 503' }] }) }
+    const keys = Object.keys(Q) as (keyof typeof Q)[]
+    const points = (k: string) => [{ labels: { instance: '10.0.0.1:9100', mountpoint: '/' }, value: k === 'up' ? 1 : 0, timestamp: Date.now() / 1000 }]
+    return { json: async () => ({ version: 1,
+      evidence: [{ source: '/api/v1/topology?env=prod', outcome: 'read', receivedAt: at, evaluatedAt: at }, { source: '/api/v1/telemetry/alerts', outcome: 'read', receivedAt: at, evaluatedAt: at },
+        ...keys.map(k => ({ source: qp(Q[k]), outcome: 'read', receivedAt: at }))],
+      data: { topology: [{ id: 'node-a', host: '10.0.0.1' }], alerts: [], queries: Q, prom: Object.fromEntries(keys.map(k => [k, points(k)])) } }) }
+  } }
+})
 afterEach(() => { cleanup(); transport.calls = []; transport.failed = false; transport.gate = undefined })
-function Consumer({ name, legacy = false }: {name: string; legacy?: boolean}) {
-  // Existing Signals options, with its unchanged adapter and cache key.
-  const options = legacy ? { queryKey:['runtime-observation','hardware'], queryFn: async () => {
-    const { authedFetch } = await import('@/api/client')
-    return snapshotOf(await captureReads(async path => (await authedFetch('Runtime observation',path,{})).json()),'live')
-  } } : hardwareObservationOptions()
-  const read = useQuery(options)
+function Consumer({ name }: { name: string }) {
+  const read = useQuery(hardwareObservationOptions())
   return <output data-testid={name}>{read.data ? JSON.stringify(read.data) : 'loading'}</output>
 }
-// 2026-11-22 shared-access request: independent views must share capture, not duplicate reads or change timestamps.
-it('shares one capture with the deployed Signals query and reuses it when another view mounts', async () => {
+// 2026-11-22 shared-access request: independent views must share capture, not duplicate reads or change timestamps;
+// since 决定 2026-12-02 the one capture is the engine's hardware read (no direct copy).
+it('shares one engine capture across views and reuses it when another view mounts', async () => {
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}})
-  const view = render(<QueryClientProvider client={client}><Consumer name="console"/><Consumer name="signals" legacy/></QueryClientProvider>)
+  const view = render(<QueryClientProvider client={client}><Consumer name="console"/><Consumer name="signals"/></QueryClientProvider>)
   await waitFor(() => expect(screen.getByTestId('console').textContent).not.toBe('loading'))
   expect(screen.getByTestId('console').textContent).toBe(screen.getByTestId('signals').textContent)
-  expect(transport.calls.length).toBe(Object.keys(HARDWARE_QUERIES).length + 2)
-  expect(new Set(transport.calls).size).toBe(transport.calls.length)
+  expect(transport.calls).toEqual([ENGINE_HARDWARE_PATH])
   const captured = screen.getByTestId('console').textContent
   view.rerender(<QueryClientProvider client={client}><Consumer name="console"/><Consumer name="extra"/></QueryClientProvider>)
   expect(screen.getByTestId('extra').textContent).toBe(captured)
-  expect(transport.calls.length).toBe(Object.keys(HARDWARE_QUERIES).length + 2)
-  expect(transport.calls.every(p => /\/topology|\/telemetry\//.test(p))).toBe(true)
+  expect(transport.calls).toEqual([ENGINE_HARDWARE_PATH])
   view.unmount(); client.clear()
 })
 // Same request: ordinary read errors are evidence, recovery refreshes it; a retained snapshot stays unchanged.

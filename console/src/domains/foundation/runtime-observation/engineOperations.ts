@@ -1,19 +1,11 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
-import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
- * Signals' CI workshop read through the UI engine instead of straight from the
- * platform. The catalog of pipelines comes from `/engine/v1/delivery?read=pipelines` (the platform's answer
- * unchanged) and each pipeline's retained runs from `/engine/v1/report?kind=pipeline` (an ObservationReport whose run
- * table carries every field of the platform's runs answer). The other operations reads (domain status, data
- * husbandry) stay direct: they are other steps.
- *
- * One switch per environment, all off; the direct read stays the way back. Turn an environment on only after the
- * comparison ran there as the viewer (bifrost-engine scripts/compare-report.ts and compare-listed.ts GROUP=delivery,
- * plus the CI panels compared on the page) and differed in nothing.
+ * Signals' CI workshop read through the UI engine instead of straight from the platform. The catalog of pipelines
+ * comes from `/engine/v1/delivery?read=pipelines` (the platform's answer unchanged) and each pipeline's retained runs
+ * from `/engine/v1/report?kind=pipeline` (an ObservationReport whose run table carries every field of the platform's
+ * runs answer). The other operations reads (domain status, data husbandry) stay direct: they are other steps.
  */
-/** Whether this environment reads the operations report through the engine (its live answer lists /engine/v1/report). */
-export const engineReportOn = (live: EngineLive | null | undefined): boolean => engineServes(live, '/engine/v1/report')
 
 type Get = (path: string) => Promise<unknown>
 type Envelope<T> = { version: 1; evidence: ReadEvidence[]; data: T | null }
