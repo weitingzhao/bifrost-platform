@@ -13,10 +13,6 @@ import {
   buildSatelliteBusViewModel,
   type SatelliteBusViewModelInput,
 } from '@/lib/satellite-bus/satelliteBusViewModel'
-import {
-  indexSatelliteBuses,
-  rollupSatelliteBusNav,
-} from '@/lib/satellite-bus/satelliteBusNavSignal'
 
 function component(
   reachability: Reachability,
@@ -306,25 +302,3 @@ describe('buildSatelliteBusViewModel', () => {
   })
 })
 
-describe('satelliteBusNavSignal', () => {
-  it('indexes all-env bus-deep payloads', () => {
-    const indexed = indexSatelliteBuses({
-      buses: [bus('dev'), bus('stg'), bus('prod')],
-    })
-    expect(indexed.dev?.environment).toBe('dev')
-    expect(indexed.stg?.environment).toBe('stg')
-    expect(indexed.prod?.environment).toBe('prod')
-  })
-
-  it('rolls up worst env into the sidebar lamp', () => {
-    const buses = {
-      dev: bus('dev', { daemonPolicyOff: true }),
-      stg: bus('stg', { daemonPolicyOff: true, ib_ingestor: component('fail', 'down') }),
-      prod: bus('prod'),
-    }
-    const rollup = rollupSatelliteBusNav(buses, [])
-    expect(rollup.signal).toBe('fail')
-    expect(rollup.title).toContain('STG fail') // unavailable reads fail, so its word is fail (state words, 2026-11-23)
-    expect(rollup.title).toContain('DEV ok')
-  })
-})

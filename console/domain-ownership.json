@@ -504,13 +504,6 @@
         "status": "assigned",
         "basis": "2026-11-16 source/caller audit: cluster/network/runtime inventory and operational UI; protected handlers untouched"
       },
-      "console/src/hooks/useFleetSnapshot.ts": {
-        "domains": [
-          "compute"
-        ],
-        "status": "assigned",
-        "basis": "2026-11-16 source/caller audit: cluster/network/runtime inventory and operational UI; protected handlers untouched"
-      },
       "console/src/hooks/useNetworkLiveProbe.ts": {
         "domains": [
           "compute"
@@ -1177,13 +1170,6 @@
         "status": "assigned",
         "basis": "决定 2026-11-16: ownership; complete read-only implementation and callers moved from shared hooks/components. Cross-domain observation inputs remain visible; execution, permission and gate logic unchanged."
       },
-      "console/src/hooks/__tests__/useFleetSnapshot.test.ts": {
-        "domains": [
-          "compute"
-        ],
-        "status": "assigned",
-        "basis": "2026-11-16 audit: existing tests solely exercise hooks/useFleetSnapshot.ts (already assigned compute). Test bytes and implementation unchanged; no new claim of physical isolation."
-      },
       "console/src/domains/foundation/activity": {
         "domains": [
           "foundation"
@@ -1447,13 +1433,6 @@
         "basis": "2026-11-16 exhaustive file audit: Existing Tenant navigation export and action/permission DTOs retained. ReadinessActuation and requiresOperate remain unchanged."
       },
       "console/src/lib/control-room/bayRegistry.ts": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "mixed",
-        "basis": "2026-11-16 exhaustive file audit: Shared contract and composition export retained. Actual cell dependencies and protected decision paths remain visible."
-      },
-      "console/src/lib/control-room/buildFleetSnapshot.ts": {
         "domains": [
           "foundation"
         ],

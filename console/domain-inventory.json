@@ -2892,23 +2892,6 @@
       "unresolved_imports": []
     },
     {
-      "path": "console/src/hooks/__tests__/useFleetSnapshot.test.ts",
-      "files": [
-        "console/src/hooks/__tests__/useFleetSnapshot.test.ts"
-      ],
-      "imports": [],
-      "test_imports": [
-        "console/src/api/satelliteBusTypes.ts",
-        "console/src/hooks/useFleetSnapshot.ts"
-      ],
-      "external_imports": [
-        "vitest"
-      ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
       "path": "console/src/hooks/platformAuthContext.ts",
       "files": [
         "console/src/hooks/platformAuthContext.ts"
@@ -2972,33 +2955,6 @@
       ],
       "test_imports": [],
       "external_imports": [
-        "react"
-      ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/hooks/useFleetSnapshot.ts",
-      "files": [
-        "console/src/hooks/useFleetSnapshot.ts"
-      ],
-      "imports": [
-        "console/src/api/agentOps.ts",
-        "console/src/api/checklist.ts",
-        "console/src/api/cluster.ts",
-        "console/src/api/core.ts",
-        "console/src/api/delivery.ts",
-        "console/src/api/network.ts",
-        "console/src/api/promote.ts",
-        "console/src/api/satelliteBusTypes.ts",
-        "console/src/lib/control-room",
-        "console/src/lib/control-room/buildFleetSnapshot.ts",
-        "console/src/lib/satellite-bus"
-      ],
-      "test_imports": [],
-      "external_imports": [
-        "@tanstack/react-query",
         "react"
       ],
       "source_inputs": [],
@@ -3275,7 +3231,6 @@
         "console/src/lib/cluster/namespaceCatalog.ts",
         "console/src/lib/cluster/namespaceIcons.ts",
         "console/src/lib/cluster/namespacePlacement.ts",
-        "console/src/lib/cluster/nodeCapabilitiesCatalog.ts",
         "console/src/lib/cluster/nodeObservedState.ts",
         "console/src/lib/cluster/nodeWizard.ts",
         "console/src/lib/cluster/storageServiceCatalog.ts",
@@ -3332,19 +3287,9 @@
         "console/src/lib/control-room/controlRoomBays.ts",
         "console/src/lib/control-room/controlRoomOperatePack.ts",
         "console/src/lib/control-room/dailyOpsChecklistCatalog.ts",
-        "console/src/lib/control-room/dailyOpsChecklistInject.ts",
-        "console/src/lib/control-room/fleetSnapshot.type-test.ts",
-        "console/src/lib/control-room/fleetSnapshot/buildEngineerCell.ts",
-        "console/src/lib/control-room/fleetSnapshot/buildGroundCell.ts",
-        "console/src/lib/control-room/fleetSnapshot/buildRocketCell.ts",
-        "console/src/lib/control-room/fleetSnapshot/buildSatelliteCell.ts",
-        "console/src/lib/control-room/fleetSnapshot/buildVendorCell.ts",
-        "console/src/lib/control-room/fleetSnapshot/cellHelpers.ts",
         "console/src/lib/control-room/fleetSnapshot/nav.ts",
-        "console/src/lib/control-room/fleetSnapshot/snapshot.ts",
         "console/src/lib/control-room/fleetSnapshot/standards.ts",
         "console/src/lib/control-room/fleetSnapshot/types.ts",
-        "console/src/lib/control-room/fleetSnapshot/verdict.ts",
         "console/src/lib/control-room/matrixSummary.ts",
         "console/src/lib/control-room/missionSignals.ts",
         "console/src/lib/control-room/payloadReadiness.ts",
@@ -3354,14 +3299,12 @@
         "console/src/api",
         "console/src/api/clusterTypes.ts",
         "console/src/api/deliveryTypes.ts",
-        "console/src/api/satelliteBusTypes.ts",
         "console/src/domains/delivery/runtime-observation",
         "console/src/domains/foundation/control-room",
         "console/src/domains/foundation/observation-display",
         "console/src/domains/tenant/readiness",
         "console/src/lib/agent",
         "console/src/lib/control-room/bayRegistry.ts",
-        "console/src/lib/control-room/buildFleetSnapshot.ts",
         "console/src/lib/control-room/fleetSnapshot.ts"
       ],
       "test_imports": [
@@ -3369,7 +3312,6 @@
         "console/src/api/clusterTypes.ts",
         "console/src/api/deliveryTypes.ts",
         "console/src/lib/agent",
-        "console/src/lib/control-room/buildFleetSnapshot.ts",
         "console/src/lib/control-room/fleetSnapshot.ts"
       ],
       "external_imports": [
@@ -3385,21 +3327,6 @@
         "console/src/lib/control-room/bayRegistry.ts"
       ],
       "imports": [],
-      "test_imports": [],
-      "external_imports": [],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/lib/control-room/buildFleetSnapshot.ts",
-      "files": [
-        "console/src/lib/control-room/buildFleetSnapshot.ts"
-      ],
-      "imports": [
-        "console/src/lib/control-room",
-        "console/src/lib/control-room/fleetSnapshot.ts"
-      ],
       "test_imports": [],
       "external_imports": [],
       "source_inputs": [],
@@ -3595,24 +3522,17 @@
     {
       "path": "console/src/lib/satellite-bus",
       "files": [
-        "console/src/lib/satellite-bus/__tests__/criticalProcesses.test.ts",
         "console/src/lib/satellite-bus/__tests__/satelliteBusViewModel.test.ts",
-        "console/src/lib/satellite-bus/criticalProcesses.ts",
-        "console/src/lib/satellite-bus/satelliteBusNavSignal.ts",
         "console/src/lib/satellite-bus/satelliteBusViewModel.ts"
       ],
       "imports": [
         "console/src/api",
-        "console/src/api/clusterTypes.ts",
-        "console/src/api/core.ts",
         "console/src/api/satelliteBusTypes.ts",
-        "console/src/lib/control-room",
         "console/src/lib/satellite",
         "console/src/lib/shell"
       ],
       "test_imports": [
         "console/src/api",
-        "console/src/api/clusterTypes.ts",
         "console/src/api/satelliteBusTypes.ts"
       ],
       "external_imports": [
@@ -4459,13 +4379,11 @@
         "console/src/components/activity",
         "console/src/components/layout",
         "console/src/components/shell/clusterActionRequests.tsx",
-        "console/src/hooks/useFleetSnapshot.ts",
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib/activity",
         "console/src/lib/cluster",
         "console/src/lib/control-room",
-        "console/src/lib/satellite",
-        "console/src/lib/satellite-bus"
+        "console/src/lib/satellite"
       ],
       "test_imports": [],
       "external_imports": [
