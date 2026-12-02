@@ -602,6 +602,7 @@ func (e EvidenceRoute) writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// wall: units.evidence.dispatch_off law: LAW-16 一 guards: a platform whose unit dispatch is off (STG) creating unit TaskRuns, so the shared cicd cluster runs one commit's units from one platform only revoke: when dispatch is placed per cluster rather than per platform reviewed: 2026-12-02
 func (e EvidenceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Repo   string `json:"repo"`

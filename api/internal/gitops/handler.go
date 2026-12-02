@@ -50,6 +50,7 @@ func (h *Handler) HandleSyncApp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// wall: gitops.rollback.auto_synced law: LAW-6 一 guards: a rollback of a self-syncing Argo CD application that reads as done while Argo CD syncs it straight back, a regret medicine that undoes nothing revoke: when rollback suspends automated sync itself, or no application syncs automatically reviewed: 2026-12-02
 func (h *Handler) HandleRollbackApp(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(chi.URLParam(r, "name"))
 	if name == "" {
