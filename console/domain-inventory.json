@@ -1074,7 +1074,6 @@
         "console/src/components/cluster/ClusterTopPodsTable.tsx",
         "console/src/components/cluster/ClusterWorkloadsExplorer.tsx",
         "console/src/components/cluster/CopyChip.tsx",
-        "console/src/components/cluster/DataFreshnessPanel.tsx",
         "console/src/components/cluster/IbGatewayCutoverStatusPanel.tsx",
         "console/src/components/cluster/IbGatewayLiveStatusPanel.tsx",
         "console/src/components/cluster/NodeArchLabel.tsx",
@@ -1100,6 +1099,7 @@
         "console/src/api/satelliteBusTypes.ts",
         "console/src/api/telemetry.ts",
         "console/src/components",
+        "console/src/components/cluster/DataFreshnessPanel.tsx",
         "console/src/components/layout",
         "console/src/components/market-data",
         "console/src/components/shell/RequestActionButton.tsx",
@@ -1122,6 +1122,27 @@
         "lucide-react",
         "react",
         "vitest"
+      ],
+      "source_inputs": [],
+      "test_inputs": [],
+      "unresolved_imports": []
+    },
+    {
+      "path": "console/src/components/cluster/DataFreshnessPanel.tsx",
+      "files": [
+        "console/src/components/cluster/DataFreshnessPanel.tsx"
+      ],
+      "imports": [
+        "console/src/api/cluster.ts",
+        "console/src/api/clusterTypes.ts",
+        "console/src/components/layout",
+        "console/src/components/shell/clusterActionRequests.tsx"
+      ],
+      "test_imports": [],
+      "external_imports": [
+        "@bifrost/ui",
+        "@tanstack/react-query",
+        "react"
       ],
       "source_inputs": [],
       "test_inputs": [],

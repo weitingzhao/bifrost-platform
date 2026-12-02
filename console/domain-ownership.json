@@ -448,6 +448,13 @@
         "status": "assigned",
         "basis": "2026-11-16 source/caller audit: cluster/network/runtime inventory and operational UI; protected handlers untouched"
       },
+      "console/src/components/cluster/DataFreshnessPanel.tsx": {
+        "domains": [
+          "payload"
+        ],
+        "status": "assigned",
+        "basis": "map line, on the compute line's report: serves the data clone and data freshness only (actions trigger_data_clone and update_data_clone_schedule are payload's, handlers in api/internal/dataclone)"
+      },
       "console/src/components/network": {
         "domains": [
           "compute"
