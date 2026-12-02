@@ -191,6 +191,7 @@ viewer	POST /api/v1/agentrt/rules/{rule_id}/tighten
 viewer	GET /api/v1/agentrt/ledger/entry
 viewer	GET /api/v1/agentrt/ledger/lines
 viewer	GET /api/v1/agentrt/ledger/lines/{line}
+viewer	GET /api/v1/readings/record-rows
 reporter	GET /api/v1/actions
 reporter	GET /api/v1/actuation/manifests/plans/{id}
 reporter	GET /api/v1/agent/bridge
@@ -318,6 +319,7 @@ reporter	PUT /api/v1/lineage/transcript-title
 reporter	GET /api/v1/agentrt/ledger/entry
 reporter	GET /api/v1/agentrt/ledger/lines
 reporter	GET /api/v1/agentrt/ledger/lines/{line}
+reporter	GET /api/v1/readings/record-rows
 operator	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
 operator	DELETE /api/v1/delivery/release-window
 operator	DELETE /api/v1/delivery/runs/{id}
@@ -487,6 +489,7 @@ operator	GET /api/v1/agentrt/ledger/entry
 operator	GET /api/v1/agentrt/ledger/lines
 operator	GET /api/v1/agentrt/ledger/lines/{line}
 operator	PUT /api/v1/agentrt/ledger/entry
+operator	GET /api/v1/readings/record-rows
 admin	DELETE /api/v1/agentrt/controls/{id}
 admin	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
 admin	DELETE /api/v1/delivery/release-window
@@ -670,6 +673,7 @@ admin	GET /api/v1/agentrt/ledger/entry
 admin	GET /api/v1/agentrt/ledger/lines
 admin	GET /api/v1/agentrt/ledger/lines/{line}
 admin	PUT /api/v1/agentrt/ledger/entry
+admin	GET /api/v1/readings/record-rows
 trade-satellite	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
 trade-satellite	DELETE /api/v1/delivery/release-window
 trade-satellite	DELETE /api/v1/delivery/runs/{id}
@@ -839,6 +843,7 @@ trade-satellite	GET /api/v1/agentrt/ledger/entry
 trade-satellite	GET /api/v1/agentrt/ledger/lines
 trade-satellite	GET /api/v1/agentrt/ledger/lines/{line}
 trade-satellite	PUT /api/v1/agentrt/ledger/entry
+trade-satellite	GET /api/v1/readings/record-rows
 agentd:h1	GET /api/v1/actions
 agentd:h1	GET /api/v1/actuation/manifests/plans/{id}
 agentd:h1	GET /api/v1/agent/bridge

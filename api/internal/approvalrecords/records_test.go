@@ -61,3 +61,37 @@ func TestWriteKeepsOneRowPerVersion(t *testing.T) {
 		t.Fatalf("question: %d %v", n, err)
 	}
 }
+
+// Origin: TD-602 (2026-12-02). Reads move to the rows only once the rows
+// agree with the store; the comparison must tell a missing row and a status
+// that differs from a row the store pruned by size, which is not a difference.
+func TestCompareTellsMissingDifferAndPruned(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	rt := db.Pool(t, db.Runtime)
+	at := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
+	row := func(id, status string, n int64) approvalrecords.Row {
+		doc, _ := json.Marshal(map[string]any{"id": id, "status": status})
+		return approvalrecords.Row{ID: id, Number: n, Action: "drain_node", Status: status, CreatedAt: at, Doc: doc}
+	}
+	same, differ, pruned := "appr_000000000000aa01", "appr_000000000000aa02", "appr_000000000000aa03"
+	missing := "appr_000000000000aa04"
+	if _, err := approvalrecords.Write(ctx, rt, approvalrecords.Approvals, []approvalrecords.Row{row(same, "executed", 1), row(differ, "pending", 2), row(pruned, "executed", 3)}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := approvalrecords.Compare(ctx, rt, approvalrecords.Approvals, map[string]string{same: "executed", differ: "approved", missing: "pending"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Same != 1 || c.Differ != 1 || c.Missing != 1 || c.OnlyInRows != 1 || c.Equal || c.DifferIDs[0] != differ || c.MissingIDs[0] != missing {
+		t.Fatalf("comparison: %+v", c)
+	}
+	// Positive control: the same store with the rows caught up is equal.
+	if _, err = approvalrecords.Write(ctx, rt, approvalrecords.Approvals, []approvalrecords.Row{row(differ, "approved", 2), row(missing, "pending", 4)}); err != nil {
+		t.Fatal(err)
+	}
+	if c, err = approvalrecords.Compare(ctx, rt, approvalrecords.Approvals, map[string]string{same: "executed", differ: "approved", missing: "pending"}); err != nil || !c.Equal {
+		t.Fatalf("caught up: %+v %v", c, err)
+	}
+}

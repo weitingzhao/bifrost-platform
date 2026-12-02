@@ -57,7 +57,10 @@ type Handlers struct {
 	// Waits answers GET /readings/waits (LAW-6 八, s16).
 	Waits http.HandlerFunc
 	// WallBlocks answers GET /readings/wall-blocks (LAW-1 五 5).
-	WallBlocks     http.HandlerFunc
+	WallBlocks http.HandlerFunc
+	// RecordRows answers GET /readings/record-rows (TD-602): whether the
+	// approval cards' and the questions' rows agree with their stores.
+	RecordRows     http.HandlerFunc
 	RecordDB       func() eventlog.DB
 	Instruments    http.HandlerFunc
 	PlanGet        http.HandlerFunc
@@ -85,6 +88,11 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	// card a block (LAW-1 五 5). Read-only; viewer and above.
 	if h.WallBlocks != nil {
 		r.With(g.Viewer).Get("/readings/wall-blocks", h.WallBlocks)
+	}
+	// Whether the cards' and questions' rows agree with their stores
+	// (TD-602). Read-only; viewer and above.
+	if h.RecordRows != nil {
+		r.With(g.Viewer).Get("/readings/record-rows", h.RecordRows)
 	}
 	// The action record (action_record.go): what was done, by whom, why and on
 	// which law, newest first, by seat, law, action and time. Read-only.

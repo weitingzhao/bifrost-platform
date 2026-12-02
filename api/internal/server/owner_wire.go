@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	"strings"
 	"time"
 
@@ -73,6 +74,19 @@ func (s *Server) mountOwner(r chi.Router) {
 		}.ServeHTTP,
 		// The cards as the event ledger last saw them, and the seat each
 		// requester sits as from the roster the map keeps.
+		RecordRows: approvalrecords.CompareRoute{DB: s.recordDB,
+			Approvals: func() (map[string]string, error) {
+				if s.approvals == nil {
+					return map[string]string{}, nil
+				}
+				return approvalrecords.ApprovalStatuses(s.approvals.Observations)()
+			},
+			Questions: func() (map[string]string, error) {
+				if s.questionRuntime == nil || s.questionRuntime.Svc == nil {
+					return map[string]string{}, nil
+				}
+				return approvalrecords.QuestionStatuses(s.questionRuntime.Svc.Observations)()
+			}}.ServeHTTP,
 		WallBlocks: approvalreadings.BlocksRoute{
 			Facts: func(since time.Time) ([]approvalreadings.BlockFact, error) {
 				db := s.recordDB()

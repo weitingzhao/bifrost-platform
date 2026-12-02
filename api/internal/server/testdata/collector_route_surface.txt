@@ -264,3 +264,4 @@ deny	GET /api/v1/agentrt/ledger/entry
 deny	GET /api/v1/agentrt/ledger/lines
 deny	GET /api/v1/agentrt/ledger/lines/{line}
 deny	PUT /api/v1/agentrt/ledger/entry
+deny	GET /api/v1/readings/record-rows
