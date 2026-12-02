@@ -167,7 +167,7 @@ func Pass(ctx context.Context, d Deps, now time.Time) (bool, error) {
 			change = ChangeFailed
 		}
 		_, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: "notice:" + Type + ":" + day, Type: Type, Actor: busActor,
-			Body: map[string]any{"subject": day, "ref": ref, "change": change}})
+			Body: map[string]any{"subject": day, "ref": ref, "change": change, "title": title, "text": body}})
 		pushed = err == nil && change == ChangeSent
 		return err
 	})

@@ -148,6 +148,18 @@ func TestOneNoticeADayPG(t *testing.T) {
 	if sent != 1 || failed != dailynotice.MaxTries {
 		t.Errorf("ledger: %d sent, %d failed", sent, failed)
 	}
+	// 2026-12-02: the day's first line could only be recomputed, not read;
+	// the sent event now keeps what was pushed.
+	var title, text string
+	if err := eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT body_json->>'title', body_json->>'text' FROM agentrt.event
+		  WHERE event_type = $1 AND body_json->>'change' = 'sent'`, dailynotice.Type).Scan(&title, &text)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(title, "Daily readings · ") || text == "" {
+		t.Errorf("the sent event keeps title %q and text %q", title, text)
+	}
 }
 
 // Same origin, 2026-12-01: the plan tree stopped being the source of
