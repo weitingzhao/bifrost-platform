@@ -24,6 +24,11 @@ var controlKinds = map[string][]string{
 	"host":    {"stop", "pause", "drain"}, // kept for the events already written; no new one is set (RequestControl)
 }
 
+// settableScopes are the scopes a new control may have: nothing runs a task
+// and no host takes work any more, so task and host controls would act on
+// nothing.
+var settableScopes = []string{"global", "mission"}
+
 // scopeRows names the row a scope's ref must be.
 var scopeRows = map[string]string{
 	"mission": `SELECT 1 FROM agentrt.mission WHERE mission_id = $1`,
@@ -36,17 +41,10 @@ func RequestControl(ctx context.Context, db eventlog.DB, w writer.Writer, key, s
 	if key == "" {
 		return nil, eventlog.Invalid("an idempotency key is required")
 	}
-	kinds, ok := controlKinds[scope]
+	kinds := controlKinds[scope]
 	switch {
-	case !ok:
-		return nil, eventlog.Invalid("scope %q is not global, mission, task or host", scope)
-	case scope == "task":
-		// Nothing runs a task any more.
-		return nil, eventlog.Invalid("a control of a task is retired: stop its mission")
-	case scope == "host":
-		// No host takes work any more (the dispatch lane is retired), so a
-		// host control has nothing to act on.
-		return nil, eventlog.Invalid("a control of a host is retired: no host takes work")
+	case !slices.Contains(settableScopes, scope):
+		return nil, eventlog.Invalid("a control's scope is global or mission, not %q (a task's: stop its mission)", scope)
 	case !slices.Contains(kinds, kind):
 		return nil, eventlog.Invalid("a %s control is one of %v, not %q", scope, kinds, kind)
 	case reason == "":

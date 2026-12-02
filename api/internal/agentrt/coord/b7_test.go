@@ -3,6 +3,7 @@ package coord_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -188,5 +189,22 @@ func TestMessagesAndControlsNeedNoRedisOutbox(t *testing.T) {
 	}
 	if n := w.count(t, `SELECT count(*) FROM agentrt.control WHERE control_id=$1 AND cleared_at IS NULL`, control); n != 1 {
 		t.Fatalf("active controls: %d", n)
+	}
+}
+
+// Origin: 2026-12-02, the legislation line's sweep of the gates: a control
+// of a task or a host acts on nothing since the dispatch lane retired, and
+// the refusal was two special cases. A new control's scope is global or
+// mission; a global stop is still set (the control for the refusals).
+func TestANewControlIsGlobalOrOfAMission(t *testing.T) {
+	w := newWorld(t)
+	for _, scope := range []string{"task", "host", "planet"} {
+		_, err := coord.RequestControl(ctx, w.rt, wr("owner"), "k-"+scope, scope, "x", "stop", "test")
+		if !errors.Is(err, eventlog.ErrInvalid) || !strings.Contains(err.Error(), "global or mission") {
+			t.Fatalf("scope %s: %v, want invalid naming global or mission", scope, err)
+		}
+	}
+	if id := w.control(t, "global", "", "stop"); id == "" {
+		t.Fatal("a global stop was not set")
 	}
 }
