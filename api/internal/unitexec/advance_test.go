@@ -316,6 +316,45 @@ func TestUnitsRedLostAndCapacity(t *testing.T) {
 	}
 }
 
+// TD-573: two plans whose ids share 8 hex chars dispatched under one name.
+// A run of the job's name that carries another plan's full id is not the
+// job's run: the job is not counted present, and the clash is said.
+func TestUnitRunNamedLikeAnotherPlansIsNotPresent(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	cfg := Config{Mode: "on", MaxRunning: 12, GiteaBase: "http://gitea.cicd.svc.cluster.local:3000/bifrost", Namespace: "cicd"}
+	trees := unitTestTrees(t)
+	commit := strings.Repeat("e", 40)
+
+	probe := &fakeUnitCluster{runs: map[string]*TaskRun{}}
+	first, err := Advance(ctx, pool, trees, probe, cfg, "r", commit, "branch")
+	if err != nil || len(first.Created) != 1 {
+		t.Fatalf("%+v %v", first, err)
+	}
+	other := *probe.runs[first.Created[0]]
+	other.Metadata.Labels = map[string]string{LabelPlan: first.Plan[:8] + "00000000"}
+	if other.Metadata.Labels[LabelPlan] == first.Plan {
+		t.Fatal("the other plan's id is this plan's")
+	}
+	cl := &fakeUnitCluster{runs: map[string]*TaskRun{other.Metadata.Name: &other}}
+	step, err := Advance(ctx, pool, trees, cl, cfg, "r", commit, "branch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if step.Present != 0 || len(step.Created) != 0 {
+		t.Fatalf("another plan's run counted as this plan's: %+v", step)
+	}
+	clash := false
+	for _, r := range step.Refused {
+		clash = clash || strings.Contains(r, other.Metadata.Name)
+	}
+	if !clash {
+		t.Fatalf("the clash is not said: %+v", step.Refused)
+	}
+}
+
 func TestUnitDispatchConfigFromEnv(t *testing.T) {
 	for _, tc := range []struct {
 		mode, selector, max string

@@ -65,9 +65,11 @@ func PlanID(p *unitplan.Plan) string {
 }
 
 // RunName is the TaskRun's name: the plan, the job's number, and r2 on the
-// retry. Never a clock: two jobs of one second must not meet.
+// retry. Never a clock: two jobs of one second must not meet. The whole
+// 16-character plan id goes in (TD-573: eight characters let two plans meet
+// under one name); unit-<16>-<seq>-r2 stays far below the 63 a name may be.
 func RunName(planID string, seq, attempt int) string {
-	name := fmt.Sprintf("unit-%s-%d", planID[:8], seq)
+	name := fmt.Sprintf("unit-%s-%d", planID, seq)
 	if attempt > 1 {
 		name += "-r" + strconv.Itoa(attempt)
 	}

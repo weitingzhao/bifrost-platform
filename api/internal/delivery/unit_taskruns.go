@@ -70,7 +70,9 @@ func unitTaskKeys(compareKey func(name string, obj map[string]any) string, items
 
 // CreateUnitTaskRun creates the TaskRun; one of that name being there
 // already is not an error and reports false: a unit's run is named by its
-// plan and number, so asking twice starts it once.
+// plan and number, so asking twice starts it once. Whether the run that is
+// there is the asker's (the same plan label) is the asker's to check
+// (unitexec.Advance, TD-573).
 func (s *Service) CreateUnitTaskRun(ctx context.Context, obj map[string]any) (bool, error) {
 	ctx, cancel := stgContext(ctx)
 	defer cancel()

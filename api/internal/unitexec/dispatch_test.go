@@ -32,6 +32,26 @@ func testJob() Job {
 		NodeSelector: map[string]string{"bifrost.io/host-id": "ubt-k3s-05"}}
 }
 
+// TD-573: two plans whose ids share 8 hex chars dispatched under one name.
+// The commits below are the pair found for this repository, task and key;
+// their plan ids differ only after the eighth character.
+func TestRunNamesOfPlansSharingAPrefixDiffer(t *testing.T) {
+	plan := func(commit string) *unitplan.Plan {
+		return &unitplan.Plan{Repo: "r", Commit: commit,
+			Units: []unitplan.PlannedTask{{Unit: "api/a", Task: "test", Key: strings.Repeat("a", 64)}}}
+	}
+	a, b := PlanID(plan("00000000000000000000000000000000000055a9")), PlanID(plan("0000000000000000000000000000000000017cd9"))
+	if a != "e097de7a146eae7e" || b != "e097de7a119a019f" {
+		t.Fatalf("the pair's plan ids are %s and %s", a, b)
+	}
+	if RunName(a, 0, 1) == RunName(b, 0, 1) {
+		t.Errorf("both plans run as %s", RunName(a, 0, 1))
+	}
+	if long := RunName(a, 99999, 2); len(long) > 63 {
+		t.Errorf("%s is longer than a name may be", long)
+	}
+}
+
 // What is dispatched is what Receive reads back: the run names its plan, its
 // unit and its whole key, and passes only what the platform identity may.
 func TestTaskRunForIsWhatReceiveReads(t *testing.T) {
@@ -42,7 +62,7 @@ func TestTaskRunForIsWhatReceiveReads(t *testing.T) {
 	}
 	meta, spec := obj["metadata"].(map[string]any), obj["spec"].(map[string]any)
 	id := PlanID(job.Plan)
-	if meta["name"] != "unit-"+id[:8]+"-7" || meta["namespace"] != "cicd" {
+	if meta["name"] != "unit-"+id+"-7" || meta["namespace"] != "cicd" {
 		t.Errorf("name %v in %v", meta["name"], meta["namespace"])
 	}
 	want := map[string]string{

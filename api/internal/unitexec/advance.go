@@ -196,7 +196,23 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 				return out, fmt.Errorf("units: creating %s: %w", RunName(out.Plan, job.Seq, job.Attempt), err)
 			}
 			if !created {
-				out.Present++
+				// A run of that name is there. It is this job's only when it
+				// carries this plan's whole id (TD-573); a run of another
+				// plan under the name is a clash, not this job done.
+				name := RunName(out.Plan, job.Seq, job.Attempt)
+				mine, err := cl.List(ctx, out.Plan)
+				if err != nil {
+					return out, err
+				}
+				present := false
+				for _, tr := range mine {
+					present = present || tr.Metadata.Name == name && tr.Metadata.Labels[LabelPlan] == out.Plan
+				}
+				if present {
+					out.Present++
+				} else {
+					out.Refused = append(out.Refused, fmt.Sprintf("unitexec: %s %s: the run name %s is taken by another plan's run", u.Unit, u.Task, name))
+				}
 				continue
 			}
 			running++
