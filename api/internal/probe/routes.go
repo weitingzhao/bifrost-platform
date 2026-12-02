@@ -29,13 +29,16 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // so pages read the application's names from here instead of their own
 // tables. An environment without one leaves the key out.
 func (rt Routes) HandleEnvironments(w http.ResponseWriter, _ *http.Request) {
-	envs := make([]map[string]string, 0, len(rt.Cfg.Environments))
+	envs := make([]map[string]any, 0, len(rt.Cfg.Environments))
 	for _, e := range rt.Cfg.Environments {
-		env := map[string]string{"id": e.ID, "label": e.Label}
+		env := map[string]any{"id": e.ID, "label": e.Label, "stoppable": e.Stoppable}
 		for k, v := range map[string]string{"namespace": e.Namespace, "database": e.Database, "ingress_host": e.IngressHost} {
 			if v != "" {
 				env[k] = v
 			}
+		}
+		if len(e.DaemonWorkloads) > 0 {
+			env["daemon_workloads"] = e.DaemonWorkloads
 		}
 		envs = append(envs, env)
 	}

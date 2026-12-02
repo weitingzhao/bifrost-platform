@@ -432,6 +432,15 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 		"contained_panics": safego.Contained(),
 		"operator_plane":   s.operatorPlaneMode(),
 		"auth_loaded":      s.authLoaded,
+		// What a console needs to know about the platform it talks to: its
+		// repository, the namespace this pod runs in, the PROD console's host
+		// and the preview origins it may open (clusters.yaml).
+		"repo":      "bifrost-platform",
+		"namespace": k8sstate.Namespace(),
+	}
+	if c := s.cfg.DefaultCluster(); c != nil {
+		body["console_host"] = c.ObservabilityURLs.ConsoleHost
+		body["preview_origins"] = c.ObservabilityURLs.PreviewOrigins
 	}
 	// Whether the database has this binary's agentrt migrations (TD-411):
 	// behind is said here, and the platform keeps serving.

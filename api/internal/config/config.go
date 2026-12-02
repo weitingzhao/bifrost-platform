@@ -31,6 +31,12 @@ type Environment struct {
 	// They are the application's names, so they live here and not in Go.
 	Namespace string `yaml:"namespace" json:"namespace,omitempty"`
 	Database  string `yaml:"database" json:"database,omitempty"`
+	// Stoppable says the Owner's global stop may be set from this
+	// environment's console; PROD's is not.
+	Stoppable bool `yaml:"stoppable" json:"stoppable,omitempty"`
+	// DaemonWorkloads are the Deployments the Trade daemon runs as here (a
+	// co-scaled pair); names only, scaling stays under D10.
+	DaemonWorkloads []string `yaml:"daemon_workloads" json:"daemon_workloads,omitempty"`
 }
 
 // AppEnv is one environment's workload namespace and logical database.

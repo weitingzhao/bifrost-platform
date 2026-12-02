@@ -349,7 +349,7 @@ func TestHandleEnvironmentsListsConfiguredEnvironments(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 	var payload struct {
-		Environments []map[string]string `json:"environments"`
+		Environments []map[string]any `json:"environments"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("unmarshal: %v", err)

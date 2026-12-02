@@ -72,6 +72,14 @@ clusters:
       prometheus: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090"
       docs_infra: ""
       gitea: "http://192.168.10.73:30300"
+      # The PROD console's host (where every approval lives) and the harness
+      # preview origins a console may open a session on.
+      console_host: "ops.bifrost.lan"
+      preview_origins:
+        - "https://opencode-preview.ops.bifrost.lan"
+        - "https://deepseek-preview.ops.bifrost.lan"
+        - "https://opencode-preview-stg.ops.bifrost.lan"
+        - "https://deepseek-preview-stg.ops.bifrost.lan"
       dagster: "http://192.168.10.73:30301"
     gitops:
       argocd_namespace: cicd

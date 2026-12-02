@@ -17,6 +17,10 @@ type ObservabilityURLs struct {
 	// Gitea and Dagster are the tools' browser addresses, for pages to link to.
 	Gitea   string `yaml:"gitea"`
 	Dagster string `yaml:"dagster"`
+	// ConsoleHost and PreviewOrigins are what /health tells a console: the
+	// PROD console's host and the preview origins it may open.
+	ConsoleHost    string   `yaml:"console_host"`
+	PreviewOrigins []string `yaml:"preview_origins"`
 }
 
 // GitOpsConfig — Argo CD probe targets (P3 L0 read).
