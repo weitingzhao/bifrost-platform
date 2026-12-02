@@ -1,10 +1,13 @@
 package probe
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"mime"
 	"strings"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 )
 
 // TradeGatewayRoute is one thing the platform probes on the Trade gateway: a router inside one
@@ -106,4 +109,25 @@ func (r TradeGatewayRoute) CheckAnswer(contentType string, body []byte) (bool, s
 		return false, fmt.Sprintf("HTTP 200 from %q, expected %q (%s)", got, r.Service, r.Process)
 	}
 	return true, fmt.Sprintf("HTTP 200 · %s (%s)", r.Service, r.Process)
+}
+
+// TradeRouteResult is one Trade gateway route probed in one environment: OK
+// when the route's own process answered (TradeGatewayRoute.CheckAnswer).
+type TradeRouteResult struct {
+	ID     string
+	Env    string
+	OK     bool
+	Detail string
+}
+
+// ProbeTradeRoutes probes only the Trade gateway's routes of env, as the
+// connectivity matrix does; the map compares them with the registry.
+func (p *Prober) ProbeTradeRoutes(ctx context.Context, env config.Environment) []TradeRouteResult {
+	base := strings.TrimRight(env.NginxBase, "/")
+	out := make([]TradeRouteResult, 0, len(tradeGatewayRoutes))
+	for _, r := range tradeGatewayRoutes {
+		t := p.probeTradeRoute(ctx, r, base, env)
+		out = append(out, TradeRouteResult{ID: r.ID, Env: env.ID, OK: t.Reachability == ReachOK, Detail: t.Detail})
+	}
+	return out
 }

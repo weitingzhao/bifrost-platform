@@ -273,6 +273,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepLawExempt(repo, t)
 				s.keepLawAssign(repo, t)
 				s.keepReleaseRules(repo, t)
+				s.keepTradeDomains(repo, t)
 				s.keepHomes(repo, t, now)
 				s.keepClaims(repo, t, table, now)
 				s.keepUniverse(repo, t, now)

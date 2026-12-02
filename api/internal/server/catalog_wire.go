@@ -345,6 +345,17 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 		Windows: []time.Duration{time.Hour, 24 * time.Hour},
 		Hosts:   []string{ns + "/platform-api", ns + "/platform-workers"},
 	}
+	if s.prober != nil && s.cfg != nil && len(s.cfg.Environments) > 0 {
+		in.TradeRoutes = func(ctx context.Context) ([]catalog.TradeRouteProbe, bool) {
+			var out []catalog.TradeRouteProbe
+			for _, env := range s.cfg.Environments {
+				for _, r := range s.prober.ProbeTradeRoutes(ctx, env) {
+					out = append(out, catalog.TradeRouteProbe{ID: r.ID, Env: r.Env, OK: r.OK, Detail: r.Detail})
+				}
+			}
+			return out, len(out) > 0
+		}
+	}
 	in.Health = func() map[string]catalog.Health {
 		h, _ := s.catalogHealth.Load().(map[string]catalog.Health)
 		return h
