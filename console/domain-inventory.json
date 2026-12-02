@@ -115,6 +115,7 @@
         "console/src/api/__tests__/seatStatus.test.ts",
         "console/src/api/__tests__/serverContactCoverage.test.ts",
         "console/src/api/__tests__/tenantEngineRead.test.ts",
+        "console/src/api/__tests__/topologyEngineRead.test.ts",
         "console/src/api/actionRecords.ts",
         "console/src/api/agentRuntime.ts",
         "console/src/api/agentTypes.ts",

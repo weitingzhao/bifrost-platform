@@ -36,10 +36,13 @@ export function fetchSatelliteBusDeep(
   })
 }
 
-export async function fetchTopology(env: string): Promise<TopologyResponse> {
-  const r = await serverFetch(`/api/v1/topology?env=${encodeURIComponent(env)}`)
-  if (!r.ok) throw new Error(`topology: HTTP ${r.status}`)
-  return r.json() as Promise<TopologyResponse>
+/** The topology, its node and edge detail written by the UI engine when it serves infra/topology. */
+export function fetchTopology(env: string): Promise<TopologyResponse> {
+  return readThroughEngine('infra', 'topology', { env }, async () => {
+    const r = await serverFetch(`/api/v1/topology?env=${encodeURIComponent(env)}`)
+    if (!r.ok) throw new Error(`topology: HTTP ${r.status}`)
+    return r.json() as Promise<TopologyResponse>
+  })
 }
 
 export function fetchContext(): Promise<OpsContextResponse> {
