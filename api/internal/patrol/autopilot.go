@@ -305,25 +305,22 @@ func viewerEnv() string {
 	}
 }
 
-// resolveTradeNamespace maps viewer seat → Trade stack NS (overlays/dev|stg|prod).
+// resolveTradeNamespace is the viewer environment's Trade namespace, as
+// environments.yaml declares it (see SetTradeNamespaces); "" when none is known.
 func resolveTradeNamespace() string {
-	switch viewerEnv() {
-	case "stg":
-		return "bifrost-stg"
-	case "prod":
-		return "bifrost-prod"
-	default:
-		return "bifrost-dev"
-	}
+	tradeNSMu.RLock()
+	defer tradeNSMu.RUnlock()
+	return tradeNS[viewerEnv()]
 }
 
-// resolvePlatformNamespace maps viewer seat → platform-api/console NS.
-// There is no bifrost-platform-dev in-cluster overlay; local/dev uses bdev.
+// resolvePlatformNamespace is the namespace this process runs in: the
+// autopilot restarts its own platform-api and console. "" outside a pod.
 func resolvePlatformNamespace() string {
-	if viewerEnv() == "prod" {
-		return "bifrost-platform-prod"
+	raw, err := os.ReadFile(ownNamespaceFile)
+	if err != nil {
+		return ""
 	}
-	return "bifrost-platform-stg"
+	return strings.TrimSpace(string(raw))
 }
 
 // resolveMarketDataNamespace maps viewer seat → plugin-market-data overlay NS.
@@ -370,6 +367,9 @@ func (a *autopilotDispatcher) fixFailingPods(ctx context.Context, sig checklist.
 }
 
 func (a *autopilotDispatcher) rolloutRestart(ctx context.Context, namespace, name string) (string, int, error) {
+	if namespace == "" {
+		return fmt.Sprintf("rollout_restart(?/%s)", name), 0, fmt.Errorf("no namespace known for %s in environment %q", name, viewerEnv())
+	}
 	body := map[string]string{
 		"namespace": namespace,
 		"kind":      "Deployment",

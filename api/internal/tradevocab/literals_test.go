@@ -28,7 +28,6 @@ var budget = map[string]int{
 	"ibgateway/operator_cmd.go":    4,
 	"ibgateway/sample_contract.go": 1,
 	"ibgateway/service.go":         7,
-	"patrol/autopilot.go":          3,
 	"placement/evaluate.go":        1,
 	"satellite/service.go":         1,
 	"satellite/types.go":           1,
@@ -41,7 +40,7 @@ var budget = map[string]int{
 // into another package, because the per-file numbers alone cannot tell a move
 // from new vocabulary. With the sum held here, a move is a change of keys and
 // new vocabulary is still refused.
-const ceiling = 26
+const ceiling = 23
 
 // wall: tradevocab.budget law: LAW-10.7 reviewed: 2026-12-01 guards: Trade symbols, Redis keys, streams and namespaces compiled into platform-api, each a place where the platform cannot be pointed at another application revoke: when budget is empty and the pattern has no hit
 func TestTradeVocabularyBudgetMovesButNeverGrows(t *testing.T) {

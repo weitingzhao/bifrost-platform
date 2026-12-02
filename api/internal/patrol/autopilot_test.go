@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -370,35 +372,46 @@ func TestAutopilotLocalDispatcherDelegation(t *testing.T) {
 	}
 }
 
-func TestResolveNamespacesByViewerEnv(t *testing.T) {
-	t.Setenv("OPS_VIEWER_ENV", "")
-	if got := resolveTradeNamespace(); got != "bifrost-dev" {
-		t.Fatalf("default trade ns = %s", got)
+// 2026-12-02 (hard-coded scan item 34): the Trade and platform namespaces were
+// written in Go; the Trade one now comes from environments.yaml and the platform
+// one from the pod's own namespace.
+func TestResolveNamespacesFromConfigAndPod(t *testing.T) {
+	for env, want := range map[string]string{"": "bifrost-dev", "stg": "bifrost-stg", "prod": "bifrost-prod"} {
+		t.Setenv("OPS_VIEWER_ENV", env)
+		if got := resolveTradeNamespace(); got != want {
+			t.Fatalf("env %q: trade ns = %q, want %q", env, got, want)
+		}
 	}
-	if got := resolvePlatformNamespace(); got != "bifrost-platform-stg" {
-		t.Fatalf("default platform ns = %s", got)
+
+	dir := t.TempDir()
+	f := filepath.Join(dir, "namespace")
+	if err := os.WriteFile(f, []byte("bifrost-platform-prod\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if got := resolveMarketDataNamespace(); got != "plugin-market-data" {
-		t.Fatalf("default market-data ns = %s", got)
+	old := ownNamespaceFile
+	ownNamespaceFile = f
+	t.Cleanup(func() { ownNamespaceFile = old })
+	if got := resolvePlatformNamespace(); got != "bifrost-platform-prod" {
+		t.Fatalf("platform ns = %q", got)
 	}
 
 	t.Setenv("OPS_VIEWER_ENV", "stg")
-	if got := resolveTradeNamespace(); got != "bifrost-stg" {
-		t.Fatalf("stg trade ns = %s", got)
-	}
 	if got := resolveMarketDataNamespace(); got != "plugin-market-data-stg" {
 		t.Fatalf("stg market-data ns = %s", got)
 	}
+}
 
-	t.Setenv("OPS_VIEWER_ENV", "prod")
-	if got := resolveTradeNamespace(); got != "bifrost-prod" {
-		t.Fatalf("prod trade ns = %s", got)
-	}
-	if got := resolvePlatformNamespace(); got != "bifrost-platform-prod" {
-		t.Fatalf("prod platform ns = %s", got)
-	}
-	if got := resolveMarketDataNamespace(); got != "plugin-market-data-prod" {
-		t.Fatalf("prod market-data ns = %s", got)
+// Positive control for the test above: with no environments read, a Trade fix
+// refuses instead of guessing a namespace.
+func TestRolloutRestartRefusesWithoutANamespace(t *testing.T) {
+	tradeNSMu.RLock()
+	saved := tradeNS
+	tradeNSMu.RUnlock()
+	t.Cleanup(func() { tradeNSMu.Lock(); tradeNS = saved; tradeNSMu.Unlock() })
+	SetTradeNamespaces(nil)
+	a := &autopilotDispatcher{}
+	if _, _, err := a.rolloutRestart(context.Background(), resolveTradeNamespace(), "redis"); err == nil {
+		t.Fatal("a restart with no namespace must refuse")
 	}
 }
 

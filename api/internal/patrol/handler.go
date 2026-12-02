@@ -47,6 +47,7 @@ type HandlerOptions struct {
 }
 
 func NewHandler(configDir string) (*Handler, error) {
+	loadTradeNamespaces(configDir)
 	return NewHandlerWithOptions(HandlerOptions{
 		SkillsDir: DefaultSkillsDir(configDir),
 	})
