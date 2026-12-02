@@ -60,7 +60,7 @@ describe('the files under api/ the Console tests read are the ones CI knows of',
     const list = listed()
     const reads = readsUnderApi()
     // The positive control: this scan finds the reads that exist today.
-    expect(reads.has('api/internal/mcp/catalog.go')).toBe(true)
+    expect(reads.has('api/internal/mcp/tools.json')).toBe(true)
     expect(reads.has('api/internal/approvals/types.go')).toBe(true)
     const missing = [...reads].filter(([rel]) => !list.some(entry => covers(entry, rel))).map(([rel, by]) => `${rel} (read by ${by})`)
     expect(missing).toEqual([])

@@ -5,18 +5,18 @@ import { describe, expect, it } from 'vitest'
 import { SUPPORTED_FOCUS, focusAllowList } from '../../../../../mcp/platform/src/focusBridges'
 import { resolveTokenFrom } from '../../../../../mcp/platform/src/tokenResolve'
 
-const catalogPath = path.resolve(
+const toolsPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../../api/internal/mcp/catalog.go',
+  '../../../../../api/internal/mcp/tools.json',
 )
 
-/** tool name → level, from the authoritative Go catalog (`tool("name", "desc", "level", …)`). */
+/** tool name → level, from the tool directory the MCP registrations write (api/internal/mcp/tools.json). */
+// MCP plan D (2026-12-02): the directory moved from catalog.go's hand table to tools.json; a tool whose
+// registration carries no level has none here, and a focus list may not hold it.
 function catalogLevels(): Map<string, string> {
-  const src = fs.readFileSync(catalogPath, 'utf8')
+  const doc = JSON.parse(fs.readFileSync(toolsPath, 'utf8')) as { tools: { name: string; level: string | null }[] }
   const levels = new Map<string, string>()
-  for (const m of src.matchAll(/\btool\(\s*"([a-z0-9_]+)",\s*"(?:[^"\\]|\\.)*",\s*"([a-z]+)"/g)) {
-    levels.set(m[1], m[2])
-  }
+  for (const t of doc.tools) if (t.level) levels.set(t.name, t.level)
   return levels
 }
 
@@ -39,7 +39,7 @@ describe('MCP focus bridge (TD-225)', () => {
       const allow = focusAllowList(focus)
       expect(allow, focus).not.toBeNull()
       for (const name of allow ?? []) {
-        expect(levels.get(name), `${focus}: ${name} level in catalog.go`).toBe('read')
+        expect(levels.get(name), `${focus}: ${name} level in tools.json`).toBe('read')
       }
     }
   })

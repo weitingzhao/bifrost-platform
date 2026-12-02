@@ -16,7 +16,7 @@ name: string            # display name
 description: string
 schedule: string        # 5-field cron (min hour dom month dow), UTC
 prompt_template: string # sent to Cursor Agent; keep read-only intent for L0
-mcp_tools: [string]     # must be real catalog ids (see api/internal/mcp/catalog.go)
+mcp_tools: [string]     # must be real catalog ids (see api/internal/mcp/tools.json)
 trust_level: enum       # L0 | L1 | L2
 scope: string           # free-text scope label (fleet, cluster, …)
 timeout: int            # seconds (JSON API field: timeout_seconds)

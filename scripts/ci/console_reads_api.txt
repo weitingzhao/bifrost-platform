@@ -24,7 +24,7 @@ api/internal/server/testdata/contract/readings/
 api/internal/approvals/types.go
 api/internal/approvals/handler.go
 # mcpFocusBridges.test.ts reads each tool's level from the Go catalog.
-api/internal/mcp/catalog.go
+api/internal/mcp/tools.json
 # consoleRoutes.test.tsx reads the link a push notification opens.
 api/internal/owner/approvalhome/console_notification_contract.go
 # liveRefresh.test.ts reads the bus registry so its table names only registered types.

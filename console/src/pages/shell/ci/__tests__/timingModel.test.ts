@@ -12,7 +12,7 @@ describe('observed CI timing',()=>{
     expect(seconds('2026-11-15T20:00:02Z','2026-11-15T20:00:00Z')).toBeNull()
   })
   it('does not infer touched paths from the modules executed',()=>{
-    expect(changeKind(['api/internal/mcp/catalog.go'])).toBe('Backend only')
+    expect(changeKind(['api/internal/mcp/tools.json'])).toBe('Backend only')
     expect(changeKind(['console/src/page.tsx'])).toBe('Console only')
     expect(changeKind(['api/a.go','console/a.ts'])).toBe('Both')
     expect(changeKind(['api/a.go','bifrost.units.yaml'])).toBe('Other / shared')

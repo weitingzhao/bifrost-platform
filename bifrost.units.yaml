@@ -276,7 +276,7 @@ modules:
       - api/internal/server/testdata/contract/readings
       - api/internal/approvals/types.go
       - api/internal/approvals/handler.go
-      - api/internal/mcp/catalog.go
+      - api/internal/mcp/tools.json
       - api/internal/owner/approvalhome/console_notification_contract.go
       - api/internal/bus/registry/rocket.yaml
       # Measured 2026-11-14 by running the console's tests with every file

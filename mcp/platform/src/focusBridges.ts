@@ -6,7 +6,7 @@
  * 注册与主 server **完全相同**的全量工具 —— 等于三份重复，没有任何切片效果。
  * 本文件补上真正的实现。
  *
- * 分域依据：`api/internal/mcp/catalog.go` 的权威工具目录（route + level + role）。
+ * 分域依据：工具目录 `api/internal/mcp/tools.json`（各工具注册时带的 route + level + role，npm run gen:tools 生成）。
  *
  * 授权原则（与 bifrost-trade-infra/agent-config/.mcp.json 一致；Cursor 模板已于 2026-11-12 删除）：
  *   kubernetes — read + actuation（L0/L1/L2），走 platform-api cluster 路由，审计照常
