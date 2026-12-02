@@ -100,8 +100,15 @@ func TestAHostCardIsNotClaimedWithoutItsTicket(t *testing.T) {
 	_, otherMac := ticketFor(svc, other, "mini-2", 5*time.Minute)
 	farUntil, farMac := ticketFor(svc, rec, "mini-1", time.Hour)
 	pastUntil, pastMac := ticketFor(svc, rec, "mini-1", -time.Minute)
+	// The forged mac differs from the real one in its first byte whatever that
+	// byte is (2026-12-02: "00"+mac[2:] equalled the real mac when it began
+	// with 00, one run in 256, and the test failed on main).
+	forged := "00" + mac[2:]
+	if mac[:2] == "00" {
+		forged = "ff" + mac[2:]
+	}
 	for name, out := range map[string]decided{
-		"forged":             svc.ticket(rec.ID, "mini-1", until, "00"+mac[2:]),
+		"forged":             svc.ticket(rec.ID, "mini-1", until, forged),
 		"another card's mac": svc.ticket(rec.ID, "mini-1", until, otherMac),
 		"another host":       svc.ticket(rec.ID, "mini-2", until, mac),
 		"an hour ahead":      svc.ticket(rec.ID, "mini-1", farUntil, farMac),
