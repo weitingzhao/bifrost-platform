@@ -72,7 +72,7 @@ func (s *Service) Metrics(ctx context.Context, topLimit int) MetricsResponse {
 		}
 	}
 
-	nodes, listErr := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	nodes, listErr := s.allNodes(ctx, clientset)
 	if listErr != nil {
 		return MetricsResponse{
 			ClusterID:              base.ClusterID,

@@ -65,7 +65,7 @@ func (s *Service) Summary(ctx context.Context) SummaryResponse {
 		}
 	}
 
-	nodes, nodeErr := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	nodes, nodeErr := s.allNodes(ctx, clientset)
 	if nodeErr != nil {
 		return SummaryResponse{
 			ClusterID:       base.ClusterID,
@@ -85,7 +85,7 @@ func (s *Service) Summary(ctx context.Context) SummaryResponse {
 	runningPods := 0
 	pendingPods := 0
 	var failingDetails []FailingPodView
-	pods, podErr := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	pods, podErr := s.allPods(ctx, clientset)
 	if podErr == nil {
 		failing = countFailingPods(pods.Items)
 		failingDetails = collectFailingPodDetails(pods.Items, now)
@@ -146,7 +146,7 @@ func (s *Service) nodes(ctx context.Context, forDisplay bool) NodesResponse {
 		return failNodes(base, err, now)
 	}
 
-	list, listErr := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	list, listErr := s.allNodes(ctx, clientset)
 	if listErr != nil {
 		return NodesResponse{
 			ClusterID:    base.ClusterID,
@@ -209,7 +209,7 @@ func (s *Service) Namespaces(ctx context.Context, filter string) NamespacesRespo
 		}
 	}
 
-	podList, _ := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	podList, _ := s.allPods(ctx, clientset)
 	podsByNS := groupPodsByNamespace(podList.Items)
 
 	allowed := bifrostNSFilter(s.entry, filter)

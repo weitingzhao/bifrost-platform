@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"os"
+	"sync"
 
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -16,6 +17,10 @@ import (
 )
 
 type Service struct {
+	// listCache shares cluster-wide lists between requests (list_cache.go).
+	listOnce  sync.Once
+	listCache *listCache
+
 	entry         *config.ClusterEntry
 	clientFactory func() (kubernetes.Interface, string, error)
 	execFunc      PodExecFunc
