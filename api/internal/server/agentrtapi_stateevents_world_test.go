@@ -57,6 +57,7 @@ var routeExpect = map[string]string{
 	"POST owner-said":            expectWrites,
 	"POST owner-issues":          expectWrites,
 	"POST memories":              expectWrites,
+	"PUT ledger/entry":           expectWrites,
 	"POST memories/local-counts": expectWrites,
 	"POST memories/noted-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
@@ -136,6 +137,12 @@ func (f *stateFuzz) stage(t *testing.T, name string) *httptest.Server {
 	s := server(t, f.pool, func(a *agentrtAPI) {
 		a.Anchor = key.Fingerprint
 		// A law's text is written by a plan seat and judged by an audit seat (LAW-20 三): the operator sits in both here.
+		a.LedgerSeats = func(actorID string) []string {
+			if actorID == "thread:"+sessionOf("operator") {
+				return []string{"5-approvals"}
+			}
+			return nil
+		}
 		a.Roster = func() coord.Roster {
 			return coord.Roster{Known: true, Domains: map[string]bool{"plan": true, "audit": true}, Seats: map[string][]string{"thread:" + sessionOf("operator"): {"plan", "audit"}}}
 		}
@@ -185,6 +192,7 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	// Where the Owner's complaints go (2026-11-25).
 	ok("POST owner-issues", "operator", "POST", "owner-issues", map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-1")}})
 	// The memory store (LAW-18 六).
+	ok("PUT ledger/entry", "operator", "PUT", "ledger/entry", map[string]any{"id": "5-approvals/I1", "line": "5-approvals", "kind": "item", "title": "fuzz", "work": []any{"TD-602"}})
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
 	ok("POST memories/noted-counts", "operator", "POST", "memories/noted-counts", map[string]any{"counts": []any{map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 2, "unwritten": 1, "lexicon": "v1", "harness": "claude"}}})
@@ -515,6 +523,9 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 	case rt.pattern == "memories/local-counts":
 		return map[string]any{"counts": []any{map[string]any{"host": f.pick([]string{"mac-pro", "", "a b"}), "harness": f.pick([]string{"claude", "Codex"}),
 			"files": 3, "without_entry": 1}}}
+	case rt.pattern == "ledger/entry":
+		return map[string]any{"id": f.pick([]string{"5-approvals/I1", "5-approvals/G1", "3-ci/I1", "x"}), "line": f.pick([]string{"5-approvals", "3-ci"}),
+			"kind": f.pick([]string{"item", "goal", "nope"}), "title": "fuzz " + key}
 	case rt.pattern == "memories":
 		return map[string]any{"memories": []any{map[string]any{"domain": f.pick([]string{"coordination", "plan", ""}), "layer": f.pick([]string{"domain", "between", "team"}),
 			"title": "fuzz " + key, "text": "fuzz"}}}

@@ -98,6 +98,9 @@ func init() {
 	exempt("reads the level a request with these params would get; POST only because params can be a manifest or a command; creates and writes nothing",
 		"POST /api/v1/actions/{id}/classify",
 	)
+	exempt("a line's own ledger entry (goal, standard, item or note) as its next version: information other lines and the Owner read, which grants nothing and starts nothing; only a thread that sits the line writes it; not a cluster write",
+		"PUT /api/v1/agentrt/ledger/entry",
+	)
 	exempt("approval workflow, not a catalog action",
 		"POST /api/v1/approvals",
 		"POST /api/v1/approvals/{id}/approve",

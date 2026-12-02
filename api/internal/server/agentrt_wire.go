@@ -9,6 +9,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"io"
 	"log/slog"
 	"net/http"
@@ -123,6 +124,46 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		ro.Known = len(ro.Domains) > 0 && len(ro.Seats) > 0
 		return ro
+	}
+	// The lines' ledgers: a writer sits the seats the roster gives its thread;
+	// an item's state reads the lineage's commits and the audit's conclusions.
+	rt.api.LedgerSeats = func(actorID string) []string {
+		var out []string
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Thread != "" && st.Thread == actorID && st.Ended == "" {
+				out = append(out, st.Seat)
+			}
+		}
+		return out
+	}
+	rt.api.LedgerEvidence = lineledger.Evidence{
+		Commits: func(context.Context) ([]lineledger.Commit, error) {
+			if s.lineage == nil {
+				return nil, nil
+			}
+			var out []lineledger.Commit
+			for _, c := range s.lineage.Commits(90) {
+				if len(c.Work) == 0 {
+					continue
+				}
+				lc := lineledger.Commit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, Subject: c.Subject}
+				for _, reach := range c.Reached {
+					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
+						lc.ProdAt = reach.At
+					}
+				}
+				out = append(out, lc)
+			}
+			return out, nil
+		},
+		Audit: func(ctx context.Context, item string) (lineledger.Verdict, bool, error) {
+			db := rt.api.DB
+			if db == nil {
+				return lineledger.Verdict{}, false, nil
+			}
+			c, ok, err := planstore.NewestConclusion(ctx, db, "ledger_item", item)
+			return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
+		},
 	}
 	rt.evidenceCI = s.wireEvidenceGate()
 	if s.releases != nil && s.releases.Service() != nil {

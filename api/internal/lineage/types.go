@@ -27,6 +27,8 @@ type Commit struct {
 	ChangeID   string    `json:"change_id,omitempty"`
 	// Task is the agent runtime task (Agentrt-Task) when agentd pushed it.
 	Task string `json:"task,omitempty"`
+	// Work is the ledger items its Work trailer names (TD-n, W-n, LANE-…).
+	Work []string `json:"work,omitempty"`
 	// Ref is "main" or the branch the commit was found on.
 	Ref string `json:"ref"`
 	// Landed: the commit is on main, or a main commit carries its Change-Id.

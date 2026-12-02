@@ -107,6 +107,19 @@ func (h *Handler) build(days int) (interface{}, error, bool) {
 	})
 }
 
+// Commits answers the agent threads' commits of the last days, from the same
+// cache the route reads (a build at most once per window and TTL).
+func (h *Handler) Commits(days int) []Commit {
+	resp := h.get(nil, clampDays(days), false)
+	var out []Commit
+	for _, t := range resp.Threads {
+		for _, r := range t.Repos {
+			out = append(out, r.Commits...)
+		}
+	}
+	return out
+}
+
 // filter narrows a cached response without mutating it.
 func filter(resp Response, session, changeID, task string) Response {
 	if session == "" && changeID == "" && task == "" {

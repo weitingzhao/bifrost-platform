@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"net/http"
 	"net/url"
 	"time"
@@ -83,6 +84,11 @@ type agentrtAPI struct {
 	// Roster is the memory store's view of the roster (nil: no writer is
 	// seated, no domain judged).
 	Roster func() coord.Roster
+	// LedgerSeats answers the seat ids an actor sits, for the ledgers' writes
+	// (nil: no writer sits any line).
+	LedgerSeats func(actor string) []string
+	// LedgerEvidence is what the ledgers' states are computed from.
+	LedgerEvidence lineledger.Evidence
 	// Back records when runtime routes became ready. Progress retains this
 	// input for compatibility but no longer computes dispatch host presence.
 	Back func() time.Time
@@ -165,6 +171,27 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		return a.Roster()
 	}}
 	lineage := lineageapi.Routes{Host: host{a}}
+	// The lines' ledgers; their seats and evidence are read when a route runs
+	// (a is nil while the runtime is not wired).
+	ledgers := lineledger.Routes{Host: host{a}, Seats: func(actorID string) []string {
+		if a == nil || a.LedgerSeats == nil {
+			return nil
+		}
+		return a.LedgerSeats(actorID)
+	}}
+	ledgers.Evidence = lineledger.Evidence{Window: "the lineage's last 90 days",
+		Commits: func(ctx context.Context) ([]lineledger.Commit, error) {
+			if a == nil || a.LedgerEvidence.Commits == nil {
+				return nil, nil
+			}
+			return a.LedgerEvidence.Commits(ctx)
+		},
+		Audit: func(ctx context.Context, item string) (lineledger.Verdict, bool, error) {
+			if a == nil || a.LedgerEvidence.Audit == nil {
+				return lineledger.Verdict{}, false, nil
+			}
+			return a.LedgerEvidence.Audit(ctx, item)
+		}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
 	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource,
 		Reach: func() func(context.Context, string, string) deliveryview.CommitReach {
@@ -176,6 +203,10 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	records := recordsapi.Routes{Host: host{a}}
 	r.Route("/agentrt", func(r chi.Router) {
 		r.With(read, cfg).Get("/whoami", a.whoami)
+		r.With(read, cfg).Get("/ledger/lines", ledgers.HandleLines)
+		r.With(read, cfg).Get("/ledger/lines/{line}", ledgers.HandleLine)
+		r.With(read, cfg).Get("/ledger/entry", ledgers.HandleEntry)
+		r.With(propose, cfg).Put("/ledger/entry", ledgers.HandlePut)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)
 		r.With(read, cfg).Get("/artifacts/{id}", records.HandleGetArtifact)

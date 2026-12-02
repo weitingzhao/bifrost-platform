@@ -28,6 +28,8 @@ type GiteaFunc func(ctx context.Context) (Gitea, error)
 type (
 	// Handler serves the lineage routes (Mount).
 	Handler = lineage.Handler
+	// Commit is one commit with its lineage trailers (Handler.Commits).
+	Commit = lineage.Commit
 	// Release is one recorded delivery run as lineage reads it.
 	Release = lineage.Release
 	// HistoryRules are verification's landing rules, bound by assembly: lineage

@@ -416,6 +416,7 @@
           "api/internal/agentrt/questionbridge",
           "api/internal/approvalrecords",
           "api/internal/approvalnotify",
+          "api/internal/ledger",
           "api/internal/approvalreadings",
           "api/internal/approvalrules",
           "api/internal/approvals",
@@ -438,6 +439,10 @@
           {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/signoff", "handler": "api/internal/agentrt/planapi.HandleSignOffStep", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/progress", "handler": "api/internal/agentrt/planapi.HandleProgress", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/actions", "handler": "api/internal/actions.HandleList", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/ledger/lines", "handler": "api/internal/ledger.Routes.HandleLines", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/ledger/lines/{line}", "handler": "api/internal/ledger.Routes.HandleLine", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandleEntry", "consumers": ["console", "mcp"]},
+          {"method": "PUT", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandlePut", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/actions/{id}/classify", "handler": "api/internal/actions.HandleClassify", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/waits", "handler": "api/internal/approvalreadings.WaitsRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
           {"method": "GET", "path": "/api/v1/readings/wall-blocks", "handler": "api/internal/approvalreadings.BlocksRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
@@ -1091,6 +1096,13 @@
       ],
       "status": "assigned",
       "basis": "TD-602: writes the approval cards and the questions to the Owner as rows (agentrt.approval_record, question_record) beside their ConfigMaps"
+    },
+    "api/internal/ledger": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "decision 2026-12-02: the lines' ledgers in the system (goals, standards, items); the approvals line owns the project"
     },
     "api/internal/approvals": {
       "domains": [
