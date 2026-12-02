@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
@@ -32,12 +33,12 @@ func TestCitersIndexAndLetters(t *testing.T) {
 	w := newWorld(t)
 	weekAgo := time.Now().Add(-10 * 24 * time.Hour)
 	old := eventlog.WithEventClock(ctx, func() time.Time { return weekAgo })
-	got, err := lawstore.RecordCiters(old, w.rt, "controller", citersIndex(5))
+	got, err := lawstore.RecordCiters(old, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
 	ok(t, err)
 	if !got.Recorded || got.Refs != 3 || got.Clauses != 3 {
 		t.Fatalf("first index: %+v", got)
 	}
-	again, err := lawstore.RecordCiters(ctx, w.rt, "controller", citersIndex(5))
+	again, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
 	ok(t, err)
 	if again.Recorded || again.Digest != got.Digest {
 		t.Fatalf("the same index again is kept: %+v", again)
@@ -88,7 +89,7 @@ func TestCitersLettersWaitForAnIndex(t *testing.T) {
 		Post: func(context.Context, pgx.Tx, string, string) error { t.Fatal("no letter before an index"); return nil }}
 	sent, err := lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
 	ok(t, err)
-	_, err = lawstore.RecordCiters(ctx, w.rt, "controller", citersIndex(5))
+	_, err = lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
 	ok(t, err)
 	sent2, err := lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
 	ok(t, err)
@@ -114,11 +115,24 @@ func TestCitersIndexRefusals(t *testing.T) {
 	} {
 		ix := citersIndex(5)
 		mut(&ix)
-		if _, err := lawstore.RecordCiters(ctx, w.rt, "controller", ix); err == nil {
+		if _, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, ix); err == nil {
 			t.Errorf("%s: an index that is not one is kept", name)
 		}
 	}
 	if _, err := lawstore.Citers(ctx, w.rt, "LAW 1"); err == nil {
 		t.Error("a clause that is not one is read")
+	}
+}
+
+// 2026-12-02 laws-checkup run: the checkup's thread posted the index before any other write of
+// its own and the event's actor foreign key refused it (422). A thread writing for the first time
+// is registered by the index route itself.
+func TestCitersIndexRegistersAFirstTimeThread(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	got, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "thread:cronjob:laws-checkup", Token: "reporter"}, citersIndex(5))
+	ok(t, err)
+	if !got.Recorded {
+		t.Fatalf("the index of a first-time thread was not kept: %+v", got)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
@@ -113,8 +114,10 @@ func refsAny(rs []CiterRef) []any {
 }
 
 // RecordCiters keeps an index the checkup computed, unless it says what the
-// last one said.
-func RecordCiters(ctx context.Context, db eventlog.DB, by string, ix CitersIndex) (CitersRecorded, error) {
+// last one said. The writer is checked, and a thread registered on its first
+// write, before anything is locked (actor.Ensure), so the index is kept
+// whatever the checkup posted before it.
+func RecordCiters(ctx context.Context, db eventlog.DB, w actor.Writer, ix CitersIndex) (CitersRecorded, error) {
 	refs, err := checkCiters(ix)
 	if err != nil {
 		return CitersRecorded{}, err
@@ -144,6 +147,9 @@ func RecordCiters(ctx context.Context, db eventlog.DB, by string, ix CitersIndex
 		commits[k] = v
 	}
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		if err := actor.Ensure(ctx, tx, w, false); err != nil {
+			return err
+		}
 		if err := eventlog.LockStream(ctx, tx, LawCitersStream); err != nil {
 			return err
 		}
@@ -160,7 +166,7 @@ func RecordCiters(ctx context.Context, db eventlog.DB, by string, ix CitersIndex
 		if f, _ := last.Body["first_at"].(string); ok && f != "" {
 			first = f
 		}
-		_, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: LawCitersStream, Type: "law_citers_indexed", Actor: by, Body: map[string]any{
+		_, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: LawCitersStream, Type: "law_citers_indexed", Actor: w.Actor, Body: map[string]any{
 			"commit_set": commits, "checked_at": ix.CheckedAt, "citers": citers, "refs": int64(refs), "digest": out.Digest, "first_at": first}})
 		out.Recorded = err == nil
 		return err

@@ -19,7 +19,7 @@ func (rt Routes) HandlePostLawCiters(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	out, err := lawstore.RecordCiters(r.Context(), rt.Host.DB(), who.Actor, ix)
+	out, err := lawstore.RecordCiters(r.Context(), rt.Host.DB(), who, ix)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return

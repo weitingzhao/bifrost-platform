@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 )
@@ -79,7 +80,7 @@ func TestLawDomainsFromCiters(t *testing.T) {
 	if d, asOf := domainsOf("LAW-1"); d != nil || asOf != "" {
 		t.Fatalf("before an index: %v %q, want null", d, asOf)
 	}
-	_, err := lawstore.RecordCiters(ctx, w.rt, "controller", citersIndex(5))
+	_, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
 	ok(t, err)
 	d, asOf := domainsOf("LAW-1")
 	if len(d) != 2 || d[0] != "audit" || d[1] != "plan" || asOf == "" {
