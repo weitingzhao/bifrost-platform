@@ -7,6 +7,7 @@ import { OwnerIssues } from './OwnerIssues'
 import { AuditRecords } from './AuditRecords'
 import { AuditConclusions } from './AuditConclusions'
 import { OwnerTickets } from './OwnerTickets'
+import { OwnerLedgers } from './OwnerLedgers'
 import { DomainSection } from '@/components/shell/DomainSection'
 import { CapabilityEvidence } from '../agents/CapabilityEvidence'
 import { ServiceVersions } from '../services/ServiceVersions'
@@ -100,6 +101,8 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
     {blocks.you && <OwnerWaiting />}
     {/* The audit's conclusions on those laws' standards (箭10 2026-11-24): what the audit found, beside the laws. */}
     {blocks.you && <CollapsibleSection id="audit" label="Audit conclusions"><AuditConclusions /></CollapsibleSection>}
+    {/* Every line's ledger, the states computed from evidence (the administration line's /ledger readouts). */}
+    {blocks.you && <CollapsibleSection id="ledgers" label="Ledgers"><OwnerLedgers /></CollapsibleSection>}
     {blocks.you && <CollapsibleSection id="for-your-info" label="For your info"><OwnerForYourInfo data={data} /></CollapsibleSection>}
     {(blocks.work || blocks.system) && <RuntimeHealthNotice progress={data.runtime} now={data.now} />}
     {blocks.work && <OwnerWork data={data} />}
@@ -125,6 +128,7 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
     : part === 'law-effect' ? <LawEffect />
     : part === 'audit' ? <div className="flex flex-col gap-5"><AuditRecords /><AuditConclusions /></div>
     : part === 'tickets' ? <OwnerTickets />
+    : part === 'ledgers' ? <OwnerLedgers />
     : part === 'amendments' ? <LoopWaiting data={data} only="laws" />
     : part === 'for-your-info' ? <OwnerForYourInfo data={data} only="info" />
     : part === 'done-for-you' ? <OwnerForYourInfo data={data} only="done" />

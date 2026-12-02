@@ -1,0 +1,51 @@
+// 2026-12-02, Ledger line (lines' ledgers into the system, step 4): Plan → Ledgers lists every line with its items
+// counted by the state the platform computed, and opens one line from the address (line=); it reads the platform
+// directly until the engine says it serves both reads, and a failed read says why instead of an empty ledger.
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, expect, it, vi } from 'vitest'
+
+const env = vi.hoisted(() => ({ viewer_env: 'prod', fail: false }))
+const direct = vi.hoisted(() => [] as string[])
+const LINES = vi.hoisted(() => ({ computed_at: '2026-12-02T19:00:00Z', window: '14 days', lines: [
+  { id: '5-approvals', goal: 'Daily cards to the Owner: 0', counts: { ok: 4, fail: 1, unknown: 2 }, unmeasured: 2, items: 7, last_evidence_at: '2026-12-02T17:40:00Z', last_write_at: '2026-12-02T18:45:00Z' },
+] }))
+const LINE = vi.hoisted(() => ({ id: '5-approvals', goal: 'Daily cards to the Owner: 0', computed_at: '2026-12-02T19:00:00Z', goals: [], refs: [],
+  standards: [{ id: '5-approvals/S1', version: 2, title: 'Daily cards a day', measure: 'to_owner.daily = 0', changed_at: '2026-12-02T15:00:00Z' }],
+  items: [{ id: '5-approvals/I6', kind: 'item', title: 'Done-for-you readout', standards: [], work: [], version: 1, since: '2026-12-02T12:30:00Z', status: 'unknown', status_reason: 'unmeasured: the item names no Work id', evidence: [] }],
+}))
+vi.mock('@/api/engineLive', async importOriginal => ({ ...(await importOriginal<typeof import('@/api/engineLive')>()), useEngineLive: () => engineLiveFor(env.viewer_env) }))
+vi.mock('@/api/approvals', () => ({
+  viewerRead: async (_label: string, path: string) => {
+    direct.push(path)
+    if (env.fail) throw new Error('Ledgers: HTTP 403 viewer token required')
+    return new Response(JSON.stringify(path.endsWith('/lines') ? LINES : LINE))
+  },
+}))
+import { OwnerLedgers } from '../OwnerLedgers'
+import { engineLiveFor } from '@/test/engineLive'
+
+afterEach(() => { cleanup(); direct.length = 0; env.fail = false; window.location.hash = '' })
+const show = () => render(<QueryClientProvider client={new QueryClient()}><OwnerLedgers /></QueryClientProvider>)
+
+it('lists each line with its computed counts, read from the platform', async () => {
+  show()
+  expect(await screen.findByText('Daily cards to the Owner: 0')).toBeTruthy()
+  expect(screen.getByText('fail 1')).toBeTruthy()
+  expect(screen.getByText('unmeasured 2')).toBeTruthy()
+  expect(direct).toEqual(['/api/v1/agentrt/ledger/lines'])
+})
+
+it('opens the line the address names, with the reason an item is unmeasured', async () => {
+  window.location.hash = '#command?section=ledgers&line=5-approvals'
+  show()
+  expect(await screen.findByText('unmeasured: the item names no Work id')).toBeTruthy()
+  await waitFor(() => expect(direct).toContain('/api/v1/agentrt/ledger/lines/5-approvals'))
+})
+
+it('says why the read failed instead of an empty ledger', async () => {
+  env.fail = true
+  show()
+  expect(await screen.findByText(/The ledgers could not be read: Ledgers: HTTP 403/)).toBeTruthy()
+  expect(screen.queryByText('No line has written its ledger yet')).toBeNull()
+})
