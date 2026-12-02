@@ -108,20 +108,30 @@ type Conclusion struct {
 // (kind, id) stored by a thread seated in the audit domain; ok is false when
 // there is none.
 func NewestConclusion(ctx context.Context, db eventlog.DB, kind, id string) (Conclusion, bool, error) {
+	return NewestConclusionBy(ctx, db, kind, id, auditors())
+}
+
+// NewestConclusionBy is NewestConclusion with the writers named: an
+// audit.conclusion/v1 stored by one of who. The audit line's own items are
+// concluded by another line, so that no line judges itself.
+func NewestConclusionBy(ctx context.Context, db eventlog.DB, kind, id string, who []string) (Conclusion, bool, error) {
 	var c Conclusion
 	var ok bool
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		var err error
-		c, ok, err = newestConclusion(ctx, tx, kind, id)
+		c, ok, err = newestConclusionBy(ctx, tx, kind, id, who)
 		return err
 	})
 	return c, ok, err
 }
 
-// newestConclusion reads the candidates by bytes first, so a body that is not
-// JSON or not UTF-8 is skipped, never an error.
 func newestConclusion(ctx context.Context, tx pgx.Tx, kind, id string) (Conclusion, bool, error) {
-	who := auditors()
+	return newestConclusionBy(ctx, tx, kind, id, auditors())
+}
+
+// newestConclusionBy reads the candidates by bytes first, so a body that is
+// not JSON or not UTF-8 is skipped, never an error.
+func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []string) (Conclusion, bool, error) {
 	if len(who) == 0 {
 		return Conclusion{}, false, nil
 	}

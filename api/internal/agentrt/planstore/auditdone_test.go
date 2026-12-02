@@ -62,3 +62,32 @@ func TestOwnerSignoffAtomReadsTheAudit(t *testing.T) {
 		t.Fatal("an older 达到 outweighed a newer 没达到")
 	}
 }
+
+// Origin: 2026-12-02, the audit line's ledger items that make no commit could
+// close only on its own conclusion, and the audit judges no item of its own.
+// NewestConclusionBy reads the conclusions of the writers it is given.
+func TestNewestConclusionByReadsOnlyTheNamedWriters(t *testing.T) {
+	w := newKernelWorld(t)
+	planstore.SetAuditors(func() []string { return []string{"controller"} })
+	t.Cleanup(func() { planstore.SetAuditors(nil) })
+	put := func(by, verdict string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"schema": planstore.AuditSchema, "subject": map[string]any{"kind": "ledger_item", "id": "12-audit/I6"}, "verdict": verdict})
+		ok(t, eventlog.InTx(ctxOf(t), w.rt, func(tx pgx.Tx) error {
+			_, err := artifact.PutArtifact(ctxOf(t), tx, by, "verify", "application/json", body)
+			return err
+		}))
+		time.Sleep(5 * time.Millisecond)
+	}
+	put("controller", "部分")
+	put("owner", planstore.AuditReached)
+	c, found, err := planstore.NewestConclusionBy(ctxOf(t), w.rt, "ledger_item", "12-audit/I6", []string{"owner"})
+	if err != nil || !found || c.Verdict != planstore.AuditReached {
+		t.Fatalf("the named writer's conclusion: %+v %v %v", c, found, err)
+	}
+	// Positive control for the line above: the audit's own list reads the auditor's.
+	c, found, err = planstore.NewestConclusion(ctxOf(t), w.rt, "ledger_item", "12-audit/I6")
+	if err != nil || !found || c.Verdict != "部分" {
+		t.Fatalf("the auditors' conclusion: %+v %v %v", c, found, err)
+	}
+}

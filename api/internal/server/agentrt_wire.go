@@ -237,7 +237,27 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if db == nil {
 				return lineledger.Verdict{}, false, nil
 			}
-			c, ok, err := planstore.NewestConclusion(ctx, db, "ledger_item", item)
+			// The audit line's own items are concluded by the plan line's
+			// seats (no line judges itself); every other line's by the audit.
+			line, _, _ := strings.Cut(item, "/")
+			seats := s.catalogScanner().Seats().Seats
+			judge := ""
+			for _, st := range seats {
+				if st.Seat == line && st.Domain == planstore.AuditDomain {
+					judge = "plan"
+				}
+			}
+			if judge == "" {
+				c, ok, err := planstore.NewestConclusion(ctx, db, "ledger_item", item)
+				return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
+			}
+			var who []string
+			for _, st := range seats {
+				if st.Thread != "" && st.Ended == "" && (st.Domain == judge || slices.Contains(st.AlsoDomains, judge)) {
+					who = append(who, st.Thread)
+				}
+			}
+			c, ok, err := planstore.NewestConclusionBy(ctx, db, "ledger_item", item, who)
 			return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
