@@ -1191,13 +1191,6 @@
         "status": "assigned",
         "basis": "决定 2026-11-16: observation composition: generic read-only aggregation/display separated from explicit Tenant signal, namespace, alert and probe interpretation adapters; legacy exports preserve consumers; mutation and permission page unchanged"
       },
-      "console/src/domains/tenant/observability": {
-        "domains": [
-          "payload"
-        ],
-        "status": "assigned",
-        "basis": "决定 2026-11-16: Tenant integration: namespace/signal/dashboard/alert mappings, bus and IB observation adapters and tenant environment selector; no execution or permission changes"
-      },
       "console/src/domains/delivery/api": {
         "domains": [
           "delivery"

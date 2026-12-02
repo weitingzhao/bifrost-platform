@@ -2093,10 +2093,7 @@
         "console/src/domains/foundation/observability/types.ts"
       ],
       "imports": [
-        "console/src/domains/tenant/observability",
-        "console/src/lib/architecture",
-        "console/src/lib/cluster",
-        "console/src/lib/shell"
+        "console/src/lib/architecture"
       ],
       "test_imports": [],
       "external_imports": [
@@ -2753,21 +2750,6 @@
         "@bifrost/ui/city/observationReport",
         "@tanstack/react-query"
       ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/domains/tenant/observability",
-      "files": [
-        "console/src/domains/tenant/observability/alertProfile.ts"
-      ],
-      "imports": [
-        "console/src/domains/foundation/observability",
-        "console/src/lib/architecture"
-      ],
-      "test_imports": [],
-      "external_imports": [],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []
