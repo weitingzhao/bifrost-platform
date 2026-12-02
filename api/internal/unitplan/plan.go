@@ -188,6 +188,15 @@ func buildPlan(repo, commit string, t *Tree, src Source, doc []byte, own bool) (
 		if err != nil {
 			return nil, err
 		}
+		// A Go module at the repository root is the repository's unit,
+		// "repo", as a root module of another kind is (TD-574): "" is no
+		// unit name. Any other directory is its own unit name.
+		unitOf := func(dir string) string {
+			if dir == "" {
+				return "repo"
+			}
+			return dir
+		}
 		for _, task := range sortedKeys(mod.Tasks) {
 			if mod.Tasks[task].Per == "module" {
 				// The module's task (vet) reads every package whole: its
@@ -203,7 +212,7 @@ func buildPlan(repo, commit string, t *Tree, src Source, doc []byte, own bool) (
 				if err != nil {
 					return nil, err
 				}
-				if err = add(mod, root, task, 0, map[string]any{"libs": libs, "tests": tests, "go_mod": gm.GoMod, "go_sum": gm.GoSum, "needs": needs}); err != nil {
+				if err = add(mod, unitOf(root), task, 0, map[string]any{"libs": libs, "tests": tests, "go_mod": gm.GoMod, "go_sum": gm.GoSum, "needs": needs}); err != nil {
 					return nil, err
 				}
 				continue
@@ -220,7 +229,7 @@ func buildPlan(repo, commit string, t *Tree, src Source, doc []byte, own bool) (
 				if parts["needs"], err = refs(mod.Needs, mod.Tasks[task].Needs, mod.Inputs[pkg.Dir]); err != nil {
 					return nil, fmt.Errorf("%w (package %s)", err, pkg.Dir)
 				}
-				if err = add(mod, pkg.Dir, task, mod.Shards[pkg.Dir], parts); err != nil {
+				if err = add(mod, unitOf(pkg.Dir), task, mod.Shards[pkg.Dir], parts); err != nil {
 					return nil, err
 				}
 			}

@@ -293,3 +293,21 @@ func TestManifestRefusals(t *testing.T) {
 		t.Error("an input that names nothing was taken")
 	}
 }
+
+// TD-574: a Go module at the repository root (root: '.') could not be
+// planned at module level: its unit name came out empty and was refused.
+// It is the repository's unit, "repo", as a root module of another kind is.
+func TestRootGoModulePlansItsModuleTask(t *testing.T) {
+	doc := "version: 1\nmodules:\n  - name: api\n    kind: go\n    root: '.'\n    tasks: {vet: {per: module}}\n"
+	if _, err := ParseManifest([]byte(doc)); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{ManifestPath: doc, "go.mod": goMod, "a.go": "package m\n"}
+	plan, err := Build("r", strings.Repeat("c", 40), testTree(t, files), Source{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Units) != 1 || plan.Units[0].Unit != "repo" || plan.Units[0].Task != "vet" || plan.Units[0].Module != "api" {
+		t.Fatalf("units: %+v", plan.Units)
+	}
+}
