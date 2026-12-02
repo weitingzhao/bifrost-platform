@@ -14,6 +14,7 @@ package assembly
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -98,10 +99,12 @@ type Gates struct {
 func (t *Tenant) Mount(r chi.Router, g Gates) {
 	r.Get("/satellite/bus-deep", t.Satellite.HandleBusDeep)
 	r.Get("/topology", g.Topology)
-	r.Get("/plugins/ib-gateway/status", t.IBGateway.HandleStatus)
+	plugins := t.plugins()
+	r.Get("/plugins", handlePlugins(plugins))
+	for _, p := range plugins {
+		r.Get(p.StatusPath[len("/api/v1"):], p.status)
+	}
 	r.Get("/plugins/ib-gateway/self-heal", t.IBGateway.HandleSelfHeal)
-	r.Get("/plugins/market-data/status", t.MarketData.HandleStatus)
-	r.Get("/plugins/flex-query/status", t.FlexQuery.HandleStatus)
 	r.Get("/research/status", t.Research.HandleStatus)
 	r.Get("/data-husbandry", t.Husbandry.HandleSnapshot)
 	r.Get("/watchlist/union", t.MarketData.HandleWatchlistUnion)
@@ -121,4 +124,36 @@ func (t *Tenant) Mount(r chi.Router, g Gates) {
 		r.Delete("/plugins/market-data/api/*", g.Guard("market_data_delete", t.MarketData.HandleAPIProxy))
 		r.Post("/plugins/flex-query/api/*", t.FlexQuery.HandleAPIProxy)
 	})
+}
+
+// Plugin is one plugin the tenant serves. GET /api/v1/plugins lists them so
+// pages draw the plugins from here, not from their own lists.
+type Plugin struct {
+	// ID is the plugin's path segment under /api/v1/plugins/.
+	ID string `json:"id"`
+	// Name is the plugin's display name.
+	Name string `json:"name"`
+	// Repo is the repository the plugin is built from.
+	Repo string `json:"repo"`
+	// StatusPath is the plugin's status route.
+	StatusPath string `json:"status_path"`
+
+	status http.HandlerFunc
+}
+
+// plugins is the one list of the plugins: Mount serves each status route and
+// GET /plugins from it, so a plugin added here shows on both.
+func (t *Tenant) plugins() []Plugin {
+	return []Plugin{
+		{ID: "ib-gateway", Name: "IB Gateway", Repo: "bifrost-platform-plugin", StatusPath: "/api/v1/plugins/ib-gateway/status", status: t.IBGateway.HandleStatus},
+		{ID: "market-data", Name: "Market Data", Repo: "bifrost-platform-plugin-market-data", StatusPath: "/api/v1/plugins/market-data/status", status: t.MarketData.HandleStatus},
+		{ID: "flex-query", Name: "Flex Query", Repo: "bifrost-platform-plugin-flex-query", StatusPath: "/api/v1/plugins/flex-query/status", status: t.FlexQuery.HandleStatus},
+	}
+}
+
+func handlePlugins(plugins []Plugin) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"plugins": plugins})
+	}
 }

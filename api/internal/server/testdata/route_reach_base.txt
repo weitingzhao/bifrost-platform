@@ -58,6 +58,7 @@
 -	GET /api/v1/patrol/runs
 -	GET /api/v1/patrol/skills
 -	GET /api/v1/plugins/flex-query/api/*
+-	GET /api/v1/plugins
 -	GET /api/v1/plugins/flex-query/status
 -	GET /api/v1/plugins/ib-gateway/self-heal
 -	GET /api/v1/plugins/ib-gateway/status
@@ -158,6 +159,7 @@ viewer	GET /api/v1/network/zones
 viewer	GET /api/v1/patrol/runs
 viewer	GET /api/v1/patrol/skills
 viewer	GET /api/v1/plugins/flex-query/api/*
+viewer	GET /api/v1/plugins
 viewer	GET /api/v1/plugins/flex-query/status
 viewer	GET /api/v1/plugins/ib-gateway/self-heal
 viewer	GET /api/v1/plugins/ib-gateway/status
@@ -264,6 +266,7 @@ reporter	GET /api/v1/network/zones
 reporter	GET /api/v1/patrol/runs
 reporter	GET /api/v1/patrol/skills
 reporter	GET /api/v1/plugins/flex-query/api/*
+reporter	GET /api/v1/plugins
 reporter	GET /api/v1/plugins/flex-query/status
 reporter	GET /api/v1/plugins/ib-gateway/self-heal
 reporter	GET /api/v1/plugins/ib-gateway/status
@@ -390,6 +393,7 @@ operator	GET /api/v1/network/zones
 operator	GET /api/v1/patrol/runs
 operator	GET /api/v1/patrol/skills
 operator	GET /api/v1/plugins/flex-query/api/*
+operator	GET /api/v1/plugins
 operator	GET /api/v1/plugins/flex-query/status
 operator	GET /api/v1/plugins/ib-gateway/self-heal
 operator	GET /api/v1/plugins/ib-gateway/status
@@ -553,6 +557,7 @@ admin	GET /api/v1/network/zones
 admin	GET /api/v1/patrol/runs
 admin	GET /api/v1/patrol/skills
 admin	GET /api/v1/plugins/flex-query/api/*
+admin	GET /api/v1/plugins
 admin	GET /api/v1/plugins/flex-query/status
 admin	GET /api/v1/plugins/ib-gateway/self-heal
 admin	GET /api/v1/plugins/ib-gateway/status
@@ -728,6 +733,7 @@ trade-satellite	GET /api/v1/network/zones
 trade-satellite	GET /api/v1/patrol/runs
 trade-satellite	GET /api/v1/patrol/skills
 trade-satellite	GET /api/v1/plugins/flex-query/api/*
+trade-satellite	GET /api/v1/plugins
 trade-satellite	GET /api/v1/plugins/flex-query/status
 trade-satellite	GET /api/v1/plugins/ib-gateway/self-heal
 trade-satellite	GET /api/v1/plugins/ib-gateway/status
@@ -879,6 +885,7 @@ agentd:h1	GET /api/v1/network/zones
 agentd:h1	GET /api/v1/patrol/runs
 agentd:h1	GET /api/v1/patrol/skills
 agentd:h1	GET /api/v1/plugins/flex-query/api/*
+agentd:h1	GET /api/v1/plugins
 agentd:h1	GET /api/v1/plugins/flex-query/status
 agentd:h1	GET /api/v1/plugins/ib-gateway/self-heal
 agentd:h1	GET /api/v1/plugins/ib-gateway/status
@@ -964,6 +971,7 @@ executor	GET /api/v1/network/zones
 executor	GET /api/v1/patrol/runs
 executor	GET /api/v1/patrol/skills
 executor	GET /api/v1/plugins/flex-query/api/*
+executor	GET /api/v1/plugins
 executor	GET /api/v1/plugins/flex-query/status
 executor	GET /api/v1/plugins/ib-gateway/self-heal
 executor	GET /api/v1/plugins/ib-gateway/status

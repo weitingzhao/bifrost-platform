@@ -553,6 +553,7 @@
           {"method": "GET", "path": "/api/v1/data-husbandry", "handler": "api/internal/tenant/husbandry.HandleSnapshot", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/plugins/flex-query/api/*", "handler": "api/internal/flexquery.HandleAPIProxy", "consumers": ["console", "trade-frontend"]},
           {"method": "POST", "path": "/api/v1/plugins/flex-query/api/*", "handler": "api/internal/flexquery.HandleAPIProxy", "consumers": ["console", "trade-frontend"]},
+          {"method": "GET", "path": "/api/v1/plugins", "handler": "api/internal/tenant/assembly.handlePlugins", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/plugins/flex-query/status", "handler": "api/internal/flexquery.HandleStatus", "consumers": ["console", "trade-frontend", "trade-infra"]},
           {"method": "POST", "path": "/api/v1/plugins/ib-gateway/control/{action}", "handler": "api/internal/ibgateway.HandleControl", "consumers": ["console", "platform-plugin"]},
           {"method": "GET", "path": "/api/v1/plugins/ib-gateway/self-heal", "handler": "api/internal/ibgateway.HandleSelfHeal", "consumers": ["console"]},
