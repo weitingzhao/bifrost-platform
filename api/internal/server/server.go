@@ -40,6 +40,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cidomains"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
+	"github.com/weitingzhao/bifrost-platform/api/internal/computenodes"
 	"github.com/weitingzhao/bifrost-platform/api/internal/computereadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
@@ -335,6 +336,10 @@ func New(cfg *config.Config) (*Server, error) {
 		srv.ciDomainsAhead(context.Background())
 		// The map's pool of what it cannot perceive (catalog_wire.go).
 		srv.catalogScanAhead(context.Background())
+		// The compute domain lets go of CI pods held by a node that stopped answering.
+		if srv.cluster != nil {
+			computenodes.StartDeadNodeReclaim(context.Background(), srv.cluster.Service().KubernetesClient)
+		}
 	}
 	if role.RunsAPI() || role.RunsWorkers() {
 		srv.delivery.StartRunWindowRecovery()

@@ -23,4 +23,8 @@
 //     GET /cluster/nodes/{name}/power and the two actions behind
 //     POST /cluster/nodes/{name}/wake and /poweroff. For a node that is not
 //     managed they answer `node "<name>" is not a managed compute node`.
+//   - DeadNodeReclaimer runs in the workers role: once a node has been not
+//     Ready for ten minutes it deletes, with no grace period, the pods in cicd
+//     that Tekton made on that node, so the runs queued behind them move on.
+//     It touches no other namespace and no pod of a Ready node.
 package computenodes
