@@ -97,6 +97,7 @@ func (h *Handler) HandlePutReleaseWindow(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"open": true, "window": rec})
 }
 
+// wall: delivery.release-window.release law: LAW-5 九 guards: anyone but the holder releasing the window in the middle of a release (there is no forced clear; the ttl ends a dead holder's window) revoke: never while releases share one window reviewed: 2026-12-02
 func (h *Handler) HandleDeleteReleaseWindow(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Who string `json:"who"`
