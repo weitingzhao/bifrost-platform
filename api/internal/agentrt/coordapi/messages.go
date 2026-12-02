@@ -38,8 +38,10 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{"message_id": id, "from": who.Actor, "to": b.To}
 	// The letter is sent; a failed count only leaves the receiver's state out.
-	if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), b.To, id, time.Now()); err == nil {
-		out["recipient"] = rm
+	if coord.ReadsMail(b.To) {
+		if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), b.To, id, time.Now()); err == nil {
+			out["recipient"] = rm
+		}
 	}
 	rt.Host.JSON(w, http.StatusOK, out)
 }

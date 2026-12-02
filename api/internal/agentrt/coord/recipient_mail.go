@@ -1,10 +1,10 @@
 package coord
 
 // How the receiver of a letter is keeping up with its mail, told to the
-// sender in the answer to POST /messages (2026-12-01: an ask went to a seat
-// whose session had read none of its 8 letters in 9 days; the sender learnt
-// it only when seat.ask.overdue rang four hours later). The platform says
-// what it counts; whom to write instead is the sender's call.
+// sender in the answer to POST /messages, so a letter to a mailbox nobody
+// reads is known when it is sent rather than when seat.ask.overdue rings
+// four hours later. The platform says what it counts; whom to write instead
+// is the sender's call.
 
 import (
 	"context"
@@ -30,6 +30,11 @@ type RecipientMail struct {
 	// RecipientIdleAfter and nothing read since then.
 	Note string `json:"note,omitempty"`
 }
+
+// ReadsMail is whether a receiver reads its letters as mail: the status
+// board does not (the platform reads the statuses on it), so a send to it
+// says nothing of the receiver.
+func ReadsMail(to string) bool { return to != StatusBoard }
 
 // ReadRecipientMail counts the receiver's mail other than the letter except.
 func ReadRecipientMail(ctx context.Context, db eventlog.DB, to, except string, now time.Time) (RecipientMail, error) {

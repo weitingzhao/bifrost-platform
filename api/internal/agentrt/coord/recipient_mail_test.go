@@ -43,3 +43,12 @@ func TestASendTellsTheSenderTheReceiverIsIdlePG(t *testing.T) {
 		t.Fatalf("after a read: %+v, want nothing unread and no note (positive control for the note above)", read)
 	}
 }
+
+// Origin: 2026-12-02, the first report_status after the receiver note went
+// out was told the status board has nobody reading it; the board is read by
+// the platform, not as mail, so it is left out. A thread is its control.
+func TestTheStatusBoardIsNotToldAsAMailbox(t *testing.T) {
+	if coord.ReadsMail(coord.StatusBoard) || !coord.ReadsMail("thread:local_0123abcd") {
+		t.Fatal("the board must be left out and a thread kept")
+	}
+}
