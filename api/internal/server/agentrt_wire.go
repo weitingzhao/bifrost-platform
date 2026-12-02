@@ -197,6 +197,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return l, nil
 		},
 		Reading: func(ctx context.Context, r lineledger.ReadingRef) (float64, bool, error) {
+			if r.Source == "evaluation" {
+				if s.evalLatest == nil {
+					return 0, false, nil
+				}
+				return s.evalLatest(ctx, r.Name)
+			}
 			if s.approvals == nil {
 				return 0, false, nil
 			}
