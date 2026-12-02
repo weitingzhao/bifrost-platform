@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import '../../src/index.css'
 import '../../src/styles/opsAppearance.css'
 import { useEffect, useState } from 'react'
-import { ObservationSurface, RuntimeWorld, anomalyLayer, type ObservationSnapshot } from '@bifrost/ui/city/observation'
+import { RuntimeWorld, type ObservationSnapshot } from '@bifrost/ui/city/observation'
 import { useObservationContext } from '@bifrost/ui/city/observationContext'
 import { captureReads, snapshotOf } from './read'
 import { qualityFixture } from './qualityFixture'
@@ -75,7 +75,8 @@ export function Preview() {
   }, [])
   if(snapshot&&new URLSearchParams(location.search).get('scenario') === 'controlled') return <ControlledPreview snapshot={snapshot}/>
   if(snapshot&&['village','control'].includes(new URLSearchParams(location.search).get('scenario') ?? '')) return <RuntimeWorld snapshot={snapshot} frame={{hrefs:{city:'#city',agents:'#collaboration',console:'#system'},env:'PROD'}}/>
-  return <>{error && <p role="alert">Read failed: {error}</p>}{snapshot ? <ObservationSurface snapshot={snapshot} initialSelection={snapshot.provenance === 'fixture' ? [] : ['utilities']} layers={[anomalyLayer, { id: 'communication', label: 'Communication', unavailable: snapshot.layerPanels?.communication ? undefined : 'Live communication is not connected in this slice.', present: s => s.layerPanels?.communication ?? [] }]} /> : <p>Reading the existing platform telemetry contract…</p>}</>
+  // The default preview is the same renderer Signals uses (ObservationSurface retired, 决定 2026-12-02).
+  return <>{error && <p role="alert">Read failed: {error}</p>}{snapshot ? <RuntimeWorld snapshot={snapshot} frame={{hrefs:{city:'#city',agents:'#collaboration',console:'#system'},env:'PROD'}}/> : <p>Reading the existing platform telemetry contract…</p>}</>
 }
 function ControlledPreview({snapshot}: {snapshot: ObservationSnapshot}) {
   const observation = useObservationContext(snapshot)
