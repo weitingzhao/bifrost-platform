@@ -696,10 +696,8 @@ export function ResearchEnginePage({
               />
               <Metric
                 label="Trading-day SLA"
-                value={orchestration?.job_name ?? 'research_trading_day'}
-                detail={
-                  orchestration?.overdue ? 'Overdue vs 22:30 ET SLA' : 'Schedule Mon–Fri 22:30 ET'
-                }
+                value={orchestration?.job_name ?? 'job not reported'}
+                detail={orchestration == null ? 'Not read' : orchestration.overdue ? 'Overdue, as orchestration reports' : 'On schedule, as orchestration reports'}
               />
               <Metric
                 label="Last trading-day run"
@@ -776,7 +774,7 @@ export function ResearchEnginePage({
                     <DenseTableHeadRow>
                       <DenseTableHead>Label</DenseTableHead>
                       <DenseTableHead>Status</DenseTableHead>
-                      <DenseTableHead>Age vs 36h</DenseTableHead>
+                      <DenseTableHead>Age vs its SLA</DenseTableHead>
                       <DenseTableHead>Max computed</DenseTableHead>
                     </DenseTableHeadRow>
                   </DenseTableHeader>

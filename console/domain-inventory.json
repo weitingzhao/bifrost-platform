@@ -3292,7 +3292,6 @@
         "console/src/lib/control-room/__tests__/missionSignals.test.ts",
         "console/src/lib/control-room/controlRoomBays.ts",
         "console/src/lib/control-room/controlRoomOperatePack.ts",
-        "console/src/lib/control-room/dailyOpsChecklistCatalog.ts",
         "console/src/lib/control-room/fleetSnapshot/nav.ts",
         "console/src/lib/control-room/fleetSnapshot/standards.ts",
         "console/src/lib/control-room/fleetSnapshot/types.ts",
@@ -3308,9 +3307,7 @@
         "console/src/domains/foundation/control-room",
         "console/src/domains/foundation/observation-display",
         "console/src/domains/tenant/readiness",
-        "console/src/lib/agent",
-        "console/src/lib/control-room/bayRegistry.ts",
-        "console/src/lib/control-room/fleetSnapshot.ts"
+        "console/src/lib/control-room/bayRegistry.ts"
       ],
       "test_imports": [
         "console/src/api",
@@ -3586,7 +3583,6 @@
         "console/src/domains/coordination/communication",
         "console/src/domains/foundation/runtime-observation",
         "console/src/lib/architecture",
-        "console/src/lib/control-room",
         "console/src/lib/control-room/fleetSnapshot.ts",
         "console/src/pages/shell",
         "console/src/pages/shell/agents",

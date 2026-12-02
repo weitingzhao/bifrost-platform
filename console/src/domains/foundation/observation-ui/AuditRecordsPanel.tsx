@@ -176,10 +176,10 @@ export function AuditRecordsPanel({
           <div
             className="flex flex-wrap items-center gap-1.5"
             role="group"
-            aria-label="Actuation origin filter"
+            aria-label="Actuation role filter"
           >
             <span className="mr-1 shrink-0 text-[var(--text-dense-meta)] font-medium text-muted-foreground">
-              Origin:
+              Role:
             </span>
             {ACTUATION_ORIGIN_OPTIONS.map(opt => {
               const selected = origin === opt.id
@@ -210,7 +210,7 @@ export function AuditRecordsPanel({
               table={ledgerTable}
               selected={selected}
               onSelect={key => setSelected(key === selected ? '' : key)}
-              scope={`Platform audit · the newest ${records.length} records the platform keeps${filtersActive ? ' · category/origin filter on' : ''}`}
+              scope={`Platform audit · the newest ${records.length} records the platform keeps${filtersActive ? ' · category/role filter on' : ''}`}
             />
           )}
           {selectedRecord != null && (
@@ -231,7 +231,7 @@ export function AuditRecordsPanel({
             <DenseTableHead className="w-[4%] whitespace-nowrap" />
             <DenseTableHead className="w-[10%] whitespace-nowrap">Time</DenseTableHead>
             <DenseTableHead className="w-[11%] whitespace-nowrap">Category</DenseTableHead>
-            <DenseTableHead className="w-[9%] whitespace-nowrap">Origin</DenseTableHead>
+            <DenseTableHead className="w-[9%] whitespace-nowrap">Role</DenseTableHead>
             <DenseTableHead className="w-[11%] whitespace-nowrap">Actor</DenseTableHead>
             <DenseTableHead className="w-[14%] whitespace-nowrap">Action</DenseTableHead>
             <DenseTableHead className="w-[14%] whitespace-nowrap">Target</DenseTableHead>
@@ -282,13 +282,7 @@ export function AuditRecordsPanel({
                       <DenseTag
                         variant="neutral"
                         className={actuationOriginTagClass(rowOrigin)}
-                        title={
-                          rowOrigin === 'agent'
-                            ? 'Agent/job terminal or agent.* write (Actor may still be the operator who started the job)'
-                            : rowOrigin === 'system'
-                              ? 'Platform/system principal (ops-agent, queue-sweep, …)'
-                              : 'Operator/admin write or human control of an Agent job (start / respond / cancel)'
-                        }
+                        title="The role the platform recorded for this write"
                       >
                         {actuationOriginLabel(rowOrigin)}
                       </DenseTag>

@@ -114,7 +114,7 @@ function batchSlaMeta(verdict: HealthLayerVerdict, detail: string | null | undef
   if (d.includes('table missing')) return 'Dagster runs table not created yet'
   if (d.includes('not found') || d.includes('may not have started')) return 'orchestration unprobed'
   if (verdict === 'healthy') return 'trading_day within SLA'
-  if (verdict === 'missed') return 'batch overdue vs 22:30 ET SLA'
+  if (verdict === 'missed') return 'batch overdue, as orchestration reports'
   if (verdict === 'degraded') return 'last trading_day run failed'
   if (verdict === 'due') return 'trading_day run in progress'
   if (verdict === 'caution') return 'no recent trading_day run (within grace)'

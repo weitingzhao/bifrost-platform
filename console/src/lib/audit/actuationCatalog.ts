@@ -4,8 +4,8 @@ import type { DenseTagVariant } from '@bifrost/ui'
 /** Filter chips for AuditRecordsPanel — same taxonomy as WRITE_PATHS actors. */
 export type ActuationCategory = 'all' | 'migrate-wave' | 'drift' | 'gitops' | 'cluster' | 'other'
 
-/** Who effectively performed the write — distinct from Actor name (often the operator who started a job). */
-export type ActuationOrigin = 'human' | 'agent' | 'system'
+/** The role the platform recorded for the write (AuditRecord.role); who a person, agent or system is is not guessed here. */
+export type ActuationOrigin = AuditRecord['role']
 
 export const ACTUATION_CATEGORY_OPTIONS: { id: ActuationCategory; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -36,12 +36,6 @@ const CATEGORY_ROW_LABEL: Record<Exclude<ActuationCategory, 'all'>, string> = {
   other: 'Other',
 }
 
-const SYSTEM_ACTORS = new Set([
-  'ops-agent',
-  'agent-deploy',
-  'queue-sweep',
-  'platform-api',
-])
 
 export function actuationCategory(action: string): Exclude<ActuationCategory, 'all'> {
   const a = action.toLowerCase()
@@ -78,36 +72,16 @@ export function actuationCategoryLabel(category: Exclude<ActuationCategory, 'all
   return CATEGORY_ROW_LABEL[category]
 }
 
-/**
- * Infer write origin from action + actor.
- * Actor alone is not enough: remediation.done often keeps the operator name who started the job.
- */
+/** The role the platform recorded for the write. */
 export function actuationOrigin(record: AuditRecord): ActuationOrigin {
-  const actor = (record.actor ?? '').toLowerCase()
-  const action = (record.action ?? '').toLowerCase()
-  if (
-    SYSTEM_ACTORS.has(actor) ||
-    actor.startsWith('ops-agent') ||
-    action.startsWith('ops-agent.')
-  ) {
-    return 'system'
-  }
-  if (
-    action === 'remediation.done' ||
-    action === 'remediation.failed' ||
-    action.startsWith('agent.') ||
-    action.includes('nightly')
-  ) {
-    return 'agent'
-  }
-  return 'human'
+  return record.role
 }
 
 export const ACTUATION_ORIGIN_OPTIONS: { id: ActuationOrigin | 'all'; label: string }[] = [
-  { id: 'all', label: 'All origins' },
-  { id: 'human', label: 'Human' },
-  { id: 'agent', label: 'Agent' },
-  { id: 'system', label: 'System' },
+  { id: 'all', label: 'All roles' },
+  { id: 'admin', label: 'Admin' },
+  { id: 'operator', label: 'Operator' },
+  { id: 'viewer', label: 'Viewer' },
 ]
 
 /**
@@ -116,19 +90,17 @@ export const ACTUATION_ORIGIN_OPTIONS: { id: ActuationOrigin | 'all'; label: str
  */
 export function actuationOriginTagClass(origin: ActuationOrigin): string {
   switch (origin) {
-    case 'human':
+    case 'admin':
       return 'border-transparent bg-sky-500/18 text-sky-800 dark:text-sky-200 font-semibold tracking-wide'
-    case 'agent':
+    case 'operator':
       return 'border-transparent bg-violet-500/18 text-violet-800 dark:text-violet-200 font-semibold tracking-wide'
-    case 'system':
+    default:
       return 'border-transparent bg-[color-mix(in_srgb,currentColor_15%,transparent)] text-muted-foreground font-semibold tracking-wide'
   }
 }
 
 export function actuationOriginLabel(origin: ActuationOrigin): string {
-  if (origin === 'human') return 'Human'
-  if (origin === 'agent') return 'Agent'
-  return 'System'
+  return origin ? origin.charAt(0).toUpperCase() + origin.slice(1) : 'Unknown'
 }
 
 function filterAuditByCategory(

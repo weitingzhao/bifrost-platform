@@ -3,7 +3,6 @@ import type { ChecklistSignalsResponse } from '@/api/checklist'
 import type { TelemetryAlertsResponse } from '@/api/clusterTypes'
 import type { SelfHealthProbe, SelfHealthProbeStatus, SelfHealthResponse } from '@/api/matrixTypes'
 import { normalizeViewerEnv } from '@/lib/control-room/fleetSnapshot'
-import { findStepByItemId } from '@/lib/control-room/dailyOpsChecklistCatalog'
 
 /** Shell status reads this path and no environment query. */
 export const SHELL_STATUS_PATH = '/api/v1/self-health'
@@ -63,9 +62,9 @@ export type VerdictInput = {
   alerts: Source<TelemetryAlertsResponse>
 }
 
+/** A checklist item as the checklist read names it (its id); no label kept in the console. */
 export function checklistItemLabel(itemId: string): string {
-  const step = findStepByItemId(itemId)
-  return step?.items.find(item => item.id === itemId)?.label ?? itemId
+  return itemId.replace(/[-_]/g, ' ')
 }
 
 function plural(n: number, word: string): string {

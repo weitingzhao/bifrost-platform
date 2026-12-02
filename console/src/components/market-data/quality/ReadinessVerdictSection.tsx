@@ -69,7 +69,7 @@ export function ReadinessVerdictSection({
               ? 'All readiness probes failed — see Acceptance checks'
               : probeFailureCount > 0
                 ? `${overall.passCount}/${overall.total} checks passed · ${probeFailureCount} probe error${probeFailureCount === 1 ? '' : 's'}`
-                : `${overall.passCount}/${overall.total} checks passed`
+                : `${overall.passCount}/${overall.total} checks passed · judged by this page's thresholds (temporary, until the plugin gives its verdict)`
         }
         meta={
           <span>

@@ -155,7 +155,7 @@ function FreshnessKpiSection() {
   return (
     <OpsSection
       title="Data freshness"
-      description="Brokerage ingest + table age"
+      description="Brokerage ingest + table age · the age colours are this page's thresholds (temporary, until the plugin gives them)"
       bodyPadding="compact"
       overflow="visible"
       collapsible
