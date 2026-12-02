@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildingsOf, OTHER } from '../districtBuildings'
+import { buildingsOf, OTHER, roleOf } from '../districtBuildings'
 import type { DomainHoldings } from '../domainOwns'
 
 // 2026-11-22 (ISSUE-9): the DAG must show at every level; the map line serves each domain's buildings (its Go
@@ -29,5 +29,16 @@ describe('a domain’s buildings in its district', () => {
   })
   it('no buildings served: none drawn', () => {
     expect(buildingsOf(undefined, 'unread')).toEqual([])
+  })
+  // 2026-12-02 (City ugly-list item 7): Delivery's nine buildings were identical white blocks, though the engine draws
+  // a role's outside (Place.role); City passed none. A building claims a role only on evidence: a contract route served
+  // by one of its packages makes it a service; with no such route it claims none and stays the plain block, never guessed.
+  it('a building whose package serves a contract route is a service; one without claims no role', () => {
+    const routes = new Map([['api/internal/b0', [{}]], ['api/internal/b1', []]])
+    expect(roleOf(['api/internal/b0'], routes)).toBe('service')
+    expect(roleOf(['api/internal/b1'], routes)).toBeUndefined()
+    const out = buildingsOf(holdings(2), 'online', undefined, undefined, pkgs => roleOf(pkgs, routes))
+    expect(out.map(b => b.role)).toEqual(['service', undefined])
+    expect('role' in out[1]).toBe(false)
   })
 })

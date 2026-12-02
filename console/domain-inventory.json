@@ -2603,6 +2603,7 @@
         "@bifrost/ui/city/geo",
         "@bifrost/ui/city/grid",
         "@bifrost/ui/city/labels",
+        "@bifrost/ui/city/library/buildings",
         "@bifrost/ui/city/library/dictionary",
         "@bifrost/ui/city/library/key",
         "@bifrost/ui/city/library/landmarks",
