@@ -25,6 +25,14 @@ export function harnessOf(env: NodeJS.ProcessEnv = process.env): string {
   return 'other'
 }
 
+let running = 0
+let lastDone = Date.now()
+
+/** How many tool calls are being handled now, and when the last one ended (ms). */
+export function inFlight(): { running: number; lastDone: number } {
+  return { running, lastDone }
+}
+
 type Registrar = { tool: (...a: unknown[]) => unknown; registerTool: (...a: unknown[]) => unknown }
 
 /** Wrap a server's tool and registerTool so each handler (the last argument) runs inside its tool's scope. */
@@ -39,7 +47,23 @@ export function scopeToolHandlers(server: unknown): void {
       const last = args.length - 1
       const handler = args[last]
       if (typeof handler === 'function') {
-        args[last] = (...h: unknown[]) => toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h))
+        args[last] = (...h: unknown[]) => {
+          const done = () => {
+            running--
+            lastDone = Date.now()
+          }
+          running++
+          let out: unknown
+          try {
+            out = toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h))
+          } catch (err) {
+            done()
+            throw err
+          }
+          if (out instanceof Promise) return out.finally(done)
+          done()
+          return out
+        }
       }
       return original(...args)
     }

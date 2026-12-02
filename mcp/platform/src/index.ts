@@ -48,6 +48,7 @@ import { registerMessageTools } from './registerMessages.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
 import { loadLawBrief } from './lawBrief.js'
+import { startReloadWatch } from './mcpReload.js'
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import { scopeToolHandlers } from './toolContext.js'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
@@ -1213,7 +1214,10 @@ if (!allow || allow.has('record_external_work_event')) {
 
 registerMessageTools(reg)
 startMemorySync()
-if (!sessionFellBack()) writeStamp(bifrostSessionId())
+if (!sessionFellBack()) {
+  writeStamp(bifrostSessionId())
+  if (bridgeFocus === '') startReloadWatch(bifrostSessionId())
+}
 
 reg(
   'get_release_window',

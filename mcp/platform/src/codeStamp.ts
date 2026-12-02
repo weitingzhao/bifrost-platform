@@ -70,6 +70,21 @@ export function writeStamp(session: string, d: StampDeps = defaultStampDeps()): 
  * One line when this session's MCP server runs older MCP code than the
  * checkout now holds, else undefined.
  */
+/** How many commits changed mcp/platform/src since this session's server started (0 when unknown). */
+export function staleCount(session: string, d: StampDeps = defaultStampDeps()): number {
+  const file = stampFile(d, session)
+  const text = file ? d.read(file) : undefined
+  if (!text) return 0
+  try {
+    const sha = String((JSON.parse(text) as { sha?: unknown }).sha ?? '')
+    if (!SHA.test(sha)) return 0
+    const out = d.git(['log', '--format=%h', `${sha}..HEAD`, '--', 'mcp/platform/src'])
+    return out === '' ? 0 : out.split('\n').length
+  } catch {
+    return 0
+  }
+}
+
 export function staleLine(session: string, d: StampDeps = defaultStampDeps()): string | undefined {
   const file = stampFile(d, session)
   const text = file ? d.read(file) : undefined
