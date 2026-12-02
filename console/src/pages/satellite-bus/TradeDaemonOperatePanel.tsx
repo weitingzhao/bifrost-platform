@@ -13,6 +13,7 @@ import {
 import { OpsSection } from '@/components/layout/OpsSection'
 import { formatWorkloadRollout } from '@/lib/cluster/workloadRollout'
 import type { TradeEnv } from '@/pages/satellite-bus/useSatelliteBusQueries'
+import { daemonDeclared, environmentRegistryLoaded, useEnvironmentRegistry } from '@/api/environmentRegistry'
 
 function parseDesiredReplicas(ready: string | undefined): number | null {
   if (ready == null || ready === '—' || ready === '') return null
@@ -31,6 +32,13 @@ function useD10Status(): string {
   const q = useQuery({ queryKey: ['ops-context'], queryFn: fetchContext, staleTime: 60_000 })
   const status = q.isError ? undefined : q.data?.decisions?.find(d => d.id === 'D10')?.status?.trim()
   return status ? status.toUpperCase() : 'unknown'
+}
+
+function DeclaredRollout({ env, name, workloads, loading }: { env: string; name: string; workloads: ClusterWorkload[]; loading: boolean }) {
+  const registry = useEnvironmentRegistry()
+  const d = daemonDeclared(env, name, registry, environmentRegistryLoaded())
+  if (!d.declared) return <span className="text-[var(--text-dense-caption)] text-muted-foreground" data-daemon-declared="no" title="GET /api/v1/environments daemon_workloads">{d.why}</span>
+  return <WorkloadRolloutMeta workload={findWorkload(workloads, name)} loading={loading} />
 }
 
 function WorkloadRolloutMeta({
@@ -124,7 +132,7 @@ export function TradeDaemonOperatePanel({
           <DenseTag variant="neutral" className="shrink-0 text-[10px] uppercase tracking-wide">
             account-sync
           </DenseTag>
-          <WorkloadRolloutMeta workload={accountSync} loading={workloadsLoading} />
+          <DeclaredRollout env={tradeEnv} name="account-sync" workloads={workloads} loading={workloadsLoading} />
           {highlightWorkload === 'account-sync' && (
             <DenseTag variant="info" className="text-[9px] uppercase tracking-wide">
               Actuation target
@@ -166,7 +174,7 @@ export function TradeDaemonOperatePanel({
               Actuation target
             </DenseTag>
           )}
-          <WorkloadRolloutMeta workload={daemon} loading={workloadsLoading} />
+          <DeclaredRollout env={tradeEnv} name="daemon" workloads={workloads} loading={workloadsLoading} />
           <Button
             size="sm"
             variant="outline"

@@ -1,4 +1,5 @@
 import { boundDocumentText, sanitizeDocumentText } from '@/pages/shell/progress/progressPart'
+import { platformIdentity } from '@/api/platformIdentity'
 
 /*
  * What is left of the coordination progress document (GET /api/v1/agent/progress,
@@ -10,8 +11,11 @@ import { boundDocumentText, sanitizeDocumentText } from '@/pages/shell/progress/
 /** How often the agents pages re-read their runtime data. */
 export const AGENT_PROGRESS_POLL_MS = 15_000
 
-/** Hosts an action's link may open on (http(s), default port): the PROD console, where every approval lives, and the console it is read on. */
-const TRUSTED_PROGRESS_HOSTS = ['ops.bifrost.lan'] as const
+/*
+ * Hosts an action's link may open on (http(s), default port): the PROD console, where every approval lives, as the
+ * platform names it (GET /health console_host), and the console it is read on. With the PROD host not read, only the
+ * console it is read on.
+ */
 
 /** An action with an optional link (a question's or a card's next step). */
 export type ProgressAction = {
@@ -23,7 +27,7 @@ export type ProgressAction = {
 
 export type ActionLinkView =
   | { kind: 'anchor'; href: string; label: string; external: boolean }
-  | { kind: 'blocked'; text: string; host: string }
+  | { kind: 'blocked'; text: string; host: string; why?: string }
   | { kind: 'text'; text: string }
 
 /** The scheme's default port: none written, 443 on https, or 80 on http. */
@@ -59,7 +63,7 @@ function actionAnchorLabel(linkText: string, text: string, raw: string, where: s
 }
 
 /**
- * A link opens only as a same-page hash, or as http(s) on TRUSTED_PROGRESS_HOSTS
+ * A link opens only as a same-page hash, or as http(s) on the PROD console's host (GET /health) or this console's,
  * using that scheme's default port. The label names the destination. A trusted
  * host on any other port stays text, and the note includes the host and port.
  */
@@ -85,7 +89,8 @@ export function actionLink(action: Pick<ProgressAction, 'text' | 'link' | 'link_
     // not a URL; shown as text
   }
   const host = url?.hostname.toLowerCase() ?? ''
-  const trusted = (TRUSTED_PROGRESS_HOSTS as readonly string[]).includes(host) || (typeof window !== 'undefined' && host === window.location.hostname.toLowerCase())
+  const consoleHost = platformIdentity().consoleHost
+  const trusted = (consoleHost != null && host === consoleHost) || (typeof window !== 'undefined' && host === window.location.hostname.toLowerCase())
   const http = url != null && (url.protocol === 'http:' || url.protocol === 'https:')
   if (url != null && http && trusted && isDefaultPort(url)) {
     url.username = ''
@@ -97,5 +102,8 @@ export function actionLink(action: Pick<ProgressAction, 'text' | 'link' | 'link_
       external: true,
     }
   }
-  return { kind: 'blocked', text, host: url != null && http ? shownHost(url) : host }
+  return {
+    kind: 'blocked', text, host: url != null && http ? shownHost(url) : host,
+    ...(consoleHost == null && url != null && http ? { why: "the PROD console's host is not read (GET /health console_host)" } : {}),
+  }
 }

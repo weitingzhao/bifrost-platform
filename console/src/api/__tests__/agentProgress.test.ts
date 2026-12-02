@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { actionLink } from '@/api/agentProgress'
+import { setPlatformIdentity } from '@/api/platformIdentity'
+
+// The PROD console's host is the platform's word (GET /health console_host); these cases read it as PROD serves it.
+beforeEach(() => setPlatformIdentity({ read: true, error: null, repo: 'bifrost-platform', namespace: 'bifrost-platform-prod', consoleHost: 'ops.bifrost.lan', previewOrigins: ['https://opencode-preview.ops.bifrost.lan', 'https://deepseek-preview.ops.bifrost.lan', 'https://opencode-preview-stg.ops.bifrost.lan', 'https://deepseek-preview-stg.ops.bifrost.lan'] }))
 
 describe('actionLink', () => {
   it('names the destination of a trusted or hash link and hides the rest', () => {
@@ -94,5 +98,15 @@ describe('actionLink', () => {
       label: 'Open link',
       external: false,
     })
+  })
+})
+
+// 2026-12-02, hardcoded item 24: the PROD console's host was written here; it is now the platform's console_host.
+// Unread, a full link to it stays text and says why, rather than trusting a written-down host.
+describe('actionLink without the platform\'s console host', () => {
+  it('keeps a full link as text and names the missing read', () => {
+    setPlatformIdentity({ read: false, error: null, repo: null, namespace: null, consoleHost: null, previewOrigins: null })
+    expect(actionLink({ text: 'Open', link: 'https://ops.bifrost.lan/#records' })).toMatchObject({ kind: 'blocked', host: 'ops.bifrost.lan', why: expect.stringContaining('console_host') })
+    expect(actionLink({ text: 'Open', link: '#records' })).toMatchObject({ kind: 'anchor' })
   })
 })

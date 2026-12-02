@@ -5,6 +5,7 @@ import { text, type RuntimeRecord } from '@/api/agentRuntime'
 import { liftControl, setGlobalStop } from '@/api/agentRuntimeBus'
 import { shellSelfHealthQuery } from '@/domains/foundation/shell/useShellStatusLine'
 import { Card } from './OwnerParts'
+import { environmentRegistryLoaded, stoppableIn, useEnvironmentRegistry } from '@/api/environmentRegistry'
 
 // What the Owner pressed: stop all, or lift the stop that was in force then.
 type Intent = { stop: true } | { lift: string }
@@ -12,7 +13,7 @@ type Intent = { stop: true } | { lift: string }
 export function OwnerStop({ controls, readable }: { controls: RuntimeRecord[]; readable: boolean }) {
   // The shell polls self-health under this key already: reading it adds no
   // request (the fleet snapshot would add ten). Stop all works only where the
-  // platform says it is STG or DEV; unknown, loading or PROD, it is disabled.
+  // platform's registry marks the environment stoppable; unknown or unread, it is disabled.
   const health = useQuery(shellSelfHealthQuery)
   const env = (health.data?.viewer_env ?? '').trim().toLowerCase()
   const client = useQueryClient()
@@ -21,7 +22,10 @@ export function OwnerStop({ controls, readable }: { controls: RuntimeRecord[]; r
   const [error, setError] = useState('')
   const busy = useRef(false)
   const stop = controls.find(c => c.scope === 'global' && c.control_kind === 'stop' && !c.cleared_at)
-  const blocked = !['stg', 'dev', 'dev-local'].includes(env) || !readable
+  // Whether this environment may stop is the platform's registry's word (environments[].stoppable), not a list here.
+  const registry = useEnvironmentRegistry()
+  const stopRule = stoppableIn(env, registry, environmentRegistryLoaded())
+  const blocked = !stopRule.ok || !readable
   // The confirmation does what was pressed, not what the card shows now: a
   // stop set or lifted elsewhere while it is open voids it (review of 4a, A1).
   const changed = readable && intent !== null && ('lift' in intent ? text(stop?.control_id) !== intent.lift : stop !== undefined)
@@ -42,8 +46,8 @@ export function OwnerStop({ controls, readable }: { controls: RuntimeRecord[]; r
   return <Card label="Stop all work" title="Work control">
     {stop && <p>All work stopped since {new Date(text(stop.set_at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</p>}
     {!readable && <p>Reading current work controls is required.</p>}
-    {env === 'prod' && <p>Stop all and Resume are enabled on STG first</p>}
     {!env && !health.isPending && <p>Environment unknown (self-health did not answer); Stop all is disabled</p>}
+    {env && !stopRule.ok && <p data-stop-rule>{stopRule.why}</p>}
     {intent === null && <Button className="min-h-11" disabled={blocked || pending} onClick={() => setIntent(stop ? { lift: text(stop.control_id) } : { stop: true })}>{stop ? 'Resume' : 'Stop all'}</Button>}
     {/* The confirmation is in the card, not a dialog: @bifrost/ui's dialog
         brings a React of its own into the tests (W-31 2.3 slice 4). */}

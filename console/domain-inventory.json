@@ -109,6 +109,7 @@
         "console/src/api/__tests__/pc2MixedVersions.test.ts",
         "console/src/api/__tests__/planSnapshot.test.ts",
         "console/src/api/__tests__/planSnapshotMixedVersions.test.ts",
+        "console/src/api/__tests__/platformIdentity.test.ts",
         "console/src/api/__tests__/plugins.test.tsx",
         "console/src/api/__tests__/progressReadings.test.ts",
         "console/src/api/__tests__/questions.test.tsx",
@@ -138,6 +139,7 @@
         "console/src/api/lineageActivity.ts",
         "console/src/api/matrixTypes.ts",
         "console/src/api/ownerIssues.ts",
+        "console/src/api/platformIdentity.ts",
         "console/src/api/plugins.ts",
         "console/src/api/prodJudgements.ts",
         "console/src/api/progressReadings.ts",
@@ -236,6 +238,7 @@
         "console/src/api/agentProgress.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/pages/shell/progress"
       ],
       "test_imports": [],
@@ -3098,6 +3101,7 @@
         "console/src/lib/patrol/usePatrolOutputLanguage.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/serverContact.ts",
         "console/src/domains/foundation/patrol-view",
         "console/src/domains/tenant/environment",
@@ -4331,6 +4335,7 @@
         "console/src/pages/satellite-bus/useSatelliteBusQueries.tsx"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/cluster.ts",
         "console/src/api/clusterTypes.ts",
         "console/src/api/core.ts",
@@ -5158,6 +5163,7 @@
         "console/src/hooks/useFlexQueryLiveProbe.ts",
         "console/src/hooks/useIbGatewayLiveProbe.ts",
         "console/src/hooks/useMarketDataLiveProbe.ts",
+        "console/src/lib",
         "console/src/lib/shell",
         "console/src/pages/shell/agents",
         "console/src/test"

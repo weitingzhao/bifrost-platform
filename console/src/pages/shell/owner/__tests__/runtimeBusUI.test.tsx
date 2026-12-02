@@ -10,6 +10,7 @@ vi.mock('@/api/cluster', async original => ({ ...await original<object>(), fetch
 vi.mock('@/api/core', async original => ({ ...await original<object>(),
   fetchSelfHealth: () => mocks.env === 'loading' ? new Promise(() => {}) : mocks.env === 'error' ? Promise.reject(new Error('down')) : Promise.resolve({ viewer_env: mocks.env }) }))
 import { OwnerStop } from '../OwnerStop'
+import { setEnvironmentRegistry, stoppableIn } from '@/api/environmentRegistry'
 const at = '2026-10-18T07:20:01.123Z'
 function show(node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -17,6 +18,8 @@ function show(node: React.ReactNode) {
 }
 beforeEach(() => {
   vi.clearAllMocks(); mocks.env = 'stg'
+  // Which environments may stop is the registry's (environments[].stoppable): STG and DEV may, PROD may not.
+  setEnvironmentRegistry([{ id: 'dev', label: 'DEV', stoppable: true }, { id: 'stg', label: 'STG', stoppable: true }, { id: 'prod', label: 'PROD', stoppable: false }])
   mocks.actions.mockResolvedValue({ attempt_id: 'a_1', actions: [], next: '', unavailable: false })
   mocks.thread.mockResolvedValue({ actor: 'owner', with: 'seat:chief_of_staff', messages: [] })
   mocks.stop.mockResolvedValue({ control_id: 'c_1' }); mocks.lift.mockResolvedValue(undefined)
@@ -27,7 +30,7 @@ describe('global stop', () => {
   const enabled = async (name: string) => waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled())
   it('disables on prod', async () => {
     mocks.env = 'prod'; show(<OwnerStop controls={[]} readable />)
-    expect(await screen.findByText('Stop all and Resume are enabled on STG first')).toBeInTheDocument()
+    expect(await screen.findByText("PROD is not marked stoppable in the platform's registry; Stop all is disabled")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop all' })).toBeDisabled()
   })
   it('stays disabled while the environment is not known', async () => {
@@ -95,3 +98,16 @@ describe('global stop', () => {
   })
 })
 
+
+// 2026-12-02, hardcoded item 35: which environments may stop was a list in OwnerStop (stg, dev, dev-local); it is now
+// the registry's environments[].stoppable, and Stop all says why it is disabled when that is not read or not given.
+describe('which environments may stop', () => {
+  it('follows the registry and says why when it cannot', () => {
+    const reg = [{ id: 'stg', label: 'STG', stoppable: false }, { id: 'dev', label: 'DEV', stoppable: true }, { id: 'old', label: 'OLD' }]
+    expect(stoppableIn('dev', reg, true)).toEqual({ ok: true, why: '' })
+    expect(stoppableIn('stg', reg, true).why).toBe("STG is not marked stoppable in the platform's registry; Stop all is disabled")
+    expect(stoppableIn('old', reg, true).why).toBe('The platform does not say whether OLD may stop; Stop all is disabled')
+    expect(stoppableIn('prod', reg, true).why).toBe("The platform's registry does not list PROD; Stop all is disabled")
+    expect(stoppableIn('stg', [], false).why).toContain('not read (GET /api/v1/environments)')
+  })
+})

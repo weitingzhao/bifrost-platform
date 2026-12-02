@@ -1,12 +1,17 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setPlatformIdentity } from '@/api/platformIdentity'
 import { shellSelfHealthQuery } from '@/domains/foundation/shell/useShellStatusLine'
 const authFake = vi.hoisted(() => ({canAdmin: true, capsError: false, token: 'admin-test'}))
 vi.mock('@/hooks/usePlatformAuth', () => ({usePlatformAuth: () => authFake}))
 
 import { HarnessPreview } from '../HarnessPreview'
+import { harnessOrigins } from '@/lib/harnessSession'
+
+// The preview origins are the platform's (GET /health preview_origins); these cases read the list PROD serves.
+beforeEach(() => setPlatformIdentity({ read: true, error: null, repo: 'bifrost-platform', namespace: 'bifrost-platform-prod', consoleHost: 'ops.bifrost.lan', previewOrigins: ['https://opencode-preview.ops.bifrost.lan', 'https://deepseek-preview.ops.bifrost.lan', 'https://opencode-preview-stg.ops.bifrost.lan', 'https://deepseek-preview-stg.ops.bifrost.lan'] }))
 
 function renderPreview(viewerEnvironment: string, config: Response) {
   const fetchConfig = vi.fn().mockResolvedValue(config)
@@ -73,5 +78,15 @@ describe('Ops Harness preview', () => {
     renderPreview('prod', Response.json({ opencode: 'https://opencode-preview.ops.bifrost.lan/', deepseek }))
     await screen.findByRole('button', { name: 'OpenCode' })
     expect(screen.queryByRole('button', { name: 'DeepSeek Harness' })).toBeNull()
+  })
+})
+
+// 2026-12-02, hardcoded item 23: the four preview origins were written in lib/harnessSession.ts; they are now the
+// platform's preview_origins, and unread there is no list at all (so no session opens).
+describe('harness origins from the platform', () => {
+  it('are the platform\'s list, and none while it is not read', () => {
+    expect([...(harnessOrigins() ?? [])]).toContain('https://deepseek-preview-stg.ops.bifrost.lan')
+    setPlatformIdentity({ read: false, error: null, repo: null, namespace: null, consoleHost: null, previewOrigins: null })
+    expect(harnessOrigins()).toBeNull()
   })
 })

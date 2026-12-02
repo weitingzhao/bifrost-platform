@@ -20,9 +20,9 @@ import { fetchBusContract } from '@/domains/foundation/bus/busNextgen'
 import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import type { CityContent } from '@bifrost/ui/city/content'
 import { useRulersTick } from '@bifrost/ui/city/rulers'
-import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
+import { usePlatformIdentity } from '@/api/platformIdentity'
 import { ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, useEngineTraffic, hardwareEngineKey, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
@@ -128,24 +128,24 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // What the shared context's City adapter needs to place a lane or a device (cityContext.ts): only what City has read.
   useEffect(() => { if (lineage.data) noteLaneLines(lineage.data.threads) }, [lineage.data])
   useEffect(() => { const t = reads.data?.hardware.topology; if (t) noteDevices(t.map(n => n.id)) }, [reads.data])
-  // The counters' readings for this environment's platform (counterQueriesFor): requests and 5xx a minute per route over
-  // the last hour, every minute; an environment with no platform namespace reads none and says so.
-  const viewer = useShellStatusLine()
-  const env = viewer.viewerEnvLoading ? null : viewer.viewerEnv
+  // The counters' readings for this platform (counterQueriesFor): requests and 5xx a minute per route over the last
+  // hour, every minute, in the namespace the platform says it runs in (GET /health); not read, none and it says so.
+  const identity = usePlatformIdentity()
+  const platformNamespace = identity.namespace
     // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
   const viaEngine = engineSeatsOn(engineLive.data)
   const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false })
   const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? 'reading' }, [seats.data, seats.error])
-  const counterQ = counterQueriesFor(env)
+  const counterQ = counterQueriesFor(platformNamespace)
   const counterReads = useQuery({
     queryKey: ['city', 'gen2', 'counters', counterQ?.namespace ?? 'none'],
     queryFn: async () => {
-      if (!counterQ) return readingsNotRead(`no platform namespace for the ${env ?? 'unknown'} environment`)
+      if (!counterQ) return readingsNotRead(`the platform's namespace is not read (GET /health namespace${identity.error ? `: ${identity.error}` : ''})`)
       const q = (query: string) => getJson(`/api/v1/telemetry/promql?q=${encodeURIComponent(query)}`).then(v => (v as { points?: PromPoint[] }).points ?? null, () => null)
       const [perMin, failPerMin, failRedFrom] = await Promise.all([q(counterQ.perMin), q(counterQ.failPerMin), q(counterQ.failRedFrom)])
       return readingsOf(perMin, failPerMin, counterQ.perMin, failRedFrom)
     },
-    enabled: env != null,
+    enabled: identity.read || identity.error != null,
     refetchInterval: 60_000,
   })
   const routes = useMemo(() => routesByPackage(holdings.data ?? {}, counterReads.data ?? { perMin: null, failPerMin: null }), [holdings.data, counterReads.data])

@@ -45,7 +45,7 @@ function LinkLine({ view, linkText }: { view: ActionLinkView; linkText: string }
     )
   }
   if (view.kind === 'blocked') {
-    const note = view.host !== '' ? `link not shown: ${view.host}` : 'link not shown'
+    const note = `${view.host !== '' ? `link not shown: ${view.host}` : 'link not shown'}${view.why ? ` (${view.why})` : ''}`
     return (
       <span className="break-words text-sm">
         {view.text}

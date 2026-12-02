@@ -22,15 +22,14 @@ import type { OffContractRead } from '@bifrost/ui/city/offContract'
  * metric cannot name (a wildcard proxy) is shuttered with why. A package with no route is a room that says so.
  */
 export type CounterQueries = { perMin: string; failPerMin: string; failRedFrom: string; namespace: string }
-const Q = QUERIES as { perMin: string; failPerMin: string; failRedFrom: string; namespaces: Record<string, string> }
+const Q = QUERIES as { perMin: string; failPerMin: string; failRedFrom: string }
 
 /**
- * The two readings for the platform of the environment this Console runs in (a namespace written as
- * bifrost-platform-prod would make STG show PROD's traffic). null for an environment with no platform namespace
- * (dev, dev-local): the counters then say they were not read, never another environment's numbers.
+ * The two readings for the platform this Console is served from, in the namespace its pod runs in as the platform says
+ * (GET /health namespace): STG reads STG's traffic, PROD PROD's. null while that namespace is not read (or where the
+ * platform gives none): the counters then say they were not read, never another environment's numbers.
  */
-export function counterQueriesFor(env: string | null | undefined): CounterQueries | null {
-  const namespace = env ? Q.namespaces[env] : undefined
+export function counterQueriesFor(namespace: string | null | undefined): CounterQueries | null {
   if (!namespace) return null
   const at = (q: string) => q.replace('{namespace}', namespace)
   return { perMin: at(Q.perMin), failPerMin: at(Q.failPerMin), failRedFrom: Q.failRedFrom, namespace }
@@ -47,7 +46,7 @@ export function readingsOf(perMin: PromPoint[] | null, failPerMin: PromPoint[] |
   return { perMin: map(perMin), failPerMin: map(failPerMin), failRedFrom: line != null && Number.isFinite(line) ? line : null, ...(source ? { source } : {}) }
 }
 
-/** Not read, and why (an environment with no platform namespace). */
+/** Not read, and why (the platform's namespace is not read). */
 export const readingsNotRead = (why: string): CounterReads => ({ perMin: null, failPerMin: null, why })
 
 type ContractRoute = { method?: string; path?: string; handler?: string }

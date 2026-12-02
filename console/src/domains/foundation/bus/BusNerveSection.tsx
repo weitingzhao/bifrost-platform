@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { usePlatformIdentity } from '@/api/platformIdentity'
 import { useQuery } from '@tanstack/react-query'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { AGENT_THREADS_REFRESH_MS, fetchAgentThreads, type AgentThread } from '@/api/agentThreads'
@@ -25,8 +26,6 @@ const BusNerveGraph = lazy(() => import('./BusNerveGraph'))
 const SEAT_HOURS = 24
 /** Milliseconds from a domain to its topic after the pulse left the publisher. */
 const SECOND_HOP_MS = 700
-/** The repository whose ownership table gives the domains' tiers (this platform's own). */
-const TIER_REPO = 'bifrost-platform'
 /** Delays kept per arc for its median. */
 const DELAYS_KEPT = 200
 
@@ -126,7 +125,10 @@ export function BusNerveSection({ stream, onSelect }: { stream: BusStreamState; 
   const [help, setHelp] = useState(false)
   // The default is who listens to whom, straight (ISSUE-53); the old view through the bus stays behind "?".
   const [byBus, setByBus] = useState(false)
-  const domains = useQuery({ queryKey: ['ci-domains', TIER_REPO], queryFn: () => fetchCiDomains(TIER_REPO), staleTime: 300_000, retry: false })
+  // The repository whose ownership table gives the domains' tiers: this platform's own, as it names itself (GET /health repo).
+  const identity = usePlatformIdentity()
+  const tierRepo = identity.repo
+  const domains = useQuery({ queryKey: ['ci-domains', tierRepo], queryFn: () => fetchCiDomains(tierRepo!), enabled: tierRepo != null, staleTime: 300_000, retry: false })
   const tiers = useMemo(() => (domains.data?.domains ?? []).map(d => ({ id: d.id, tier: d.tier })), [domains.data])
   // Only the readers that run here: head-release reads in PROD's workers alone, so on STG its topics are heard by nobody (11-18).
   const routes = useMemo((): Route[] => (contract.data ? routesOf(contract.data, clients.data?.env) : []), [contract.data, clients.data])
@@ -399,6 +401,7 @@ export function BusNerveSection({ stream, onSelect }: { stream: BusStreamState; 
         unmeasured={[
           ...(team.data?.unmeasured ?? []),
           ...(team.data?.listening?.notes ?? []).map(n => ({ what: n.split(':')[0], why: n.includes(':') ? n.slice(n.indexOf(':') + 1).trim() : '' })),
+          ...(!byBus && tierRepo == null ? [{ what: 'tiers', why: `the platform's repository is not read (GET /health repo${identity.error ? `: ${identity.error}` : ''}); every domain is untiered, at one height` }] : []),
           ...(!byBus && domains.isError ? [{ what: 'tiers', why: `the ownership table could not be read (${domains.error instanceof Error ? domains.error.message : 'request failed'}); every domain is untiered, at one height` }] : []),
           ...(!byBus && domains.data && tiers.every(t => t.tier == null) ? [{ what: 'tiers', why: 'the ownership table this platform serves declares no tiers yet; every domain is untiered, at one height' }] : []),
           ...(!byBus ? [{ what: 'red near half', why: 'a sender that failed to publish is not reported to this page yet; the arc\'s near half is never red' }] : []),

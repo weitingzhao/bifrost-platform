@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { setPlatformIdentity } from '@/api/platformIdentity'
 import {
   answerRequestBody,
   parseQuestion,
@@ -161,6 +162,8 @@ describe('decision cards', () => {
 })
 
 describe('question links', () => {
+  // The PROD console's host as the platform names it (GET /health console_host).
+  beforeEach(() => setPlatformIdentity({ read: true, error: null, repo: 'bifrost-platform', namespace: 'bifrost-platform-prod', consoleHost: 'ops.bifrost.lan', previewOrigins: ['https://opencode-preview.ops.bifrost.lan', 'https://deepseek-preview.ops.bifrost.lan', 'https://opencode-preview-stg.ops.bifrost.lan', 'https://deepseek-preview-stg.ops.bifrost.lan'] }))
   it('shows approvals, maintenance, and questions as text, hash form and full URL', () => {
     for (const target of ['approvals', 'maintenance', 'questions']) {
       const hash = questionLink(`#${target}?id=q_0123456789abcdef`, 'Docs')

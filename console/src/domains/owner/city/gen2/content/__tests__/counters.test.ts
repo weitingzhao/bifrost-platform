@@ -93,11 +93,13 @@ describe('the City with counters passes the engine\'s rules', () => {
 
 // 2026-11-23, 箭10: on STG the counters, the cars at the doors and the off-contract card showed PROD's traffic: the
 // queries named namespace="bifrost-platform-prod" for every environment.
+// 2026-12-02, hardcoded item 6: the environment -> namespace table moved out of counterQueries.json; the namespace is
+// the one the platform says its pod runs in (GET /health namespace), and unread it reads nothing.
 describe('the counters read the platform of their own environment', () => {
-  it('names the environment\'s platform namespace, and reads none where there is no platform', () => {
-    expect(counterQueriesFor('stg')).toMatchObject({ namespace: 'bifrost-platform-stg', perMin: expect.stringContaining('namespace="bifrost-platform-stg"') })
-    expect(counterQueriesFor('prod')?.failPerMin).toContain('namespace="bifrost-platform-prod"')
-    expect(counterQueriesFor('dev')).toBeNull()
+  it('reads the namespace the platform names, and none while it is not read', () => {
+    expect(counterQueriesFor('bifrost-platform-stg')).toMatchObject({ namespace: 'bifrost-platform-stg', perMin: expect.stringContaining('namespace="bifrost-platform-stg"') })
+    expect(counterQueriesFor('bifrost-platform-prod')?.failPerMin).toContain('namespace="bifrost-platform-prod"')
+    expect(counterQueriesFor('')).toBeNull()
     expect(counterQueriesFor(null)).toBeNull()
   })
 })
