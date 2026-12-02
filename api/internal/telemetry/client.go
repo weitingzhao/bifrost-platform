@@ -169,8 +169,13 @@ func (c *Client) QueryAlerts(ctx context.Context) ([]AlertEntry, error) {
 }
 
 func (c *Client) QueryTargets(ctx context.Context, state string) (TargetsResponse, error) {
+	// No state asks for the active targets only: the dropped ones carry every
+	// discovered __meta_ label and run to megabytes. "any" asks for both.
+	if state == "" {
+		state = "active"
+	}
 	path := "/api/v1/targets"
-	if state != "" && state != "any" {
+	if state != "any" {
 		path += "?" + url.Values{"state": {state}}.Encode()
 	}
 	var parsed promTargetsResponse
