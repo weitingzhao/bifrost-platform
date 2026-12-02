@@ -7,6 +7,8 @@ metadata:
   namespace: cicd
   annotations:
     bifrost.io/run-arch: amd64
+  labels:
+    bifrost.io/purpose: ci-gate
 spec:
   params:
   - name: revision
@@ -100,6 +102,8 @@ metadata:
   namespace: cicd
   annotations:
     bifrost.io/run-arch: amd64
+  labels:
+    bifrost.io/purpose: ci-tools-build
 spec:
   params:
   - name: revision
