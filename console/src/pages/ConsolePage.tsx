@@ -265,7 +265,8 @@ function ConsolePageInner() {
           {layout !== 'tabs' ? <LoopSideNav active={place.menu} waiting={loopBadge} /> : null}
           <SidebarInset data-shell-layout={layout} data-frame="loop" className={cn('ops-console-main min-w-0 overflow-x-clip', layout === 'tabs' && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]')}>
             <LoopTopBar menu={place.menu} tab={place.tab} status={loopStatus} layout={layout} />
-            <PageShell padding="compact" className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">
+            {/* The page fills what is left under the top bar (not the whole height again), so a short page does not scroll the side nav away. */}
+            <PageShell padding="compact" className="ops-page-content ops-workspace flex min-h-0 w-full min-w-0 shrink-0 grow flex-col gap-4">
               {loopOnly === 'loop' ? <LoopOverview /> : null}
               {loopOnly === 'loop-issues' ? <LoopIssues /> : null}
               {loopOnly === 'loop-soon' ? <LoopSoon /> : null}
