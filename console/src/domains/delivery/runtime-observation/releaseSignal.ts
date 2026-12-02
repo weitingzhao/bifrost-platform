@@ -31,7 +31,7 @@ export function releaseSignal(supply?: SupplyChainResponse, stg?: StgSmokeRespon
       detail: smokeDetail !== '' ? `No recent deliver run · ${smokeDetail}` : 'No recent deliver run',
     }
   }
-  const pipelineLabel = last.pipeline ?? 'bifrost-deliver-stg'
+  const pipelineLabel = last.pipeline ?? 'pipeline unknown'
   const statusLabel = formatPipelineRunStatus(last)
   const running = statusLabel === 'Running' || (last.reason ?? '').toLowerCase() === 'running'
   if (running) {
@@ -46,13 +46,13 @@ export function releaseSignal(supply?: SupplyChainResponse, stg?: StgSmokeRespon
       return {
         signal: 'degraded',
         value: 'stale-fail',
-        detail: `Deliver-stg failed (${last.name}: ${statusLabel}) · ${smokeDetail} — runtime OK, rerun pipeline (not cluster/nodes)`,
+        detail: `${pipelineLabel} failed (${last.name}: ${statusLabel}) · ${smokeDetail} — runtime OK, rerun pipeline (not cluster/nodes)`,
       }
     }
     return {
       signal: worst('fail', smokeSignal),
       value: 'failed',
-      detail: `Deliver-stg failed (${last.name}: ${statusLabel})${smokeDetail !== '' ? ` · ${smokeDetail}` : ''}`,
+      detail: `${pipelineLabel} failed (${last.name}: ${statusLabel})${smokeDetail !== '' ? ` · ${smokeDetail}` : ''}`,
     }
   }
   return {

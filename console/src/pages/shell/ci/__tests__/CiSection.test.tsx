@@ -44,7 +44,13 @@ const findRunRow = async (name: string): Promise<HTMLElement> => {
 vi.mock('../PlatformTimings', () => ({ PlatformTimings: () => null }))
 vi.mock('@/api/units', () => ({ fetchUnitsConfig: vi.fn(), fetchUnitsRuns: vi.fn(), fetchFullCi: vi.fn(), fetchUnitsPlan: vi.fn() }))
 vi.mock('@/api/readings', () => ({ fetchApprovalReadings: vi.fn() }))
-vi.mock('@/api/delivery', () => ({ fetchSupplyChain: vi.fn(), fetchReleaseWindow: vi.fn(), fetchCompare: vi.fn(), fetchPipelineRunLogs: vi.fn() }))
+vi.mock('@/api/delivery', () => ({ fetchSupplyChain: vi.fn(), fetchReleaseWindow: vi.fn(), fetchCompare: vi.fn(), fetchPipelineRunLogs: vi.fn(),
+  // 2026-12-01 Console audit item 5: which pipelines deliver a repository comes from the rules and the pipelines' repos.
+  fetchDeliveryPipelines: vi.fn(async () => ({ pipelines: [{ name: 'bifrost-deliver-platform', revision_repo: 'bifrost-platform' }, { name: 'bifrost-deliver-platform-prod', repos: ['bifrost-platform'] }] })) }))
+vi.mock('@/api/releases', () => ({ fetchReleaseRecords: vi.fn(async () => ({ status: { rule_list: [
+  { match: { pipeline: 'bifrost-deliver-platform' }, lane: 'platform', env: 'stg', deploys: true },
+  { match: { pipeline: 'bifrost-deliver-platform-prod' }, lane: 'platform', env: 'prod', deploys: true },
+] }, records: [] })) }))
 vi.mock('@/api/ciTimings', () => ({ fetchCITimings: vi.fn() }))
 vi.mock('@/api/ciScorecard', () => ({ fetchCiScorecard: vi.fn() }))
 vi.mock('@/api/releasePolicy', () => ({ fetchReleasePolicy: vi.fn() }))

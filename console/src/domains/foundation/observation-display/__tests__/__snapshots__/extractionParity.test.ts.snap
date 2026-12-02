@@ -55,7 +55,7 @@ exports[`environment and observation extraction parity > preserves full observat
         "signal": "degraded",
       },
       {
-        "detail": "Deliver-stg failed (fixture: Failed) · STG smoke 1/1 — runtime OK, rerun pipeline (not cluster/nodes)",
+        "detail": "fixture failed (fixture: Failed) · STG smoke 1/1 — runtime OK, rerun pipeline (not cluster/nodes)",
         "id": "Release",
         "segment": "rocket",
         "signal": "degraded",
@@ -178,7 +178,7 @@ exports[`environment and observation extraction parity > preserves full observat
       "missionOverall": "degraded",
       "payloadOverall": "degraded",
       "release": {
-        "detail": "Deliver-stg failed (fixture: Failed) · STG smoke 1/1 — runtime OK, rerun pipeline (not cluster/nodes)",
+        "detail": "fixture failed (fixture: Failed) · STG smoke 1/1 — runtime OK, rerun pipeline (not cluster/nodes)",
         "signal": "degraded",
         "value": "stale-fail",
       },

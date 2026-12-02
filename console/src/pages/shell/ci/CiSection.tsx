@@ -3,7 +3,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CI_CHANGES_MAX, fetchCiChanges, fetchCiDomains } from '@/api/ciDomains'
 import { fetchCiScorecard } from '@/api/ciScorecard'
 import { fetchCITimings, type TimingRun } from '@/api/ciTimings'
-import { fetchReleaseWindow, fetchSupplyChain } from '@/api/delivery'
+import { fetchDeliveryPipelines, fetchReleaseWindow, fetchSupplyChain } from '@/api/delivery'
+import { fetchReleaseRecords } from '@/api/releases'
+import { RELEASE_RECORD_LIMIT } from '@/pages/shell/releases/releaseView'
 import { fetchReleasePolicy } from '@/api/releasePolicy'
 import { fetchUnitsConfig, fetchUnitsRuns } from '@/api/units'
 import { CiDependencyGraph } from './CiDependencyGraph'
@@ -16,7 +18,7 @@ import { CiTimeline } from './CiTimeline'
 import { OpenRegressions } from './OpenRegressions'
 import { ProdJudgement } from './ProdJudgement'
 import {
-  changeMap, ciSteps, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
+  changeMap, ciSteps, deliveryPipelinesFor, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
   stageMedian, stageRuns, stageSteps, startsAfterMain, touchedRuns, verdict, type DeliveryStage,
 } from './ciPageModel'
 import { runCommit } from './timingModel'
@@ -35,8 +37,8 @@ const errorText = (error: unknown): string | null => (error == null ? null : err
 const MUTED = 'text-[var(--muted-foreground)]'
 const CARD = 'min-w-0 rounded-xl border border-[var(--table-rule)] bg-[var(--card-fill)] p-3.5'
 
-/** The delivery pipelines the timings route answers for; only this repository's are known to the page. */
-const DELIVERY = { repo: 'bifrost-platform', land: 'bifrost-land', stg: 'bifrost-deliver-platform', prod: 'bifrost-deliver-platform-prod' }
+/** The platform's landing pipeline: it lands every repository that goes through ready/ (timings by repo). */
+const LAND_PIPELINE = 'bifrost-land'
 const newestFirst = (runs: TimingRun[] | undefined) => [...(runs ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 
 type View = 'time' | 'domain' | 'dep'
@@ -48,11 +50,15 @@ export function CiSection() {
   const reposUnread = projects.data?.tracked_repos_error || null
   const repos = reposUnread != null ? undefined : projects.data?.tracked_repos
   const [pickedRepo, setPickedRepo] = useState('')
-  const repo = repos?.includes(pickedRepo) ? pickedRepo : repos?.includes(DELIVERY.repo) ? DELIVERY.repo : repos?.[0]
+  const repo = repos?.includes(pickedRepo) ? pickedRepo : repos?.includes('bifrost-platform') ? 'bifrost-platform' : repos?.[0]
   const [view, setView] = useState<View>('time')
   const [domain, setDomain] = useState('')
   const [run, setRun] = useState('')
-  const delivers = repo === DELIVERY.repo
+  // This repository's STG and PROD delivery pipelines, from the release rules and the pipelines' repositories.
+  const rulesRead = useQuery({ queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT], queryFn: () => fetchReleaseRecords(RELEASE_RECORD_LIMIT), staleTime: 60_000 })
+  const pipelinesRead = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, staleTime: 60_000 })
+  const delivery = deliveryPipelinesFor(repo, rulesRead.data?.status.rule_list, pipelinesRead.data?.pipelines)
+  const delivers = delivery.stg != null || delivery.prod != null
 
   const config = useQuery({ queryKey: ['units', 'config', repo], queryFn: ({ signal }) => fetchUnitsConfig(repo!, signal), enabled: !!repo, staleTime: 60_000 })
   const history = useQuery({ queryKey: ['units', 'runs', repo], queryFn: ({ signal }) => fetchUnitsRuns(repo!, signal, CI_RUNS_LIMIT), enabled: !!repo, refetchInterval: 30_000 })
@@ -63,13 +69,13 @@ export function CiSection() {
     for (const r of history.data?.runs ?? []) if (!r.tested_by && r.pipeline) count.set(r.pipeline, (count.get(r.pipeline) ?? 0) + 1)
     return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
   }, [history.data])
-  const timings = (pipeline: string, enabled: boolean) => ({
-    queryKey: ['ci-timings', pipeline], queryFn: ({ signal }: { signal: AbortSignal }) => fetchCITimings(pipeline, undefined, signal), enabled, staleTime: 30_000, refetchInterval: 30_000,
+  const timings = (pipeline: string, enabled: boolean, forRepo?: string) => ({
+    queryKey: ['ci-timings', pipeline, forRepo ?? ''], queryFn: ({ signal }: { signal: AbortSignal }) => fetchCITimings(pipeline, undefined, signal, forRepo), enabled, staleTime: 30_000, refetchInterval: 30_000,
   })
   const ciDetail = useQuery(timings(ciPipeline, ciPipeline !== ''))
-  const land = useQuery(timings(DELIVERY.land, delivers))
-  const stg = useQuery(timings(DELIVERY.stg, delivers))
-  const prod = useQuery(timings(DELIVERY.prod, delivers))
+  const land = useQuery(timings(LAND_PIPELINE, delivers, repo))
+  const stg = useQuery(timings(delivery.stg ?? '', delivery.stg != null))
+  const prod = useQuery(timings(delivery.prod ?? '', delivery.prod != null))
   const windowRead = useQuery({ queryKey: ['ci', 'release-window'], queryFn: fetchReleaseWindow, refetchInterval: 30_000 })
   const policy = useQuery({ queryKey: ['ci', 'release-policy'], queryFn: fetchReleasePolicy, enabled: delivers, staleTime: 60_000 })
   // The strip reads the scorecard; the same read (one key, one fetch) names its unmeasured items below.

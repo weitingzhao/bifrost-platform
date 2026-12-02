@@ -4899,6 +4899,7 @@
         "console/src/api/delivery.ts",
         "console/src/api/readings.ts",
         "console/src/api/releasePolicy.ts",
+        "console/src/api/releases.ts",
         "console/src/api/units.ts",
         "console/src/components/layout",
         "console/src/domains/delivery/observation-report",

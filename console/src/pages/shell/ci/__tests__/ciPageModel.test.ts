@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CiScorecard } from '@/api/ciScorecard'
 import type { TimingRun } from '@/api/ciTimings'
 import {
+  deliveryPipelinesFor,
   changeMap, ciSteps, phaseOf, stageSteps, domainCards, domainDirections, domainPanel, edgeSides, graphLayout, graphSize, notMeasured, ownRuns, selectiveFact, startsAfterMain, timelineGeometry, verdict,
   type DeliveryStage, type VerdictInput,
 } from '../ciPageModel'
@@ -198,5 +199,28 @@ describe('not measured', () => {
     const lines = notMeasured({ repo: 'plain', runs: [], graph: { ...graph(), measured: false, note: 'this repository has no config/domain-ownership.json: its domains are not measured' }, stages: false, unread: [] })
     expect(lines).toContain('Domains of plain: this repository has no config/domain-ownership.json: its domains are not measured')
     expect(lines).toContain('Land, STG and PROD of plain: the delivery timings are read for bifrost-platform only')
+  })
+})
+
+// 2026-12-01 Console audit item 5: delivery stages were drawn for bifrost-platform only, by pipeline names written in
+// the page; they now follow the release rules and the pipelines' own repositories, for any repository.
+describe('deliveryPipelinesFor', () => {
+  const rules = [
+    { match: { pipeline: 'bifrost-deliver-stg' }, env: 'stg', deploys: true },
+    { match: { pipeline: 'bifrost-deliver-prod' }, env: 'prod', deploys: true },
+    { match: { pipeline: 'bifrost-deliver-platform' }, env: 'stg', deploys: true },
+    { match: { pipeline: 'bifrost-build-market-data' }, env: 'image', deploys: false },
+  ]
+  const pipelines = [
+    { name: 'bifrost-deliver-stg', repos: ['bifrost-trade-api', 'bifrost-ui'] },
+    { name: 'bifrost-deliver-prod', repos: ['bifrost-trade-api', 'bifrost-ui'] },
+    { name: 'bifrost-deliver-platform', revision_repo: 'bifrost-platform', repos: ['bifrost-platform', 'bifrost-ui'] },
+    { name: 'bifrost-build-market-data', revision_repo: 'bifrost-platform-plugin-market-data' },
+  ]
+  it('finds a repository\'s STG and PROD pipelines, and none for one that only builds images', () => {
+    expect(deliveryPipelinesFor('bifrost-trade-api', rules, pipelines)).toEqual({ stg: 'bifrost-deliver-stg', prod: 'bifrost-deliver-prod' })
+    expect(deliveryPipelinesFor('bifrost-platform', rules, pipelines)).toEqual({ stg: 'bifrost-deliver-platform', prod: undefined })
+    expect(deliveryPipelinesFor('bifrost-platform-plugin-market-data', rules, pipelines)).toEqual({ stg: undefined, prod: undefined })
+    expect(deliveryPipelinesFor('bifrost-trade-api', undefined, pipelines)).toEqual({})
   })
 })

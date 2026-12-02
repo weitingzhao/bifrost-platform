@@ -497,3 +497,22 @@ export function notMeasured(input: NotMeasuredInput): string[] {
   }
   return out
 }
+
+/**
+ * A repository's delivery pipelines, from the release rules the platform loaded (an env's deploying rule names its
+ * pipeline) and the pipelines' own repositories (GET /delivery/pipelines: revision_repo, else repos). None found means
+ * the page draws no delivery stages for it; nothing is assumed.
+ */
+export function deliveryPipelinesFor(
+  repo: string | undefined,
+  rules: readonly { match: { pipeline?: string }; env: string; deploys: boolean }[] | undefined,
+  pipelines: readonly { name: string; revision_repo?: string; repos?: string[] }[] | undefined,
+): { stg?: string; prod?: string } {
+  if (!repo || !rules || !pipelines) return {}
+  const ships = (name: string) => {
+    const p = pipelines.find(x => x.name === name)
+    return p != null && (p.revision_repo ? p.revision_repo === repo : (p.repos ?? []).includes(repo))
+  }
+  const pick = (env: string) => rules.find(r => r.env === env && r.deploys && r.match.pipeline && ships(r.match.pipeline))?.match.pipeline
+  return { stg: pick('stg'), prod: pick('prod') }
+}
