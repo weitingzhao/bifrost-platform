@@ -92,7 +92,8 @@ modules:
         - "config/agent-tasks.yaml"
         - "config/trust-overrides.yaml"
       # CI configuration read model, independent of HTTP wiring.
-      api/internal/ciconfig: ["api/internal/ciconfig"]
+      # infra_pin_line_test.go reads the repository's own bifrost.units.yaml.
+      api/internal/ciconfig: ["api/internal/ciconfig", "bifrost.units.yaml"]
       api/internal/unitwatch: ["api/internal/unitwatch"]
       api/internal/cirunview: ["api/internal/cirunview", "api/internal/server/testdata/contract/units"]
       # Power rollback tests use only SSH and kubectl stubs they write to t.TempDir.
