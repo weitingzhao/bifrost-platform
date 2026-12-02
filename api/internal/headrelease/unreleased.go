@@ -77,7 +77,7 @@ func ProdOf(running []Running, repo string) (prod []ProdRunning, why string) {
 		return prod, ""
 	}
 	if len(reasons) == 0 {
-		return nil, "no environment the platform reads (release records, deliverables.yaml) delivers " + repo + " to PROD"
+		return nil, "no environment the platform reads (release records, workload images, deliverables.yaml) delivers " + repo + " to PROD"
 	}
 	return nil, "what PROD runs of " + repo + " is not read: " + strings.Join(reasons, "; ")
 }

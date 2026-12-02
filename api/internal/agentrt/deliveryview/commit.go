@@ -15,8 +15,8 @@ import (
 //   - on_main: whether main's history has it (Gitea), and when a recorded
 //     landing put it there;
 //   - stg, prod_release, on_prod: what each environment runs (the release
-//     records, or the delivery runs of deliverables.yaml:
-//     headrelease.ReachOf), with the times of the
+//     records, the workloads' images, or the delivery runs of
+//     deliverables.yaml: headrelease.ReachOf), with the times of the
 //     delivery that brought it as its recorded run or its release record
 //     has them.
 //
@@ -226,7 +226,7 @@ func FoldCommitDelivery(in CommitDelivery) ([]DeliveryStage, []string) {
 			}
 		}
 		if len(mine) == 0 {
-			return Placement{}, false, "no environment the platform reads (release records, deliverables.yaml) delivers " + in.Repo + " to " + name
+			return Placement{}, false, "no environment the platform reads (release records, workload images, deliverables.yaml) delivers " + in.Repo + " to " + name
 		}
 		for _, p := range mine {
 			if p.Has {

@@ -3,6 +3,7 @@ package releases
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -192,4 +193,59 @@ func planeVersion(ctx context.Context, client *http.Client, base string) (string
 		return "", fmt.Errorf("health has no version")
 	}
 	return payload.Version, nil
+}
+
+// Workload is one deployment running-images.yaml lists for an environment.
+type Workload struct {
+	Namespace, Name string
+}
+
+// WorkloadEnv is one lane's environment and the deployments that run it, as
+// running-images.yaml lists them (planes are not workloads and are left out).
+type WorkloadEnv struct {
+	Lane, Env string
+	Workloads []Workload
+}
+
+// WorkloadEnvs are the environments running-images.yaml lists deployments
+// for: where a lane's records are image builds that a pin and a GitOps sync
+// deploy, no record says what runs, and the workloads' images do.
+func (s *Service) WorkloadEnvs() ([]WorkloadEnv, error) {
+	file, err := loadImageFile(s.configDir)
+	if err != nil {
+		return nil, err
+	}
+	var out []WorkloadEnv
+	for _, lane := range file.Lanes {
+		for _, env := range lane.Envs {
+			we := WorkloadEnv{Lane: lane.Lane, Env: strings.ToLower(env.Env)}
+			for _, d := range env.Deployments {
+				we.Workloads = append(we.Workloads, Workload{Namespace: d.Namespace, Name: d.Name})
+			}
+			if len(we.Workloads) > 0 {
+				out = append(out, we)
+			}
+		}
+	}
+	return out, nil
+}
+
+// DeploymentTag is the tag (or digest) of the image the first container of a
+// deployment's pod template names, as the Releases page reads it.
+func (s *Service) DeploymentTag(ctx context.Context, namespace, name string) (string, error) {
+	if s.clients == nil {
+		return "", errors.New("releases: no cluster client")
+	}
+	kube, _, err := s.clients()
+	if err != nil {
+		return "", err
+	}
+	got, err := kube.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return "", err
+	}
+	if len(got.Spec.Template.Spec.Containers) == 0 {
+		return "", fmt.Errorf("releases: %s/%s has no container", namespace, name)
+	}
+	return imageTag(got.Spec.Template.Spec.Containers[0].Image), nil
 }

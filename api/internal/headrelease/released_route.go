@@ -13,8 +13,8 @@ import (
 // environment runs and whether that has the commit: so a line asks "is my
 // commit released" instead of guessing a run's name (ci-feedback 2026-11-13).
 // Without commit (repo optional, a filter) it answers what every environment
-// runs (RunningOf: the release records first, then the delivery runs of
-// deliverables.yaml). Read-only; viewer and above.
+// runs (RunningOf: the release records first, then the workloads' images,
+// then the delivery runs of deliverables.yaml). Read-only; viewer and above.
 type ReleasedRoute struct {
 	RepoOK, CommitOK func(string) bool
 	// Now is the clock of a reading; nil is time.Now.

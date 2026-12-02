@@ -19,9 +19,14 @@ import (
 // Where an environment is read from, first that answers:
 //   - the release records (Recorded.Records): every lane and environment a
 //     deploying rule of release-rules.yaml names, the newest record of it;
-//   - a lane whose rules deploy nothing (its records are image builds that
-//     a pin and a GitOps sync deploy: research, the plugins) is listed once,
-//     environment unknown, with the reason: no record says what runs;
+//   - the workloads' images (Recorded.Workloads): an environment of
+//     running-images.yaml whose lane no deploying rule covers (its records
+//     are image builds that a pin and a GitOps sync deploy: research, the
+//     plugins), the record of that lane that built the tag each workload
+//     runs;
+//   - a lane whose rules deploy nothing and that running-images.yaml lists
+//     no workloads for is listed once, environment unknown, with the
+//     reason: no record says what runs;
 //   - the delivery runs of deliverables.yaml's rows whose pipeline no
 //     deploying rule covers, or all of them when the records are not read.
 // deliverables.yaml says what is released by itself; it is not widened to
@@ -33,17 +38,26 @@ type Recorded struct {
 	Rules []releases.Rule
 	// Records lists every retained record, newest completion first.
 	Records func(ctx context.Context) ([]releases.Record, error)
+	// Workloads are the environments running-images.yaml lists deployments
+	// for; nil reads none.
+	Workloads func() ([]releases.WorkloadEnv, error)
+	// Tag is the tag of the image a deployment runs.
+	Tag func(ctx context.Context, namespace, name string) (string, error)
 }
 
-// RecordsOf is Recorded on the release records' handler: their rules and
-// the records; nil when this process has no release records.
+// RecordsOf is Recorded on the release records' handler: their rules, the
+// records, the workloads running-images.yaml lists and the tags they run;
+// nil when this process has no release records.
 func RecordsOf(h *releases.Handler) *Recorded {
 	if h == nil || h.Service() == nil {
 		return nil
 	}
 	svc := h.Service()
-	return &Recorded{Rules: svc.Status().RuleList, Records: svc.List}
+	return &Recorded{Rules: svc.Status().RuleList, Records: svc.List, Workloads: svc.WorkloadEnvs, Tag: svc.DeploymentTag}
 }
+
+// workloadAt names a workload as namespace/name.
+func workloadAt(w releases.Workload) string { return w.Namespace + "/" + w.Name }
 
 // Sources are what ReachOf and RunningOf read.
 type Sources struct {
@@ -55,8 +69,9 @@ type Sources struct {
 
 // The sources an environment is read from, as Running.Source names them.
 const (
-	SourceRecords = "release_records"
-	SourceRuns    = "delivery_runs"
+	SourceRecords   = "release_records"
+	SourceWorkloads = "workload_images"
+	SourceRuns      = "delivery_runs"
 )
 
 // Placement is what one deliverable's environment runs of a repository,
@@ -121,12 +136,12 @@ type environment struct {
 	prod                                       bool
 	// shipped is newest first; shipped[0] is what runs, and each before it
 	// ran there in turn, so the one that brought a commit is read by walking
-	// back.
+	// back. An environment read by its workloads' images has only what runs.
 	shipped []shipment
 	// holds are the repositories the environment holds a commit of; nil
 	// when not known (reason says why).
-	holds  map[string]bool
-	reason string
+	holds        map[string]bool
+	reason, note string
 	// param is the run parameter of a repository's commit (deliverables.yaml);
 	// nil: a run is of the commit when any parameter is the commit.
 	param func(repo string) string
@@ -205,7 +220,9 @@ func readEnvironments(ctx context.Context, src Sources, repo string) []environme
 				all = append(all, e)
 			}
 		}
-		all = append(all, undeployedLanes(rec, records, err)...)
+		byWorkloads, lanes := workloadEnvironments(ctx, rec, records, err, repo)
+		all = append(all, byWorkloads...)
+		all = append(all, undeployedLanes(rec, records, err, lanes)...)
 	}
 	for _, d := range src.Table.Deliverables {
 		if !covered[d.Pipeline] {
@@ -271,8 +288,9 @@ func shipmentOf(r releases.Record) shipment {
 // undeployedLanes are the lanes whose rules deploy nothing: their records
 // are image builds that a pin and a GitOps sync deploy, so no record says
 // what their environment runs. Each is one entry, its environment not
-// known, holding the repositories of the lane's newest record.
-func undeployedLanes(rec *Recorded, records []releases.Record, err error) []environment {
+// known, holding the repositories of the lane's newest record. A lane in
+// byWorkloads is read by its workloads' images instead and left out.
+func undeployedLanes(rec *Recorded, records []releases.Record, err error, byWorkloads map[string]bool) []environment {
 	deploys, seen := map[string]bool{}, map[string]bool{}
 	var lanes []string
 	for _, r := range rec.Rules {
@@ -284,7 +302,7 @@ func undeployedLanes(rec *Recorded, records []releases.Record, err error) []envi
 	}
 	var out []environment
 	for _, lane := range lanes {
-		if deploys[lane] {
+		if deploys[lane] || byWorkloads[lane] {
 			continue
 		}
 		e := environment{deliverable: lane, source: SourceRecords,
@@ -309,6 +327,115 @@ func undeployedLanes(rec *Recorded, records []releases.Record, err error) []envi
 		out = append(out, e)
 	}
 	return out
+}
+
+// workloadEnvironments are the environments running-images.yaml lists
+// deployments for whose lane and environment no deploying rule covers: what
+// runs is what the record that built each workload's image (same lane, same
+// tag) shipped. Their records are builds, not deployments: when a commit got
+// there is not read. lanes are the lanes so read, listed for repo or not;
+// running-images.yaml not read leaves both empty.
+func workloadEnvironments(ctx context.Context, rec *Recorded, records []releases.Record, recErr error, repo string) (out []environment, lanes map[string]bool) {
+	lanes = map[string]bool{}
+	if rec.Workloads == nil {
+		return nil, lanes
+	}
+	envs, err := rec.Workloads()
+	if err != nil {
+		return nil, lanes
+	}
+	deploying := map[string]bool{}
+	for _, le := range deployingLanes(rec.Rules) {
+		deploying[le.lane+"/"+le.env] = true
+	}
+	laneRepos := map[string]map[string]bool{}
+	for _, r := range records {
+		if laneRepos[r.Lane] == nil {
+			laneRepos[r.Lane] = map[string]bool{}
+		}
+		for name := range r.Repos {
+			laneRepos[r.Lane][name] = true
+		}
+	}
+	for _, we := range envs {
+		if deploying[we.Lane+"/"+we.Env] {
+			continue
+		}
+		lanes[we.Lane] = true
+		e := environment{deliverable: we.Lane + "-" + we.Env, environment: we.Env, source: SourceWorkloads, prod: isProd(we.Env, "")}
+		if recErr != nil {
+			e.reason = "the release records were not read: " + recErr.Error()
+			out = append(out, e)
+			continue
+		}
+		// A repository none of the lane's records holds is not read for:
+		// the workloads are not read from the cluster for it.
+		if repo != "" && !laneRepos[we.Lane][repo] {
+			continue
+		}
+		readWorkloads(ctx, rec, records, we, &e)
+		out = append(out, e)
+	}
+	return out, lanes
+}
+
+// readWorkloads fills e from the tag each workload of we runs.
+func readWorkloads(ctx context.Context, rec *Recorded, records []releases.Record, we releases.WorkloadEnv, e *environment) {
+	commits := map[string]string{}
+	var first *releases.Record
+	var unmatched, conflicts []string
+	for _, w := range we.Workloads {
+		at := workloadAt(w)
+		if rec.Tag == nil {
+			unmatched = append(unmatched, at+" (no reader of deployments)")
+			continue
+		}
+		tag, err := rec.Tag(ctx, w.Namespace, w.Name)
+		if err != nil {
+			unmatched = append(unmatched, at+" (not read: "+err.Error()+")")
+			continue
+		}
+		var built *releases.Record
+		for i := range records {
+			if records[i].Lane == we.Lane && tag != "" && records[i].Tag == tag {
+				built = &records[i]
+				break
+			}
+		}
+		if built == nil {
+			unmatched = append(unmatched, at+" runs "+tag+", which no record of lane "+we.Lane+" built")
+			continue
+		}
+		if first == nil {
+			first = built
+		}
+		for name, b := range built.Repos {
+			if b.SHA == "" {
+				continue
+			}
+			if prev, ok := commits[name]; ok && prev != b.SHA {
+				conflicts = append(conflicts, name+" "+short(prev)+" and "+short(b.SHA))
+				continue
+			}
+			commits[name] = b.SHA
+		}
+	}
+	switch {
+	case len(conflicts) > 0:
+		e.reason = "its workloads run builds of different commits: " + strings.Join(conflicts, "; ")
+	case first == nil:
+		e.reason = "no workload runs an image a record of lane " + we.Lane + " built: " + strings.Join(unmatched, "; ")
+	default:
+		e.pipeline = first.Pipeline
+		e.shipped = []shipment{{run: first.Run, commits: commits}}
+		e.holds = map[string]bool{}
+		for name := range commits {
+			e.holds[name] = true
+		}
+		if len(unmatched) > 0 {
+			e.note = "not read: " + strings.Join(unmatched, "; ")
+		}
+	}
 }
 
 // runEnvironment is one row of deliverables.yaml, from its pipeline's runs:
@@ -462,10 +589,13 @@ type Running struct {
 	Deliverable string `json:"deliverable"`
 	Environment string `json:"environment"`
 	Pipeline    string `json:"pipeline"`
-	// Source is where it was read from: release_records or delivery_runs.
+	// Source is where it was read from: release_records, workload_images
+	// or delivery_runs.
 	Source string `json:"source"`
-	// Run is the delivery that put the commits there; Since when it ended
-	// (omitted when that is not known).
+	// Run is the delivery that put the commits there (for workload_images,
+	// the build of the image the workloads run); Since when it ended
+	// (omitted when that is not known, and for workload_images, whose build
+	// is not when it began to run).
 	Run     string            `json:"run,omitempty"`
 	Commits map[string]string `json:"commits,omitempty"`
 	Since   time.Time         `json:"since,omitzero"`
@@ -473,6 +603,8 @@ type Running struct {
 	ReadAt time.Time `json:"read_at"`
 	// Reason says why what it runs is not known; "" when it is.
 	Reason string `json:"reason,omitempty"`
+	// Note names what of it was not read when the rest was.
+	Note string `json:"note,omitempty"`
 }
 
 // RunningOf reads what every environment runs; repo, when not empty, keeps
@@ -481,7 +613,7 @@ func RunningOf(ctx context.Context, src Sources, repo string, now func() time.Ti
 	out := []Running{}
 	for _, e := range readEnvironments(ctx, src, repo) {
 		row := Running{Deliverable: e.deliverable, Environment: e.environment, Pipeline: e.pipeline, Source: e.source,
-			ReadAt: now().UTC().Truncate(time.Second), Reason: e.reason}
+			ReadAt: now().UTC().Truncate(time.Second), Reason: e.reason, Note: e.note}
 		if e.reason == "" && len(e.shipped) > 0 {
 			s := e.shipped[0]
 			row.Run, row.Commits, row.Since = s.run, s.commits, s.completed
