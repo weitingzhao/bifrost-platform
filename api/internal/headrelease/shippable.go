@@ -36,6 +36,10 @@ const (
 	StageSTGRed        = "stg_red"
 	StagePolicyRefused = "policy_refused"
 	StageShippable     = "shippable"
+	// StageOnProd: PROD already runs a commit of main that holds it.
+	StageOnProd = "on_prod"
+	// StageNotFound: Gitea has no such commit (never pushed, or a typo).
+	StageNotFound = "not_found"
 	// StageUnknown: something was not read; detail says what.
 	StageUnknown = "unknown"
 )
@@ -80,11 +84,13 @@ type Shippable struct {
 	// ShippableRevision is the newest commit of main that holds Commit, whose
 	// full CI succeeded and whose STG delivery succeeded; UIRevision the ui
 	// that delivery ran with.
-	ShippableRevision string           `json:"shippable_revision,omitempty"`
-	UIRevision        string           `json:"ui_revision,omitempty"`
-	Policy            *ShippablePolicy `json:"policy,omitempty"`
-	Detail            string           `json:"detail"`
-	ReadAt            time.Time        `json:"read_at"`
+	ShippableRevision string `json:"shippable_revision,omitempty"`
+	UIRevision        string `json:"ui_revision,omitempty"`
+	// ProdRevision is what PROD runs, when Stage is on_prod.
+	ProdRevision string           `json:"prod_revision,omitempty"`
+	Policy       *ShippablePolicy `json:"policy,omitempty"`
+	Detail       string           `json:"detail"`
+	ReadAt       time.Time        `json:"read_at"`
 }
 
 // ShippablePolicyCheck judges a start of pipeline at revision with params
@@ -193,12 +199,20 @@ func (rt ShippableRoute) read(ctx context.Context, commit, changeID, who string)
 	} else {
 		if !fullCommit.MatchString(commit) {
 			full, err := resolveCommit(ctx, rt.Get, ShippableRepo, commit)
+			if giteaNotFound(err) {
+				out.Stage, out.Detail = StageNotFound, fmt.Sprintf("%s has no commit %s; it was never pushed, or the id is mistyped", ShippableRepo, commit)
+				return out
+			}
 			if err != nil {
 				return unknown("commit %s of %s was not read: %v", commit, ShippableRepo, err)
 			}
 			out.Commit = full
 		}
 		lacks, _, err := deliveryview.CommitsNotIn(ctx, rt.Get, ShippableRepo, out.Commit, main, 1)
+		if giteaNotFound(err) {
+			out.Stage, out.Detail = StageNotFound, fmt.Sprintf("%s has no commit %s; it was never pushed, or the id is mistyped", ShippableRepo, short(out.Commit))
+			return out
+		}
 		if err != nil {
 			return unknown("whether main (%s) holds %s was not read: %v", short(main), short(out.Commit), err)
 		}
@@ -216,6 +230,26 @@ func (rt ShippableRoute) read(ctx context.Context, commit, changeID, who string)
 			holders = append(holders, c.SHA)
 		}
 		holders = append(holders, out.Commit)
+	}
+
+	// Already on PROD: the newest successful PROD delivery runs a commit of
+	// main that holds it. Waiting for anything else would never end.
+	prodRuns, err := world.Runs(ctx, prodRow.Pipeline)
+	if err != nil {
+		return unknown("the runs of %s were not read: %v", prodRow.Pipeline, err)
+	}
+	for _, run := range prodRuns { // newest first
+		if run.Status != RunSucceeded || run.Params["revision"] == "" {
+			continue
+		}
+		for _, h := range holders {
+			if h == run.Params["revision"] {
+				out.Stage, out.ProdRevision = StageOnProd, h
+				out.Detail = fmt.Sprintf("PROD runs %s (%s), which holds %s", short(h), run.Name, short(out.Commit))
+				return out
+			}
+		}
+		break
 	}
 
 	fullRuns, err := world.Runs(ctx, fullCIPipeline)
@@ -328,6 +362,12 @@ func (rt ShippableRoute) read(ctx context.Context, commit, changeID, who string)
 		out.Stage, out.Detail = StagePolicyRefused, "the policy does not cover "+prodRow.Pipeline+" at "+ship+": "+strings.Join(p.Reasons, "; ")
 	}
 	return out
+}
+
+// giteaNotFound: Gitea answered that the commit does not exist (404, or
+// 422 for an id it cannot resolve).
+func giteaNotFound(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "HTTP 422"))
 }
 
 // resolveCommit reads the full id of a commit prefix from Gitea.

@@ -115,7 +115,7 @@ func shipRoute(world *Live, gitea map[string]string, answer releasepolicy.CheckA
 			if b, ok := gitea[p]; ok {
 				return []byte(b), nil
 			}
-			return nil, errors.New("gitea: 404 " + p)
+			return nil, errors.New("gitea: " + p + ": HTTP 404") // as gitread.Trees answers a missing path
 		},
 		Policy: func(_ context.Context, pipeline, revision, who string, params map[string]string) (releasepolicy.CheckAnswer, error) {
 			if asked != nil {
@@ -277,6 +277,36 @@ func TestShippableRequest(t *testing.T) {
 	} {
 		if code, _ := askShippable(t, rt, bad); code != 400 {
 			t.Errorf("%q: %d", bad, code)
+		}
+	}
+}
+
+// shippable read: a commit PROD already holds is answered as on PROD with
+// what PROD runs, before anything else (comm line's PROD test, 2026-12-02:
+// 0804f828, on PROD since 11:17, was answered policy_refused).
+func TestShippableOnProd(t *testing.T) {
+	world := shipWorld(t, fullRun(shipB, 2, "False"),
+		shipRun("prod-1", "bifrost-deliver-platform-prod", 4, "True", map[string]string{"revision": shipB}))
+	_, out := askShippable(t, shipRoute(world, shipGitea(), covered, nil), "repo=bifrost-platform&commit="+shipA)
+	if out.Stage != StageOnProd || out.ProdRevision != shipB || out.Policy != nil || !strings.Contains(out.Detail, "prod-1") {
+		t.Fatalf("%+v", out)
+	}
+	// Positive control: a PROD run that failed holds nothing.
+	world = shipWorld(t, fullRun(shipB, 2, "False"),
+		shipRun("prod-1", "bifrost-deliver-platform-prod", 4, "False", map[string]string{"revision": shipB}))
+	if _, out := askShippable(t, shipRoute(world, shipGitea(), covered, nil), "repo=bifrost-platform&commit="+shipA); out.Stage != StageCIFullRed {
+		t.Fatalf("failed PROD run counted: %+v", out)
+	}
+}
+
+// shippable read: a commit Gitea does not have is not_found, not unknown,
+// which a waiter would retry until it timed out (comm line's PROD test,
+// 2026-12-02: a never-pushed sha was answered unknown).
+func TestShippableNotFound(t *testing.T) {
+	world := shipWorld(t)
+	for _, q := range []string{"commit=0123abc", "commit=" + strings.Repeat("e", 40)} {
+		if _, out := askShippable(t, shipRoute(world, shipGitea(), covered, nil), "repo=bifrost-platform&"+q); out.Stage != StageNotFound {
+			t.Errorf("%s: %+v", q, out)
 		}
 	}
 }
