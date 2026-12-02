@@ -17,6 +17,11 @@ describe('Owner issues', () => {
     // positive control: an empty register says so, it does not draw zeros
     expect(issuesLine({ issues: [], total: 0, by_action: {}, by_status: {}, came_back_after_law: 0 })).toBe('No issue recorded yet.')
   })
+  // 2026-12-01 Console audit item 14: a way the platform counts that the page's list does not name was dropped.
+  it('keeps a way it does not know, under its own key', () => {
+    const a = { issues: [issue({})], total: 1, by_action: { enforce: 1, archive: 2 }, by_status: {}, came_back_after_law: 0, by_law: [] } as unknown as OwnerIssuesAnswer
+    expect(issuesLine(a)).toContain('archive 2')
+  })
   it('says whether the pain came back after the law', () => {
     expect(cameBack(issue({}))).toBe('—')
     expect(cameBack(issue({ said_after_law: 0 }))).toBe('not again')

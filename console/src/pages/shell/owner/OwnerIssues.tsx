@@ -16,7 +16,10 @@ export const ISSUE_ACTIONS: ReadonlyArray<[string, string]> = [
 /** One line over the issues: how many, how they go, and how many came back after their law. */
 export function issuesLine(a: OwnerIssuesAnswer): string {
   if (a.total === 0) return 'No issue recorded yet.'
-  const ways = ISSUE_ACTIONS.filter(([k]) => (a.by_action[k] ?? 0) > 0).map(([k, label]) => `${label} ${a.by_action[k]}`)
+  // Known ways in the page's order, then any way the platform counts that this list does not name, under its own key.
+  const known = new Set(ISSUE_ACTIONS.map(([k]) => k))
+  const ways = [...ISSUE_ACTIONS, ...Object.keys(a.by_action).filter(k => !known.has(k)).map(k => [k, k] as [string, string])]
+    .filter(([k]) => (a.by_action[k] ?? 0) > 0).map(([k, label]) => `${label} ${a.by_action[k]}`)
   const said = a.issues.reduce((n, i) => n + i.times, 0)
   return `${a.total} issues from ${said} times he said them · ${ways.join(' · ')} · came back after their law: ${a.came_back_after_law}`
 }
