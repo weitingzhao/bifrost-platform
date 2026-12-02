@@ -23,11 +23,9 @@ func (rt Routes) HandleSeatStatuses(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	if recs == nil {
-		recs = []coord.SeatStatusRecord{}
-	}
 	rt.compareSeatRecords(r.Context(), recs)
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"seats": recs, "board": coord.StatusBoard})
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"seats": coord.SeatRows(recs, time.Now()), "board": coord.StatusBoard,
+		"thresholds": coord.Thresholds()})
 }
 
 // compareSeatRecords reads the seat records beside the board and says where
