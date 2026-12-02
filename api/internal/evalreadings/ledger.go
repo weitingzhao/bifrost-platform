@@ -131,6 +131,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, asks...)
+	ui, err := s.uiStableReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, ui...)
 	deploys, err := s.deployReadings(w)
 	if err != nil {
 		return nil, err
