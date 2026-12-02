@@ -168,7 +168,7 @@ describe('domain consumer contract', () => {
 
 it('reuses public domain data and exposes stale, failed and unknown-time reads without changing lights', async () => {
   const client = new QueryClient()
-  const payload = { version: 1, at: '2020-01-01T00:00:00Z', domains: [row('shared', 'good')] }
+  const payload = { version: 1, at: '2020-01-01T00:00:00Z', fresh_within_seconds: 1800, domains: [row('shared', 'good')] }
   const fetchMock = vi.fn(async (url: RequestInfo | URL) => new Response(JSON.stringify(
     String(url).includes('/catalog/index') ? { classes: [] } : payload), { status: 200 }))
   vi.stubGlobal('fetch', fetchMock)

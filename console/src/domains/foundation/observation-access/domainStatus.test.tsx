@@ -11,7 +11,8 @@ vi.mock('@/api/core', () => ({ fetchSelfHealth: async () => ({ viewer_env: wire.
 vi.mock('@/lib/platformAuth', () => ({ getPlatformOperatorToken: () => 'test-viewer' }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (...args: unknown[]) => wire.read(...args) }))
 afterEach(() => { cleanup(); wire.read.mockReset(); wire.env = 'prod' })
-const raw = { version: 1, at: '2026-11-23T03:00:00Z', commit: 'source-commit', note: 'partial scan', domains: [{id:'foundation',overall:'unknown',alive:{value:'good',why:'source'}}], inventory: [{repo:'platform',measured:false}], references: null }
+// fresh_within_seconds: the route's own refresh window (catalog e215766fb); the deadline is at plus it.
+const raw = { version: 1, at: '2026-11-23T03:00:00Z', fresh_within_seconds: 60, commit: 'source-commit', note: 'partial scan', domains: [{id:'foundation',overall:'unknown',alive:{value:'good',why:'source'}}], inventory: [{repo:'platform',measured:false}], references: null }
 function Consumer({id}: {id:string}) {
   const q = useDomainStatusObservation()
   return <output data-testid={id}>{JSON.stringify({data:q.data, evidence:q.evidence, quality:q.evidence ? readQuality([q.evidence], '2026-11-23T03:02:00Z') : 'pending'})}</output>

@@ -55,9 +55,11 @@ export function engineDomainStatusOptions() {
 }
 
 // Existing Signals display window, not a domain health rule. Old sources never become fresh on retry.
-const expiryOf = (evaluatedAt: string | undefined, updatedAt: number): string | undefined => {
+/** The refresh deadline the route gives: its at plus fresh_within_seconds; unknown where it gives none. */
+const expiryOf = (evaluatedAt: string | undefined, freshWithinSeconds: number | undefined): string | undefined => {
   const evaluated = evaluatedAt ? Date.parse(evaluatedAt) : NaN
-  return Number.isFinite(evaluated) ? new Date(Math.min(evaluated, updatedAt) + 90_000).toISOString() : undefined
+  return Number.isFinite(evaluated) && freshWithinSeconds != null && freshWithinSeconds > 0
+    ? new Date(evaluated + freshWithinSeconds * 1000).toISOString() : undefined
 }
 
 /** Read evidence is separate from the unmodified authoritative response and its four lights. */
@@ -72,7 +74,7 @@ export function useDomainStatusObservation() {
     const held = engine.data
     const evidence: ReadEvidence | undefined = !received ? undefined : engine.error
       ? { source: held?.evidence.source ?? ENGINE_DOMAINS_PATH, outcome: 'error', receivedAt: new Date(received).toISOString(), detail: engine.error.message }
-      : held ? { ...held.evidence, expiresAt: held.evidence.expiresAt ?? expiryOf(held.data.at, engine.dataUpdatedAt) } : undefined
+      : held ? { ...held.evidence, expiresAt: held.evidence.expiresAt ?? expiryOf(held.data.at, held.data.fresh_within_seconds) } : undefined
     return { ...engine, data: held?.data, evidence }
   }
 
@@ -83,7 +85,7 @@ export function useDomainStatusObservation() {
     outcome: direct.error ? 'error' : 'read',
     receivedAt: new Date(received).toISOString(),
     evaluatedAt,
-    expiresAt: expiryOf(evaluatedAt, direct.dataUpdatedAt),
+    expiresAt: expiryOf(evaluatedAt, direct.data?.fresh_within_seconds),
     detail: direct.error?.message,
   } : undefined
   return { ...direct, evidence }
