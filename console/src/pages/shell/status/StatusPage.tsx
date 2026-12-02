@@ -45,6 +45,7 @@ export function StatusPage() {
         />
       </section>
       </Fold>
+      <a href="#observation">Signals, scrape targets and services · Signals</a>
       <Fold fold={loop} title="Platform self-health">
       <section aria-label="Platform" className="flex w-full min-w-0 flex-col">
         <RocketHealthPage lockToViewer />
