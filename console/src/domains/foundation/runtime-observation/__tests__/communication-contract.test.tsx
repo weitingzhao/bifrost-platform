@@ -1,10 +1,9 @@
 import { it, expect } from 'vitest'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { render, fireEvent, screen, cleanup } from '@testing-library/react'
 // Read-only integration probe; points to the communication owner's model via COMMUNICATION_MODEL.
 import { exchangesOf, evidenceThrough, STAGES, STAGE_LABEL } from '@bifrost/ui/communication'
-import { ObservationSurface, type ObservationSnapshot } from '@bifrost/ui/city/observation'
+import type { ObservationSnapshot } from '@bifrost/ui/city/observation'
 
 // 2026-11-22 (ISSUE-61): shared communication semantics survive layer switches, duplicates and ACK-before-send.
 it('consumes the existing communication contract without rebuilding its state machine', () => {
@@ -20,14 +19,9 @@ it('consumes the existing communication contract without rebuilding its state ma
     mkdirSync(dirname(process.env.OBSERVATION_PROBE_OUTPUT), { recursive: true })
     writeFileSync(process.env.OBSERVATION_PROBE_OUTPUT, JSON.stringify(snapshot, null, 2) + '\n')
   }
-  render(<ObservationSurface snapshot={snapshot} layers={[{ id: 'communication', label: 'Communication', present: s => s.layerPanels?.communication ?? [] }]} />)
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Communication' }))
-  expect(screen.getAllByText(/a1 · fixture:ledger/)).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Status field' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Communication' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Communication' }))
-  expect(screen.getAllByText(/a1 · fixture:ledger/)).toHaveLength(1)
-  expect(screen.getByText('Completed')).toBeTruthy()
+  // The layer shows the projection as captured with the snapshot: one ACK row, Completed left as no evidence.
+  const rows = (snapshot.layerPanels?.communication[0].blocks[0] as { rows: { label: string; value: string }[] }).rows
+  expect(rows.filter(r => /a1 · fixture:ledger/.test(r.value))).toHaveLength(1)
+  expect(rows.find(r => r.label === STAGE_LABEL.completed)?.value).toBe('No evidence')
   expect(exchanges[0].stages.completed).toBeUndefined()
-  cleanup()
 })

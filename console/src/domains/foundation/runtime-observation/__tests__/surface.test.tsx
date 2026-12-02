@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { ObservationSurface, RuntimeWorld, readQuality, type ObservationSnapshot, type ReadEvidence } from '@bifrost/ui/city/observation'
+import { RuntimeWorld, anomalyLayer, readQuality, readingView, statusView, type ObservationSnapshot, type ReadEvidence } from '@bifrost/ui/city/observation'
 import { snapshotOf } from '../read'
 
 afterEach(cleanup)
@@ -21,38 +21,20 @@ describe('observation contract', () => {
     expect(readQuality([{ ...read, expiresAt: undefined }], at)).toBe('Freshness unknown')
     expect(readQuality([], at)).toBe('Unknown provenance')
   })
-  it('preserves identity, zero and pinned snapshot while live input changes and views/layers toggle', () => {
-    const { rerender } = render(<ObservationSurface snapshot={fixture} initialSelection={['node-a', 'cpu']} />)
-    fireEvent.click(screen.getByText('Pin this snapshot'))
-    const inspector = screen.getByLabelText('Selected object evidence')
-    expect(within(inspector).getByText('0% 0.0 of 8.0 cores')).toBeTruthy()
+  // The pure views RuntimeWorld and the card wall share (ObservationSurface retired, 决定 2026-12-02): the same
+  // snapshot gives the same identity, zero stays a measurement, and a missing alert source says so.
+  it('projects identity, zero and read quality from one snapshot, without acquiring anything', () => {
+    const c = { selected: ['node-a', 'cpu'], metrics: true, at }
+    const rows = JSON.stringify(readingView.present(fixture, c))
+    expect(rows).toContain('node-a/cpu')
+    expect(rows).toContain('0.0 of 8.0 cores')
+    expect(rows).toContain('Within refresh window')
     const newer = structuredClone(fixture)
-    newer.id = 'fixture-2'; newer.content.tree.children[0].children[0].meter!.used = 4
-    rerender(<ObservationSurface snapshot={newer} initialSelection={['node-a', 'cpu']} />)
-    fireEvent.click(screen.getByText('Status field'))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Reported alerts' }))
-    fireEvent.click(screen.getByLabelText('Measurements'))
-    fireEvent.change(screen.getByLabelText('Skin'), { target: { value: 'night' } })
-    expect(within(inspector).getByText('node-a/cpu')).toBeTruthy()
-    expect(within(inspector).getByText('fixture-1')).toBeTruthy()
-    expect(within(inspector).getByText('0% 0.0 of 8.0 cores')).toBeTruthy()
-    fireEvent.click(screen.getByLabelText('Measurements'))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Reported alerts' }))
-    fireEvent.click(screen.getByText('Return to live context'))
-    expect(within(inspector).getByText('fixture-2')).toBeTruthy()
-    expect(within(inspector).getByText('50% 4.0 of 8.0 cores')).toBeTruthy()
-  })
-  // Same date/scope: views unable to represent a selection must explain it, not substitute another identity.
-  it('retains absent selections and explains them', () => {
-    render(<ObservationSurface snapshot={fixture} initialSelection={['missing', 'cpu']} />)
-    fireEvent.click(screen.getByText('Status field'))
-    expect(screen.getByText('Selected object is not represented in this snapshot. Selection retained.')).toBeTruthy()
-  })
-  it('renders a supplied communication projection without any transport or implied completion', () => {
-    const s = { ...fixture, layerPanels: { communication: [{ id: 'letter', label: 'Communication evidence', blocks: [{ kind: 'facts' as const, rows: [{ label: 'ACK', value: 'ledger:event-2' }, { label: 'Completed', value: 'No evidence' }] }] }] } }
-    render(<ObservationSurface snapshot={s} layers={[{ id: 'communication', label: 'Communication', present: x => x.layerPanels?.communication ?? [] }]} />)
-    for (let i = 0; i < 3; i++) { fireEvent.click(screen.getByRole('checkbox', { name: 'Communication' })); expect(screen.getAllByText('ledger:event-2')).toHaveLength(1); fireEvent.click(screen.getByRole('checkbox', { name: 'Communication' })) }
-    expect(s.layerPanels.communication[0].blocks[0].rows[1].value).toBe('No evidence')
+    newer.content.tree.children[0].children[0].meter!.used = 4
+    expect(JSON.stringify(readingView.present(newer, c))).toContain('4.0 of 8.0 cores')
+    expect(JSON.stringify(statusView.present(fixture, c))).toContain('Node A')
+    expect(JSON.stringify(anomalyLayer.present(fixture, c))).toContain('No firing alerts returned; this is not a health verdict')
+    expect(JSON.stringify(anomalyLayer.present({ ...fixture, content: { ...fixture.content, alerts: undefined } }, c))).toContain('Alerts not connected')
   })
   // 2026-11-22 readback found successful empty queries and failed reads are different evidence.
   it('keeps a topology read failure explicit', async () => {

@@ -16,7 +16,7 @@ Use `readQuality(evidence, observationTime)` and preserve original timestamps.
 Cancelled captures do not publish partial evidence. Last successful cached data
 may remain while a new request is in progress; its expiry remains unchanged.
 
-Render the SAME data object with existing `ObservationSurface` or `RuntimeWorld`.
+Render the SAME data object with `RuntimeWorld` (its views: `readingView`, `statusView`, `anomalyLayer`).
 Pin the snapshot, not a reconstructed collection of current values. Snapshot
 capture spans several requests; it is not a backend transactional snapshot.
 Identity uses `pathKey` with full paths, never label matching. Do not mutate data.
