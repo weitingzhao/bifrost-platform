@@ -1,13 +1,16 @@
-import type { CSSProperties } from 'react'
-import { DenseTag } from '@bifrost/ui'
-import { TAG_VARIANT } from '@/lib/shell/stateWords'
+import { useState, type CSSProperties } from 'react'
+import { StatusChip, useLayoutProvided } from '@bifrost/ui'
+import { LongIds } from '@/pages/shell/releases/LongIds'
+import { shortenIds } from '@/pages/shell/releases/longIdModel'
+import { Lamp } from '@/components/layout/consoleLayoutV0'
+import { instantTitle, localInstant } from '@/lib/time/localInstant'
+import { Panel } from '@/components/layout/consoleLayoutV0'
 import type { ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, DeliveryPipelineView } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
-import { OpsSection } from '@/components/layout/OpsSection'
 import { environmentRegistry, useEnvironmentRegistry } from '@/api/environmentRegistry'
 import { formatPipelineRunStatus, isPipelineRunFailed, isPipelineRunRunning, isPipelineRunSucceeded } from '@/lib/delivery/pipelineRunAskPack'
-import { RELEASE_RECORD_LIMIT, approvalHref, formatBuiltFrom, formatBuiltFromTitle, formatDuration, formatInstant, shortSha,
+import { RELEASE_RECORD_LIMIT, approvalHref, formatBuiltFrom, formatBuiltFromTitle, formatDuration, shortSha,
   type ReleaseWindowView, releaseWindowWord } from '@/pages/shell/releases/releaseView'
 
 
@@ -27,6 +30,8 @@ export type ReleaseLanesProps = {
   runs: Record<string, LaneRead<DeliveryPipelineRunView[]>>
   images: LaneRead<RunningImageCell[]>
   approvals: ApprovalItem[]
+  /** One row a line that opens in place (a phone); by default from the layout's width tier. */
+  narrow?: boolean
 }
 
 /**
@@ -78,7 +83,9 @@ function ago(iso: string | undefined, now: number): string | null {
   return Number.isFinite(time(iso)) ? `${formatDuration(now - time(iso))} ago` : null
 }
 
-const when = (iso: string | undefined, now: number) => (ago(iso, now) == null ? 'time unknown' : `${formatInstant(iso)} · ${ago(iso, now)}`)
+const when = (iso: string | undefined, now: number) => (ago(iso, now) == null ? 'time unknown' : `${localInstant(iso)} · ${ago(iso, now)}`)
+/** A note saying when: in the viewer's zone, the exact instant on hover. */
+const whenNote = (iso: string | undefined, now: number): Note => ({ text: when(iso, now), title: instantTitle(iso) })
 
 /** A revision names a commit only as a full SHA; a branch such as `main` moved since, so its commit is not recorded. */
 const revisionText = (rev: string | undefined) => (rev == null || rev.trim() === '' ? 'revision not recorded'
@@ -92,7 +99,7 @@ function recordCell(record: ReleaseRecord, now: number): Cell {
   const lost = [...(commits.length > 0 ? [{ text: `commit not recorded: ${commits.join(', ')}` }] : []),
     ...(digests.length > 0 ? [{ text: `digest not recorded: ${digests.join(', ')}` }] : [])]
   return { mono: true, at: time(record.completed_at), text: built !== '—' ? built : revisionText(record.revision), title: `${record.run}\n${formatBuiltFromTitle(record)}`,
-    notes: [{ text: when(record.completed_at, now) }, ...lost] }
+    notes: [whenNote(record.completed_at, now), ...lost] }
 }
 
 /** The repository a pipeline's `revision` parameter clones (delivery/pipelines revision_repo), short; undefined when unknown. */
@@ -105,7 +112,7 @@ const revOf = (p: ReleaseLanesProps, pipeline: string) => {
 const runRevision = (run: DeliveryPipelineRunView, rev?: string) => (rev != null ? `${rev} ${revisionText(run.revision)}` : revisionText(run.revision))
 
 const runCell = (run: DeliveryPipelineRunView, now: number, rev?: string): Cell => ({ mono: true, at: time(run.completion_time),
-  text: runRevision(run, rev), title: run.name, notes: [{ text: when(run.completion_time, now) }] })
+  text: runRevision(run, rev), title: run.name, notes: [whenNote(run.completion_time, now)] })
 
 /** Why a pipeline's run list is unread: the reason, null once read, undefined while the list or the pipelines are read. */
 function unreadWhy(p: ReleaseLanesProps, pipeline: string): string | null | undefined {
@@ -205,8 +212,8 @@ function lineRepos(row: Line, p: ReleaseLanesProps): string {
 
 function LaneCell({ label, cell }: { label: string; cell: Cell }) {
   return <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
-    <span className="mr-1.5 text-xs font-semibold text-muted-foreground">{label}</span>
-    <span className={cell.mono ? 'font-mono-tabular' : ''} title={cell.title}>{cell.text}</span>
+    <span className="mr-2 text-xs font-semibold text-muted-foreground">{label}</span>
+    <span className={cell.mono ? 'font-mono-tabular' : ''} title={cell.title}><LongIds text={cell.text} /></span>
     {cell.notes.map(note => <div key={`${note.text}/${note.title ?? ''}`} className="text-xs text-muted-foreground" title={note.title}>
       {note.href != null ? <a href={note.href} aria-label={`${label}: approval waiting ${note.title ?? ''}`}>{note.text}</a> : note.text}
     </div>)}
@@ -214,17 +221,51 @@ function LaneCell({ label, cell }: { label: string; cell: Cell }) {
 }
 
 /** The line's runs, newest first: its run records, opened in place (Console has no page per run). */
-function LaneRuns({ row, p }: { row: Line; p: ReleaseLanesProps }) {
-  const runs = [...Object.values(row.deploy), ...row.builds].flatMap(name => p.runs[name]?.data ?? [])
+function laneRunsOf(row: Line, p: ReleaseLanesProps) {
+  return [...Object.values(row.deploy), ...row.builds].flatMap(name => p.runs[name]?.data ?? [])
     .sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? '')).slice(0, 6)
-  return <details className="col-span-full text-xs">
-    <summary className="cursor-pointer text-muted-foreground">{`${row.id} runs · ${runs.length}`}</summary>
-    <ul className="m-0 list-none p-0 font-mono-tabular [overflow-wrap:anywhere]">
-      {runs.length === 0 ? <li>No run read.</li> : runs.map(run => <li key={run.name}>
-        {`${run.name} · ${formatPipelineRunStatus(run)} · started ${ago(run.start_time, p.now) ?? 'at an unrecorded time'} · ${runRevision(run, revOf(p, run.pipeline))}`}
-      </li>)}
-    </ul>
+}
+
+function LaneRunList({ row, p, runs, id, hidden }: { row: Line; p: ReleaseLanesProps; runs: DeliveryPipelineRunView[]; id?: string; hidden?: boolean }) {
+  return <ul id={id} hidden={hidden} aria-label={`${row.id} runs`} className={`col-span-full m-0 list-none flex-col gap-1 p-0 pb-2 text-xs font-mono-tabular [overflow-wrap:anywhere] ${hidden ? 'hidden' : 'flex'}`}>
+    {runs.length === 0 ? <li>No run read.</li> : runs.map(run => <li key={run.name}>
+      {`${run.name} · ${formatPipelineRunStatus(run)} · started ${ago(run.start_time, p.now) ?? 'at an unrecorded time'} · ${runRevision(run, revOf(p, run.pipeline))}`}
+    </li>)}
+  </ul>
+}
+
+/** The line's runs, newest first: its run records, opened in place (Console has no page per run). */
+function LaneRuns({ row, p }: { row: Line; p: ReleaseLanesProps }) {
+  const runs = laneRunsOf(row, p)
+  return <details className="group/runs col-span-full text-xs">
+    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-muted-foreground [&::-webkit-details-marker]:hidden">
+      <span aria-hidden className="inline-block w-3 transition-transform group-open/runs:rotate-90">▸</span>{`${row.id} runs · ${runs.length}`}
+    </summary>
+    <LaneRunList row={row} p={p} runs={runs} />
   </details>
+}
+
+/**
+ * A line on a desk: its name, repositories and the runs toggle in the first column, a cell an environment beside; the
+ * run list opens under the whole row.
+ */
+function DeskLine({ line, envs, p, row }: { line: Line; envs: string[]; p: ReleaseLanesProps; row: string }) {
+  const [open, setOpen] = useState(false)
+  const runs = laneRunsOf(line, p)
+  const listId = `release-lane-runs-${line.id}`
+  return <li data-lane={line.id}
+    className={`grid gap-x-4 gap-y-2 ${row} @3xl:grid-cols-[minmax(0,9rem)_repeat(var(--lane-envs,1),minmax(0,1fr))]`} style={{ '--lane-envs': Math.max(1, envs.length) } as CSSProperties}>
+    <div className="min-w-0">
+      <strong className="text-[13px]">{line.id}</strong>
+      <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{lineRepos(line, p)}</div>
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(o => !o)}
+        className="flex min-h-10 items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+        <span aria-hidden className={`inline-block w-3 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>{`${line.id} runs · ${runs.length}`}
+      </button>
+    </div>
+    {lineCells(line, envs, p).map(c => <LaneCell key={c.env} label={c.label} cell={c.cell} />)}
+    <LaneRunList row={line} p={p} runs={runs} id={listId} hidden={!open} />
+  </li>
 }
 
 /** Release pipelines no rule names: their runs are never recorded, so which line and environment they ship is unknown. */
@@ -232,8 +273,8 @@ function Unruled({ lines, p }: { lines: Line[]; p: ReleaseLanesProps }) {
   const named = new Set(lines.flatMap(l => [...Object.values(l.deploy), ...l.builds]))
   const rest = (p.pipelines.data ?? []).map(x => x.name).filter(name => !named.has(name)).sort()
   if (rest.length === 0) return null
-  return <li data-lane="no-rule" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
-    <strong>No release rule</strong>
+  return <li data-lane="no-rule" className="border-t border-[var(--table-rule)] py-3 text-sm">
+    <strong className="text-[13px]">No release rule</strong>
     <div className="text-xs text-muted-foreground">release-rules.yaml names no rule for these pipelines: their runs are not recorded as releases, and their line and environment are unknown.</div>
     <ul className="m-0 list-none p-0 text-xs font-mono-tabular [overflow-wrap:anywhere]">
       {rest.map(name => {
@@ -244,36 +285,76 @@ function Unruled({ lines, p }: { lines: Line[]; p: ReleaseLanesProps }) {
   </li>
 }
 
+/** A cell in the four words: not read is unknown; a newer run that ended badly after the shown one is degraded. */
+function cellHealth(cell: Cell): 'ok' | 'degraded' | 'unknown' {
+  if (cell.text === 'Unknown' || cell.text === READING.text) return 'unknown'
+  return cell.notes.some(n => n.text.includes('it may have rolled out')) ? 'degraded' : 'ok'
+}
+
+/** A line's cells, one an environment, as the desk and the phone both draw them. */
+function lineCells(line: Line, envs: string[], p: ReleaseLanesProps): { env: string; label: string; cell: Cell }[] {
+  return envs.map((env, i) => deploys(line)
+    ? { env, label: `${env.toUpperCase()} · last successful delivery`, cell: deployCell(line, env, p) }
+    : { env, label: `${env.toUpperCase()} · image in Deployment spec`, cell: imageCell(line, env, i === envs.length - 1, p) })
+}
+
+/** A line on a phone: one 44px row (name, each environment's state in short, ›) that opens in place to the full cells. */
+function PhoneLine({ line, envs, p, row }: { line: Line; envs: string[]; p: ReleaseLanesProps; row: string }) {
+  const cells = lineCells(line, envs, p)
+  const health = cells.some(c => cellHealth(c.cell) === 'degraded') ? 'degraded' : cells.some(c => cellHealth(c.cell) === 'unknown') ? 'unknown' : 'ok'
+  // A degraded line opens by itself, also when the read that shows it arrives later; a tap keeps the reader's choice.
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const open = choice ?? health === 'degraded'
+  const bodyId = `release-lane-${line.id}`
+  return <li data-lane={line.id} data-open={open ? 'yes' : 'no'} className={row}>
+    <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setChoice(!open)}
+      className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+      <Lamp health={health} size="sm" label={health} />
+      <strong className="w-24 flex-none truncate text-[13px]">{line.id}</strong>
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{cells.map(c => `${c.env.toUpperCase()} ${shortenIds(c.cell.text)}`).join(' · ')}</span>
+      <span aria-hidden className={`flex-none text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
+    </button>
+    {open && <div id={bodyId} className="flex min-w-0 flex-col gap-2 pb-1">
+      <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{lineRepos(line, p)}</div>
+      {cells.map(c => <LaneCell key={c.env} label={c.label} cell={c.cell} />)}
+      <LaneRuns row={line} p={p} />
+    </div>}
+  </li>
+}
+
+/**
+ * The release lanes as the body of the page's "Release lanes" section: what the lanes say, the one release window every
+ * repository shares (said here once), then one row a line (its repositories, then a cell an environment).
+ */
 export function ReleaseLanesSection(p: ReleaseLanesProps) {
   const w = p.window
   const registry = useEnvironmentRegistry()
   const lines = p.rules.data == null || registry.length === 0 ? [] : releaseLines(p.rules.data)
   const envs = p.rules.data == null ? [] : laneEnvs(p.rules.data)
-  return <OpsSection id="release-lanes" title="Release lanes" bodyPadding="none" overflow="visible"
-    description="Each release line: the last successful delivery to each environment (what runs now is not confirmed), and the one release window every repository shares.">
-    <div className="@container flex min-w-0 flex-col">
-      <div data-testid="release-lanes-window" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
-        <DenseTag variant={TAG_VARIANT[releaseWindowWord(w.state)]} title={w.state}>{releaseWindowWord(w.state)}</DenseTag>
-        {w.text.toLowerCase() !== releaseWindowWord(w.state) && <span className="font-medium">{w.text}</span>}
-        {w.detail !== '' && <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{w.detail}</span>}
-        {w.state === 'held' && <strong>Blocks releases in every repository until it is released or expires.</strong>}
-      </div>
-      <ul aria-label="Release lanes: last successful delivery per environment" className="m-0 list-none p-0">
-        {p.rules.data == null && <li data-lane="unread" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
-          {p.rules.error != null ? `Unknown: the release lines come from release-rules.yaml, which was not read (${p.rules.error})` : 'Reading…'}</li>}
-        {p.rules.data != null && registry.length === 0 && <li data-lane="unread" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">
-          Unknown: which environments a rule deploys is read from the environment registry (GET /api/v1/environments), not read yet.</li>}
-        {p.rules.data?.length === 0 && <li data-lane="none" className="border-t border-[var(--card-border)] px-3 py-2 text-sm">release-rules.yaml has no rules: no release line.</li>}
-        {lines.map(row => <li key={row.id} data-lane={row.id}
-          className="grid gap-x-4 gap-y-1 border-t border-[var(--card-border)] px-3 py-2 @3xl:grid-cols-[minmax(0,9rem)_repeat(var(--lane-envs,1),minmax(0,1fr))]" style={{ '--lane-envs': Math.max(1, envs.length) } as CSSProperties}>
-          <div className="min-w-0"><strong>{row.id}</strong><div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{lineRepos(row, p)}</div></div>
-          {envs.map((env, i) => (deploys(row)
-            ? <LaneCell key={env} label={`${env.toUpperCase()} · last successful delivery`} cell={deployCell(row, env, p)} />
-            : <LaneCell key={env} label={`${env.toUpperCase()} · image in Deployment spec`} cell={imageCell(row, env, i === envs.length - 1, p)} />))}
-          <LaneRuns row={row} p={p} />
-        </li>)}
-        {p.rules.data != null && registry.length > 0 && <Unruled lines={lines} p={p} />}
-      </ul>
+  const word = releaseWindowWord(w.state)
+  const row = 'border-t border-[var(--table-rule)] py-3 text-sm'
+  const layout = useLayoutProvided()
+  const narrow = p.narrow ?? layout?.w === 'compact'
+  return <Panel className="@container">
+    <p className="m-0 text-xs text-muted-foreground">Each release line: the last successful delivery to each environment (what runs now is not confirmed), and the one release window every repository shares.</p>
+    <div data-testid="release-lanes-window" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <StatusChip status={word} title={w.state}>{word === 'info' ? 'held' : word}</StatusChip>
+      {/* Without a viewer token the page's answer says so once; here the window is only "not read". */}
+      {w.state === 'no-token' ? <span className="text-xs text-muted-foreground">not read</span> : <>
+        {w.text.toLowerCase() !== word && <span className="font-medium">{w.text}</span>}
+        {w.detail !== '' && <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{w.detail}</span>}
+      </>}
+      {w.state === 'held' && <strong>Blocks releases in every repository until it is released or expires.</strong>}
     </div>
-  </OpsSection>
+    <ul aria-label="Release lanes: last successful delivery per environment" className="m-0 list-none p-0">
+      {p.rules.data == null && <li data-lane="unread" className={row}>
+        {p.rules.error != null ? `Unknown: the release lines come from release-rules.yaml, which was not read (${p.rules.error})` : 'Reading…'}</li>}
+      {p.rules.data != null && registry.length === 0 && <li data-lane="unread" className={row}>
+        Unknown: which environments a rule deploys is read from the environment registry (GET /api/v1/environments), not read yet.</li>}
+      {p.rules.data?.length === 0 && <li data-lane="none" className={row}>release-rules.yaml has no rules: no release line.</li>}
+      {narrow && lines.map(line => <PhoneLine key={line.id} line={line} envs={envs} p={p} row="border-t border-[var(--table-rule)] py-1 text-sm" />)}
+      {!narrow && lines.map(line => <DeskLine key={line.id} line={line} envs={envs} p={p} row={row} />)}
+      {p.rules.data != null && registry.length > 0 && <Unruled lines={lines} p={p} />}
+    </ul>
+  </Panel>
 }

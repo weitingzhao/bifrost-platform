@@ -6,6 +6,8 @@ import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { ReleaseLanesSection, type ReleaseLanesProps } from '@/pages/shell/releases/ReleaseLanesSection'
 import { ReleasesPage } from '@/pages/shell/releases/ReleasesPage'
 import { approvalHref, releaseWindowView } from '@/pages/shell/releases/releaseView'
+// 2026-12-02: absolute times read in the viewer's zone ("Dec 2, 1:12 PM CST"), not UTC; the expected text uses the same formatter.
+import { localInstant } from '@/lib/time/localInstant'
 
 const NOW = Date.parse('2026-11-01T06:00:00Z')
 const P = 'abcd1234567890abcd1234567890abcd12345678'
@@ -68,7 +70,7 @@ describe('ReleaseLanesSection', () => {
     render(<ReleaseLanesSection {...props()} />)
     const platform = within(lane('platform'))
     expect(platform.getAllByText('platform abcd123 · ui 1234567')).toHaveLength(2)
-    expect(lane('platform').textContent).toContain('2026-11-01 03:00Z · 3h ago')
+    expect(lane('platform').textContent).toContain(`${localInstant('2026-11-01T03:00:00Z')} · 3h ago`)
     expect(platform.getByRole('link', { name: `${PRD}: approval waiting ap-prod-1` }).getAttribute('href')).toBe(approvalHref('ap-prod-1'))
     expect(lane('trade').textContent).toContain('Delivering abcd123 · started 10m ago')
     expect(lane('trade').textContent).toContain('trade-core · trade-worker · trade-api · trade-frontend · trade-infra · ui')
@@ -91,26 +93,26 @@ describe('ReleaseLanesSection', () => {
       runs: { [pipeline]: { data: runs, error: null } }, records: { data: records.map(([name, at, revision]) => ({ ...record(name, pipeline, id, env, true, at), revision })), error: null } })
     // Record A, then a newer successful run B the records do not hold yet: B.
     const newerRun = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-A', '2026-10-31T18:00:00Z']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', B)])
-    expect(newerRun).toContain(`${PRD}platform b0b0b0b2026-11-01 04:00Z · 2h ago`)
+    expect(newerRun).toContain(`${PRD}platform b0b0b0b${localInstant('2026-11-01T04:00:00Z')} · 2h ago`)
     // The record is the newer one: the record, on the trade line's STG.
     const newerRecord = versus('trade', 'bifrost-deliver-stg', 'stg', [['stg-A', '2026-11-01T05:00:00Z']], [run('stg-old', 'bifrost-deliver-stg', 'Succeeded', '2026-10-30T00:00:00Z', '2026-10-30T01:00:00Z', B)])
-    expect(newerRecord).toContain(`${STG}platform abcd123 · ui 12345672026-11-01 05:00Z · 1h ago`)
+    expect(newerRecord).toContain(`${STG}platform abcd123 · ui 1234567${localInstant('2026-11-01T05:00:00Z')} · 1h ago`)
     // One release in both, its run read again later: the record's exact commits.
     const same = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-9', '2026-11-01T03:00:00Z']], [run('prod-9', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T02:40:00Z', '2026-11-01T03:00:00Z')])
-    expect(same).toContain(`${PRD}platform abcd123 · ui 12345672026-11-01 03:00Z`)
+    expect(same).toContain(`${PRD}platform abcd123 · ui 1234567${localInstant('2026-11-01T03:00:00Z')}`)
     // A record with Go's zero time cannot be compared: the run, and the record named with time unknown.
     const unknownTime = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-A', '0001-01-01T00:00:00Z']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', B)])
-    expect(unknownTime).toContain(`${PRD}platform b0b0b0b2026-11-01 04:00Z · 2h agoalso platform abcd123 · ui 1234567 · time unknown; which is newer is unknown`)
+    expect(unknownTime).toContain(`${PRD}platform b0b0b0b${localInstant('2026-11-01T04:00:00Z')} · 2h agoalso platform abcd123 · ui 1234567 · time unknown; which is newer is unknown`)
     // Review round 2: record A and a newer run B both name `main`. Different runs: B, its commit not recorded; never A's commits.
     const sharedMain = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-A', '2026-10-31T18:00:00Z', 'main']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', 'main')])
-    expect(sharedMain).toContain(`${PRD}platform main (commit not recorded)2026-11-01 04:00Z · 2h ago`)
+    expect(sharedMain).toContain(`${PRD}platform main (commit not recorded)${localInstant('2026-11-01T04:00:00Z')} · 2h ago`)
     expect(sharedMain).not.toContain('platform abcd123')
     // The record names run B: one release, the record's exact commits.
     const namedRun = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-B', '2026-11-01T04:00:00Z', 'main']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', 'main')])
-    expect(namedRun).toContain(`${PRD}platform abcd123 · ui 12345672026-11-01 04:00Z · 2h ago`)
+    expect(namedRun).toContain(`${PRD}platform abcd123 · ui 1234567${localInstant('2026-11-01T04:00:00Z')} · 2h ago`)
     // One release whose record has Go's zero time: the run's time.
     const zeroRecord = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-9', '0001-01-01T00:00:00Z']], [run('prod-9', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z')])
-    expect(zeroRecord).toContain(`${PRD}platform abcd123 · ui 12345672026-11-01 04:00Z · 2h ago`)
+    expect(zeroRecord).toContain(`${PRD}platform abcd123 · ui 1234567${localInstant('2026-11-01T04:00:00Z')} · 2h ago`)
   })
 
   it('1: says it is the last successful delivery, and names a newer run that ended unsuccessfully', () => {
@@ -121,8 +123,8 @@ describe('ReleaseLanesSection', () => {
     const text = show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: null, data: [
       run('prod-C', 'bifrost-deliver-platform-prod', 'Failed', '2026-11-01T04:40:00Z', '2026-11-01T05:00:00Z'),
       run('prod-old', 'bifrost-deliver-platform-prod', 'Cancelled', '2026-10-30T00:00:00Z', '2026-10-30T00:10:00Z')] } } })
-    expect(text).toContain(`${PRD}platform abcd123 · ui 12345672026-10-31 18:00Z · 12h ago`)
-    expect(text).toContain('newer run prod-C Failed at 2026-11-01 05:00Z · 1h ago — it may have rolled out; what runs now is not confirmed')
+    expect(text).toContain(`${PRD}platform abcd123 · ui 1234567${localInstant('2026-10-31T18:00:00Z')} · 12h ago`)
+    expect(text).toContain(`newer run prod-C Failed at ${localInstant('2026-11-01T05:00:00Z')} · 1h ago — it may have rolled out; what runs now is not confirmed`)
     expect(text).not.toContain('prod-old Cancelled at')
   })
 
@@ -152,13 +154,13 @@ describe('ReleaseLanesSection', () => {
 
   it('3: under a recorded release, says when its run list was not read', () => {
     expect(show('platform', { runs: {} }))
-      .toContain(`${STG}platform abcd123 · ui 12345672026-11-01 03:00Z · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet`)
+      .toContain(`${STG}platform abcd123 · ui 1234567${localInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet`)
     expect(show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: 'pipeline runs: HTTP 502' } } }))
       .toContain('runs not read: pipeline runs: HTTP 502; a newer run may not be recorded yet')
     // While the pipelines or a run list are read: Reading, and no note.
     expect(show('platform', { runs: {}, pipelines: { error: null } })).not.toContain('runs not read')
     expect(show('trade', { runs: {}, pipelines: { error: null } })).toContain(`${STG}Reading…`)
-    expect(show('platform', { runs: { 'bifrost-deliver-platform': { error: null } } })).not.toContain(`${STG}platform abcd123 · ui 12345672026-11-01 03:00Z · 3h agoruns not read`)
+    expect(show('platform', { runs: { 'bifrost-deliver-platform': { error: null } } })).not.toContain(`${STG}platform abcd123 · ui 1234567${localInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read`)
     // The pipelines read failed: its error, not "pipeline not listed".
     const failed = { runs: {}, pipelines: { error: 'delivery pipelines: HTTP 502' } }
     expect(show('platform', failed)).toContain('runs not read: pipelines: delivery pipelines: HTTP 502')

@@ -1,6 +1,8 @@
-import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, DenseTag } from '@bifrost/ui'
+import { Fragment, useState } from 'react'
+import { StatusChip, ViewState } from '@bifrost/ui'
+import { instantTitle, localInstant } from '@/lib/time/localInstant'
 import type { AuditRecord } from '@/api/auditTypes'
-import { OpsSection } from '@/components/layout/OpsSection'
+import { Panel, StateRow } from '@/components/layout/consoleLayoutV0'
 import {
   POLICY_DECISION_LABEL,
   formatDecisionCommits,
@@ -8,7 +10,6 @@ import {
   policyDecisionsView,
   type PolicyDecision,
 } from '@/pages/shell/releases/policyDecisions'
-import { formatInstant } from '@/pages/shell/releases/releaseView'
 
 export type ReleasePolicyDecisionsProps = {
   /** Audit records as GET /api/v1/audit returned them; undefined while unread. */
@@ -17,102 +18,103 @@ export type ReleasePolicyDecisionsProps = {
   error: string | null
 }
 
-function DecisionTag({ decision }: { decision: PolicyDecision }) {
-  if (decision.outcome === 'unknown') return <DenseTag variant="neutral">{decision.status || 'unknown'}</DenseTag>
+const NOTE =
+  'What the signed release policy decided for the latest release runs, from the audit log. A PROD request the policy refuses is answered "approval required" and leaves no audit record, so it is not listed.'
+
+/**
+ * A decision: the chip says covered or not, in the four words plus info, and the rest of the label follows as text so
+ * nothing is cut. Not covered waits for a person (degraded); a run the policy started alone is a fact to notice, not a
+ * success colour (info); a check it covered is ok; an unread one unknown.
+ */
+const DECISION_TONE = { auto_approved: 'info', covered: 'ok', not_covered: 'degraded' } as const
+function DecisionChip({ decision }: { decision: PolicyDecision }) {
+  if (decision.outcome === 'unknown') return <StatusChip status="unknown">{decision.status || 'unknown'}</StatusChip>
+  const [head, ...rest] = POLICY_DECISION_LABEL[decision.outcome].split(' · ')
   return (
-    <DenseTag variant={decision.outcome === 'not_covered' ? 'warning' : 'info'}>
-      {POLICY_DECISION_LABEL[decision.outcome]}
-    </DenseTag>
+    <span className="inline-flex flex-col items-start gap-1">
+      <StatusChip status={DECISION_TONE[decision.outcome]}>{head}</StatusChip>
+      {rest.length > 0 && <span className="text-xs text-muted-foreground">{rest.join(' · ')}</span>}
+    </span>
   )
 }
 
+const TH = 'px-2 py-2 text-left text-xs font-normal text-muted-foreground'
+const TD = 'px-2 py-2 align-top'
+
 /**
- * What the signed release policy last decided, read from the audit log. A policy that shows as valid can still cover
- * nothing; this is where that shows.
+ * The body of the page's "Release policy decisions" section: what the signed release policy last decided, read from
+ * the audit log. A policy that shows as valid can still cover nothing; this is where that shows. On a phone each
+ * decision is a card with the pipeline as its title.
  */
 export function ReleasePolicyDecisionsSection({ records, isLoading, error }: ReleasePolicyDecisionsProps) {
-  const description =
-    'What the signed release policy decided for the latest release runs, from the audit log. A PROD request the policy refuses is answered "approval required" and leaves no audit record, so it is not listed.'
-
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (id: string) => setOpen(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   if (error != null || records == null) {
     return (
-      <OpsSection title="Release policy decisions" description={description} bodyPadding="compact">
-        {error != null ? (
+      <Panel>
+        <p className="m-0 text-xs text-muted-foreground">{NOTE}</p>
+        {error != null
           // Not read is not none.
-          <p role="alert" className="m-0 text-[var(--destructive)]">
-            {`Audit records could not be read: ${error}. What the policy decided is not known.`}
-          </p>
-        ) : (
-          <p className="m-0 text-[var(--muted-foreground)]">{isLoading ? 'Loading…' : 'Audit records have not been read.'}</p>
-        )}
-      </OpsSection>
+          ? <StateRow kind="failed" title={`Audit records could not be read: ${error}. What the policy decided is not known.`} />
+          : isLoading ? <ViewState kind="loading" title="Reading the audit records" rows={3} cols={4} />
+            : <StateRow kind="notwired" title="Audit records have not been read." />}
+      </Panel>
     )
   }
 
   const view = policyDecisionsView(records)
   const last = view.lastAutoApproved
   return (
-    <OpsSection
-      title="Release policy decisions"
-      description={description}
-      bodyPadding="none"
-      overflow="visible"
-      bodyClassName="ops-section-body--table"
-    >
-      <div data-testid="release-policy-decisions-summary" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-xs">
-        <span className="font-medium">{policyDecisionsHeadline(view)}</span>
+    <Panel>
+      <p className="m-0 text-xs text-muted-foreground">{NOTE}</p>
+      <div data-testid="release-policy-decisions-summary" className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+        <span className="text-[13px] font-semibold">{policyDecisionsHeadline(view)}</span>
         {view.decisions.length > 0 && (
-          <span>
-            {view.autoApproved === 0
-              ? 'none started a run without approval'
-              : `${view.autoApproved} started a run without approval`}
-          </span>
+          <span>{view.autoApproved === 0 ? 'none started a run without approval' : `${view.autoApproved} started a run without approval`}</span>
         )}
-        <span className="text-[var(--muted-foreground)]">
-          {last != null
-            ? `Last run started on the policy alone: ${formatInstant(last.at)} ${last.pipeline}`
-            : 'No run started on the policy alone in these records'}
+        <span className="text-muted-foreground">
+          {last != null ? `Last run started on the policy alone: ${localInstant(last.at)} ${last.pipeline}` : 'No run started on the policy alone in these records'}
         </span>
-        <span className="text-[var(--muted-foreground)]">
+        <span className="text-muted-foreground">
           {view.oldestRecordAt != null
-            ? `Read from the newest ${view.recordsRead} audit records, back to ${formatInstant(view.oldestRecordAt)}; the platform keeps no older ones.`
+            ? `Read from the newest ${view.recordsRead} audit records, back to ${localInstant(view.oldestRecordAt)}; the platform keeps no older ones.`
             : 'The audit log holds no record.'}
         </span>
       </div>
       {view.decisions.length > 0 && (
-        // Fixed widths for the short columns and a floor the table declares, so a time, a pipeline and a decision read whole;
-        // on a phone the table scrolls sideways in its frame (390 sweep, 2026-11-23: the time lost its minutes, the decision was cut).
-        <DenseDataTable tableClassName="min-w-[68rem] [--table-min:68rem]">
-          <DenseTableHeader>
-            <DenseTableHeadRow>
-              <DenseTableHead className="w-40 max-w-none">Time</DenseTableHead>
-              <DenseTableHead className="w-64 max-w-none">Pipeline</DenseTableHead>
-              <DenseTableHead className="w-72 max-w-none">Decision</DenseTableHead>
-              <DenseTableHead className="w-36 max-w-none">Commits</DenseTableHead>
-              <DenseTableHead>Reasons</DenseTableHead>
-            </DenseTableHeadRow>
-          </DenseTableHeader>
-          <DenseTableBody>
-            {view.decisions.map(decision => (
-              <DenseTableRow key={decision.id}>
-                <DenseTableCell className="whitespace-nowrap align-top font-mono-tabular">{formatInstant(decision.at)}</DenseTableCell>
-                <DenseTableCell className="align-top font-mono-tabular" title={[decision.policyId, decision.requester].filter(Boolean).join(' · ')}>
-                  {decision.pipeline}
-                </DenseTableCell>
-                <DenseTableCell className="whitespace-nowrap align-top">
-                  <DecisionTag decision={decision} />
-                </DenseTableCell>
-                <DenseTableCell className="max-w-[220px] truncate align-top font-mono-tabular" title={formatDecisionCommits(decision, true)}>
-                  {formatDecisionCommits(decision)}
-                </DenseTableCell>
-                <DenseTableCell className="whitespace-normal align-top [overflow-wrap:anywhere]">
-                  {decision.reasons || (decision.outcome === 'not_covered' ? 'no reason recorded' : '—')}
-                </DenseTableCell>
-              </DenseTableRow>
-            ))}
-          </DenseTableBody>
-        </DenseDataTable>
+        // The short columns keep fixed widths on a desk; each decision's reasons open under its row (the row or its ›),
+        // so the table stays one line a decision. On a phone each decision is a card.
+        <table className="w-full text-sm sm:table-fixed" data-phone="cards">
+          <thead>
+            <tr><th className={`${TH} sm:w-64`}>Pipeline</th><th className={`${TH} sm:w-44`}>Time</th><th className={TH}>Decision</th><th className={`${TH} sm:w-72`}>Commits</th><th className={`${TH} sm:w-32`}><span className="sr-only">Reasons</span></th></tr>
+          </thead>
+          <tbody>
+            {view.decisions.map(decision => {
+              const reasons = decision.reasons || (decision.outcome === 'not_covered' ? 'no reason recorded' : '')
+              const shown = open.has(decision.id)
+              const bodyId = `release-decision-${decision.id}`
+              return (
+                <Fragment key={decision.id}>
+                  <tr className={`border-t border-[var(--table-rule)] ${reasons ? 'cursor-pointer hover:bg-[var(--accent)]' : ''}`} onClick={reasons ? () => toggle(decision.id) : undefined}>
+                    <td className={`${TD} font-mono-tabular [overflow-wrap:anywhere]`} data-label="Pipeline" title={[decision.policyId, decision.requester].filter(Boolean).join(' · ')}>{decision.pipeline}</td>
+                    <td className={`${TD} whitespace-nowrap`} data-label="Time" title={instantTitle(decision.at)}>{localInstant(decision.at)}</td>
+                    <td className={TD} data-label="Decision"><DecisionChip decision={decision} /></td>
+                    <td className={`${TD} font-mono-tabular [overflow-wrap:anywhere] sm:truncate`} data-label="Commits" title={formatDecisionCommits(decision, true)}>{formatDecisionCommits(decision)}</td>
+                    <td className={TD} data-label="Reasons">
+                      {reasons ? <button type="button" className="v0-action" aria-expanded={shown} aria-controls={bodyId} onClick={e => { e.stopPropagation(); toggle(decision.id) }}>
+                        {shown ? 'Hide reasons' : 'Reasons'} <span aria-hidden className={`inline-block transition-transform ${shown ? 'rotate-90' : ''}`}>›</span>
+                      </button> : <span className="text-muted-foreground">—</span>}
+                    </td>
+                  </tr>
+                  {shown && <tr id={bodyId} data-reasons={decision.id}>
+                    <td colSpan={5} className="px-2 pb-3 text-xs [overflow-wrap:anywhere]">{reasons}</td>
+                  </tr>}
+                </Fragment>
+              )
+            })}
+          </tbody>
+        </table>
       )}
-    </OpsSection>
+    </Panel>
   )
 }

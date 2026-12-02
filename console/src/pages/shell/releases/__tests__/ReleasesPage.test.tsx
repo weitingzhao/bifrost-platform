@@ -316,16 +316,20 @@ describe('ReleasesPage', () => {
     const inProgress = screen.getByText(/^In progress · /).closest('section')
     expect(inProgress?.textContent).toContain('run-bad')
     expect(inProgress?.textContent).not.toContain('run-old-bad')
-    const history = screen.getByText(/^History · /).closest('details')
-    expect(history?.open).toBe(false)
+    // 2026-12-02 layout rules v0: History is a folded SectionBand (not a <details>); its body stays in the page, hidden.
+    expect(screen.getByRole('button', { name: /^History · / }).getAttribute('aria-expanded')).toBe('false')
+    const history = screen.getByRole('region', { name: 'History' })
     expect(history?.textContent).toContain('run-old-bad')
     expect(history?.textContent).toContain('superseded')
     expect(screen.getAllByText('run-ok')).toHaveLength(1)
 
     expect(screen.getByText('Needs you · Unknown')).toBeTruthy()
     expect(screen.getByTestId('release-policy-unknown').textContent).toContain('Release policy: Unknown')
-    expect(screen.getByTestId('release-window').textContent).toContain('Unknown')
-    expect(screen.getByText('smoke ok')).toBeTruthy()
+    // 2026-12-02 layout rules v0: the release window is said once, in the lanes.
+    expect(screen.getByTestId('release-lanes-window').textContent).toContain('unknown')
+    expect(screen.queryByTestId('release-window')).toBeNull()
+    // 2026-12-02: STG smoke folds while every probe is ok, and its band then repeats the summary.
+    expect(screen.getAllByText('smoke ok').length).toBeGreaterThan(0)
 
     expect(screen.getAllByRole('button', { name: 'Request rollback' })).toHaveLength(1)
     expect(screen.getByText('bifrost-prod')).toBeTruthy()
@@ -390,9 +394,9 @@ describe('ReleasesPage', () => {
     expect(screen.queryByText(NOTHING_NEEDS_YOU)).toBeNull()
 
     await waitFor(() => {
-      expect(screen.getByTestId('release-window').textContent).toContain('Held by ada@host')
+      expect(screen.getByTestId('release-lanes-window').textContent).toContain('Held by ada@host')
     })
-    const windowText = screen.getByTestId('release-window').textContent ?? ''
+    const windowText = screen.getByTestId('release-lanes-window').textContent ?? ''
     expect(windowText).toContain('bifrost-platform · prod · 4m left · held 2m')
 
     const windowCall = vi.mocked(fetch).mock.calls.find(call => String(call[0]).endsWith('/release-window'))
@@ -455,6 +459,8 @@ describe('ReleasesPage', () => {
     const summary = await screen.findByTestId('release-policy-decisions-summary')
     expect(summary.textContent).toContain('0 of the last 1 decision covered')
     expect(summary.textContent).toContain('No run started on the policy alone in these records')
+    // 2026-12-02: the reasons open under the decision's row.
+    fireEvent.click(screen.getByRole('button', { name: /^Reasons/ }))
     expect(screen.getByText('bifrost-platform 9f739bcf6775..f7bc5bfa4eb6 hits no_trust_anchor_change: api/internal/releasepolicy/engine.go')).toBeTruthy()
   })
 

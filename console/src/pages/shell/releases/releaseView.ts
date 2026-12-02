@@ -1,4 +1,5 @@
 import type { Block } from '@bifrost/ui/city/cards'
+import { instantTitle, localInstant, localInstantSortable } from '@/lib/time/localInstant'
 import { formatTimeRemaining, type ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, GitOpsApplicationView, ReleaseWindowResponse } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
@@ -37,7 +38,9 @@ export type AttentionRun = {
   name: string
   status: string
   kind: 'running' | 'failed'
+  /** In the viewer's zone ("Dec 2, 1:12 PM CST"); the exact instant is `startedAt`. */
   started: string
+  startedAt?: string
   revision: string
 }
 
@@ -207,7 +210,8 @@ export function splitReleaseRuns(
         name: run.name,
         status: formatPipelineRunStatus(run),
         kind,
-        started: formatInstant(run.start_time),
+        started: localInstant(run.start_time),
+        startedAt: instantTitle(run.start_time),
         revision: run.revision?.trim() || '—',
       }
       const startedAt = instantMs(run.start_time)
@@ -357,7 +361,8 @@ export function releaseLedgerTable(records: ReleaseRecord[]): Extract<Block, { k
         record.lane,
         record.deploys ? record.env.toUpperCase() : record.env,
         record.deploys ? { text: 'deploy', tone: 'info' as const } : 'build',
-        formatInstant(record.completed_at),
+        // The Ledger sorts by the displayed text: this form of the local time sorts as time does.
+        { text: localInstantSortable(record.completed_at), title: instantTitle(record.completed_at) },
         record.run,
         record.tag?.trim() || '—',
         { text: formatBuiltFrom(record), title: formatBuiltFromTitle(record) },
@@ -381,4 +386,38 @@ export function historyScope(p: { shown: number; full: boolean; reading: boolean
     : `All ${p.shown} release records the platform keeps`
   if (p.error) return `Showing the newest ${p.shown} only: the full history could not be read (${p.error})`
   return p.reading ? `Showing the newest ${p.shown} · reading the full history…` : `Showing the newest ${p.shown} · open History to read all`
+}
+
+/** The four status words (layout rules v0) for the verdict's words: a held window is a release under way, not a fault. */
+export const VERDICT_STATUS = { ok: 'ok', warn: 'degraded', fail: 'failing', info: 'ok', unknown: 'unknown' } as const
+
+export type ReleasesAnswer = {
+  status: (typeof VERDICT_STATUS)[ReleasesVerdict['word']]
+  /** One sentence for the page's heading. */
+  answer: string
+  /** Every failed run and every waiting request, one cause each; failing and degraded, so never folded. */
+  causes: { key: string; status: 'failing' | 'degraded'; text: string; href?: string }[]
+}
+
+/**
+ * The page's answer from the same reads as the verdict: its headline names what is wrong first (failed runs, then
+ * requests waiting), else what is happening (the window held), else that nothing is; the verdict's sentence stays the
+ * reason line, and each failed run and waiting request is one cause.
+ */
+export function releasesAnswer(verdict: ReleasesVerdict, runs: readonly AttentionRun[], pending: readonly ApprovalItem[], window: ReleaseWindowView): ReleasesAnswer {
+  const failed = runs.filter(r => r.kind === 'failed')
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+  const answer = failed.length > 0 ? `${plural(failed.length, 'release run failed', 'release runs failed')} with no later success`
+    : pending.length > 0 ? `${plural(pending.length, 'release request waits', 'release requests wait')} for approval`
+      : window.state === 'held' ? `A release is under way: ${window.text}`
+        : verdict.word === 'ok' ? 'Nothing failed and the release window is free'
+          : 'What is releasing is not fully read'
+  return {
+    status: VERDICT_STATUS[verdict.word],
+    answer,
+    causes: [
+      ...failed.map(r => ({ key: `run:${r.pipeline}/${r.name}`, status: 'failing' as const, text: `${r.pipeline} · ${r.name} ${r.status} · started ${r.started} · ${shortSha(r.revision) || r.revision || 'revision not recorded'}` })),
+      ...pending.map(a => ({ key: `approval:${a.id}`, status: 'degraded' as const, text: `Waiting for approval: ${a.action} ${approvalSubject(a)}`, href: approvalHref(a.id) })),
+    ],
+  }
 }

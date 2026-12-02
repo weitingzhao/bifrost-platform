@@ -1,6 +1,7 @@
 import { actionCatalogQuery, actionDomainsOf } from '@/api/actions'
+import { useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
-import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow } from '@bifrost/ui'
+import { PageAnswer, SectionBand, ViewState, useLayoutProvided } from '@bifrost/ui'
 import { fetchApprovalList } from '@/api/approvals'
 import type { AuditResponse } from '@/api/auditTypes'
 import { authedFetch, operatorToken } from '@/api/client'
@@ -10,21 +11,18 @@ import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { RequestActionButton } from '@/components/shell/RequestActionButton'
 import { StgSmokePanel } from '@/components/delivery/StgSmokePanel'
-import { OpsSection } from '@/components/layout/OpsSection'
+import { ActionLink, Panel, RelatedLinks, StateRow } from '@/components/layout/consoleLayoutV0'
+import { LAYOUT_V0 } from '@/components/layout/consoleLayoutV0Model'
 import { shellNavEntry } from '@/lib/shell/consoleRoutes'
 import { ReleaseHistorySection } from '@/pages/shell/releases/ReleaseHistorySection'
 import { ReleaseInProgressSection } from '@/pages/shell/releases/ReleaseInProgressSection'
-import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
-import { TAG_VARIANT } from '@/lib/shell/stateWords'
-import { releasesVerdict } from '@/pages/shell/releases/releaseView'
-
-/** The seven words onto the strip's lamp. */
-const VERDICT_LAMP = { ok: 'ok', warn: 'degraded', fail: 'fail', info: 'unknown', unknown: 'unknown' } as const
+import { releasesAnswer, releasesVerdict } from '@/pages/shell/releases/releaseView'
 import { ReleaseLanesSection } from '@/pages/shell/releases/ReleaseLanesSection'
 import { ReleaseNeedsYouSection } from '@/pages/shell/releases/ReleaseNeedsYouSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { ReleasePolicyDecisionsSection } from '@/pages/shell/releases/ReleasePolicyDecisionsSection'
 import {
+  NO_VIEWER_TOKEN,
   RELEASE_RECORD_LIMIT,
   RELEASE_ROLLBACK_ACTION,
   REQUEST_ROLLBACK_LABEL,
@@ -37,6 +35,11 @@ import {
   shortSha,
   splitReleaseRuns,
 } from '@/pages/shell/releases/releaseView'
+
+/** Folds on this page are remembered under the page's address, not the shared pathname. */
+const RELEASES_FOLD_KEY = 'console#releases'
+const TH = 'px-2 py-2 text-left text-xs font-normal text-muted-foreground'
+const TD = 'px-2 py-2 align-top'
 
 function errorText(error: unknown): string | null {
   return error instanceof Error ? error.message : null
@@ -89,6 +92,9 @@ async function get<T>(label: string, path: string, signal: AbortSignal, authed =
 }
 
 export function ReleasesPage() {
+  const [smokeChoice, setSmokeChoice] = useState<boolean | null>(null)
+  // On a phone the band has no room for the smoke summary beside its title and Refresh.
+  const phone = useLayoutProvided()?.w === 'compact'
   const releases = useQuery({
     queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT],
     queryFn: limited(signal => get<ReleaseListResponse>('releases', `/api/v1/releases?limit=${RELEASE_RECORD_LIMIT}`, signal, false, { read: 'releases', params: { limit: String(RELEASE_RECORD_LIMIT) } })),
@@ -191,33 +197,44 @@ export function ReleasesPage() {
     return [name, { data: unreached == null ? q?.data?.runs : undefined, error: errorText(q?.error) ?? unreached }]
   }))
 
+  const answer = releasesAnswer(verdict, inProgress, pending, windowView)
+  // STG smoke folds while every probe answers ok (its summary says so on the band) and opens when one does not or
+  // the read failed; a click keeps the reader's choice.
+  const smokeOk = smoke.data != null && smoke.data.reachability === 'ok' && smoke.data.targets.every(t => t.reachability === 'ok')
+  const smokeOpen = smokeChoice ?? (smoke.isError || (smoke.data != null && !smokeOk))
+  const question = shellNavEntry('releases').question
+  const band = { persistKey: RELEASES_FOLD_KEY, className: 'min-h-10' } as const
+
   return (
-    <div className="flex flex-col gap-3">
-      {/* Verdict first (the design system; 箭10 2026-11-23): one sentence from the same reads as the sections below. */}
-      <OpsVerdictStrip
-        title="RELEASES"
-        ariaLabel="Releases verdict"
-        compact
-        lamp={VERDICT_LAMP[verdict.word]}
-        tagLabel={verdict.word}
-        tagVariant={TAG_VARIANT[verdict.word]}
-        summary={verdict.sentence}
+    <div {...LAYOUT_V0} data-testid="releases-page" className="flex w-full min-w-0 max-w-[1280px] flex-col gap-4 sm:gap-6">
+      {/* The answer first, from the same reads as the sections below; failed runs and waiting requests are its causes. */}
+      <PageAnswer
+        answer={answer.answer}
+        status={answer.status}
+        reason={verdict.sentence}
+        source={question}
+        causes={[
+          ...answer.causes.map(c => ({ key: c.key, status: c.status, text: c.href != null ? <a href={c.href}>{c.text}</a> : c.text })),
+          // Said once on the page; the sections only say "not read".
+          ...(hasToken ? [] : [{ key: 'token', status: 'unknown' as const, text: `${NO_VIEWER_TOKEN}: the release window and release approvals are not read` }]),
+        ]}
+        maxCauses={Math.max(3, answer.causes.length + 1)}
       />
-      <p className="m-0 max-w-3xl text-sm text-muted-foreground">{shellNavEntry('releases').question}</p>
 
-      <a href="#services?section=versions">Running versions · Services</a>
-
-      <ReleaseLanesSection
-        now={now}
-        hasToken={hasToken}
-        window={windowView}
-        records={{ data: releases.data?.error ? undefined : releases.data?.records, error: errorText(releases.error) ?? (releases.data?.error || null) }}
-        rules={{ data: rulesError == null ? releases.data?.status?.rule_list : undefined, error: rulesError }}
-        pipelines={{ data: pipelines.data == null || pipelinesUnreached != null ? undefined : releasePipelineList, error: errorText(pipelines.error) ?? pipelinesUnreached }}
-        runs={laneRuns}
-        images={{ data: images.data == null || images.data.error ? undefined : (images.data.cells ?? []), error: errorText(images.error) ?? (images.data?.error || null) }}
-        approvals={pending}
-      />
+      <section aria-label="Release lanes" id="release-lanes" className="flex w-full min-w-0 flex-col gap-3">
+        <SectionBand id="release-lanes" title="Release lanes" {...band} />
+        <ReleaseLanesSection
+          now={now}
+          hasToken={hasToken}
+          window={windowView}
+          records={{ data: releases.data?.error ? undefined : releases.data?.records, error: errorText(releases.error) ?? (releases.data?.error || null) }}
+          rules={{ data: rulesError == null ? releases.data?.status?.rule_list : undefined, error: rulesError }}
+          pipelines={{ data: pipelines.data == null || pipelinesUnreached != null ? undefined : releasePipelineList, error: errorText(pipelines.error) ?? pipelinesUnreached }}
+          runs={laneRuns}
+          images={{ data: images.data == null || images.data.error ? undefined : (images.data.cells ?? []), error: errorText(images.error) ?? (images.data?.error || null) }}
+          approvals={pending}
+        />
+      </section>
 
       {/* In the Loop frame every approval is in one place, Loop · Waiting. */}
       {!loopFrameOn() && <ReleaseNeedsYouSection
@@ -228,95 +245,87 @@ export function ReleasesPage() {
         now={now}
       />}
 
-      <ReleasePolicyDecisionsSection
-        records={Array.isArray(audit.data?.records) ? audit.data.records : undefined}
-        isLoading={audit.isLoading}
-        error={errorText(audit.error) ?? (audit.data != null && !Array.isArray(audit.data.records) ? 'audit: no records list in the answer' : null)}
-      />
+      <section aria-label="In progress" className="flex w-full min-w-0 flex-col gap-3">
+        <SectionBand id="release-in-progress" title={`In progress · ${runsLoading && inProgress.length === 0 ? '…' : inProgress.length}`} {...band} />
+        <ReleaseInProgressSection runs={inProgress} runsLoading={runsLoading} errors={runErrors} />
+      </section>
 
-      <ReleaseInProgressSection window={windowView} runs={inProgress} runsLoading={runsLoading} errors={runErrors} />
+      <section aria-label="Release policy decisions" className="flex w-full min-w-0 flex-col gap-3">
+        <SectionBand id="release-policy-decisions" title="Release policy decisions" foldAt={['compact']} {...band} />
+        <ReleasePolicyDecisionsSection
+          records={Array.isArray(audit.data?.records) ? audit.data.records : undefined}
+          isLoading={audit.isLoading}
+          error={errorText(audit.error) ?? (audit.data != null && !Array.isArray(audit.data.records) ? 'audit: no records list in the answer' : null)}
+        />
+      </section>
 
-      <ReleaseHistorySection
-        records={records}
-        recordsLoading={releases.isLoading}
-        recordsError={errorText(releases.error)}
-        superseded={superseded}
-      />
+      <section aria-label="History" className="flex w-full min-w-0 flex-col gap-3">
+        <ReleaseHistorySection
+          records={records}
+          recordsLoading={releases.isLoading}
+          recordsError={errorText(releases.error)}
+          superseded={superseded}
+          persistKey={RELEASES_FOLD_KEY}
+        />
+      </section>
 
-      <StgSmokePanel
-        data={smoke.data}
-        isLoading={smoke.isLoading}
-        isFetching={smoke.isFetching}
-        errorMessage={errorText(smoke.error)}
-        onRefresh={() => void smoke.refetch()}
-        title="STG smoke"
-        description="HTTP probes the STG smoke check runs."
-      />
+      <section aria-label="STG smoke" className="flex w-full min-w-0 flex-col gap-3">
+        <SectionBand id="release-stg-smoke" title="STG smoke" {...band} open={smokeOpen} onOpenChange={setSmokeChoice}
+          summary={phone ? undefined : smoke.data?.detail} summaryWhenFolded
+          actions={<button type="button" className="v0-action" disabled={smoke.isFetching} onClick={() => void smoke.refetch()}>{smoke.isFetching ? 'Refreshing…' : 'Refresh'}</button>} />
+        <StgSmokePanel
+          data={smoke.data}
+          isLoading={smoke.isLoading}
+          errorMessage={errorText(smoke.error)}
+          onRetry={() => void smoke.refetch()}
+          description="HTTP probes the STG smoke check runs."
+        />
+      </section>
 
-      <OpsSection
-        title="Request rollback"
-        description="Ask to roll a PROD Argo CD application back to its previous revision. Approval runs the rollback; this page does not."
-        bodyPadding="none"
-        overflow="visible"
-        bodyClassName="ops-section-body--table"
-      >
-        <DenseDataTable>
-          <DenseTableHeader>
-            <DenseTableHeadRow>
-              <DenseTableHead>Application</DenseTableHead>
-              <DenseTableHead>Revision</DenseTableHead>
-              <DenseTableHead>Action</DenseTableHead>
-            </DenseTableHeadRow>
-          </DenseTableHeader>
-          <DenseTableBody>
-            {gitops.isLoading ? (
-              <DenseTableRow>
-                <DenseTableCell colSpan={3} className="text-[var(--muted-foreground)]">
-                  Loading…
-                </DenseTableCell>
-              </DenseTableRow>
-            ) : gitops.isError || gitops.isPaused ? (
+      <section aria-label="Roll back a PROD application" className="flex w-full min-w-0 flex-col gap-3">
+        <SectionBand id="release-rollback" title="Roll back a PROD application" {...band} />
+        <Panel>
+          <p className="m-0 text-xs text-muted-foreground">Ask to roll a PROD Argo CD application back to its previous revision. Approval runs the rollback; this page does not.</p>
+          {gitops.isLoading ? <ViewState kind="loading" title="Reading the Argo CD applications" rows={2} cols={3} />
+            : gitops.isError || gitops.isPaused
               // Not read is not none: no rollback is offered from a list that could not be read (review 488 A5).
-              <DenseTableRow>
-                <DenseTableCell colSpan={3} className="whitespace-normal [overflow-wrap:anywhere]">
-                  {`Argo CD applications could not be read${gitops.error ? `: ${gitops.error.message}` : ' (offline)'}; whether one can be rolled back is not known.`}
-                </DenseTableCell>
-              </DenseTableRow>
-            ) : prodApps.length === 0 ? (
-              <DenseTableRow>
-                <DenseTableCell colSpan={3} className="text-[var(--muted-foreground)]">
-                  No PROD Argo CD application to roll back.
-                </DenseTableCell>
-              </DenseTableRow>
-            ) : (
-              prodApps.map(app => (
-                <DenseTableRow key={`${app.namespace}/${app.name}`}>
-                  <DenseTableCell className="font-mono-tabular">{app.name}</DenseTableCell>
-                  <DenseTableCell className="font-mono-tabular" title={app.revision}>
-                    {shortSha(app.revision) || '—'}
-                  </DenseTableCell>
-                  <DenseTableCell>
-                    <RequestActionButton
-                      action={RELEASE_ROLLBACK_ACTION}
-                      params={{ name: app.name }}
-                      reason={rollbackReason(app.name)}
-                      rollback={rollbackUndo()}
-                      label={REQUEST_ROLLBACK_LABEL}
-                      // One row each: outline, so the page keeps one accent action (design system, Releases skin).
-                      variant="outline"
-                      direct={{
-                        method: 'POST',
-                        path: `/api/v1/gitops/apps/${encodeURIComponent(app.name)}/rollback`,
-                        body: {},
-                      }}
-                    />
-                  </DenseTableCell>
-                </DenseTableRow>
-              ))
-            )}
-          </DenseTableBody>
-        </DenseDataTable>
-      </OpsSection>
+              ? <StateRow kind="failed" title={`Argo CD applications could not be read${gitops.error ? `: ${gitops.error.message}` : ' (offline)'}; whether one can be rolled back is not known.`} onAction={() => void gitops.refetch()} />
+              : prodApps.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No PROD Argo CD application to roll back.</p>
+                : (
+                  <table className="w-full text-sm" data-phone="cards">
+                    <thead><tr><th className={TH}>Application</th><th className={TH}>Revision</th><th className={TH}>Action</th></tr></thead>
+                    <tbody>
+                      {prodApps.map(app => (
+                        <tr key={`${app.namespace}/${app.name}`} className="border-t border-[var(--table-rule)]">
+                          <td className={`${TD} font-mono-tabular`} data-label="Application">{app.name}</td>
+                          <td className={`${TD} font-mono-tabular`} data-label="Revision" title={app.revision}>{shortSha(app.revision) || '—'}</td>
+                          <td className={TD} data-label="Action">
+                            <RequestActionButton
+                              action={RELEASE_ROLLBACK_ACTION}
+                              params={{ name: app.name }}
+                              reason={rollbackReason(app.name)}
+                              rollback={rollbackUndo()}
+                              label={REQUEST_ROLLBACK_LABEL}
+                              // One row each: outline, so the page keeps one accent action (design system, Releases skin).
+                              variant="outline"
+                              direct={{
+                                method: 'POST',
+                                path: `/api/v1/gitops/apps/${encodeURIComponent(app.name)}/rollback`,
+                                body: {},
+                              }}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+        </Panel>
+      </section>
+
+      <RelatedLinks>
+        <ActionLink href="#services?section=versions" title="Running versions · Services">Running versions ›</ActionLink>
+      </RelatedLinks>
     </div>
   )
 }

@@ -165,3 +165,9 @@
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:empty,
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td.hidden { display: none; }
 }
+
+/* Section bands: the library's band draws its heading and rule in the City ink, which the Console's light theme does
+   not define; under v0 they follow the page's own foreground and rule tokens on both themes. */
+[data-layout='v0'] [data-sr-band] > h2 { color: var(--foreground); }
+[data-layout='v0'] [data-sr-band] > span[aria-hidden] { background: var(--table-rule); }
+[data-layout='v0'] [data-sr-band] [data-sr-band-meta] { color: var(--muted-foreground); }

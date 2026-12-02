@@ -1202,7 +1202,6 @@
         "console/src/api",
         "console/src/api/dataHusbandry.ts",
         "console/src/api/deliveryTypes.ts",
-        "console/src/components",
         "console/src/components/layout",
         "console/src/domains/tenant/orchestration",
         "console/src/lib/architecture",
@@ -3069,7 +3068,9 @@
         "console/src/lib/harnessSession.ts",
         "console/src/lib/patrol/cronSchedule.ts",
         "console/src/lib/patrol/logLanguage.ts",
-        "console/src/lib/patrol/usePatrolOutputLanguage.ts"
+        "console/src/lib/patrol/usePatrolOutputLanguage.ts",
+        "console/src/lib/time/__tests__/localInstant.test.ts",
+        "console/src/lib/time/localInstant.ts"
       ],
       "imports": [
         "console/src/api/serverContact.ts",
@@ -5236,6 +5237,7 @@
     {
       "path": "console/src/pages/shell/releases",
       "files": [
+        "console/src/pages/shell/releases/LongIds.tsx",
         "console/src/pages/shell/releases/ReleaseHistorySection.tsx",
         "console/src/pages/shell/releases/ReleaseInProgressSection.tsx",
         "console/src/pages/shell/releases/ReleaseLanesSection.tsx",
@@ -5248,7 +5250,9 @@
         "console/src/pages/shell/releases/__tests__/releaseHistoryLedger.test.tsx",
         "console/src/pages/shell/releases/__tests__/releaseView.test.ts",
         "console/src/pages/shell/releases/__tests__/releaseWindowWord.test.ts",
+        "console/src/pages/shell/releases/__tests__/releasesPhone.test.tsx",
         "console/src/pages/shell/releases/__tests__/releasesVerdict.test.ts",
+        "console/src/pages/shell/releases/longIdModel.ts",
         "console/src/pages/shell/releases/policyDecisions.ts",
         "console/src/pages/shell/releases/releaseView.ts"
       ],
@@ -5267,6 +5271,7 @@
         "console/src/components/layout",
         "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/delivery/policy",
+        "console/src/lib",
         "console/src/lib/delivery",
         "console/src/lib/shell"
       ],
@@ -5276,6 +5281,7 @@
         "console/src/api/deliveryTypes.ts",
         "console/src/api/releases.ts",
         "console/src/components/shell/RequestActionButton.tsx",
+        "console/src/lib",
         "console/src/lib/platformAuth.ts",
         "console/src/pages/shell/services"
       ],
@@ -5285,6 +5291,7 @@
         "@bifrost/ui/city/ledger",
         "@tanstack/react-query",
         "@testing-library/react",
+        "lucide-react",
         "react",
         "vitest"
       ],

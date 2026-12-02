@@ -40,3 +40,17 @@ it('says what the History table holds: all, a filled read, or the newest 40 and 
   expect(historyScope({ shown: 40, full: false, reading: true, error: null })).toBe('Showing the newest 40 · reading the full history…')
   expect(historyScope({ shown: 40, full: false, reading: false, error: 'HTTP 502' })).toContain('could not be read (HTTP 502)')
 })
+
+// 2026-12-02: Finished became local time ("Dec 2, 1:12 PM CST") and the Ledger sorts by displayed text, so "Sort:
+// Finished" ordered by month name and AM/PM. The column now reads "2026-12-02 13:12 CST", whose text order is time order.
+it('sorts History by Finished in time order across a day and a month boundary', () => {
+  const at = (run: string, completed: string): ReleaseRecord => ({ ...record(0, true), run, completed_at: completed })
+  // Across midnight and Nov → Dec in every zone the tests may run in; source order deliberately scrambled.
+  const records = [at('dec-2-pm', '2026-12-02T19:12:00Z'), at('nov-30-am', '2026-11-30T09:05:00Z'), at('dec-1-noon', '2026-12-01T18:00:00Z'), at('nov-30-pm', '2026-11-30T21:40:00Z')]
+  render(<QueryClientProvider client={new QueryClient()}><ReleaseHistorySection records={records} recordsLoading={false} recordsError={null} superseded={[]} persistKey="test" /></QueryClientProvider>)
+  fireEvent.change(screen.getByLabelText('Sort column'), { target: { value: '3' } })
+  const order = () => screen.getAllByText(/^(dec|nov)-/).map(el => el.textContent)
+  expect(order()).toEqual(['nov-30-am', 'nov-30-pm', 'dec-1-noon', 'dec-2-pm'])
+  fireEvent.click(screen.getByRole('button', { name: 'Descending' }))
+  expect(order()).toEqual(['dec-2-pm', 'dec-1-noon', 'nov-30-pm', 'nov-30-am'])
+})

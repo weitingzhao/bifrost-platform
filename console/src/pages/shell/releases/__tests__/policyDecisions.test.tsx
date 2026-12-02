@@ -1,7 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AuditRecord } from '@/api/auditTypes'
 import { ReleasePolicyDecisionsSection } from '@/pages/shell/releases/ReleasePolicyDecisionsSection'
+// 2026-12-02: absolute times read in the viewer's zone, not UTC; the expected text uses the same formatter.
+import { localInstant } from '@/lib/time/localInstant'
 import { policyDecision, policyDecisionsHeadline, policyDecisionsView } from '@/pages/shell/releases/policyDecisions'
 
 const PLATFORM = 'f7bc5bfa4eb6ff53be59a92f401fb388da3b492e'
@@ -123,19 +125,30 @@ describe('ReleasePolicyDecisionsSection', () => {
     const summary = screen.getByTestId('release-policy-decisions-summary')
     expect(summary.textContent).toContain('2 of the last 4 decisions covered')
     expect(summary.textContent).toContain('1 started a run without approval')
-    expect(summary.textContent).toContain('Last run started on the policy alone: 2026-11-13 02:10Z bifrost-deliver-platform-prod')
-    expect(summary.textContent).toContain('Read from the newest 6 audit records, back to 2026-11-11 10:00Z')
+    expect(summary.textContent).toContain(`Last run started on the policy alone: ${localInstant('2026-11-13T02:10:00Z')} bifrost-deliver-platform-prod`)
+    expect(summary.textContent).toContain(`Read from the newest 6 audit records, back to ${localInstant('2026-11-11T10:00:00Z')}`)
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows).toHaveLength(4)
     expect(within(rows[0]).getByText('bifrost-deliver-platform-prod')).toBeTruthy()
     // 2026-12-02 design review: a run the signed policy started is not a success colour, and the words say why there was no card.
-    expect(within(rows[0]).getByText('covered · started under the signed policy, no card')).toBeTruthy()
-    expect(within(rows[1]).getByText('covered · check only')).toBeTruthy()
+    // 2026-12-02 layout rules v0: the chip says covered or not covered and the rest of the label follows as text, so a
+    // long label is not cut; the policy-started run's chip is info, never the ok (success) tone.
+    expect(rows[0].textContent).toContain('started under the signed policy, no card')
+    expect(rows[0].querySelector('[data-sr-chip]')?.getAttribute('data-sr-tone')).toBe('info')
+    expect(rows[1].textContent).toContain('check only')
+    expect(rows[1].querySelector('[data-sr-chip]')?.getAttribute('data-sr-tone')).toBe('ok')
     expect(within(rows[2]).getByText('not covered')).toBeTruthy()
-    expect(rows[2].textContent).toContain('2026-11-13 00:58Z')
-    expect(rows[2].textContent).toContain('hits no_trust_anchor_change: api/internal/delivery/release_policy_facts.go')
+    expect(rows[2].querySelector('[data-sr-chip]')?.getAttribute('data-sr-tone')).toBe('degraded')
+    expect(rows[2].textContent).toContain(`${localInstant('2026-11-13T00:58:00Z')}`)
     expect(rows[2].textContent).toContain('bifrost-platform f7bc5bf, bifrost-trade-infra 820592a, bifrost-ui c83f40b')
-    expect(rows[3].textContent).toContain('status 404: 404 page not found')
+    // 2026-12-02: a decision's reasons open under its row (its 40px "Reasons ›"), so the table stays one line a decision.
+    expect(rows[2].textContent).not.toContain('hits no_trust_anchor_change')
+    const reasonsOf = (row: HTMLElement) => { fireEvent.click(within(row).getByRole('button', { name: /Reasons/ })); return row.nextElementSibling?.textContent ?? '' }
+    expect(reasonsOf(rows[2])).toContain('hits no_trust_anchor_change: api/internal/delivery/release_policy_facts.go')
+    expect(within(rows[2]).getByRole('button', { name: /Hide reasons/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(reasonsOf(rows[3])).toContain('status 404: 404 page not found')
+    // A decision with nothing to say has no toggle.
+    expect(within(rows[0]).queryByRole('button', { name: /Reasons/ })).toBeNull()
   })
 
   it('says that no run started on the policy alone when every decision was a refusal', () => {
@@ -160,6 +173,7 @@ describe('ReleasePolicyDecisionsSection', () => {
 
   it('shows loading while the audit is unread', () => {
     render(<ReleasePolicyDecisionsSection records={undefined} isLoading error={null} />)
-    expect(screen.getByText('Loading…')).toBeTruthy()
+    // 2026-12-02 layout rules v0: loading is the library's ViewState, a status region, not the word "Loading…".
+    expect(screen.getByRole('status').textContent).toContain('Reading the audit records')
   })
 })
