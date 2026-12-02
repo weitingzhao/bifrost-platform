@@ -79,8 +79,6 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/readings/evaluation": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-18 (the coordinator chose it from the cockpit line's proposal):
 	// the Owner's arrangement of the home's city; everyone reads, he alone saves.
-	"GET /api/v1/home/layout": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
-	"PUT /api/v1/home/layout": {"admin"},
 	// 2026-11-18 (laws, Skills and MCP tools are audited on Ops; LAW-10):
 	// read from the source at main, read-only, for the console's readers.
 	"GET /api/v1/governance/instruments": {"viewer", "reporter", "operator", "admin", "trade-satellite"},

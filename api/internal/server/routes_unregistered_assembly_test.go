@@ -10,7 +10,6 @@ var _ = heldUnregistered(
 	"GET /api/v1/bus/nextgen",
 	"GET /api/v1/bus/problems",
 	"GET /api/v1/delivery/released",
-	"GET /api/v1/home/layout",
 	"GET /api/v1/readings/evaluation",
 	"GET /health",
 	"GET /metrics",
@@ -31,5 +30,4 @@ var _ = heldUnregistered(
 	"POST /api/v1/cluster/workloads/rollout-restart",
 	"POST /api/v1/cluster/workloads/scale",
 	"POST /api/v1/network/clients/fixed-ip",
-	"PUT /api/v1/home/layout",
 )
