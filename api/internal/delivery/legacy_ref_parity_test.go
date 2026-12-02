@@ -5,16 +5,20 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	dynfake "k8s.io/client-go/dynamic/fake"
 )
 
-// Freeze the repository sets, request order and refusal from main 26a10b5.
-// Enumerate all names known to the action, plus fallback, independently of the
-// ref table. Adding another table row must fail even if its values happen to match.
+// The request order and refusal of the non-platform ref checks, frozen from
+// main 26a10b5. The repositories are what each run's Pipeline clones; socket
+// retired, and ref checks read the cluster's clones, not a table (hardcode scan
+// item 30): a Pipeline that clones nothing is not checked.
 func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 	assertJSONEqual(t, sortedKeysStringMap(pipelineRepoRefParams), []string{"bifrost-deliver-platform", "bifrost-deliver-platform-prod"})
 	names := map[string]bool{"unknown": true, "bifrost-smoke": true, "bifrost-clone-frontend-smoke": true}
@@ -22,9 +26,6 @@ func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 		names[name] = true
 	}
 	for name := range mainKanikoNames {
-		names[name] = true
-	}
-	for name := range pipelineMirrorRepos {
 		names[name] = true
 	}
 	names["bifrost-ci-platform"] = true
@@ -39,10 +40,7 @@ func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 			// Infra did not exist in this baseline; infra_run_test pins its refs.
 			continue
 		}
-		repos := []string{"bifrost-trade-core", "bifrost-trade-worker", "bifrost-trade-socket", "bifrost-trade-api", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-ui", "bifrost-platform"}
-		if name == "bifrost-deliver-stg" || name == "bifrost-deliver-prod" {
-			repos = repos[:7]
-		}
+		repos := fixtureClones[name]
 		if isCIPipeline(name) {
 			switch name {
 			case "bifrost-ci-platform":
@@ -52,7 +50,7 @@ func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 			}
 			repos = []string{ciRepo}
 		}
-		for _, mode := range []string{"branch", "tag", "commit", "missing", "unknown", "partial", "socket unknown", "commit error", "SHA branch"} {
+		for _, mode := range []string{"branch", "tag", "commit", "missing", "unknown", "partial", "infra unknown", "commit error", "SHA branch"} {
 			t.Run(call+"/"+mode, func(t *testing.T) {
 				revision := "main"
 				if isCIPipeline(name) || requiresFullSHA(name) || mode == "commit" || mode == "commit error" || mode == "SHA branch" {
@@ -63,12 +61,15 @@ func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 					refs[repo] = revision
 				}
 				s, dyn, _ := pinnedService(t, name, refs, nil, "")
+				if !isCIPipeline(name) {
+					cloningPipelineIn(t, dyn, name, repos...)
+				}
 				paths := []string{}
 				s.httpClient = &http.Client{Transport: contractTransport(func(r *http.Request) (*http.Response, error) {
 					paths = append(paths, r.Method+" "+r.URL.Path)
 					code, body := http.StatusOK, "[]"
 					switch {
-					case mode == "unknown" || (mode == "socket unknown" && strings.Contains(r.URL.Path, "/bifrost-trade-socket/")):
+					case mode == "unknown" || (mode == "infra unknown" && strings.Contains(r.URL.Path, "/bifrost-trade-infra/")):
 						code = http.StatusInternalServerError
 					case mode == "partial" && strings.HasSuffix(r.URL.Path, "/tags"):
 						code = http.StatusInternalServerError
@@ -115,7 +116,8 @@ func TestNonPlatformRefChecksMatchMain(t *testing.T) {
 					}
 				}
 				assertJSONEqual(t, paths, expectedPaths)
-				if mode == "missing" || mode == "commit error" || (isCIPipeline(name) && mode == "socket unknown") {
+				refused := mode == "missing" || mode == "commit error" || (mode == "infra unknown" && !slices.Contains(repos, "bifrost-trade-infra"))
+				if len(repos) > 0 && refused {
 					missing := append([]string{}, repos...)
 					sort.Strings(missing)
 					want := fmt.Sprintf("revision %q is missing in: %s — create the same branch/tag in those repos (or deploy a ref present in all)", revision, strings.Join(missing, ", "))
@@ -151,13 +153,50 @@ func sortedKeysStringMap(m map[string]map[string]string) []string {
 	return keys
 }
 
-func TestLegacyMissingPrecedesPipelineRead(t *testing.T) {
-	pipe := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "tekton.dev/v1", "kind": "Pipeline", "metadata": map[string]any{"name": "unknown", "namespace": "cicd"}, "spec": "invalid"}}
-	s, dyn, _ := contractService(t, pipe, "missing")
-	assertContractRefused(t, s, dyn, "unknown", "main", nil, `revision "main" is missing in:`)
-	for _, action := range dyn.Actions() {
-		if action.GetResource().Resource == "pipelines" {
-			t.Fatal("legacy gate moved after Pipeline read", action)
-		}
+// fixtureClones are the repositories each Pipeline of the fixture clones, as
+// infra's Pipelines of the same names declare them; the fixture keeps only
+// the clone tasks' names.
+var fixtureClones = map[string][]string{
+	"bifrost-deliver-stg":            {"bifrost-trade-api", "bifrost-trade-core", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-trade-worker", "bifrost-ui"},
+	"bifrost-deliver-prod":           {"bifrost-trade-api", "bifrost-trade-core", "bifrost-trade-frontend", "bifrost-trade-infra", "bifrost-trade-worker", "bifrost-ui"},
+	"bifrost-deliver-research":       {"bifrost-research", "bifrost-trade-infra"},
+	"bifrost-build-research-dagster": {"bifrost-research", "bifrost-trade-infra"},
+	"bifrost-build-frontend-stg":     {"bifrost-trade-frontend", "bifrost-ui"},
+	"bifrost-build-ib-gateway":       {"bifrost-platform-plugin"},
+	"bifrost-build-market-data":      {"bifrost-platform-plugin-market-data"},
+}
+
+// withClones is pipe with one clone task per repository, each at the
+// pipeline's revision, as infra's Pipelines declare a clone.
+func withClones(pipe *unstructured.Unstructured, repos ...string) *unstructured.Unstructured {
+	out := pipe.DeepCopy()
+	spec, ok := out.Object["spec"].(map[string]any)
+	if !ok {
+		return out
+	}
+	tasks, _ := spec["tasks"].([]any)
+	for _, repo := range repos {
+		tasks = append(tasks, map[string]any{"name": "clone-" + repo, "params": []any{
+			map[string]any{"name": "url", "value": "$(params.giteaBase)/" + repo + ".git"},
+			map[string]any{"name": "revision", "value": "$(params.revision)"},
+		}})
+	}
+	spec["tasks"] = tasks
+	return out
+}
+
+// cloningPipelineIn gives the Pipeline name in dyn clone tasks for repos.
+func cloningPipelineIn(t *testing.T, dyn *dynfake.FakeDynamicClient, name string, repos ...string) {
+	t.Helper()
+	if len(repos) == 0 {
+		return
+	}
+	res := dyn.Resource(pipelineGVR).Namespace("cicd")
+	pipe, err := res.Get(context.Background(), name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := res.Update(context.Background(), withClones(pipe, repos...), metav1.UpdateOptions{}); err != nil {
+		t.Fatal(err)
 	}
 }

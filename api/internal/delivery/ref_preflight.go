@@ -278,9 +278,14 @@ func missingRunRefs(pf RefPreflightResponse, refs map[string]string) string {
 	return "revision is missing in: " + strings.Join(parts, ", ")
 }
 
-// Legacy delivery checks intentionally ignore run params and never sync.
-func (s *Service) legacyRunRefPreflight(ctx context.Context, name, revision string) string {
-	pf := s.refPreflightForRepos(ctx, name, revision, reposForPipeline(name))
+// Legacy delivery checks intentionally ignore run params and never sync. They
+// cover what pipe, the Pipeline as read for the run, clones (cloneRepos).
+func (s *Service) legacyRunRefPreflight(ctx context.Context, name, revision string, pipe *unstructured.Unstructured) string {
+	repos := cloneRepos(name, pipe)
+	if len(repos) == 0 {
+		return ""
+	}
+	pf := s.refPreflightForRepos(ctx, name, revision, repos)
 	if pf.Reachability == probe.ReachOK && len(pf.Missing) > 0 {
 		return fmt.Sprintf("revision %q is missing in: %s — create the same branch/tag in those repos (or deploy a ref present in all)", revision, strings.Join(pf.Missing, ", "))
 	}
@@ -325,7 +330,7 @@ func (s *Service) runRefPreflight(ctx context.Context, name, revision, ciRepo st
 
 // runRefsOf is the repositories a run clones and the ref of each.
 func runRefsOf(name, revision, ciRepo string, spec map[string]any, pipe *unstructured.Unstructured) ([]string, map[string]string) {
-	repos := reposForPipeline(name)
+	repos := cloneRepos(name, pipe)
 	if ciRepo != "" {
 		repos = []string{ciRepo}
 	}

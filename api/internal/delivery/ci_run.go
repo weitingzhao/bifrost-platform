@@ -57,7 +57,7 @@ func declaredCIRepo(name string, pipe *unstructured.Unstructured) string {
 // declaredCIRepoOf reads the Pipeline name when it may be a templated CI and
 // returns the repository it declares. A Pipeline that cannot be read is not
 // one: the run then takes the general path, whose ref check refuses a commit
-// missing from the tracked repositories.
+// missing from the repositories the Pipeline clones.
 func (s *Service) declaredCIRepoOf(ctx context.Context, name string) string {
 	if isCIPipeline(name) || !strings.HasPrefix(name, ciPipelinePrefix) {
 		return ""

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func TestValidateRevision(t *testing.T) {
@@ -41,23 +43,26 @@ func TestIntersectRefSets(t *testing.T) {
 	}
 }
 
-func TestReposForPipeline(t *testing.T) {
+// Socket retired; ref checks read the cluster's clones (hardcode scan item 30):
+// the platform deliveries keep their pair, every other pipeline covers what its
+// Pipeline clones, and an unread Pipeline gives none.
+func TestCloneRepos(t *testing.T) {
 	t.Parallel()
-	platform := reposForPipeline("bifrost-deliver-platform")
-	if len(platform) != 2 {
-		t.Fatalf("platform repos = %v, want 2", platform)
+	for _, name := range []string{"bifrost-deliver-platform", "bifrost-deliver-platform-prod"} {
+		if got := cloneRepos(name, nil); !reflect.DeepEqual(got, []string{"bifrost-platform", "bifrost-ui"}) {
+			t.Fatalf("%s repos = %v", name, got)
+		}
 	}
-	trade := reposForPipeline("bifrost-deliver-stg")
-	if len(trade) != 7 {
-		t.Fatalf("trade repos = %v, want 7", trade)
+	empty := &unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{}}}
+	trade := fixtureClones["bifrost-deliver-stg"]
+	if got := cloneRepos("bifrost-deliver-stg", withClones(empty, trade...)); !reflect.DeepEqual(got, trade) {
+		t.Fatalf("deliver-stg repos = %v, want %v", got, trade)
 	}
-	prod := reposForPipeline("bifrost-deliver-prod")
-	if len(prod) != 7 {
-		t.Fatalf("deliver-prod repos = %v, want 7", prod)
+	if got := cloneRepos("bifrost-deliver-stg", nil); len(got) != 0 {
+		t.Fatalf("unread Pipeline repos = %v, want none", got)
 	}
-	unknown := reposForPipeline("does-not-exist")
-	if len(unknown) != len(trackedGiteaRepos) {
-		t.Fatalf("unknown pipeline should fall back to all tracked repos")
+	if got := cloneRepos("does-not-exist", empty); len(got) != 0 {
+		t.Fatalf("Pipeline without clones repos = %v, want none", got)
 	}
 }
 

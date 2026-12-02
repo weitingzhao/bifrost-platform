@@ -65,13 +65,9 @@ func (s *Service) CheckRequestRefs(ctx context.Context, params map[string]any) e
 			signed[strings.TrimSpace(value)] = true
 		}
 	}
-	if !isPlatformDelivery(name) && !ci {
-		// The run's legacy check: the one top-level revision in every
-		// repository; it reads no *Revision param.
-		if !signed[rev] {
-			return nil
-		}
-		return s.signedPresent(ctx, reposForPipeline(name), func(string) string { return rev })
+	legacy := !isPlatformDelivery(name) && !ci
+	if legacy && !signed[rev] {
+		return nil
 	}
 	dyn, err := s.buildDynamicClient()
 	if err != nil {
@@ -80,6 +76,11 @@ func (s *Service) CheckRequestRefs(ctx context.Context, params map[string]any) e
 	pipe, err := dyn.Resource(pipelineGVR).Namespace(s.PipelinesNamespace()).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		return nil // unknown here; the run refuses a pipeline that is not there
+	}
+	if legacy {
+		// The run's legacy check: the one top-level revision in every
+		// repository the Pipeline clones; it reads no *Revision param.
+		return s.signedPresent(ctx, cloneRepos(name, pipe), func(string) string { return rev })
 	}
 	// The run's spec, built whatever the refs are: its param rules (a uiRevision
 	// that must be a full SHA, a param the pipeline does not declare) refuse here

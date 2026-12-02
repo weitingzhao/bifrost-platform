@@ -32,6 +32,12 @@ func TestRequestRefsLegacyAndCIAtCreation(t *testing.T) {
 	for _, name := range []string{"bifrost-deliver-stg", "bifrost-ci-platform"} {
 		pipe := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "tekton.dev/v1", "kind": "Pipeline",
 			"metadata": map[string]any{"name": name, "namespace": "cicd"}, "spec": map[string]any{}}}
+		// The legacy check covers what the Pipeline clones; CI covers its repository.
+		repo := "bifrost-platform"
+		if name == "bifrost-deliver-stg" {
+			pipe = withClones(pipe, fixtureClones[name]...)
+			repo = "bifrost-trade-core"
+		}
 		s := NewService(&config.ClusterEntry{ID: "test"})
 		s.SetClientsetForTest(k8sfake.NewSimpleClientset())
 		dyn := dynfake.NewSimpleDynamicClient(k8sruntime.NewScheme(), pipe)
@@ -40,7 +46,7 @@ func TestRequestRefsLegacyAndCIAtCreation(t *testing.T) {
 		s.httpClient = &http.Client{Transport: contractTransport(func(r *http.Request) (*http.Response, error) {
 			paths = append(paths, r.URL.Path)
 			code, body := http.StatusOK, "[]"
-			first := "/api/v1/repos/bifrost/" + reposForPipeline(name)[0] + "/"
+			first := "/api/v1/repos/bifrost/" + repo + "/"
 			switch {
 			case strings.HasSuffix(r.URL.Path, "/branches"):
 				body = `[{"name":"` + branchNamed + `","commit":{"id":"` + present + `"}}]`
@@ -61,7 +67,7 @@ func TestRequestRefsLegacyAndCIAtCreation(t *testing.T) {
 			t.Errorf("%s, a commit Gitea has: %v", name, err)
 		}
 		if err := check(missing); err == nil || !strings.Contains(err.Error(), "revision is missing in: ") ||
-			!strings.Contains(err.Error(), missing) || !strings.Contains(err.Error(), reposForPipeline(name)[0]+" (ref") {
+			!strings.Contains(err.Error(), missing) || !strings.Contains(err.Error(), repo+" (ref") {
 			t.Errorf("%s, a commit Gitea does not have: %v", name, err)
 		}
 		if err := check(failing); err != nil {

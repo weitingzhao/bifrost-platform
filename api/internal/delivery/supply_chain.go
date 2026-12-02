@@ -17,52 +17,11 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 )
 
-// trackedGiteaRepos is the ref checks' fallback for a pipeline missing from
-// pipelineMirrorRepos (reposForPipeline). The pages do not read it: the
-// supply chain's tracked_repos are what the cluster's Pipelines clone
-// (pipelineClones). It and pipelineMirrorRepos still hold the retired socket
-// entry because the ref checks read them; changing what those checks ask is
-// not a page change.
-var trackedGiteaRepos = []string{
-	"bifrost-trade-core",
-	"bifrost-trade-worker",
-	"bifrost-trade-socket",
-	"bifrost-trade-api",
-	"bifrost-trade-frontend",
-	"bifrost-trade-infra",
-	"bifrost-ui",
-	"bifrost-platform",
-}
-
-// pipelineMirrorRepos maps a deliver pipeline to the Gitea repos it clones.
-// Platform delivery checks effective clone refs; other delivery retains the
-// legacy single-ref probe sets, including the retired socket entry.
-var pipelineMirrorRepos = map[string][]string{
-	"bifrost-ci-platform":           {"bifrost-platform"},
-	"bifrost-ci-frontend":           {"bifrost-trade-frontend"},
-	"bifrost-ci-infra":              {"bifrost-trade-infra"},
-	"bifrost-build-ci-infra-tools":  {"bifrost-trade-infra"},
-	"bifrost-deliver-platform":      {"bifrost-platform", "bifrost-ui"},
-	"bifrost-deliver-platform-prod": {"bifrost-platform", "bifrost-ui"},
-	"bifrost-deliver-stg": {
-		"bifrost-trade-core",
-		"bifrost-trade-worker",
-		"bifrost-trade-socket",
-		"bifrost-trade-api",
-		"bifrost-trade-frontend",
-		"bifrost-trade-infra",
-		"bifrost-ui",
-	},
-	"bifrost-deliver-prod": {
-		"bifrost-trade-core",
-		"bifrost-trade-worker",
-		"bifrost-trade-socket",
-		"bifrost-trade-api",
-		"bifrost-trade-frontend",
-		"bifrost-trade-infra",
-		"bifrost-ui",
-	},
-}
+// platformDeliveryRepos are the repositories the two platform deliveries'
+// ref checks cover, each at its ref (pipelineRepoRefParams). Their Pipelines
+// are not read for this: deliver-platform-prod clones the UI inside a script
+// step, which pipelineClones does not see.
+var platformDeliveryRepos = []string{"bifrost-platform", "bifrost-ui"}
 
 // pipelineRepoRefParams selects effective clone refs for platform delivery only.
 var pipelineRepoRefParams = map[string]map[string]string{
@@ -74,13 +33,20 @@ func isPlatformDelivery(name string) bool {
 	return name == "bifrost-deliver-platform" || name == "bifrost-deliver-platform-prod"
 }
 
-// reposForPipeline returns the clone repos for a pipeline, falling back to all
-// tracked repos when the pipeline is unknown.
-func reposForPipeline(pipelineName string) []string {
-	if repos, ok := pipelineMirrorRepos[pipelineName]; ok {
-		return repos
+// cloneRepos are the repositories a run's ref checks cover: for the platform
+// deliveries their list (platformDeliveryRepos), for every other pipeline
+// what its Pipeline on the cluster clones (pipelineClones), the read the
+// supply chain and pipeline pages use. A Pipeline that was not read, or that
+// clones nothing, gives none.
+func cloneRepos(pipelineName string, pipe *unstructured.Unstructured) []string {
+	if isPlatformDelivery(pipelineName) {
+		return platformDeliveryRepos
 	}
-	return trackedGiteaRepos
+	if pipe == nil {
+		return nil
+	}
+	repos, _ := pipelineClones(pipe.Object)
+	return repos
 }
 
 func (s *Service) stgNamespace() string {

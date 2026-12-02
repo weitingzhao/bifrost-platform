@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -349,15 +348,6 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 		}
 	}
 
-	// Keep the original pre-build gate and single top-level revision for all
-	// non-platform, non-CI pipelines, including unknown pipeline fallback.
-	if !isPlatformDelivery(pipelineName) && !ci {
-		if msg := s.legacyRunRefPreflight(ctx, pipelineName, rev); msg != "" {
-			resp.Message = msg
-			return resp, empty, fmt.Errorf("%s", msg)
-		}
-	}
-
 	dyn, err := s.buildDynamicClient()
 	if err != nil {
 		resp.Message = err.Error()
@@ -374,6 +364,14 @@ func (s *Service) StartPipelineRun(ctx context.Context, pipelineName, revision, 
 	if declaredCIRepo(pipelineName, pipe) != declared {
 		resp.Message = fmt.Sprintf("pipeline %s changed its CI labels while the run was being started; start it again", pipelineName)
 		return resp, empty, fmt.Errorf("%s", resp.Message)
+	}
+	// The pre-build gate of every non-platform, non-CI pipeline: the single
+	// top-level revision in each repository the Pipeline clones.
+	if !isPlatformDelivery(pipelineName) && !ci {
+		if msg := s.legacyRunRefPreflight(ctx, pipelineName, rev, pipe); msg != "" {
+			resp.Message = msg
+			return resp, empty, fmt.Errorf("%s", msg)
+		}
 	}
 
 	kaniko, unread := kanikoOf(pipe.Object, s.clusterTasks(ctx, dyn))
@@ -634,8 +632,8 @@ const researchRegistryRepo = "registry.cicd.svc.cluster.local:5000/bifrost-resea
 const marketDataRegistryRepo = "registry.cicd.svc.cluster.local:5000/bifrost-market-data"
 
 // pipelineRunParams are the params a run of a revision-taking pipeline is started with.
-// A pipeline that clones bifrost-ui takes the ui ref separately as uiRevision; a run
-// started here clones it at the same ref as everything else, which RefPreflight has
+// The deliveries of pipelineTakesUIRevision take the ui ref separately as uiRevision; a
+// run started here clones it at the same ref as everything else, which RefPreflight has
 // checked exists in every repo the pipeline clones.
 func pipelineRunParams(pipelineName, rev, tag string) []map[string]any {
 	params := []map[string]any{
@@ -671,10 +669,22 @@ func pipelineRunParams(pipelineName, rev, tag string) []map[string]any {
 			params = append(params, map[string]any{"name": "image", "value": img})
 		}
 	}
-	if slices.Contains(pipelineMirrorRepos[pipelineName], "bifrost-ui") {
+	if pipelineTakesUIRevision(pipelineName) {
 		params = append(params, map[string]any{"name": "uiRevision", "value": rev})
 	}
 	return params
+}
+
+// pipelineTakesUIRevision names the deliveries whose runs started here pass
+// the run's revision as uiRevision. bifrost-build-frontend-stg also clones the
+// UI but keeps its own uiRevision default.
+func pipelineTakesUIRevision(name string) bool {
+	switch name {
+	case "bifrost-deliver-stg", "bifrost-deliver-prod",
+		"bifrost-deliver-platform", "bifrost-deliver-platform-prod":
+		return true
+	}
+	return false
 }
 
 // Pipelines whose first parameter is the Gitea revision to build.
