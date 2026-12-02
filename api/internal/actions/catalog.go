@@ -28,6 +28,10 @@ type Action struct {
 	// Effect is EffectNone for an action that changes nothing (a trial such as
 	// plan_manifest); EffectChanges when empty.
 	Effect string
+	// Hardware marks an action that is always a hardware, network or
+	// architecture change: taking a machine down or restarting it, and the
+	// home network. Its cards are that kind whatever the requester says.
+	Hardware bool
 }
 
 // NotRecordedHeader is set by a handler on a call that only keeps going what
@@ -377,6 +381,7 @@ var catalog = []Action{
 	{
 		// wall: action.drain_node law: LAW-6 guards: taking a node out of the cluster at this stage revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "drain_node", Tier: TierD, Domain: "foundation",
+		Hardware:    true,
 		Description: "Drain workloads off a node. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/drain",
 		Params: []Param{
@@ -389,6 +394,7 @@ var catalog = []Action{
 	{
 		// wall: action.poweroff_compute_node law: LAW-6 guards: powering a machine off revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "poweroff_compute_node", Tier: TierD, Domain: "foundation",
+		Hardware:    true,
 		Description: "Drain a compute node and power it off. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/poweroff",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
@@ -468,6 +474,7 @@ var catalog = []Action{
 	{
 		// wall: action.unifi_client_fixed_ip law: LAW-6 guards: the home network revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "unifi_client_fixed_ip", Tier: TierD, Domain: "foundation",
+		Hardware:    true,
 		Description: "Set a UniFi client's fixed IPv4 address and host name, then verify the saved record. Tier D; Owner approval in Console required.",
 		Method:      "POST", Pattern: "/api/v1/network/clients/fixed-ip",
 		Params: []Param{
@@ -479,6 +486,7 @@ var catalog = []Action{
 	{
 		// wall: action.unifi_firewall_apply law: LAW-6 guards: the home network firewall revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "unifi_firewall_apply", Tier: TierD, Domain: "foundation",
+		Hardware:    true,
 		Description: "Apply the UniFi firewall policy. Tier D.",
 		Method:      "POST", Pattern: "/api/v1/network/firewall/apply",
 		Params: []Param{{Name: "include_default_deny", Type: "boolean", In: "body"}},
@@ -519,6 +527,7 @@ var catalog = []Action{
 	{
 		// wall: action.rolling_reboot law: LAW-6 guards: rebooting the nodes revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "rolling_reboot", Tier: TierD, Runner: RunnerOwner, Domain: "foundation",
+		Hardware:    true,
 		Description: "Approve a weekend node rolling reboot. Tier D. The platform does not reboot nodes: the approval stays approved until scripts/k3s/rolling-reboot.sh --execute --approval <id> claims it and posts the result.",
 		Params:      []Param{},
 	},

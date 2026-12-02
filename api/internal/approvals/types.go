@@ -3,6 +3,8 @@ package approvals
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 )
 
 const (
@@ -203,15 +205,16 @@ func (a Approval) public() Approval {
 	return a
 }
 
-// SixClasses are the classes that stay the Owner's whatever the rules
-// (agent-config/CLAUDE.md; OWNER_LAW H1-H6).
+// SixClasses are the classes that stay the Owner's whatever the rules. Hn
+// is item n of CORE-1; its text is the law's, served by the laws' read
+// (GET /api/v1/agentrt/laws?code=CORE-1), and is not repeated here.
 var SixClasses = map[string]string{
-	"H1": "trading and money",
-	"H2": "credentials and secrets",
-	"H3": "deleting or changing data",
-	"H4": "Trade PROD release",
-	"H5": "signed rules and the trust root",
-	"H6": "auto mode rules",
+	"H1": "CORE-1 1",
+	"H2": "CORE-1 2",
+	"H3": "CORE-1 3",
+	"H4": "CORE-1 4",
+	"H5": "CORE-1 5",
+	"H6": "CORE-1 6",
 }
 
 // OwnerClassHardware is the requester's claim that a card is a hardware,
@@ -226,17 +229,14 @@ const OwnerClassHardware = "HW"
 // behind.
 const OwnerClassNoUndo = "NR"
 
-// HardwareActions are the catalog actions that are always that third kind:
-// taking a machine down or restarting it, and the home network.
-var HardwareActions = map[string]bool{
-	"drain_node": true, "poweroff_compute_node": true, "rolling_reboot": true,
-	"unifi_firewall_apply": true, "unifi_client_fixed_ip": true,
-}
-
 // IsHardware says whether a card is a hardware, network or architecture
 // change: claimed so, or an action that always is.
 func IsHardware(a Approval) bool {
-	return a.OwnerClass == OwnerClassHardware || HardwareActions[a.Action]
+	if a.OwnerClass == OwnerClassHardware {
+		return true
+	}
+	act, ok := actions.ByID(a.Action)
+	return ok && act.Hardware
 }
 
 // The two tracks of cards.
