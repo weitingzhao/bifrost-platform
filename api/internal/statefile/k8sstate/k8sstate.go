@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"io/fs"
+	"log/slog"
 	"os"
 	"regexp"
 	"strings"
@@ -77,6 +78,7 @@ func (b *Backend) Read(ctx context.Context, key string) ([]byte, error) {
 }
 
 func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
+	warnIfLarge(key, len(data))
 	if len(data) > MaxBytes {
 		return fmt.Errorf("state %s is %d bytes, over the %d-byte ConfigMap budget", key, len(data), MaxBytes)
 	}
@@ -163,6 +165,7 @@ func (b *Backend) Update(ctx context.Context, key string, mutate func(old []byte
 		if cm.Data == nil {
 			cm.Data = map[string]string{}
 		}
+		warnIfLarge(key, len(next))
 		cm.Data[dataKey] = string(next)
 		_, err = cms.Update(ctx, cm, metav1.UpdateOptions{})
 		if apierrors.IsConflict(err) {
@@ -255,4 +258,17 @@ func Wanted() bool {
 		return false
 	}
 	return os.Getenv("KUBERNETES_SERVICE_HOST") != ""
+}
+
+// largeState is where a state document is reported as large: a ConfigMap
+// holds at most 1MiB, and a document past this half needs moving to a table
+// before it reaches that (TD-602).
+const largeState = 512 << 10
+
+// warnIfLarge reports a state document over largeState; it never refuses the
+// write.
+func warnIfLarge(key string, n int) {
+	if n > largeState {
+		slog.Warn("state document is large; a ConfigMap holds at most 1MiB", "key", key, "bytes", n)
+	}
 }
