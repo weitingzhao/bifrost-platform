@@ -2358,6 +2358,7 @@
         "console/src/domains/foundation/runtime-map/components/ComponentIcon.tsx",
         "console/src/domains/foundation/runtime-map/components/GapProgressBar.tsx",
         "console/src/domains/foundation/runtime-map/components/HostBay.tsx",
+        "console/src/domains/foundation/runtime-map/components/HostList.tsx",
         "console/src/domains/foundation/runtime-map/components/InfraMapCanvas.tsx",
         "console/src/domains/foundation/runtime-map/components/RuntimeAgentStrip.tsx",
         "console/src/domains/foundation/runtime-map/components/RuntimeHardwarePanel.tsx",
@@ -2365,6 +2366,8 @@
         "console/src/domains/foundation/runtime-map/components/RuntimeMapDrawer.tsx",
         "console/src/domains/foundation/runtime-map/components/RuntimeSoftwarePanel.tsx",
         "console/src/domains/foundation/runtime-map/components/StackChip.tsx",
+        "console/src/domains/foundation/runtime-map/components/__tests__/componentIconGeneric.test.tsx",
+        "console/src/domains/foundation/runtime-map/components/__tests__/hostsLayout.test.tsx",
         "console/src/domains/foundation/runtime-map/lib/__tests__/__snapshots__/runtimeMapParity.test.ts.snap",
         "console/src/domains/foundation/runtime-map/lib/__tests__/runtimeMapParity.test.ts",
         "console/src/domains/foundation/runtime-map/lib/buildRuntimeLlmPack.ts",
@@ -2391,6 +2394,8 @@
       ],
       "external_imports": [
         "@bifrost/ui",
+        "@testing-library/jest-dom/vitest",
+        "@testing-library/react",
         "react",
         "simple-icons",
         "vitest"

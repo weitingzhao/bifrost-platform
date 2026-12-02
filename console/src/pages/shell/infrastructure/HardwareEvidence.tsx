@@ -4,7 +4,8 @@ import { LedgerGrid } from '@bifrost/ui/city/ledger'
 import { objectsIn, pathKey, readingView, readQuality, type ObservationSnapshot } from '@bifrost/ui/city/observation'
 import { useHardwareObservation } from '@/domains/foundation/observation-access'
 import { useNowMs } from '@/hooks/useNowMs'
-import { OpsSection } from '@/components/layout/OpsSection'
+import { SectionBand } from '@bifrost/ui'
+import { Panel } from '@/components/layout/consoleLayoutV0'
 
 /** Console presentation only: all identity, measurements and quality come from the shared snapshot. */
 export function HardwareSnapshot({ snapshot, at }: { snapshot: ObservationSnapshot; at: string }) {
@@ -51,8 +52,14 @@ function HardwareRead() {
 /** Opt in so entering Console does not acquire every observation source. No workflow actions. */
 export function HardwareEvidence() {
   const [open, setOpen] = useState(false)
-  return <OpsSection title="Hardware evidence" description="Shared hardware readings from prod topology and monitoring. This scope is independent of the viewer environment shown in Runtime map." bodyPadding="default" overflow="visible">
-    <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="text-sm underline">{open ? 'Hide hardware evidence' : 'Show hardware evidence'}</button>
-    {open && <HardwareRead />}
-  </OpsSection>
+  // The band folds it and nothing is read until it opens; the band's own button says what a click does.
+  return <>
+    <SectionBand id="hosts-hardware-evidence" title="Hardware evidence" persistKey="console#hosts" open={open} onOpenChange={setOpen} className="mt-1 min-h-10 lg:mt-3"
+      note="Shared hardware readings from prod topology and monitoring"
+      actions={<button type="button" className="v0-action" aria-expanded={open} aria-label={open ? 'Hide hardware evidence' : 'Show hardware evidence'} onClick={() => setOpen(value => !value)}>{open ? 'Hide' : 'Show'}</button>} />
+    <Panel>
+      <p className="m-0 text-xs text-muted-foreground">Shared hardware readings from prod topology and monitoring. This scope is independent of the viewer environment shown in Runtime map.</p>
+      {open && <HardwareRead />}
+    </Panel>
+  </>
 }

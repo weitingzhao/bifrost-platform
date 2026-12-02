@@ -15,6 +15,8 @@ import {
 } from '@/domains/foundation/runtime-map/lib/infraMapLayout'
 import { type RoleView, type StackChipModel } from '@/domains/foundation/runtime-map/lib/roleComponentRegistry'
 import { HostBay } from './HostBay'
+import { HostList } from './HostList'
+import { useNarrow } from '@/components/layout/consoleLayoutV0Model'
 
 interface InfraMapCanvasProps {
   data: TopologyResponse
@@ -58,6 +60,8 @@ export function InfraMapCanvas({
   onSelectChip,
 }: InfraMapCanvasProps) {
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null)
+  // A phone gets the hosts as a list: the map's boxes would be about 50px wide there.
+  const narrow = useNarrow()
 
   const { viewBox, nodeLayout } = useMemo(
     () => buildInfraMapLayout(data, { mode: layoutMode }),
@@ -86,25 +90,26 @@ export function InfraMapCanvas({
     <div className="infra-map-shell">
       <header className="infra-map-header">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <h2 className="m-0 text-sm font-semibold">Hardware topology</h2>
+          <h3 className="m-0 text-[13px] font-semibold">Hardware topology</h3>
           <DenseTag variant="category">{data.label}</DenseTag>
           <DenseTag variant="category">phase: {data.deployment_phase}</DenseTag>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          {!narrow && <Button
             type="button"
-            variant="ghost"
-            size="xs"
+            variant="outline"
+            size="sm"
+            className="min-h-10"
             onClick={() => onLayoutModeChange(layoutMode === 'dataPath' ? 'grid' : 'dataPath')}
           >
             {layoutMode === 'dataPath' ? 'Grid layout' : 'Data-path layout'}
-          </Button>
+          </Button>}
           {onToggleGhostOverlay != null && roleView === 'k3s' && data.deployment_phase === 'compose' && (
             <Button
               type="button"
-              variant="ghost"
-              size="xs"
-              className={showGhostOverlay ? 'bg-accent' : ''}
+              variant="outline"
+              size="sm"
+              className={`min-h-10 ${showGhostOverlay ? 'bg-accent' : ''}`}
               onClick={onToggleGhostOverlay}
             >
               {showGhostOverlay ? 'Hide planned overlay' : 'Show planned overlay'}
@@ -122,6 +127,8 @@ export function InfraMapCanvas({
         </div>
       </header>
 
+      {narrow ? <HostList data={data} roleView={roleView} gapOverview={gapOverview} selectedNodeId={selectedNodeId} highlightNodeIds={highlightNodeSet}
+        highlightChipIds={highlightChipSet} selectedChipId={selectedChipId} onSelectNode={onSelectNode} onSelectChip={onSelectChip} /> : <>
       <footer className="infra-map-legend infra-map-legend--top">
         <span className="infra-map-legend__item">
           <span className="infra-map-legend__swatch infra-edge--ok" /> Host OK
@@ -242,6 +249,7 @@ export function InfraMapCanvas({
           })}
         </div>
       </div>
+      </>}
     </div>
   )
 }

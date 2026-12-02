@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ClusterSummary } from '@/api/clusterTypes'
 import type { MatrixResponse, TopologyResponse } from '@/api/matrixTypes'
 import type { OpsContextResponse } from '@/api/opsContextTypes'
-import { OpsSection } from '@/components/layout/OpsSection'
+import { SectionBand, ViewState } from '@bifrost/ui'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
 import { RuntimeAgentStrip } from '@/domains/foundation/runtime-map/components/RuntimeAgentStrip'
 import { RuntimeHardwarePanel } from '@/domains/foundation/runtime-map/components/RuntimeHardwarePanel'
 import { RuntimeHealthStrip } from '@/domains/foundation/runtime-map/components/RuntimeHealthStrip'
@@ -19,6 +20,9 @@ import {
   type RuntimeMapSelection,
   type ScopeTag,
 } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
+
+/** Folds on the Hosts page are remembered under its address. */
+const HOSTS_FOLD_KEY = 'console#hosts'
 
 interface RuntimeMapPageProps {
   topology: TopologyResponse | undefined
@@ -118,23 +122,25 @@ export function RuntimeMapPage({
   }
 
   if (isLoading) {
-    return <p className="text-[var(--muted-foreground)]">Loading runtime map…</p>
+    return <ViewState kind="loading" title="Loading runtime map" rows={4} cols={4} />
   }
 
   if (error) {
-    return <p className="lamp-fail">Failed to load runtime map: {error.message}</p>
+    return <StateRow kind="failed" title="Failed to load runtime map" detail={error.message} />
   }
 
   if (!topology) {
-    return <p className="text-[var(--muted-foreground)]">Topology data unavailable.</p>
+    return <StateRow kind="notwired" title="Topology data unavailable." />
   }
 
   const clusterLive = clusterSummary?.reachability === 'ok'
 
   const drawerSelection = drawerOpen ? selection : null
 
+  // The answer, then the map and the probes as one section, then the agent pack folded: siblings of the Hosts page,
+  // so each band folds its own body.
   return (
-    <div className="runtime-map-layout flex w-full min-w-0 flex-col gap-4">
+    <>
       <RuntimeHealthStrip
         topology={topology}
         matrix={matrix}
@@ -144,46 +150,33 @@ export function RuntimeMapPage({
         onOpenCluster={onOpenCluster}
       />
 
-      <OpsSection
-        title="Hardware · Software"
-        description="Select a node, edge, or chip to sync both panels"
-        bodyPadding="compact"
-        overflow="visible"
-      >
-        <div className="runtime-map-split grid gap-4 lg:grid-cols-[11fr_9fr] min-h-0">
-          <RuntimeHardwarePanel
-            data={topology}
-            clusterLive={clusterLive}
-            onOpenCluster={onOpenCluster}
-            selectedNodeId={selectedNodeId}
-            selectedEdgeId={selectedEdgeId}
-            highlightNodeIds={highlightNodeIds}
-            highlightEdgeIds={highlightEdgeIds}
-            highlightChipIds={highlightChipIds}
-            selectedChipId={selectedChipId}
-            onSelectNode={id => applySelection({ kind: 'node', id })}
-            onSelectEdge={id => applySelection({ kind: 'edge', id })}
-            onSelectChip={handleSelectChip}
-          />
-          <RuntimeSoftwarePanel
-            matrix={matrix}
-            context={context}
-            topology={topology}
-            selection={selection}
-            gapOverview={gapOverview}
-            onSelectTarget={id => applySelection({ kind: 'target', id })}
-            onSelectScope={tag => applySelection({ kind: 'scope', tag })}
-          />
-        </div>
-      </OpsSection>
-
-      <RuntimeAgentStrip
-        topology={topology}
-        matrix={matrix}
-        context={context}
-        selection={selection}
-        gapOverview={gapOverview}
-      />
+      <SectionBand id="hosts-map" title="Hardware and software" persistKey={HOSTS_FOLD_KEY} className="mt-1 min-h-10 lg:mt-3"
+        note="Select a host, a link or a component to sync both panels" />
+      <div className="runtime-map-layout runtime-map-split grid min-h-0 min-w-0 gap-4 lg:grid-cols-[11fr_9fr]">
+        <RuntimeHardwarePanel
+          data={topology}
+          clusterLive={clusterLive}
+          onOpenCluster={onOpenCluster}
+          selectedNodeId={selectedNodeId}
+          selectedEdgeId={selectedEdgeId}
+          highlightNodeIds={highlightNodeIds}
+          highlightEdgeIds={highlightEdgeIds}
+          highlightChipIds={highlightChipIds}
+          selectedChipId={selectedChipId}
+          onSelectNode={id => applySelection({ kind: 'node', id })}
+          onSelectEdge={id => applySelection({ kind: 'edge', id })}
+          onSelectChip={handleSelectChip}
+        />
+        <RuntimeSoftwarePanel
+          matrix={matrix}
+          context={context}
+          topology={topology}
+          selection={selection}
+          gapOverview={gapOverview}
+          onSelectTarget={id => applySelection({ kind: 'target', id })}
+          onSelectScope={tag => applySelection({ kind: 'scope', tag })}
+        />
+      </div>
 
       <RuntimeMapDrawer
         selection={drawerSelection}
@@ -200,7 +193,18 @@ export function RuntimeMapPage({
         }}
         onToggleFullMatrix={() => setShowFullMatrix(v => !v)}
       />
-    </div>
+
+      <SectionBand id="hosts-agent-context" title="Agent context" persistKey={HOSTS_FOLD_KEY} defaultOpen={false} className="mt-1 min-h-10 lg:mt-3"
+        note="A topology-scoped pack for an agent; the selection narrows it" />
+      <RuntimeAgentStrip
+        topology={topology}
+        matrix={matrix}
+        context={context}
+        selection={selection}
+        gapOverview={gapOverview}
+      />
+
+    </>
   )
 }
 

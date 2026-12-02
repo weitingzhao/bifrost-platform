@@ -1,9 +1,10 @@
 import { serverFetch } from '@/api/serverContact'
 import { useQuery } from '@tanstack/react-query'
-import { DenseTag, StatusLamp } from '@bifrost/ui'
+import { SectionBand, StatusChip, statusWordOf } from '@bifrost/ui'
 import { fetchAgentBridge, fetchAgentDeployStatus } from '@/api/agentOps'
 import type { AgentBridgeResponse, AgentDeployTarget, RunnerStatus } from '@/api/agentTypes'
-import { OpsSection } from '@/components/layout/OpsSection'
+import { Lamp, Panel } from '@/components/layout/consoleLayoutV0'
+import type { Health } from '@/components/layout/consoleLayoutV0Model'
 import { findRunnerForDeployTarget, runnerStatusReach } from '@/lib/agent/macHostRole'
 
 type PlatformHealth = {
@@ -82,53 +83,47 @@ export function MiniCards() {
   const cards = runnerCards(bridge, runners, targets)
   const plane = healthQ.data?.operator_plane
 
-  return (
-    <OpsSection
-      title="Operator plane"
-      description="Operator plane status and version on each runner its deploy target reports, plus mutual watch. Release actions live on Releases."
-      bodyPadding="default"
-      overflow="visible"
-    >
-      <p className="m-0 text-sm">
-        <span className="text-muted-foreground">Operator plane </span>
-        <span className="font-mono">{plane ?? (healthQ.isLoading ? '…' : 'unknown')}</span>
+  return <>
+    <SectionBand id="hosts-operator-plane" title="Operator plane" persistKey="console#hosts" className="mt-1 min-h-10 lg:mt-3"
+      note="Release actions live on Releases." />
+    <Panel>
+      <p className="m-0 text-xs text-muted-foreground">Operator plane status and version on each runner its deploy target reports, plus mutual watch.</p>
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="text-muted-foreground">Operator plane</span>
+        <span className="font-mono [overflow-wrap:anywhere]">{plane ?? (healthQ.isLoading ? '…' : 'unknown')}</span>
       </p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        {cards.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">
-            {bridgeQ.isLoading ? 'Loading operator-plane…' : 'No operator-plane status'}
-          </p>
-        ) : (
-          cards.map(card => {
+      {cards.length === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          {bridgeQ.isLoading ? 'Loading operator-plane…' : 'No operator-plane status'}
+        </p>
+      ) : (
+        <ul className="m-0 grid list-none gap-x-6 p-0 sm:grid-cols-2">
+          {cards.map(card => {
             const reach = runnerStatusReach(card.runner.status)
+            const health = statusWordOf(reach) as Health
             return (
-              <div
-                key={card.key}
-                className="flex flex-col gap-1 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-3 py-2"
-              >
+              <li key={card.key} className="flex min-w-0 flex-col gap-1 border-t border-[var(--table-rule)] py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusLamp value={reach} kind="reach" />
-                  <span className="text-sm font-semibold">{seatLabel(card.role, card.runner.url)}</span>
-                  <DenseTag variant={reach === 'ok' ? 'success' : reach === 'fail' ? 'danger' : 'neutral'}>
-                    {card.runner.status || 'unknown'}
-                  </DenseTag>
-                  {card.runner.active === true ? <DenseTag variant="success">active</DenseTag> : null}
+                  <Lamp health={health} size="sm" />
+                  <span className="text-[13px] font-semibold">{seatLabel(card.role, card.runner.url)}</span>
+                  <StatusChip status={health}>{card.runner.status || 'unknown'}</StatusChip>
+                  {card.runner.active === true ? <StatusChip status="info">active</StatusChip> : null}
                 </div>
-                <p className="m-0 text-[var(--text-dense-caption)] text-muted-foreground">
+                <p className="m-0 text-xs text-muted-foreground">
                   operator-plane · {card.runner.status || 'unknown'}
                   {' · '}
                   {card.runner.version != null && card.runner.version !== ''
                     ? card.runner.version
                     : 'version unknown'}
                 </p>
-                <p className="m-0 text-[var(--text-dense-caption)] text-muted-foreground">
+                <p className="m-0 text-xs text-muted-foreground">
                   {card.peer != null && card.peer !== '' ? `Mutual watch → ${card.peer}` : 'Mutual watch not reported'}
                 </p>
-              </div>
+              </li>
             )
-          })
-        )}
-      </div>
-    </OpsSection>
-  )
+          })}
+        </ul>
+      )}
+    </Panel>
+  </>
 }

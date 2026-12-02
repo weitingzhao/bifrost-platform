@@ -47,6 +47,9 @@ export function ComponentIcon({
   const tenantIcon = tenantComponentIcon(componentId, rootClass, style)
   if (tenantIcon != null) return tenantIcon
 
+  // An unrecognised component has no mark of its own; a placeholder square says nothing, so none is drawn.
+  if (!path && visual.id === 'generic') return null
+
   const inner = path ? (
     <svg
       className="infra-component-icon__svg"

@@ -38,7 +38,7 @@ export function RuntimeHardwarePanel({
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('dataPath')
 
   return (
-    <section className="page-section panel-elevated p-3 flex flex-col gap-3 runtime-hardware-panel">
+    <section aria-label="Hardware topology" className="v0-panel runtime-hardware-panel flex min-w-0 flex-col gap-3 p-3 sm:p-4">
       <InfraMapCanvas
         data={data}
         clusterLive={clusterLive}

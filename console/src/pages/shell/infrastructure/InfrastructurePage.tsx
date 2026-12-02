@@ -9,6 +9,7 @@ import { ClusterPage } from '@/pages/ClusterPage'
 import { NetworkPage } from '@/pages/NetworkPage'
 import { MiniCards } from '@/pages/shell/infrastructure/MiniCards'
 import { RuntimeMapSection } from '@/pages/shell/infrastructure/RuntimeMapSection'
+import { LAYOUT_V0 } from '@/components/layout/consoleLayoutV0Model'
 
 export function InfrastructurePage() {
   const section = useDomainSection()
@@ -30,7 +31,10 @@ export function InfrastructurePage() {
         <h2 className="m-0 text-sm font-semibold">Network</h2>
         <NetworkPage context={contextQ.data} />
       </DomainSection>
-      <DomainSection active={selected == null || selected === 'hosts'} id="hosts" label="Hosts"><RuntimeMapSection /><MiniCards /><HardwareEvidence /></DomainSection>
+      <DomainSection active={selected == null || selected === 'hosts'} id="hosts" label="Hosts">
+        {/* Layout rules v0: the answer, then sections whose bands fold their bodies (siblings in this column). */}
+        <div {...LAYOUT_V0} className="flex w-full min-w-0 max-w-[1280px] flex-col gap-3"><RuntimeMapSection /><MiniCards /><HardwareEvidence /></div>
+      </DomainSection>
       <DomainSection active={selected == null || selected === 'backup'} id="backup" label="Storage and backup"><BackupStatusPanel /></DomainSection>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, DenseTag } from '@bifrost/ui'
+import { Button, DenseTag, StatusChip } from '@bifrost/ui'
 import type { MatrixResponse, TopologyResponse } from '@/api/matrixTypes'
 import type { OpsContextResponse } from '@/api/opsContextTypes'
 import { ComponentIcon } from '@/domains/foundation/runtime-map/components/ComponentIcon'
@@ -79,14 +79,15 @@ export function RuntimeSoftwarePanel({
   }, [selection])
 
   return (
-    <section className="page-section panel-elevated p-3 flex flex-col gap-3 runtime-software-panel min-h-0">
+    <section aria-label="Software stack and probes" className="v0-panel runtime-software-panel flex min-h-0 min-w-0 flex-col gap-3 p-3 sm:p-4">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-sm font-semibold">Software stack & probes</h2>
+          <h3 className="m-0 text-[13px] font-semibold">Software stack & probes</h3>
           {failCount > 0 && (
             <Button
-              variant="ghost"
-              size="xs"
+              variant="outline"
+              size="sm"
+              className="min-h-10"
               onClick={() => setShowAllLayers(v => !v)}
             >
               {showAllLayers
@@ -96,8 +97,8 @@ export function RuntimeSoftwarePanel({
           )}
         </div>
         {summary != null && matrix != null && (
-          <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            {matrix.label}: ok {summary.ok} · fail {summary.fail} · degraded {summary.degraded}
+          <p className="m-0 mt-1 text-xs text-[var(--muted-foreground)]">
+            {matrix.label}: ok {summary.ok} · failing {summary.fail} · degraded {summary.degraded}
             {matrix.generated_at != null && (
               <>
                 {' '}
@@ -118,7 +119,7 @@ export function RuntimeSoftwarePanel({
           </p>
         )}
         {failCount > 0 && !showAllLayers && (
-          <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+          <p className="m-0 mt-1 text-xs text-[var(--muted-foreground)]">
             Showing {layers.length} layer(s) with failures.
           </p>
         )}
@@ -126,7 +127,7 @@ export function RuntimeSoftwarePanel({
 
       <div
         ref={listRef}
-        className="runtime-scope-list flex flex-col gap-2 overflow-auto max-h-[520px]"
+        className="runtime-scope-list flex flex-col overflow-auto max-h-[520px]"
       >
         {layers.map(layer => (
           <ScopeLayerCard
@@ -177,7 +178,7 @@ function ScopeLayerCard({
     <div
       data-scope-tag={layer.tag}
       className={[
-        'runtime-scope-card border border-[var(--card-border)] rounded-[var(--card-radius)] bg-[var(--card-fill)]',
+        'runtime-scope-card border-t border-[var(--table-rule)] first:border-t-0',
         selected ? 'runtime-scope-card--selected' : '',
       ]
         .filter(Boolean)
@@ -185,7 +186,7 @@ function ScopeLayerCard({
     >
       <button
         type="button"
-        className="runtime-scope-card-header w-full text-left px-3 py-2 flex items-start gap-2"
+        className="runtime-scope-card-header flex min-h-10 w-full items-center gap-2 py-2 text-left"
         onClick={() => {
           setOpen(v => !v)
           onSelectScope()
@@ -199,29 +200,22 @@ function ScopeLayerCard({
         />
         <DenseTag variant="category" className="font-mono-tabular shrink-0">{layer.tag}</DenseTag>
         <div className="min-w-0 flex-1">
-          <div className="text-[var(--text-dense)] font-medium truncate">{layer.component}</div>
-          <div className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)] truncate">
+          <div className="truncate text-[13px] font-semibold">{layer.component}</div>
+          <div className="truncate text-xs text-[var(--muted-foreground)]">
             {layer.technology}
           </div>
         </div>
+        {/* Coverage in the four words: live is ok, partial degraded, not probed unknown. */}
         {scopeGap != null && (
-          <span
-            className={`gap-badge gap-badge--${scopeGap.status === 'live' ? 'live' : scopeGap.status === 'partial' ? 'partial' : 'planned'} shrink-0`}
-          >
-            {scopeGap.status === 'live'
-              ? 'LIVE'
-              : scopeGap.status === 'partial'
-                ? 'PARTIAL'
-                : 'NOT PROBED'}
-          </span>
+          <StatusChip status={scopeGap.status === 'live' ? 'ok' : scopeGap.status === 'partial' ? 'degraded' : 'unknown'} className="shrink-0">
+            {scopeGap.status === 'live' ? 'live' : scopeGap.status === 'partial' ? 'partial' : 'not probed'}
+          </StatusChip>
         )}
-        {scopeGap == null && layer.plannedOnly && (
-          <span className="gap-badge gap-badge--planned shrink-0">NOT PROBED</span>
-        )}
-        <span className="text-[var(--muted-foreground)] text-xs shrink-0">{isOpen ? '−' : '+'}</span>
+        {scopeGap == null && layer.plannedOnly && <StatusChip status="unknown" className="shrink-0">not probed</StatusChip>}
+        <span aria-hidden className={`shrink-0 text-[var(--muted-foreground)] transition-transform ${isOpen ? 'rotate-90' : ''}`}>›</span>
       </button>
       {isOpen && (
-        <div className="px-3 pb-2">
+        <div className="pb-2">
           {targets.length > 0 ? (
             <ul className="m-0 list-none p-0 flex flex-col gap-1">
               {targets.map(t => (
@@ -229,7 +223,7 @@ function ScopeLayerCard({
                   <button
                     type="button"
                     className={[
-                      'runtime-target-row w-full text-left flex items-center gap-2 px-2 py-1 rounded',
+                      'runtime-target-row flex min-h-10 w-full items-center gap-2 rounded-[var(--control-radius)] px-2 text-left',
                       selectedTargetId === t.id ? 'runtime-target-row--selected' : '',
                     ]
                       .filter(Boolean)
@@ -237,8 +231,8 @@ function ScopeLayerCard({
                     onClick={() => onSelectTarget(t.id)}
                   >
                     <StatusLamp value={t.reachability} kind="reach" />
-                    <span className="font-mono-tabular text-[var(--text-dense)]">{t.id}</span>
-                    <span className="text-[var(--muted-foreground)] text-[var(--text-dense-meta)] truncate flex-1">
+                    <span className="font-mono-tabular text-[13px]">{t.id}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs text-[var(--muted-foreground)]">
                       {t.detail}
                     </span>
                   </button>
@@ -246,7 +240,7 @@ function ScopeLayerCard({
               ))}
             </ul>
           ) : (
-            <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
+            <p className="m-0 text-xs text-[var(--muted-foreground)]">
               {/* No probe watches it: whether it runs is not measured here, which says nothing about a plan. */}
               No probe watches this layer here, so whether it runs is not measured.
             </p>

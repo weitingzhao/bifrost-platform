@@ -1,19 +1,11 @@
-import { Button } from '@bifrost/ui'
+import { PageAnswer, statusWordOf, type PageAnswerCause, type PageAnswerStatus } from '@bifrost/ui'
 import type { MatrixResponse, TopologyResponse } from '@/api/matrixTypes'
-import { StatusLamp } from '@/components/StatusLamp'
 import { summarizeMatrix } from '@/lib/control-room/matrixSummary'
 import type { GapOverview } from '@/domains/foundation/runtime-map/lib/gapAnalysis'
 import {
   getAffectedNodeIds,
-  getPrimaryFailure,
+  getFailingTargets,
 } from '@/domains/foundation/runtime-map/lib/runtimeMapHealth'
-
-function gapPctClass(pct: number): string {
-  if (pct >= 80) return 'gap-pct--high'
-  if (pct >= 40) return 'gap-pct--mid'
-  if (pct > 0) return 'gap-pct--low'
-  return 'gap-pct--zero'
-}
 
 interface RuntimeHealthStripProps {
   topology: TopologyResponse | undefined
@@ -24,6 +16,13 @@ interface RuntimeHealthStripProps {
   onOpenCluster?: () => void
 }
 
+const LINK = 'inline-flex min-h-10 items-center font-mono-tabular underline underline-offset-4 hover:text-foreground'
+
+/**
+ * The Hosts answer (Console layout rules v0 PageAnswer): the probe matrix in the four status words, one sentence, the
+ * counts and the component coverage as its reason, and each failing probe as a cause with the hosts it runs on; a
+ * probe or a host in a cause selects it on the map.
+ */
 export function RuntimeHealthStrip({
   topology,
   matrix,
@@ -35,122 +34,40 @@ export function RuntimeHealthStrip({
   if (!topology || !matrix) return null
 
   const summary = summarizeMatrix(matrix)
-  const primary = getPrimaryFailure(matrix)
+  // A probe not read is not an answer: with any unread probe the page cannot say ok.
+  const worst = statusWordOf(summary.worstReach) as PageAnswerStatus
+  const status: PageAnswerStatus = worst === 'ok' && summary.unknown > 0 ? 'unknown' : worst
+  const answer = summary.fail > 0 ? `${summary.fail} of ${summary.total} probes failing`
+    : summary.degraded > 0 ? `${summary.degraded} of ${summary.total} probes degraded`
+      : summary.ok > 0 ? (summary.unknown > 0 ? `${summary.ok} of ${summary.total} probes answer, ${summary.unknown} not read` : `All ${summary.ok} probes answer`) : 'No probe answered'
+  const gap = gapOverview != null && gapOverview.totalComponents > 0
+    ? ` · completion ${gapOverview.overallCompletionPct}% · live ${gapOverview.liveComponents} · planned ${gapOverview.plannedComponents}${gapOverview.failComponents > 0 ? ` · failing ${gapOverview.failComponents}` : ''} · gap ${gapOverview.plannedComponents + gapOverview.failComponents}`
+    : ''
+  const causes: PageAnswerCause[] = getFailingTargets(matrix).map(target => {
+    const hosts = getAffectedNodeIds(topology, target.id).map(id => topology.nodes.find(n => n.id === id)).filter(n => n != null)
+    return {
+      key: target.id,
+      status: statusWordOf(target.reachability) as PageAnswerStatus,
+      text: <span className="inline-flex flex-wrap items-center gap-x-2">
+        <button type="button" className={LINK} onClick={() => onSelectTarget(target.id)}>{target.id}</button>
+        {target.detail ? <span className="text-muted-foreground">{target.detail}</span> : null}
+        {hosts.length > 0 && <span className="text-muted-foreground">on</span>}
+        {hosts.map(node => <button key={node.id} type="button" className={LINK} onClick={() => onSelectNode(node.id)}>{node.label}</button>)}
+      </span>,
+    }
+  })
 
   return (
-    <section
-      className="runtime-health-strip page-section panel-elevated px-4 py-2.5"
-      aria-label="Runtime map verdict"
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
-          <StatusLamp value={summary.worstReach} kind="reach" />
-          <strong className="text-sm tracking-wide">RUNTIME VERDICT</strong>
-          <span className="text-[var(--text-dense-meta)] text-muted-foreground">{matrix.label}</span>
-        </div>
-
-        <span className="runtime-health-strip__stat text-[var(--text-dense-meta)]">
-          ok <span className="font-mono-tabular">{summary.ok}</span>
-        </span>
-
-        {summary.fail > 0 ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            className="runtime-health-strip__fail lamp-fail"
-            onClick={() => {
-              if (primary) onSelectTarget(primary.id)
-            }}
-          >
-            fail <span className="font-mono-tabular">{summary.fail}</span>
-          </Button>
-        ) : (
-          <span className="runtime-health-strip__stat text-[var(--text-dense-meta)]">
-            fail <span className="font-mono-tabular">0</span>
-          </span>
-        )}
-
-        <span className="runtime-health-strip__stat text-[var(--text-dense-meta)]">
-          degraded <span className="font-mono-tabular">{summary.degraded}</span>
-        </span>
-
-        {primary != null && (
-          <span className="min-w-0 flex-1 truncate text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            worst:{' '}
-            <Button
-              variant="ghost"
-              size="xs"
-              className="font-mono-tabular p-0 min-h-0"
-              onClick={() => onSelectTarget(primary.id)}
-            >
-              {primary.id}
-            </Button>
-          </span>
-        )}
-
-        {primary != null && topology != null && (
-          <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            hosts:{' '}
-            {getAffectedNodeIds(topology, primary.id).map((nodeId, i, arr) => {
-              const node = topology.nodes.find(n => n.id === nodeId)
-              if (!node) return null
-              return (
-                <span key={nodeId}>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="p-0 min-h-0"
-                    onClick={() => onSelectNode(nodeId)}
-                  >
-                    {node.label}
-                  </Button>
-                  {i < arr.length - 1 ? ', ' : ''}
-                </span>
-              )
-            })}
-          </span>
-        )}
-
-        {onOpenCluster != null && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="ml-auto shrink-0"
-            onClick={onOpenCluster}
-          >
-            Open Cluster
-          </Button>
-        )}
-      </div>
-
-      {gapOverview != null && gapOverview.totalComponents > 0 && (
-        <div className="gap-overview-strip mt-2">
-          <span className="gap-overview-strip__item">
-            completion{' '}
-            <span className={`font-mono-tabular gap-pct ${gapPctClass(gapOverview.overallCompletionPct)}`}>
-              {gapOverview.overallCompletionPct}%
-            </span>
-          </span>
-          <span className="gap-overview-strip__item">
-            live <span className="font-mono-tabular">{gapOverview.liveComponents}</span>
-          </span>
-          <span className="gap-overview-strip__item">
-            planned <span className="font-mono-tabular">{gapOverview.plannedComponents}</span>
-          </span>
-          {gapOverview.failComponents > 0 && (
-            <span className="gap-overview-strip__item">
-              fail <span className="font-mono-tabular lamp-fail">{gapOverview.failComponents}</span>
-            </span>
-          )}
-          <span className="gap-overview-strip__item text-[var(--muted-foreground)]">
-            gap{' '}
-            <span className="font-mono-tabular">
-              {gapOverview.plannedComponents + gapOverview.failComponents}
-            </span>
-          </span>
-        </div>
-      )}
-    </section>
+    <div aria-label="Runtime map verdict" data-testid="runtime-map-verdict">
+      <PageAnswer
+        level={2}
+        answer={answer}
+        status={status}
+        reason={`${matrix.label} · ok ${summary.ok} · failing ${summary.fail} · degraded ${summary.degraded}${summary.unknown > 0 ? ` · unknown ${summary.unknown}` : ''}${gap}`}
+        causes={causes}
+        maxCauses={Math.max(3, causes.length)}
+        actions={onOpenCluster ? [{ label: 'Open Cluster', onClick: onOpenCluster }] : undefined}
+      />
+    </div>
   )
 }

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Button } from '@bifrost/ui'
 import type { MatrixResponse, TopologyResponse } from '@/api/matrixTypes'
 import type { OpsContextResponse } from '@/api/opsContextTypes'
 import type { GapOverview } from '@/domains/foundation/runtime-map/lib/gapAnalysis'
@@ -18,6 +17,10 @@ async function copyText(text: string): Promise<void> {
   await navigator.clipboard.writeText(text)
 }
 
+/**
+ * The body of the Hosts page's "Agent context" section (folded by its band): the topology-scoped pack an agent reads,
+ * narrowed by the map's selection, and a copy action.
+ */
 export function RuntimeAgentStrip({
   topology,
   matrix,
@@ -25,7 +28,6 @@ export function RuntimeAgentStrip({
   selection,
   gapOverview,
 }: RuntimeAgentStripProps) {
-  const [expanded, setExpanded] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const pack = useMemo(
@@ -39,56 +41,17 @@ export function RuntimeAgentStrip({
     window.setTimeout(() => setCopied(false), 2000)
   }
 
-  if (!expanded) {
-    return (
-      <section className="runtime-agent-strip-collapsed page-section panel-elevated px-4 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            Agent context — topology-scoped pack
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => setExpanded(true)}
-            disabled={topology == null}
-          >
-            Expand
-          </Button>
-        </div>
-      </section>
-    )
-  }
-
   return (
-    <section className="page-section panel-elevated agent-focus-dock px-4 py-3">
+    <section aria-label="Agent context" className="v0-panel agent-focus-dock flex min-w-0 flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-            Agent context
-          </h3>
-          <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-            Topology-scoped pack — selection highlights hardware / SCOPE / gap context.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            onClick={() => setExpanded(v => !v)}
-            disabled={topology == null}
-          >
-            Collapse
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void handleCopy()}
-            disabled={topology == null}
-          >
-            {copied ? 'Copied' : 'Copy all'}
-          </Button>
-        </div>
+        <p className="m-0 text-xs text-[var(--muted-foreground)]">
+          Topology-scoped pack — selection highlights hardware / SCOPE / gap context.
+        </p>
+        <button type="button" className="v0-action" onClick={() => void handleCopy()} disabled={topology == null}>
+          {copied ? 'Copied' : 'Copy all'}
+        </button>
       </div>
-      <pre className="llm-content-pre font-mono-tabular mt-3">{pack}</pre>
+      <pre className="llm-content-pre m-0 max-h-96 overflow-auto font-mono-tabular text-xs">{pack}</pre>
     </section>
   )
 }
