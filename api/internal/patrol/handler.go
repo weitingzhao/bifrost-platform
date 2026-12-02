@@ -284,6 +284,8 @@ func webhookEventSkill(event string) string {
 	}
 }
 
+// lookupReady finds a skill and decides whether this trigger may run it.
+// wall: patrol.trust-gate law: LAW-6 一 guards: a patrol skill writing when its trust level says read-only, or on a cron or webhook trigger without cron_actuation: confirm revoke: when every patrol write is a tier-B action with its own undo reviewed: 2026-12-02
 func (h *Handler) lookupReady(id string, trigger Trigger) (PatrolSkill, TriggerResponse, int, bool) {
 	h.mu.Lock()
 	skill, ok := h.byID[id]
