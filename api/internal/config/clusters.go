@@ -14,6 +14,9 @@ type ObservabilityURLs struct {
 	Grafana    string `yaml:"grafana"`
 	Prometheus string `yaml:"prometheus"`
 	DocsInfra  string `yaml:"docs_infra"`
+	// Gitea and Dagster are the tools' browser addresses, for pages to link to.
+	Gitea   string `yaml:"gitea"`
+	Dagster string `yaml:"dagster"`
 }
 
 // GitOpsConfig — Argo CD probe targets (P3 L0 read).

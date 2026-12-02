@@ -161,7 +161,11 @@ type ObservabilityResponse struct {
 	GrafanaURL    string                       `json:"grafana_url,omitempty"`
 	PrometheusURL string                       `json:"prometheus_url,omitempty"`
 	DocsURL       string                       `json:"docs_url,omitempty"`
-	GeneratedAt   time.Time                    `json:"generated_at"`
+	// GiteaURL and DagsterURL are the tools' browser addresses from
+	// clusters.yaml, given whether or not the cluster answered.
+	GiteaURL    string    `json:"gitea_url,omitempty"`
+	DagsterURL  string    `json:"dagster_url,omitempty"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 type FailingPodView struct {

@@ -71,6 +71,8 @@ clusters:
       grafana: "http://192.168.10.73:30883"
       prometheus: "http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090"
       docs_infra: ""
+      gitea: "http://192.168.10.73:30300"
+      dagster: "http://192.168.10.73:30301"
     gitops:
       argocd_namespace: cicd
       applications_namespace: cicd

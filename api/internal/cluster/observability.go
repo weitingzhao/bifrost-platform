@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/resourceview"
+	"strings"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -13,6 +14,15 @@ import (
 )
 
 func (s *Service) Observability(ctx context.Context) ObservabilityResponse {
+	resp := s.observability(ctx)
+	if s.entry != nil {
+		resp.GiteaURL = strings.TrimSpace(s.entry.ObservabilityURLs.Gitea)
+		resp.DagsterURL = strings.TrimSpace(s.entry.ObservabilityURLs.Dagster)
+	}
+	return resp
+}
+
+func (s *Service) observability(ctx context.Context) ObservabilityResponse {
 	now := time.Now().UTC()
 	base := s.baseMeta(now)
 	ns := "monitoring"
