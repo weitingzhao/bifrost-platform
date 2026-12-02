@@ -16,6 +16,11 @@ apply:
         - k8s/monitoring
         - k8s/cicd/tekton
         - k8s/cicd/gitea
+        # Single cicd CronJob files, not their directories (those also hold
+        # Secret examples).
+        - k8s/cicd/github-sync/cronjob-reconcile.yaml
+        - k8s/cicd/gitea-backup/cronjob-backup.yaml
+        - k8s/cicd/renovate/cronjob.yaml
         - k8s/data/logical-backup
     - name: bifrost-research
       prefixes:

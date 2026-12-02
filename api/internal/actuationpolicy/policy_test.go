@@ -278,3 +278,36 @@ func TestJobTierPlatformProdIsB(t *testing.T) {
 		}
 	}
 }
+
+// 决定 2026-12-01: three cicd CronJobs are applied by plan_manifest and
+// apply_manifest, not by owner_run_command. Each is allowed as its one file;
+// its directory, the files beside it and a name that only starts like it
+// stay outside, and so does the gitea-backup directory under the older
+// k8s/cicd/gitea prefix. laws-checkup was already under k8s/monitoring.
+func TestSingleCicdCronJobFilesAreAllowed(t *testing.T) {
+	p := loadReal(t)
+	const repo = "bifrost-trade-infra"
+	for _, path := range []string{
+		"k8s/cicd/github-sync/cronjob-reconcile.yaml",
+		"k8s/cicd/gitea-backup/cronjob-backup.yaml",
+		"k8s/cicd/renovate/cronjob.yaml",
+		"k8s/monitoring/laws-checkup",
+	} {
+		if err := p.RepoAllowed(repo, path); err != nil {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+	for _, path := range []string{
+		"k8s/cicd/github-sync",
+		"k8s/cicd/github-sync/secret.yaml.example",
+		"k8s/cicd/gitea-backup",
+		"k8s/cicd/gitea-backup/nas-volume.yaml",
+		"k8s/cicd/renovate",
+		"k8s/cicd/renovate/cronjob.yaml.bak",
+		"k8s/cicd",
+	} {
+		if err := p.RepoAllowed(repo, path); err == nil {
+			t.Errorf("%s was accepted", path)
+		}
+	}
+}
