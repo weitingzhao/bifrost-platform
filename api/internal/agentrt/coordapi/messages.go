@@ -36,7 +36,12 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"message_id": id, "from": who.Actor, "to": b.To})
+	out := map[string]any{"message_id": id, "from": who.Actor, "to": b.To}
+	// The letter is sent; a failed count only leaves the receiver's state out.
+	if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), b.To, id, time.Now()); err == nil {
+		out["recipient"] = rm
+	}
+	rt.Host.JSON(w, http.StatusOK, out)
 }
 
 // mailReconcile is how often a waiting reader re-reads its inbox without being
