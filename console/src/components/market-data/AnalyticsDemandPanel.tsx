@@ -236,7 +236,7 @@ export function AnalyticsDemandPanel({
             </>
           )}
           {age != null && !view.pending ? (
-            <DenseTag variant="neutral" title="Inventory is served from a cache; a full pass takes about 150 seconds">
+            <DenseTag variant="neutral" title="Inventory is served from a cache; a full pass is slow">
               {age}
             </DenseTag>
           ) : null}
@@ -262,7 +262,7 @@ export function AnalyticsDemandPanel({
       {loading ? (
         <p className="m-0 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
           {view.pending
-            ? 'Counting the inventory — a full pass over stock_daily takes about 150 seconds.'
+            ? 'Counting the inventory — a full pass over stock_daily is slow.'
             : 'Loading inventory…'}
         </p>
       ) : (

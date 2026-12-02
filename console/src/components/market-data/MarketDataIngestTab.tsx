@@ -181,7 +181,7 @@ export function MarketDataIngestTab() {
   })
   const dashQ = useQuery({
     queryKey: ['market-data', 'ingest', 'queue-dashboard'],
-    queryFn: () => fetchIngestQueueDashboard({ grace_minutes: 45 }),
+    queryFn: () => fetchIngestQueueDashboard(),
     refetchInterval: 15_000,
     retry: 1,
   })

@@ -187,7 +187,7 @@ export function DataInventoryStrip() {
             {age != null ? (
               <DenseTag
                 variant={computing ? "warning" : "neutral"}
-                title="A full pass over stock_daily takes about 150 seconds, so this figure is served from cache"
+                title="A full pass over stock_daily is slow, so this figure is served from cache"
               >
                 {computing ? `${age} · refreshing` : age}
               </DenseTag>

@@ -338,7 +338,7 @@ export function buildAnalyticsDemand(args: {
     },
   ]
 
-  // The inventory is computed behind a cache and takes about 150 seconds. While
+  // The inventory is computed behind a cache and takes minutes. While
   // its first pass runs, every count is absent — which the scorer would read as
   // "zero rows collected" and mark all six products blocked. Absent is unknown.
   const pending = isComputing(inv) && stock == null && opt == null
