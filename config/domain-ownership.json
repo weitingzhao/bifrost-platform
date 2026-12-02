@@ -659,7 +659,24 @@
       "tier": 1,
       "source": "domains/11-station/charter.md",
       "self": "bifrost-trade-infra:scripts/agent-host/admission.yaml",
-      "contracts": {}
+      "contracts": {
+        "commands": [
+          {"kind": "script", "name": "precheck", "path": "bifrost-trade-infra:scripts/station/precheck.py", "use": "Agent, before pushing ready/: runs the landing checks on its own checkout and prints the push command"},
+          {"kind": "script", "name": "howto", "path": "bifrost-trade-infra:scripts/station/howto.py", "use": "Agent, before a task: looks up the capability directory by task, or what a task needs"},
+          {"kind": "script", "name": "pick", "path": "bifrost-trade-infra:scripts/station/pick.py", "use": "a dispatching seat: picks machine, account and hand-back thread by harness"},
+          {"kind": "script", "name": "dispatch", "path": "bifrost-trade-infra:scripts/agent-host/dispatch.sh", "use": "a dispatching seat: registers external work on the platform, writes the entry card, starts a Codex run"},
+          {"kind": "script", "name": "codex-queue", "path": "bifrost-trade-infra:scripts/agent-host/codex-queue.py", "use": "lines mark a TECH_DEBT entry codex: ok; idle Codex capacity takes it"},
+          {"kind": "script", "name": "codex-card", "path": "bifrost-trade-infra:scripts/agent-host/codex-card.py", "use": "dispatch.sh: writes the entry card AGENTS.md into a Codex run directory"},
+          {"kind": "script", "name": "quota-stopped", "path": "bifrost-trade-infra:agent-config/scripts/quota-stopped.py", "use": "the coordinator, after a quota reset: lists sessions stopped by the quota"},
+          {"kind": "script", "name": "memory-local-counts", "path": "bifrost-trade-infra:agent-config/scripts/memory-local-counts.py", "use": "each machine: counts local memory files with no memory-store entry and reports them"},
+          {"kind": "script", "name": "agent-flows", "path": "bifrost-trade-infra:docs/AGENT_FLOWS.md", "use": "every harness: the order of the four common flows and whether to ask someone"},
+          {"kind": "hook", "name": "seat-card", "path": "bifrost-trade-infra:agent-config/claude/hooks/seat-card.py", "event": "SessionStart; PreToolUse on the ask tools", "use": "the identity card and cross-line clauses at start, after compaction and before asking; stale MCP tool list; the domain's memory titles"},
+          {"kind": "hook", "name": "on-session-stop", "path": "bifrost-trade-infra:agent-config/claude/hooks/on-session-stop.js", "event": "Stop", "use": "each turn: reports Owner words, thread title and noted counts; checks the reply and continues one turn when it owes something"},
+          {"kind": "hook", "name": "owner-words-hint", "path": "bifrost-trade-infra:agent-config/claude/hooks/owner-words-hint.py", "event": "PostToolUse on file writes", "use": "names the clause when a referee file, dependency list or test is written"},
+          {"kind": "hook", "name": "doorbell-guard", "path": "bifrost-trade-infra:agent-config/claude/hooks/doorbell-guard.py", "event": "Stop", "use": "reminds a session to arm its doorbell before it stops"},
+          {"kind": "hook", "name": "codex-stop", "path": "bifrost-trade-infra:agent-config/codex/codex-stop.js", "event": "Stop (Codex)", "use": "each Codex turn: checks the reply and continues one turn when it owes something"}
+        ]
+      }
     },
     {
       "id": "audit",
