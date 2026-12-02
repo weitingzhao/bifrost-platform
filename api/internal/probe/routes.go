@@ -24,14 +24,20 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// HandleEnvironments lists the environments, id and label.
+// HandleEnvironments lists the environments: id and label, and where each
+// runs (namespace, database, ingress_host) when environments.yaml names it,
+// so pages read the application's names from here instead of their own
+// tables. An environment without one leaves the key out.
 func (rt Routes) HandleEnvironments(w http.ResponseWriter, _ *http.Request) {
 	envs := make([]map[string]string, 0, len(rt.Cfg.Environments))
 	for _, e := range rt.Cfg.Environments {
-		envs = append(envs, map[string]string{
-			"id":    e.ID,
-			"label": e.Label,
-		})
+		env := map[string]string{"id": e.ID, "label": e.Label}
+		for k, v := range map[string]string{"namespace": e.Namespace, "database": e.Database, "ingress_host": e.IngressHost} {
+			if v != "" {
+				env[k] = v
+			}
+		}
+		envs = append(envs, env)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"environments": envs})
 }
