@@ -11,7 +11,7 @@ import evidenceFixture from './fixtures/standby-evidence.prod.json'
 const api = vi.hoisted(() => ({
   alerts: vi.fn(), nodes: vi.fn(), promql: vi.fn(), targets: vi.fn(), pipelines: vi.fn(), runs: vi.fn(), window: vi.fn(), records: vi.fn(), goal: vi.fn(),
   backup: vi.fn(async () => ({ fresh: true, max_age_hours: 26 })),
-  probe: { probeReach: 'ok' as const, readFailed: false, isLoading: false },
+  plugin: { reach: 'ok' as 'ok' | 'unknown', loading: false },
   probeEnabled: [] as boolean[],
 }))
 vi.mock('@/api/telemetry', () => ({ fetchTelemetryAlerts: api.alerts, fetchTelemetryTargets: api.targets, fetchPromQL: api.promql }))
@@ -25,9 +25,10 @@ vi.mock('@/api/agentRuntimeGoals', () => ({ fetchRuntimeGoal: api.goal }))
 vi.mock('@/api/researchEngine', async importOriginal => ({ ...(await importOriginal<object>()), fetchOrchestrationStatus: vi.fn(async () => ({ ok: true, data: { verdict: 'healthy', job_name: 'x', overdue: false, detail: '' } })) }))
 vi.mock('@/api/marketDataDimensions', () => ({ fetchCoverageDimensions: vi.fn(async () => ({ session: '2026-10-16' })) }))
 vi.mock('@/api/marketDataPlugin', async importOriginal => ({ ...(await importOriginal<object>()), fetchMarketStatus: vi.fn(async () => ({ ok: true, freshness_summary: [] })) }))
-vi.mock('@/hooks/useIbGatewayLiveProbe', () => ({ useIbGatewayLiveProbe: (_ms?: number, enabled = true) => { api.probeEnabled.push(enabled); return api.probe } }))
-vi.mock('@/hooks/useMarketDataLiveProbe', () => ({ useMarketDataLiveProbe: () => ({ probeReach: 'ok', readFailed: false, isLoading: false }) }))
-vi.mock('@/hooks/useFlexQueryLiveProbe', () => ({ useFlexQueryLiveProbe: () => ({ probeReach: 'ok', readFailed: false, isLoading: false }) }))
+vi.mock('@/api/plugins', () => ({ usePlugins: (enabled = true) => {
+  api.probeEnabled.push(enabled)
+  return { list: [{ id: 'ib-gateway', name: 'IB Gateway', repo: 'r', status_path: '/s', ...api.plugin }], error: null, refetch: () => {} }
+} }))
 const runtime = parseRuntimeProgress(progressFixture)
 // The board's document, when a test publishes one.
 const boardDoc = vi.hoisted(() => ({ value: undefined as unknown }))
@@ -50,7 +51,7 @@ beforeEach(() => {
   for (const f of [api.alerts, api.nodes, api.promql, api.targets, api.pipelines, api.runs, api.window, api.records, api.goal]) f.mockReset()
   api.backup.mockClear()
   api.probeEnabled = []
-  api.probe = { probeReach: 'ok', readFailed: false, isLoading: false }
+  api.plugin = { reach: 'ok', loading: false }
   api.alerts.mockResolvedValue({ alerts: [] })
   api.nodes.mockResolvedValue({ nodes: [ready('ubt-k3s-02', '192.168.10.70')] })
   api.window.mockResolvedValue({ open: false })
@@ -147,7 +148,7 @@ describe('useOwnerConsole', () => {
   })
 
   it('a plugin whose latest read failed is Unknown, not its last OK (review 221 A7)', async () => {
-    api.probe = { probeReach: 'ok', readFailed: true, isLoading: false }
+    api.plugin = { reach: 'unknown', loading: false }
     const { result } = run()
     await waitFor(() => expect(result.current.tiles[1]).toMatchObject({ name: 'Plugins', state: 'Unknown' }))
   })

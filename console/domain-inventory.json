@@ -103,6 +103,7 @@
         "console/src/api/__tests__/pc2MixedVersions.test.ts",
         "console/src/api/__tests__/planSnapshot.test.ts",
         "console/src/api/__tests__/planSnapshotMixedVersions.test.ts",
+        "console/src/api/__tests__/plugins.test.tsx",
         "console/src/api/__tests__/questions.test.tsx",
         "console/src/api/__tests__/recoveryConfirmation.test.ts",
         "console/src/api/__tests__/seatStatus.test.ts",
@@ -123,6 +124,7 @@
         "console/src/api/lineageActivity.ts",
         "console/src/api/matrixTypes.ts",
         "console/src/api/ownerIssues.ts",
+        "console/src/api/plugins.ts",
         "console/src/api/prodJudgements.ts",
         "console/src/api/regressions.ts",
         "console/src/api/seatStatus.ts"
@@ -4228,16 +4230,13 @@
         "console/src/pages/PluginGalleryPage.tsx"
       ],
       "imports": [
+        "console/src/api",
         "console/src/components/layout",
-        "console/src/hooks/useFlexQueryLiveProbe.ts",
-        "console/src/hooks/useIbGatewayLiveProbe.ts",
-        "console/src/hooks/useMarketDataLiveProbe.ts",
         "console/src/lib/shell"
       ],
       "test_imports": [],
       "external_imports": [
-        "@bifrost/ui",
-        "react"
+        "@bifrost/ui"
       ],
       "source_inputs": [],
       "test_inputs": [],
@@ -5210,9 +5209,6 @@
         "console/src/domains/foundation/bus",
         "console/src/domains/foundation/observation-access",
         "console/src/domains/foundation/shell",
-        "console/src/hooks/useFlexQueryLiveProbe.ts",
-        "console/src/hooks/useIbGatewayLiveProbe.ts",
-        "console/src/hooks/useMarketDataLiveProbe.ts",
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib",
         "console/src/lib/cluster",

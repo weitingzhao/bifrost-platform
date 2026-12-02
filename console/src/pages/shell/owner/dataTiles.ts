@@ -28,8 +28,10 @@ export function marketTile(status: Read<{ last_run_at?: string | null }[]>, sess
 
 export type ProbeReach = 'ok' | 'degraded' | 'fail' | 'unknown'
 
-export function pluginsTile(probes: { name: string; reach: ProbeReach; loading: boolean }[]): DataTile {
-  if (probes.some(p => p.loading)) return { name: 'Plugins', tone: 'muted', state: 'Loading', figure: '…', detail: '', href: '#data?section=plugins' }
+/** The platform's plugin list with each one's reach; null while the list is read. */
+export function pluginsTile(probes: { name: string; reach: ProbeReach; loading: boolean }[] | null, listError: string | null = null): DataTile {
+  if (listError != null) return unknown('Plugins', '#data?section=plugins', listError)
+  if (probes == null || probes.some(p => p.loading)) return { name: 'Plugins', tone: 'muted', state: 'Loading', figure: '…', detail: '', href: '#data?section=plugins' }
   const bad = probes.filter(p => p.reach === 'fail')
   const degraded = probes.filter(p => p.reach === 'degraded')
   const unread = probes.filter(p => p.reach === 'unknown')

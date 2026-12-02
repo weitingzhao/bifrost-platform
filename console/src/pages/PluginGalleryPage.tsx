@@ -1,68 +1,24 @@
 import { reachTag } from '@/lib/shell/stateWords'
-import { useCallback } from 'react'
 import { Button, StatusLamp } from '@bifrost/ui'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
-import { useIbGatewayLiveProbe } from '@/hooks/useIbGatewayLiveProbe'
-import { useMarketDataLiveProbe } from '@/hooks/useMarketDataLiveProbe'
-import { useFlexQueryLiveProbe } from '@/hooks/useFlexQueryLiveProbe'
+import { usePlugins, type PluginReach } from '@/api/plugins'
 
-type PluginRegistryEntry = {
-  id: string
-  name: string
-  vendor: string
-  role: string
-  openTabId: string | null
-  openLabel: string | null
+/* The console's own manage page for a plugin, where it has one (console routing, not a list of plugins). */
+const MANAGE_TAB: Readonly<Record<string, string>> = {
+  'ib-gateway': 'ib-gateway-manage',
+  'market-data': 'market-data-manage',
+  'flex-query': 'flex-query-manage',
 }
 
-const PLUGIN_REGISTRY: PluginRegistryEntry[] = [
-  {
-    id: 'ib-gateway',
-    name: 'IB Client',
-    vendor: 'Interactive Brokers',
-    role: 'TWS socket bridge · redis-ib @ data NS',
-    openTabId: 'ib-gateway-manage',
-    openLabel: 'Open IB Client',
-  },
-  {
-    id: 'market-data',
-    name: 'Massive',
-    vendor: 'Polygon.io',
-    role: 'REST ingest · stock/option bars + snapshots · PG-as-broker @ plugin-market-data NS',
-    openTabId: 'market-data-manage',
-    openLabel: 'Open Massive',
-  },
-  {
-    id: 'flex-query',
-    name: 'IB Flex',
-    vendor: 'Interactive Brokers',
-    role: 'Flex Web Service ingest · trades/cash → brokerage.* @ plugin-flex-query NS',
-    openTabId: 'flex-query-manage',
-    openLabel: 'Open IB Flex',
-  },
-]
-
-function reachLabel(reach: 'ok' | 'degraded' | 'fail' | 'unknown', loading: boolean): string {
-  return reachTag(reach, loading).tagLabel
-}
-
-function worseReach(
-  a: 'ok' | 'degraded' | 'fail' | 'unknown',
-  b: 'ok' | 'degraded' | 'fail' | 'unknown',
-): 'ok' | 'degraded' | 'fail' | 'unknown' {
+function worseReach(a: PluginReach, b: PluginReach): PluginReach {
   const order = { ok: 0, unknown: 1, degraded: 2, fail: 3 } as const
   return order[b] > order[a] ? b : a
 }
 
-/** One word table for every page (lib/shell/stateWords, 2026-11-23). */
-function reachToVerdict(reach: 'ok' | 'degraded' | 'fail' | 'unknown') {
-  return reachTag(reach === 'ok' || reach === 'degraded' || reach === 'fail' ? reach : 'unknown')
-}
-
 /**
- * Subcontractors → Plugin Gallery — registry + bus rollup only.
- * Runtime detail: IB Gateway / Market Data manage pages. Publish: Launch Desk → Plugin.
+ * Data → Plugins: the plugins the platform lists (GET /api/v1/plugins) and each one's reach from its own status
+ * route. Runtime detail lives on the manage pages.
  */
 export function PluginGalleryPage({
   onNavigate,
@@ -71,25 +27,17 @@ export function PluginGalleryPage({
   onNavigate?: (tabId: string) => void
   variant?: 'page' | 'strip'
 } = {}) {
-  const liveProbe = useIbGatewayLiveProbe()
-  const marketProbe = useMarketDataLiveProbe()
-  const flexProbe = useFlexQueryLiveProbe()
-
-  const busReach =
-    liveProbe.isLoading || marketProbe.isLoading || flexProbe.isLoading
-      ? 'unknown'
-      : worseReach(worseReach(liveProbe.probeReach, marketProbe.probeReach), flexProbe.probeReach)
-  const busVerdict = reachToVerdict(busReach)
-  const probes = [liveProbe, marketProbe, flexProbe]
-  const reachableCount = probes.filter(p => !p.isLoading && p.probeReach === 'ok').length
-  const probedCount = probes.filter(p => !p.isLoading && p.probeReach !== 'unknown').length
-  const busSummary = `IB ${reachLabel(liveProbe.probeReach, liveProbe.isLoading)} · Massive ${reachLabel(marketProbe.probeReach, marketProbe.isLoading)} · Flex ${reachLabel(flexProbe.probeReach, flexProbe.isLoading)}`
-
-  const refreshBoth = useCallback(() => {
-    liveProbe.refetch()
-    marketProbe.refetch()
-    flexProbe.refetch()
-  }, [liveProbe, marketProbe, flexProbe])
+  const { list, error, refetch } = usePlugins()
+  const loading = list == null && error == null
+  const plugins = list ?? []
+  const anyLoading = loading || plugins.some(p => p.loading)
+  const busReach: PluginReach = error != null || anyLoading ? 'unknown' : plugins.reduce<PluginReach>((w, p) => worseReach(w, p.reach), 'ok')
+  const busVerdict = reachTag(busReach)
+  const reachable = plugins.filter(p => !p.loading && p.reach === 'ok').length
+  const unread = plugins.filter(p => p.loading || p.reach === 'unknown').length
+  const summary = error != null ? `The plugin list could not be read: ${error}`
+    : loading ? 'Reading the plugin list…'
+    : plugins.map(p => `${p.name} ${reachTag(p.reach, p.loading).tagLabel}`).join(' · ') || 'The platform lists no plugins'
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
@@ -99,84 +47,42 @@ export function PluginGalleryPage({
         lamp={busVerdict.lamp}
         tagLabel={busVerdict.tagLabel}
         tagVariant={busVerdict.tagVariant}
-        summary={busSummary}
+        summary={summary}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={liveProbe.isLoading || marketProbe.isLoading || flexProbe.isLoading}
-              onClick={refreshBoth}
-            >
-              Refresh
-            </Button>
+            <Button variant="outline" size="sm" disabled={anyLoading} onClick={refetch}>Refresh</Button>
             {variant === 'page' ? (
-              <Button variant="outline" size="sm" onClick={() => onNavigate?.('plugin-release')}>
-                Need publish?
-              </Button>
+              <Button variant="outline" size="sm" onClick={() => onNavigate?.('plugin-release')}>Need publish?</Button>
             ) : null}
           </>
         }
-        meta={
-          <span>
-            {reachableCount} of {PLUGIN_REGISTRY.length} reachable · {PLUGIN_REGISTRY.length - probedCount} unknown · detail on manage pages
-          </span>
-        }
+        meta={list != null ? <span>{reachable} of {plugins.length} reachable · {unread} unknown · detail on manage pages</span> : undefined}
       />
 
       <OpsSection
         title={variant === 'strip' ? 'Plugins' : 'Plugin registry'}
-        description={
-          variant === 'strip'
-            ? 'IB Client, Massive, and IB Flex reachability.'
-            : 'Directory only — IB Client / Massive / IB Flex. dbt SEPA catalog is Satellite → Research Engine (Plugin → Analytics retired).'
-        }
+        description="The plugins the platform lists, each with the reach its own status route reports."
         bodyPadding="default"
         overflow="visible"
       >
         <div className="grid gap-2 sm:grid-cols-2">
-          {PLUGIN_REGISTRY.map(plugin => (
-            <div
-              key={plugin.id}
-              className="rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-3 py-2"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                {plugin.id === 'ib-gateway' ? (
-                  <StatusLamp
-                    value={liveProbe.isLoading ? 'unknown' : liveProbe.probeReach}
-                    kind="reach"
-                  />
-                ) : null}
-                {plugin.id === 'market-data' ? (
-                  <StatusLamp
-                    value={marketProbe.isLoading ? 'unknown' : marketProbe.probeReach}
-                    kind="reach"
-                  />
-                ) : null}
-                {plugin.id === 'flex-query' ? (
-                  <StatusLamp
-                    value={flexProbe.isLoading ? 'unknown' : flexProbe.probeReach}
-                    kind="reach"
-                  />
-                ) : null}
-                <span className="text-[var(--text-dense-label)] font-semibold">{plugin.name}</span>
-              </div>
-              <p className="m-0 mt-1 text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-                {plugin.vendor} · {plugin.role}
-              </p>
-              {variant === 'page' && plugin.openTabId != null && plugin.openLabel != null && onNavigate != null ? (
-                <div className="mt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onNavigate(plugin.openTabId as string)}
-                  >
-                    {plugin.openLabel}
-                  </Button>
+          {plugins.map(plugin => {
+            const tab = MANAGE_TAB[plugin.id]
+            return (
+              <div key={plugin.id} className="rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusLamp value={plugin.loading ? 'unknown' : plugin.reach} kind="reach" />
+                  <span className="text-[var(--text-dense-label)] font-semibold">{plugin.name}</span>
                 </div>
-              ) : null}
-            </div>
-          ))}
+                <p className="m-0 mt-1 font-mono text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">{plugin.repo || plugin.id}</p>
+                {variant === 'page' && tab != null && onNavigate != null ? (
+                  <div className="mt-2">
+                    <Button variant="outline" size="sm" onClick={() => onNavigate(tab)}>Open {plugin.name}</Button>
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
         </div>
       </OpsSection>
     </div>

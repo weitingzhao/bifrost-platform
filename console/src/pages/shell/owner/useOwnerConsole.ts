@@ -14,16 +14,14 @@ import { fetchMarketStatus, isProxyError } from '@/api/marketDataPlugin'
 import { fetchReleaseRecords } from '@/api/releases'
 import { actionCatalogQuery, actionDomainsOf } from '@/api/actions'
 import { fetchOrchestrationStatus, isResearchProxyError } from '@/api/researchEngine'
-import { useFlexQueryLiveProbe } from '@/hooks/useFlexQueryLiveProbe'
-import { useIbGatewayLiveProbe } from '@/hooks/useIbGatewayLiveProbe'
-import { useMarketDataLiveProbe } from '@/hooks/useMarketDataLiveProbe'
+import { usePlugins } from '@/api/plugins'
 import {
   RELEASE_RECORD_LIMIT,
   releasePipelines,
   releaseWindowView,
   splitReleaseRuns,
 } from '@/pages/shell/releases/releaseView'
-import { backupTile, copiesTile, marketTile, pluginsTile, researchTile, type ProbeReach } from './dataTiles'
+import { backupTile, copiesTile, marketTile, pluginsTile, researchTile } from './dataTiles'
 import {
   ownerVerdict,
 } from './ownerModel'
@@ -66,9 +64,7 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   // The session moves while the page stays open on a phone; read it again every minute (review 221 B6).
   const dimsQ = useQuery({ queryKey: ['market-data', 'coverage', 'dimensions'], queryFn: fetchCoverageDimensions, enabled: tiles, staleTime: 60_000, refetchInterval: 60_000 })
   const marketQ = useQuery({ queryKey: ['market-data', 'vitals', 'analytics'], queryFn: fetchMarketStatus, enabled: tiles, refetchInterval: 60_000, retry: 1 })
-  const ib = useIbGatewayLiveProbe(30_000, tiles)
-  const massive = useMarketDataLiveProbe(30_000, tiles)
-  const flex = useFlexQueryLiveProbe(30_000, tiles)
+  const plugins = usePlugins(tiles)
 
   // A failed refresh voids the last answer: agents idle, nodes ready and so on are not shown from a cache (review 221 A7).
   const runtime = current(needsYou.runtimeQuery)
@@ -108,14 +104,9 @@ export function useOwnerConsole(blocks: { system: boolean; work: boolean; servic
   const researchData = current(researchQ)
   const research = researchData != null && !isResearchProxyError(researchData) ? researchData.data : undefined
   const researchError = researchQ.isError ? errorText(researchQ.error) : researchData != null && isResearchProxyError(researchData) ? researchData.error : null
-  const reach = (p: { probeReach: ProbeReach; readFailed: boolean }): ProbeReach => (p.readFailed ? 'unknown' : p.probeReach)
   const tileRows = [
     marketTile({ data: marketItems, error: marketError }, session),
-    pluginsTile([
-      { name: 'IB', reach: reach(ib), loading: ib.isLoading },
-      { name: 'Massive', reach: reach(massive), loading: massive.isLoading },
-      { name: 'IB Flex', reach: reach(flex), loading: flex.isLoading },
-    ]),
+    pluginsTile(plugins.list?.map(p => ({ name: p.name, reach: p.reach, loading: p.loading })) ?? null, plugins.error),
     researchTile({ data: research, error: researchError }, now),
     backupTile({ data: current(backupQ), error: errorText(backupQ.error) }, now),
     copiesTile({ data: current(copiesQ), error: errorText(copiesQ.error) }),
