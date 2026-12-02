@@ -61,3 +61,16 @@ func TestWakeNodeRequiresCompletedSender(t *testing.T) {
 		})
 	}
 }
+
+// 2026-12-02: the approvals inline shutdown named gpu-server itself (hard-coded
+// scan item 33); it now asks this package which node that is.
+func TestPowerOffTargetIsTheWakeNodeOnly(t *testing.T) {
+	if !PowerOffTarget("gpu-server") {
+		t.Fatal("gpu-server must be the power-off target")
+	}
+	for _, n := range []string{"", "ubt-k3s-08", "GPU-SERVER"} {
+		if PowerOffTarget(n) {
+			t.Fatalf("%q must not be a power-off target", n)
+		}
+	}
+}

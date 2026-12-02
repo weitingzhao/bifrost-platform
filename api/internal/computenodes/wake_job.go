@@ -32,6 +32,10 @@ if sent != len(packet):
 print(f'gpu-server: sent {sent} WOL bytes via host network')`
 )
 
+// PowerOffTarget says whether name is the compute node powered on and off on
+// demand: the one node the fixed WOL sender wakes and the power-off reaches.
+func PowerOffTarget(name string) bool { return name == wakeGPUNode }
+
 // WakeNode sends a WOL packet using the host network of the cluster node
 // verified in approval #686. Admission allows only the fixed sender job.
 func WakeNode(ctx context.Context, c *cluster.Service, nodeName string) (cluster.ActuationResponse, error) {
