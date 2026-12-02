@@ -70,6 +70,7 @@ type Metrics struct {
 	mu       sync.RWMutex
 	requests map[httpRequestKey]*atomic.Uint64
 	latency  map[httpLatencyKey]*httpLatency
+	tools    toolCalls
 }
 
 func New() *Metrics {
@@ -161,6 +162,7 @@ func (m *Metrics) Middleware(mux *chi.Mux) func(http.Handler) http.Handler {
 			}
 			streamed := upgraded || strings.HasPrefix(ww.Header().Get("Content-Type"), "text/event-stream")
 			m.record(rctx.RoutePattern(), r.Method, status, elapsed, streamed)
+			m.recordTool(r, status)
 		})
 	}
 }
@@ -238,4 +240,5 @@ func (m *Metrics) Write(b *strings.Builder) {
 		fmt.Fprintf(b, "http_request_duration_seconds_count{handler=%q,method=%q} %d\n",
 			k.handler, k.method, cum)
 	}
+	m.writeTools(b)
 }

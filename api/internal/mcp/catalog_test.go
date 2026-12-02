@@ -189,3 +189,17 @@ func TestToolClassificationSamples(t *testing.T) {
 		}
 	}
 }
+
+// MCP plan A (2026-12-02): the catalog listed 66 of the server's 128 tools, so counting calls by catalog
+// names alone would have filed half of them as "other".
+func TestToolNamesCoverTheFullServerList(t *testing.T) {
+	names := map[string]bool{}
+	for _, n := range ToolNames() {
+		names[n] = true
+	}
+	for _, want := range []string{"send_message", "write_memory", "get_laws", "platform_mcp_health"} {
+		if !names[want] {
+			t.Fatalf("ToolNames misses %s", want)
+		}
+	}
+}

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { withApproveHint } from './approveHint.js'
 import { defaultMcpTokenFilePath, readMcpTokenFile, resolveTokenFrom } from './tokenResolve.js'
 import { bifrostSessionId } from './sessionId.js'
+import { currentTool, harnessOf } from './toolContext.js'
 import { OWNER_WAIT_NOTE, planWrite } from './writeGate.js'
 
 function apiBase(): string {
@@ -59,7 +60,10 @@ function requestHeaders(json: boolean): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Bifrost-Session': bifrostSessionId(),
+    'X-Bifrost-Harness': harnessOf(),
   }
+  const tool = currentTool()
+  if (tool) headers['X-Bifrost-MCP-Tool'] = tool
   const token = resolveToken()
   if (token !== '') headers.Authorization = `Bearer ${token}`
   if (json) headers['Content-Type'] = 'application/json'

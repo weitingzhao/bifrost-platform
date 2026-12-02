@@ -1,0 +1,44 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
+/**
+ * Which MCP tool and which harness a platform request comes from (MCP plan A, standard 1: every call can be
+ * counted per tool and per agent). Every tool handler runs inside `toolScope`, so platformClient can name
+ * the tool on each request it makes for it (X-Bifrost-MCP-Tool) next to the harness (X-Bifrost-Harness).
+ */
+const scope = new AsyncLocalStorage<string>()
+
+export function currentTool(): string | undefined {
+  return scope.getStore()
+}
+
+export function toolScope<T>(name: string, fn: () => T): T {
+  return scope.run(name, fn)
+}
+
+/** claude, codex or other (the platform counts only these three), from the keys bifrostSessionId reads. */
+export function harnessOf(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.CODEX_THREAD_ID?.trim()) return 'codex'
+  const host = env.CLAUDE_CODE_HOST_SESSION_ID?.trim() ?? ''
+  if (host.startsWith('codex-')) return 'codex'
+  if (host) return 'claude'
+  return 'other'
+}
+
+type Registrar = { tool: (...a: unknown[]) => unknown; registerTool: (...a: unknown[]) => unknown }
+
+/** Wrap a server's tool and registerTool so each handler (the last argument) runs inside its tool's scope. */
+export function scopeToolHandlers(server: unknown): void {
+  const s = server as Registrar
+  for (const method of ['tool', 'registerTool'] as const) {
+    const original = s[method].bind(s)
+    s[method] = (...args: unknown[]) => {
+      const name = String(args[0])
+      const last = args.length - 1
+      const handler = args[last]
+      if (typeof handler === 'function') {
+        args[last] = (...h: unknown[]) => toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h))
+      }
+      return original(...args)
+    }
+  }
+}

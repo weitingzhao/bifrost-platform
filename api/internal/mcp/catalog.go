@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	_ "embed"
+	"encoding/json"
 	"strings"
 	"time"
 )
@@ -260,4 +262,31 @@ func ToolsResponseNow() ToolsResponse {
 		ImplementedCount: impl,
 		GeneratedAt:      time.Now().UTC(),
 	}
+}
+
+//go:embed toolnames.json
+var toolNamesJSON []byte
+
+// ToolNames is every tool name of the full MCP server (toolnames.json, kept equal to the MCP code's list by
+// its test) plus the catalog's; platform-api counts MCP calls by these names (httpmetrics).
+func ToolNames() []string {
+	var doc struct {
+		Tools []string `json:"tools"`
+	}
+	_ = json.Unmarshal(toolNamesJSON, &doc)
+	seen := map[string]bool{}
+	var out []string
+	for _, n := range doc.Tools {
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	for _, t := range Catalog() {
+		if !seen[t.Name] {
+			seen[t.Name] = true
+			out = append(out, t.Name)
+		}
+	}
+	return out
 }
