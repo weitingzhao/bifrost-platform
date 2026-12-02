@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { flowsOf } from '../flows'
+import { flowsOf, readFlows } from '../flows'
 
 // 决定 2026-12-02 (Bus joins Signals as Flows): every lamp comes from bus/contract, bus/clients and bus/observe;
 // only what needs a look is open (lost or undeclared readers, topics nobody heard, unanswered letters, oldest
@@ -37,4 +37,29 @@ it('opens only what needs a look and says the latency it cannot read', () => {
   const letters = m.items.filter(i => i.id.startsWith('flows:link:')).map(i => i.name)
   expect(letters).toEqual(['→ owner', '→ accccb4e'])                                                     // oldest first; answered links stay out
   expect(m.notes?.some(n => /latency per topic: unknown/.test(n))).toBe(true)
+})
+
+// F3 (决定 2026-12-02): bus/observe gives each topic's newest event (last_event); a topic that needs a look shows that
+// event's journey from bus/trace, a missing step yellow with the gate's reason. Shapes as PROD answered on 2026-12-02.
+it('traces only topics that need a look and shows the newest event journey with its missing steps', async () => {
+  const at = '2026-12-02T06:30:00Z'
+  const reads: Record<string, unknown> = {
+    '/api/v1/bus/contract': { topics: [
+      { tenant: 'rocket', type: 'plan.noted', version: 1, publisher: 'plan', guarantee: 'at-least-once', consumers: [] },
+      { tenant: 'rocket', type: 'ci.verdict.changed', version: 1, publisher: 'ci', guarantee: 'at-least-once', consumers: ['sub-verdict-red-to-committer'] },
+    ], subscriptions: [], clients: [] },
+    '/api/v1/bus/clients?hours=24': { tenant: 'rocket', env: 'prod', hours: 24, clients: [{ name: 'sub-verdict-red-to-committer', declared: true, receipts: 9, status: 'active' }] },
+    '/api/v1/bus/observe?hours=24': { hours: 24, generated_at: at, seats: [], links: [], unmeasured: [], listening: { hours: 24, topics: [
+      { type: 'plan.noted', published: 4, readers: [], heard: 0, followed: 0, last_event: { id: 'ev-257300', at } },
+      { type: 'ci.verdict.changed', published: 9, readers: ['sub-verdict-red-to-committer'], heard: 9, followed: 9, last_event: { id: 'ev-257310', at } },
+    ] } },
+    '/api/v1/bus/trace?id=ev-257300': { id: 'ev-257300', type: 'plan.noted', subject: 's', actor: 'plan', cursor: '1.1', ref: '',
+      steps: [{ step: 'ledger', at }, { step: 'stream', at: '2026-12-02T06:30:00.4Z', seq: 7 }] },
+  }
+  const asked: string[] = []
+  const f = await readFlows(async path => { asked.push(path); if (!(path in reads)) throw new Error('HTTP 404'); return reads[path] })
+  expect(asked.filter(p => p.includes('/bus/trace'))).toEqual(['/api/v1/bus/trace?id=ev-257300'])   // the heard topic is not traced
+  const lamp = flowsOf(f)!.items.find(i => i.id === 'flows:topic:plan.noted')?.lamps?.find(l => l.label === 'last event')
+  expect(lamp?.word).toBe('warn')
+  expect(lamp?.detail).toMatch(/^ev-257300 at .*Ledger written, Published to NATS \+0\.400s, Receipt missing \(no consumer has received it yet\)$/)
 })

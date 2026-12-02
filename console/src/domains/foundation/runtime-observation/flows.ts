@@ -3,9 +3,15 @@ import type { StatusWord } from '@bifrost/ui/city/world'
 import type { BusContract } from '@/domains/foundation/bus/busNextgen'
 import type { BusObserve } from '@/domains/foundation/bus/busNerve'
 import type { BusClientsResponse } from '@/domains/foundation/bus/useBusStream'
+import { traceTimeline, type BusTraceResponse } from '@/domains/foundation/bus/busTrace'
 
 type Get = (path: string) => Promise<unknown>
-export type FlowsRaw = { contract?: BusContract; clients?: BusClientsResponse; observe?: BusObserve }
+/** A topic's newest event of the window as bus/observe gives it (listening.topics[].last_event). */
+type LastEvent = { id: string; at: string }
+const lastOf = (t: unknown): LastEvent | undefined => (t as { last_event?: LastEvent }).last_event
+export type FlowsRaw = { contract?: BusContract; clients?: BusClientsResponse; observe?: BusObserve; traces?: Record<string, BusTraceResponse | string> }
+/** At most this many journeys are read per refresh: only topics that need a look are traced. */
+export const MAX_TRACES = 8
 const SOURCES = { contract: '/api/v1/bus/contract', clients: '/api/v1/bus/clients?hours=24', observe: '/api/v1/bus/observe?hours=24' } as const
 
 /** Flows' reads: the communication line's three bus routes, each read as answered (a failed one stays unknown). */
@@ -19,6 +25,22 @@ export async function readFlows(get: Get): Promise<{ raw: FlowsRaw; evidence: Re
       evidence['flows:' + k] = [{ source: SOURCES[k], outcome: 'read', receivedAt, evaluatedAt: v.generated_at, detail: 'Bus route, read as answered' }]
     } catch (e) {
       evidence['flows:' + k] = [{ source: SOURCES[k], outcome: 'error', receivedAt, detail: String(e) }]
+    }
+  }))
+  // The newest event's journey (bus/trace) for each topic that needs a look: published with nobody hearing it, or
+  // read by a client the roster calls lost or undeclared.
+  const bad = new Set((raw.clients?.clients ?? []).filter(c => c.status === 'lost' || c.status === 'new').map(c => c.name))
+  const readers = new Map((raw.contract?.topics ?? []).map(t => [t.type, t.consumers]))
+  const pick = (raw.observe?.listening?.topics ?? []).filter(t => lastOf(t) && ((t.published > 0 && t.heard === 0) || (readers.get(t.type) ?? []).some(r => bad.has(r)))).slice(0, MAX_TRACES)
+  if (pick.length) raw.traces = {}
+  await Promise.all(pick.map(async t => {
+    const id = lastOf(t)!.id, source = '/api/v1/bus/trace?id=' + encodeURIComponent(id), receivedAt = new Date().toISOString()
+    try {
+      raw.traces![t.type] = await get(source) as BusTraceResponse
+      evidence['flows:trace:' + t.type] = [{ source, outcome: 'read', receivedAt, detail: `Journey of ${id}` }]
+    } catch (e) {
+      raw.traces![t.type] = String(e)
+      evidence['flows:trace:' + t.type] = [{ source, outcome: 'error', receivedAt, detail: String(e) }]
     }
   }))
   return { raw, evidence }
@@ -35,7 +57,7 @@ const ago = (iso?: string) => { const t = Date.parse(iso ?? ''); if (!Number.isF
  * Flows (Signals' second layer): who publishes, who listens, where it breaks. Everything is from the three bus
  * routes; only "Needs a look" is open (lost or undeclared readers, topics published with nobody hearing, letters
  * left unanswered, oldest first), the rest is folded. Publish→receipt latency per topic is not offered by any
- * route and is said so in the notes.
+ * route and is said so in the notes. A topic that needs a look also shows its newest event's journey (bus/trace).
  */
 export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly ReadEvidence[]> } | undefined): ControlRoomModel | undefined {
   if (!f) return undefined
@@ -59,13 +81,15 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
     const readers = t.consumers.map(r => ({ label: r, word: status.has(r) ? clientWord(status.get(r)!.status) : 'unknown' as StatusWord, detail: status.get(r)?.status ?? 'not on the client roster' }))
     const published = heard?.published
     const unheard = published != null && published > 0 && heard!.heard === 0
+    const last = heard ? lastOf(heard) : undefined, trace = f.raw.traces?.[t.type]
     const lamps = [{ label: 'published 24h', word: (published == null ? 'unknown' : published > 0 ? 'ok' : 'boundary') as StatusWord, detail: published == null ? 'not counted' : String(published) },
-      ...(unheard ? [{ label: 'heard', word: 'warn' as StatusWord, detail: 'nobody heard it' }] : []), ...readers]
+      ...(unheard ? [{ label: 'heard', word: 'warn' as StatusWord, detail: 'nobody heard it' }] : []), ...readers,
+      ...(trace ? [journeyLamp(last!, trace)] : [])]
     const word: StatusWord = unheard ? 'warn' : readers.some(r => r.word === 'fail') ? 'fail' : 'ok'
     items.push({ id: 'flows:topic:' + t.type, stage: word === 'ok' ? 'topics' : 'look', name: t.type, word, lamps,
       plain: unheard ? `Published ${published} in 24h, nobody heard` : word === 'fail' ? 'A reader of it is lost' : `From ${t.publisher}${t.domain ? ' (' + t.domain + ')' : ''} to ${t.consumers.length} reader(s)`,
-      source: `${t.type} v${t.version} · publisher ${t.publisher} · domain ${t.domain ?? 'not declared'} · readers ${t.consumers.join(', ') || 'none declared'} · published ${published ?? 'not counted'} · heard ${heard?.heard ?? 'not counted'}`,
-      evidence: [...ev('contract'), ...ev('observe')] })
+      source: `${t.type} v${t.version} · publisher ${t.publisher} · domain ${t.domain ?? 'not declared'} · readers ${t.consumers.join(', ') || 'none declared'} · published ${published ?? 'not counted'} · heard ${heard?.heard ?? 'not counted'}${last ? ` · last event ${last.id} at ${last.at}` : ''}`,
+      evidence: [...ev('contract'), ...ev('observe'), ...ev('trace:' + t.type)] })
   }
   if (!contract) items.push({ id: 'flows:@contract', stage: 'look', name: 'Bus contract', word: 'unknown', plain: 'Who publishes what could not be read', source: ev('contract')[0]?.detail, evidence: ev('contract') })
 
@@ -79,4 +103,16 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
   const notes = ['publish→receipt latency per topic: unknown (no route offers it)', ...(observe?.unmeasured ?? []).map(u => `${u.what}: unmeasured (${u.why})`)]
   if (observe?.rate) notes.unshift(`${observe.rate.per_minute.toFixed(1)} events a minute over ${observe.rate.minutes} min`)
   return { stages: [{ id: 'look', label: 'Needs a look' }, { id: 'topics', label: 'Topics', folded: true }, { id: 'readers', label: 'Readers', folded: true }], items, trends: [], notes }
+}
+
+/**
+ * The newest event's journey as one lamp: ledger written, published to the stream, each receipt (bus/trace, drawn by
+ * traceTimeline). Green when every step was found, yellow when one is missing (its reason in the detail), unknown when
+ * the journey could not be read.
+ */
+function journeyLamp(last: LastEvent, trace: BusTraceResponse | string): NonNullable<SignalItem['lamps']>[number] {
+  if (typeof trace === 'string') return { label: 'last event', word: 'unknown', detail: `${last.id}: journey not read (${trace})` }
+  const rows = traceTimeline(trace)
+  const steps = rows.map(r => r.missing ? `${r.consumer ?? r.label} missing${r.note ? ' (' + r.note + ')' : ''}` : `${r.consumer ?? r.label}${r.delta ? ' ' + r.delta : ''}`)
+  return { label: 'last event', word: rows.some(r => r.missing) ? 'warn' : 'ok', detail: `${last.id} at ${last.at}: ${steps.join(', ')}` }
 }
