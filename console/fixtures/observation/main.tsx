@@ -13,6 +13,7 @@ import { COVERAGE, DATABASES, GITOPS, WORKLOADS, databasePanels, gitopsPanel, re
 import { readDomainEdges, readHistory } from '../../src/domains/foundation/runtime-observation/controlRoomReads'
 import { controlRoomOf } from '../../src/domains/foundation/runtime-observation/controlRoom'
 import { readServices } from '../../src/domains/foundation/runtime-observation/servicesReads'
+import { flowsOf, readFlows } from '../../src/domains/foundation/runtime-observation/flows'
 
 {
   const theme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark'
@@ -41,11 +42,11 @@ export function Preview() {
       let active = true
       void fetch('/observation-recorded/control-recorded.json').then(r => r.json()).then(async (rec: { reads: Record<string, unknown> }) => {
         const get = async (path: string) => { if (!(path in rec.reads)) throw new Error('not recorded: ' + path); return rec.reads[path] }
-        const [base, ops, states, history, edges, services] = await Promise.all([captureReads(get).then(r => snapshotOf(r, 'recorded')), readOperations(get), readStates(get), readHistory(get), readDomainEdges(get), readServices(get)])
+        const [base, ops, states, history, edges, services, flows] = await Promise.all([captureReads(get).then(r => snapshotOf(r, 'recorded')), readOperations(get), readStates(get), readHistory(get), readDomainEdges(get), readServices(get), readFlows(get)])
         const evidence = { ...base.evidence, ...ops.evidence, ...states.evidence, ...history.evidence }
         const layerPanels = { ...ops.panels, ci: [...ops.panels.ci, gitopsPanel(states.gitops, evidence)], data: [...ops.panels.data, ...databasePanels(states.databases, evidence)], workloads: workloadPanels(states.workloads, undefined, evidence) }
         const controlRoom = controlRoomOf({ hardware: base, operations: ops, databases: states.databases, workloads: states.workloads, busEvidence: states.evidence, edges: edges.edges, edgesEvidence: edges.evidence, trends: history.trends, services })
-        if (active) setSnapshot({ ...base, capturedAt: new Date().toISOString(), evidence, layerPanels, controlRoom })
+        if (active) setSnapshot({ ...base, capturedAt: new Date().toISOString(), evidence, layerPanels, controlRoom, flows: flowsOf(flows) })
       }).catch(e => { if (active) setError(String(e)) })
       return () => { active = false }
     }

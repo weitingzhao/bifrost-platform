@@ -10,6 +10,7 @@ import { databasePanels, gitopsPanel, readCoverage, readStates, workloadPanels }
 import { readDomainEdges, readHistory, STEP_MINUTES } from './controlRoomReads'
 import { controlRoomOf } from './controlRoom'
 import { readServices } from './servicesReads'
+import { flowsOf, readFlows } from './flows'
 import { useEngineLive } from '@/api/engineLive'
 
 /** Both readers remain mounted when a display layer, animation, skin or view is switched. */
@@ -31,10 +32,12 @@ export function useRuntimeObservationSnapshot() {
   const edges = useQuery({ queryKey: ['runtime-observation', 'domain-edges'], queryFn: ({ signal }) => readDomainEdges(async path => (await authedFetch('Signal source', path, { signal })).json()), refetchInterval: 600000, staleTime: 600000 })
   // Services: platform and trade runtime routes, the same 30 s as the other operations reads.
   const services = useQuery({ queryKey: ['runtime-observation', 'services'], queryFn: ({ signal }) => readServices(async path => (await authedFetch('Signal source', path, { signal })).json()), refetchInterval: 30000 })
+  // Flows: the communication line's bus routes (contract, clients, observe), every 60 s.
+  const flows = useQuery({ queryKey: ['runtime-observation', 'flows'], queryFn: ({ signal }) => readFlows(async path => (await authedFetch('Signal source', path, { signal })).json()), refetchInterval: 60000 })
   if (!readings.data) return { snapshot: undefined, error: readings.error }
   // The composite is pinned atomically by the engine; background transport is independent.
   const capturedAt = new Date().toISOString()
-  const evidence = { ...readings.data.evidence, ...operations.data?.evidence, ...states.data?.evidence, ...coverage.data?.evidence, ...services.data?.evidence }
+  const evidence = { ...readings.data.evidence, ...operations.data?.evidence, ...states.data?.evidence, ...coverage.data?.evidence, ...services.data?.evidence, ...flows.data?.evidence }
   const panels = operations.data?.panels
   const layerPanels: Record<string, ObservationPanel[]> = { ...panels, communication: communicationPanels(communication, capturedAt) }
   if (panels?.data && states.data) layerPanels.data = [...panels.data, ...databasePanels(states.data.databases, evidence)]
@@ -43,7 +46,7 @@ export function useRuntimeObservationSnapshot() {
   if (states.data || coverage.data) layerPanels.workloads = workloadPanels(states.data?.workloads, coverage.data?.readout, evidence)
   const controlRoom = controlRoomOf({ hardware: readings.data, operations: operations.data, databases: states.data?.databases, workloads: states.data?.workloads,
     busEvidence: states.data?.evidence, edges: edges.data?.edges, edgesEvidence: edges.data?.evidence, trends: history.data?.trends, services: services.data })
-  const snapshot = { ...readings.data, id: readings.data.id + ':' + capturedAt, capturedAt, evidence: { ...evidence, ...history.data?.evidence }, layerPanels, controlRoom }
+  const snapshot = { ...readings.data, id: readings.data.id + ':' + capturedAt, capturedAt, evidence: { ...evidence, ...history.data?.evidence }, layerPanels, controlRoom, flows: flowsOf(flows.data) }
   return { snapshot, error: readings.error }
 }
 
