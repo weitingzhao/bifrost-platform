@@ -148,9 +148,11 @@ export function RelatedLinks({ children }: { children: ReactNode }) {
  * A region with no data to show — failed, signed out, empty, not measured — as one short row: its lamp, what it
  * is, and the full reason, wrapping on a phone rather than truncated. Only a failed read is red.
  */
-export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry' }: {
+export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry', plain = false }: {
   kind: 'failed' | 'signedout' | 'empty' | 'notwired'
   title: string
+  /** Inside a card: a plain row with no frame of its own. */
+  plain?: boolean
   detail?: string
   onAction?: () => void
   actionLabel?: string
@@ -159,7 +161,7 @@ export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry' 
     <div
       role={kind === 'failed' ? 'alert' : 'status'}
       data-state={kind}
-      className="flex min-w-0 items-start gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 py-2"
+      className={plain ? 'flex min-w-0 items-start gap-2 py-1' : 'flex min-w-0 items-start gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 py-2'}
     >
       <Lamp health={kind === 'failed' ? 'failing' : 'unknown'} size="sm" className="mt-1.5" />
       <p className="m-0 min-w-0 flex-1 break-words text-[13px] leading-5">
@@ -170,5 +172,15 @@ export function StateRow({ kind, title, detail, onAction, actionLabel = 'Retry' 
         <button type="button" className="v0-action shrink-0" onClick={onAction}>{actionLabel}</button>
       ) : null}
     </div>
+  )
+}
+
+/** The control under a shortened list: "Show N more", then "Show fewer". Nothing when nothing is hidden. */
+export function ShowMore({ hidden, all, onToggle, noun = 'more' }: { hidden: number; all: boolean; onToggle: () => void; noun?: string }) {
+  if (hidden <= 0) return null
+  return (
+    <button type="button" className="v0-action self-start" aria-expanded={all} onClick={onToggle}>
+      {all ? 'Show fewer' : `Show ${hidden} ${noun}`}
+    </button>
   )
 }

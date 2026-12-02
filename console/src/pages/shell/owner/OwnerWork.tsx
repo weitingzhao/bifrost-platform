@@ -1,5 +1,10 @@
 import { ReleaseReport } from '@/pages/shell/release/ReleaseReport'
-import { Fold } from '@/components/shell/loop/Fold'
+import { SectionBand } from '@bifrost/ui'
+import { GroupHead, Panel, RelatedLinks, ActionLink, StateRow } from '@/components/layout/consoleLayoutV0'
+import { LAYOUT_V0 } from '@/components/layout/consoleLayoutV0Model'
+import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { ACTIVITY_FOLD_KEY } from '../status/linesNowModel'
+import { ActivityAnswer } from '../progress/ActivityAnswer'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { DeliveryLanePage } from '@/pages/shell/delivery/DeliveryLanePage'
 import { useEffect, useRef } from 'react'
@@ -11,19 +16,18 @@ import { WORK_SECTION_TITLES, useWorkView, type WorkSection } from '../agents/wo
 import { DeliveryBoundaries } from '../agents/DeliveryBoundaries'
 import { CiSection } from '../ci/CiSection'
 import { ProgressPage } from '../progress/ProgressPage'
-import { Card } from './OwnerParts'
 import { OwnerReleaseLane } from './OwnerReleaseLane'
 import { ago } from './ownerModel'
 import type { OwnerConsoleData } from './useOwnerConsole'
 
 /** The coordinating thread's latest note to the Owner, from the mailbox (2.5 G3). */
 function CoordinatorNote({ view, now }: { view: OwnerConsoleData['coordinator']; now: number }) {
-  if (view.state === 'loading') return <span className="text-sm text-muted-foreground">Reading the mailbox…</span>
-  if (view.state === 'error') return <span role="alert" className="break-words text-sm text-muted-foreground">Coordinator note unavailable: {view.error}</span>
-  if (view.note == null) return <span className="text-sm text-muted-foreground">{view.full ? `No note among the latest ${COORDINATOR_WINDOW} messages with the coordinator.` : 'No note from the coordinator.'}</span>
+  if (view.state === 'loading') return <span role="status" className="text-[13px] text-muted-foreground">Reading the mailbox…</span>
+  if (view.state === 'error') return <StateRow kind={/token/i.test(String(view.error)) ? 'signedout' : 'failed'} title={`Coordinator note unavailable: ${view.error}`} plain />
+  if (view.note == null) return <StateRow kind="empty" title={view.full ? `No note among the latest ${COORDINATOR_WINDOW} messages with the coordinator.` : 'No note from the coordinator.'} plain />
   return <>
-    <span className="whitespace-pre-line break-words">{view.note.body}</span>
-    <span className="text-xs text-muted-foreground" title={view.note.at}>Note {ago(view.note.at, now)}</span>
+    <span className="max-w-[72ch] whitespace-pre-line break-words text-[13px]">{view.note.body}</span>
+    <span className="text-[12px] text-muted-foreground" title={view.note.at}>Note {ago(view.note.at, now)}</span>
   </>
 }
 
@@ -74,26 +78,41 @@ function WorkSectionPage({ section, data }: { section: WorkSection; data: OwnerC
       <span aria-hidden className="text-muted-foreground">›</span>
       <span aria-current="page" className="font-semibold">{WORK_SECTION_TITLES[section]}</span>
     </nav>}
-    {section === 'activity' ? (loopFrameOn() ? <>
-      {/* Loop frame: who is working first; the coordinator and the release lane next; leftovers folded last. */}
-      <ProgressPage part="activity" />
-      <OwnerRuntimeCards data={data} />
-      <OwnerReleaseLane data={data} />
-      <Fold title="Needs cleanup: work left without a heartbeat"><NeedsCleanupSection /></Fold>
-    </> : <>
-      <NeedsCleanupSection />
-      <OwnerRuntimeCards data={data} />
-      <OwnerReleaseLane data={data} />
-      <ProgressPage part="activity" />
-    </>) : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : section === 'report' ? <ReleaseReport /> : <ProgressPage part={section} />}
+    {section === 'activity' ? <ActivityPage data={data} /> : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : section === 'report' ? <ReleaseReport /> : <ProgressPage part={section} />}
   </section>
+}
+
+/**
+ * Work → Activity under layout rules v0: the answer first, then where each line stands, the threads in progress,
+ * the coordinator and the release lane, and what needs cleanup (folded in the Loop frame, first in the classic one).
+ */
+function ActivityPage({ data }: { data: OwnerConsoleData }) {
+  const loop = loopFrameOn()
+  return <div {...LAYOUT_V0} className="flex w-full min-w-0 max-w-[1280px] flex-col gap-4 sm:gap-6">
+    <ActivityAnswer />
+    {!loop && <NeedsCleanupSection />}
+    <ProgressPage part="activity" />
+    <section aria-label="Coordinator and release lane" className="flex min-w-0 flex-col gap-3">
+      <SectionBand id="crew-desk" title="Coordinator and release lane" persistKey={ACTIVITY_FOLD_KEY} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-2">
+        <OwnerRuntimeCards data={data} />
+        <OwnerReleaseLane data={data} />
+      </div>
+    </section>
+    {loop && <NeedsCleanupSection folded />}
+    <section aria-label="History" className="min-w-0">
+      <RelatedLinks>
+        <ActionLink href={formatShellHash('records', 'tab=work')} title="The runtime's event timeline is in Records › Work history">Work history · Records ›</ActionLink>
+        <ActionLink href="#infrastructure?section=hosts" title="Host health and capacity · System">Host health and capacity ›</ActionLink>
+      </RelatedLinks>
+    </section>
+  </div>
 }
 
 /** Work → Activity: the coordinator's latest note, from its mailbox. */
 function OwnerRuntimeCards({ data }: { data: OwnerConsoleData }) {
-  return <div className="flex min-w-0 flex-col gap-3">
-    <Card label="Coordinator" title="Coordinator">
-      <CoordinatorNote view={data.coordinator} now={data.now} />
-    </Card>
-  </div>
+  return <Panel as="section" aria-label="Coordinator">
+    <GroupHead title="Coordinator" />
+    <CoordinatorNote view={data.coordinator} now={data.now} />
+  </Panel>
 }

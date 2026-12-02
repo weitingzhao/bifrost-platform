@@ -4571,7 +4571,8 @@
         "console/src/pages/shell/agents/moduleDetailModel.tsx",
         "console/src/pages/shell/agents/planModuleModel.tsx",
         "console/src/pages/shell/owner",
-        "console/src/pages/shell/progress"
+        "console/src/pages/shell/progress",
+        "console/src/pages/shell/status"
       ],
       "test_imports": [
         "console/src/api",
@@ -4601,6 +4602,7 @@
         "console/src/test"
       ],
       "external_imports": [
+        "@bifrost/ui",
         "@tanstack/react-query",
         "@testing-library/jest-dom/vitest",
         "@testing-library/react",
@@ -5094,6 +5096,7 @@
         "console/src/pages/shell/progress",
         "console/src/pages/shell/releases",
         "console/src/pages/shell/services",
+        "console/src/pages/shell/status",
         "console/src/pages/useDecisionEnvironment.ts",
         "console/src/pwa"
       ],
@@ -5134,6 +5137,7 @@
     {
       "path": "console/src/pages/shell/progress",
       "files": [
+        "console/src/pages/shell/progress/ActivityAnswer.tsx",
         "console/src/pages/shell/progress/GovernanceReferences.tsx",
         "console/src/pages/shell/progress/ProgressHistory.tsx",
         "console/src/pages/shell/progress/ProgressPage.tsx",
@@ -5152,11 +5156,13 @@
         "console/src/api",
         "console/src/api/agentRuntimeEvents.ts",
         "console/src/api/agentRuntimePlan.ts",
+        "console/src/api/agentThreads.ts",
         "console/src/api/approvals.ts",
         "console/src/api/governanceMcp.ts",
         "console/src/api/releases.ts",
         "console/src/components/layout",
         "console/src/domains/foundation/bus",
+        "console/src/hooks/useAgentThreads.ts",
         "console/src/lib/architecture",
         "console/src/lib/shell",
         "console/src/pages/CommitLineagePage.tsx",
@@ -5364,7 +5370,6 @@
       "external_imports": [
         "@bifrost/ui",
         "@bifrost/ui/city/observation",
-        "@bifrost/ui/city/world",
         "@tanstack/react-query",
         "@testing-library/react",
         "react",

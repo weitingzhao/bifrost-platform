@@ -1,9 +1,8 @@
 import { AgentThreadsInProgress } from '../status/AgentThreadsInProgress'
 import { LinesNow } from '../status/LinesNow'
 import { useEffect } from 'react'
-import { OpsSection } from '@/components/layout/OpsSection'
 import { CommitLineagePage } from '@/pages/CommitLineagePage'
-import { formatShellHash, hashQueryParam } from '@/lib/shell/consoleRoutes'
+import { hashQueryParam } from '@/lib/shell/consoleRoutes'
 import { canonicalQuery, scrollAfterShell } from '@/lib/shell/useHashSection'
 
 /** One of Work's pages a step away from the round (R5:5.5-2). */
@@ -28,13 +27,10 @@ export function ProgressPage({ part }: { part: ProgressPart }) {
     window.addEventListener('hashchange', go)
     return () => { cancel(); window.removeEventListener('hashchange', go) }
   }, [])
-  return <div className="flex w-full min-w-0 flex-col gap-4 overflow-x-hidden" data-testid="merged-progress">
+  return <div className="flex w-full min-w-0 flex-col gap-4 overflow-x-hidden sm:gap-6" data-testid="merged-progress">
     {part === 'activity' && <>
       <section id="lines" aria-label="Where each line stands"><LinesNow /></section>
-      <section id="activity" aria-label="Activity"><AgentThreadsInProgress /><a href="#infrastructure?section=hosts">Host health and capacity · System</a></section>
-      <section aria-label="History"><OpsSection title="History" bodyPadding="compact">
-        <p className="m-0 text-sm">The runtime's event timeline is in <a href={formatShellHash('records', 'tab=work')}>Records › Work history</a>.</p>
-      </OpsSection></section>
+      <section id="activity" aria-label="Activity"><AgentThreadsInProgress /></section>
     </>}
     {part === 'commit-lineage' && <section aria-label="Commit lineage" className="flex w-full min-w-0 flex-col"><div id="commit-lineage" className="flex w-full min-w-0 flex-col"><CommitLineagePage /></div></section>}
   </div>
