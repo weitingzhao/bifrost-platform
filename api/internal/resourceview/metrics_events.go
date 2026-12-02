@@ -13,6 +13,10 @@ type PodMetricView struct {
 	Name      string `json:"name"`
 	CPU       string `json:"cpu"`
 	Memory    string `json:"memory"`
+	// CPUMilli and MemoryBytes are the same readings unformatted, for the UI
+	// engine to format.
+	CPUMilli    int64 `json:"cpu_milli"`
+	MemoryBytes int64 `json:"memory_bytes"`
 }
 type EventView struct {
 	Namespace string    `json:"namespace"`
@@ -55,10 +59,12 @@ func TopPodsByCPU(pods []metricsv1beta1.PodMetrics, nsFilter map[string]bool, li
 		rankedPods = append(rankedPods, ranked{
 			cpu: cpu,
 			view: PodMetricView{
-				Namespace: pm.Namespace,
-				Name:      pm.Name,
-				CPU:       cpuStr,
-				Memory:    memStr,
+				Namespace:   pm.Namespace,
+				Name:        pm.Name,
+				CPU:         cpuStr,
+				Memory:      memStr,
+				CPUMilli:    totalCPU.MilliValue(),
+				MemoryBytes: totalMem.Value(),
 			},
 		})
 	}
