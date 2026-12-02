@@ -25,7 +25,9 @@ import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLin
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
-import { hardwareEngineKey, readHardwareViaEngine } from './cityEngine'
+import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, hardwareEngineKey, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { engineQueryKey } from '@/api/engine'
+import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
 
 const EVERY = 30_000
@@ -77,7 +79,13 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   const domainsDirect = useQuery({ queryKey: ['city', 'gen2', 'domains'], queryFn: fetchDomainStatus, enabled: !engineLive.isLoading && !domainsViaEngine, refetchInterval: EVERY })
   const domains = domainsViaEngine ? { data: domainsEngine.data?.data, error: domainsEngine.error } : domainsDirect
   // Who stands on whom (the tech tree): the domains' imports at main, as the CI page reads them; it moves only with main.
-  const graph = useQuery({ queryKey: ['city', 'gen2', 'domain-graph', GRAPH_REPO], queryFn: ({ signal }) => fetchCiDomains(GRAPH_REPO, signal), refetchInterval: 5 * 60_000 })
+  // Through the engine where it serves /engine/v1/techtree; elsewhere straight from the platform.
+  const techtreeViaEngine = engineServes(engineLive.data, ENGINE_TECHTREE_PATH)
+  const graph = useQuery({
+    queryKey: techtreeViaEngine ? engineQueryKey(ENGINE_TECHTREE_PATH, { repo: GRAPH_REPO }) : ['city', 'gen2', 'domain-graph', GRAPH_REPO],
+    queryFn: ({ signal }) => (techtreeViaEngine ? readTechtreeViaEngine(GRAPH_REPO, signal) : fetchCiDomains(GRAPH_REPO, signal)),
+    enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000,
+  })
   // The traffic (the comm line's contract and stream): who said it, who took it, the moment a receipt comes.
   const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, refetchInterval: 5 * 60_000 })
   const bus = useBusStream()
@@ -95,7 +103,13 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // 20–45 s). The district being looked at is read first, the others after it.
   const ids = (domains.data?.domains ?? []).map(x => x.id)
   const first = at && ids.includes(at) ? at : null
-  const holdingQuery = (id: string, enabled: boolean) => ({ queryKey: ['city', 'gen2', 'holding', id], queryFn: () => readDomain(id), enabled, refetchInterval: 5 * 60_000, retry: false })
+  // Through the engine where it serves /engine/v1/district; elsewhere the map's domain read.
+  const districtViaEngine = engineServes(engineLive.data, ENGINE_DISTRICT_PATH)
+  const readHolding: ReadDomain = districtViaEngine ? readDistrictViaEngine : readDomain
+  const holdingQuery = (id: string, enabled: boolean) => ({
+    queryKey: districtViaEngine ? engineQueryKey(ENGINE_DISTRICT_PATH, { id }) : ['city', 'gen2', 'holding', id],
+    queryFn: () => readHolding(id), enabled: enabled && !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false,
+  })
   const firstRead = useQuery(holdingQuery(first ?? '', first != null))
   const restReads = useQueries({ queries: ids.filter(id => id !== first).map(id => holdingQuery(id, first == null || firstRead.isFetched)) })
   const holdingsKey = [firstRead.dataUpdatedAt, ...restReads.map(r => r.dataUpdatedAt), firstRead.status, ...restReads.map(r => r.status)].join(',')
@@ -156,8 +170,8 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       ? hardwareDistrict(d.hardware, 'system', `Read every 30 s, the last at ${new Date(d.at).toLocaleTimeString()}.`, d.units,
         sheetsTheTownGives(places.size - (places.has(COMPUTE) ? 1 : 0)))
       : null
-    return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readDomain, traffic,
+    return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readHolding, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
       { read: { data: lineage.data, error: lineage.error }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null)
-  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data])
+  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
 }

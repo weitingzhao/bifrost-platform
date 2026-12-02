@@ -12,7 +12,7 @@ vi.mock('@/api/serverContact', () => ({
   serverFetch: async (url: string) => { fetched.push(url); return { ok: status < 400, status, json: async () => answer, text: async () => JSON.stringify(answer) } },
 }))
 
-import { engineGet, readHardwareViaEngine } from '../cityEngine'
+import { engineGet, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from '../cityEngine'
 import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
 
 const env = (model: string, data: unknown, evidence: unknown[] = []) => ({ version: 1, model, capturedAt: '2026-12-02T04:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence, data })
@@ -47,5 +47,16 @@ describe('the hardware, through the engine', () => {
   it('a failed alerts read inside is null, so City says the alerts are not read rather than none firing', async () => {
     answer = env('hardware', { topology: [], prom: {}, alerts: null, queries: {} })
     expect((await readHardwareViaEngine()).alerts).toBeNull()
+  })
+})
+
+describe('the districts and the tech tree, through the engine', () => {
+  it('district: the holdings as the map gives them; techtree: the graph, unchanged', async () => {
+    const holdings = { id: 'lineage', packages: [], groups: [], paths: [], workloads: [] }
+    answer = env('district', { holdings, imports: { read: false, why: 'x' } })
+    expect(await readDistrictViaEngine('lineage')).toEqual(holdings)
+    answer = env('techtree', { version: 1, repo: 'bifrost-platform', domains: [], edges: [], shared_packages: [] })
+    expect((await readTechtreeViaEngine('bifrost-platform')).repo).toBe('bifrost-platform')
+    expect(fetched).toEqual(['/engine/v1/district?id=lineage', '/engine/v1/techtree?repo=bifrost-platform'])
   })
 })

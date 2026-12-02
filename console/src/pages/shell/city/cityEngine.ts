@@ -2,6 +2,8 @@ import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { ENGINE_HARDWARE_PATH } from '@/domains/foundation/observation-access/engineHardware'
 import { HARDWARE_QUERIES, type HardwareReads, type PromPoint, type TopoNode } from '@/domains/owner/city/gen2/content/hardware'
 import type { PromAlert } from '@/domains/owner/city/gen2/content/alerts'
+import type { DomainHoldings } from '@/domains/owner/city/gen2/content/domainOwns'
+import type { CiDomainGraph } from '@/api/ciDomains'
 
 /*
  * City reading through the UI engine (bifrost-engine, /engine/v1/). An environment reads a group through the engine
@@ -39,3 +41,14 @@ export const hardwareEngineKey = () => engineQueryKey(ENGINE_HARDWARE_PATH)
 export async function readHardwareViaEngine(signal?: AbortSignal): Promise<HardwareViaEngine> {
   return hardwareOfEngine(await engineGet<EngineHardwareData>('hardware', ENGINE_HARDWARE_PATH, undefined, signal))
 }
+
+export const ENGINE_DISTRICT_PATH = '/engine/v1/district'
+export const ENGINE_TECHTREE_PATH = '/engine/v1/techtree'
+
+/** What one domain owns, as the map's domain read gives it (fetchDomainPage); the engine passes it through as holdings. */
+export const readDistrictViaEngine = async (id: string): Promise<DomainHoldings> =>
+  (await engineGet<{ holdings: DomainHoldings }>('district', ENGINE_DISTRICT_PATH, { id })).holdings
+
+/** Who stands on whom between domains, as the CI page reads it (fetchCiDomains), passed through by the engine. */
+export const readTechtreeViaEngine = (repo: string, signal?: AbortSignal): Promise<CiDomainGraph> =>
+  engineGet<CiDomainGraph>('techtree', ENGINE_TECHTREE_PATH, { repo }, signal)
