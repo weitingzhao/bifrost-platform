@@ -9,8 +9,6 @@ import { statusTag, unknownNote } from './plain'
 import { DOMAIN_GLYPH } from '@/domains/owner/city/gen2/content/domainGlyphs'
 
 type Get = (path: string) => Promise<unknown>
-/** The domain status's own freshness: three catalog scan rounds of 10 minutes (catalog.Every; status.go 3*Every). */
-export const DOMAIN_STATUS_FRESH = 3 * 10 * 60000
 const DOMAINS = 'foundation plan lineage verification delivery approvals compute payload coordination station audit assembly owner ui'.split(' ')
 const note = (text: string): ObservationPanel['blocks'][number] => ({ kind: 'note', text, title: text })
 /** Projection of existing public reads only. No health judgments, ingestion or workflow actions. */
@@ -42,10 +40,10 @@ export async function readOperations(get: Get) {
   await Promise.all([
     (async () => {
       const id = '@domains'
-      // 2026-11-23 (PROD readback): the domain status is computed once per catalog scan round (api/internal/catalog
-      // scan.go Every = 10 min) and the source itself calls a scan older than three rounds not fresh (status.go). A
-      // 90-second display deadline marked every domain Stale between rounds: a deadline the source never declared.
-      const data = await read<DomainStatusResponse>(id, '/api/v1/catalog/status', DOMAIN_STATUS_FRESH, 'Computed once per catalog scan round (10 min); the source calls a scan older than three rounds not fresh, and so does this display')
+      // The route declares its own freshness (fresh_within_seconds, measured from `at`); without it the deadline is not supplied.
+      const data = await read<DomainStatusResponse>(id, '/api/v1/catalog/status', 0, 'Fresh for as long as the route declares (fresh_within_seconds from its scan time)')
+      const e = evidence[id]?.[0], fresh = data?.fresh_within_seconds, at = Date.parse(data?.at ?? '')
+      if (e) e.expiresAt = typeof fresh === 'number' && Number.isFinite(at) ? new Date(at + fresh * 1000).toISOString() : undefined
       raw.domains = data
       if (!Array.isArray(data?.domains)) {
         panels.domains = DOMAINS.map(name => ({ id: 'domain:' + name, label: name, glyph: DOMAIN_GLYPH[name], blocks: [failure(id)] }))
