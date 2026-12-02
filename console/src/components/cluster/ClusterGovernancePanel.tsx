@@ -21,51 +21,28 @@ interface ClusterGovernancePanelProps {
   compact?: boolean
 }
 
-type GovernanceCategory = 'storage' | 'placement' | 'compute' | 'infra'
-
 interface GovernanceGroup {
-  key: GovernanceCategory
+  key: string
   title: string
   description: string
   clusterCaps: ClusterCapabilityProbe[]
   nodeCoverage: ClusterCapabilityCoverage[]
 }
 
-const GROUP_META: Record<GovernanceCategory, { title: string; description: string }> = {
-  storage: { title: 'NFS / Storage', description: 'NFS client nodes, provisioners, StorageClass, data roles' },
-  placement: { title: 'Scheduling / Placement', description: 'Elastic compute and production pool taints' },
-  compute: { title: 'GPU / Compute', description: 'NVIDIA device plugin, GPU pool node labels' },
-  infra: { title: 'Infrastructure', description: 'Control plane, bootstrap, Wake-on-LAN, metrics' },
-}
-
-const GROUP_ORDER: GovernanceCategory[] = ['storage', 'placement', 'compute', 'infra']
-
+/** One group per category the platform gives its capabilities, in the order it gives them; none is renamed here. */
 function buildGroups(
   clusterCaps: ClusterCapabilityProbe[],
   nodeCoverage: ClusterCapabilityCoverage[],
 ): GovernanceGroup[] {
-  const groups: GovernanceGroup[] = GROUP_ORDER.map(key => ({
-    key,
-    ...GROUP_META[key],
-    clusterCaps: [],
-    nodeCoverage: [],
-  }))
-
-  const groupMap = new Map(groups.map(g => [g.key, g]))
-
-  for (const cap of clusterCaps) {
-    const g = groupMap.get(cap.category as GovernanceCategory)
-    if (g) g.clusterCaps.push(cap)
-    else groupMap.get('infra')!.clusterCaps.push(cap)
+  const groups = new Map<string, GovernanceGroup>()
+  const group = (key: string) => {
+    const k = key || 'uncategorised'
+    if (!groups.has(k)) groups.set(k, { key: k, title: k, description: '', clusterCaps: [], nodeCoverage: [] })
+    return groups.get(k)!
   }
-
-  for (const cov of nodeCoverage) {
-    const g = groupMap.get(cov.category as GovernanceCategory)
-    if (g) g.nodeCoverage.push(cov)
-    else groupMap.get('infra')!.nodeCoverage.push(cov)
-  }
-
-  return groups
+  for (const cap of clusterCaps) group(cap.category).clusterCaps.push(cap)
+  for (const cov of nodeCoverage) group(cov.category).nodeCoverage.push(cov)
+  return [...groups.values()]
 }
 
 function reachVariant(reach: Reachability): 'success' | 'warning' | 'danger' | 'neutral' {

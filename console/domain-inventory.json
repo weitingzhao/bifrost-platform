@@ -3221,6 +3221,7 @@
         "console/src/lib/cluster/__tests__/clusterHealth.test.ts",
         "console/src/lib/cluster/__tests__/namespaceGroups.test.ts",
         "console/src/lib/cluster/__tests__/nodeWizard.test.ts",
+        "console/src/lib/cluster/__tests__/storageEvidence.test.ts",
         "console/src/lib/cluster/__tests__/workloadRollout.test.ts",
         "console/src/lib/cluster/buildClusterCategoryLlmContext.ts",
         "console/src/lib/cluster/buildClusterLlmContext.ts",

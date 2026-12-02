@@ -26,7 +26,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { ClusterNamespace, ClusterWorkload } from '@/api/clusterTypes'
-import { fetchClusterPlacement, fetchClusterWorkloads } from '@/api/cluster'
+import { fetchClusterPlacement, fetchClusterPostgresStatus, fetchClusterRedisStatus, fetchClusterWorkloads } from '@/api/cluster'
 import { groupNeedsAttention, groupWorkloadsByDeployment } from '@/lib/cluster/workloadTree'
 import { buildNamespacePodInventory } from '@/lib/cluster/workloadPodInventory'
 import {
@@ -54,6 +54,8 @@ import {
   buildCnpgServiceView,
   collectWorkloadsForStorageService,
   computeStorageServiceChipStats,
+  storageEvidenceOf,
+  type StorageEvidence,
   getStorageService,
   STORAGE_SERVICES,
   storageServiceChipTitle,
@@ -265,6 +267,14 @@ const STORAGE_SERVICE_ICONS = {
   minio: HardDrive,
 } as const
 
+
+/** The storage reads' evidence (same queries as the cluster page, shared from cache). */
+function useStorageEvidence(): StorageEvidence {
+  const pg = useQuery({ queryKey: ['cluster', 'postgres'], queryFn: fetchClusterPostgresStatus, staleTime: 30_000 })
+  const redis = useQuery({ queryKey: ['cluster', 'redis'], queryFn: fetchClusterRedisStatus, staleTime: 30_000 })
+  return useMemo(() => storageEvidenceOf(pg.data, redis.data), [pg.data, redis.data])
+}
+
 function StorageServiceChip({
   serviceId,
   active,
@@ -279,6 +289,7 @@ function StorageServiceChip({
   onSelect: () => void
 }) {
   const service = getStorageService(serviceId)
+  const ev = useStorageEvidence()
   const Icon = STORAGE_SERVICE_ICONS[serviceId]
   const hasFailing = (stats?.failingPods ?? 0) > 0 || (stats?.readyStats.deploymentFailed ?? 0) > 0
 
@@ -289,7 +300,7 @@ function StorageServiceChip({
       aria-selected={active}
       className={`cluster-ns-chip cluster-ns-chip--service${active ? ' cluster-ns-chip--active' : ''}${hasFailing ? ' cluster-ns-chip--warn' : ''}`}
       onClick={onSelect}
-      title={stats != null ? storageServiceChipTitle(service, stats) : service.description}
+      title={stats != null ? storageServiceChipTitle(service, stats, ev, []) : (ev.summaries[serviceId] ?? service.description)}
     >
       <span className="cluster-ns-chip__name">
         <Icon className="cluster-ns-chip__icon" aria-hidden />
@@ -325,10 +336,11 @@ function StorageServiceInventoryBar({
   loading: boolean
 }) {
   const service = getStorageService(serviceId)
+  const ev = useStorageEvidence()
   const inventory = buildNamespacePodInventory(workloads, null)
   if (inventory == null) return null
 
-  const cnpgView = serviceId === 'cnpg' ? buildCnpgServiceView(workloads) : null
+  const cnpgView = serviceId === 'cnpg' ? buildCnpgServiceView(workloads, ev) : null
 
   return (
     <span className="cluster-explorer-ns-inventory font-mono-tabular">
@@ -515,6 +527,7 @@ export function ClusterWorkloadsExplorer({
   const [workloadView, setWorkloadView] = useState<WorkloadView>('tree')
   const [expandedDeployments, setExpandedDeployments] = useState<Set<string>>(new Set())
   const isStorageMode = nsFilter === 'storage'
+  const storageEv = useStorageEvidence()
 
   const visibleNamespaces = useMemo(() => {
     const allowed = allowedNamespaceNames(nsFilter, nsGroups)
@@ -572,14 +585,14 @@ export function ClusterWorkloadsExplorer({
     const result = {} as Record<NsFilterType, CategoryDeployStats>
     for (const filter of filters) {
       if (filter === 'storage') {
-        result[filter] = aggregateStorageCategoryDeployStats(workloadsByNamespace, loadingNsNames)
+        result[filter] = aggregateStorageCategoryDeployStats(workloadsByNamespace, loadingNsNames, storageEv)
         continue
       }
       const names = namespaceNamesForFilter(filter, allNamespaceNames, nsGroups)
       result[filter] = aggregateCategoryDeployStats(names, readyStatsByNs, loadingNsNames)
     }
     return result
-  }, [allNamespaceNames, readyStatsByNs, loadingNsNames, workloadsByNamespace, tabs, nsGroups])
+  }, [allNamespaceNames, readyStatsByNs, loadingNsNames, workloadsByNamespace, tabs, nsGroups, storageEv])
 
   const selectedNamespace = useMemo(
     () => namespaces.find(ns => ns.name === selectedNs),
@@ -588,23 +601,21 @@ export function ClusterWorkloadsExplorer({
 
   const storageServiceWorkloads = useMemo(() => {
     if (!isStorageMode || selectedStorageService == null) return []
-    return collectWorkloadsForStorageService(workloadsByNamespace, selectedStorageService)
-  }, [isStorageMode, selectedStorageService, workloadsByNamespace])
+    return collectWorkloadsForStorageService(workloadsByNamespace, selectedStorageService, storageEv)
+  }, [isStorageMode, selectedStorageService, workloadsByNamespace, storageEv])
 
   const storageServiceStatsById = useMemo(() => {
     const stats = new Map<StorageServiceId, ReturnType<typeof computeStorageServiceChipStats>>()
     for (const service of STORAGE_SERVICES) {
-      const serviceWorkloads = collectWorkloadsForStorageService(workloadsByNamespace, service.id)
+      const serviceWorkloads = collectWorkloadsForStorageService(workloadsByNamespace, service.id, storageEv)
       stats.set(service.id, computeStorageServiceChipStats(serviceWorkloads))
     }
     return stats
-  }, [workloadsByNamespace])
+  }, [workloadsByNamespace, storageEv])
 
   const activeWorkloads = isStorageMode ? storageServiceWorkloads : workloads
   const isActiveWorkloadsLoading = isStorageMode
-    ? getStorageService(selectedStorageService ?? 'cnpg').sourceNamespaces.some(namespace =>
-        loadingNsNames.has(namespace),
-      )
+    ? loadingNsNames.size > 0
     : isLoadingWorkloads
 
   const { groups, orphanPods } = useMemo(
@@ -614,8 +625,8 @@ export function ClusterWorkloadsExplorer({
 
   const cnpgView = useMemo(() => {
     if (!isStorageMode || selectedStorageService !== 'cnpg') return null
-    return buildCnpgServiceView(storageServiceWorkloads)
-  }, [isStorageMode, selectedStorageService, storageServiceWorkloads])
+    return buildCnpgServiceView(storageServiceWorkloads, storageEv)
+  }, [isStorageMode, selectedStorageService, storageServiceWorkloads, storageEv])
 
   const showStandaloneToggle = !isStorageMode || selectedStorageService !== 'cnpg'
 

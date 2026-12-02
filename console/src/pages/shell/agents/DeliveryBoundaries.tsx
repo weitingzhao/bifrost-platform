@@ -39,7 +39,7 @@ export function DeliveryBoundaries() {
     {data && <>
       <details className="panel-elevated p-3" aria-label="Coverage"><summary className="cursor-pointer font-medium">Sources, coverage & unknowns</summary>
         <h3>Coverage and unknowns</h3><ul>{data.unknown.map(note => <li key={note}>{note}</li>)}</ul>
-        <p>Configured disk floor: {data.disk_floor_bytes.toLocaleString()} bytes. Source: API runtime configuration, falling back to store.DefaultDiskFloor. Deployment configuration change required; no rule editor exists for this value.</p>
+        <p>Configured disk floor: {data.disk_floor_bytes.toLocaleString()} bytes, as the API's runtime configuration reports it.</p>
       </details>
       {section === 'rules' && <>
       {rule && <RuleEditor key={`${rule.rule_id}:${rule.latest?.rule_version ?? 0}`} rule={rule} unavailable={query.isError || seat.isError || seat.data?.viewer_env !== 'prod'} refresh={() => query.refetch()} />}

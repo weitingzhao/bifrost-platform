@@ -8,10 +8,19 @@ import {
 
 export type StorageServiceId = 'cnpg' | 'redis' | 'minio'
 
+/** CloudNativePG's own operator Deployment name (the upstream chart's). */
 const CNPG_OPERATOR_DEPLOYMENT = 'cnpg-controller-manager'
-const CNPG_CLUSTER_POD_PREFIX = 'bifrost-postgres-'
-const REDIS_DEPLOYMENT_PREFIX = 'redis-'
-const MINIO_DEPLOYMENT = 'minio'
+
+/**
+ * What the platform's storage reads say (GET /cluster/postgres, /cluster/redis): which pods are CNPG instances, which
+ * Redis instances exist, and each service's own summary. A workload belongs to a service only because a read names it.
+ */
+export type StorageEvidence = {
+  pgPods: ReadonlySet<string>
+  redisNames: readonly string[]
+  summaries: Partial<Record<StorageServiceId, string>>
+}
+export const NO_STORAGE_EVIDENCE: StorageEvidence = { pgPods: new Set(), redisNames: [], summaries: {} }
 
 export type StorageServiceDef = {
   id: StorageServiceId
@@ -19,62 +28,36 @@ export type StorageServiceDef = {
   role: string
   description: string
   sourceNamespaces: string[]
-  matchWorkload: (workload: ClusterWorkload) => boolean
+  matchWorkload: (workload: ClusterWorkload, ev: StorageEvidence) => boolean
 }
+
+const ownedBy = (name: string, base: string) => name === base || name.startsWith(`${base}-`)
 
 export const STORAGE_SERVICES: StorageServiceDef[] = [
   {
     id: 'cnpg',
     label: 'CNPG (SQL)',
-    role: 'OLTP · system of record',
-    description: 'CloudNativePG operator and bifrost-postgres cluster instances',
-    sourceNamespaces: ['cnpg-system', 'data'],
-    matchWorkload: workload => {
-      if (
-        workload.kind === 'Deployment' &&
-        workload.namespace === 'cnpg-system' &&
-        workload.name === CNPG_OPERATOR_DEPLOYMENT
-      ) {
-        return true
-      }
-      if (
-        workload.kind === 'Pod' &&
-        workload.namespace === 'cnpg-system' &&
-        workload.name.startsWith(`${CNPG_OPERATOR_DEPLOYMENT}-`)
-      ) {
-        return true
-      }
-      if (
-        workload.kind === 'Pod' &&
-        workload.namespace === 'data' &&
-        workload.name.startsWith(CNPG_CLUSTER_POD_PREFIX)
-      ) {
-        return true
-      }
-      return false
-    },
+    role: 'SQL',
+    description: 'The CloudNativePG operator and the instances the Postgres read names',
+    sourceNamespaces: [],
+    matchWorkload: (workload, ev) =>
+      ownedBy(workload.name, CNPG_OPERATOR_DEPLOYMENT) || (workload.kind === 'Pod' && ev.pgPods.has(workload.name)),
   },
   {
     id: 'redis',
     label: 'Redis (Cache & Queue)',
-    role: 'In-memory state · streams · Celery broker',
-    description: 'Per-environment Redis live and queue instances in the data namespace',
-    sourceNamespaces: ['data'],
-    matchWorkload: workload =>
-      workload.kind === 'Deployment' &&
-      workload.namespace === 'data' &&
-      workload.name.startsWith(REDIS_DEPLOYMENT_PREFIX),
+    role: 'Cache & queue',
+    description: 'The Redis instances the Redis read names',
+    sourceNamespaces: [],
+    matchWorkload: (workload, ev) => ev.redisNames.some(n => ownedBy(workload.name, n)),
   },
   {
     id: 'minio',
     label: 'MinIO (Object Store)',
-    role: 'Backup & archive · WAL · artifacts',
-    description: 'S3-compatible object storage for CNPG WAL, Redis RDB, and Tekton artifacts',
-    sourceNamespaces: ['data', 'data-warehouse'],
-    matchWorkload: workload =>
-      workload.kind === 'Deployment' &&
-      (workload.namespace === 'data' || workload.namespace === 'data-warehouse') &&
-      workload.name === MINIO_DEPLOYMENT,
+    role: 'Object store',
+    description: 'Object storage the backup reads name',
+    sourceNamespaces: [],
+    matchWorkload: workload => ownedBy(workload.name, 'minio'),
   },
 ]
 
@@ -89,19 +72,18 @@ export function getStorageService(id: StorageServiceId): StorageServiceDef {
 export function collectWorkloadsForStorageService(
   workloadsByNamespace: Map<string, ClusterWorkload[]>,
   serviceId: StorageServiceId,
+  ev: StorageEvidence,
 ): ClusterWorkload[] {
   const service = getStorageService(serviceId)
   const result: ClusterWorkload[] = []
-
-  for (const namespace of service.sourceNamespaces) {
-    const workloads = workloadsByNamespace.get(namespace) ?? []
-    for (const workload of workloads) {
-      if (service.matchWorkload(workload)) result.push(workload)
-    }
+  for (const workloads of workloadsByNamespace.values()) {
+    for (const workload of workloads) if (service.matchWorkload(workload, ev)) result.push(workload)
   }
-
   return result
 }
+
+/** The namespaces a service's workloads are in, as found. */
+export const namespacesOf = (workloads: readonly ClusterWorkload[]): string[] => [...new Set(workloads.map(w => w.namespace))].sort()
 
 export type StorageServiceChipStats = {
   podCount: number
@@ -128,7 +110,7 @@ export type CnpgServiceView = {
   instances: ClusterWorkload[]
 }
 
-export function buildCnpgServiceView(workloads: ClusterWorkload[]): CnpgServiceView {
+export function buildCnpgServiceView(workloads: ClusterWorkload[], ev: StorageEvidence): CnpgServiceView {
   const deployments = workloads.filter(workload => workload.kind === 'Deployment')
   const pods = workloads.filter(workload => workload.kind === 'Pod')
   const operatorDeployment = deployments.find(deployment => deployment.name === CNPG_OPERATOR_DEPLOYMENT)
@@ -138,7 +120,7 @@ export function buildCnpgServiceView(workloads: ClusterWorkload[]): CnpgServiceV
     : []
 
   const instances = pods
-    .filter(pod => pod.name.startsWith(CNPG_CLUSTER_POD_PREFIX))
+    .filter(pod => ev.pgPods.has(pod.name))
     .sort((a, b) => a.name.localeCompare(b.name))
 
   return {
@@ -149,10 +131,11 @@ export function buildCnpgServiceView(workloads: ClusterWorkload[]): CnpgServiceV
   }
 }
 
-export function storageServiceChipTitle(service: StorageServiceDef, stats: StorageServiceChipStats): string {
-  const parts = [service.label, service.role, `${stats.podCount} pods`]
+export function storageServiceChipTitle(service: StorageServiceDef, stats: StorageServiceChipStats, ev: StorageEvidence, namespaces: readonly string[]): string {
+  const parts = [service.label, `${stats.podCount} pods`]
   if (stats.failingPods > 0) parts.push(`${stats.failingPods} failing`)
-  parts.push(`K8s: ${service.sourceNamespaces.join(', ')}`)
+  if (namespaces.length > 0) parts.push(`K8s: ${namespaces.join(', ')}`)
+  if (ev.summaries[service.id]) parts.push(ev.summaries[service.id]!)
   return parts.join(' · ')
 }
 
@@ -160,20 +143,30 @@ export function storageServiceChipTitle(service: StorageServiceDef, stats: Stora
 export function aggregateStorageCategoryDeployStats(
   workloadsByNamespace: Map<string, ClusterWorkload[]>,
   loadingNamespaces: Set<string>,
+  ev: StorageEvidence,
 ): { ok: number; failed: number; loading: boolean } {
   let ok = 0
   let failed = 0
-  let loading = false
+  const loading = loadingNamespaces.size > 0
 
   for (const service of STORAGE_SERVICES) {
-    if (service.sourceNamespaces.some(namespace => loadingNamespaces.has(namespace))) {
-      loading = true
-    }
-    const workloads = collectWorkloadsForStorageService(workloadsByNamespace, service.id)
+    const workloads = collectWorkloadsForStorageService(workloadsByNamespace, service.id, ev)
     const stats = computeNamespaceReadyStats(workloads)
     ok += stats.deploymentOk
     failed += stats.deploymentFailed
   }
 
   return { ok, failed, loading }
+}
+
+/** The evidence from the two storage reads; either unread contributes nothing. */
+export function storageEvidenceOf(
+  pg: { instances?: { pod_name: string }[]; summary?: string; minio?: { detail?: string } } | undefined,
+  redis: { target_instances?: { name: string }[]; summary?: string } | undefined,
+): StorageEvidence {
+  return {
+    pgPods: new Set((pg?.instances ?? []).map(i => i.pod_name)),
+    redisNames: (redis?.target_instances ?? []).map(t => t.name),
+    summaries: { cnpg: pg?.summary, redis: redis?.summary, minio: pg?.minio?.detail },
+  }
 }
