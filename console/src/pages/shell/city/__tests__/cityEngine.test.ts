@@ -12,7 +12,7 @@ vi.mock('@/api/serverContact', () => ({
   serverFetch: async (url: string) => { fetched.push(url); return { ok: status < 400, status, json: async () => answer, text: async () => JSON.stringify(answer) } },
 }))
 
-import { engineGet, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from '../cityEngine'
+import { engineGet, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine, readUnitsViaEngine } from '../cityEngine'
 import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
 
 const env = (model: string, data: unknown, evidence: unknown[] = []) => ({ version: 1, model, capturedAt: '2026-12-02T04:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence, data })
@@ -58,5 +58,14 @@ describe('the districts and the tech tree, through the engine', () => {
     answer = env('techtree', { version: 1, repo: 'bifrost-platform', domains: [], edges: [], shared_packages: [] })
     expect((await readTechtreeViaEngine('bifrost-platform')).repo).toBe('bifrost-platform')
     expect(fetched).toEqual(['/engine/v1/district?id=lineage', '/engine/v1/techtree?repo=bifrost-platform'])
+  })
+})
+
+describe("the rooms' details, through the engine", () => {
+  it('is every detail content/units declares, by the same ids; one the engine did not answer is not read (null)', async () => {
+    answer = env('units', { units: { cpu: { cores: [{ labels: { instance: 'a' }, value: 16 }], temp: null } }, queries: {} })
+    const r = await readUnitsViaEngine({ cpu: ['cores', 'temp', 'busy.core'], memory: ['total'] })
+    expect(fetched).toEqual(['/engine/v1/units'])
+    expect(r).toEqual({ cpu: { cores: [{ labels: { instance: 'a' }, value: 16 }], temp: null, 'busy.core': null }, memory: { total: null } })
   })
 })

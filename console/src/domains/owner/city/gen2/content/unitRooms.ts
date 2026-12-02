@@ -19,6 +19,9 @@ type Point = { labels: Record<string, string>; value: number }
 /** Every unit's details as read: unit → detail → points (null where the platform did not answer). */
 export type UnitReads = Record<string, Record<string, Point[] | null>>
 
+/** Each unit's detail ids, as content/units declares them: what a reader (the platform or the engine) answers. */
+export const UNIT_DETAILS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(UNITS.map(u => [u.id, u.details.map(d => d.id)]))
+
 export async function readUnits(get: (path: string) => Promise<unknown>): Promise<UnitReads> {
   const out: UnitReads = {}
   await Promise.all(UNITS.flatMap(u => {

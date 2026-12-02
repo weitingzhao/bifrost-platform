@@ -4,6 +4,9 @@ import { HARDWARE_QUERIES, type HardwareReads, type PromPoint, type TopoNode } f
 import type { PromAlert } from '@/domains/owner/city/gen2/content/alerts'
 import type { DomainHoldings } from '@/domains/owner/city/gen2/content/domainOwns'
 import type { CiDomainGraph } from '@/api/ciDomains'
+import type { UnitReads } from '@/domains/owner/city/gen2/content/unitRooms'
+
+type UnitPoint = NonNullable<UnitReads[string][string]>[number]
 
 /*
  * City reading through the UI engine (bifrost-engine, /engine/v1/). An environment reads a group through the engine
@@ -52,3 +55,15 @@ export const readDistrictViaEngine = async (id: string): Promise<DomainHoldings>
 /** Who stands on whom between domains, as the CI page reads it (fetchCiDomains), passed through by the engine. */
 export const readTechtreeViaEngine = (repo: string, signal?: AbortSignal): Promise<CiDomainGraph> =>
   engineGet<CiDomainGraph>('techtree', ENGINE_TECHTREE_PATH, { repo }, signal)
+
+export const ENGINE_UNITS_PATH = '/engine/v1/units'
+
+/**
+ * Every unit's details (the rooms' CPU, memory and disk readings), as readUnits gives them: unit → detail → points, null
+ * where the read failed (its reason is in the engine's evidence). The engine answers every detail of content/units by
+ * the same ids; a detail it does not answer is null, so the room says it is not read.
+ */
+export async function readUnitsViaEngine(ids: Readonly<Record<string, readonly string[]>>, signal?: AbortSignal): Promise<UnitReads> {
+  const d = await engineGet<{ units: Record<string, Record<string, UnitPoint[] | null>> | null }>('units', ENGINE_UNITS_PATH, undefined, signal)
+  return Object.fromEntries(Object.entries(ids).map(([u, details]) => [u, Object.fromEntries(details.map(id => [id, d.units?.[u]?.[id] ?? null]))]))
+}

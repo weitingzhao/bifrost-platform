@@ -7,7 +7,7 @@ import type { DomainHoldings, ReadDomain } from '@/domains/owner/city/gen2/conte
 import { COMPUTE, type InsideRead } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { consoleContent } from '@/domains/owner/city/gen2/content/console'
 import { hardwareDistrict, readHardware, sheetsTheTownGives } from '@/domains/owner/city/gen2/content/hardware'
-import { readUnits } from '@/domains/owner/city/gen2/content/unitRooms'
+import { UNIT_DETAILS, readUnits } from '@/domains/owner/city/gen2/content/unitRooms'
 import { GRAPH_REPO } from '@/domains/owner/city/gen2/content/techTree'
 import { tripsOf } from '@/domains/owner/city/gen2/content/traffic'
 import { deviceKeys, type PromAlert } from '@/domains/owner/city/gen2/content/alerts'
@@ -25,7 +25,7 @@ import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLin
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
-import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, hardwareEngineKey, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_UNITS_PATH, hardwareEngineKey, readDistrictViaEngine, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
@@ -56,15 +56,16 @@ const getJson = async (path: string): Promise<unknown> => (await authedFetch('ci
 export function useCityContent(focus?: string | null, at?: string | null): CityContent {
   const engineLive = useEngineLive()
   // The hardware (topology, every query of hardwareQueries.json, the firing alerts) through the engine where it serves
-  // /engine/v1/hardware, else straight from the platform. The rooms' detail queries (unitRooms) the engine does not
-  // serve yet: those stay direct either way.
+  // /engine/v1/hardware, else straight from the platform. The rooms' details (unitRooms) the same way, through
+  // /engine/v1/units where the engine serves it. One query, so a room and its building show the same moment.
   const hardwareViaEngine = engineHardwareOn(engineLive.data)
+  const unitsViaEngine = engineServes(engineLive.data, ENGINE_UNITS_PATH)
   const reads = useQuery({
-    queryKey: hardwareViaEngine ? [...hardwareEngineKey(), 'city'] : ['city', 'gen2', 'hardware'],
+    queryKey: [...(hardwareViaEngine ? [...hardwareEngineKey(), 'city'] : ['city', 'gen2', 'hardware']), unitsViaEngine ? 'units-engine' : 'units-direct'],
     queryFn: async ({ signal }) => {
       const [hw, units] = await Promise.all([
         hardwareViaEngine ? readHardwareViaEngine(signal) : readHardware(getJson).then(hardware => ({ hardware, alerts: undefined })),
-        readUnits(getJson),
+        unitsViaEngine ? readUnitsViaEngine(UNIT_DETAILS, signal) : readUnits(getJson),
       ])
       return { hardware: hw.hardware, alerts: hw.alerts, units, at: Date.now() }
     },
