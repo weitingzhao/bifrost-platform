@@ -128,7 +128,8 @@ describe('ReleasePolicyDecisionsSection', () => {
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows).toHaveLength(4)
     expect(within(rows[0]).getByText('bifrost-deliver-platform-prod')).toBeTruthy()
-    expect(within(rows[0]).getByText('covered · run started without approval')).toBeTruthy()
+    // 2026-12-02 design review: a run the signed policy started is not a success colour, and the words say why there was no card.
+    expect(within(rows[0]).getByText('covered · started under the signed policy, no card')).toBeTruthy()
     expect(within(rows[1]).getByText('covered · check only')).toBeTruthy()
     expect(within(rows[2]).getByText('not covered')).toBeTruthy()
     expect(rows[2].textContent).toContain('2026-11-13 00:58Z')

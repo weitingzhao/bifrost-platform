@@ -118,7 +118,7 @@ export function formatDecisionCommits(decision: PolicyDecision, full = false): s
 }
 
 export const POLICY_DECISION_LABEL: Record<Exclude<PolicyDecisionOutcome, 'unknown'>, string> = {
-  auto_approved: 'covered · run started without approval',
+  auto_approved: 'covered · started under the signed policy, no card',
   covered: 'covered · check only',
   not_covered: 'not covered',
 }

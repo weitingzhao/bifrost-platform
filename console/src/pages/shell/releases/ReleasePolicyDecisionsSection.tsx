@@ -20,7 +20,7 @@ export type ReleasePolicyDecisionsProps = {
 function DecisionTag({ decision }: { decision: PolicyDecision }) {
   if (decision.outcome === 'unknown') return <DenseTag variant="neutral">{decision.status || 'unknown'}</DenseTag>
   return (
-    <DenseTag variant={decision.outcome === 'not_covered' ? 'warning' : decision.outcome === 'auto_approved' ? 'success' : 'info'}>
+    <DenseTag variant={decision.outcome === 'not_covered' ? 'warning' : 'info'}>
       {POLICY_DECISION_LABEL[decision.outcome]}
     </DenseTag>
   )

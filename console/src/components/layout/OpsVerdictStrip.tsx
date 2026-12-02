@@ -108,7 +108,8 @@ export function OpsVerdictStrip({
       ) : (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {identityRow}
-          <span className="min-w-0 flex-1 truncate text-[var(--text-dense-meta)]">{summary}</span>
+          {/* On a phone the summary takes its own line and wraps; nothing of it is cut off. */}
+          <span className="min-w-0 basis-full break-words text-[var(--text-dense-meta)] sm:basis-0 sm:flex-1">{summary}</span>
           {actions != null ? (
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>
           ) : null}
