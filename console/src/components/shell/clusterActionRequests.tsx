@@ -133,14 +133,17 @@ export function RequestDataClone({
   mode,
   tables,
   disabled,
+  clone,
 }: {
   mode: 'full' | 'selective'
   tables?: string[]
   disabled?: boolean
+  /** Source and targets as the freshness read names them; unread, the request is not offered. */
+  clone: { source: string; targets: string[] } | null
 }) {
   const body = {
-    source: 'bifrost_prod',
-    targets: ['bifrost_dev', 'bifrost_stg'],
+    source: clone?.source ?? '',
+    targets: clone?.targets ?? [],
     mode,
     tables: mode === 'selective' ? tables : undefined,
     confirmation_token: 'CLONE-FROM-PROD',
@@ -150,9 +153,9 @@ export function RequestDataClone({
     <RequestActionButton
       action="trigger_data_clone"
       params={body}
-      reason={`Clone bifrost_prod (${mode})`}
+      reason={`Clone ${clone?.source ?? 'the reference database'} (${mode})`}
       label="Request sync from Prod"
-      disabled={disabled}
+      disabled={disabled || clone == null}
       direct={{ method: 'POST', path: '/api/v1/cluster/data-clone', body }}
     />
   )
@@ -161,15 +164,17 @@ export function RequestDataClone({
 export function RequestDataCloneSchedule({
   enabled,
   disabled,
+  clone,
 }: {
   enabled: boolean
   disabled?: boolean
+  clone: { source: string; targets: string[] } | null
 }) {
   const body = {
     enabled,
     interval: enabled ? 'weekly' : 'disabled',
-    source: 'bifrost_prod',
-    targets: ['bifrost_dev', 'bifrost_stg'],
+    source: clone?.source ?? '',
+    targets: clone?.targets ?? [],
     mode: 'full',
   }
   return (
@@ -178,7 +183,7 @@ export function RequestDataCloneSchedule({
       params={body}
       reason={enabled ? 'Enable weekly data clone' : 'Disable weekly data clone'}
       label={enabled ? 'Request enable weekly' : 'Request disable weekly'}
-      disabled={disabled}
+      disabled={disabled || clone == null}
       direct={{ method: 'PUT', path: '/api/v1/cluster/data-clone/schedule', body }}
     />
   )

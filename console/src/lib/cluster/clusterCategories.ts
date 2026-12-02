@@ -48,37 +48,12 @@ export const FACILITY_CATEGORY_LABELS: Record<FacilityCategory, string> = {
   ci_readiness: 'CI readiness',
 }
 
-/** Purpose phrases from platform-api service readiness (finalizeDomain). */
-export const APPLICATION_DOMAIN_PURPOSE: Record<ApplicationDomainCategory, string> = {
-  database: 'CloudNativePG HA @ data NS · local-path + nfs-hot backup',
-  redis: 'Bitnami live/queue @ data NS · per-env isolation',
-  gpu: 'Elastic compute on gpu-server',
-  warehouse: 'MinIO object store on gpu-server',
-  workers: 'Daemon · Celery · data pipelines',
-  applications: 'amd64 Trade stack · Traefik trade-gateway · frontend · 9 API domains',
-  cicd: 'Gitea · Registry · Tekton builds',
-}
-
-const GENERIC_DOMAIN_SUMMARIES = new Set(['All dependencies satisfied'])
-
-export function applicationDomainPurpose(domainId: string): string | undefined {
-  if (!isApplicationDomainCategory(domainId)) return undefined
-  return APPLICATION_DOMAIN_PURPOSE[domainId]
-}
-
+/** A domain card's headline: the platform's own summary (service readiness), never a purpose written here. */
 export function applicationDomainHeadline(domain: {
   id: string
   summary: string
 }): { headline: string; detail?: string } {
-  const summary = domain.summary.trim()
-  const purpose = applicationDomainPurpose(domain.id)
-  if (GENERIC_DOMAIN_SUMMARIES.has(summary) && purpose != null) {
-    return { headline: purpose, detail: summary }
-  }
-  if (purpose != null && summary === '') {
-    return { headline: purpose }
-  }
-  return { headline: summary || purpose || '—' }
+  return { headline: domain.summary.trim() || domain.id }
 }
 
 export function isInfrastructureCategory(value: string): value is InfrastructureCategory {

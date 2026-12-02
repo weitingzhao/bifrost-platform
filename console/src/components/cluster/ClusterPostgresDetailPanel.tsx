@@ -59,8 +59,10 @@ function databaseDomain(readiness: ClusterServiceReadinessResponse | undefined):
   return readiness?.domains.find(d => d.id === 'database')
 }
 
-function PostgresLanAccessSection({ lan }: { lan: ClusterPostgresStatusResponse['lan_access'] }) {
-  const dbName = 'bifrost_dev'
+function PostgresLanAccessSection({ lan, databases }: { lan: ClusterPostgresStatusResponse['lan_access']; databases: ClusterPostgresStatusResponse['databases'] }) {
+  // The databases the cluster reports; the JDBC line uses the first, swap the name for another.
+  const names = databases.map(d => d.name)
+  const dbName = names[0] ?? '<database>'
   const jdbc =
     lan.available && lan.endpoint != null
       ? `jdbc:postgresql://${lan.endpoint}/${dbName}`
@@ -87,7 +89,7 @@ function PostgresLanAccessSection({ lan }: { lan: ClusterPostgresStatusResponse[
           <div className="flex flex-wrap items-center gap-2">
             <CopyChip label="Host" value={lan.host ?? ''} />
             <CopyChip label="Port" value={String(lan.node_port ?? '')} />
-            <CopyChip label="User" value={lan.user ?? 'bifrost'} />
+            <CopyChip label="User" value={lan.user ?? ''} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <CopyChip label="JDBC" value={jdbc} />
@@ -95,18 +97,12 @@ function PostgresLanAccessSection({ lan }: { lan: ClusterPostgresStatusResponse[
           <dl className="m-0 grid gap-1 text-dense-meta">
             <div className="flex flex-wrap items-center gap-1">
               <dt className="text-[var(--muted-foreground)]">Databases</dt>
-              <dd className="m-0 font-mono-tabular">bifrost_dev · bifrost_stg · bifrost_prod</dd>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <dt className="text-[var(--muted-foreground)]">Password</dt>
-              <dd className="m-0 font-mono-tabular">
-                kubectl get secret bifrost-postgres-app -n data -o jsonpath=&apos;{'{.data.password}'}&apos; | base64 -d
-              </dd>
+              <dd className="m-0 font-mono-tabular">{names.length > 0 ? names.join(' · ') : 'not reported'}</dd>
             </div>
           </dl>
           <p className="m-0 text-dense-caption text-[var(--muted-foreground)]">
-            LAN only — do not expose port {lan.node_port} to the public internet. JDBC shows bifrost_dev; swap the database
-            name for stg/prod.
+            LAN only — do not expose port {lan.node_port} to the public internet. JDBC shows {dbName}; swap the database
+            name for another.
           </p>
         </div>
       )}
@@ -231,7 +227,7 @@ export function ClusterPostgresDetailPanel({
         </OpsSection>
       </div>
 
-      <PostgresLanAccessSection lan={postgres.lan_access} />
+      <PostgresLanAccessSection lan={postgres.lan_access} databases={postgres.databases ?? []} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <OpsSection title="Backup path" description="Where WAL and base backups go, as read" bodyPadding="compact">

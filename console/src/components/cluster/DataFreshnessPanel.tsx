@@ -40,13 +40,11 @@ function freshnessLagDays(db: DataFreshnessDatabase): number | null {
 function freshnessBadgeVariant(
   db: DataFreshnessDatabase,
 ): 'success' | 'warning' | 'danger' | 'neutral' {
-  if (db.verdict === 'reference') return 'neutral'
-  if (db.verdict === 'unknown') return 'neutral'
-  const lag = freshnessLagDays(db)
-  if (lag == null) return 'neutral'
-  if (lag < 3) return 'success'
-  if (lag < 7) return 'warning'
-  return 'danger'
+  // The platform's verdict, judged against its own thresholds (fresh_threshold_days / stale_threshold_days).
+  if (db.verdict === 'fresh') return 'success'
+  if (db.verdict === 'aging') return 'warning'
+  if (db.verdict === 'stale') return 'danger'
+  return 'neutral'
 }
 
 function freshnessBadgeLabel(db: DataFreshnessDatabase): string {
@@ -60,11 +58,18 @@ function freshnessBadgeLabel(db: DataFreshnessDatabase): string {
     const lag = freshnessLagDays(db)
     return lag == null ? 'stale' : `stale · ${lag.toFixed(0)}d lag`
   }
-  const lag = freshnessLagDays(db)
-  if (lag == null) return 'unknown'
-  if (lag < 3) return `fresh · <3d lag`
-  if (lag < 7) return `aging · ${lag.toFixed(1)}d lag`
-  return `stale · ${lag.toFixed(0)}d lag`
+  if (db.verdict === 'fresh') {
+    const lag = freshnessLagDays(db)
+    return lag == null ? 'fresh' : `fresh · ${lag.toFixed(1)}d lag`
+  }
+  return db.verdict || 'unknown'
+}
+
+/** What a clone copies: the reference database the platform names, into every other database it reports. */
+function cloneScope(data: { reference_db?: string; databases?: { name: string; verdict: string }[] } | undefined): { source: string; targets: string[] } | null {
+  if (!data?.reference_db) return null
+  const targets = (data.databases ?? []).filter(d => d.name !== data.reference_db && d.verdict !== 'reference').map(d => d.name)
+  return targets.length > 0 ? { source: data.reference_db, targets } : null
 }
 
 export function DataFreshnessPanel({
@@ -116,7 +121,7 @@ export function DataFreshnessPanel({
     <>
       <OpsSection
         title={title}
-        description="Trade DB clone lag vs bifrost_prod — not Golden Source husbandry (Market/Flex/Research asof)"
+        description={`Trade DB clone lag vs ${freshnessQuery.data?.reference_db ?? 'the reference database'} — not Golden Source husbandry (Market/Flex/Research asof)`}
         bodyPadding="none"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -138,6 +143,7 @@ export function DataFreshnessPanel({
             />
             {canAdmin ? (
               <RequestDataClone
+                clone={cloneScope(freshnessQuery.data)}
                 mode={syncMode}
                 tables={selectedTables}
                 disabled={!selectiveReady}
@@ -295,7 +301,7 @@ export function DataFreshnessPanel({
                 ) : (
                   <span className="text-dense-caption text-[var(--muted-foreground)]">no auto runs yet</span>
                 )}
-                {canAdmin ? <RequestDataCloneSchedule enabled={!schedule.enabled} /> : null}
+                {canAdmin ? <RequestDataCloneSchedule enabled={!schedule.enabled} clone={cloneScope(freshnessQuery.data)} /> : null}
               </>
             ) : (
               <span className="text-[var(--muted-foreground)]">—</span>
