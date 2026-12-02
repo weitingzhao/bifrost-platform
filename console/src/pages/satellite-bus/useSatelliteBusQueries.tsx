@@ -13,10 +13,5 @@ import '@/lib/satellite/socketHealthSemantics'
 import '@/lib/satellite/tradeApiTargets'
 
 
-export const TRADE_ENV_OPTIONS = [
-  { value: 'dev', label: 'Dev' },
-  { value: 'stg', label: 'Stg' },
-  { value: 'prod', label: 'Prod' },
-] as const
-
-export type TradeEnv = (typeof TRADE_ENV_OPTIONS)[number]['value']
+/** A Trade environment the bus pages key rows by; which ones exist comes from the environment registry. */
+export type TradeEnv = 'dev' | 'stg' | 'prod'

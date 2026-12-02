@@ -4297,7 +4297,8 @@
         "console/src/api/clusterTypes.ts",
         "console/src/api/telemetry.ts",
         "console/src/components/layout",
-        "console/src/domains/foundation/monitoring"
+        "console/src/domains/foundation/monitoring",
+        "console/src/lib/tradeFrontendUrls.ts"
       ],
       "test_imports": [],
       "external_imports": [

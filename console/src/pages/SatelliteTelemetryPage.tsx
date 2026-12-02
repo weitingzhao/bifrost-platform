@@ -30,14 +30,9 @@ import {
 } from '@/components/layout/OpsVerdictStrip'
 import { PageToolbar } from '@/components/layout/PageToolbar'
 import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
+import { tradeFrontendEnvOptions, type TradeFrontendEnv } from '@/lib/tradeFrontendUrls'
 
-const TRADE_ENV_OPTIONS = [
-  { value: 'dev', label: 'Dev' },
-  { value: 'stg', label: 'Stg' },
-  { value: 'prod', label: 'Prod' },
-] as const
-
-type TradeEnv = (typeof TRADE_ENV_OPTIONS)[number]['value']
+type TradeEnv = TradeFrontendEnv
 
 
 const API_METRIC_IDS = ['api_request_rate', 'api_latency_p99', 'api_error_rate'] as const
@@ -220,7 +215,7 @@ export function SatelliteTelemetryPage({
             <SegmentControl
               value={tradeEnv}
               onChange={v => setTradeEnv(v as TradeEnv)}
-              options={[...TRADE_ENV_OPTIONS]}
+              options={tradeFrontendEnvOptions().map(o => ({ value: o.id, label: o.label }))}
             />
             <SectionRefreshButton
               isFetching={telemetryQuery.isFetching || observabilityQuery.isFetching}
