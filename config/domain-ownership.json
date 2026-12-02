@@ -2246,6 +2246,13 @@
     "scripts/owner-exec": {"domains": ["approvals"], "status": "assigned", "basis": "map line, review of the unperceived pool (decision 2026-12-01 for ui; console split by the UI line): the owner execution port's machine enrolment, beside api/cmd/owner-exec"}
   },
   "tables": {
+    "agentrt/approval_record": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "TD-602: the approval cards as rows, one per version (migration 0056); approvals/store.go writes them"
+    },
     "agentrt/action_record": {
       "domains": [
         "foundation"
@@ -2343,6 +2350,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-30 Owner (via the chief of staff): the plan tree moves from legislation to approvals, legislation keeps the laws (lawstore, lawapi; split in 61b8c821; hand-over list domains/1-plan/handover-plan-tree-2026-11-30.md). Before: 2026-11-22 registered by Foundation (register-first, LAW-10): proposed domain read from which packages name the table in production code (plan 4); the domain's line confirms or moves it."
+    },
+    "agentrt/question_record": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "TD-602: the questions to the Owner as rows, one per version (migration 0056); questions/store.go writes them"
     },
     "agentrt/release_record": {
       "domains": [
