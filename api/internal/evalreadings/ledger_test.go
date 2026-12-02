@@ -33,6 +33,10 @@ func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 func TestLedgerReadingsFromRows(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC), 7)
 	mid := w.From.Add(48 * time.Hour)
+	// The fixture's window predates decided_by; stand its start inside the recorded span
+	// (TestOwnerReadingsBeforeDecidedBy covers a window that starts earlier).
+	defer func(v time.Time) { decidedBySince = v }(decidedBySince)
+	decidedBySince = w.From
 	var pipes []eventlog.Row
 	for i := 0; i < 12; i++ {
 		start := mid.Add(time.Duration(i) * time.Minute)
@@ -51,9 +55,12 @@ func TestLedgerReadingsFromRows(t *testing.T) {
 		"created_at": ts(mid), "started_at": ts(mid), "completed_at": ts(mid.Add(time.Minute))}))
 
 	approvals := []eventlog.Row{
-		row("approval_seen", mid, map[string]any{"approval": 1, "created_at": ts(mid), "decided_at": ts(mid.Add(60 * time.Second))}),
-		row("approval_seen", mid, map[string]any{"approval": 2, "created_at": ts(mid), "decided_at": ts(mid.Add(120 * time.Second))}),
-		row("approval_seen", mid, map[string]any{"approval": 3, "created_at": ts(w.From.Add(-time.Hour)), "decided_at": ts(w.From.Add(-time.Minute))}),
+		row("approval_seen", mid, map[string]any{"approval": 1, "created_at": ts(mid), "decided_at": ts(mid.Add(60 * time.Second)), "decided_by": "owner"}),
+		row("approval_seen", mid, map[string]any{"approval": 2, "created_at": ts(mid), "decided_at": ts(mid.Add(120 * time.Second)), "decided_by": "owner"}),
+		row("approval_seen", mid, map[string]any{"approval": 3, "created_at": ts(w.From.Add(-time.Hour)), "decided_at": ts(w.From.Add(-time.Minute)), "decided_by": "owner"}),
+		// TD-609: expired by the platform and withdrawn by its requester in the window: not the Owner's actions.
+		row("approval_seen", mid, map[string]any{"approval": 5, "created_at": ts(mid), "decided_at": ts(mid.Add(time.Hour)), "decided_by": "platform"}),
+		row("approval_seen", mid, map[string]any{"approval": 6, "created_at": ts(mid), "decided_at": ts(mid.Add(time.Hour)), "decided_by": "local_x"}),
 		row("approval_seen", mid, map[string]any{"approval": 4, "created_at": ts(mid)}), // still pending
 	}
 	questions := []eventlog.Row{row("question_seen", mid, map[string]any{"question": "q1", "answered_at": ts(mid)})}
@@ -91,7 +98,10 @@ func TestLedgerReadingsFromRows(t *testing.T) {
 	}
 	check("ci_run_p50_seconds", 105.5, 12) // 100..111, median of 12 values
 	check("ci_success_ratio", 0.917, 12)   // 11/12 rounded to 3 places
-	check("delivery_success_ratio", 1, 1)
+	// One delivery run is under RatioMinSamples: too_few, not 1 (TD-609).
+	if r := got["delivery_success_ratio"]; r.Status != StatusTooFew || r.Value != nil || r.Samples != 1 {
+		t.Errorf("delivery ratio from one run must be too_few: %+v", r)
+	}
 	check("owner_actions", 3, 3) // approvals 1, 2 and question q1; 3 is before the window, 4 pending
 	if r := got["owner_wait_p50_seconds"]; r.Status != StatusTooFew || r.Samples != 2 {
 		t.Errorf("owner wait with 2 samples must be too_few: %+v", r)
@@ -177,5 +187,30 @@ func TestOwnerPrivilegeUses(t *testing.T) {
 	privilegeSince = day.From.Add(time.Hour)
 	if r, _ := src(used).privilegeReading(day); r.Status != StatusUnmeasured {
 		t.Fatalf("a window starting before the start: %+v", r)
+	}
+}
+
+// Origin: TD-609. decided_by is recorded from decidedBySince; a window that starts earlier cannot tell the Owner's
+// decisions from expired or withdrawn cards, so both approval readings are unmeasured rather than counting them all.
+func TestOwnerReadingsBeforeDecidedBy(t *testing.T) {
+	w := ClosedWindow(decidedBySince.Add(24*time.Hour), 7)
+	src := ledgerSource{
+		latestByKey: func(typ, _ string, _ time.Time) ([]eventlog.Row, error) {
+			if typ != "approval_seen" {
+				return nil, nil
+			}
+			mid := w.From.Add(time.Hour)
+			return []eventlog.Row{row("approval_seen", mid, map[string]any{"approval": 1, "created_at": ts(mid), "decided_at": ts(mid.Add(time.Minute))})}, nil
+		},
+		ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil },
+	}
+	rs, err := src.ownerReadings(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		if (r.Name == "owner_actions" || r.Name == "owner_wait_p50_seconds") && (r.Status != StatusUnmeasured || r.Value != nil || r.Definition.Version != OwnerDefinitionVersion) {
+			t.Fatalf("%s: %+v", r.Name, r)
+		}
 	}
 }

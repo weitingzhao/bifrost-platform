@@ -104,7 +104,7 @@ func agentActionReadings(ctx context.Context, list actionLister, w Window) []Rea
 	}
 	sort.Strings(laws)
 	for _, l := range laws {
-		out = append(out, finish(Reading{Name: "action_rollback_declared_ratio", Labels: map[string]string{"law": l}, Value: ratio(declared[l], total[l]), Unit: "ratio", Samples: total[l], Window: w, Definition: dr}, false))
+		out = append(out, finish(Reading{Name: "action_rollback_declared_ratio", Labels: map[string]string{"law": l}, Value: ratio(declared[l], total[l]), Unit: "ratio", Samples: total[l], MinSamples: RatioMinSamples, Window: w, Definition: dr}, false))
 	}
 	if len(out) == 0 {
 		r := finish(Reading{Name: "agent_actions", Unit: "count", Window: w, Definition: dc}, false)

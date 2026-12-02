@@ -230,7 +230,7 @@ func ciReadings(rows []eventlog.Row, w Window) []Reading {
 		l := map[string]string{"pipeline": p}
 		out = append(out,
 			finish(Reading{Name: "ci_run_p50_seconds", Labels: l, Value: median(st.run), Unit: "seconds", Samples: st.runs, Window: w, Definition: def(src, "median of completed_at - started_at")}, true),
-			finish(Reading{Name: "ci_success_ratio", Labels: l, Value: ratio(st.ok, st.runs), Unit: "ratio", Samples: st.runs, Window: w, Definition: def(src, "runs with result Succeeded / runs")}, false),
+			finish(Reading{Name: "ci_success_ratio", Labels: l, Value: ratio(st.ok, st.runs), Unit: "ratio", Samples: st.runs, MinSamples: RatioMinSamples, Window: w, Definition: def(src, "runs with result Succeeded / runs")}, false),
 		)
 	}
 	return out
@@ -244,13 +244,18 @@ func deliveryReading(rows []eventlog.Row, w Window) Reading {
 		ok += st.ok
 	}
 	src := "event ledger pipeline_seen kind=delivery, latest fact per run uid, completed in window"
-	return finish(Reading{Name: "delivery_success_ratio", Value: ratio(ok, runs), Unit: "ratio", Samples: runs, Window: w, Definition: def(src, "runs with result Succeeded / runs")}, false)
+	return finish(Reading{Name: "delivery_success_ratio", Value: ratio(ok, runs), Unit: "ratio", Samples: runs, MinSamples: RatioMinSamples, Window: w, Definition: def(src, "runs with result Succeeded / runs")}, false)
 }
 
 // ownerReadings: what the Owner did that the system recorded. Answers he
 // gives in a thread are not recorded by the platform and are not counted
 // (the question tool has had no new question since 2026-11-12; the
 // communication line checked, 2026-11-20).
+//
+// Only cards the Owner decided himself count (decided_by "owner"): expired
+// cards, cards a rule ran and cards their requester withdrew are not his
+// actions. decided_by is recorded from decidedBySince; a window that starts
+// earlier cannot tell them apart and the two approval readings are unmeasured.
 func (s ledgerSource) ownerReadings(w Window) ([]Reading, error) {
 	// approval_seen and question_seen are re-recorded on each pass; a fact
 	// decided in the window may have been first seen long before it.
@@ -262,10 +267,11 @@ func (s ledgerSource) ownerReadings(w Window) ([]Reading, error) {
 	for _, r := range approvals {
 		created, ok1 := instant(r.Body, "created_at")
 		decided, ok2 := instant(r.Body, "decided_at")
-		if ok1 && ok2 && in(decided, w) {
+		if ok1 && ok2 && in(decided, w) && str(r.Body, "decided_by") == "owner" {
 			waits = append(waits, decided.Sub(created).Seconds())
 		}
 	}
+	early := w.From.Before(decidedBySince)
 	questions, err := s.latestByKey("question_seen", "question", time.Time{})
 	if err != nil {
 		return nil, fmt.Errorf("question_seen: %w", err)
@@ -277,11 +283,10 @@ func (s ledgerSource) ownerReadings(w Window) ([]Reading, error) {
 		}
 	}
 	decided := len(waits)
-	actions := finish(Reading{Name: "owner_actions", Value: count(decided + answered), Unit: "count", Samples: decided + answered, Window: w,
-		Note:       "excludes answers given in threads, which the platform does not record",
-		Labels:     map[string]string{"approvals_decided": fmt.Sprint(decided), "questions_answered": fmt.Sprint(answered)},
-		Definition: def("event ledger approval_seen and question_seen, latest fact per approval / question", "approvals decided in window + questions answered in window")}, false)
-	measuredZero(&actions)
+	ad := def("event ledger approval_seen and question_seen, latest fact per approval / question", "approvals the Owner decided (decided_by owner) in window + questions answered in window")
+	ad.Version = OwnerDefinitionVersion
+	wd := def("event ledger approval_seen, latest fact per approval", "median of decided_at - created_at over approvals the Owner decided (decided_by owner) in window")
+	wd.Version = OwnerDefinitionVersion
 	interruptions, err := s.interruptionReading(w)
 	if err != nil {
 		return nil, err
@@ -290,14 +295,36 @@ func (s ledgerSource) ownerReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, err
 	}
+	if early {
+		note := "decided_by is recorded from " + decidedBySince.Format(time.RFC3339) + "; this window starts earlier"
+		return []Reading{
+			finish(Reading{Name: "owner_actions", Unit: "count", Window: w, Definition: ad, Note: note}, false),
+			interruptions,
+			privilege,
+			finish(Reading{Name: "owner_wait_p50_seconds", Unit: "seconds", Window: w, Definition: wd, Note: note}, true),
+		}, nil
+	}
+	actions := finish(Reading{Name: "owner_actions", Value: count(decided + answered), Unit: "count", Samples: decided + answered, Window: w,
+		Note:       "excludes answers given in threads, which the platform does not record",
+		Labels:     map[string]string{"approvals_decided": fmt.Sprint(decided), "questions_answered": fmt.Sprint(answered)},
+		Definition: ad}, false)
+	measuredZero(&actions)
 	return []Reading{
 		actions,
 		interruptions,
 		privilege,
-		finish(Reading{Name: "owner_wait_p50_seconds", Value: median(waits), Unit: "seconds", Samples: decided, Window: w,
-			Definition: def("event ledger approval_seen, latest fact per approval", "median of decided_at - created_at over approvals decided in window")}, true),
+		finish(Reading{Name: "owner_wait_p50_seconds", Value: median(waits), Unit: "seconds", Samples: decided, Window: w, Definition: wd}, true),
 	}, nil
 }
+
+// OwnerDefinitionVersion is owner_actions' and owner_wait_p50_seconds' own
+// version. 2 (TD-609): only cards decided_by "owner" count; 1 counted every
+// decided card, expired and rule-run ones too.
+const OwnerDefinitionVersion = "2"
+
+// decidedBySince is the first approval_seen fact carrying decided_by: the card
+// decided 2026-11-25 19:18:46Z.
+var decidedBySince = time.Date(2026, 11, 25, 19, 18, 46, 0, time.UTC)
 
 // InterruptionsDefinitionVersion is owner_interruptions' own version. 2
 // (2026-11-23): the label "failed" read as "the push did not arrive" to the

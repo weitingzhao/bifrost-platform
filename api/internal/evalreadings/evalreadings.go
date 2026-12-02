@@ -41,6 +41,26 @@ import (
 // old window is never recomputed under the new definition.
 const DefinitionVersion = "1"
 
+// RatioMinSamples is the fewest runs a success ratio is given from: below it
+// one run moves the ratio by more than a fifth, and the reading is too_few.
+// The value, when given, is computed as before.
+const RatioMinSamples = 5
+
+// promRetention is how long Prometheus keeps samples (retention in
+// k8s/monitoring/values-kube-prometheus.yaml). A window that starts earlier is
+// partly gone there: its Prometheus readings are unmeasured, not a count of
+// what is left.
+const promRetention = 10 * 24 * time.Hour
+
+// promNow is the clock the retention check reads; tests set it.
+var promNow = time.Now
+
+// outsideRetention: w is longer than Prometheus keeps, or starts before the
+// oldest sample it still has.
+func outsideRetention(w Window) bool {
+	return w.To.Sub(w.From) > promRetention || w.From.Before(promNow().Add(-promRetention))
+}
+
 // Zone is where a day starts and ends: the Owner's zone.
 var Zone = func() *time.Location {
 	loc, err := time.LoadLocation("America/Chicago")
@@ -135,7 +155,7 @@ func finish(r Reading, percentile bool) Reading {
 	switch {
 	case r.Samples == 0:
 		r.Status, r.Value = StatusUnmeasured, nil
-	case percentile && r.Samples < r.MinSamples:
+	case r.MinSamples > 0 && r.Samples < r.MinSamples:
 		r.Status, r.Value = StatusTooFew, nil
 	case r.Value == nil:
 		r.Status = StatusUnmeasured
@@ -258,7 +278,7 @@ func promReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
 	}
-	if w.Days > 10 {
+	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
 	}
 	span := int(w.To.Sub(w.From).Seconds())
@@ -325,7 +345,7 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, true)}
 	}
-	if w.Days > 10 {
+	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, true)}
 	}
 	span := int(w.To.Sub(w.From).Seconds())

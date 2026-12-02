@@ -17,7 +17,7 @@ func catalogDomainReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
 	}
-	if w.Days > 10 {
+	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
 	}
 	span := int(w.To.Sub(w.From).Seconds())

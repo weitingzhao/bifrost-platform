@@ -73,10 +73,11 @@ func TestLineReadings(t *testing.T) {
 		},
 	}
 	ci := src.lineCIReadings(context.Background(), runs, day)
-	if len(ci) != 2 || ci[0].Labels["domain"] != "coordination" || *ci[0].Value != 0.5 || ci[0].Samples != 2 {
+	// Two and three runs are under RatioMinSamples: too_few, the counts stay in the note (TD-609).
+	if len(ci) != 2 || ci[0].Labels["domain"] != "coordination" || ci[0].Status != StatusTooFew || ci[0].Samples != 2 || ci[0].Note != "landed 1 of 2" {
 		t.Fatalf("seated line: %+v", ci)
 	}
-	if ci[1].Labels["domain"] != lineUnknown || *ci[1].Value != 1 || ci[1].Samples != 3 {
+	if ci[1].Labels["domain"] != lineUnknown || ci[1].Status != StatusTooFew || ci[1].Samples != 3 || ci[1].Note != "landed 3 of 3" {
 		t.Fatalf("unknown line (not in roster, no trailer, unreadable): %+v", ci[1])
 	}
 	rs, err := src.lineOwnerReadings(day)

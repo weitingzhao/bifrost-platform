@@ -23,7 +23,7 @@ func coverageByNamespaceReadings(ctx context.Context, prom Prom, w Window) []Rea
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
 	}
-	if w.Days > 10 {
+	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
 	}
 	// The records are written every 5 minutes; a 10-minute lookback finds the
