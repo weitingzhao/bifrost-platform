@@ -1,0 +1,167 @@
+/*
+ * Console layout rules v0. Applies only under a root marked data-layout="v0"; other pages keep their skin.
+ * Card: the @bifrost/ui flat card, 12px radius, 1px token border, no shadow. Controls: flat, 8px radius, a token
+ * border. Chips: token foreground on a token background. Colours only through tokens.
+ */
+[data-layout='v0'] {
+  --card-radius: 12px;
+  --control-radius: 8px;
+  /* The card and control edge: a token drawn from the foreground, visible on every theme. */
+  --card-border: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --card-fill: var(--card);
+}
+
+/* The flat card, and every older panel skin rendered inside the page. */
+[data-layout='v0'] .v0-panel,
+.ops-workspace [data-layout='v0'] :is(.panel-elevated, [data-owner-card], .ops-chief-latest, .ops-section:not(.ops-section--flat)) {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: none;
+}
+[data-layout='v0'] .v0-panel--bar { border-left: 4px solid var(--v0-bar); }
+
+/* A panel inside a card does not draw a second card: cards never nest. */
+.ops-workspace [data-layout='v0'] .v0-panel .ops-section,
+[data-layout='v0'] .v0-panel .ops-section {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ops-workspace [data-layout='v0'] .v0-panel .ops-section-header { padding: 0 0 8px; }
+.ops-workspace [data-layout='v0'] .v0-panel .ops-section-body:not(.p-0) { padding: 8px 0 0; }
+
+/* Older section headers become group headings (13px / 600, sentence case), not grey all-caps. */
+[data-layout='v0'] .ops-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--foreground);
+}
+.ops-workspace [data-layout='v0'] .ops-section-header { padding: 12px 16px; }
+.ops-workspace [data-layout='v0'] .ops-section-body:not(.p-0) { padding: 12px 16px; }
+[data-layout='v0'] .ops-section-description { font-size: 12px; }
+
+/* A folded group: a flat bordered block. */
+[data-layout='v0'] .v0-fold {
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+/* Tables sit in the card; their frame is flat. */
+.ops-workspace [data-layout='v0'] [data-slot='dense-table-frame'] {
+  background: transparent;
+  box-shadow: none;
+  border-radius: var(--control-radius);
+}
+
+/* Buttons: flat, a clear token border or fill, no shadow. */
+.ops-workspace [data-layout='v0'] [data-slot='button'],
+[data-layout='v0'] [data-slot='button'] {
+  box-shadow: none;
+  border-radius: var(--control-radius);
+}
+.ops-workspace [data-layout='v0'] [data-slot='button']:is([data-variant='outline'], [data-variant='secondary'], [data-variant='ghost']) {
+  background: var(--muted);
+  color: var(--foreground);
+  border: 1px solid var(--card-border);
+}
+.ops-workspace [data-layout='v0'] [data-slot='button'][data-variant='default'] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: 1px solid var(--primary);
+}
+
+/* The action link: same shape as a secondary button, 40px tall. */
+[data-layout='v0'] .v0-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+[data-layout='v0'] .v0-action:hover { background: var(--card-fill-hover, var(--muted)); border-color: var(--ring); }
+
+/* Fields: a visible 1px token border, flat. */
+.ops-workspace [data-layout='v0'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select),
+[data-layout='v0'] :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--background);
+  box-shadow: none;
+}
+
+/* Chips: token foreground on a token background, 12px. */
+[data-layout='v0'] [data-slot='dense-tag'] {
+  color: var(--foreground);
+  background: var(--muted);
+  border: 1px solid var(--card-border);
+  font-size: 12px;
+}
+
+/* Tables marked data-phone="cards" become a card list on a phone: first cell is the title, every other cell a
+   labelled line, so status and time are never pushed out of view. */
+@media (max-width: 639px) {
+  [data-layout='v0'] table[data-phone='cards'] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-layout='v0'] table[data-phone='cards'],
+  [data-layout='v0'] table[data-phone='cards'] > tbody { display: block; width: 100%; }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--card-border);
+    border-radius: var(--card-radius);
+    background: var(--card);
+  }
+  /* Inside a card the rows are separated by rules, not drawn as cards again. */
+  [data-layout='v0'] :is(.v0-panel, .v0-fold) table[data-phone='cards'] > tbody > tr {
+    margin: 0;
+    padding: 8px 0;
+    border: 0;
+    border-top: 1px solid var(--table-rule);
+    border-radius: 0;
+    background: transparent;
+  }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0;
+    text-align: right;
+    font-size: 12px;
+  }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--muted-foreground);
+    text-align: left;
+  }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:first-child {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:first-child::before { content: none; }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td[colspan] { display: block; text-align: left; }
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:empty,
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td.hidden { display: none; }
+}

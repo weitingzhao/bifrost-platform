@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { StatusLamp, cn } from '@bifrost/ui'
+import { cn } from '@bifrost/ui'
+import { HealthWord } from '@/components/layout/consoleLayoutV0'
+import { healthOf } from '@/components/layout/consoleLayoutV0Model'
 import { CollapseExpandIcon } from '@/components/layout/CollapseExpandIcon'
 import { collapseExpandAriaLabel } from '@/components/layout/collapseExpandAria'
 import type { Signal } from '@/lib/control-room/missionSignals'
@@ -46,33 +48,33 @@ export function ControlRoomBay({
     <section
       id={domId}
       className={cn(
-        'control-room-bay scroll-mt-28 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)]',
+        'control-room-bay v0-panel scroll-mt-28',
         className,
       )}
       aria-label={title}
       data-bay={bayId}
       data-expanded={open ? 'true' : 'false'}
     >
-      <div className="control-room-bay__head flex flex-wrap items-center gap-2 px-3 py-1.5">
+      <div className="control-room-bay__head flex flex-wrap items-center gap-2 px-3">
         <button
           type="button"
-          className="control-room-bay__toggle inline-flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="control-room-bay__toggle inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left"
           onClick={toggle}
           aria-expanded={open}
           aria-controls={`${domId}-body`}
           aria-label={collapseExpandAriaLabel(open, title)}
         >
           <CollapseExpandIcon open={open} />
-          <StatusLamp value={signal} kind="reach" />
-          <span className="shrink-0 text-dense-label font-semibold text-foreground">{title}</span>
-          <span className="min-w-0 truncate text-dense-meta text-muted-foreground">{reason}</span>
+          <span className="shrink-0 text-[13px] font-semibold text-foreground">{title}</span>
+          <HealthWord health={healthOf(signal)} />
+          <span className="min-w-0 truncate text-[12px] text-muted-foreground">{reason}</span>
         </button>
         {headerActions != null && (
-          <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">{headerActions}</div>
+          <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{headerActions}</div>
         )}
       </div>
       {open && (
-        <div id={`${domId}-body`} className="control-room-bay__body flex flex-col gap-3 border-t border-[var(--table-rule)] px-3 py-2.5">
+        <div id={`${domId}-body`} className="control-room-bay__body flex flex-col gap-3 border-t border-[var(--table-rule)] p-3">
           {children}
         </div>
       )}

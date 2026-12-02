@@ -22,6 +22,8 @@ import {
   missionDegradationSummary,
 } from '@/lib/control-room/missionSignals'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ViewState } from '@bifrost/ui'
+import { StateRow } from '@/components/layout/consoleLayoutV0'
 
 type ControlRoomPageProps = {
   context: OpsContextResponse | undefined
@@ -134,9 +136,9 @@ export function ControlRoomPage({
 
   if (matrixLoading || missionLoading) {
     return (
-      <div className="flex min-h-[12rem] flex-col justify-center gap-1.5 py-6">
-        <p className="text-[var(--text-dense-body)] text-foreground">Loading mission control…</p>
-        <p className="text-[var(--text-dense-meta)] text-muted-foreground">
+      <div className="flex flex-col gap-2">
+        <ViewState kind="loading" title="Loading mission control…" rows={3} cols={4} />
+        <p className="m-0 text-[12px] text-muted-foreground">
           Matrix and mission probes can take several seconds on first load.
         </p>
       </div>
@@ -145,9 +147,7 @@ export function ControlRoomPage({
 
   if (matrixError != null) {
     return (
-      <p className="lamp-fail">
-        Failed to load matrix: {matrixError.message}
-      </p>
+      <StateRow kind="failed" title={`Failed to load matrix: ${matrixError.message}`} detail="Nothing below was evaluated." />
     )
   }
 
@@ -180,9 +180,7 @@ export function ControlRoomPage({
 
       <div className="control-room-diagnosis flex flex-col gap-3" aria-label="Check detail">
         {openBayIds.size === 0 && (
-          <p className="m-0 rounded-md border border-dashed border-border px-3 py-4 text-center text-[var(--text-dense-meta)] text-muted-foreground">
-            Pick a check above to open its detail.
-          </p>
+          <StateRow kind="empty" title="Pick a check above to open its detail." />
         )}
 
         {healthBay != null && openBayIds.has('health') && (

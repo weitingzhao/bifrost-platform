@@ -1,21 +1,16 @@
-import { DenseTag, StatusLamp, cn } from '@bifrost/ui'
-import type { Signal } from '@/lib/control-room/missionSignals'
+import { cn } from '@bifrost/ui'
 import {
-  controlRoomVerdictLabel,
-  controlRoomVerdictTagVariant,
   type ControlRoomBayId,
   type ControlRoomBaySignal,
 } from '@/lib/control-room/controlRoomBays'
+import { Chip, GroupHead, HealthWord } from '@/components/layout/consoleLayoutV0'
+import { healthOf } from '@/components/layout/consoleLayoutV0Model'
 
 export type ControlRoomBayCardsProps = {
   bays: ControlRoomBaySignal[]
   activeBay: ControlRoomBayId | null
   openBayIds: ReadonlySet<ControlRoomBayId>
   onSelectBay: (id: ControlRoomBayId) => void
-}
-
-function signalTagVariant(signal: Signal): 'success' | 'warning' | 'danger' | 'neutral' {
-  return controlRoomVerdictTagVariant(controlRoomVerdictLabel(signal))
 }
 
 function BayCard({
@@ -34,31 +29,17 @@ function BayCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        'control-room-bay-card flex min-w-[9.5rem] flex-1 flex-col gap-1 rounded-[var(--card-radius)] border px-2.5 py-2 text-left transition-colors',
-        selected || open
-          ? 'border-[var(--ring)] bg-[var(--accent)]'
-          : 'border-[var(--card-border)] bg-[var(--card-fill)] hover:bg-[var(--card-fill-hover)]',
+        'control-room-bay-card flex min-h-10 min-w-[10rem] flex-1 flex-col gap-1 rounded-[var(--card-radius)] border bg-[var(--card)] px-3 py-2 text-left transition-colors hover:bg-[var(--muted)]',
+        selected || open ? 'border-[var(--primary)]' : 'border-[var(--card-border)]',
       )}
       aria-pressed={open}
     >
-      <span className="flex items-center gap-1.5">
-        <StatusLamp value={bay.signal} kind="reach" />
-        <span className="text-[var(--text-dense-caption)] font-medium">{bay.label}</span>
-        {open && (
-          <DenseTag variant="neutral" className="text-[9px]">
-            Open
-          </DenseTag>
-        )}
+      <span className="flex w-full flex-wrap items-center gap-2">
+        <span className="shrink-0 text-[13px] font-semibold text-foreground">{bay.label}</span>
+        <HealthWord health={healthOf(bay.signal)} />
+        {open && <Chip className="ml-auto">Open</Chip>}
       </span>
-      <span className="flex items-center gap-1.5">
-        <DenseTag variant={signalTagVariant(bay.signal)} className="text-[9px]">
-          {controlRoomVerdictLabel(bay.signal)}
-        </DenseTag>
-      </span>
-      <span
-        className="line-clamp-2 text-[var(--text-dense-caption)] text-muted-foreground"
-        title={bay.reason}
-      >
+      <span className="line-clamp-2 text-[12px] text-muted-foreground" title={bay.reason}>
         {bay.reason}
       </span>
     </button>
@@ -75,16 +56,9 @@ export function ControlRoomBayCards({
   onSelectBay,
 }: ControlRoomBayCardsProps) {
   return (
-    <section className="control-room-bay-cards" aria-label="Checks">
-      <div className="mb-1.5 flex flex-wrap items-center gap-2">
-        <span className="text-[var(--text-dense-caption)] font-semibold uppercase tracking-wide text-muted-foreground">
-          Checks
-        </span>
-        <span className="text-[var(--text-dense-caption)] text-muted-foreground">
-          Click one to open its detail below
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
+    <section className="control-room-bay-cards flex flex-col gap-2" aria-label="Checks">
+      <GroupHead title="Checks" after={<span className="text-[12px] text-muted-foreground">Pick one to open its detail below</span>} />
+      <div className="flex flex-wrap gap-2">
         {bays.map(bay => (
           <BayCard
             key={bay.id}

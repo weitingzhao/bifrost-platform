@@ -1,33 +1,10 @@
-import {
-  DenseDataTable,
-  DenseTableBody,
-  DenseTableCell,
-  DenseTableHead,
-  DenseTableHeadRow,
-  DenseTableHeader,
-  DenseTableRow,
-  DenseTag,
-  StatusLamp,
-} from '@bifrost/ui'
+import { useState } from 'react'
+import { ViewState } from '@bifrost/ui'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSelfHealth } from '@/api/core'
-import type { SelfHealthProbeStatus } from '@/api/matrixTypes'
-import { OpsSection } from '@/components/layout/OpsSection'
 import { probesForViewer } from '@/lib/shell/shellStatusLine'
-
-const STATUS_TAG: Record<SelfHealthProbeStatus, { variant: 'success' | 'warning' | 'danger' | 'category'; label: string }> = {
-  ok: { variant: 'success', label: 'ok' },
-  degraded: { variant: 'warning', label: 'degraded' },
-  fail: { variant: 'danger', label: 'fail' },
-  unknown: { variant: 'category', label: 'unknown' },
-}
-
-const STATUS_LAMP: Record<SelfHealthProbeStatus, 'ok' | 'degraded' | 'fail' | 'unknown'> = {
-  ok: 'ok',
-  degraded: 'degraded',
-  fail: 'fail',
-  unknown: 'unknown',
-}
+import { Chip, GroupHead, HealthWord, Lamp, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
+import { healthOf, isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 
 const CATEGORY_LABEL: Record<string, string> = {
   api: 'Platform API',
@@ -35,6 +12,10 @@ const CATEGORY_LABEL: Record<string, string> = {
   gitops: 'Argo CD sync',
 }
 
+/**
+ * The control plane's probes of itself (GET /api/v1/self-health): one flat card, a lamp and word for the whole,
+ * then one row per probe. On a phone the rows become cards (component as title, env, status, detail, latency).
+ */
 export function SelfHealthPanel({
   collapsible = false,
   defaultCollapsed = false,
@@ -48,107 +29,101 @@ export function SelfHealthPanel({
   /** Status card: probes for self-health viewer_env. The request itself has no env query. */
   viewerOnly?: boolean
 } = {}) {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['platform', 'self-health'],
     queryFn: fetchSelfHealth,
     refetchInterval: 30_000,
   })
+  const [open, setOpen] = useState(!(collapsible && defaultCollapsed))
 
-  const overall = data?.overall ?? 'unknown'
+  const overall = healthOf(data?.overall)
   const probes = viewerOnly
     ? data != null
       ? probesForViewer(data)
       : []
     : (data?.probes ?? []).filter(p => (envFilter == null ? true : p.env === envFilter))
 
+  const description = viewerOnly
+    ? 'Platform API, Console, and Argo for this console environment.'
+    : envFilter == null
+      ? 'Platform probes its own API, Console, and Argo Application status in the environments listed below.'
+      : `Platform probes for ${envFilter.toUpperCase()} — API, Console, and Argo Application status.`
+
+  const word = isLoading ? 'unknown' : error ? 'unknown' : overall
+
   return (
-    <OpsSection
-      title="L1 control plane self-health"
-      leading={<StatusLamp value={STATUS_LAMP[overall]} kind="reach" />}
-      description={
-        viewerOnly
-          ? 'Platform API, Console, and Argo for this console environment.'
-          : envFilter == null
-            ? 'Platform probes its own API, Console, and Argo Application status in the environments listed below.'
-            : `Platform probes for ${envFilter.toUpperCase()} — API, Console, and Argo Application status.`
-      }
-      actions={
-        isLoading ? (
-          <DenseTag variant="category">Loading…</DenseTag>
-        ) : error ? (
-          <DenseTag variant="danger">Error</DenseTag>
-        ) : (
-          <DenseTag variant={STATUS_TAG[overall].variant}>{STATUS_TAG[overall].label}</DenseTag>
-        )
-      }
-      bodyPadding="default"
-      overflow="visible"
-      variant={collapsible ? 'flat' : 'elevated'}
-      collapsible={collapsible}
-      defaultCollapsed={defaultCollapsed}
-    >
-      {error && (
-        <p className="text-dense-meta text-destructive m-0">
-          {error instanceof Error ? error.message : 'Failed to load self-health'}
-        </p>
+    <Panel as="section" aria-label="L1 control plane self-health" attention={word}>
+      <GroupHead
+        title="L1 control plane self-health"
+        leading={<Lamp health={word} />}
+        after={<span className="text-[12px] font-medium text-foreground" data-health={word}>{isLoading ? 'unknown · reading' : error ? 'unknown · read failed' : word}</span>}
+        actions={collapsible ? (
+          <button type="button" className="v0-action" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : 'Show'}
+          </button>
+        ) : undefined}
+      />
+      <p className="m-0 text-[12px] text-muted-foreground">{description}</p>
+      {!open ? null : (
+        <>
+          {error ? (
+            isSignedOutError(error)
+              ? <StateRow kind="signedout" title="Sign in to read self-health" detail={error instanceof Error ? error.message : undefined} />
+              : <StateRow kind="failed" title="Self-health could not be read" detail={error instanceof Error ? error.message : 'Failed to load self-health'} onAction={() => void refetch()} />
+          ) : null}
+          {isLoading ? <ViewState kind="loading" title="Loading self-health…" rows={3} cols={5} /> : null}
+          {probes.length > 0 && (
+            <table className="w-full text-[13px] tabular-nums [&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2" data-phone="cards">
+              <thead>
+                <tr className="text-left text-[12px] text-muted-foreground">
+                  <th className="font-medium">Component</th>
+                  <th className="font-medium">Env</th>
+                  <th className="font-medium">Status</th>
+                  <th className="font-medium">Detail</th>
+                  <th className="text-right font-medium">Latency</th>
+                </tr>
+              </thead>
+              <tbody>
+                {probes.map(p => (
+                  <tr key={p.id} className="border-t border-[var(--table-rule)]">
+                    <td className="font-medium" data-label="Component">{CATEGORY_LABEL[p.category] ?? p.category}</td>
+                    <td data-label="Env"><Chip>{p.env}</Chip></td>
+                    <td data-label="Status"><HealthWord health={healthOf(p.status)} /></td>
+                    <td className="break-words text-muted-foreground" data-label="Detail">
+                      {p.url ? (
+                        <a href={p.url} className="text-primary underline" target="_blank" rel="noreferrer">
+                          {p.detail}
+                        </a>
+                      ) : (
+                        p.detail
+                      )}
+                    </td>
+                    <td className="text-right text-muted-foreground" data-label="Latency">
+                      <span className="font-mono-tabular">{p.latency_ms > 0 ? `${p.latency_ms}ms` : '—'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!isLoading && !error && probes.length === 0 && (
+            <ViewState
+              kind="empty"
+              layout="strip"
+              title={viewerOnly
+                ? 'No self-health probes for this console environment.'
+                : envFilter != null
+                  ? `No self-health probes for ${envFilter.toUpperCase()}.`
+                  : 'No self-health probes returned.'}
+            />
+          )}
+          {data?.generated_at && (
+            <p className="m-0 text-[12px] text-muted-foreground">
+              Last probe: {new Date(data.generated_at).toLocaleString()}
+            </p>
+          )}
+        </>
       )}
-      {probes.length > 0 && (
-        <DenseDataTable compactKeep={[1, 3, 5]}>
-          <DenseTableHeader>
-            <DenseTableHeadRow>
-              <DenseTableHead>Component</DenseTableHead>
-              <DenseTableHead>Env</DenseTableHead>
-              <DenseTableHead>Status</DenseTableHead>
-              <DenseTableHead>Detail</DenseTableHead>
-              <DenseTableHead className="text-right">Latency</DenseTableHead>
-            </DenseTableHeadRow>
-          </DenseTableHeader>
-          <DenseTableBody>
-            {probes.map(p => {
-              const tag = STATUS_TAG[p.status]
-              return (
-                <DenseTableRow key={p.id}>
-                  <DenseTableCell className="font-medium">
-                    {CATEGORY_LABEL[p.category] ?? p.category}
-                  </DenseTableCell>
-                  <DenseTableCell>
-                    <DenseTag variant={p.env === 'prod' ? 'info' : 'category'}>{p.env}</DenseTag>
-                  </DenseTableCell>
-                  <DenseTableCell>
-                    <DenseTag variant={tag.variant}>{tag.label}</DenseTag>
-                  </DenseTableCell>
-                  <DenseTableCell className="text-[var(--muted-foreground)]">
-                    {p.url ? (
-                      <a href={p.url} className="text-primary underline" target="_blank" rel="noreferrer">
-                        {p.detail}
-                      </a>
-                    ) : (
-                      p.detail
-                    )}
-                  </DenseTableCell>
-                  <DenseTableCell className="text-right font-mono-tabular text-[var(--muted-foreground)]">
-                    {p.latency_ms > 0 ? `${p.latency_ms}ms` : '—'}
-                  </DenseTableCell>
-                </DenseTableRow>
-              )
-            })}
-          </DenseTableBody>
-        </DenseDataTable>
-      )}
-      {!isLoading && !error && probes.length === 0 && (
-        <p className="m-0 text-dense-meta text-muted-foreground">
-          {viewerOnly
-            ? 'No self-health probes for this console environment.'
-            : envFilter != null
-              ? `No self-health probes for ${envFilter.toUpperCase()}.`
-              : 'No self-health probes returned.'}
-        </p>
-      )}
-      {data?.generated_at && (
-        <p className="m-0 mt-2 text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-          Last probe: {new Date(data.generated_at).toLocaleString()}
-        </p>
-      )}
-    </OpsSection>
+    </Panel>
   )
 }

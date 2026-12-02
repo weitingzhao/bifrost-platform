@@ -1267,9 +1267,13 @@
         "console/src/components/layout/SectionRefreshButton.tsx",
         "console/src/components/layout/__tests__/denseTableHeadOrder.test.ts",
         "console/src/components/layout/__tests__/noRawStatePalette.test.ts",
-        "console/src/components/layout/collapseExpandAria.ts"
+        "console/src/components/layout/collapseExpandAria.ts",
+        "console/src/components/layout/consoleLayoutV0.tsx",
+        "console/src/components/layout/consoleLayoutV0Model.ts"
       ],
-      "imports": [],
+      "imports": [
+        "console/src/styles"
+      ],
       "test_imports": [],
       "external_imports": [
         "@bifrost/ui",
@@ -4262,7 +4266,6 @@
         "console/src/pages/RocketHealthPage.tsx"
       ],
       "imports": [
-        "console/src/api",
         "console/src/api/core.ts",
         "console/src/components",
         "console/src/components/layout",
@@ -5352,6 +5355,7 @@
         "console/src/pages/SatelliteHealthPage.tsx"
       ],
       "external_imports": [
+        "@bifrost/ui",
         "@bifrost/ui/city/observation",
         "@bifrost/ui/city/world",
         "@tanstack/react-query",
@@ -5431,6 +5435,7 @@
       "path": "console/src/styles",
       "files": [
         "console/src/styles/__tests__/opsWorkspaceTableFloor.test.ts",
+        "console/src/styles/consoleLayoutV0.css",
         "console/src/styles/opsAppearance.css",
         "console/src/styles/opsDecisions.css",
         "console/src/styles/opsForYou.css",

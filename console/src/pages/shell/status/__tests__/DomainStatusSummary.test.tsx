@@ -28,8 +28,9 @@ describe('DomainStatusSummary', () => {
     const { container } = mount()
     await waitFor(() => expect(container.querySelectorAll('[data-domain]').length).toBe(3))
     expect([...container.querySelectorAll('[data-domain]')].map(e => e.getAttribute('data-domain'))).toEqual(['foundation', 'plan', 'tenant'])
-    // 2026-11-23 (箭10): the map's good / problem / bad read in the engine's seven words (ok / warn / fail).
-    expect(screen.getByText(/3 domains · 1 warn · 1 unknown · 1 ok/)).toBeTruthy()
+    // 2026-12-02 Console layout rules v0 (4.8): the map's good / problem / bad read in the four status words
+    // (ok / degraded / failing / unknown); before that the engine's seven words (2026-11-23).
+    expect(screen.getByText(/3 domains · 1 degraded · 1 unknown · 1 ok/)).toBeTruthy()
     const plan = container.querySelector('[data-domain="plan"]')!
     expect(plan.querySelectorAll('[data-light]').length).toBe(5)
     expect(plan.querySelector('[data-light="unknown"]')!.className).toContain('border')
@@ -143,7 +144,7 @@ describe('domain consumer contract', () => {
     const { container } = mount()
     await waitFor(() => expect(container.querySelector('[data-domain="authority"]')).toBeTruthy())
     expect(container.querySelector('[aria-label="Overall: ok"]')).toBeTruthy()
-    expect(container.querySelector('[aria-label="Alive: fail"]')).toBeTruthy()
+    expect(container.querySelector('[aria-label="Alive: failing"]')).toBeTruthy()
     expect(screen.getByText('The domain graph was not measured: unknown.')).toBeTruthy()
     // 2026-12-01 Console audit item 12: the reader asks the engine whether it serves the domains (not JSON here: direct).
     expect(fetchMock.mock.calls.map(([url]) => new URL(String(url), 'http://local').pathname).sort()).toEqual([

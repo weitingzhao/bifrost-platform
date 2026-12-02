@@ -1,16 +1,13 @@
-import { StatusLamp, cn } from '@bifrost/ui'
 import type { ReactNode } from 'react'
 import type { Signal } from '@/lib/control-room/missionSignals'
 import {
-  controlRoomBayCountsLabel,
-  controlRoomVerdictLabel,
-  controlRoomVerdictTagVariant,
   controlRoomStaleSourcesLabel,
   formatControlRoomFreshness,
   type ControlRoomBayId,
   type ControlRoomBaySignal,
 } from '@/lib/control-room/controlRoomBays'
-import { OpsVerdictStrip } from '@/components/layout/OpsVerdictStrip'
+import { GroupHead, Lamp, Panel } from '@/components/layout/consoleLayoutV0'
+import { healthOf, type Health } from '@/components/layout/consoleLayoutV0Model'
 
 export type ControlRoomVerdictStripProps = {
   missionSignal: Signal
@@ -26,9 +23,19 @@ export type ControlRoomVerdictStripProps = {
   onSelectBay?: (id: ControlRoomBayId) => void
 }
 
+const ORDER: readonly Health[] = ['failing', 'degraded', 'unknown', 'ok']
+
+/** How many checks are in each of the four words, worst first. */
+function countsLabel(bays: readonly ControlRoomBaySignal[]): string {
+  return ORDER.map(h => [h, bays.filter(b => healthOf(b.signal) === h).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([h, n]) => `${n} ${h}`)
+    .join(' · ')
+}
+
 /**
- * Probes strip — the mission and network probes only; the page's own verdict sits above it, so this one
- * says what it covers and never reads as the whole system's (not Mission launch home).
+ * Probes group: the mission and network probes only; the page's own answer sits above it, so this one says what
+ * it covers and never reads as the whole system's.
  */
 export function ControlRoomVerdictStrip({
   missionSignal,
@@ -40,62 +47,47 @@ export function ControlRoomVerdictStrip({
   actions,
   onSelectBay,
 }: ControlRoomVerdictStripProps) {
-  const label = isLoading ? 'pending' : controlRoomVerdictLabel(missionSignal)
-  const counts = controlRoomBayCountsLabel(bays)
+  const health: Health = isLoading ? 'unknown' : healthOf(missionSignal)
+  const counts = countsLabel(bays)
   const attentionBays = bays.filter(b => b.signal !== 'ok' && b.signal !== 'unknown')
   const staleLabel = isLoading ? '' : controlRoomStaleSourcesLabel(staleSources, dataUpdatedAt)
 
   return (
-    <OpsVerdictStrip
-      className="control-room-verdict"
-      ariaLabel="Mission and network probes"
-      title="PROBES"
-      lamp={isLoading ? 'unknown' : missionSignal}
-      tagLabel={label}
-      tagVariant={controlRoomVerdictTagVariant(label)}
-      summary={
-        <span title={primaryCause}>
-          {isLoading ? 'Reading the probes…' : primaryCause}
-        </span>
-      }
-      actions={actions}
-      meta={
-        <>
-          {onSelectBay != null && attentionBays.length > 0 ? (
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              <span>{counts || '—'}</span>
-              {attentionBays.map(bay => (
-                <button
-                  key={bay.id}
-                  type="button"
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded px-1 py-0.5 hover:bg-primary/10',
-                    bay.signal === 'fail' ? 'text-destructive' : 'text-warning',
-                  )}
-                  title={`${bay.label}: ${bay.reason} — open it below`}
-                  onClick={() => onSelectBay(bay.id)}
-                >
-                  <StatusLamp value={bay.signal} kind="reach" />
-                  <span className="font-medium">{bay.label}</span>
-                </button>
-              ))}
-            </span>
-          ) : (
-            <span>{counts || '—'}</span>
-          )}
-          <span className="font-mono-tabular">
-            freshness {formatControlRoomFreshness(dataUpdatedAt)}
+    <Panel as="section" className="control-room-verdict" aria-label="Mission and network probes" attention={health}>
+      <GroupHead
+        title="Probes"
+        leading={<Lamp health={health} />}
+        after={<span className="text-[12px] font-medium text-foreground" data-health={health}>{health}</span>}
+        actions={actions}
+      />
+      <p className="m-0 min-w-0 break-words text-[13px] text-foreground" title={primaryCause}>
+        {isLoading ? 'Reading the probes…' : primaryCause}
+      </p>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-muted-foreground">
+        <span>{counts || '—'}</span>
+        {onSelectBay != null && attentionBays.map(bay => (
+          <button
+            key={bay.id}
+            type="button"
+            className="v0-action"
+            title={`${bay.label}: ${bay.reason} — open it below`}
+            onClick={() => onSelectBay(bay.id)}
+          >
+            <Lamp health={healthOf(bay.signal)} size="sm" />
+            {bay.label}
+          </button>
+        ))}
+        <span className="font-mono-tabular">freshness {formatControlRoomFreshness(dataUpdatedAt)}</span>
+        {staleLabel !== '' ? (
+          <span
+            className="inline-flex items-center gap-1 font-mono-tabular text-foreground"
+            title="These probes failed, answered too long ago, or never answered — their dimensions read unknown."
+          >
+            <Lamp health="degraded" size="sm" />
+            <span>{staleLabel}</span>
           </span>
-          {staleLabel !== '' ? (
-            <span
-              className="font-mono-tabular text-warning"
-              title="These probes failed, answered too long ago, or never answered — their dimensions read unknown."
-            >
-              {staleLabel}
-            </span>
-          ) : null}
-        </>
-      }
-    />
+        ) : null}
+      </div>
+    </Panel>
   )
 }

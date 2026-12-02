@@ -1,4 +1,3 @@
-import { STATE_WORD } from '@/lib/shell/stateWords'
 /**
  * Rocket → Rocket Health (tab id: rocket-health).
  *
@@ -12,15 +11,11 @@ import { Button, SegmentControl } from '@bifrost/ui'
 import { probesForViewer } from '@/lib/shell/shellStatusLine'
 import { normalizeViewerEnv } from '@/lib/control-room/fleetSnapshot'
 import { SelfHealthPanel } from '@/components/architecture/SelfHealthPanel'
-import {
-  OpsVerdictStrip,
-  type OpsVerdictLamp,
-  type OpsVerdictTagVariant,
-} from '@/components/layout/OpsVerdictStrip'
 import { PageToolbar } from '@/components/layout/PageToolbar'
+import { Chip, GroupHead, Lamp } from '@/components/layout/consoleLayoutV0'
+import { healthOf, type Health } from '@/components/layout/consoleLayoutV0Model'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSelfHealth } from '@/api/core'
-import type { SelfHealthProbeStatus } from '@/api/matrixTypes'
 
 const ENV_OPTIONS = [
   { value: 'all', label: 'All' },
@@ -29,23 +24,6 @@ const ENV_OPTIONS = [
 ] as const
 
 type EnvFilter = (typeof ENV_OPTIONS)[number]['value']
-
-function verdictFromOverall(overall: SelfHealthProbeStatus): {
-  lamp: OpsVerdictLamp
-  tag: string
-  tagVariant: OpsVerdictTagVariant
-} {
-  switch (overall) {
-    case 'ok':
-      return { lamp: 'ok', tag: STATE_WORD.ok, tagVariant: 'success' }
-    case 'degraded':
-      return { lamp: 'degraded', tag: STATE_WORD.warn, tagVariant: 'warning' }
-    case 'fail':
-      return { lamp: 'fail', tag: STATE_WORD.fail, tagVariant: 'danger' }
-    default:
-      return { lamp: 'unknown', tag: STATE_WORD.unknown, tagVariant: 'neutral' }
-  }
-}
 
 interface RocketHealthPageProps {
   onOpenCluster?: () => void
@@ -89,60 +67,52 @@ export function RocketHealthPage({
     return probes.filter(p => p.env === env).length
   }, [env, lockToViewer, probes, shownProbes.length])
 
-  let verdictLamp: OpsVerdictLamp
-  let verdictTag: string
-  let verdictTagVariant: OpsVerdictTagVariant
+  let verdictHealth: Health
   let verdictSummary: string
 
   if (selfHealthQuery.isLoading) {
-    verdictLamp = 'unknown'
-    verdictTag = 'LOADING'
-    verdictTagVariant = 'neutral'
+    verdictHealth = 'unknown'
     verdictSummary = 'Loading control-plane self-health…'
   } else if (selfHealthQuery.isError) {
-    verdictLamp = 'unknown'
-    verdictTag = 'unknown' // our read failed, so nothing can be judged (state vocabulary, 2026-11-23)
-    verdictTagVariant = 'neutral'
+    // Our read failed, so nothing can be judged.
+    verdictHealth = 'unknown'
     verdictSummary =
       selfHealthQuery.error instanceof Error
         ? selfHealthQuery.error.message
         : 'Self-health request failed.'
   } else {
-    const v = verdictFromOverall(overall)
-    verdictLamp = v.lamp
-    verdictTag = v.tag
-    verdictTagVariant = v.tagVariant
+    verdictHealth = healthOf(overall)
     const stgN = probes.filter(p => p.env === 'stg').length
     const prodN = probes.filter(p => p.env === 'prod').length
     verdictSummary = lockToViewer
       ? `${filteredCount} ${viewerLabel} probe${filteredCount === 1 ? '' : 's'}`
       : env === 'all'
-        ? `${probes.length} probes · STG ${stgN} · PROD ${prodN} · overall ${overall}`
-        : `${filteredCount} ${env.toUpperCase()} probe${filteredCount === 1 ? '' : 's'} · overall ${overall}`
+        ? `${probes.length} probes · STG ${stgN} · PROD ${prodN} · overall ${verdictHealth}`
+        : `${filteredCount} ${env.toUpperCase()} probe${filteredCount === 1 ? '' : 's'} · overall ${verdictHealth}`
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4">
-      <OpsVerdictStrip
-        ariaLabel="Rocket health probe freshness"
-        title={`ROCKET HEALTH · ${lockToViewer ? viewerLabel : env === 'all' ? 'ALL ENVS' : env.toUpperCase()}`}
-        lamp={verdictLamp}
-        tagLabel={verdictTag}
-        tagVariant={verdictTagVariant}
-        summary={verdictSummary}
-        meta={
-          selfHealthQuery.data?.generated_at != null ? (
-            <span>Probed {new Date(selfHealthQuery.data.generated_at).toLocaleString()}</span>
-          ) : undefined
-        }
-        actions={
-          !lockToViewer && onOpenLaunchRocket != null ? (
-            <Button size="sm" variant="outline" onClick={onOpenLaunchRocket}>
-              Launch Rocket
-            </Button>
-          ) : undefined
-        }
-      />
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      <div role="group" aria-label="Rocket health probe freshness" className="flex min-w-0 flex-col gap-1">
+        <GroupHead
+          title={`Rocket health · ${lockToViewer ? viewerLabel : env === 'all' ? 'all envs' : env.toUpperCase()}`}
+          leading={<Lamp health={verdictHealth} />}
+          after={<span className="text-[12px] font-medium text-foreground" data-health={verdictHealth}>{verdictHealth}</span>}
+          actions={
+            !lockToViewer && onOpenLaunchRocket != null ? (
+              <Button size="sm" variant="outline" onClick={onOpenLaunchRocket}>
+                Launch Rocket
+              </Button>
+            ) : undefined
+          }
+        />
+        <p className="m-0 flex min-w-0 flex-wrap gap-x-3 text-[13px] text-foreground">
+          <span className="min-w-0 break-words">{verdictSummary}</span>
+          {selfHealthQuery.data?.generated_at != null ? (
+            <span className="text-[12px] text-muted-foreground">Probed {new Date(selfHealthQuery.data.generated_at).toLocaleString()}</span>
+          ) : null}
+        </p>
+      </div>
 
       {!lockToViewer && (
       <PageToolbar align="between">
@@ -153,9 +123,7 @@ export function RocketHealthPage({
             options={[...ENV_OPTIONS]}
             onChange={v => setEnv(v as EnvFilter)}
           />
-          <span className="rounded bg-secondary px-2 py-0.5 text-dense-caption text-muted-foreground">
-            View: Probes
-          </span>
+          <Chip>View: Probes</Chip>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onOpenCluster != null && (
