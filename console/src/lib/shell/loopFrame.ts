@@ -7,19 +7,21 @@ import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
  * address is the old one, so links and bookmarks keep working) or a page of this frame (#loop…); what is not built
  * yet says so.
  *
- * A skeleton behind a switch: ?frame=loop turns it on for this browser, ?frame=classic turns it off.
+ * The default frame. ?frame=classic switches this browser back to the classic frame, ?frame=loop returns to this one.
  */
 
 const FLAG = 'bifrost.console.frame'
+/** The frame a browser that never chose one gets: Loop, unless the build says classic (the test config does). */
+const DEFAULT_FRAME = import.meta.env.VITE_CONSOLE_DEFAULT_FRAME === 'classic' ? 'classic' : 'loop'
 
 export function loopFrameOn(): boolean {
   if (typeof window === 'undefined') return false
   const asked = new URLSearchParams(window.location.search).get('frame')
   try {
     if (asked === 'loop' || asked === 'classic') localStorage.setItem(FLAG, asked)
-    return (asked ?? localStorage.getItem(FLAG)) === 'loop'
+    return (asked ?? localStorage.getItem(FLAG) ?? DEFAULT_FRAME) === 'loop'
   } catch {
-    return asked === 'loop'
+    return (asked ?? DEFAULT_FRAME) === 'loop'
   }
 }
 

@@ -19,6 +19,8 @@ export default defineConfig({
     css: false,
     // The real clock is moved ten years ahead for every test file (TD-318).
     // webStorage: jsdom's storages on a local Node newer than CI's (.nvmrc).
+    // The shell tests were written for the classic frame; a test about the Loop frame turns it on itself.
+    env: { VITE_CONSOLE_DEFAULT_FRAME: 'classic' },
     setupFiles: ['./src/test/webStorage.ts', './src/test/clockShift.ts', './src/test/environmentRegistry.ts'],
   },
 })

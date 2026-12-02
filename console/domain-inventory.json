@@ -3456,6 +3456,7 @@
         "console/src/lib/shell/__tests__/domainMigration.test.tsx",
         "console/src/lib/shell/__tests__/fiveDomains.test.tsx",
         "console/src/lib/shell/__tests__/frameWaiting.test.ts",
+        "console/src/lib/shell/__tests__/loopFrameDefault.test.ts",
         "console/src/lib/shell/__tests__/newVersion.test.ts",
         "console/src/lib/shell/__tests__/sharedContext.test.ts",
         "console/src/lib/shell/__tests__/shellStatusLine.test.ts",
