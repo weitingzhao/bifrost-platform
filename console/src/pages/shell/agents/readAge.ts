@@ -1,4 +1,3 @@
-import { AGENT_PROGRESS_POLL_MS } from '@/api/agentProgress'
 import type { PlanSnapshot } from '@/api/planSnapshot'
 import { isStale, SHELL_POLL_MS } from './moduleDetailModel'
 import { roundLabel } from '@/domains/plan/readings/rounds'
@@ -9,7 +8,6 @@ import { roundLabel } from '@/domains/plan/readings/rounds'
  * that read; none is new:
  * - GET /progress (the rounds, the hosts): older than twice the shell's 5 s poll (moduleDetailModel.ts isStale /
  *   SHELL_POLL_MS, the module page's "Read as of"; PlanRoundNote's "rounds as of" the same);
- * - GET /plan?root= (the step sign-offs): older than twice its own 15 s poll (AGENT_PROGRESS_POLL_MS, its refetchInterval);
  * - the plan view: its snapshot older than 60 s, its refresh failed, or its database not Fresh (the summary's Stale).
  */
 
@@ -26,10 +24,6 @@ export function answeredWords(at: number, now: number): string {
 
 /** GET /progress answered at `at` is old by now: more than twice the shell's 5 s poll. */
 export const progressOld = (at: number, now: number) => isStale({ state: 'ok', data: null, at }, SHELL_POLL_MS.progress, now)
-
-/** GET /plan answered at `at` is old by now: more than twice its 15 s poll. */
-const PLAN_TREE_OLD_MS = 2 * AGENT_PROGRESS_POLL_MS
-export const planTreeOld = (at: number, now: number) => now - at > PLAN_TREE_OLD_MS
 
 /**
  * Why a plan view held is not now ('' when it is): its refresh failed (or is paused offline), its snapshot is older

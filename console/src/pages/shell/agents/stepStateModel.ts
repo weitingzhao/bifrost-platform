@@ -3,7 +3,7 @@ import type { PlanNode, PlanSnapshot } from '@/api/planSnapshot'
 import { runContext, stepRunning, type RunContext } from './liveStepModel'
 import { heartbeatUnconfirmed, HEARTBEAT_UNCONFIRMED_S } from './needsCleanupModel'
 import { stepAsks, type OwnerAsks } from './ownerAsksModel'
-import { OWNER_KINDS, moduleRows, ruleQuestionIds, ruleSignoffs, type HeldItem, type ModuleRow, type StepJudge, type StepNow, type Unverified } from './planModuleModel'
+import { OWNER_KINDS, moduleRows, ruleQuestionIds, type HeldItem, type ModuleRow, type StepJudge, type StepNow, type Unverified } from './planModuleModel'
 import { viewOldReason } from './readAge'
 
 /*
@@ -19,9 +19,9 @@ import { viewOldReason } from './readAge'
  *   and Stale is told before a failure on another binding: store/planfactssnapshot.go reading, planobservations.go
  *   planObservationTTL, planverificationview.go externalVerification);
  * - queued: external work registered and not started;
- * - waiting on you (slice 2): what only the Owner moves, with nothing running, Unknown or queued: an acceptance
- *   sign-off Ready for the step (plan-view owner_waiting); an open question named by its done rule, a request its done
- *   rule names awaiting his decision (ownerAsksModel.ts, from the shell's lists);
+ * - waiting on you (slice 2): what only the Owner moves, with nothing running, Unknown or queued: an open question
+ *   named by its done rule, a request its done rule names awaiting his decision (ownerAsksModel.ts, from the shell's
+ *   lists);
  * - held: external work submitted whose verification read failed (an adopted external_verified binding on it read
  *   false: store/planverificationview.go externalVerification); it would never end as progress by itself, so it is not
  *   queued; not Unknown (the lists are whole) and not idle;
@@ -46,15 +46,11 @@ import { viewOldReason } from './readAge'
  */
 export type StepClock = { failed: string | null; now: number; asks?: OwnerAsks }
 
-/** What the plan view records on an Owner step that may ask him: its waits there (owner_waiting) and what its done rule names. */
-function recordedAsks(view: PlanSnapshot, step: PlanNode): string[] {
+/** What an Owner step's done rule names that may ask him: questions and requests. */
+function recordedAsks(step: PlanNode): string[] {
   const out: string[] = []
-  for (const w of view.owner_waiting) {
-    if (w.plan_node_id === step.plan_node_id) out.push(`acceptance sign-off ${w.acceptance} Ready (plan-view owner_waiting)`)
-  }
   for (const q of ruleQuestionIds(step.done_rule_json)) out.push(`question ${q} (its done rule)`)
   for (const n of approvalNumbers(step.done_rule_json)) out.push(`request #${n} (its done rule)`)
-  for (const s of ruleSignoffs(step.done_rule_json)) out.push(`sign-off “${s}” (its done rule)`)
   return out
 }
 
@@ -95,10 +91,6 @@ function judgeNow(step: PlanNode, ctx: RunContext, asks: OwnerAsks | undefined):
       unknown.push(`${what} submitted: its verification reading is stale (an earlier failure is not known to have cleared)`)
     }
   }
-  // An acceptance sign-off Ready for the step is his to give (plan-view owner_waiting).
-  for (const w of view.owner_waiting) {
-    if (w.plan_node_id === step.plan_node_id) held.push({ kind: 'signoff', text: `acceptance sign-off ${w.acceptance} is Ready for you` })
-  }
   const asked = asks ? stepAsks(step, asks, now) : { items: [], unread: [] }
   held.push(...asked.items)
   const owner = held.filter(h => OWNER_KINDS.has(h.kind)), others = held.filter(h => !OWNER_KINDS.has(h.kind))
@@ -106,10 +98,10 @@ function judgeNow(step: PlanNode, ctx: RunContext, asks: OwnerAsks | undefined):
   const text = (list: HeldItem[]) => list.map(h => h.text)
   if (unknown.length > 0) return { kind: 'unknown', why: unknown, queued, held: text(others), waiting: text(owner), ...unread }
   if (queued.length > 0) return { kind: 'queued', why: queued, held: text(others), waiting: text(owner), ...unread }
-  const recorded = step.owner_step ? recordedAsks(view, step) : null
+  const recorded = step.owner_step ? recordedAsks(step) : null
   if (owner.length > 0) return { kind: 'waiting', waiting: owner, held: others, recorded, ...unread }
   if (others.length > 0) return { kind: 'held', held: others, recorded, ...unread }
-  if (step.owner_step) return { kind: 'yours', recorded: recordedAsks(view, step), ...unread }
+  if (step.owner_step) return { kind: 'yours', recorded: recordedAsks(step), ...unread }
   return { kind: 'idle', ...unread }
 }
 

@@ -56,15 +56,15 @@ export const cellStyle: Record<CellState, CSSProperties> = {
  */
 /**
  * What holds an active step with nothing running or queued: external work submitted whose verification read failed; or
- * what waits on the Owner (OWNER_KINDS): an acceptance sign-off Ready, an open question on the step, a request its done
- * rule names awaiting his decision.
+ * what waits on the Owner (OWNER_KINDS): an open question on the step, a request its done rule names awaiting his
+ * decision.
  */
 export type HeldItem = {
-  kind: 'signoff' | 'question' | 'request' | 'verify-failed'
+  kind: 'question' | 'request' | 'verify-failed'
   text: string
 }
 /** The held items only the Owner moves: a step with any of them, and nothing running, Unknown or queued, waits on him. */
-export const OWNER_KINDS: ReadonlySet<HeldItem['kind']> = new Set(['signoff', 'question', 'request'])
+export const OWNER_KINDS: ReadonlySet<HeldItem['kind']> = new Set(['question', 'request'])
 /**
  * External work on the step submitted and not read Verified or failed: its title and its verification as read
  * (Unknown, Stale, or '' when none is recorded). A note beside the step's state, never what holds it.
@@ -158,11 +158,6 @@ export function ruleQuestionIds(rule: unknown): string[] {
   return [...new Set(atomValues(rule, 'question_answered').map(q => isRecord(q) ? str(q.question) : '').filter(Boolean))]
 }
 
-/** The sign-offs a done rule waits on (owner_signoff), each once. */
-export function ruleSignoffs(rule: unknown): string[] {
-  return [...new Set(atomValues(rule, 'owner_signoff').map(str).filter(Boolean))]
-}
-
 const envName = (v: unknown) => str(v) ? str(v).toUpperCase() : 'an unnamed environment'
 const short = (sha: string) => sha.length > 12 ? sha.slice(0, 7) : sha
 const bound: Record<string, string> = {
@@ -193,7 +188,7 @@ function ruleLine(rule: unknown, depth: number): RuleLine {
     case 'approval_executed': return { text: `Request #${String(value)} is approved and executed` }
     case 'question_answered': return { text: `Question ${str(fields.question) || '(unnamed)'} is answered “${str(fields.option)}”` }
     case 'ci_succeeded': return { text: `CI passes on ${str(fields.repo) || '(unnamed repo)'} at ${short(str(fields.commit))}` }
-    case 'owner_signoff': return { text: `You sign off “${str(value)}”` }
+    case 'owner_signoff': return { text: `Audit concludes “${str(value)}” reached` }
     case 'manual': return { text: `Recorded by hand: ${str(value)}` }
     case 'main_effective': case 'deployment_verified': case 'review_valid': case 'external_verified':
       return { text: `Binding ${str(fields.binding) || '(unnamed)'} v${String(fields.version ?? '?')}: ${bound[key]}` }
@@ -380,21 +375,19 @@ export function noRuleText(cell: Pick<StepCell, 'noRule' | 'step'>): string {
 
 const oneOrMany = (n: number, one: string, many: string) => n === 1 ? one : many
 /** Each kind of held item aloud, counted; and what moves it on, for the detail. */
-const HELD_ORDER: HeldItem['kind'][] = ['signoff', 'question', 'request', 'verify-failed']
+const HELD_ORDER: HeldItem['kind'][] = ['question', 'request', 'verify-failed']
 const HELD_SPOKEN: Record<HeldItem['kind'], (n: number) => string> = {
-  signoff: n => `${n} acceptance ${oneOrMany(n, 'sign-off', 'sign-offs')} Ready for you`,
   question: n => `${n} open ${oneOrMany(n, 'question', 'questions')} for you`,
   request: n => `${n} ${oneOrMany(n, 'request awaits', 'requests await')} your decision`,
   'verify-failed': n => `${n} external ${oneOrMany(n, 'work', 'works')} failed verification`,
 }
 const HELD_MOVES: Record<HeldItem['kind'], string> = {
-  signoff: 'an acceptance sign-off Ready is yours to give',
   question: 'an open question moves when you answer it (Needs you lists questions)',
   request: 'a request awaiting your decision moves when you approve or reject it (Needs you lists requests)',
   'verify-failed': 'a submitted external work has a verification result of Verification failed',
 }
-/** What was read for an Owner step's records: the plan view's waits on it and its done rule, nothing else. */
-const RECORD_SOURCES = 'none in plan-view owner_waiting or its done rule'
+/** What was read for an Owner step's records: its done rule, nothing else. */
+const RECORD_SOURCES = 'none in its done rule'
 
 /**
  * A cell's state aloud: a held step says how many of each kind hold it, an Owner step what the plan view records
@@ -422,10 +415,10 @@ export function spokenState(cell: StepCell): string {
  * state word says the result.
  */
 export type ReadRow = { label: 'Running' | 'Queued' | 'Waits on you' | 'Held'; text: string }
-/** What "nothing waits on you" was read from: the plan view always, the shell's lists only when they were read now. */
+/** What "nothing waits on you" was read from: the shell's lists, only when they were read now. */
 const nothingYours = (unread: boolean) => unread
-  ? 'Nothing in the plan view: no acceptance sign-off Ready for it. Questions and requests were not read now.'
-  : 'Nothing: no acceptance sign-off Ready for it, no open question named by its done rule, no request its done rule names awaiting your decision.'
+  ? 'Unknown: questions and requests were not read now.'
+  : 'Nothing: no open question named by its done rule, no request its done rule names awaiting your decision.'
 /** The four rows of an idle step or an Owner step read now; null for any other (its own lines say what it has). */
 export function howRead(cell: Pick<StepCell, 'now'>): ReadRow[] | null {
   const now = cell.now
@@ -444,7 +437,7 @@ const unreadLine = (now: StepNow) => now.unread?.length
 /** An Owner step's records: "Yours ·" while that is its state, "Owner step ·" beside another (held, waiting). */
 const recordedLines = (recorded: string[], lead: string) => [recorded.length
   ? `${lead} · recorded on it: ${recorded.join('; ')}. Whether each still asks you is on Needs you.`
-  : `${lead} · ${RECORD_SOURCES}: no wait for you listed on it, and no question, request or sign-off named.`]
+  : `${lead} · ${RECORD_SOURCES}: no question or request named.`]
 /** What moves each kind of item on, once each, as one clause. */
 const movesOf = (list: HeldItem[]) => {
   const moves = [...new Set(HELD_ORDER.filter(k => list.some(h => h.kind === k)).map(k => HELD_MOVES[k]))].join('; ')

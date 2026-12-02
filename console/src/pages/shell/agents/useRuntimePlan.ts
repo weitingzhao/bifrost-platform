@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
 import { AGENT_PROGRESS_POLL_MS } from '@/api/agentProgress'
 import { AGENT_RUNTIME_POLL_MS, fetchRuntimeProgress, type RuntimeProgress } from '@/api/agentRuntime'
-import { PLAN_ROOT, approvalsByStep, currentRound, fetchImportRequest, fetchRuntimePlan, planRounds, runtimeArch, runtimeRound, signoffNotStarted, signoffWaits, signoffsByStep, stepsOfApproval, type ApprovalStep, type PlanAnswer, type RuntimeArchTable, type RuntimeRound, type SignoffWait } from '@/api/agentRuntimePlan'
+import { PLAN_ROOT, approvalsByStep, currentRound, fetchImportRequest, fetchRuntimePlan, planRounds, runtimeArch, runtimeRound, stepsOfApproval, type ApprovalStep, type PlanAnswer, type RuntimeArchTable, type RuntimeRound } from '@/api/agentRuntimePlan'
 import { fromPlanWithRequest, type PlanRequest } from '@/api/agentRuntimePlanView'
-import { record, records, text } from '@/api/agentRuntime'
+import { record } from '@/api/agentRuntime'
 
 /** The one line an architecture pane shows while the runtime holds no architecture table. */
 export const ARCH_NOT_IMPORTED = 'The architecture table is not in the agent runtime here yet.'
@@ -44,14 +44,13 @@ export function planRead(plan: Read<PlanAnswer>, request: Read<PlanRequest | nul
   const other = failure(progress)
   if (other !== null) return { from: 'error', error: other }
   // The import request gives only each step's ledger line and an imported step's date. One that cannot be read leaves
-  // the plan, its counts and its sign-offs standing, said without those (2026-10-21: a PROD 404 on it hid the plan and
-  // the Owner's Sign off).
+  // the plan and its counts standing, said without those (a 404 on it must not hide the plan).
   const ledger = failure(request)
   if (progress.data === undefined || (ledger === null && request.data === undefined)) return { from: 'loading' }
   try {
     const req = ledger === null ? request.data ?? null : null
     const round = runtimeRound(fromPlanWithRequest(plan.data.doc, root, req, ledger !== null), progress.data.plan, root, req,
-      approvalsByStep(plan.data.doc), signoffsByStep(plan.data.doc))
+      approvalsByStep(plan.data.doc))
     return { from: 'runtime', round: ledger === null ? round : { ...round, ledgerUnread: ledger } }
   } catch (e) {
     return { from: 'error', error: e instanceof Error ? e.message : String(e) }
@@ -155,33 +154,19 @@ export function useApprovalSteps(enabled = true): ApprovalStepsRead {
 
 /**
  * Every round's plan tree, one GET /plan?root= per round GET /progress counts (PLAN_ROOT alone when that read failed
- * or counts none), or, scoped to one round, that round's alone: read is 'ok' with the trees the runtime holds, in round
- * order; 'loading' until each has answered (and while the one round is not known); 'error' when any read failed, or
- * answered a tree that is not the round asked for (review 476 C2). at is when the oldest of them last answered, and
- * oldest its round: a refresh that hangs neither fails nor answers, so a reader judges the age itself (R5:5.5-4). A
- * refresh that failed after each had answered keeps those answers as last (R5:5.5-4: a reader lists them as last read,
- * never counts them).
+ * or counts none): read is 'ok' with the trees the runtime holds, in round order; 'loading' until each has answered;
+ * 'error' when any read failed, or answered a tree that is not the round asked for (review 476 C2). at is when the
+ * oldest of them last answered, and oldest its round. A refresh that failed after each had answered keeps those
+ * answers as last.
  */
 type RoundTrees = { docs: unknown[]; rounds: string[]; at: number; oldest: string }
 type RoundPlans = ({ read: 'ok' } & RoundTrees) | { read: 'loading' } | { read: 'error'; last?: RoundTrees }
-/**
- * How a reader takes GET /progress: polled every 5 s itself, or (cache) from what the shell already polls on every page
- * (ConsolePage → useNeedsYou), read once only when nothing has read it, as Work's round address does (R5:5.5-2).
- */
-export type ProgressSource = 'poll' | 'cache'
-/**
- * Which rounds' GET /plan a reader takes: every round GET /progress lists, or one round only (Work's round tab, R5:5.5-4:
- * the round the address names or the newest, null while that is not known; GET /progress is then not read here at all).
- */
-export type RoundScope = 'every' | { only: string | null }
-function useRoundPlans(enabled: boolean, source: ProgressSource = 'poll', scope: RoundScope = 'every'): RoundPlans {
-  const every = scope === 'every'
+function useRoundPlans(enabled: boolean): RoundPlans {
   const progressInterval = useLiveInterval(AGENT_RUNTIME_POLL_MS)
   const progressQ = useQuery({ queryKey: ['agent-runtime-progress'], queryFn: ({ signal }) => fetchRuntimeProgress(signal),
-    enabled: enabled && every, retry: false, ...(source === 'cache' ? { staleTime: Infinity } : { refetchInterval: progressInterval }) })
+    enabled, retry: false, refetchInterval: progressInterval })
   const { data: progress, isError: progressFailed, isPaused: progressPaused } = progressQ
-  const roundsKey = !every ? scope.only ?? ''
-    : progress !== undefined ? planRounds(progress.plan).join(',') || PLAN_ROOT : progressFailed || progressPaused ? PLAN_ROOT : ''
+  const roundsKey = progress !== undefined ? planRounds(progress.plan).join(',') || PLAN_ROOT : progressFailed || progressPaused ? PLAN_ROOT : ''
   const rounds = useMemo(() => (roundsKey === '' ? [] : roundsKey.split(',')), [roundsKey])
   const combine = useCallback((results: UseQueryResult<PlanAnswer>[]): RoundPlans => {
     if (rounds.length === 0) return { read: 'loading' }
@@ -212,27 +197,4 @@ function useRoundPlans(enabled: boolean, source: ProgressSource = 'poll', scope:
       enabled, refetchInterval: roundsInterval, retry: false })),
     combine,
   })
-}
-
-/**
- * The steps waiting on the Owner's sign-off (ISSUE-3), from the same GET /plan?root= read the plan panes
- * make; read is 'ok' with them by number, or the read is not done yet or failed and nothing is listed. Every count of
- * them uses waits; notStarted are the steps with a sign-off rule whose work has not started, kept apart and never
- * counted (TD-425).
- */
-export type SignoffWaitsRead = { read: 'ok'; waits: SignoffWait[]; notStarted: SignoffWait[]; acceptanceRoots: string[]
-  /** The rounds whose GET /plan was read (PLAN_ROOT alone when GET /progress listed no R<n> round or was not read). */
-  rounds?: string[]
-  /** When the oldest of those reads last answered, and its round (R5:5.5-4: a reader says Unknown once it is old). */
-  at?: number; oldest?: string } | { read: 'loading' }
-  /** A refresh failed: what the last good answers listed, if each had answered (shown as last read, never counted). */
-  | { read: 'error'; last?: { waits: SignoffWait[]; notStarted: SignoffWait[]; at: number } }
-export function useSignoffWaits(enabled = true, source: ProgressSource = 'poll', scope: RoundScope = 'every'): SignoffWaitsRead {
-  const plans = useRoundPlans(enabled, source, scope)
-  // Every round's waits, round by round (ISSUE-3: round 3's steps waited unseen while R2 alone was read).
-  return useMemo((): SignoffWaitsRead => (plans.read === 'loading' ? plans
-    : plans.read === 'error' ? (plans.last ? { read: 'error', last: { waits: plans.last.docs.flatMap(doc => signoffWaits(doc)),
-      notStarted: plans.last.docs.flatMap(doc => signoffNotStarted(doc)), at: plans.last.at } } : { read: 'error' })
-    : { read: 'ok', rounds: plans.rounds, at: plans.at, oldest: plans.oldest, waits: plans.docs.flatMap(doc => signoffWaits(doc)), notStarted: plans.docs.flatMap(doc => signoffNotStarted(doc)),
-      acceptanceRoots: plans.docs.flatMap(doc => records(record(doc).nodes).some(n => (JSON.stringify(n.done_rule_json) ?? '').includes('"external_verified"')) ? [text(record(doc).root)] : []).filter(Boolean) }), [plans])
 }

@@ -3,13 +3,13 @@ import { formatShellHash, hashQueryParam } from '@/lib/shell/consoleRoutes'
 import { canonicalQuery } from '@/lib/shell/useHashSection'
 
 /*
- * Which view of Work the address opens (R5:5.5-2, Design v3.6 WorkPage): the round summary and its four tabs, or one
+ * Which view of Work the address opens (R5:5.5-2, Design v3.6 WorkPage): the round summary and its tabs, or one
  * of the pages Work keeps one step away (goals, activity, commit lineage). Every address Work took before
- * still lands where it did: `goal=` on the goal cards, `section=signoff` on the sign-offs, `section=plan` / `node=` on
- * the round, `root=` / `round=` on that round.
+ * still lands somewhere: `goal=` on the goal cards, `section=plan` / `node=` on the round, `root=` / `round=` on that
+ * round, and the retired `section=signoff` / `tab=signoffs` on the round.
  */
 
-export const WORK_TABS = ['round', 'signoffs', 'live', 'changes'] as const
+export const WORK_TABS = ['round', 'live', 'changes'] as const
 export type WorkTab = (typeof WORK_TABS)[number]
 export const WORK_SECTIONS = ['activity', 'delivery', 'commit-lineage', 'delivery-boundaries', 'ci', 'report'] as const
 export type WorkSection = (typeof WORK_SECTIONS)[number]
@@ -24,7 +24,6 @@ export function workViewOf(query: string): WorkView {
   if (isSection(section)) return { kind: 'section', section }
   const tab = hashQueryParam(query, 'tab')
   if (isTab(tab)) return { kind: 'tab', tab }
-  if (section === 'signoff') return { kind: 'tab', tab: 'signoffs' }
   return { kind: 'tab', tab: 'round' }
 }
 

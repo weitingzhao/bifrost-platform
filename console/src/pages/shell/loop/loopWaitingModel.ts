@@ -24,7 +24,7 @@ export const SEGMENT_ORDER: readonly WaitingSegment[] = ['laws', 'plan', 'work',
 /** What appears in each group, and how it is done. */
 export const SEGMENT_WHAT: Record<WaitingSegment, string> = {
   laws: 'Changes of law: open one to approve or reject it.',
-  plan: 'Plan steps to sign off, questions to answer, agent cards: open one to act on it.',
+  plan: 'Questions to answer and agent cards: open one to act on it.',
   work: 'Releases and syncs to approve: open one to approve or reject it.',
   platform: 'Cluster, machine and command cards to approve: open one to approve or reject it.',
   crew: 'Lines that need you.',
@@ -42,7 +42,7 @@ export const SEGMENT_TITLE: Record<WaitingSegment, string> = {
 
 export type WaitingTagTone = 'owner' | 'level' | 'env' | 'how' | 'muted'
 export type WaitingTag = { text: string; tone: WaitingTagTone; title?: string }
-/** action: the one thing to press, as a verb (Approve or reject, Sign off, Answer…); tags only describe. */
+/** action: the one thing to press, as a verb (Approve or reject, Answer…); tags only describe. */
 export type WaitingRow = { id: string; segment: WaitingSegment; title: string; href: string; action: string; tags: WaitingTag[]; since?: string; note?: string }
 
 /** The six classes that stay the Owner's (OWNER_LAW H1-H6), and the two other kinds a card may claim. */
@@ -82,11 +82,10 @@ export function questionRow(q: Question): WaitingRow {
     note: item.instruction }
 }
 
-/** Runtime items are the plan's: sign-offs and agent cards. */
+/** Runtime items are the plan's agent cards. */
 export function runtimeRow(item: WaitingItem): WaitingRow {
-  const signoff = /sign/i.test(item.kind ?? '')
-  return { id: item.id, segment: 'plan', title: item.title, href: item.href, since: item.since, action: signoff ? 'Sign off' : 'Open',
-    tags: [{ text: signoff ? 'Sign-off' : 'Agent card', tone: 'level' }], note: item.instruction }
+  return { id: item.id, segment: 'plan', title: item.title, href: item.href, since: item.since, action: 'Open',
+    tags: [{ text: 'Agent card', tone: 'level' }], note: item.instruction }
 }
 
 export function handsRow(row: OwnerRow): WaitingRow {

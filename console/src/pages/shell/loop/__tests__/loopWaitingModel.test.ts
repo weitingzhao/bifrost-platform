@@ -31,7 +31,7 @@ describe('loop waiting', () => {
   it('groups in the loop order and keeps every group, empty ones too, so each kind has a known place (design log 2026-12-01)', () => {
     const rows = waitingRows({
       decide: [approval({ id: 'r', action: 'gitops_sync_app' }), approval({ id: 'l', track: 'law', action: 'law_amend' })],
-      terminal: [], check: [], openQuestions: [], runtimeItems: [{ id: 's', title: 'Sign off step', href: '#x', instruction: '', kind: 'signoff' }],
+      terminal: [], check: [], openQuestions: [], runtimeItems: [{ id: 's', title: 'Agent card', href: '#x', instruction: '', kind: 'card' }],
       silent: [], hands: [{ id: 'tws', title: 'Log in to TWS', detail: '', tone: 'warn' as never }], domains: DOMAINS,
     })
     expect(groupWaiting(rows).map(g => [g.segment, g.rows.length])).toEqual([['laws', 1], ['plan', 1], ['work', 1], ['platform', 0], ['hands', 1]])

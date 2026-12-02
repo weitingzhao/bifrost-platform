@@ -29,6 +29,14 @@ describe('generated sign-off readiness contract', () => {
     value.owner_later[0].readiness = readiness
     expect(() => parsePlanSnapshot(value, 'R4')).toThrow(/readiness/)
   })
+  // 2026-12-02: kept from acceptanceSignoff.test.tsx when the sign-off UI went; the server still sends candidates.
+  it('parses Go-generated candidates and rejects response drift in the closed contract', () => {
+    expect(signoff.owner_waiting[0].candidate_evidence.map(c => c.source)).toEqual(['external_work.report:ew_fixture', 'external_work.registration:ew_fixture', 'verification:v_fixture'])
+    for (const mutate of [(x: Record<string, unknown>) => { delete x.candidate_evidence }, (x: Record<string, unknown>) => { x.candidate_evidence = null }, (x: Record<string, unknown>) => { x.candidate_evidence = [{ artifact_id: 'x', label: 'x', source: 'x', extra: true }] }]) {
+      const changed = structuredClone(signoff); mutate(changed.owner_waiting[0])
+      expect(() => parsePlanSnapshot(changed, 'R4')).toThrow()
+    }
+  })
 })
 describe('PV1 snapshot contract captured from the HTTP handler', () => {
   it('reads the adopted plan, external work and stable history boundary', () => {

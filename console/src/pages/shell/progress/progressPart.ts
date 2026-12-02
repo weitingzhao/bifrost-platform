@@ -52,8 +52,6 @@ export function partOfLine(part: ProgressPart): string {
 
 /** Where the plan pane opens (Work's "Plan ›"). */
 export const PLAN_SECTION_HREF = '#work?section=plan'
-/** Work's block of the steps waiting on the Owner's sign-off, at the top of the plan (ISSUE-3). */
-export const SIGNOFF_SECTION_HREF = '#work?section=signoff'
 
 /**
  * A plan step a request is the approval for, in one line of at most 160 characters: its label, the Owner's mark, its

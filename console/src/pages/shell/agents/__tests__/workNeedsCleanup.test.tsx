@@ -34,7 +34,7 @@ function planView(round: number, o: { asOf?: string; working?: boolean; clean?: 
     Object.assign(v, { working: [],
       external_work: [...v.external_work.filter((w: { external_work_id: string }) => w.external_work_id !== 'ew_td457'), { ...silent, task_id: 't_01M69PWCTHGN75N160E9F0WBP3' }] })
   }
-  // Nothing for the Owner in this round: no Owner step of unknown readiness, no sign-off.
+  // Nothing listed for the Owner in this round.
   if (o.clean) Object.assign(v, { owner_later: [], owner_waiting: [] })
   return { ...v, as_of: asOf }
 }
@@ -50,7 +50,6 @@ let progress: typeof progressBody
 /** While set, GET /progress never answers: a refresh that hangs, neither failing nor answering. */
 let hang: boolean
 /** While set, GET /plan?root= never answers. */
-let hangTrees: boolean
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const urls = () => fetcher.mock.calls.map(([u]) => String(u))
 
@@ -74,15 +73,11 @@ beforeEach(() => {
   view = round => planView(round)
   progress = progressBody
   hang = false
-  hangTrees = false
   fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (failing?.test(url)) return json({ error: 'unavailable', message: 'unavailable' }, 503)
     const pv = /plan-view\?root=R(\d+)$/.exec(url)
     if (pv) return json(view(Number(pv[1])))
-    const tree = /\/agentrt\/plan\?root=(R\d+)$/.exec(url)
-    if (tree && hangTrees) return new Promise<Response>(() => {})
-    if (tree) return json({ root: tree[1], nodes: planView(Number(tree[1].slice(1))).nodes.map((n: Record<string, unknown>) => ({ ...n, signoffs: [] })) })
     if (url.endsWith('/agentrt/progress')) return hang ? new Promise<Response>(() => {}) : json({ ...progress, generated_at: prod.as_of })
     return json({ error: 'not_found', message: 'not in this test' }, 404)
   })
@@ -102,11 +97,11 @@ describe('Work\'s first screen', () => {
     // How each group is counted is in "How this is read" too, not in a title alone.
     const read = within(card).getByText('How this is read').closest('details')!
     expect(read).toHaveTextContent('Needs cleanup · Registered external work with no heartbeat for over 60 s 1: Round 5 only')
-    // Read from what Work and the shell already read: of the runtime, one plan view, this round's tree, GET /progress;
+    // Read from what Work and the shell already read: of the runtime, one plan view and GET /progress;
     // and the summary's pace line, this round's GET /plan-pace (R5:5.5-13)
     // (R5:5.7-8).
     await act(async () => { await new Promise(r => setTimeout(r, 50)) })
-    expect(new Set(urls().filter(u => u.includes('/agentrt/')))).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R5', '/api/v1/agentrt/plan?root=R5', '/api/v1/agentrt/progress', '/api/v1/agentrt/plan-pace?root=R5']))
+    expect(new Set(urls().filter(u => u.includes('/agentrt/')))).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R5', '/api/v1/agentrt/progress', '/api/v1/agentrt/plan-pace?root=R5']))
   })
 
   it('keeps the round an address names on the way to the list', async () => {
@@ -182,11 +177,9 @@ describe('what cannot be read says Unknown, on the entry and the list alike', ()
     page('#work')
     await summary()
     await waitFor(() => expect(entry()).toHaveTextContent(/^Needs cleanup: external work without heartbeat in Round 5 Unknown: Round 5's plan view is older than 60 s; as of .+ ›$/))
-    // The same old view behind every other count of the page (R5:5.5-4 audit): the sign-offs are Unknown, not "13 later",
-    // and the tab under the row says its counts are that snapshot's.
+    // The same old view behind every other count of the page (R5:5.5-4 audit): the tab under the row says its counts
+    // are that snapshot's.
     const asOf = new Date(NOW - 120_000).toISOString()
-    const card = await summary()
-    expect(within(card).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent(`Sign-offs: 0+ ready · later Unknown · Round 5 only · Round 5's plan view is older than 60 s; as of ${asOf}`)
     expect(document.querySelector('[data-tab-stale]')).toHaveTextContent(`As last read · Round 5's plan view is older than 60 s; as of ${asOf}. What this tab counts is that snapshot, not now.`)
     await go('#work?section=activity')
     const list = await screen.findByRole('region', { name: 'Needs cleanup' })
@@ -196,58 +189,20 @@ describe('what cannot be read says Unknown, on the entry and the list alike', ()
   })
 })
 
+// 2026-12-02: plan steps no longer wait on the Owner's sign-off; the lamp counts none.
 describe('the lamp of the round tab', () => {
-  it('is green for this round only, never "any round"; the Sign-offs tab, reading every round, may say any round', async () => {
+  it('is green for this round only', async () => {
     view = round => planView(round, { clean: true })
     page('#work')
     const card = await summary()
     const lamp = () => card.querySelector('[data-summary-tone]')!
     await waitFor(() => expect(lamp()).toHaveAttribute('data-summary-tone', 'ok'))
-    expect(lamp().getAttribute('aria-label')).toBe('Nothing for you, as far as read: in Round 5 only, no step sign-off ready, no acceptance sign-off ready, no step stopped; other rounds are read on the Sign-offs tab')
-    expect(lamp().getAttribute('aria-label')).not.toContain('any round')
-    await go('#work?tab=signoffs')
-    await waitFor(() => expect(urls()).toContain('/api/v1/agentrt/plan?root=R4'))
-    await waitFor(() => expect(lamp().getAttribute('aria-label')).toContain('no step sign-off ready in any round'))
+    expect(lamp().getAttribute('aria-label')).toBe('Nothing for you, as far as read: in Round 5, no step stopped')
   })
 })
 
-// Local review of R5:5.5-4 ("old read said as now"): GET /plan has no timeout, so a refresh that hangs stays a success
-// and its old "0 ready" lit the round green. The page judges each read's age on its own clock (readAge.ts).
-describe('the sign-off count from a GET /plan that stopped answering', () => {
-  const treeOf = (round: number) => ({ found: true, doc: { root: `R${round}`, nodes: planView(round).nodes.map((n: Record<string, unknown>) => ({ ...n, signoffs: [] })) } })
-  const seedTree = (round: number, age: number) => client.setQueryData(['agent-runtime-plan', `R${round}`], treeOf(round), { updatedAt: NOW - age })
+describe('the round list from a GET /progress that stopped answering', () => {
   const iso = (age: number) => new Date(NOW - age).toISOString()
-
-  it('the round tab: plan view fresh, its GET /plan 31 s old: not green, no "0 ready", and How this is read says why', async () => {
-    view = round => planView(round, { clean: true })
-    seedTree(5, 31_000)
-    hangTrees = true
-    page('#work')
-    const card = await summary()
-    const why = `GET /plan?root=R5 last answered 31 s ago (${iso(31_000)}), older than twice its 15 s poll`
-    const link = () => within(card).getByRole('link', { name: /^Sign-offs:/ })
-    await waitFor(() => expect(link()).toHaveTextContent(`Sign-offs: 0+ ready · not started Unknown · 0 later · Round 5 only · ${why} · other rounds on the Sign-offs tab`))
-    expect(link()).not.toHaveTextContent('0 ready')
-    const lamp = card.querySelector('[data-summary-tone]')!
-    expect(lamp).toHaveAttribute('data-summary-tone', 'unknown')
-    expect(lamp.getAttribute('aria-label')).toContain(why)
-    expect(within(screen.getByRole('navigation', { name: 'Work views' })).getByRole('link', { name: /^Sign-offs/ })).toHaveTextContent('Sign-offs · 0+ ready · not started Unknown · 0 later · Round 5 only')
-    expect(within(card).getByText('How this is read').closest('details')).toHaveTextContent(`Sign-offs · Unknown: ${why}.`)
-  })
-
-  it('the Sign-offs tab, every round: the oldest round\'s GET /plan is named, nothing of it counted', async () => {
-    view = round => planView(round, { clean: true })
-    seedTree(4, 40_000)
-    seedTree(5, 31_000)
-    hangTrees = true
-    page('#work?tab=signoffs')
-    const signoffs = await screen.findByRole('region', { name: 'Sign-offs' })
-    const why = `GET /plan?root=R4 last answered 40 s ago (${iso(40_000)}), older than twice its 15 s poll`
-    await waitFor(() => expect(within(signoffs).getAllByRole('alert').map(a => a.textContent).join('\n')).toContain(`Sign-offs partly Unknown · ${why}`))
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Sign-offs' }).querySelector('[data-signoff-ready]')).toHaveTextContent('0+'))
-    expect(within(screen.getByRole('navigation', { name: 'Work views' })).getByRole('link', { name: /^Sign-offs/ })).not.toHaveTextContent('0 ready')
-    expect((await summary()).querySelector('[data-summary-tone]')).toHaveAttribute('data-summary-tone', 'unknown')
-  })
 
   it('says no round only from a GET /progress that is now; an old one is as of then, and Needs cleanup gives no number', async () => {
     const empty = { ...progressBody, plan: [], hosts: progressBody.hosts.map(h => ({ ...h, reported_offline: false })), generated_at: prod.as_of }

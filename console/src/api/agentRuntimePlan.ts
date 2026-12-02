@@ -1,6 +1,4 @@
 import { authedFetch, parseError, pathSegment } from '@/api/client'
-import { serverFetch } from '@/api/serverContact'
-import { signInSafeError } from '@/lib/signInError'
 import { record, records, text } from '@/api/agentRuntime'
 import { boardState, importHead, type PlanRequest, type PlanView } from '@/api/agentRuntimePlanView'
 
@@ -13,8 +11,6 @@ export type RuntimePlanStep = {
   id: string; t: string; state: string; when: string; line?: string; owner?: boolean; star?: boolean
   /** The approvals its done rule waits on (approval_executed), by number: the request the step is done by. */
   approvals?: number[]
-  /** Its done rule's owner_signoff atoms and the sign-offs it holds: what the Owner signs off on the plan page. */
-  signoffs?: StepSignoffs
 }
 /**
  * An item with its count (store/progress.go, the one counting rule): done of total, and of the done ones how many by a
@@ -71,7 +67,7 @@ export function archCounts(table: RuntimeArchTable): { passed: number; notYet: n
 
 /**
  * The round the plan panes read when GET /progress counts none (CUT-round2-2.5-interface §2 read R2 only). The panes
- * follow the newest round GET /progress counts (currentRound); sign-off waits and approval steps read every round.
+ * follow the newest round GET /progress counts (currentRound); approval steps read every round.
  */
 export const PLAN_ROOT = 'R2'
 
@@ -165,7 +161,7 @@ const count = (v: unknown): v is number => typeof v === 'number' && Number.isInt
  * reads; when they do not list the same items the round is not shown.
  */
 export function runtimeRound(view: PlanView, plan: unknown[], root: string, request: PlanRequest | null,
-  approvals: ReadonlyMap<string, number[]> = new Map(), signoffs: ReadonlyMap<string, StepSignoffs> = new Map()): RuntimeRound {
+  approvals: ReadonlyMap<string, number[]> = new Map()): RuntimeRound {
   const round = records(plan).find(r => r.plan_node_id === root && r.kind === 'round')
   if (round === undefined) throw new Error(`The runtime's progress does not count ${root}.`)
   const counts = new Map(records(round.items).map(i => [text(i.label), record(i.count)]))
@@ -180,9 +176,8 @@ export function runtimeRound(view: PlanView, plan: unknown[], root: string, requ
       manual: count(c.manual) ? c.manual : undefined, stopped: count(c.stopped) ? c.stopped : undefined,
       steps: item.steps.map(s => {
         const waits = approvals.get(`${root}:${s.id}`)
-        const signs = signoffs.get(`${root}:${s.id}`)
         return { id: s.id, t: s.t, state: s.state, when: s.when, line: lines.get(`${root}:${s.id}`) || undefined,
-          owner: s.owner, star: s.star, ...(waits?.length ? { approvals: waits } : {}), ...(signs ? { signoffs: signs } : {}) }
+          owner: s.owner, star: s.star, ...(waits?.length ? { approvals: waits } : {}) }
       }) }
   }) }
 }
@@ -236,78 +231,6 @@ export function stepsOfApproval(doc: unknown, n: number): ApprovalStep[] {
   })
 }
 
-/** A sign-off the Owner gave a step (GET /plan's signoffs): the owner_signoff ref, who signed, and when. */
-export type StepSignoff = { ref: string; by: string; at: string }
-/**
- * A step the Owner signs off (ISSUE-3): its node id, the refs of its done rule's owner_signoff atoms in the
- * order the rule names them, and the sign-offs it holds, oldest first.
- */
-export type StepSignoffs = { node: string; refs: string[]; signed: StepSignoff[] }
-
-/** The refs of a done rule's owner_signoff atoms, an atom or nested in all / any as plan/rule.go reads it, each once. */
-export function signoffRefs(rule: unknown, depth = 0): string[] {
-  if (depth > RULE_DEPTH || rule === null || typeof rule !== 'object' || Array.isArray(rule)) return []
-  const r = rule as Record<string, unknown>
-  const out: string[] = []
-  if (typeof r.owner_signoff === 'string' && r.owner_signoff !== '') out.push(r.owner_signoff)
-  for (const key of ['all', 'any']) {
-    const list = r[key]
-    if (Array.isArray(list)) for (const child of list) out.push(...signoffRefs(child, depth + 1))
-  }
-  return [...new Set(out)]
-}
-
-/** Each step's sign-offs from a GET /plan?root= answer, keyed by the step's node id; steps whose rule names no owner_signoff are left out. */
-export function signoffsByStep(doc: unknown): Map<string, StepSignoffs> {
-  const out = new Map<string, StepSignoffs>()
-  for (const node of records(record(doc).nodes)) {
-    if (text(node.node_kind) !== 'step') continue
-    const refs = signoffRefs(node.done_rule_json)
-    if (refs.length === 0) continue
-    const signed = records(node.signoffs).map(s => ({ ref: text(s.ref), by: text(s.by), at: text(s.at) })).filter(s => s.ref !== '')
-    out.set(text(node.plan_node_id), { node: text(node.plan_node_id), refs, signed })
-  }
-  return out
-}
-
-/** The refs of a step not signed off yet, in the rule's order. */
-export function unsignedRefs(s: StepSignoffs): string[] {
-  return s.refs.filter(ref => !s.signed.some(signed => signed.ref === ref))
-}
-
-/** POST /plan/{id}/signoff's answer: the sign-off, and whether the step held it before the press (nothing was written then). */
-export type SignoffAnswer = StepSignoff & { node: string; alreadySigned: boolean }
-
-
-/**
- * A refused sign-off with the platform's reason: its message says which state the step is in or which refs its rule
- * waits on (parseError keeps only the error code; review 485 A2). The whole sentence is hidden if it holds the sign-in.
- */
-async function signoffError(r: Response, token: string): Promise<Error> {
-  let reason = `HTTP ${r.status}`
-  try {
-    const body = record(await r.json())
-    reason = text(body.message) || text(body.error) || reason
-  } catch {
-    // keep the status
-  }
-  return new Error(signInSafeError(`Sign off: ${reason}`, token, r.status))
-}
-
-/**
- * The Owner signs ref of a step off: POST /plan/{id}/signoff with the admin sign-in. The route takes the admin role
- * only; a second press answers the first sign-off.
- */
-export async function postStepSignoff(node: string, ref: string, token: string, evidence?: readonly string[]): Promise<SignoffAnswer> {
-  const headers = new Headers()
-  headers.set('Content-Type', 'application/json')
-  headers.set('Authorization', `Bearer ${token}`)
-  const r = await serverFetch(`/api/v1/agentrt/plan/${pathSegment(node)}/signoff`, { method: 'POST', headers, body: JSON.stringify({ ref, ...(evidence ? { evidence } : {}) }) })
-  if (!r.ok) throw await signoffError(r, token)
-  const body = record(await r.json())
-  return { node: text(body.plan_node_id), ref: text(body.ref), by: text(body.by), at: text(body.at), alreadySigned: body.already_signed === true }
-}
-
 /**
  * A step's title as one line of plain text: the ledger's markdown (** and __ emphasis, backticks) taken out, its first
  * line only, spaces collapsed (事故 2026-10-21: the plan page showed "**" and steps could not be told apart).
@@ -315,54 +238,4 @@ export async function postStepSignoff(node: string, ref: string, token: string, 
 export function plainTitle(title: string): string {
   const first = title.split('\n').find(line => line.trim() !== '') ?? ''
   return first.replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim()
-}
-
-/** A step's number: its node id without the round's prefix (R2:2.4-1 → 2.4-1). */
-function stepNumber(node: string): string {
-  const i = node.indexOf(':')
-  return i < 0 ? node : node.slice(i + 1)
-}
-
-/** Step numbers in the plan's order: 2.4-1 before 2.4-2, 2.9-1 before 2.10-1, 2.2-6 before 2.2b-1. */
-const byStepNumber = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true })
-
-/** A step waiting on the Owner's sign-off: its number, its plain title, and the refs of its rule not signed yet. */
-export type SignoffWait = { node: string; label: string; title: string; state: string; refs: string[]; named: boolean }
-
-/**
- * A step no work on has started: the runtime moves a planned step to active once a task on it is leased
- * (store/planactivate.go). A sign-off rule may be set on one ahead of the work (TD-425).
- */
-const NOT_STARTED = 'planned'
-
-/**
- * The steps waiting on the Owner's sign-off, by number: an unsigned owner_signoff on a step whose work has started.
- * A step not started is not one (ISSUE-3: rules set ahead of the work put five unstarted steps on For
- * you; TD-425); signoffNotStarted lists those.
- */
-export function signoffWaits(doc: unknown): SignoffWait[] {
-  return unsignedSteps(doc).filter(w => w.state !== NOT_STARTED)
-}
-
-/** The steps whose done rule waits on an unsigned owner_signoff but whose work has not started, by number (TD-425). */
-export function signoffNotStarted(doc: unknown): SignoffWait[] {
-  return unsignedSteps(doc).filter(w => w.state === NOT_STARTED)
-}
-
-/**
- * The steps of a GET /plan?root= answer whose done rule has an owner_signoff ref not signed yet, by number, on a step
- * that can still move (not done, stopped or dropped; the platform refuses those).
- */
-function unsignedSteps(doc: unknown): SignoffWait[] {
-  const by = signoffsByStep(doc)
-  const out: SignoffWait[] = []
-  for (const node of records(record(doc).nodes)) {
-    const s = by.get(text(node.plan_node_id))
-    const state = text(node.state)
-    if (s === undefined || state === 'done' || state === 'stopped' || state === 'dropped') continue
-    const refs = unsignedRefs(s)
-    if (refs.length === 0) continue
-    out.push({ node: s.node, label: text(node.label) || stepNumber(s.node), title: plainTitle(text(node.title)), state, refs, named: s.refs.length > 1 })
-  }
-  return out.sort((a, b) => byStepNumber(a.label, b.label))
 }

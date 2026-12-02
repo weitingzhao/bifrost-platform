@@ -8,7 +8,6 @@ import type { PlanNode, PlanSnapshot } from '@/api/planSnapshot'
 import { questionNumberLabel, type Question } from '@/api/questions'
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
 import { groupOpenApprovals } from '../needs-you/needsYouGroups'
-import { SIGNOFF_SECTION_HREF } from '../progress/progressPart'
 import { moduleRows, ruleQuestionIds, type ModuleRow, type StepCell } from './planModuleModel'
 
 /*
@@ -140,7 +139,7 @@ function approvalEvidence(a: ApprovalItem, scopes: Map<string, ModuleScope>): Li
 const within = (evidence: Link[], scope: ModuleScope) => evidence.find(e => scope.nodeIds.has(e.step)) ?? null
 
 /** One thing that waits on the Owner now; counted is false for what this page cannot confirm still needs him. */
-export type NeedItem = { key: string; kind: 'signoff' | 'question' | 'approval'; text: string; href: string; step: string; counted: boolean; note: string }
+export type NeedItem = { key: string; kind: 'question' | 'approval'; text: string; href: string; step: string; counted: boolean; note: string }
 export type NeedsNow = {
   items: NeedItem[]
   /** A list it could not read, said in words ("Questions Unknown · …"). */
@@ -164,11 +163,6 @@ export function needsNow(view: PlanSnapshot, scopes: Map<string, ModuleScope>, s
   const label = (id: string) => view.nodes.find(n => n.plan_node_id === id)?.label ?? id
   const needs = needsYouCards(reads.progress)
   const cards = needs?.cards ?? new Map<string, NeedsYouCard>()
-  for (const w of view.owner_waiting) {
-    if (!scope.nodeIds.has(w.plan_node_id)) continue
-    items.push({ key: `signoff-${w.ref}`, kind: 'signoff', text: `${label(w.plan_node_id)} · sign off acceptance ${w.acceptance}`, href: SIGNOFF_SECTION_HREF,
-      step: w.plan_node_id, counted: true, note: `Ready · plan v${w.plan_version}` })
-  }
   if (reads.questions.state === 'ok') {
     for (const q of reads.questions.data) {
       if (q.status !== 'open') continue

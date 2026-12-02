@@ -23,18 +23,6 @@ function planView(round: number): unknown {
   return JSON.parse(JSON.stringify(prod).replace(/"R4"/g, `"R${round}"`).replace(/R4:4\./g, `R${round}:${round}.`)
     .replace(/"4\.(\d+(?:-\d+)?)"/g, `"${round}.$1"`).replace(/plan:R4/g, `plan:R${round}`))
 }
-type TreeNode = { plan_node_id: string; parent_plan_node_id: string | null; node_kind: string; label: string; title: string; state: string | null; done_rule_json: unknown }
-/**
- * GET /plan?root=Rn, the tree Work's sign-off count reads for every round (useSignoffWaits, SignoffWaiting's read). As
- * PROD answered on 2026-11-01: fifteen of R4's steps have an external_verified done rule (an adopted acceptance binding),
- * so R4 is an acceptance root, and its sign-off queue on Work's Sign-offs tab reads R4's plan view; R2, R3 and R5 have none.
- */
-function planTree(round: number) {
-  const nodes = (planView(round) as { nodes: TreeNode[] }).nodes.map(({ plan_node_id, parent_plan_node_id, node_kind, label, title, state, done_rule_json }) =>
-    ({ plan_node_id, parent_plan_node_id, node_kind, label, title, state, done_rule_json }))
-  if (round === 4) nodes.filter(n => n.node_kind === 'step').slice(0, 15).forEach(n => { n.done_rule_json = { external_verified: { binding: `acc-${n.label}`, version: 1 } } })
-  return { root: `R${round}`, nodes }
-}
 /** GET /progress as the platform answers it: every root the runtime holds (progress.go planView). */
 const progressBody = (ids = ['R2', 'R3', 'R4', 'R5']) => ({ plan: [{ plan_node_id: 'ARCH', kind: 'arch_root', title: 'Architecture', rows: [] },
   ...ids.map(id => ({ plan_node_id: id, kind: 'round', title: `第 ${id.slice(1)} 轮`, items: [], count: { done: 0, total: 0 } }))] })
@@ -60,7 +48,6 @@ function modulesTitle(): Element {
   if (title == null) throw new Error('No Modules card yet')
   return title
 }
-const count = (list: string[], url: string) => list.filter(u => u === url).length
 /** Beside Work's tab row (R5:5.5-2): which round this is among the rounds the runtime lists. */
 const roundNote = () => document.querySelector<HTMLElement>('[data-round-note]')!
 
@@ -75,8 +62,6 @@ beforeEach(() => {
     const root = /plan-view\?root=R(\d+)$/.exec(url)
     if (root) return new Response(JSON.stringify(planView(Number(root[1]))), { status: 200 })
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressReply.body), { status: progressReply.status })
-    const tree = /agentrt\/plan\?root=R(\d+)$/.exec(url)
-    if (tree) return new Response(JSON.stringify(planTree(Number(tree[1]))), { status: 200 })
     return new Response('{}', { status: 599 })
   })
   vi.stubGlobal('fetch', fetcher)
@@ -91,11 +76,10 @@ describe('Work → Plan opens the newest round', () => {
     const rounds = screen.getByRole('navigation', { name: 'Plan rounds' })
     expect(within(rounds).getByRole('link', { name: /^Round 5/ })).toHaveAttribute('aria-current', 'page')
     expect(roundNote()).toHaveTextContent('newest in the runtime')
-    // The shell's read is reused: no request of its own for GET /progress (the summary's sign-off count reads it from the
-    // cache too, R5:5.5-2), and no plan view of an earlier round. Besides the plan view, the summary reads this round's
-    // GET /plan for its sign-off count, and no other round's (R5:5.5-4), and its pace line reads this round's GET
-    // /plan-pace (R5:5.5-13), and its coordinator pin line GET /pin-share (R5:5.7-8), which names no round.
-    expect(urls().filter(u => u !== '/api/v1/agentrt/plan?root=R5' && u !== '/api/v1/agentrt/plan-pace?root=R5' && u !== '/api/v1/agentrt/pin-share')).toEqual(planViewUrls())
+    // The shell's read is reused: no request of its own for GET /progress, and no plan view of an earlier round. Besides
+    // the plan view, the summary's pace line reads this round's GET /plan-pace (R5:5.5-13), and its coordinator pin line
+    // GET /pin-share (R5:5.7-8), which names no round. No round's GET /plan is read.
+    expect(urls().filter(u => u !== '/api/v1/agentrt/plan-pace?root=R5' && u !== '/api/v1/agentrt/pin-share')).toEqual(planViewUrls())
     expect(urls().some(u => u.endsWith('/agentrt/progress'))).toBe(false)
     expect(new Set(planViewUrls())).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R5']))
   })
@@ -169,7 +153,7 @@ describe('Work → Plan opens the newest round', () => {
     page('#work')
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Newest round Unknown · the runtime's progress answer has no plan list")
-    // Other reads (Plan sign-offs) go on without the round: the sentence is about this view only.
+    // The sentence is about this view only.
     expect(alert).toHaveTextContent('This plan and live view shows no round until it is known')
     cleanup(); client.clear()
     progressReply = { status: 200, body: progressBody([]) }
@@ -197,58 +181,6 @@ describe('Work → Plan opens the newest round', () => {
     page('#work')
     expect(screen.getAllByText('Reading which round is newest…')).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent('Reading which round is newest…')
-  })
-})
-
-describe('Work\'s plan reads with an acceptance root (PROD 2026-11-01)', () => {
-  // R5:5.5-2: SignoffWaiting is no longer on Work; R4's acceptance sign-offs are read on the Sign-offs tab only.
-  // R5:5.5-4: so are the earlier rounds' trees: the round tab reads its own round's GET /plan and no other.
-  it('reads the newest round for Work and R4 for its acceptance sign-offs only on Sign-offs: one plan view each, none for R2 or R3', async () => {
-    seedShell()
-    page('#work')
-    await waitFor(() => expect(modulesTitle()).toHaveTextContent('Modules · R5'))
-    const trees = () => new Set(urls().filter(u => u.includes('/agentrt/plan?')))
-    await waitFor(() => expect(document.querySelector('[data-summary-signoffs]')).toHaveTextContent('Sign-offs: 0 ready · 13 later · Round 5 only · other rounds on the Sign-offs tab'))
-    expect(trees()).toEqual(new Set(['/api/v1/agentrt/plan?root=R5']))
-    // Not having read R4's tree, the round tab cannot know R4 is an acceptance root, and does not say anything of it.
-    expect(document.querySelector('[data-summary-signoffs]')).not.toHaveTextContent('R4')
-    expect(new Set(planViewUrls())).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R5']))
-    await go('#work?tab=signoffs')
-    // The Sign-offs tab reads every round's tree (ISSUE-3), as SignoffWaiting did, and counts them all.
-    await waitFor(() => expect(trees()).toEqual(new Set(['R2', 'R3', 'R4', 'R5'].map(r => `/api/v1/agentrt/plan?root=${r}`))))
-    await waitFor(() => expect(document.querySelector('[data-summary-signoffs]')).toHaveTextContent('R4 acceptance not counted here'))
-    await waitFor(() => expect(planViewUrls()).toContain('/api/v1/agentrt/plan-view?root=R4'))
-    await waitFor(() => expect(screen.queryByText('Reading acceptance sign-offs…')).toBeNull())
-    expect(count(planViewUrls(), '/api/v1/agentrt/plan-view?root=R5')).toBe(1)
-    expect(count(planViewUrls(), '/api/v1/agentrt/plan-view?root=R4')).toBe(1)
-    expect(new Set(planViewUrls())).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R4', '/api/v1/agentrt/plan-view?root=R5']))
-  })
-})
-
-describe('the sign-off count reads every round only when the round list is whole (R5:5.5-2 review)', () => {
-  const signoffs = () => document.querySelector('[data-summary-signoffs]')!
-  it('says only R2 was read when GET /progress has no plan list, with a round in the address too, and the lamp is not green', async () => {
-    progressReply = { status: 200, body: {} }
-    // The round tab reads the round the address names and no other: no round list is needed for its count (R5:5.5-4).
-    page('#work?root=R5')
-    await waitFor(() => expect(modulesTitle()).toHaveTextContent('Modules · R5'))
-    await waitFor(() => expect(signoffs()).toHaveTextContent('Sign-offs: 0 ready · 13 later · Round 5 only · other rounds on the Sign-offs tab'))
-    expect(new Set(urls().filter(u => u.includes('/agentrt/plan?')))).toEqual(new Set(['/api/v1/agentrt/plan?root=R5']))
-    // The Sign-offs tab reads every round the list holds: with no list, R2 alone, and it says so.
-    await go('#work?tab=signoffs&root=R5')
-    await waitFor(() => expect(signoffs()).toHaveTextContent('not started Unknown'))
-    expect(signoffs()).toHaveTextContent("only R2 read; which rounds exist is Unknown (the runtime's progress answer has no plan list)")
-    expect(new Set(urls().filter(u => u.includes('/agentrt/plan?')))).toEqual(new Set(['/api/v1/agentrt/plan?root=R2', '/api/v1/agentrt/plan?root=R5']))
-    const lamp = document.querySelector('[data-summary-tone]')!
-    expect(lamp).not.toHaveAttribute('data-summary-tone', 'ok')
-    expect(lamp.getAttribute('aria-label')).toContain('only R2 read')
-  })
-  it('names the rounds whose ids are not R<n> as not read, beside the good ones', async () => {
-    progressReply = { status: 200, body: progressBody(['R4', 'R5', 'R6b']) }
-    page('#work?tab=signoffs')
-    await waitFor(() => expect(signoffs()).toHaveTextContent('round R6b not read: its id is not R<n>'))
-    expect(signoffs()).toHaveTextContent('Sign-offs: 0+ ready · not started Unknown · 13 later in Round 5')
-    expect(urls().some(u => u.includes('root=R6b'))).toBe(false)
   })
 })
 

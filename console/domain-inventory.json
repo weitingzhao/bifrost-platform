@@ -256,9 +256,7 @@
       "imports": [
         "console/src/api",
         "console/src/api/agentRuntimePlanView.ts",
-        "console/src/api/client.ts",
-        "console/src/api/serverContact.ts",
-        "console/src/lib/signInError.ts"
+        "console/src/api/client.ts"
       ],
       "test_imports": [],
       "external_imports": [],
@@ -4440,17 +4438,13 @@
         "console/src/pages/shell/agents/PlanPaceLine.tsx",
         "console/src/pages/shell/agents/PlanRecentChanges.tsx",
         "console/src/pages/shell/agents/PlanTree.tsx",
-        "console/src/pages/shell/agents/SignoffWaiting.tsx",
-        "console/src/pages/shell/agents/StepSignoffs.tsx",
         "console/src/pages/shell/agents/StepText.tsx",
-        "console/src/pages/shell/agents/WorkSignoffs.tsx",
         "console/src/pages/shell/agents/WorkSummaryCard.tsx",
         "console/src/pages/shell/agents/WorkTabs.tsx",
         "console/src/pages/shell/agents/__tests__/DeliveryBoundaries.test.tsx",
         "console/src/pages/shell/agents/__tests__/PlanTree.review629.test.tsx",
         "console/src/pages/shell/agents/__tests__/WorkPlanView.pv2.test.tsx",
         "console/src/pages/shell/agents/__tests__/WorkPlanView.test.tsx",
-        "console/src/pages/shell/agents/__tests__/acceptanceSignoff.test.tsx",
         "console/src/pages/shell/agents/__tests__/externalDeliveryStrip.test.tsx",
         "console/src/pages/shell/agents/__tests__/liveStep.test.tsx",
         "console/src/pages/shell/agents/__tests__/moduleDetailFixture.ts",
@@ -4461,17 +4455,13 @@
         "console/src/pages/shell/agents/__tests__/planPaceLine.test.tsx",
         "console/src/pages/shell/agents/__tests__/planRounds.test.tsx",
         "console/src/pages/shell/agents/__tests__/runtimePlanPanes.test.tsx",
-        "console/src/pages/shell/agents/__tests__/signoffUsable.test.tsx",
-        "console/src/pages/shell/agents/__tests__/staleStepSignoff.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepCard.test.tsx",
-        "console/src/pages/shell/agents/__tests__/stepSignoffs.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepState.test.tsx",
         "console/src/pages/shell/agents/__tests__/stepWaiting.test.tsx",
         "console/src/pages/shell/agents/__tests__/unlinkedSessions.test.tsx",
         "console/src/pages/shell/agents/__tests__/workNeedsCleanup.test.tsx",
         "console/src/pages/shell/agents/__tests__/workPage.test.tsx",
         "console/src/pages/shell/agents/__tests__/workPlanReach.test.tsx",
-        "console/src/pages/shell/agents/__tests__/workSignoffsOutsideOps.test.tsx",
         "console/src/pages/shell/agents/__tests__/workSummaryModel.test.ts",
         "console/src/pages/shell/agents/liveStepModel.ts",
         "console/src/pages/shell/agents/moduleRowReturn.ts",
@@ -4480,7 +4470,6 @@
         "console/src/pages/shell/agents/planRoundModel.ts",
         "console/src/pages/shell/agents/planSnapshotModel.ts",
         "console/src/pages/shell/agents/readAge.ts",
-        "console/src/pages/shell/agents/stepSignoffText.ts",
         "console/src/pages/shell/agents/unlinkedSessionsModel.ts",
         "console/src/pages/shell/agents/useNeedsCleanup.ts",
         "console/src/pages/shell/agents/usePlanSnapshot.ts",
@@ -4497,27 +4486,21 @@
         "console/src/api/core.ts",
         "console/src/api/deliveryBoundaries.ts",
         "console/src/api/planSnapshot.ts",
-        "console/src/api/planSnapshotSchema.ts",
         "console/src/components/layout",
         "console/src/domains/delivery/display",
         "console/src/domains/foundation/bus",
         "console/src/domains/plan/display",
         "console/src/domains/plan/observations",
         "console/src/domains/plan/readings",
-        "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib/shell",
-        "console/src/pages/DecisionEnvironment.tsx",
-        "console/src/pages/decisionSignIn.ts",
         "console/src/pages/shell/agents/moduleDetailModel.tsx",
         "console/src/pages/shell/agents/planModuleModel.tsx",
         "console/src/pages/shell/owner",
-        "console/src/pages/shell/progress",
-        "console/src/pages/useDecisionEnvironment.ts"
+        "console/src/pages/shell/progress"
       ],
       "test_imports": [
         "console/src/api",
         "console/src/api/agentRuntimePlan.ts",
-        "console/src/api/agentRuntimePlanView.ts",
         "console/src/api/agentThreads.ts",
         "console/src/api/approvals.ts",
         "console/src/api/approvalsApiFixture.ts",
@@ -4533,7 +4516,6 @@
         "console/src/hooks/platformAuthContext.ts",
         "console/src/lib/platformAuth.ts",
         "console/src/lib/shell",
-        "console/src/pages/decisionSignIn.ts",
         "console/src/pages/shell/agents/PlanModuleDetail.tsx",
         "console/src/pages/shell/agents/WorkPlanView.tsx",
         "console/src/pages/shell/agents/moduleDetailModel.tsx",
@@ -4558,29 +4540,6 @@
       "unresolved_imports": []
     },
     {
-      "path": "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx",
-      "files": [
-        "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx"
-      ],
-      "imports": [],
-      "test_imports": [
-        "console/src/api",
-        "console/src/api/agentRuntimePlan.ts",
-        "console/src/hooks/PlatformAuthProvider.tsx",
-        "console/src/lib/platformAuth.ts",
-        "console/src/pages/shell/agents/StepSignoffHere.tsx"
-      ],
-      "external_imports": [
-        "@tanstack/react-query",
-        "@testing-library/jest-dom/vitest",
-        "@testing-library/react",
-        "vitest"
-      ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
       "path": "console/src/pages/shell/agents/moduleDetailModel.tsx",
       "files": [
         "console/src/pages/shell/agents/moduleDetailModel.tsx"
@@ -4595,8 +4554,7 @@
         "console/src/domains/plan/observations",
         "console/src/lib/shell",
         "console/src/pages/shell/agents/planModuleModel.tsx",
-        "console/src/pages/shell/needs-you",
-        "console/src/pages/shell/progress"
+        "console/src/pages/shell/needs-you"
       ],
       "test_imports": [],
       "external_imports": [
@@ -4620,7 +4578,6 @@
         "console/src/domains/plan/readings",
         "console/src/lib/shell",
         "console/src/pages/shell/agents",
-        "console/src/pages/shell/agents/StepSignoffHere.tsx",
         "console/src/pages/shell/agents/moduleDetailModel.tsx",
         "console/src/pages/shell/agents/planModuleModel.tsx",
         "console/src/pages/shell/agents/stepStateModel.ts",
@@ -4649,25 +4606,6 @@
       "test_imports": [],
       "external_imports": [
         "react"
-      ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/pages/shell/agents/StepSignoffHere.tsx",
-      "files": [
-        "console/src/pages/shell/agents/StepSignoffHere.tsx"
-      ],
-      "imports": [
-        "console/src/api/agentProgress.ts",
-        "console/src/api/agentRuntimePlan.ts",
-        "console/src/api/client.ts",
-        "console/src/pages/shell/agents"
-      ],
-      "test_imports": [],
-      "external_imports": [
-        "@tanstack/react-query"
       ],
       "source_inputs": [],
       "test_inputs": [],

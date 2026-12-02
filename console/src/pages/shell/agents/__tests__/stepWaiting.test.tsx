@@ -80,11 +80,11 @@ describe('waiting on you (R5:5.5-10 slice 2)', () => {
     }
   })
 
-  it('an acceptance sign-off Ready on an agent step waits on you', () => {
+  // 2026-12-02: plan steps no longer wait on the Owner's sign-off; audit conclusions judge them.
+  it('an acceptance sign-off Ready on an agent step does not wait on you', () => {
     const v = view514(raw => raw.owner_waiting.push({ plan_node_id: 'R5:5.1-4', ref: 'acc-2', acceptance: 'Owner accepts 5.1',
       plan_version: 1, evidence: null, candidate_evidence: [], reason: 'every binding true', source: 'plan view', readiness: 'Ready' }))
-    expect(cellOf(v, '5.1-4', clock(lists([]))).now).toMatchObject({ kind: 'waiting',
-      waiting: [{ kind: 'signoff', text: 'acceptance sign-off Owner accepts 5.1 is Ready for you' }] })
+    expect(cellOf(v, '5.1-4', clock(lists([]))).now).toEqual({ kind: 'idle' })
   })
 
   it('beside queued or Unknown work, what waits on you is kept and said, not the state', () => {
@@ -99,13 +99,13 @@ describe('waiting on you (R5:5.5-10 slice 2)', () => {
     expect(nowLines(u)).toContain(`Waiting on you: ${asked}.`)
   })
 
-  it('lists not read now are named, and "nothing waits on you" is then said of the plan view only', () => {
+  it('lists not read now are named, and "nothing waits on you" is then Unknown', () => {
     const v = view514(raw => asksOn514(raw))
     const unread: OwnerAsks = { questions: { state: 'unread' }, requests: { state: 'unknown', reason: 'Offline' } }
     const c = cellOf(v, '5.1-4', clock(unread))
     expect(c.now).toEqual({ kind: 'idle', unread: ['Questions: not read yet'] })
     const yours = (cell: StepCell) => howRead(cell)!.find(r => r.label === 'Waits on you')!.text
-    expect(yours(c)).toMatch(/^Nothing in the plan view: .* Questions and requests were not read now\.$/)
+    expect(yours(c)).toBe('Unknown: questions and requests were not read now.')
     expect(yours(c)).not.toMatch(/no open question named by its done rule/)
     expect(nowLines(c)).toContain('Not read now: Questions: not read yet. Whether a question or request of yours waits on this step is Unknown.')
     // Stale past two of Needs you's 30 s polls, as the module page's sources read it: 60 s is now, 60.001 s is not.

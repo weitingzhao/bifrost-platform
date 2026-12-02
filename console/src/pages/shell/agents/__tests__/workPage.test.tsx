@@ -36,7 +36,6 @@ let fetcher: ReturnType<typeof vi.fn>
 let failing: RegExp | null
 /** R4 as PROD answered on 2026-11-01: fifteen steps with an external_verified done rule, so R4 is an acceptance root. */
 let verdictCase: 'stuck' | 'owner' | null
-let acceptanceR4: boolean
 /** While set, GET /progress does not answer (a cold load: the rounds are being read); its call releases them. */
 let holdProgress: (() => void) | null
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -62,7 +61,6 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   verdictCase = null
   failing = null
-  acceptanceR4 = false
   holdProgress = null
   let held: Promise<void> | null = null
   fetcher = vi.fn(async (input: RequestInfo | URL) => {
@@ -84,13 +82,6 @@ beforeEach(() => {
         reason: 'every binding true', source: 'plan view', readiness: 'Ready' }]
       return json(snapshot)
     }
-    const tree = /\/agentrt\/plan\?root=(R\d+)$/.exec(url)
-    if (tree) {
-      const nodes = planView(Number(tree[1].slice(1))).nodes.map((n: Record<string, unknown>) => ({ ...n, signoffs: [] }))
-      if (acceptanceR4 && tree[1] === 'R4') nodes.filter((n: Record<string, unknown>) => n.node_kind === 'step').slice(0, 15)
-        .forEach((n: Record<string, unknown>) => { n.done_rule_json = { external_verified: { binding: `acc-${String(n.label)}`, version: 1 } } })
-      return json({ root: tree[1], nodes })
-    }
     if (url.endsWith('/agentrt/progress')) return json({ ...progressBody, generated_at: prod.as_of })
     const mission = /\/agentrt\/missions\/(M-\d+)$/.exec(url)
     if (mission) return json({ ...missionFixture, mission_id: mission[1] })
@@ -110,15 +101,15 @@ describe('Work opens on the round', () => {
       'The mainline stands at 5.1 · runtime steps 2 of 6 done, 1 idle. By runtime step state, of the 9 other items, 1 has an active step with nothing running now and 8 have no step started.'))
     expect(card).toHaveTextContent('Round 5 · 10 items · plan v1')
     expect(card).toHaveTextContent('Mainline 5.1 → 5.2 → 5.4 → 5.10')
-    await waitFor(() => expect(within(card).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent('Sign-offs: 0 ready · 13 later · Round 5 only · other rounds on the Sign-offs tab'))
+    // 2026-12-02: plan steps no longer wait on the Owner's sign-off; the summary counts none and the lamp waits on none.
+    expect(within(card).queryByRole('link', { name: /^Sign-offs:/ })).toBeNull()
     expect(card).toHaveTextContent('13 dependency waits')
     expect(card).toHaveTextContent('ETA Unknown')
-    // Thirteen Owner steps' readiness is Unknown: "nothing for you" is not known, so the lamp is grey, not green.
-    expect(card.querySelector('[data-summary-tone]')).toHaveAttribute('data-summary-tone', 'unknown')
-    expect(card.querySelector('[data-summary-tone]')).toHaveAccessibleName("Not fully known: 13 Owner steps' readiness in Round 5 is Unknown")
+    expect(card.querySelector('[data-summary-tone]')).toHaveAttribute('data-summary-tone', 'ok')
+    expect(card.querySelector('[data-summary-tone]')).toHaveAccessibleName('Nothing for you, as far as read: in Round 5, no step stopped')
     expect(card).toHaveTextContent('“no step started”: every step is planned in the runtime')
     expect(tab(/^Round 5/)).toHaveAttribute('aria-current', 'page')
-    expect(tab(/^Sign-offs · 0 ready · 13 later · Round 5 only/)).toHaveAttribute('href', '#work?tab=signoffs')
+    expect(within(screen.getByRole('navigation', { name: 'Work views' })).queryByRole('link', { name: /^Sign-offs/ })).toBeNull()
     expect(tab(/^Live · 0 registered/)).toHaveAttribute('href', '#work?tab=live')
     expect(tab(/^Changes/)).toHaveAttribute('href', '#work?tab=changes')
     expect(screen.getByRole('region', { name: 'Modules' })).toHaveTextContent('Modules · R5')
@@ -128,8 +119,8 @@ describe('Work opens on the round', () => {
     await act(async () => { await new Promise(r => setTimeout(r, 50)) })
     expect(urls().filter(u => STEP_AWAY.test(u))).toEqual([])
     expect(urls().filter(u => u.includes('plan-view'))).toEqual(['/api/v1/agentrt/plan-view?root=R5'])
-    // This round's tree alone for the sign-off count (R5:5.5-4): R4's, though GET /progress lists it, is not read.
-    expect(urls().filter(u => u.includes('/agentrt/plan?'))).toEqual(['/api/v1/agentrt/plan?root=R5'])
+    // No round's tree is read: nothing on Work counts sign-offs.
+    expect(urls().filter(u => u.includes('/agentrt/plan?'))).toEqual([])
   })
 })
 
@@ -149,13 +140,6 @@ describe('the tabs', () => {
     expect(changes).toHaveTextContent('Recent changes · 8 of 20 read')
     expect(changes).toHaveTextContent('The plan view returns 20 changes a page; older ones load on request.')
     expect(screen.queryByRole('region', { name: 'Live work' })).toBeNull()
-    await go('#work?tab=signoffs&root=R4')
-    const signoffs = await screen.findByRole('region', { name: 'Sign-offs' })
-    await waitFor(() => expect(signoffs).toHaveTextContent('Later in Round 4 · 13 · not marked ready'))
-    expect(signoffs).toHaveTextContent('Readiness Unknown on 13')
-    expect(within(signoffs).getAllByRole('listitem')).toHaveLength(8)
-    fireEvent.click(within(signoffs).getByRole('button', { name: 'Show 5 more' }))
-    expect(within(signoffs).getAllByRole('listitem')).toHaveLength(13)
     // A module opens on a page of its own (R5:5.5-3, Design v3.6 ItemDetail): no summary or tabs there; its ‹ Work goes
     // back to the round, whose tabs do not carry the module.
     await go('#work?section=plan&root=R4&node=R4%3A4.1')
@@ -168,11 +152,11 @@ describe('the tabs', () => {
 })
 
 describe('every address Work took still lands where it did', () => {
-  it('section=signoff opens the Sign-offs tab and brings it into view; plan, root and round open the round, node a module\'s page or the round', async () => {
+  // 2026-12-02: the Sign-offs tab went; its old address opens the round.
+  it('section=signoff, plan, root and round open the round, node a module\'s page or the round', async () => {
     page('#work?section=signoff')
-    const signoffs = await screen.findByRole('region', { name: 'Sign-offs' })
-    expect(signoffs).toHaveAttribute('id', 'signoff')
-    await waitFor(() => expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(signoffs))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Modules' })).toHaveTextContent('Modules · R5'))
+    expect(screen.queryByRole('region', { name: 'Sign-offs' })).toBeNull()
     await go('#work?section=plan&round=R4')
     await waitFor(() => expect(screen.getByRole('region', { name: 'Modules' })).toHaveTextContent('Modules · R4'))
     // section=plan still brings the plan into view (Work's DomainNav "Plan").
@@ -196,7 +180,7 @@ describe('every block that was on Work is still reachable', () => {
   // Each address draws its own part, and only it: the others are a tab or a page away.
   it.each([
     ['#work', ['Where the round stands', 'Modules'], ['Live work', 'Now', 'Goals']],
-    ['#work?tab=signoffs', ['Where the round stands', 'Sign-offs'], ['Modules', 'Live work']],
+    ['#work?tab=signoffs', ['Where the round stands', 'Modules'], ['Sign-offs', 'Live work']],
     ['#work?tab=live', ['Where the round stands', 'Live work'], ['Modules', 'Recent changes']],
     ['#work?tab=changes', ['Where the round stands', 'Recent changes'], ['Modules', 'Live work']],
     ['#work?section=activity', ['Coordinator', 'Release lane', 'Activity', 'History'], ['Where the round stands', 'Goals', 'Now', 'Open goals', 'Crew', 'Quota']],
@@ -235,18 +219,6 @@ describe('every block that was on Work is still reachable', () => {
 })
 
 describe('what cannot be read says Unknown', () => {
-  it('a failed GET /plan leaves the step sign-offs out and says so, never 0 of them', async () => {
-    failing = /\/agentrt\/plan\?root=/
-    page('#work?tab=signoffs')
-    const card = await summary()
-    await waitFor(() => expect(within(card).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent(
-      'Sign-offs: 0+ ready · not started Unknown · 13 later in Round 5 · the plan could not be read (GET /plan)'))
-    const signoffs = screen.getByRole('region', { name: 'Sign-offs' })
-    expect(within(signoffs).getByRole('alert')).toHaveTextContent('Sign-offs partly Unknown · the plan could not be read (GET /plan)')
-    expect(signoffs.querySelector('[data-signoff-ready]')).toHaveTextContent('0+')
-    expect(card.querySelector('[data-summary-tone]')).toHaveAttribute('data-summary-tone', 'unknown')
-  })
-
   it('a plan view that cannot be read is Unknown with why, and nothing of the round is drawn from nothing', async () => {
     failing = /plan-view/
     page('#work')
@@ -255,57 +227,30 @@ describe('what cannot be read says Unknown', () => {
     expect(card).toHaveTextContent('No successful snapshot yet.')
     expect(within(card).getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Modules' })).toBeNull()
-    // GET /plan still answers (no step sign-off here); the round's own sign-offs are left out, and the count says so.
-    await waitFor(() => expect(tab(/^Sign-offs/)).toHaveTextContent('Sign-offs · 0+ ready · later Unknown · Round 5 only'))
     expect(card.querySelector('[data-summary-tone]')).toHaveAttribute('data-summary-tone', 'unknown')
   })
 })
 
 describe('a cold load while the rounds are read (R5:5.5-2 review)', () => {
-  it('section=signoff says it is reading, not that the runtime holds no round, and raises no alert', async () => {
+  it('says it is reading, not that the runtime holds no round, and raises no alert', async () => {
     holdProgress = () => {}
     page('#work?section=signoff')
-    const signoffs = await screen.findByRole('region', { name: 'Sign-offs' })
     const card = await summary()
     expect(card).toHaveTextContent('Reading which round is newest…')
-    expect(tab(/^Sign-offs/)).toHaveTextContent('Sign-offs · reading…')
-    expect(within(signoffs).queryByRole('alert')).toBeNull()
     expect(within(card).queryByRole('alert')).toBeNull()
     expect(document.body).not.toHaveTextContent('holds no round')
     await act(async () => { holdProgress?.() })
-    await waitFor(() => expect(tab(/^Sign-offs/)).toHaveTextContent('Sign-offs · 0 ready · 13 later in Round 5'))
-    expect(within(screen.getByRole('region', { name: 'Sign-offs' })).queryByRole('alert')).toBeNull()
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Modules' })).toHaveTextContent('Modules · R5'))
   })
 })
-
-describe('with an acceptance root beside the newest round (PROD 2026-11-01: R4)', () => {
-  it('reads only R5\'s plan view on the round, says R4 is not counted, and reads R4 once on Sign-offs', async () => {
-    acceptanceR4 = true
-    page('#work')
-    const card = await summary()
-    // The round tab reads R5's tree alone (R5:5.5-4): it says other rounds are on Sign-offs, nothing of R4 itself.
-    await waitFor(() => expect(within(card).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent('Sign-offs: 0 ready · 13 later · Round 5 only · other rounds on the Sign-offs tab'))
-    await act(async () => { await new Promise(r => setTimeout(r, 50)) })
-    expect(urls().filter(u => u.includes('plan-view'))).toEqual(['/api/v1/agentrt/plan-view?root=R5'])
-    await go('#work?tab=signoffs')
-    await waitFor(() => expect(within(card).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent('Sign-offs: 0 ready · 13 later in Round 5 · R4 acceptance not counted here'))
-    expect(card.querySelector('[data-summary-tone]')).toHaveAccessibleName(expect.stringContaining('acceptance sign-offs of R4 are not counted here'))
-    const signoffs = await screen.findByRole('region', { name: 'Sign-offs' })
-    expect(signoffs).toHaveTextContent('Acceptance sign-offs of R4 are below and not counted here.')
-    expect(within(signoffs).getByText('Acceptance sign-offs in Round 4')).toBeInTheDocument()
-    await waitFor(() => expect(urls().filter(u => u === '/api/v1/agentrt/plan-view?root=R4')).toHaveLength(1))
-    await waitFor(() => expect(within(signoffs).queryByText('Reading acceptance sign-offs…')).toBeNull())
-    expect(urls().filter(u => u === '/api/v1/agentrt/plan-view?root=R4')).toHaveLength(1)
-  })
-})
-
 
 describe('Work verdict', () => {
   it.each([
     // 2026-11-23 (箭10): the tag is the engine's seven words; what exactly stays in the sentence.
     // 2026-11-23 (箭10): "possibly stuck" is an unconfirmed heartbeat, a guess: warn, not fail.
     ['stuck', 'warn', '1 possibly stuck', 'degraded'],
-    ['owner', 'warn', '1 waiting', 'degraded'],
+    // 2026-12-02: an acceptance sign-off the plan view lists no longer waits on the Owner.
+    ['owner', 'ok', '0 waiting', 'ok'],
     [null, 'ok', '0 waiting', 'ok'],
   ] as const)('shows the %s verdict from the body reads', async (scenario, label, words, lamp) => {
     verdictCase = scenario

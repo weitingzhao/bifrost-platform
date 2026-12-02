@@ -4,7 +4,7 @@ import { waitingKinds } from '@/pages/shell/needs-you/ticketKind'
 import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 
 /*
- * What waits on the Owner, laws, actions and sign-offs apart, in every view's frame: "2 laws · 6 sign-offs",
+ * What waits on the Owner, laws and actions apart, in every view's frame: "2 laws · 5 actions",
  * one click to Decisions & questions; both 0 draws nothing; a list that could not be read is "?". The shell works it
  * out once from the lists it already reads for the app badge (ticketKind.waitingKinds, the page's own numbers) and
  * publishes it; each frame only reads what was published, so a view mounts no readers of its own, and a page outside

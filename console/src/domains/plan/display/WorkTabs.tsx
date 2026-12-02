@@ -2,21 +2,19 @@ import type { PlanSnapshot } from '@/api/planSnapshot'
 import { PlanRoundNav, PlanRoundNote } from '@/domains/plan/display/PlanRoundNav'
 import type { PlanAddress } from '@/domains/plan/display/usePlanSnapshot'
 import { workTabHref, type WorkTab } from '@/pages/shell/agents/workViewModel'
-import { signoffWords, type SignoffCount } from '@/pages/shell/agents/workSummaryModel'
 
 const segment = 'inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border-0 px-3.5 text-sm no-underline pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]'
 const on = `${segment} bg-[var(--card)] font-semibold text-[var(--primary)] shadow-[var(--ops-raised)] hover:text-[var(--primary)]`
 const off = `${segment} cursor-pointer bg-transparent font-medium text-foreground hover:text-foreground`
 
 /**
- * Work's tab row (Design v3.6 WorkPage): the round (with its earlier rounds), Sign-offs, Live and Changes. Each is a
+ * Work's tab row (Design v3.6 WorkPage): the round (with its earlier rounds), Live and Changes. Each is a
  * link, so the address keeps the tab (`#work?tab=live`) and the round it shows (`root=`); one tab is drawn at a time.
  * Live counts the work registered in this round's plan view, never "nobody works": unregistered work is not seen.
  */
-export function WorkTabs({ plan, tab, count, view, stale }: { plan: PlanAddress; tab: WorkTab; count: SignoffCount; view: PlanSnapshot | undefined; stale: boolean }) {
+export function WorkTabs({ plan, tab, view, stale }: { plan: PlanAddress; tab: WorkTab; view: PlanSnapshot | undefined; stale: boolean }) {
   const named = plan.from === 'address'
   const tabs: [WorkTab, string][] = [
-    ['signoffs', `Sign-offs · ${signoffWords(count)}`],
     ['live', view ? `Live · ${stale ? 'last read ' : ''}${view.working.length} registered` : 'Live'],
     ['changes', 'Changes'],
   ]

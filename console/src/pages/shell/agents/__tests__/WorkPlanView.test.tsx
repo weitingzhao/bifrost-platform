@@ -33,7 +33,7 @@ beforeEach(() => {
   reply = fixture; status = 200
   fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    // GET /plan (every round's step sign-offs, the Sign-offs tab's other read): the runtime holds no such tree here.
+    // GET /plan: the runtime holds no such tree here.
     if (url.includes('/agentrt/plan?')) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressR4), { status: 200 })
     return new Response(JSON.stringify(url.includes('recent_cursor=') ? page2 : reply), { status })
@@ -48,7 +48,7 @@ async function unfold(title: RegExp) {
   await waitFor(() => expect(summary.parentElement!.children.length).toBeGreaterThan(1))
 }
 const summary = () => screen.findByRole('region', { name: 'Where the round stands' })
-// R5:5.5-2: Main line and Needs you became the summary card and the Sign-offs tab; Live work, Recent changes, Waiting
+// R5:5.5-2: Main line became the summary card; Live work, Recent changes, Waiting
 // on and the whole plan moved to their tab or fold. What each says is unchanged and asserted where it now is.
 describe('Work plan/live view', () => {
   // Origin (2026-12-01, audit m_01M8SHXK): the plan tree had no event after 11-25 and no new node after 11-10, so a
@@ -71,15 +71,12 @@ describe('Work plan/live view', () => {
     expect(main).toHaveTextContent('Next ·')
     expect(main).toHaveTextContent('(plan default)')
     expect(main).toHaveTextContent('ETA Unknown')
-    expect(within(main).getByRole('link', { name: /^Sign-offs:/ })).toHaveAttribute('href', '#work?tab=signoffs')
+    // 2026-12-02: plan steps no longer wait on the Owner's sign-off; the summary counts none.
+    expect(within(main).queryByRole('link', { name: /^Sign-offs:/ })).toBeNull()
     await unfold(/^Whole plan/)
     for (const item of fixture.items) expect(screen.getByRole('region', { name: 'Whole plan' })).toHaveTextContent(item.title)
     await unfold(/^Dependency waits/)
     expect(screen.getByRole('region', { name: 'Waiting on' })).toHaveTextContent('Unknown')
-    await go('#work?tab=signoffs')
-    const needs = await screen.findByRole('region', { name: 'Sign-offs' })
-    await waitFor(() => expect(needs).toHaveTextContent('Later in Round 4 · 1 · not marked ready'))
-    expect(needs).toHaveTextContent('Readiness Unknown')
     await go('#work?tab=live')
     const live = screen.getByRole('region', { name: 'Live work' })
     expect(live).toHaveTextContent('实现全计划与现场视图')
@@ -87,11 +84,11 @@ describe('Work plan/live view', () => {
     expect(live).toHaveTextContent('openai · External work')
     expect(live).toHaveTextContent('Last heartbeat')
     expect(live).toHaveTextContent('Not reconciled')
-    // Every tab reads the same plan view; the sign-offs also read the round's GET /plan, as SignoffWaiting did, and take
-    // the rounds from the shell's GET /progress in the cache: no progress read of Work's own. Live's Unlinked sessions
+    // Every tab reads the same plan view, with the rounds from the shell's GET /progress in the cache: no progress read
+    // of Work's own and no GET /plan. Live's Unlinked sessions
     // (R5:5.5-12 §3.3) read GET /agent/threads under the query Needs you polls in the shell: here, without the shell, once.
     // The summary's lines read the round's GET /plan-pace.
-    expect(new Set(fetcher.mock.calls.map(([url]) => String(url)))).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R4', '/api/v1/agentrt/plan?root=R4', '/api/v1/agent/threads', '/api/v1/agentrt/plan-pace?root=R4']))
+    expect(new Set(fetcher.mock.calls.map(([url]) => String(url)))).toEqual(new Set(['/api/v1/agentrt/plan-view?root=R4', '/api/v1/agent/threads', '/api/v1/agentrt/plan-pace?root=R4']))
   })
   it('shows a historical root and preserves the old round parameter', async () => {
     reply = legacy
@@ -104,15 +101,11 @@ describe('Work plan/live view', () => {
     expect(screen.getByRole('region', { name: 'Whole plan' })).toHaveTextContent('Unclassified')
     expect(fetcher.mock.calls[0][0]).toBe('/api/v1/agentrt/plan-view?root=R2')
   })
-  it('distinguishes a real zero from loading, while keeping Owner readiness unknown', async () => {
+  it('distinguishes a real zero from loading', async () => {
     reply = empty; show('#work?root=R3&tab=live')
     expect(screen.queryByText('No active work in this snapshot.')).not.toBeInTheDocument()
     expect(await screen.findByText('No active work in this snapshot.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^Live · 0 registered/ })).toHaveAttribute('aria-current', 'page')
-    await go('#work?root=R3&tab=signoffs')
-    const needs = screen.getByRole('region', { name: 'Sign-offs' })
-    await waitFor(() => expect(needs).toHaveTextContent('Ready for your sign-off now'))
-    expect(needs).toHaveTextContent('Later in Round 3 · 0')
   })
   it('keeps submitted external work separate from plan completion', async () => {
     show('#work?tab=live'); const live = await screen.findByRole('region', { name: 'Live work' })

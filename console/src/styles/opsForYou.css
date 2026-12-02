@@ -24,7 +24,6 @@
 }
 #owner-console[data-entry='you'] [data-owner-action='secondary'] { background: var(--ops-control); box-shadow: var(--ops-raised); }
 #owner-console[data-entry='you'] [aria-label='For your information'] .ops-owner-row { background: transparent; border-bottom: 1px solid var(--table-rule); border-radius: 0; padding-inline: 0; }
-#owner-console[data-entry='you'] [data-signoff-link] { color: var(--primary); }
 #owner-console[data-entry='you'] [aria-label='Stop all work'] button { align-self: flex-start; }
 .ops-waiting-detail { padding: 0; }
 .ops-waiting-detail > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 16px 24px; cursor: pointer; font-weight: 600; }

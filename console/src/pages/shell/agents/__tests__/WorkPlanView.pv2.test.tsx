@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixture from '@/api/__fixtures__/plan-view-signoff.generated.json'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse(prod.as_of))
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
-    // GET /progress lists R4 (the shell's read); GET /plan holds no step sign-offs here: the sign-offs are plan-view's.
+    // GET /progress lists R4 (the shell's read); GET /plan holds no tree here.
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressR4), { status: 200 })
     if (url.includes('/agentrt/plan?')) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })
     return new Response(JSON.stringify(reply), { status: 200 })
@@ -53,34 +53,16 @@ describe('Work plan view reads PV2 responses', () => {
     fireEvent.click(screen.getByText(/^Whole plan/, { selector: 'summary' }))
     await waitFor(() => expect(screen.getAllByText(/Acceptance Unknown/).length).toBeGreaterThan(0))
   })
-  it('renders Not started plainly in Later and counts only Ready sign-offs', async () => {
+  // 2026-12-02: plan steps no longer wait on the Owner's sign-off; audit conclusions judge them.
+  it('lists no sign-offs: an old Sign-offs address opens the round, with no Sign-offs tab or count', async () => {
     reply = fixture
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(fixture.as_of))
     show('#work?tab=signoffs')
-    const needs = await screen.findByRole('region', { name: 'Sign-offs' })
-    await waitFor(() => expect(needs.querySelector('[data-signoff-ready]')).toHaveAttribute('data-signoff-ready', '1'))
-    expect(screen.getByRole('link', { name: /^Sign-offs · 1 ready · 2 later in Round 4/ })).toHaveAttribute('aria-current', 'page')
-    const ready = within(needs).getByRole('list', { name: 'Ready for your sign-off' })
-    expect(ready).toHaveTextContent(`acceptance ${fixture.owner_waiting[0].acceptance} · plan v1`)
-    expect(needs).toHaveTextContent('Later in Round 4 · 2 · not marked ready')
-    const later = within(needs).getByRole('list', { name: 'Later sign-offs' })
-    expect(later).toHaveTextContent('Blocked')
-    expect(later).toHaveTextContent('Not started')
-    expect(later).toHaveTextContent('Work for this step has not started; no candidate evidence yet')
-    expect(within(later).queryByRole('button', { name: 'Sign off' })).toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(ready).toHaveTextContent('Submitted report · work-633')
-    expect(ready).toHaveTextContent('verification:v_fixture')
-    expect(screen.getAllByRole('checkbox').every(box => !(box as HTMLInputElement).checked)).toBe(true)
-  })
-  it('does not count later sign-offs when none are Ready', async () => {
-    reply = { ...fixture, owner_waiting: [] }
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(fixture.as_of))
-    show('#work?tab=signoffs')
-    const needs = await screen.findByRole('region', { name: 'Sign-offs' })
-    await waitFor(() => expect(needs).toHaveTextContent('Later in Round 4 · 2 · not marked ready'))
-    expect(needs.querySelector('[data-signoff-ready]')).toHaveAttribute('data-signoff-ready', '0')
-    expect(within(screen.getByRole('region', { name: 'Where the round stands' })).getByRole('link', { name: /^Sign-offs:/ })).toHaveTextContent('Sign-offs: 0 ready · 2 later in Round 4')
-    expect(within(needs).queryByRole('button', { name: 'Sign off' })).toBeNull()
+    const summary = await screen.findByRole('region', { name: 'Where the round stands' })
+    expect(summary).not.toHaveTextContent(/Sign-offs/)
+    expect(screen.queryByRole('region', { name: 'Sign-offs' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Sign-offs/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign off' })).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
   })
 })

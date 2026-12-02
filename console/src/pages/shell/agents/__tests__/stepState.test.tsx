@@ -218,7 +218,7 @@ describe('step state now (model)', () => {
     expect(spokenState(c)).toBe('in progress')
   })
 
-  it('external work that failed verification holds the step: its own state, not idle, not Unknown, each listed; a sign-off Ready waits on you', () => {
+  it('external work that failed verification holds the step: its own state, not idle, not Unknown, each listed', () => {
     const c = cell(on514(raw => {
       external(raw, { ...FAILED, ...titled(raw, 'Run M') }); external(raw, { ...FAILED, ...titled(raw, 'Run N') })
       external(raw, { state: 'Cancelled', status: 'Cancelled', type: 'cancelled', ...titled(raw, 'Run R') })
@@ -229,13 +229,9 @@ describe('step state now (model)', () => {
     expect(spokenState(c)).toBe('active, held: 2 external works failed verification')
     expect(nowLines(c)[0]).toBe('Active · held: external work “Run M” submitted · verification failed; external work “Run N” submitted · verification failed. '
       + 'A submitted external work has a verification result of Verification failed; nothing on the step runs or is queued.')
-    const owner = cell(on514(raw => { external(raw, { ...FAILED, ...titled(raw, 'Run M') }); raw.owner_waiting.push(signoff('R5:5.1-4')) }), '5.1-4')
-    expect(owner).toMatchObject({ state: 'waiting', now: { kind: 'waiting', recorded: null, waiting: [{ kind: 'signoff', text: 'acceptance sign-off Owner accepts 5.4 is Ready for you' }],
-      held: [{ kind: 'verify-failed', text: 'external work “Run M” submitted · verification failed' }] } })
-    expect(cellLabels[owner.state]).toBe('Waiting on you')
-    expect(spokenState(owner)).toBe('waiting on you: 1 acceptance sign-off Ready for you; held: 1 external work failed verification')
-    expect(nowLines(owner)[0]).toBe('Waiting on you: acceptance sign-off Owner accepts 5.4 is Ready for you. An acceptance sign-off Ready is yours to give; nothing on the step runs or is queued.')
-    expect(nowLines(owner)).toContain('Also held: external work “Run M” submitted · verification failed.')
+    // 2026-12-02: plan steps no longer wait on the Owner's sign-off; an acceptance sign-off the plan view lists is not a wait.
+    const listed = cell(on514(raw => { external(raw, { ...FAILED, ...titled(raw, 'Run M') }); raw.owner_waiting.push(signoff('R5:5.1-4')) }), '5.1-4')
+    expect(listed).toMatchObject({ state: 'held', now: { kind: 'held', recorded: null, held: [{ kind: 'verify-failed', text: 'external work “Run M” submitted · verification failed' }] } })
     // Beside registered work the step is in progress, and the held one is still listed.
     const queued = cell(on514(raw => { external(raw, { ...FAILED, ...titled(raw, 'Run M') }); external(raw, { ...REGISTERED, ...titled(raw, 'Run N') }) }), '5.1-4')
     expect(queued.now).toEqual({ kind: 'queued', why: ['external work “Run N” registered, not started'], held: ['external work “Run M” submitted · verification failed'], waiting: [] })
@@ -258,17 +254,16 @@ describe('step state now (model)', () => {
     const bare = cell(view(raw => activate(raw, 'R5:5.4-3')), '5.4-3')
     expect(bare).toMatchObject({ owner: true, state: 'yours', now: { kind: 'yours', recorded: [] } })
     expect(cellLabels[bare.state]).toBe('Yours')
-    expect(spokenState(bare)).toBe('yours, none in plan-view owner_waiting or its done rule')
-    expect(nowLines(bare)[0]).toBe('Yours · none in plan-view owner_waiting or its done rule: no wait for you listed on it, and no question, request or sign-off named.')
+    expect(spokenState(bare)).toBe('yours, none in its done rule')
+    expect(nowLines(bare)[0]).toBe('Yours · none in its done rule: no question or request named.')
     expect([spokenState(bare), ...nowLines(bare)].join(' ')).not.toMatch(/nothing (recorded )?asks you/)
     // 5.1-5 is the Owner's step whose done rule waits on a question: recorded, not said to ask or not.
     const ruled = cell(view(raw => activate(raw, 'R5:5.1-5')), '5.1-5')
     expect(ruled.now).toEqual({ kind: 'yours', recorded: [`question ${Q_RULE} (its done rule)`] })
     expect(spokenState(ruled)).toBe(`yours, recorded on it: question ${Q_RULE} (its done rule)`)
-    // An acceptance sign-off the plan view marks Ready on it waits on you now, and is recorded too.
+    // 2026-12-02: an acceptance sign-off the plan view marks Ready on it no longer waits on you, nor is it recorded.
     const accepted = cell(view(raw => { activate(raw, 'R5:5.4-3'); raw.owner_waiting.push(signoff('R5:5.4-3')) }), '5.4-3')
-    expect(accepted.now).toEqual({ kind: 'waiting', waiting: [{ kind: 'signoff', text: 'acceptance sign-off Owner accepts 5.4 is Ready for you' }], held: [],
-      recorded: ['acceptance sign-off Owner accepts 5.4 Ready (plan-view owner_waiting)'] })
+    expect(accepted.now).toEqual({ kind: 'yours', recorded: [] })
     // With work queued it is in progress, not yours.
     expect(cell(view(raw => { activate(raw, 'R5:5.4-3'); external(raw, { plan_node_id: 'R5:5.4-3', ...REGISTERED, ...titled(raw, 'Run M') }) }), '5.4-3').now)
       .toEqual({ kind: 'queued', why: ['external work “Run M” registered, not started'], held: [], waiting: [] })
@@ -276,17 +271,15 @@ describe('step state now (model)', () => {
     expect(cell(view(raw => activate(raw, 'R5:5.4-3')), '5.4-3', clock({ now: Date.parse(AT) + 61_000 })).state).toBe('active-unknown')
   })
 
-  it('an Owner step with a sign-off Ready waits on you (with what is recorded on it, and what is held); with work unconfirmed it is Unknown, not yours', () => {
-    const waiting = cell(view(raw => {
+  // 2026-12-02: plan steps no longer wait on the Owner's sign-off; an Owner step is held by failed work, not by a sign-off.
+  it('an Owner step with failed work is held, whatever sign-off the plan view lists; with work unconfirmed it is Unknown, not yours', () => {
+    const held = cell(view(raw => {
       activate(raw, 'R5:5.4-3')
       raw.owner_waiting.push(signoff('R5:5.4-3'))
       external(raw, { plan_node_id: 'R5:5.4-3', ...FAILED, ...titled(raw, 'Run M') })
     }), '5.4-3')
-    expect(waiting).toMatchObject({ state: 'waiting', now: { kind: 'waiting', waiting: [{ kind: 'signoff', text: 'acceptance sign-off Owner accepts 5.4 is Ready for you' }],
-      held: [{ kind: 'verify-failed', text: 'external work “Run M” submitted · verification failed' }], recorded: ['acceptance sign-off Owner accepts 5.4 Ready (plan-view owner_waiting)'] } })
-    // Its state reads Waiting on you, so its records are the Owner step's, not "Yours".
-    expect(nowLines(waiting)).toContain('Owner step · recorded on it: acceptance sign-off Owner accepts 5.4 Ready (plan-view owner_waiting). Whether each still asks you is on Needs you.')
-    expect(nowLines(waiting).some(l => l.startsWith('Yours'))).toBe(false)
+    expect(held).toMatchObject({ state: 'held', now: { kind: 'held', held: [{ kind: 'verify-failed', text: 'external work “Run M” submitted · verification failed' }], recorded: [] } })
+    expect(nowLines(held).join(' ')).not.toMatch(/sign-off/)
     const silent = cell(view(raw => { activate(raw, 'R5:5.4-3'); external(raw, { plan_node_id: 'R5:5.4-3', heartbeat_age_s: 130, ...titled(raw, 'Run M') }) }), '5.4-3')
     expect(silent).toMatchObject({ state: 'active-unknown', now: { kind: 'unknown', why: ['external work “Run M” Running: no heartbeat confirmed for over 60 s'] } })
   })

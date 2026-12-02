@@ -81,12 +81,11 @@ function readMode(): OpenMode {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 768px)').matches ? 'one' : 'all'
 }
 
-/** extra: rows read elsewhere (plan sign-offs); extraUnknown: why some of them could not be read. */
 /** only: one group alone, open, without the summary (Laws · Amendments shows the Laws group). */
-export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: OwnerConsoleData; extra?: WaitingRow[]; extraUnknown?: string; only?: WaitingSegment }) {
+export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: WaitingSegment }) {
   const { needsYou } = data
   const now = needsYou.now
-  const rows = [...loopWaitingRows(data), ...extra]
+  const rows = loopWaitingRows(data)
   const groups = groupWaiting(rows).filter(g => only == null || g.segment === only)
   const decided = decidedRows(needsYou.recent, data.actionDomains)
   const decidedOf = (segment: WaitingSegment) => decided.filter(d => d.segment === segment)
@@ -126,7 +125,6 @@ export function LoopWaiting({ data, extra = [], extraUnknown, only }: { data: Ow
       </div>
     </div>}
     {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
-    {extraUnknown && <p role="alert" className="m-0 text-sm">{extraUnknown}</p>}
     {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
     {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>

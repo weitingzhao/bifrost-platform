@@ -119,6 +119,7 @@ describe('module rows model', () => {
     expect(cells.find(c => c.label === '4.1-3')!.external).toEqual([expect.stringContaining('Rehearse case 3 on STG')])
   })
 
+  // 2026-12-02: an owner_signoff atom is judged by the audit's conclusion, not by the Owner.
   it('writes the done rule in words', () => {
     const cells = row(moduleRows(advanced()), '4.1').cells
     expect(cells[0].rule).toEqual([{ text: `Task ${TASK} is accepted` }])
@@ -126,10 +127,10 @@ describe('module rows model', () => {
     expect(rule).toEqual([{ text: 'All of these hold:', join: 'all', children: [
       { text: 'Request #42 is approved and executed' },
       { text: `Question ${QUESTION} is answered “yes”` },
-      { text: 'Any one of these holds:', join: 'any', children: [{ text: 'You sign off “land-4.1”' }, { text: 'Every accepted task of this step has landed on main, or you declined it and the same change landed from another task of the step' }] },
+      { text: 'Any one of these holds:', join: 'any', children: [{ text: 'Audit concludes “land-4.1” reached' }, { text: 'Every accepted task of this step has landed on main, or you declined it and the same change landed from another task of the step' }] },
     ] }])
     // In one sentence for the step card's "Done when" (R5:5.5-20): and / or, a nested group in parentheses.
-    expect(ruleSentence(rule)).toBe(`Request #42 is approved and executed, and question ${QUESTION} is answered “yes”, and (you sign off “land-4.1”, or every accepted task of this step has landed on main, or you declined it and the same change landed from another task of the step).`)
+    expect(ruleSentence(rule)).toBe(`Request #42 is approved and executed, and question ${QUESTION} is answered “yes”, and (audit concludes “land-4.1” reached, or every accepted task of this step has landed on main, or you declined it and the same change landed from another task of the step).`)
     expect(ruleSentence([])).toBe('')
     expect(row(moduleRows(advanced()), '4.10').cells[0].rule).toEqual([{ text: 'Every landed commit of this step is deployed on PROD' }])
   })

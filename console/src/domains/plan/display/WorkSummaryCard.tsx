@@ -5,7 +5,6 @@ import { useNow } from '@/pages/shell/progress/progressClock'
 import { roundLabel } from '@/domains/plan/readings/rounds'
 import { responsibility, validity } from '@/pages/shell/agents/planSnapshotModel'
 import type { PlanAddress } from '@/pages/shell/agents/usePlanSnapshot'
-import { workTabHref } from '@/pages/shell/agents/workViewModel'
 import { NeedsCleanupEntry } from '@/pages/shell/agents/NeedsCleanup'
 import { PlanPaceLine } from '@/pages/shell/agents/PlanPaceLine'
 import { cleanupBreakdown } from '@/pages/shell/agents/needsCleanupModel'
@@ -13,7 +12,7 @@ import { useNeedsCleanup } from '@/pages/shell/agents/useNeedsCleanup'
 import { useOwnerAsks } from '@/pages/shell/agents/ownerAsksModel'
 import { stepRows } from '@/pages/shell/agents/stepStateModel'
 import { answeredWords, progressOld, sinceWords as since } from '@/pages/shell/agents/readAge'
-import { CLASS_MEANINGS, OTHER_ROUNDS, PLAN_PROGRESS_HELP, planCountdown, dependencyWaits, dependencyWords, mainlineLabels, mainlineSentence, othersSentence, roundHeader, signoffBreakdown, signoffGaps, signoffWords, summaryLamp, type SignoffCount } from '@/pages/shell/agents/workSummaryModel'
+import { CLASS_MEANINGS, PLAN_PROGRESS_HELP, planCountdown, dependencyWaits, dependencyWords, mainlineLabels, mainlineSentence, othersSentence, roundHeader, summaryLamp } from '@/pages/shell/agents/workSummaryModel'
 
 const TONE_WORDS: Partial<Record<Tone, string>> = { ok: 'Nothing for you, as far as read', attention: 'Needs a look', unknown: 'Not fully known' }
 const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
@@ -53,12 +52,12 @@ export function PlanReadFailure({ query }: { query: UseQueryResult<PlanSnapshot>
 }
 
 /**
- * The top of Work (Design v3.6 WorkPage): where the round stands in one sentence, the mainline, the sign-offs, the
- * dependency waits and the ETA, each computed from plan-view and GET /plan (workSummaryModel.ts), with when it was read,
+ * The top of Work (Design v3.6 WorkPage): where the round stands in one sentence, the mainline, the dependency waits
+ * and the ETA, each computed from plan-view (workSummaryModel.ts), with when it was read,
  * and the one way to what needs cleanup (R5:5.5-4). How each part is read is one fold away; a plan view that cannot be
  * read says so, with the last one marked Stale.
  */
-export function WorkSummaryCard({ plan, query, count }: { plan: PlanAddress; query: UseQueryResult<PlanSnapshot>; count: SignoffCount }) {
+export function WorkSummaryCard({ plan, query }: { plan: PlanAddress; query: UseQueryResult<PlanSnapshot> }) {
   const now = useNow()
   const view = query.data
   const failed = query.isError || query.isPaused
@@ -85,8 +84,7 @@ export function WorkSummaryCard({ plan, query, count }: { plan: PlanAddress; que
   const others = othersSentence(rows, view.mainline.current?.plan_node_id ?? null)
   const labels = mainlineLabels(view)
   const waits = dependencyWaits(view, rows)
-  const lamp = summaryLamp({ stale, mainlineUnknown: mainline.unknown, count, rows })
-  const named = plan.from === 'address'
+  const lamp = summaryLamp({ stale, mainlineUnknown: mainline.unknown, rows, root: view.root })
   const read = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : Date.parse(view.as_of)
   const current = view.nodes.find(n => n.plan_node_id === view.mainline.current?.plan_node_id)
   return <section aria-label="Where the round stands" data-summary className={box}>
@@ -103,11 +101,6 @@ export function WorkSummaryCard({ plan, query, count }: { plan: PlanAddress; que
     </div>
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
       <span data-summary-mainline>{labels.length ? `Mainline ${labels.join(' → ')}` : 'Mainline Unknown'}</span>
-      <a href={workTabHref('signoffs', plan.root, named)} data-summary-signoffs className="text-inherit underline-offset-2 hover:underline"
-        title={signoffBreakdown(count).join('\n')}>
-        Sign-offs: {signoffWords(count)}{signoffGaps(count).length > 0 && ` · ${signoffGaps(count).join('; ')}`}
-        {count.uncounted.length > 0 && ` · ${count.uncounted.join(', ')} acceptance not counted here`}
-        {count.scope === 'round' && ` · ${OTHER_ROUNDS}`}</a>
       <span data-summary-waits title={waits.state === 'ok' ? `Blocking dependencies whose milestone is not verified: ${waits.blocked} Blocked, ${waits.unverified} Unknown` : undefined}>
         {dependencyWords(waits)}</span>
       <span className="inline-flex items-center gap-1.5">ETA <span className={pill} title={view.eta.reason}>{view.eta.status}</span></span>
@@ -124,7 +117,6 @@ export function WorkSummaryCard({ plan, query, count }: { plan: PlanAddress; que
         <li>Lamp · {TONE_WORDS[lamp.tone]}: {lamp.why.join('; ')}.</li>
         <li>Items by runtime step state (nodes[].state, the controller's record of each step; an active step by what the plan view shows on it now):
           <ul className="m-0 list-disc pl-5">{CLASS_MEANINGS.map(([name, meaning]) => <li key={name}>“{name}”: {meaning}</li>)}</ul></li>
-        {signoffBreakdown(count).map(line => <li key={line}>Sign-offs · {line}</li>)}
         {waits.state === 'ok' && <li>Dependency waits · {waits.blocked} Blocked · {waits.unverified} milestone Unknown</li>}
         {cleanupBreakdown(cleanup).map(line => <li key={line}>Needs cleanup · {line}</li>)}
         <li>ETA · {view.eta.status} · {view.eta.reason}</li>

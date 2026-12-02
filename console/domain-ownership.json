@@ -1444,8 +1444,6 @@
         "status": "assigned",
         "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 exhaustive audit: cohesive Plan step/module display contract retained in place; raw controller-state passthrough unchanged; imported observation dependencies remain explicit. This is not a new physical extraction."
       },
-      "console/src/pages/shell/agents/StepSignoffHere.tsx": {"domains": ["approvals"], "status": "assigned", "basis": "2026-11-30 map line: the plan step sign-off, part of the plan tree that moved to approvals (the hand-over list)"},
-      "console/src/pages/shell/agents/__tests__/stepSignoffHere.test.tsx": {"domains": ["approvals"], "status": "assigned", "basis": "2026-11-30 map line: the plan step sign-off, part of the plan tree that moved to approvals (the hand-over list)"},
       "console/src/pages/shell/agents/stepStateModel.ts": {
         "domains": ["approvals"],
         "status": "assigned",
