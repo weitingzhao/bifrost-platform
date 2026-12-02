@@ -93,6 +93,12 @@ func blobID(content string) string {
 // the repository's own unit keeps none, as the real manifest's does today).
 func unitTestTrees(t *testing.T) TreesFunc {
 	t.Helper()
+	return unitTestTreesWith(t, nil)
+}
+
+// unitTestTreesWith is unitTestTrees with more files in the repository.
+func unitTestTreesWith(t *testing.T, extra map[string]string) TreesFunc {
+	t.Helper()
 	withImage := strings.Replace(unitsManifest, "    root: api\n", "    root: api\n    image: docker.io/library/golang:1.25-bookworm\n    template: bifrost-unit-run\n", 1)
 	if withImage == unitsManifest {
 		t.Fatal("the test manifest has no api module to give an image")
@@ -102,6 +108,9 @@ func unitTestTrees(t *testing.T) TreesFunc {
 		"api/go.mod":         "module example.com/m\n\ngo 1.25\n",
 		"api/a/a.go":         "package a\n",
 		"api/a/a_test.go":    "package a\n",
+	}
+	for p, body := range extra {
+		files[p] = body
 	}
 	blobs, dirs := map[string]string{}, map[string][]string{}
 	var entries []unitplan.Entry
@@ -181,9 +190,9 @@ func TestUnitsAdvanceAndReceive(t *testing.T) {
 	}
 
 	recv := &Receiver{}
-	advance := func(ctx context.Context, repo, commit, tier string) error {
-		_, err := Advance(ctx, pool, trees, cl, cfg, repo, commit, tier)
-		return err
+	advance := func(ctx context.Context, repo, commit, tier string) (bool, error) {
+		out, err := Advance(ctx, pool, trees, cl, cfg, repo, commit, tier)
+		return out.Deferred > 0, err
 	}
 	if recorded, written, err := recv.ReceiveUnits(ctx, pool, trees, cl, advance, time.Now()); err != nil || recorded != 0 || written != 0 {
 		t.Fatalf("a run still going was recorded: %d %d %v", recorded, written, err)
@@ -218,7 +227,7 @@ func TestUnitsAdvanceAndReceive(t *testing.T) {
 	// While the commit's newest run is young the pass advances it (that is
 	// how runs put off for want of room get started); once it is old, no more.
 	calls := 0
-	counting := func(ctx context.Context, repo, commit, tier string) error {
+	counting := func(ctx context.Context, repo, commit, tier string) (bool, error) {
 		calls++
 		return advance(ctx, repo, commit, tier)
 	}
@@ -352,6 +361,72 @@ func TestUnitRunNamedLikeAnotherPlansIsNotPresent(t *testing.T) {
 	}
 	if !clash {
 		t.Fatalf("the clash is not said: %+v", step.Refused)
+	}
+}
+
+// TD-571: a commit whose newest run was created more than ContinueWindow
+// ago was never advanced again, so a task put off for want of room waited
+// for someone to ask, and a run that timed out at 30 minutes got no retry.
+func TestUnitsContinueBeyondTheWindow(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	pool := db.Pool(t, db.Runtime)
+	cfg := Config{Mode: "on", MaxRunning: 1, GiteaBase: "http://gitea.cicd.svc.cluster.local:3000/bifrost", Namespace: "cicd"}
+	advanceWith := func(cl *fakeUnitCluster, trees TreesFunc) AdvanceFunc {
+		return func(ctx context.Context, repo, commit, tier string) (bool, error) {
+			out, err := Advance(ctx, pool, trees, cl, cfg, repo, commit, tier)
+			return out.Deferred > 0, err
+		}
+	}
+	at := func(cl *fakeUnitCluster, name string, created, completed time.Time) {
+		cl.runs[name].Metadata.CreationTimestamp = &created
+		if !completed.IsZero() {
+			cl.runs[name].Status.CompletionTime = &completed
+		}
+	}
+	t0 := time.Now()
+
+	// Two tasks, room for one: the first runs 21 minutes; when it is done
+	// the second starts without anyone asking.
+	two := unitTestTreesWith(t, map[string]string{"api/b/b.go": "package b\n", "api/b/b_test.go": "package b\n"})
+	cl := &fakeUnitCluster{runs: map[string]*TaskRun{}}
+	commit := strings.Repeat("a", 40)
+	first, err := Advance(ctx, pool, two, cl, cfg, "r", commit, "branch")
+	if err != nil || len(first.Created) != 1 || first.Deferred != 1 {
+		t.Fatalf("t=0: %+v %v", first, err)
+	}
+	at(cl, first.Created[0], t0, time.Time{})
+	recv := &Receiver{}
+	if _, _, err = recv.ReceiveUnits(ctx, pool, two, cl, advanceWith(cl, two), t0.Add(10*time.Minute)); err != nil || len(cl.runs) != 1 {
+		t.Fatalf("t=10m: %d runs, %v", len(cl.runs), err)
+	}
+	cl.finish(t, first.Created[0], "True", "Succeeded", map[string]string{"exit-code": "0", "duration-seconds": "1260", "fail-class": "", "failed-tests": "",
+		"tests": "1 " + strings.Repeat("a", 64) + " 1 0"})
+	at(cl, first.Created[0], t0, t0.Add(21*time.Minute))
+	if _, _, err = recv.ReceiveUnits(ctx, pool, two, cl, advanceWith(cl, two), t0.Add(21*time.Minute+time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if len(cl.runs) != 2 {
+		t.Fatalf("t=21m: the second task was not started: %d runs", len(cl.runs))
+	}
+
+	// One task that times out at 30 minutes: the one retry starts. (Another
+	// file, so its key is not the one the first case already passed.)
+	one := unitTestTreesWith(t, map[string]string{"api/a/c.go": "package a\n"})
+	lost := &fakeUnitCluster{runs: map[string]*TaskRun{}}
+	commit = strings.Repeat("b", 40)
+	step, err := Advance(ctx, pool, one, lost, cfg, "r", commit, "branch")
+	if err != nil || len(step.Created) != 1 {
+		t.Fatalf("t=0: %+v %v", step, err)
+	}
+	lost.finish(t, step.Created[0], "False", "TaskRunTimeout", nil)
+	at(lost, step.Created[0], t0, t0.Add(30*time.Minute))
+	if _, _, err = (&Receiver{}).ReceiveUnits(ctx, pool, one, lost, advanceWith(lost, one), t0.Add(30*time.Minute+time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if lost.runs[step.Created[0]+"-r2"] == nil {
+		t.Fatalf("t=30m: no attempt 2 among %d runs", len(lost.runs))
 	}
 }
 

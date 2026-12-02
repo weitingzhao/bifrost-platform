@@ -232,20 +232,36 @@ func Advance(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, c
 type Receiver struct {
 	mu      sync.Mutex
 	settled map[string]bool
+	// waiting: commits (repo NUL commit) whose last advance left a task
+	// waiting for room or a node, with their tier. Kept in this process
+	// only: after a restart such a commit is advanced again while one of
+	// its runs is going or was active within ContinueWindow.
+	waiting map[string]string
 }
 
+// AdvanceFunc takes a commit one step for the receiving pass; wait is true
+// when it left a task of the commit waiting (for room under MaxRunning, or
+// for a node), so the pass advances that commit again next time.
+type AdvanceFunc func(ctx context.Context, repo, commit, tier string) (wait bool, err error)
+
 // ReceiveUnits records the finished unit TaskRuns and writes the evidence of
-// the tasks they settle. advance, when set, is called for each commit whose
-// newest unit run is younger than ContinueWindow: advancing is harmless
-// when nothing is left to start, and it is how runs put off for want of room
-// and the retry of a lost run get started without anyone asking again. (A
-// commit all of whose runs were put off has no run to be seen by, and waits
-// for the next request: the route's answer says how many were put off.)
-func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, advance func(ctx context.Context, repo, commit, tier string) error, now time.Time) (recorded, written int, err error) {
+// the tasks they settle. advance, when set, is called for each commit that
+// still has a task not done (TD-571): one of its runs is going, its last
+// advance left a task waiting, or one of its runs was created or finished
+// within ContinueWindow (a run that just finished may need its retry).
+// Advancing is harmless when nothing is left to start, and it is how runs put
+// off for want of room and the retry of a lost run get started without anyone
+// asking again. (A commit all of whose runs were put off by the route has no
+// run to be seen by, and waits for the next request: the route's answer says
+// how many were put off.)
+func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees TreesFunc, cl Cluster, advance AdvanceFunc, now time.Time) (recorded, written int, err error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.settled == nil {
 		u.settled = map[string]bool{}
+	}
+	if u.waiting == nil {
+		u.waiting = map[string]string{}
 	}
 	all, err := cl.List(ctx, "")
 	if err != nil {
@@ -255,6 +271,7 @@ func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees Trees
 		rows   []evidence.UnitRun
 		latest time.Time
 		tier   string
+		open   bool
 	}
 	groups := map[string]*group{}
 	var errs []string
@@ -273,7 +290,11 @@ func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees Trees
 		if tr.Metadata.CreationTimestamp != nil && tr.Metadata.CreationTimestamp.After(g.latest) {
 			g.latest = *tr.Metadata.CreationTimestamp
 		}
+		if tr.Status.CompletionTime != nil && tr.Status.CompletionTime.After(g.latest) {
+			g.latest = *tr.Status.CompletionTime
+		}
 		if !done {
+			g.open = true
 			g.rows = append(g.rows, evidence.UnitRun{ShardIndex: row.ShardIndex, ShardTotal: row.ShardTotal, Attempt: row.Attempt, Class: "running", RunName: row.RunName})
 			continue
 		}
@@ -295,6 +316,7 @@ func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees Trees
 	type commitSeen struct {
 		latest time.Time
 		tier   string
+		open   bool
 	}
 	commits := map[string]commitSeen{}
 	// plans: a commit's plan is computed once a pass, whatever the number of
@@ -304,9 +326,12 @@ func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees Trees
 		g := groups[key]
 		if parts := strings.Split(key, "\x00"); len(parts) == 5 {
 			ck := parts[0] + "\x00" + parts[4]
-			if seen := commits[ck]; g.latest.After(seen.latest) {
-				commits[ck] = commitSeen{latest: g.latest, tier: g.tier}
+			seen := commits[ck]
+			if g.latest.After(seen.latest) {
+				seen.latest, seen.tier = g.latest, g.tier
 			}
+			seen.open = seen.open || g.open
+			commits[ck] = seen
 		}
 		if u.settled[key] {
 			continue
@@ -388,13 +413,32 @@ func (u *Receiver) ReceiveUnits(ctx context.Context, db eventlog.DB, trees Trees
 		u.settled[key] = true
 	}
 	if advance != nil {
+		due := map[string]string{}
+		for key, tier := range u.waiting {
+			due[key] = tier
+		}
 		for key, seen := range commits {
-			if now.Sub(seen.latest) >= ContinueWindow {
-				continue
+			if seen.open || now.Sub(seen.latest) < ContinueWindow {
+				if _, ok := due[key]; !ok || seen.tier != "" {
+					due[key] = seen.tier
+				}
 			}
+		}
+		dueKeys := make([]string, 0, len(due))
+		for key := range due {
+			dueKeys = append(dueKeys, key)
+		}
+		sort.Strings(dueKeys)
+		for _, key := range dueKeys {
 			repo, commit, _ := strings.Cut(key, "\x00")
-			if aerr := advance(ctx, repo, commit, seen.tier); aerr != nil {
+			wait, aerr := advance(ctx, repo, commit, due[key])
+			if aerr != nil {
 				errs = append(errs, aerr.Error())
+			}
+			if wait {
+				u.waiting[key] = due[key]
+			} else if aerr == nil {
+				delete(u.waiting, key)
 			}
 		}
 	}
@@ -487,19 +531,19 @@ func RunsSource(d RunsDeps) func(context.Context) error {
 		}
 		trees, cl := d.Trees(), d.Cluster()
 		cfg := ConfigFromEnv(d.Namespace())
-		var advance func(context.Context, string, string, string) error
+		var advance AdvanceFunc
 		if cfg.Mode != "off" {
-			advance = func(ctx context.Context, repo, commit, tier string) error {
+			advance = func(ctx context.Context, repo, commit, tier string) (bool, error) {
 				placed, err := d.Placed(ctx)
 				if errors.Is(err, ErrNoNode) {
 					slog.Info("units: waiting for a node", "repo", repo, "commit", commit, "why", err)
-					return nil
+					return true, nil
 				}
 				if err != nil {
-					return err
+					return false, err
 				}
-				_, err = Advance(ctx, db, trees, cl, placed, repo, commit, tier)
-				return err
+				out, err := Advance(ctx, db, trees, cl, placed, repo, commit, tier)
+				return out.Deferred > 0, err
 			}
 		}
 		recorded, written, err := recv.ReceiveUnits(ctx, db, trees, cl, advance, time.Now())
