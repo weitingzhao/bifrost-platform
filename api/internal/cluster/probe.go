@@ -229,6 +229,11 @@ func (s *Service) Namespaces(ctx context.Context, filter string) NamespacesRespo
 		})
 	}
 	sort.Slice(views, func(i, j int) bool { return views[i].Name < views[j].Name })
+	present := make(map[string]bool, len(nsList.Items))
+	for _, ns := range nsList.Items {
+		present[ns.Name] = true
+	}
+	boot := bootstrapOf(s.entry, present)
 
 	return NamespacesResponse{
 		ClusterID:    base.ClusterID,
@@ -236,6 +241,7 @@ func (s *Service) Namespaces(ctx context.Context, filter string) NamespacesRespo
 		Detail:       fmt.Sprintf("%d namespaces", len(views)),
 		Filter:       filter,
 		Namespaces:   views,
+		Bootstrap:    boot,
 		GeneratedAt:  now,
 	}
 }
@@ -655,4 +661,19 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// bootstrapOf compares clusters.yaml's bifrost_namespaces with the namespaces
+// the cluster has.
+func bootstrapOf(entry *config.ClusterEntry, present map[string]bool) *BootstrapView {
+	missing := []string{}
+	if entry != nil {
+		for _, ns := range entry.BifrostNamespaces {
+			if n := strings.TrimSpace(ns); n != "" && !present[n] {
+				missing = append(missing, n)
+			}
+		}
+	}
+	sort.Strings(missing)
+	return &BootstrapView{Done: len(missing) == 0, Missing: missing}
 }

@@ -137,6 +137,8 @@ type Plugin struct {
 	Repo string `json:"repo"`
 	// StatusPath is the plugin's status route.
 	StatusPath string `json:"status_path"`
+	// Restart is what restarting the plugin restarts.
+	Restart []RestartTarget `json:"restart"`
 
 	status http.HandlerFunc
 }
@@ -145,10 +147,19 @@ type Plugin struct {
 // GET /plugins from it, so a plugin added here shows on both.
 func (t *Tenant) plugins() []Plugin {
 	return []Plugin{
-		{ID: "ib-gateway", Name: "IB Gateway", Repo: "bifrost-platform-plugin", StatusPath: "/api/v1/plugins/ib-gateway/status", status: t.IBGateway.HandleStatus},
-		{ID: "market-data", Name: "Market Data", Repo: "bifrost-platform-plugin-market-data", StatusPath: "/api/v1/plugins/market-data/status", status: t.MarketData.HandleStatus},
-		{ID: "flex-query", Name: "Flex Query", Repo: "bifrost-platform-plugin-flex-query", StatusPath: "/api/v1/plugins/flex-query/status", status: t.FlexQuery.HandleStatus},
+		{ID: "ib-gateway", Name: "IB Gateway", Repo: "bifrost-platform-plugin", StatusPath: "/api/v1/plugins/ib-gateway/status", status: t.IBGateway.HandleStatus,
+			Restart: []RestartTarget{{"data", "ib-gateway"}}},
+		{ID: "market-data", Name: "Market Data", Repo: "bifrost-platform-plugin-market-data", StatusPath: "/api/v1/plugins/market-data/status", status: t.MarketData.HandleStatus,
+			Restart: []RestartTarget{{"plugin-market-data", "polygon-worker-stocks"}, {"plugin-market-data", "polygon-worker-options"}}},
+		{ID: "flex-query", Name: "Flex Query", Repo: "bifrost-platform-plugin-flex-query", StatusPath: "/api/v1/plugins/flex-query/status", status: t.FlexQuery.HandleStatus,
+			Restart: []RestartTarget{{"plugin-flex-query", "flex-query-api"}, {"plugin-flex-query", "flex-query-worker"}}},
 	}
+}
+
+// RestartTarget is one Deployment a plugin restart rolls.
+type RestartTarget struct {
+	Namespace  string `json:"namespace"`
+	Deployment string `json:"deployment"`
 }
 
 func handlePlugins(plugins []Plugin) http.HandlerFunc {

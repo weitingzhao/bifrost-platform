@@ -78,7 +78,10 @@ type NamespacesResponse struct {
 	Detail       string             `json:"detail"`
 	Filter       string             `json:"filter"`
 	Namespaces   []NamespaceView    `json:"namespaces"`
-	GeneratedAt  time.Time          `json:"generated_at"`
+	// Bootstrap says whether every bifrost_namespaces entry of clusters.yaml
+	// exists; nil when the cluster did not answer.
+	Bootstrap   *BootstrapView `json:"bootstrap,omitempty"`
+	GeneratedAt time.Time      `json:"generated_at"`
 }
 
 type WorkloadView struct {
@@ -179,3 +182,9 @@ type FailingPodView struct {
 
 // ClientError lives in kubeapi (2026-11-19).
 type ClientError = kubeapi.ClientError
+
+// BootstrapView is whether the cluster has all of Bifrost's namespaces.
+type BootstrapView struct {
+	Done    bool     `json:"done"`
+	Missing []string `json:"missing"`
+}

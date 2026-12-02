@@ -21,7 +21,7 @@ func TestPluginsListNamesServedStatusRoutes(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
 	var body struct {
-		Plugins []map[string]string `json:"plugins"`
+		Plugins []map[string]any `json:"plugins"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
@@ -34,12 +34,14 @@ func TestPluginsListNamesServedStatusRoutes(t *testing.T) {
 		t.Skip("router is not a chi router")
 	}
 	for _, p := range body.Plugins {
-		if p["id"] == "" || p["name"] == "" || p["status_path"] == "" {
+		if p["id"] == "" || p["name"] == "" || p["status_path"] == "" || len(asList(p["restart"])) == 0 {
 			t.Errorf("incomplete plugin %v", p)
 			continue
 		}
-		if !mux.Match(chi.NewRouteContext(), http.MethodGet, p["status_path"]) {
+		if path, _ := p["status_path"].(string); !mux.Match(chi.NewRouteContext(), http.MethodGet, path) {
 			t.Errorf("%s: status_path %s is not served", p["id"], p["status_path"])
 		}
 	}
 }
+
+func asList(v any) []any { l, _ := v.([]any); return l }
