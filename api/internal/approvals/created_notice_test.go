@@ -20,6 +20,9 @@ func TestInlineGPUShutdownDefersOnlyThePendingNotice(t *testing.T) {
 	base := time.Date(2026, 11, 22, 20, 0, 0, 0, time.UTC)
 	at := base
 	svc.SetClock(func() time.Time { return at })
+	// The node compute powers on and off on demand (computenodes.PowerOffTarget
+	// in the server); 2026-12-02 the name moved out of the approvals handler.
+	svc.SetPowerOffTarget(func(name string) bool { return name == "gpu-server" })
 	create := func(role actuation.Role, name string) int {
 		body := `{"inline_gpu_shutdown":true,"action":"poweroff_compute_node","reason":"Confirm shutdown","params":{"name":"` + name + `"}}`
 		req := httptest.NewRequest(http.MethodPost, "/approvals", strings.NewReader(body))

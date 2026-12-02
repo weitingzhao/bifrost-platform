@@ -67,8 +67,8 @@ func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.InlineGPUShutdown && (actuation.PrincipalFromContext(r.Context()).Role != actuation.RoleAdmin ||
-		body.Action != "poweroff_compute_node" || len(body.Params) != 1 || body.Params["name"] != "gpu-server" || body.Drill) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "inline confirmation is only available to an admin shutting down gpu-server"})
+		body.Action != "poweroff_compute_node" || len(body.Params) != 1 || !s.inlinePowerOff(body.Params["name"]) || body.Drill) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "inline confirmation is only available to an admin shutting down the on-demand compute node"})
 		return
 	}
 	res := s.createWith(r.Context(), createInput{

@@ -59,6 +59,9 @@ type Service struct {
 	// grants: one operation); "" for no such limit. Checked in the store's
 	// own update, so two concurrent requests cannot both be open.
 	openKey OpenKey
+	// powerOffTarget says which node an admin may shut down by an inline
+	// confirmation (the one compute powers on and off on demand); nil: none.
+	powerOffTarget func(name string) bool
 	// runnerID names this platform-api process as the executor of platform runs.
 	runnerID string
 	// requireConfirm makes confirm_number mandatory for tier D approvals from
@@ -94,6 +97,23 @@ func (s *Service) SetOpenKey(fn OpenKey) {
 	s.mu.Lock()
 	s.openKey = fn
 	s.mu.Unlock()
+}
+
+// SetPowerOffTarget installs which node a poweroff_compute_node card may be
+// confirmed inline for.
+func (s *Service) SetPowerOffTarget(fn func(name string) bool) {
+	s.mu.Lock()
+	s.powerOffTarget = fn
+	s.mu.Unlock()
+}
+
+// inlinePowerOff is whether name is the node an inline confirmation may shut down.
+func (s *Service) inlinePowerOff(name any) bool {
+	n, ok := name.(string)
+	s.mu.Lock()
+	fn := s.powerOffTarget
+	s.mu.Unlock()
+	return ok && fn != nil && fn(n)
 }
 
 // errOpenRequest: another request for the same subject is open.
