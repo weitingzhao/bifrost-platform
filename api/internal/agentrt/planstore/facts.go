@@ -158,8 +158,13 @@ func (f *stepFacts) CISucceeded(repo, commit string) bool {
 	return f.hasBody("ci_seen", "", map[string]any{"repo": repo, "commit": commit, "status": seenfacts.CISucceeded})
 }
 
+// OwnerSignoff holds when the newest audit conclusion about the step says
+// 达到 (auditdone.go), or when the Owner recorded this sign-off before.
 func (f *stepFacts) OwnerSignoff(ref string) bool {
-	return f.hasBody("owner_signoff", f.step, map[string]any{"ref": ref})
+	if f.hasBody("owner_signoff", f.step, map[string]any{"ref": ref}) {
+		return true
+	}
+	return f.auditVerdict() == AuditReached
 }
 
 func (f *stepFacts) ManualRecorded(note string) bool {

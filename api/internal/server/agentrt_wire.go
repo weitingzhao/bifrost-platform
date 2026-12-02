@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -210,6 +211,21 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			raw, err := s.catalogScanner().KeptStatus()
 			return raw, err == nil && len(raw) > 0
+		})
+		// Who the audit is, for the owner_signoff atom (planstore/auditdone.go):
+		// the seated threads whose domains include the audit, from the map's
+		// last kept read of the roster.
+		planstore.SetAuditors(func() []string {
+			var out []string
+			for _, st := range s.catalogScanner().Seats().Seats {
+				if st.Thread == "" || st.Ended != "" {
+					continue
+				}
+				if st.Domain == planstore.AuditDomain || slices.Contains(st.AlsoDomains, planstore.AuditDomain) {
+					out = append(out, st.Thread)
+				}
+			}
+			return out
 		})
 		if !role.RunsWorkers() {
 			<-ctx.Done()

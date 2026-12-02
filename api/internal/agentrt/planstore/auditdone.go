@@ -1,0 +1,112 @@
+package planstore
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"sync/atomic"
+)
+
+// A step's owner_signoff atoms are answered by the audit (decision
+// 2026-12-02): the step is done when the newest audit conclusion about it
+// says 达到. The atom keeps its name so the done rules already stored read
+// on unchanged; a sign-off the Owner recorded before still counts.
+//
+// An audit conclusion is an artifact of kind verify, JSON, schema
+// audit.conclusion/v1, stored by a thread that sits the audit domain, whose
+// subject is {"kind": "plan_step", "id": <plan_node_id>}. The newest such
+// conclusion about a step stands; one conclusion answers every owner_signoff
+// atom of the step.
+
+// AuditSchema, AuditSubjectKind and AuditReached are the conclusion's words
+// this atom reads.
+const (
+	AuditSchema      = "audit.conclusion/v1"
+	AuditSubjectKind = "plan_step"
+	AuditReached     = "达到"
+	// AuditDomain is the ownership table's id of the audit.
+	AuditDomain = "audit"
+	// auditCandidates bounds the conclusions read per step, newest first.
+	auditCandidates = 20
+)
+
+// Auditors lists the actor ids (thread:<session>) that sit the audit domain
+// now.
+type Auditors func() []string
+
+var auditorsSource atomic.Pointer[Auditors]
+
+// SetAuditors wires who the audit is for this process; unset, or empty, no
+// conclusion is read and only a recorded sign-off counts.
+func SetAuditors(a Auditors) {
+	if a == nil {
+		auditorsSource.Store(nil)
+		return
+	}
+	auditorsSource.Store(&a)
+}
+
+func auditors() []string {
+	p := auditorsSource.Load()
+	if p == nil {
+		return nil
+	}
+	var out []string
+	for _, id := range (*p)() {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if strings.HasPrefix(id, "local_") {
+			id = "thread:" + id
+		}
+		out = append(out, id)
+	}
+	return out
+}
+
+type auditConclusion struct {
+	Schema  string `json:"schema"`
+	Verdict string `json:"verdict"`
+	Subject struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	} `json:"subject"`
+}
+
+// auditVerdict is the verdict of the newest audit conclusion about the
+// step, "" when there is none. The bodies are matched as bytes first, so a
+// body that is not JSON or not UTF-8 is skipped, never an error.
+func (f *stepFacts) auditVerdict() string {
+	who := auditors()
+	if f.err != nil || len(who) == 0 {
+		return ""
+	}
+	rows, err := f.tx.Query(f.ctx, `SELECT b.body FROM agentrt.artifact a JOIN agentrt.artifact_blob b USING (artifact_id)
+	  WHERE a.artifact_kind = 'verify' AND a.created_by_actor_id = ANY($1)
+	    AND position(convert_to($2, 'UTF8') IN b.body) > 0 AND position(convert_to($3, 'UTF8') IN b.body) > 0
+	  ORDER BY a.created_at DESC, a.artifact_id DESC LIMIT $4`, who, AuditSchema, f.step, auditCandidates)
+	if err != nil {
+		f.err = err
+		return ""
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var body []byte
+		if err := rows.Scan(&body); err != nil {
+			f.err = err
+			return ""
+		}
+		var c auditConclusion
+		if json.Unmarshal(bytes.TrimSpace(body), &c) != nil {
+			continue
+		}
+		if c.Schema == AuditSchema && c.Subject.Kind == AuditSubjectKind && c.Subject.ID == f.step {
+			return c.Verdict
+		}
+	}
+	if err := rows.Err(); err != nil {
+		f.err = err
+	}
+	return ""
+}
