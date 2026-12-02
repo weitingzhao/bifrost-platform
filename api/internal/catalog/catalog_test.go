@@ -653,3 +653,25 @@ func TestReleaseRulesAreComparedWithTheClustersPipelines(t *testing.T) {
 		t.Errorf("unread: %+v", u)
 	}
 }
+
+// Origin: 2026-12-02, the brain line's MCP coverage count: station, audit,
+// assembly, owner and ui had empty contracts, so what they give the others
+// (and the agents) could not be judged; LAW-10 calls that unperceived. The
+// domain check names each such domain as a problem. Control: a domain that
+// opens only commands is not one.
+func TestDomainsThatOpenNothingAreProblems(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	plan := "plan"
+	roster, _ := json.Marshal(keptSeatRoster{Rows: []seatRow{{ID: "1-plan", DomainID: &plan, Kind: "owner"}}})
+	_ = s.kept().Write(keptSeats, roster)
+	var domains []contractDomain
+	_ = json.Unmarshal([]byte(`[
+  {"id":"plan","contracts":{"request_response":[{"method":"GET","path":"/api/v1/p"}]}},
+  {"id":"station","contracts":{"commands":[{"kind":"script","name":"precheck"}]}},
+  {"id":"ui","contracts":{}},
+  {"id":"owner"}]`), &domains)
+	d := s.domainCheck(domains)
+	if len(d.Problems) != 2 || !strings.HasPrefix(d.Problems[0], "owner:") || !strings.HasPrefix(d.Problems[1], "ui:") {
+		t.Fatalf("problems %v", d.Problems)
+	}
+}

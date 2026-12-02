@@ -279,7 +279,19 @@ type contractDomain struct {
 			Kind string `json:"kind"`
 			Name string `json:"name"`
 		} `json:"commands"`
+		Events        []json.RawMessage `json:"events"`
+		EventStreams  []json.RawMessage `json:"event_streams"`
+		SharedStorage []json.RawMessage `json:"shared_storage"`
 	} `json:"contracts"`
+}
+
+// opensNothing is a domain whose contract names none of the five forms
+// (request_response, events, event_streams, commands, shared_storage) nor a
+// Go surface: what it opens to the others is not perceived (LAW-10).
+func (d contractDomain) opensNothing() bool {
+	c := d.Contracts
+	return len(c.RequestResponse) == 0 && len(c.GoSurface) == 0 && len(c.Commands) == 0 &&
+		len(c.Events) == 0 && len(c.EventStreams) == 0 && len(c.SharedStorage) == 0
 }
 
 // ComputeStatus reads the kept table, pools and owners, and in.

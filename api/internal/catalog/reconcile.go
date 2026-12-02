@@ -922,14 +922,19 @@ func (s *Scanner) domainCheck(domains []contractDomain) ClassCheck {
 			sat[d] = true
 		}
 	}
+	c.Problems = []string{}
 	for _, d := range domains {
 		if !sat[d.ID] {
 			c.NotLive = append(c.NotLive, d.ID)
 		}
+		if d.opensNothing() {
+			c.Problems = append(c.Problems, d.ID+": its contract names nothing it opens (no route, event, stream, command, shared storage or Go surface)")
+		}
 	}
 	sort.Strings(c.NotLive)
+	sort.Strings(c.Problems)
 	c.Measured, c.Registered, c.Live = true, len(domains), len(domains)-len(c.NotLive)
-	c.Note = "the table's domains, against the seats the roster says sit them; not live is a domain no owner seat sits (domain_id or also_domain_ids)"
+	c.Note = "the table's domains, against the seats the roster says sit them; not live is a domain no owner seat sits (domain_id or also_domain_ids); a problem is a domain whose contract names nothing it opens, so what it gives the others is unperceived"
 	return c
 }
 
