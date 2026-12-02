@@ -326,17 +326,8 @@ func allMemories(ctx context.Context, tx pgx.Tx) ([]MemoryEntry, error) {
 // records a read of each by a reader the roster does not seat in the
 // entry's domain (once a UTC day per reader and entry).
 func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro Roster, f MemoryFilter) ([]MemoryEntry, error) {
-	if f.ID != "" && !memoryID.MatchString(f.ID) {
-		return nil, eventlog.Invalid("id is mem_<ULID>")
-	}
-	if f.Layer != "" && !memoryLayers[f.Layer] {
-		return nil, eventlog.Invalid("layer is all, between or domain")
-	}
-	if f.Clause != "" && !memoryClauseRE.MatchString(f.Clause) {
-		return nil, eventlog.Invalid("clause is LAW-<n> or LAW-<n>.<k>")
-	}
-	if f.Kind != "" && !memoryKinds[f.Kind] {
-		return nil, eventlog.Invalid("kind is interpretation or precedent")
+	if err := f.check(); err != nil {
+		return nil, err
 	}
 	var out []MemoryEntry
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
@@ -346,17 +337,9 @@ func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro R
 		}
 		out = out[:0]
 		for _, e := range all {
-			switch {
-			case f.ID != "" && e.ID != f.ID,
-				f.Domain != "" && e.Domain != f.Domain,
-				f.Layer != "" && e.Layer != f.Layer,
-				f.Source != "" && e.Source != f.Source,
-				f.Clause != "" && e.Clause != f.Clause,
-				f.Kind != "" && e.Kind != f.Kind,
-				!f.Retired && f.ID == "" && e.Status == "retired":
-				continue
+			if f.match(e) {
+				out = append(out, e)
 			}
-			out = append(out, e)
 		}
 		if !f.WithText() {
 			for i := range out {
@@ -367,47 +350,83 @@ func ReadMemories(ctx context.Context, db eventlog.DB, reader actor.Writer, ro R
 		if len(out) == 0 && f.ID != "" {
 			return fmt.Errorf("no memory %s: %w", f.ID, pgx.ErrNoRows)
 		}
-		day := time.Now().UTC().Format("2006-01-02")
-		readerDomain := ""
-		if ro.Known {
-			if mine := ro.domainsOf(reader.Actor); len(mine) > 0 {
-				readerDomain = mine[0]
-			}
-		}
-		registered := false
-		for _, e := range out {
-			if ro.Known && ro.sits(reader.Actor, e.Domain) {
-				continue
-			}
-			key := map[string]string{"reader": reader.Actor, "day": day}
-			done, err := eventlog.Has(ctx, tx, MemoryStream(e.ID), "memory_read", key)
-			if err != nil {
-				return err
-			}
-			if done {
-				continue
-			}
-			if !registered {
-				if err := actor.Ensure(ctx, tx, reader, true); err != nil {
-					return err
-				}
-				registered = true
-			}
-			body := map[string]any{"id": e.ID, "domain": e.Domain, "reader": reader.Actor, "day": day}
-			if readerDomain != "" {
-				body["reader_domain"] = readerDomain
-			}
-			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: MemoryStream(e.ID), Type: "memory_read", Actor: reader.Actor, Body: body}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return recordMemoryReads(ctx, tx, reader, ro, out, time.Now().UTC().Format("2006-01-02"))
 	})
 	if err != nil {
 		return nil, err
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
 	return out, nil
+}
+
+// check says why a filter cannot be read.
+func (f MemoryFilter) check() error {
+	switch {
+	case f.ID != "" && !memoryID.MatchString(f.ID):
+		return eventlog.Invalid("id is mem_<ULID>")
+	case f.Layer != "" && !memoryLayers[f.Layer]:
+		return eventlog.Invalid("layer is all, between or domain")
+	case f.Clause != "" && !memoryClauseRE.MatchString(f.Clause):
+		return eventlog.Invalid("clause is LAW-<n> or LAW-<n>.<k>")
+	case f.Kind != "" && !memoryKinds[f.Kind]:
+		return eventlog.Invalid("kind is interpretation or precedent")
+	}
+	return nil
+}
+
+// match is whether an entry passes the filter; a retired one only when
+// asked for, or named by id.
+func (f MemoryFilter) match(e MemoryEntry) bool {
+	switch {
+	case f.ID != "" && e.ID != f.ID,
+		f.Domain != "" && e.Domain != f.Domain,
+		f.Layer != "" && e.Layer != f.Layer,
+		f.Source != "" && e.Source != f.Source,
+		f.Clause != "" && e.Clause != f.Clause,
+		f.Kind != "" && e.Kind != f.Kind,
+		!f.Retired && f.ID == "" && e.Status == "retired":
+		return false
+	}
+	return true
+}
+
+// recordMemoryReads writes one memory_read per entry, reader and day, for
+// the entries of a domain the reader does not sit in.
+func recordMemoryReads(ctx context.Context, tx pgx.Tx, reader actor.Writer, ro Roster, out []MemoryEntry, day string) error {
+	readerDomain := ""
+	if ro.Known {
+		if mine := ro.domainsOf(reader.Actor); len(mine) > 0 {
+			readerDomain = mine[0]
+		}
+	}
+	registered := false
+	for _, e := range out {
+		if ro.Known && ro.sits(reader.Actor, e.Domain) {
+			continue
+		}
+		key := map[string]string{"reader": reader.Actor, "day": day}
+		done, err := eventlog.Has(ctx, tx, MemoryStream(e.ID), "memory_read", key)
+		if err != nil {
+			return err
+		}
+		if done {
+			continue
+		}
+		if !registered {
+			if err := actor.Ensure(ctx, tx, reader, true); err != nil {
+				return err
+			}
+			registered = true
+		}
+		body := map[string]any{"id": e.ID, "domain": e.Domain, "reader": reader.Actor, "day": day}
+		if readerDomain != "" {
+			body["reader_domain"] = readerDomain
+		}
+		if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: MemoryStream(e.ID), Type: "memory_read", Actor: reader.Actor, Body: body}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // MemoryReadings are LAW-18's readings that the memory store gives (s4's
