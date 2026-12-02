@@ -1,4 +1,5 @@
 deny	GET /api/v1/actions
+deny	POST /api/v1/actions/{id}/classify
 deny	POST /api/v1/actuation/jobs/delete-finished
 deny	POST /api/v1/actuation/jobs/from-cronjob
 deny	POST /api/v1/actuation/manifests/apply

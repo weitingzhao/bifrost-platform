@@ -184,6 +184,7 @@ viewer	GET /api/v1/trade-agent/catalog
 viewer	GET /api/v1/watchlist/union
 viewer	GET /health
 viewer	GET /metrics
+viewer	POST /api/v1/actions/{id}/classify
 viewer	POST /api/v1/agentrt/controls
 viewer	POST /api/v1/agentrt/rules/{rule_id}/check
 viewer	POST /api/v1/agentrt/rules/{rule_id}/tighten
@@ -291,6 +292,7 @@ reporter	GET /api/v1/trade-agent/catalog
 reporter	GET /api/v1/watchlist/union
 reporter	GET /health
 reporter	GET /metrics
+reporter	POST /api/v1/actions/{id}/classify
 reporter	POST /api/v1/agent/governance/skill-runs
 reporter	POST /api/v1/agent/hosts/heartbeat
 reporter	POST /api/v1/agent/threads/heartbeat
@@ -418,6 +420,7 @@ operator	GET /api/v1/trade-agent/catalog
 operator	GET /api/v1/watchlist/union
 operator	GET /health
 operator	GET /metrics
+operator	POST /api/v1/actions/{id}/classify
 operator	POST /api/v1/actuation/jobs/delete-finished
 operator	POST /api/v1/actuation/jobs/from-cronjob
 operator	POST /api/v1/actuation/manifests/apply
@@ -583,6 +586,7 @@ admin	GET /api/v1/trade-agent/catalog
 admin	GET /api/v1/watchlist/union
 admin	GET /health
 admin	GET /metrics
+admin	POST /api/v1/actions/{id}/classify
 admin	POST /api/v1/actuation/jobs/delete-finished
 admin	POST /api/v1/actuation/jobs/from-cronjob
 admin	POST /api/v1/actuation/manifests/apply
@@ -760,6 +764,7 @@ trade-satellite	GET /api/v1/trade-agent/catalog
 trade-satellite	GET /api/v1/watchlist/union
 trade-satellite	GET /health
 trade-satellite	GET /metrics
+trade-satellite	POST /api/v1/actions/{id}/classify
 trade-satellite	POST /api/v1/actuation/jobs/delete-finished
 trade-satellite	POST /api/v1/actuation/jobs/from-cronjob
 trade-satellite	POST /api/v1/actuation/manifests/apply

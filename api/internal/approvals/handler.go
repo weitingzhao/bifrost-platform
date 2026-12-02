@@ -25,6 +25,7 @@ func Mount(r chi.Router, auth *actuation.AuthService, svc *Service) {
 	r.Get("/actions", actions.HandleList)
 	r.Group(func(r chi.Router) {
 		r.Use(auth.Require(actuation.RoleViewer))
+		r.Post("/actions/{id}/classify", actions.HandleClassify)
 		r.With(versionedread.Middleware).Get("/approvals", svc.HandleList)
 		r.With(versionedread.Middleware).Get("/approvals/{id}", svc.HandleGet)
 	})

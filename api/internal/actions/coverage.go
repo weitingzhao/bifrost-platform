@@ -95,6 +95,9 @@ func init() {
 		"POST /api/v1/questions/{id}/withdraw",
 		"POST /api/v1/questions/{id}/ack",
 	)
+	exempt("reads the level a request with these params would get; POST only because params can be a manifest or a command; creates and writes nothing",
+		"POST /api/v1/actions/{id}/classify",
+	)
 	exempt("approval workflow, not a catalog action",
 		"POST /api/v1/approvals",
 		"POST /api/v1/approvals/{id}/approve",

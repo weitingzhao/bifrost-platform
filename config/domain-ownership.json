@@ -436,6 +436,7 @@
           {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/signoff", "handler": "api/internal/agentrt/planapi.HandleSignOffStep", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/progress", "handler": "api/internal/agentrt/planapi.HandleProgress", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/actions", "handler": "api/internal/actions.HandleList", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/actions/{id}/classify", "handler": "api/internal/actions.HandleClassify", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/waits", "handler": "api/internal/approvalreadings.WaitsRoute.ServeHTTP", "consumers": ["audit", "mcp"]},
           {"method": "GET", "path": "/api/v1/readings/wall-blocks", "handler": "api/internal/approvalreadings.BlocksRoute.ServeHTTP", "consumers": ["audit", "plan"]},
           {"method": "POST", "path": "/api/v1/actuation/jobs/delete-finished", "handler": "api/internal/server.handleDeleteFinished", "consumers": ["mcp"]},
