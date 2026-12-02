@@ -97,6 +97,7 @@
         "console/src/api/__tests__/auditConclusions.test.ts",
         "console/src/api/__tests__/deliveryStages.test.ts",
         "console/src/api/__tests__/engine.test.tsx",
+        "console/src/api/__tests__/engineGroupRead.test.ts",
         "console/src/api/__tests__/engineLive.test.ts",
         "console/src/api/__tests__/lineReadings.test.ts",
         "console/src/api/__tests__/lineageActivity.test.ts",
@@ -117,7 +118,9 @@
         "console/src/api/ciDomains.ts",
         "console/src/api/ciScorecard.ts",
         "console/src/api/engine.ts",
+        "console/src/api/engineGroupRead.ts",
         "console/src/api/engineLive.ts",
+        "console/src/api/engineLiveSnapshot.ts",
         "console/src/api/environmentRegistry.ts",
         "console/src/api/governanceInstruments.ts",
         "console/src/api/lawRegister.ts",
@@ -152,6 +155,7 @@
         "console/src/api/approvalsApiFixture.ts",
         "console/src/api/approvalsServerContract.ts",
         "console/src/api/client.ts",
+        "console/src/api/cluster.ts",
         "console/src/api/deliveryStages.ts",
         "console/src/api/lineage.ts",
         "console/src/api/planSnapshot.ts",
@@ -1879,6 +1883,7 @@
         "console/src/domains/foundation/backup/types.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/serverContact.ts",
         "console/src/components/layout"
       ],
@@ -5387,6 +5392,7 @@
         "console/src/test/__tests__/clockShiftEveryTest.test.ts",
         "console/src/test/agentrtPlanStream.ts",
         "console/src/test/clockShift.ts",
+        "console/src/test/engineGroupRead.ts",
         "console/src/test/engineLive.ts",
         "console/src/test/environmentRegistry.ts",
         "console/src/test/webStorage.ts"

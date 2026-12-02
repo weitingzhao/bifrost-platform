@@ -1,106 +1,73 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import type { AuditResponse } from './auditTypes'
 import type { AuthCapabilities } from './matrixTypes'
 import type { ClusterEventsResponse, ClusterGovernanceResponse, ClusterMetricsResponse, ClusterNamespacesResponse, ClusterNodesResponse, ClusterObservabilityResponse, ClusterPlacementResponse, ClusterPostgresStatusResponse, ClusterRedisStatusResponse, ClusterServiceReadinessResponse, ClusterSummary, ClusterWorkloadsResponse, DataCloneSchedule, DataFreshnessResponse, NodePowerResponse } from './clusterTypes'
 import { operatorToken } from './client'
 
-export async function fetchCluster(): Promise<ClusterSummary> {
-  const r = await serverFetch('/api/v1/cluster')
-  if (!r.ok) throw new Error(`cluster: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterSummary>
+/** A cluster read: through the engine (group infra) where it serves the read, else the platform route directly. */
+function clusterRead<T>(read: string, label: string, path: string, params: Record<string, string | undefined> = {}): Promise<T> {
+  return readThroughEngine<T>('infra', read, params, async () => {
+    const r = await serverFetch(path)
+    if (!r.ok) throw new Error(`${label}: HTTP ${r.status}`)
+    return r.json() as Promise<T>
+  })
 }
 
-export async function fetchClusterNodes(): Promise<ClusterNodesResponse> {
-  const r = await serverFetch('/api/v1/cluster/nodes')
-  if (!r.ok) throw new Error(`cluster nodes: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterNodesResponse>
-}
+export const fetchCluster = (): Promise<ClusterSummary> =>
+  clusterRead('cluster', 'cluster', '/api/v1/cluster')
 
-export async function fetchClusterGovernance(): Promise<ClusterGovernanceResponse> {
-  const r = await serverFetch('/api/v1/cluster/governance')
-  if (!r.ok) throw new Error(`cluster governance: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterGovernanceResponse>
-}
+export const fetchClusterNodes = (): Promise<ClusterNodesResponse> =>
+  clusterRead('cluster.nodes', 'cluster nodes', '/api/v1/cluster/nodes')
 
-export async function fetchClusterServiceReadiness(): Promise<ClusterServiceReadinessResponse> {
-  const r = await serverFetch('/api/v1/cluster/service-readiness')
-  if (!r.ok) throw new Error(`cluster service-readiness: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterServiceReadinessResponse>
-}
+export const fetchClusterGovernance = (): Promise<ClusterGovernanceResponse> =>
+  clusterRead('cluster.governance', 'cluster governance', '/api/v1/cluster/governance')
 
-export async function fetchClusterPostgresStatus(): Promise<ClusterPostgresStatusResponse> {
-  const r = await serverFetch('/api/v1/cluster/postgres')
-  if (!r.ok) throw new Error(`cluster postgres: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterPostgresStatusResponse>
-}
+export const fetchClusterServiceReadiness = (): Promise<ClusterServiceReadinessResponse> =>
+  clusterRead('cluster.service-readiness', 'cluster service-readiness', '/api/v1/cluster/service-readiness')
 
-export async function fetchDataFreshness(): Promise<DataFreshnessResponse> {
-  const r = await serverFetch('/api/v1/cluster/data-freshness')
-  if (!r.ok) throw new Error(`cluster data-freshness: HTTP ${r.status}`)
-  return r.json() as Promise<DataFreshnessResponse>
-}
+export const fetchClusterPostgresStatus = (): Promise<ClusterPostgresStatusResponse> =>
+  clusterRead('cluster.postgres', 'cluster postgres', '/api/v1/cluster/postgres')
 
-export async function fetchDataCloneSchedule(): Promise<DataCloneSchedule> {
-  const r = await serverFetch('/api/v1/cluster/data-clone/schedule')
-  if (!r.ok) throw new Error(`data-clone schedule: HTTP ${r.status}`)
-  return r.json() as Promise<DataCloneSchedule>
-}
+export const fetchDataFreshness = (): Promise<DataFreshnessResponse> =>
+  clusterRead('cluster.data-freshness', 'cluster data-freshness', '/api/v1/cluster/data-freshness')
 
-export async function fetchClusterRedisStatus(): Promise<ClusterRedisStatusResponse> {
-  const r = await serverFetch('/api/v1/cluster/redis')
-  if (!r.ok) throw new Error(`cluster redis: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterRedisStatusResponse>
-}
+export const fetchDataCloneSchedule = (): Promise<DataCloneSchedule> =>
+  clusterRead('cluster.data-clone-schedule', 'data-clone schedule', '/api/v1/cluster/data-clone/schedule')
 
-export async function fetchNodePower(nodeName: string): Promise<NodePowerResponse> {
-  const r = await serverFetch(`/api/v1/cluster/nodes/${encodeURIComponent(nodeName)}/power`)
-  if (!r.ok) throw new Error(`node power: HTTP ${r.status}`)
-  return r.json() as Promise<NodePowerResponse>
-}
+export const fetchClusterRedisStatus = (): Promise<ClusterRedisStatusResponse> =>
+  clusterRead('cluster.redis', 'cluster redis', '/api/v1/cluster/redis')
 
-export async function fetchClusterPlacement(): Promise<ClusterPlacementResponse> {
-  const r = await serverFetch('/api/v1/cluster/placement')
-  if (!r.ok) throw new Error(`cluster placement: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterPlacementResponse>
-}
+export const fetchNodePower = (nodeName: string): Promise<NodePowerResponse> =>
+  clusterRead('cluster.node-power', 'node power', `/api/v1/cluster/nodes/${encodeURIComponent(nodeName)}/power`, { node: nodeName })
 
-export async function fetchClusterMetrics(limit = 8): Promise<ClusterMetricsResponse> {
-  const r = await serverFetch(`/api/v1/cluster/metrics?limit=${limit}`)
-  if (!r.ok) throw new Error(`cluster metrics: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterMetricsResponse>
-}
+export const fetchClusterPlacement = (): Promise<ClusterPlacementResponse> =>
+  clusterRead('cluster.placement', 'cluster placement', '/api/v1/cluster/placement')
 
-export async function fetchClusterObservability(): Promise<ClusterObservabilityResponse> {
-  const r = await serverFetch('/api/v1/cluster/observability')
-  if (!r.ok) throw new Error(`cluster observability: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterObservabilityResponse>
-}
+export const fetchClusterMetrics = (limit = 8): Promise<ClusterMetricsResponse> =>
+  clusterRead('cluster.metrics', 'cluster metrics', `/api/v1/cluster/metrics?limit=${limit}`, { limit: String(limit) })
 
-export async function fetchClusterNamespaces(
+export const fetchClusterObservability = (): Promise<ClusterObservabilityResponse> =>
+  clusterRead('cluster.observability', 'cluster observability', '/api/v1/cluster/observability')
+
+export function fetchClusterNamespaces(
   watch?: 'bifrost' | '',
 ): Promise<ClusterNamespacesResponse> {
   const qs = watch === 'bifrost' ? '?watch=bifrost' : ''
-  const r = await serverFetch(`/api/v1/cluster/namespaces${qs}`)
-  if (!r.ok) throw new Error(`cluster namespaces: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterNamespacesResponse>
+  return clusterRead('cluster.namespaces', 'cluster namespaces', `/api/v1/cluster/namespaces${qs}`, { watch: watch === 'bifrost' ? 'bifrost' : undefined })
 }
 
-export async function fetchClusterWorkloads(ns: string): Promise<ClusterWorkloadsResponse> {
-  const r = await serverFetch(`/api/v1/cluster/workloads?ns=${encodeURIComponent(ns)}`)
-  if (!r.ok) throw new Error(`cluster workloads: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterWorkloadsResponse>
-}
+export const fetchClusterWorkloads = (ns: string): Promise<ClusterWorkloadsResponse> =>
+  clusterRead('cluster.workloads', 'cluster workloads', `/api/v1/cluster/workloads?ns=${encodeURIComponent(ns)}`, { ns })
 
-export async function fetchClusterEvents(
+export function fetchClusterEvents(
   ns?: string,
   limit = 50,
 ): Promise<ClusterEventsResponse> {
   const params = new URLSearchParams()
   if (ns) params.set('ns', ns)
   params.set('limit', String(limit))
-  const r = await serverFetch(`/api/v1/cluster/events?${params}`)
-  if (!r.ok) throw new Error(`cluster events: HTTP ${r.status}`)
-  return r.json() as Promise<ClusterEventsResponse>
+  return clusterRead('cluster.events', 'cluster events', `/api/v1/cluster/events?${params}`, { ns: ns || undefined, limit: String(limit) })
 }
 
 export async function fetchAuthCapabilities(token = operatorToken(), signal?: AbortSignal): Promise<AuthCapabilities> {

@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import type { ActuationResponse, PodLogsResponse, RolloutRestartRequest, ScaleRequest } from './matrixTypes'
 import type { DrainNodeRequest } from './clusterTypes'
 import { authHeaders, authedFetch, parseError } from './client'
@@ -85,18 +86,20 @@ export async function deletePod(namespace: string, name: string): Promise<Actuat
   return r.json() as Promise<ActuationResponse>
 }
 
-export async function fetchPodLogs(
+export function fetchPodLogs(
   namespace: string,
   name: string,
   tailLines = 200,
 ): Promise<PodLogsResponse> {
-  const params = new URLSearchParams({ tailLines: String(tailLines) })
-  // viewer or above: logs are not anonymous (TD-204)
-  const r = await serverFetch(
-    `/api/v1/cluster/workloads/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/logs?${params}`,
-    { headers: authHeaders() },
-  )
-  if (!r.ok) throw await parseError('pod logs', r)
-  return r.json() as Promise<PodLogsResponse>
+  return readThroughEngine<PodLogsResponse>('infra', 'cluster.pod-logs', { ns: namespace, pod: name, tailLines: String(tailLines) }, async () => {
+    const params = new URLSearchParams({ tailLines: String(tailLines) })
+    // viewer or above: logs are not anonymous (TD-204)
+    const r = await serverFetch(
+      `/api/v1/cluster/workloads/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/logs?${params}`,
+      { headers: authHeaders() },
+    )
+    if (!r.ok) throw await parseError('pod logs', r)
+    return r.json() as Promise<PodLogsResponse>
+  })
 }
 

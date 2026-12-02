@@ -21,6 +21,6 @@ export default defineConfig({
     // webStorage: jsdom's storages on a local Node newer than CI's (.nvmrc).
     // The shell tests were written for the classic frame; a test about the Loop frame turns it on itself.
     env: { VITE_CONSOLE_DEFAULT_FRAME: 'classic' },
-    setupFiles: ['./src/test/webStorage.ts', './src/test/clockShift.ts', './src/test/environmentRegistry.ts'],
+    setupFiles: ['./src/test/webStorage.ts', './src/test/clockShift.ts', './src/test/environmentRegistry.ts', './src/test/engineGroupRead.ts'],
   },
 })
