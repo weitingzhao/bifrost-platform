@@ -23,12 +23,23 @@ export type SeatStatus = {
   next: string
   /** The charter this session says it works under: its own statement, not verified. */
   charter?: string
+  /** Minutes since the status, and whether it is past the platform's stale threshold (as GET /seats computes them). */
+  age_minutes?: number
+  stale?: boolean
+}
+
+/** The cuts the platform judges seat statuses by (GET /seats thresholds). */
+export type SeatThresholds = { stale_after_minutes: number; line_active_hours: number }
+export type SeatBoard = { seats: SeatStatus[]; thresholds: SeatThresholds | null }
+
+export async function fetchSeatBoard(): Promise<SeatBoard> {
+  const r = await viewerRead('Seat status', '/api/v1/agentrt/seats')
+  const body = (await r.json()) as { seats?: SeatStatus[]; thresholds?: SeatThresholds }
+  return { seats: body.seats ?? [], thresholds: body.thresholds ?? null }
 }
 
 export async function fetchSeatStatuses(): Promise<SeatStatus[]> {
-  const r = await viewerRead('Seat status', '/api/v1/agentrt/seats')
-  const body = (await r.json()) as { seats?: SeatStatus[] }
-  return body.seats ?? []
+  return (await fetchSeatBoard()).seats
 }
 
 /** How far a commit got: written on a branch, on main, then each environment it reached. */
@@ -52,11 +63,8 @@ export type LineRow = {
   lastActivity: string
 }
 
-/** A line with no status counts as active when it beat or committed within this. */
+/** A line with no status counts as active when it beat or committed within this (lineage's 24 h cut; Status reads the platform's). */
 export const LINE_ACTIVE_HOURS = 24
-
-/** A status older than this is shown as stale. */
-export const SEAT_STATUS_STALE_MINUTES = 120
 
 export function sessionOf(seat: string): string {
   return seat.startsWith('thread:') ? seat.slice('thread:'.length) : seat
@@ -83,6 +91,7 @@ export function linesOf(
   approvals: readonly ApprovalItem[],
   lineage: readonly LineageThread[],
   now: Date,
+  activeHours: number = LINE_ACTIVE_HOURS,
 ): LineRow[] {
   const row = (session: string, status?: SeatStatus): LineRow => {
     const beat = threads
@@ -105,7 +114,7 @@ export function linesOf(
   }
   const reported = statuses.map(st => row(sessionOf(st.seat), st))
   const seen = new Set(reported.map(r => r.session))
-  const since = now.getTime() - LINE_ACTIVE_HOURS * 3_600_000
+  const since = now.getTime() - activeHours * 3_600_000
   const candidates = new Set<string>()
   for (const t of threads) {
     const s = t.session || t.thread

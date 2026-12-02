@@ -106,6 +106,7 @@
         "console/src/api/__tests__/plugins.test.tsx",
         "console/src/api/__tests__/questions.test.tsx",
         "console/src/api/__tests__/recoveryConfirmation.test.ts",
+        "console/src/api/__tests__/seatBoard.test.ts",
         "console/src/api/__tests__/seatStatus.test.ts",
         "console/src/api/__tests__/serverContactCoverage.test.ts",
         "console/src/api/actionRecords.ts",
