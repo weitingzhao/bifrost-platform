@@ -24,6 +24,8 @@ import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
+import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
+import { hardwareEngineKey, readHardwareViaEngine } from './cityEngine'
 
 const EVERY = 30_000
 // What a domain owns, read only when its district is entered (the map's domain read).
@@ -49,12 +51,21 @@ const getJson = async (path: string): Promise<unknown> => (await authedFetch('ci
  * so switching looks shows the same reading. The districts are the domains the map line reads, on the same beat.
  */
 export function useCityContent(focus?: string | null, at?: string | null): CityContent {
+  const engineLive = useEngineLive()
+  // The hardware (topology, every query of hardwareQueries.json, the firing alerts) through the engine where it serves
+  // /engine/v1/hardware, else straight from the platform. The rooms' detail queries (unitRooms) the engine does not
+  // serve yet: those stay direct either way.
+  const hardwareViaEngine = engineHardwareOn(engineLive.data)
   const reads = useQuery({
-    queryKey: ['city', 'gen2', 'hardware'],
-    queryFn: async () => {
-      const [hardware, units] = await Promise.all([readHardware(getJson), readUnits(getJson)])
-      return { hardware, units, at: Date.now() }
+    queryKey: hardwareViaEngine ? [...hardwareEngineKey(), 'city'] : ['city', 'gen2', 'hardware'],
+    queryFn: async ({ signal }) => {
+      const [hw, units] = await Promise.all([
+        hardwareViaEngine ? readHardwareViaEngine(signal) : readHardware(getJson).then(hardware => ({ hardware, alerts: undefined })),
+        readUnits(getJson),
+      ])
+      return { hardware: hw.hardware, alerts: hw.alerts, units, at: Date.now() }
     },
+    enabled: !engineLive.isLoading,
     refetchInterval: EVERY,
   })
   // The map line's lights per domain, read from what its scan stored (never a live scan per request).
@@ -67,7 +78,11 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   const places = useMemo(() => new Set((domains.data?.domains ?? []).map(x => x.id)), [domains.data])
   const traffic = useMemo(() => ({ ...tripsOf(contract.data, bus.events, bus.receipts, places), connection: bus.connection, detail: bus.detail }), [contract.data, bus.events, bus.receipts, bus.connection, bus.detail, places])
   // The monitoring's own judgment (the metrics line's alert rules), on the hardware's beat.
-  const firing = useQuery({ queryKey: ['city', 'gen2', 'alerts'], queryFn: fetchTelemetryAlerts, refetchInterval: EVERY })
+  // Through the engine they come with the hardware read (one read, one moment); directly, from the alerts read.
+  const firingDirect = useQuery({ queryKey: ['city', 'gen2', 'alerts'], queryFn: fetchTelemetryAlerts, enabled: !engineLive.isLoading && !hardwareViaEngine, refetchInterval: EVERY })
+  const firing = hardwareViaEngine
+    ? { data: reads.data ? { alerts: reads.data.alerts ?? undefined } : undefined, error: reads.error ?? (reads.data && reads.data.alerts == null ? new Error('engine hardware: the alerts read failed') : null) }
+    : firingDirect
   // Each domain's buildings (the map's read of what it owns), every 5 minutes: the districts' insides. One query per
   // domain, so a district draws as soon as its own read comes back (2026-11-24, PROD: the platform answers these reads
   // one after another, about a second each; read all at once behind one Promise.all, a district waited for the slowest,
@@ -106,8 +121,7 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // the last hour, every minute; an environment with no platform namespace reads none and says so.
   const viewer = useShellStatusLine()
   const env = viewer.viewerEnvLoading ? null : viewer.viewerEnv
-  const engineLive = useEngineLive()
-  // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
+    // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
   const viaEngine = engineSeatsOn(engineLive.data)
   const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false })
   const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? 'reading' }, [seats.data, seats.error])

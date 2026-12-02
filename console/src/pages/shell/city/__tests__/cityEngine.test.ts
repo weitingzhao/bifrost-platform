@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// 2026-12-02, engine migration (cockpit/ui-console/engine-migration-inventory-2026-12-02.md, rows 1–2): City reads its
+// hardware through the UI engine where the engine serves /engine/v1/hardware. These hold the envelope (a failed read is
+// an error with its reason, never empty data, never a quiet fall back) and that the engine's answer becomes the same
+// model the direct read gives, with the firing alerts from the same read.
+const fetched: string[] = []
+let answer: unknown = null
+let status = 200
+vi.mock('@/api/client', () => ({ authHeaders: () => new Headers() }))
+vi.mock('@/api/serverContact', () => ({
+  serverFetch: async (url: string) => { fetched.push(url); return { ok: status < 400, status, json: async () => answer, text: async () => JSON.stringify(answer) } },
+}))
+
+import { engineGet, readHardwareViaEngine } from '../cityEngine'
+import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
+
+const env = (model: string, data: unknown, evidence: unknown[] = []) => ({ version: 1, model, capturedAt: '2026-12-02T04:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence, data })
+afterEach(() => { fetched.length = 0; answer = null; status = 200 })
+
+describe("the engine read, through the shell's api/engine.ts", () => {
+  it('refuses another model; a failed read says which read and why', async () => {
+    answer = env('techtree', {})
+    await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow(/not a v1 hardware answer/)
+    answer = env('hardware', null, [{ source: '/api/v1/topology?env=prod', outcome: 'error', detail: 'HTTP 502' }])
+    await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow('engine hardware: /api/v1/topology?env=prod: HTTP 502')
+  })
+  it('says "engine unreachable" when the engine cannot be read', async () => {
+    status = 502; answer = { error: 'bad gateway' }
+    await expect(engineGet('hardware', '/engine/v1/hardware')).rejects.toThrow(/^engine unreachable/)
+  })
+})
+
+describe('the hardware, through the engine', () => {
+  it('is the topology and every query of hardwareQueries.json (one the engine left out is not read), and the alerts', async () => {
+    const first = Object.keys(HARDWARE_QUERIES)[0]
+    const alerts = [{ labels: { alertname: 'NodeDown', instance: '10.0.0.4:9100' }, state: 'firing' }]
+    answer = env('hardware', { topology: [{ id: 'ubt-k3s-04' }], prom: { [first]: [{ value: 1 }] }, alerts, queries: {} })
+    const r = await readHardwareViaEngine()
+    expect(fetched).toEqual(['/engine/v1/hardware'])
+    expect(r.hardware.topology).toEqual([{ id: 'ubt-k3s-04' }])
+    expect(Object.keys(r.hardware.prom).sort()).toEqual(Object.keys(HARDWARE_QUERIES).sort())
+    expect(r.hardware.prom[first as keyof typeof r.hardware.prom]).toEqual([{ value: 1 }])
+    expect(Object.entries(r.hardware.prom).filter(([k]) => k !== first).every(([, v]) => v === null)).toBe(true)
+    expect(r.alerts).toEqual(alerts)
+  })
+  it('a failed alerts read inside is null, so City says the alerts are not read rather than none firing', async () => {
+    answer = env('hardware', { topology: [], prom: {}, alerts: null, queries: {} })
+    expect((await readHardwareViaEngine()).alerts).toBeNull()
+  })
+})
