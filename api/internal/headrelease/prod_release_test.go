@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 )
 
 // Origin: 2026-11-21, CI line. The shadow judged "would release e6f7fad5" at
@@ -58,23 +57,14 @@ func TestProdModeShadowNeverReleases(t *testing.T) {
 
 func TestProdModeOnReleasesNothingThatWouldNot(t *testing.T) {
 	for name, change := range map[string]func(f *ProdFacts){
-		"window held":    func(f *ProdFacts) { f.WindowHeld = "someone" },
-		"before 08:00":   func(f *ProdFacts) { f.HourNow, f.HoursFrom, f.HoursTo = 7, 8, 22 },
-		"at 22:00":       func(f *ProdFacts) { f.HourNow, f.HoursFrom, f.HoursTo = 22, 8, 22 },
-		"zone not known": func(f *ProdFacts) { f.HoursUnknown = true },
-		"no full CI":     func(f *ProdFacts) { f.CI = "" },
+		"window held": func(f *ProdFacts) { f.WindowHeld = "someone" },
+		"no full CI":  func(f *ProdFacts) { f.CI = "" },
 	} {
 		h, calls := onHarness("on")
 		change(&h.facts)
 		if d, _ := h.loop.Pass(context.Background()); d.WouldRelease || len(*calls) != 0 {
 			t.Errorf("%s: would=%v calls=%v", name, d.WouldRelease, *calls)
 		}
-	}
-	// Inside the hours it releases (positive control of the hours cases).
-	h, calls := onHarness("on")
-	h.facts.HourNow, h.facts.HoursFrom, h.facts.HoursTo = 8, 8, 22
-	if h.loop.Pass(context.Background()); len(*calls) != 1 {
-		t.Errorf("08:00 inside 8-22: calls %v", *calls)
 	}
 }
 
@@ -120,30 +110,6 @@ func TestProdModeOnRecordsAWaitAndAnError(t *testing.T) {
 	}
 }
 
-func TestProdHours(t *testing.T) {
-	for value, want := range map[string][2]int{
-		"": {8, 22}, "8-22": {8, 22}, " 9 - 17 ": {9, 17}, "0-24": {0, 24},
-		"22-8": {8, 22}, "8-25": {8, 22}, "x-9": {8, 22}, "8": {8, 22}, "-1-5": {8, 22},
-	} {
-		if f, to := ProdHours(value); [2]int{f, to} != want {
-			t.Errorf("ProdHours(%q) = %d-%d, want %v", value, f, to, want)
-		}
-	}
-	// The hours are read in the zone; without one, the hours are unknown.
-	reads := ProdReads{Now: func() time.Time { return time.Date(2026, 11, 21, 13, 30, 0, 0, time.UTC) }, HoursFrom: 8, HoursTo: 22}
-	if f := reads.Gather(context.Background(), Deliverable{}, Deliverable{}, 0, 0); !f.HoursUnknown {
-		t.Errorf("no zone: %+v", f)
-	}
-	chicago, err := time.LoadLocation("America/Chicago")
-	if err != nil {
-		t.Skip("no zone data")
-	}
-	reads.Zone = chicago
-	if f := reads.Gather(context.Background(), Deliverable{}, Deliverable{}, 0, 0); f.HoursUnknown || f.HourNow != 7 {
-		t.Errorf("13:30Z in Chicago (CST): hour %d unknown %v", f.HourNow, f.HoursUnknown)
-	}
-}
-
 // Origin: 2026-11-22, CI line. The loop was on a day and never released: the
 // daily full CI tests one commit at 07:30, main moved after it, and every
 // candidate waited on ci_strict ("no verdict yet") until a seat started its
@@ -160,12 +126,11 @@ func TestFullCIWantedOnlyWhenTheFullCIIsAllThatIsMissing(t *testing.T) {
 		want bool
 	}{
 		"only the full CI":                      {d([]string{CondCIStrict}, no), true},
-		"full CI, policy and soak":              {d([]string{CondSoaked, CondCIStrict, CondPolicy}, no), true},
+		"full CI and policy":                    {d([]string{CondCIStrict, CondPolicy}, no), true},
 		"a run is going (not 'no verdict yet')": {d([]string{CondCIStrict}, "the full CI of 1935f395: running ci-full-x"), false},
 		"the full CI failed":                    {d([]string{CondCIStrict}, "the full CI of 1935f395: red ci-full-x"), false},
-		"out of hours":                          {d([]string{CondCIStrict, CondInHours}, no), false},
 		"the window is held":                    {d([]string{CondCIStrict, CondWindowFree}, no), false},
-		"the full CI is not what fails":         {d([]string{CondSoaked}, ""), false},
+		"the full CI is not what fails":         {d([]string{CondPolicy}, ""), false},
 		"no candidate":                          {ProdDecision{Failing: []string{CondCIStrict}, Reasons: map[string]string{CondCIStrict: no}}, false},
 		"would release":                         {ProdDecision{WouldRelease: true, To: "x"}, false},
 	} {

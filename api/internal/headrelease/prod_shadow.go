@@ -30,18 +30,20 @@ import (
 // schedule. From 2026-11-16 to 11-21 the shadow wrote 65 records, 12 of them
 // "would release"; on 11-21 it judged "would release e6f7fad5" at 07:52Z and
 // no seat released it for nine hours (the machine the seats run on slept). In
-// mode on, a "would release" judged twice the same is released, inside the
-// hours (in_hours). The conditions are the shadow's: what a seat checks before
-// it releases by the signed policy.
+// mode on, a "would release" judged twice the same is released. The
+// conditions are the shadow's: what a seat checks before it releases by the
+// signed policy.
+//
+// Time alone holds nothing (LAW-14 二): there is no soak on STG, no spacing
+// after the last PROD delivery and no release hours. A night, a calendar or a
+// waiting period is not a dependency; settled records, the full CI, the signed
+// policy, open cards, the window and the freeze are, and they stay.
 
 // Modes of PROD_HEAD_RELEASE.
 const (
 	ProdOff    = "off"
 	ProdShadow = "shadow"
 	ProdOn     = "on"
-
-	DefaultProdSoak = 600 * time.Second
-	DefaultProdGap  = 1200 * time.Second
 )
 
 // ProdMode reads the switch: shadow, on, or off for everything else (unset
@@ -54,22 +56,6 @@ func ProdMode(value string) string {
 		return ProdOn
 	}
 	return ProdOff
-}
-
-// Seconds reads a whole number of seconds; anything else is the default.
-func Seconds(value string, otherwise time.Duration) time.Duration {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return otherwise
-	}
-	n := 0
-	for _, c := range value {
-		if c < '0' || c > '9' || n > 1_000_000 {
-			return otherwise
-		}
-		n = n*10 + int(c-'0')
-	}
-	return time.Duration(n) * time.Second
 }
 
 // Deployed is what the release records say an environment runs.
@@ -90,9 +76,7 @@ func (d Deployed) known() bool { return d.Unsettled == "" && d.Err == "" && d.Co
 
 // ProdFacts is everything the decision reads, gathered once.
 type ProdFacts struct {
-	Now  time.Time
-	Soak time.Duration
-	Gap  time.Duration
+	Now time.Time
 
 	Prod Deployed
 	Stg  Deployed
@@ -123,40 +107,32 @@ type ProdFacts struct {
 	Frozen       bool
 	FreezeReason string
 
-	// HourNow is the hour of Now in the release hours' zone; a release
-	// happens when HoursFrom <= HourNow < HoursTo. HoursFrom == HoursTo
-	// sets no hours.
-	HourNow, HoursFrom, HoursTo int
-	// HoursUnknown: hours are set and the zone to read them in is not.
-	HoursUnknown bool
-
 	// Beside is what the STG delivery of the candidate shipped of the other
 	// repositories the PROD pipeline takes, by parameter: the request a seat
 	// would send beside the revision.
 	Beside map[string]string
 }
 
-// The conditions, by the names the record uses.
+// The conditions, by the names the record uses. Older records also name
+// soaked, spaced and in_hours (dropped by LAW-14 二); readers take them as
+// plain names.
 const (
 	CondProdSettled = "prod_settled"
 	CondStgSettled  = "stg_settled"
-	CondSoaked      = "soaked"
 	CondDiffers     = "differs_from_prod"
 	CondCIStrict    = "ci_strict"
 	CondPolicy      = "policy_covers"
 	CondNoOpenCard  = "no_open_release_card"
 	CondWindowFree  = "window_free"
-	CondSpaced      = "spaced"
 	CondNotFrozen   = "not_frozen"
-	CondInHours     = "in_hours"
 
 	// ProdRecordAction is the audit action of a shadow record.
 	ProdRecordAction = "prod_batch_shadow"
 )
 
 // ProdConditions is every condition, in the order they are judged.
-var ProdConditions = []string{CondProdSettled, CondStgSettled, CondSoaked, CondDiffers, CondCIStrict,
-	CondPolicy, CondNoOpenCard, CondWindowFree, CondSpaced, CondNotFrozen, CondInHours}
+var ProdConditions = []string{CondProdSettled, CondStgSettled, CondDiffers, CondCIStrict,
+	CondPolicy, CondNoOpenCard, CondWindowFree, CondNotFrozen}
 
 // ProdDecision is what the shadow would do with these facts.
 type ProdDecision struct {
@@ -220,12 +196,6 @@ func DecideProd(f ProdFacts) ProdDecision {
 	}
 
 	const noCandidate, noProd = "what stg runs is not known", "what prod runs is not known"
-	if !stg {
-		skip(CondSoaked, noCandidate)
-	} else if age := f.Now.Sub(f.Stg.Since); age < f.Soak {
-		fail(CondSoaked, fmt.Sprintf("stg has run %s for %s of %s", short(d.To), seconds(age), seconds(f.Soak)))
-	}
-
 	switch {
 	case !stg:
 		skip(CondDiffers, noCandidate)
@@ -275,20 +245,8 @@ func DecideProd(f ProdFacts) ProdDecision {
 		fail(CondWindowFree, "held by "+f.WindowHeld)
 	}
 
-	if !prod {
-		skip(CondSpaced, noProd)
-	} else if since := f.Now.Sub(f.Prod.Since); since < f.Gap {
-		fail(CondSpaced, fmt.Sprintf("the last prod delivery (%s) finished %s ago, of %s", f.Prod.Run, seconds(since), seconds(f.Gap)))
-	}
-
 	if f.Frozen {
 		fail(CondNotFrozen, strings.TrimSpace("releases are frozen: "+f.FreezeReason))
-	}
-
-	if f.HoursUnknown {
-		unknown(CondInHours, "the release hours' zone did not load")
-	} else if f.HoursFrom != f.HoursTo && (f.HourNow < f.HoursFrom || f.HourNow >= f.HoursTo) {
-		fail(CondInHours, fmt.Sprintf("it is %02d:00 in the release hours' zone; releases happen from %02d:00 to %02d:00", f.HourNow, f.HoursFrom, f.HoursTo))
 	}
 
 	switch {
@@ -458,5 +416,3 @@ func (s *ProdShadowLoop) Pass(ctx context.Context) (d ProdDecision, recorded boo
 	s.Record(result, string(detail))
 	return d, true
 }
-
-func seconds(d time.Duration) string { return fmt.Sprintf("%ds", int(d/time.Second)) }

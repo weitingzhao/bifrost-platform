@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
@@ -15,7 +14,7 @@ import (
 // platform's assembly. The loop does its own work with them: it builds the
 // PROD shadow, records each decision with the commits it brings, and releases
 // PROD under its own principal. Until 2026-11-23 the server did that work
-// itself (server/head_release.go, prod_batch_shadow.go, prod_batch_release.go)
+// itself (server/head_release.go, prod_batch_shadow.go)
 // and so used this package's insides (E5: assembly reaches a domain only
 // through what it offers); now the server fills Hands and nothing else.
 type Hands struct {
@@ -36,8 +35,6 @@ type Hands struct {
 	FullCI func(ctx context.Context, revision string) (string, error)
 	// DB is the ledger, or nil; the shadow keeps its reasons there.
 	DB func() eventlog.DB
-	// Zone is the PROD release hours' zone; nil sets no hours.
-	Zone *time.Location
 }
 
 var (
@@ -114,7 +111,6 @@ func (h Hands) shadow(table Table) *ProdShadowLoop {
 			}
 			return h.FullCI(ctx, revision)
 		},
-		Zone: h.Zone,
 	})
 }
 

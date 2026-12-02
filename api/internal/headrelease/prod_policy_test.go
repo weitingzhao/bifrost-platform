@@ -86,7 +86,7 @@ func TestProdShadowPolicySetsOnlyTheWindowAside(t *testing.T) {
 			},
 			Current: func(context.Context, string, string) (releases.Record, error) { return record, nil },
 			Policy:  func(context.Context, map[string]any) releasepolicy.Decision { return d },
-		}.Gather(context.Background(), prod, source, 0, 0)
+		}.Gather(context.Background(), prod, source)
 		return f.PolicyCovered, f.PolicyReasons
 	}
 	eng, facts, plat, ui := pinnedEngine(t)

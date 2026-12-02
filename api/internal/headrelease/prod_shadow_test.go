@@ -31,7 +31,7 @@ var shadowNow = time.Date(2026, 11, 16, 23, 45, 0, 0, time.UTC)
 // covers P..C, no card, no window, no freeze.
 func greenFacts() ProdFacts {
 	return ProdFacts{
-		Now: shadowNow, Soak: DefaultProdSoak, Gap: DefaultProdGap,
+		Now:  shadowNow,
 		Prod: Deployed{Commit: shadowP, Since: shadowNow.Add(-25 * time.Minute), Run: "bifrost-deliver-platform-prod-p"},
 		Stg:  Deployed{Commit: shadowC, Since: shadowNow.Add(-11 * time.Minute), Run: "bifrost-deliver-platform-c"},
 		CI:   CISucceeded, CIRun: "ci-platform-c",
@@ -63,12 +63,10 @@ func TestDecideProd(t *testing.T) {
 		{name: "stg unsettled", edit: func(f *ProdFacts) {
 			f.Stg = Deployed{Unsettled: "run bifrost-deliver-platform-x may have changed platform/stg"}
 			f.CI, f.CIRun, f.PolicyCovered = "", "", false // nothing was asked about a candidate
-		}, failing: []string{CondStgSettled}, skipped: []string{CondSoaked, CondDiffers, CondCIStrict, CondPolicy},
+		}, failing: []string{CondStgSettled}, skipped: []string{CondDiffers, CondCIStrict, CondPolicy},
 			verdictHas: "wait: stg is not settled", reasonOf: CondStgSettled, reasonHas: "may have changed", from: shadowP},
 		{name: "prod unsettled", edit: func(f *ProdFacts) { f.Prod = Deployed{Unsettled: "a delivery is newer than the record"} },
-			failing: []string{CondProdSettled}, skipped: []string{CondDiffers, CondSpaced}, verdictHas: "wait: prod is not settled", to: shadowC},
-		{name: "not soaked", edit: func(f *ProdFacts) { f.Stg.Since = shadowNow.Add(-599 * time.Second) },
-			failing: []string{CondSoaked}, verdictHas: "wait: soaked", reasonOf: CondSoaked, reasonHas: "599s of 600s", from: shadowP, to: shadowC},
+			failing: []string{CondProdSettled}, skipped: []string{CondDiffers}, verdictHas: "wait: prod is not settled", to: shadowC},
 		{name: "prod runs it already", edit: func(f *ProdFacts) { f.Stg.Commit = shadowP },
 			failing: []string{CondDiffers}, verdictHas: "wait: differs_from_prod", from: shadowP, to: shadowP},
 		{name: "full CI has no verdict", edit: func(f *ProdFacts) { f.CI, f.CIRun = "", "" },
@@ -82,20 +80,18 @@ func TestDecideProd(t *testing.T) {
 			failing: []string{CondNoOpenCard}, reasonOf: CondNoOpenCard, reasonHas: "#524 pending", from: shadowP, to: shadowC},
 		{name: "window held", edit: func(f *ProdFacts) { f.WindowHeld = "ci-w1 (bifrost-platform)" },
 			failing: []string{CondWindowFree}, reasonOf: CondWindowFree, reasonHas: "held by ci-w1", from: shadowP, to: shadowC},
-		{name: "too soon after the last prod delivery", edit: func(f *ProdFacts) { f.Prod.Since = shadowNow.Add(-1199 * time.Second) },
-			failing: []string{CondSpaced}, reasonOf: CondSpaced, reasonHas: "1199s ago, of 1200s", from: shadowP, to: shadowC},
 		{name: "frozen", edit: func(f *ProdFacts) { f.Frozen, f.FreezeReason = true, "incident 12" },
 			failing: []string{CondNotFrozen}, reasonOf: CondNotFrozen, reasonHas: "incident 12", from: shadowP, to: shadowC},
 		{name: "two fail, both listed", edit: func(f *ProdFacts) {
-			f.Stg.Since = shadowNow.Add(-time.Minute)
+			f.OpenCards = []string{"#524 pending"}
 			f.WindowHeld = "biz-align (bifrost-platform)"
-		}, failing: []string{CondSoaked, CondWindowFree}, verdictHas: "wait: soaked, window_free", from: shadowP, to: shadowC},
+		}, failing: []string{CondNoOpenCard, CondWindowFree}, verdictHas: "wait: no_open_release_card, window_free", from: shadowP, to: shadowC},
 		{name: "policy could not be evaluated", edit: func(f *ProdFacts) {
 			f.PolicyCovered, f.PolicyErr = true, "the policy's evaluation did not finish: context deadline exceeded"
 		}, failing: []string{CondPolicy}, unknown: []string{CondPolicy}, verdictHas: "unknown: policy_covers: the policy's evaluation did not finish",
 			from: shadowP, to: shadowC},
 		{name: "the records could not be read", edit: func(f *ProdFacts) { f.Prod = Deployed{Err: "the release records of platform/prod: connection refused"} },
-			failing: []string{CondProdSettled}, unknown: []string{CondProdSettled}, skipped: []string{CondDiffers, CondSpaced},
+			failing: []string{CondProdSettled}, unknown: []string{CondProdSettled}, skipped: []string{CondDiffers},
 			verdictHas: "unknown: prod_settled", to: shadowC},
 		{name: "the window, the cards and the ledger could not be read", edit: func(f *ProdFacts) {
 			f.WindowErr, f.CardsErr, f.CIErr = "the release window: forbidden", "the approvals: disk", "the ledger on bifrost-platform: down"
@@ -135,21 +131,18 @@ func TestDecideProd(t *testing.T) {
 }
 
 // Origin: see the top of the file. Guards "every condition is judged": taken
-// one at a time, each of the ten can be the only one that fails. A condition
+// one at a time, each of them can be the only one that fails. A condition
 // added to ProdConditions without a case here fails this test.
 func TestEachProdConditionCanFailAlone(t *testing.T) {
 	alone := map[string]func(f *ProdFacts){
 		CondProdSettled: func(f *ProdFacts) { f.Prod = Deployed{Unsettled: "x"} },
 		CondStgSettled:  func(f *ProdFacts) { f.Stg = Deployed{Unsettled: "x"} },
-		CondSoaked:      func(f *ProdFacts) { f.Stg.Since = f.Now },
 		CondDiffers:     func(f *ProdFacts) { f.Stg.Commit = f.Prod.Commit },
 		CondCIStrict:    func(f *ProdFacts) { f.CI = "" },
 		CondPolicy:      func(f *ProdFacts) { f.PolicyCovered = false },
 		CondNoOpenCard:  func(f *ProdFacts) { f.OpenCards = []string{"#1 approved"} },
 		CondWindowFree:  func(f *ProdFacts) { f.WindowHeld = "someone" },
-		CondSpaced:      func(f *ProdFacts) { f.Prod.Since = f.Now },
 		CondNotFrozen:   func(f *ProdFacts) { f.Frozen = true },
-		CondInHours:     func(f *ProdFacts) { f.HourNow, f.HoursFrom, f.HoursTo = 7, 8, 22 },
 	}
 	if len(alone) != len(ProdConditions) {
 		t.Fatalf("%d conditions, %d cases", len(ProdConditions), len(alone))
@@ -160,6 +153,28 @@ func TestEachProdConditionCanFailAlone(t *testing.T) {
 		d := DecideProd(f)
 		if d.WouldRelease || len(d.Failing) != 1 || d.Failing[0] != cond {
 			t.Errorf("%s alone: would=%v failing=%v", cond, d.WouldRelease, d.Failing)
+		}
+	}
+}
+
+// LAW-14 二: soak, spacing and release hours are not dependencies
+// Guards that time alone holds nothing: STG settled 0 s ago, the last PROD
+// delivery ended 0 s ago, 03:00 in the night, and every other condition
+// holding is "would release".
+func TestProdReleasesWithoutSoakSpacingOrHours(t *testing.T) {
+	night := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	f := greenFacts()
+	f.Now = night
+	f.Stg.Since, f.Prod.Since = night, night
+	d := DecideProd(f)
+	if !d.WouldRelease || d.From != shadowP || d.To != shadowC || len(d.Failing)+len(d.Skipped) != 0 {
+		t.Fatalf("decision %+v", d)
+	}
+	for _, gone := range []string{"soaked", "spaced", "in_hours"} {
+		for _, cond := range ProdConditions {
+			if cond == gone {
+				t.Errorf("%s is a condition again", gone)
+			}
 		}
 	}
 }
@@ -270,22 +285,6 @@ func TestProdShadowOffReadsAndRecordsNothing(t *testing.T) {
 	var none *ProdShadowLoop
 	if _, recorded := none.Pass(context.Background()); recorded {
 		t.Error("a nil shadow recorded")
-	}
-}
-
-// Origin: see the top of the file. Guards the two numbers the coordinator is
-// asked to settle (soak 10 min, gap 20 min): they are read from the
-// environment and a value that is not a whole number of seconds is the
-// default, not zero (a zero soak would say "would release" the moment STG
-// has a commit).
-func TestProdShadowSeconds(t *testing.T) {
-	for value, want := range map[string]time.Duration{
-		"": DefaultProdSoak, "900": 900 * time.Second, " 60 ": time.Minute, "0": 0,
-		"-5": DefaultProdSoak, "10m": DefaultProdSoak, "1e3": DefaultProdSoak, "99999999999999999999": DefaultProdSoak,
-	} {
-		if got := Seconds(value, DefaultProdSoak); got != want {
-			t.Errorf("Seconds(%q) = %s, want %s", value, got, want)
-		}
 	}
 }
 

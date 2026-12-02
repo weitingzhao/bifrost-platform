@@ -103,8 +103,8 @@ func newShadowWorld() (*shadowWorld, string, string, string) {
 }
 
 // Origin: see the top of the file. Guards where each fact comes from: the
-// candidate is what the STG record says STG runs (not main's head), soaked
-// counts from that delivery's end, the policy is asked the request a seat
+// candidate is what the STG record says STG runs (not main's head), the
+// facts keep when each delivery ended, the policy is asked the request a seat
 // would send for it (the candidate as revision, the ui commit of the same STG
 // delivery beside it, and no infraRevision: the PROD pipeline takes none),
 // and a policy whose only reason is the window the shadow does not hold is
@@ -112,7 +112,7 @@ func newShadowWorld() (*shadowWorld, string, string, string) {
 func TestProdShadowGathersTheCandidateFromWhatStgRuns(t *testing.T) {
 	prod, source := shadowRows(t)
 	w, p, c, ui := newShadowWorld()
-	f := w.reads().Gather(context.Background(), prod, source, DefaultProdSoak, DefaultProdGap)
+	f := w.reads().Gather(context.Background(), prod, source)
 	d := DecideProd(f)
 	if !d.WouldRelease || d.From != p || d.To != c {
 		t.Fatalf("decision %+v from facts %+v", d, f)
@@ -141,7 +141,7 @@ func TestProdShadowGatherNamesWhatStandsInTheWay(t *testing.T) {
 	gather := func(edit func(w *shadowWorld), ctx context.Context) (ProdDecision, *shadowWorld) {
 		w, _, _, _ := newShadowWorld()
 		edit(w)
-		return DecideProd(w.reads().Gather(ctx, prod, source, DefaultProdSoak, DefaultProdGap)), w
+		return DecideProd(w.reads().Gather(ctx, prod, source)), w
 	}
 	bg := context.Background()
 
@@ -182,7 +182,7 @@ func TestProdShadowGatherNamesWhatStandsInTheWay(t *testing.T) {
 		t.Fatalf("an evaluation that ran out of time: %+v", d)
 	}
 	// No engine, no ledger, no records: unknown, never a release.
-	d = DecideProd(ProdReads{Now: time.Now}.Gather(bg, prod, source, 0, 0))
+	d = DecideProd(ProdReads{Now: time.Now}.Gather(bg, prod, source))
 	if d.WouldRelease || len(d.Unknown) == 0 {
 		t.Fatalf("nothing wired: %+v", d)
 	}

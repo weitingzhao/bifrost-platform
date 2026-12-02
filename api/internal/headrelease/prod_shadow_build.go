@@ -3,7 +3,6 @@ package headrelease
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
@@ -25,8 +24,6 @@ type ProdShadowHands struct {
 	// FullCI starts the full CI of revision (mode on only; the server wires it
 	// to the daily full CI's own starter, one run per commit and day).
 	FullCI func(ctx context.Context, revision string) (run string, err error)
-	// Zone is the release hours' zone; nil sets no hours.
-	Zone *time.Location
 }
 
 // NewProdShadow builds the shadow, or nil: the switch is not shadow or the
@@ -43,14 +40,9 @@ func NewProdShadow(table Table, hands ProdShadowHands) *ProdShadowLoop {
 		slog.Error("prod batch shadow: the table lacks its rows; nothing is recorded", "prod", ProdRowName, "source", ProdSourceName)
 		return nil
 	}
-	soak := Seconds(os.Getenv(ProdSoakEnv), DefaultProdSoak)
-	gap := Seconds(os.Getenv(ProdGapEnv), DefaultProdGap)
 	reads := hands.Reads()
-	reads.Zone = hands.Zone
-	reads.HoursFrom, reads.HoursTo = ProdHours(os.Getenv(ProdHoursEnv))
 	repo := ProdRepo(prod)
-	slog.Info("prod batch shadow: on", "mode", mode, "deliverable", prod.Name, "candidate_from", source.Name, "soak", soak.String(), "gap", gap.String(),
-		"hours_from", reads.HoursFrom, "hours_to", reads.HoursTo)
+	slog.Info("prod batch shadow: on", "mode", mode, "deliverable", prod.Name, "candidate_from", source.Name)
 	var release func(ctx context.Context, revision string, params map[string]string) (string, string, error)
 	if mode == ProdOn && hands.Release != nil {
 		pipeline := prod.Pipeline
@@ -75,7 +67,7 @@ func NewProdShadow(table Table, hands ProdShadowHands) *ProdShadowLoop {
 		// decision that is five minutes late is still a shadow's decision.
 		Every: 5 * time.Minute,
 		Gather: func(ctx context.Context) ProdFacts {
-			return reads.Gather(kubemetrics.WithSite(ctx, "prod-shadow"), *prod, *source, soak, gap)
+			return reads.Gather(kubemetrics.WithSite(ctx, "prod-shadow"), *prod, *source)
 		},
 		Batch: func(ctx context.Context, from, to string) ProdBatch {
 			return hands.Batch(ctx, repo, from, to)

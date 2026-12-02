@@ -124,7 +124,6 @@ func (s *Server) headHands() headrelease.Hands {
 			}
 			return s.fullCIRun(ctx, revision)
 		},
-		Zone: prodReleaseZone(),
 	}
 }
 

@@ -49,12 +49,12 @@ func (s *ProdShadowLoop) act(ctx context.Context, d ProdDecision) prodAct {
 }
 
 // fullCIWaits are the conditions a candidate may still fail and have the loop
-// start its full CI: the full CI itself, the policy (whose ci_succeeded wants
-// a Succeeded run of the commit) and the soak, which passes with time.
-var fullCIWaits = map[string]bool{CondCIStrict: true, CondPolicy: true, CondSoaked: true}
+// start its full CI: the full CI itself and the policy (whose ci_succeeded
+// wants a Succeeded run of the commit).
+var fullCIWaits = map[string]bool{CondCIStrict: true, CondPolicy: true}
 
-// fullCIWanted says the loop should start the candidate's full CI: in hours,
-// with a candidate, its full CI has no run at all ("no verdict yet" and no
+// fullCIWanted says the loop should start the candidate's full CI: with a
+// candidate, its full CI has no run at all ("no verdict yet" and no
 // run named), and nothing else holds the release but the conditions a full
 // CI can settle. Origin: 2026-11-22, the loop had been on for a day and never
 // released: the daily full CI tests one commit at 07:30, main moved after
