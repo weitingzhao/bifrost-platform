@@ -124,7 +124,7 @@ func callerFrom(w http.ResponseWriter, r *http.Request) (session, principal, rol
 	return session, p.Name, string(p.Role), true
 }
 
-// not-a-wall: bounds a request body to 16 KiB: the store's capacity
+// wall: questions.body_cap law: LAW-10 三 guards: a request body over 16 KiB, which would fill the question store revoke: never reviewed: 2026-12-02
 func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if r.Body == nil {
 		return nil, true

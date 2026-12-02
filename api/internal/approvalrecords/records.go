@@ -35,7 +35,7 @@ var ErrNotMigrated = errors.New("approvalrecords: the database has no record tab
 // Kind names a table and how a row goes in.
 type Kind struct {
 	table, idColumn, lock string
-	insert              string
+	insert                string
 }
 
 // The two kinds of record.
