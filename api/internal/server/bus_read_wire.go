@@ -55,7 +55,8 @@ func (s *Server) busObserve() observe.Handler {
 		CursorAt: func(pool *pgxpool.Pool) func(context.Context, time.Time) (relay.Cursor, error) {
 			return relay.CursorAt(pool)
 		},
-		Gate: s.bus.gate.Load,
+		Gate:  s.bus.gate.Load,
+		Cache: observe.NewCache(time.Minute),
 	}
 }
 

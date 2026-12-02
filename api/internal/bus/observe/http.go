@@ -25,6 +25,8 @@ type Handler struct {
 	Ledger   func(*pgxpool.Pool) relay.Ledger
 	CursorAt func(*pgxpool.Pool) func(context.Context, time.Time) (relay.Cursor, error)
 	Gate     func() *gate.Gate
+	// Cache keeps each window's answer for a while (nil: computed per request).
+	Cache *Cache
 }
 
 // observeCardTypes are the card events the picture reads from the ledger.
@@ -44,36 +46,45 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		hours = n
 	}
+	if h.Cache == nil {
+		code, body := h.picture(r.Context(), hours, time.Now())
+		writeJSON(w, code, body)
+		return
+	}
+	code, raw := h.Cache.get(hours, time.Now(), func(now time.Time) (int, any) { return h.picture(r.Context(), hours, now) })
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_, _ = w.Write(raw)
+}
+
+// picture computes the answer for the last hours at now.
+func (h Handler) picture(ctx context.Context, hours int, now time.Time) (int, any) {
 	pool := h.Pool()
 	if pool == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the bus's database is not connected"})
-		return
+		return http.StatusServiceUnavailable, map[string]string{"error": "the bus's database is not connected"}
 	}
-	now := time.Now()
 	since := now.Add(-time.Duration(hours) * time.Hour)
-	letters, status, err := h.Letters(r.Context(), pool, since)
+	letters, status, err := h.Letters(ctx, pool, since)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+		return http.StatusInternalServerError, map[string]string{"error": err.Error()}
 	}
 	ledger := h.Ledger(pool)
-	cards, err := observeCards(r.Context(), ledger, h.CursorAt(pool), since)
+	cards, err := observeCards(ctx, ledger, h.CursorAt(pool), since)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+		return http.StatusInternalServerError, map[string]string{"error": err.Error()}
 	}
 	p := Build(now, hours, letters, status, cards)
 	if tenants, err := registry.Load(); err == nil {
 		if t, ok := tenants[relay.Tenant]; ok {
-			if types, err := observeTypes(r.Context(), ledger, h.CursorAt(pool), now.Add(-time.Hour), t.Types()); err == nil {
+			if types, err := observeTypes(ctx, ledger, h.CursorAt(pool), now.Add(-time.Hour), t.Types()); err == nil {
 				p.Rate = NewRate(60, types)
 			}
-			if l, err := h.listening(r.Context(), ledger, h.CursorAt(pool), now, t); err == nil {
+			if l, err := h.listening(ctx, ledger, h.CursorAt(pool), now, t); err == nil {
 				p.Listening = &l
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, p)
+	return http.StatusOK, p
 }
 
 // observePage is how many ledger events one read takes: a day is a few
