@@ -414,6 +414,7 @@
           "api/internal/agentrt/approvalfacts",
           "api/internal/agentrt/assessmentreadings",
           "api/internal/agentrt/questionbridge",
+          "api/internal/approvalrecords",
           "api/internal/approvalnotify",
           "api/internal/approvalreadings",
           "api/internal/approvalrules",
@@ -1083,6 +1084,13 @@
       ],
       "status": "assigned",
       "basis": "CI charter and delivery read-model extraction; 2026-11-16 complete selected-rule version/default draft display projected here; Retired/CurrentRule/signature and snapshot transaction remain in store"
+    },
+    "api/internal/approvalrecords": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "TD-602: writes the approval cards and the questions to the Owner as rows (agentrt.approval_record, question_record) beside their ConfigMaps"
     },
     "api/internal/approvals": {
       "domains": [

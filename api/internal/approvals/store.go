@@ -33,7 +33,8 @@ type file struct {
 const maxDocBytes = 800 * 1024
 
 type store struct {
-	path string
+	path   string
+	mirror Mirror
 }
 
 func newStore(path string) *store {
@@ -212,18 +213,27 @@ func (s *store) update(mutate func(doc *file) error) error {
 		return err
 	}
 	pruned := 0
+	var changed []Approval
+	var changedDocs []json.RawMessage
 	err := statefile.Update(s.path, func(old []byte) ([]byte, error) {
 		doc, err := parse(old)
 		if err != nil {
 			return nil, err
 		}
+		var before map[string]json.RawMessage
+		if s.mirror != nil {
+			before = docsByID(doc.Approvals)
+		}
 		if err := mutate(&doc); err != nil {
 			return nil, err
 		}
-		before := len(doc.Approvals)
+		n := len(doc.Approvals)
 		doc.prune()
 		raw, err := doc.marshal()
-		pruned = before - len(doc.Approvals)
+		pruned = n - len(doc.Approvals)
+		if s.mirror != nil {
+			changed, changedDocs = changedCards(before, doc.Approvals)
+		}
 		return raw, err
 	})
 	if errors.Is(err, errNoChange) {
@@ -231,6 +241,9 @@ func (s *store) update(mutate func(doc *file) error) error {
 	}
 	if err == nil && pruned > 0 {
 		slog.Info("approval business records pruned; conclusions follow retained records", "count", pruned)
+	}
+	if err == nil {
+		s.mirrorChanged(changed, changedDocs)
 	}
 	return err
 }

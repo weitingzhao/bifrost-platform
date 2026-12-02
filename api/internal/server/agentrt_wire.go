@@ -7,6 +7,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deploysource"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"io"
 	"log/slog"
@@ -199,6 +200,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		safego.Go("agentrt-schema", func() { rt.schema.Run(ctx, pool) })
 		if s.releases != nil {
 			deliveryassembly.BindReleaseTable(s.releases.Service(), pool)
+		}
+		// The approval cards and the questions as rows beside their ConfigMaps (TD-602).
+		if s.questionRuntime != nil {
+			approvalrecords.Bind(pool, s.approvals, s.questionRuntime.Svc)
+		} else {
+			approvalrecords.Bind(pool, s.approvals, nil)
 		}
 		s.startBus(ctx, pool, env, role)
 		// The reading atom's sources, in both roles: the API checks a proposed

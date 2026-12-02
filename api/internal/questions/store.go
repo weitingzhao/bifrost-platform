@@ -27,6 +27,7 @@ type document struct {
 }
 
 type store struct {
+	mirror       Mirror
 	path         string
 	docLimit     int
 	keep         int
@@ -59,14 +60,25 @@ func (s *store) update(mutate func(*document) error) error {
 	pruned := 0
 	limit := s.limit()
 	keep := s.keepCount()
+	var changed []Question
+	var changedDocs []json.RawMessage
 	run := func(old []byte) ([]byte, error) {
 		doc, err := parse(old)
 		if err != nil {
 			return nil, err
 		}
+		var beforeDocs map[string]json.RawMessage
+		if s.mirror != nil {
+			beforeDocs = questionDocs(doc.Questions)
+		}
 		if err := mutate(doc); err != nil {
 			return nil, err
 		}
+		defer func() {
+			if s.mirror != nil {
+				changed, changedDocs = changedQuestions(beforeDocs, doc.Questions)
+			}
+		}()
 		before := len(doc.Questions)
 		doc.prune(keep)
 		raw, err := doc.marshal()
@@ -103,6 +115,9 @@ func (s *store) update(mutate func(*document) error) error {
 	}
 	if err == nil && pruned > 0 {
 		slog.Info("question business records pruned; conclusions follow retained records", "count", pruned)
+	}
+	if err == nil {
+		s.mirrorChanged(changed, changedDocs)
 	}
 	return err
 }
