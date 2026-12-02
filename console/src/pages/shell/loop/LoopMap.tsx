@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchDomainPage, type DomainReference } from '@/domains/foundation/catalog/api/domainStatus'
+import { type DomainReference } from '@/domains/foundation/catalog/api/domainStatus'
+import { domainHoldingsQuery, engineDistrictOn } from '@/domains/foundation/catalog/api/domainHoldings'
+import { useEngineLive } from '@/api/engineLive'
 import { useDomainStatusObservation } from '@/domains/foundation/observation-access'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useHashParam } from '@/lib/shell/useHashSection'
@@ -20,7 +22,9 @@ function paths(refs: readonly DomainReference[], id: string) {
 }
 
 function DomainDetail({ id, refs }: { id: string; refs: readonly DomainReference[] }) {
-  const page = useQuery({ queryKey: ['catalog', 'domain', id], queryFn: () => fetchDomainPage(id), staleTime: 300_000, retry: false })
+  const engineLive = useEngineLive()
+  // The shared holdings read (through the engine's district read where it serves it), the one City and the cluster use.
+  const page = useQuery({ ...domainHoldingsQuery(id, engineDistrictOn(engineLive.data)), enabled: !engineLive.isLoading, staleTime: 300_000, retry: false })
   const p = paths(refs, id)
   const owns = page.data ? [['Go packages', page.data.packages.length], ['Console groups', page.data.groups.length], ['Other paths', page.data.paths.length], ['Workloads', page.data.workloads.length], ['Tables', page.data.tables?.length ?? 0]] as const : null
   const Side = ({ title, list }: { title: string; list: { other: string; label: string; wrong: boolean }[] }) => <div className="flex flex-col gap-1">

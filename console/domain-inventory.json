@@ -6,6 +6,7 @@
       "path": "console/src",
       "files": [
         "console/src/App.tsx",
+        "console/src/domains/foundation/catalog/api/domainHoldings.ts",
         "console/src/domains/foundation/catalog/api/domainStatus.test.ts",
         "console/src/domains/foundation/catalog/api/domainStatus.ts",
         "console/src/domains/foundation/ledger/__tests__/ledger.test.tsx",
@@ -3207,6 +3208,7 @@
         "console/src/lib/cluster/__tests__/namespaceGroups.test.ts",
         "console/src/lib/cluster/__tests__/nodeWizard.test.ts",
         "console/src/lib/cluster/__tests__/storageEvidence.test.ts",
+        "console/src/lib/cluster/__tests__/useNamespaceGroups.test.tsx",
         "console/src/lib/cluster/__tests__/workloadRollout.test.ts",
         "console/src/lib/cluster/buildClusterCategoryLlmContext.ts",
         "console/src/lib/cluster/buildClusterLlmContext.ts",
@@ -3242,10 +3244,13 @@
         "console/src/lib/shell"
       ],
       "test_imports": [
-        "console/src/api/clusterTypes.ts"
+        "console/src/api",
+        "console/src/api/clusterTypes.ts",
+        "console/src/test"
       ],
       "external_imports": [
         "@tanstack/react-query",
+        "@testing-library/react",
         "lucide-react",
         "react",
         "vitest"
@@ -3526,6 +3531,7 @@
     {
       "path": "console/src/lib/shell",
       "files": [
+        "console/src/lib/shell/__tests__/cityScreenHolds.test.ts",
         "console/src/lib/shell/__tests__/consoleFrame.test.ts",
         "console/src/lib/shell/__tests__/consoleRoutes.lineagePick.test.ts",
         "console/src/lib/shell/__tests__/consoleRoutes.query.test.ts",
@@ -4431,6 +4437,7 @@
         "console/src/pages/shell/city/CityScreen.tsx",
         "console/src/pages/shell/city/__tests__/CityLedgerGlyph.test.tsx",
         "console/src/pages/shell/city/__tests__/CityLedgerHeader.test.tsx",
+        "console/src/pages/shell/city/__tests__/CityScreenTable.test.tsx",
         "console/src/pages/shell/city/__tests__/cityContext.test.ts",
         "console/src/pages/shell/city/__tests__/cityEngine.test.ts",
         "console/src/pages/shell/city/__tests__/cityLedgerSource.test.ts",

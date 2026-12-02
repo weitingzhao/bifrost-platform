@@ -170,3 +170,13 @@ export function searchTabs(text: string): { menu: LoopMenu; tab: LoopTab }[] {
   }
   return out
 }
+
+/**
+ * Whether the City's own screen (its world frame: here City, the City's crumbs, the four places) holds this address.
+ * The Map look always; the Table look (#city?look=ledger) too in the Loop frame, whose menu has no City: there the
+ * Table is the same City place, not a page of the first menu. The classic frame keeps the Table under its own header.
+ */
+export function cityScreenHolds(route: string | null, look: 'city' | 'ledger' | null, loop: boolean): boolean {
+  if (route !== 'city' || look == null) return false
+  return look === 'city' || loop
+}

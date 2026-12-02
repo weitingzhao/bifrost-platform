@@ -2,7 +2,8 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { authedFetch } from '@/api/client'
 import { fetchCiDomains } from '@/api/ciDomains'
-import { fetchDomainPage, fetchDomainStatus } from '@/domains/foundation/catalog/api/domainStatus'
+import { fetchDomainStatus } from '@/domains/foundation/catalog/api/domainStatus'
+import { domainHoldingsQuery, readDomainHoldings } from '@/domains/foundation/catalog/api/domainHoldings'
 import type { DomainHoldings, ReadDomain } from '@/domains/owner/city/gen2/content/domainOwns'
 import { COMPUTE, type InsideRead } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { consoleContent } from '@/domains/owner/city/gen2/content/console'
@@ -25,14 +26,12 @@ import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLin
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
-import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, ENGINE_UNITS_PATH, useEngineTraffic, hardwareEngineKey, readDistrictViaEngine, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, ENGINE_UNITS_PATH, useEngineTraffic, hardwareEngineKey, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
 
 const EVERY = 30_000
-// What a domain owns, read only when its district is entered (the map's domain read).
-const readDomain = fetchDomainPage as unknown as ReadDomain
 /**
  * The seat roster as the Lines cards take it: one row per seat, its line the session the lineage names (the roster's
  * thread without its "thread:" prefix). The roster is the map line's live read (GET /api/v1/catalog/seats; through the
@@ -112,10 +111,11 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   const first = at && ids.includes(at) ? at : null
   // Through the engine where it serves /engine/v1/district; elsewhere the map's domain read.
   const districtViaEngine = engineServes(engineLive.data, ENGINE_DISTRICT_PATH)
-  const readHolding: ReadDomain = districtViaEngine ? readDistrictViaEngine : readDomain
+  // The shared holdings query (its key and read), so the namespace groups the shell and the cluster pages read share
+  // these reads instead of reading every domain a second time.
+  const readHolding = useMemo<ReadDomain>(() => id => readDomainHoldings(id, districtViaEngine) as Promise<DomainHoldings>, [districtViaEngine])
   const holdingQuery = (id: string, enabled: boolean) => ({
-    queryKey: districtViaEngine ? engineQueryKey(ENGINE_DISTRICT_PATH, { id }) : ['city', 'gen2', 'holding', id],
-    queryFn: () => readHolding(id), enabled: enabled && !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false,
+    ...domainHoldingsQuery(id, districtViaEngine), enabled: enabled && !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false,
   })
   const firstRead = useQuery(holdingQuery(first ?? '', first != null))
   const restReads = useQueries({ queries: ids.filter(id => id !== first).map(id => holdingQuery(id, first == null || firstRead.isFetched)) })

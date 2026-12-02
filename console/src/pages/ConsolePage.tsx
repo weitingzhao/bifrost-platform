@@ -49,7 +49,7 @@ import {
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
-import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
+import { cityScreenHolds, loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
 import { LoopMap } from '@/pages/shell/loop/LoopMap'
@@ -220,8 +220,6 @@ function ConsolePageInner() {
   // The entry this page sits under: the frame's crumb on every layout (on a phone, the way back).
   const back = backFor(location)
   const domain = entryOf(location, window.location.hash.split('?')[1])
-  // The city look takes the whole screen, outside this frame: the Console does not hold it.
-  const cityLook = location.kind === 'shell' && location.id === 'city' && readCityQuery(window.location.hash.split('?')[1] ?? '').look === 'city'
   const nav: EntryNavProps = {
     active: domain,
     onSelect: select,
@@ -255,7 +253,10 @@ function ConsolePageInner() {
   // Agents wears the world frame, whose four places include Signals: no floating link over it (gap table item 2).
   if (agentsLook) return <Suspense fallback={<RouteLoading full place="Agents" />}><AgentScreen /></Suspense>
   // The City wears the world frame, whose four places include Signals: no floating link over it.
-  if (cityLook) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
+  // The City's screen holds the Map look, and in the Loop frame the Table look too (cityScreenHolds).
+  const cityRoute = location.kind === 'shell' ? location.id : null
+  const lookHere = cityRoute === 'city' ? readCityQuery(window.location.hash.split('?')[1] ?? '').look : null
+  if (cityScreenHolds(cityRoute, lookHere, loop)) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
   if (loop) {
     const place = loopPlaceOf(window.location.hash)
     const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: loopBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }

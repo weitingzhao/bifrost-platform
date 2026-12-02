@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useFrameWaiting } from '@/lib/shell/frameWaiting'
 import { useNewVersionNotice } from '@/lib/shell/newVersion'
 import { useQuery } from '@tanstack/react-query'
@@ -16,6 +16,9 @@ import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useCityContent } from './useCityContent'
 import './cityScreen.css'
 
+// The Table look of the same place, loaded when it is opened.
+const CityLedger = lazy(() => import('./CityLedger'))
+
 const queryOf = () => window.location.hash.split('?')[1] ?? ''
 
 /** The place the address names, as far as it resolves (the frame's Console link opens this one). */
@@ -30,7 +33,7 @@ function placeAt(tree: Place, path: readonly string[]): Place {
 }
 
 /**
- * The city look: the whole screen, outside the Console's frame (ISSUE-9: the game look and the
+ * The City, both its looks (Map and Table): the whole screen, outside the Console's frame (ISSUE-9: the game look and the
  * dashboard look are peers; the dashboard does not hold the game), under the one world frame every view wears:
  * where you are, the four places in the engine's order, the environment,
  * the time and the alerts corner. The scene's own look switch and alerts corner give way to the frame; its own
@@ -53,6 +56,8 @@ export default function CityScreen() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   const place = useMemo(() => placeAt(content.tree, q.path), [content.tree, q.path])
+  // Map and Table are two looks of one City place: one frame for both (#city?look=ledger is the Table).
+  const table = q.look === 'ledger'
   const at = hardware.data?.at
   const notice = useNewVersionNotice()
   const waiting = useFrameWaiting()
@@ -70,15 +75,22 @@ export default function CityScreen() {
         env={status.viewerEnvLoading ? undefined : viewerEnvBadgeLabel(status.viewerEnv)}
         time={{ mode: 'live', ...(at ? { at: new Date(at).toISOString() } : {}) }}
         alerts={{ ...frameAlerts(content.alerts), onOpen: () => setAlertsOpen(true) }}
-        looks={[{ id: 'map', label: 'Map', href: cityHref(q.path, q.sel), on: true }, { id: 'table', label: 'Table', href: ledgerHref(q.path, q.sel), on: false }]}
+        looks={[{ id: 'map', label: 'Map', href: cityHref(q.path, q.sel), on: !table }, { id: 'table', label: 'Table', href: ledgerHref(q.path, q.sel), on: table }]}
         // A Signals pin kept across places (the shared context): the City's own reads stay live, this says Signals holds it.
         context={<><SignalsPinNote className="city-screen-pin" /><CameWithNote className="city-screen-pin" /></>}
       />
-      <div className="city-screen-body">
-        <CityGen2 content={content} path={q.path} picked={q.sel ?? undefined}
-          go={p => { window.location.hash = cityHref(p) }} consoleHref={() => null}
-          alerts={{ corner: false, open: alertsOpen, onOpenChange: setAlertsOpen }} />
-      </div>
+      {table ? (
+        // The Table look: the same place as rows, under the same frame (here, crumbs, places) as the map.
+        <div className="city-screen-body city-screen-table" data-look="table">
+          <Suspense fallback={null}><CityLedger /></Suspense>
+        </div>
+      ) : (
+        <div className="city-screen-body">
+          <CityGen2 content={content} path={q.path} picked={q.sel ?? undefined}
+            go={p => { window.location.hash = cityHref(p) }} consoleHref={() => null}
+            alerts={{ corner: false, open: alertsOpen, onOpenChange: setAlertsOpen }} />
+        </div>
+      )}
     </div>
   )
 }

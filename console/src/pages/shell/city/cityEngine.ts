@@ -51,7 +51,8 @@ export async function readHardwareViaEngine(signal?: AbortSignal): Promise<Hardw
   return hardwareOfEngine(await engineGet<EngineHardwareData>('hardware', ENGINE_HARDWARE_PATH, undefined, signal))
 }
 
-export const ENGINE_DISTRICT_PATH = '/engine/v1/district'
+import { ENGINE_DISTRICT_PATH } from '@/domains/foundation/catalog/api/domainHoldings'
+export { ENGINE_DISTRICT_PATH }
 export const ENGINE_TECHTREE_PATH = '/engine/v1/techtree'
 
 /** What one domain owns, as the map's domain read gives it (fetchDomainPage); the engine passes it through as holdings. */

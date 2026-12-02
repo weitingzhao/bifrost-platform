@@ -30,10 +30,12 @@ export function current<T>(q: { data: T | undefined; isError: boolean; isPaused:
  */
 export function useOwnerYours(now: number) {
   const needsYou = useNeedsYou()
-  const groups = useNamespaceGroups()
   // alert.rule.fired refreshes this one (step 4); the old pace while the bus stream is down.
   const alertsInterval = useLiveInterval(30_000)
   const alertsQ = useQuery({ queryKey: ['telemetry', 'alerts'], queryFn: fetchTelemetryAlerts, refetchInterval: alertsInterval, retry: false })
+  // Which domain owns an alert's namespace sorts the alerts; with no alert firing there is nothing to sort, so the
+  // shell (which mounts this on every page) reads the ownership only while an alert fires.
+  const groups = useNamespaceGroups({ enabled: (alertsQ.data?.alerts?.length ?? 0) > 0 })
   const nodesQ = useQuery({ queryKey: ['cluster', 'nodes'], queryFn: fetchClusterNodes, refetchInterval: 30_000, retry: false })
 
   const nodes = current(nodesQ)?.nodes ?? []
