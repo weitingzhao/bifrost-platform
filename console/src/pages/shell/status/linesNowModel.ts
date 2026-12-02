@@ -42,3 +42,15 @@ export function lineHealth(d: { word: StatusWord; note: string }): Health {
 
 /** Folds on Work → Activity are remembered under the page's address. */
 export const ACTIVITY_FOLD_KEY = 'console#work-activity'
+
+/**
+ * Who said a status and when: a seat's status is its own statement (report_status), shown as such and never as a
+ * reading. The author is the charter the seat declares, else its mailbox id; the time is the status's own, on the
+ * operator's clock, the ISO kept for the title.
+ */
+export function statedBy(st: { seat: string; charter?: string; at: string }): { text: string; title: string } {
+  const who = st.charter || st.seat
+  const t = new Date(st.at)
+  const when = Number.isNaN(t.getTime()) ? st.at : t.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
+  return { text: `Self-statement · ${who} · ${when}`, title: `Written by ${st.seat}${st.charter ? ` (declares charter ${st.charter})` : ''} at ${st.at}; the platform does not check it` }
+}

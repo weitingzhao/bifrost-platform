@@ -21,7 +21,7 @@ const lineage = (threads: LineageThread[]): LineageResponse => ({ threads } as u
 describe('lines on the City', () => {
   // 2026-11-23: UI / Console counts the same lines on Commit lineage (lineageActivity.ts); one function, one number.
   it('counts by the furthest stage, as Commit lineage does: PROD also counts as STG and merged', () => {
-    const blocks = townLines({ data: lineage([thread('s1', '2026-11-23T10:00:00Z', [
+    const blocks = townLines({ activeHours: 24, data: lineage([thread('s1', '2026-11-23T10:00:00Z', [
       commit('a', true, [['stg', true], ['prod', true]]),
       commit('b', true, [['stg', true]]),
       commit('c', false),
@@ -32,7 +32,7 @@ describe('lines on the City', () => {
   })
 
   it('puts the line picked in the Console first, marked', () => {
-    const read = { data: lineage([thread('new', '2026-11-23T11:00:00Z', [commit('y', true)]), thread('old', '2026-11-18T00:00:00Z', [commit('x', true)])]) }
+    const read = { activeHours: 24, data: lineage([thread('new', '2026-11-23T11:00:00Z', [commit('y', true)]), thread('old', '2026-11-18T00:00:00Z', [commit('x', true)])]) }
     const t = townLines(read, {}, now, 'old')[1]
     expect(t.kind === 'table' && t.rows.map(r => r.key)).toEqual(['old', 'new'])
     expect(t.kind === 'table' && t.rows[0].cells[0]).toMatchObject({ mark: { text: 'picked' } })
@@ -42,17 +42,27 @@ describe('lines on the City', () => {
   // 2026-12-01, the shared context (cockpit/ui-console/shared-context-design.md): a row is a line, so it opens that
   // line's lanes on Work → Delivery (session=), the focus line the other views read; Commit lineage gives way.
   it("links each line to its lanes on Work → Delivery", () => {
-    const t = townLines({ data: lineage([thread('local_ab', '2026-11-23T11:00:00Z', [commit('y', true)])]) }, {}, now)[1]
+    const t = townLines({ activeHours: 24, data: lineage([thread('local_ab', '2026-11-23T11:00:00Z', [commit('y', true)])]) }, {}, now)[1]
     expect(t.kind === 'table' && t.rows[0].href).toBe('#work?section=delivery&session=local_ab')
   })
 
   it('lists the newest line first and counts the moving ones', () => {
-    const blocks = townLines({ data: lineage([thread('old', '2026-11-18T00:00:00Z', [commit('x', true)], 'old line'), thread('new', '2026-11-23T11:00:00Z', [commit('y', true)], 'new line')]) }, {}, now)
+    const blocks = townLines({ activeHours: 24, data: lineage([thread('old', '2026-11-18T00:00:00Z', [commit('x', true)], 'old line'), thread('new', '2026-11-23T11:00:00Z', [commit('y', true)], 'new line')]) }, {}, now)
     const facts = blocks[0]
     expect(facts.kind === 'facts' && facts.rows[0].value).toEqual({ text: 1, tone: 'ok' })
     const table = blocks[1]
     expect(table.kind === 'table' && table.rows.map(r => r.key)).toEqual(['new', 'old'])
     expect(blocks.at(-1)).toMatchObject({ kind: 'note', text: expect.stringContaining('seat roster (GET /api/v1/catalog/seats) is not read') })
+  })
+
+  // 2026-12-02, seat freshness: the City counted "moving" with the Console's own 24 h; it now takes the platform's
+  // line_active_hours and, when that is not read, says so instead of counting.
+  it('does not count moving lines without the platform\'s active cut', () => {
+    const blocks = townLines({ data: lineage([thread('new', '2026-11-23T11:00:00Z', [commit('y', true)], 'new line')]) }, {}, now)
+    const facts = blocks[0]
+    expect(facts.kind === 'facts' && facts.rows[0]).toMatchObject({ label: 'Moving', value: { text: '?', tone: 'unknown' } })
+    const table = blocks[1]
+    expect(table.kind === 'table' && table.rows[0].ghost).toBe(false)
   })
 
   it('a failed lineage read says not known, never an empty table', () => {
@@ -78,7 +88,7 @@ describe('lines on the City', () => {
   // 334px card. The domains go under the line's name, so the card keeps the district's five columns.
   it('says a line\'s domains under its name, not in a sixth column', () => {
     const roster: RosterSeat[] = [{ id: '3-4', kind: 'owner', session: 's3', domain_id: 'verification', also_domain_ids: ['delivery'] }]
-    const read = { data: lineage([thread('s3', '2026-11-23T11:00:00Z', [commit('z', true)], 'CI'), thread('s9', '2026-11-23T10:00:00Z', [commit('q', true)], 'other')]) }
+    const read = { activeHours: 24, data: lineage([thread('s3', '2026-11-23T11:00:00Z', [commit('z', true)], 'CI'), thread('s9', '2026-11-23T10:00:00Z', [commit('q', true)], 'other')]) }
     const t = townLines(read, { data: roster }, now)[1]
     if (t.kind !== 'table') throw new Error('not a table')
     expect(t.head?.map(h => h.label)).toEqual(['Line', 'Moved', 'Main', 'STG', 'PROD'])

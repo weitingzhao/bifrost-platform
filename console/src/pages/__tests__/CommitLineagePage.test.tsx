@@ -156,7 +156,10 @@ describe('commit lineage page, lines at a glance', () => {
     page()
     const card = await screen.findByRole('button', { name: /local_s1/ })
     expect(card.textContent).toContain('merged 1 · STG 0 · PROD 0')
-    expect(card.textContent).toMatch(/quiet, last \d+ d ago/)
+    // 2026-12-02, seat freshness: moving and quiet are judged by the platform's line_active_hours (GET /agentrt/seats),
+    // which this page's stub does not serve; unjudged, the glance gives the last commit only.
+    expect(card.textContent).toMatch(/last commit \d+ d ago/)
+    expect(card.getAttribute('data-moving')).toBe('unknown')
     const told = vi.fn()
     window.addEventListener(CONSOLE_ADDRESS_EVENT, told)
     fireEvent.click(card)

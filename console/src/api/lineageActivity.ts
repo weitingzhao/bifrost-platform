@@ -1,5 +1,5 @@
 import type { LineageThread } from '@/api/lineage'
-import { LINE_ACTIVE_HOURS, stageOf } from '@/api/seatStatus'
+import { stageOf } from '@/api/seatStatus'
 
 /**
  * What one line did in the lineage window, counted the way every view counts it
@@ -17,11 +17,14 @@ export type LineActivity = {
   lastAt: string
   /** Whole hours since that commit; null when the time does not parse. */
   quietHours: number | null
-  /** Committed within LINE_ACTIVE_HOURS: the same cut Status → Lines uses for "active". */
-  movingToday: boolean
+  /**
+   * Committed within the platform's cut for "active" (GET /agentrt/seats thresholds.line_active_hours), the cut Work →
+   * Activity uses; null when that cut is not read (never a guess).
+   */
+  movingToday: boolean | null
 }
 
-export function lineActivity(t: LineageThread, now: Date): LineActivity {
+export function lineActivity(t: LineageThread, now: Date, activeHours: number | null): LineActivity {
   let merged = 0
   let stg = 0
   let prod = 0
@@ -43,15 +46,15 @@ export function lineActivity(t: LineageThread, now: Date): LineActivity {
     prod,
     lastAt: t.last_at,
     quietHours,
-    movingToday: quietHours != null && quietHours < LINE_ACTIVE_HOURS,
+    movingToday: activeHours == null ? null : quietHours != null && quietHours < activeHours,
   }
 }
 
 /** Named lines only (the unnamed bucket is not a line), most recently moved first. */
-export function linesActivity(threads: readonly LineageThread[], now: Date): LineActivity[] {
+export function linesActivity(threads: readonly LineageThread[], now: Date, activeHours: number | null): LineActivity[] {
   return threads
     .filter(t => t.session !== '')
-    .map(t => lineActivity(t, now))
+    .map(t => lineActivity(t, now, activeHours))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt))
 }
 

@@ -103,12 +103,14 @@
         "console/src/api/__tests__/engineGroupRead.test.ts",
         "console/src/api/__tests__/engineLive.test.ts",
         "console/src/api/__tests__/engineReadsBatch6.test.ts",
+        "console/src/api/__tests__/ledgerLines.test.ts",
         "console/src/api/__tests__/lineReadings.test.ts",
         "console/src/api/__tests__/lineageActivity.test.ts",
         "console/src/api/__tests__/pc2MixedVersions.test.ts",
         "console/src/api/__tests__/planSnapshot.test.ts",
         "console/src/api/__tests__/planSnapshotMixedVersions.test.ts",
         "console/src/api/__tests__/plugins.test.tsx",
+        "console/src/api/__tests__/progressReadings.test.ts",
         "console/src/api/__tests__/questions.test.tsx",
         "console/src/api/__tests__/recoveryConfirmation.test.ts",
         "console/src/api/__tests__/seatBoard.test.ts",
@@ -131,12 +133,14 @@
         "console/src/api/environmentRegistryLoad.ts",
         "console/src/api/governanceInstruments.ts",
         "console/src/api/lawRegister.ts",
+        "console/src/api/ledgerLines.ts",
         "console/src/api/lineReadings.ts",
         "console/src/api/lineageActivity.ts",
         "console/src/api/matrixTypes.ts",
         "console/src/api/ownerIssues.ts",
         "console/src/api/plugins.ts",
         "console/src/api/prodJudgements.ts",
+        "console/src/api/progressReadings.ts",
         "console/src/api/regressions.ts",
         "console/src/api/seatStatus.ts"
       ],
@@ -180,6 +184,7 @@
         "console/src/pages/question",
         "console/src/pages/shell",
         "console/src/pages/shell/needs-you",
+        "console/src/pages/shell/status",
         "console/src/test"
       ],
       "external_imports": [
@@ -1299,6 +1304,7 @@
         "console/src/components/lineage/LineageGraph.tsx",
         "console/src/components/lineage/LinesAtAGlance.tsx",
         "console/src/components/lineage/__tests__/LineageGraph.kinds.test.tsx",
+        "console/src/components/lineage/__tests__/LinesAtAGlance.test.tsx",
         "console/src/components/lineage/__tests__/laneLabel.test.ts",
         "console/src/components/lineage/__tests__/threadFilter.test.ts",
         "console/src/components/lineage/laneLabel.ts",
@@ -1310,10 +1316,12 @@
         "console/src/lib/shell"
       ],
       "test_imports": [
+        "console/src/api",
         "console/src/api/lineage.ts"
       ],
       "external_imports": [
         "@bifrost/ui",
+        "@tanstack/react-query",
         "@testing-library/react",
         "react",
         "vitest"
@@ -5378,6 +5386,7 @@
         "console/src/pages/shell/status/StatusPage.tsx",
         "console/src/pages/shell/status/__tests__/AgentThreadsInProgress.test.tsx",
         "console/src/pages/shell/status/__tests__/DomainStatusSummary.test.tsx",
+        "console/src/pages/shell/status/__tests__/LinesNowProgress.test.tsx",
         "console/src/pages/shell/status/__tests__/StatusPage.test.tsx",
         "console/src/pages/shell/status/__tests__/lineDot.test.ts",
         "console/src/pages/shell/status/agentThreadsTitle.ts",

@@ -11,6 +11,7 @@ import { GRAPH_REPO } from '@/domains/owner/city/gen2/content/techTree'
 import { tripsOf } from '@/domains/owner/city/gen2/content/traffic'
 import { deviceKeys, type PromAlert } from '@/domains/owner/city/gen2/content/alerts'
 import { fetchLineage } from '@/api/lineage'
+import { fetchSeatBoard } from '@/api/seatStatus'
 import { counterQueriesFor, offContractOf, readingsNotRead, readingsOf, routesByPackage } from '@/domains/owner/city/gen2/content/counters'
 import type { PromPoint } from '@/domains/owner/city/gen2/content/hardware'
 import { LINES_DAYS, type RosterRead, type RosterSeat } from '@/domains/owner/city/gen2/content/lines'
@@ -121,6 +122,9 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   }, [holdingsKey])
   // What each line did (the lineage read), over the window the Console's Commit lineage opens with, so both count the same.
   const lineage = useQuery({ queryKey: ['city', 'gen2', 'lineage', LINES_DAYS], queryFn: () => fetchLineage(LINES_DAYS), refetchInterval: 5 * 60_000, retry: false })
+  // The platform's cut for "moving" (GET /agentrt/seats thresholds.line_active_hours), the board Work → Activity reads.
+  const seatBoard = useQuery({ queryKey: ['seat-board'], queryFn: fetchSeatBoard, staleTime: 60_000, retry: false })
+  const activeHours = seatBoard.data?.thresholds?.line_active_hours ?? null
   // What the shared context's City adapter needs to place a lane or a device (cityContext.ts): only what City has read.
   useEffect(() => { if (lineage.data) noteLaneLines(lineage.data.threads) }, [lineage.data])
   useEffect(() => { const t = reads.data?.hardware.topology; if (t) noteDevices(t.map(n => n.id)) }, [reads.data])
@@ -159,6 +163,6 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       : null
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readHolding, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
-      { read: { data: lineage.data, error: lineage.error }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null)
-  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
+      { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null)
+  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
 }

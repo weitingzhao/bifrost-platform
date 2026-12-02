@@ -2,12 +2,14 @@ import { fetchLineReadings, LINE_READING_DAYS, lineReadingText } from '@/api/lin
 import { useEngineLive } from '@/api/engineLive'
 import { engineSeatsOn, fetchSeatRoster, seatsQueryKey } from '@/domains/coordination/communication/seatRoster'
 import { SectionBand, ViewState, StatusChip } from '@bifrost/ui'
-import { ACTIVITY_FOLD_KEY, lineDot, lineHealth, linesCounts } from './linesNowModel'
-import { useQuery } from '@tanstack/react-query'
+import { ACTIVITY_FOLD_KEY, lineDot, lineHealth, linesCounts, statedBy } from './linesNowModel'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { fetchAgentThreads, formatSeconds } from '@/api/agentThreads'
 import { fetchApprovalList } from '@/api/approvals'
 import { fetchLineage } from '@/api/lineage'
-import { fetchSeatBoard, LINE_ACTIVE_HOURS, linesOf, type LineRow } from '@/api/seatStatus'
+import { fetchSeatBoard, linesOf, type LineRow } from '@/api/seatStatus'
+import { fetchLedgerLine, fetchLedgerLines, ledgerOf, ledgerText, workOf, type LedgerLine } from '@/api/ledgerLines'
+import { ageText, fetchProgressReadings, landingText, lanesOf, type ProgressReadings } from '@/api/progressReadings'
 import { conclusionOn, verdictOf } from '@/api/auditConclusions'
 import { useAuditConclusions } from '@/pages/shell/owner/useAuditConclusions'
 import { GroupFold, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
@@ -44,6 +46,40 @@ function Checked({ seat, charter }: { seat: string; charter?: string }) {
   </span>
 }
 
+/** The line's standing as the platform computes it from its ledger (items' states from commits and audit conclusions). */
+type LedgerRead = { line: LedgerLine | undefined; read: boolean; error: string | null }
+function Ledger({ l }: { l: LedgerRead }) {
+  if (l.error) return <span className="text-[12px] text-muted-foreground" title={l.error}>Ledger not read</span>
+  if (!l.read) return null
+  if (!l.line) return <span className="text-[12px] text-muted-foreground" title="No ledger entry names this line or its session">No ledger</span>
+  return <span className="text-[12px] font-medium text-foreground" data-line-ledger title={`Computed by the platform from the line's ledger (${l.line.id}): items' states from commits and audit conclusions`}>{`Ledger ${ledgerText(l.line)}`}</span>
+}
+
+/**
+ * The line's progress as the system reads it: its domain's law landing and its lanes' days since their last landed
+ * commit (the evaluation readout). A lane the platform calls stopped wears "stalled"; the page judges nothing itself.
+ */
+type ProgressRead = { readings: ProgressReadings | undefined; error: string | null; domain: string | null; work: string[] | null }
+function Progress({ p }: { p: ProgressRead }) {
+  if (p.error) return <p className="m-0 text-[12px] text-muted-foreground" data-line-progress>{`Progress readings not read: ${p.error}`}</p>
+  if (!p.readings) return null
+  const lanes = p.work == null ? null : lanesOf(p.readings, p.work)
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-line-progress>
+      <span className="text-foreground">{landingText(p.readings, p.domain)}</span>
+      {lanes == null ? <span className="text-muted-foreground">lanes: no ledger names them</span>
+        : lanes.length === 0 ? <span className="text-muted-foreground">lanes: none named in the ledger</span>
+          : lanes.slice(0, 3).map(({ lane, age }) => (
+            <span key={lane} className="inline-flex items-center gap-1" title={age?.note ?? `${lane}: the readout has no row`} data-lane={lane}>
+              <span className="text-muted-foreground">{lane}</span>
+              <span className={age == null || age.days == null ? 'text-muted-foreground' : 'text-foreground'}>{age == null || age.days == null ? 'not measured' : `last commit ${ageText(age)} ago`}</span>
+              {age?.stopped ? <StatusChip status="degraded">stalled</StatusChip> : null}
+            </span>
+          ))}
+    </div>
+  )
+}
+
 function age(minutes: number): string {
   return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ${minutes % 60} min ago`
 }
@@ -55,7 +91,7 @@ function ForYou({ n }: { n: number }) {
 
 const lineCard = 'flex w-full min-w-0 list-none flex-col gap-1 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card)] px-3 py-2'
 
-function NotYetItem({ r, system, activeHours }: { r: LineRow; system: string; activeHours: number }) {
+function NotYetItem({ r, system, activeHours, ledger, progress }: { r: LineRow; system: string; activeHours: number | null; ledger: LedgerRead; progress: ProgressRead }) {
   const c = r.commits
   return (
     <li className={`${lineCard} border-dashed`} data-line={r.session} data-not-reporting>
@@ -63,15 +99,17 @@ function NotYetItem({ r, system, activeHours }: { r: LineRow; system: string; ac
         <span className="min-w-0 truncate text-[13px] font-semibold">{r.title}</span>
         <Dot r={r} />
         <span className="text-[12px] font-medium text-muted-foreground">No status yet</span>
+        <Ledger l={ledger} />
         <ForYou n={r.ownerCards} />
       </div>
       <p className="m-0 text-[12px] text-muted-foreground">
         {r.thread ? `session ${r.thread.status}, last beat ${formatSeconds(r.thread.quiet_seconds)} ago` : 'no heartbeat known'}
       </p>
+      <Progress p={progress} />
       <details className="text-[12px] text-muted-foreground">
         <summary className="flex min-h-10 cursor-pointer items-center">Commits and system readings</summary>
         <p className="m-0">
-          Active in the last {activeHours} h, not yet reporting its status. Commits (last {LINEAGE_DAYS} days): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
+          Active in the last {activeHours ?? '?'} h, not yet reporting its status. Commits (last {LINEAGE_DAYS} days): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
         </p>
         <p className="m-0 text-foreground" data-line-system><span className="text-muted-foreground">System, {LINE_READING_DAYS} days </span>{system}</p>
       </details>
@@ -79,9 +117,10 @@ function NotYetItem({ r, system, activeHours }: { r: LineRow; system: string; ac
   )
 }
 
-function LineItem({ r, system, activeHours }: { r: LineRow; system: string; activeHours: number }) {
+function LineItem({ r, system, activeHours, ledger, progress }: { r: LineRow; system: string; activeHours: number | null; ledger: LedgerRead; progress: ProgressRead }) {
   const st = r.status
-  if (!st) return <NotYetItem r={r} system={system} activeHours={activeHours} />
+  if (!st) return <NotYetItem r={r} system={system} activeHours={activeHours} ledger={ledger} progress={progress} />
+  const said = statedBy(st)
   const minutes = st.age_minutes ?? r.statusAgeMinutes ?? 0
   const stale = st.stale === true
   const c = r.commits
@@ -90,15 +129,21 @@ function LineItem({ r, system, activeHours }: { r: LineRow; system: string; acti
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 truncate text-[13px] font-semibold">{r.title}</span>
         <Dot r={r} />
-        <span className="text-[12px] text-muted-foreground">{st.percent}% · {st.percent_basis}</span>
+        <Ledger l={ledger} />
         <ForYou n={r.ownerCards} />
       </div>
+      <Progress p={progress} />
       {st.problem ? (
         <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground"><StatusChip status="failing" />Format wrong ({st.seat}): {st.problem}{st.summary ? ` · it said: ${st.summary}` : ''}</p>
       ) : null}
-      <p className="m-0 line-clamp-2 text-[13px]" title={st.doing}><span className="text-muted-foreground">Doing </span>{st.doing}</p>
-      {st.waiting_on ? <p className="m-0 text-[13px]"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
-      <p className="m-0 text-[13px]"><span className="text-muted-foreground">Next </span>{st.next}</p>
+      {/* The seat's own statement: what it says it does, its percent and basis, under its author and time. */}
+      <div className="flex min-w-0 flex-col gap-0.5 border-l-2 border-[var(--card-border)] pl-2" data-self-statement>
+        <p className="m-0 text-[12px] text-muted-foreground" title={said.title}>{said.text}</p>
+        <p className="m-0 text-[12px] text-muted-foreground">{`Says ${st.percent}% · ${st.percent_basis}`}</p>
+        <p className="m-0 line-clamp-2 text-[13px]" title={st.doing}><span className="text-muted-foreground">Doing </span>{st.doing}</p>
+        {st.waiting_on ? <p className="m-0 text-[13px]"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
+        <p className="m-0 text-[13px]"><span className="text-muted-foreground">Next </span>{st.next}</p>
+      </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {/* Older than the declared freshness is stale: failing. */}
         <span className={`inline-flex items-center gap-2 text-[12px] ${stale ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
@@ -109,8 +154,8 @@ function LineItem({ r, system, activeHours }: { r: LineRow; system: string; acti
       </div>
       <details className="text-[12px] text-muted-foreground">
         <summary className="flex min-h-10 cursor-pointer items-center">Goal, commits, session, system</summary>
-        <p className="m-0">Doing: {st.doing}</p>
-        <p className="m-0">Goal: {st.goal}</p>
+        {ledger.line?.goal ? <p className="m-0 text-foreground"><span className="text-muted-foreground">Goal, ledger {ledger.line.id} </span>{ledger.line.goal}</p> : null}
+        <p className="m-0" title={said.title} data-self-statement>{`Goal as the line states it (${said.text.replace('Self-statement · ', '')}): ${st.goal}`}</p>
         <p className="m-0">
           Commits (last {LINEAGE_DAYS} days, furthest stage): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
         </p>
@@ -131,9 +176,20 @@ function LineItem({ r, system, activeHours }: { r: LineRow; system: string; acti
 export function LinesNow() {
   const board = useQuery({ queryKey: ['seat-board'], queryFn: fetchSeatBoard, refetchInterval: REFRESH_MS, retry: false })
   const statuses = { ...board, data: board.data?.seats }
-  // The platform's cuts (GET /seats thresholds); lineage's 24 h stands in only for an older platform that gives none.
+  // The platform's cuts (GET /seats thresholds); not read, no line is called active (only those that reported list).
   const thresholds = board.data?.thresholds ?? null
-  const activeHours = thresholds?.line_active_hours ?? LINE_ACTIVE_HOURS
+  const activeHours = thresholds?.line_active_hours ?? null
+  // Each line's ledger, as the platform computes it: the fact beside the line's own statement.
+  const ledgers = useQuery({ queryKey: ['ledger', 'lines'], queryFn: fetchLedgerLines, refetchInterval: 60_000, retry: false })
+  // The system's progress readings, by the line's domain (law landing) and by the Work ids its ledger names (lanes).
+  const progress = useQuery({ queryKey: ['readings', 'progress'], queryFn: ({ signal }) => fetchProgressReadings(signal), staleTime: 300_000, retry: false })
+  const ledgerIds = (ledgers.data?.lines ?? []).map(l => l.id)
+  const details = useQueries({ queries: ledgerIds.map(id => ({ queryKey: ['ledger', 'line', id], queryFn: () => fetchLedgerLine(id), staleTime: 300_000, retry: false })) })
+  const ledgerFor = (r: LineRow): LedgerRead => ({
+    line: ledgerOf(ledgers.data?.lines, r.status?.charter, r.session),
+    read: ledgers.data != null,
+    error: ledgers.isError ? (ledgers.error instanceof Error ? ledgers.error.message : 'request failed') : null,
+  })
   const threads = useQuery({ queryKey: ['agent-threads'], queryFn: fetchAgentThreads, refetchInterval: REFRESH_MS, retry: false })
   const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => fetchApprovalList('pending'), refetchInterval: REFRESH_MS, retry: false })
   const lineage = useQuery({ queryKey: ['lineage-lines', LINEAGE_DAYS], queryFn: () => fetchLineage(LINEAGE_DAYS), staleTime: 60_000, retry: false })
@@ -145,6 +201,16 @@ export function LinesNow() {
   const domainOf = (session: string) => roster.data?.seats.find(seat => seat.thread === session || seat.thread === `thread:${session}`)?.domain ?? null
   const systemOf = (session: string) => readings.isError ? `could not be read: ${readings.error instanceof Error ? readings.error.message : 'request failed'}` : lineReadingText(readings.data, domainOf(session))
 
+  const progressFor = (r: LineRow): ProgressRead => {
+    const line = ledgerOf(ledgers.data?.lines, r.status?.charter, r.session)
+    const i = line ? ledgerIds.indexOf(line.id) : -1
+    return {
+      readings: progress.data,
+      error: progress.isError ? (progress.error instanceof Error ? progress.error.message : 'request failed') : null,
+      domain: domainOf(r.session),
+      work: i >= 0 && details[i]?.data ? workOf(details[i].data) : null,
+    }
+  }
   const rows = linesOf(statuses.data ?? [], threads.data?.threads ?? [], approvals.data ?? [], lineage.data?.threads ?? [], new Date(), activeHours)
   const narrow = useNarrow()
   const more = useShowMore(rows, narrow ? LINES_SHOWN_NARROW : LINES_SHOWN)
@@ -164,11 +230,11 @@ export function LinesNow() {
   } else if (statuses.data == null) {
     body = <ViewState kind="loading" title="Loading line statuses…" rows={3} cols={4} />
   } else if (rows.length === 0) {
-    body = <StateRow kind="empty" title={`No line has reported its status, and none was active in the last ${activeHours} h.`} />
+    body = <StateRow kind="empty" title={activeHours != null ? `No line has reported its status, and none was active in the last ${activeHours} h.` : 'No line has reported its status. Lines not reporting are not listed: the platform did not say how recent counts as active.'} />
   } else {
     body = <>
       <ul className="m-0 grid w-full min-w-0 grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Lines">
-        {more.shown.map(r => <LineItem key={r.session} r={r} system={systemOf(r.session)} activeHours={activeHours} />)}
+        {more.shown.map(r => <LineItem key={r.session} r={r} system={systemOf(r.session)} activeHours={activeHours} ledger={ledgerFor(r)} progress={progressFor(r)} />)}
       </ul>
       <ShowMore hidden={more.hidden} all={more.all} onToggle={more.toggle} noun={more.hidden === 1 ? 'more line' : 'more lines'} />
     </>
@@ -181,7 +247,7 @@ export function LinesNow() {
         {body}
         <GroupFold title="How this is read">
           <p className="m-0 max-w-[72ch] text-[12px] text-muted-foreground">
-            Read {readAt}. {thresholds ? `A status older than ${thresholds.stale_after_minutes} min is marked stale, as the platform judges it.` : 'The platform does not say when a status is stale.'} Percent is the line&apos;s own count; its basis is beside it.
+            Read {readAt}. {thresholds ? `A status older than ${thresholds.stale_after_minutes} min is marked stale, and a line counts as active within ${thresholds.line_active_hours} h, as the platform judges it.` : 'The platform\'s thresholds were not read: no status is called stale and lines not reporting are not listed.'} Ledger counts are the platform&apos;s, computed from each line&apos;s ledger (items&apos; states from commits and audit conclusions){ledgers.isError ? ', not read now' : ''}. Progress is the system&apos;s: the domain&apos;s law landing and each lane&apos;s days since its last landed commit, from the evaluation readout{progress.isError ? ' (not read now)' : ''}; a lane marked stalled is one the platform calls stopped{progress.data?.laneRule ? ` (${progress.data.laneRule})` : ''}. Doing, next, goal and percent are the line&apos;s own statement, marked with who wrote it and when; the percent is never drawn as progress.
             {unread.length > 0 ? ` Not read: ${unread.join(', ')}.` : ''}
           </p>
         </GroupFold>

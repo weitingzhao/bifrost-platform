@@ -63,8 +63,6 @@ export type LineRow = {
   lastActivity: string
 }
 
-/** A line with no status counts as active when it beat or committed within this (lineage's 24 h cut; Status reads the platform's). */
-export const LINE_ACTIVE_HOURS = 24
 
 export function sessionOf(seat: string): string {
   return seat.startsWith('thread:') ? seat.slice('thread:'.length) : seat
@@ -78,8 +76,8 @@ export function stageOf(c: { landed: boolean; reached?: { env: string }[] }): Co
 }
 
 /**
- * The rows: one per seat that wrote a status, and one per line active in the
- * last day (a heartbeat or a commit) that has not reported yet, so a page
+ * The rows: one per seat that wrote a status, and one per line active within the
+ * platform's cut (a heartbeat or a commit) that has not reported yet, so a page
  * with few statuses does not read as few lines working. Lines that report
  * come first, those that wait on something or have cards for the Owner
  * first among them, then newest status; then the ones not reporting, most
@@ -91,7 +89,8 @@ export function linesOf(
   approvals: readonly ApprovalItem[],
   lineage: readonly LineageThread[],
   now: Date,
-  activeHours: number = LINE_ACTIVE_HOURS,
+  /** The platform's cut for "active" (GET /seats thresholds.line_active_hours); null when it is not read. */
+  activeHours: number | null,
 ): LineRow[] {
   const row = (session: string, status?: SeatStatus): LineRow => {
     const beat = threads
@@ -113,6 +112,10 @@ export function linesOf(
     }
   }
   const reported = statuses.map(st => row(sessionOf(st.seat), st))
+  const waiting = (r: LineRow) => (r.ownerCards > 0 || r.status?.waiting_on ? 1 : 0)
+  reported.sort((a, b) => waiting(b) - waiting(a) || (b.status?.at ?? '').localeCompare(a.status?.at ?? ''))
+  // Without the platform's cut no line can be called active: only the lines that reported are listed.
+  if (activeHours == null) return reported
   const seen = new Set(reported.map(r => r.session))
   const since = now.getTime() - activeHours * 3_600_000
   const candidates = new Set<string>()
@@ -122,8 +125,6 @@ export function linesOf(
   }
   for (const l of lineage) if (l.session && Date.parse(l.last_at) >= since) candidates.add(l.session)
   const silent = [...candidates].filter(s => !seen.has(s)).map(s => row(s))
-  const waiting = (r: LineRow) => (r.ownerCards > 0 || r.status?.waiting_on ? 1 : 0)
-  reported.sort((a, b) => waiting(b) - waiting(a) || (b.status?.at ?? '').localeCompare(a.status?.at ?? ''))
   silent.sort((a, b) => b.lastActivity.localeCompare(a.lastActivity))
   return [...reported, ...silent]
 }

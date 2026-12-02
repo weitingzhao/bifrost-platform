@@ -32,14 +32,17 @@ export type RosterSeat = {
   also_domain_ids?: string[]
   ended?: string | null
 }
-export type LinesRead = { data?: LineageResponse; error?: unknown }
+/** The lineage read, and the platform's cut for "moving" (GET /agentrt/seats thresholds.line_active_hours; null: not read). */
+export type LinesRead = { data?: LineageResponse; error?: unknown; activeHours?: number | null }
 export type RosterRead = { data?: RosterSeat[]; error?: unknown }
 
 /** How long since a line moved: moving (ok) or quiet (boundary: not a fault, the line's own pace; never unknown, which means not read). */
 // Written short ("<1h", "5h", "3d"), the words in its title (2026-11-25, PROD at 390: "within the hour" took three
 // lines and pushed the PROD column off the card).
 export const paceOf = (l: LineActivity): { text: string; tone: Tone; title?: string } =>
-  l.quietHours == null ? { text: 'unknown', tone: 'unknown' } : { text: shortPace(l.quietHours), title: quietLabel(l.quietHours), tone: l.movingToday ? 'ok' : 'boundary' }
+  l.quietHours == null ? { text: 'unknown', tone: 'unknown' }
+    : l.movingToday == null ? { text: shortPace(l.quietHours), title: `${quietLabel(l.quietHours)}; moving not judged: the platform's active cut was not read`, tone: 'unknown' }
+      : { text: shortPace(l.quietHours), title: quietLabel(l.quietHours), tone: l.movingToday ? 'ok' : 'boundary' }
 
 const shortPace = (h: number): string => h < 1 ? '<1h' : h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`
 
@@ -73,7 +76,7 @@ function table(rows: LineActivity[], focus?: string, domainsOf?: (r: LineActivit
       key: r.session,
       title: r.session,
       href: lineLanesHref(r.session),
-      ghost: !r.movingToday,
+      ghost: r.movingToday === false,
       cells: [
         nameCell(r, focus, domainsOf),
         paceOf(r), r.merged, r.stg, r.prod,
@@ -82,13 +85,14 @@ function table(rows: LineActivity[], focus?: string, domainsOf?: (r: LineActivit
   }
 }
 
-const SOURCE = `From the lineage read (commit trailers on the Gitea mirror, recorded releases), the last ${LINES_DAYS} days, counted as the Console's Commit lineage counts them (by the furthest stage a commit reached: in PROD also counts as STG and merged). Moving: a commit today.`
+const SOURCE = `From the lineage read (commit trailers on the Gitea mirror, recorded releases), the last ${LINES_DAYS} days, counted as the Console's Commit lineage counts them (by the furthest stage a commit reached: in PROD also counts as STG and merged). Moving: a commit within the platform's active cut (GET /agentrt/seats thresholds).`
 const NO_ROSTER = 'Which domain each line sits is unknown: the seat roster (GET /api/v1/catalog/seats) is not read'
 
 /** The city level's card: every line, newest first, with what it merged and how far it went. */
 export function townLines(read: LinesRead, roster: RosterRead, now: Date, focus?: string): Block[] {
   if (!read.data) return [{ kind: 'note', text: `What the lines did is not known: ${whyOf(read.error)}` }]
-  const rows = linesActivity(read.data.threads, now)
+  const activeHours = read.activeHours ?? null
+  const rows = linesActivity(read.data.threads, now, activeHours)
   const moving = rows.filter(r => r.movingToday).length
   const seats = roster.data
   const col = seats ? (r: LineActivity): Word[] => {
@@ -97,7 +101,9 @@ export function townLines(read: LinesRead, roster: RosterRead, now: Date, focus?
   } : undefined
   const missing = focus && focus.startsWith('local_') && !rows.some(r => r.session === focus)
   return [
-    { kind: 'facts', rows: [{ label: 'Moving', value: { text: moving, tone: 'ok' }, note: 'committed today' }, { label: 'Quiet', value: rows.length - moving, note: `of ${rows.length} lines with commits in ${LINES_DAYS} days` }] },
+    activeHours != null
+      ? { kind: 'facts', rows: [{ label: 'Moving', value: { text: moving, tone: 'ok' }, note: `committed in the last ${activeHours} h` }, { label: 'Quiet', value: rows.length - moving, note: `of ${rows.length} lines with commits in ${LINES_DAYS} days` }] }
+      : { kind: 'facts', rows: [{ label: 'Moving', value: { text: '?', tone: 'unknown' }, note: "the platform's active cut (GET /agentrt/seats) is not read" }, { label: 'Lines', value: rows.length, note: `with commits in ${LINES_DAYS} days` }] },
     ...(missing ? [{ kind: 'note' as const, text: `The line picked in the Console committed nothing in the last ${LINES_DAYS} days.` }] : []),
     table(rows, focus, col),
     { kind: 'note', text: seats ? SOURCE : `${SOURCE} ${NO_ROSTER}${roster.error ? ` (${whyOf(roster.error)})` : ''}.` },
@@ -110,7 +116,7 @@ export function districtLines(read: LinesRead, roster: RosterRead, id: string, n
   if (!read.data) return [{ kind: 'note', text: `What the lines did is not known: ${whyOf(read.error)}` }]
   const sessions = new Set(roster.data.filter(s => s.session && (s.domain_id === id || (s.also_domain_ids ?? []).includes(id))).map(s => s.session!))
   if (sessions.size === 0) return [{ kind: 'note', text: 'No seat in the roster sits this domain.' }]
-  const rows = linesActivity(read.data.threads, now).filter(r => sessions.has(r.session))
+  const rows = linesActivity(read.data.threads, now, read.activeHours ?? null).filter(r => sessions.has(r.session))
   const silent = [...sessions].filter(s => !rows.some(r => r.session === s))
   return [
     table(rows),
