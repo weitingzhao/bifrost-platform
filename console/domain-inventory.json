@@ -91,6 +91,7 @@
         "console/src/api/__tests__/agentRuntimePlanView.test.ts",
         "console/src/api/__tests__/agentThreads.test.ts",
         "console/src/api/__tests__/agentThreadsMixedVersions.test.ts",
+        "console/src/api/__tests__/agentsEngineRead.test.ts",
         "console/src/api/__tests__/alertCount.test.ts",
         "console/src/api/__tests__/approvalGoStructParse.test.ts",
         "console/src/api/__tests__/approvals.test.ts",
@@ -162,6 +163,7 @@
         "console/src/api/network.ts",
         "console/src/api/planSnapshot.ts",
         "console/src/api/questions.ts",
+        "console/src/api/units.ts",
         "console/src/lib/shell",
         "console/src/pages/question",
         "console/src/pages/shell/needs-you",
@@ -187,6 +189,7 @@
         "console/src/api/actions.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts"
       ],
       "test_imports": [],
@@ -314,6 +317,7 @@
         "console/src/api/approvals.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/approvalsServerContract.ts",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
@@ -524,6 +528,7 @@
         "console/src/api/deliveryBoundaries.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts"
       ],
       "test_imports": [],
@@ -608,6 +613,7 @@
         "console/src/api/lineage.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -780,6 +786,7 @@
         "console/src/api/planPace.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts"
       ],
       "test_imports": [],
@@ -794,6 +801,7 @@
         "console/src/api/planSnapshot.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/planSnapshotSchema.ts"
       ],
@@ -853,6 +861,7 @@
         "console/src/api/readings.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts"
       ],
       "test_imports": [],
@@ -954,6 +963,7 @@
         "console/src/api/units.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts"
       ],
       "test_imports": [],
@@ -1722,6 +1732,7 @@
     {
       "path": "console/src/domains/delivery/api",
       "files": [
+        "console/src/domains/delivery/api/__tests__/deliveryEngineRead.test.ts",
         "console/src/domains/delivery/api/delivery.ts",
         "console/src/domains/delivery/api/deliveryTypes.ts",
         "console/src/domains/delivery/api/promote.ts",
@@ -1733,8 +1744,12 @@
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
-      "test_imports": [],
-      "external_imports": [],
+      "test_imports": [
+        "console/src/api"
+      ],
+      "external_imports": [
+        "vitest"
+      ],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []
@@ -1747,6 +1762,7 @@
         "console/src/domains/delivery/display/deliveryStripModel.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/deliveryStages.ts"
       ],
@@ -1864,6 +1880,7 @@
         "console/src/domains/foundation/agent-observation/api/agentTypes.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -1981,6 +1998,7 @@
         "console/src/domains/foundation/checklist/api/checklist.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -2250,6 +2268,7 @@
         "console/src/domains/foundation/patrol-view/usePatrolOutputLanguage.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/patrol.ts",
         "console/src/api/serverContact.ts",
         "console/src/lib/agent",

@@ -1,5 +1,6 @@
 import { serverFetch } from '@/api/serverContact'
 import { authHeaders, authedFetch, parseError } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import {
   GO_ZERO_DECIDED_AT,
   type ApprovalResolution,
@@ -199,7 +200,12 @@ async function readApprovals<T>(path: string, parse: (response: Response) => Pro
 
 /** `open` is pending, approved, running, and unknown. `all` is every status. */
 export async function fetchApprovalList(status: 'pending' | 'open' | 'all'): Promise<ApprovalItem[]> {
-  return readApprovals(`/api/v1/approvals?status=${status}`, async response => parseApprovalList(await response.json()))
+  return runWithDeadline(
+    APPROVAL_READ_DEADLINE_MS,
+    () => new Error('approvals read timed out'),
+    async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', { status },
+      async () => (await approvalsRead(`/api/v1/approvals?status=${status}`, signal)).json(), signal)),
+  )
 }
 
 export async function fetchApproval(id: string): Promise<ApprovalItem> {

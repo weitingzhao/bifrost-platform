@@ -1,4 +1,5 @@
 import { authedFetch, pathSegment } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 export type RuleDocument = Record<string, unknown>
 export type BoundaryRule = { rule_id: string; in_force: RuleDocument | null; latest: RuleDocument | null; draft: RuleDocument | null; status: string; notes: string[] }
@@ -15,7 +16,8 @@ export type BoundarySnapshot = {
 }
 export type RulePreview = { rule_id: string; rule_version: number; previous_version?: number; apply_via: 'signature' | 'capacity_approval' | 'tighten'; body: RuleDocument; why_not_capacity?: string; capacity_changes?: { field: string; old: unknown; new: unknown }[] }
 export const readBoundaries = async (signal?: AbortSignal): Promise<BoundarySnapshot> => {
-  const value = await (await authedFetch('Delivery boundaries', '/api/v1/agentrt/delivery?view=boundaries', { signal })).json()
+  const value = await readThroughEngine<unknown>('delivery', 'stages', { view: 'boundaries' },
+    async () => (await authedFetch('Delivery boundaries', '/api/v1/agentrt/delivery?view=boundaries', { signal })).json(), signal)
   const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
   if (!record(value) || typeof value.as_of !== 'string' || !Number.isFinite(Date.parse(value.as_of)) || typeof value.disk_floor_bytes !== 'number'
     || !['rules', 'tuning', 'landing', 'hosts', 'pools', 'code_limits', 'unknown'].every(key => Array.isArray(value[key]))) throw new Error('Incomplete boundary snapshot; effective policy is unknown')

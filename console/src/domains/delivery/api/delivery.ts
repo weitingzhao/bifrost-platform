@@ -1,18 +1,23 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 import type { CompareResponse, DeliveryPipelineRunsResponse, DeliveryPipelinesResponse, DeliveryRunLogsResponse, ReleaseWindowResponse, SupplyChainResponse } from './deliveryTypes'
 import { authedFetch } from '@/api/client'
 
 /** Needs a viewer token; the other delivery reads are anonymous. */
 export async function fetchReleaseWindow(): Promise<ReleaseWindowResponse> {
-  const r = await authedFetch('release window', '/api/v1/delivery/release-window')
-  return r.json() as Promise<ReleaseWindowResponse>
+  return readThroughEngine('delivery', 'release-window', {}, async () => {
+    const r = await authedFetch('release window', '/api/v1/delivery/release-window')
+    return r.json() as Promise<ReleaseWindowResponse>
+  })
 }
 
 export async function fetchDeliveryPipelines(): Promise<DeliveryPipelinesResponse> {
-  const r = await serverFetch('/api/v1/delivery/pipelines')
-  if (!r.ok) throw new Error(`delivery pipelines: HTTP ${r.status}`)
-  return r.json() as Promise<DeliveryPipelinesResponse>
+  return readThroughEngine('delivery', 'pipelines', {}, async () => {
+    const r = await serverFetch('/api/v1/delivery/pipelines')
+    if (!r.ok) throw new Error(`delivery pipelines: HTTP ${r.status}`)
+    return r.json() as Promise<DeliveryPipelinesResponse>
+  })
 }
 
 export async function fetchPipelineRuns(name: string, options?: { signal?: AbortSignal }): Promise<DeliveryPipelineRunsResponse> {
@@ -22,9 +27,11 @@ export async function fetchPipelineRuns(name: string, options?: { signal?: Abort
 }
 
 export async function fetchSupplyChain(): Promise<SupplyChainResponse> {
-  const r = await serverFetch('/api/v1/delivery/supply-chain')
-  if (!r.ok) throw new Error(`supply chain: HTTP ${r.status}`)
-  return r.json() as Promise<SupplyChainResponse>
+  return readThroughEngine('delivery', 'supply-chain', {}, async () => {
+    const r = await serverFetch('/api/v1/delivery/supply-chain')
+    if (!r.ok) throw new Error(`supply chain: HTTP ${r.status}`)
+    return r.json() as Promise<SupplyChainResponse>
+  })
 }
 
 /** Read-only Gitea compare — fail-soft callers treat errors as empty paths. */
@@ -33,10 +40,12 @@ export async function fetchCompare(
   from: string,
   to: string,
 ): Promise<CompareResponse> {
-  const params = new URLSearchParams({ repo, from, to })
-  const r = await serverFetch(`/api/v1/delivery/compare?${params}`)
-  if (!r.ok) throw new Error(`compare: HTTP ${r.status}`)
-  return r.json() as Promise<CompareResponse>
+  return readThroughEngine('delivery', 'compare', { repo, from, to }, async () => {
+    const params = new URLSearchParams({ repo, from, to })
+    const r = await serverFetch(`/api/v1/delivery/compare?${params}`)
+    if (!r.ok) throw new Error(`compare: HTTP ${r.status}`)
+    return r.json() as Promise<CompareResponse>
+  })
 }
 
 export async function fetchPipelineRunLogs(

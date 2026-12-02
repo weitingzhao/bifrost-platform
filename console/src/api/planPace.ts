@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/plan-pace?root= (R5:5.5-13 slice 1): a round's steps left, its steps done on each of the last
@@ -43,6 +44,7 @@ export function parsePlanPace(value: unknown): PlanPace {
 }
 
 export async function fetchPlanPace(root: string, signal?: AbortSignal): Promise<PlanPace> {
-  const response = await authedFetch('Plan pace', `/api/v1/agentrt/plan-pace?${new URLSearchParams({ root })}`, { signal })
-  return parsePlanPace(await response.json())
+  const value = await readThroughEngine<unknown>('agents', 'plan-pace', { root },
+    async () => (await authedFetch('Plan pace', `/api/v1/agentrt/plan-pace?${new URLSearchParams({ root })}`, { signal })).json(), signal)
+  return parsePlanPace(value)
 }

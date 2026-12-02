@@ -1,5 +1,6 @@
 import { serverFetch } from '@/api/serverContact'
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /** GET /api/v1/lineage — agent threads and the commits they stamped (commit trailers on the Gitea mirror). */
 
@@ -190,8 +191,12 @@ export type BranchesResponse = {
   errors: string[]
 }
 
-export async function fetchBranches(refresh = false): Promise<BranchesResponse> {
-  const r = await serverFetch(`/api/v1/lineage/branches${refresh ? '?refresh=true' : ''}`)
-  if (!r.ok) throw new Error(`lineage branches: HTTP ${r.status}`)
-  return r.json() as Promise<BranchesResponse>
+export function fetchBranches(refresh = false): Promise<BranchesResponse> {
+  const platformRead = async (): Promise<BranchesResponse> => {
+    const r = await serverFetch(`/api/v1/lineage/branches${refresh ? '?refresh=true' : ''}`)
+    if (!r.ok) throw new Error(`lineage branches: HTTP ${r.status}`)
+    return r.json() as Promise<BranchesResponse>
+  }
+  // The engine's lineage-branches takes no refresh: a refresh asks the platform directly.
+  return refresh ? platformRead() : readThroughEngine('agents', 'lineage-branches', {}, platformRead)
 }

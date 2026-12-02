@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /** One row of GET /api/v1/actions. Tier is the resting level; classify happens on create. */
 export type CatalogAction = {
@@ -17,8 +18,7 @@ function isCatalogAction(value: unknown): value is CatalogAction {
 }
 
 export async function fetchActionCatalog(): Promise<CatalogAction[]> {
-  const r = await authedFetch('actions', '/api/v1/actions')
-  const body: unknown = await r.json()
+  const body = await readThroughEngine<unknown>('agents', 'actions', {}, async () => (await authedFetch('actions', '/api/v1/actions')).json())
   if (!Array.isArray(body)) throw new Error('actions: unexpected list')
   return body.filter(isCatalogAction)
 }

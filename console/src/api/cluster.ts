@@ -108,8 +108,11 @@ export async function fetchAuthCapabilities(token = operatorToken(), signal?: Ab
   }
 }
 
-export async function fetchAudit(): Promise<AuditResponse> {
-  const r = await serverFetch('/api/v1/audit')
-  if (!r.ok) throw new Error(`audit: HTTP ${r.status}`)
-  return r.json() as Promise<AuditResponse>
+/** The audit list is the delivery group's read in the engine (not infra). */
+export function fetchAudit(): Promise<AuditResponse> {
+  return readThroughEngine<AuditResponse>('delivery', 'audit', {}, async () => {
+    const r = await serverFetch('/api/v1/audit')
+    if (!r.ok) throw new Error(`audit: HTTP ${r.status}`)
+    return r.json() as Promise<AuditResponse>
+  })
 }

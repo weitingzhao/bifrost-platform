@@ -1,4 +1,5 @@
 import { viewerRead } from '@/api/approvals'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/records — the action record (agentrt.action_record, append-only): every direct call
@@ -30,7 +31,7 @@ export type ActionRecordPage = { records: ActionRecord[]; returned: number; more
 
 export async function fetchActionRecords(o: { since: string; limit?: number }): Promise<ActionRecordPage> {
   const q = new URLSearchParams({ since: o.since, limit: String(o.limit ?? 500) })
-  const r = await viewerRead('Action record', `/api/v1/records?${q}`)
-  const body = (await r.json()) as Partial<ActionRecordPage>
+  const body = await readThroughEngine<Partial<ActionRecordPage>>('agents', 'records', { since: o.since, limit: String(o.limit ?? 500) },
+    async () => (await viewerRead('Action record', `/api/v1/records?${q}`)).json() as Promise<Partial<ActionRecordPage>>)
   return { records: body.records ?? [], returned: body.returned ?? 0, more: body.more === true }
 }

@@ -1,4 +1,5 @@
 import { viewerRead } from '@/api/approvals'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * The audit's conclusions as records (audit.conclusion/v1): platform artifacts of kind verify, JSON, first stored by
@@ -85,14 +86,21 @@ export function standing(all: readonly AuditConclusion[]): AuditConclusion[] {
 export const conclusionOn = (all: readonly AuditConclusion[] | undefined, kind: string, id: string): AuditConclusion | undefined =>
   all?.find(c => c.subject.kind === kind && c.subject.id === id)
 
+/** A platform body that is not JSON: not a conclusion. */
+const NOT_JSON = Symbol('not JSON')
+
 export async function fetchAuditConclusions(author: string, signal?: AbortSignal): Promise<AuditConclusion[]> {
   const q = new URLSearchParams({ kind: 'verify', author, limit: String(AUDIT_READ_LIMIT) })
   const r = await viewerRead('Audit conclusions', `/api/v1/agentrt/artifacts?${q}`, signal)
   const metas = ((await r.json()) as { artifacts?: ArtifactMeta[] }).artifacts ?? []
   const bodies = await Promise.all(metas.filter(m => m.media_type.includes('json')).map(async m => {
-    const b = await viewerRead('Audit conclusion', `/api/v1/agentrt/artifacts/${encodeURIComponent(m.artifact_id)}`, signal)
+    const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact: m.artifact_id }, async () => {
+      const b = await viewerRead('Audit conclusion', `/api/v1/agentrt/artifacts/${encodeURIComponent(m.artifact_id)}`, signal)
+      return b.json().catch(() => NOT_JSON) as Promise<unknown>
+    }, signal)
+    if (body === NOT_JSON) return null
     try {
-      return parseConclusion(m.artifact_id, await b.json())
+      return parseConclusion(m.artifact_id, body)
     } catch {
       return null
     }

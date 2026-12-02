@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /*
  * Readings the platform computes from its own records (Work > CI). The bodies are the ones under
@@ -49,7 +50,8 @@ const NUMBER_LISTS = ['requests', 'pending', 'rejected', 'expired', 'approved', 
 
 /** What was asked for approval, by day and requester, newest day first. */
 export async function fetchApprovalReadings(signal?: AbortSignal): Promise<ApprovalReadings> {
-  const value: unknown = await (await authedFetch('Approval readings', '/api/v1/readings/approvals', { signal })).json()
+  const value = await readThroughEngine<unknown>('agents', 'approval-readings', {},
+    async () => (await authedFetch('Approval readings', '/api/v1/readings/approvals', { signal })).json(), signal)
   if (!record(value) || typeof value.as_of !== 'string' || typeof value.zone !== 'string' || typeof value.retained !== 'number'
     || !Array.isArray(value.days)
     || !value.days.every(d => record(d) && typeof d.day === 'string' && Array.isArray(d.groups)

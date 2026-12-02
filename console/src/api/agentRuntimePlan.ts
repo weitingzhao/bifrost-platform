@@ -1,4 +1,5 @@
 import { authedFetch, parseError, pathSegment } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import { record, records, text } from '@/api/agentRuntime'
 import { boardState, importHead, type PlanRequest, type PlanView } from '@/api/agentRuntimePlanView'
 
@@ -141,9 +142,10 @@ export async function fetchImportRequest(root = PLAN_ROOT, signal?: AbortSignal)
     const events: unknown = await page.json()
     const head = importHead(events)
     if (head.artifact !== '') {
-      const r = await authedFetch('Plan import request', `/api/v1/agentrt/artifacts/${pathSegment(head.artifact)}`, { signal })
-      let body: unknown
-      try { body = JSON.parse(await r.text()) } catch { return invalidRequest() }
+      const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact: head.artifact }, async () => {
+        const r = await authedFetch('Plan import request', `/api/v1/agentrt/artifacts/${pathSegment(head.artifact)}`, { signal })
+        try { return JSON.parse(await r.text()) as unknown } catch { return invalidRequest() }
+      }, signal)
       return parsePlanRequest(body, root)
     }
     if (head.next === 0) return null

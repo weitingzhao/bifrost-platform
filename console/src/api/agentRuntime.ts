@@ -3,6 +3,7 @@ import type { RuntimeAttempt, RuntimeMission, OwnerNext } from '@/domains/plan/r
 export { parseRuntimeTask } from '@/domains/plan/readings/runtimeWork'
 export type { RuntimeTask, RuntimeAttempt, RuntimeMission, MissionEta, EtaBasis, OwnerNextCandidate, OwnerNext } from '@/domains/plan/readings/runtimeWork'
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 export const AGENT_RUNTIME_POLL_MS = 5_000
 import { record, records, text, number, strings } from '@/domains/foundation/runtime-health/readValues'
@@ -113,6 +114,7 @@ function parseRuntimeHost(v: unknown): RuntimeHost {
   return host
 }
 export async function fetchRuntimeProgress(signal?: AbortSignal): Promise<RuntimeProgress> {
-  const r = await authedFetch('Agent runtime', '/api/v1/agentrt/progress', { signal })
-  return parseRuntimeProgress(await r.json())
+  const value = await readThroughEngine<unknown>('agents', 'progress', {},
+    async () => (await authedFetch('Agent runtime', '/api/v1/agentrt/progress', { signal })).json(), signal)
+  return parseRuntimeProgress(value)
 }

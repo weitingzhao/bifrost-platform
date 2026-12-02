@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /*
  * CI's own views (Work > CI): what a project declares for CI, the CI runs retained for it, and the notes of the daily
@@ -92,7 +93,8 @@ const record = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 
 /** What the project declares for CI at its main's head. */
 export async function fetchUnitsConfig(repo: string, signal?: AbortSignal): Promise<UnitsConfig> {
-  const value: unknown = await (await authedFetch('CI configuration', `/api/v1/units/config?repo=${encodeURIComponent(repo)}`, { signal })).json()
+  const value = await readThroughEngine<unknown>('agents', 'units-config', { repo },
+    async () => (await authedFetch('CI configuration', `/api/v1/units/config?repo=${encodeURIComponent(repo)}`, { signal })).json(), signal)
   if (!record(value) || typeof value.declared !== 'boolean' || !Array.isArray(value.modules) || !Array.isArray(value.pins)
     || !value.modules.every(m => record(m) && typeof m.name === 'string' && Array.isArray(m.needs) && Array.isArray(m.tasks))) {
     throw new Error('CI configuration: incomplete answer; what the project declares is not known')
@@ -102,7 +104,8 @@ export async function fetchUnitsConfig(repo: string, signal?: AbortSignal): Prom
 
 /** The CI runs retained for the project, newest first. */
 export async function fetchUnitsRuns(repo: string, signal?: AbortSignal, limit?: number): Promise<UnitsRuns> {
-  const value: unknown = await (await authedFetch('CI runs', `/api/v1/units/runs?repo=${encodeURIComponent(repo)}${limit != null ? `&limit=${limit}` : ''}`, { signal })).json()
+  const value = await readThroughEngine<unknown>('agents', 'units-runs', { repo, limit: limit != null ? String(limit) : undefined },
+    async () => (await authedFetch('CI runs', `/api/v1/units/runs?repo=${encodeURIComponent(repo)}${limit != null ? `&limit=${limit}` : ''}`, { signal })).json(), signal)
   if (!record(value) || !Array.isArray(value.runs)
     || !value.runs.every(r => record(r) && typeof r.name === 'string' && typeof r.asked === 'boolean' && Array.isArray(r.tasks))) {
     throw new Error('CI runs: incomplete answer; which runs are retained is not known')
@@ -112,7 +115,8 @@ export async function fetchUnitsRuns(repo: string, signal?: AbortSignal, limit?:
 
 /** The notes of the daily full run, newest first. */
 export async function fetchFullCi(signal?: AbortSignal): Promise<FullCiNotes> {
-  const value: unknown = await (await authedFetch('Daily full run', '/api/v1/units/full-ci', { signal })).json()
+  const value = await readThroughEngine<unknown>('agents', 'units-full-ci', {},
+    async () => (await authedFetch('Daily full run', '/api/v1/units/full-ci', { signal })).json(), signal)
   if (!record(value) || !Array.isArray(value.runs) || !value.runs.every(r => record(r) && typeof r.text === 'string')) {
     throw new Error('Daily full run: incomplete answer; what the full run found is not known')
   }
@@ -125,7 +129,8 @@ export type UnitsPlan = {
   units: { unit: string; task: string; module: string; input_key: string; verdict: string; inputs?: Record<string, unknown> }[]
 }
 export async function fetchUnitsPlan(repo: string, commit: string, signal?: AbortSignal): Promise<UnitsPlan> {
-  const value: unknown = await (await authedFetch('CI unit inputs', `/api/v1/units/plan?${new URLSearchParams({ repo, commit, inputs: '1' })}`, { signal })).json()
+  const value = await readThroughEngine<unknown>('agents', 'units-plan', { repo, commit, inputs: '1' },
+    async () => (await authedFetch('CI unit inputs', `/api/v1/units/plan?${new URLSearchParams({ repo, commit, inputs: '1' })}`, { signal })).json(), signal)
   if (!record(value) || !Array.isArray(value.units) || !value.units.every(u => record(u) && typeof u.unit === 'string' && typeof u.module === 'string' && typeof u.task === 'string')) {
     throw new Error('CI unit inputs: incomplete answer')
   }
