@@ -46,6 +46,7 @@ func (s *Server) guard(id string, next http.HandlerFunc) http.HandlerFunc {
 	return s.tracedAction(id, s.guardUntraced(id, next))
 }
 
+// wall: assembly.action-through-executor law: LAW-6 二 reviewed: 2026-12-02 guards: an action run without the executor's trace and record revoke: never: every catalogued action rests on it
 func (s *Server) guardUntraced(id string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Fail closed (2026-11-16, found by the decoupling line): a body that
@@ -553,6 +554,7 @@ var transientRefusalPrefixes = []string{
 }
 
 // transientRefusal: 429 / 503 from a handler, or a known release-window refusal.
+// wall: assembly.action-rate law: LAW-10 三 reviewed: 2026-12-02 guards: a caller retrying an action faster than the executor takes it revoke: when the executor queues requests itself
 func transientRefusal(code int, msg string) bool {
 	if code == http.StatusTooManyRequests || code == http.StatusServiceUnavailable {
 		return true

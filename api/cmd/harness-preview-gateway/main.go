@@ -19,6 +19,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/harnesssession"
 )
 
+// wall: foundation.preview-gateway-auth law: LAW-5 四 reviewed: 2026-12-02 guards: a preview reached without the Owner's session revoke: when the preview gateway is retired
 func main() {
 	address := flag.String("listen", "", "private listener address")
 	opsHost := flag.String("ops-host", "", "trusted Ops parent hostname")
@@ -120,6 +121,7 @@ func readValue(path string) string {
 	return strings.TrimSpace(string(data))
 }
 
+// wall: foundation.preview-proxy-auth law: LAW-5 四 reviewed: 2026-12-02 guards: a proxied request without a valid session token revoke: when the preview gateway is retired
 func newProxy(target, socket, nativeToken, parent string) *httputil.ReverseProxy {
 	upstream, _ := url.Parse(target)
 	transport := http.DefaultTransport.(*http.Transport).Clone()

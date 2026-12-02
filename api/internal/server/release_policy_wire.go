@@ -209,6 +209,7 @@ const tierBPolicyTimeout = 20 * time.Second
 // signed policy is in force, the policy is evaluated and audited, and the run
 // goes ahead either way: tier B never needed an approval, and the STG release
 // is where the policy's facts are first exercised before PROD relies on them.
+// wall: assembly.tier-b-release law: LAW-6 二 reviewed: 2026-12-02 guards: a release run directly that the signed rules do not cover revoke: never: direct releases rest on the signed rules
 func (s *Server) checkTierBRelease(w http.ResponseWriter, r *http.Request, id string, params map[string]any) bool {
 	name := strings.TrimSpace(fmt.Sprint(params["name"]))
 	if s.releasePolicy == nil || id != "start_pipeline_run" || !releasepolicy.ReleasePipeline(name) {

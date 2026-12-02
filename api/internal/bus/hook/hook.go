@@ -158,6 +158,7 @@ func answer(w http.ResponseWriter, code int, body map[string]any) {
 // the raw body with the hook's secret (X-Gitea-Signature, HMAC-SHA256, hex),
 // and an unsigned or wrongly signed request is refused before it is read
 // further. Only a push to refs/heads/main of a watched repository writes.
+// wall: foundation.bus-hook-token law: LAW-5 四 reviewed: 2026-12-02 guards: a bus hook call without the hook token revoke: when the hook is retired
 func (h *Hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(h.Secret) == 0 {
 		answer(w, http.StatusServiceUnavailable, map[string]any{"error": EnvSecret + " is not set: the hook is off"})

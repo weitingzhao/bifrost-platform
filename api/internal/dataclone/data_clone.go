@@ -999,6 +999,7 @@ func (h *Handler) HandleDataFreshness(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.svc.DataFreshness(r.Context()))
 }
 
+// wall: payload.data-clone-one-at-a-time law: LAW-6 一 reviewed: 2026-12-02 guards: two clones overwriting the same target at once revoke: when a clone takes a lock per target in the database
 func (h *Handler) HandleDataClone(w http.ResponseWriter, r *http.Request) {
 	var req DataCloneRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

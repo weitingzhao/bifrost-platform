@@ -15,6 +15,7 @@ func decodeView(w http.ResponseWriter, r *http.Request, out any) bool {
 }
 
 // decodeViewRaw is decodeView, giving the body it read too.
+// wall: assembly.agentrt-view-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized plan view request revoke: when the runtime routes move into their domains' entries
 func decodeViewRaw(w http.ResponseWriter, r *http.Request, out any) ([]byte, bool) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err == nil {

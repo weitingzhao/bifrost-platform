@@ -19,6 +19,7 @@ import (
 // whose first upload was its own (R5:5.5-12 §1.3 记录级归属,
 // created_by_actor_id): another writer's, or none at all, is 403, and a
 // description someone else put first stays unread (it keeps its own copy).
+// wall: foundation.artifact-read-own law: LAW-10 三 reviewed: 2026-12-02 guards: an artifact read by a caller its contract does not admit revoke: when artifacts move to object storage with its own policy
 func (rt Routes) HandleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	var media, kind, by string
@@ -86,6 +87,7 @@ func streamHidden(r *http.Request, stream string) bool {
 }
 
 // HandleGetEvents lists a stream's events after a sequence number, at most 500.
+// wall: foundation.events-read-own law: LAW-10 三 reviewed: 2026-12-02 guards: ledger events read by a caller its contract does not admit revoke: when the ledger is read only through projections
 func (rt Routes) HandleGetEvents(w http.ResponseWriter, r *http.Request) {
 	stream := r.URL.Query().Get("stream")
 	if stream == "" {

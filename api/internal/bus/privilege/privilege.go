@@ -80,6 +80,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // HandleRecord is POST /bus/privilege.
+// wall: foundation.privilege-record law: LAW-10 三 reviewed: 2026-12-02 guards: a privilege use written for another seat, or an oversized body revoke: when privilege uses are recorded by the platform only
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	db := a.DB()
 	if db == nil {

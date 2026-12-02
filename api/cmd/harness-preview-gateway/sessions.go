@@ -35,6 +35,7 @@ func newSessions(parent string, key ed25519.PublicKey, apps map[string]string) *
 	return &sessions{parent: "https://" + parent, key: key, apps: apps, active: make(map[string]session), used: make(map[string]int64)}
 }
 
+// wall: foundation.preview-session-issue law: LAW-5 四 reviewed: 2026-12-02 guards: a session issued to a caller without the issuing token, or an oversized request revoke: when the preview gateway is retired
 func (s *sessions) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Vary", "Origin")

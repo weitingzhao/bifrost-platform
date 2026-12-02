@@ -46,6 +46,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // HandleBeat is POST /api/v1/agent/threads/heartbeat (reporter): one session
 // reports one of its own events.
+// wall: lineage.thread-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a heartbeat for another thread, a stale one, too frequent, or oversized revoke: when heartbeats come from the bus
 func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 	var b Beat
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
@@ -110,6 +111,7 @@ func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 
 // HandleHost is POST /api/v1/agent/hosts/heartbeat (reporter): one machine
 // reports its hook wiring and whether the reporter token is readable.
+// wall: lineage.host-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a host heartbeat too frequent or oversized revoke: when heartbeats come from the bus
 func (h *Handler) HandleHost(w http.ResponseWriter, r *http.Request) {
 	var b HostBeat
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
@@ -209,6 +211,7 @@ func (h *Handler) SessionCoverage(ctx context.Context) (SessionCounts, error) {
 // (R5:5.5-12 §1.4): a beat naming another host is refused 403 and audited,
 // as a key not held is (HandleBeat). Any other token passes: it reports for
 // whichever host it names, as before.
+// wall: lineage.collector-host law: LAW-5 四 reviewed: 2026-12-02 guards: a collector reporting a host other than its own revoke: when collectors have their own listener
 func (h *Handler) collectorHost(w http.ResponseWriter, r *http.Request, named string) bool {
 	p := actuation.PrincipalFromContext(r.Context())
 	if !actuation.IsCollector(p) {
@@ -276,6 +279,7 @@ func (c Config) ownHost(st State, host string) (Config, State) {
 
 // HandleList is GET /api/v1/agent/threads: every retained thread with its
 // status, newest first. A collector reads its own host only (ownHost).
+// wall: lineage.thread-list-read law: LAW-5 四 reviewed: 2026-12-02 guards: the thread list read without a viewer token revoke: when the list is public data
 func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 	st, err := h.rec.State()
 	if err != nil {

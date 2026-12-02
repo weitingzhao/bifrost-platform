@@ -358,6 +358,7 @@ func (a *AuthService) IssueReader(p Principal) bool {
 // RequireIssueReader accepts the issue readers only (§5.3): the operator and
 // admin tokens the readers list names. A token not on it is refused as one
 // that may not read issues, whatever its role.
+// wall: foundation.issue-reader-token law: LAW-5 四 reviewed: 2026-12-02 guards: issues read by a token not listed as an issue reader revoke: when issue reads move behind the seat cards
 func (a *AuthService) RequireIssueReader() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -391,6 +392,7 @@ func (a *AuthService) Capabilities(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// wall: foundation.role-required law: LAW-5 四 reviewed: 2026-12-02 guards: a route called without a token of the role its seat card grants revoke: never: every guarded route rests on it
 func (a *AuthService) Require(min Role) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -411,6 +413,7 @@ func (a *AuthService) Require(min Role) func(http.Handler) http.Handler {
 // collector through only to the requests allowed admits, and answers every
 // other one 403 before any module's own gate or handler runs. A request with
 // any other token, or none, passes untouched: the gates after it decide.
+// wall: foundation.collector-confined law: LAW-5 四 reviewed: 2026-12-02 guards: a collector token reaching routes beyond its intake revoke: when collectors have their own listener
 func (a *AuthService) ConfineCollectors(allowed func(*http.Request) bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -427,6 +430,7 @@ func (a *AuthService) ConfineCollectors(allowed func(*http.Request) bool) func(h
 }
 
 // RequireAny accepts exactly the listed roles; the ladder does not apply.
+// wall: foundation.any-role-required law: LAW-5 四 reviewed: 2026-12-02 guards: a route called without any of the roles its seat card grants revoke: never: shared routes rest on it
 func (a *AuthService) RequireAny(roles ...Role) func(http.Handler) http.Handler {
 	names := make([]string, 0, len(roles))
 	for _, r := range roles {

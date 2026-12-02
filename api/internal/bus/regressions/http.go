@@ -57,6 +57,7 @@ func (a API) HandleList(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleWrite is POST /bus/regressions (fixed false) or /bus/regressions/fixed.
+// wall: foundation.regression-write law: LAW-10 三 reviewed: 2026-12-02 guards: a regression written or closed by a caller that may not, or an oversized body revoke: when regressions are derived from CI only
 func (a API) HandleWrite(fixed bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		db := a.DB()

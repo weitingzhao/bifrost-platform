@@ -137,6 +137,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // HandleRecord is POST /bus/guard-blocks.
+// wall: foundation.guardblock-record law: LAW-10 三 reviewed: 2026-12-02 guards: a guard block written by a non-reporter, or an oversized body revoke: when guard blocks are read from the hosts directly
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	db := a.DB()
 	if db == nil {

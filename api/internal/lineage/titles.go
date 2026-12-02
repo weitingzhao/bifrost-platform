@@ -49,6 +49,7 @@ type reportTitleRequest struct {
 // (reporter): a session reports its own current title — the user's rename or the
 // generated one — so threads get named from any machine, as soon as the session
 // next stops, without the workstation syncer.
+// wall: lineage.title-report-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title report revoke: when titles come from the bus
 func (h *Handler) HandleReportTitle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if h.reportTitle == nil {
@@ -101,6 +102,7 @@ type setTitleRequest struct {
 
 // HandleSetTitle is PUT /api/v1/lineage/thread-title {session, title} (operator).
 // An empty title removes the hand-set name, falling back to the synced session title.
+// wall: lineage.title-set-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title revoke: when titles come from the bus
 func (h *Handler) HandleSetTitle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if h.setTitle == nil {
