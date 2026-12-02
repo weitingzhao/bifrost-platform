@@ -152,3 +152,30 @@ func TestAnAskNobodyAnsweredIsOpen(t *testing.T) {
 		t.Fatalf("seats %+v", seats)
 	}
 }
+
+// Origin: 2026-12-01, Signals' Flows layer: opening a topic shows its newest
+// event's journey (GET /bus/trace?id=), and no read gave that id short of
+// replaying the day. Each topic carries its newest event of the window; a
+// topic that published nothing carries none (its control).
+func TestBuildListeningNamesEachTopicsLastEvent(t *testing.T) {
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	events := []ListenEvent{
+		{ID: "ev-1", Type: "git.main.advanced", N: 1, At: at},
+		{ID: "ev-3", Type: "git.main.advanced", N: 3, At: at.Add(2 * time.Minute)},
+		{ID: "ev-2", Type: "alert.rule.fired", N: 2, At: at.Add(time.Minute)},
+	}
+	l := BuildListening(24, events, nil, false, map[string][]string{"plan.fact.changed": {"seat:*"}}, "gate:stream:console", nil)
+	by := map[string]TopicListen{}
+	for _, tp := range l.Topics {
+		by[tp.Type] = tp
+	}
+	if g := by["git.main.advanced"].LastEvent; g == nil || g.ID != "ev-3" || !g.At.Equal(at.Add(2*time.Minute)) {
+		t.Fatalf("git last event %+v, want ev-3", g)
+	}
+	if a := by["alert.rule.fired"].LastEvent; a == nil || a.ID != "ev-2" {
+		t.Fatalf("alert last event %+v, want ev-2", a)
+	}
+	if p := by["plan.fact.changed"]; p.LastEvent != nil {
+		t.Fatalf("a topic with no event this window names one: %+v", p.LastEvent)
+	}
+}

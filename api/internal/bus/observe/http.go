@@ -97,6 +97,7 @@ func (h Handler) listening(ctx context.Context, l relay.Ledger, at func(context.
 		return Listening{}, err
 	}
 	var events []ListenEvent
+	short := true
 	for page := 0; page < 200; page++ {
 		rows, next, err := l.After(ctx, c, observePage, t.Types())
 		if err != nil {
@@ -104,10 +105,11 @@ func (h Handler) listening(ctx context.Context, l relay.Ledger, at func(context.
 		}
 		for _, row := range rows {
 			if !row.At.Before(since) {
-				events = append(events, ListenEvent{ID: relay.EventID(row.EventID), Type: row.Type, Cause: row.Cause, N: row.EventID})
+				events = append(events, ListenEvent{ID: relay.EventID(row.EventID), Type: row.Type, Cause: row.Cause, N: row.EventID, At: row.At})
 			}
 		}
 		if len(rows) < observePage || next == c {
+			short = false
 			break
 		}
 		c = next
@@ -140,6 +142,13 @@ func (h Handler) listening(ctx context.Context, l relay.Ledger, at func(context.
 	out := BuildListening(listenHours, events, receipts, read, readers, "gate:stream:console", display)
 	if cut {
 		out.Notes = append(out.Notes, "the receipt scan stopped at its limit: the heard share is a floor")
+	}
+	if short {
+		// The newest events were not read, so no topic's last event is known.
+		for i := range out.Topics {
+			out.Topics[i].LastEvent = nil
+		}
+		out.Notes = append(out.Notes, "the ledger scan stopped at its page limit: counts are a floor and last events are left out")
 	}
 	return out, nil
 }

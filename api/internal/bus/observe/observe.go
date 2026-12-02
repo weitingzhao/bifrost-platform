@@ -279,6 +279,16 @@ type TopicListen struct {
 	// DisplayOnly: published for watching (registry display_only); left out
 	// of the shares and never deaf.
 	DisplayOnly bool `json:"display_only,omitempty"`
+	// LastEvent is the topic's newest event of the window, for reading its
+	// journey (GET /bus/trace?id=); absent when it published none or the
+	// ledger scan stopped short of the window's end.
+	LastEvent *TopicEvent `json:"last_event,omitempty"`
+}
+
+// TopicEvent names one event: its id (ev-<n>) and when it was recorded.
+type TopicEvent struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
 }
 
 // Listening is the bus's loop over the window: who hears, what follows.
@@ -304,6 +314,7 @@ type ListenEvent struct {
 	Type  string
 	Cause int64
 	N     int64
+	At    time.Time
 }
 
 // BuildListening counts, per topic, what was published, heard and followed.
@@ -324,6 +335,7 @@ func BuildListening(hours int, events []ListenEvent, receipts map[string][]strin
 		by[t] = &TopicListen{Type: t, Readers: rs, DisplayOnly: display[t]}
 	}
 	heard, followed := 0, 0
+	lastN := map[string]int64{}
 	for _, e := range events {
 		t, ok := by[e.Type]
 		if !ok {
@@ -331,6 +343,9 @@ func BuildListening(hours int, events []ListenEvent, receipts map[string][]strin
 			by[e.Type] = t
 		}
 		t.Published++
+		if t.LastEvent == nil || e.N > lastN[e.Type] {
+			t.LastEvent, lastN[e.Type] = &TopicEvent{ID: e.ID, At: e.At}, e.N
+		}
 		counted := !display[e.Type]
 		if counted {
 			l.Counted++
