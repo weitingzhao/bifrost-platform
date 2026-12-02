@@ -52,7 +52,7 @@ func applyLive(nodes []NodeView, live Live) []NodeView {
 			ComposeRoles: []string{}, K3sRoles: []string{},
 			InK3sCluster: inCluster, Discovered: true,
 			Grid:   config.GridPos{Row: maxRow + 1, Col: col},
-			Status: probe.ReachUnknown, Detail: detail,
+			Status: probe.ReachUnknown, Detail: detail, Probed: "no_probes",
 			MatrixServices: []ServiceView{},
 		})
 		drawn[ip] = true

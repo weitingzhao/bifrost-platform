@@ -24,11 +24,15 @@ type NodeView struct {
 	K3sRoles     []string `json:"k3s_roles"`
 	InK3sCluster bool     `json:"in_k3s_cluster"`
 	// Discovered: read from the cluster or Prometheus, not drawn in topology.yaml.
-	Discovered     bool               `json:"discovered,omitempty"`
-	Grid           config.GridPos     `json:"grid"`
-	Status         probe.Reachability `json:"status"`
-	Detail         string             `json:"detail"`
-	MatrixServices []ServiceView      `json:"matrix_services"`
+	Discovered bool               `json:"discovered,omitempty"`
+	Grid       config.GridPos     `json:"grid"`
+	Status     probe.Reachability `json:"status"`
+	Detail     string             `json:"detail"`
+	// Probed says what the status rests on, for pages to word it: probed
+	// (its linked probes), no_probes, no_host (topology.yaml names no host)
+	// or external (an external node with no host).
+	Probed         string        `json:"probed"`
+	MatrixServices []ServiceView `json:"matrix_services"`
 }
 
 type EdgeView struct {
@@ -40,6 +44,10 @@ type EdgeView struct {
 	MatrixTarget string             `json:"matrix_target,omitempty"`
 	Status       probe.Reachability `json:"status"`
 	Detail       string             `json:"detail"`
+	// Source says what the status rests on: probe (its matrix target),
+	// probe_missing (the target has no result), kind_note (a note for its
+	// kind, no probe) or static (nothing).
+	Source string `json:"source"`
 }
 
 type Response struct {
@@ -91,16 +99,20 @@ func Build(
 			if t, ok := targetByID[e.MatrixTarget]; ok {
 				ev.Status = t.Reachability
 				ev.Detail = t.Detail
+				ev.Source = "probe"
 			} else {
 				ev.Status = probe.ReachUnknown
 				ev.Detail = "no probe data"
+				ev.Source = "probe_missing"
 			}
 		} else if detail, ok := adapter.edgeDetail(e.Kind); ok {
 			ev.Status = probe.ReachUnknown
 			ev.Detail = detail
+			ev.Source = "kind_note"
 		} else {
 			ev.Status = probe.ReachUnknown
 			ev.Detail = "static link"
+			ev.Source = "static"
 		}
 		edges = append(edges, ev)
 	}
@@ -117,16 +129,20 @@ func Build(
 			if n.Host == "" && n.Group == "external" {
 				nv.Status = probe.ReachUnknown
 				nv.Detail = "external — configure host in topology.yaml"
-			} else if n.ID == "mini-pc-c" || n.Host == "" {
+				nv.Probed = "external"
+			} else if n.Host == "" {
 				nv.Status = probe.ReachUnknown
 				nv.Detail = "not deployed / host not configured"
+				nv.Probed = "no_host"
 			} else {
 				nv.Status = probe.ReachUnknown
 				nv.Detail = "no linked probes"
+				nv.Probed = "no_probes"
 			}
 			nv.MatrixServices = []ServiceView{}
 		} else {
 			nv.Status, nv.Detail = aggregateTargets(targets, targetByID)
+			nv.Probed = "probed"
 			nv.MatrixServices = buildServiceViews(targets, targetByID)
 		}
 		nodes = append(nodes, nv)

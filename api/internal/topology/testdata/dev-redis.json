@@ -18,6 +18,7 @@
       },
       "status": "fail",
       "detail": "redis: fixture",
+      "probed": "probed",
       "matrix_services": [
         {
           "id": "redis",
@@ -41,6 +42,7 @@
       },
       "status": "unknown",
       "detail": "no linked probes",
+      "probed": "no_probes",
       "matrix_services": []
     },
     {
@@ -57,6 +59,7 @@
       },
       "status": "fail",
       "detail": "redis: fixture",
+      "probed": "probed",
       "matrix_services": [
         {
           "id": "redis",
@@ -85,7 +88,8 @@
         "col": 0
       },
       "status": "unknown",
-      "detail": "not deployed / host not configured",
+      "detail": "no linked probes",
+      "probed": "no_probes",
       "matrix_services": []
     },
     {
@@ -101,6 +105,7 @@
       },
       "status": "unknown",
       "detail": "external — configure host in topology.yaml",
+      "probed": "external",
       "matrix_services": []
     },
     {
@@ -116,6 +121,7 @@
       },
       "status": "unknown",
       "detail": "not deployed / host not configured",
+      "probed": "no_host",
       "matrix_services": []
     },
     {
@@ -132,6 +138,7 @@
       },
       "status": "fail",
       "detail": "redis: fixture",
+      "probed": "probed",
       "matrix_services": [
         {
           "id": "redis",
@@ -162,6 +169,7 @@
       },
       "status": "unknown",
       "detail": "cluster node, read from the cluster; not drawn in topology.yaml",
+      "probed": "no_probes",
       "matrix_services": []
     },
     {
@@ -179,6 +187,7 @@
       },
       "status": "unknown",
       "detail": "cluster node, read from the cluster; not drawn in topology.yaml",
+      "probed": "no_probes",
       "matrix_services": []
     },
     {
@@ -196,6 +205,7 @@
       },
       "status": "unknown",
       "detail": "host scraped by Prometheus; not drawn in topology.yaml",
+      "probed": "no_probes",
       "matrix_services": []
     }
   ],
@@ -207,7 +217,8 @@
       "label": "",
       "kind": "ib",
       "status": "unknown",
-      "detail": "IB/TWS external — not probed by platform (by design)"
+      "detail": "IB/TWS external — not probed by platform (by design)",
+      "source": "kind_note"
     },
     {
       "id": "static",
@@ -216,7 +227,8 @@
       "label": "",
       "kind": "http",
       "status": "unknown",
-      "detail": "static link"
+      "detail": "static link",
+      "source": "static"
     },
     {
       "id": "bound",
@@ -226,7 +238,8 @@
       "kind": "ib",
       "matrix_target": "redis",
       "status": "fail",
-      "detail": "fixture"
+      "detail": "fixture",
+      "source": "probe"
     },
     {
       "id": "missing",
@@ -236,7 +249,8 @@
       "kind": "data",
       "matrix_target": "absent",
       "status": "unknown",
-      "detail": "no probe data"
+      "detail": "no probe data",
+      "source": "probe_missing"
     }
   ]
 }
