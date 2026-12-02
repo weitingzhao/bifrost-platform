@@ -464,6 +464,17 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, fmt.Errorf("git.main.advanced: %w", err)
 	}
+	// A commit already deployed before the window had its first deploy then: a
+	// redeploy in the window is not its lead time (TD-609).
+	earlier, err := s.ofType("release.deploy.finished", w.From.Add(-mainLookback), w.From)
+	if err != nil {
+		return nil, fmt.Errorf("release.deploy.finished before the window: %w", err)
+	}
+	for _, r := range earlier {
+		if str(r.Body, "env") == "prod" && str(r.Body, "change") == "succeeded" && r.At.Before(w.From) {
+			delete(firstDeploy, key{str(r.Body, "repo"), str(r.Body, "sha")})
+		}
+	}
 	reached := map[key]time.Time{}
 	for _, r := range mains {
 		k := key{str(r.Body, "repo"), str(r.Body, "commit")}
@@ -472,13 +483,20 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 		}
 	}
 	var leads []float64
+	notOnMain := 0
 	for k, d := range firstDeploy {
 		if m, ok := reached[k]; ok && !d.Before(m) {
 			leads = append(leads, d.Sub(m).Seconds())
+		} else {
+			notOnMain++
 		}
+	}
+	note := "version 1 times only the commit a deploy names; the commits it carries along are not traced"
+	if notOnMain > 0 {
+		note += fmt.Sprintf("; %d deployed commits were not seen reaching main in the 30 days before and are left out", notOnMain)
 	}
 	lead := finish(Reading{Name: "main_to_prod_p50_seconds", Value: median(leads), Unit: "seconds", Samples: len(leads), Window: w,
 		Definition: def("event ledger git.main.advanced and "+src, "median of (first prod deploy of a commit) - (commit reached main), deployed commits only, main looked up 30 days back"),
-		Note:       "version 1 times only the commit a deploy names; the commits it carries along are not traced"}, true)
+		Note:       note}, true)
 	return []Reading{deploys, lead}, nil
 }

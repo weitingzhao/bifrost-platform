@@ -1,6 +1,7 @@
 package evalreadings
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -212,5 +213,41 @@ func TestOwnerReadingsBeforeDecidedBy(t *testing.T) {
 		if (r.Name == "owner_actions" || r.Name == "owner_wait_p50_seconds") && (r.Status != StatusUnmeasured || r.Value != nil || r.Definition.Version != OwnerDefinitionVersion) {
 			t.Fatalf("%s: %+v", r.Name, r)
 		}
+	}
+}
+
+// Origin: TD-609. main_to_prod took a commit's first deploy inside the window, so redeploying a commit first shipped
+// weeks earlier read as a lead time of weeks. A commit deployed before the window is left out; a deployed commit
+// whose main arrival was not seen is left out and counted in the note.
+func TestMainToProdUsesFirstDeployEver(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC), 7)
+	mid := w.From.Add(48 * time.Hour)
+	before := w.From.Add(-5 * 24 * time.Hour)
+	ok := func(at time.Time, sha string) eventlog.Row {
+		return row("release.deploy.finished", at, map[string]any{"env": "prod", "change": "succeeded", "repo": "r", "sha": sha})
+	}
+	src := ledgerSource{ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
+		all := map[string][]eventlog.Row{
+			"release.deploy.finished": {ok(before, "old"), ok(mid, "old"), ok(mid, "new"), ok(mid, "lost")},
+			"git.main.advanced": {
+				row("git.main.advanced", before.Add(-time.Hour), map[string]any{"repo": "r", "commit": "old"}),
+				row("git.main.advanced", mid.Add(-time.Hour), map[string]any{"repo": "r", "commit": "new"}),
+			},
+		}[typ]
+		var out []eventlog.Row
+		for _, r := range all {
+			if !r.At.Before(from) && r.At.Before(to) {
+				out = append(out, r)
+			}
+		}
+		return out, nil
+	}}
+	rs, err := src.deployReadings(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lead := rs[1]
+	if lead.Samples != 1 || !strings.Contains(lead.Note, "1 deployed commits were not seen reaching main") {
+		t.Fatalf("lead: %+v", lead)
 	}
 }

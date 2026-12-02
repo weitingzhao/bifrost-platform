@@ -278,8 +278,19 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
 	}
+	// The notice reads the same Lookups as GET /readings/evaluation, so a
+	// window's line_* and law_landing_* readings are the same in both (TD-608).
+	domainOf := func(session string) string {
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
+				return st.Domain
+			}
+		}
+		return ""
+	}
 	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
-		Readout: evalreadings.Handler(s.bus.db, s.evalProm, evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage}, nil),
+		Readout: evalreadings.Handler(s.bus.db, s.evalProm, evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage,
+			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
 		Status:  s.catalogScanner().KeptStatus,
 	})
 	s.startBusDrill(ctx)
