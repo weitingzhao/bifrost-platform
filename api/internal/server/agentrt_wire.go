@@ -24,6 +24,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
@@ -137,19 +138,42 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		return out
 	}
 	rt.api.LedgerEvidence = lineledger.Evidence{
-		Commits: func(context.Context) ([]lineledger.Commit, error) {
+		// Every commit the lineage keeps (an item may name one made without
+		// its trailer), with its first PROD release and, for a manifest that
+		// takes effect by apply_manifest, the direct apply of its plan that
+		// succeeded (apply run apply-plan-<sha8>-…; the action record).
+		Commits: func(ctx context.Context) ([]lineledger.Commit, error) {
 			if s.lineage == nil {
 				return nil, nil
 			}
+			applied := map[string]actionrecord.Record{}
+			if db := s.recordDB(); db != nil {
+				recs, _, err := actionrecord.List(ctx, db, actionrecord.Filter{Action: "apply_manifest", Since: time.Now().AddDate(0, 0, -90), Limit: 1000})
+				if err != nil {
+					slog.Warn("ledger: apply records not read", "error", err)
+				}
+				for _, r := range recs {
+					run, ok := strings.CutPrefix(r.CheckResult, "apply run apply-plan-")
+					run, okEnd := strings.CutSuffix(run, " succeeded")
+					sha, _, _ := strings.Cut(run, "-")
+					if ok && okEnd && r.Outcome == actionrecord.OutcomeDone && len(sha) >= 7 {
+						if prev, seen := applied[sha]; !seen || r.At.Before(prev.At) {
+							applied[sha] = r
+						}
+					}
+				}
+			}
 			var out []lineledger.Commit
 			for _, c := range s.lineage.Commits(90) {
-				if len(c.Work) == 0 {
-					continue
-				}
 				lc := lineledger.Commit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, Subject: c.Subject}
 				for _, reach := range c.Reached {
 					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
 						lc.ProdAt = reach.At
+					}
+				}
+				for sha, r := range applied {
+					if c.Landed && strings.HasPrefix(c.SHA, sha) {
+						lc.AppliedAt, lc.ApplyRun = r.At, strings.TrimSuffix(strings.TrimPrefix(r.CheckResult, "apply run "), " succeeded")
 					}
 				}
 				out = append(out, lc)

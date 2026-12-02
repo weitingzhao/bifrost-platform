@@ -67,3 +67,35 @@ func TestLivenessLamp(t *testing.T) {
 		}
 	}
 }
+
+// Origin: 2026-12-02, the first lines to write their ledgers. The workshop's
+// items done before it carried LANE trailers read unknown with no way to
+// close them; the metrics line's monitoring manifests take effect by
+// apply_manifest, which no release carries, so their items stayed pending.
+func TestStateFromNamedCommitsApplyAndDropped(t *testing.T) {
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	untrailed := Commit{Repo: "bifrost-platform", SHA: "abcdef1234", At: at, Landed: true, ProdAt: at}
+	applied := Commit{Repo: "bifrost-trade-infra", SHA: "130038bb99", At: at, Work: []string{"LANE-M"}, Landed: true, AppliedAt: at, ApplyRun: "apply-plan-130038bb-1"}
+	landedOnly := Commit{Repo: "bifrost-trade-infra", SHA: "deadbeef00", At: at, Work: []string{"LANE-M"}, Landed: true}
+	named := Entry{ID: "x/I1", Kind: KindItem, Commits: []string{"bifrost-platform@abcdef1"}}
+	if got := stateOf(named, []Commit{untrailed}, Verdict{}, false, at); got.Status != StateOK {
+		t.Errorf("a named commit on PROD: %s (%s)", got.Status, got.Reason)
+	}
+	// Positive control for the line above: the same sha in another repository is not named.
+	other := untrailed
+	other.Repo = "bifrost-ui"
+	if got := stateOf(named, []Commit{other}, Verdict{}, false, at); got.Status != StateUnknown {
+		t.Errorf("another repository's commit: %s", got.Status)
+	}
+	m := Entry{ID: "x/I2", Kind: KindItem, Work: []string{"LANE-M"}}
+	if got := stateOf(m, []Commit{applied}, Verdict{}, false, at); got.Status != StateOK || got.Evidence[0].Note != "applied by apply-plan-130038bb-1" {
+		t.Errorf("an applied manifest: %s (%s) %+v", got.Status, got.Reason, got.Evidence)
+	}
+	if got := stateOf(m, []Commit{applied, landedOnly}, Verdict{}, false, at); got.Status != StatePending {
+		t.Errorf("one landed, not applied: %s", got.Status)
+	}
+	d := Entry{ID: "x/I3", Kind: KindItem, Work: []string{"LANE-M"}, Dropped: "superseded by I2"}
+	if got := stateOf(d, []Commit{landedOnly}, Verdict{}, false, at); got.Status != StateInfo {
+		t.Errorf("dropped: %s", got.Status)
+	}
+}

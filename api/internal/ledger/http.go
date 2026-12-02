@@ -78,6 +78,8 @@ type ItemView struct {
 	Parent    string    `json:"parent,omitempty"`
 	Standards []string  `json:"standards"`
 	Work      []string  `json:"work"`
+	Commits   []string  `json:"commits"`
+	Dropped   string    `json:"dropped,omitempty"`
 	WaitingOn string    `json:"waiting_on,omitempty"`
 	Refs      []string  `json:"refs"`
 	Version   int       `json:"version"`
@@ -211,12 +213,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	var done []ItemView
 	for _, id := range ids {
 		v := latest[id]
-		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work),
+		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
-			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Wait: v.Wait, WaitingOn: v.WaitingOn}, commits)
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn}, commits)
 			d.HandedIn = append(d.HandedIn, iv)
 			continue
 		}
@@ -235,7 +237,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 		iv.State = rt.state(ctx, v.Entry, commits)
 		switch {
-		case v.Kind == KindDecided:
+		case v.Kind == KindDecided || v.Dropped != "":
 			d.Decided = append(d.Decided, iv)
 		case v.HandedTo != nil:
 			d.HandedOut = append(d.HandedOut, iv)

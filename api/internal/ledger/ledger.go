@@ -47,6 +47,8 @@ var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "
 var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	workRE = regexp.MustCompile(`^(TD-[0-9]+|W-[0-9]+|LANE-[A-Za-z0-9][A-Za-z0-9-]{0,62})$`)
+	// commitRE is repo@sha: a repository of the lineage and 7 to 40 hex.
+	commitRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{7,40}$`)
 )
 
 // Entry is one entry as a line writes it. ID is <line>/<letter><n>.
@@ -65,6 +67,12 @@ type Entry struct {
 	Standards []string `json:"standards,omitempty"`
 	// Work names the Work trailer ids whose commits are the item's evidence.
 	Work []string `json:"work,omitempty"`
+	// Commits names commits (repo@sha) that are the item's evidence besides
+	// those its Work ids find: commits made without the item's trailer.
+	Commits []string `json:"commits,omitempty"`
+	// Dropped says why an item is no longer pursued; the item then reads info
+	// and is listed with the decided ones, not as open.
+	Dropped string `json:"dropped,omitempty"`
 	// WaitingOn says whom or what the item waits on (another line, the Owner).
 	WaitingOn string `json:"waiting_on,omitempty"`
 	// Refs are links or artifact ids hung on the entry.
@@ -130,8 +138,16 @@ func (e Entry) check() error {
 	if !regexp.MustCompile(`^` + regexp.QuoteMeta(e.Line) + `/` + letter + `[1-9][0-9]{0,4}$`).MatchString(e.ID) {
 		return eventlog.Invalid("id of a %s of %s is %s/%s<n>", e.Kind, e.Line, e.Line, letter)
 	}
-	if strings.TrimSpace(e.Title) == "" || len(e.Title) > 300 || len(e.Text) > 4000 || len(e.Measure) > 1000 || len(e.WaitingOn) > 300 {
-		return eventlog.Invalid("title is 1 to 300 bytes; text up to 4000, measure 1000, waiting_on 300")
+	if strings.TrimSpace(e.Title) == "" || len(e.Title) > 300 || len(e.Text) > 4000 || len(e.Measure) > 1000 || len(e.WaitingOn) > 300 || len(e.Dropped) > 300 {
+		return eventlog.Invalid("title is 1 to 300 bytes; text up to 4000, measure 1000, waiting_on and dropped 300")
+	}
+	for _, c := range e.Commits {
+		if !commitRE.MatchString(c) {
+			return eventlog.Invalid("commit %q is repo@sha (7 to 40 lowercase hex)", c)
+		}
+	}
+	if (len(e.Commits) > 0 || e.Dropped != "") && e.Kind != KindItem {
+		return eventlog.Invalid("commits and dropped belong to an item")
 	}
 	for _, w := range e.Work {
 		if !workRE.MatchString(w) {
@@ -147,8 +163,8 @@ func (e Entry) check() error {
 	if r := e.Reading; r != nil && (r.Source != "approvals" && r.Source != "evaluation" || strings.TrimSpace(r.Name) == "") {
 		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target}")
 	}
-	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 {
-		return eventlog.Invalid("at most 20 work ids, standards and refs")
+	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 {
+		return eventlog.Invalid("at most 20 work ids, commits, standards and refs")
 	}
 	return nil
 }
@@ -175,6 +191,8 @@ func (e Entry) body() map[string]any {
 	put("waiting_on", e.WaitingOn)
 	list("standards", e.Standards)
 	list("work", e.Work)
+	list("commits", e.Commits)
+	put("dropped", e.Dropped)
 	list("refs", e.Refs)
 	put("revisit", e.Revisit)
 	if w := e.Wait; w != nil {
@@ -261,7 +279,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
-		a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
+		slices.Equal(a.Commits, b.Commits) && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
 // Read answers every entry's newest version, by id.
@@ -328,7 +346,8 @@ func fromRow(r eventlog.Row) Version {
 	v := Version{By: r.Actor, At: r.At}
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"),
-		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit")}
+		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
+		Commits: list("commits"), Dropped: str("dropped")}
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
 		switch n := m[k].(type) {
@@ -393,7 +412,8 @@ func init() {
 			{Name: "text", Kind: eventlog.Str, Optional: true}, {Name: "measure", Kind: eventlog.Str, Optional: true},
 			{Name: "parent", Kind: eventlog.ID, Optional: true}, {Name: "waiting_on", Kind: eventlog.Str, Optional: true},
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
-			{Name: "refs", Kind: eventlog.IDs, Optional: true},
+			{Name: "refs", Kind: eventlog.IDs, Optional: true}, {Name: "commits", Kind: eventlog.IDs, Optional: true},
+			{Name: "dropped", Kind: eventlog.Str, Optional: true},
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},
 		}},

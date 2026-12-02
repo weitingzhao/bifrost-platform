@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -22,13 +23,17 @@ const (
 // Commit is one commit as the evidence of an item: the Work ids its trailer
 // names, whether it is on main and whether a PROD release carried it.
 type Commit struct {
-	Repo    string
-	SHA     string
-	At      time.Time
-	Work    []string
-	Landed  bool
-	ProdAt  time.Time // zero: no PROD release carried it
-	Subject string
+	Repo   string
+	SHA    string
+	At     time.Time
+	Work   []string
+	Landed bool
+	ProdAt time.Time // zero: no PROD release carried it
+	// AppliedAt is when an apply_manifest run of this commit's plan
+	// succeeded: how a manifest that no release carries takes effect.
+	AppliedAt time.Time
+	ApplyRun  string
+	Subject   string
 }
 
 // Verdict is the newest audit conclusion about an item.
@@ -139,14 +144,14 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	case e.HandedTo != nil:
 		st.Status, st.Reason = StateInfo, "handed to "+e.HandedTo.Line
 		return st
+	case e.Dropped != "":
+		st.Status, st.Reason = StateInfo, "dropped: "+e.Dropped
+		return st
 	}
 	var mine []Commit
 	for _, c := range commits {
-		for _, w := range c.Work {
-			if slices.Contains(e.Work, w) {
-				mine = append(mine, c)
-				break
-			}
+		if names(e, c) {
+			mine = append(mine, c)
 		}
 	}
 	sort.Slice(mine, func(i, j int) bool { return mine[i].At.After(mine[j].At) })
@@ -155,6 +160,8 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		switch {
 		case !c.ProdAt.IsZero():
 			note = "on PROD"
+		case !c.AppliedAt.IsZero():
+			note = "applied by " + c.ApplyRun
 		case c.Landed:
 			note = "on main, not on PROD"
 		}
@@ -197,19 +204,36 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 		return st
 	}
-	onProd := 0
+	live := 0
 	for _, c := range mine {
-		if !c.ProdAt.IsZero() {
-			onProd++
+		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
+			live++
 		}
 	}
-	if onProd < len(mine) {
-		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits on PROD", onProd, len(mine))
+	if live < len(mine) {
+		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits on PROD or applied", live, len(mine))
 		return st
 	}
-	st.Status, st.Reason = StateOK, fmt.Sprintf("all %d commits on PROD", len(mine))
+	st.Status, st.Reason = StateOK, fmt.Sprintf("all %d commits on PROD or applied", len(mine))
 	if audited && v.Verdict == auditReached {
 		st.Reason += "; the audit concluded 达到"
 	}
 	return st
+}
+
+// names is whether an item counts a commit as its evidence: the commit names
+// one of the item's Work ids, or the item names the commit (repo@sha prefix).
+func names(e Entry, c Commit) bool {
+	for _, w := range c.Work {
+		if slices.Contains(e.Work, w) {
+			return true
+		}
+	}
+	for _, ref := range e.Commits {
+		repo, sha, _ := strings.Cut(ref, "@")
+		if repo == c.Repo && strings.HasPrefix(c.SHA, sha) {
+			return true
+		}
+	}
+	return false
 }
