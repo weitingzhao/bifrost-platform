@@ -176,7 +176,8 @@ it('draws the first project\'s runs: what each ran, its kind, and its failed tas
 it('a failed read of the runs shows an alert, not a verdict or an empty table', async () => {
   setup({ runs: 'fail' })
   const alert = await screen.findByText(/The CI runs of r could not be read: CI runs: HTTP 502\./)
-  expect(alert).toHaveAttribute('role', 'alert')
+  // 2026-12-02 layout rules v0: the sentence is the detail of the library's failed ViewState, whose region is the alert.
+  expect(alert.closest('[role="alert"]')).not.toBeNull()
   expect(alert).toHaveTextContent('is not known')
   expect(screen.getByText('The CI runs could not be read: CI runs: HTTP 502. What CI is doing now is not known.')).toHaveAttribute('role', 'alert')
   expect(screen.queryByTestId('ci-verdict')).toBeNull()
@@ -371,7 +372,10 @@ it('draws the verdict and the pipeline, and opens the run in flight from its lit
   expect(verdict).toHaveAttribute('data-level', 'Blocked')
   expect(verdict).toHaveTextContent('waits for PROD delivery › promote; the release window is held by agent-8-comm')
   expect(verdict).toHaveTextContent('One change is in CI, at test-api. Of the last 4 runs 3 are green, 1 red. The release window is held by agent-8-comm (bifrost-platform).')
-  expect(screen.getByTestId('ci-verdict-reasons')).toHaveTextContent('PROD delivery failed last in promote')
+  // 2026-12-02 layout rules v0: the verdict is the PageAnswer; Blocked reads failing, its reasons are the causes.
+  expect(within(verdict).getByText('failing')).toBeInTheDocument()
+  expect(within(verdict).getByRole('heading', { level: 1 })).toHaveTextContent('Blocked — waits for PROD delivery › promote')
+  expect(within(verdict).getByRole('list', { name: 'Causes' })).toHaveTextContent('PROD delivery failed last in promote')
   const ci = screen.getByTestId('ci-stage-ci')
   expect(ci).toHaveTextContent('median 175 s · 24 h')
   expect(ci).toHaveTextContent('00000009is here')
@@ -531,7 +535,9 @@ it('renders no placeholder text at the top level when data is missing', async ()
   expect(document.body.textContent).not.toMatch(/Not recorded|not recorded|Unknown|unknown|not declared yet|Time unavailable/)
   expect(screen.getByTestId('ci-stage-stg')).toHaveTextContent(/^›STG$/)
   expect(screen.getByTestId('ci-stage-prod')).toHaveTextContent(/^›PROD$/)
-  expect(screen.getByTestId('ci-verdict')).toHaveTextContent('HealthyNothing is in CI.')
+  // 2026-12-02 layout rules v0: Healthy is the status word ok, and the answer says what it means.
+  expect(screen.getByTestId('ci-verdict')).toHaveAttribute('data-level', 'Healthy')
+  expect(screen.getByTestId('ci-verdict')).toHaveTextContent('okNothing is stuck or red right nowNothing is in CI.')
   expect(fetchFullCi).not.toHaveBeenCalled()
   expect(fetchApprovalReadings).not.toHaveBeenCalled()
 })

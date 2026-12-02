@@ -1,17 +1,22 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { SectionBand, StatusChip } from '@bifrost/ui'
 import { fetchCiScorecard, type CiScoreItem } from '@/api/ciScorecard'
 import { formatInstant } from '@/pages/shell/releases/releaseView'
 import { scoreRows } from './ciPageModel'
+import { ReadFailed, ReadLoading, ReadStale } from './ciReadState'
+import { errorText, scoreWord } from './ciStatusWords'
 
 /*
- * Work > CI > Three-day scores: the platform's scorecard on one line. A failing item is a small pill with its name, a
- * passing one a dot with a title, an unmeasured one a hollow dot. Clicking one opens its value and its pass line. The
- * verdicts and numbers are the platform's; nothing is scored here. A failed read is one line saying so.
+ * Work > CI > Three-day scores: the platform's scorecard as a section. A failing item is a chip with its name, an ok
+ * one a green dot, an unknown (unmeasured) one a hollow dot; every item is a 40px target. Clicking one opens its value
+ * and its pass line. The verdicts and numbers are the platform's; nothing is scored here.
+ *
+ * The section's band and body are siblings, so the strip is placed directly among the page's other sections.
  */
 
-const errorText = (error: unknown): string | null => (error == null ? null : error instanceof Error ? error.message : String(error))
-const DOT = 'inline-block h-[11px] w-[11px] flex-none rounded-full'
+const DOT = 'inline-block size-3 flex-none rounded-full'
+const HIT = 'relative inline-flex size-6 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[\'\'] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]'
 
 export function CiScoreStrip() {
   const score = useQuery({ queryKey: ['ci', 'scorecard'], queryFn: ({ signal }) => fetchCiScorecard(signal), refetchInterval: 600_000 })
@@ -22,40 +27,47 @@ export function CiScoreStrip() {
   const picked = rows.flatMap(row => row.items.map(item => ({ row, item }))).find(({ row, item }) => `${row.id}/${item.id}` === open)
   const button = (rowId: string, rowName: string, item: CiScoreItem) => {
     const key = `${rowId}/${item.id}`
-    const state = item.verdict === 'fail' ? 'fail' : item.verdict === 'pass' ? 'pass' : 'not measured'
-    const common = { type: 'button' as const, 'data-testid': `ci-score-${rowId}-${item.id}`, 'data-verdict': item.verdict, 'aria-pressed': open === key, onClick: () => setOpen(open === key ? '' : key) }
-    if (item.verdict === 'fail') {
-      return <button key={key} {...common} aria-label={`${rowName} · ${item.label}: fail`} className="inline-flex min-h-6 items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--color-lamp-red)_55%,transparent)] py-px pl-1.5 pr-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-        <span className={DOT} style={{ background: 'var(--color-lamp-red)' }} />{item.label}
+    const word = scoreWord(item.verdict)
+    const toggle = () => setOpen(open === key ? '' : key)
+    const common = { 'data-testid': `ci-score-${rowId}-${item.id}`, 'data-verdict': item.verdict, 'aria-pressed': open === key }
+    if (word === 'failing') {
+      return <button key={key} type="button" {...common} aria-label={`${rowName} · ${item.label}: failing`} onClick={toggle}
+        className="relative inline-flex items-center rounded-full after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
+        <StatusChip status="failing">{item.label}</StatusChip>
       </button>
     }
-    return <button key={key} {...common} title={`${item.label}: ${state}`} aria-label={`${rowName} · ${item.label}: ${state}`} className="inline-flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-      <span className={DOT} style={item.verdict === 'pass' ? { background: 'var(--color-lamp-green)' } : { border: '1.5px solid var(--muted-foreground)' }} />
+    return <button key={key} type="button" {...common} title={`${item.label}: ${word}`} aria-label={`${rowName} · ${item.label}: ${word}`} onClick={toggle} className={HIT}>
+      <span className={DOT} style={word === 'ok' ? { background: 'var(--color-lamp-green)' } : { border: '2px solid var(--color-lamp-gray)' }} />
     </button>
   }
-  return (
-    <section aria-label="Three-day scores" className="min-w-0 rounded-xl border border-[var(--table-rule)] bg-[var(--card-fill)] px-3.5 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-        <h3 className="ops-section-title m-0">Three-day scores</h3>
-        {error != null && <p role="alert" className="m-0 text-sm text-[var(--destructive)]">{`The CI scorecard could not be read: ${error}.${data != null ? ' The scores shown are the last ones read.' : ' The scores are not known.'}`}</p>}
-        {data == null && error == null && <span className="text-sm text-[var(--muted-foreground)]">Loading…</span>}
+  return <>
+    <SectionBand id="ci-scores" persistKey="console:work:ci" title="Three-day scores" className="mt-1 min-h-10 lg:mt-3"
+      meta={data ? `${data.window_days} days · read ${formatInstant(data.generated_at)}` : undefined}
+      note="The platform's scorecard over the days it names; it can be failing while the answer about right now is ok." />
+    <section aria-label="Three-day scores" className="flex min-w-0 flex-col gap-3 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:p-4">
+      {error != null && (data != null
+        ? <ReadStale sentence={`The CI scorecard could not be read: ${error}. The scores shown are the last ones read.`} onRetry={() => void score.refetch()} />
+        : <ReadFailed title="Couldn't read the CI scorecard" sentence={`The CI scorecard could not be read: ${error}. The scores are not known.`} error={score.error} onRetry={() => void score.refetch()} />)}
+      {data == null && error == null && <ReadLoading what="the CI scorecard" rows={2} />}
+      {rows.length > 0 && <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {rows.map(row => (
-          <div key={row.id} data-testid={`ci-score-row-${row.id}`} className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
-            <span className="mr-1">{row.name}</span>
+          <div key={row.id} data-testid={`ci-score-row-${row.id}`} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span>{row.name}</span>
             {row.items.map(item => button(row.id, row.name, item))}
           </div>
         ))}
-      </div>
+      </div>}
       {picked && data && (
-        <div data-testid="ci-score-detail" className="mt-2.5 border-t border-[var(--table-rule)] pt-2.5 text-sm [overflow-wrap:anywhere]">
-          <b className="font-semibold">{picked.item.label}</b>{` · ${picked.row.name} · `}
-          {picked.item.verdict === 'fail' ? <span className="text-[var(--destructive)]">fail</span> : picked.item.verdict === 'pass' ? 'pass' : 'not measured'}
-          {` · ${picked.item.value}`}
+        <div data-testid="ci-score-detail" className="flex min-w-0 flex-col gap-1 border-t border-[var(--table-rule)] pt-3 text-sm [overflow-wrap:anywhere]">
+          <span className="flex flex-wrap items-center gap-x-1 gap-y-1">
+            <b className="font-semibold">{picked.item.label}</b>{` · ${picked.row.name} · `}<StatusChip status={scoreWord(picked.item.verdict)} />
+            {` · ${picked.item.verdict === 'unmeasured' ? 'not measured · ' : ''}${picked.item.value}`}
+          </span>
           <span className="block text-xs text-[var(--muted-foreground)]">
             {`Pass line: ${data.standards.find(s => s.id === picked.item.id)?.pass_when ?? 'not published for this item'} · ${picked.item.samples} samples · runs completed in the last ${data.window_days} days · read ${formatInstant(data.generated_at)}`}
           </span>
         </div>
       )}
     </section>
-  )
+  </>
 }

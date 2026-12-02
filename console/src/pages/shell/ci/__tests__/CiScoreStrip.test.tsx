@@ -45,7 +45,7 @@ function setup(how: 'rows' | 'fail' | 'pending' = 'rows') {
 }
 
 // Origin: as above — one row per repository and one for CI itself, on one line: a failing item is a pill with its
-// name, a passing one a dot with a title, an unmeasured one hollow.
+// name, a passing one a dot with a title, an unmeasured one hollow. 2026-12-02 layout rules v0: the words are ok / failing / unknown.
 it('draws a row per repository and one for CI itself; only a failing item carries its name', async () => {
   setup()
   const platform = await screen.findByTestId('ci-score-row-bifrost-platform')
@@ -55,9 +55,9 @@ it('draws a row per repository and one for CI itself; only a failing item carrie
   expect(failed).toHaveAttribute('data-verdict', 'fail')
   const passed = within(platform).getByTestId('ci-score-bifrost-platform-red_ratio')
   expect(passed).toHaveTextContent('')
-  expect(passed).toHaveAttribute('title', 'Red runs: pass')
-  expect(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change')).toHaveAttribute('title', 'Time follows the change: not measured')
-  expect(within(screen.getByTestId('ci-score-row-provider')).getByRole('button', { name: 'CI itself · Cleanup keeps up: pass' })).toBeInTheDocument()
+  expect(passed).toHaveAttribute('title', 'Red runs: ok')
+  expect(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change')).toHaveAttribute('title', 'Time follows the change: unknown')
+  expect(within(screen.getByTestId('ci-score-row-provider')).getByRole('button', { name: 'CI itself · Cleanup keeps up: ok' })).toBeInTheDocument()
   expect(screen.queryByTestId('ci-score-detail')).toBeNull()
 })
 
@@ -66,13 +66,13 @@ it('opens an item\'s value and its pass line on click, and closes it on a second
   setup()
   fireEvent.click(await screen.findByTestId('ci-score-bifrost-platform-landing_time'))
   const detail = screen.getByTestId('ci-score-detail')
-  expect(detail).toHaveTextContent('Landing time · bifrost-platform · fail · median 183 s')
+  expect(detail).toHaveTextContent('Landing time · bifrost-platform · failing · median 183 s')
   expect(detail).toHaveTextContent('Pass line: median of the runs that tested a ready branch themselves is at most 120 s (at least 5 runs) · 247 samples · runs completed in the last 3 days · read 2026-11-16 12:00Z')
   fireEvent.click(screen.getByTestId('ci-score-provider-cleanup_keeps_up'))
-  expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('Cleanup keeps up · CI itself · pass · 0.6 h since it last succeeded')
+  expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('Cleanup keeps up · CI itself · ok · 0.6 h since it last succeeded')
   expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('the job that deletes old runs last succeeded at most 2 h ago')
   fireEvent.click(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change'))
-  expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('not measured · the pipeline reports no api-scope')
+  expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('unknown · not measured · the pipeline reports no api-scope')
   expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('Pass line: not published for this item')
   fireEvent.click(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change'))
   expect(screen.queryByTestId('ci-score-detail')).toBeNull()
@@ -85,6 +85,7 @@ it('a failed read shows one alert and no row; a read not yet answered shows load
   expect(screen.queryByTestId(/^ci-score-row-/)).toBeNull()
   cleanup()
   setup('pending')
-  expect(screen.getByText('Loading…')).toBeInTheDocument()
+  // 2026-12-02 layout rules v0: loading is the library's ViewState, a status region, not the word "Loading…".
+  expect(screen.getByRole('status')).toHaveTextContent('Loading the CI scorecard')
   expect(screen.queryByRole('alert')).toBeNull()
 })

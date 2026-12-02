@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { PageAnswer, SectionBand, type PageAnswerAction, type PageAnswerStatus, type PageAnswerView } from '@bifrost/ui'
 import { CI_CHANGES_MAX, fetchCiChanges, fetchCiDomains } from '@/api/ciDomains'
 import { fetchCiScorecard } from '@/api/ciScorecard'
 import { fetchCITimings, type TimingRun } from '@/api/ciTimings'
 import { fetchDeliveryPipelines, fetchReleaseWindow, fetchSupplyChain } from '@/api/delivery'
 import { fetchReleaseRecords } from '@/api/releases'
-import { RELEASE_RECORD_LIMIT } from '@/pages/shell/releases/releaseView'
+import { RELEASE_RECORD_LIMIT, formatInstant } from '@/pages/shell/releases/releaseView'
 import { fetchReleasePolicy } from '@/api/releasePolicy'
 import { fetchUnitsConfig, fetchUnitsRuns } from '@/api/units'
 import { CiDependencyGraph } from './CiDependencyGraph'
 import { CI_RUNS_LIMIT, CiDetails, CiWideFolds, Fold } from './CiDetails'
 import { CiDomainCards } from './CiDomainCards'
-import { CiFirstScreen, CiGuide, type Stage } from './CiFirstScreen'
+import { CiGuide, CiStages, type Stage } from './CiFirstScreen'
+import { ReadFailed, ReadLoading } from './ciReadState'
+import { LEVEL_WORD, errorText, isSignedOut } from './ciStatusWords'
 import { CiRunPanel } from './CiRunPanel'
 import { CiScoreStrip } from './CiScoreStrip'
 import { CiTimeline } from './CiTimeline'
@@ -24,18 +27,22 @@ import {
 import { runCommit } from './timingModel'
 
 /*
- * Work > CI (read-only). Top to bottom: how to read the page; the verdict about right now and the pipeline
- * CI › Land › STG › PROD; the window scores on one line; the runs arranged by time, by domain or by dependency
- * with ONE selection (domain, run) shared by all three and by the details; what the page could not measure, in one
- * folded list; and the tables, each folded.
+ * Work > CI (read-only), in the Console layout rules v0. Top to bottom: the page's answer about right now (PageAnswer:
+ * lamp, one of ok / degraded / failing / unknown, the sentence, its causes); how to read the page, folded; the project;
+ * then sections that fold (SectionBand): the pipeline CI › Land › STG › PROD, the three-day scores, the runs arranged
+ * by time, by domain or by dependency with ONE selection (domain, run) shared by all three and by the details, and the
+ * details: what the page could not measure, in one folded list, and the tables, each folded.
  *
  * Every number is computed from a read named beside it in ciPageModel.ts. A fact no read answers is not drawn: it is
  * named under "Not measured". Not read is not none: a read that failed is said, never drawn as empty.
  */
 
-const errorText = (error: unknown): string | null => (error == null ? null : error instanceof Error ? error.message : String(error))
 const MUTED = 'text-[var(--muted-foreground)]'
-const CARD = 'min-w-0 rounded-xl border border-[var(--table-rule)] bg-[var(--card-fill)] p-3.5'
+const CARD = 'min-w-0 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:p-4'
+/** Layout rules v0 on this page: the flat card's 12px radius and the 8px control radius. */
+const V0: CSSProperties = { ['--card-radius' as string]: '12px', ['--control-radius' as string]: '8px' }
+/** Sections are 16px apart on a phone and 24px on a desk (the page's 12px gap plus the band's margin); a band sits 12px over its body. */
+const BAND = { persistKey: 'console:work:ci', className: 'mt-1 min-h-10 lg:mt-3' } as const
 
 const newestFirst = (runs: TimingRun[] | undefined) => [...(runs ?? [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
 
@@ -117,7 +124,7 @@ export function CiSection() {
     stages.push({
       id: 'ci', title: 'CI', median: typical != null ? `median ${Math.round(typical)} s · 24 h` : null, steps: ciSteps(history.data.runs, reference),
       where: flying.length > 0
-        ? <>{flying.map(r => <button key={r.name} type="button" className="mr-1.5 font-mono-tabular text-[var(--primary)] underline underline-offset-4" onClick={() => openInTime(r.name)}>{r.sha}</button>)}{flying.length === 1 ? 'is here' : 'are here'}</>
+        ? <>{flying.map(r => <button key={r.name} type="button" className="mr-2 inline-flex min-h-10 items-center font-mono-tabular text-[var(--primary)] underline underline-offset-4" onClick={() => openInTime(r.name)}>{r.sha}</button>)}{flying.length === 1 ? 'is here' : 'are here'}</>
         : lastDone ? <span className={MUTED}>{`idle · last run ${lastDone.sha} ${lastDone.ok ? 'passed' : 'failed'} at ${hhmm(lastDone.at)}`}</span> : <span className={MUTED}>no run retained</span>,
       facts: [
         ...(selective ? [{ label: 'Selective', text: `${selective.selective} of ${selective.known} runs with a reported scope tested only what changed${selective.selectiveMedian != null && selective.fullMedian != null ? ` — median ${Math.round(selective.selectiveMedian)} s against ${Math.round(selective.fullMedian)} s for all of it` : ''}` }] : []),
@@ -169,54 +176,94 @@ export function CiSection() {
     : graph.data == null ? 'Reading the domains of main for the first time: every Go file of the repository is read once, which can take a minute. After that the last graph is always shown at once.'
       : !graph.data.measured ? `Domains are not measured for this repository: ${graph.data.note}.` : null
   const projectsError = errorText(projects.error) ?? reposUnread
+
+  // ── The page's answer ──
+  let answer: { view?: PageAnswerView; text: string; reason?: ReactNode; status?: PageAnswerStatus }
+  const alertLine = (text: string, error: unknown) => isSignedOut(error) ? text : <span role="alert">{text}</span>
+  if (repos == null) {
+    answer = projectsError != null
+      ? { view: isSignedOut(projects.error ?? projectsError) ? 'signedout' : 'failed', text: isSignedOut(projects.error ?? projectsError) ? 'Sign in to read CI' : 'Couldn\'t read the projects',
+        reason: alertLine(`The list of projects could not be read: ${projectsError}. Which projects have a CI configuration and runs is not known.`, projects.error ?? projectsError) }
+      : { view: 'loading', text: 'Reading the projects' }
+  } else if (repos.length === 0) answer = { view: 'notwired', text: 'The platform tracks no project' }
+  else if (!repo) answer = { view: 'loading', text: 'Reading the pipelines' }
+  else if (now == null) {
+    const error = errorText(history.error)
+    answer = error != null
+      ? { view: isSignedOut(history.error) ? 'signedout' : 'failed', text: isSignedOut(history.error) ? 'Sign in to read CI' : 'Couldn\'t read the CI runs',
+        reason: alertLine(`The CI runs could not be read: ${error}. What CI is doing now is not known.`, history.error) }
+      : { view: 'loading', text: `Reading the CI runs of ${repo}` }
+  } else {
+    const head = now.level === 'Blocked' ? `Blocked — waits for ${now.waitsFor ?? 'a red run'}`
+      : now.waitsFor ? `Waits for ${now.waitsFor}`
+        : now.level === 'Degraded' ? `${now.reasons[0].charAt(0).toUpperCase()}${now.reasons[0].slice(1)}` : 'Nothing is stuck or red right now'
+    answer = { status: LEVEL_WORD[now.level], text: head, reason: now.sentence }
+  }
+  const actions: PageAnswerAction[] = flying[0] ? [{ label: flying.length === 1 ? 'Show the run in CI' : `Show the newest of ${flying.length} runs in CI`, onClick: () => openInTime(flying[0].name), primary: true }] : []
+  const pageAnswer = (
+    <PageAnswer answer={answer.text} status={answer.status} view={answer.view} reason={answer.reason} actions={actions}
+      causes={now?.reasons.map(text => ({ text, status: LEVEL_WORD[now.level] }))}
+      asOf={now && asOf ? formatInstant(asOf) : undefined} source={now && repo ? `CI, merge and delivery runs of ${repo}` : undefined} />
+  )
+
+  const detailsMeta = repo ? `${missing.length} not measured` : undefined
   return (
-    <section aria-label="CI" className="flex min-w-0 flex-col gap-3.5">
+    <section aria-label="CI" data-layout="v0" style={V0} className="flex min-w-0 flex-col gap-3">
+      {now != null ? <div data-testid="ci-verdict" data-level={now.level}>{pageAnswer}</div> : pageAnswer}
       <CiGuide />
-      {repos == null && (projectsError != null
-        ? <p role="alert" className="m-0 text-[var(--destructive)]">{`The list of projects could not be read: ${projectsError}. Which projects have a CI configuration and runs is not known.`}</p>
-        : <p className={`m-0 ${MUTED}`}>Loading…</p>)}
-      {repos?.length === 0 && <p className={`m-0 ${MUTED}`}>The platform tracks no project</p>}
-      {repo && <CiFirstScreen verdict={now} loading={history.isPending} error={history.data == null ? errorText(history.error) : null} stages={stages} />}
-      {repo && <OpenRegressions repo={repo} />}
-      {repo === 'bifrost-platform' && <ProdJudgement />}
-      <CiScoreStrip />
-      {repo && <section aria-label="Runs" className={CARD}>
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <div role="group" aria-label="Arrange by" className="inline-flex gap-0.5 rounded-full border border-[var(--table-rule)] p-[3px]">
-              {VIEWS.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}
-                className={`min-h-8 rounded-full px-3.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${view === id ? 'bg-[var(--primary)] font-semibold text-[var(--primary-foreground)]' : MUTED}`}>{label}</button>)}
-            </div>
-            <label className={`flex min-w-0 items-center gap-1.5 text-xs ${MUTED}`}>Project
-              <select aria-label="Project" value={repo} onChange={e => pickRepo(e.target.value)} className="min-h-8 min-w-0 max-w-full rounded bg-[var(--field-fill)] px-2 text-sm text-[var(--foreground)]">
-                {repos!.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
-          </div>
-          <div className="text-sm" data-testid="ci-selection">
-            {domain ? <>Domain <b className="font-semibold text-[var(--primary)]">{placeLabel(domain)}</b></> : 'All domains'}
-            {run && <>{' · run '}<b className="font-mono-tabular font-semibold text-[var(--primary)]">{selectedRun?.sha ?? run}</b></>}
-            {(domain || run) && <button type="button" className={`ml-2 min-h-8 text-xs underline underline-offset-4 ${MUTED}`} onClick={() => { setDomain(''); setRun('') }}>clear</button>}
-          </div>
+      {repos != null && repos.length > 0 && repo && <label className={`flex min-w-0 flex-wrap items-center gap-2 text-xs ${MUTED}`}>
+        <span className="whitespace-nowrap">Project</span>
+        <select aria-label="Project" value={repo} onChange={e => pickRepo(e.target.value)} className="min-h-10 min-w-0 max-w-full flex-1 rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--field-fill)] px-2 text-sm text-[var(--foreground)] sm:flex-none">
+          {repos.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>}
+      {repo && <>
+        <SectionBand id="ci-pipeline" {...BAND} title="Pipeline" meta="CI › Land › STG › PROD" note="Where the change is now, stage by stage, with the medians of the last 24 hours." />
+        <div className="flex min-w-0 flex-col gap-3">
+          <CiStages stages={stages} />
+          <OpenRegressions repo={repo} />
+          {repo === 'bifrost-platform' && <ProdJudgement />}
         </div>
-        {view !== 'time' && graph.data?.measured && graph.data.refreshing && <p className={`m-0 mb-2 text-xs ${MUTED}`} data-testid="ci-domains-behind">
-          {`Showing the domains of ${graph.data.commit.slice(0, 8)}; main is at ${(graph.data.head ?? '').slice(0, 8)} and its graph is being read. This updates by itself.`}
-        </p>}
-        {history.data == null
-          ? (history.error ? <p role="alert" className="m-0 text-sm text-[var(--destructive)]">{`The CI runs of ${repo} could not be read: ${errorText(history.error)}. Which runs are retained, and what they ran, is not known.`}</p> : <p className={`m-0 text-sm ${MUTED}`}>Loading…</p>)
-          : view === 'time' ? <CiTimeline key={repo} runs={runs} changes={changes} domain={domain} selectedRun={run} onSelectRun={setRun} />
-            : domainsNote != null ? <p role={graph.error ? 'alert' : undefined} className={`m-0 text-sm ${graph.error ? 'text-[var(--destructive)]' : MUTED}`}>{domainsNote}</p>
-              : view === 'domain' ? <CiDomainCards cards={cards} domain={domain} onSelectDomain={setDomain} />
-                : <CiDependencyGraph graph={graph.data!} runs={runs} changes={changes} domain={domain} asOf={asOf} onSelectDomain={setDomain} />}
-      </section>}
-      {selectedRun && <CiRunPanel run={selectedRun} change={changes.get(selectedRun.commit)} changesRead={changesRead.data != null} />}
-      <Fold title={`Not measured — the one place that says so (${missing.length})`} testId="ci-not-measured">
-        <ul aria-label="Not measured" className={`m-0 list-disc space-y-1 pl-7 pr-3 text-sm ${MUTED}`}>{missing.map(line => <li key={line} className="[overflow-wrap:anywhere]">{line}</li>)}</ul>
-      </Fold>
-      {repo && chain && <CiDetails key={repo} repo={repo} chain={chain} config={config.data} configError={config.error?.message}
-        selection={{ domain, domainLabel: placeLabel(domain), domainCommits: domain && changesRead.data ? new Set(touchedRuns(runs, domain, changes).map(r => r.commit)) : undefined, run, runCommit: history.data?.runs.find(r => r.name === run)?.revision }}
-        onSelectRun={setRun} newestRun={runs[0] ? { name: runs[0].name, commit: runs[0].commit } : undefined} />}
-      {!repo && <section aria-label="Details" className="flex min-w-0 flex-col gap-2"><CiWideFolds /></section>}
+      </>}
+      <CiScoreStrip />
+      {repo && <>
+        <SectionBand id="ci-runs" {...BAND} title="Runs" meta={history.data ? `${runs.length} retained` : undefined} note="Arrange the runs by time, by domain or by dependency; one selection is shared by all three and by the details." />
+        <section aria-label="Runs" className={CARD}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div role="group" aria-label="Arrange by" className="inline-flex gap-1 rounded-full border border-[var(--card-border)] p-1">
+              {VIEWS.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}
+                className={`min-h-10 rounded-full px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${view === id ? 'bg-[var(--primary)] font-semibold text-[var(--primary-foreground)]' : MUTED}`}>{label}</button>)}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm" data-testid="ci-selection">
+              {domain ? <>Domain <b className="font-semibold text-[var(--primary)]">{placeLabel(domain)}</b></> : 'All domains'}
+              {run && <>{' · run '}<b className="font-mono-tabular font-semibold text-[var(--primary)]">{selectedRun?.sha ?? run}</b></>}
+              {(domain || run) && <button type="button" className="min-h-10 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 text-xs" onClick={() => { setDomain(''); setRun('') }}>clear</button>}
+            </div>
+          </div>
+          {view !== 'time' && graph.data?.measured && graph.data.refreshing && <p className={`m-0 mb-2 text-xs ${MUTED}`} data-testid="ci-domains-behind">
+            {`Showing the domains of ${graph.data.commit.slice(0, 8)}; main is at ${(graph.data.head ?? '').slice(0, 8)} and its graph is being read. This updates by itself.`}
+          </p>}
+          {history.data == null
+            ? (history.error ? <ReadFailed block title="Couldn't read the CI runs" sentence={`The CI runs of ${repo} could not be read: ${errorText(history.error)}. Which runs are retained, and what they ran, is not known.`} error={history.error} onRetry={() => void history.refetch()} /> : <ReadLoading what="the CI runs" rows={6} />)
+            : view === 'time' ? <CiTimeline key={repo} runs={runs} changes={changes} domain={domain} selectedRun={run} onSelectRun={setRun} />
+              : domainsNote != null ? (graph.error
+                ? <ReadFailed title="Couldn't read who depends on whom" sentence={domainsNote} error={graph.error} onRetry={() => void graph.refetch()} />
+                : <p className={`m-0 text-sm ${MUTED}`}>{domainsNote}</p>)
+                : view === 'domain' ? <CiDomainCards cards={cards} domain={domain} onSelectDomain={setDomain} />
+                  : <CiDependencyGraph graph={graph.data!} runs={runs} changes={changes} domain={domain} asOf={asOf} onSelectDomain={setDomain} />}
+        </section>
+        {selectedRun && <CiRunPanel run={selectedRun} change={changes.get(selectedRun.commit)} changesRead={changesRead.data != null} />}
+      </>}
+      <SectionBand id="ci-details" {...BAND} title="Details" meta={detailsMeta} note="What the page could not measure, and the tables, each folded and read only when opened." />
+      <div className="flex min-w-0 flex-col gap-2">
+        <Fold title={`Not measured — the one place that says so (${missing.length})`} testId="ci-not-measured">
+          <ul aria-label="Not measured" className={`m-0 list-disc space-y-1 pl-6 text-sm ${MUTED}`}>{missing.map(line => <li key={line} className="[overflow-wrap:anywhere]">{line}</li>)}</ul>
+        </Fold>
+        {repo && chain && <CiDetails key={repo} repo={repo} chain={chain} config={config.data} configError={config.error?.message}
+          selection={{ domain, domainLabel: placeLabel(domain), domainCommits: domain && changesRead.data ? new Set(touchedRuns(runs, domain, changes).map(r => r.commit)) : undefined, run, runCommit: history.data?.runs.find(r => r.name === run)?.revision }}
+          onSelectRun={setRun} newestRun={runs[0] ? { name: runs[0].name, commit: runs[0].commit } : undefined} />}
+        {!repo && <section aria-label="Details" className="flex min-w-0 flex-col gap-2"><CiWideFolds /></section>}
+      </div>
     </section>
   )
 }

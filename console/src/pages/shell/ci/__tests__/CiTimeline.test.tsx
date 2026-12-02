@@ -59,18 +59,29 @@ it('dims the runs of other domains and selects a run on click', () => {
   expect(onSelectRun).toHaveBeenLastCalledWith('')
 })
 
-// Guards "legible at 390 px" in the drawing itself: the phone drawing is 360 units wide and no label starts past its edge.
-it('draws a 360-unit timeline at phone width with every label inside it', () => {
+// Guards "legible and touchable at 390 px". 2026-12-02 layout rules v0: the 13px-tall SVG bars were too small to tap;
+// every run is now a row at least 40px tall with its labels in HTML, the phone draws the newest 20 first, and the
+// failed task, the commit and the seconds are text under the bar; tick labels stay apart.
+it('draws touchable rows at phone width with the failed task as text and the ticks apart', () => {
   const red = unitsRun(3, 5, { api: 900 })
   const runs = ownRuns([{ ...red, status: 'Failed', tasks: [...red.tasks, { task: 'test-api-store', status: 'Failed', seconds: 400, waited: 5 }] }, unitsRun(2, 10), unitsRun(1, 30)], AS_OF)
   render(<CiTimeline runs={runs} changes={new Map()} domain="" selectedRun="" onSelectRun={() => {}} narrow />)
-  const svg = screen.getByTestId('ci-timeline')
-  expect(svg).toHaveAttribute('data-narrow', 'yes')
-  expect(svg.getAttribute('viewBox')).toMatch(/^0 0 360 /)
-  const label = [...svg.querySelectorAll('text')].find(t => t.textContent === 'test-api-store')!
-  expect(Number(label.getAttribute('x')) + 'test-api-store'.length * 6).toBeLessThanOrEqual(360)
-  const ticks = [...svg.querySelectorAll('text')].filter(t => / s$/.test(t.textContent ?? '')).map(t => Number(t.getAttribute('x')))
-  for (let i = 1; i < ticks.length; i++) expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(44)
+  const timeline = screen.getByTestId('ci-timeline')
+  expect(timeline).toHaveAttribute('data-narrow', 'yes')
+  for (const row of screen.getAllByRole('button', { name: /^Run of / })) expect(row.className).toMatch(/\bmin-h-10\b/)
+  expect(screen.getByTestId('ci-bar-ci-3')).toHaveTextContent('test-api-store')
+  expect(screen.getByTestId('ci-bar-ci-3')).toHaveTextContent(`${sha(3).slice(0, 8)} · `)
+  const ticks = [...timeline.querySelectorAll('[data-tick]')].map(t => parseFloat((t as HTMLElement).style.left))
+  expect(ticks.length).toBeGreaterThan(1)
+  for (let i = 1; i < ticks.length; i++) expect(ticks[i] - ticks[i - 1]).toBeGreaterThanOrEqual(20)
+})
+
+// Guards the phone's first screen of runs: the newest 20, and all of them on request.
+it('draws the newest 20 runs at phone width and all of them on request', () => {
+  render(<CiTimeline runs={many(45)} changes={new Map()} domain="" selectedRun="" onSelectRun={() => {}} narrow />)
+  expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(20)
+  fireEvent.click(screen.getByRole('button', { name: 'show all 45' }))
+  expect(screen.getAllByTestId(/^ci-bar-/)).toHaveLength(45)
 })
 
 // Guards By domain: one card a domain plus the three places, one dot a run, the red count and median, and click selects.

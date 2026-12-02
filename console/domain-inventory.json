@@ -4775,6 +4775,8 @@
         "console/src/pages/shell/ci/__tests__/timingModel.test.ts",
         "console/src/pages/shell/ci/approvalReadingsModel.ts",
         "console/src/pages/shell/ci/ciPageModel.ts",
+        "console/src/pages/shell/ci/ciReadState.tsx",
+        "console/src/pages/shell/ci/ciStatusWords.ts",
         "console/src/pages/shell/ci/ciViewModel.ts",
         "console/src/pages/shell/ci/journeyModel.ts",
         "console/src/pages/shell/ci/timingModel.ts",

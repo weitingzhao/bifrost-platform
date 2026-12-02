@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow } from '@bifrost/ui'
 import { fetchFullCi, fetchUnitsRuns, type UnitsConfig } from '@/api/units'
-import { OpsSection } from '@/components/layout/OpsSection'
 import { formatInstant } from '@/pages/shell/releases/releaseView'
 import { PlatformTimings } from './PlatformTimings'
 import { ModuleExplorer } from './ModuleExplorer'
@@ -10,6 +9,8 @@ import { DomainMapView } from './DomainMapView'
 import { CommitJourney } from './CommitJourney'
 import type { DeliveryChain } from './ciPageModel'
 import { ApprovalReadingsBlock } from './ApprovalReadingsBlock'
+import { ReadFailed, ReadLoading, ReadStale } from './ciReadState'
+import { errorText } from './ciStatusWords'
 import { NO_FULL_RUN_TEXT, NO_RUNS_TEXT, fullCiView, runRow, matchesModule, runsLedgerTable } from './ciViewModel'
 import { LedgerGrid } from '@bifrost/ui/city/ledger'
 
@@ -23,10 +24,16 @@ import { LedgerGrid } from '@bifrost/ui/city/ledger'
 /** How many of a project's newest runs the page reads (the route's most). */
 export const CI_RUNS_LIMIT = 100
 
-const errorText = (error: unknown): string | null => (error == null ? null : error instanceof Error ? error.message : String(error))
 const MUTED = 'text-[var(--muted-foreground)]'
-function Unread({ what, error, unknown }: { what: string; error: string; unknown: string }) {
-  return <p role="alert" className="m-0 text-[var(--destructive)]">{`${what} could not be read: ${error}. ${unknown}`}</p>
+
+/** A block inside a fold: what it holds, then the body. No card or heading of its own: the fold is both. */
+function Block({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
+      <p className={`m-0 text-xs [overflow-wrap:anywhere] ${MUTED}`}>{description}</p>
+      {children}
+    </section>
+  )
 }
 
 function RunsBlock({ repos, module, selectedRun, onSelectRun, keep }: { repos: string[]; module: string; selectedRun: string; onSelectRun: (name: string) => void; keep?: { label: string; commits: Set<string> } }) {
@@ -42,29 +49,29 @@ function RunsBlock({ repos, module, selectedRun, onSelectRun, keep }: { repos: s
     runs.data != null ? ` Read ${formatInstant(runs.data.as_of)}.` : ''}`
   if (error != null || rows == null) {
     return (
-      <OpsSection title="Runs" description={description}  bodyPadding="compact">
+      <Block title="Runs" description={description}>
         {error != null
-          ? <Unread what={`The CI runs of ${repo}`} error={error} unknown="Which runs are retained, and what they ran, is not known." />
-          : <p className={`m-0 ${MUTED}`}>Loading…</p>}
-      </OpsSection>
+          ? <ReadFailed title="Couldn't read the CI runs" sentence={`The CI runs of ${repo} could not be read: ${error}. Which runs are retained, and what they ran, is not known.`} error={runs.error} onRetry={() => void runs.refetch()} />
+          : <ReadLoading what="the CI runs" />}
+      </Block>
     )
   }
   if (rows.length === 0) {
     return (
-      <OpsSection title="Runs" description={description}  bodyPadding="compact">
-        <p className={`m-0 ${MUTED}`}>{NO_RUNS_TEXT}</p>
-      </OpsSection>
+      <Block title="Runs" description={description}>
+        <p className={`m-0 text-sm ${MUTED}`}>{NO_RUNS_TEXT}</p>
+      </Block>
     )
   }
   return (
-    <OpsSection title="Runs" description={description} bodyPadding="compact" overflow="visible">
+    <Block title="Runs" description={description}>
       <LedgerGrid
         table={runsLedgerTable(rows)}
         selected={selectedRun}
         onSelect={name => onSelectRun(selectedRun === name ? '' : name)}
         scope={`${repo}: the newest ${runs.data?.runs.length ?? 0} runs the cluster retains (read up to ${CI_RUNS_LIMIT})${rows.length !== (runs.data?.runs.length ?? 0) ? `, ${rows.length} after the module / commit filter` : ''}`}
       />
-    </OpsSection>
+    </Block>
   )
 }
 
@@ -75,16 +82,16 @@ function FullRunBlock() {
   const description = 'The daily run of everything, and for a red one: the tasks that failed and the commits that landed since the last green full run with a module left out of their own run.'
   if (view == null || view.state === 'none') {
     return (
-      <OpsSection title="Daily full run" description={description} bodyPadding="compact">
+      <Block title="Daily full run" description={description}>
         {error != null
-          ? <Unread what="The daily full run's notes" error={error} unknown="Whether a full run ran, and what it found, is not known." />
-          : <p className={`m-0 ${MUTED}`}>{view == null ? 'Loading…' : NO_FULL_RUN_TEXT}</p>}
-      </OpsSection>
+          ? <ReadFailed title="Couldn't read the daily full run" sentence={`The daily full run's notes could not be read: ${error}. Whether a full run ran, and what it found, is not known.`} error={notes.error} onRetry={() => void notes.refetch()} />
+          : view == null ? <ReadLoading what="the daily full run" /> : <p className={`m-0 text-sm ${MUTED}`}>{NO_FULL_RUN_TEXT}</p>}
+      </Block>
     )
   }
   return (
-    <OpsSection title="Daily full run" description={description} bodyPadding="none" overflow="visible" bodyClassName="ops-section-body--table">
-      {error != null && <p role="alert" className="m-0 px-3 py-2 text-[var(--destructive)]">{`The latest read failed: ${error}. The rows below are the last ones read.`}</p>}
+    <Block title="Daily full run" description={description}>
+      {error != null && <ReadStale sentence={`The latest read failed: ${error}. The rows below are the last ones read.`} onRetry={() => void notes.refetch()} />}
       <DenseDataTable>
         <DenseTableHeader>
           <DenseTableHeadRow>
@@ -106,22 +113,28 @@ function FullRunBlock() {
           ))}
         </DenseTableBody>
       </DenseDataTable>
-    </OpsSection>
+    </Block>
   )
 }
 
-const CHIP = 'min-h-11 max-w-full rounded-full border px-4 py-2 text-sm [overflow-wrap:anywhere] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
+const CHIP = 'min-h-10 max-w-full rounded-full border px-4 py-2 text-sm [overflow-wrap:anywhere] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2'
 function ScopeChip({ name, detail, selected, onClick }: { name: string; detail?: string; selected: boolean; onClick: () => void }) {
-  return <button type="button" aria-label={name} aria-pressed={selected} onClick={onClick} className={`${CHIP} ${selected ? 'border-[var(--primary)] bg-[var(--accent)] font-semibold' : 'border-[var(--table-rule)] bg-[var(--field-fill)] hover:bg-[var(--accent)]'}`}>{name}{detail && <span className="ml-2 text-xs font-normal text-muted-foreground">{detail}</span>}</button>
+  return <button type="button" aria-label={name} aria-pressed={selected} onClick={onClick} className={`${CHIP} ${selected ? 'border-[var(--primary)] bg-[var(--accent)] font-semibold' : 'border-[var(--card-border)] bg-[var(--field-fill)] hover:bg-[var(--accent)]'}`}>{name}{detail && <span className="ml-2 text-xs font-normal text-muted-foreground">{detail}</span>}</button>
 }
 
-/** One folded block. Its body is mounted when it is opened: nothing in it is read or drawn before. */
+/**
+ * One folded group (13px heading, flat card). Its body is mounted when it is opened: nothing in it is read or drawn
+ * before. The whole 40px summary row toggles it.
+ */
 export function Fold({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <details open={open} data-testid={testId} className="min-w-0 rounded-lg border border-[var(--table-rule)]">
-      <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm text-[var(--muted-foreground)]" onClick={e => { e.preventDefault(); setOpen(v => !v) }}>{title}</summary>
-      {open && <div className="flex min-w-0 flex-col gap-3 px-1 pb-3">{children}</div>}
+    <details open={open} data-testid={testId} className="group/fold min-w-0 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)]">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 py-2 text-[13px] font-semibold text-[var(--foreground)] [&::-webkit-details-marker]:hidden" onClick={e => { e.preventDefault(); setOpen(v => !v) }}>
+        <span aria-hidden="true" className="inline-block w-3 flex-none text-[var(--muted-foreground)] transition-transform group-open/fold:rotate-90">▸</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+      </summary>
+      {open && <div className="flex min-w-0 flex-col gap-3 px-3 pb-3">{children}</div>}
     </details>
   )
 }
@@ -130,7 +143,7 @@ export function Fold({ title, children, testId }: { title: string; children: Rea
 export function CiWideFolds({ note = false }: { note?: boolean }) {
   return <>
     <Fold title="Daily full run · the run of everything, and what a red one found" testId="ci-fold-full">
-      {note && <p className="m-0 px-3 text-sm">Daily full run is a whole-repository check, not an independently released module. Global notes have no project/module attribution and are not filtered.</p>}
+      {note && <p className="m-0 text-sm">Daily full run is a whole-repository check, not an independently released module. Global notes have no project/module attribution and are not filtered.</p>}
       <FullRunBlock />
     </Fold>
     <Fold title="Approval history · every project, outside the selection" testId="ci-fold-approvals">
@@ -158,13 +171,13 @@ export function CiDetails({ repo, chain, config, configError, selection, onSelec
   const scope = `${repo}${selection.domain ? ` · ${selection.domainLabel}` : ''}${selection.run ? ` · ${selection.run}` : ''}`
   return (
     <section aria-label="Details" className="flex min-w-0 flex-col gap-2">
-      <p className="m-0 px-1 text-xs text-[var(--muted-foreground)]">{`Details in tables, kept and folded. Each opens in place and follows the same selection: ${scope}.`}</p>
+      <p className="m-0 text-xs text-[var(--muted-foreground)]">{`Details in tables, kept and folded. Each opens in place and follows the same selection: ${scope}.`}</p>
       <Fold title="Run list · what each run ran, why, and its tasks" testId="ci-fold-runs">
         <RunsBlock key={`runs:${repo}`} repos={[repo]} module={selectedModule} selectedRun={selection.run} onSelectRun={onSelectRun} keep={keep} />
       </Fold>
       <Fold title={`Configuration and dependencies · ${repo}${selectedModule ? ` / ${selectedModule}` : ''}`} testId="ci-fold-config">
-        <div role="group" aria-label="Module" className="flex flex-wrap items-start gap-4 rounded-lg bg-[var(--card-fill)] p-3">
-          <p className="m-0 w-full text-sm font-medium">CI execution modules{config?.declared ? ` · ${config.modules.length} configured` : ''}</p>
+        <div role="group" aria-label="Module" className="flex flex-wrap items-start gap-4 border-b border-[var(--table-rule)] pb-3">
+          <p className="m-0 w-full text-[13px] font-semibold">CI execution modules{config?.declared ? ` · ${config.modules.length} configured` : ''}</p>
           {!!config?.modules.length && <ScopeChip name="All modules" detail={`${config.modules.length} modules`} selected={!selectedModule} onClick={() => setModule('')} />}
           {config?.declared && [true, false].map(hasDependencies => {
             const modules = config.modules.filter(m => (m.needs.length > 0) === hasDependencies)
@@ -186,7 +199,7 @@ export function CiDetails({ repo, chain, config, configError, selection, onSelec
       </Fold>
       {journeys && <Fold title="Commit journey · CI → main → STG for the selected run" testId="ci-fold-journey">
         {run?.commit ? <CommitJourney key={`${repo}:${run.name}`} chain={chain} commit={run.commit} selectedRun={run.name} autoRead />
-          : <p className="m-0 px-3 text-sm text-[var(--muted-foreground)]">No run is selected and none that tested itself is retained.</p>}
+          : <p className="m-0 text-sm text-[var(--muted-foreground)]">No run is selected and none that tested itself is retained.</p>}
       </Fold>}
       {chain.ci != null && <Fold title="Phase timings and slow tests · per pipeline, per task, per step" testId="ci-fold-timings">
         <PlatformTimings key={`${repo}:${selectedModule}:${run?.name ?? ''}`} chain={chain} module={selectedModule} ciRun={run?.name} ciCommit={run?.commit} onPickCI={onSelectRun} />

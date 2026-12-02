@@ -1,3 +1,4 @@
+import { StatusChip } from '@bifrost/ui'
 import type { CiChange } from '@/api/ciDomains'
 import { hhmm, placeLabel, type PageRun } from './ciPageModel'
 
@@ -20,9 +21,13 @@ export function CiRunPanel({ run, change, changesRead }: { run: PageRun; change?
   if (change?.read) rows.push(['Changed', Object.entries(change.domains).map(([k, v]) => `${placeLabel(k)} (${v} ${v === 1 ? 'file' : 'files'})`).join(', ') || 'no file'])
   else if (changesRead && change) rows.push(['Changed', 'not read: the commit is not in the repository'])
   return (
-    <section aria-label="Selected run" className="min-w-0 rounded-xl border border-[var(--table-rule)] bg-[var(--card-fill)] p-3.5">
-      <h3 className="ops-section-title m-0">{`Run of ${run.sha} · ${hhmm(run.at)} · `}{run.ok === false ? <span className="text-[var(--destructive)]">{`failed in ${run.bad.join(', ') || 'an unnamed task'}`}</span> : run.ok ? 'passed' : run.status.toLowerCase()}</h3>
-      <dl className="m-0 mt-2.5 grid grid-cols-[minmax(72px,120px)_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-sm">
+    <section aria-label="Selected run" className={`min-w-0 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:p-4 ${run.ok === false ? 'border-l-4 border-l-[var(--color-lamp-red)]' : ''}`}>
+      <h3 className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+        <StatusChip status={run.ok === false ? 'failing' : run.ok ? 'ok' : 'info'}>{run.ok === false ? 'failed' : run.ok ? 'passed' : run.status.toLowerCase()}</StatusChip>
+        <span>{`Run of ${run.sha} · ${hhmm(run.at)}`}</span>
+        {run.ok === false && <span className="font-normal text-[var(--destructive)]">{`failed in ${run.bad.join(', ') || 'an unnamed task'}`}</span>}
+      </h3>
+      <dl className="m-0 mt-3 grid grid-cols-[minmax(72px,120px)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
         {rows.map(([label, value]) => <div key={label} className="contents"><dt className="text-[var(--muted-foreground)]">{label}</dt><dd className="m-0 min-w-0">{value}</dd></div>)}
       </dl>
       <p className="mb-0 mt-2 break-all text-xs text-[var(--muted-foreground)]">{run.name}</p>
