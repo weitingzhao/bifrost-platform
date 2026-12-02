@@ -120,14 +120,16 @@ describe('system verdict', () => {
     expect(failed.causes.map(cause => cause.level)).toEqual(['fail', 'degraded', 'degraded'])
   })
 
+  // 2026-12-02, Health on layout rules v0: the headline read "Degraded — No failing pods", a check label that says the
+  // opposite of its state; the sentence counts checks and probes, and their labels stay in the causes.
   it('counts a degraded or failing self-health probe on the seat', () => {
     const body = health({ viewer_env: 'prod', probes: [probe('prod', 'degraded', 'argo lagging', 'argo')] })
-    expect(systemVerdict(input({ health: { data: body, loading: false, error: null } })).sentence).toBe(
-      'Degraded — argo',
-    )
+    const verdict = systemVerdict(input({ health: { data: body, loading: false, error: null } }))
+    expect(verdict.sentence).toBe('Degraded — 1 probe degraded')
+    expect(verdict.causes.map(cause => cause.label)).toEqual(['argo'])
   })
 
-  it('shortens long cause lists', () => {
+  it('counts checks instead of naming them in the sentence', () => {
     const verdict = systemVerdict(
       input({
         checklist: {
@@ -137,7 +139,8 @@ describe('system verdict', () => {
         },
       }),
     )
-    expect(verdict.sentence.endsWith(' · +1 more')).toBe(true)
+    expect(verdict.sentence).toBe('Failing — 3 checks failing')
+    expect(verdict.causes.map(cause => cause.label)).toEqual(['redis', 'postgres', 'nodes ready'])
   })
 
   it('never says All clear while a source is unreadable', () => {

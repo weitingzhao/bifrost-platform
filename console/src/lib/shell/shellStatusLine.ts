@@ -106,10 +106,19 @@ function healthCauses(body: SelfHealthResponse): VerdictCause[] {
   return out
 }
 
-function summarize(causes: VerdictCause[]): string {
-  const shown = causes.slice(0, 2).map(cause => cause.label)
-  const more = causes.length - shown.length
-  return more > 0 ? `${shown.join(' · ')} · +${more} more` : shown.join(' · ')
+/**
+ * The sentence after the verdict word, built from counts: checklist items and self-health probes are counted under
+ * the verdict's word (a check's own label can read as the opposite of its state, so labels stay in the causes
+ * list), alerts keep their own phrasing.
+ */
+function summarize(causes: VerdictCause[], word: 'failing' | 'degraded'): string {
+  const checks = causes.filter(cause => cause.source === 'checklist').length
+  const probes = causes.filter(cause => cause.source === 'self-health').length
+  const parts: string[] = []
+  if (checks > 0) parts.push(`${plural(checks, 'check')} ${word}`)
+  if (probes > 0) parts.push(`${plural(probes, 'probe')} ${word}`)
+  parts.push(...causes.filter(cause => cause.source === 'alerts').map(cause => cause.label))
+  return parts.join(' · ')
 }
 
 /**
@@ -135,11 +144,11 @@ export function systemVerdict(input: VerdictInput): SystemVerdict {
   ]
   const failing = causes.filter(cause => cause.level === 'fail')
   if (failing.length > 0) {
-    return { tone: 'failing', sentence: `Failing — ${summarize(failing)}`, causes, unreadable }
+    return { tone: 'failing', sentence: `Failing — ${summarize(failing, 'failing')}`, causes, unreadable }
   }
   const degraded = causes.filter(cause => cause.level === 'degraded')
   if (degraded.length > 0) {
-    return { tone: 'degraded', sentence: `Degraded — ${summarize(degraded)}`, causes, unreadable }
+    return { tone: 'degraded', sentence: `Degraded — ${summarize(degraded, 'degraded')}`, causes, unreadable }
   }
   if (unreadable.length > 0) {
     return {

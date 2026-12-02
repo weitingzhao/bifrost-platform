@@ -37,7 +37,7 @@ function BayCard({
       <span className="flex w-full flex-wrap items-center gap-2">
         <span className="shrink-0 text-[13px] font-semibold text-foreground">{bay.label}</span>
         <StatusChip status={healthOf(bay.signal)} />
-        {open && <StatusChip status="info" className="ml-auto">Open</StatusChip>}
+        {open && <span className="ml-auto text-[12px] font-medium text-muted-foreground">Shown below ↓</span>}
       </span>
       <span className="line-clamp-2 text-[12px] text-muted-foreground" title={bay.reason}>
         {bay.reason}

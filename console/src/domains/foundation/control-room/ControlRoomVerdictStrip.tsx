@@ -66,14 +66,16 @@ export function ControlRoomVerdictStrip({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-muted-foreground">
         <span>{counts || '—'}</span>
         {onSelectBay != null && attentionBays.map(bay => (
-          <StatusChip
+          <button
             key={bay.id}
-            status={healthOf(bay.signal)}
+            type="button"
+            className="v0-action"
             title={`${bay.label}: ${bay.reason} — open it below`}
             onClick={() => onSelectBay(bay.id)}
           >
-            {bay.label}
-          </StatusChip>
+            <StatusChip status={healthOf(bay.signal)} />
+            Open {bay.label} ›
+          </button>
         ))}
         <span className="font-mono-tabular">freshness {formatControlRoomFreshness(dataUpdatedAt)}</span>
         {staleLabel !== '' ? (
