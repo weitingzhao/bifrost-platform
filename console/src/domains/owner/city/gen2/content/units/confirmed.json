@@ -2,27 +2,27 @@
   "cpu": {
     "details": {
       "on": "2026-11-19",
-      "words": "ISSUE-9"
+      "ref": "ISSUE-9"
     },
     "inside": {
       "on": "2026-11-19",
-      "words": "ISSUE-9"
+      "ref": "ISSUE-9"
     }
   },
   "memory": {
     "details": {
       "on": "2026-11-19",
-      "words": "ISSUE-9"
+      "ref": "ISSUE-9"
     },
     "inside": {
       "on": "2026-11-19",
-      "words": "ISSUE-9"
+      "ref": "ISSUE-9"
     }
   },
   "disk": {
     "details": {
       "on": "2026-11-19",
-      "words": "ISSUE-9"
+      "ref": "ISSUE-9"
     }
   }
 }
