@@ -30,8 +30,6 @@ import {
 } from '@/components/layout/OpsVerdictStrip'
 import { PageToolbar } from '@/components/layout/PageToolbar'
 import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
-import { resolveOpsToolUrl } from '@/lib/architecture/opsToolRackCatalog'
-import { buildGrafanaDashboardUrl } from '@/lib/observability'
 
 const TRADE_ENV_OPTIONS = [
   { value: 'dev', label: 'Dev' },
@@ -144,12 +142,9 @@ export function SatelliteTelemetryPage({
   }, [telemetryQuery.data?.metrics])
 
   const layerB = observabilityQuery.data?.layer_b_status
-  const tradeDashUrl = buildGrafanaDashboardUrl({
-    grafanaBaseUrl: resolveOpsToolUrl('grafana', observabilityQuery.data?.grafana_url),
-    dashboardId: 'satellite-trade-overview',
-    env: tradeEnv,
-    namespace: ns,
-  })
+  // Grafana's own dashboard list at the address the cluster config gives (cluster/observability grafana_url).
+  const grafanaBase = observabilityQuery.data?.grafana_url?.trim().replace(/\/$/, '')
+  const tradeDashUrl = grafanaBase ? `${grafanaBase}/dashboards` : null
   const telemetryUnavailable =
     telemetryQuery.error instanceof Error &&
     telemetryQuery.error.message.includes('503')
@@ -206,7 +201,7 @@ export function SatelliteTelemetryPage({
           tradeDashUrl != null && layerB === 'ready' ? (
             <Button variant="outline" size="sm" asChild>
               <a href={tradeDashUrl} target="_blank" rel="noreferrer">
-                Open Trade Dashboard
+                Grafana dashboards
               </a>
             </Button>
           ) : undefined

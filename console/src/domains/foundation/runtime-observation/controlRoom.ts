@@ -5,6 +5,7 @@ import type { DeliveryPipelineRunsResponse } from '@/domains/delivery/api/delive
 import type { DataHusbandrySnapshot } from '@/domains/tenant/husbandry/api/dataHusbandry'
 import { NO_ADDRESS } from './read'
 import type { DomainEdge } from './controlRoomReads'
+import type { ServicesRaw } from './servicesReads'
 
 /**
  * Signals' control room (ISSUE-9, 2026-11-24: a power plant's big screen, not a wall of cards; 箭10 approved the
@@ -25,6 +26,7 @@ export type ControlRoomInput = {
   edges?: DomainEdge[]
   edgesEvidence?: ReadEvidence
   trends?: SignalTrend[]
+  services?: { raw: ServicesRaw; evidence: Record<string, readonly ReadEvidence[]> }
 }
 // boundary ranks just above ok: a thing quiet by design is still said as such, never folded into ok
 const RANK: Record<StatusWord, number> = { fail: 5, warn: 4, unknown: 3, pending: 2, info: 1, boundary: 0.5, ok: 0 }
@@ -127,6 +129,8 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
       source: xs.map(a => `${subject(a.id) ?? a.name} (${a.severity})${a.since ? ' since ' + a.since : ''}: ${a.summary}`).join(' · '), evidence: alertEv })
   }
 
+  servicesOf(input.services).forEach(i => items.push(i))
+
   const workloads = input.workloads?.states
   const notReady = workloads?.filter(w => w.state.ready !== 'ready') ?? []
   for (const w of notReady) items.push({ id: 'workload:' + w.subject, stage: 'devices', name: w.subject, word: statusOfWord(w.state.ready), lamps: [{ label: 'ready', word: statusOfWord(w.state.ready), detail: w.state.ready }],
@@ -136,7 +140,85 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
     workloads ? `${workloads.length - notReady.length} of ${workloads.length} workloads ready (bus)` : 'workloads not read',
     snap.content.alerts?.alerts ? `${infoAlerts} info alerts not counted` : `alerts not read: ${snap.content.alerts?.why ?? 'unknown'}`,
   ]
-  const stages = [{ id: 'domains', label: 'Domains' }, { id: 'ci', label: 'CI' }, { id: 'data', label: 'Data' }, { id: 'devices', label: 'Devices' }]
+  const stages = [{ id: 'domains', label: 'Domains' }, { id: 'ci', label: 'CI' }, { id: 'data', label: 'Data' }, { id: 'services', label: 'Services' }, { id: 'devices', label: 'Devices' }]
   if (items.some(i => i.stage === 'alerts')) stages.push({ id: 'alerts', label: 'Other alerts' })
   return { stages, items, trends: input.trends ?? [], notes }
+}
+
+type Lamp = NonNullable<SignalItem['lamps']>[number]
+const fmt = (v: number) => (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(2))
+function group(id: string, name: string, lamps: Lamp[], plainOk: string, evidence: readonly ReadEvidence[], extra: Partial<SignalItem> = {}): SignalItem {
+  const word = worst(lamps.map(l => l.word)), off = lamps.filter(l => l.word !== 'ok').sort((a, b) => RANK[b.word] - RANK[a.word])
+  return { id, stage: 'services', name, word, lamps,
+    plain: off.length ? `${off[0].label}: ${off[0].detail ?? off[0].word}` : plainOk,
+    source: lamps.map(l => `${l.label} ${l.detail ?? l.word}`).join(' · '), evidence, ...extra }
+}
+const unread = (id: string, name: string, what: string, evidence: readonly ReadEvidence[] = []): SignalItem =>
+  ({ id, stage: 'services', name, word: 'unknown', plain: `${what} could not be read`, source: evidence[0]?.detail, evidence })
+
+/**
+ * Services: what runs on the platform and the trade environment it is viewed from, each module one lamp group.
+ * Lamp words are the source's own (reachability, status, Prometheus up); the two counts below are the only mapping:
+ * a network device not up and a scrape target down are each one yellow lamp.
+ */
+function servicesOf(s: ControlRoomInput['services']): SignalItem[] {
+  if (!s) return [{ id: '@services', stage: 'services', name: 'Services', word: 'pending', plain: 'Reading…', evidence: [] }]
+  const { raw, evidence: ev } = s, items: SignalItem[] = [], env = raw.env ?? 'unknown env'
+
+  // One overview answers both groups: the Trade API's own metrics (api_*) and the shared Redis and PostgreSQL it uses.
+  const t = raw.telemetry
+  const metricLamps = (pick: (id: string) => boolean): Lamp[] => (t?.metrics ?? []).filter(m => pick(m.id)).map(m => ({
+    label: m.title, word: m.status === 'ok' ? 'ok' : m.status === 'empty' ? 'unknown' : statusOfWord(m.status),
+    detail: m.points.length ? m.points.map(p => `${p.labels.service ?? p.labels.job ?? 'all'} ${fmt(p.value)}${m.unit ? ' ' + m.unit : ''}`).join(', ') : (m.detail ?? m.status) }))
+  const api = metricLamps(id => id.startsWith('api_')), shared = metricLamps(id => /^(redis|pg)_/.test(id))
+  if (api.length) items.push(group('svc:trade-api', 'Trade API', api, `Answering in ${t?.namespace ?? env}`, ev['svc:trade-api'] ?? []))
+  else items.push(unread('svc:trade-api', 'Trade API', 'Its request rate, latency and errors', ev['svc:trade-api']))
+  if (shared.length) items.push(group('svc:shared-data', 'Redis · PG', shared, 'Every reading answered', ev['svc:trade-api'] ?? []))
+
+  const b = raw.bus
+  if (b?.monitor) {
+    const sock = b.monitor.socket ?? {}
+    const lamps: Lamp[] = [
+      { label: 'monitor', word: statusOfWord(b.monitor.health?.reachability), detail: b.monitor.detail },
+      { label: 'daemon', word: statusOfWord(b.monitor.daemon?.reachability), detail: [b.monitor.daemon?.self_check, ...(b.monitor.daemon?.block_reasons ?? [])].filter(Boolean).join(' · ') || undefined },
+      ...Object.entries(sock).map(([k, c]) => ({ label: k.replace(/_/g, ' '), word: statusOfWord(c?.reachability), detail: c?.detail })),
+      { label: 'account sync', word: statusOfWord(b.monitor.account_sync?.reachability), detail: b.monitor.account_sync ? `daemon ${b.monitor.account_sync.daemon_alive ? 'alive' : 'not alive'}` : undefined },
+      { label: 'ops', word: statusOfWord(b.ops?.reachability), detail: b.ops?.detail },
+      ...(b.ingest?.services ?? []).map(x => ({ label: x.id, word: statusOfWord(x.reachability), detail: x.detail })),
+    ]
+    items.push(group('svc:trade-bus', 'Trade bus', lamps, `Every consumer in ${env} reports ok`, ev['svc:trade-bus'] ?? []))
+  } else items.push(unread('svc:trade-bus', 'Trade bus', 'Its consumers', ev['svc:trade-bus']))
+
+  const g = raw.gateway
+  if (g && (g.deployment || g.slots)) items.push(group('svc:ib-gateway', 'IB Gateway', [
+    ...(g.deployment ? [{ label: 'deployment', word: statusOfWord(g.deployment.reachability), detail: `${g.deployment.ready} ${g.deployment.mode}` }] : []),
+    { label: 'redis-ib', word: statusOfWord(g.redis_reachability), detail: g.redis_reachability },
+    ...(g.slots ?? []).map(x => ({ label: x.slot, word: statusOfWord(x.reachability), detail: x.status })),
+  ], g.summary ?? 'Connected', ev['svc:ib-gateway'] ?? []))
+  else items.push(unread('svc:ib-gateway', 'IB Gateway', 'Its slots', ev['svc:ib-gateway']))
+
+  const n = raw.network
+  if (n && n.probe_ok != null) items.push(group('svc:network', 'Network', [
+    { label: 'probe', word: n.probe_ok ? 'ok' : 'fail', detail: n.probe_ok ? 'probe ok' : `failing ${n.probe_fail_streak ?? '?'} in a row` },
+    { label: 'devices', word: n.devices_up != null && n.devices_up === n.devices_total ? 'ok' : 'warn', detail: `${n.devices_up ?? '?'} of ${n.devices_total ?? '?'} online` },
+  ], n.summary ?? 'Online', ev['svc:network'] ?? []))
+  else items.push(unread('svc:network', 'Network', 'The network probe', ev['svc:network']))
+
+  const m = raw.monitoring
+  if (m?.components) items.push(group('svc:monitoring', 'Monitoring', m.components.map(c => ({ label: c.label, word: statusOfWord(c.reachability), detail: `${c.ready} ${c.status}` })),
+    m.detail, ev['svc:monitoring'] ?? []))
+  else items.push(unread('svc:monitoring', 'Monitoring', 'The monitoring stack', ev['svc:monitoring']))
+
+  const tg = raw.targets
+  if (tg) items.push(group('svc:targets', 'Targets', tg.down.length
+    ? tg.down.map(d => ({ label: d.job.split('/').at(-1) ?? d.job, word: 'warn' as StatusWord, detail: `${d.job} ${d.instance} down` }))
+    : [{ label: 'all', word: 'ok', detail: `${tg.total} up` }],
+  `All ${tg.total} up`, ev['svc:targets'] ?? []))
+  else items.push(unread('svc:targets', 'Targets', 'Prometheus targets', ev['svc:targets']))
+
+  const h = raw.selfHealth
+  if (h?.probes?.length) items.push(group('svc:self-health', 'Probes', h.probes.map(p => ({ label: p.id, word: statusOfWord(p.status), detail: `${p.detail} · ${p.latency_ms} ms` })),
+    'Every probe answers', ev['svc:self-health'] ?? []))
+  else items.push(unread('svc:self-health', 'Probes', 'The platform self-health', ev['svc:self-health']))
+  return items
 }

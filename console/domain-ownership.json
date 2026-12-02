@@ -1020,28 +1020,7 @@
         "status": "mixed",
         "basis": "2026-11-30 Owner: the plan tree moves from legislation to approvals (hand-over domains/1-plan/handover-plan-tree-2026-11-30.md; Audit's measure). Before: 2026-11-16 source/caller audit: work page combines plan, registrations and sessions; exact imports recorded"
       },
-      "console/src/pages/observability": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "assigned",
-        "basis": "决定 2026-11-16: observation composition: generic read-only aggregation/display separated from explicit Tenant signal, namespace, alert and probe interpretation adapters; legacy exports preserve consumers; mutation and permission page unchanged"
-      },
-      "console/src/pages/ObservabilityPage.tsx": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "mixed",
-        "basis": "2026-11-16 exhaustive file audit: Complete derived observation model moved to Foundation. The page retains composition and unchanged muteMutation/canOperate behavior."
-      },
       "console/src/lib/observability": {
-        "domains": [
-          "foundation"
-        ],
-        "status": "assigned",
-        "basis": "决定 2026-11-16: observation composition: generic read-only aggregation/display separated from explicit Tenant signal, namespace, alert and probe interpretation adapters; legacy exports preserve consumers; mutation and permission page unchanged"
-      },
-      "console/src/hooks/useObservabilitySnapshot.ts": {
         "domains": [
           "foundation"
         ],

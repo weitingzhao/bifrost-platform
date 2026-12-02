@@ -2088,63 +2088,18 @@
     {
       "path": "console/src/domains/foundation/observability",
       "files": [
-        "console/src/domains/foundation/observability/__tests__/attentionMuteBatch.test.ts",
-        "console/src/domains/foundation/observability/__tests__/attentionRemediationCatalog.test.ts",
-        "console/src/domains/foundation/observability/__tests__/observabilityViewModel.test.ts",
-        "console/src/domains/foundation/observability/__tests__/observationBoundaries.test.tsx",
+        "console/src/domains/foundation/observability/__tests__/alertMapping.test.ts",
         "console/src/domains/foundation/observability/alertMapping.ts",
-        "console/src/domains/foundation/observability/attentionMute.ts",
-        "console/src/domains/foundation/observability/attentionRemediationCatalog.ts",
-        "console/src/domains/foundation/observability/components/DomainCard.tsx",
-        "console/src/domains/foundation/observability/components/GrafanaSoloEmbed.tsx",
-        "console/src/domains/foundation/observability/components/ObservabilityAttentionPanel.tsx",
-        "console/src/domains/foundation/observability/components/ObservabilitySelectedDomain.tsx",
-        "console/src/domains/foundation/observability/components/ObservationDomainCard.tsx",
-        "console/src/domains/foundation/observability/components/ReferenceDomainChip.tsx",
-        "console/src/domains/foundation/observability/components/SystemGapMeta.tsx",
-        "console/src/domains/foundation/observability/components/__tests__/gapWords.test.ts",
-        "console/src/domains/foundation/observability/components/observabilityFormat.ts",
-        "console/src/domains/foundation/observability/dashboardCatalog.ts",
-        "console/src/domains/foundation/observability/grafanaUrlBuilder.ts",
-        "console/src/domains/foundation/observability/index.ts",
-        "console/src/domains/foundation/observability/observabilityViewModel.ts",
-        "console/src/domains/foundation/observability/routeLabel.ts",
-        "console/src/domains/foundation/observability/signalRegistry.ts",
-        "console/src/domains/foundation/observability/types.ts",
-        "console/src/domains/foundation/observability/useObservabilityPageProjection.ts",
-        "console/src/domains/foundation/observability/useObservabilitySnapshot.ts",
-        "console/src/domains/foundation/observability/verdictAggregation.ts"
+        "console/src/domains/foundation/observability/types.ts"
       ],
       "imports": [
-        "console/src/api",
-        "console/src/api/agentOps.ts",
-        "console/src/api/cluster.ts",
-        "console/src/api/clusterTypes.ts",
-        "console/src/api/core.ts",
-        "console/src/api/network.ts",
-        "console/src/api/networkTypes.ts",
-        "console/src/api/satelliteBusTypes.ts",
-        "console/src/api/telemetry.ts",
-        "console/src/components",
-        "console/src/components/layout",
         "console/src/domains/tenant/observability",
-        "console/src/lib/agent",
         "console/src/lib/architecture",
         "console/src/lib/cluster",
-        "console/src/lib/control-room/fleetSnapshot.ts",
-        "console/src/lib/observability",
         "console/src/lib/shell"
       ],
-      "test_imports": [
-        "console/src/api",
-        "console/src/domains/tenant/observability"
-      ],
+      "test_imports": [],
       "external_imports": [
-        "@bifrost/ui",
-        "@bifrost/ui/city/world",
-        "@tanstack/react-query",
-        "@testing-library/react",
-        "react",
         "vitest"
       ],
       "source_inputs": [],
@@ -2412,6 +2367,7 @@
         "console/src/domains/foundation/runtime-observation/operations.ts",
         "console/src/domains/foundation/runtime-observation/plain.ts",
         "console/src/domains/foundation/runtime-observation/read.ts",
+        "console/src/domains/foundation/runtime-observation/servicesReads.ts",
         "console/src/domains/foundation/runtime-observation/sharedObservationHost.tsx",
         "console/src/domains/foundation/runtime-observation/sharedObservationStore.ts",
         "console/src/domains/foundation/runtime-observation/signalsContext.ts",
@@ -2422,6 +2378,9 @@
         "console/src",
         "console/src/api",
         "console/src/api/client.ts",
+        "console/src/api/clusterTypes.ts",
+        "console/src/api/networkTypes.ts",
+        "console/src/api/satelliteBusTypes.ts",
         "console/src/components/shell",
         "console/src/domains/coordination/communication",
         "console/src/domains/delivery/api",
@@ -2801,39 +2760,14 @@
     {
       "path": "console/src/domains/tenant/observability",
       "files": [
-        "console/src/domains/tenant/observability/DomainCard.tsx",
-        "console/src/domains/tenant/observability/__tests__/busObservation.test.ts",
-        "console/src/domains/tenant/observability/alertProfile.ts",
-        "console/src/domains/tenant/observability/attentionProfile.ts",
-        "console/src/domains/tenant/observability/busObservation.ts",
-        "console/src/domains/tenant/observability/dashboardCatalog.ts",
-        "console/src/domains/tenant/observability/displayProfile.ts",
-        "console/src/domains/tenant/observability/evaluateTenantSignals.ts",
-        "console/src/domains/tenant/observability/metricProfile.ts",
-        "console/src/domains/tenant/observability/metricThreshold.ts",
-        "console/src/domains/tenant/observability/probeInterpretation.ts",
-        "console/src/domains/tenant/observability/routeProfile.ts",
-        "console/src/domains/tenant/observability/signalRegistry.ts",
-        "console/src/domains/tenant/observability/targetProfile.ts"
+        "console/src/domains/tenant/observability/alertProfile.ts"
       ],
       "imports": [
-        "console/src/api",
-        "console/src/api/clusterTypes.ts",
-        "console/src/api/core.ts",
-        "console/src/api/network.ts",
-        "console/src/api/satelliteBusTypes.ts",
-        "console/src/components/TradeNsSegmentControl.tsx",
         "console/src/domains/foundation/observability",
-        "console/src/lib",
-        "console/src/lib/architecture",
-        "console/src/lib/satellite",
-        "console/src/lib/satellite-bus"
+        "console/src/lib/architecture"
       ],
       "test_imports": [],
-      "external_imports": [
-        "react",
-        "vitest"
-      ],
+      "external_imports": [],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []
@@ -3043,20 +2977,6 @@
       "external_imports": [
         "react"
       ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/hooks/useObservabilitySnapshot.ts",
-      "files": [
-        "console/src/hooks/useObservabilitySnapshot.ts"
-      ],
-      "imports": [
-        "console/src/domains/foundation/observability"
-      ],
-      "test_imports": [],
-      "external_imports": [],
       "source_inputs": [],
       "test_inputs": [],
       "unresolved_imports": []
@@ -3425,8 +3345,6 @@
       "path": "console/src/lib/observability",
       "files": [
         "console/src/lib/observability/alertMapping.ts",
-        "console/src/lib/observability/attentionMute.ts",
-        "console/src/lib/observability/index.ts",
         "console/src/lib/observability/types.ts"
       ],
       "imports": [
@@ -4159,51 +4077,6 @@
       "unresolved_imports": []
     },
     {
-      "path": "console/src/pages/observability",
-      "files": [
-        "console/src/pages/observability/DomainCard.tsx",
-        "console/src/pages/observability/ObservabilityAttentionPanel.tsx",
-        "console/src/pages/observability/ObservabilitySelectedDomain.tsx",
-        "console/src/pages/observability/ReferenceDomainChip.tsx",
-        "console/src/pages/observability/SystemGapMeta.tsx",
-        "console/src/pages/observability/observabilityFormat.ts"
-      ],
-      "imports": [
-        "console/src/domains/foundation/observability"
-      ],
-      "test_imports": [],
-      "external_imports": [],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
-      "path": "console/src/pages/ObservabilityPage.tsx",
-      "files": [
-        "console/src/pages/ObservabilityPage.tsx"
-      ],
-      "imports": [
-        "console/src/api/telemetry.ts",
-        "console/src/components",
-        "console/src/components/layout",
-        "console/src/domains/foundation/observability",
-        "console/src/hooks/useObservabilitySnapshot.ts",
-        "console/src/hooks/usePlatformAuth.ts",
-        "console/src/lib/architecture",
-        "console/src/lib/observability",
-        "console/src/pages/observability"
-      ],
-      "test_imports": [],
-      "external_imports": [
-        "@bifrost/ui",
-        "@tanstack/react-query",
-        "react"
-      ],
-      "source_inputs": [],
-      "test_inputs": [],
-      "unresolved_imports": []
-    },
-    {
       "path": "console/src/pages/OwnerExecRun.tsx",
       "files": [
         "console/src/pages/OwnerExecRun.tsx"
@@ -4423,7 +4296,7 @@
       "imports": [
         "console/src/api/core.ts",
         "console/src/components/layout",
-        "console/src/hooks/useObservabilitySnapshot.ts",
+        "console/src/domains/foundation/observation-display",
         "console/src/lib/task-mode/readinessChipActions.ts",
         "console/src/pages/SatelliteApiHealthPage.tsx",
         "console/src/pages/SatelliteTelemetryPage.tsx"
@@ -4449,9 +4322,7 @@
         "console/src/api/clusterTypes.ts",
         "console/src/api/telemetry.ts",
         "console/src/components/layout",
-        "console/src/domains/foundation/monitoring",
-        "console/src/lib/architecture",
-        "console/src/lib/observability"
+        "console/src/domains/foundation/monitoring"
       ],
       "test_imports": [],
       "external_imports": [
@@ -5480,7 +5351,6 @@
         "console/src/hooks/useNowMs.ts",
         "console/src/lib/shell",
         "console/src/pages/ControlRoomPage.tsx",
-        "console/src/pages/ObservabilityPage.tsx",
         "console/src/pages/RocketHealthPage.tsx",
         "console/src/pages/shell/owner"
       ],
@@ -5488,8 +5358,8 @@
         "console/src/api",
         "console/src/api/agentThreads.ts",
         "console/src/domains/foundation/observation-access",
+        "console/src/domains/foundation/observation-display",
         "console/src/hooks/platformAuthContext.ts",
-        "console/src/hooks/useObservabilitySnapshot.ts",
         "console/src/lib/platformAuth.ts",
         "console/src/pages/SatelliteHealthPage.tsx"
       ],

@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { SegmentControl } from '@bifrost/ui'
 import { fetchSelfHealth } from '@/api/core'
 import { PageToolbar } from '@/components/layout/PageToolbar'
-import { tradeEnvFromViewer } from '@/hooks/useObservabilitySnapshot'
+import { tradeEnvFromViewer } from '@/domains/foundation/observation-display/fleetNavigation'
 import {
   consumeSatelliteApiEnv,
   consumeSatelliteHealthSection,

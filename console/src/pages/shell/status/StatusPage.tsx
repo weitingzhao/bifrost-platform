@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchMatrix } from '@/api/core'
 import { ControlRoomPage } from '@/pages/ControlRoomPage'
-import { ObservabilityPage } from '@/pages/ObservabilityPage'
 import { RocketHealthPage } from '@/pages/RocketHealthPage'
 import { ChecklistSignalsSummary } from '@/pages/shell/status/ChecklistSignalsSummary'
 import { DomainStatusSummary } from '@/pages/shell/status/DomainStatusSummary'
@@ -18,7 +17,7 @@ function openHash(hash: string) {
   if (window.location.hash !== hash) window.location.hash = hash
 }
 
-/** System status: global verdict, posture, observability and platform health. */
+/** System status: global verdict, posture, the control room and platform health (signals, targets and dashboards are in Signals). */
 export function StatusPage() {
   const matrixQ = useQuery({
     queryKey: ['matrix', 'all'],
@@ -27,7 +26,7 @@ export function StatusPage() {
     retry: false,
   })
   const matrixError = matrixQ.error instanceof Error ? matrixQ.error : null
-  // Loop frame: the verdict and the domains first; checks, observability and self-health folded below.
+  // Loop frame: the verdict and the domains first; checks and self-health folded below.
   const loop = loopFrameOn()
 
   return (
@@ -43,14 +42,6 @@ export function StatusPage() {
           matrixLoading={matrixQ.isLoading}
           matrixError={matrixError}
           onOpenNetwork={() => openHash('#infrastructure')}
-        />
-      </section>
-      </Fold>
-      <Fold fold={loop} title="Signals, scrape targets and dashboards">
-      <section aria-label="Observability" className="flex w-full min-w-0 flex-col">
-        <ObservabilityPage
-          lockToViewer
-          onNavigate={tab => openHash(tab.startsWith('#') ? tab : `#${tab}`)}
         />
       </section>
       </Fold>

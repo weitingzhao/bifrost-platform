@@ -50,3 +50,9 @@ export function viewerEnvBadgeLabel(env: FleetViewerEnv): 'DEV' | 'STG' | 'PROD'
 export function cellKey(role: FleetRole, env: FleetEnvColumn | 'span'): string {
   return `${role}:${env}`
 }
+
+/** The Trade environment a viewer seat looks at: dev-local and unknown seats read dev. */
+export function tradeEnvFromViewer(raw: string | undefined | null): 'dev' | 'stg' | 'prod' {
+  const v = normalizeViewerEnv(raw)
+  return v === 'prod' || v === 'stg' ? v : 'dev'
+}

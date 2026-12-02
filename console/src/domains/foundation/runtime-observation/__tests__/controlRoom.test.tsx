@@ -71,7 +71,39 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   expect(kp.map(i => [i.name, i.word, i.lamps?.map(l => l.label)])).toEqual([['KubePodNotReady', 'fail', ['a', 'b']]])
   expect(m.items.some(i => i.name.startsWith('Watchdog'))).toBe(false) // info alerts are not findings
   expect(m.items.find(i => i.id === 'domain:plan')?.usedBy).toEqual(['domain:assembly'])
-  expect(m.stages.map(s => s.id)).toEqual(['domains', 'ci', 'data', 'devices', 'alerts'])
+  expect(m.stages.map(s => s.id)).toEqual(['domains', 'ci', 'data', 'services', 'devices', 'alerts'])
+})
+
+// 决定 2026-12-02（写死清账第 8 条）: the Observability page retires into Signals. What it answered and Signals did not
+// (Trade API, trade bus consumers, IB Gateway slots, network, monitoring stack, scrape targets, platform probes) is one
+// lamp group each in Services, worded by the source; shapes as PROD answered on 2026-12-02.
+it('words the services stage from the platform routes as they answer', () => {
+  const services: ControlRoomInput['services'] = { evidence: { 'svc:trade-api': ev('/api/v1/telemetry/overview?ns=bifrost-prod') }, raw: {
+    env: 'prod',
+    telemetry: { namespace: 'bifrost-prod', generated_at: at, metrics: [
+      { id: 'api_request_rate', title: 'API request rate', unit: 'req/s', status: 'ok', points: [{ labels: { service: 'api-monitor' }, value: 0.25 }] },
+      { id: 'api_error_rate', title: 'API 5xx error rate', status: 'empty', points: [] }] },
+    bus: { environment: 'prod', label: 'Production', generated_at: at, reachability: 'degraded', detail: '',
+      monitor: { reachability: 'degraded', detail: 'health lamp=yellow · blocked: ib_not_connected', health: { reachability: 'degraded' }, daemon: { reachability: 'degraded', self_check: 'degraded', block_reasons: ['ib_not_connected'] },
+        socket: { ib_ingestor: { reachability: 'ok', detail: 'ok' } } as never, account_sync: { daemon_alive: true, reachability: 'ok' } },
+      ops: { reachability: 'ok', detail: 'ok' }, ingest: { services: [], reachability: 'ok', detail: '' } },
+    gateway: { summary: 'live', deployment: { namespace: 'data', name: 'ib-gateway', ready: '1/1', mode: 'live', reachability: 'ok' }, redis_reachability: 'ok',
+      slots: [{ slot: 'host', account_id: 'a', status: 'connected', connected: true, reachability: 'ok' }, { slot: 'secondary', account_id: 'b', status: 'reconnecting', connected: false, reachability: 'degraded' }] },
+    network: { probe_ok: true, devices_up: 6, devices_total: 6, summary: 'Probe OK · 6/6 devices online (100%)' },
+    monitoring: { cluster_id: 'c', namespace: 'monitoring', layer_b_status: 'ready', reachability: 'ok', detail: 'all 3 ready', generated_at: at, grafana_url: 'http://grafana.lan/',
+      components: [{ id: 'grafana', label: 'Grafana', kind: 'Deployment', name: 'g', ready: '1/1', status: 'Ready', reachability: 'ok', detail: 'Ready', phase: 'required' }] } as never,
+    targets: { total: 40, down: [{ job: 'monitoring/smartctl', instance: '10.0.0.9:9633' }] },
+  } }
+  const m = controlRoomOf({ ...input, services })
+  const it_ = (id: string) => m.items.find(i => i.id === id)
+  expect(it_('svc:trade-api')?.name).toBe('Trade API')
+  expect(it_('svc:trade-api')?.lamps?.map(l => [l.label, l.word])).toEqual([['API request rate', 'ok'], ['API 5xx error rate', 'unknown']])
+  expect(it_('svc:trade-api')?.lamps?.[0].detail).toBe('api-monitor 0.25 req/s')
+  expect(it_('svc:trade-bus')?.word).toBe('warn')                           // degraded is the source's word
+  expect(it_('svc:ib-gateway')?.plain).toBe('secondary: reconnecting')
+  expect(it_('svc:network')?.word).toBe('ok')
+  expect(it_('svc:targets')?.lamps?.map(l => [l.label, l.word])).toEqual([['smartctl', 'warn']])
+  expect(it_('svc:self-health')?.word).toBe('unknown')                      // not read: said so, not dropped
 })
 
 it('reads as pending, not unknown, before the operations answer', () => {

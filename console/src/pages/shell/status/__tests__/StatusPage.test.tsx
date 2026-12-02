@@ -39,7 +39,7 @@ vi.mock('@bifrost/ui', () => {
   )
 })
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
-import { tradeEnvFromViewer } from '@/hooks/useObservabilitySnapshot'
+import { tradeEnvFromViewer } from '@/domains/foundation/observation-display/fleetNavigation'
 import { tradeNamespace } from '@/api/environmentRegistry'
 import { StatusPage } from '@/pages/shell/status/StatusPage'
 
@@ -146,7 +146,7 @@ describe('StatusPage health requests', () => {
 
     await waitFor(
       () => {
-        expect(urls.some(url => url.includes('/api/v1/satellite/bus-deep'))).toBe(true)
+        expect(urls.some(url => url.includes('/api/v1/checklist/signals')) && urls.some(url => url.includes('/api/v1/matrix'))).toBe(true)
       },
       { timeout: 8_000 },
     )

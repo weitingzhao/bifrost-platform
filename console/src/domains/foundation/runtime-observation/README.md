@@ -81,3 +81,14 @@ the page says so. A failed read stays unknown with its reason. The database join
 the Data warehouse region; namespaces render as the UI's optional Workload yard
 (@bifrost/ui 0.36.0); an older UI pin simply does not draw that region.
 Rollback: revert this commit; no backend or stored state changes.
+
+## Services stage (control room)
+
+`servicesReads.ts` reads, every 30 seconds: `GET /api/v1/self-health` (platform probes, and `viewer_env`, which
+picks the Trade namespace), `GET /api/v1/telemetry/overview?ns=bifrost-<env>` (Trade API rate, P99 and 5xx; the
+shared Redis and PostgreSQL readings), `GET /api/v1/satellite/bus-deep?env=<env>` (trade bus consumers),
+`GET /api/v1/plugins/ib-gateway/status` (deployment, redis-ib, slots), `GET /api/v1/network/sla`,
+`GET /api/v1/cluster/observability` (monitoring components), and two PromQL instants, `up == 0` and `count(up)`,
+for scrape targets (the full target list is several MB). Each becomes one lamp group in the Services stage, worded
+by the source's own reachability, status or Prometheus `up`. These replace the retired Observability page.
+Rollback: revert the commit; no backend or stored state changes.

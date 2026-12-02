@@ -37,11 +37,6 @@ function layerBLamp(status: LayerBStatus | undefined) {
   }
 }
 
-function tradeDashboardUrl(grafanaUrl: string | undefined): string | null {
-  if (grafanaUrl == null || grafanaUrl.trim() === '') return null
-  return `${grafanaUrl.replace(/\/$/, '')}/d/bifrost-trade-overview/bifrost-trade-overview`
-}
-
 export function ClusterObservabilityPanel({
   data,
   isLoading,
@@ -54,7 +49,6 @@ export function ClusterObservabilityPanel({
   const components = data?.components ?? []
   const docsUrl = data?.docs_url?.trim()
   const grafanaHref = resolveOpsToolUrl('grafana', data?.grafana_url)
-  const tradeDashUrl = tradeDashboardUrl(grafanaHref)
 
   const headerExtra = (
     <>
@@ -102,13 +96,6 @@ export function ClusterObservabilityPanel({
           <Button size="sm" asChild>
             <a href={grafanaHref} target="_blank" rel="noopener noreferrer">
               Open Grafana
-            </a>
-          </Button>
-        )}
-        {tradeDashUrl != null && data?.layer_b_status === 'ready' && (
-          <Button variant="outline" size="sm" className="text-[var(--text-dense-meta)]" asChild>
-            <a href={tradeDashUrl} target="_blank" rel="noopener noreferrer">
-              Open Trade Dashboard
             </a>
           </Button>
         )}
