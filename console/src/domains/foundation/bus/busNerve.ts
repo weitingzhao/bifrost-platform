@@ -3,6 +3,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import type { BusEnvelope } from './busTrace'
 import { movedWithoutEvidence, type BusContract, type BusNextgen } from './busNextgen'
 import type { BusClient } from './useBusStream'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /**
  * The nerve map's model (Bus page, 2026-11-17): organs are the bus's
@@ -40,7 +41,7 @@ export function nerveModel(contract: BusContract, clients: readonly BusClient[],
   for (const g of nextgen?.readers ?? []) {
     for (const r of g.readers) {
       if (movedWithoutEvidence(r)) {
-        const last = r.evidence?.last_seen ? `last ran ${new Date(r.evidence.last_seen).toLocaleString()}` : 'no run in 7 days'
+        const last = r.evidence?.last_seen ? `last ran ${operatorTime(r.evidence.last_seen, { seconds: true })}` : 'no run in 7 days'
         readers.push({ id: `old:${r.id}`, label: r.id, col: 'reader', tone: 'old', note: `marked moved, but no recent run on the new source (${last}): ${r.what}` })
         continue
       }

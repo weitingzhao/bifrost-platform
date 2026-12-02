@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPlatformApproval } from '@/api/approvalsApiFixture'
 import { PlatformAuthProvider } from '@/hooks/PlatformAuthProvider'
 import { ApprovalsPage } from '@/pages/ApprovalsPage'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 vi.mock('@/api/cluster', async () => {
   const actual = await vi.importActual<typeof import('@/api/cluster')>('@/api/cluster')
@@ -118,7 +120,7 @@ describe('unknown request facts', () => {
     route(id, item, [item, byHash, bySha, stranger])
     render(wrapper(<ApprovalsPage />))
     expect(await screen.findByRole('region', { name: 'What is known' })).toBeTruthy()
-    expect(screen.getByText(`Claimed ${new Date(claimed).toLocaleString()} by owner-run:box.`)).toBeTruthy()
+    expect(screen.getByText(`Claimed ${operatorTime(claimed, { seconds: true })} by owner-run:box.`)).toBeTruthy()
     expect(screen.getByText('No result was posted.')).toBeTruthy()
     expect(screen.getByText('If the same command later ran as another request, this one did not run.')).toBeTruthy()
     expect(screen.getByText('It did not run')).toBeTruthy()

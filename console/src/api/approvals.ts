@@ -6,6 +6,7 @@ import {
   type ApprovalResolution,
   type PlatformApprovalRecord,
 } from '@/api/approvalsServerContract'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export type { ApprovalResolution }
 
@@ -82,7 +83,7 @@ export function formatDecidedAt(item: Pick<ApprovalItem, 'status' | 'decided_at'
   if (item.status === 'pending' || isUnsetDecidedAt(item.decided_at)) return 'Pending'
   const ms = Date.parse(item.decided_at!)
   if (!Number.isFinite(ms)) return '—'
-  return new Date(ms).toLocaleString()
+  return operatorTime(ms, { seconds: true })
 }
 
 export function formatTimeRemaining(expiresAt: string, now = Date.now()): string {

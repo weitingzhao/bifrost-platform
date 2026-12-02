@@ -66,6 +66,7 @@ import { NEEDS_YOU_REFRESH_MS } from '@/pages/shell/needs-you/useNeedsYou'
 import { ConsoleBuildBanner } from '@/pwa/ConsoleBuildBanner'
 import { DECISION_AFTER_RELOAD, NEWER_CONSOLE_BANNER } from '@/pwa/consoleBuild'
 import { useConsoleBuildDrift } from '@/pwa/useConsoleBuildDrift'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 function useRecordState<T>(id: string | null, initial: T): [T, (value: T) => void] {
   const [records, setRecords] = useState<Record<string, T>>({})
@@ -600,7 +601,7 @@ export function ApprovalsPage() {
         setBusy(false)
       } catch {
         if (!cancelled) {
-          setNotice(`Could not read this request. Last attempt: ${new Date().toLocaleString()}. Refresh this page to check again.`)
+          setNotice(`Could not read this request. Last attempt: ${operatorTime(new Date(), { seconds: true })}. Refresh this page to check again.`)
           timer = setTimeout(() => { void check() }, NEEDS_YOU_REFRESH_MS)
         }
       }

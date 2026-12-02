@@ -16,6 +16,7 @@ import { GroupHead } from '@/components/layout/consoleLayoutV0'
 import { healthOf, type Health } from '@/components/layout/consoleLayoutV0Model'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSelfHealth } from '@/api/core'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const ENV_OPTIONS = [
   { value: 'all', label: 'All' },
@@ -108,7 +109,7 @@ export function RocketHealthPage({
         <p className="m-0 flex min-w-0 flex-wrap gap-x-3 text-[13px] text-foreground">
           <span className="min-w-0 break-words">{verdictSummary}</span>
           {selfHealthQuery.data?.generated_at != null ? (
-            <span className="text-[12px] text-muted-foreground">Probed {new Date(selfHealthQuery.data.generated_at).toLocaleString()}</span>
+            <span className="text-[12px] text-muted-foreground">Probed {operatorTime(selfHealthQuery.data.generated_at, { seconds: true })}</span>
           ) : null}
         </p>
       </div>

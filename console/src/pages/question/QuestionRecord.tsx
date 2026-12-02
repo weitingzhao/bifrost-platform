@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { questionLink, questionNumberLabel, storedAnswerWords, type Question, type QuestionAnswer } from '@/api/questions'
 import type { ActionLinkView } from '@/api/agentProgress'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export const FROM_AN_AGENT = 'From an agent thread. Answering approves nothing.'
 export const SECRETS_LINE = 'Visible to every agent thread. Do not paste secrets.'
@@ -9,7 +10,7 @@ function readReportLine(answer: QuestionAnswer | undefined): string {
   const at = answer?.read?.at
   if (at == null || at.trim() === '') return 'The thread has not reported reading it'
   const ms = Date.parse(at)
-  const when = Number.isFinite(ms) ? new Date(ms).toLocaleString() : at
+  const when = Number.isFinite(ms) ? operatorTime(ms, { seconds: true }) : at
   return `The thread reported reading it at ${when}`
 }
 

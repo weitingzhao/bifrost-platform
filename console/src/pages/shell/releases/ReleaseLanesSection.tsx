@@ -3,7 +3,7 @@ import { StatusChip, useLayoutProvided } from '@bifrost/ui'
 import { LongIds } from '@/pages/shell/releases/LongIds'
 import { shortenIds } from '@/pages/shell/releases/longIdModel'
 import { Lamp } from '@/components/layout/consoleLayoutV0'
-import { instantTitle, localInstant } from '@/lib/time/localInstant'
+import { instantTitle, operatorInstant } from '@/lib/shell/operatorClock'
 import { Panel } from '@/components/layout/consoleLayoutV0'
 import type { ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, DeliveryPipelineView } from '@/api/deliveryTypes'
@@ -83,7 +83,7 @@ function ago(iso: string | undefined, now: number): string | null {
   return Number.isFinite(time(iso)) ? `${formatDuration(now - time(iso))} ago` : null
 }
 
-const when = (iso: string | undefined, now: number) => (ago(iso, now) == null ? 'time unknown' : `${localInstant(iso)} · ${ago(iso, now)}`)
+const when = (iso: string | undefined, now: number) => (ago(iso, now) == null ? 'time unknown' : `${operatorInstant(iso)} · ${ago(iso, now)}`)
 /** A note saying when: in the viewer's zone, the exact instant on hover. */
 const whenNote = (iso: string | undefined, now: number): Note => ({ text: when(iso, now), title: instantTitle(iso) })
 

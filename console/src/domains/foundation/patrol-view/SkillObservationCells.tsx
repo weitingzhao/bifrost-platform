@@ -2,6 +2,7 @@ import { DenseTableCell, StatusLamp } from '@bifrost/ui'
 import type { PatrolSkill } from '@/api/patrol'
 import { describeCronSchedule, formatCountdownTo, formatNextRunAt } from './cronSchedule'
 import { levelTag, statusLamp, resultTag } from './presentation'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export function SkillObservationCells({ skill, expanded, skillRunning, now, toggleSkill }: { skill: PatrolSkill; expanded: boolean; skillRunning: boolean; now: number; toggleSkill: (id: string) => void }) {
  const scheduleLabel = describeCronSchedule(skill.schedule)
@@ -50,7 +51,7 @@ export function SkillObservationCells({ skill, expanded, skillRunning, now, togg
                   </DenseTableCell>
                   <DenseTableCell>
                     <span className="text-[var(--text-dense-caption)] text-[var(--muted-foreground)]">
-                      {skill.last_run_at ? new Date(skill.last_run_at).toLocaleString() : '—'}
+                      {skill.last_run_at ? operatorTime(skill.last_run_at, { seconds: true }) : '—'}
                     </span>
                   </DenseTableCell>
                   <DenseTableCell>

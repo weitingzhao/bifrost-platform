@@ -46,8 +46,9 @@ describe('approval rows, from the contract', () => {
   // Origin: as above — no drift: the page says how far back the records reach, so a day not kept is not read as empty.
   it('the description says when it was computed, the zone, and that earlier days are not kept', () => {
     const text = approvalsDescription(contract.approvals())
-    expect(text).toContain('Computed from the approval records at 2026-11-15 05:00Z; days are in America/Chicago; ')
-    expect(text).toContain('11 records are kept, the oldest from 2026-11-13 23:00Z: earlier days are not kept, not empty.')
+    // 2026-12-02: times read on the operator's clock (America/Chicago, fixed whatever the process zone), not UTC.
+    expect(text).toContain('Computed from the approval records at Nov 14, 23:00 CST; days are in America/Chicago; ')
+    expect(text).toContain('11 records are kept, the oldest from Nov 13, 17:00 CST: earlier days are not kept, not empty.')
   })
 
   // Origin: as above — no record kept is said as that, not drawn as an empty table.

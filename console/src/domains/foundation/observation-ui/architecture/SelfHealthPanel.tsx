@@ -5,6 +5,7 @@ import { fetchSelfHealth } from '@/api/core'
 import { probesForViewer } from '@/lib/shell/shellStatusLine'
 import { GroupHead, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
 import { healthOf, isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const CATEGORY_LABEL: Record<string, string> = {
   api: 'Platform API',
@@ -118,7 +119,7 @@ export function SelfHealthPanel({
           )}
           {data?.generated_at && (
             <p className="m-0 text-[12px] text-muted-foreground">
-              Last probe: {new Date(data.generated_at).toLocaleString()}
+              Last probe: {operatorTime(data.generated_at, { seconds: true })}
             </p>
           )}
         </>

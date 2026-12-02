@@ -26,6 +26,8 @@ import {
 } from '@/api/approvalsApiFixture'
 import { ApprovalsPage } from '@/pages/ApprovalsPage'
 import { approvalsPageHooks, json, wrapper } from '@/pages/__tests__/approvalsPageTestKit'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 describe('ApprovalsPage (request page)', () => {
   approvalsPageHooks()
@@ -402,7 +404,7 @@ describe('ApprovalsPage (request page)', () => {
     render(wrapper(<ApprovalsPage />))
     expect(await screen.findByText('It ran and finished.')).toBeTruthy()
     expect(
-      screen.getByText(`Exit code 0 · took 1.7 s · finished ${new Date(finished).toLocaleString()}`),
+      screen.getByText(`Exit code 0 · took 1.7 s · finished ${operatorTime(finished, { seconds: true })}`),
     ).toBeTruthy()
     const tail = document.querySelector('[data-output-tail]')
     expect(tail?.tagName).toBe('PRE')
@@ -511,7 +513,7 @@ describe('ApprovalsPage (request page)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close this request' }))
     expect(
       await screen.findByText(
-        `Closed by you: ${phrase} — checked the host (${new Date(at).toLocaleString()})`,
+        `Closed by you: ${phrase} — checked the host (${operatorTime(at, { seconds: true })})`,
       ),
     ).toBeTruthy()
     expect(document.querySelector('[data-decision-banner]')?.textContent).toBe(`You closed it: ${phrase}.`)

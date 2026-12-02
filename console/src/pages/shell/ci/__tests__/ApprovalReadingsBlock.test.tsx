@@ -50,8 +50,9 @@ it('draws a count with a link to each request behind it', async () => {
 // Origin: as above — no drift: the page says how far back the records reach; earlier days are not kept, not empty.
 it('says how many records are kept and from when', async () => {
   setup()
-  expect(await screen.findByText(/11 records are kept, the oldest from 2026-11-13 23:00Z: earlier days are not kept, not empty\./)).toBeInTheDocument()
-  expect(screen.getByText(/at 2026-11-15 05:00Z; days are in America\/Chicago;/)).toBeInTheDocument()
+  // 2026-12-02: times read on the operator's clock (America/Chicago, fixed whatever the process zone), not UTC.
+  expect(await screen.findByText(/11 records are kept, the oldest from Nov 13, 17:00 CST: earlier days are not kept, not empty\./)).toBeInTheDocument()
+  expect(screen.getByText(/at Nov 14, 23:00 CST; days are in America\/Chicago;/)).toBeInTheDocument()
 })
 
 // Origin: as above — not read is not none: a failed read is an alert, never an empty table or "no record".

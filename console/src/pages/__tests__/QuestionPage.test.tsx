@@ -35,6 +35,8 @@ vi.mock('@/api/cluster', async () => {
 })
 import { resetAnswerSendStore } from '@/pages/question/answerSendStore'
 import { QuestionRow } from '@/pages/shell/needs-you/QuestionRow'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const CONTRACT = join(dirname(fileURLToPath(import.meta.url)), '../../../../api/internal/questions/testdata/contract')
 const ID = 'q_0123456789abcdef'
@@ -388,7 +390,7 @@ describe('QuestionPage', () => {
     answer.read = { at: '2026-10-11T08:00:00Z', session: 'thread-a', principal: 'reporter' }
     vi.mocked(fetch).mockResolvedValue(json(answered))
     render(wrapper(<QuestionPage />))
-    const when = new Date('2026-10-11T08:00:00Z').toLocaleString()
+    const when = operatorTime('2026-10-11T08:00:00Z', { seconds: true })
     expect(await screen.findByText(`The thread reported reading it at ${when}`)).toBeTruthy()
   })
 
@@ -592,7 +594,7 @@ describe('QuestionPage', () => {
     expect(await screen.findByText('The thread has not reported reading it')).toBeTruthy()
     vi.mocked(fetch).mockImplementation(async () => json(withRead))
     await client.refetchQueries({ queryKey: ['questions', 'item', ID] })
-    const when = new Date('2026-10-11T08:00:00Z').toLocaleString()
+    const when = operatorTime('2026-10-11T08:00:00Z', { seconds: true })
     expect(await screen.findByText(`The thread reported reading it at ${when}`)).toBeTruthy()
   })
 

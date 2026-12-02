@@ -2,11 +2,12 @@ import { Button } from '@bifrost/ui'
 import { ExternalLink, GitBranch } from 'lucide-react'
 import { ELEMENTARY_REPORT_URL, type ElementaryStatus } from '@/api/researchEngine'
 import { OpsSection } from '@/components/layout/OpsSection'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 function formatWhen(iso?: string | null): string {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleString()
+    return operatorTime(iso, { seconds: true })
   } catch {
     return iso
   }

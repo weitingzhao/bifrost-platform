@@ -2,6 +2,7 @@ import { STATUS } from '@bifrost/ui/city/world'
 import { useQuery } from '@tanstack/react-query'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { fetchBusNextgen, generationSegments, movedWithoutEvidence, problemProofText, type BusNextgen, type NextgenReader, type NextgenStep } from './busNextgen'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const COLOR: Record<string, string> = {
   replaced: 'var(--primary)',
@@ -119,7 +120,7 @@ export function BusGenerationSection() {
             {d.baselines.map(b => (
               <li key={b.key} title={b.note}>
                 {b.label}: {b.value != null ? <span className="font-mono-tabular">{Math.round(b.value)}</span> : <span style={{ color: STATUS.unknown.ink }}>not measured ({b.unmeasured})</span>}
-                <span className="text-muted-foreground"> at {new Date(b.at).toLocaleString()}</span>
+                <span className="text-muted-foreground"> at {operatorTime(b.at, { seconds: true })}</span>
               </li>
             ))}
           </ul>
@@ -141,7 +142,7 @@ function ReaderEvidence({ readers }: { readers: NextgenReader[] }) {
   const missing = moved.filter(movedWithoutEvidence)
   return (
     <div className="text-xs text-muted-foreground">
-      <span title={running.map(r => `${r.id}: ${new Date(r.evidence?.last_seen ?? '').toLocaleString()}`).join('\n')}>{running.length} seen running here</span>
+      <span title={running.map(r => `${r.id}: ${operatorTime(r.evidence?.last_seen ?? '', { seconds: true })}`).join('\n')}>{running.length} seen running here</span>
       {missing.length > 0 && <span style={{ color: STATUS.warn.ink }}> · no recent run: {missing.map(r => r.id).join(', ')}</span>}
     </div>
   )

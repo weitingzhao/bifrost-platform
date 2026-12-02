@@ -1,3 +1,5 @@
+import { operatorTime } from '@/lib/shell/operatorClock'
+
 const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 
 function isNum(raw: string): boolean {
@@ -109,7 +111,7 @@ export function formatNextRunAt(iso: string | undefined): string {
   if (iso == null || iso === '') return '—'
   const t = Date.parse(iso)
   if (!Number.isFinite(t)) return '—'
-  return new Date(t).toLocaleString()
+  return operatorTime(t, { seconds: true })
 }
 
 function parseCronSet(field: string, min: number, max: number): Set<number> | null {

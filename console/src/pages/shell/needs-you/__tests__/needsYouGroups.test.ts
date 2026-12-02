@@ -10,6 +10,8 @@ import {
   recentlyHandledApprovals,
   waitingCount,
 } from '@/pages/shell/needs-you/needsYouGroups'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const now = Date.UTC(2026, 9, 10, 18)
 
@@ -18,7 +20,7 @@ function at(msAgo: number): string {
 }
 
 function local(msAgo: number): string {
-  return new Date(now - msAgo).toLocaleString()
+  return operatorTime(now - msAgo, { seconds: true })
 }
 
 function thread(over: Partial<AgentThread> = {}): AgentThread {

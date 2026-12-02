@@ -41,8 +41,8 @@ it('says what the History table holds: all, a filled read, or the newest 40 and 
   expect(historyScope({ shown: 40, full: false, reading: false, error: 'HTTP 502' })).toContain('could not be read (HTTP 502)')
 })
 
-// 2026-12-02: Finished became local time ("Dec 2, 1:12 PM CST") and the Ledger sorts by displayed text, so "Sort:
-// Finished" ordered by month name and AM/PM. The column now reads "2026-12-02 13:12 CST", whose text order is time order.
+// 2026-12-02: Finished became a clock time ("Dec 2, 13:12 CST") and the Ledger sorts by displayed text, so "Sort:
+// Finished" ordered by month name. The column reads "2026-12-02 13:12 CST", whose text order is time order.
 it('sorts History by Finished in time order across a day and a month boundary', () => {
   const at = (run: string, completed: string): ReleaseRecord => ({ ...record(0, true), run, completed_at: completed })
   // Across midnight and Nov → Dec in every zone the tests may run in; source order deliberately scrambled.

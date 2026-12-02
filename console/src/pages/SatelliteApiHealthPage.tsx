@@ -36,6 +36,7 @@ import {
 } from '@/components/layout/OpsVerdictStrip'
 import { PageToolbar } from '@/components/layout/PageToolbar'
 import { consumeSatelliteApiEnv } from '@/lib/task-mode/readinessChipActions'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const ENV_OPTIONS = [
   { value: 'dev', label: 'Dev' },
@@ -217,7 +218,7 @@ export function SatelliteApiHealthPage({
         summary={verdictSummary}
         meta={
           matrix?.generated_at != null ? (
-            <span>Probed {new Date(matrix.generated_at).toLocaleString()}</span>
+            <span>Probed {operatorTime(matrix.generated_at, { seconds: true })}</span>
           ) : matrixQuery.isLoading ? (
             <span>Probe timestamp pending…</span>
           ) : (
@@ -237,7 +238,7 @@ export function SatelliteApiHealthPage({
             />
             {matrix?.generated_at != null && (
               <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">
-                Probed {new Date(matrix.generated_at).toLocaleString()}
+                Probed {operatorTime(matrix.generated_at, { seconds: true })}
               </span>
             )}
           </div>

@@ -1,6 +1,7 @@
 import type { Panel } from '@bifrost/ui/city/content'
 import type { Block, Tone } from '@bifrost/ui/city/cards'
 import { LIGHTS, type DomainLight, type DomainReference, type DomainStatusResponse } from '@/domains/foundation/catalog/api/domainStatus'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /**
  * The domains as the map line sees them (GET /api/v1/catalog/status, 2026-11-20), handed to the engine as
@@ -88,7 +89,7 @@ export function townBlocks(read: DomainsRead): Block[] {
     ...references(d),
     {
       kind: 'note', title: d.note || undefined,
-      text: `From the map's scan${d.at ? ` at ${new Date(d.at).toLocaleString()}` : ''}${d.commit ? ` (${d.commit.slice(0, 8)})` : ''}. Each domain's lights: on its node in the tech tree (the levels' Tech tree), and inside its district.`,
+      text: `From the map's scan${d.at ? ` at ${operatorTime(d.at, { seconds: true })}` : ''}${d.commit ? ` (${d.commit.slice(0, 8)})` : ''}. Each domain's lights: on its node in the tech tree (the levels' Tech tree), and inside its district.`,
     },
   ]
 }

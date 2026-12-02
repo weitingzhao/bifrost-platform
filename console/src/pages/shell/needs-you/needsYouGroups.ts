@@ -2,6 +2,7 @@ import type { AgentThread } from '@/api/agentThreads'
 import { isAwaitingDecision, isUnsetDecidedAt, type ApprovalItem } from '@/api/approvals'
 import { questionNumberLabel, type Question } from '@/api/questions'
 import { visibleTimestamp, youClosedLine } from '@/pages/approvalDecision'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export const TERMINAL_NOT_RUN = 'Approved. It has not run yet.'
 
@@ -135,7 +136,7 @@ function handledApprovalLine(item: ApprovalItem, at: number): string | null {
   const closed = resolvedHandledLine(item.resolution?.outcome)
   if (closed != null) return closed
   const status = item.status.trim().toLowerCase()
-  const time = new Date(at).toLocaleString()
+  const time = operatorTime(at, { seconds: true })
   switch (status) {
     case 'executed':
       return `You approved it; it ran and finished at ${time}`

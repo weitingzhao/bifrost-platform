@@ -12,6 +12,7 @@ import {
   denseTableNumCell,
 } from '@bifrost/ui'
 import type { BranchHealth } from '@/api/lineage'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /** Waiting longer than this is worth a look; longer than STALE_DAYS is stale. */
 const WARN_DAYS = 3
@@ -185,7 +186,7 @@ export function BranchesPanel({ branches, showHelp }: { branches: BranchHealth[]
                           {b.commits.map(c => (
                             <div key={c.sha} className="flex items-center gap-2 text-[var(--text-dense-meta)]">
                               <span className="font-mono-tabular text-muted-foreground">{c.sha.slice(0, 7)}</span>
-                              <span className="font-mono-tabular text-muted-foreground">{new Date(c.at).toLocaleString()}</span>
+                              <span className="font-mono-tabular text-muted-foreground">{operatorTime(c.at, { seconds: true })}</span>
                               <span className="min-w-0 flex-1 truncate">{c.subject}</span>
                               {c.landed_by ? (
                                 <DenseTag variant="neutral">

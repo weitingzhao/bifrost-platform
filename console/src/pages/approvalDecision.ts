@@ -5,6 +5,7 @@ import {
   type ApprovalItem,
   type ApprovalResolution,
 } from '@/api/approvals'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export function isFinishedApproval(item: ApprovalItem): boolean {
   return ['executed', 'failed', 'rejected', 'expired'].includes(item.status) || item.resolution != null
@@ -347,5 +348,5 @@ export function visibleTimestamp(value: string | undefined): string | null {
   const ms = Date.parse(value ?? '')
   if (!Number.isFinite(ms)) return null
   if (new Date(ms).getUTCFullYear() <= 1) return null
-  return new Date(ms).toLocaleString()
+  return operatorTime(ms, { seconds: true })
 }

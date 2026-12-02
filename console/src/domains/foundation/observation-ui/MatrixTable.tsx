@@ -2,6 +2,7 @@ import { DenseTag, DenseDataTable, DenseTableHeader, DenseTableBody, DenseTableH
 import type { MatrixResponse } from '@/api/matrixTypes'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { StatusLamp } from '@/components/StatusLamp'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export function MatrixTable({ matrix }: { matrix: MatrixResponse }) {
   return (
@@ -14,7 +15,7 @@ export function MatrixTable({ matrix }: { matrix: MatrixResponse }) {
       }
       actions={
         <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)] font-mono-tabular">
-          {new Date(matrix.generated_at).toLocaleString()}
+          {operatorTime(matrix.generated_at, { seconds: true })}
         </span>
       }
       bodyPadding="none"

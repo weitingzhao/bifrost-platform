@@ -4,6 +4,7 @@ import { PatrolDispatchLog } from './PatrolDispatchLog'
 import { localizePatrolLog, type PatrolOutputLanguage } from './logLanguage'
 import { patrolRunLogText } from './runLog'
 import { resultTag, formatDuration } from './presentation'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 export function RunHistoryPanel({ skill, history, isLoading, logRunId, setLogRunId, lang, setOutputLanguage, now }: { skill: PatrolSkill; history: PatrolRun[]; isLoading: boolean; logRunId: string | null; setLogRunId: (id: string | null) => void; lang: PatrolOutputLanguage; setOutputLanguage: (lang: PatrolOutputLanguage) => void; now: number }) {
  return (
@@ -34,7 +35,7 @@ export function RunHistoryPanel({ skill, history, isLoading, logRunId, setLogRun
                                 return (
                                   <DenseTableRow key={run.id}>
                                     <DenseTableCell className="font-mono-tabular text-[var(--text-dense-caption)]">
-                                      {new Date(run.started_at).toLocaleString()}
+                                      {operatorTime(run.started_at, { seconds: true })}
                                     </DenseTableCell>
                                     <DenseTableCell>
                                       <DenseTag variant={run.trigger === 'cron' ? 'info' : 'neutral'}>

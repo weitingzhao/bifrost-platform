@@ -329,7 +329,8 @@
         "console/src/api",
         "console/src/api/approvalsServerContract.ts",
         "console/src/api/client.ts",
-        "console/src/api/serverContact.ts"
+        "console/src/api/serverContact.ts",
+        "console/src/lib/shell"
       ],
       "test_imports": [],
       "external_imports": [],
@@ -1301,7 +1302,8 @@
       ],
       "imports": [
         "console/src/api",
-        "console/src/api/lineage.ts"
+        "console/src/api/lineage.ts",
+        "console/src/lib/shell"
       ],
       "test_imports": [
         "console/src/api/lineage.ts"
@@ -1487,7 +1489,8 @@
         "console/src/api/researchEngine.ts",
         "console/src/components/layout",
         "console/src/components/market-data",
-        "console/src/lib/research"
+        "console/src/lib/research",
+        "console/src/lib/shell"
       ],
       "test_imports": [],
       "external_imports": [
@@ -2009,7 +2012,8 @@
         "console/src/api/lineage.ts",
         "console/src/api/serverContact.ts",
         "console/src/components/layout",
-        "console/src/domains/foundation/shell"
+        "console/src/domains/foundation/shell",
+        "console/src/lib/shell"
       ],
       "test_imports": [
         "console/src/api"
@@ -3076,9 +3080,7 @@
         "console/src/lib/harnessSession.ts",
         "console/src/lib/patrol/cronSchedule.ts",
         "console/src/lib/patrol/logLanguage.ts",
-        "console/src/lib/patrol/usePatrolOutputLanguage.ts",
-        "console/src/lib/time/__tests__/localInstant.test.ts",
-        "console/src/lib/time/localInstant.ts"
+        "console/src/lib/patrol/usePatrolOutputLanguage.ts"
       ],
       "imports": [
         "console/src/api/serverContact.ts",
@@ -3542,6 +3544,7 @@
         "console/src/lib/shell/__tests__/frameWaiting.test.ts",
         "console/src/lib/shell/__tests__/loopFrameDefault.test.ts",
         "console/src/lib/shell/__tests__/newVersion.test.ts",
+        "console/src/lib/shell/__tests__/operatorClock.test.ts",
         "console/src/lib/shell/__tests__/sharedContext.test.ts",
         "console/src/lib/shell/__tests__/shellStatusLine.test.ts",
         "console/src/lib/shell/__tests__/staleIsFail.test.ts",
@@ -3558,6 +3561,7 @@
         "console/src/lib/shell/governanceReferences.ts",
         "console/src/lib/shell/loopFrame.ts",
         "console/src/lib/shell/newVersion.ts",
+        "console/src/lib/shell/operatorClock.ts",
         "console/src/lib/shell/sharedContext.ts",
         "console/src/lib/shell/shellNavItems.ts",
         "console/src/lib/shell/shellStatusLine.ts",
@@ -3724,7 +3728,8 @@
         "console/src/pages/approvalDecision.ts"
       ],
       "imports": [
-        "console/src/api/approvals.ts"
+        "console/src/api/approvals.ts",
+        "console/src/lib/shell"
       ],
       "test_imports": [],
       "external_imports": [],
@@ -4200,6 +4205,7 @@
         "console/src/api/agentProgress.ts",
         "console/src/api/questions.ts",
         "console/src/hooks/usePlatformAuth.ts",
+        "console/src/lib/shell",
         "console/src/pages/DecisionEnvironment.tsx",
         "console/src/pages/ServerContactStatus.tsx",
         "console/src/pages/decisionContact.ts",
@@ -4999,6 +5005,7 @@
         "console/src/components/shell",
         "console/src/hooks/PlatformAuthProvider.tsx",
         "console/src/lib/platformAuth.ts",
+        "console/src/lib/shell",
         "console/src/pages/QuestionPage.tsx",
         "console/src/pages/approvalDecision.ts",
         "console/src/pages/shell/progress"
@@ -5288,7 +5295,6 @@
         "console/src/components/layout",
         "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/delivery/policy",
-        "console/src/lib",
         "console/src/lib/delivery",
         "console/src/lib/shell"
       ],
@@ -5298,8 +5304,8 @@
         "console/src/api/deliveryTypes.ts",
         "console/src/api/releases.ts",
         "console/src/components/shell/RequestActionButton.tsx",
-        "console/src/lib",
         "console/src/lib/platformAuth.ts",
+        "console/src/lib/shell",
         "console/src/pages/shell/services"
       ],
       "external_imports": [

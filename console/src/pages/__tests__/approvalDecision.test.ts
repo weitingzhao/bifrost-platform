@@ -19,6 +19,8 @@ import {
   workItems,
   youClosedLine,
 } from '@/pages/approvalDecision'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 describe('decisionBanner', () => {
   it('names every status the Owner can land on', () => {
@@ -57,7 +59,7 @@ describe('decisionBanner', () => {
 
   it('follows the resolution, so a closed not_run does not read as a failure', () => {
     const at = '2026-10-10T19:22:16Z'
-    const when = new Date(at).toLocaleString()
+    const when = operatorTime(at, { seconds: true })
     const cases = [
       ['not_run', 'You closed it: it did not run.'],
       ['succeeded', 'You closed it: it ran and succeeded.'],
@@ -118,7 +120,7 @@ describe('execution outcome', () => {
         status: 'executed',
         execution: { exit_code: 0, duration_ms: 1688, finished_at: finished },
       }),
-    ).toBe(`Exit code 0 · took 1.7 s · finished ${new Date(finished).toLocaleString()}`)
+    ).toBe(`Exit code 0 · took 1.7 s · finished ${operatorTime(finished, { seconds: true })}`)
     expect(
       executionOutcome({
         status: 'failed',
@@ -141,7 +143,7 @@ describe('execution outcome', () => {
 
   it('says how the Owner closed an unknown result, with the local time', () => {
     const at = '2026-10-10T19:22:16Z'
-    const when = new Date(at).toLocaleString()
+    const when = operatorTime(at, { seconds: true })
     expect(
       closedByYou({ outcome: 'not_run', note: 'the host was asleep', at, by: 'owner' }),
     ).toBe(`Closed by you: it did not run — the host was asleep (${when})`)

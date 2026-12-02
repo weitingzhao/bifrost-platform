@@ -64,6 +64,7 @@ import {
 } from '@/components/research/SignalHealthAgeMeters'
 import { useMarketDataLiveProbe } from '@/hooks/useMarketDataLiveProbe'
 import { stackFreshnessStatuses } from '@/lib/research/signalHealthAgeMeters'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 type ManageTab = ResearchEngineTab
 
@@ -80,7 +81,7 @@ function formatMissPct(n: number | null | undefined): string {
 function formatWhen(iso?: string | null): string {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleString()
+    return operatorTime(iso, { seconds: true })
   } catch {
     return iso
   }

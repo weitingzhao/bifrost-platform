@@ -67,7 +67,8 @@ it('opens an item\'s value and its pass line on click, and closes it on a second
   fireEvent.click(await screen.findByTestId('ci-score-bifrost-platform-landing_time'))
   const detail = screen.getByTestId('ci-score-detail')
   expect(detail).toHaveTextContent('Landing time · bifrost-platform · failing · median 183 s')
-  expect(detail).toHaveTextContent('Pass line: median of the runs that tested a ready branch themselves is at most 120 s (at least 5 runs) · 247 samples · runs completed in the last 3 days · read 2026-11-16 12:00Z')
+  // 2026-12-02: times read on the operator's clock (America/Chicago, fixed whatever the process zone), not UTC.
+  expect(detail).toHaveTextContent('Pass line: median of the runs that tested a ready branch themselves is at most 120 s (at least 5 runs) · 247 samples · runs completed in the last 3 days · read Nov 16, 06:00 CST')
   fireEvent.click(screen.getByTestId('ci-score-provider-cleanup_keeps_up'))
   expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('Cleanup keeps up · CI itself · ok · 0.6 h since it last succeeded')
   expect(screen.getByTestId('ci-score-detail')).toHaveTextContent('the job that deletes old runs last succeeded at most 2 h ago')

@@ -33,6 +33,7 @@ import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { LedgerGrid } from '@bifrost/ui/city/ledger'
 import { actionLabel, auditLedgerTable, relativeTime } from './auditLedger'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const STATUS_VARIANT: Record<string, DenseTagVariant> = {
   ok: 'neutral',
@@ -222,7 +223,7 @@ export function AuditRecordsPanel({
           {selectedRecord != null && (
             <section aria-label="Selected audit record" className="mt-2 border-t border-[var(--table-rule)] pt-2">
               <p className="m-0 font-mono-tabular text-[var(--text-dense-meta)]">
-                {new Date(selectedRecord.at).toLocaleString()} · {selectedRecord.actor} · {actionLabel(selectedRecord)} · {selectedRecord.target} · {selectedRecord.status}
+                {operatorTime(selectedRecord.at, { seconds: true })} · {selectedRecord.actor} · {actionLabel(selectedRecord)} · {selectedRecord.target} · {selectedRecord.status}
               </p>
               <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words font-mono text-[var(--text-dense-meta)] leading-relaxed text-[var(--foreground)]">
                 {(selectedRecord.detail ?? '').trim() || 'No detail recorded.'}
@@ -278,7 +279,7 @@ export function AuditRecordsPanel({
                         )
                       ) : null}
                     </DenseTableCell>
-                    <DenseTableCell className="font-mono-tabular whitespace-nowrap" title={new Date(record.at).toLocaleString()}>
+                    <DenseTableCell className="font-mono-tabular whitespace-nowrap" title={operatorTime(record.at, { seconds: true })}>
                       {relativeTime(record.at)}
                     </DenseTableCell>
                     <DenseTableCell>

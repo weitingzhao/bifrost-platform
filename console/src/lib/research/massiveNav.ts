@@ -5,6 +5,7 @@
 
 import { writeMdSearchParams } from '@/components/market-data/quality/mdNavParams'
 import type { MarketDataReadinessRollup } from '@/api/satelliteBusTypes'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const MASSIVE_MANAGE_TAB = 'market-data-manage'
 const FLEX_MANAGE_TAB = 'flex-query-manage'
@@ -53,7 +54,7 @@ export function formatReadinessRollupLine(
 
 function formatShortAsOf(iso: string): string {
   try {
-    return new Date(iso).toLocaleString()
+    return operatorTime(iso, { seconds: true })
   } catch {
     return iso
   }

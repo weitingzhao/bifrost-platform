@@ -1,5 +1,5 @@
 import type { Block } from '@bifrost/ui/city/cards'
-import { instantTitle, localInstant, localInstantSortable } from '@/lib/time/localInstant'
+import { instantTitle, operatorInstant, operatorSortable } from '@/lib/shell/operatorClock'
 import { formatTimeRemaining, type ApprovalItem } from '@/api/approvals'
 import type { DeliveryPipelineRunView, GitOpsApplicationView, ReleaseWindowResponse } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
@@ -72,11 +72,9 @@ export function releasePipelines(rules: readonly ReleaseRule[] | undefined): Set
   return new Set(rules.map(r => r.match.pipeline ?? '').filter(name => name !== ''))
 }
 
+/** A recorded instant on the operator's clock ("Dec 2, 13:12 CST"), or "—"; kept for the pages that call it by this name. */
 export function formatInstant(iso: string | undefined): string {
-  if (iso == null || iso === '' || iso.startsWith('0001-')) return '—'
-  const t = Date.parse(iso)
-  if (!Number.isFinite(t)) return '—'
-  return `${new Date(t).toISOString().replace('T', ' ').slice(0, 16)}Z`
+  return operatorInstant(iso)
 }
 
 export function shortSha(value: string | undefined): string {
@@ -210,7 +208,7 @@ export function splitReleaseRuns(
         name: run.name,
         status: formatPipelineRunStatus(run),
         kind,
-        started: localInstant(run.start_time),
+        started: operatorInstant(run.start_time),
         startedAt: instantTitle(run.start_time),
         revision: run.revision?.trim() || '—',
       }
@@ -361,8 +359,9 @@ export function releaseLedgerTable(records: ReleaseRecord[]): Extract<Block, { k
         record.lane,
         record.deploys ? record.env.toUpperCase() : record.env,
         record.deploys ? { text: 'deploy', tone: 'info' as const } : 'build',
-        // The Ledger sorts by the displayed text: this form of the local time sorts as time does.
-        { text: localInstantSortable(record.completed_at), title: instantTitle(record.completed_at) },
+        // The Ledger sorts by displayed text, so this column keeps the sortable form of the operator's clock; it moves
+        // to the shared form once the Ledger takes a per-column sort key.
+        { text: operatorSortable(record.completed_at), title: instantTitle(record.completed_at) },
         record.run,
         record.tag?.trim() || '—',
         { text: formatBuiltFrom(record), title: formatBuiltFromTitle(record) },

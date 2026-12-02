@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { PageAnswerCause } from '@bifrost/ui'
 import { fetchOpenRegressions } from '@/api/regressions'
 import { fetchProdJudgements, type ProdJudgement, type ProdJudgements } from '@/api/prodJudgements'
+import { operatorInstant } from '@/lib/shell/operatorClock'
 
 /*
  * Work > CI: the two reads that hang under the pipeline — known regressions on main and the PROD release loop's newest
@@ -22,7 +23,7 @@ export const useProdJudgements = (enabled = true) => useQuery({ queryKey: ['ci',
 export function judgementView(data: ProdJudgements, last: ProdJudgement) {
   const r = last.record
   const title = last.result === 'released' ? `PROD released${r.run ? ` (${r.run})` : ''}` : `PROD ${r.verdict ?? last.result}`
-  const facts = `${new Date(last.at).toISOString().slice(0, 16).replace('T', ' ')}Z · loop ${data.mode}${r.from ? ` · PROD ${r.from.slice(0, 8)}` : ''}${r.to ? ` → ${r.to.slice(0, 8)}` : ''}${r.commits != null ? ` · ${r.commits} commits` : ''}`
+  const facts = `${operatorInstant(last.at)} · loop ${data.mode}${r.from ? ` · PROD ${r.from.slice(0, 8)}` : ''}${r.to ? ` → ${r.to.slice(0, 8)}` : ''}${r.commits != null ? ` · ${r.commits} commits` : ''}`
   return { title, facts, word: last.result === 'released' ? 'ok' as const : 'degraded' as const, failing: r.failing ?? [], reasons: r.reasons ?? {}, text: r.text }
 }
 

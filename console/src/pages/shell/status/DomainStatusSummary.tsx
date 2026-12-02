@@ -21,6 +21,7 @@ import {
   type DomainStatusRow,
   type RepoCount,
 } from '@/domains/foundation/catalog/api/domainStatus'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /*
  * Status → Domains: each domain's four lights from GET /catalog/status (map line, segment 4, 2026-11-20). The page
@@ -369,7 +370,7 @@ function DomainRows({ s }: { s: DomainStatusResponse }) {
         <>
           <p className="m-0 text-[13px] text-muted-foreground">
             {rows.length} domains · {counts.map(([v, n]) => `${n} ${word(v)}`).join(' · ')}
-            {s.at ? ` · computed ${new Date(s.at).toLocaleString()}` : ''}
+            {s.at ? ` · computed ${operatorTime(s.at, { seconds: true })}` : ''}
             {s.commit ? ` · table ${s.commit.slice(0, 8)}` : ''}
           </p>
           <ul className="m-0 grid grid-cols-1 items-start gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3">{rows.map(d => <Row key={d.id} d={d} picked={d.id === picked} />)}</ul>

@@ -172,7 +172,8 @@ it('draws the first project\'s runs: what each ran, its kind, and its failed tas
   fireEvent.change(screen.getByLabelText('Filter supplied rows'), { target: { value: 'fail · Failed' } })
   expect(runRowOf('ci-full-444444444444-20261114')).toBeInTheDocument()
   expect(queryRunRow('ci-2')).toBeNull()
-  expect(screen.getByText(/Read 2026-11-14 16:45Z\./)).toBeInTheDocument()
+  // 2026-12-02: times read on the operator's clock (America/Chicago, fixed whatever the process zone), not UTC.
+  expect(screen.getByText(/Read Nov 14, 10:45 CST\./)).toBeInTheDocument()
   expect(vi.mocked(fetchUnitsRuns).mock.calls[0][0]).toBe('r')
   expect(vi.mocked(fetchUnitsRuns).mock.calls[0][2]).toBe(100)
 })

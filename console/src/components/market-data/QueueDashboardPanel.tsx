@@ -48,6 +48,7 @@ import {
   runningJobsSummary,
   sortRunningJobs,
 } from '@/components/market-data/queueRunningJobs'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 const READY_CHECK_STORE_KEY = 'bifrost.market-data.queue-ready-check.v1'
 
@@ -308,7 +309,7 @@ export function QueueDashboardPanel({
   })
   const readyCaptionTitle =
     readyHist.previous != null
-      ? `Previous check ${new Date(readyHist.previous.atMs).toLocaleString()} · ${readyCaption}`
+      ? `Previous check ${operatorTime(readyHist.previous.atMs, { seconds: true })} · ${readyCaption}`
       : readyCaption
   const clockMs = nowMs != null && Number.isFinite(nowMs) ? nowMs : Date.now()
   const [inspectKind, setInspectKind] = useState('')

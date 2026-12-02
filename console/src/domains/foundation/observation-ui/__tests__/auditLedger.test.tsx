@@ -28,7 +28,8 @@ describe('Records → Audit in the Ledger', () => {
   it('shows the picked record whole under the table', () => {
     const records = [record(1, { detail: 'x'.repeat(120) + ' tail-of-detail' })]
     render(<QueryClientProvider client={new QueryClient()}><AuditRecordsPanel records={records} isLoading={false} ledger /></QueryClientProvider>)
-    fireEvent.click(screen.getByRole('button', { name: '2026-11-23 00:00:01Z' }))
+    // 2026-12-02: the time column reads the operator's clock in a sortable form ("2026-11-22 18:00:01 CST"), not UTC.
+    fireEvent.click(screen.getByRole('button', { name: '2026-11-22 18:00:01 CST' }))
     expect(screen.getByLabelText('Selected audit record').textContent).toContain('tail-of-detail')
   })
   // Positive control for the test above: without `ledger` the other pages keep their short dense table.

@@ -1,4 +1,5 @@
 import { CI_CHANGES_MAX, type CiChange, type CiDomainGraph } from '@/api/ciDomains'
+import { OPERATOR_ZONE } from '@/lib/shell/operatorClock'
 import type { CiScorecard, CiScoreItem } from '@/api/ciScorecard'
 import type { TimingRun } from '@/api/ciTimings'
 import type { UnitsRun } from '@/api/units'
@@ -440,8 +441,8 @@ export function edgeSides(from: GraphNode, to: GraphNode): [string, string, 'str
 /** How many bars By time draws before "show all". */
 export const TIMELINE_DEFAULT = 40
 
-/** Chicago wall time, as the Owner reads it. */
-export const hhmm = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Chicago' })
+/** The operator's wall time (Chicago), hours and minutes. */
+export const hhmm = (at: string) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: OPERATOR_ZONE })
 
 /** The drawing's own coordinates. At phone width the drawing is 360 units wide, so a 10-unit label stays about 10 px. */
 export function timelineGeometry(narrow: boolean, maxSeconds: number) {

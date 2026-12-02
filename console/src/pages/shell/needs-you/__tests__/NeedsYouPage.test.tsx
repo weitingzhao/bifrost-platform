@@ -9,6 +9,8 @@ import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { NeedsYouPage } from '@/pages/shell/needs-you/NeedsYouPage'
 import planApprovals from '@/api/__fixtures__/agentrt-plan-approvals.testdb.json'
 import { needsYouBadge } from '@/pages/shell/needs-you/needsYouModel'
+// 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -659,10 +661,10 @@ describe('NeedsYouPage', () => {
     expect(block?.tagName).toBe('DETAILS')
     expect(block?.hasAttribute('open')).toBe(false)
     expect(block?.textContent).toContain('Recently handled · 6')
-    expect(block?.textContent).toContain(`You approved it; it ran and finished at ${new Date(finished).toLocaleString()}`)
+    expect(block?.textContent).toContain(`You approved it; it ran and finished at ${operatorTime(finished, { seconds: true })}`)
     expect(block?.textContent).toContain('You approved it; it ran and failed (exit code 7)')
-    expect(block?.textContent).toContain(`Rejected at ${new Date(rejectedAt).toLocaleString()}`)
-    expect(block?.textContent).toContain(`Expired at ${new Date(expiredAt).toLocaleString()}`)
+    expect(block?.textContent).toContain(`Rejected at ${operatorTime(rejectedAt, { seconds: true })}`)
+    expect(block?.textContent).toContain(`Expired at ${operatorTime(expiredAt, { seconds: true })}`)
     expect(block?.textContent).toContain('Heartbeat work was silent; it is active again')
     expect(block?.textContent).toContain('Codex job was silent; its turn ended')
     expect(block?.textContent).not.toContain('Yesterday.')

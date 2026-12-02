@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { StatusChip, ViewState } from '@bifrost/ui'
-import { instantTitle, localInstant } from '@/lib/time/localInstant'
+import { instantTitle, operatorInstant } from '@/lib/shell/operatorClock'
 import type { AuditRecord } from '@/api/auditTypes'
 import { Panel, StateRow } from '@/components/layout/consoleLayoutV0'
 import {
@@ -73,11 +73,11 @@ export function ReleasePolicyDecisionsSection({ records, isLoading, error }: Rel
           <span>{view.autoApproved === 0 ? 'none started a run without approval' : `${view.autoApproved} started a run without approval`}</span>
         )}
         <span className="text-muted-foreground">
-          {last != null ? `Last run started on the policy alone: ${localInstant(last.at)} ${last.pipeline}` : 'No run started on the policy alone in these records'}
+          {last != null ? `Last run started on the policy alone: ${operatorInstant(last.at)} ${last.pipeline}` : 'No run started on the policy alone in these records'}
         </span>
         <span className="text-muted-foreground">
           {view.oldestRecordAt != null
-            ? `Read from the newest ${view.recordsRead} audit records, back to ${localInstant(view.oldestRecordAt)}; the platform keeps no older ones.`
+            ? `Read from the newest ${view.recordsRead} audit records, back to ${operatorInstant(view.oldestRecordAt)}; the platform keeps no older ones.`
             : 'The audit log holds no record.'}
         </span>
       </div>
@@ -97,7 +97,7 @@ export function ReleasePolicyDecisionsSection({ records, isLoading, error }: Rel
                 <Fragment key={decision.id}>
                   <tr className={`border-t border-[var(--table-rule)] ${reasons ? 'cursor-pointer hover:bg-[var(--accent)]' : ''}`} onClick={reasons ? () => toggle(decision.id) : undefined}>
                     <td className={`${TD} font-mono-tabular [overflow-wrap:anywhere]`} data-label="Pipeline" title={[decision.policyId, decision.requester].filter(Boolean).join(' · ')}>{decision.pipeline}</td>
-                    <td className={`${TD} whitespace-nowrap`} data-label="Time" title={instantTitle(decision.at)}>{localInstant(decision.at)}</td>
+                    <td className={`${TD} whitespace-nowrap`} data-label="Time" title={instantTitle(decision.at)}>{operatorInstant(decision.at)}</td>
                     <td className={TD} data-label="Decision"><DecisionChip decision={decision} /></td>
                     <td className={`${TD} font-mono-tabular [overflow-wrap:anywhere] sm:truncate`} data-label="Commits" title={formatDecisionCommits(decision, true)}>{formatDecisionCommits(decision)}</td>
                     <td className={TD} data-label="Reasons">

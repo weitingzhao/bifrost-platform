@@ -2,8 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { AuditRecord } from '@/api/auditTypes'
 import { ReleasePolicyDecisionsSection } from '@/pages/shell/releases/ReleasePolicyDecisionsSection'
-// 2026-12-02: absolute times read in the viewer's zone, not UTC; the expected text uses the same formatter.
-import { localInstant } from '@/lib/time/localInstant'
+// 2026-12-02: absolute times read on the operator's clock, not UTC; the expected text uses the same formatter.
+import { operatorInstant } from '@/lib/shell/operatorClock'
 import { policyDecision, policyDecisionsHeadline, policyDecisionsView } from '@/pages/shell/releases/policyDecisions'
 
 const PLATFORM = 'f7bc5bfa4eb6ff53be59a92f401fb388da3b492e'
@@ -125,8 +125,8 @@ describe('ReleasePolicyDecisionsSection', () => {
     const summary = screen.getByTestId('release-policy-decisions-summary')
     expect(summary.textContent).toContain('2 of the last 4 decisions covered')
     expect(summary.textContent).toContain('1 started a run without approval')
-    expect(summary.textContent).toContain(`Last run started on the policy alone: ${localInstant('2026-11-13T02:10:00Z')} bifrost-deliver-platform-prod`)
-    expect(summary.textContent).toContain(`Read from the newest 6 audit records, back to ${localInstant('2026-11-11T10:00:00Z')}`)
+    expect(summary.textContent).toContain(`Last run started on the policy alone: ${operatorInstant('2026-11-13T02:10:00Z')} bifrost-deliver-platform-prod`)
+    expect(summary.textContent).toContain(`Read from the newest 6 audit records, back to ${operatorInstant('2026-11-11T10:00:00Z')}`)
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows).toHaveLength(4)
     expect(within(rows[0]).getByText('bifrost-deliver-platform-prod')).toBeTruthy()
@@ -139,7 +139,7 @@ describe('ReleasePolicyDecisionsSection', () => {
     expect(rows[1].querySelector('[data-sr-chip]')?.getAttribute('data-sr-tone')).toBe('ok')
     expect(within(rows[2]).getByText('not covered')).toBeTruthy()
     expect(rows[2].querySelector('[data-sr-chip]')?.getAttribute('data-sr-tone')).toBe('degraded')
-    expect(rows[2].textContent).toContain(`${localInstant('2026-11-13T00:58:00Z')}`)
+    expect(rows[2].textContent).toContain(`${operatorInstant('2026-11-13T00:58:00Z')}`)
     expect(rows[2].textContent).toContain('bifrost-platform f7bc5bf, bifrost-trade-infra 820592a, bifrost-ui c83f40b')
     // 2026-12-02: a decision's reasons open under its row (its 40px "Reasons ›"), so the table stays one line a decision.
     expect(rows[2].textContent).not.toContain('hits no_trust_anchor_change')

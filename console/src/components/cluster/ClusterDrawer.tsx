@@ -3,6 +3,7 @@ import type { ClusterEvent, ClusterWorkload } from '@/api/clusterTypes'
 import { StaticLogConsole } from '@/components/log/StaticLogConsole'
 import { StatusLamp } from '@/components/StatusLamp'
 import { podReachability } from '@/lib/cluster/clusterHealth'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 interface ClusterDrawerProps {
   open: boolean
@@ -106,7 +107,7 @@ export function ClusterDrawer({
                   </div>
                   <div className="text-[var(--muted-foreground)]">{e.message}</div>
                   <div className="text-[var(--muted-foreground)]">
-                    {e.object} · {new Date(e.last_seen).toLocaleString()}
+                    {e.object} · {operatorTime(e.last_seen, { seconds: true })}
                   </div>
                 </li>
               ))}
