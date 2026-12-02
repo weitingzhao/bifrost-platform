@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /*
  * The CI page's two reads about domains (Work > CI), contracts version 1 (api/internal/cidomains):
@@ -40,8 +41,9 @@ export async function fetchCiDomains(repo: string, signal?: AbortSignal): Promis
 }
 
 export async function fetchCiChanges(repo: string, commits: string[], signal?: AbortSignal): Promise<CiChanges> {
-  const query = new URLSearchParams({ repo, commits: commits.slice(0, CI_CHANGES_MAX).join(',') })
-  const value: unknown = await (await authedFetch('CI changes', `/api/v1/ci/changes?${query}`, { signal })).json()
+  const params = { repo, commits: commits.slice(0, CI_CHANGES_MAX).join(',') }
+  const value = await readThroughEngine<unknown>('catalog', 'ci-changes', params,
+    async () => (await authedFetch('CI changes', `/api/v1/ci/changes?${new URLSearchParams(params)}`, { signal })).json(), signal)
   if (!record(value) || value.version !== 1 || !Array.isArray(value.changes) || !value.changes.every(c => record(c) && typeof c.commit === 'string' && typeof c.read === 'boolean' && record(c.domains))) {
     throw new Error('CI changes: incomplete answer or a version this page does not read; what each commit changed is not known')
   }

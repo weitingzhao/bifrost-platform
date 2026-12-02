@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * Research Engine (bifrost-research :8795) — Ops Console client via platform proxy.
  *
@@ -109,11 +110,13 @@ export type ResearchHealth = {
 }
 
 export async function fetchResearchStatus(): Promise<ResearchStatus> {
-  const res = await serverFetch(STATUS_URL, { credentials: 'same-origin' })
-  if (!res.ok) {
-    throw new Error(`research status HTTP ${res.status}`)
-  }
-  return (await res.json()) as ResearchStatus
+  return readThroughEngine('tenant', 'research.status', {}, async () => {
+    const res = await serverFetch(STATUS_URL, { credentials: 'same-origin' })
+    if (!res.ok) {
+      throw new Error(`research status HTTP ${res.status}`)
+    }
+    return (await res.json()) as ResearchStatus
+  })
 }
 
 export async function fetchForecastSettlements(

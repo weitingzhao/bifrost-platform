@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/docs/{slug} — the blueprint and the calibration, served from the
  * plugin package so the repo, the API and this panel are the same file.
@@ -17,9 +18,11 @@ export type MarketDataDoc = {
 }
 
 export async function fetchMarketDataDoc(slug: MarketDataDocSlug): Promise<MarketDataDoc> {
-  const r = await serverFetch(`/api/v1/plugins/market-data/api/market/docs/${slug}`)
-  if (!r.ok) throw new Error(`market docs ${slug}: HTTP ${r.status}`)
-  const body = (await r.json()) as { ok: boolean; data: MarketDataDoc }
+  const body = await readThroughEngine('tenant', 'market.docs', { slug }, async () => {
+    const r = await serverFetch(`/api/v1/plugins/market-data/api/market/docs/${slug}`)
+    if (!r.ok) throw new Error(`market docs ${slug}: HTTP ${r.status}`)
+    return (await r.json()) as { ok: boolean; data: MarketDataDoc }
+  })
   if (!body.ok) throw new Error(`market docs ${slug}: not ok`)
   return body.data
 }

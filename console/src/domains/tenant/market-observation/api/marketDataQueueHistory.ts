@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/ingest/queue-history — what the queue did, over time.
  *
@@ -35,12 +36,20 @@ export async function fetchQueueHistory(
 ): Promise<QueueHistory> {
   const q = new URLSearchParams({ hours: String(hours) });
   if (kind) q.set("kind", kind);
-  const r = await serverFetch(
-    `/api/v1/plugins/market-data/api/market/ingest/queue-history?${q}`,
-    options?.signal ? { signal: options.signal } : undefined,
+  const body = await readThroughEngine(
+    "tenant",
+    "market.queue-history",
+    Object.fromEntries(q),
+    async () => {
+      const r = await serverFetch(
+        `/api/v1/plugins/market-data/api/market/ingest/queue-history?${q}`,
+        options?.signal ? { signal: options.signal } : undefined,
+      );
+      if (!r.ok) throw new Error(`queue history: HTTP ${r.status}`);
+      return (await r.json()) as { ok: boolean; data: QueueHistory };
+    },
+    options?.signal,
   );
-  if (!r.ok) throw new Error(`queue history: HTTP ${r.status}`);
-  const body = (await r.json()) as { ok: boolean; data: QueueHistory };
   if (!body.ok) throw new Error("queue history: not ok");
   return body.data;
 }

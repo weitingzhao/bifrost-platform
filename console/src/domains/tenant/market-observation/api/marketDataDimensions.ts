@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/coverage/dimensions — breadth, depth and freshness for every
  * dataset that has a contract, each against the denominator that contract
@@ -239,11 +240,18 @@ export type CoverageDimensions = {
 };
 
 export async function fetchCoverageDimensions(): Promise<CoverageDimensions> {
-  const r = await serverFetch(
-    "/api/v1/plugins/market-data/api/market/coverage/dimensions",
+  const body = await readThroughEngine(
+    "tenant",
+    "market.coverage-dimensions",
+    {},
+    async () => {
+      const r = await serverFetch(
+        "/api/v1/plugins/market-data/api/market/coverage/dimensions",
+      );
+      if (!r.ok) throw new Error(`coverage dimensions: HTTP ${r.status}`);
+      return (await r.json()) as { ok: boolean; data: CoverageDimensions };
+    },
   );
-  if (!r.ok) throw new Error(`coverage dimensions: HTTP ${r.status}`);
-  const body = (await r.json()) as { ok: boolean; data: CoverageDimensions };
   if (!body.ok) throw new Error("coverage dimensions: not ok");
   return body.data;
 }

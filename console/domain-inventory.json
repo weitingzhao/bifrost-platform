@@ -96,6 +96,7 @@
         "console/src/api/__tests__/approvalGoStructParse.test.ts",
         "console/src/api/__tests__/approvals.test.ts",
         "console/src/api/__tests__/auditConclusions.test.ts",
+        "console/src/api/__tests__/catalogEngineRead.test.ts",
         "console/src/api/__tests__/deliveryStages.test.ts",
         "console/src/api/__tests__/engine.test.tsx",
         "console/src/api/__tests__/engineGroupRead.test.ts",
@@ -111,6 +112,7 @@
         "console/src/api/__tests__/seatBoard.test.ts",
         "console/src/api/__tests__/seatStatus.test.ts",
         "console/src/api/__tests__/serverContactCoverage.test.ts",
+        "console/src/api/__tests__/tenantEngineRead.test.ts",
         "console/src/api/actionRecords.ts",
         "console/src/api/agentRuntime.ts",
         "console/src/api/agentTypes.ts",
@@ -145,6 +147,7 @@
         "console/src/domains/plan/readings"
       ],
       "test_imports": [
+        "console/src",
         "console/src/api/agentProgress.ts",
         "console/src/api/agentRuntimeBus.ts",
         "console/src/api/agentRuntimeEvents.ts",
@@ -159,11 +162,16 @@
         "console/src/api/cluster.ts",
         "console/src/api/core.ts",
         "console/src/api/deliveryStages.ts",
+        "console/src/api/flexQueryPlugin.ts",
         "console/src/api/lineage.ts",
+        "console/src/api/marketDataDoctor.ts",
+        "console/src/api/marketDataPlugin.ts",
         "console/src/api/network.ts",
         "console/src/api/planSnapshot.ts",
         "console/src/api/questions.ts",
         "console/src/api/units.ts",
+        "console/src/domains/tenant/husbandry/api",
+        "console/src/domains/tenant/market-observation/api",
         "console/src/lib/shell",
         "console/src/pages/question",
         "console/src/pages/shell/needs-you",
@@ -571,6 +579,7 @@
         "console/src/api/flexQueryPlugin.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -671,6 +680,7 @@
         "console/src/api/marketDataDoctor.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -686,6 +696,7 @@
         "console/src/api/marketDataPlugin.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/client.ts",
         "console/src/api/serverContact.ts"
       ],
@@ -904,6 +915,7 @@
         "console/src/api/researchEngine.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/serverContact.ts"
       ],
       "test_imports": [],
@@ -2741,6 +2753,7 @@
         "console/src/domains/tenant/husbandry/api/dataHusbandry.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/serverContact.ts"
       ],
       "test_imports": [],
@@ -2758,6 +2771,7 @@
         "console/src/domains/tenant/market-observation/api/marketDataQueueHistory.ts"
       ],
       "imports": [
+        "console/src/api",
         "console/src/api/serverContact.ts"
       ],
       "test_imports": [],

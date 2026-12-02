@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 /*
  * The CI scorecard (Work > CI): how each repository uses CI, and CI as their provider, scored by the platform from the
@@ -22,7 +23,8 @@ const record = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 const items = (v: unknown): boolean => Array.isArray(v) && v.every(i => record(i) && typeof i.id === 'string' && typeof i.verdict === 'string' && typeof i.value === 'string')
 
 export async function fetchCiScorecard(signal?: AbortSignal): Promise<CiScorecard> {
-  const value: unknown = await (await authedFetch('CI scorecard', '/api/v1/ci/scorecard', { signal })).json()
+  const value = await readThroughEngine<unknown>('catalog', 'ci-scorecard', {},
+    async () => (await authedFetch('CI scorecard', '/api/v1/ci/scorecard', { signal })).json(), signal)
   if (!record(value) || !Array.isArray(value.standards) || !Array.isArray(value.repos) || !record(value.provider) || !items(value.provider.items)
     || !value.repos.every(r => record(r) && typeof r.repo === 'string' && items(r.items))) {
     throw new Error('CI scorecard: incomplete answer; the scores are not known')
