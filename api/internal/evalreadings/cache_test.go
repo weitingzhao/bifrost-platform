@@ -121,3 +121,17 @@ func TestCacheComputationOutlivesTheFirstRequest(t *testing.T) {
 		t.Fatalf("second request: %v, %v, computed %d times", list, err, calls.Load())
 	}
 }
+
+// Origin: PROD 2026-12-02 17:52Z, the first cached 7-day readout: ci_queue_p50_seconds and alert_activations hit the
+// 10-second Prometheus timeout, and the readout counted as complete (no unread commits), so the gap would have been
+// served for cacheFull. A readout with a failed query keeps only cachePartial.
+func TestQueryFailuresMakeAReadoutPartial(t *testing.T) {
+	ok := []Reading{{Name: "a", Note: "fine"}}
+	if queryFailures(ok) != 0 {
+		t.Fatal("no failure counted as one")
+	}
+	failed := append(ok, Reading{Name: "alert_activations", Note: "Prometheus query failed: context deadline exceeded"})
+	if queryFailures(failed) != 1 {
+		t.Fatal("a failed query was not counted")
+	}
+}

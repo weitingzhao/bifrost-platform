@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -125,8 +126,22 @@ func computeTracked(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win 
 	start := time.Now()
 	list, err := Compute(ctx, d, p, lk, win)
 	unread := st.unread.Load()
+	failed := queryFailures(list)
 	slog.Info("evalreadings: computed", "from", win.From, "to", win.To, "readings", len(list),
-		"unread_commits", unread, "seconds", time.Since(start).Seconds(),
+		"unread_commits", unread, "prom_failed", failed, "seconds", time.Since(start).Seconds(),
 		"ledger_seconds", time.Duration(st.ledger.Load()).Seconds(), "prom_seconds", time.Duration(st.prom.Load()).Seconds(), "err", err)
-	return list, unread == 0, err
+	return list, unread == 0 && failed == 0, err
+}
+
+// queryFailures counts readings left unmeasured because a Prometheus query
+// failed (a timeout, mostly); such a readout is kept only cachePartial, so the
+// next readout asks again instead of serving the gap for an hour.
+func queryFailures(list []Reading) int {
+	n := 0
+	for _, r := range list {
+		if strings.HasPrefix(r.Note, "Prometheus query failed") {
+			n++
+		}
+	}
+	return n
 }
