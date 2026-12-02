@@ -23,7 +23,7 @@ import (
 const ClaimsRule = 1
 
 var ClaimsRules = []string{
-	"1 (11-30): wide is a row covering WideFiles or more files whose key is the repository's root (\".\"), a top directory, or the front end's root group, or a repository the map claims whole; weak is a row whose basis holds WeakBasis; mixed is a row naming two domains or more; unknown is a domain id the platform's table does not list",
+	"1: wide is a row covering WideFiles or more files whose key is the repository's root (\".\"), a top directory, or the front end's root group, or a repository the map claims whole; weak is a row whose basis holds WeakBasis; mixed is a row naming two domains or more; unknown is a domain id the platform's table does not list",
 }
 
 // WideFiles is how many files a top-level row covers to count as wide.

@@ -28,7 +28,7 @@ import (
 const HomesRule = 1
 
 var HomesRules = []string{
-	"1 (11-30): governance by the list's governance_files; outside by its not_a_home; documents are README* and files under docs/ (any depth); code is source, scripts, styles, pages, assets and build files by type (.go .ts .tsx .js .mjs .cjs .jsx .py .sh .bash .sql .css .scss .html .svg .png .jpg .jpeg .gif .ico .webp .woff .woff2 .ttf .awk .tf, Dockerfile*, Makefile, go.mod, go.sum, *_test.*, anything under testdata/ or fixtures/); configuration is .yaml .yml .json .toml .ini .env .conf .cfg .lock .allow .service .timer .sha256 .tsv, .txt under config/ or k8s/, dotfiles (.gitignore, .editorconfig, .husky/*, .github/*, .gitea/*), lock files; any other file (a .md outside docs/, a note, a dump) is outside the four",
+	"1: governance by the list's governance_files; outside by its not_a_home; documents are README* and files under docs/ (any depth); code is source, scripts, styles, pages, assets and build files by type (.go .ts .tsx .js .mjs .cjs .jsx .py .sh .bash .sql .css .scss .html .svg .png .jpg .jpeg .gif .ico .webp .woff .woff2 .ttf .awk .tf, Dockerfile*, Makefile, go.mod, go.sum, *_test.*, anything under testdata/ or fixtures/); configuration is .yaml .yml .json .toml .ini .env .conf .cfg .lock .allow .service .timer .sha256 .tsv, .txt under config/ or k8s/, dotfiles (.gitignore, .editorconfig, .husky/*, .github/*, .gitea/*), lock files; any other file (a .md outside docs/, a note, a dump) is outside the four",
 }
 
 const keptHomesList = "homes-list"

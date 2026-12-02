@@ -22,8 +22,8 @@ import (
 const LandingRule = 2
 
 var LandingRules = []string{
-	"1 (11-30): block is a declared wall (anchored or dup) whose law: names the clause by id or alias; do, answer, prompt and measure are lands: declarations; the clauses are the register's with their exempt flags",
-	"2 (12-01, the legislation line): a clause is also exempt by a row of the index's class law-exempt whose why is definition; a row with another why, or naming a clause the register has not, exempts nothing and is listed in exempt_refused",
+	"1: block is a declared wall (anchored or dup) whose law: names the clause by id or alias; do, answer, prompt and measure are lands: declarations; the clauses are the register's with their exempt flags",
+	"2: a clause is also exempt by a row of the index's class law-exempt whose why is definition; a row with another why, or naming a clause the register has not, exempts nothing and is listed in exempt_refused",
 }
 
 // ExemptWhy is the one reason a row of the exemption list may give.
