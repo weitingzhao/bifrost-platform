@@ -991,3 +991,71 @@ channels:
         # What was pushed, so the push can be checked from the ledger.
         - {name: title, kind: str, optional: true}
         - {name: text, kind: str, optional: true}
+  ci.uistable.moved:
+    address: ev.rocket.{env}.ci.uistable.moved
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<ui_commit40>"
+      publisher: gate-db
+      domain: verification
+      ref: "/api/v1/bus/events?type=ci.uistable.moved"
+      reconcile: "the ledger is the truth; the pin itself is the ConfigMap platform-state-ui-stable, which the loop reads each minute"
+      on_unread: stale
+      retention: 400d
+      # R0E (agentrt/uicheck): bifrost-ui's stable pin moved to a ui commit the
+      # console and the Trade frontend passed with. One event per move, written
+      # by the controller's ui check loop (verification/assembly wireUICheck).
+      # Durable and kept 400 days: the evaluation readings ui_stable_moves and
+      # ui_stable_lag_p50_seconds count it over closed windows (R0E s7).
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        # the ui commit, as ui_commit
+        - {name: subject, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: ui_commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        # ui's package.json version at the commit; absent when it could not be read
+        - {name: version, kind: str, optional: true}
+        # the check's runs, the console's and the Trade frontend's joined by +
+        - {name: run, kind: str}
+        - {name: platform_commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        # when the loop first started a check of this ui head (within a minute of it reaching ui's main)
+        - {name: head_seen_at, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: moved_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^moved$'}
+  ci.uistable.blocked:
+    address: ev.rocket.{env}.ci.uistable.blocked
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<ui_commit40>"
+      publisher: gate-db
+      domain: verification
+      ref: "/api/v1/bus/events?type=ci.uistable.blocked"
+      reconcile: "the ledger is the truth; the pin itself is the ConfigMap platform-state-ui-stable (blocked_commit), which the loop reads each minute"
+      on_unread: stale
+      retention: 400d
+      # R0E (agentrt/uicheck): a ui commit kept off the stable pin because the
+      # console's or the Trade frontend's CI failed with it; the pin stays at
+      # stable_commit. One event per block (a blocked head is not checked
+      # again until ui's main moves). The evaluation reading ui_stable_blocks
+      # counts it (R0E s7: a red caught here never reached the console).
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        # the ui commit, as ui_commit
+        - {name: subject, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: ui_commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        - {name: run, kind: str}
+        - {name: platform_commit, kind: str, pattern: '^[0-9a-f]{40}$'}
+        # the commit the pin stays at; absent before the first pin
+        - {name: stable_commit, kind: str, optional: true, pattern: '^[0-9a-f]{40}$'}
+        - {name: head_seen_at, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: blocked_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^blocked$'}

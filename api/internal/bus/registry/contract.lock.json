@@ -44,6 +44,14 @@
       "version": 1,
       "hash": "cc73ab509ebbeb28"
     },
+    "ci.uistable.blocked": {
+      "version": 1,
+      "hash": "0dc43fca402bf749"
+    },
+    "ci.uistable.moved": {
+      "version": 1,
+      "hash": "d4e168a35dff9877"
+    },
     "ci.verdict.changed": {
       "version": 1,
       "hash": "32da46ba12d63395"

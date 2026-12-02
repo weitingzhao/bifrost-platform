@@ -272,6 +272,8 @@
         "events": [
           {"type": "ci.run.finished", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.run.finished", "consumers": ["headrelease", "console", "release-recorder"]},
           {"type": "ci.run.started", "version": 1, "guarantee": "best-effort", "address": "ev.rocket.{env}.ci.run.started", "consumers": ["console"]},
+          {"type": "ci.uistable.blocked", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.uistable.blocked", "consumers": ["console"]},
+          {"type": "ci.uistable.moved", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.ci.uistable.moved", "consumers": ["console"]},
           {"type": "main.regression.fixed", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.main.regression.fixed", "consumers": ["console"]},
           {"type": "main.regression.known", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.main.regression.known", "consumers": ["console"]}
         ],

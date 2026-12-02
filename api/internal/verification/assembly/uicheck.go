@@ -14,11 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/controller"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/landingci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/landinggit"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/uicheck"
@@ -165,6 +167,13 @@ func wireUICheck(c *controller.Controller, lent *CILent) {
 				c.Logf("agentrt-ui-check: telling %s of ui %s failed: %v", thread, ui, err)
 			}
 		},
+		// R0E s7: each move and block is kept in the ledger for the
+		// evaluation readout; a failed write is logged, the pass goes on.
+		Emit: func(ctx context.Context, kind string, fields map[string]any) {
+			if err := emitUIStable(ctx, c.DB, kind, fields); err != nil {
+				c.Logf("agentrt-ui-check: ci.uistable.%s not recorded: %v", kind, err)
+			}
+		},
 	}
 	c.Loops = append(c.Loops, controller.Loop{Name: "agentrt-ui-check", Every: uicheck.Every, Run: func(ctx context.Context) error {
 		passCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -172,6 +181,39 @@ func wireUICheck(c *controller.Controller, lent *CILent) {
 		_, err := check.Pass(passCtx)
 		return err
 	}})
+}
+
+// uiStableStream is the ledger stream of the pin's moves and blocks.
+const uiStableStream = "ui-stable"
+
+// emitUIStable appends ci.uistable.moved or ci.uistable.blocked (bus/registry
+// rocket.yaml) as the controller, within five seconds whatever becomes of ctx.
+func emitUIStable(ctx context.Context, db eventlog.DB, kind string, fields map[string]any) error {
+	if kind != uicheck.Moved && kind != uicheck.Blocked {
+		return fmt.Errorf("the ui check emits %s or %s, not %q", uicheck.Moved, uicheck.Blocked, kind)
+	}
+	if db == nil {
+		return errors.New("the ledger is not connected")
+	}
+	typ, body := uiStableEvent(kind, fields)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: uiStableStream, Type: typ, Actor: "controller", Body: body})
+		return err
+	})
+}
+
+// uiStableEvent is the event type and body of what the loop emitted: the
+// loop's fields with the subject (the ui commit), the register's ref and the
+// change (the kind).
+func uiStableEvent(kind string, fields map[string]any) (string, map[string]any) {
+	typ := "ci.uistable." + kind
+	body := map[string]any{"subject": fields["ui_commit"], "ref": "/api/v1/bus/events?type=" + typ, "change": kind}
+	for k, v := range fields {
+		body[k] = v
+	}
+	return typ, body
 }
 
 // uiPinCommit reads the stable pin's commit for the full runs (R0E): "" when
