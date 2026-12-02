@@ -3,6 +3,7 @@ package mcp
 import (
 	_ "embed"
 	"encoding/json"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -273,7 +274,10 @@ func ToolNames() []string {
 	var doc struct {
 		Tools []string `json:"tools"`
 	}
-	_ = json.Unmarshal(toolNamesJSON, &doc)
+	if err := json.Unmarshal(toolNamesJSON, &doc); err != nil {
+		// Every MCP call would then count as "other"; the equality test on toolnames.json normally stops this first.
+		slog.Warn("mcp: toolnames.json does not parse; MCP calls count only catalog names", "err", err)
+	}
 	seen := map[string]bool{}
 	var out []string
 	for _, n := range doc.Tools {
