@@ -2,7 +2,8 @@ import { ago } from '../progress/attemptActionWords'
 export { ago } from '../progress/attemptActionWords'
 import { counted } from '@/api/alertCount'
 import type { TelemetryAlertEntry } from '@/api/clusterTypes'
-import { annotateExpectedNeutralAlerts, mapAlerts } from '@/lib/observability/alertMapping'
+import { annotateExpectedNeutralAlerts } from '@/lib/observability/alertMapping'
+import { nsFilterForNamespace, NO_GROUPS, type NamespaceGroups } from '@/lib/cluster/namespaceCatalog'
 import type { MappedAlert } from '@/lib/observability/types'
 import { mergedWaitingCount, type WaitingItem } from '@/pages/shell/needs-you/mergedNeedsYou'
 import type { NeedsYouCount } from '@/pages/shell/needs-you/needsYouModel'
@@ -66,7 +67,9 @@ export type AlertSplit = {
   merged: number
   critical: number
   warning: number
-  /** Every firing alert, counted with alertCount like the frame's corner: noise + merged + critical + warning. */
+  /** Listed, but the rule gives no severity label, so the page does not rank them. */
+  unrated: number
+  /** Every firing alert, counted with alertCount like the frame's corner: noise + merged + critical + warning + unrated. */
   total: number
 }
 
@@ -86,18 +89,55 @@ function alertDetail(alert: MappedAlert, now: number): string {
   return [alert.severity, where, `since ${ago(alert.activeAt, now)}`].filter(Boolean).join(' · ')
 }
 
+/*
+ * How bad an alert is comes from its rule's own severity label; which domain it belongs to comes from the map's
+ * ownership of its namespace. The page keeps no table of alert names for either.
+ */
+function ownerAlert(raw: TelemetryAlertEntry, index: number): MappedAlert {
+  const labels = raw.labels ?? {}
+  const annotations = raw.annotations ?? {}
+  const name = labels.alertname ?? `alert-${index}`
+  const sev = (labels.severity ?? '').toLowerCase()
+  const severity = sev === 'critical' || sev === 'warning' || sev === 'info' ? sev : sev === 'none' ? 'info' : 'unknown'
+  return {
+    id: `${name}:${labels.instance ?? labels.pod ?? labels.namespace ?? index}`,
+    name,
+    state: (raw.state ?? 'unknown').toLowerCase(),
+    severity,
+    domain: null,
+    mapped: severity !== 'unknown',
+    env: 'shared',
+    summary: annotations.summary ?? annotations.description ?? name,
+    activeAt: raw.active_at,
+    labels,
+    annotations,
+  }
+}
+
+const ownerDomain = (alert: MappedAlert, groups: NamespaceGroups): string | null => {
+  const ns = alert.labels.namespace ?? alert.labels.exported_namespace ?? ''
+  const d = ns ? nsFilterForNamespace(ns, groups) : 'all'
+  return d === 'all' ? null : d
+}
+
 /**
  * The alerts the shared rule counts (alertCount's `counted`: firing, no watchdog, no drill), so the
  * parts add up to the frame's "Alerts n firing" (one fact, one number). Standby noise
  * needs the cluster's evidence (`standbyEvidence.ts`); without it every alert stays real.
  */
-export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: StandbyEvidence | null, now: number): AlertSplit {
+export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: StandbyEvidence | null, now: number, groups: NamespaceGroups = NO_GROUPS): AlertSplit {
   const firing = alerts.filter(counted)
-  const mapped = annotateExpectedNeutralAlerts(mapAlerts([...firing]))
-  const out: AlertSplit = { yours: [], worth: [], noise: 0, merged: 0, critical: 0, warning: 0, total: firing.length }
+  const mapped = annotateExpectedNeutralAlerts(firing.map(ownerAlert))
+  const out: AlertSplit = { yours: [], worth: [], noise: 0, merged: 0, critical: 0, warning: 0, unrated: 0, total: firing.length }
   const real: MappedAlert[] = []
   const likely: MappedAlert[] = []
   for (const alert of mapped) {
+    if (alert.severity === 'unknown') {
+      out.unrated += 1
+      out.worth.push({ id: alert.id, title: alertTitle(alert), detail: alertDetail(alert, now), tone: 'unknown', since: alert.activeAt,
+        whose: 'The rule gives no severity label' })
+      continue
+    }
     const severe = alert.severity === 'critical' || alert.severity === 'warning'
     const standby = severe && !alert.expectedNeutral ? standbyVerdict(alert, evidence) : 'noise'
     if (!severe || alert.expectedNeutral || standby === 'noise') out.noise += 1
@@ -126,7 +166,8 @@ export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: St
       continue
     }
     const title = alertTitle(alert)
-    out.worth.push({ id: alert.id, title, detail: alertDetail(alert, now), tone, since: alert.activeAt, whose: 'No goal yet',
+    const domain = ownerDomain(alert, groups)
+    out.worth.push({ id: alert.id, title, detail: alertDetail(alert, now), tone, since: alert.activeAt, whose: domain ? `${domain} · no goal yet` : 'No goal yet',
       goalDraft: `Find out why "${title}" (${alert.name}) has been firing since ${alert.activeAt?.slice(0, 16).replace('T', ' ') ?? 'it started'} UTC, and fix the cause or say why it should keep firing.` })
   }
   if (likely.length) {
@@ -143,7 +184,7 @@ export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: St
       whose: 'Likely the planned standby; not proven',
       goalDraft: `Check whether the DaemonSet alerts for ${sets.join(', ')} come only from ${nodes} being on standby; if so make them stop firing while it sleeps, otherwise fix the cause.` })
   }
-  const order = (r: OwnerRow) => (r.tone === 'fail' ? 0 : 1)
+  const order = (r: OwnerRow) => (r.tone === 'fail' ? 0 : r.tone === 'unknown' ? 2 : 1)
   out.worth.sort((a, b) => order(a) - order(b) || (a.since ?? '').localeCompare(b.since ?? ''))
   return out
 }

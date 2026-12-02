@@ -98,11 +98,12 @@ function baseSnap(over: Partial<ResearchEngineAgentPackSnapshot> = {}): Research
 }
 
 describe('analyzeResearchEngine', () => {
-  it('flags scan + canonical_pnl owners and weekend 36h SLA when batch is healthy', () => {
+  it('flags scan + canonical_pnl owners when batch is healthy', () => {
     const a = analyzeResearchEngine(baseSnap())
     expect(a.staleLabels).toEqual(['canonical_pnl', 'scan'])
     expect(a.primaryCause).toMatch(/scan \+ canonical_pnl/)
-    expect(a.findings.some(f => f.id === 'weekend-36h-sla')).toBe(true)
+    // 2026-12-01: Research applies its own weekend SLA (sla_hours), so the page no longer guesses a weekend gap.
+    expect(a.findings.some(f => f.id === 'weekend-36h-sla')).toBe(false)
     expect(a.findings.find(f => f.id === 'stale-canonical_pnl')?.detail).toContain(
       'research_canonical_pnl_schedule',
     )

@@ -1,21 +1,8 @@
 /**
- * Pure helpers for Product asof age meters (36h fresh SLA).
+ * Pure helpers for Product asof age meters; the SLA is the one Research gives per row (sla_hours).
  * No chart library — FillBar / StackedBar consumers only.
  */
 
-export const SIGNAL_HEALTH_FRESH_SLA_HOURS = 36
-/** Align with Massive / Research API weekend window (Sat/Sun/Mon-before-22:00 UTC). */
-export const SIGNAL_HEALTH_WEEKEND_SLA_HOURS = 72
-
-/** Sat/Sun, or Monday before UTC 22:00 (next Dagster trading_day window). */
-export function freshnessSlaHours(now = new Date()): number {
-  const day = now.getUTCDay() // 0 Sun … 6 Sat
-  const hour = now.getUTCHours()
-  if (day === 0 || day === 6 || (day === 1 && hour < 22)) {
-    return SIGNAL_HEALTH_WEEKEND_SLA_HOURS
-  }
-  return SIGNAL_HEALTH_FRESH_SLA_HOURS
-}
 
 export type AgeMeterTone = 'success' | 'warning' | 'danger' | 'neutral'
 
@@ -23,8 +10,9 @@ export type FreshnessStatusBucket = 'fresh' | 'stale' | 'other'
 
 export function ageToFillPct(
   ageHours: number | null | undefined,
-  slaHours = SIGNAL_HEALTH_FRESH_SLA_HOURS,
+  slaHours: number | null | undefined,
 ): number {
+  if (slaHours == null) return 0
   if (ageHours == null || !Number.isFinite(ageHours) || ageHours < 0) return 0
   if (slaHours <= 0) return 100
   return Math.min(100, (ageHours / slaHours) * 100)

@@ -352,7 +352,6 @@
       ],
       "imports": [
         "console/src/api",
-        "console/src/lib/architecture",
         "console/src/lib/shell"
       ],
       "test_imports": [],
@@ -1560,13 +1559,11 @@
         "console/src/components/ToolsMenu.tsx"
       ],
       "imports": [
-        "console/src/api/cluster.ts",
         "console/src/lib/architecture"
       ],
       "test_imports": [],
       "external_imports": [
         "@bifrost/ui",
-        "@tanstack/react-query",
         "lucide-react",
         "react"
       ],
@@ -3178,12 +3175,14 @@
         "console/src/lib/architecture/workloadPlacementCatalog.ts"
       ],
       "imports": [
+        "console/src/api/cluster.ts",
         "console/src/api/clusterTypes.ts",
         "console/src/api/opsContextTypes.ts"
       ],
       "test_imports": [],
       "external_imports": [
         "@bifrost/ui",
+        "@tanstack/react-query",
         "lucide-react",
         "node:fs",
         "node:path",
@@ -3582,7 +3581,6 @@
         "console/src/components/shell",
         "console/src/domains/coordination/communication",
         "console/src/domains/foundation/runtime-observation",
-        "console/src/lib/architecture",
         "console/src/lib/control-room/fleetSnapshot.ts",
         "console/src/pages/shell",
         "console/src/pages/shell/agents",
@@ -5213,6 +5211,7 @@
         "console/src/hooks/useMarketDataLiveProbe.ts",
         "console/src/hooks/usePlatformAuth.ts",
         "console/src/lib",
+        "console/src/lib/cluster",
         "console/src/lib/observability",
         "console/src/lib/shell",
         "console/src/pages/SatelliteHealthPage.tsx",
@@ -5290,6 +5289,7 @@
         "console/src/api/releases.ts",
         "console/src/components/layout",
         "console/src/domains/foundation/bus",
+        "console/src/lib/architecture",
         "console/src/lib/shell",
         "console/src/pages/CommitLineagePage.tsx",
         "console/src/pages/shell/owner",

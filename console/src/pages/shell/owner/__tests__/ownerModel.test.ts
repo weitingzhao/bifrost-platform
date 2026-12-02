@@ -252,3 +252,19 @@ describe('the one count', () => {
       .toEqual({ text: '?', title: 'Yours: unknown — Alerts could not be read: 502', tone: 'unknown' })
   })
 })
+
+// Ledger items 8/9 (2026-12-01): the Owner view used a page table of alert names for severity and domain; it now reads
+// the rule's severity label and the map's namespace ownership, and lists an alert whose rule has no severity.
+describe('alert severity and owner come from the alert and the map', () => {
+  const raw = (labels: Record<string, string>) => ({ labels, annotations: {}, state: 'firing', active_at: '2026-10-16T10:00:00Z', value: '1' })
+  it('lists an alert without a severity label as unrated instead of guessing from its name', () => {
+    const out = splitAlerts([raw({ alertname: 'TargetDown', job: 'x', namespace: 'apps' })], null, NOW)
+    expect(out).toMatchObject({ unrated: 1, critical: 0, warning: 0, noise: 0, total: 1 })
+    expect(out.worth[0]).toMatchObject({ tone: 'unknown', whose: 'The rule gives no severity label' })
+  })
+  it('names the domain that owns the namespace', () => {
+    const groups = new Map([['market-data', ['bifrost-plugins']]])
+    const out = splitAlerts([raw({ alertname: 'KubePodCrashLooping', severity: 'warning', namespace: 'bifrost-plugins', pod: 'p' })], null, NOW, groups)
+    expect(out.worth[0]?.whose).toBe('market-data · no goal yet')
+  })
+})

@@ -652,10 +652,7 @@ export function buildObservabilityViewModel(
 ): ObservabilityViewModel {
   const nowMs = input.nowMs ?? Date.now()
   const env = input.selectedEnv
-  const grafanaBase = resolveOpsToolUrl(
-    'grafana',
-    input.observability?.grafana_url,
-  )
+  const grafanaBase = resolveOpsToolUrl('grafana', input.observability?.grafana_url) ?? null
   const standbyNodes = input.standbyNodes ?? []
   const downScrapeTargets = (input.targets ?? [])
     .filter(t => (t.health ?? '').toLowerCase() === 'down')

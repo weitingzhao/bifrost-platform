@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { GOVERNANCE_REFERENCES, findReference, referenceHref } from '@/lib/shell/governanceReferences'
+import { giteaFileUrl, useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 
 function selection() {
   return new URLSearchParams(canonicalQuery(window.location.hash)).get('reference')
@@ -35,6 +36,7 @@ function McpDirectory() {
 
 /** Links to the rule documents on main; the MCP directory is read live. Nothing here is a hand-kept summary. */
 export function GovernanceReferences() {
+  const gitea = useOpsToolUrls().gitea
   const [selected, setSelected] = useState(selection)
   useEffect(() => {
     const update = () => setSelected(selection())
@@ -54,7 +56,7 @@ export function GovernanceReferences() {
     {item && <article key={item.id} className="min-w-0">
       <h3 className="text-base font-semibold">{item.title}</h3>
       <h4 className="mt-4 text-sm font-semibold">Documents</h4>
-      <ul className="space-y-2 pl-5 text-xs">{item.sources.map(s => <li key={s.href}><a href={s.href} target="_blank" rel="noopener noreferrer" className="[overflow-wrap:anywhere]">{s.label}</a></li>)}</ul>
+      <ul className="space-y-2 pl-5 text-xs">{item.sources.map(s => <li key={s.label}><a href={giteaFileUrl(gitea, s.repo, s.path)} target="_blank" rel="noopener noreferrer" className="[overflow-wrap:anywhere]">{s.label}</a></li>)}</ul>
       <div className="my-3 flex flex-wrap gap-3">{item.related.map(link => <a key={link.href} className="inline-flex min-h-11 items-center text-sm underline" href={link.href}>{link.label}</a>)}</div>
       {item.id === 'mcp-contract' && <McpDirectory />}
     </article>}

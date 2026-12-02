@@ -1,99 +1,60 @@
-/**
- * Ops Tool Rack — always-discoverable external UIs (Gitea / Grafana / Dagster).
- *
- * Console is the navigation hub: header Tools popover + contextual Open links.
- * Never iframe these apps into Console; open in a new tab.
- */
+import { useQuery } from '@tanstack/react-query'
+import { fetchClusterObservability } from '@/api/cluster'
+import type { ClusterObservabilityResponse } from '@/api/clusterTypes'
 
-export const OPS_TOOL_RACK_SOURCE =
-  'console/src/lib/architecture/opsToolRackCatalog.ts'
+/**
+ * Ops Tool Rack — external UIs (Gitea / Grafana / Dagster), opened in a new tab, never embedded.
+ * Their addresses come from GET /cluster/observability (grafana_url, gitea_url, dagster_url, from the cluster's
+ * clusters.yaml); the console keeps none. A tool the platform gives no address for is shown without a link.
+ */
 
 export type OpsToolId = 'gitea' | 'grafana' | 'dagster'
 
-export type OpsToolKind = 'external_ui'
-
-export type OpsTool = {
-  id: OpsToolId
-  label: string
-  purpose: string
-  lanUrl: string
-  kind: OpsToolKind
-}
-
-export const OPS_TOOL_RACK_RULES: string[] = [
-  'External UIs (Gitea / Grafana / Dagster) open via Tool Rack or contextual deep-links — never iframe into Console.',
-  'Header Tools popover is the always-on discovery surface; do not bury URLs only under Launch Rocket or Observability.',
-  'LAN NodePort URLs are the operator path; port-forward is optional convenience only.',
-]
+export type OpsTool = { id: OpsToolId; label: string; purpose: string }
 
 export const OPS_TOOLS: readonly OpsTool[] = [
-  {
-    id: 'gitea',
-    label: 'Gitea',
-    purpose: 'Internal Git mirrors, PRs, and GitOps source',
-    lanUrl: 'http://192.168.10.73:30300',
-    kind: 'external_ui',
-  },
-  {
-    id: 'grafana',
-    label: 'Grafana',
-    purpose: 'Metrics evidence and dashboards',
-    lanUrl: 'https://ops.bifrost.lan/grafana',
-    kind: 'external_ui',
-  },
-  {
-    id: 'dagster',
-    label: 'Dagster',
-    purpose: 'Batch data husbandry schedule and materializations',
-    lanUrl: 'http://192.168.10.73:30301',
-    kind: 'external_ui',
-  },
+  { id: 'gitea', label: 'Gitea', purpose: 'Internal Git mirrors, PRs, and GitOps source' },
+  { id: 'grafana', label: 'Grafana', purpose: 'Metrics evidence and dashboards' },
+  { id: 'dagster', label: 'Dagster', purpose: 'Batch data husbandry schedule and materializations' },
 ] as const
 
-export function opsToolById(id: OpsToolId): OpsTool {
-  const found = OPS_TOOLS.find(t => t.id === id)
-  if (found == null) throw new Error(`Unknown ops tool: ${id}`)
-  return found
+export type OpsToolUrls = Partial<Record<OpsToolId, string>>
+
+/** The tool addresses the platform gives, without a trailing slash; a missing or empty one is left out. */
+export function opsToolUrlsOf(obs: Pick<ClusterObservabilityResponse, 'grafana_url' | 'gitea_url' | 'dagster_url'> | null | undefined): OpsToolUrls {
+  const out: OpsToolUrls = {}
+  const put = (id: OpsToolId, v: string | undefined) => {
+    const t = (v ?? '').trim().replace(/\/$/, '')
+    if (t !== '') out[id] = t
+  }
+  put('grafana', obs?.grafana_url)
+  put('gitea', obs?.gitea_url)
+  put('dagster', obs?.dagster_url)
+  return out
 }
 
-/** Prefer live base when non-empty; otherwise catalog LAN URL. */
-export function resolveOpsToolUrl(
-  id: OpsToolId,
-  liveBase?: string | null,
-): string {
+/** The live base when the platform gives one; undefined otherwise (an anchor without href is not a link). */
+export function resolveOpsToolUrl(_id: OpsToolId, liveBase?: string | null): string | undefined {
   const live = (liveBase ?? '').trim()
-  if (live !== '') return live.replace(/\/$/, '')
-  return opsToolById(id).lanUrl
+  return live !== '' ? live.replace(/\/$/, '') : undefined
 }
 
-/** Dagster UI runs list (optional run id deep-link). Never iframe — new tab only. */
-export function dagsterRunsUrl(opts?: {
-  liveBase?: string | null
-  runId?: string | null
-}): string {
-  const base = resolveOpsToolUrl('dagster', opts?.liveBase)
-  const runId = (opts?.runId ?? '').trim()
-  if (runId !== '') return `${base}/runs/${encodeURIComponent(runId)}`
-  return `${base}/runs`
+/** Dagster UI runs list (optional run id deep-link). */
+export function dagsterRunsUrl(base: string | null | undefined, runId?: string | null): string | undefined {
+  if (!base) return undefined
+  const id = (runId ?? '').trim()
+  return id !== '' ? `${base}/runs/${encodeURIComponent(id)}` : `${base}/runs`
 }
 
 /** Dagster UI automation / schedules overview. */
-export function dagsterSchedulesUrl(liveBase?: string | null): string {
-  return `${resolveOpsToolUrl('dagster', liveBase)}/automation`
-}
+export const dagsterSchedulesUrl = (base: string | null | undefined): string | undefined => (base ? `${base}/automation` : undefined)
 
-export function buildOpsToolRackLlmPack(): string {
-  const lines = [
-    '## Ops Tool Rack (external UIs)',
-    `Source: ${OPS_TOOL_RACK_SOURCE}`,
-    '',
-    '### Tools',
-    ...OPS_TOOLS.map(
-      t => `- **${t.label}** [${t.id}]: ${t.purpose} · ${t.lanUrl}`,
-    ),
-    '',
-    '### Rules',
-    ...OPS_TOOL_RACK_RULES.map(r => `- ${r}`),
-  ]
-  return lines.join('\n')
+/** A file on main in Gitea, given the base the platform names; null without one. */
+export const giteaFileUrl = (base: string | null | undefined, repo: string, path: string): string | undefined =>
+  base ? `${base}/bifrost/${repo}/src/branch/main/${path}` : undefined
+
+/** The tool addresses, read once and shared (five minutes); empty until read or where the platform gives none. */
+export function useOpsToolUrls(enabled = true): OpsToolUrls {
+  const q = useQuery({ queryKey: ['cluster', 'observability', 'tool-urls'], queryFn: fetchClusterObservability, enabled, staleTime: 300_000, retry: 1 })
+  return opsToolUrlsOf(q.data)
 }

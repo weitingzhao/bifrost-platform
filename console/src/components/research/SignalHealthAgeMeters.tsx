@@ -3,7 +3,6 @@ import type { SignalHealthFreshnessRow } from '@/api/researchEngine'
 import { Meter, StackedBar } from '@/components/market-data/overviewDash'
 import {
   ageToFillPct,
-  freshnessSlaHours,
   freshnessStatusTone,
   stackFreshnessStatuses,
   toneToMeterClass,
@@ -14,17 +13,17 @@ type Props = {
   className?: string
 }
 
-/** Dense age meters for signal-health freshness (36h weekday / 72h weekend SLA). Not a chart library. */
+/** Dense age meters for signal-health freshness, against the SLA Research gives. Not a chart library. */
 export function SignalHealthAgeMeters({ rows, className }: Props) {
   const stack = stackFreshnessStatuses(rows)
   if (rows.length === 0) return null
-  const slaHours = rows.find(r => r.sla_hours != null)?.sla_hours ?? freshnessSlaHours()
+  const slaHours = rows.find(r => r.sla_hours != null)?.sla_hours
 
   return (
     <div className={cn('mb-2 flex flex-col gap-1.5', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-dense-meta text-muted-foreground">
-          Age vs {slaHours}h fresh SLA · {stack.fresh} fresh / {stack.stale}{' '}
+          {slaHours != null ? `Age vs ${slaHours}h fresh SLA (Research's)` : 'Research gave no SLA'} · {stack.fresh} fresh / {stack.stale}{' '}
           stale|missing / {stack.other} other
         </p>
       </div>
@@ -46,12 +45,12 @@ export function AgeMeterCell({
   status: string | null | undefined
   slaHours?: number | null
 }) {
-  const sla = slaHours ?? freshnessSlaHours()
+  const sla = slaHours ?? null
   const tone = freshnessStatusTone(status)
   const fillPct = ageToFillPct(ageHours, sla)
   const label =
     ageHours != null && Number.isFinite(ageHours)
-      ? `${ageHours.toFixed(1)}h / ${sla}h SLA`
+      ? sla != null ? `${ageHours.toFixed(1)}h / ${sla}h SLA` : `${ageHours.toFixed(1)}h, no SLA given`
       : 'no age'
 
   return (

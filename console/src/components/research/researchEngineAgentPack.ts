@@ -12,7 +12,6 @@ import type {
   SignalHealthData,
   SignalHealthFreshnessRow,
 } from '@/api/researchEngine'
-import { SIGNAL_HEALTH_FRESH_SLA_HOURS } from '@/lib/research/signalHealthAgeMeters'
 
 export type ResearchEngineFinding = {
   id: string
@@ -102,18 +101,6 @@ function ageHours(row: SignalHealthFreshnessRow): number | null {
   return typeof row.age_hours === 'number' && Number.isFinite(row.age_hours) ? row.age_hours : null
 }
 
-function looksLikeWeekendSlaGap(
-  batchVerdict: string | null | undefined,
-  stale: SignalHealthFreshnessRow[],
-): boolean {
-  if ((batchVerdict ?? '').toLowerCase() !== 'healthy') return false
-  if (stale.length === 0) return false
-  return stale.every(r => {
-    const h = ageHours(r)
-    return h != null && h > SIGNAL_HEALTH_FRESH_SLA_HOURS && h <= 72
-  })
-}
-
 export function analyzeResearchEngine(snap: ResearchEngineAgentPackSnapshot): ResearchEngineAnalysis {
   const findings: ResearchEngineFinding[] = []
   const stale = staleRows(snap.signalHealth?.freshness)
@@ -166,7 +153,7 @@ export function analyzeResearchEngine(snap: ResearchEngineAgentPackSnapshot): Re
       severity: 'fail',
       title: `${row.label} ${row.status}`,
       detail: [
-        `age=${age} vs ${SIGNAL_HEALTH_FRESH_SLA_HOURS}h SLA`,
+        row.sla_hours != null ? `age=${age} vs ${row.sla_hours}h SLA (Research's)` : `age=${age}; Research gave no SLA`,
         `computed=${row.max_computed_at ?? '—'}`,
         owner
           ? `owner=${owner.schedule} / ${owner.job} (${owner.note})`
@@ -175,16 +162,6 @@ export function analyzeResearchEngine(snap: ResearchEngineAgentPackSnapshot): Re
       ]
         .filter(Boolean)
         .join(' · '),
-    })
-  }
-
-  if (looksLikeWeekendSlaGap(batch, stale)) {
-    findings.push({
-      id: 'weekend-36h-sla',
-      severity: 'info',
-      title: '36h SLA vs Mon–Fri batch',
-      detail:
-        'Batch HEALTHY + Product stale in the 36–72h window usually means Friday 22:30 ET aged past Monday noon. Wait for tonight research_trading_day (22:30 ET) and research_canonical_pnl (23:40 UTC). Do not treat as engine crash.',
     })
   }
 

@@ -58,7 +58,7 @@ import {
   slotSchedulerKind,
   slotSchedulerLabel,
 } from '@/lib/market-data/slotScheduler'
-import { dagsterRunsUrl } from '@/lib/architecture/opsToolRackCatalog'
+import { dagsterRunsUrl, useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 import { useOrchestrationStatus } from '@/domains/tenant/orchestration/useOrchestrationStatus'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
 import { describeCronSchedule } from '@/lib/patrol/cronSchedule'
@@ -154,6 +154,7 @@ function slotAdherenceKind(
 }
 
 export function MarketDataIngestTab() {
+  const toolUrls = useOpsToolUrls()
   const { canOperate } = usePlatformAuth()
   const queryClient = useQueryClient()
   const [kind, setKind] = useState('')
@@ -524,7 +525,7 @@ export function MarketDataIngestTab() {
                         </span>
                         <Button variant="outline" size="sm" asChild>
                           <a
-                            href={dagsterRunsUrl({ runId: orch?.last_run_id })}
+                            href={dagsterRunsUrl(toolUrls.dagster, orch?.last_run_id)}
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -619,7 +620,7 @@ export function MarketDataIngestTab() {
                           <>
                             {' '}
                             <a
-                              href={dagsterRunsUrl({ runId: orch.last_run_id })}
+                              href={dagsterRunsUrl(toolUrls.dagster, orch.last_run_id)}
                               target="_blank"
                               rel="noreferrer"
                               className="text-[var(--color-info,#38bdf8)] underline-offset-2 hover:underline"

@@ -62,9 +62,9 @@ export type VerdictInput = {
   alerts: Source<TelemetryAlertsResponse>
 }
 
-/** A checklist item as the checklist read names it (its id); no label kept in the console. */
-export function checklistItemLabel(itemId: string): string {
-  return itemId.replace(/[-_]/g, ' ')
+/** A checklist item as the checklist read names it: its label, or its id where the read gives none. */
+export function checklistItemLabel(itemId: string, label?: string): string {
+  return label?.trim() || itemId.replace(/[-_]/g, ' ')
 }
 
 function plural(n: number, word: string): string {
@@ -75,7 +75,7 @@ function checklistCauses(body: ChecklistSignalsResponse): VerdictCause[] {
   const out: VerdictCause[] = []
   for (const row of body.signals) {
     if (row.signal !== 'fail' && row.signal !== 'degraded') continue
-    out.push({ level: row.signal, source: 'checklist', label: checklistItemLabel(row.item_id) })
+    out.push({ level: row.signal, source: 'checklist', label: checklistItemLabel(row.item_id, row.label) })
   }
   return out
 }

@@ -46,7 +46,7 @@ export function ChecklistSignalsSummary() {
         <ul className="m-0 list-disc pl-4 text-sm text-muted-foreground">
           {notOk.slice(0, 5).map(row => (
             <li key={row.item_id}>
-              {checklistItemLabel(row.item_id)} · {row.signal}
+              {checklistItemLabel(row.item_id, row.label)} · {row.signal}
               {row.detail != null && row.detail !== '' ? ` · ${row.detail}` : ''}
             </li>
           ))}

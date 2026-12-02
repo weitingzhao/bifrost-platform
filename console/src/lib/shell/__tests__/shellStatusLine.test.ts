@@ -4,6 +4,7 @@ import type { TelemetryAlertsResponse } from '@/api/clusterTypes'
 import type { SelfHealthResponse } from '@/api/matrixTypes'
 import {
   SHELL_STATUS_PATH,
+  checklistItemLabel,
   probesForViewer,
   systemVerdict,
   type VerdictInput,
@@ -172,5 +173,15 @@ describe('system verdict', () => {
     body.alerts[1].labels.drill = 'true'
     expect(systemVerdict(input({ alerts: { data: body, loading: false, error: null } })).sentence).toBe('Degraded — 1 warning alert of 2 firing')
     expect(systemVerdict(input({ alerts: { data: alerts([['Note', 'info', 'firing']]), loading: false, error: null } })).tone).not.toBe('degraded')
+  })
+})
+
+// Ledger item (2026-12-01): checklist items were named by a console table; the checklist read now carries each
+// item's label, and the id stands in only where the read gives none.
+describe('checklist item names come from the read', () => {
+  it('uses the label the read gives, else the id', () => {
+    expect(checklistItemLabel('db-backup-fresh', 'Database backup fresh')).toBe('Database backup fresh')
+    expect(checklistItemLabel('db-backup-fresh', ' ')).toBe('db backup fresh')
+    expect(checklistItemLabel('db_backup')).toBe('db backup')
   })
 })

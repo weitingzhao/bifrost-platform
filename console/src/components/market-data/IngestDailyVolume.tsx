@@ -14,7 +14,7 @@ import {
 import { StackedBar } from '@/components/market-data/overviewDash'
 import { fmtCount } from '@/components/market-data/overviewDashModel'
 import { OpsSection } from '@/components/layout/OpsSection'
-import { dagsterSchedulesUrl } from '@/lib/architecture/opsToolRackCatalog'
+import { dagsterSchedulesUrl, useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 
 type DaysWindow = '7' | '14' | '30' | '90'
 
@@ -23,6 +23,7 @@ export function IngestDailyVolume({
 }: {
   onSelectKind?: (kind: string) => void
 }) {
+  const toolUrls = useOpsToolUrls()
   const [daysWindow, setDaysWindow] = useState<DaysWindow>('14')
   const [kindFilter, setKindFilter] = useState('')
   const days = Number(daysWindow) as 7 | 14 | 30 | 90
@@ -73,7 +74,7 @@ export function IngestDailyVolume({
             ]}
           />
           <Button variant="outline" size="sm" asChild>
-            <a href={dagsterSchedulesUrl()} target="_blank" rel="noreferrer">
+            <a href={dagsterSchedulesUrl(toolUrls.dagster)} target="_blank" rel="noreferrer">
               Dagster
             </a>
           </Button>

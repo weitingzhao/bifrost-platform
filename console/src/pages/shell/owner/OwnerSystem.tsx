@@ -25,7 +25,7 @@ export function OwnerSystem({ data }: { data: OwnerConsoleData }) {
           <Stat value={alerts?.critical ?? (data.alertsError ? '?' : '…')} label={yoursCritical > 0 && yoursCritical === alerts?.critical ? 'critical · yours' : 'critical to look at'} tone={alerts && alerts.critical > 0 ? 'fail' : undefined} />
           <Stat value={alerts?.warning ?? (data.alertsError ? '?' : '…')} label="warnings to look at" tone={alerts && alerts.warning > 0 ? 'warn' : undefined} />
         </div>
-        {alerts && <p className="m-0 text-sm text-muted-foreground">{alerts.total} firing in all, as the frame counts: {alerts.critical + alerts.warning} to look at, {alerts.noise} from planned standby or info{alerts.merged > 0 ? `, ${alerts.merged} told with another` : ''}.</p>}
+        {alerts && <p className="m-0 text-sm text-muted-foreground">{alerts.total} firing in all, as the frame counts: {alerts.critical + alerts.warning} to look at,{alerts.unrated > 0 ? ` ${alerts.unrated} with no severity on the rule,` : ''} {alerts.noise} from planned standby or info{alerts.merged > 0 ? `, ${alerts.merged} told with another` : ''}.</p>}
       </Card>
     </div>
     <Card label="Nodes" title={nodeCount ? `Nodes · ${nodeCount.ready} of ${nodeCount.total} ready${nodeCount.standby ? `, ${nodeCount.standby} on standby` : ''}` : 'Nodes'} more={{ href: '#infrastructure?section=cluster', text: loopFrameOn() ? 'Cluster' : 'Infrastructure' }}>

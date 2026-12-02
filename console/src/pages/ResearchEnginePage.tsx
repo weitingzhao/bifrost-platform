@@ -49,7 +49,7 @@ import {
   consumeResearchEngineLandingTab,
   type ResearchEngineTab,
 } from '@/lib/research/researchEngineLanding'
-import { resolveOpsToolUrl } from '@/lib/architecture/opsToolRackCatalog'
+import { useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 import { buildResearchVerdictCopy } from '@/lib/research/researchHealthCopy'
 import { statusOfWord } from '@bifrost/ui/city/world'
 import { TAG_VARIANT } from '@/lib/shell/stateWords'
@@ -134,6 +134,7 @@ export function ResearchEnginePage({
 } = {}) {
   const [tab, setTab] = useState<ManageTab>(() => consumeResearchEngineLandingTab())
   const marketProbe = useMarketDataLiveProbe()
+  const toolUrls = useOpsToolUrls()
 
   const statusQ = useQuery({
     queryKey: ['research-engine-status'],
@@ -278,7 +279,7 @@ export function ResearchEnginePage({
     ],
   )
 
-  const dagsterUrl = resolveOpsToolUrl('dagster')
+  const dagsterUrl = toolUrls.dagster
 
   const livePackSnap = useMemo(
     () => ({

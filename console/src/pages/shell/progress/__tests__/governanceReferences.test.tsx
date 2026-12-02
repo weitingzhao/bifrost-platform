@@ -23,17 +23,19 @@ function open(hash: string) {
 afterEach(() => { cleanup(); clients.splice(0).forEach(c => c.clear()); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
 
 describe('P1 reference reachability', () => {
-  it.each(GOVERNANCE_REFERENCES)('opens the intended content for the retired $id address', item => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(response)))))
+  it.each(GOVERNANCE_REFERENCES)('opens the intended content for the retired $id address', async item => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
+      String(url).includes('/cluster/observability') ? { gitea_url: 'http://gitea.test' } : response)))))
     const resolved = resolveConsoleHash(item.id)
     expect(resolved.canonical).toBe(referenceHref(item.id))
     open(`#${item.id}`)
     expect(screen.getByRole('heading', { name: item.title })).toBeTruthy()
     // 2026-11-17 LAW-8 (audit row #35): the hand-written summaries were deleted; each reference
     // now only links to its documents on main, so the link is what this address must still open.
-    expect(screen.getAllByRole('link').some(link => link.getAttribute('href') === item.sources[0].href)).toBe(true)
-    // 2026-12-01 Console audit item 3: the documents link to Gitea, the repositories' main home, not a GitHub mirror.
-    expect(item.sources.every(source => source.href.includes('/src/branch/main/'))).toBe(true)
+    // 2026-12-01 Console audit item 3: the documents link to Gitea, the repositories' main home, at the address the
+    // platform gives (GET /cluster/observability gitea_url), not one written into the page.
+    const want = `http://gitea.test/bifrost/${item.sources[0].repo}/src/branch/main/${item.sources[0].path}`
+    await waitFor(() => expect(screen.getAllByRole('link').some(link => link.getAttribute('href') === want)).toBe(true))
   })
 
   it('keeps the four-entry shell, entity links and the separate Market Data blueprint', () => {
@@ -57,30 +59,35 @@ describe('P1 reference reachability', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     open(referenceHref('design-system'))
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('mcp'))).toBe(false)
   })
 })
+
+// The page also reads the Gitea address (GET /cluster/observability); those reads are answered here so each test's
+// fetch sees only the MCP directory reads it scripts.
+const routed = (mcp: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) => (input: RequestInfo | URL, init?: RequestInit) =>
+  String(input).includes('/cluster/observability') ? Promise.resolve(new Response('{}')) : mcp(input, init)
 
 describe('MCP evidence states', () => {
   it('renders a successful directory as declarations, without execution controls', async () => {
     const fetch = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve(new Response(JSON.stringify(response))))
-    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('fetch', routed(fetch))
     open(referenceHref('mcp-contract'))
     expect(await screen.findByText('read_health')).toBeTruthy()
     expect(screen.getByText(/1 declared tools/).textContent).toContain('do not confirm health or permission')
-    expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/mcp/tools')
+    expect(fetch.mock.calls.some(([url]) => url === '/api/v1/mcp/tools')).toBe(true)
     expect(screen.queryByRole('button', { name: /execute|invoke|approve/i })).toBeNull()
   })
 
   it.each([401, 403, 500])('shows HTTP %s as unreadable, not empty', async status => {
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status }))))
+    vi.stubGlobal('fetch', routed(vi.fn(() => Promise.resolve(new Response('{}', { status })))))
     open(referenceHref('mcp-contract'))
     expect(await screen.findByText(new RegExp(`HTTP ${status}`))).toBeTruthy()
     expect(screen.queryByText('The server returned an empty directory.')).toBeNull()
   })
 
   it('shows network failure and permits a read retry', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue(new Response(JSON.stringify(response))))
+    vi.stubGlobal('fetch', routed(vi.fn().mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue(new Response(JSON.stringify(response)))))
     open(referenceHref('mcp-contract'))
     expect(await screen.findByText('Network unavailable')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Retry directory read' }))
@@ -88,7 +95,7 @@ describe('MCP evidence states', () => {
   })
 
   it('does not keep a stale success visible after a failed refresh', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(response))).mockRejectedValue(new Error('Connection lost')))
+    vi.stubGlobal('fetch', routed(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(response))).mockRejectedValue(new Error('Connection lost'))))
     const client = open(referenceHref('mcp-contract'))
     expect(await screen.findByText('read_health')).toBeTruthy()
     await act(async () => { await client.invalidateQueries({ queryKey: ['governance', 'mcp-directory'] }) })

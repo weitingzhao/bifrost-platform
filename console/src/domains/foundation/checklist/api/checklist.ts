@@ -3,6 +3,8 @@ import { parseError } from '@/api/client'
 
 export type ChecklistItemSignalDto = {
   item_id: string
+  /** The item's name from the checklist catalog. */
+  label?: string
   signal: string
   detail?: string
   env?: string

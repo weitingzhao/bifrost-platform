@@ -5,6 +5,7 @@ import { fetchPromQL, fetchTelemetryAlerts, fetchTelemetryTargets } from '@/api/
 import type { NeedsYouCount } from '@/pages/shell/needs-you/needsYouModel'
 import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 import { splitAlerts, yoursCount } from './ownerModel'
+import { useNamespaceGroups } from '@/lib/cluster/useNamespaceGroups'
 import {
   DAEMONSET_GAPS_QUERY,
   parseDaemonSetGaps,
@@ -29,6 +30,7 @@ export function current<T>(q: { data: T | undefined; isError: boolean; isPaused:
  */
 export function useOwnerYours(now: number) {
   const needsYou = useNeedsYou()
+  const groups = useNamespaceGroups()
   // alert.rule.fired refreshes this one (step 4); the old pace while the bus stream is down.
   const alertsInterval = useLiveInterval(30_000)
   const alertsQ = useQuery({ queryKey: ['telemetry', 'alerts'], queryFn: fetchTelemetryAlerts, refetchInterval: alertsInterval, retry: false })
@@ -49,7 +51,7 @@ export function useOwnerYours(now: number) {
     : null
 
   const alertsData = current(alertsQ)
-  const alerts = alertsData ? splitAlerts(alertsData.alerts, evidence, now) : null
+  const alerts = alertsData ? splitAlerts(alertsData.alerts, evidence, now, groups) : null
   const alertsError = alertsQ.isError ? errorText(alertsQ.error) : alertsQ.isPaused ? 'offline' : null
   const ownerAlerts: NeedsYouCount = alertsError != null ? { state: 'unknown', reason: `Alerts could not be read: ${alertsError}` }
     : alerts == null ? { state: 'loading' } : { state: 'known', count: alerts.yours.length }

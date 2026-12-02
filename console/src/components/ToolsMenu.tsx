@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Popover,
@@ -8,34 +7,13 @@ import {
   cn,
 } from '@bifrost/ui'
 import { ExternalLink, Wrench } from 'lucide-react'
-import { fetchClusterObservability } from '@/api/cluster'
-import {
-  OPS_TOOLS,
-  resolveOpsToolUrl,
-  type OpsToolId,
-} from '@/lib/architecture/opsToolRackCatalog'
-
-const REFETCH_MS = 60_000
-
-function toolHref(id: OpsToolId, grafanaLive: string | null | undefined): string {
-  if (id === 'grafana') return resolveOpsToolUrl('grafana', grafanaLive)
-  return resolveOpsToolUrl(id)
-}
+import { OPS_TOOLS, useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 
 /** Header Tools popover — always-on discovery for external UIs (new tab, no iframe). */
 export function ToolsMenu({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
-  // Grafana's live URL is only needed while the menu is open. The shell must
-  // not poll cluster observability on every page.
-  const obs = useQuery({
-    queryKey: ['cluster', 'observability', 'tool-rack'],
-    queryFn: fetchClusterObservability,
-    enabled: open,
-    refetchInterval: open ? REFETCH_MS : false,
-    retry: 1,
-    staleTime: REFETCH_MS,
-  })
-  const grafanaLive = obs.data?.grafana_url ?? null
+  // The addresses are only needed while the menu is open; the shell does not read them on every page.
+  const urls = useOpsToolUrls(open)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -60,7 +38,7 @@ export function ToolsMenu({ className }: { className?: string }) {
         </p>
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {OPS_TOOLS.map(tool => {
-            const href = toolHref(tool.id, grafanaLive)
+            const href = urls[tool.id]
             return (
               <li key={tool.id}>
                 <a
@@ -80,7 +58,7 @@ export function ToolsMenu({ className }: { className?: string }) {
                       {tool.purpose}
                     </span>
                     <span className="mt-0.5 block truncate font-mono text-dense-micro text-muted-foreground/80">
-                      {href}
+                      {href ?? 'The platform gives no address for it'}
                     </span>
                   </span>
                 </a>

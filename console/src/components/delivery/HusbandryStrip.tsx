@@ -3,7 +3,7 @@ import { TAG_VARIANT } from '@/lib/shell/stateWords'
 import { useQuery } from '@tanstack/react-query'
 import { ExternalLink } from 'lucide-react'
 import { fetchDataHusbandry, type HusbandryLaneView } from '@/api/dataHusbandry'
-import { resolveOpsToolUrl } from '@/lib/architecture/opsToolRackCatalog'
+import { useOpsToolUrls } from '@/lib/architecture/opsToolRackCatalog'
 import { useOrchestrationStatus } from '@/domains/tenant/orchestration/useOrchestrationStatus'
 import { formatSchedulesSummary } from '@/lib/research/researchHealthCopy'
 import { statusOfWord } from '@bifrost/ui/city/world'
@@ -28,6 +28,7 @@ function LaneChip({ lane }: { lane: HusbandryLaneView }) {
 
 /** Shared Market / Flex / Research husbandry strip (void ≠ fail; Job Complete ≠ success). */
 export function HusbandryStrip({ className }: { className?: string }) {
+  const dagster = useOpsToolUrls().dagster
   const q = useQuery({
     queryKey: ['data-husbandry'],
     queryFn: fetchDataHusbandry,
@@ -79,7 +80,7 @@ export function HusbandryStrip({ className }: { className?: string }) {
           </Button>
           <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-dense-caption" asChild>
             <a
-              href={resolveOpsToolUrl('dagster')}
+              href={dagster}
               target="_blank"
               rel="noopener noreferrer"
               title="Open Dagster batch schedule UI"

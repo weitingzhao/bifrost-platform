@@ -495,6 +495,8 @@ export interface ClusterObservabilityResponse {
   grafana_url?: string
   prometheus_url?: string
   docs_url?: string
+  gitea_url?: string
+  dagster_url?: string
   generated_at: string
 }
 
