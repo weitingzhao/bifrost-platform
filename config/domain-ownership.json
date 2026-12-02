@@ -330,6 +330,7 @@
           {"method": "DELETE", "path": "/api/v1/delivery/runs/{id}", "handler": "api/internal/delivery.HandleDeletePipelineRun", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/runs/{id}/logs", "handler": "api/internal/delivery.HandleRunLogs", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/runs/{id}/steps", "handler": "api/internal/delivery.HandleRunSteps", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/delivery/shippable", "handler": "api/internal/headrelease.ShippableRoute", "consumers": ["mcp", "console"]},
           {"method": "GET", "path": "/api/v1/delivery/stg/smoke", "handler": "api/internal/delivery.HandleStgSmoke", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/delivery/supply-chain", "handler": "api/internal/delivery.HandleSupplyChain", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/delivery/unreleased", "handler": "api/internal/headrelease.UnreleasedRoute", "consumers": ["agent-scripts"]},

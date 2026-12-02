@@ -80,6 +80,9 @@ type Handlers struct {
 	// Unreleased is the commits main has that PROD does not run
 	// (headrelease.UnreleasedRoute).
 	Unreleased http.Handler
+	// Shippable is whether a platform commit can go to PROD now and at which
+	// step it waits (headrelease.ShippableRoute).
+	Shippable http.Handler
 }
 
 // Mount registers the delivery domain's routes under /api/v1. They were lines
@@ -122,6 +125,11 @@ func Mount(r chi.Router, g Gates, h Handlers) {
 	}
 	if h.Unreleased != nil {
 		r.With(g.Viewer).Method(http.MethodGet, "/delivery/unreleased", h.Unreleased)
+	}
+	// Whether a commit can go to platform PROD now and what it waits on:
+	// read-only, viewer and above.
+	if h.Shippable != nil {
+		r.With(g.Viewer).Method(http.MethodGet, "/delivery/shippable", h.Shippable)
 	}
 	r.Get("/delivery/runs/{id}/logs", d.HandleRunLogs)
 	r.Get("/delivery/runs/{id}/steps", d.HandleRunSteps)

@@ -129,6 +129,9 @@ var intendedRouteAdditions = map[string][]string{
 	// is, and what main has that PROD does not run (read-only).
 	"GET /api/v1/delivery/ready-queue": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	"GET /api/v1/delivery/unreleased":  {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	// Whether a platform commit can go to PROD now and what it waits on
+	// (read-only; the MCP's wait_for_shippable polls it).
+	"GET /api/v1/delivery/shippable": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// Stage 2 block 2-B: CI's plan of one commit (read-only).
 	"GET /api/v1/units/plan": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// Stage 3: which modules of a commit run again, read by the in-cluster
