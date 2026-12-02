@@ -55,11 +55,12 @@ func Start(ctx context.Context, d Deps) {
 // Source is the pass's reads over d.
 func (d Deps) Source() Source {
 	return Source{
-		MainHead: func(ctx context.Context) (string, error) { return d.Trees.MainHead(ctx, InfraRepo) },
-		Files:    d.files,
-		Live:     d.live,
-		Policies: d.policies,
-		DB:       d.DB,
+		MainHead:  func(ctx context.Context) (string, error) { return d.Trees.MainHead(ctx, InfraRepo) },
+		Files:     d.files,
+		Live:      d.live,
+		Namespace: d.Namespace,
+		Policies:  d.policies,
+		DB:        d.DB,
 	}
 }
 

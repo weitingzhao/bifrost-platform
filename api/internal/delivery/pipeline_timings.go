@@ -35,7 +35,7 @@ func (h *Handler) timingsReader() TimingsReader {
 }
 
 func (s *Service) timingsSource() TimingsSource {
-	return TimingsSource{Client: s.buildDynamicClient, RunsOf: s.PipelineRunsOf, Params: timingParams,
+	return TimingsSource{Client: s.buildDynamicClient, Namespace: s.PipelinesNamespace(), RunsOf: s.PipelineRunsOf, Params: timingParams,
 		Tasks: func(runs []string, list func() ([]unstructured.Unstructured, error)) ([]unstructured.Unstructured, error) {
 			return s.tasksOf(routeTimings, s.PipelinesNamespace(), runs, list)
 		}}

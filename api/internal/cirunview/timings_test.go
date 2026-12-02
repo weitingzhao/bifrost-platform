@@ -39,7 +39,8 @@ func timingFixture(kind, name, pipeline, repo string) *unstructured.Unstructured
 func timingsSource(objects ...runtime.Object) (TimingsSource, *dynfake.FakeDynamicClient) {
 	dyn := dynfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{pipelineRunGVR: "PipelineRunList", taskRunGVR: "TaskRunList"}, objects...)
 	return TimingsSource{
-		Client: func() (dynamic.Interface, error) { return dyn, nil },
+		Client:    func() (dynamic.Interface, error) { return dyn, nil },
+		Namespace: "cicd",
 		RunsOf: func(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error) {
 			list, err := dyn.Resource(pipelineRunGVR).Namespace("cicd").List(ctx, metav1.ListOptions{LabelSelector: "tekton.dev/pipeline=" + pipeline})
 			if err != nil {

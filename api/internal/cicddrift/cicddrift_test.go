@@ -31,7 +31,7 @@ spec:
 	got := Compare(files, []Live{live("Task", "kaniko", map[string]any{
 		"metadata": map[string]any{"labels": map[string]any{"app": "ci"}},
 		"spec":     map[string]any{"steps": []any{map[string]any{"name": "build", "script": "build"}}},
-	})})
+	})}, "cicd")
 	if got.Compared != 1 || len(got.Differ) != 1 {
 		t.Fatalf("got %+v", got)
 	}
@@ -57,7 +57,7 @@ spec:
 	}
 	got := Compare(files, []Live{live("Pipeline", "p", map[string]any{
 		"spec": map[string]any{"timeout": "1h0m0s", "resources": map[string]any{"cpu": "1000m"}, "configMap": "settings-zyxwv98765", "extra": "default"},
-	})})
+	})}, "cicd")
 	if len(got.Differ) != 0 {
 		t.Fatalf("differ %+v", got.Differ)
 	}
@@ -80,7 +80,7 @@ metadata: {name: elsewhere, namespace: monitoring}
 `),
 		"k8s/cicd/broken.yaml": []byte("kind: [\n"),
 	}
-	got := Compare(files, []Live{live("Task", "only-in-cluster", map[string]any{})})
+	got := Compare(files, []Live{live("Task", "only-in-cluster", map[string]any{})}, "cicd")
 	if len(got.NotLive) != 1 || got.NotLive[0].Name != "only-in-file" {
 		t.Fatalf("not live %+v", got.NotLive)
 	}

@@ -107,8 +107,10 @@ type Source struct {
 	MainHead func(ctx context.Context) (string, error)
 	// Files are the files under Dir at a commit, by path.
 	Files func(ctx context.Context, commit string) (map[string][]byte, error)
-	// Live are the cluster's cicd objects of the compared kinds.
+	// Live are the cluster's objects of the compared kinds, in Namespace.
 	Live func(ctx context.Context) ([]Live, error)
+	// Namespace is the pipelines namespace Live reads.
+	Namespace string
 	// Policies are the apply pipeline's policy copy and the platform's.
 	Policies func(ctx context.Context) (cicd, platform []byte, err error)
 	// DB is the agent runtime's database, nil when it is not connected.
@@ -129,7 +131,7 @@ func (s Source) Pass(ctx context.Context, now time.Time) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	res := Compare(files, live)
+	res := Compare(files, live, s.Namespace)
 	res.InfraCommit, res.ReadAt = commit, now
 	res.Policy = ComparePolicy(s.Policies(ctx))
 	if _, err := Record(ctx, s.DB(), res); err != nil {

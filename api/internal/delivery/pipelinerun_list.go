@@ -12,7 +12,8 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-// PipelineRunObservations lists every retained cicd run, without a label filter.
+// PipelineRunObservations lists every retained run of the pipelines
+// namespace (PipelinesNamespace), without a label filter.
 //
 // The runs are observations, not evidence: each comes without the copy of
 // the Pipeline definition Tekton keeps in its status (status.pipelineSpec)
@@ -26,9 +27,10 @@ func (s *Service) PipelineRunObservations(ctx context.Context) ([]unstructured.U
 	return s.pipelineRuns(ctx, "")
 }
 
-// PipelineRunObservation reads one cicd run by name, slimmed as the list
-// slims each (PipelineRunObservations): the bus's ci.run.finished names one
-// run, and the pipeline records record just that one rather than list all.
+// PipelineRunObservation reads one run of the pipelines namespace by name,
+// slimmed as the list slims each (PipelineRunObservations): the bus's
+// ci.run.finished names one run, and the pipeline records record just that
+// one rather than list all.
 // ok is false when the cluster no longer keeps it.
 func (s *Service) PipelineRunObservation(ctx context.Context, name string) (unstructured.Unstructured, bool, error) {
 	if errs := validation.IsDNS1123Subdomain(name); len(errs) > 0 {
@@ -40,7 +42,7 @@ func (s *Service) PipelineRunObservation(ctx context.Context, name string) (unst
 	if err != nil {
 		return unstructured.Unstructured{}, false, err
 	}
-	run, err := dyn.Resource(pipelineRunGVR).Namespace("cicd").Get(ctx, name, metav1.GetOptions{})
+	run, err := dyn.Resource(pipelineRunGVR).Namespace(s.PipelinesNamespace()).Get(ctx, name, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return unstructured.Unstructured{}, false, nil
 	}
@@ -91,7 +93,7 @@ func (s *Service) pipelineRuns(ctx context.Context, selector string) ([]unstruct
 	options := metav1.ListOptions{Limit: 100, LabelSelector: selector}
 	seen := map[string]bool{}
 	for {
-		page, err := dyn.Resource(pipelineRunGVR).Namespace("cicd").List(ctx, options)
+		page, err := dyn.Resource(pipelineRunGVR).Namespace(s.PipelinesNamespace()).List(ctx, options)
 		if err != nil {
 			return nil, err
 		}
@@ -156,7 +158,7 @@ func (s *Service) RunFailedTasks(ctx context.Context, run string) ([]FailedTask,
 	if err != nil {
 		return nil, err
 	}
-	list, err := dyn.Resource(taskRunGVR).Namespace("cicd").List(ctx, metav1.ListOptions{LabelSelector: "tekton.dev/pipelineRun=" + run})
+	list, err := dyn.Resource(taskRunGVR).Namespace(s.PipelinesNamespace()).List(ctx, metav1.ListOptions{LabelSelector: "tekton.dev/pipelineRun=" + run})
 	if err != nil {
 		return nil, err
 	}

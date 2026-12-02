@@ -39,6 +39,8 @@ type PipelineTimings struct {
 type TimingsSource struct {
 	// Client is the caller's way to the cluster.
 	Client func() (dynamic.Interface, error)
+	// Namespace is the pipelines namespace the runs and TaskRuns are in.
+	Namespace string
 	// RunsOf lists the retained runs of one pipeline.
 	RunsOf func(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error)
 	// Params picks which of a run's parameters are shown. Which ones is the
@@ -121,7 +123,7 @@ func ReadPipelineTimings(ctx context.Context, src TimingsSource, pipeline, repo,
 	}
 	var items []unstructured.Unstructured
 	if run != "" {
-		item, getErr := dyn.Resource(pipelineRunGVR).Namespace("cicd").Get(ctx, run, metav1.GetOptions{})
+		item, getErr := dyn.Resource(pipelineRunGVR).Namespace(src.Namespace).Get(ctx, run, metav1.GetOptions{})
 		if getErr != nil {
 			return out, fmt.Errorf("read run %s: %w", run, getErr)
 		}
@@ -169,7 +171,7 @@ func ReadPipelineTimings(ctx context.Context, src TimingsSource, pipeline, repo,
 			options := metav1.ListOptions{Limit: 100, LabelSelector: "tekton.dev/pipelineRun in (" + strings.Join(names, ",") + ")"}
 			seen := map[string]bool{}
 			for {
-				page, listErr := dyn.Resource(taskRunGVR).Namespace("cicd").List(ctx, options)
+				page, listErr := dyn.Resource(taskRunGVR).Namespace(src.Namespace).List(ctx, options)
 				if listErr != nil {
 					return nil, listErr
 				}

@@ -21,11 +21,13 @@ import (
 type TaskRead func(list func() ([]unstructured.Unstructured, error)) ([]unstructured.Unstructured, error)
 
 // TimingsSource is what delivery gives the timings read: its cluster, its
-// list of a pipeline's runs, which run parameters may be shown, and its read
+// pipelines namespace, its list of a pipeline's runs, which run parameters may be shown, and its read
 // of the runs' TaskRuns.
 type TimingsSource struct {
 	// Client is the caller's way to the cluster.
 	Client func() (dynamic.Interface, error)
+	// Namespace is the pipelines namespace the runs and TaskRuns are in.
+	Namespace string
 	// RunsOf lists the retained runs of one pipeline.
 	RunsOf func(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error)
 	// Params picks which of a run's parameters are shown.

@@ -97,8 +97,10 @@ type fileDoc struct {
 }
 
 // Compare compares the files (path to bytes, all under Dir) with the live
-// objects of the compared kinds.
-func Compare(files map[string][]byte, live []Live) Result {
+// objects of the compared kinds. namespace is the pipelines namespace the live
+// objects were read from; a file object that names another namespace is
+// skipped.
+func Compare(files map[string][]byte, live []Live, namespace string) Result {
 	var res Result
 	res.Unread = map[string]int{}
 	defined := map[[2]string]fileDoc{}
@@ -120,7 +122,7 @@ func Compare(files map[string][]byte, live []Live) Result {
 			if kind == "" || name == "" {
 				continue
 			}
-			if ns, ok := meta["namespace"].(string); ok && ns != "cicd" {
+			if ns, ok := meta["namespace"].(string); ok && ns != namespace {
 				continue
 			}
 			if !Compared[kind] {
