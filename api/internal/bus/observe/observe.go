@@ -136,102 +136,129 @@ func p50(xs []float64) *float64 {
 
 // Build computes the picture from the records.
 func Build(now time.Time, hours int, letters []Letter, status map[string]time.Time, cards []Card) Picture {
-	type acc struct {
-		link      Link
-		ack       []float64
-		open      time.Time
-		oldestAsk time.Time
+	b := picture{links: map[[2]string]*linkAcc{}, seats: map[string]*Seat{}, seatAck: map[string][]float64{}}
+	b.tally(letters)
+	b.openAsks(letters)
+	for id, at := range status {
+		b.seat(id).LastStatus = at.UTC().Format(time.RFC3339)
 	}
-	links := map[[2]string]*acc{}
-	seats := map[string]*Seat{}
-	seatAck := map[string][]float64{}
-	seat := func(id string) *Seat {
-		s, ok := seats[id]
-		if !ok {
-			s = &Seat{ID: id}
-			seats[id] = s
-		}
-		return s
+	b.cards(cards)
+	return b.finish(now, hours)
+}
+
+// linkAcc is one link's tally while the picture is built.
+type linkAcc struct {
+	link      Link
+	ack       []float64
+	open      time.Time
+	oldestAsk time.Time
+}
+
+// picture is Build's working state.
+type picture struct {
+	links   map[[2]string]*linkAcc
+	seats   map[string]*Seat
+	seatAck map[string][]float64
+}
+
+func (b *picture) seat(id string) *Seat {
+	s, ok := b.seats[id]
+	if !ok {
+		s = &Seat{ID: id}
+		b.seats[id] = s
 	}
+	return s
+}
+
+// tally counts each link's letters, how fast they were taken, and the unread.
+func (b *picture) tally(letters []Letter) {
 	for _, l := range letters {
 		if l.To == StatusBoard {
 			continue
 		}
 		k := [2]string{l.From, l.To}
-		a, ok := links[k]
+		a, ok := b.links[k]
 		if !ok {
-			a = &acc{link: Link{From: l.From, To: l.To, Kind: "letter"}}
-			links[k] = a
+			a = &linkAcc{link: Link{From: l.From, To: l.To, Kind: "letter"}}
+			b.links[k] = a
 		}
 		a.link.Count++
-		seat(l.From).LettersOut++
-		to := seat(l.To)
+		b.seat(l.From).LettersOut++
+		to := b.seat(l.To)
 		to.LettersIn++
 		if l.Acked != nil {
 			s := l.Acked.Sub(l.At).Seconds()
 			a.ack = append(a.ack, s)
-			seatAck[l.To] = append(seatAck[l.To], s)
-		} else {
-			a.link.Unacked++
-			to.Unacked++
-			if a.open.IsZero() || l.At.Before(a.open) {
-				a.open = l.At
-			}
+			b.seatAck[l.To] = append(b.seatAck[l.To], s)
+			continue
+		}
+		a.link.Unacked++
+		to.Unacked++
+		if a.open.IsZero() || l.At.Before(a.open) {
+			a.open = l.At
 		}
 	}
-	// An ask is answered by any later letter back from its recipient to its
-	// sender (the reply_to in a body is not read: bodies are artifacts).
-	for i, l := range letters {
-		if l.Kind != KindAsk || l.To == StatusBoard {
+}
+
+// openAsks counts the asks no letter answered. An ask is answered by any
+// later letter back from its recipient to its sender (the reply_to in a body
+// is not read: bodies are artifacts), so the newest letter of each direction
+// decides it, in one pass.
+func (b *picture) openAsks(letters []Letter) {
+	newest := map[[2]string]time.Time{}
+	for _, l := range letters {
+		k := [2]string{l.From, l.To}
+		if l.At.After(newest[k]) {
+			newest[k] = l.At
+		}
+	}
+	for _, l := range letters {
+		if l.Kind != KindAsk || l.To == StatusBoard || newest[[2]string{l.To, l.From}].After(l.At) {
 			continue
 		}
-		answered := false
-		for _, r := range letters[i+1:] {
-			if r.From == l.To && r.To == l.From && r.At.After(l.At) {
-				answered = true
-				break
-			}
-		}
-		if answered {
-			continue
-		}
-		a := links[[2]string{l.From, l.To}]
+		a := b.links[[2]string{l.From, l.To}]
 		a.link.OpenAsks++
 		if a.oldestAsk.IsZero() || l.At.Before(a.oldestAsk) {
 			a.oldestAsk = l.At
 		}
-		seat(l.From).AsksWaiting++
-		seat(l.To).AsksOwed++
+		b.seat(l.From).AsksWaiting++
+		b.seat(l.To).AsksOwed++
 	}
-	for id, at := range status {
-		seat(id).LastStatus = at.UTC().Format(time.RFC3339)
+}
+
+// cards adds the Owner's cards as one link from the seats.
+func (b *picture) cards(cards []Card) {
+	if len(cards) == 0 {
+		return
 	}
-	if len(cards) > 0 {
-		o := seat(Owner)
-		var waits []float64
-		cl := Link{From: "seats", To: Owner, Kind: "card"}
-		var open time.Time
-		for _, c := range cards {
-			cl.Count++
-			if c.Decided.IsZero() {
-				o.CardsOpen++
-				cl.Unacked++
-				if open.IsZero() || c.Created.Before(open) {
-					open = c.Created
-				}
-				continue
+	o := b.seat(Owner)
+	var waits []float64
+	cl := Link{From: "seats", To: Owner, Kind: "card"}
+	var open time.Time
+	for _, c := range cards {
+		cl.Count++
+		if c.Decided.IsZero() {
+			o.CardsOpen++
+			cl.Unacked++
+			if open.IsZero() || c.Created.Before(open) {
+				open = c.Created
 			}
-			waits = append(waits, c.Decided.Sub(c.Created).Seconds())
+			continue
 		}
-		o.CardWaitP50 = p50(waits)
-		cl.AckP50S = p50(append([]float64(nil), waits...))
-		if !open.IsZero() {
-			cl.OldestOpen = open.UTC().Format(time.RFC3339)
-		}
-		links[[2]string{"seats", Owner}] = &acc{link: cl}
+		waits = append(waits, c.Decided.Sub(c.Created).Seconds())
 	}
+	o.CardWaitP50 = p50(waits)
+	cl.AckP50S = p50(append([]float64(nil), waits...))
+	if !open.IsZero() {
+		cl.OldestOpen = open.UTC().Format(time.RFC3339)
+	}
+	b.links[[2]string{"seats", Owner}] = &linkAcc{link: cl}
+}
+
+// finish turns the tallies into the answer, links busiest first.
+func (b *picture) finish(now time.Time, hours int) Picture {
 	p := Picture{Hours: hours, GeneratedAt: now.UTC().Format(time.RFC3339), Unmeasured: unmeasured}
-	for _, a := range links {
+	for _, a := range b.links {
 		if a.link.Kind == "letter" {
 			a.link.AckP50S = p50(a.ack)
 			if !a.open.IsZero() {
@@ -243,9 +270,9 @@ func Build(now time.Time, hours int, letters []Letter, status map[string]time.Ti
 		}
 		p.Links = append(p.Links, a.link)
 	}
-	for id, s := range seats {
+	for id, s := range b.seats {
 		if s.AckP50S == nil {
-			s.AckP50S = p50(seatAck[id])
+			s.AckP50S = p50(b.seatAck[id])
 		}
 		p.Seats = append(p.Seats, *s)
 	}
