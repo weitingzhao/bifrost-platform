@@ -58,6 +58,7 @@ var routeExpect = map[string]string{
 	"POST owner-issues":          expectWrites,
 	"POST memories":              expectWrites,
 	"POST memories/local-counts": expectWrites,
+	"POST memories/noted-counts": expectWrites,
 	"POST laws/{code}/text":      expectWrites, "POST laws/{code}/text/{version}/verdict": expectWrites,
 	"POST laws/citers":           expectWrites,
 	"POST rules/{rule_id}/check": expectAnswers, "POST rules/{rule_id}/proposals": expectWrites,
@@ -186,6 +187,7 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	// The memory store (LAW-18 六).
 	ok("POST memories", "operator", "POST", "memories", map[string]any{"memories": []any{map[string]any{"domain": "coordination", "layer": "domain", "title": "a lesson", "text": "fuzz"}}})
 	ok("POST memories/local-counts", "operator", "POST", "memories/local-counts", map[string]any{"counts": []any{map[string]any{"host": "mac-pro", "harness": "claude", "files": 3, "without_entry": 1}}})
+	ok("POST memories/noted-counts", "operator", "POST", "memories/noted-counts", map[string]any{"counts": []any{map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 2, "unwritten": 1, "lexicon": "v1", "harness": "claude"}}})
 	// A law's text kept and judged (LAW-20 三): one basic law as the register holds it, a wording
 	// version, its verdict. The law is written as its record, the way the register's readers find it.
 	code := "LAW-1"
@@ -507,6 +509,9 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 		return citersFuzz(f.pick([]string{"b", "c", "x"}))
 	case rt.pattern == "owner-issues":
 		return map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-9" + key[len(key)-1:])}}
+	case rt.pattern == "memories/noted-counts":
+		return map[string]any{"counts": []any{map[string]any{"session": f.pick([]string{"local_0123abcd", "", "x y"}), "turn": "t" + key[len(key)-1:],
+			"said": 2, "unwritten": 1, "lexicon": f.pick([]string{"v1", "1"}), "harness": "claude"}}}
 	case rt.pattern == "memories/local-counts":
 		return map[string]any{"counts": []any{map[string]any{"host": f.pick([]string{"mac-pro", "", "a b"}), "harness": f.pick([]string{"claude", "Codex"}),
 			"files": 3, "without_entry": 1}}}

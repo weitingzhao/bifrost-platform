@@ -450,12 +450,15 @@ type MemoryReadings struct {
 	// record of the ledger, so the readings of any day can be read back.
 	ByHost       []LocalCount `json:"by_host"`
 	WithoutEntry int          `json:"without_entry"`
-	Note         string       `json:"note,omitempty"`
+	// Noted sums the turns that said they noted something and the ones
+	// among them that wrote into no home (s2), by Chicago week.
+	Noted NotedReadings `json:"noted"`
+	Note  string        `json:"note,omitempty"`
 }
 
 // ReadMemoryReadings computes the readings from the ledger.
 func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryReadings, error) {
-	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, ByHost: []LocalCount{}, ByClause: map[string]map[string]int{}, TableKnown: ro.Known && len(ro.Domains) > 0}
+	out := MemoryReadings{At: time.Now().UTC(), ByDomain: map[string]int{}, ByLayer: map[string]int{}, NoHome: []string{}, ByHost: []LocalCount{}, Noted: NotedReadings{Weeks: []NotedWeek{}}, ByClause: map[string]map[string]int{}, TableKnown: ro.Known && len(ro.Domains) > 0}
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		all, err := allMemories(ctx, tx)
 		if err != nil {
@@ -511,6 +514,11 @@ func ReadMemoryReadings(ctx context.Context, db eventlog.DB, ro Roster) (MemoryR
 		for _, c := range out.ByHost {
 			out.WithoutEntry += c.WithoutEntry
 		}
+		noted, err := eventlog.OfType(ctx, tx, "memory_noted_counted", time.Time{}, far)
+		if err != nil {
+			return err
+		}
+		out.Noted = sumNoted(noted)
 		readOther := map[string]bool{}
 		for _, r := range reads {
 			id, _ := r.Body["id"].(string)

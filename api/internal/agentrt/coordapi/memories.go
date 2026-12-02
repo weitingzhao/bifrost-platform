@@ -90,6 +90,32 @@ func (rt Routes) HandleLocalCounts(w http.ResponseWriter, r *http.Request) {
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"recorded": n})
 }
 
+type notedCountsBody struct {
+	Counts []coord.NotedCount `json:"counts"`
+}
+
+// HandleNotedCounts is POST /memories/noted-counts {counts}: a session's
+// hook reports, per turn, how often the reply said it noted something and how
+// many of those the turn wrote into no home (LAW-18 s2). A turn is kept once.
+// Answers {recorded} (the new ones).
+func (rt Routes) HandleNotedCounts(w http.ResponseWriter, r *http.Request) {
+	var b notedCountsBody
+	if !rt.Host.Decode(w, r, &b) {
+		return
+	}
+	who, err := rt.Host.Writer(r)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	n, err := coord.RecordNotedCounts(r.Context(), rt.Host.DB(), who, b.Counts)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"recorded": n})
+}
+
 // HandleMemoryReadings is GET /memories/readings: computed from the ledger
 // now (not archived).
 func (rt Routes) HandleMemoryReadings(w http.ResponseWriter, r *http.Request) {

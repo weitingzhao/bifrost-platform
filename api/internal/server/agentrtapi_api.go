@@ -189,6 +189,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/memories/readings", coordination.HandleMemoryReadings)
 		// Each machine's count of its memory files without an entry (LAW-18 s4): a reporter's token posts it, like /owner-said.
 		r.With(external, cfg).Post("/memories/local-counts", coordination.HandleLocalCounts)
+		r.With(external, cfg).Post("/memories/noted-counts", coordination.HandleNotedCounts)
 		r.With(read, cfg).Get("/events", records.HandleGetEvents)
 		r.With(read, cfg).Get("/plan", plan.HandleGetPlan)
 		r.With(read, cfg).Get("/plan-view", plan.HandleGetPlanView)

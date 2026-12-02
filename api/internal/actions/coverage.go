@@ -137,6 +137,9 @@ func init() {
 	exempt("the memory store's s4 count (LAW-18): a machine reports how many of its own memory files have no entry, one memory_local_counted record per report; information for the workshop and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/memories/local-counts",
 	)
+	exempt("the memory store's s2 count (LAW-18): a session's hook reports, per turn, how often the reply said it noted something and how many of those wrote into no home, one memory_noted_counted record per turn; information for the workshop and audit lines that grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/memories/noted-counts",
+	)
 	exempt("a law's text kept by the legislation line and judged by the audit line (LAW-20 三): a text version is a new version of a law in force, refused for the 道 and the fundamental law and without the eight-item table, the frame and standards carried over; a verdict of meaning_changed reverts the version; only a plan seat writes a version and only an audit seat a verdict; grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/laws/{code}/text",
 		"POST /api/v1/agentrt/laws/{code}/text/{version}/verdict",

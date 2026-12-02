@@ -603,6 +603,7 @@
           {"method": "GET", "path": "/api/v1/agentrt/memories", "handler": "api/internal/agentrt/coordapi.HandleReadMemories", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/memories/readings", "handler": "api/internal/agentrt/coordapi.HandleMemoryReadings", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/memories/local-counts", "handler": "api/internal/agentrt/coordapi.HandleLocalCounts", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/memories/noted-counts", "handler": "api/internal/agentrt/coordapi.HandleNotedCounts", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/messages", "handler": "api/internal/agentrt/coordapi.HandleReadMessages", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/messages", "handler": "api/internal/agentrt/coordapi.HandleSendMessage", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/messages/ack", "handler": "api/internal/agentrt/coordapi.HandleAckMessages", "consumers": ["mcp"]},
