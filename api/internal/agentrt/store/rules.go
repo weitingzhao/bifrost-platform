@@ -159,9 +159,6 @@ func effectiveRule(ctx context.Context, q interface {
 
 // ruleRequest parses a rule's text for the route that names id.
 func ruleRequest(id string, text []byte) (rules.Rule, error) {
-	if rules.Retired(id) {
-		return rules.Rule{}, eventlog.Invalid("rule %s is of a kind retired with the dispatch lane: it is no longer checked, proposed, signed or tightened", id)
-	}
 	r, err := rules.Parse(text)
 	if err != nil {
 		return rules.Rule{}, eventlog.Invalid("%v", err)
