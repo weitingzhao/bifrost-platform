@@ -27,6 +27,17 @@ type PipelineView struct {
 	// parameter clones, empty when none or several are.
 	Repos        []string `json:"repos,omitempty"`
 	RevisionRepo string   `json:"revision_repo,omitempty"`
+	// Kind is what the Pipeline is for (ci, land, deliver, build, other);
+	// KindFrom says whether it was read from its purpose label or, with no
+	// label, from its name; Purpose is the label value as it is
+	// (pipeline_kind.go).
+	Kind     string `json:"kind"`
+	KindFrom string `json:"kind_from"`
+	Purpose  string `json:"purpose,omitempty"`
+	// Lands are, on the land Pipeline, the repositories it lands and the CI
+	// pipeline of each; LandsError is why they could not be read.
+	Lands      []LandedRepo `json:"lands,omitempty"`
+	LandsError string       `json:"lands_error,omitempty"`
 }
 
 type PipelinePreflightResponse struct {

@@ -142,6 +142,7 @@ func (s *Service) Pipelines(ctx context.Context) PipelinesResponse {
 	for _, item := range list.Items {
 		view := s.enrichPipelineView(item.GetName(), item.GetNamespace(), item.Object, getTask, nodes)
 		view.Repos, view.RevisionRepo = pipelineClones(item.Object)
+		classifyPipeline(&view, &item)
 		views = append(views, view)
 	}
 	reach := probe.ReachOK

@@ -11,6 +11,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
+	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
@@ -68,6 +69,19 @@ func bindDeliveryVerification() {
 		},
 		UnitTaskRuns: cirunview.UnitTaskRuns,
 		NewTimings:   func() delivery.TimingsReader { return &deliveryTimings{} },
+	})
+	// The landing table of GET /delivery/pipelines is verification's
+	// reading (ciscore); delivery declares the port (pipeline_kind.go).
+	delivery.BindLandingRepos(func(pipe *unstructured.Unstructured) ([]delivery.LandedRepo, error) {
+		repos, err := ciscore.LandingRepos(pipe)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]delivery.LandedRepo, 0, len(repos))
+		for _, r := range repos {
+			out = append(out, delivery.LandedRepo{Repo: r.Repo, CIPipeline: r.Pipeline})
+		}
+		return out, nil
 	})
 	delivery.BindUnitTaskReadings(delivery.UnitTaskReadings{
 		PlanOfSelector: unitexec.PlanOfSelector,
