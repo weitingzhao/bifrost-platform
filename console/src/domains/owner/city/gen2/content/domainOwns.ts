@@ -21,7 +21,7 @@ export type DomainHoldings = {
   workloads: OwnRow[]
   tables?: OwnRow[]
   /** Its Go packages grouped into buildings by the map (first directory under a Go root, f2c674e8), the biggest first. */
-  buildings?: { id: string; packages: string[] }[]
+  buildings?: { id: string; packages: string[]; other?: boolean }[]
   contract?: Record<string, unknown> | null
   note?: string
 }

@@ -26,11 +26,16 @@ export const OTHER = 'other'
  */
 /**
  * The role a building's outside shows (the engine's building catalogue, ROLE_MEANING), claimed only on evidence: a
- * building whose packages serve a route of a contract (request_response, by its handler's package) is a service.
- * The other roles need facts City does not read per building yet (store: which package writes the tables; worker:
- * loops and CronJobs; library: who imports it; gate: verdicts): such a building claims none and stays the plain block.
+ * shared_storage names a table, its owning package and its write contract: that building is a store, even when it
+ * also serves routes. Otherwise a package handling request_response makes its building a service. Worker, library
+ * and gate still need per-package execution or verdict evidence; names and domain-wide ownership are not enough.
  */
-export function roleOf(packages: readonly string[], routes: ReadonlyMap<string, readonly unknown[]>): BuildingRole | undefined {
+export function roleOf(packages: readonly string[], routes: ReadonlyMap<string, readonly unknown[]>, holdings?: DomainHoldings): BuildingRole | undefined {
+  const storage = holdings?.contract?.shared_storage
+  if (Array.isArray(storage) && storage.some(s => s && typeof s === 'object'
+    && typeof s.table === 'string' && s.table.trim()
+    && typeof s.owner === 'string' && packages.includes(s.owner)
+    && typeof s.write === 'string' && s.write.trim())) return 'store'
   return packages.some(p => (routes.get(p)?.length ?? 0) > 0) ? 'service' : undefined
 }
 
@@ -40,11 +45,14 @@ export function buildingsOf(h: DomainHoldings | undefined, state: State, roomsOf
     ({ id, kind: 'building', shape, label, question, dashboard: null, state, children })
   // Its rooms, when the content gives them (the counters: one room per package, counters.ts).
   // Outside, one reading only (the engine's stage 4): the cars at its door, the building's requests a minute.
-  const one = (b: { id: string; packages: string[] }) => {
+  const one = (b: NonNullable<DomainHoldings['buildings']>[number]) => {
     const flow = flowOf?.(b.packages)
     const role = roleOfPackages?.(b.packages)
     return { ...make(b.id, b.id, b.packages.length,
-      `The ${b.id} building of ${h!.id}: ${b.packages.length} Go package${b.packages.length === 1 ? '' : 's'}.`, sizeOf(b.packages.length), roomsOf?.(b.packages) ?? []), ...(flow ? { flow } : {}), ...(role ? { role } : {}) }
+      `The ${b.id} building of ${h!.id}: ${b.packages.length} Go package${b.packages.length === 1 ? '' : 's'}.`, sizeOf(b.packages.length), roomsOf?.(b.packages) ?? []), ...(flow ? { flow } : {}),
+      // The map can fold buildings before City applies its own ground budget. Keep their rooms and traffic;
+      // the mixed aggregate is a site, not a claim that all the folded buildings have one role.
+      ...(b.other ? { landmark: 'site' as const } : role ? { role } : {}) }
   }
   const fits = (xs: { packages: string[] }[], extra: number) => xs.length + extra <= MOST && xs.reduce((u, b) => u + UNITS[sizeOf(b.packages.length)], 0) + extra <= MOST
   if (fits(all, 0)) return all.map(one)

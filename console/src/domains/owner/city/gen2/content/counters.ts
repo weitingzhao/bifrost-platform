@@ -12,7 +12,7 @@ import type { OffContractRead } from '@bifrost/ui/city/offContract'
  * by hand:
  *   rooms      a building's packages, as the map groups them (/catalog/domain buildings[].packages)
  *   routes     every domain's contract request_response, put in the package its handler lives in (the part
- *              before the last dot); a route another domain promises carries that domain (promisedBy): the
+ *              before the first symbol dot after its directory); a route another domain promises carries that domain (promisedBy): the
  *              mismatch shows where the work is done (verification's routes served in assembly/server, as it is)
  *   readings   requests a minute and 5xx a minute over the last hour, per (handler, method): the metrics line's
  *              recording rules bifrost_http:requests_per_minute_1h and bifrost_http:errors_5xx_per_minute_1h
@@ -51,7 +51,10 @@ export function readingsOf(perMin: PromPoint[] | null, failPerMin: PromPoint[] |
 export const readingsNotRead = (why: string): CounterReads => ({ perMin: null, failPerMin: null, why })
 
 type ContractRoute = { method?: string; path?: string; handler?: string }
-const packageOfHandler = (handler: string) => handler.includes('.') ? handler.slice(0, handler.lastIndexOf('.')) : handler
+const packageOfHandler = (handler: string) => {
+  const symbol = handler.indexOf('.', handler.lastIndexOf('/') + 1)
+  return symbol < 0 ? handler : handler.slice(0, symbol)
+}
 
 /** Every route of every domain's contract, by the package whose handler serves it. */
 export function routesByPackage(holdings: Record<string, DomainHoldings>, reads: CounterReads): Map<string, CounterRoute[]> {
