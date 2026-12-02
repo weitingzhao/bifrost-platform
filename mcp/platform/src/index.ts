@@ -62,6 +62,7 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESC
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
 import { recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import { registerFlowPrompts } from './flowPrompts.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -1327,6 +1328,9 @@ reg(
   },
   async (input) => jsonResult(await requestStop(input)),
 )
+
+// The common flows as prompts (flowPrompts.ts).
+if (!allow) registerFlowPrompts(server)
 
 } // end platform tools (non-prometheus focus)
 
