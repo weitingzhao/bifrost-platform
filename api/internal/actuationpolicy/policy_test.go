@@ -263,3 +263,18 @@ func TestProbeTiersAfterDecision783(t *testing.T) {
 		}
 	}
 }
+
+// Origin 2026-12-02: create_job_from_cronjob in the platform's PROD namespace
+// was tier C, so re-running the daily laws checkup by hand became a card
+// (#842); the C there rested on CORE-1 三、四, which name Trade's PROD and
+// the data namespace, not the platform's. A Job in the platform's PROD
+// namespace is B; Trade's PROD and data stay C (the positive control).
+func TestJobTierPlatformProdIsB(t *testing.T) {
+	p := loadReal(t)
+	for ns, want := range map[string]string{"bifrost-platform-" + "prod": "B", "bifrost-" + "prod": "C", "da" + "ta": "C"} {
+		got, err := p.JobTier(ns)
+		if err != nil || got != want {
+			t.Errorf("job in %s = %q %v, want %s", ns, got, err, want)
+		}
+	}
+}
