@@ -190,7 +190,7 @@ func toResponse(rec *FileRecord, newFailures []string) SignalsResponse {
 		UpdatedAt:          rec.UpdatedAt,
 		LastRunID:          rec.LastRunID,
 		Source:             rec.Source,
-		Signals:            withStaleness(rec.Signals, time.Now().UTC(), SignalTTL()),
+		Signals:            withLabels(withStaleness(rec.Signals, time.Now().UTC(), SignalTTL())),
 		LastDispatch:       rec.LastDispatch,
 		QuietSuccessStreak: rec.QuietSuccessStreak,
 		LastFailAt:         rec.LastFailAt,
@@ -206,6 +206,17 @@ func SignalTTL() time.Duration {
 		return d
 	}
 	return 2 * time.Hour
+}
+
+// withLabels names each signal's item from CatalogItems, so pages show the
+// server's name for it instead of keeping their own.
+func withLabels(in []ItemSignal) []ItemSignal {
+	for i := range in {
+		if item, ok := ItemByID(in[i].ItemID); ok {
+			in[i].Label = item.Label
+		}
+	}
+	return in
 }
 
 // withStaleness reports every signal older than ttl, or with no time at all, as

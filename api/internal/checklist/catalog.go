@@ -27,7 +27,7 @@ var CatalogItems = []ItemMeta{
 	{ID: "platform-console", Label: "Console reachable", FixScope: "platform-self-health-recover", FixCapability: FixFullAuto},
 	{ID: "argo-apps", Label: "GitOps Argo apps synced", FixScope: "platform-self-health-recover", FixCapability: FixSemiAuto},
 	{ID: "postgres", Label: "PostgreSQL reachable", FixScope: "cluster_issues_full_auto", FixCapability: FixSemiAuto},
-	{ID: "db-backup-fresh", Label: "CNPG backup < 48h", FixScope: "data-layer-backup", FixCapability: FixSemiAuto},
+	{ID: "db-backup-fresh", Label: "CNPG backup fresh", FixScope: "data-layer-backup", FixCapability: FixSemiAuto},
 	{ID: "redis", Label: "Redis reachable", FixScope: "cluster_issues_full_auto", FixCapability: FixFullAuto},
 	{ID: "nginx-edge", Label: "Nginx / SPA edge", FixScope: "cluster_issues_full_auto", FixCapability: FixFullAuto},
 	{ID: "trade-apis", Label: "Trade APIs (4 pods / path aliases)", FixScope: "cluster_issues_full_auto", FixCapability: FixFullAuto},

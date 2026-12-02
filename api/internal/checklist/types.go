@@ -13,6 +13,9 @@ const (
 // ItemSignal is one checklist item probe result.
 type ItemSignal struct {
 	ItemID string `json:"item_id"`
+	// Label is the item's name from CatalogItems, filled when the signals are
+	// read back; reporters leave it empty.
+	Label  string `json:"label,omitempty"`
 	Signal string `json:"signal"`
 	Detail string `json:"detail,omitempty"`
 	Env    string `json:"env,omitempty"`
