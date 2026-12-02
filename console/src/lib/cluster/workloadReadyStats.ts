@@ -1,5 +1,5 @@
 import type { ClusterWorkload } from '@/api/clusterTypes'
-import { allowedNamespaceNames, type NsFilterType } from '@/lib/cluster/namespaceCatalog'
+import { allowedNamespaceNames, type NamespaceGroups, type NsFilterType } from '@/lib/cluster/namespaceCatalog'
 import { groupWorkloadsByDeployment } from '@/lib/cluster/workloadTree'
 
 export type ReadyCount = { actual: number; planned: number }
@@ -99,9 +99,9 @@ export function aggregateCategoryDeployStats(
   return { ok, failed, loading }
 }
 
-export function namespaceNamesForFilter(filter: NsFilterType, allNamespaces: string[]): string[] {
+export function namespaceNamesForFilter(filter: NsFilterType, allNamespaces: string[], groups: NamespaceGroups): string[] {
   if (filter === 'all') return allNamespaces
-  return allowedNamespaceNames(filter) ?? []
+  return allowedNamespaceNames(filter, groups) ?? []
 }
 
 export function computeReadyTones(

@@ -17,16 +17,12 @@ import {
 } from '@bifrost/ui'
 import { RequestRestartDeployment } from '@/components/shell/clusterActionRequests'
 import {
-  BarChart3,
-  Cpu,
   Database,
-  GitBranch,
   HardDrive,
   LayoutGrid,
   LayoutPanelLeft,
   Layers,
   Scaling,
-  Server,
   Trash2,
 } from 'lucide-react'
 import type { ClusterNamespace, ClusterWorkload } from '@/api/clusterTypes'
@@ -50,9 +46,7 @@ import { NodeArchLabel } from '@/components/cluster/NodeArchLabel'
 import { getNamespacePlacementSummary } from '@/lib/cluster/namespacePlacement'
 import {
   allowedNamespaceNames,
-  NS_FILTER_LABELS,
-  namespaceDisplayLabel,
-  namespaceShowsK8sHint,
+  type NamespaceGroups,
   type NsFilterType,
 } from '@/lib/cluster/namespaceCatalog'
 import { namespaceIcon } from '@/lib/cluster/namespaceIcons'
@@ -79,70 +73,35 @@ function segmentTab(icon: ReactNode, label: string) {
   )
 }
 
-const NS_FILTER_SEGMENT_OPTIONS: { value: NsFilterType; label: ReactNode }[] = [
-  {
-    value: 'trade',
-    label: segmentTab(<BarChart3 className="size-3 shrink-0 opacity-80" aria-hidden />, NS_FILTER_LABELS.trade),
-  },
-  {
-    value: 'platform',
-    label: segmentTab(
-      <LayoutPanelLeft className="size-3 shrink-0 opacity-80" aria-hidden />,
-      NS_FILTER_LABELS.platform,
-    ),
-  },
-  {
-    value: 'storage',
-    label: segmentTab(<Database className="size-3 shrink-0 opacity-80" aria-hidden />, NS_FILTER_LABELS.storage),
-  },
-  {
-    value: 'gpu',
-    label: segmentTab(<Cpu className="size-3 shrink-0 opacity-80" aria-hidden />, NS_FILTER_LABELS.gpu),
-  },
-  {
-    value: 'cicd',
-    label: segmentTab(<GitBranch className="size-3 shrink-0 opacity-80" aria-hidden />, NS_FILTER_LABELS.cicd),
-  },
-  {
-    value: 'infra',
-    label: segmentTab(<Server className="size-3 shrink-0 opacity-80" aria-hidden />, NS_FILTER_LABELS.infra),
-  },
-  {
-    value: 'all',
-    label: segmentTab(<LayoutGrid className="size-3 shrink-0 opacity-80" aria-hidden />, 'All'),
-  },
-]
-
-/** Visual groups: Trade·Platform | Storage·GPU | CI/CD·Infra | All */
-const NS_FILTER_SEGMENT_GROUPS: NsFilterType[][] = [
-  ['trade', 'platform'],
-  ['storage', 'gpu'],
-  ['cicd', 'infra'],
-  ['all'],
-]
-
-const NS_FILTER_OPTION_BY_VALUE = new Map(NS_FILTER_SEGMENT_OPTIONS.map(opt => [opt.value, opt]))
+/** The tabs: each domain that owns a namespace here (the map's word), the storage service view, then All. */
+function filterTabs(groups: NamespaceGroups, present: readonly string[]): { value: NsFilterType; label: ReactNode }[] {
+  const have = new Set(present)
+  const domains = [...groups].filter(([, names]) => names.some(n => have.has(n))).map(([d]) => d).sort()
+  return [
+    ...domains.map(d => ({ value: d, label: segmentTab(<LayoutPanelLeft className="size-3 shrink-0 opacity-80" aria-hidden />, d) })),
+    { value: 'storage', label: segmentTab(<Database className="size-3 shrink-0 opacity-80" aria-hidden />, 'Storage') },
+    { value: 'all', label: segmentTab(<LayoutGrid className="size-3 shrink-0 opacity-80" aria-hidden />, 'All') },
+  ]
+}
 
 function GroupedNsFilterControl({
   value,
   onChange,
   categoryDeployStats,
+  tabs,
 }: {
   value: NsFilterType
   onChange: (filter: NsFilterType) => void
   categoryDeployStats: Record<NsFilterType, CategoryDeployStats>
+  tabs: { value: NsFilterType; label: ReactNode }[]
 }) {
   return (
     <div className={segmentGroupClass('sm')} role="group" aria-label="Namespace category">
-      {NS_FILTER_SEGMENT_GROUPS.map((group, groupIndex) => (
-        <Fragment key={group.join('-')}>
-          {groupIndex > 0 ? (
-            <span className="mx-0.5 h-4 w-px shrink-0 self-center bg-[var(--border)]" aria-hidden />
-          ) : null}
-          {group.map(filter => {
-            const opt = NS_FILTER_OPTION_BY_VALUE.get(filter)
-            if (opt == null) return null
-            const deployStats = categoryDeployStats[filter]
+      {[tabs].map((group, groupIndex) => (
+        <Fragment key={groupIndex}>
+          {group.map(opt => {
+            const filter = opt.value
+            const deployStats = categoryDeployStats[filter] ?? { ok: 0, failed: 0, loading: true }
             return (
               <button
                 key={filter}
@@ -174,6 +133,8 @@ type WorkloadView = 'tree' | 'standalone'
 interface ClusterWorkloadsExplorerProps {
   namespaces: ClusterNamespace[]
   nsFilter: NsFilterType
+  /** Namespaces by owning domain, from the map. */
+  nsGroups: NamespaceGroups
   selectedNs: string | null
   selectedStorageService: StorageServiceId | null
   workloads: ClusterWorkload[]
@@ -295,7 +256,6 @@ function NsChipReadySummary({
 
 function nsChipTitle(ns: ClusterNamespace): string | undefined {
   const parts: string[] = []
-  if (namespaceShowsK8sHint(ns.name)) parts.push(`K8s namespace: ${ns.name}`)
   parts.push(`${ns.pod_count} Pod objects (deployments, jobs, CI builds, etc.)`)
   return parts.join(' · ')
 }
@@ -536,6 +496,7 @@ function PodActionsCell({
 export function ClusterWorkloadsExplorer({
   namespaces,
   nsFilter,
+  nsGroups,
   selectedNs,
   selectedStorageService,
   workloads,
@@ -554,13 +515,14 @@ export function ClusterWorkloadsExplorer({
   const isStorageMode = nsFilter === 'storage'
 
   const visibleNamespaces = useMemo(() => {
-    const allowed = allowedNamespaceNames(nsFilter)
+    const allowed = allowedNamespaceNames(nsFilter, nsGroups)
     if (allowed == null) return namespaces
     const set = new Set(allowed)
     return namespaces.filter(ns => set.has(ns.name))
-  }, [namespaces, nsFilter])
+  }, [namespaces, nsFilter, nsGroups])
 
   const allNamespaceNames = useMemo(() => namespaces.map(ns => ns.name), [namespaces])
+  const tabs = useMemo(() => filterTabs(nsGroups, allNamespaceNames), [nsGroups, allNamespaceNames])
 
   const workloadQueries = useQueries({
     queries: allNamespaceNames.map(name => ({
@@ -604,18 +566,18 @@ export function ClusterWorkloadsExplorer({
   }, [allNamespaceNames, workloadQueries, workloadsByNamespace])
 
   const categoryDeployStats = useMemo(() => {
-    const filters: NsFilterType[] = ['trade', 'platform', 'storage', 'gpu', 'cicd', 'infra', 'all']
+    const filters: NsFilterType[] = tabs.map(t => t.value)
     const result = {} as Record<NsFilterType, CategoryDeployStats>
     for (const filter of filters) {
       if (filter === 'storage') {
         result[filter] = aggregateStorageCategoryDeployStats(workloadsByNamespace, loadingNsNames)
         continue
       }
-      const names = namespaceNamesForFilter(filter, allNamespaceNames)
+      const names = namespaceNamesForFilter(filter, allNamespaceNames, nsGroups)
       result[filter] = aggregateCategoryDeployStats(names, readyStatsByNs, loadingNsNames)
     }
     return result
-  }, [allNamespaceNames, readyStatsByNs, loadingNsNames, workloadsByNamespace])
+  }, [allNamespaceNames, readyStatsByNs, loadingNsNames, workloadsByNamespace, tabs, nsGroups])
 
   const selectedNamespace = useMemo(
     () => namespaces.find(ns => ns.name === selectedNs),
@@ -715,6 +677,7 @@ export function ClusterWorkloadsExplorer({
           value={nsFilter}
           onChange={onFilterChange}
           categoryDeployStats={categoryDeployStats}
+          tabs={tabs}
         />
       }
       bodyPadding="none"
@@ -766,7 +729,7 @@ export function ClusterWorkloadsExplorer({
                 >
                   <span className="cluster-ns-chip__name">
                     <NsIcon className="cluster-ns-chip__icon" aria-hidden />
-                    {namespaceDisplayLabel(ns.name)}
+                    {ns.name}
                   </span>
                   <NsChipReadySummary
                     stats={nsStats}
@@ -812,15 +775,10 @@ export function ClusterWorkloadsExplorer({
                   return (
                     <span className="cluster-explorer-ns-label inline-flex items-center gap-1.5 font-mono-tabular">
                       <SelectedNsIcon className="cluster-ns-chip__icon cluster-ns-chip__icon--subtoolbar" aria-hidden />
-                      {namespaceDisplayLabel(selectedNs)}
+                      {selectedNs}
                     </span>
                   )
                 })()}
-                {namespaceShowsK8sHint(selectedNs) ? (
-                  <span className="text-dense-meta text-[var(--muted-foreground)] font-mono-tabular" title="K8s namespace">
-                    ({selectedNs})
-                  </span>
-                ) : null}
                 <NamespacePodInventoryBar inventory={podInventory} loading={isLoadingWorkloads} />
                 {readyStatsByNs.has(selectedNs) ? (
                   <span className="cluster-explorer-ns-inventory font-mono-tabular">

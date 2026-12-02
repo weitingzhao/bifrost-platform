@@ -1,3 +1,4 @@
+import { useNamespaceGroups } from '@/lib/cluster/useNamespaceGroups'
 import { useCallback, useState } from 'react'
 import type { Reachability } from '@/api/matrixTypes'
 import type { ClusterNode, ClusterWorkload } from '@/api/clusterTypes'
@@ -38,8 +39,10 @@ export function ClusterPage({
   onOpenObservability?: () => void
   onOpenDelivery?: () => void
 }) {
-  const [nsFilter, setNsFilter] = useState<NsFilterType>('trade')
-  const [selectedNs, setSelectedNs] = useState<string | null>('bifrost-stg')
+  // Tabs and which namespace sits under which come from the map; the page opens on All with nothing picked.
+  const nsGroups = useNamespaceGroups()
+  const [nsFilter, setNsFilter] = useState<NsFilterType>('all')
+  const [selectedNs, setSelectedNs] = useState<string | null>(null)
   const [selectedStorageService, setSelectedStorageService] =
     useState<StorageServiceId>(DEFAULT_STORAGE_SERVICE)
   const [selectedPod, setSelectedPod] = useState<string | null>(null)
@@ -112,7 +115,7 @@ export function ClusterPage({
 
   /** Top-pods row → Workloads category + pod drawer (same detail surface). */
   function handleSelectTopPod(pod: { namespace: string; name: string }) {
-    setNsFilter(nsFilterForNamespace(pod.namespace))
+    setNsFilter(nsFilterForNamespace(pod.namespace, nsGroups))
     setCategory('workloads')
     handleSelectPod({
       namespace: pod.namespace,
@@ -148,7 +151,7 @@ export function ClusterPage({
   }
 
   function selectFirstNsInFilter(filter: NsFilterType) {
-    const allowed = allowedNamespaceNames(filter)
+    const allowed = allowedNamespaceNames(filter, nsGroups)
     const pool =
       allowed == null
         ? q.visibleNamespaces
@@ -199,7 +202,7 @@ export function ClusterPage({
               onOpenDefects={onOpenDefects}
               onHealthChange={handleOpsHealthChange}
               onSelectPodNamespace={ns => {
-                setNsFilter(nsFilterForNamespace(ns))
+                setNsFilter(nsFilterForNamespace(ns, nsGroups))
                 handleSelectNs(ns)
                 setCategory('workloads')
               }}
@@ -261,6 +264,7 @@ export function ClusterPage({
         selectedCategory={selectedCategory}
         setCategory={setCategory}
         nsFilter={nsFilter}
+        nsGroups={nsGroups}
         setNsFilter={setNsFilter}
         selectedNs={selectedNs}
         setSelectedNs={setSelectedNs}

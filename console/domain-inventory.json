@@ -3212,6 +3212,7 @@
       "files": [
         "console/src/lib/cluster/__tests__/clusterBootstrap.test.ts",
         "console/src/lib/cluster/__tests__/clusterHealth.test.ts",
+        "console/src/lib/cluster/__tests__/namespaceGroups.test.ts",
         "console/src/lib/cluster/__tests__/nodeWizard.test.ts",
         "console/src/lib/cluster/__tests__/workloadRollout.test.ts",
         "console/src/lib/cluster/buildClusterCategoryLlmContext.ts",
@@ -3231,12 +3232,14 @@
         "console/src/lib/cluster/nodeWizard.ts",
         "console/src/lib/cluster/storageServiceCatalog.ts",
         "console/src/lib/cluster/useComputeOffCycleHint.ts",
+        "console/src/lib/cluster/useNamespaceGroups.ts",
         "console/src/lib/cluster/workloadPodInventory.ts",
         "console/src/lib/cluster/workloadReadyStats.ts",
         "console/src/lib/cluster/workloadRollout.ts",
         "console/src/lib/cluster/workloadTree.ts"
       ],
       "imports": [
+        "console/src",
         "console/src/api",
         "console/src/api/clusterTypes.ts",
         "console/src/api/deliveryTypes.ts",
@@ -3250,6 +3253,7 @@
         "console/src/api/clusterTypes.ts"
       ],
       "external_imports": [
+        "@tanstack/react-query",
         "lucide-react",
         "react",
         "vitest"

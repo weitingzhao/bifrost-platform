@@ -3,7 +3,7 @@ import type { ClusterNode, ClusterWorkload } from '@/api/clusterTypes'
 import { ClusterNodeDrawer } from '@/components/cluster/ClusterNodeDrawer'
 import { ClusterNodeWizardPanel } from '@/components/cluster/ClusterNodeWizardPanel'
 import { ClusterWorkloadsExplorer } from '@/components/cluster/ClusterWorkloadsExplorer'
-import { allowedNamespaceNames, type NsFilterType } from '@/lib/cluster/namespaceCatalog'
+import { allowedNamespaceNames, type NamespaceGroups, type NsFilterType } from '@/lib/cluster/namespaceCatalog'
 import {
   DEFAULT_STORAGE_SERVICE,
   type StorageServiceId,
@@ -30,6 +30,7 @@ export function ClusterPageMain({
   selectedCategory,
   setCategory,
   nsFilter,
+  nsGroups,
   setNsFilter,
   selectedNs,
   setSelectedNs,
@@ -63,6 +64,7 @@ export function ClusterPageMain({
   selectedCategory: ClusterCategory | null
   setCategory: (c: ClusterCategory | null) => void
   nsFilter: NsFilterType
+  nsGroups: NamespaceGroups
   setNsFilter: Dispatch<SetStateAction<NsFilterType>>
   selectedNs: string | null
   setSelectedNs: Dispatch<SetStateAction<string | null>>
@@ -179,6 +181,7 @@ export function ClusterPageMain({
             <ClusterWorkloadsExplorer
               namespaces={q.visibleNamespaces}
               nsFilter={nsFilter}
+              nsGroups={nsGroups}
               selectedNs={selectedNs}
               selectedStorageService={nsFilter === 'storage' ? selectedStorageService : null}
               workloads={q.workloadsQuery.data?.workloads ?? []}
@@ -194,7 +197,7 @@ export function ClusterPageMain({
                   setSelectedStorageService(DEFAULT_STORAGE_SERVICE)
                   return
                 }
-                const allowed = allowedNamespaceNames(filter)
+                const allowed = allowedNamespaceNames(filter, nsGroups)
                 if (allowed == null) {
                   if (selectedNs == null && q.visibleNamespaces.length > 0) {
                     setSelectedNs(q.visibleNamespaces[0]!.name)

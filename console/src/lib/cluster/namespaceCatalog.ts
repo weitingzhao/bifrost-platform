@@ -1,59 +1,35 @@
-/** Workload explorer — flat category tabs. Storage tab uses `storageServiceCatalog` service chips instead of namespace chips. */
-export type NsFilterType = 'trade' | 'platform' | 'storage' | 'gpu' | 'cicd' | 'infra' | 'all'
+/**
+ * Workload explorer tabs: one per domain that owns namespaces in the map's ownership table (its "workloads" rows, read
+ * through GET /catalog/domain), the storage service view, and All. Which namespace belongs where is the map's word;
+ * nothing here lists namespaces by hand. A namespace no domain claims is under All only.
+ */
+export type NsFilterType = string
 
-const NS_FILTER_GROUPS: Record<Exclude<NsFilterType, 'all'>, string[]> = {
-  trade: ['bifrost-dev', 'bifrost-stg', 'bifrost-prod'],
-  platform: ['bifrost-platform-stg'],
-  storage: ['cnpg-system', 'data', 'data-warehouse'],
-  gpu: ['ai'],
-  cicd: ['cicd', 'tekton-pipelines', 'tekton-pipelines-resolvers'],
-  infra: ['kube-system', 'monitoring'],
-}
+/** Namespaces by owning domain, from the map; empty while it is read. */
+export type NamespaceGroups = ReadonlyMap<string, readonly string[]>
+export const NO_GROUPS: NamespaceGroups = new Map()
 
-export const NS_FILTER_LABELS: Record<Exclude<NsFilterType, 'all'>, string> = {
-  trade: 'Trade',
-  platform: 'Platform',
-  storage: 'Storage',
-  gpu: 'RTX4090',
-  cicd: 'CI/CD',
-  infra: 'Infra',
-}
+/** Kubernetes' own namespaces that hold nothing of ours to look at. */
+export const DEPRECATED_NAMESPACES = new Set(['default', 'kube-node-lease', 'kube-public'])
 
-/** Operator-facing labels on namespace chips (≠ K8s namespace name). */
-const NS_DISPLAY_LABELS: Record<string, string> = {
-  'bifrost-dev': 'trade-dev',
-  'bifrost-stg': 'trade-stg',
-  'bifrost-prod': 'trade-prod',
-  'bifrost-platform-stg': 'ops-stg',
-  'cnpg-system': 'CNPG operator',
-  data: 'Data',
-  ai: 'RTX4090',
-}
-
-export const DEPRECATED_NAMESPACES = new Set([
-  'bifrost',
-  'default',
-  'kube-node-lease',
-  'kube-public',
-])
-
-export function nsFilterForNamespace(k8sName: string): NsFilterType {
-  for (const [filter, names] of Object.entries(NS_FILTER_GROUPS) as [Exclude<NsFilterType, 'all'>, string[]][]) {
-    if (names.includes(k8sName)) return filter
-  }
+export function nsFilterForNamespace(k8sName: string, groups: NamespaceGroups): NsFilterType {
+  for (const [domain, names] of groups) if (names.includes(k8sName)) return domain
   return 'all'
 }
 
-export function allowedNamespaceNames(filter: NsFilterType): string[] | null {
-  if (filter === 'all') return null
-  return NS_FILTER_GROUPS[filter]
+export function allowedNamespaceNames(filter: NsFilterType, groups: NamespaceGroups): string[] | null {
+  if (filter === 'all' || filter === 'storage') return null
+  return [...(groups.get(filter) ?? [])]
 }
 
-export function namespaceDisplayLabel(k8sName: string): string {
-  return NS_DISPLAY_LABELS[k8sName] ?? k8sName
-}
-
-export function namespaceShowsK8sHint(k8sName: string): boolean {
-  const label = NS_DISPLAY_LABELS[k8sName]
-  return label != null && label !== k8sName
+/** The whole-namespace rows of each domain's workloads (a "<namespace>/<name>" row is one workload, not a namespace). */
+export function namespaceGroupsOf(pages: readonly { domain: string; workloads: readonly unknown[] }[]): NamespaceGroups {
+  const out = new Map<string, string[]>()
+  for (const p of pages) {
+    const names = p.workloads
+      .map(r => (r && typeof r === 'object' && typeof (r as { path?: unknown }).path === 'string' ? (r as { path: string }).path : ''))
+      .filter(path => path !== '' && !path.includes('/'))
+    if (names.length > 0) out.set(p.domain, names)
+  }
+  return out
 }
