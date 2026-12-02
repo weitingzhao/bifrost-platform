@@ -26,6 +26,7 @@ import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
 import { hardwareEngineKey, readHardwareViaEngine } from './cityEngine'
+import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
 
 const EVERY = 30_000
 // What a domain owns, read only when its district is entered (the map's domain read).
@@ -69,7 +70,12 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
     refetchInterval: EVERY,
   })
   // The map line's lights per domain, read from what its scan stored (never a live scan per request).
-  const domains = useQuery({ queryKey: ['city', 'gen2', 'domains'], queryFn: fetchDomainStatus, refetchInterval: EVERY })
+  // Through the engine where it serves /engine/v1/domains: the one reader Console Status and Signals share (same key,
+  // one read); elsewhere straight from the platform.
+  const domainsViaEngine = engineDomainsOn(engineLive.data)
+  const domainsEngine = useQuery({ ...engineDomainStatusOptions(), enabled: !engineLive.isLoading && domainsViaEngine })
+  const domainsDirect = useQuery({ queryKey: ['city', 'gen2', 'domains'], queryFn: fetchDomainStatus, enabled: !engineLive.isLoading && !domainsViaEngine, refetchInterval: EVERY })
+  const domains = domainsViaEngine ? { data: domainsEngine.data?.data, error: domainsEngine.error } : domainsDirect
   // Who stands on whom (the tech tree): the domains' imports at main, as the CI page reads them; it moves only with main.
   const graph = useQuery({ queryKey: ['city', 'gen2', 'domain-graph', GRAPH_REPO], queryFn: ({ signal }) => fetchCiDomains(GRAPH_REPO, signal), refetchInterval: 5 * 60_000 })
   // The traffic (the comm line's contract and stream): who said it, who took it, the moment a receipt comes.
