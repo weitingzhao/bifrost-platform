@@ -204,6 +204,8 @@ modules:
       # wrong shape reached STG and dropped every verdict).
       api/internal/catalog: ["api/internal/catalog", "config/catalog-review.json", "config/catalog-index.json"]
       api/internal/codeguard: ["api", "config/domain-ownership.json", "bifrost-trade-infra:agent-config/release-policy/paths.json"]
+      # Reads the landing pipeline's LANDING_REPOS table for the repositories it scores.
+      api/internal/ciscore: ["api/internal/ciscore", "bifrost-trade-infra:k8s/cicd/tekton/pipeline-land.yaml"]
       api/internal/config: ["api/internal/config", "config/environments.yaml"]
       api/internal/delivery: ["api/internal/delivery", "bifrost-trade-infra:k8s/cicd"]
       api/internal/devsession: ["api/internal/devsession", "config/sessions-catalog.yaml"]
