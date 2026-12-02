@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
@@ -10,11 +11,15 @@ import (
 // Landing readings (the CI line, 2026-11-30): landing runs (pipeline
 // bifrost-land) are a class of their own, apart from ci_run_* (see
 // ciReadings). The landing pipeline's results reach the ledger through
-// runfacts: outcome from 2026-11-18, refusal from 2026-11-21, rerun and
-// trailers from the platform release after a5031708. A field no run of the
+// runfacts: outcome from 2026-11-18, refusal from 2026-11-21, rerun from
+// landRerunSince; no run has carried trailers yet. A field no run of the
 // window carries is unmeasured, not zero.
 
 const landPipeline = "bifrost-land"
+
+// landRerunSince is the first landing run whose pipeline_seen fact carries
+// rerun.
+var landRerunSince = time.Date(2026, 11, 30, 14, 9, 10, 0, time.UTC)
 
 type landRun struct {
 	repo     string
@@ -141,7 +146,7 @@ func landReadings(rows []eventlog.Row, w Window) []Reading {
 	rdef := def(src, "runs that carry rerun, by its value (none, ran, skipped, own)")
 	if len(reruns) == 0 {
 		out = append(out, finish(Reading{Name: "land_reruns", Unit: "count", Window: w, Definition: rdef,
-			Note: "no landing run of the window carries rerun (runfacts copies it from the platform release after a5031708)"}, false))
+			Note: "no landing run of the window carries rerun; it is recorded from " + landRerunSince.Format(time.RFC3339)}, false))
 	}
 	for _, v := range sortedKeys(reruns) {
 		n := reruns[v]
@@ -150,7 +155,7 @@ func landReadings(rows []eventlog.Row, w Window) []Reading {
 	tdef := def(src, "runs whose trailers result says it added trailers, among the runs that carry trailers")
 	t := Reading{Name: "land_trailers_added", Value: count(trailed), Unit: "count", Samples: withTrail, Window: w, Definition: tdef}
 	if withTrail == 0 {
-		t.Note = "no landing run of the window carries trailers (runfacts copies it from the platform release after a5031708)"
+		t.Note = "no landing run of the window carries trailers; none has carried them yet"
 	}
 	out = append(out, finish(t, false))
 	return out
