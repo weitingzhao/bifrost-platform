@@ -45,7 +45,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 16
+const WallsRule = 17
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -68,6 +68,7 @@ var WallsRules = []string{
 	"14: a declaration's law: is read to its clause when it names one (LAW-1.5, or an alias as LAW-1 五 / LAW-1 5); lands: <clause> kind: do|answer|prompt|measure on a comment line (or a sidecar entry's lands and kind) is kept as a landing point",
 	"15: law: and lands: read every law code (DAO, CORE, LAW, ZONE); rule 14 read LAW and CORE only, so a ZONE clause could not land",
 	"16: new kinds: refusal (a Go function that writes a refusing status, 401, 403, 409, 413, 423 or 429, or caps a request body; one wall per function, declared in the comment block above it), rbac (a Role or ClusterRole), network-policy (a NetworkPolicy), argo-project (an Argo AppProject), script (a non-zero exit of a release or landing script); and declared: a wall: declaration no point took is a wall of its own, so a gate no structure finds counts once its domain declares it",
+	"17: a refusal is 401, 403, 413 or 429 (or a capped body): 409 and 423 answer a state that does not allow the request (a lease, a duplicate, a record's own author), not who asks, and make no wall by themselves; a manifest object (rbac, network-policy, argo-project) may be declared by a sidecar under walls/: file: names the manifest, match: its Kind/name whole, namespace: narrows it; a declaration in the manifest itself wins",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -180,6 +181,9 @@ type WallPoint struct {
 	text string
 	// group splits a section's tier where a declaration starts a wall (rule 13).
 	group int
+	// Namespace is a manifest object's metadata.namespace, matched by a
+	// sidecar entry's namespace (rule 17).
+	Namespace string `json:"namespace,omitempty"`
 }
 
 // declare gives the point its declaration.
@@ -246,6 +250,9 @@ type sidecarEntry struct {
 	DupOf    string `yaml:"dup-of"`
 	// File names the JSON file declared, in a sidecar under walls/.
 	File string `yaml:"file"`
+	// Namespace narrows a match of a manifest object (Kind/name) to that
+	// metadata.namespace (rule 17).
+	Namespace string `yaml:"namespace"`
 }
 
 // sidecarItems are a sidecar's entries as nodes (for their lines).
@@ -294,7 +301,22 @@ func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDe
 		hit := false
 		for i := range points {
 			p := &points[i]
-			if p.text == "" || (list != "" && !strings.HasPrefix(p.Name, list+"[")) || !strings.HasPrefix(strings.TrimSpace(p.text), prefix) {
+			if p.text == "" || (list != "" && !strings.HasPrefix(p.Name, list+"[")) {
+				continue
+			}
+			if accessKind(p.Kind) {
+				// a manifest object: its Kind/name whole, and its namespace when the entry names one;
+				// a declaration in the manifest itself wins (rule 17)
+				if p.text != prefix || (e.Namespace != "" && p.Namespace != e.Namespace) {
+					continue
+				}
+				hit = true
+				if p.Decl == "" {
+					p.declare(d)
+				}
+				continue
+			}
+			if !strings.HasPrefix(strings.TrimSpace(p.text), prefix) {
 				continue
 			}
 			p.declare(d)
@@ -883,11 +905,13 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 			k.Lands = append(k.Lands, landingsIn(f, lines)...)
 		}
 		points := pointsIn(f, raw, lines)
-		if len(points) > 0 && path.Ext(f) == ".json" {
-			if side, ok, err := t.Read(sidecarOf(f)); err == nil && ok && len(side) > 0 {
-				sd, um := applySidecar(sidecarOf(f), sidecarItems(side), points)
-				decls = append(decls, sd...)
-				k.Unmatched = append(k.Unmatched, um...)
+		if ext := path.Ext(f); len(points) > 0 && (ext == ".json" || ext == ".yaml" || ext == ".yml") {
+			if ext == ".json" {
+				if side, ok, err := t.Read(sidecarOf(f)); err == nil && ok && len(side) > 0 {
+					sd, um := applySidecar(sidecarOf(f), sidecarItems(side), points)
+					decls = append(decls, sd...)
+					k.Unmatched = append(k.Unmatched, um...)
+				}
 			}
 			for _, c := range central[f] {
 				sd, um := applySidecar(c.side, c.items, points)
@@ -1035,8 +1059,8 @@ var WallKinds = []CoverageKind{
 	{Kind: "workflow", Read: true, Source: ".gitea/workflows/ and .github/workflows/ of every repository"},
 	{Kind: "admission", Read: true, Source: "ValidatingAdmissionPolicy, webhook configurations, Kyverno policies in the manifests under k8s/",
 		Note: "read from git, not from the cluster: the platform's cluster identity may not list admission policies (granting it is RBAC, the Owner's), so what is installed but not in git is not compared here"},
-	{Kind: "refusal", Read: true, Source: "Go functions that write 401, 403, 409, 413, 423 or 429 or call http.MaxBytesReader, outside the actions and release policy packages (read as action and releasepolicy)"},
-	{Kind: "rbac", Read: true, Source: "Roles and ClusterRoles in the manifests under k8s/"},
+	{Kind: "refusal", Read: true, Source: "Go functions that write 401, 403, 413 or 429 or call http.MaxBytesReader, outside the actions and release policy packages (read as action and releasepolicy)"},
+	{Kind: "rbac", Read: true, Source: "Roles and ClusterRoles in the manifests under k8s/; declared beside the object or by a sidecar under walls/ (file, match Kind/name, namespace)"},
 	{Kind: "network-policy", Read: true, Source: "NetworkPolicies in the manifests under k8s/"},
 	{Kind: "argo-project", Read: true, Source: "Argo AppProjects in the manifests under k8s/"},
 	{Kind: "script", Read: true, Source: "non-zero exits of the shell scripts under scripts/release/ and scripts/landing/"},

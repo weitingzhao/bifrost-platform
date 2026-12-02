@@ -14,25 +14,28 @@ import (
 
 var (
 	// refusalConstRe is a refusing HTTP status written as net/http's constant.
-	refusalConstRe = regexp.MustCompile(`http\.Status(Unauthorized|Forbidden|Conflict|RequestEntityTooLarge|Locked|TooManyRequests)\b`)
+	refusalConstRe = regexp.MustCompile(`http\.Status(Unauthorized|Forbidden|RequestEntityTooLarge|TooManyRequests)\b`)
 	// refusalCodeRe is one written as a number in code (a string's text is
-	// taken out first): Status: 401, Status: 403, WriteHeader(409), writeJSON(w, 429, ...).
-	refusalCodeRe = regexp.MustCompile(`(?:Status:\s*|WriteHeader\(\s*|,\s*|\(\s*)(401|403|409|413|423|429)\s*[,)}]`)
-	goStringRe    = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`")
-	goFuncRe      = regexp.MustCompile(`^func (?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)`)
-	accessKindRe  = regexp.MustCompile(`^kind:\s*(Role|ClusterRole|NetworkPolicy|AppProject)\s*$`)
-	scriptExitRe  = regexp.MustCompile(`\bexit\s+[1-9][0-9]*\b`)
+	// taken out first): Status: 401, Status: 403, WriteHeader(413), writeJSON(w, 429, ...).
+	refusalCodeRe   = regexp.MustCompile(`(?:Status:\s*|WriteHeader\(\s*|,\s*|\(\s*)(401|403|413|429)\s*[,)}]`)
+	goStringRe      = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`")
+	goFuncRe        = regexp.MustCompile(`^func (?:\([^)]*\)\s*)?([A-Za-z_][A-Za-z0-9_]*)`)
+	accessKindRe    = regexp.MustCompile(`^kind:\s*(Role|ClusterRole|NetworkPolicy|AppProject)\s*$`)
+	scriptExitRe    = regexp.MustCompile(`\bexit\s+[1-9][0-9]*\b`)
+	metaNamespaceRe = regexp.MustCompile(`^  namespace:\s*(\S+)`)
 )
 
 var refusalNames = map[string]string{
-	"Unauthorized": "401", "Forbidden": "403", "Conflict": "409", "RequestEntityTooLarge": "413", "Locked": "423", "TooManyRequests": "429",
+	"Unauthorized": "401", "Forbidden": "403", "RequestEntityTooLarge": "413", "TooManyRequests": "429",
 }
 
 // accessKinds names the wall kind of a cluster access object.
 var accessKinds = map[string]string{"Role": "rbac", "ClusterRole": "rbac", "NetworkPolicy": "network-policy", "AppProject": "argo-project"}
 
 // refusalPoints are a Go file's functions that refuse: each writes a refusing
-// status (403, 409, 413, 423, 429) or caps a request body
+// status (401, 403, 413, 429) or caps a request body. 409 and 423 are not
+// read (rule 17): they answer a state that does not allow the request, not
+// who asks
 // (http.MaxBytesReader). One point per function, at its func line; its
 // declaration stands in the comment block above the function or in the body
 // before the first refusal.
@@ -119,17 +122,19 @@ func accessPoints(file string, lines []string) []WallPoint {
 		if m == nil {
 			continue
 		}
-		name := m[1]
-		for j := i + 1; j < len(lines) && j < i+12; j++ {
+		name, ns := m[1], ""
+		for j := i + 1; j < len(lines) && j < i+16; j++ {
 			if strings.HasPrefix(lines[j], "---") {
 				break
 			}
-			if nm := metaNameRe.FindStringSubmatch(lines[j]); nm != nil {
+			if nm := metaNameRe.FindStringSubmatch(lines[j]); nm != nil && name == m[1] {
 				name = m[1] + "/" + nm[1]
-				break
+			}
+			if nm := metaNamespaceRe.FindStringSubmatch(lines[j]); nm != nil {
+				ns = nm[1]
 			}
 		}
-		out = append(out, WallPoint{Kind: accessKinds[m[1]], Name: name, File: file, Line: i + 1})
+		out = append(out, WallPoint{Kind: accessKinds[m[1]], Name: name, File: file, Line: i + 1, text: name, Namespace: ns})
 	}
 	return out
 }
@@ -187,4 +192,9 @@ func declaredPoints(file string, lines []string, taken []WallPoint) []WallPoint 
 		out = append(out, p)
 	}
 	return out
+}
+
+// accessKind is a kind whose points are manifest objects (accessPoints).
+func accessKind(kind string) bool {
+	return kind == "rbac" || kind == "network-policy" || kind == "argo-project"
 }
