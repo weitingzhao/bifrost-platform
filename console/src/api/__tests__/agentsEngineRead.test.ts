@@ -41,12 +41,18 @@ it('reads the agents group through the engine with only the params it allows, pa
   expect(asked(3).query).toEqual({ read: 'lineage-branches' })
 })
 
-it('asks the platform for what the engine does not take: a refreshed branch list', async () => {
+// 2026-12-02: the engine's lineage-branches takes refresh=true (engine 3f33b45), so a refreshed list goes through it too;
+// where the engine does not list the read, the platform is asked with refresh=true as before.
+it('reads a refreshed branch list through the engine where it serves lineage-branches, else from the platform', async () => {
   setEngineLiveSnapshot(AGENTS)
   const branches = { generated_at: 'x', reachability: 'ok', branches: [], errors: [] }
+  wire.read.mockResolvedValueOnce(json(envelope(branches)))
+  expect(await fetchBranches(true)).toEqual(branches)
+  expect(asked(0)).toEqual({ path: '/engine/v1/agents', query: { read: 'lineage-branches', refresh: 'true' } })
+  setEngineLiveSnapshot(null)
   wire.read.mockResolvedValueOnce(json(branches))
   expect(await fetchBranches(true)).toEqual(branches)
-  expect(asked(0)).toEqual({ path: '/api/v1/lineage/branches', query: { refresh: 'true' } })
+  expect(asked(1)).toEqual({ path: '/api/v1/lineage/branches', query: { refresh: 'true' } })
 })
 
 it('fails with the engine reason when the engine serves the read but has no answer', async () => {

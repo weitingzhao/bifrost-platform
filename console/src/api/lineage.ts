@@ -152,9 +152,12 @@ export async function fetchLineage(days: number, refresh = false, graph = false)
   const q = new URLSearchParams({ days: String(days) })
   if (refresh) q.set('refresh', 'true')
   if (graph) q.set('graph', 'true')
-  const r = await serverFetch(`/api/v1/lineage?${q.toString()}`)
-  if (!r.ok) throw new Error(`lineage: HTTP ${r.status}`)
-  return r.json() as Promise<LineageResponse>
+  // Through the engine where it serves agents/lineage (days, and refresh and graph when asked); else the platform.
+  return readThroughEngine<LineageResponse>('agents', 'lineage', { days: String(days), refresh: refresh ? 'true' : undefined, graph: graph ? 'true' : undefined }, async () => {
+    const r = await serverFetch(`/api/v1/lineage?${q.toString()}`)
+    if (!r.ok) throw new Error(`lineage: HTTP ${r.status}`)
+    return r.json() as Promise<LineageResponse>
+  })
 }
 
 /** One agent thread with commits on a branch. */
@@ -197,6 +200,6 @@ export function fetchBranches(refresh = false): Promise<BranchesResponse> {
     if (!r.ok) throw new Error(`lineage branches: HTTP ${r.status}`)
     return r.json() as Promise<BranchesResponse>
   }
-  // The engine's lineage-branches takes no refresh: a refresh asks the platform directly.
-  return refresh ? platformRead() : readThroughEngine('agents', 'lineage-branches', {}, platformRead)
+  // The engine's lineage-branches takes refresh=true too (it waits longer then): both go through it where it serves the read.
+  return readThroughEngine('agents', 'lineage-branches', { refresh: refresh ? 'true' : undefined }, platformRead)
 }

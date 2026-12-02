@@ -74,7 +74,7 @@ export async function readThroughEngine<T>(
  * For reads whose page shows the platform's failure body (the engine's `keepErrorBody` reads): a platform Response,
  * rebuilt from the engine's envelope when the engine serves the read, so the fetcher parses it exactly as before.
  * A read that went well is a 200 with its JSON; a failed read whose body the engine kept is that body with the
- * platform's status as the evidence names it (502 when it names none); a failed read with no body, or an engine
+ * platform's status as the evidence carries it (502 when it carries none); a failed read with no body, or an engine
  * that cannot be reached, throws with the engine's reason. Otherwise `platformFetch()`.
  */
 export async function responseThroughEngine(
@@ -87,7 +87,9 @@ export async function responseThroughEngine(
   const a = await engineAnswer<unknown>(group, read, params, signal)
   if (a === null) return platformFetch()
   if (a.data == null) throw new Error(`${read} (engine): ${evidenceText(a.evidence)}`)
+  // The platform's status is the evidence's own field (the engine sets it on every answer it got); an engine that
+  // predates the field said it only in the detail's words.
   const failed = a.evidence.find(e => e.outcome !== 'read')
-  const status = failed ? Number(/HTTP (\d{3})/.exec(failed.detail ?? '')?.[1] ?? 502) : 200
+  const status = !failed ? 200 : failed.status != null && failed.status >= 400 ? failed.status : Number(/HTTP (\d{3})/.exec(failed.detail ?? '')?.[1] ?? 502)
   return new Response(JSON.stringify(a.data), { status, headers: { 'content-type': 'application/json' } })
 }

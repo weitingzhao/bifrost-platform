@@ -1,5 +1,5 @@
 import { useLoadEngineLive } from '@/api/engineGroupRead'
-import { useLoadEnvironmentRegistry } from '@/api/environmentRegistry'
+import { useLoadEnvironmentRegistry } from '@/api/environmentRegistryLoad'
 import { ConsolePage } from '@/pages/ConsolePage'
 
 export function App() {

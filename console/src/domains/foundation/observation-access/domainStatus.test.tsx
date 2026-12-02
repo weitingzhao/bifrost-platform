@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { readQuality } from '@bifrost/ui/city/observation'
-import { domainStatusObservationOptions, engineDomainsOn, engineDomainStatusOptions, useDomainStatusObservation } from './domainStatus'
+import { domainStatusObservationOptions, engineDomainsOn, engineDomainStatusOptions, LIGHTS_ONLY, useDomainStatusObservation } from './domainStatus'
 import { engineLiveQuery } from '@/api/engineLive'
 import { STG_ENGINE } from '@/test/engineLive'
 
@@ -98,6 +98,37 @@ describe('through the engine (STG)', () => {
     wire.read.mockResolvedValue(new Response(JSON.stringify({ ...envelope(), evidence: [{ source: '/api/v1/catalog/status', outcome: 'error', receivedAt: '2026-11-24T07:00:00Z', detail: 'HTTP 401' }], data: null }), { status: 200 }))
     const client = new QueryClient()
     await expect(client.fetchQuery(engineDomainStatusOptions())).rejects.toThrow('domain status (engine): HTTP 401')
+    client.clear()
+  })
+})
+
+// 2026-12-02: a view that reads only the four lights (the verdict strip) asks for parts=domains (~6.5 KB of the ~240 KB
+// status), directly and through the engine; Console Status and the City keep the whole read, on their own keys.
+describe('the lights alone', () => {
+  function Lights() {
+    const q = useDomainStatusObservation(LIGHTS_ONLY)
+    return <output data-testid="lights">{JSON.stringify(q.data ?? null)}</output>
+  }
+  it('reads /catalog/status?parts=domains where no engine runs', async () => {
+    wire.read.mockResolvedValue({ ok: true, json: async () => raw })
+    const client = new QueryClient()
+    client.setQueryData(engineLiveQuery.queryKey, null)
+    render(<QueryClientProvider client={client}><Lights /></QueryClientProvider>)
+    await waitFor(() => expect(screen.getByTestId('lights').textContent).toContain('foundation'))
+    expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/api/v1/catalog/status?parts=domains'])
+    expect(domainStatusObservationOptions(LIGHTS_ONLY).queryKey).not.toEqual(domainStatusObservationOptions().queryKey)
+    client.clear()
+  })
+  it('reads /engine/v1/domains?parts=domains where the engine serves the domains', async () => {
+    const envelope = { version: 1, model: 'domains', capturedAt: '2026-12-02T00:00:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' },
+      evidence: [{ source: '/api/v1/catalog/status', outcome: 'read', receivedAt: '2026-12-02T00:00:00Z' }], data: raw }
+    wire.read.mockResolvedValue(new Response(JSON.stringify(envelope), { status: 200 }))
+    const client = new QueryClient()
+    client.setQueryData(engineLiveQuery.queryKey, STG_ENGINE)
+    render(<QueryClientProvider client={client}><Lights /></QueryClientProvider>)
+    await waitFor(() => expect(screen.getByTestId('lights').textContent).toContain('foundation'))
+    expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/domains?parts=domains'])
+    expect(engineDomainStatusOptions(LIGHTS_ONLY).queryKey).not.toEqual(engineDomainStatusOptions().queryKey)
     client.clear()
   })
 })

@@ -46,8 +46,13 @@ export const LIGHTS = [
   ['fresh', 'Fresh'],
 ] as const
 
-export async function fetchDomainStatus(options?: { signal?: AbortSignal }): Promise<DomainStatusResponse> {
-  const r = await authedFetch('domain status', '/api/v1/catalog/status', { signal: options?.signal })
+/**
+ * `parts` names the status's top-level fields to answer (the platform always adds version, at, commit, freshness and
+ * note): `domains` is the lights alone, about 6.5 KB of the ~240 KB whole. A platform older than parts= answers all.
+ */
+export async function fetchDomainStatus(options?: { signal?: AbortSignal; parts?: string }): Promise<DomainStatusResponse> {
+  const path = options?.parts ? `/api/v1/catalog/status?parts=${encodeURIComponent(options.parts)}` : '/api/v1/catalog/status'
+  const r = await authedFetch('domain status', path, { signal: options?.signal })
   if (!r.ok) throw await parseError('domain status', r)
   const v = (await r.json()) as DomainStatusResponse
   if (v == null || !Array.isArray(v.domains)) throw new Error('domain status: incomplete answer; the lights are not known')

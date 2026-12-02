@@ -1,5 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
-import { responseThroughEngine } from '@/api/engineGroupRead'
+import { readThroughEngine, responseThroughEngine } from '@/api/engineGroupRead'
 import type {
   IbGatewayControlResponse,
   IbGatewaySelfHealResponse,
@@ -106,12 +106,16 @@ export async function fetchFlexQueryStatus(): Promise<MarketDataStatusResponse> 
 }
 
 export async function fetchIbGatewaySelfHeal(): Promise<IbGatewaySelfHealResponse> {
-  const r = await serverFetch('/api/v1/plugins/ib-gateway/self-heal')
-  const body = (await r.json()) as IbGatewaySelfHealResponse
-  if (!r.ok) {
-    return { ...body, error: body.error ?? `HTTP ${r.status}` }
-  }
-  return body
+  // Through the engine where it serves infra/ib-gateway.self-heal: it keeps no failure body there, so a failed read
+  // fails with the engine's reason. The platform directly where no engine runs, its failure body shown as before.
+  return readThroughEngine('infra', 'ib-gateway.self-heal', {}, async () => {
+    const r = await serverFetch('/api/v1/plugins/ib-gateway/self-heal')
+    const body = (await r.json()) as IbGatewaySelfHealResponse
+    if (!r.ok) {
+      return { ...body, error: body.error ?? `HTTP ${r.status}` }
+    }
+    return body
+  })
 }
 
 export async function postIbGatewayControl(

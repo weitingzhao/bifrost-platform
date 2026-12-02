@@ -1,12 +1,11 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { serverFetch } from '@/api/serverContact'
+import { useSyncExternalStore } from 'react'
 
 /*
  * The environments as the platform's registry serves them (GET /api/v1/environments, config/environments.yaml): each
  * one's id, label, the namespace its application runs in, its database and its host. The Console loads it once and
  * every page asks it, so no page keeps its own table of environments or namespaces. Not read yet, a namespace is
- * unknown (an empty string), never a guess.
+ * unknown (an empty string), never a guess. The shell's loader is environmentRegistryLoad.ts: this module holds only
+ * the registry, so the tests' setup can seed it without loading the reads (and their mocks stay theirs).
  */
 export type EnvironmentEntry = { id: string; label: string; namespace?: string; database?: string; ingress_host?: string }
 
@@ -31,17 +30,4 @@ export function useEnvironmentRegistry(): readonly EnvironmentEntry[] {
     () => entries,
     () => entries,
   )
-}
-
-async function fetchEnvironments(signal?: AbortSignal): Promise<EnvironmentEntry[]> {
-  const r = await serverFetch('/api/v1/environments', signal ? { signal } : undefined)
-  if (!r.ok) throw new Error(`environments: HTTP ${r.status}`)
-  const body = (await r.json()) as { environments?: EnvironmentEntry[] }
-  return (body.environments ?? []).filter(e => typeof e?.id === 'string')
-}
-
-/** Mounted once by the shell: reads the registry and hands it to every page. */
-export function useLoadEnvironmentRegistry(): void {
-  const q = useQuery({ queryKey: ['environments'], queryFn: ({ signal }) => fetchEnvironments(signal), staleTime: 300_000, retry: 1 })
-  useEffect(() => { if (q.data) setEnvironmentRegistry(q.data) }, [q.data])
 }

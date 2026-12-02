@@ -106,3 +106,12 @@ it('keeps the fetcher parsing: a kept failure body reads as unreachable with its
   const url = new URL(String(wire.read.mock.calls[1][0]), 'http://x')
   expect(Object.fromEntries(url.searchParams)).toEqual({ read: 'matrix', env: 'stg' })
 })
+
+// 2026-12-02 (engine 3f33b45 lists them): the kept failure body's status is the evidence's own field, not the detail's words.
+it('takes a kept failure body\'s status from the evidence', async () => {
+  setEngineLiveSnapshot(INFRA)
+  wire.read.mockResolvedValue(json(envelope({ error: 'gateway down' }, [{ source: '/api/v1/plugins/ib-gateway/status', outcome: 'error', receivedAt: 'x', status: 504, detail: 'gateway answered badly' }])))
+  const r = await responseThroughEngine('infra', 'ib-gateway.status', {}, vi.fn())
+  expect(r.status).toBe(504)
+  expect(await r.json()).toEqual({ error: 'gateway down' })
+})

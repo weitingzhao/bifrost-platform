@@ -102,6 +102,7 @@
         "console/src/api/__tests__/engine.test.tsx",
         "console/src/api/__tests__/engineGroupRead.test.ts",
         "console/src/api/__tests__/engineLive.test.ts",
+        "console/src/api/__tests__/engineReadsBatch6.test.ts",
         "console/src/api/__tests__/lineReadings.test.ts",
         "console/src/api/__tests__/lineageActivity.test.ts",
         "console/src/api/__tests__/pc2MixedVersions.test.ts",
@@ -126,6 +127,7 @@
         "console/src/api/engineLive.ts",
         "console/src/api/engineLiveSnapshot.ts",
         "console/src/api/environmentRegistry.ts",
+        "console/src/api/environmentRegistryLoad.ts",
         "console/src/api/governanceInstruments.ts",
         "console/src/api/lawRegister.ts",
         "console/src/api/lineReadings.ts",
@@ -175,6 +177,7 @@
         "console/src/domains/tenant/market-observation/api",
         "console/src/lib/shell",
         "console/src/pages/question",
+        "console/src/pages/shell",
         "console/src/pages/shell/needs-you",
         "console/src/test"
       ],
@@ -4472,7 +4475,8 @@
         "console/src/pages/shell/loop/useSearchIndex.ts",
         "console/src/pages/shell/release/ReleaseReport.tsx",
         "console/src/pages/shell/release/__tests__/releaseReportModel.test.ts",
-        "console/src/pages/shell/release/releaseReportModel.ts"
+        "console/src/pages/shell/release/releaseReportModel.ts",
+        "console/src/pages/shell/release/releaseReportReads.ts"
       ],
       "imports": [
         "console/src",

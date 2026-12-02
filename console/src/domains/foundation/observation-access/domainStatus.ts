@@ -16,12 +16,18 @@ export const ENGINE_DOMAINS_PATH = '/engine/v1/domains'
 /** Whether this environment reads the domains through the engine (its live answer lists the route); unknown is the direct read. */
 export const engineDomainsOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_DOMAINS_PATH)
 
-/** Same raw cache shape as Console Status; no CI, data, mailbox or client health verdict. */
-export function domainStatusObservationOptions() {
+/**
+ * The lights alone (parts=domains, about 6.5 KB of the ~240 KB whole): for a view that reads only each domain's four
+ * lights (the verdict strip), not the map's inventory and references (Console Status and the City read the whole).
+ */
+export const LIGHTS_ONLY = 'domains'
+
+/** Same raw cache shape as Console Status; no CI, data, mailbox or client health verdict. `parts` as the platform takes it. */
+export function domainStatusObservationOptions(parts?: string) {
   return queryOptions({
-    queryKey: ['status', 'domain-status'] as const,
+    queryKey: ['status', 'domain-status', ...(parts ? [parts] : [])] as const,
     queryFn: async ({ signal }) => {
-      const data = await fetchDomainStatus({ signal })
+      const data = await fetchDomainStatus({ signal, ...(parts ? { parts } : {}) })
       signal.throwIfAborted()
       return data
     },
@@ -34,12 +40,15 @@ export function domainStatusObservationOptions() {
 /** The engine's answer: the platform's response unchanged, with the engine's evidence of that read. */
 export type EngineDomainStatus = { data: DomainStatusResponse; evidence: ReadEvidence }
 
-/** Through the engine: another key (['engine', …]), so one cache never mixes the two sources and an epoch change drops it. */
-export function engineDomainStatusOptions() {
+/**
+ * Through the engine: another key (['engine', …]), so one cache never mixes the two sources and an epoch change drops it.
+ * `parts` as the platform takes it (the engine passes it on); none, the whole status (the City's read).
+ */
+export function engineDomainStatusOptions(parts?: string) {
   return queryOptions({
-    queryKey: engineQueryKey(ENGINE_DOMAINS_PATH),
+    queryKey: engineQueryKey(ENGINE_DOMAINS_PATH, parts ? { parts } : undefined),
     queryFn: async ({ signal }): Promise<EngineDomainStatus> => {
-      const a = await readEngine<DomainStatusResponse>(ENGINE_DOMAINS_PATH, { signal })
+      const a = await readEngine<DomainStatusResponse>(ENGINE_DOMAINS_PATH, { signal, ...(parts ? { query: { parts } } : {}) })
       signal.throwIfAborted()
       if (!a.reached) throw new Error(engineUnreachableText(a))
       const evidence = a.evidence[0]
@@ -62,12 +71,12 @@ const expiryOf = (evaluatedAt: string | undefined, freshWithinSeconds: number | 
     ? new Date(evaluated + freshWithinSeconds * 1000).toISOString() : undefined
 }
 
-/** Read evidence is separate from the unmodified authoritative response and its four lights. */
-export function useDomainStatusObservation() {
+/** Read evidence is separate from the unmodified authoritative response and its four lights. `parts`: see LIGHTS_ONLY. */
+export function useDomainStatusObservation(parts?: string) {
   const engineLive = useEngineLive()
   const viaEngine = engineDomainsOn(engineLive.data)
-  const direct = useQuery({ ...domainStatusObservationOptions(), enabled: !viaEngine })
-  const engine = useQuery({ ...engineDomainStatusOptions(), enabled: viaEngine })
+  const direct = useQuery({ ...domainStatusObservationOptions(parts), enabled: !viaEngine })
+  const engine = useQuery({ ...engineDomainStatusOptions(parts), enabled: viaEngine })
 
   if (viaEngine) {
     const received = engine.error ? engine.errorUpdatedAt : engine.dataUpdatedAt

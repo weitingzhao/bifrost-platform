@@ -33,4 +33,4 @@ export function useHardwareObservation() {
   return useQuery(hardwareObservationOptions({ viaEngine: engineHardwareOn(engineLive.data) }))
 }
 
-export { domainStatusObservationOptions, useDomainStatusObservation } from './domainStatus'
+export { domainStatusObservationOptions, LIGHTS_ONLY, useDomainStatusObservation } from './domainStatus'

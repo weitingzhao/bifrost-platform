@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * The plugins the platform runs, as GET /api/v1/plugins lists them (tenant/assembly's one list, which also serves
@@ -28,9 +29,13 @@ export function parsePluginList(body: unknown): PluginEntry[] {
 }
 
 export async function fetchPluginList(signal?: AbortSignal): Promise<PluginEntry[]> {
-  const r = await serverFetch('/api/v1/plugins', signal ? { signal } : undefined)
-  if (!r.ok) throw new Error(`plugins: HTTP ${r.status}`)
-  return parsePluginList(await r.json())
+  // Through the engine where it serves infra/plugins; the platform directly where no engine runs.
+  const body = await readThroughEngine<unknown>('infra', 'plugins', {}, async () => {
+    const r = await serverFetch('/api/v1/plugins', signal ? { signal } : undefined)
+    if (!r.ok) throw new Error(`plugins: HTTP ${r.status}`)
+    return r.json() as Promise<unknown>
+  }, signal)
+  return parsePluginList(body)
 }
 
 /** A plugin's reach from its status answer, the same reading the plugin manage pages use. */

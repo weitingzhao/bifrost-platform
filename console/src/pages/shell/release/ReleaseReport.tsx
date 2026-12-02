@@ -1,29 +1,12 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
+import { fetchQueue, fetchRunning, fetchUnreleased, type Queued } from './releaseReportReads'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
-
-type Running = { deliverable: string; environment?: string; commits?: Record<string, string>; run?: string; since?: string; reason?: string }
 
 async function fetchReadout(signal: AbortSignal): Promise<Readout> {
   const q = new URLSearchParams({ days: String(REPORT_DAYS), compare: '1', name: REPORT_READINGS.join(',') })
   return (await authedFetch('release readings', `/api/v1/readings/evaluation?${q}`, { signal })).json()
-}
-type Queued = { branch: string; head: string; title?: string; pushed_at?: string; state: string; reason?: string }
-type QueueRepo = { repo: string; waiting: Queued[]; on_main: Queued[]; reason?: string }
-type Unreleased = { repo: string; count?: number; complete?: boolean; oldest?: { commit: string; title?: string; waiting_seconds?: number }; reason?: string }
-
-async function fetchQueue(signal: AbortSignal): Promise<QueueRepo[]> {
-  const b = (await (await authedFetch('ready queue', '/api/v1/delivery/ready-queue', { signal })).json()) as { repos?: QueueRepo[] }
-  return b.repos ?? []
-}
-async function fetchUnreleased(repo: string, signal: AbortSignal): Promise<Unreleased> {
-  return (await authedFetch('unreleased', `/api/v1/delivery/unreleased?repo=${encodeURIComponent(repo)}`, { signal })).json()
-}
-
-async function fetchRunning(signal: AbortSignal): Promise<Running[]> {
-  const b = (await (await authedFetch('released', '/api/v1/delivery/released', { signal })).json()) as { running?: Running[] }
-  return b.running ?? []
 }
 
 const CARD = 'min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3.5'
