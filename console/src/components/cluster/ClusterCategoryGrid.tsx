@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query'
+import { fetchDeliveryPipelines } from '@/api/delivery'
 import { useEffect, useState } from 'react'
 import type {
   ClusterGovernanceResponse,
@@ -225,20 +227,18 @@ function observabilitySummary(data: ClusterObservabilityResponse | undefined) {
 
 function placementReach(data: ClusterPlacementResponse | undefined): Reachability {
   if (data == null) return 'unknown'
-  const critical = data.violations.filter(v => v.severity === 'critical').length
-  const amd64Ci = data.pools.find(p => p.id === 'amd64_ci')
-  if (critical > 0 || (amd64Ci != null && amd64Ci.nodes_ready === 0)) return 'fail'
+  if (data.violations.some(v => v.severity === 'critical')) return 'fail'
   return data.reachability
 }
 
-function facilityCardSummaries(data: ClusterPlacementResponse | undefined) {
+/** CI readiness is the delivery API's own verdict per Kaniko pipeline (GET /delivery/pipelines build_ready). */
+function facilityCardSummaries(data: ClusterPlacementResponse | undefined, kaniko: { name: string; build_ready?: boolean }[] | undefined) {
   const reach = placementReach(data)
   const pools = data?.pools ?? []
   const rules = data?.rules ?? []
   const satisfied = rules.filter(r => r.satisfied).length
   const critical = data?.violations.filter(v => v.severity === 'critical').length ?? 0
-  const amd64Ci = pools.find(p => p.id === 'amd64_ci')
-  const amd64Ready = amd64Ci?.nodes_ready ?? 0
+  const blocked = kaniko?.filter(p => p.build_ready === false) ?? []
 
   return {
     node_pools: {
@@ -248,7 +248,6 @@ function facilityCardSummaries(data: ClusterPlacementResponse | undefined) {
           ? 'No pools'
           : `${pools.length} pools · ${pools.filter(p => p.status === 'live').length} live`,
       detail: data?.detail,
-      meta: amd64Ci != null ? `amd64_ci ${amd64Ready}/${amd64Ci.nodes_total}` : undefined,
     },
     policy_matrix: {
       reach: rules.length === 0 ? ('unknown' as Reachability) : satisfied === rules.length ? 'ok' : reach,
@@ -257,15 +256,14 @@ function facilityCardSummaries(data: ClusterPlacementResponse | undefined) {
       meta: critical > 0 ? `${critical} critical` : '0 critical',
     },
     ci_readiness: {
-      reach: amd64Ready > 0 ? ('ok' as Reachability) : data == null ? ('unknown' as Reachability) : 'fail',
+      reach: kaniko == null || kaniko.length === 0 ? ('unknown' as Reachability) : blocked.length === 0 ? ('ok' as Reachability) : 'fail',
       headline:
-        amd64Ci == null
-          ? 'amd64_ci unknown'
-          : amd64Ready > 0
-            ? 'Kaniko build ready'
-            : 'Kaniko blocked — no amd64_ci Ready',
-      detail: amd64Ci != null ? `amd64_ci Ready ${amd64Ready}/${amd64Ci.nodes_total}` : undefined,
-      meta: 'deliver-stg',
+        kaniko == null ? 'Build readiness unknown'
+          : kaniko.length === 0 ? 'No Kaniko pipeline reported'
+          : blocked.length === 0 ? 'Kaniko build ready'
+          : `Kaniko blocked: ${blocked.map(p => p.name).join(', ')}`,
+      detail: kaniko != null && kaniko.length > 0 ? `${kaniko.length - blocked.length}/${kaniko.length} pipelines build ready` : undefined,
+      meta: kaniko != null ? `${kaniko.length} pipelines` : undefined,
     },
   }
 }
@@ -303,7 +301,8 @@ export function ClusterCategoryGrid({
   const workloads = workloadsSummary(summary)
   const gov = governanceSummary(governance)
   const obs = observabilitySummary(observability)
-  const facility = facilityCardSummaries(placement)
+  const pipelinesQ = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, refetchInterval: 30_000 })
+  const facility = facilityCardSummaries(placement, pipelinesQ.data?.pipelines.filter(p => p.build_ready != null))
   const metricsOk = metrics?.metrics_server_available === true
 
   type Card = {

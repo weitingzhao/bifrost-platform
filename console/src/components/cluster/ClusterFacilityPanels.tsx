@@ -193,52 +193,31 @@ function ClusterFacilityPolicyPanel({
 }
 
 function ClusterFacilityCiPanel({
-  placement,
   onOpenDelivery,
 }: FacilityPanelProps) {
-  const amd64CiPool = placement?.pools.find(p => p.id === 'amd64_ci')
   const pipelinesQuery = useQuery({
     queryKey: ['delivery', 'pipelines'],
     queryFn: fetchDeliveryPipelines,
     refetchInterval: 30_000,
   })
 
-  const deliverPreflight = useMemo(() => {
-    const p = pipelinesQuery.data?.pipelines.find(x => x.name === 'bifrost-deliver-stg')
-    if (p?.build_ready != null) {
-      return { ready: p.build_ready, reason: p.block_reason }
-    }
-    return {
-      ready: amd64CiPool != null && amd64CiPool.nodes_ready > 0,
-      reason: undefined as string | undefined,
-    }
-  }, [pipelinesQuery.data, amd64CiPool])
-  // Kaniko pipelines = Tekton pipelines the delivery API marks with build_ready (GET /api/v1/delivery/pipelines).
-  const kanikoPipelines = pipelinesQuery.data?.pipelines.filter(p => p.build_ready != null).map(p => p.name)
+  // Kaniko pipelines = Tekton pipelines the delivery API marks with build_ready (GET /api/v1/delivery/pipelines);
+  // whether each can build, and why not, is that API's verdict.
+  const kaniko = useMemo(() => pipelinesQuery.data?.pipelines.filter(p => p.build_ready != null), [pipelinesQuery.data])
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 text-dense-meta text-muted-foreground">
-        Kaniko pipelines require amd64_ci pool ≥1 Ready node.
-      </p>
-      <p className="m-0 inline-flex items-center gap-2 text-dense-meta">
-        <StatusLamp value={deliverPreflight.ready ? 'ok' : 'fail'} kind="reach" />
-        <span>bifrost-deliver-stg: {deliverPreflight.ready ? 'build ready' : 'blocked'}</span>
-      </p>
-      {!deliverPreflight.ready &&
-        deliverPreflight.reason != null &&
-        deliverPreflight.reason !== '' && (
-          <p className="m-0 text-dense-meta text-[var(--destructive)]">{deliverPreflight.reason}</p>
-        )}
-      <p className="m-0 text-dense-caption text-muted-foreground">
-        Kaniko pipelines:{' '}
-        {kanikoPipelines == null ? 'unknown' : kanikoPipelines.length > 0 ? kanikoPipelines.join(', ') : 'none'}
-      </p>
-      {amd64CiPool != null && (
-        <p className="m-0 text-dense-meta">
-          amd64_ci Ready: {amd64CiPool.nodes_ready}/{amd64CiPool.nodes_total}
-        </p>
-      )}
+      {kaniko == null ? <p className="m-0 text-dense-meta text-muted-foreground">Kaniko pipelines: unknown</p>
+        : kaniko.length === 0 ? <p className="m-0 text-dense-meta text-muted-foreground">Kaniko pipelines: none reported</p>
+        : kaniko.map(p => (
+          <div key={p.name} className="flex flex-col gap-0.5">
+            <p className="m-0 inline-flex items-center gap-2 text-dense-meta">
+              <StatusLamp value={p.build_ready ? 'ok' : 'fail'} kind="reach" />
+              <span>{p.name}: {p.build_ready ? 'build ready' : 'blocked'}</span>
+            </p>
+            {!p.build_ready && p.block_reason ? <p className="m-0 text-dense-meta text-[var(--destructive)]">{p.block_reason}</p> : null}
+          </div>
+        ))}
       {onOpenDelivery != null && (
         <div>
           <Button size="sm" variant="outline" onClick={onOpenDelivery}>
