@@ -84,8 +84,13 @@ func RegisterExternalWork(ctx context.Context, db eventlog.DB, w actor.Writer, i
 		}
 		in.RunKey = run
 	}
-	if in.Key == "" || in.Root == "" || in.Node == "" || in.RunKey == "" || len(in.RunKey) > 200 || !DigestPattern.MatchString(in.Artifact) {
-		return nil, eventlog.Invalid("registration requires key, root, node, source_run_key and artifact digest")
+	if in.Key == "" || !placed(in.Root, in.Node, in.Work) || in.RunKey == "" || len(in.RunKey) > 200 || !DigestPattern.MatchString(in.Artifact) {
+		return nil, eventlog.Invalid("registration requires key, root and node (or a work_id: TD-n, W-n, LANE-...), source_run_key and artifact digest")
+	}
+	if in.Root != "" {
+		in.Work = ""
+	} else if in.Mission != "" || in.Task != "" {
+		return nil, eventlog.Invalid("mission_id and task_id belong to a plan node: register with root and plan_node_id, or leave them out")
 	}
 	if err := checkObserved(in.ObservedAt); err != nil {
 		return nil, err
@@ -103,11 +108,13 @@ func RegisterExternalWork(ctx context.Context, db eventlog.DB, w actor.Writer, i
 		if err := actor.Ensure(ctx, tx, w, true); err != nil {
 			return nil, err
 		}
-		if err := tree.LockTree(ctx, tx, in.Root); err != nil {
-			return nil, err
-		}
-		if err := externalBinding(ctx, tx, tree, in.Root, in.Node, in.Mission, in.Task); err != nil {
-			return nil, err
+		if in.Root != "" {
+			if err := tree.LockTree(ctx, tx, in.Root); err != nil {
+				return nil, err
+			}
+			if err := externalBinding(ctx, tx, tree, in.Root, in.Node, in.Mission, in.Task); err != nil {
+				return nil, err
+			}
 		}
 		if _, err := ExternalDescriptionOf(ctx, tx, in.Artifact); err != nil {
 			return nil, err
@@ -126,7 +133,7 @@ func RegisterExternalWork(ctx context.Context, db eventlog.DB, w actor.Writer, i
 			return nil, err
 		}
 		now := timeText(eventlog.Now(ctx))
-		n := ExternalNote{V: 1, Kind: "agentrt.external_work/v1", ID: id, Actor: w.Actor, Root: in.Root, Node: in.Node, RunKey: in.RunKey, Artifact: in.Artifact, Mission: in.Mission, Task: in.Task, Type: "registered", State: "Registered", RequestDigest: sum, RegistrationDigest: sum, ObservedAt: in.ObservedAt, SourceStartedAt: in.ObservedAt, RegisteredAt: now, HeartbeatAt: now}
+		n := ExternalNote{V: 1, Kind: "agentrt.external_work/v1", ID: id, Actor: w.Actor, Root: in.Root, Node: in.Node, Work: in.Work, RunKey: in.RunKey, Artifact: in.Artifact, Mission: in.Mission, Task: in.Task, Type: "registered", State: "Registered", RequestDigest: sum, RegistrationDigest: sum, ObservedAt: in.ObservedAt, SourceStartedAt: in.ObservedAt, RegisteredAt: now, HeartbeatAt: now}
 		if collector {
 			n.Host, n.Vendor, n.Session, n.Epoch, n.Sidebar = w.Host, in.Vendor, in.Session, in.Epoch, in.Sidebar
 		}
@@ -209,9 +216,11 @@ func PostExternalEvent(ctx context.Context, db eventlog.DB, w actor.Writer, id s
 		if before.Actor != w.Actor {
 			return nil, actor.ErrNotYours
 		}
-		roots := []string{before.Root}
-		if in.Root != "" {
-			roots = append(roots, in.Root)
+		var roots []string
+		for _, r := range []string{before.Root, in.Root} {
+			if r != "" {
+				roots = append(roots, r)
+			}
 		}
 		slices.Sort(roots)
 		for _, r := range slices.Compact(roots) {
@@ -223,8 +232,10 @@ func PostExternalEvent(ctx context.Context, db eventlog.DB, w actor.Writer, id s
 		if in.Type == "linked" {
 			node, root, mission, task = in.Node, in.Root, in.Mission, in.Task
 		}
-		if err = externalBinding(ctx, tx, tree, root, node, mission, task); err != nil {
-			return nil, err
+		if root != "" {
+			if err = externalBinding(ctx, tx, tree, root, node, mission, task); err != nil {
+				return nil, err
+			}
 		}
 		if err = eventlog.LockStream(ctx, tx, "external-work:"+id); err != nil {
 			return nil, err

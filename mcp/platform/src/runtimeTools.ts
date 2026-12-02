@@ -593,7 +593,7 @@ export async function getOwnerSaid(input: { since?: string; limit?: number }, d:
   return note(await d.get(`${BASE}/owner-said${qs ? `?${qs}` : ''}`))
 }
 export interface ExternalRegistration {
-  idempotency_key: string; root: string; plan_node_id: string; source_run_key: string; artifact_id: string
+  idempotency_key: string; root?: string; plan_node_id?: string; work_id?: string; source_run_key: string; artifact_id: string
   mission_id?: string; task_id?: string; observed_at?: string
 }
 export interface ExternalWorkEvent {

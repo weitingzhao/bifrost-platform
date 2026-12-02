@@ -19,13 +19,16 @@ type Note struct {
 	// A collector's work only (§1.4): the host the server writes from the
 	// collector's token, and the identity it was registered with. A note
 	// without them is any other registrant's, or a collector's from before.
-	Host               string   `json:"host,omitempty"`
-	Vendor             string   `json:"vendor,omitempty"`
-	Session            string   `json:"session,omitempty"`
-	Epoch              int64    `json:"epoch,omitempty"`
-	Sidebar            string   `json:"sidebar,omitempty"`
-	Root               string   `json:"root"`
-	Node               string   `json:"plan_node_id"`
+	Host    string `json:"host,omitempty"`
+	Vendor  string `json:"vendor,omitempty"`
+	Session string `json:"session,omitempty"`
+	Epoch   int64  `json:"epoch,omitempty"`
+	Sidebar string `json:"sidebar,omitempty"`
+	Root    string `json:"root"`
+	Node    string `json:"plan_node_id"`
+	// Work is the work id (TD-n, W-n, LANE-...) a work registered without a
+	// plan node carries; a later linked event can still bind it to a node.
+	Work               string   `json:"work,omitempty"`
 	RunKey             string   `json:"source_run_key"`
 	Artifact           string   `json:"artifact_id"`
 	Mission            string   `json:"mission_id,omitempty"`

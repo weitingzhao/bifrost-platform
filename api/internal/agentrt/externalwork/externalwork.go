@@ -38,9 +38,12 @@ type ExternalDescription struct {
 	Estimate   []int    `json:"estimate_minutes"`
 }
 type ExternalRegistration struct {
-	Key        string `json:"idempotency_key"`
-	Root       string `json:"root"`
-	Node       string `json:"plan_node_id"`
+	Key  string `json:"idempotency_key"`
+	Root string `json:"root"`
+	Node string `json:"plan_node_id"`
+	// Work registers the work by its work id when it has no plan node yet:
+	// root and plan_node_id are then left out.
+	Work       string `json:"work_id,omitempty"`
 	RunKey     string `json:"source_run_key"`
 	Artifact   string `json:"artifact_id"`
 	Mission    string `json:"mission_id,omitempty"`
@@ -132,7 +135,7 @@ var DigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // Validate holds a note to the record's shape.
 func (n ExternalNote) Validate() error {
-	if n.V != 1 || n.Kind != "agentrt.external_work/v1" || n.ID == "" || n.Actor == "" || n.Root == "" || n.Node == "" || n.RunKey == "" || n.Seq < 0 || !DigestPattern.MatchString(n.Artifact) || !DigestPattern.MatchString(n.RequestDigest) || !DigestPattern.MatchString(n.RegistrationDigest) {
+	if n.V != 1 || n.Kind != "agentrt.external_work/v1" || n.ID == "" || n.Actor == "" || !placed(n.Root, n.Node, n.Work) || n.RunKey == "" || n.Seq < 0 || !DigestPattern.MatchString(n.Artifact) || !DigestPattern.MatchString(n.RequestDigest) || !DigestPattern.MatchString(n.RegistrationDigest) {
 		return eventlog.Invalid("invalid external_work note")
 	}
 	if !slices.Contains([]string{"registered", "started", "heartbeat", "submitted", "cancelled", "linked"}, n.Type) || !slices.Contains([]string{"Registered", "Running", "Submitted", "Cancelled"}, n.State) {
@@ -323,4 +326,16 @@ func jsonObject(v any) (map[string]any, error) {
 		return nil, err
 	}
 	return out.(map[string]any), nil
+}
+
+// WorkPattern is a work id: TD-n, W-n or LANE-....
+var WorkPattern = regexp.MustCompile(`^(TD-[0-9]+|W-[0-9]+|LANE-[A-Za-z0-9-]+)$`)
+
+// placed says a work is placed: on a plan node (root and node), or, with
+// neither, by a work id.
+func placed(root, node, work string) bool {
+	if root != "" || node != "" {
+		return root != "" && node != ""
+	}
+	return WorkPattern.MatchString(work)
 }
