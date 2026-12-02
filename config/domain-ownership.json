@@ -666,7 +666,20 @@
       "name": "Audit",
       "tier": 3,
       "source": "domains/12-audit/charter.md",
-      "contracts": {}
+      "contracts": {
+        "measured_at": "4c3c94a5",
+        "shared_storage": [
+          {
+            "table": "agentrt.artifact[artifact_kind=verify, schema=audit.conclusion/v1]",
+            "owner": "the audit seat (roster:12-audit) owns these records; the artifact tables belong to the artifact store",
+            "write": "a thread that sits the audit domain, as an artifact of kind verify, media type application/json; a record is immutable: a correction is a new conclusion about the same subject naming the old one in supersedes, and per subject (kind, id) the newest stands",
+            "read": "anyone through the artifact reads (MCP search_artifacts kind verify, then get_artifact); in code planstore.NewestConclusion (a plan step's owner_signoff, a ledger item's state) and console/src/api/auditConclusions.ts",
+            "read_shape": "schema audit.conclusion/v1: schema, at, by, subject {kind, id, refs}, standard, verdict (达到 | 部分 | 没达到 | 没核), readings [{name, value, provenance, source}], attribution {cause, to, note} or null, evidence, not_checked, supersedes; the subject id spelling is in bifrost-trade-infra agent-config/charters/12-audit.md",
+            "read_shape_version": 1,
+            "held_by": "the readers take only this schema, kind verify and a thread seated in the audit domain; the field rules on the writing side (every reading with provenance, every miss with attribution) are held by the audit's own standards 12-audit/S2 and S3, by no code"
+          }
+        ]
+      }
     },
     {
       "id": "assembly",
