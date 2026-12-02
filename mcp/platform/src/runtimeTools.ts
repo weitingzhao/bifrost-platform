@@ -23,7 +23,7 @@ export const RUNTIME_SESSION_REFUSAL =
 export interface RuntimeDeps {
   get: (path: string) => Promise<unknown>
   getText: (path: string) => Promise<{ media_type: string; text: string }>
-  send: (method: 'POST', path: string, body: unknown) => Promise<unknown>
+  send: (method: 'POST' | 'PUT', path: string, body: unknown) => Promise<unknown>
   upload: (path: string, body: string, contentType: string, headers: Record<string, string>) => Promise<unknown>
   session: () => string
   fellBack: () => boolean
@@ -570,6 +570,21 @@ export async function getMemories(
   if (input.retired) q.set('retired', '1')
   const qs = q.toString()
   return note(await d.get(`${BASE}/memories${qs ? `?${qs}` : ''}`))
+}
+/** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
+export async function getLedger(input: { line?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  if (input.line) return note(await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}`))
+  return note(await d.get(`${BASE}/ledger/lines`))
+}
+/** GET /ledger/entry?id=: one ledger entry's versions, oldest first. */
+export async function getLedgerEntry(input: { id: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  return note(await d.get(`${BASE}/ledger/entry?id=${encodeURIComponent(input.id)}`))
+}
+/** PUT /ledger/entry: the caller's line's entry as its next version (its state is computed, never written). */
+export async function putLedgerEntry(input: Record<string, unknown>, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  const refused = refuseWrite(d)
+  if (refused) return refused
+  return d.send('PUT', `${BASE}/ledger/entry`, input)
 }
 /** POST /memories/local-counts: a machine's count of its memory files without an entry (LAW-18 s4). */
 export async function reportLocalMemoryCounts(

@@ -202,8 +202,8 @@ export async function platformGet(path: string): Promise<unknown> {
 }
 
 /** Bypass the write gate. Local bdev tools and the approval routes use this. */
-export async function platformSend(method: 'GET' | 'POST' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
-  if (method === 'POST' || method === 'PATCH') return rawSend(method, path, body)
+export async function platformSend(method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') return rawSend(method, path, body)
   return rawSend(method, path)
 }
 

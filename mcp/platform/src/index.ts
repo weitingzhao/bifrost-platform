@@ -42,8 +42,7 @@ import {
   proposePlanChange,
   putArtifact,
   requestStop,
-  whoami,
-} from './runtimeTools.js'
+  whoami, getLedger, getLedgerEntry, putLedgerEntry } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
@@ -1067,6 +1066,20 @@ reg('write_memory', `Write what you learned or judged to the platform's memory s
     source: z.string().optional(), contract: z.string().optional(), status: z.enum(['active', 'retired']).optional(),
     clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional() }).strict()).min(1).max(200) },
   async (input) => jsonResult(await writeMemories(input)))
+reg('get_ledger', `The lines' ledgers in the system (each line's goals, standards and items, decision 2026-12-02). Without line: every line with its goal and its items counted by state; with line (a seat id such as 5-approvals): its goals, its standards with their versions, its items each with status, status_reason and evidence, and refs (items citing a standard changed since). A state is computed from the commits whose Work trailer names the item's work and from the audit's conclusions, never written: ok, pending, warn, fail, unknown (unmeasured, with the reason), boundary (waits on someone), info (a note). ${RUNTIME_DATA_NOTE}`,
+  { line: z.string().optional() },
+  async (input) => jsonResult(await getLedger(input)))
+reg('get_ledger_entry', `One ledger entry by its id (<line>/<G|S|I|N><n>, e.g. 5-approvals/S2), every version oldest first: cite a standard by id and read here whether it changed. ${RUNTIME_DATA_NOTE}`,
+  { id: z.string() },
+  async (input) => jsonResult(await getLedgerEntry(input)))
+reg('put_ledger_entry', `Write an entry of your own line's ledger as its next version (a thread that sits the line in the roster only; another line's is refused). id is <line>/<letter><n>: G goal, S standard (text says it, measure says how it is measured), I item (work names its Work trailer ids TD-n, W-n or LANE-name, so its commits are its evidence; standards cites standard ids of any line; waiting_on says whom it waits on), N note (e.g. where an old Artifact ledger went), D decided (weighed and not done: text says why, revisit when to weigh it again). parent names the goal. wait {what, since, max_minutes, escalate_to} is what an item waits on (past it the item reads warn); handed_to {line, at} hands an item to another line; reading {source approvals, name to_owner.<kind>, target} binds a standard to a number the platform computes. There is no state or percent to write: reads compute them. An entry sent unchanged records nothing.`,
+  { id: z.string(), line: z.string(), kind: z.enum(['goal', 'standard', 'item', 'note', 'decided']), title: z.string(), text: z.string().optional(), measure: z.string().optional(),
+    parent: z.string().optional(), standards: z.array(z.string()).max(20).optional(), work: z.array(z.string()).max(20).optional(), waiting_on: z.string().optional(), refs: z.array(z.string()).max(20).optional(),
+    wait: z.object({ what: z.string(), since: z.string(), max_minutes: z.number().int().min(1).max(43200), escalate_to: z.string() }).strict().optional(),
+    handed_to: z.object({ line: z.string(), at: z.string() }).strict().optional(),
+    reading: z.object({ source: z.enum(['approvals', 'evaluation']), name: z.string(), target: z.number(), unit: z.string().optional() }).strict().optional(),
+    revisit: z.string().optional() },
+  async (input) => jsonResult(await putLedgerEntry(input)))
 reg('get_memories', `Read the platform's memory store (LAW-18 六). Pass domain for a domain's entries with their text (read your own domain's before working in it), or id for one entry; another domain's entries are read when you need them and the read is recorded. Without domain or id the answer is an index (id, domain, layer, title, source, version) without text. layer narrows (all, between, domain); source finds the entry of a local copy; clause (LAW-<n> or LAW-<n>.<k>) gives that clause's entries with their text, kind narrows them to interpretation or precedent; retired true includes retired entries. ${RUNTIME_DATA_NOTE}`,
   { id: z.string().optional(), domain: z.string().optional(), layer: z.enum(['all', 'between', 'domain']).optional(), source: z.string().optional(), clause: z.string().optional(), kind: z.enum(['interpretation', 'precedent']).optional(), retired: z.boolean().optional() },
   async (input) => jsonResult(await getMemories(input)))
