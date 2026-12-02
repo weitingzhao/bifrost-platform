@@ -717,7 +717,33 @@
       "name": "UI",
       "tier": 1,
       "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): bifrost-ui, bifrost-engine and the console's presentation; seat 10-cockpit; tier 1 because the Trade front end also depends on @bifrost/ui",
-      "contracts": {}
+      "contracts": {
+        "measured_at": "bifrost-engine 65037f47",
+        "request_response": [
+          {"method": "GET", "path": "/engine/v1/live", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/health", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/domains", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/hardware", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/units", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/techtree", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/district", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/communication", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/traffic", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/report", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/delivery/lanes", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/infra", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/delivery", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/bus", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/catalog", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/agents", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/v1/tenant", "handler": "bifrost-engine:src/server.ts", "consumers": ["console"]},
+          {"method": "GET", "path": "/engine/check", "handler": "bifrost-engine:src/server.ts", "consumers": ["operators"]}
+        ],
+        "events": [],
+        "event_streams": [],
+        "commands": [],
+        "shared_storage": []
+      }
     }
   ],
   "default": {
