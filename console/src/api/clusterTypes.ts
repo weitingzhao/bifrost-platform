@@ -399,6 +399,8 @@ export interface ClusterNamespacesResponse {
   detail: string
   filter: string
   namespaces: ClusterNamespace[]
+  /** Whether every namespace clusters.yaml names for Bifrost exists, as the platform checks it. */
+  bootstrap?: { done: boolean; missing: string[] }
   generated_at: string
 }
 

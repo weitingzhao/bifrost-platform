@@ -6,6 +6,7 @@ import { fetchSatelliteBusDeep, fetchSelfHealth, isAllSatelliteBusDeep } from '@
 import type { SatelliteBusDeepResponse } from '@/api/satelliteBusTypes'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { RequestRestartDeployment } from '@/components/shell/clusterActionRequests'
+import { usePluginRestart } from '@/api/plugins'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
 import { tradeNamespace } from '@/api/environmentRegistry'
 import type { TradeEnv } from '@/pages/satellite-bus/useSatelliteBusQueries'
@@ -56,6 +57,7 @@ function PathNode({ label, reach, detail }: { label: string; reach: string; deta
  * The request uses viewer_env only. There is no environment picker and no cross-env table.
  */
 export function IbBusStatus() {
+  const ibRestart = usePluginRestart('ib-gateway')
   const { canOperate } = usePlatformAuth()
   const healthQ = useQuery({
     queryKey: ['platform', 'self-health', 'ib-bus'],
@@ -122,7 +124,7 @@ export function IbBusStatus() {
           </div>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          <RequestRestartDeployment namespace="data" name="ib-gateway" label="Request IB Gateway restart" />
+          {ibRestart.map(t => <RequestRestartDeployment key={`${t.namespace}/${t.deployment}`} namespace={t.namespace} name={t.deployment} label={`Request ${t.deployment} restart`} />)}
         </div>
       </OpsSection>
 

@@ -11,7 +11,10 @@ describe('plugin list', () => {
 
   it('keeps entries with an id and a status route, naming them by id where no name is given', () => {
     expect(parsePluginList({ plugins: [{ id: 'a', name: 'A', repo: 'r', status_path: '/a' }, { id: 'b', status_path: '/b' }, { name: 'no id' }] }))
-      .toEqual([{ id: 'a', name: 'A', repo: 'r', status_path: '/a' }, { id: 'b', name: 'b', repo: '', status_path: '/b' }])
+      .toEqual([{ id: 'a', name: 'A', repo: 'r', status_path: '/a', restart: [] }, { id: 'b', name: 'b', repo: '', status_path: '/b', restart: [] }])
+    // 2026-12-02 (tenant dec07f4de): each plugin names what its restart rolls.
+    expect(parsePluginList({ plugins: [{ id: 'ib', status_path: '/s', restart: [{ namespace: 'data', deployment: 'ib-gateway' }, { bad: 1 }] }] })[0]?.restart)
+      .toEqual([{ namespace: 'data', deployment: 'ib-gateway' }])
     expect(parsePluginList({})).toEqual([])
   })
 

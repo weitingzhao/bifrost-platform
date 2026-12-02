@@ -19,7 +19,7 @@ import { fetchPodLogs } from '@/api/clusterActuation'
 import { fetchContext } from '@/api/core'
 import type { ClusterNode, ClusterWorkload } from '@/api/clusterTypes'
 import { DEPRECATED_NAMESPACES } from '@/components/cluster/ClusterWorkloadsExplorer'
-import { bifrostNamespacesReady, clusterBootstrapNeedsActions } from '@/lib/cluster/clusterBootstrap'
+import { bootstrapOf, clusterBootstrapNeedsActions } from '@/lib/cluster/clusterBootstrap'
 import type { ClusterCategory } from '@/lib/cluster/clusterCategories'
 import {
   FACILITY_CATEGORY_LABELS,
@@ -217,8 +217,9 @@ export function useClusterPageQueries(input: ClusterPageQueriesInput) {
     [namespacesQuery.data?.namespaces],
   )
 
-  const showBootstrapActions = clusterBootstrapNeedsActions(metricsOk, allNamespaces)
-  const bifrostNsReady = bifrostNamespacesReady(allNamespaces)
+  const bootstrap = bootstrapOf(namespacesQuery.data)
+  const showBootstrapActions = clusterBootstrapNeedsActions(metricsOk, bootstrap)
+  const bifrostNsReady = bootstrap?.done === true
   const clusterSummaryError =
     summaryQuery.isError && summaryQuery.error instanceof Error
       ? summaryQuery.error.message

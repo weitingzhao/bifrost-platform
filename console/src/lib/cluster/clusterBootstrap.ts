@@ -1,37 +1,17 @@
-import type { ClusterNamespace } from '@/api/clusterTypes'
+import type { ClusterNamespacesResponse } from '@/api/clusterTypes'
 
-/** Core Bifrost namespaces from clusters.yaml — used to detect bootstrap completion. */
-export const CORE_BIFROST_NAMESPACES = ['cicd', 'bifrost-stg', 'bifrost-platform-stg', 'monitoring'] as const
-
-/**
- * Whether every CORE_BIFROST_NAMESPACES entry exists in the cluster list.
- * Callers must pass the **full** namespace inventory (not a bifrost*-filtered subset):
- * core set includes `cicd` and `monitoring`.
+/*
+ * Whether the cluster's bootstrap is done comes from GET /cluster/namespaces (bootstrap.done / missing, checked by
+ * the platform against clusters.yaml's bifrost_namespaces); the console keeps no list of core namespaces.
  */
-export function bifrostNamespacesReady(namespaces: ClusterNamespace[] | undefined): boolean {
-  if (namespaces == null || namespaces.length === 0) return false
-  const names = new Set(namespaces.map(ns => ns.name))
-  return CORE_BIFROST_NAMESPACES.every(name => names.has(name))
-}
 
-/** Names from CORE_BIFROST_NAMESPACES still missing (for evidence / copy). */
-export function missingCoreBifrostNamespaces(
-  namespaces: ClusterNamespace[] | undefined,
-): string[] {
-  if (namespaces == null) return [...CORE_BIFROST_NAMESPACES]
-  const names = new Set(namespaces.map(ns => ns.name))
-  return CORE_BIFROST_NAMESPACES.filter(name => !names.has(name))
-}
+export type BootstrapState = { done: boolean; missing: string[] } | undefined
 
-/**
- * Show bootstrap shortcuts only when metrics-server or core namespaces are still missing.
- * `namespaces === undefined` means the list has not loaded yet — do not treat as incomplete.
- */
-export function clusterBootstrapNeedsActions(
-  metricsOk: boolean,
-  namespaces: ClusterNamespace[] | undefined,
-): boolean {
+/** The platform's bootstrap verdict; undefined while the list is read or where the platform gives none. */
+export const bootstrapOf = (resp: Pick<ClusterNamespacesResponse, 'bootstrap'> | undefined): BootstrapState => resp?.bootstrap
+
+/** Show bootstrap shortcuts when metrics-server is missing or the platform says namespaces are missing; unknown is not missing. */
+export function clusterBootstrapNeedsActions(metricsOk: boolean, bootstrap: BootstrapState): boolean {
   if (!metricsOk) return true
-  if (namespaces == null) return false
-  return !bifrostNamespacesReady(namespaces)
+  return bootstrap != null && !bootstrap.done
 }

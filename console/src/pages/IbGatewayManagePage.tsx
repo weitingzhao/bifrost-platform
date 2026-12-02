@@ -130,7 +130,7 @@ export function IbGatewayManagePage({
       <ConfirmDialog
         open={reconnectOpen}
         title="Reconnect IB Gateway"
-        message="Rollout restart deployment/ib-gateway in data NS. Use when TWS sessions need a clean reconnect."
+        message="Asks the IB Gateway plugin to reconnect its TWS sessions. Use when they need a clean reconnect."
         confirmLabel="Confirm reconnect"
         confirming={acting}
         onConfirm={() => void runReconnect()}
