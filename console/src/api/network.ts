@@ -1,4 +1,5 @@
 import { serverFetch } from '@/api/serverContact'
+import { responseThroughEngine } from '@/api/engineGroupRead'
 import type {
   IbGatewayControlResponse,
   IbGatewaySelfHealResponse,
@@ -8,8 +9,12 @@ import type {
 import type { NetworkAnomaliesResponse, NetworkAuditResponse, NetworkClientsResponse, NetworkDevicesResponse, NetworkSlaResponse, NetworkStatusResponse } from './networkTypes'
 import { authedFetch } from './client'
 
-async function fetchNetworkJson<T>(path: string): Promise<T> {
-  const r = await serverFetch(path)
+/** An infra read whose failure body the page shows: through the engine where it serves the read, else the platform route. */
+const infraResponse = (read: string, path: string): Promise<Response> =>
+  responseThroughEngine('infra', read, {}, () => serverFetch(path))
+
+async function fetchNetworkJson<T>(read: string, path: string): Promise<T> {
+  const r = await infraResponse(read, path)
   const body = (await r.json()) as T
   if (!r.ok) {
     return {
@@ -21,7 +26,7 @@ async function fetchNetworkJson<T>(path: string): Promise<T> {
 }
 
 export async function fetchNetworkStatus(): Promise<NetworkStatusResponse> {
-  const r = await serverFetch('/api/v1/network/status')
+  const r = await infraResponse('network.status', '/api/v1/network/status')
   const body = (await r.json()) as NetworkStatusResponse
   if (!r.ok) {
     return {
@@ -34,7 +39,7 @@ export async function fetchNetworkStatus(): Promise<NetworkStatusResponse> {
 }
 
 export async function fetchNetworkAudit(): Promise<NetworkAuditResponse> {
-  const r = await serverFetch('/api/v1/network/audit')
+  const r = await infraResponse('network.audit', '/api/v1/network/audit')
   const body = (await r.json()) as NetworkAuditResponse
   if (!r.ok) {
     return {
@@ -46,23 +51,23 @@ export async function fetchNetworkAudit(): Promise<NetworkAuditResponse> {
 }
 
 export async function fetchNetworkDevices(): Promise<NetworkDevicesResponse> {
-  return fetchNetworkJson('/api/v1/network/devices')
+  return fetchNetworkJson('network.devices', '/api/v1/network/devices')
 }
 
 export async function fetchNetworkClients(): Promise<NetworkClientsResponse> {
-  return fetchNetworkJson('/api/v1/network/clients')
+  return fetchNetworkJson('network.clients', '/api/v1/network/clients')
 }
 
 export async function fetchNetworkAnomalies(): Promise<NetworkAnomaliesResponse> {
-  return fetchNetworkJson('/api/v1/network/anomalies')
+  return fetchNetworkJson('network.anomalies', '/api/v1/network/anomalies')
 }
 
 export async function fetchNetworkSla(): Promise<NetworkSlaResponse> {
-  return fetchNetworkJson('/api/v1/network/sla')
+  return fetchNetworkJson('network.sla', '/api/v1/network/sla')
 }
 
 export async function fetchIbGatewayStatus(): Promise<IbGatewayStatusResponse> {
-  const r = await serverFetch('/api/v1/plugins/ib-gateway/status')
+  const r = await infraResponse('ib-gateway.status', '/api/v1/plugins/ib-gateway/status')
   const body = (await r.json()) as IbGatewayStatusResponse
   if (!r.ok) {
     return {

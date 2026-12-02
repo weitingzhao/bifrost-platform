@@ -3,14 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest'
 const wire = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (...a: unknown[]) => wire.read(...a) }))
 
-import { readThroughEngine, setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { readThroughEngine, responseThroughEngine, setEngineLiveSnapshot } from '@/api/engineGroupRead'
 import { fetchClusterEvents } from '@/api/cluster'
+import { fetchNetworkStatus } from '@/api/network'
+import { fetchMatrix } from '@/api/core'
 
 afterEach(() => wire.read.mockReset())
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const envelope = (data: unknown, evidence: unknown[] = []) => ({ version: 1, model: 'infra', capturedAt: '2026-12-02T00:00:00Z', provenance: 'live', evidence, data })
-const INFRA = { routes: [], listed: { infra: ['cluster', 'cluster.events'] } }
+const INFRA = { routes: [], listed: { infra: ['cluster', 'cluster.events', 'network.status', 'ib-gateway.status', 'matrix'] } }
 
 // 2026-12-02: Console views read through the UI engine where it serves the read; the platform directly only where none runs.
 it('reads through the engine when it lists the read, and returns the platform answer it carries unchanged', async () => {
@@ -52,4 +54,55 @@ it('asks the engine once which reads it serves when nothing loaded that yet (HTM
   expect(await Promise.all([readThroughEngine('infra', 'cluster', {}, platform), readThroughEngine('infra', 'cluster', {}, platform)])).toEqual(['direct', 'direct'])
   expect(wire.read).toHaveBeenCalledTimes(1)
   expect(wire.read.mock.calls[0][0]).toBe('/engine/v1/live')
+})
+
+// 2026-12-02: Console views read through the UI engine where it serves the read; the platform directly only where none runs.
+it('rebuilds the platform Response from the envelope for a read whose failure body the page shows', async () => {
+  setEngineLiveSnapshot(INFRA)
+  const platform = vi.fn()
+  wire.read.mockResolvedValue(json(envelope({ reachable: true, sites: 2 }, [{ source: '/api/v1/network/status', outcome: 'read', receivedAt: 'x' }])))
+  const ok = await responseThroughEngine('infra', 'network.status', {}, platform)
+  expect(ok.status).toBe(200)
+  expect(await ok.json()).toEqual({ reachable: true, sites: 2 })
+
+  wire.read.mockResolvedValue(json(envelope({ error: 'unifi down' }, [{ source: '/api/v1/network/status', outcome: 'error', receivedAt: 'x', detail: 'HTTP 503' }])))
+  const kept = await responseThroughEngine('infra', 'network.status', {}, platform)
+  expect(kept.ok).toBe(false)
+  expect(kept.status).toBe(503)
+  expect(await kept.json()).toEqual({ error: 'unifi down' })
+
+  wire.read.mockResolvedValue(json(envelope({ error: 'no gateway' }, [{ source: '/api/v1/plugins/ib-gateway/status', outcome: 'error', receivedAt: 'x' }])))
+  expect((await responseThroughEngine('infra', 'ib-gateway.status', {}, platform)).status).toBe(502)
+  expect(platform).not.toHaveBeenCalled()
+})
+
+it('throws with the engine reason when the engine cannot answer or the failed read kept no body', async () => {
+  setEngineLiveSnapshot(INFRA)
+  const platform = vi.fn()
+  wire.read.mockResolvedValue(json({ error: 'upstream down' }, 502))
+  await expect(responseThroughEngine('infra', 'network.status', {}, platform)).rejects.toThrow(/engine unreachable: HTTP 502: upstream down/)
+  wire.read.mockResolvedValue(json(envelope(null, [{ source: '/api/v1/network/status', outcome: 'error', receivedAt: 'x', detail: 'platform unreachable: timed out' }])))
+  await expect(responseThroughEngine('infra', 'network.status', {}, platform)).rejects.toThrow(/platform unreachable: timed out/)
+  expect(platform).not.toHaveBeenCalled()
+})
+
+it('fetches the platform Response directly where no engine runs, or the engine does not list the read', async () => {
+  const platform = vi.fn().mockResolvedValue(json({ direct: true }))
+  setEngineLiveSnapshot(null)
+  expect(await (await responseThroughEngine('infra', 'network.status', {}, platform)).json()).toEqual({ direct: true })
+  setEngineLiveSnapshot(INFRA)
+  platform.mockResolvedValue(json({ direct: true }))
+  expect(await (await responseThroughEngine('infra', 'network.sla', {}, platform)).json()).toEqual({ direct: true })
+  expect(platform).toHaveBeenCalledTimes(2)
+  expect(wire.read).not.toHaveBeenCalled()
+})
+
+it('keeps the fetcher parsing: a kept failure body reads as unreachable with its error, and env goes as a parameter', async () => {
+  setEngineLiveSnapshot(INFRA)
+  wire.read.mockResolvedValue(json(envelope({ error: 'unifi down' }, [{ source: '/api/v1/network/status', outcome: 'error', receivedAt: 'x', detail: 'HTTP 503' }])))
+  expect(await fetchNetworkStatus()).toMatchObject({ reachable: false, error: 'unifi down' })
+  wire.read.mockResolvedValue(json(envelope({ env: 'stg', rows: [] })))
+  expect(await fetchMatrix('stg')).toEqual({ env: 'stg', rows: [] })
+  const url = new URL(String(wire.read.mock.calls[1][0]), 'http://x')
+  expect(Object.fromEntries(url.searchParams)).toEqual({ read: 'matrix', env: 'stg' })
 })

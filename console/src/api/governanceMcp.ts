@@ -1,4 +1,5 @@
 import { serverFetch } from './serverContact'
+import { readThroughEngine } from './engineGroupRead'
 
 type McpTool = {
   name: string; description: string; level: string; implemented: boolean
@@ -30,8 +31,11 @@ export function parseMcpDirectory(value: unknown): McpDirectory {
     generated_at: String(value.generated_at), implemented_count: Number(value.implemented_count), tools }
 }
 export async function fetchMcpDirectory(signal?: AbortSignal): Promise<McpDirectory> {
-  const response = await serverFetch('/api/v1/mcp/tools', { signal })
-  if (response.status === 401 || response.status === 403) throw new Error(`MCP directory access denied (HTTP ${response.status}). Tool availability is unknown.`)
-  if (!response.ok) throw new Error(`MCP directory could not be read (HTTP ${response.status}).`)
-  return parseMcpDirectory(await response.json())
+  const body = await readThroughEngine<unknown>('infra', 'mcp.tools', {}, async () => {
+    const response = await serverFetch('/api/v1/mcp/tools', { signal })
+    if (response.status === 401 || response.status === 403) throw new Error(`MCP directory access denied (HTTP ${response.status}). Tool availability is unknown.`)
+    if (!response.ok) throw new Error(`MCP directory could not be read (HTTP ${response.status}).`)
+    return response.json() as Promise<unknown>
+  }, signal)
+  return parseMcpDirectory(body)
 }

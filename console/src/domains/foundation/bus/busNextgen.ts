@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/bus/nextgen and /api/v1/bus/contract: the communication
@@ -53,8 +54,8 @@ export function movedWithoutEvidence(r: NextgenReader): boolean {
 }
 
 export async function fetchBusNextgen(): Promise<BusNextgen> {
-  const r = await authedFetch('bus nextgen', '/api/v1/bus/nextgen')
-  return (await r.json()) as BusNextgen
+  return readThroughEngine('bus', 'nextgen', {}, async () =>
+    (await (await authedFetch('bus nextgen', '/api/v1/bus/nextgen')).json()) as BusNextgen)
 }
 
 export type ContractTopic = { tenant: string; type: string; version: number; publisher: string; domain?: string; guarantee: string; consumers: string[]; exports?: string[]; console_keys?: string[][]; console_settle_ms?: number }
@@ -65,8 +66,8 @@ export type ContractClient = { tenant: string; name: string; kind: string; lost_
 export type BusContract = { topics: ContractTopic[]; subscriptions: ContractRow[]; clients: ContractClient[] }
 
 export async function fetchBusContract(): Promise<BusContract> {
-  const r = await authedFetch('bus contract', '/api/v1/bus/contract')
-  const b = (await r.json()) as BusContract
+  const b = await readThroughEngine('bus', 'contract', {}, async () =>
+    (await (await authedFetch('bus contract', '/api/v1/bus/contract')).json()) as BusContract)
   return { topics: b.topics ?? [], subscriptions: b.subscriptions ?? [], clients: b.clients ?? [] }
 }
 
@@ -130,8 +131,9 @@ export type WeekCounts = { counts: Map<string, number>; window?: { from: string;
  * type in the last closed 7 days. A missing reading is not a zero.
  */
 export async function fetchBusWeekCounts(env: string): Promise<WeekCounts> {
-  const r = await authedFetch('bus events, 7 days', '/api/v1/readings/evaluation?days=7&name=bus_events')
-  const b = (await r.json()) as { readings?: EvalReading[]; window?: { from: string; to: string } }
+  type Body = { readings?: EvalReading[]; window?: { from: string; to: string } }
+  const b = await readThroughEngine('bus', 'evaluation', { days: '7', name: 'bus_events' }, async () =>
+    (await (await authedFetch('bus events, 7 days', '/api/v1/readings/evaluation?days=7&name=bus_events')).json()) as Body)
   return { counts: weekCounts(b.readings ?? [], env), window: b.window }
 }
 

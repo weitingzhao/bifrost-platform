@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/bus/problems: the problem loop (LAW-8), each case a
@@ -32,8 +33,8 @@ export type ProblemInvalid = { message_id: string; sender: string; at: string; s
 export type BusProblems = { since: string; counts: ProblemCounts; cases: ProblemCase[]; invalid: ProblemInvalid[] }
 
 export async function fetchBusProblems(): Promise<BusProblems> {
-  const r = await authedFetch('bus problems', '/api/v1/bus/problems')
-  const b = (await r.json()) as BusProblems
+  const b = await readThroughEngine('bus', 'problems', {}, async () =>
+    (await (await authedFetch('bus problems', '/api/v1/bus/problems')).json()) as BusProblems)
   return { ...b, cases: b.cases ?? [], invalid: b.invalid ?? [] }
 }
 

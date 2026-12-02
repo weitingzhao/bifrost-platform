@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import type { BusEnvelope } from './busTrace'
 import { movedWithoutEvidence, type BusContract, type BusNextgen } from './busNextgen'
 import type { BusClient } from './useBusStream'
@@ -171,8 +172,8 @@ export function shortSeconds(s: number): string {
 
 /** GET /api/v1/bus/observe?hours=24: the team at work, computed from the platform's records when asked. */
 export async function fetchBusObserve(): Promise<BusObserve> {
-  const r = await authedFetch('bus observe', '/api/v1/bus/observe?hours=24')
-  return (await r.json()) as BusObserve
+  return readThroughEngine('bus', 'observe', { hours: '24' }, async () =>
+    (await (await authedFetch('bus observe', '/api/v1/bus/observe?hours=24')).json()) as BusObserve)
 }
 
 /**

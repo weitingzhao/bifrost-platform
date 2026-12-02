@@ -42,6 +42,20 @@ export function useLoadEngineLive(): void {
   }, [q.data, q.isError])
 }
 
+/** The engine's answer for `group`/`read`, or null when the engine does not serve it (read the platform then). */
+async function engineAnswer<T>(group: string, read: string, params: Record<string, string | undefined>, signal?: AbortSignal) {
+  const route = `/engine/v1/${group}`
+  if (!engineServes(await engineLiveNow(), route, read)) return null
+  const query: Record<string, string> = { read }
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) query[k] = v
+  const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}) })
+  if (!a.reached) throw new Error(`${read} (engine): ${engineUnreachableText(a)}`)
+  return a
+}
+
+const evidenceText = (evidence: readonly { detail?: string; outcome: string }[]): string =>
+  evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'
+
 /** Through the engine when it serves `group`/`read`; otherwise `platformRead()`. The engine's answer is the platform's, unchanged. */
 export async function readThroughEngine<T>(
   group: string,
@@ -50,12 +64,30 @@ export async function readThroughEngine<T>(
   platformRead: () => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
-  const route = `/engine/v1/${group}`
-  if (!engineServes(await engineLiveNow(), route, read)) return platformRead()
-  const query: Record<string, string> = { read }
-  for (const [k, v] of Object.entries(params)) if (v !== undefined) query[k] = v
-  const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}) })
-  if (!a.reached) throw new Error(`${read} (engine): ${engineUnreachableText(a)}`)
-  if (a.data == null) throw new Error(`${read} (engine): ` + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
+  const a = await engineAnswer<T>(group, read, params, signal)
+  if (a === null) return platformRead()
+  if (a.data == null) throw new Error(`${read} (engine): ${evidenceText(a.evidence)}`)
   return a.data
+}
+
+/**
+ * For reads whose page shows the platform's failure body (the engine's `keepErrorBody` reads): a platform Response,
+ * rebuilt from the engine's envelope when the engine serves the read, so the fetcher parses it exactly as before.
+ * A read that went well is a 200 with its JSON; a failed read whose body the engine kept is that body with the
+ * platform's status as the evidence names it (502 when it names none); a failed read with no body, or an engine
+ * that cannot be reached, throws with the engine's reason. Otherwise `platformFetch()`.
+ */
+export async function responseThroughEngine(
+  group: string,
+  read: string,
+  params: Record<string, string | undefined>,
+  platformFetch: () => Promise<Response>,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const a = await engineAnswer<unknown>(group, read, params, signal)
+  if (a === null) return platformFetch()
+  if (a.data == null) throw new Error(`${read} (engine): ${evidenceText(a.evidence)}`)
+  const failed = a.evidence.find(e => e.outcome !== 'read')
+  const status = failed ? Number(/HTTP (\d{3})/.exec(failed.detail ?? '')?.[1] ?? 502) : 200
+  return new Response(JSON.stringify(a.data), { status, headers: { 'content-type': 'application/json' } })
 }
