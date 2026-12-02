@@ -1,3 +1,4 @@
+import { ReleaseReport } from '@/pages/shell/release/ReleaseReport'
 import { Fold } from '@/components/shell/loop/Fold'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { DeliveryLanePage } from '@/pages/shell/delivery/DeliveryLanePage'
@@ -84,7 +85,7 @@ function WorkSectionPage({ section, data }: { section: WorkSection; data: OwnerC
       <OwnerRuntimeCards data={data} />
       <OwnerReleaseLane data={data} />
       <ProgressPage part="activity" />
-    </>) : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : <ProgressPage part={section} />}
+    </>) : section === 'delivery' ? <DeliveryLanePage /> : section === 'delivery-boundaries' ? <DeliveryBoundaries /> : section === 'ci' ? <CiSection /> : section === 'report' ? <ReleaseReport /> : <ProgressPage part={section} />}
   </section>
 }
 

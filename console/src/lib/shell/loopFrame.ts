@@ -66,6 +66,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'References', href: '#crew?section=references' },
   ] },
   { id: 'work', label: 'Work', group: 'watch', segment: 'Build and release', question: 'Is the work getting built and released?', tabs: [
+    { label: 'Report', href: '#work?section=report' },
     { label: 'CI', href: '#work?section=ci' },
     { label: 'Delivery', href: '#work?section=delivery' },
     { label: 'Boundaries', href: '#work?section=delivery-boundaries' },

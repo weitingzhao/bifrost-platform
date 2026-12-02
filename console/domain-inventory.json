@@ -4519,7 +4519,10 @@
         "console/src/pages/shell/loop/__tests__/loopWaitingModel.test.ts",
         "console/src/pages/shell/loop/issueDeskModel.ts",
         "console/src/pages/shell/loop/lawBookModel.ts",
-        "console/src/pages/shell/loop/loopWaitingModel.ts"
+        "console/src/pages/shell/loop/loopWaitingModel.ts",
+        "console/src/pages/shell/release/ReleaseReport.tsx",
+        "console/src/pages/shell/release/__tests__/releaseReportModel.test.ts",
+        "console/src/pages/shell/release/releaseReportModel.ts"
       ],
       "imports": [
         "console/src",
