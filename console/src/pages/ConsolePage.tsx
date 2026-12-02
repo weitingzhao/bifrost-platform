@@ -52,6 +52,7 @@ import { useShellLayout } from '@/lib/shell/useShellLayout'
 import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
+import { LoopMap } from '@/pages/shell/loop/LoopMap'
 import { useSignoffWaits } from '@/pages/shell/agents/useRuntimePlan'
 
 import { readCommunicationLook } from '@/domains/coordination/communication/looks'
@@ -272,6 +273,7 @@ function ConsolePageInner() {
               {loopOnly === 'loop-issues' ? <LoopIssues /> : null}
               {loopOnly === 'loop-soon' ? <LoopSoon /> : null}
               {loopOnly === 'loop-search' ? <LoopSearch /> : null}
+              {loopOnly === 'loop-map' ? <LoopMap /> : null}
               {loopOnly == null && location.kind === 'approval' ? <ApprovalsPage /> : null}
               {loopOnly == null && location.kind === 'question' ? <QuestionPage /> : null}
               {loopOnly == null && location.kind === 'more' ? <MorePage viewerEnv={status.viewerEnv} viewerEnvLoading={status.viewerEnvLoading} /> : null}

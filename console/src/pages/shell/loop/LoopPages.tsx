@@ -1,6 +1,8 @@
+import { useSearchIndex } from './useSearchIndex'
+import { byKind, KIND_LABEL, searchHits } from './searchModel'
 import { useState } from 'react'
 import { OwnerIssues } from '@/pages/shell/owner/OwnerIssues'
-import { loopMenu, placeLabel, readRecent, searchTabs } from '@/lib/shell/loopFrame'
+import { loopMenu, placeLabel, readRecent } from '@/lib/shell/loopFrame'
 
 /*
  * The Loop frame's own pages. Overview draws the figure eight: the governance loop on the
@@ -65,15 +67,21 @@ export function LoopIssues() {
 
 export function LoopSearch() {
   const [text, setText] = useState('')
-  const found = searchTabs(text)
+  const index = useSearchIndex()
+  const hits = searchHits(index.hits, text)
   const recent = readRecent()
   return <section aria-label="Search" className="flex flex-col gap-3">
-    <input type="search" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Search the menus (the map comes later)"
+    <input type="search" autoFocus value={text} onChange={e => setText(e.target.value)} placeholder="Search pages, laws, issues, domains, lines, namespaces"
       className="min-h-11 w-full rounded-[var(--control-radius)] border border-[var(--card-border)] bg-transparent px-3 text-base" />
-    {text.trim() ? <div className="flex flex-col gap-1">
-      {found.length === 0 && <p className="m-0 text-sm text-muted-foreground">No menu matches. Searching the map (domains, laws, plan items, cards, Change-Ids) is not built yet.</p>}
-      {found.map(({ menu, tab }) => <a key={tab.href} href={tab.href} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-foreground no-underline hover:bg-secondary">
-        <span className="font-semibold">{menu.label} · {tab.label}</span><span className="ml-auto text-xs text-muted-foreground">{menu.segment}</span></a>)}
+    <a href="#loop-map" className="flex min-h-11 items-center justify-between rounded-lg border border-[var(--card-border)] px-3 font-semibold text-foreground no-underline">Open the map<span className="text-xs font-normal text-muted-foreground">domains and the paths between them</span></a>
+    {text.trim() ? <div className="flex flex-col gap-3">
+      {hits.length === 0 && <p className="m-0 text-sm text-muted-foreground">{`Nothing matches.${index.unread.length ? ` Not searched (could not be read): ${index.unread.join(', ')}.` : ''}`}</p>}
+      {byKind(hits).map(([kind, list]) => <div key={kind} className="flex flex-col gap-1">
+        <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{KIND_LABEL[kind]}</p>
+        {list.map(h => <a key={`${h.kind}-${h.id}`} href={h.href} className="flex min-h-11 flex-col justify-center rounded-lg px-3 py-1.5 text-foreground no-underline hover:bg-secondary">
+          <span className="font-semibold">{h.title}</span>{h.detail ? <span className="text-xs text-muted-foreground">{h.detail}</span> : null}</a>)}
+      </div>)}
+      {hits.length > 0 && index.unread.length > 0 && <p className="m-0 text-xs text-muted-foreground">{`Not searched (could not be read): ${index.unread.join(', ')}.`}</p>}
     </div> : <>
       <a href="#command?section=waiting" className="flex min-h-11 items-center rounded-lg border border-[var(--card-border)] px-3 font-semibold text-foreground no-underline">Waiting for you</a>
       <div className="flex flex-col gap-1">
@@ -81,7 +89,6 @@ export function LoopSearch() {
         {recent.length === 0 ? <p className="m-0 text-sm text-muted-foreground">Nothing yet.</p>
           : recent.map(h => <a key={h} href={h} className="flex min-h-11 items-center rounded-lg px-3 text-foreground no-underline hover:bg-secondary">{placeLabel(h)}</a>)}
       </div>
-      <p className="m-0 text-xs text-muted-foreground">Pinned places come later.</p>
     </>}
   </section>
 }

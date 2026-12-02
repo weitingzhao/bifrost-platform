@@ -96,7 +96,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
 ]
 
 /** The frame's own pages: not in the classic routes, so the shell must not send them home. */
-export const LOOP_ONLY_ROUTES = ['loop', 'loop-issues', 'loop-soon', 'loop-search'] as const
+export const LOOP_ONLY_ROUTES = ['loop', 'loop-issues', 'loop-soon', 'loop-search', 'loop-map'] as const
 export type LoopOnlyRoute = (typeof LOOP_ONLY_ROUTES)[number]
 
 export function loopOnlyRoute(hash: string): LoopOnlyRoute | null {
