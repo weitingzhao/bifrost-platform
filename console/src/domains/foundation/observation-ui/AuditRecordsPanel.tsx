@@ -51,9 +51,15 @@ function categoryFilterVariant(id: ActuationCategory): DenseTagVariant {
   return ACTUATION_CATEGORY_VARIANT[id]
 }
 
+/**
+ * The picked chip is solid (text colour on the ground, inverted), so it reads as picked at a glance; the others are
+ * outlined and keep their category's text colour at full strength (they were 55 % opaque, hard to read).
+ */
 function filterChipClass(selected: boolean): string {
   return cn(
-    selected ? 'ring-1 ring-current/40 brightness-110' : 'opacity-55 hover:opacity-90',
+    selected
+      ? 'border border-transparent bg-[var(--foreground)] text-[var(--background)] font-semibold'
+      : 'border border-[var(--table-rule)] bg-transparent hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]',
   )
 }
 
@@ -115,7 +121,7 @@ export function AuditRecordsPanel({
   return (
     <OpsSection
       title={hasTitle ? title : undefined}
-      actions={
+      actions={!hasTitle && !filtersActive && !showRefresh && onViewAll == null ? undefined :
         <div className="flex items-center gap-3">
           {(hasTitle || filtersActive) && (
             <span className="text-[var(--text-dense-meta)] text-[var(--muted-foreground)]">

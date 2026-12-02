@@ -42,6 +42,26 @@ export function auditStatusTone(status: string): Tone {
 
 /** The detail cell shows its start; the whole detail is in its hover and under the table when the row is selected. */
 const DETAIL_CELL_CHARS = 80
+/** Keys that say what happened, read first when a detail is a JSON object. */
+const DETAIL_KEYS_FIRST = ['why', 'reason', 'error', 'message', 'verdict', 'outcome', 'action', 'what']
+
+/**
+ * A detail as one readable line: a JSON object becomes `key value · key value` over its plain values (the keys that
+ * say what happened first; nested objects left to the full detail); anything else is its text with spaces folded.
+ */
+export function detailSummary(detail: string): string {
+  const text = detail.replace(/\s+/g, ' ').trim()
+  if (!text.startsWith('{')) return text
+  let parsed: unknown
+  try { parsed = JSON.parse(detail) } catch { return text }
+  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return text
+  const plain = Object.entries(parsed as Record<string, unknown>)
+    .filter(([, v]) => v != null && v !== '' && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'))
+  const rank = (k: string) => { const i = DETAIL_KEYS_FIRST.indexOf(k); return i < 0 ? DETAIL_KEYS_FIRST.length : i }
+  plain.sort(([a], [b]) => rank(a) - rank(b))
+  const line = plain.map(([k, v]) => `${k.replace(/_/g, ' ')} ${String(v).replace(/\s+/g, ' ')}`).join(' · ')
+  return line || text
+}
 /** `2026-11-23 19:17:47Z`: one width, and sorting the text sorts the time. */
 function secondsUtc(iso: string): string {
   const at = new Date(iso)
@@ -65,7 +85,8 @@ export function auditLedgerTable(records: AuditRecord[]): LedgerTable {
     head: ['Time', 'Category', 'Origin', 'Actor', 'Action', 'Target', 'Status', 'Detail'].map(label => ({ label })),
     rows: records.map(record => {
       const detail = (record.detail ?? '').replace(/\s+/g, ' ').trim()
-      const short = detail.length > DETAIL_CELL_CHARS ? `${detail.slice(0, DETAIL_CELL_CHARS)}…` : detail
+      const summary = detail ? detailSummary(record.detail ?? '') : ''
+      const short = summary.length > DETAIL_CELL_CHARS ? `${summary.slice(0, DETAIL_CELL_CHARS)}…` : summary
       return {
         key: record.id,
         // CardView makes a row selectable only through `open`; it carries the same id as the key.

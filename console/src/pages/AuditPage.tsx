@@ -10,6 +10,8 @@ import {
   type ActuationCategory,
 } from '@/lib/audit/actuationCatalog'
 import { downloadAuditJson } from '@/lib/audit/downloadAuditJson'
+import { SectionRefreshButton } from '@/components/layout/SectionRefreshButton'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { STATE_WORD, TAG_VARIANT, reachTag } from '@/lib/shell/stateWords'
 
 interface AuditPageProps {
@@ -65,6 +67,8 @@ export function AuditPage({ records, isLoading }: AuditPageProps) {
   )
 
   const breakdown = useMemo(() => categoryBreakdown(records), [records])
+  const qc = useQueryClient()
+  const auditFetching = useIsFetching({ queryKey: ['platform', 'audit'] }) > 0
 
   // The tag is one of the engine's seven words (Console's stateWords); the count goes in the sentence beside it.
   const verdict = isLoading
@@ -90,7 +94,12 @@ export function AuditPage({ records, isLoading }: AuditPageProps) {
                   latestIso != null ? relativeTime(latestIso) : '—'
                 }`
         }
-        actions={
+        // One header for the page: Refresh sits beside Download JSON, the table below carries no header of its own.
+        actions={<div className="flex items-center gap-2">
+          <SectionRefreshButton
+            isFetching={auditFetching || isLoading}
+            onClick={() => void qc.invalidateQueries({ queryKey: ['platform', 'audit'] })}
+          />
           <Button
             size="sm"
             variant="outline"
@@ -100,11 +109,11 @@ export function AuditPage({ records, isLoading }: AuditPageProps) {
           >
             Download JSON
           </Button>
-        }
+        </div>}
         meta={!isLoading && records.length > 0 ? <span>{breakdown}</span> : undefined}
       />
 
-      <AuditRecordsPanel records={records} isLoading={isLoading} ledger />
+      <AuditRecordsPanel records={records} isLoading={isLoading} ledger showRefresh={false} />
     </div>
   )
 }

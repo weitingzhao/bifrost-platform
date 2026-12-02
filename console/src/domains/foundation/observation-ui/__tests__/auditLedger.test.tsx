@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AuditRecord } from '@/api/auditTypes'
 import { AuditRecordsPanel } from '../AuditRecordsPanel'
-import { auditLedgerTable, auditStatusTone, statusCell } from '../auditLedger'
+import { auditLedgerTable, auditStatusTone, detailSummary, statusCell } from '../auditLedger'
 import { AuditPage } from '@/pages/AuditPage'
 
 afterEach(cleanup)
@@ -67,5 +67,21 @@ describe('Records → Audit in the Ledger', () => {
     cleanup()
     wrap([], true)
     expect(screen.getByLabelText('Actuation history verdict').textContent).toContain('pending')
+  })
+})
+
+describe('the Detail cell reads as a line', () => {
+  // 2026-12-02, Ledger line (PROD Audit at 1280): the widest column showed raw JSON cut at 80 characters
+  // ({"would_release":true,"verdict":…), unreadable; the full JSON stays in the hover and the selected row.
+  it('turns a JSON object into its plain values, what happened first', () => {
+    expect(detailSummary('{"would_release":true,"verdict":"would release","from":"2ec7","nested":{"a":1}}'))
+      .toBe('verdict would release · would release true · from 2ec7')
+    const row = auditLedgerTable([record(1, { detail: '{"deliverable":"platform-stg","why":"the last delivery started"}' })]).rows[0]
+    expect(row.cells[7]).toMatchObject({ text: 'why the last delivery started · deliverable platform-stg' })
+  })
+  // Same change, the control: a detail that is not JSON is kept as written.
+  it('keeps a plain detail as written', () => {
+    expect(detailSummary('runner=owner  attempt=1')).toBe('runner=owner attempt=1')
+    expect(detailSummary('{not json')).toBe('{not json')
   })
 })
