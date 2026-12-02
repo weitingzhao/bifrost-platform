@@ -131,7 +131,6 @@ import type { SignalDef } from './types'
 /** Stale threshold for freshness (5 minutes). */
 export const SIGNAL_STALE_MS = 5 * 60_000
 
-export { TRADE_NS } from '@/domains/tenant/observability/namespace'
 
 /**
  * Fixed Apollo seven-domain order for the hub grid.

@@ -1,10 +1,10 @@
+import { envOfNamespace } from '@/api/environmentRegistry'
 export type SatelliteBusTradeEnvFocus = 'dev' | 'stg' | 'prod'
 
+/** The environment whose application runs in this namespace, as the platform's registry says. */
 export function tradeEnvFromNamespace(namespace: string | undefined): SatelliteBusTradeEnvFocus | null {
-  if (namespace === 'bifrost-prod') return 'prod'
-  if (namespace === 'bifrost-stg') return 'stg'
-  if (namespace === 'bifrost-dev') return 'dev'
-  return null
+  const env = envOfNamespace(namespace)
+  return env === 'dev' || env === 'stg' || env === 'prod' ? env : null
 }
 
 /** Map K8s workload name → Runtime Consumers row id. */

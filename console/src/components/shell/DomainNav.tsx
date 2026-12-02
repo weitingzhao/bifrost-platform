@@ -1,3 +1,4 @@
+import { useEnvironmentRegistry } from '@/api/environmentRegistry'
 import { resolveTradeFrontendUrls } from '@/lib/tradeFrontendUrls'
 import { useEffect, useState } from 'react'
 import { resolveConsoleHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
@@ -15,7 +16,7 @@ export function DomainNav({ entry, vertical = false }: { entry: EntryRouteId; ve
   useEffect(() => { const sync = () => setHash(window.location.hash); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync) }, [])
   const canonical = resolveConsoleHash(hash.slice(1)).canonical
   const links = LINKS[entry]
-  const trade = resolveTradeFrontendUrls()
+  const trade = (useEnvironmentRegistry(), resolveTradeFrontendUrls())
   const current = (href: string) => {
     if (canonical === href || (canonical === '#crew' && href === '#crew?section=capability-evidence')) return true
     const [path, query] = href.split('?')

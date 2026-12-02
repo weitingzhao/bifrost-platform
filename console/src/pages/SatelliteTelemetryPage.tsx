@@ -1,3 +1,4 @@
+import { tradeNamespace } from '@/api/environmentRegistry'
 /**
  * Satellite Health → Runtime panel (also used standalone for legacy embeds).
  * Scoped golden signals for the selected Trade namespace.
@@ -40,11 +41,6 @@ const TRADE_ENV_OPTIONS = [
 
 type TradeEnv = (typeof TRADE_ENV_OPTIONS)[number]['value']
 
-const TRADE_NS: Record<TradeEnv, string> = {
-  dev: 'bifrost-dev',
-  stg: 'bifrost-stg',
-  prod: 'bifrost-prod',
-}
 
 const API_METRIC_IDS = ['api_request_rate', 'api_latency_p99', 'api_error_rate'] as const
 const DATA_METRIC_IDS = [
@@ -120,7 +116,7 @@ export function SatelliteTelemetryPage({
     if (onEnvChange != null) onEnvChange(next)
     else setInternalEnv(next)
   }
-  const ns = TRADE_NS[tradeEnv]
+  const ns = tradeNamespace(tradeEnv)
 
   const observabilityQuery = useQuery({
     queryKey: ['cluster', 'observability'],

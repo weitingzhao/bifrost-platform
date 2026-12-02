@@ -40,7 +40,7 @@ vi.mock('@bifrost/ui', () => {
 })
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { tradeEnvFromViewer } from '@/hooks/useObservabilitySnapshot'
-import { TRADE_NS } from '@/domains/foundation/observability/signalRegistry'
+import { tradeNamespace } from '@/api/environmentRegistry'
 import { StatusPage } from '@/pages/shell/status/StatusPage'
 
 function json(body: unknown, status = 200): Response {
@@ -152,7 +152,7 @@ describe('StatusPage health requests', () => {
     )
 
     const tradeEnv = tradeEnvFromViewer(viewerEnv)
-    const namespace = TRADE_NS[tradeEnv]
+    const namespace = tradeNamespace(tradeEnv)
     expect(view.queryByText('Environment:')).toBeNull()
 
     const selfHealth = urls.filter(url => url.includes('/api/v1/self-health'))

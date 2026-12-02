@@ -1,3 +1,4 @@
+import { tradeNamespace } from '@/api/environmentRegistry'
 /**
  * Safe Grafana deep-link builder.
  * - Rejects non-http(s) bases
@@ -7,7 +8,6 @@
 
 import { getDashboard } from './dashboardCatalog'
 import type { ObservabilityEnvId } from './types'
-import { TRADE_NS } from '@/domains/tenant/observability/namespace'
 
 export type GrafanaLinkContext = {
   grafanaBaseUrl: string | null | undefined
@@ -45,7 +45,7 @@ export function normalizeGrafanaBase(raw: string | null | undefined): string | n
  * Namespace priority for `var-namespace`:
  * 1. Explicit ctx.namespace (caller override)
  * 2. Catalog defaultNamespace (Ground/IB → data, Agent → platform NS)
- * 3. TRADE_NS[env] when env is a Trade env (Satellite)
+ * 3. the environment's namespace from the platform's registry (Satellite)
  */
 function resolveNamespace(
   env: ObservabilityEnvId | 'all' | undefined,
@@ -54,7 +54,7 @@ function resolveNamespace(
 ): string | undefined {
   if (namespace != null && namespace.trim() !== '') return namespace.trim()
   if (catalogDefault != null && catalogDefault.trim() !== '') return catalogDefault.trim()
-  if (env === 'dev' || env === 'stg' || env === 'prod') return TRADE_NS[env]
+  if (env != null && env !== 'all') return tradeNamespace(env) || undefined
   return undefined
 }
 

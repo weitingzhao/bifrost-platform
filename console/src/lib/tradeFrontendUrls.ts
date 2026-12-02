@@ -1,17 +1,15 @@
 /**
  * Trade Monitoring SPA URLs per environment (Dev / Stg / Prod).
  *
- * Defaults match K8s Traefik Host ingress (see tradeEnvAccess / environments.yaml):
- *   DEV  → https://dev.trader.bifrost.lan/
- *   STG  → https://stg.trader.bifrost.lan/
- *   PROD → https://trader.bifrost.lan/
+ * Defaults are each environment's ingress host as the platform's registry serves it (GET /api/v1/environments);
+ * while it is unread a URL is empty and no link is drawn.
  *
  * Override with Vite env when needed (local compose, tunnel, etc.):
  *   VITE_TRADE_FRONTEND_URL_DEV / _STG / _PROD
  */
 
 import type { FleetViewerEnv } from '@/lib/control-room/fleetSnapshot'
-import { TRADE_ENV_ACCESS } from '@/lib/delivery/tradeEnvAccess'
+import { environmentRegistry } from '@/api/environmentRegistry'
 
 export type TradeFrontendEnv = 'dev' | 'stg' | 'prod'
 
@@ -38,19 +36,13 @@ export function tradeFrontendEnvFromViewer(
   return 'dev'
 }
 
-/** Canonical LAN HTTPS hosts from tradeEnvAccess (UniFi DNS → Traefik). */
+/** Each environment's ingress host from the registry, as an HTTPS base; '' while unread or unnamed. */
 function ingressHttpsDefaults(): TradeFrontendUrlMap {
-  const byTier = Object.fromEntries(
-    TRADE_ENV_ACCESS.filter(e => e.ingressHost).map(e => [
-      e.env.toLowerCase(),
-      `https://${e.ingressHost}/`,
-    ]),
-  ) as Partial<TradeFrontendUrlMap>
-  return {
-    dev: byTier.dev ?? 'https://dev.trader.bifrost.lan/',
-    stg: byTier.stg ?? 'https://stg.trader.bifrost.lan/',
-    prod: byTier.prod ?? 'https://trader.bifrost.lan/',
+  const host = (env: TradeFrontendEnv) => {
+    const h = environmentRegistry().find(e => e.id === env)?.ingress_host
+    return h ? `https://${h}/` : ''
   }
+  return { dev: host('dev'), stg: host('stg'), prod: host('prod') }
 }
 
 function trimUrl(raw: string | undefined): string | null {

@@ -1,3 +1,4 @@
+import { useEnvironmentRegistry } from '@/api/environmentRegistry'
 import { ExternalLink } from 'lucide-react'
 import { DetailPageLinks } from '@/components/shell/DetailPageLinks'
 import { ToolsMenu } from '@/components/ToolsMenu'
@@ -14,7 +15,7 @@ import {
  * Every target is 44 px.
  */
 export function MorePage({ viewerEnv, viewerEnvLoading = false }: { viewerEnv: FleetViewerEnv; viewerEnvLoading?: boolean }) {
-  const urls = resolveTradeFrontendUrls()
+  const urls = (useEnvironmentRegistry(), resolveTradeFrontendUrls())
   const preferred = viewerEnvLoading ? null : tradeFrontendEnvFromViewer(viewerEnv)
   return (
     <div className="flex flex-col gap-6">

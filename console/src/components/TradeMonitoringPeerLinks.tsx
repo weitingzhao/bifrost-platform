@@ -1,3 +1,4 @@
+import { useEnvironmentRegistry } from '@/api/environmentRegistry'
 import { ExternalLink } from 'lucide-react'
 import {
   cn,
@@ -33,7 +34,7 @@ export function TradeMonitoringPeerLinks({
 }: TradeMonitoringPeerLinksProps) {
   const { state } = useSidebar()
   const collapsed = state === 'collapsed'
-  const urls = resolveTradeFrontendUrls()
+  const urls = (useEnvironmentRegistry(), resolveTradeFrontendUrls())
   const preferred: TradeFrontendEnvId = viewerEnvLoading
     ? 'dev'
     : tradeFrontendEnvFromViewer(viewerEnv)

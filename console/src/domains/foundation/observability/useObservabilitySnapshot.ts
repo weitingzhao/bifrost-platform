@@ -1,3 +1,4 @@
+import { tradeNamespace } from '@/api/environmentRegistry'
 // Foundation composition: Tenant adapters remain explicit dependencies; this is not an isolated deployment.
 import { buildTenantBusObservation } from '@/domains/tenant/observability/busObservation'
 /**
@@ -16,7 +17,6 @@ import type { SystemDomainId } from '@/lib/architecture/systemDomainCatalog'
 import { normalizeViewerEnv } from '@/lib/control-room/fleetSnapshot'
 import {
   buildObservabilityViewModel,
-  TRADE_NS,
   type BusHealthInput,
   type ObservabilityViewModel,
 } from '@/domains/foundation/observability'
@@ -81,7 +81,7 @@ export function useObservabilitySnapshot(options?: {
   const viewerTradeEnv = tradeEnvFromViewer(selfQ.data?.viewer_env)
   const effectiveEnv: TradeEnv = followViewerOnly ? viewerTradeEnv : tradeEnv
   const envScopedEnabled = !followViewerOnly || viewerKnown
-  const ns = TRADE_NS[effectiveEnv]
+  const ns = tradeNamespace(effectiveEnv)
 
   const observabilityQ = useQuery({
     queryKey: ['cluster', 'observability'],

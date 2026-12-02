@@ -17,7 +17,7 @@ const ev: StandbyEvidence = {
   gaps: parseDaemonSetGaps(evidenceFixture.gaps),
   down: parseDownTargets(evidenceFixture.targets as TelemetryTargetEntry[]),
 }
-const alert = (labels: Record<string, string>, value = '1') => ({ labels: { severity: 'warning', ...labels }, annotations: {}, state: 'firing', active_at: '2026-10-16T10:00:00Z', value })
+const alert = (labels: Record<string, string>, value = '1', annotations: Record<string, string> = {}) => ({ labels: { severity: 'warning', ...labels }, annotations, state: 'firing', active_at: '2026-10-16T10:00:00Z', value })
 
 describe('alerts on the Owner Console (PROD, 2026-10-16 15:10 CDT)', () => {
   const split = splitAlerts(alerts, ev, NOW)
@@ -26,7 +26,7 @@ describe('alerts on the Owner Console (PROD, 2026-10-16 15:10 CDT)', () => {
   it('shows the secondary IB slot without TWS as a notice, not his, and tells the IB plugin with it', () => {
     expect(split.yours).toEqual([])
     const notice = split.worth.find(r => r.title === 'IB secondary slot has no TWS session')!
-    expect(notice).toMatchObject({ tone: 'warn', whose: 'A notice: nothing waits on you', href: '#ib' })
+    expect(notice).toMatchObject({ tone: 'warn', whose: 'A notice: nothing waits on you' })
     expect(notice.goalDraft).toBeUndefined()
     expect(split.merged).toBe(1)
   })
@@ -45,10 +45,14 @@ describe('alerts on the Owner Console (PROD, 2026-10-16 15:10 CDT)', () => {
 
   it('keeps the host slot without TWS as needing his hands, and the compute line\'s secondary alert as a notice', () => {
     const s2 = splitAlerts([
-      alert({ alertname: 'BifrostIBGatewayDisconnected', severity: 'critical', slot: 'host' }),
-      alert({ alertname: 'BifrostIBGatewaySecondaryDisconnected', slot: 'secondary' }),
+      // 2026-12-01 Console audit item 14: the rules carry who an alert is for (owner_hands / owner_notice) and its words.
+      alert({ alertname: 'BifrostIBGatewayDisconnected', severity: 'critical', slot: 'host', owner_hands: 'true', same_event: 'ib-gateway-session' }, '1',
+        { owner_title: 'Log in to TWS for the IB host slot', owner_detail: 'Outside the system: on the Windows machine that runs TWS for this slot, log in to TWS.' }),
+      alert({ alertname: 'BifrostIBGatewaySecondaryDisconnected', slot: 'secondary', owner_notice: 'true', same_event: 'ib-gateway-session' }, '1',
+        { owner_title: 'IB secondary slot has no TWS session' }),
+      alert({ alertname: 'SomethingRenamed', severity: 'critical', owner_hands: 'true' }, '1', { owner_title: 'A new thing only you can do' }),
     ], ev, NOW)
-    expect(s2.yours.map(r => r.title)).toEqual(['Log in to TWS for the IB host slot'])
+    expect(s2.yours.map(r => r.title)).toEqual(['Log in to TWS for the IB host slot', 'A new thing only you can do'])
     expect(s2.yours[0].detail).toContain('Outside the system')
     expect(s2.worth.map(r => r.title)).toEqual(['IB secondary slot has no TWS session'])
   })

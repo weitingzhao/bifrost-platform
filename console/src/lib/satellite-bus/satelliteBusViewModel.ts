@@ -1,3 +1,4 @@
+import { tradeNamespace } from '@/api/environmentRegistry'
 import { STATE_WORD, type StatusWord } from '@/lib/shell/stateWords'
 /**
  * Satellite Bus — pure derived view model.
@@ -20,7 +21,6 @@ import {
   buildSocketHealthRows,
   resolveSharedRocketRow,
   SOCKET_MATRIX_LABELS,
-  SOCKET_TRADE_NS,
   type BusEnvId,
   type SocketHealthRow,
   type TradeEnvId,
@@ -387,7 +387,7 @@ export function buildSatelliteBusViewModel(
   input: SatelliteBusViewModelInput,
 ): SatelliteBusViewModel {
   const { selectedEnv, buses, tradeApi } = input
-  const namespace = SOCKET_TRADE_NS[selectedEnv]
+  const namespace = tradeNamespace(selectedEnv)
   const selectedBus = buses[selectedEnv]
 
   /* Shared gateway — best reach across trade envs (cluster-shared resource). */

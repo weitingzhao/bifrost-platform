@@ -7,7 +7,7 @@ import type { SatelliteBusDeepResponse } from '@/api/satelliteBusTypes'
 import { OpsSection } from '@/components/layout/OpsSection'
 import { RequestRestartDeployment } from '@/components/shell/clusterActionRequests'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
-import { SOCKET_TRADE_NS } from '@/lib/satellite/socketHealthSemantics'
+import { tradeNamespace } from '@/api/environmentRegistry'
 import type { TradeEnv } from '@/pages/satellite-bus/useSatelliteBusQueries'
 import { IB_SELF_HEALTH_PATH, ibBusDeepPath } from '@/pages/shell/ib/ibHealthRequests'
 import { TradeDaemonOperatePanel } from '@/pages/satellite-bus/TradeDaemonOperatePanel'
@@ -70,7 +70,7 @@ export function IbBusStatus() {
     refetchInterval: 30_000,
   })
   const tradeEnv = isTradeEnv(viewerEnv) ? viewerEnv : null
-  const namespace = tradeEnv != null ? SOCKET_TRADE_NS[tradeEnv] : null
+  const namespace = tradeEnv != null ? tradeNamespace(tradeEnv) || null : null
   const workloadsQ = useQuery({
     queryKey: ['cluster', 'workloads', namespace, 'ib-bus'],
     queryFn: () => fetchClusterWorkloads(namespace!),

@@ -42,33 +42,15 @@ export const TONE_COLOR: Record<Tone, string> = {
   unknown: 'var(--color-lamp-gray)',
 }
 
-/** Alerts only the Owner can clear (ISSUE-88: the TWS login is his alone). */
-const OWNER_ALERTS: Record<string, (labels: Record<string, string>) => { title: string; detail: string } | null> = {
-  // The primary (host) slot: only the Owner holds the TWS login, so it is his (ISSUE-88). The secondary slot is not:
-  // he set it aside on 2026-11-12, so it is told as a notice instead (ISSUE-88).
-  BifrostIBGatewayDisconnected: labels => labels.slot === 'secondary' ? null : ({
-    title: `Log in to TWS for the IB ${labels.slot || 'gateway'} slot`,
-    detail: 'Outside the system: on the Windows machine that runs TWS for this slot, log in to TWS. Positions, account values and live streams stop behind it until then; only you hold the login.',
-  }),
-}
-
-/**
- * Alerts that are notices for the Owner, not work waiting on him (ISSUE-3, via the
- * coordinator: the secondary IB slot without a TWS session is a warning to see, not an item of
- * Yours). Shown in For your information, with no goal draft: only he can log in.
+/*
+ * Which alerts are the Owner's is said by the alert rules themselves (monitoring/bifrost-alerting-rules): a rule that
+ * only his hands can clear carries labels.owner_hands="true", a notice for him carries owner_notice="true", and both
+ * carry their words in annotations.owner_title / owner_detail. Alerts that are one event share labels.same_event; when
+ * one of them is the Owner's or a notice, the others are told with it once. No alert name is listed here.
  */
-const SECONDARY_NOTICE = { title: 'IB secondary slot has no TWS session', detail: 'Positions, account values and live streams stop behind this slot until TWS is logged in; only you hold the TWS login, when you want it.' }
-const NOTICE_ALERTS: Record<string, (labels: Record<string, string>) => { title: string; detail: string } | null> = {
-  BifrostIBGatewayDisconnected: labels => labels.slot !== 'secondary' ? null : SECONDARY_NOTICE,
-  // The compute line's own alert for the secondary slot (warning, no phone push), 2026-11-19.
-  BifrostIBGatewaySecondaryDisconnected: () => SECONDARY_NOTICE,
-}
-
-/** A plugin alert that is the same event as an Owner alert or a notice, told once. */
-const SAME_EVENT: Record<string, (alert: MappedAlert) => boolean> = {
-  BifrostIBGatewayDisconnected: alert => alert.name === 'BifrostPluginDegraded' && alert.labels.plugin === 'ib-gateway',
-  BifrostIBGatewaySecondaryDisconnected: alert => alert.name === 'BifrostPluginDegraded' && alert.labels.plugin === 'ib-gateway',
-}
+type Said = { title: string; detail: string }
+const saidOf = (alert: MappedAlert, label: 'owner_hands' | 'owner_notice'): Said | null =>
+  alert.labels[label] === 'true' ? { title: alert.annotations.owner_title || alert.annotations.summary || alert.name, detail: alert.annotations.owner_detail || '' } : null
 
 /** A waiting item from Needs you, as a row of Yours. */
 export function waitingRow(item: WaitingItem): OwnerRow {
@@ -122,25 +104,25 @@ export function splitAlerts(alerts: readonly TelemetryAlertEntry[], evidence: St
     else if (standby === 'likely') likely.push(alert)
     else real.push(alert)
   }
-  const toldNames = new Set(real.filter(a => OWNER_ALERTS[a.name]?.(a.labels) || NOTICE_ALERTS[a.name]?.(a.labels)).map(a => a.name))
+  const told = real.filter(a => saidOf(a, 'owner_hands') || saidOf(a, 'owner_notice'))
+  const toldEvents = new Set(told.map(a => a.labels.same_event).filter(Boolean))
   for (const alert of real) {
-    if ([...toldNames].some(name => SAME_EVENT[name]?.(alert))) {
+    if (!told.includes(alert) && alert.labels.same_event && toldEvents.has(alert.labels.same_event)) {
       out.merged += 1
       continue
     }
     if (alert.severity === 'critical') out.critical += 1
     else out.warning += 1
     const tone: Tone = alert.severity === 'critical' ? 'fail' : 'warn'
-    const owner = OWNER_ALERTS[alert.name]?.(alert.labels)
+    const owner = saidOf(alert, 'owner_hands')
     if (owner) {
-      out.yours.push({ id: alert.id, title: owner.title, detail: `${owner.detail} Since ${ago(alert.activeAt, now)}.`, tone,
-        since: alert.activeAt, href: '#ib', action: 'IB page' })
+      out.yours.push({ id: alert.id, title: owner.title, detail: `${owner.detail} Since ${ago(alert.activeAt, now)}.`.trim(), tone, since: alert.activeAt })
       continue
     }
-    const said = NOTICE_ALERTS[alert.name]?.(alert.labels)
+    const said = saidOf(alert, 'owner_notice')
     if (said) {
-      out.worth.push({ id: alert.id, title: said.title, detail: `${said.detail} Since ${ago(alert.activeAt, now)}.`, tone: 'warn',
-        since: alert.activeAt, href: '#ib', action: 'IB page', whose: 'A notice: nothing waits on you' })
+      out.worth.push({ id: alert.id, title: said.title, detail: `${said.detail} Since ${ago(alert.activeAt, now)}.`.trim(), tone: 'warn',
+        since: alert.activeAt, whose: 'A notice: nothing waits on you' })
       continue
     }
     const title = alertTitle(alert)

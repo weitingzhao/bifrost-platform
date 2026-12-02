@@ -33,11 +33,6 @@ export const SOCKET_MATRIX_LABELS: Record<BusEnvId, string> = {
   'dev-local': 'Mac',
 }
 
-export const SOCKET_TRADE_NS: Record<TradeEnv, string> = {
-  dev: 'bifrost-dev',
-  stg: 'bifrost-stg',
-  prod: 'bifrost-prod',
-}
 
 function rawBool(raw: Record<string, unknown> | undefined, key: string): boolean | undefined {
   const v = raw?.[key]
