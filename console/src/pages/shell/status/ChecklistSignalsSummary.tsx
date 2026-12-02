@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { ViewState } from '@bifrost/ui'
+import { ViewState, StatusChip } from '@bifrost/ui'
 import { fetchChecklistSignals } from '@/api/checklist'
 import { checklistItemLabel } from '@/lib/shell/shellStatusLine'
-import { GroupHead, HealthWord, Lamp, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
+import { GroupHead, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
 import { healthOf, isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 
 /** Status page summary of GET /checklist/signals. Labels come from the checklist catalog. */
@@ -41,7 +41,7 @@ export function ChecklistSignalsSummary() {
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13px]">
             {notOk.slice(0, 5).map(row => (
               <li key={row.item_id} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <HealthWord health={healthOf(row.signal)} className="sm:w-[88px]" />
+                <StatusChip status={healthOf(row.signal)} />
                 <span className="min-w-0 text-foreground">{checklistItemLabel(row.item_id, row.label)}</span>
                 {row.detail != null && row.detail !== '' ? <span className="min-w-0 text-[12px] text-muted-foreground">{row.detail}</span> : null}
               </li>
@@ -54,7 +54,7 @@ export function ChecklistSignalsSummary() {
 
   return (
     <Panel as="section" aria-label="Checklist signals" attention={q.isError ? undefined : worst}>
-      <GroupHead as="h3" title="Checklist" leading={<Lamp health={q.isLoading || q.isError ? 'unknown' : worst} />} />
+      <GroupHead as="h3" title="Checklist" after={<StatusChip status={q.isLoading || q.isError ? 'unknown' : worst} />} />
       {body}
     </Panel>
   )

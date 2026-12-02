@@ -33,31 +33,6 @@ export function Lamp({ health, size = 'md', label, className, ...rest }: {
   )
 }
 
-/** Lamp and word together, so the state reads without colour. */
-export function HealthWord({ health, className }: { health: Health; className?: string }) {
-  return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-foreground', className)} data-health={health}>
-      <Lamp health={health} size="sm" />
-      {health}
-    </span>
-  )
-}
-
-/** A classification chip (env, scope): token foreground on a token background, never a faint tint. */
-export function Chip({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
-  return (
-    <span
-      title={title}
-      className={cn(
-        'inline-flex shrink-0 items-center rounded-full border border-[var(--card-border)] bg-[var(--muted)] px-2 py-0.5 text-[12px] font-medium leading-4 text-foreground',
-        className,
-      )}
-    >
-      {children}
-    </span>
-  )
-}
-
 /** A link that acts: a flat bordered button shape, 40px tall, verb first. */
 export function ActionLink({ href, children, className, title, onClick }: {
   href: string

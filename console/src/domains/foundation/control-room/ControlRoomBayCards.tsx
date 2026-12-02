@@ -1,9 +1,9 @@
-import { cn } from '@bifrost/ui'
+import { cn, StatusChip } from '@bifrost/ui'
 import {
   type ControlRoomBayId,
   type ControlRoomBaySignal,
 } from '@/lib/control-room/controlRoomBays'
-import { Chip, GroupHead, HealthWord } from '@/components/layout/consoleLayoutV0'
+import { GroupHead } from '@/components/layout/consoleLayoutV0'
 import { healthOf } from '@/components/layout/consoleLayoutV0Model'
 
 export type ControlRoomBayCardsProps = {
@@ -36,8 +36,8 @@ function BayCard({
     >
       <span className="flex w-full flex-wrap items-center gap-2">
         <span className="shrink-0 text-[13px] font-semibold text-foreground">{bay.label}</span>
-        <HealthWord health={healthOf(bay.signal)} />
-        {open && <Chip className="ml-auto">Open</Chip>}
+        <StatusChip status={healthOf(bay.signal)} />
+        {open && <StatusChip status="info" className="ml-auto">Open</StatusChip>}
       </span>
       <span className="line-clamp-2 text-[12px] text-muted-foreground" title={bay.reason}>
         {bay.reason}

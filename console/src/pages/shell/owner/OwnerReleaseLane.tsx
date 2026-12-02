@@ -1,6 +1,7 @@
 import { ago, plural } from './ownerModel'
 import type { OwnerConsoleData } from './useOwnerConsole'
-import { ActionLink, GroupHead, HealthWord, Lamp, Panel, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
+import { StatusChip } from '@bifrost/ui'
+import { ActionLink, GroupHead, Panel, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
 import { useShowMore, type Health } from '@/components/layout/consoleLayoutV0Model'
 
 /** The lane's lamp: free and held are readings of the window; an unread window is unknown. */
@@ -21,7 +22,7 @@ export function OwnerReleaseLane({ data }: { data: OwnerConsoleData }) {
   return <Panel as="section" aria-label="Release lane">
     <GroupHead title="Release lane" actions={<ActionLink href="#releases">Releases ›</ActionLink>} />
     <div className="flex flex-wrap items-center gap-2 rounded-[var(--control-radius)] border border-[var(--card-border)] px-3 py-2">
-      <Lamp health={laneHealth} />
+      <StatusChip status={laneHealth} />
       <strong className="text-[13px]">{laneHead}</strong>
       <span className="text-[12px] text-muted-foreground">{laneLine}</span>
     </div>
@@ -30,14 +31,14 @@ export function OwnerReleaseLane({ data }: { data: OwnerConsoleData }) {
     <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
       {data.inFlight.map(run => <li key={run.name} className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[var(--table-rule)] py-1 first:border-t-0">
         <span className="min-w-0 break-words">{run.pipeline} <span className="text-[12px] text-muted-foreground">· {run.started}</span></span>
-        {/* A delivery running is activity, not a judgement: no lamp, the word says what it is doing. */}
+        {/* A delivery running is activity, not a judgement: a neutral info chip says what it is doing. */}
         {run.kind === 'failed'
-          ? <HealthWord health="failing" />
-          : <span className="text-[12px] font-medium text-muted-foreground" title="Running">running</span>}
+          ? <StatusChip status="failing" />
+          : <StatusChip status="info" title="Running">running</StatusChip>}
       </li>)}
       {records.shown.map(record => <li key={record.run} className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-[var(--table-rule)] py-1 first:border-t-0">
         <span className="min-w-0 break-words">{record.lane || record.pipeline} {record.env.toUpperCase()} <span className="text-[12px] text-muted-foreground" title={record.completed_at}>· {ago(record.completed_at, now)}</span></span>
-        <span title="Delivered"><HealthWord health="ok" /></span>
+        <StatusChip status="ok" title="Delivered" />
       </li>)}
     </ul>
     <ShowMore hidden={records.hidden} all={records.all} onToggle={records.toggle} noun={records.hidden === 1 ? 'more delivery' : 'more deliveries'} />

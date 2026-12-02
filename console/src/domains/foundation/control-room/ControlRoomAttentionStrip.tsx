@@ -1,6 +1,6 @@
-import { cn } from '@bifrost/ui'
+import { cn, StatusChip } from '@bifrost/ui'
 import type { ControlRoomAttentionItem, ControlRoomBayId } from '@/lib/control-room/controlRoomBays'
-import { Chip, GroupHead, HealthWord, Panel } from '@/components/layout/consoleLayoutV0'
+import { GroupHead, Panel } from '@/components/layout/consoleLayoutV0'
 import { type Health } from '@/components/layout/consoleLayoutV0Model'
 
 export type ControlRoomAttentionStripProps = {
@@ -41,7 +41,7 @@ export function ControlRoomAttentionStrip({
   const worst: Health = items.some(i => i.severity === 'critical') ? 'failing' : items.some(i => i.severity === 'warning') ? 'degraded' : 'unknown'
   return (
     <Panel as="section" className={cn('control-room-attention', className)} aria-label="Attention" attention={worst}>
-      <GroupHead title="Attention" after={<Chip>{items.length} item{items.length === 1 ? '' : 's'}</Chip>} />
+      <GroupHead title="Attention" after={<StatusChip status="info">{`${items.length} item${items.length === 1 ? '' : 's'}`}</StatusChip>} />
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map(item => (
           <li key={item.id}>
@@ -50,7 +50,7 @@ export function ControlRoomAttentionStrip({
               className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-[var(--control-radius)] border border-transparent px-2 text-left hover:border-[var(--card-border)] hover:bg-[var(--muted)]"
               onClick={() => onSelectBay(item.bayId)}
             >
-              <HealthWord health={severityHealth(item.severity)} className="sm:w-[88px]" />
+              <StatusChip status={severityHealth(item.severity)} />
               <span className="min-w-0 flex-1 break-words text-[13px] sm:truncate" title={`${item.severity}: ${item.summary}`}>
                 {item.summary}
               </span>

@@ -33,7 +33,10 @@ describe('DomainStatusSummary', () => {
     expect(screen.getByText(/3 domains · 1 degraded · 1 unknown · 1 ok/)).toBeTruthy()
     const plan = container.querySelector('[data-domain="plan"]')!
     expect(plan.querySelectorAll('[data-light]').length).toBe(5)
-    expect(plan.querySelector('[data-light="unknown"]')!.className).toContain('border')
+    // The overall light is a StatusChip (word + lamp) since layout rules v0 moved to the library parts (2026-12-02);
+    // the four lights stay lamps, and an unknown one is still hollow, never drawn as good.
+    expect([...plan.querySelectorAll('[data-light="unknown"]')].some(e => e.className.includes('border'))).toBe(true)
+    expect(plan.querySelector('[aria-label="Overall: unknown"] [data-sr-tone="unknown"]')).toBeTruthy()
     expect(plan.textContent).toContain('too few samples: 0 requests in 1h')
   })
 

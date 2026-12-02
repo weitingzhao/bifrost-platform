@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { ViewState } from '@bifrost/ui'
+import { ViewState, StatusChip } from '@bifrost/ui'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSelfHealth } from '@/api/core'
 import { probesForViewer } from '@/lib/shell/shellStatusLine'
-import { Chip, GroupHead, HealthWord, Lamp, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
+import { GroupHead, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
 import { healthOf, isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -55,8 +55,7 @@ export function SelfHealthPanel({
     <Panel as="section" aria-label="L1 control plane self-health" attention={word}>
       <GroupHead
         title="L1 control plane self-health"
-        leading={<Lamp health={word} />}
-        after={<span className="text-[12px] font-medium text-foreground" data-health={word}>{isLoading ? 'unknown · reading' : error ? 'unknown · read failed' : word}</span>}
+        after={<span className="inline-flex items-center gap-2"><StatusChip status={word} />{isLoading ? <span className="text-[12px] text-muted-foreground">reading</span> : error ? <span className="text-[12px] text-muted-foreground">read failed</span> : null}</span>}
         actions={collapsible ? (
           <button type="button" className="v0-action" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? 'Hide' : 'Show'}
@@ -87,8 +86,8 @@ export function SelfHealthPanel({
                 {probes.map(p => (
                   <tr key={p.id} className="border-t border-[var(--table-rule)]">
                     <td className="font-medium" data-label="Component">{CATEGORY_LABEL[p.category] ?? p.category}</td>
-                    <td data-label="Env"><Chip>{p.env}</Chip></td>
-                    <td data-label="Status"><HealthWord health={healthOf(p.status)} /></td>
+                    <td data-label="Env"><StatusChip status="info">{p.env}</StatusChip></td>
+                    <td data-label="Status"><StatusChip status={healthOf(p.status)} /></td>
                     <td className="break-words text-muted-foreground" data-label="Detail">
                       {p.url ? (
                         <a href={p.url} className="text-primary underline" target="_blank" rel="noreferrer">

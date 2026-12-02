@@ -7,12 +7,12 @@
  */
 
 import { useMemo, useState } from 'react'
-import { Button, SegmentControl } from '@bifrost/ui'
+import { Button, SegmentControl, StatusChip } from '@bifrost/ui'
 import { probesForViewer } from '@/lib/shell/shellStatusLine'
 import { normalizeViewerEnv } from '@/lib/control-room/fleetSnapshot'
 import { SelfHealthPanel } from '@/components/architecture/SelfHealthPanel'
 import { PageToolbar } from '@/components/layout/PageToolbar'
-import { Chip, GroupHead, Lamp } from '@/components/layout/consoleLayoutV0'
+import { GroupHead } from '@/components/layout/consoleLayoutV0'
 import { healthOf, type Health } from '@/components/layout/consoleLayoutV0Model'
 import { useQuery } from '@tanstack/react-query'
 import { fetchSelfHealth } from '@/api/core'
@@ -96,8 +96,7 @@ export function RocketHealthPage({
       <div role="group" aria-label="Rocket health probe freshness" className="flex min-w-0 flex-col gap-1">
         <GroupHead
           title={`Rocket health · ${lockToViewer ? viewerLabel : env === 'all' ? 'all envs' : env.toUpperCase()}`}
-          leading={<Lamp health={verdictHealth} />}
-          after={<span className="text-[12px] font-medium text-foreground" data-health={verdictHealth}>{verdictHealth}</span>}
+          after={<StatusChip status={verdictHealth} />}
           actions={
             !lockToViewer && onOpenLaunchRocket != null ? (
               <Button size="sm" variant="outline" onClick={onOpenLaunchRocket}>
@@ -123,7 +122,7 @@ export function RocketHealthPage({
             options={[...ENV_OPTIONS]}
             onChange={v => setEnv(v as EnvFilter)}
           />
-          <Chip>View: Probes</Chip>
+          <StatusChip status="info">View: Probes</StatusChip>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onOpenCluster != null && (

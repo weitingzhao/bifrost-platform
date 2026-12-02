@@ -6,7 +6,8 @@ import {
   type ControlRoomBayId,
   type ControlRoomBaySignal,
 } from '@/lib/control-room/controlRoomBays'
-import { GroupHead, Lamp, Panel } from '@/components/layout/consoleLayoutV0'
+import { StatusChip } from '@bifrost/ui'
+import { GroupHead, Panel } from '@/components/layout/consoleLayoutV0'
 import { healthOf, type Health } from '@/components/layout/consoleLayoutV0Model'
 
 export type ControlRoomVerdictStripProps = {
@@ -56,8 +57,7 @@ export function ControlRoomVerdictStrip({
     <Panel as="section" className="control-room-verdict" aria-label="Mission and network probes" attention={health}>
       <GroupHead
         title="Probes"
-        leading={<Lamp health={health} />}
-        after={<span className="text-[12px] font-medium text-foreground" data-health={health}>{health}</span>}
+        after={<StatusChip status={health} />}
         actions={actions}
       />
       <p className="m-0 min-w-0 break-words text-[13px] text-foreground" title={primaryCause}>
@@ -66,26 +66,23 @@ export function ControlRoomVerdictStrip({
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-muted-foreground">
         <span>{counts || '—'}</span>
         {onSelectBay != null && attentionBays.map(bay => (
-          <button
+          <StatusChip
             key={bay.id}
-            type="button"
-            className="v0-action"
+            status={healthOf(bay.signal)}
             title={`${bay.label}: ${bay.reason} — open it below`}
             onClick={() => onSelectBay(bay.id)}
           >
-            <Lamp health={healthOf(bay.signal)} size="sm" />
             {bay.label}
-          </button>
+          </StatusChip>
         ))}
         <span className="font-mono-tabular">freshness {formatControlRoomFreshness(dataUpdatedAt)}</span>
         {staleLabel !== '' ? (
-          <span
-            className="inline-flex items-center gap-1 font-mono-tabular text-foreground"
+          <StatusChip
+            status="degraded"
             title="These probes failed, answered too long ago, or never answered — their dimensions read unknown."
           >
-            <Lamp health="degraded" size="sm" />
-            <span>{staleLabel}</span>
-          </span>
+            {staleLabel}
+          </StatusChip>
         ) : null}
       </div>
     </Panel>

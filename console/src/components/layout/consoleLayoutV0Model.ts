@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { statusWordOf, type StatusWord } from '@bifrost/ui'
 
 /*
  * Console layout rules v0: the opt-in marker, the four status words and their lamp tokens.
@@ -7,17 +8,21 @@ import { useEffect, useState } from 'react'
 
 export const LAYOUT_V0 = { 'data-layout': 'v0' } as const
 
-/** The four status words. Every source word is read into one of them; nothing unread becomes ok. */
-export type Health = 'ok' | 'degraded' | 'failing' | 'unknown'
+/** The four status words (the library's `StatusWord`). */
+export type Health = StatusWord
 
-const WORD_TO_HEALTH: Record<string, Health> = {
-  ok: 'ok', good: 'ok', success: 'ok', healthy: 'ok', pass: 'ok', passed: 'ok',
-  degraded: 'degraded', degrade: 'degraded', warn: 'degraded', warning: 'degraded', problem: 'degraded',
-  fail: 'failing', failing: 'failing', failed: 'failing', bad: 'failing', critical: 'failing', error: 'failing', danger: 'failing',
-}
+/** The catalog map's own words, which the library's table does not know. */
+const MAP_WORDS: Record<string, Health> = { good: 'ok', problem: 'degraded', bad: 'failing', danger: 'failing' }
 
+/**
+ * Any source word in the four status words: the map's good / problem / bad, else the library's `statusWordOf`
+ * (warn → degraded, fail → failing …). Anything else, and `info`, is unknown — never ok.
+ */
 export function healthOf(word: string | null | undefined): Health {
-  return WORD_TO_HEALTH[(word ?? '').trim().toLowerCase()] ?? 'unknown'
+  const mapped = MAP_WORDS[(word ?? '').trim().toLowerCase()]
+  if (mapped) return mapped
+  const tone = statusWordOf(word)
+  return tone === 'info' ? 'unknown' : tone
 }
 
 export const HEALTH_LAMP: Record<Health, string> = {

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn } from '@bifrost/ui'
-import { HealthWord } from '@/components/layout/consoleLayoutV0'
+import { cn, StatusChip } from '@bifrost/ui'
 import { healthOf } from '@/components/layout/consoleLayoutV0Model'
 import { CollapseExpandIcon } from '@/components/layout/CollapseExpandIcon'
 import { collapseExpandAriaLabel } from '@/components/layout/collapseExpandAria'
@@ -66,7 +65,7 @@ export function ControlRoomBay({
         >
           <CollapseExpandIcon open={open} />
           <span className="shrink-0 text-[13px] font-semibold text-foreground">{title}</span>
-          <HealthWord health={healthOf(signal)} />
+          <StatusChip status={healthOf(signal)} />
           <span className="min-w-0 truncate text-[12px] text-muted-foreground">{reason}</span>
         </button>
         {headerActions != null && (

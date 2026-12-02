@@ -1,7 +1,7 @@
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { SectionBand, ViewState } from '@bifrost/ui'
+import { SectionBand, ViewState, StatusChip } from '@bifrost/ui'
 import { readQuality } from '@bifrost/ui/city/observation'
 import { ActionLink, GroupFold, Lamp, StateRow } from '@/components/layout/consoleLayoutV0'
 import { healthOf, isSignedOutError, type Health } from '@/components/layout/consoleLayoutV0Model'
@@ -72,9 +72,8 @@ function Row({ d, picked }: { d: DomainStatusRow; picked: boolean }) {
         <summary className="flex cursor-pointer list-none flex-col gap-1 [&::-webkit-details-marker]:hidden">
           <span className="flex min-h-10 min-w-0 items-center gap-2">
             <span aria-hidden className="inline-block w-3 shrink-0 text-[12px] text-muted-foreground transition-transform group-open/row:rotate-90">▸</span>
-            <Dot value={d.overall} label="Overall" size="md" />
             <DomainName id={d.id} className="text-[13px] font-semibold text-foreground" />
-            <span className="shrink-0 text-[12px] font-medium text-foreground" data-health={health}>{health}</span>
+            <span className="inline-flex shrink-0" data-light={d.overall} aria-label={`Overall: ${health}`} title={`Overall: ${health} (${d.overall})`}><StatusChip status={health} /></span>
             <ActionLink href={cityDistrictHref(d.id)} className="ml-auto shrink-0" onClick={e => e.stopPropagation()}>
               Open in City
             </ActionLink>
@@ -256,7 +255,7 @@ function RegistryChecks({ checks }: { checks: readonly ClassCheck[] }) {
                 <td className="text-right" data-label="Registered">{c.registered}</td>
                 <td className="text-right" data-label="Live">{c.live}</td>
                 <td data-label="Running, not registered"><Names label={`${c.class} running, not registered`} names={c.not_registered} /></td>
-                <td data-label="Registered, not running"><span className="flex flex-col items-end sm:items-start"><Names label={`${c.class} registered, not running`} names={c.not_live} />{(c.problems ?? []).length ? <span className="mt-1 inline-flex items-start gap-1 break-words text-foreground"><Lamp health="degraded" size="sm" className="mt-1" />Breaks its own rules: {c.problems!.join('; ')}</span> : null}</span></td>
+                <td data-label="Registered, not running"><span className="flex flex-col items-end sm:items-start"><Names label={`${c.class} registered, not running`} names={c.not_live} />{(c.problems ?? []).length ? <span className="mt-1 inline-flex flex-wrap items-center gap-2 break-words text-foreground"><StatusChip status="degraded" />Breaks its own rules: {c.problems!.join('; ')}</span> : null}</span></td>
               </> : <td colSpan={4} className="text-muted-foreground" data-label="Compared">Not compared: {c.note ?? 'unknown'}</td>}
             </tr>
           ))}

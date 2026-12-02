@@ -1,5 +1,5 @@
 import { agentThreadName, formatSeconds, lastEventText, type AgentThread } from '@/api/agentThreads'
-import { Chip, Lamp } from '@/components/layout/consoleLayoutV0'
+import { StatusChip } from '@bifrost/ui'
 import type { Health } from '@/components/layout/consoleLayoutV0Model'
 
 /** The thread's state in the four status words, and what exactly it is in its own words. */
@@ -15,10 +15,8 @@ function state(thread: AgentThread): { health: Health; label: string } {
 function StateTag({ thread }: { thread: AgentThread }) {
   const s = state(thread)
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] text-foreground" data-health={s.health} title={s.health}>
-      <Lamp health={s.health} size="sm" />
-      <span className="font-semibold">{s.health}</span>
-      <span className="text-muted-foreground">·</span>
+    <span className="inline-flex shrink-0 items-center gap-2 text-[12px] text-foreground" data-health={s.health}>
+      <StatusChip status={s.health} />
       <span>{s.label}</span>
     </span>
   )
@@ -43,7 +41,7 @@ export function AgentThreadRow({ thread }: { thread: AgentThread }) {
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 truncate text-[13px] font-semibold text-foreground">{agentThreadName(thread)}</span>
         <StateTag thread={thread} />
-        {thread.work ? <Chip>{thread.work}</Chip> : null}
+        {thread.work ? <StatusChip status="info">{thread.work}</StatusChip> : null}
       </span>
       <span className="text-[12px] text-muted-foreground">{ageLine(thread)}</span>
       <span className="truncate font-mono text-[12px] text-muted-foreground">{`${thread.vendor} · ${thread.host}`}</span>

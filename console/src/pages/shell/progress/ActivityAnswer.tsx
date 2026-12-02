@@ -3,8 +3,8 @@ import { threadsMidTurn } from '@/api/agentThreads'
 import { fetchApprovalList } from '@/api/approvals'
 import { fetchSeatBoard } from '@/api/seatStatus'
 import { useAgentThreads } from '@/hooks/useAgentThreads'
-import { HealthWord, Lamp, Panel } from '@/components/layout/consoleLayoutV0'
-import type { Health } from '@/components/layout/consoleLayoutV0Model'
+import { PageAnswer } from '@bifrost/ui'
+import { isSignedOutError, type Health } from '@/components/layout/consoleLayoutV0Model'
 
 const REFRESH_MS = 30_000
 
@@ -43,7 +43,7 @@ export function ActivityAnswer() {
   if (statusesRead && stale > 0) causes.push({ health: 'degraded', label: plural(stale, 'line status is stale', 'line statuses are stale'), source: 'line statuses' })
 
   const worst: Health = causes.some(c => c.health === 'failing') ? 'failing' : causes.length > 0 ? 'degraded' : unread.length > 0 || loading ? 'unknown' : 'ok'
-  const sentence = loading ? 'Reading the crew…'
+  const sentence = loading ? 'Reading the crew'
     : worst === 'failing' || worst === 'degraded' ? `${worst === 'failing' ? 'Failing' : 'Degraded'} — ${causes[0].label}`
       : worst === 'unknown' ? `Unknown — ${unread.join(', ')} unreadable`
         : `OK — ${plural(mid.length, 'thread', 'threads')} mid-turn, nothing waits for you`
@@ -53,29 +53,22 @@ export function ActivityAnswer() {
     cardsRead ? plural(cards, 'card for you', 'cards for you') : '',
   ].filter(Boolean)
 
+  const signedOut = unread.length === 3 && [board.error, threads.error, approvals.error].every(e => e == null || isSignedOutError(e))
   return (
-    <Panel as="section" attention={worst} aria-label="Activity answer" data-tone={worst} className="w-full gap-3">
-      <p className="m-0 flex min-w-0 items-center gap-3 text-[22px] font-bold leading-7 text-foreground">
-        <Lamp health={worst} size="lg" />
-        <span className="min-w-0 break-words">{sentence}</span>
-      </p>
-      {causes.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-[13px]" aria-label="Causes">
-          {causes.map(c => (
-            <li key={c.label} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <HealthWord health={c.health} className="sm:w-[88px]" />
-              <span className="min-w-0 text-foreground">{c.label}</span>
-              <span className="ml-2 text-[12px] text-[color-mix(in_srgb,var(--muted-foreground)_80%,transparent)]">{c.source}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {counts.length > 0 || (unread.length > 0 && worst !== 'unknown') ? (
-        <p className="m-0 text-[13px] text-muted-foreground">
-          {counts.join(' · ')}
-          {unread.length > 0 && worst !== 'unknown' ? `${counts.length > 0 ? ' · ' : ''}not read: ${unread.join(', ')}` : ''}
-        </p>
-      ) : null}
-    </Panel>
+    <PageAnswer
+      id="activity-answer"
+      level={2}
+      answer={sentence}
+      status={worst}
+      view={loading ? 'loading' : worst === 'unknown' && signedOut && !loading ? 'signedout' : undefined}
+      reason={counts.length > 0 || (unread.length > 0 && worst !== 'unknown')
+        ? `${counts.join(' · ')}${unread.length > 0 && worst !== 'unknown' ? `${counts.length > 0 ? ' · ' : ''}not read: ${unread.join(', ')}` : ''}`
+        : undefined}
+      causes={causes.map(c => ({
+        key: c.label,
+        status: c.health,
+        text: <>{c.label}<span className="ml-2 text-[12px] text-[color-mix(in_srgb,var(--muted-foreground)_80%,transparent)]">{c.source}</span></>,
+      }))}
+    />
   )
 }

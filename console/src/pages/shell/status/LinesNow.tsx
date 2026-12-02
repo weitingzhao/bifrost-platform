@@ -1,7 +1,7 @@
 import { fetchLineReadings, LINE_READING_DAYS, lineReadingText } from '@/api/lineReadings'
 import { useEngineLive } from '@/api/engineLive'
 import { engineSeatsOn, fetchSeatRoster, seatsQueryKey } from '@/domains/coordination/communication/seatRoster'
-import { SectionBand, ViewState } from '@bifrost/ui'
+import { SectionBand, ViewState, StatusChip } from '@bifrost/ui'
 import { ACTIVITY_FOLD_KEY, lineDot, lineHealth, linesCounts } from './linesNowModel'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAgentThreads, formatSeconds } from '@/api/agentThreads'
@@ -10,7 +10,7 @@ import { fetchLineage } from '@/api/lineage'
 import { fetchSeatBoard, LINE_ACTIVE_HOURS, linesOf, type LineRow } from '@/api/seatStatus'
 import { conclusionOn, verdictOf } from '@/api/auditConclusions'
 import { useAuditConclusions } from '@/pages/shell/owner/useAuditConclusions'
-import { GroupFold, HealthWord, Lamp, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
+import { GroupFold, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
 import { isSignedOutError, useNarrow, useShowMore } from '@/components/layout/consoleLayoutV0Model'
 
 const REFRESH_MS = 30_000
@@ -25,7 +25,7 @@ function Dot({ r }: { r: LineRow }) {
   const d = lineDot(r)
   return (
     <span className="inline-flex shrink-0 items-center gap-1 text-[12px] text-muted-foreground" title={`${d.word} · ${d.note}`}>
-      <HealthWord health={lineHealth(d)} />
+      <StatusChip status={lineHealth(d)} />
       <span>· {d.note}</span>
     </span>
   )
@@ -50,7 +50,7 @@ function age(minutes: number): string {
 
 function ForYou({ n }: { n: number }) {
   if (n <= 0) return null
-  return <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-foreground"><Lamp health="degraded" size="sm" />{n} for you</span>
+  return <StatusChip status="degraded">{`${n} for you`}</StatusChip>
 }
 
 const lineCard = 'flex w-full min-w-0 list-none flex-col gap-1 rounded-[var(--card-radius)] border border-[var(--card-border)] bg-[var(--card)] px-3 py-2'
@@ -94,16 +94,16 @@ function LineItem({ r, system, activeHours }: { r: LineRow; system: string; acti
         <ForYou n={r.ownerCards} />
       </div>
       {st.problem ? (
-        <p className="m-0 flex items-start gap-1 text-[13px] font-medium text-foreground"><Lamp health="failing" size="sm" className="mt-1.5" />Format wrong ({st.seat}): {st.problem}{st.summary ? ` · it said: ${st.summary}` : ''}</p>
+        <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground"><StatusChip status="failing" />Format wrong ({st.seat}): {st.problem}{st.summary ? ` · it said: ${st.summary}` : ''}</p>
       ) : null}
       <p className="m-0 line-clamp-2 text-[13px]" title={st.doing}><span className="text-muted-foreground">Doing </span>{st.doing}</p>
       {st.waiting_on ? <p className="m-0 text-[13px]"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
       <p className="m-0 text-[13px]"><span className="text-muted-foreground">Next </span>{st.next}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {/* Older than the declared freshness is stale: failing. */}
-        <span className={`inline-flex items-center gap-1 text-[12px] ${stale ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
-          {stale ? <Lamp health="failing" size="sm" /> : null}
-          status {age(minutes)}{stale ? ' · failing · stale' : ''}
+        <span className={`inline-flex items-center gap-2 text-[12px] ${stale ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+          status {age(minutes)}
+          {stale ? <StatusChip status="failing">stale</StatusChip> : null}
         </span>
         <Checked seat={st.seat} charter={st.charter} />
       </div>

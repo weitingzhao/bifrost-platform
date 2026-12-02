@@ -5,8 +5,8 @@ import { roundLabel } from '@/domains/plan/readings/rounds'
 import { needsCleanupHref, useNeedsCleanup } from './useNeedsCleanup'
 import { usePlanSnapshot } from '@/domains/plan/readings/usePlanSnapshot'
 import { usePlanAddress, type PlanAddress } from './usePlanSnapshot'
-import { SectionBand } from '@bifrost/ui'
-import { GroupFold, GroupHead, Lamp, Panel, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
+import { SectionBand, StatusChip } from '@bifrost/ui'
+import { GroupFold, GroupHead, Panel, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
 import { useShowMore } from '@/components/layout/consoleLayoutV0Model'
 import { ACTIVITY_FOLD_KEY } from '../status/linesNowModel'
 
@@ -26,7 +26,7 @@ const ROWS_SHOWN = 5
 
 function GroupState({ group, none }: { group: CleanupGroup<unknown>; none: string }) {
   if (group.state === 'reading') return <p role="status" className="m-0 text-[13px] text-muted-foreground">Reading…</p>
-  if (group.state === 'unknown') return <p role="alert" className="m-0 flex items-start gap-2 text-[13px]"><Lamp health="unknown" size="sm" className="mt-1.5" /><span>Unknown · {group.reason}.{group.items.length > 0 && (group.lastRead ? ' As last read:' : ' Named so far:')}</span></p>
+  if (group.state === 'unknown') return <p role="alert" className="m-0 flex flex-wrap items-center gap-2 text-[13px]"><StatusChip status="unknown" /><span>Unknown · {group.reason}.{group.items.length > 0 && (group.lastRead ? ' As last read:' : ' Named so far:')}</span></p>
   return group.items.length === 0 ? <StateRow kind="empty" title={none} /> : null
 }
 

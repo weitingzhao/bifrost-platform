@@ -5182,6 +5182,7 @@
         "console/src/pages/shell/owner"
       ],
       "external_imports": [
+        "@bifrost/ui",
         "@tanstack/react-query",
         "@testing-library/jest-dom/vitest",
         "@testing-library/react",
