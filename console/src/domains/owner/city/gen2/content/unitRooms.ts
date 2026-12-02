@@ -22,16 +22,6 @@ export type UnitReads = Record<string, Record<string, Point[] | null>>
 /** Each unit's detail ids, as content/units declares them: what a reader (the platform or the engine) answers. */
 export const UNIT_DETAILS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(UNITS.map(u => [u.id, u.details.map(d => d.id)]))
 
-export async function readUnits(get: (path: string) => Promise<unknown>): Promise<UnitReads> {
-  const out: UnitReads = {}
-  await Promise.all(UNITS.flatMap(u => {
-    out[u.id] = {}
-    return u.details.map(d => get(`/api/v1/telemetry/promql?q=${encodeURIComponent(d.query)}`)
-      .then(v => { out[u.id][d.id] = (v as { points?: Point[] }).points ?? null }, () => { out[u.id][d.id] = null }))
-  }))
-  return out
-}
-
 /** A module's [w, d] as the frame's shape (short side first). */
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
 const shapeOf = ([w, d]: [number, number]) => (w <= d ? `${w}x${d}` : `${d}x${w}`) as Shape

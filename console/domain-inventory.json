@@ -4486,7 +4486,6 @@
         "console/src/api/lineage.ts",
         "console/src/api/questions.ts",
         "console/src/api/serverContact.ts",
-        "console/src/api/telemetry.ts",
         "console/src/components/ConsoleHeader.tsx",
         "console/src/components/shell",
         "console/src/domains/coordination/communication",

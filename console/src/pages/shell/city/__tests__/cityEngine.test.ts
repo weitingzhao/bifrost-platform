@@ -12,7 +12,7 @@ vi.mock('@/api/serverContact', () => ({
   serverFetch: async (url: string) => { fetched.push(url); return { ok: status < 400, status, json: async () => answer, text: async () => JSON.stringify(answer) } },
 }))
 
-import { engineGet, readDistrictViaEngine, readHardwareViaEngine, readTechtreeViaEngine, readUnitsViaEngine, tripsOfEngine, type EngineTrip } from '../cityEngine'
+import { engineGet, readHardwareViaEngine, readTechtreeViaEngine, readUnitsViaEngine, tripsOfEngine, type EngineTrip } from '../cityEngine'
 import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
 
 const env = (model: string, data: unknown, evidence: unknown[] = []) => ({ version: 1, model, capturedAt: '2026-12-02T04:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence, data })
@@ -50,14 +50,12 @@ describe('the hardware, through the engine', () => {
   })
 })
 
-describe('the districts and the tech tree, through the engine', () => {
-  it('district: the holdings as the map gives them; techtree: the graph, unchanged', async () => {
-    const holdings = { id: 'lineage', packages: [], groups: [], paths: [], workloads: [] }
-    answer = env('district', { holdings, imports: { read: false, why: 'x' } })
-    expect(await readDistrictViaEngine('lineage')).toEqual(holdings)
+describe('the tech tree, through the engine', () => {
+  // The districts' holdings are read through the Console's shared domainHoldings query (374fd2d77), tested there.
+  it('techtree: the graph, unchanged', async () => {
     answer = env('techtree', { version: 1, repo: 'bifrost-platform', domains: [], edges: [], shared_packages: [] })
     expect((await readTechtreeViaEngine('bifrost-platform')).repo).toBe('bifrost-platform')
-    expect(fetched).toEqual(['/engine/v1/district?id=lineage', '/engine/v1/techtree?repo=bifrost-platform'])
+    expect(fetched).toEqual(['/engine/v1/techtree?repo=bifrost-platform'])
   })
 })
 

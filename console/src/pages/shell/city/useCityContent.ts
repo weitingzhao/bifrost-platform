@@ -1,18 +1,15 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { authedFetch } from '@/api/client'
-import { fetchCiDomains } from '@/api/ciDomains'
-import { fetchDomainStatus } from '@/domains/foundation/catalog/api/domainStatus'
 import { domainHoldingsQuery, readDomainHoldings } from '@/domains/foundation/catalog/api/domainHoldings'
 import type { DomainHoldings, ReadDomain } from '@/domains/owner/city/gen2/content/domainOwns'
 import { COMPUTE, type InsideRead } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { consoleContent } from '@/domains/owner/city/gen2/content/console'
-import { hardwareDistrict, readHardware, sheetsTheTownGives } from '@/domains/owner/city/gen2/content/hardware'
-import { UNIT_DETAILS, readUnits } from '@/domains/owner/city/gen2/content/unitRooms'
+import { hardwareDistrict, sheetsTheTownGives } from '@/domains/owner/city/gen2/content/hardware'
+import { UNIT_DETAILS } from '@/domains/owner/city/gen2/content/unitRooms'
 import { GRAPH_REPO } from '@/domains/owner/city/gen2/content/techTree'
 import { tripsOf } from '@/domains/owner/city/gen2/content/traffic'
 import { deviceKeys, type PromAlert } from '@/domains/owner/city/gen2/content/alerts'
-import { fetchTelemetryAlerts } from '@/api/telemetry'
 import { fetchLineage } from '@/api/lineage'
 import { counterQueriesFor, offContractOf, readingsNotRead, readingsOf, routesByPackage } from '@/domains/owner/city/gen2/content/counters'
 import type { PromPoint } from '@/domains/owner/city/gen2/content/hardware'
@@ -25,11 +22,10 @@ import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
-import { engineHardwareOn } from '@/domains/foundation/observation-access/engineHardware'
-import { ENGINE_DISTRICT_PATH, ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, ENGINE_UNITS_PATH, useEngineTraffic, hardwareEngineKey, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, useEngineTraffic, hardwareEngineKey, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
-import { engineDomainStatusOptions, engineDomainsOn } from '@/domains/foundation/observation-access/domainStatus'
+import { engineDomainStatusOptions } from '@/domains/foundation/observation-access/domainStatus'
 
 const EVERY = 30_000
 /**
@@ -54,37 +50,26 @@ const getJson = async (path: string): Promise<unknown> => (await authedFetch('ci
  */
 export function useCityContent(focus?: string | null, at?: string | null): CityContent {
   const engineLive = useEngineLive()
-  // The hardware (topology, every query of hardwareQueries.json, the firing alerts) through the engine where it serves
-  // /engine/v1/hardware, else straight from the platform. The rooms' details (unitRooms) the same way, through
-  // /engine/v1/units where the engine serves it. One query, so a room and its building show the same moment.
-  const hardwareViaEngine = engineHardwareOn(engineLive.data)
-  const unitsViaEngine = engineServes(engineLive.data, ENGINE_UNITS_PATH)
+  // City reads through the UI engine (/engine/v1/): the hardware (topology, every query, the firing alerts) and the
+  // rooms' details (units) in one query, so a room and its building show the same moment. An environment without the
+  // engine says "engine unreachable" with why; City has no direct copy of these reads.
   const reads = useQuery({
-    queryKey: [...(hardwareViaEngine ? [...hardwareEngineKey(), 'city'] : ['city', 'gen2', 'hardware']), unitsViaEngine ? 'units-engine' : 'units-direct'],
+    queryKey: [...hardwareEngineKey(), 'city', 'units-engine'],
     queryFn: async ({ signal }) => {
-      const [hw, units] = await Promise.all([
-        hardwareViaEngine ? readHardwareViaEngine(signal) : readHardware(getJson).then(hardware => ({ hardware, alerts: undefined })),
-        unitsViaEngine ? readUnitsViaEngine(UNIT_DETAILS, signal) : readUnits(getJson),
-      ])
+      const [hw, units] = await Promise.all([readHardwareViaEngine(signal), readUnitsViaEngine(UNIT_DETAILS, signal)])
       return { hardware: hw.hardware, alerts: hw.alerts, units, at: Date.now() }
     },
-    enabled: !engineLive.isLoading,
     refetchInterval: EVERY,
   })
-  // The map line's lights per domain, read from what its scan stored (never a live scan per request).
-  // Through the engine where it serves /engine/v1/domains: the one reader Console Status and Signals share (same key,
-  // one read); elsewhere straight from the platform.
-  const domainsViaEngine = engineDomainsOn(engineLive.data)
-  const domainsEngine = useQuery({ ...engineDomainStatusOptions(), enabled: !engineLive.isLoading && domainsViaEngine })
-  const domainsDirect = useQuery({ queryKey: ['city', 'gen2', 'domains'], queryFn: fetchDomainStatus, enabled: !engineLive.isLoading && !domainsViaEngine, refetchInterval: EVERY })
-  const domains = domainsViaEngine ? { data: domainsEngine.data?.data, error: domainsEngine.error } : domainsDirect
+  // The map line's lights per domain, read from what its scan stored (never a live scan per request): the engine's
+  // /engine/v1/domains, the one reader Console Status and Signals share (same key, one read).
+  const domainsEngine = useQuery(engineDomainStatusOptions())
+  const domains = { data: domainsEngine.data?.data, error: domainsEngine.error }
   // Who stands on whom (the tech tree): the domains' imports at main, as the CI page reads them; it moves only with main.
-  // Through the engine where it serves /engine/v1/techtree; elsewhere straight from the platform.
-  const techtreeViaEngine = engineServes(engineLive.data, ENGINE_TECHTREE_PATH)
   const graph = useQuery({
-    queryKey: techtreeViaEngine ? engineQueryKey(ENGINE_TECHTREE_PATH, { repo: GRAPH_REPO }) : ['city', 'gen2', 'domain-graph', GRAPH_REPO],
-    queryFn: ({ signal }) => (techtreeViaEngine ? readTechtreeViaEngine(GRAPH_REPO, signal) : fetchCiDomains(GRAPH_REPO, signal)),
-    enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000,
+    queryKey: engineQueryKey(ENGINE_TECHTREE_PATH, { repo: GRAPH_REPO }),
+    queryFn: ({ signal }) => readTechtreeViaEngine(GRAPH_REPO, signal),
+    refetchInterval: 5 * 60_000,
   })
   // The traffic (the comm line's contract and stream): who said it, who took it, the moment a receipt comes.
   // Through the engine's stream where it serves /engine/v1/traffic (the engine places both ends); else the Console's own
@@ -99,23 +84,18 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   const traffic = trafficViaEngine ? engineTraffic : directRead
   // The monitoring's own judgment (the metrics line's alert rules), on the hardware's beat.
   // Through the engine they come with the hardware read (one read, one moment); directly, from the alerts read.
-  const firingDirect = useQuery({ queryKey: ['city', 'gen2', 'alerts'], queryFn: fetchTelemetryAlerts, enabled: !engineLive.isLoading && !hardwareViaEngine, refetchInterval: EVERY })
-  const firing = hardwareViaEngine
-    ? { data: reads.data ? { alerts: reads.data.alerts ?? undefined } : undefined, error: reads.error ?? (reads.data && reads.data.alerts == null ? new Error('engine hardware: the alerts read failed') : null) }
-    : firingDirect
+  const firing = { data: reads.data ? { alerts: reads.data.alerts ?? undefined } : undefined, error: reads.error ?? (reads.data && reads.data.alerts == null ? new Error('engine hardware: the alerts read failed') : null) }
   // Each domain's buildings (the map's read of what it owns), every 5 minutes: the districts' insides. One query per
   // domain, so a district draws as soon as its own read comes back (2026-11-24, PROD: the platform answers these reads
   // one after another, about a second each; read all at once behind one Promise.all, a district waited for the slowest,
   // 20–45 s). The district being looked at is read first, the others after it.
   const ids = (domains.data?.domains ?? []).map(x => x.id)
   const first = at && ids.includes(at) ? at : null
-  // Through the engine where it serves /engine/v1/district; elsewhere the map's domain read.
-  const districtViaEngine = engineServes(engineLive.data, ENGINE_DISTRICT_PATH)
-  // The shared holdings query (its key and read), so the namespace groups the shell and the cluster pages read share
-  // these reads instead of reading every domain a second time.
-  const readHolding = useMemo<ReadDomain>(() => id => readDomainHoldings(id, districtViaEngine) as Promise<DomainHoldings>, [districtViaEngine])
+  // Through the engine's /engine/v1/district: the shared holdings query (its key and read), so the namespace groups the
+  // shell and the cluster pages read share these reads instead of reading every domain a second time.
+  const readHolding = useMemo<ReadDomain>(() => id => readDomainHoldings(id, true) as Promise<DomainHoldings>, [])
   const holdingQuery = (id: string, enabled: boolean) => ({
-    ...domainHoldingsQuery(id, districtViaEngine), enabled: enabled && !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false,
+    ...domainHoldingsQuery(id, true), enabled, refetchInterval: 5 * 60_000, retry: false,
   })
   const firstRead = useQuery(holdingQuery(first ?? '', first != null))
   const restReads = useQueries({ queries: ids.filter(id => id !== first).map(id => holdingQuery(id, first == null || firstRead.isFetched)) })
