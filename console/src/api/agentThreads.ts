@@ -182,7 +182,9 @@ export function agentThreadName(t: Pick<AgentThread, 'title' | 'vendor' | 'threa
 }
 
 /** `45s`, `12m`, `1h 05m`, `2d 3h`. */
-export function formatSeconds(seconds: number): string {
+/** A duration in seconds as "45s", "12m", "3h 05m", "2d 4h"; "unknown" when the field was not given or is not a number. */
+export function formatSeconds(seconds: number | null | undefined): string {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return 'unknown'
   const s = Math.max(0, Math.floor(seconds))
   if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)

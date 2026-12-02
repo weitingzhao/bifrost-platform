@@ -1528,6 +1528,7 @@
         "console/src/components/shell/__tests__/EntryNav.test.tsx",
         "console/src/components/shell/__tests__/MorePage.test.tsx",
         "console/src/components/shell/__tests__/RequestActionButton.test.tsx",
+        "console/src/components/shell/__tests__/agentThreadRowAge.test.tsx",
         "console/src/components/shell/__tests__/domainVerdict.test.ts",
         "console/src/components/shell/domainVerdict.ts",
         "console/src/components/shell/loop/Fold.tsx",
@@ -1560,6 +1561,7 @@
       ],
       "test_imports": [
         "console/src",
+        "console/src/api/agentThreads.ts",
         "console/src/api/approvals.ts",
         "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/foundation/runtime-observation",

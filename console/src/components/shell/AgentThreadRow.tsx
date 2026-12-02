@@ -27,7 +27,9 @@ function ageLine(thread: AgentThread): string {
     const reason = thread.reason ? ` · ${thread.reason}` : ''
     return `waited ${formatSeconds(thread.quiet_seconds)}${reason}`
   }
-  return `in turn ${formatSeconds(thread.in_turn_seconds)} · last ${lastEventText(thread)} ${formatSeconds(thread.quiet_seconds)} ago`
+  const known = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  const last = known(thread.quiet_seconds) ? ` ${formatSeconds(thread.quiet_seconds)} ago` : ', time unknown'
+  return `in turn ${formatSeconds(thread.in_turn_seconds)} · last ${lastEventText(thread)}${last}`
 }
 
 /** One agent thread mid-turn: who, where, state, and age. */
