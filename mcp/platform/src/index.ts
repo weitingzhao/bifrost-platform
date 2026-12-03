@@ -45,6 +45,7 @@ import {
   requestStop,
   whoami, getLedger, getLedgerEntry, putLedgerEntry } from './runtimeTools.js'
 import { registerMessageTools } from './registerMessages.js'
+import { registerWorkOrder } from './workOrder.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
 import { lawBrief, loadLawBrief } from './lawBrief.js'
@@ -1219,6 +1220,7 @@ if (!allow || allow.has('record_external_work_event')) {
 }
 
 registerMessageTools(reg)
+registerWorkOrder(reg)
 startMemorySync()
 if (!sessionFellBack()) {
   writeStamp(bifrostSessionId())
