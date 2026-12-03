@@ -57,6 +57,21 @@ if [ -n "${UNIT_CACHE:-}" ]; then
   mkdir -p "$npm_config_cache" 2>/dev/null || unset npm_config_cache
 fi
 export CI=1 npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+# npm's logs go to a directory of this run: in the shared cache's _logs every task wrote
+# its log and trimmed the others' old ones.
+npm_config_logs_dir="$(mktemp -d)" && export npm_config_logs_dir
+
+# npm ci, once more with a cache of its own when the shared one fails: on 2026-11-25
+# three console tasks of the night's unit run installed at the same second and npm got
+# errno -116 (a stale NFS handle) writing the shared cache; on 2026-12-03 the same error
+# came from the install of a package beside this one, which had no second try (unit
+# runs on 05 to 08). The install, not the code, failed.
+install() {
+  npm ci --prefer-offline || {
+    echo "unit-node: npm ci in $(pwd) failed with the shared cache; once more with a private one"
+    npm_config_cache="$(mktemp -d)" npm ci --prefer-offline
+  }
+}
 
 # Install: the packages beside this one that it depends on, then this one.
 # A failure here is not a verdict on the code: no fail-class is written.
@@ -72,17 +87,11 @@ while IFS= read -r dir; do
   [ -n "$dir" ] || continue
   [ -f "$here/$dir/package.json" ] || { echo "unit-node: $dir, a dependency of this package, is not beside it"; rm -f "$result/.beside"; exit 1; }
   echo "==> unit-node: npm ci in $dir"
-  (cd "$here/$dir" && npm ci --prefer-offline) || { echo "unit-node: installing $dir failed"; rm -f "$result/.beside"; exit 1; }
+  (cd "$here/$dir" && install) || { echo "unit-node: installing $dir failed"; rm -f "$result/.beside"; exit 1; }
 done < "$result/.beside"
 rm -f "$result/.beside"
 echo "==> unit-node: npm ci"
-# Once more with a cache of its own when the shared one fails: on 2026-11-25 three console
-# tasks of the night's unit run installed at the same second and npm got errno -116 (a
-# stale NFS handle) writing the shared cache; the install, not the code, failed.
-npm ci --prefer-offline || {
-  echo "unit-node: npm ci failed with the shared cache; once more with a private one"
-  npm_config_cache="$(mktemp -d)" npm ci --prefer-offline
-} || { echo "unit-node: installing this package failed"; exit 1; }
+install || { echo "unit-node: installing this package failed"; exit 1; }
 echo "unit-node: install $(( $(date +%s) - started ))s"
 
 started="$(date +%s)"

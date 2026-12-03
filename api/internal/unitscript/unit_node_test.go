@@ -38,6 +38,8 @@ func runNode(t *testing.T, task string, env ...string) outcome {
 	write(filepath.Join(bin, "npm"), `#!/bin/sh
 echo "npm $* in $(pwd)" >> "$FAKE_LOG"
 case " $FAKE_NPM_FAIL " in *" $1 "*|*" ${2:-} "*) exit 1 ;; esac
+# FAKE_NPM_SHARED_FAILS: an install with the shared cache (none of its own) fails.
+[ -n "${FAKE_NPM_SHARED_FAILS:-}" ] && [ "$1" = ci ] && [ -z "${npm_config_cache:-}" ] && exit 1
 exit 0
 `, 0o755)
 	write(filepath.Join(bin, "npx"), `#!/bin/sh
@@ -65,10 +67,17 @@ exit "${FAKE_VITEST_EXIT:-0}"
 	}
 	o.tests, o.failedTests, o.failClass = read("tests"), read("failed-tests"), read("fail-class")
 	calls, _ := os.ReadFile(log)
-	// The package beside is installed before this one, each in its directory.
-	if lines := strings.Split(strings.TrimSpace(string(calls)), "\n"); len(lines) >= 2 && !strings.Contains(string(out), "installing") {
-		if !strings.Contains(lines[0], "npm ci --prefer-offline in") || !strings.HasSuffix(lines[0], "/beside") || !strings.HasSuffix(lines[1], "/pkg") {
-			t.Errorf("install order: %q then %q", lines[0], lines[1])
+	// The package beside is installed before this one, each in its directory (a second try
+	// in the same directory is one install).
+	var installs []string
+	for _, l := range strings.Split(strings.TrimSpace(string(calls)), "\n") {
+		if strings.HasPrefix(l, "npm ci ") && (len(installs) == 0 || installs[len(installs)-1] != l) {
+			installs = append(installs, l)
+		}
+	}
+	if len(installs) >= 2 && !strings.Contains(string(out), "installing") {
+		if !strings.Contains(installs[0], "npm ci --prefer-offline in") || !strings.HasSuffix(installs[0], "/beside") || !strings.HasSuffix(installs[1], "/pkg") {
+			t.Errorf("install order: %q then %q", installs[0], installs[1])
 		}
 	}
 	if !strings.Contains(string(out), "unit-node: install ") && o.exit == 0 {
@@ -96,10 +105,13 @@ func TestUnitNodeResults(t *testing.T) {
 		"a test file that does not load": {"test", []string{"FAKE_VITEST_REPORT=" + broken, "FAKE_VITEST_EXIT=1"}, 1, "build", "0 |0 0", ""},
 		"vitest dies with no report":     {"test", []string{"FAKE_VITEST_EXIT=137"}, 137, "", "", ""},
 		"the install fails":              {"test", []string{"FAKE_NPM_FAIL=ci"}, 1, "", "", ""},
-		"typecheck passes":               {"typecheck", nil, 0, "", "", ""},
-		"typecheck fails":                {"typecheck", []string{"FAKE_NPM_FAIL=type-check"}, 1, "build", "", ""},
-		"lint fails":                     {"lint", []string{"FAKE_NPM_FAIL=lint"}, 1, "test", "", ""},
-		"build fails":                    {"build", []string{"FAKE_NPM_FAIL=build"}, 1, "build", "", ""},
+		// 2026-12-03: errno -116 on the shared cache in the install of the package beside
+		// (bifrost-ui), which had no second try; both installs now take one.
+		"the shared cache fails": {"test", []string{"FAKE_VITEST_REPORT=" + pass, "FAKE_NPM_SHARED_FAILS=1"}, 0, "", "3 |2 1", ""},
+		"typecheck passes":       {"typecheck", nil, 0, "", "", ""},
+		"typecheck fails":        {"typecheck", []string{"FAKE_NPM_FAIL=type-check"}, 1, "build", "", ""},
+		"lint fails":             {"lint", []string{"FAKE_NPM_FAIL=lint"}, 1, "test", "", ""},
+		"build fails":            {"build", []string{"FAKE_NPM_FAIL=build"}, 1, "build", "", ""},
 	} {
 		o := runNode(t, tc.task, tc.env...)
 		start, end, _ := strings.Cut(tc.tests, "|")
