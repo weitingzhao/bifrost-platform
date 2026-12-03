@@ -125,6 +125,18 @@ type Item struct {
 	Verdict string `json:"verdict"`
 	Value   string `json:"value"`
 	Samples int    `json:"samples"`
+	// Days is the same item judged on each Chicago day of the window,
+	// oldest first; absent for an item that does not depend on when runs
+	// completed (declares_units, cleanup_keeps_up).
+	Days []Day `json:"days,omitempty"`
+}
+
+// Day is one item judged on the runs that completed on one Chicago day.
+type Day struct {
+	Date    string `json:"date"`
+	Verdict string `json:"verdict"`
+	Value   string `json:"value"`
+	Samples int    `json:"samples"`
 }
 
 type RepoScore struct {
@@ -209,10 +221,15 @@ func Worst(items []Item) string {
 
 // InWindow keeps the runs that completed in the last WindowDays.
 func InWindow(runs []Run, now time.Time) []Run {
-	since := now.Add(-WindowDays * 24 * time.Hour)
+	return inRange(runs, now.Add(-WindowDays*24*time.Hour), time.Time{})
+}
+
+// inRange keeps the runs that completed at or after from and, when to is
+// set, before to.
+func inRange(runs []Run, from, to time.Time) []Run {
 	var out []Run
 	for _, r := range runs {
-		if !r.Completed.IsZero() && !r.Completed.Before(since) {
+		if !r.Completed.IsZero() && !r.Completed.Before(from) && (to.IsZero() || r.Completed.Before(to)) {
 			out = append(out, r)
 		}
 	}
@@ -222,8 +239,12 @@ func InWindow(runs []Run, now time.Time) []Run {
 // FailedInWindow names the failed runs InWindow keeps: the runs whose tasks
 // own_failures needs.
 func FailedInWindow(runs []Run, now time.Time) []string {
+	return failedIn(InWindow(runs, now))
+}
+
+func failedIn(runs []Run) []string {
 	var out []string
-	for _, r := range InWindow(runs, now) {
+	for _, r := range runs {
 		if r.Failed {
 			out = append(out, r.Name)
 		}
@@ -281,7 +302,11 @@ func OwnTask(task string) bool {
 }
 
 func scoreRepo(in Repo, now time.Time) RepoScore {
-	done := InWindow(in.Runs, now)
+	return scoreRepoRuns(in, InWindow(in.Runs, now))
+}
+
+// scoreRepoRuns judges the repository on the completed runs done.
+func scoreRepoRuns(in Repo, done []Run) RepoScore {
 	out := RepoScore{Repo: in.Repo, Pipeline: in.Pipeline, Tier: "none"}
 	real := map[string]bool{}
 	for _, r := range done {
@@ -390,10 +415,16 @@ func contains(list []string, s string) bool {
 }
 
 func scoreProvider(in Input) Provider {
+	return scoreProviderRange(in, in.Now.Add(-WindowDays*24*time.Hour), time.Time{})
+}
+
+// scoreProviderRange judges the provider on the runs that completed in
+// [from, to) (to zero: up to now).
+func scoreProviderRange(in Input, from, to time.Time) Provider {
 	var out Provider
 
 	// push_to_verdict
-	landed := durations(InWindow(in.Land, in.Now), func(r Run) bool { return r.Results[landOutcomeResult] == "landed" })
+	landed := durations(inRange(in.Land, from, to), func(r Run) bool { return r.Results[landOutcomeResult] == "landed" })
 	if len(landed) == 0 {
 		out.Items = append(out.Items, item("push_to_verdict", Unmeasured, "no merge landed", 0))
 	} else {
@@ -414,7 +445,7 @@ func scoreProvider(in Input) Provider {
 				first[t.Run] = t.Started
 			}
 		}
-		for _, r := range InWindow(repo.Runs, in.Now) {
+		for _, r := range inRange(repo.Runs, from, to) {
 			if at := first[r.Name]; !at.IsZero() && !r.Created.IsZero() {
 				lags = append(lags, at.Sub(r.Created).Seconds())
 			}
@@ -433,9 +464,9 @@ func scoreProvider(in Input) Provider {
 	// own_failures
 	var failed []string
 	for _, repo := range in.Repos {
-		failed = append(failed, FailedInWindow(repo.Runs, in.Now)...)
+		failed = append(failed, failedIn(inRange(repo.Runs, from, to))...)
 	}
-	failed = append(failed, FailedInWindow(in.Land, in.Now)...)
+	failed = append(failed, failedIn(inRange(in.Land, from, to))...)
 	if in.FailedTasksErr != "" {
 		out.Items = append(out.Items, item("own_failures", Unmeasured, "tasks of the failed runs not read: "+in.FailedTasksErr, len(failed)))
 	} else {
@@ -479,5 +510,50 @@ func Score(in Input) Scorecard {
 		out.Repos = append(out.Repos, scoreRepo(repo, in.Now))
 	}
 	out.Provider = scoreProvider(in)
+	addDays(&out, in)
 	return out
+}
+
+// chicago is the zone a day of the scorecard is counted in; UTC when the
+// zone data is missing.
+var chicago = func() *time.Location {
+	if loc, err := time.LoadLocation("America/Chicago"); err == nil {
+		return loc
+	}
+	return time.UTC
+}()
+
+// undated are the items judged on the present state, not on runs of a day.
+var undated = map[string]bool{"declares_units": true, "cleanup_keeps_up": true}
+
+// addDays judges every dated item again on each Chicago day the window
+// touches, so a reader can see which day an item went red.
+func addDays(card *Scorecard, in Input) {
+	now := in.Now.In(chicago)
+	first := now.Add(-WindowDays * 24 * time.Hour)
+	day := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, chicago)
+	for ; !day.After(now); day = day.AddDate(0, 0, 1) {
+		next := day.AddDate(0, 0, 1)
+		date := day.Format("2006-01-02")
+		for i, repo := range in.Repos {
+			if i >= len(card.Repos) {
+				break
+			}
+			attach(card.Repos[i].Items, scoreRepoRuns(repo, inRange(repo.Runs, day, next)).Items, date)
+		}
+		attach(card.Provider.Items, scoreProviderRange(in, day, next).Items, date)
+	}
+}
+
+func attach(items, ofDay []Item, date string) {
+	for i := range items {
+		if undated[items[i].ID] {
+			continue
+		}
+		for _, d := range ofDay {
+			if d.ID == items[i].ID {
+				items[i].Days = append(items[i].Days, Day{Date: date, Verdict: d.Verdict, Value: d.Value, Samples: d.Samples})
+			}
+		}
+	}
 }

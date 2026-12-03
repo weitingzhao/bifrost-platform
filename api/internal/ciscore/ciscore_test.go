@@ -289,3 +289,42 @@ func TestScore(t *testing.T) {
 		}
 	}
 }
+
+// CI scorecard by day, 2026-12-02: the scorecard's dots were one verdict for
+// the whole window, and a reader on a phone could not tell which day an item
+// went red. Each dated item is judged again on each Chicago day.
+func TestDatedItemsAreJudgedOnEachChicagoDay(t *testing.T) {
+	at := func(rs []Run, ago time.Duration) []Run {
+		for i := range rs {
+			d := now.Add(-ago)
+			rs[i].Created, rs[i].Started, rs[i].Completed = d.Add(-2*time.Second), d.Add(-time.Second), d
+		}
+		return rs
+	}
+	// now is 2026-11-16 06:00 in Chicago: 30 hours ago is the 15th, one hour ago the 16th.
+	yesterday := at(failed(runs(5, 60, "y")), 30*time.Hour)
+	today := at(runs(5, 60, "t"), time.Hour)
+	card := Score(Input{Now: now, Repos: []Repo{{Repo: "r", Pipeline: "p", Runs: append(yesterday, today...),
+		Declaration: Declaration{Declared: true, Units: 1}}}})
+	red := find(t, card.Repos[0].Items, "red_ratio")
+	var got []string
+	for _, d := range red.Days {
+		got = append(got, d.Date+" "+d.Verdict+" "+d.Value)
+	}
+	want := []string{"2026-11-14 unmeasured no completed run", "2026-11-15 fail 5 failed of 5", "2026-11-16 pass 0 failed of 5"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("red_ratio days = %q, want %q", got, want)
+	}
+	if red.Verdict != Fail {
+		t.Fatalf("the window's verdict is unchanged: got %s", red.Verdict)
+	}
+	if d := find(t, card.Repos[0].Items, "declares_units").Days; d != nil {
+		t.Fatalf("declares_units does not depend on a day, got %v", d)
+	}
+	if d := find(t, card.Provider.Items, "cleanup_keeps_up").Days; d != nil {
+		t.Fatalf("cleanup_keeps_up does not depend on a day, got %v", d)
+	}
+	if len(find(t, card.Provider.Items, "own_failures").Days) != 3 {
+		t.Fatalf("provider items are judged by day too")
+	}
+}
