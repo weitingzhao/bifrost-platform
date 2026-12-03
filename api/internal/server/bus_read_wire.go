@@ -61,7 +61,7 @@ func (s *Server) busObserve() observe.Handler {
 }
 
 func (s *Server) busEffect() effect.Deps {
-	d := effect.Deps{ProblemEvidence: effect.ProblemEvidence(s.bus.db, drill.Stream), Promql: s.promql}
+	d := effect.Deps{ProblemEvidence: effect.ProblemEvidence(s.bus.db, drill.Stream), Promql: s.promql, RecordedRuns: effect.RecordedRuns(s.bus.db)}
 	if s.delivery != nil {
 		d.CachedRuns = s.delivery.CachedRunsOf
 	}

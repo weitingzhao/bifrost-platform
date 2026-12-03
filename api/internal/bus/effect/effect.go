@@ -61,7 +61,7 @@ func (s Deps) HandleEffect(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	env := strings.TrimSpace(os.Getenv("AGENTRT_ENV"))
 	out := busEffect{GeneratedAt: now, Env: env}
-	out.Rows = append(out.Rows, s.effectMainToSTG(now))
+	out.Rows = append(out.Rows, s.effectMainToSTG(ctx, now))
 	out.Rows = append(out.Rows, s.effectListRuns(ctx, env)...)
 	out.Rows = append(out.Rows, effectSwitchRows(s.readerEvidence(ctx, now), now)...)
 	out.Rows = append(out.Rows, s.effectWakes(ctx, now))
@@ -70,8 +70,10 @@ func (s Deps) HandleEffect(w http.ResponseWriter, r *http.Request) {
 }
 
 // effectMainToSTG: from a platform landing finished to the next STG delivery
-// created, over the last 24 hours and the 24 before, from the run cache.
-func (s Deps) effectMainToSTG(now time.Time) effectRow {
+// created, over the last 24 hours and the 24 before. The last 24 hours come
+// from the run cache; the cluster prunes runs after about a day, so the 24
+// before come from the ledger's records when the cache has none.
+func (s Deps) effectMainToSTG(ctx context.Context, now time.Time) effectRow {
 	row := effectRow{Key: "main_to_stg", Label: "Main moved → STG delivery started",
 		How: "Median seconds from a bifrost-platform landing (land-*) finishing to the next bifrost-deliver-platform run being created, last 24 h; read from the bus run cache. Minutes-long ones waited for the minimum gap head_release keeps between automatic STG deliveries (min_gap_minutes in api/internal/headrelease/deliverables.yaml)."}
 	if s.CachedRuns == nil {
@@ -87,6 +89,12 @@ func (s Deps) effectMainToSTG(now time.Time) effectRow {
 	done, created := landedPlatform(lands), createdTimes(dels)
 	m, n, fast := latencies(done, created, now.Add(-24*time.Hour), now)
 	pm, pn, _ := latencies(done, created, now.Add(-48*time.Hour), now.Add(-24*time.Hour))
+	if pn == 0 && s.RecordedRuns != nil {
+		if rec, err := s.RecordedRuns(ctx, now.Add(-49*time.Hour)); err == nil {
+			rd, rc := recordedPlatform(rec)
+			pm, pn, _ = latencies(rd, rc, now.Add(-48*time.Hour), now.Add(-24*time.Hour))
+		}
+	}
 	row.Facts = map[string]float64{"landings": float64(n)}
 	if n > 0 {
 		row.Facts["median_s"], row.Facts["within_60s"] = m, float64(fast)

@@ -29,6 +29,10 @@ type Deps struct {
 	// CachedRuns lists a pipeline's runs from the bus run cache ("" all);
 	// false when the cache is not synced in this process.
 	CachedRuns func(pipeline string) ([]unstructured.Unstructured, bool)
+	// RecordedRuns lists the runs the ledger recorded (pipeline_seen) since
+	// a time. The cluster keeps about a day of runs, so a window older than
+	// that is read from here.
+	RecordedRuns func(ctx context.Context, since time.Time) ([]RecordedRun, error)
 	// ProblemEvidence is the evidence for the problem channels (their own
 	// proofs read from the ledger), falling back to base for the rest.
 	ProblemEvidence func(ctx context.Context, now time.Time, base func(string) Evidence) func(string) Evidence
