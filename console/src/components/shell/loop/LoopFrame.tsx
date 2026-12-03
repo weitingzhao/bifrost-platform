@@ -1,6 +1,6 @@
 import { cn } from '@bifrost/ui'
 import { Activity, BookOpen, ChevronDown, Eye, Gauge, Infinity as InfinityIcon, ListChecks, Package, Rocket, Search, ShieldCheck, Users } from 'lucide-react'
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { AppearanceMenu } from '@/components/shell/AppearanceMenu'
 import { ToolsMenu } from '@/components/ToolsMenu'
 import { UserMenu } from '@/components/UserMenu'
@@ -40,14 +40,19 @@ export type LoopFrameStatus = {
 }
 
 function Sheet({ open, onClose, side, children, label }: { open: boolean; onClose: () => void; side: 'top' | 'bottom'; children: ReactNode; label: string }) {
-  // Closes when the place changes or on Escape.
+  // Closes when the place changes or on Escape. The listener is subscribed once per opening and reads the latest
+  // onClose from a ref: keyed on onClose (a new function each render), another hashchange listener re-rendering the
+  // page mid-dispatch swapped it out, and the swapped-in listener never saw that event.
+  const close = useRef(onClose)
+  useLayoutEffect(() => { close.current = onClose })
   useEffect(() => {
     if (!open) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('hashchange', onClose)
+    const shut = () => close.current()
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') shut() }
+    window.addEventListener('hashchange', shut)
     window.addEventListener('keydown', key)
-    return () => { window.removeEventListener('hashchange', onClose); window.removeEventListener('keydown', key) }
-  }, [open, onClose])
+    return () => { window.removeEventListener('hashchange', shut); window.removeEventListener('keydown', key) }
+  }, [open])
   if (!open) return null
   return <div className="fixed inset-0 z-40" role="dialog" aria-label={label}>
     <button type="button" aria-label="Close" className="absolute inset-0 border-0 bg-black/30" onClick={onClose} />
