@@ -151,10 +151,17 @@ func sourceDigest(recs []releases.Record, from, repo, commit string) (string, er
 		if d := r.Images[migrateImage]; imageDigest.MatchString(d) {
 			return d, nil
 		}
-		return "", fmt.Errorf("the record of %s for %s (run %s) names no %s image digest", from, commit[:12], r.Run, migrateImage)
+		return "", sourceBuildError{fmt.Errorf("the record of %s for %s (run %s) names no %s image digest", from, commit[:12], r.Run, migrateImage)}
 	}
-	return "", fmt.Errorf("no successful delivery of %s by %s is on record: deliver the commit there first", commit[:12], from)
+	return "", sourceBuildError{fmt.Errorf("no successful delivery of %s by %s is on record: deliver the commit there first", commit[:12], from)}
 }
+
+// sourceBuildError is a refusal of the wall agentrt.migration_run.source_build
+// (route.go): the build to run is older than the schema, or no signed record
+// names it.
+type sourceBuildError struct{ error }
+
+func (e sourceBuildError) Unwrap() error { return e.error }
 
 // migrationJob is the environment's Job manifest with the migrate container
 // running the api image at digest. It refuses a manifest that is not one Job
@@ -232,11 +239,11 @@ func (m *Runner) Run(ctx context.Context, commit string) (map[string]any, error)
 		return map[string]any{"env": m.Env, "commit": commit, "already_current": true, "applied": []int{}, "job": ""}, nil
 	}
 	if len(state.Extra) > 0 {
-		return nil, fmt.Errorf("this environment has applied migrations %v, which %s does not carry: the migrator refuses an older build", state.Extra, commit[:12])
+		return nil, sourceBuildError{fmt.Errorf("this environment has applied migrations %v, which %s does not carry: the migrator refuses an older build", state.Extra, commit[:12])}
 	}
 	from, ok := m.Source(ctx, state.Own.Pipeline)
 	if !ok {
-		return nil, fmt.Errorf("no signed release policy pins %s to a source pipeline, so nothing says whose build of %s to run", state.Own.Pipeline, commit[:12])
+		return nil, sourceBuildError{fmt.Errorf("no signed release policy pins %s to a source pipeline, so nothing says whose build of %s to run", state.Own.Pipeline, commit[:12])}
 	}
 	recs, err := m.Records(ctx)
 	if err != nil {

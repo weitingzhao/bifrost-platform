@@ -162,7 +162,8 @@ func (s ledgerSource) readMapLaws() (lawMap, string) {
 }
 
 // refusalReadings: wall_blocks of kind refusal (the platform's own handlers
-// answering 401, 403, 413 or 429, by wall, seat and status) and law_blocks
+// answering 401, 403, 413 or 429, or a 409 its gate marked, by wall, seat
+// and status) and law_blocks
 // (every block by the law its wall declares and its kind). Refusals with no
 // row in the window are unmeasured, not zero: the server records them only
 // from the release that added the recorder on. blocks are the window's

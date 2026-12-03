@@ -105,3 +105,26 @@ func TestARefusalCarriesTheThreadItSaid(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-03 (LAW-17 四, the verification walls without a record): gates that
+// refuse because of the state they guard (the window's holder, an Argo CD
+// application syncing itself, a migrator older than the schema) answer 409,
+// which was never counted, and Mark dropped every wall id with an underscore
+// (the map allows them). A 409 its gate marked counts under that wall; the
+// control, an unmarked 409, is a conflict and counts nowhere.
+func TestAMarkedConflictCountsUnderItsWall(t *testing.T) {
+	counter := wallrefusal.NewCounter()
+	r := chi.NewRouter()
+	r.Use(wallrefusal.Middleware(counter, func(*http.Request) string { return "anonymous" }))
+	r.Post("/api/v1/marked", func(w http.ResponseWriter, req *http.Request) {
+		wallrefusal.Mark(req.Context(), "gitops.rollback.auto_synced")
+		w.WriteHeader(http.StatusConflict)
+	})
+	r.Post("/api/v1/unmarked", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusConflict) })
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/marked", nil))
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/unmarked", nil))
+	rows := counter.Drain()
+	if len(rows) != 1 || rows[0].Wall != "gitops.rollback.auto_synced" || rows[0].Status != http.StatusConflict {
+		t.Fatalf("rows = %+v, want one 409 under gitops.rollback.auto_synced", rows)
+	}
+}

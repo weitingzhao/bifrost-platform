@@ -1,5 +1,5 @@
 // Package wallrefusal records the requests the platform's gates turn away
-// (401, 403, 413, 429) on the bus as wall.request.refused, one event per wall,
+// (401, 403, 413, 429, and a 409 its gate marked) on the bus as wall.request.refused, one event per wall,
 // caller, status and route per minute with a count. The wall_blocks reading
 // counts them per gate and, through the map's wall rows, per law (TD-603 is
 // not this; this is LAW-17 四's ninety-day record of each gate).
@@ -44,7 +44,7 @@ const maxKeys = 1000
 const Overflow = "overflow"
 
 var (
-	declaredRE = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,119}$`)
+	declaredRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,119}$`)
 	routeRE    = regexp.MustCompile(`^route:[A-Z]{3,7} /[!-~]{0,250}$`)
 	actorRE    = regexp.MustCompile(`^[!-~]{1,120}$`)
 	threadRE   = regexp.MustCompile(`^thread:[A-Za-z0-9._:-]{1,128}$`)
@@ -57,6 +57,13 @@ func Refused(status int) bool {
 		return true
 	}
 	return false
+}
+
+// RefusedBy says whether status, answered with wall marked (or ""), is a gate
+// turning the request away: the statuses of Refused, or a 409 its gate
+// marked (a gate that refuses because of the state it guards answers 409).
+func RefusedBy(status int, wall string) bool {
+	return Refused(status) || status == http.StatusConflict && declaredRE.MatchString(wall)
 }
 
 // Route is a request's route as events name it: "<METHOD> <pattern>".
@@ -179,7 +186,7 @@ func (c *Counter) Drain() []Row {
 
 // valid says the bus can name r.
 func valid(r Row) bool {
-	return (validWall(r.Wall) || r.Wall == Overflow) && Refused(r.Status) && actorRE.MatchString(r.Actor) &&
+	return (validWall(r.Wall) || r.Wall == Overflow) && RefusedBy(r.Status, r.Wall) && actorRE.MatchString(r.Actor) &&
 		(r.Thread == "" || threadRE.MatchString(r.Thread)) &&
 		(r.Route == "*" || routeRE.MatchString("route:"+r.Route)) && r.Count > 0 && !r.First.IsZero() && !r.Last.Before(r.First)
 }
@@ -266,7 +273,8 @@ func Middleware(c *Counter, who func(*http.Request) string) func(http.Handler) h
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			r = r.WithContext(With(r.Context()))
 			next.ServeHTTP(ww, r)
-			if !Refused(ww.Status()) {
+			wall := Marked(r.Context())
+			if !RefusedBy(ww.Status(), wall) {
 				return
 			}
 			rctx := chi.RouteContext(r.Context())
@@ -274,7 +282,6 @@ func Middleware(c *Counter, who func(*http.Request) string) func(http.Handler) h
 				return
 			}
 			route := Route(r.Method, rctx.RoutePattern())
-			wall := Marked(r.Context())
 			if wall == "" {
 				wall = RouteWall(route)
 			}

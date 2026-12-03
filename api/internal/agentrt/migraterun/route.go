@@ -2,10 +2,12 @@ package migraterun
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // Route is POST /api/v1/agentrt/migrations/run {commit} (operator, tier C: the
@@ -16,7 +18,7 @@ type Route struct {
 	IsUncertain, IsTransient func(error) bool
 }
 
-// wall: agentrt.migration_run.source_build law: LAW-7 二 guards: a migration Job run from a build older than the schema the environment already applied, or from an image no signed release record says its source pipeline built revoke: when the migrator ships inside the delivery that deploys the same digest reviewed: 2026-12-02
+// wall: agentrt.migration_run.source_build law: LAW-7 二 guards: a migration Job run from a build older than the schema the environment already applied, or from an image no signed release record says its source pipeline built revoke: when the migrator ships inside the delivery that deploys the same digest reviewed: 2026-12-02 basis: wall_blocks
 func (rt Route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Commit string `json:"commit"`
@@ -44,6 +46,9 @@ func (rt Route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case rt.IsTransient(err):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
 	default:
+		if errors.As(err, new(sourceBuildError)) {
+			wallrefusal.Mark(r.Context(), "agentrt.migration_run.source_build")
+		}
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 	}
 }

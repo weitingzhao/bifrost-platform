@@ -7,6 +7,8 @@ import (
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 func (h *Handler) HandleGetReleaseWindow(w http.ResponseWriter, r *http.Request) {
@@ -97,7 +99,7 @@ func (h *Handler) HandlePutReleaseWindow(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"open": true, "window": rec})
 }
 
-// wall: delivery.release-window.release law: LAW-5 九 guards: anyone but the holder releasing the window in the middle of a release (there is no forced clear; the ttl ends a dead holder's window) revoke: never while releases share one window reviewed: 2026-12-02
+// wall: delivery.release-window.release law: LAW-5 九 guards: anyone but the holder releasing the window in the middle of a release (there is no forced clear; the ttl ends a dead holder's window) revoke: never while releases share one window reviewed: 2026-12-02 basis: incident:2026-09-27, wall_blocks
 func (h *Handler) HandleDeleteReleaseWindow(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Who string `json:"who"`
@@ -123,6 +125,7 @@ func (h *Handler) HandleDeleteReleaseWindow(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if held, ok := err.(*WindowNotHolder); ok {
+			wallrefusal.Mark(r.Context(), "delivery.release-window.release")
 			writeJSON(w, http.StatusForbidden, map[string]string{
 				"error": "only the holder can release the window",
 				"who":   held.Who,

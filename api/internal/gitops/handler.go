@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 )
 
@@ -50,7 +51,7 @@ func (h *Handler) HandleSyncApp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// wall: gitops.rollback.auto_synced law: LAW-6 一 guards: a rollback of a self-syncing Argo CD application that reads as done while Argo CD syncs it straight back, a regret medicine that undoes nothing revoke: when rollback suspends automated sync itself, or no application syncs automatically reviewed: 2026-12-02
+// wall: gitops.rollback.auto_synced law: LAW-6 一 guards: a rollback of a self-syncing Argo CD application that reads as done while Argo CD syncs it straight back, a regret medicine that undoes nothing revoke: when rollback suspends automated sync itself, or no application syncs automatically reviewed: 2026-12-02 basis: wall_blocks
 func (h *Handler) HandleRollbackApp(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(chi.URLParam(r, "name"))
 	if name == "" {
@@ -73,6 +74,7 @@ func (h *Handler) HandleRollbackApp(w http.ResponseWriter, r *http.Request) {
 		h.audit.Record(r, resp.Action, resp.Target, status, resp.Message)
 	}
 	if errors.Is(err, ErrAutoSynced) {
+		wallrefusal.Mark(r.Context(), "gitops.rollback.auto_synced")
 		writeJSON(w, http.StatusConflict, resp)
 		return
 	}
