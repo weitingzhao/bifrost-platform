@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"net/http"
 	"os"
 	"regexp"
@@ -398,6 +399,7 @@ func (a *AuthService) Require(min Role) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			principal, ok := a.Authenticate(r)
 			if !ok || roleLevel(principal.Role) < roleLevel(min) {
+				wallrefusal.Mark(r.Context(), "foundation.role-required")
 				writeJSON(w, http.StatusUnauthorized, map[string]string{
 					"error": fmt.Sprintf("%s token required", min),
 				})
@@ -418,6 +420,7 @@ func (a *AuthService) ConfineCollectors(allowed func(*http.Request) bool) func(h
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if p, ok := a.Authenticate(r); ok && IsCollector(p) && !allowed(r) {
+				wallrefusal.Mark(r.Context(), "foundation.collector-confined")
 				writeJSON(w, http.StatusForbidden, map[string]string{
 					"error":   "forbidden",
 					"message": "a collector token reaches only its own external work, descriptions and heartbeats",
@@ -447,11 +450,20 @@ func (a *AuthService) RequireAny(roles ...Role) func(http.Handler) http.Handler 
 					}
 				}
 			}
+			wallrefusal.Mark(r.Context(), "foundation.any-role-required")
 			writeJSON(w, http.StatusUnauthorized, map[string]string{
 				"error": strings.Join(names, " or ") + " token required",
 			})
 		})
 	}
+}
+
+// CallerName names r's caller for a record: its principal, or anonymous.
+func (a *AuthService) CallerName(r *http.Request) string {
+	if p, ok := a.Authenticate(r); ok && p.Name != "" {
+		return p.Name
+	}
+	return "anonymous"
 }
 
 func (a *AuthService) Authenticate(r *http.Request) (Principal, bool) {

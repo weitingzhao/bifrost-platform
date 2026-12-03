@@ -120,7 +120,8 @@
           {"type": "audit.action.recorded", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.audit.action.recorded", "consumers": ["console"]},
           {"type": "loop.health.changed", "version": 1, "guarantee": "best-effort", "address": "ev.rocket.{env}.loop.health.changed", "consumers": ["console"]},
           {"type": "reconcile.drift.found", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.reconcile.drift.found", "consumers": ["console"]},
-          {"type": "schema.migration.applied", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.schema.migration.applied", "consumers": ["console"]}
+          {"type": "schema.migration.applied", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.schema.migration.applied", "consumers": ["console"]},
+          {"type": "wall.request.refused", "version": 1, "guarantee": "durable", "address": "ev.rocket.{env}.wall.request.refused", "consumers": ["console"]}
         ],
         "event_streams": [],
         "commands": [
@@ -1973,6 +1974,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-18 registered after the daily comparison found it held only by the default row: bus sub-domain 0.2, the Bus page's picture of the team, computed from the platform's records. Imports only foundation packages or none; the server wires it."
+    },
+    "api/internal/bus/wallrefusal": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-03 bus sub-domain: records on the bus the requests the platform's gates turn away (wall.request.refused), for the wall_blocks reading. Imports only foundation packages; the server wires it."
     },
     "api/internal/bus/opsevents": {
       "domains": [

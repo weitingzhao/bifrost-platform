@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"net/http"
 	"strings"
 
@@ -18,6 +19,7 @@ func limitedReporter(p actuation.Principal) bool {
 func proposersOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if limitedReporter(actuation.PrincipalFromContext(r.Context())) {
+			wallrefusal.Mark(r.Context(), "assembly.proposers-only")
 			writeError(w, http.StatusForbidden, "forbidden", "a reporter may only register external work and append its own observations")
 			return
 		}

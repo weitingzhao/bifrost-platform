@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -110,6 +111,7 @@ func (s *Server) guardUntraced(id string, next http.HandlerFunc) http.HandlerFun
 		if len(reasons) > 0 {
 			body["release_policy"] = reasons
 		}
+		wallrefusal.Mark(r.Context(), "assembly.action-through-executor")
 		writeJSON(sc, http.StatusForbidden, body)
 	}
 }

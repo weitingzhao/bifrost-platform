@@ -35,6 +35,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cidomains"
@@ -149,6 +150,8 @@ type Server struct {
 	authLoaded    bool
 	audit         *actuation.AuditLog
 	httpMetrics   *httpMetrics
+	// refusals gathers the requests gates turn away (bus/wallrefusal).
+	refusals *wallrefusal.Counter
 	// pluginProbes, when set, replaces the four plugin health calls on /metrics.
 	// Tests inject counters. Production leaves it nil.
 	pluginProbes []func(context.Context) probe.PluginHealth
@@ -237,6 +240,7 @@ func New(cfg *config.Config) (*Server, error) {
 		authLoaded:      authLoaded,
 		audit:           audit,
 		httpMetrics:     newHTTPMetrics(),
+		refusals:        wallrefusal.NewCounter(),
 	}
 	srv.mcp.Sessions = srv.httpMetrics.MCPSessions
 	// An audit check's coverage records: the platform lists repo@commit from
@@ -351,6 +355,7 @@ func New(cfg *config.Config) (*Server, error) {
 	}
 	srv.wireSessionBindings()
 	srv.wireOpsEvents()
+	wallrefusal.StartFlush(srv.refusals, srv.bus.db)
 	auditstore.Bind(srv.audit, string(config.CurrentRole()), srv.bus.db)
 	srv.bindActionExecutors()
 	srv.startApprovalLoop(role.RunsWorkers())
@@ -368,6 +373,9 @@ func (s *Server) Router() http.Handler {
 	// Outside Logger and Recoverer, so a recovered panic is counted as the 500 it
 	// answers (TD-195).
 	r.Use(s.httpMetrics.Middleware(r))
+	if s.refusals != nil {
+		r.Use(wallrefusal.Middleware(s.refusals, s.auth.CallerName))
+	}
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	// Kubernetes requests made while answering HTTP are counted under site

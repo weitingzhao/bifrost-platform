@@ -1090,3 +1090,24 @@ channels:
         - {name: blocked_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$'}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^blocked$'}
+  wall.request.refused:
+    address: ev.rocket.{env}.wall.request.refused
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<wall>"
+      publisher: gate-db
+      domain: foundation
+      ref: "/api/v1/readings/wall-blocks"
+      reconcile: "the ledger is the truth; a minute's refusals not written are dropped, never re-counted"
+      on_unread: stale
+      retention: 400d
+      # bus/wallrefusal: the requests a gate turned away (401, 403, 413, 429),
+      # one event per wall, caller, status and route per minute with a count.
+      # wall is the gate's wall: declaration id, or route:<METHOD pattern> when
+      # the gate did not mark itself. The wall_blocks reading counts them
+      # (LAW-17 四: a gate's ninety-day record).
+      consumers: [console]
+      exports: []
+      replaces: []
