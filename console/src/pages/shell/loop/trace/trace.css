@@ -10,29 +10,26 @@
  background:var(--card);box-shadow:inset 0 0 0 1px var(--card-border,color-mix(in srgb,var(--foreground) 10%,transparent));
  transform:rotateY(calc(var(--d) * -24deg)) scale(calc(1 - var(--a) * .13)) translateZ(calc(var(--a) * -40px));transform-origin:calc(50% - var(--d) * 50%) 50%;opacity:calc(1 - var(--a) * .38);filter:saturate(calc(1 - var(--a) * .5));transition:box-shadow .3s;will-change:transform}
 .trace-card[data-on]{box-shadow:inset 0 0 0 1.5px var(--c),0 18px 50px -12px color-mix(in srgb,var(--c) 45%,transparent),0 6px 18px color-mix(in srgb,var(--background) 70%,transparent)}
-.trace-card-top{display:flex;flex-direction:column;gap:4px;padding-right:64px;min-width:0}
-.trace-card-top small{font-size:11px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trace-card-top b{font-size:17px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
-.trace-kind{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
-.trace-kind svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.trace-kind[data-kind=domain] svg{fill:currentColor;stroke:none;opacity:.85}
-.trace-avatar{position:absolute;top:16px;right:16px;width:52px;height:52px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
- background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 38%,transparent),color-mix(in srgb,var(--c) 12%,transparent) 70%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent)}
-.trace-avatar::after{content:'';position:absolute;inset:-4px;border-radius:inherit;background:conic-gradient(var(--c) calc(var(--p) * 1%),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 92%,var(--foreground) 94%);mask:radial-gradient(closest-side,transparent 92%,var(--foreground) 94%)}
-.trace-avatar b{font-size:16px;font-weight:650;letter-spacing:.02em;line-height:1}
-.trace-avatar small{font-size:9px;color:var(--muted-foreground)}
-.trace-tiles{position:absolute;top:16px;right:16px;display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(3,14px);gap:4px}
-.trace-tiles>i{display:block;width:14px;height:14px;border-radius:4px;background:color-mix(in srgb,var(--t) 70%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t) 50%,transparent)}
-.trace-tiles>i[data-free]{background:color-mix(in srgb,var(--foreground) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 8%,transparent)}
-/* a domain is a stack: two faint cards behind it */
-.trace-card:has(.trace-tiles){--stack:7px 7px 0 -3px color-mix(in srgb,var(--foreground) 7%,transparent),14px 14px 0 -6px color-mix(in srgb,var(--foreground) 4%,transparent);
- box-shadow:inset 0 0 0 1px var(--card-border,color-mix(in srgb,var(--foreground) 10%,transparent)),var(--stack)}
-.trace-card[data-on]:has(.trace-tiles){box-shadow:inset 0 0 0 1.5px var(--c),var(--stack),0 18px 50px -12px color-mix(in srgb,var(--c) 45%,transparent)}
-.trace-card:has(.trace-avatar) .trace-card-top{padding-right:70px}
-.trace-ring{position:absolute;top:16px;right:16px;width:52px;height:52px;border-radius:999px;display:grid;place-items:center}
-.trace-ring::before{content:'';position:absolute;inset:0;border-radius:inherit;background:conic-gradient(var(--c) calc(var(--p) * 1%),color-mix(in srgb,var(--foreground) 12%,transparent) 0);-webkit-mask:radial-gradient(closest-side,transparent 80%,var(--foreground) 82%);mask:radial-gradient(closest-side,transparent 80%,var(--foreground) 82%)}
-.trace-ring b{font-size:15px;font-weight:600}
-.trace-ring small{font-size:10px;color:var(--muted-foreground);font-weight:400}
+.trace-card-head{display:flex;align-items:center;gap:12px;min-width:0}
+.trace-card-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.trace-card-id small{font-size:11px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trace-kind{font-size:10px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--foreground);opacity:.78}
+.trace-count{flex:none;align-self:flex-start;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.trace-count small{font-size:11px;font-weight:500;color:var(--muted-foreground)}
+.trace-card-name{font-size:17px;font-weight:600;line-height:1.25;margin-top:-2px;overflow-wrap:anywhere}
+/* the badge: one rounded square for every kind; the mark inside differs */
+.trace-badge{flex:none;position:relative;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;
+ background:color-mix(in srgb,var(--foreground) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 10%,transparent),inset 0 1px 0 color-mix(in srgb,var(--foreground) 8%,transparent)}
+.trace-badge>b{position:absolute;inset:0;display:grid;place-items:center;margin:0}
+.trace-badge[data-mark=ring]::before{content:'';position:absolute;inset:8px;border-radius:999px;background:conic-gradient(var(--c) calc(var(--p) * 1%),color-mix(in srgb,var(--foreground) 14%,transparent) 0);
+ -webkit-mask:radial-gradient(closest-side,transparent 76%,var(--foreground) 79%);mask:radial-gradient(closest-side,transparent 76%,var(--foreground) 79%)}
+.trace-badge[data-mark=ring]>b{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.trace-badge[data-mark=mono]{background:linear-gradient(150deg,color-mix(in srgb,var(--foreground) 22%,var(--c)),color-mix(in srgb,var(--background) 30%,var(--c)));
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--foreground) 30%,transparent),0 6px 16px -6px color-mix(in srgb,var(--c) 70%,transparent)}
+.trace-badge[data-mark=mono]>b{font-size:18px;font-weight:700;letter-spacing:.01em;color:var(--foreground)}
+.trace-badge[data-mark=plot]{grid-template-columns:repeat(3,9px);grid-template-rows:repeat(3,9px);gap:3px;align-content:center;justify-content:center}
+.trace-badge[data-mark=plot]>i{display:block;width:9px;height:9px;border-radius:3px;background:var(--t)}
+.trace-badge[data-mark=plot]>i[data-free]{background:color-mix(in srgb,var(--foreground) 12%,transparent)}
 .trace-card-rows{display:flex;flex-direction:column;gap:7px;min-width:0}
 .trace-card-row{display:flex;align-items:center;font-size:12px;color:var(--muted-foreground);min-width:0}
 .trace-card-row>span:not(.trace-dots){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foreground)}

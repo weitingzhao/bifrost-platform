@@ -113,24 +113,19 @@ const SOURCE: Record<Lens, string> = {
 
 /* ---------- cards ---------- */
 
-/* Each kind of card has its own face, so its shape says plan, agent or domain before the words do; colour stays the state:
-   a plan is a ring of how much of it is on PROD, an agent a round badge with its initials, a domain a plot of its lines. */
-const KIND: Record<Lens, { word: string; icon: ReactNode }> = {
-  plan: { word: 'Plan', icon: <><path d="M3 13c3 0 3-10 6-10s3 10 6 10" /><circle cx="3" cy="13" r="1.6" /><circle cx="15" cy="13" r="1.6" /></> },
-  agent: { word: 'Agent', icon: <><circle cx="9" cy="6" r="3" /><path d="M3 16c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /></> },
-  domain: { word: 'Domain', icon: <>{[[2.5, 2.5], [10, 2.5], [2.5, 10], [10, 10]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="5.5" height="5.5" rx="1.3" />)}</> },
-}
-const KindTag = ({ kind }: { kind: Lens }) => <span className="trace-kind" data-kind={kind}><svg viewBox="0 0 18 18" aria-hidden="true">{KIND[kind].icon}</svg>{KIND[kind].word}</span>
+/* One card anatomy for all three kinds: a badge, the kind and context, the count, then the name, the rows and the foot.
+   The badge is the same rounded square in the same place on every card; only the mark inside says the kind: a plan is
+   a ring of how much of it is on PROD, an agent its initials, a domain a plot of its lines. Colour stays the state. */
+const KIND: Record<Lens, string> = { plan: 'Plan', agent: 'Agent', domain: 'Domain' }
 export const initials = (name: string) => name.split(/[\s/·_-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
 const TILES = 9
 
-function Face({ c }: { c: Card }) {
-  const p = { ['--p' as string]: c.total ? Math.round(c.done / c.total * 100) : 0 }
-  if (c.kind === 'agent') return <span className="trace-avatar" aria-hidden="true" style={p}><b>{initials(c.name)}</b><small>{c.done}/{c.total}</small></span>
-  if (c.kind === 'domain') return <span className="trace-tiles" aria-hidden="true">
+function Badge({ c }: { c: Card }) {
+  if (c.kind === 'agent') return <span className="trace-badge" data-mark="mono" aria-hidden="true"><b>{initials(c.name)}</b></span>
+  if (c.kind === 'domain') return <span className="trace-badge" data-mark="plot" aria-hidden="true">
     {Array.from({ length: TILES }, (_, k) => { const t = c.tiles?.[k]; return <i key={k} data-free={t ? undefined : true} style={t ? { ['--t' as string]: TONE_VAR[t] } : undefined} /> })}
   </span>
-  return <span className="trace-ring" aria-hidden="true" style={p}><b>{c.done}<small>/{c.total}</small></b></span>
+  return <span className="trace-badge" data-mark="ring" aria-hidden="true" style={{ ['--p' as string]: c.total ? Math.round(c.done / c.total * 100) : 0 }}><b>{c.done}</b></span>
 }
 
 type Card = { kind: Lens; tiles?: Card['tone'][]; id: string; name: string; top: string; tone: keyof typeof TONE_VAR; done: number; total: number; rows: { dots: ReactNode; label: string; aside?: string }[]; foot: string; state: string }
@@ -208,10 +203,10 @@ function Deck({ cards, picked, onPick }: { cards: Card[]; picked: string; onPick
   return <>
     <div className="trace-deck">
       <div className="trace-gal" ref={gal} onScroll={onScroll} role="group" aria-label="Cards">
-        {cards.map(c => <button key={c.id} type="button" className="trace-card" data-id={c.id} data-on={c.id === picked || undefined} aria-pressed={c.id === picked} aria-label={`${KIND[c.kind].word}: ${c.name}`}
+        {cards.map(c => <button key={c.id} type="button" className="trace-card" data-id={c.id} data-on={c.id === picked || undefined} aria-pressed={c.id === picked} aria-label={`${KIND[c.kind]}: ${c.name}`}
           style={{ ['--c' as string]: TONE_VAR[c.tone] }} onClick={() => (c.id === picked ? document.querySelector('.trace-detail')?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }) : centre(c.id, true))}>
-          <span className="trace-card-top"><KindTag kind={c.kind} /><small>{c.top}</small><b>{c.name}</b></span>
-          <Face c={c} />
+          <span className="trace-card-head"><Badge c={c} /><span className="trace-card-id"><span className="trace-kind">{KIND[c.kind]}</span><small>{c.top}</small></span><span className="trace-count">{c.done}<small>/{c.total}</small></span></span>
+          <b className="trace-card-name">{c.name}</b>
           <span className="trace-card-rows">
             {c.rows.slice(0, 7).map((r, k) => <span key={k} className="trace-card-row">{r.dots}<span>{r.label}</span>{r.aside && <em>{r.aside}</em>}</span>)}
             {c.rows.length > 7 && <span className="trace-card-row trace-more">+{c.rows.length - 7} more</span>}
