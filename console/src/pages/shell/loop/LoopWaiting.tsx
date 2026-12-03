@@ -49,6 +49,9 @@ function Row({ row, now }: { row: WaitingRow; now: number }) {
   </li>
 }
 
+/** The strip's reason wraps instead of being cut on a phone: the reason is what the reader needs. */
+const WRAP_STRIP = 'flex-wrap [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]'
+
 const DECIDED_SHOWN = 3
 
 /** The handled line in a word or two: what he decided and, when it ran, how that went. */
@@ -132,8 +135,8 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
     </div>}
     {/* Read state as the shared state strip: what was read stays below; amber when lists may be short, red when a read failed. */}
     {unknown && (isSignedOut(unknown)
-      ? <ViewState kind="stale" layout="strip" title="Sign in to read everything" detail={`These lists may be short: ${unknown}`} actionLabel="Sign in" onAction={askToSignIn} />
-      : <ViewState kind="stale" layout="strip" title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />)}
+      ? <ViewState kind="stale" layout="strip" className={WRAP_STRIP} title="Sign in to read everything" detail={`These lists may be short: ${unknown}`} actionLabel="Sign in" onAction={askToSignIn} />
+      : <ViewState kind="stale" layout="strip" className={WRAP_STRIP} title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />)}
     {data.alertsError && <ViewState kind="failed" layout="strip" title="What needs your hands could not be read" detail={data.alertsError} />}
     {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>

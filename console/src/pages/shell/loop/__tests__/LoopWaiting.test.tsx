@@ -90,3 +90,12 @@ it('opens a group explanation from its ?', () => {
   fireEvent.click(screen.getByRole('button', { name: 'About Laws' }))
   expect(screen.getByRole('note').textContent).toContain('open one to approve or reject it')
 })
+
+// STG 390 review 2026-12-03 (overview-buttons-2026-12-03/stg-overview-390.png): the strip's reason was cut with an
+// ellipsis; the reason wraps onto its own line.
+it('lets the short-read reason wrap instead of cutting it', () => {
+  render(<LoopWaiting data={data({ count: { state: 'unknown', reason: 'approvals (engine): sign in to read (HTTP 401)' } })} />)
+  const strip = screen.getAllByRole('alert')[0]
+  expect(strip.className).toContain('[&>span]:whitespace-normal')
+  expect(strip.textContent).toContain('approvals (engine): sign in to read (HTTP 401)')
+})
