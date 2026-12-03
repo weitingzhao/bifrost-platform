@@ -61,6 +61,7 @@ import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICh
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
+import { serverInstructions } from './serverInstructions.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
 import { recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import { registerFlowPrompts } from './flowPrompts.js'
@@ -68,9 +69,10 @@ const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
 
-// The full server carries the register of laws in brief as its instructions (lawBrief.ts); the bridges do not repeat it.
+// The full server's instructions: a guide to working through it, then the register of laws in brief (lawBrief.ts); the bridges carry neither.
 // MCP_LAW_BRIEF=off skips the read (tests whose fake platform answers only their own routes).
-const instructions = bridgeFocus === '' && process.env.MCP_LAW_BRIEF !== 'off' ? await loadLawBrief(platformGet) : undefined
+// The guide (serverInstructions.ts) goes first either way.
+const instructions = bridgeFocus === '' ? serverInstructions(process.env.MCP_LAW_BRIEF !== 'off' ? await loadLawBrief(platformGet) : undefined) : undefined
 const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, instructions ? { instructions } : undefined)
 // Every handler runs in its tool's scope, so each platform request names the tool (toolContext.ts).
 scopeToolHandlers(server)
