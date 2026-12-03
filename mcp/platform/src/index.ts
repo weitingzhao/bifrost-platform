@@ -47,7 +47,7 @@ import {
 import { registerMessageTools } from './registerMessages.js'
 import { registerWorkOrder } from './workOrder.js'
 import { startMemorySync } from './memorySync.js'
-import { writeStamp } from './codeStamp.js'
+import { stampsSession, writeStamp } from './codeStamp.js'
 import { lawBrief, loadLawBrief } from './lawBrief.js'
 import { startReloadWatch } from './mcpReload.js'
 import { startCodeWatch } from './mcpCode.js'
@@ -1234,7 +1234,7 @@ if (!allow || allow.has('record_external_work_event')) {
 registerMessageTools(reg)
 registerWorkOrder(reg)
 startMemorySync()
-if (!sessionFellBack()) {
+if (!sessionFellBack() && stampsSession()) {
   writeStamp(bifrostSessionId())
   if (bridgeFocus === '') startReloadWatch(bifrostSessionId())
   startCodeWatch()
