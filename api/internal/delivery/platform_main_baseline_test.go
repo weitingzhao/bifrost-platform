@@ -63,7 +63,16 @@ func TestPlatformCreatedRunsUnchangedFromMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := json.MarshalIndent(platformMainCreatedRuns(t), "", "  ")
+	runs := platformMainCreatedRuns(t)
+	// 2026-12-03 (Foundation's report): a checkout without the sibling
+	// bifrost-trade-infra skips every subtest, and the empty map was compared
+	// with the baseline and failed. A run a subtest did not record (skipped,
+	// or failed: that subtest fails the test itself) leaves nothing whole to
+	// compare. The control is CI, which has the sibling and records all eight.
+	if len(runs) < 8 {
+		t.Skipf("%d of 8 platform runs recorded: nothing whole to compare with main 26a10b5", len(runs))
+	}
+	got, err := json.MarshalIndent(runs, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
