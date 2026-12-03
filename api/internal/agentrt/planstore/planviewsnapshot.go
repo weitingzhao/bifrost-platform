@@ -38,7 +38,7 @@ func PlanViewPage(ctx context.Context, db eventlog.DB, root, cursor string) (map
 	if len(nodes) > 500 {
 		return nil, eventlog.Invalid("plan exceeds 500 nodes")
 	}
-	snap, err := readPlanFacts(ctx, tx)
+	snap, err := readPlanFactsOf(ctx, tx, root)
 	if err != nil {
 		return nil, err
 	}
