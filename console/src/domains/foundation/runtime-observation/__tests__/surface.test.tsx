@@ -46,10 +46,18 @@ describe('observation contract', () => {
 
 // 2026-11-22 Runtime scene: test the public renderer contract, without a GPU dependency.
 vi.mock('phaser', () => ({ default: { Scene: class {}, Game: class { loop = { wake() {}, sleep() {} }; destroy() {} }, AUTO: 0, Scale: { RESIZE: 0 } } }))
+/** Picks a device from Inspect device: a native select takes a change; the shared SelectMenu opens from its trigger
+ * (Enter) and takes a click on its radio item. */
+async function chooseDevice(value: string, label: string) {
+  const el = screen.getByLabelText('Inspect device')
+  if (el instanceof HTMLSelectElement) { fireEvent.change(el, { target: { value } }); return }
+  fireEvent.keyDown(el, { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: label }))
+}
 describe('runtime world', () => {
-  it('retains real object evidence while layers change and a newer snapshot arrives', () => {
+  it('retains real object evidence while layers change and a newer snapshot arrives', async () => {
     const { rerender } = render(<RuntimeWorld snapshot={fixture} links={[{label:'City',href:'#city'}]} />)
-    fireEvent.change(screen.getByLabelText('Inspect device'), { target: { value: 'node-a' } })
+    await chooseDevice('node-a', 'Node A')
     fireEvent.click(screen.getByRole('button', { name: /CPU/ }))
     fireEvent.click(screen.getByText('Pin snapshot'))
     const next = structuredClone(fixture)
