@@ -30,6 +30,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
@@ -329,8 +330,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 	// platform's own records: its mailbox (last letter read, unread, the oldest
 	// unread), the lineage's commits of the last 14 days by session and the
 	// thread list's last heartbeat by session; and each seat's newest open
-	// ledger item. The edges between domains are not lent yet: the read says
-	// so and leaves them null.
+	// ledger item.
 	workforce := catalog.WorkforceInputs{Signs: func(ctx context.Context, threads []string) (map[string]catalog.ThreadSigns, error) {
 		out := map[string]catalog.ThreadSigns{}
 		lastCommit := map[string]time.Time{}
@@ -383,6 +383,17 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return &catalog.Doing{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt}, nil
 	}}
+	// Section two, the uses between domains, is the metrics line's
+	// domain_edge_* readings over the last ended days; a letter's end is
+	// mapped to the domain of the seat its thread sits.
+	workforce.Edges = evalreadings.WorkforceEdges(s.recordDB, evalreadings.Lookups{DomainOf: func(session string) string {
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
+				return st.Domain
+			}
+		}
+		return ""
+	}})
 	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
