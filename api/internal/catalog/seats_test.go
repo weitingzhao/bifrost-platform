@@ -72,3 +72,31 @@ outside_seats:
 		t.Errorf("a temporary visit %+v", v)
 	}
 }
+
+// Origin: 2026-12-02, the communication line: the platform's mailbox resolves
+// roster:<seat> on the server, and 7-payload (no session, liaison Foundation)
+// had no thread in GET /catalog/seats. A seat no session sits answers its
+// liaison's thread with via liaison. Control: a seated seat keeps its own
+// thread even when a liaison is written.
+func TestAnUnsatSeatAnswersItsLiaison(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	s.keepSeats("infra", Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: 7-payload, charter: p.md, domain_id: payload, kind: owner, session: null, liaison: local_c00f, mailbox: none}
+  - {id: 0-2-catalog, charter: a.md, domain_id: foundation, kind: owner, session: local_76b5, liaison: local_zzzz}
+`), true, nil
+	}})
+	doc := s.seatsDoc()
+	if len(doc.Seats) != 2 {
+		t.Fatalf("%+v", doc.Seats)
+	}
+	p, c := doc.Seats[0], doc.Seats[1]
+	if p.Thread != "thread:local_c00f" || p.Via != "liaison" || p.Liaison != "thread:local_c00f" {
+		t.Errorf("unsat seat %+v", p)
+	}
+	if c.Thread != "thread:local_76b5" || c.Via != "" {
+		t.Errorf("a seated seat keeps its own thread %+v", c)
+	}
+}

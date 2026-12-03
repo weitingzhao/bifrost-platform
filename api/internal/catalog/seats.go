@@ -19,9 +19,14 @@ import (
 
 // Seat is one row of the roster as served.
 type Seat struct {
-	Seat        string   `json:"seat"`
-	Name        string   `json:"name,omitempty"`
-	Thread      string   `json:"thread,omitempty"`
+	Seat   string `json:"seat"`
+	Name   string `json:"name,omitempty"`
+	Thread string `json:"thread,omitempty"`
+	// Via is "liaison" when no session sits the seat and Thread is the
+	// liaison's thread, which receives its mail; Liaison is that thread as
+	// the roster names it.
+	Via         string   `json:"via,omitempty"`
+	Liaison     string   `json:"liaison,omitempty"`
 	Domain      string   `json:"domain,omitempty"`
 	DomainName  string   `json:"domain_name,omitempty"`
 	AlsoDomains []string `json:"also_domains,omitempty"`
@@ -151,11 +156,14 @@ func (s *Scanner) seatsDoc() SeatsDoc {
 		}
 	}
 	for _, r := range append(append([]seatRow{}, k.Rows...), k.Outside...) {
-		x := Seat{Seat: r.ID, Name: r.Name, Thread: thread(r.Session), AlsoDomains: r.AlsoDomainIDs, Kind: r.Kind,
+		x := Seat{Seat: r.ID, Name: r.Name, Thread: thread(r.Session), Liaison: thread(r.Liaison), AlsoDomains: r.AlsoDomainIDs, Kind: r.Kind,
 			Harness: r.Harness, Mailbox: r.Mailbox, Charter: r.Charter, Started: r.Started, Ended: r.Ended,
 			Account: r.Account, RunKey: r.RunKey, InvitedBy: r.InvitedBy, Note: r.Note}
 		if r.DomainID != nil {
 			x.Domain, x.DomainName = *r.DomainID, doc.Domains[*r.DomainID]
+		}
+		if x.Thread == "" && x.Liaison != "" {
+			x.Thread, x.Via = x.Liaison, "liaison"
 		}
 		doc.Seats = append(doc.Seats, x)
 	}

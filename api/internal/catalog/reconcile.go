@@ -217,6 +217,9 @@ type seatRow struct {
 	// a temporary visit's start and end as the roster writes them.
 	Name    string `json:"name,omitempty" yaml:"name"`
 	Session string `json:"session,omitempty" yaml:"session"`
+	// Liaison is the thread that receives a seat's mail while no session
+	// sits it (a placeholder seat another line builds for).
+	Liaison string `json:"liaison,omitempty" yaml:"liaison"`
 	Harness string `json:"harness,omitempty" yaml:"harness"`
 	Mailbox string `json:"mailbox,omitempty" yaml:"mailbox"`
 	Started string `json:"started,omitempty" yaml:"started"`
