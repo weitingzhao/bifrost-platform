@@ -49,12 +49,12 @@ import {
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
-import { cityScreenHolds, loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
+import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
 import { LoopMap } from '@/pages/shell/loop/LoopMap'
 
-import { readCommunicationLook } from '@/domains/coordination/communication/looks'
+import { fullScreenOf } from '@/pages/consoleFullScreen'
 
 type DetailRouteId = Exclude<ShellRouteId, EntryRouteId>
 
@@ -248,15 +248,13 @@ function ConsolePageInner() {
   }
   // The City's table inside the Console: the frame names it as the City's (World's gap table item 3).
   const cityLedger = location.kind === 'shell' && location.id === 'city' && readCityQuery(window.location.hash.split('?')[1] ?? '').look === 'ledger'
-  const agentsLook = location.kind === 'shell' && location.id === 'collaboration' && readCommunicationLook(window.location.hash.split('?')[1] ?? '').look === 'agents'
-  if (location.kind === 'shell' && location.id === 'observation') return <Suspense fallback={<RouteLoading full place="Signals" />}><Observation hosted /></Suspense>
+  const full = fullScreenOf(location, window.location.hash, loopOnly, loop)
+  if (full === 'signals') return <Suspense fallback={<RouteLoading full place="Signals" />}><Observation hosted /></Suspense>
   // Agents wears the world frame, whose four places include Signals: no floating link over it (gap table item 2).
-  if (agentsLook) return <Suspense fallback={<RouteLoading full place="Agents" />}><AgentScreen /></Suspense>
+  if (full === 'agents') return <Suspense fallback={<RouteLoading full place="Agents" />}><AgentScreen /></Suspense>
   // The City wears the world frame, whose four places include Signals: no floating link over it.
   // The City's screen holds the Map look, and in the Loop frame the Table look too (cityScreenHolds).
-  const cityRoute = location.kind === 'shell' ? location.id : null
-  const lookHere = cityRoute === 'city' ? readCityQuery(window.location.hash.split('?')[1] ?? '').look : null
-  if (cityScreenHolds(cityRoute, lookHere, loop)) return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
+  if (full === 'city') return <Suspense fallback={<RouteLoading full place="the City" />}><CityScreen /></Suspense>
   if (loop) {
     const place = loopPlaceOf(window.location.hash)
     const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: loopBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }
