@@ -190,7 +190,10 @@ func (s *Scanner) kept() Kept {
 	if s.Kept != nil {
 		return s.Kept
 	}
-	s.stateOnce.Do(func() { s.state = newCachedKept(StateKept{}, time.Now) })
+	s.stateOnce.Do(func() {
+		s.state = newCachedKept(StateKept{}, time.Now)
+		s.state.keepFresh()
+	})
 	return s.state
 }
 

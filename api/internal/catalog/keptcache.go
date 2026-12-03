@@ -22,6 +22,12 @@ const KeptTTL = 30 * time.Second
 // refresh behind.
 const KeptStale = time.Hour
 
+// KeptRefreshEvery is how often the process refreshes, in the background,
+// the names read within KeptStale whose value is past KeptTTL: a reader
+// after a quiet spell is answered from memory at once and still at most
+// about one refresh behind the store, not up to KeptStale.
+const KeptRefreshEvery = time.Minute
+
 // cachedKept answers reads from memory for KeptTTL, a missing name too, and
 // keeps what this process writes. Concurrent reads of a name the cache cannot
 // answer share one read of the store. A read that fails is not kept.
@@ -34,6 +40,8 @@ type cachedKept struct {
 	// gen counts this process's writes of a name: a store read that started
 	// before a write does not replace what the write kept.
 	gen map[string]uint64
+	// read is when each name was last read, for the background refresh.
+	read map[string]time.Time
 }
 
 type keptRead struct {
@@ -48,12 +56,13 @@ type keptFlight struct {
 }
 
 func newCachedKept(under Kept, now func() time.Time) *cachedKept {
-	return &cachedKept{under: under, now: now, got: map[string]keptRead{}, flight: map[string]*keptFlight{}, gen: map[string]uint64{}}
+	return &cachedKept{under: under, now: now, got: map[string]keptRead{}, flight: map[string]*keptFlight{}, gen: map[string]uint64{}, read: map[string]time.Time{}}
 }
 
 func (c *cachedKept) Read(name string) ([]byte, error) {
 	now := c.now()
 	c.mu.Lock()
+	c.read[name] = now
 	r, ok := c.got[name]
 	if ok && now.Sub(r.at) < KeptTTL {
 		c.mu.Unlock()
@@ -69,6 +78,40 @@ func (c *cachedKept) Read(name string) ([]byte, error) {
 	}
 	<-f.done
 	return f.raw, f.err
+}
+
+// refresh starts a store read of each name read within KeptStale whose value
+// is past KeptTTL and has no read in flight, and returns how many it started.
+func (c *cachedKept) refresh() int {
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for name, at := range c.read {
+		if now.Sub(at) >= KeptStale {
+			delete(c.read, name)
+			continue
+		}
+		if r, ok := c.got[name]; ok && now.Sub(r.at) < KeptTTL {
+			continue
+		}
+		if c.flight[name] == nil {
+			c.fetch(name)
+			n++
+		}
+	}
+	return n
+}
+
+// keepFresh runs refresh every KeptRefreshEvery for the process's life.
+func (c *cachedKept) keepFresh() {
+	safego.Go("catalog-kept-refresh", func() {
+		tick := time.NewTicker(KeptRefreshEvery)
+		defer tick.Stop()
+		for range tick.C {
+			c.refresh()
+		}
+	})
 }
 
 // fetch starts one read of name from the store; c.mu is held.

@@ -184,3 +184,37 @@ func TestAReadStartedBeforeAWriteDoesNotUndoIt(t *testing.T) {
 		t.Fatalf("got %q, want the write's new", raw)
 	}
 }
+
+// Origin: 2026-12-03, PROD after a deploy: the status route, unread for 15
+// minutes, answered the status of 06:47 at 07:11 though the workers had kept
+// a newer one at 07:05: a read past KeptTTL within KeptStale answers the old
+// value and only then refreshes. The background refresh reads again every
+// name read within KeptStale whose value is past KeptTTL. Control: a name
+// last read longer than KeptStale ago is dropped, not read.
+func TestRefreshReadsRecentlyReadNamesPastTheTTL(t *testing.T) {
+	now := time.Date(2026, 12, 3, 7, 0, 0, 0, time.UTC)
+	under := &countingKept{data: memKept{"a": []byte("1"), "b": []byte("2")}}
+	c := newCachedKept(under, func() time.Time { return now })
+	_, _ = c.Read("a")
+	_, _ = c.Read("b")
+	if n := c.refresh(); n != 0 {
+		t.Fatalf("within the TTL nothing is refreshed, started %d", n)
+	}
+	under.data["a"] = []byte("1b")
+	now = now.Add(KeptTTL + time.Second)
+	if n := c.refresh(); n != 2 {
+		t.Fatalf("past the TTL both names are refreshed, started %d", n)
+	}
+	for i := 0; i < 100 && under.count() < 4; i++ {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(5 * time.Millisecond)
+	if raw, _ := c.Read("a"); string(raw) != "1b" {
+		t.Fatalf("the refreshed value is answered from memory: %q", raw)
+	}
+	now = now.Add(KeptStale)
+	before := under.count()
+	if n := c.refresh(); n != 0 || under.count() != before {
+		t.Fatalf("names unread for KeptStale are dropped, started %d", n)
+	}
+}
