@@ -224,6 +224,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/messages", coordination.HandleReadMessages)
 		r.With(read, cfg).Get("/messages/thread", coordination.HandleThreadMessages)
 		r.With(read, cfg).Get("/letters", coordination.HandleLetters)
+		r.With(read, cfg).Get("/tasks", coordination.HandleTasks)
 		r.With(propose, cfg).Post("/messages/ack", coordination.HandleAckMessages)
 		// The memory store (LAW-18 一、六): agents write their domain's lessons and judgements; every reader reads.
 		r.With(propose, cfg).Post("/memories", coordination.HandleWriteMemories)

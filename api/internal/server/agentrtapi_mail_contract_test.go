@@ -100,3 +100,61 @@ func TestLettersAreReadByTheConsoleAndAThreadsReadIsRecorded(t *testing.T) {
 		t.Errorf("the Owner's or the viewer's read was recorded: %d (%v)", n, err)
 	}
 }
+
+// 2026-12-02, LANE-COMMTASK: work handed by note letters had no state; a task
+// letter's state is read from the letters about it. One task through its
+// whole life on the routes: queued, claimed by the receiver's read,
+// delivered by a letter naming it in task_id, accepted by its sender.
+func TestATaskLetterIsQueuedClaimedDeliveredAndAccepted(t *testing.T) {
+	t.Parallel()
+	pool, _ := world(t)
+	s := server(t, pool)
+	first := map[string]any{"idempotency_key": "k1", "scope": "mission", "scope_ref": "M-1", "kind": "pause", "reason": "the first write of the session"}
+	if code, out := call(t, s, "operator", "POST", "controls", first, session, "s1"); code != http.StatusOK {
+		t.Fatalf("the first write registers the session: %d %v", code, out)
+	}
+	task := `{"v":1,"type":"task","summary":"run the gate tests","task":{"task":"run go test ./internal/bus/...","repo":"bifrost-platform","acceptance":"go test passes","priority":"urgent"}}`
+	code, sent := call(t, s, "admin", "POST", "messages", map[string]any{"to": "thread:s1", "kind": "handover", "body": task})
+	if code != http.StatusOK {
+		t.Fatalf("send the task: %d %v", code, sent)
+	}
+	id, sender := sent["message_id"].(string), sent["from"].(string)
+	state := func(who string, hdr ...string) (string, float64) {
+		t.Helper()
+		args := append([]string{}, hdr...)
+		code, got := call(t, s, who, "GET", "tasks?for=thread:s1&state=all", nil, args...)
+		ts, _ := got["tasks"].([]any)
+		if code != http.StatusOK || len(ts) != 1 {
+			t.Fatalf("%s reads the tasks: %d %v", who, code, got)
+		}
+		tk := ts[0].(map[string]any)
+		p, _ := tk["position"].(float64)
+		return tk["state"].(string), p
+	}
+	if st, p := state("viewer"); st != "queued" || p != 1 {
+		t.Fatalf("a sent task reads %s at %v, want queued at 1", st, p)
+	}
+	if code, out := call(t, s, "operator", "POST", "messages/ack", map[string]any{"message_ids": []string{id}}, session, "s1"); code != http.StatusOK {
+		t.Fatalf("the receiver reads it: %d %v", code, out)
+	}
+	if st, _ := state("operator", session, "s1"); st != "claimed" {
+		t.Fatalf("a read task reads %s, want claimed", st)
+	}
+	deliver := `{"v":1,"type":"deliver","summary":"tests pass","task_id":"` + id + `"}`
+	if code, out := call(t, s, "operator", "POST", "messages", map[string]any{"to": sender, "kind": "handover", "body": deliver}, session, "s1"); code != http.StatusOK {
+		t.Fatalf("deliver: %d %v", code, out)
+	}
+	if st, _ := state("viewer"); st != "delivered" {
+		t.Fatalf("a delivered task reads %s", st)
+	}
+	verdict := `{"v":1,"type":"note","summary":"accepted","task_id":"` + id + `","verdict":"accepted"}`
+	if code, out := call(t, s, "admin", "POST", "messages", map[string]any{"to": "thread:s1", "kind": "note", "body": verdict}); code != http.StatusOK {
+		t.Fatalf("accept: %d %v", code, out)
+	}
+	if st, _ := state("viewer"); st != "accepted" {
+		t.Fatalf("an accepted task reads %s", st)
+	}
+	if code, got := call(t, s, "viewer", "GET", "tasks?for=thread:s1", nil); code != http.StatusOK || len(got["tasks"].([]any)) != 0 {
+		t.Errorf("the open tasks still hold an accepted one: %d %v", code, got)
+	}
+}

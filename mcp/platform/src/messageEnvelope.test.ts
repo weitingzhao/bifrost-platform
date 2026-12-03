@@ -179,3 +179,31 @@ describe('report_status', () => {
     assert.equal(text.waiting_on, 'roster:audit')
   })
 })
+
+// 2026-12-02, LANE-COMMTASK: work handed by note letters carried no order and
+// no state. A task letter carries its work order; its later letters name it
+// in task_id.
+describe('task letters', () => {
+  const order = { task: 'run the gate tests', repo: 'bifrost-platform', acceptance: 'go test ./internal/bus/... passes' }
+  it('a task is sent as kind handover, not as an ask the four-hour watch rings', () => {
+    const b = buildEnvelope({ type: 'task', summary: 'gate tests', task: { ...order, priority: 'urgent', need_by: '2026-12-03T18:00:00-06:00' } })
+    assert.ok(!('error' in b))
+    assert.equal(b.kind, 'handover')
+    assert.deepEqual(JSON.parse(b.body).task.priority, 'urgent')
+  })
+  it('a task needs task, repo and acceptance, and a real need_by', () => {
+    assert.match(String((buildEnvelope({ type: 'task', summary: 's' }) as { error: string }).error), /work order/)
+    assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: { ...order, acceptance: ' ' } }) as { error: string }).error), /acceptance/)
+    assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: { ...order, need_by: 'tomorrow' } }) as { error: string }).error), /RFC 3339/)
+    assert.match(String((buildEnvelope({ type: 'note', summary: 's', task: order }) as { error: string }).error), /type task/)
+  })
+  it('a verdict or a new priority names its task', () => {
+    const id = 'm_01M8WZ3TEC5HPQCHK0RC0MXCXQ'
+    assert.match(String((buildEnvelope({ type: 'note', summary: 's', verdict: 'accepted' }) as { error: string }).error), /task_id/)
+    assert.match(String((buildEnvelope({ type: 'note', summary: 's', task_id: 'x', verdict: 'accepted' }) as { error: string }).error), /message id/)
+    const ok = buildEnvelope({ type: 'note', summary: 'accepted', task_id: id, verdict: 'accepted' })
+    assert.ok(!('error' in ok))
+    assert.equal(JSON.parse(ok.body).task_id, id)
+    assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: order, task_id: id }) as { error: string }).error), /its own id/)
+  })
+})

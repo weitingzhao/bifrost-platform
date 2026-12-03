@@ -7,7 +7,7 @@
  * no longer read the body: read it first.
  */
 import { MESSAGE_DATA_NOTE, ackMessages, defaultRuntimeDeps, sendMessage, waitForMessages, type RuntimeDeps } from './runtimeTools.js'
-import { DELIVER_PARTS, SUMMARY_MAX, buildEnvelope, missingDeliverParts, present, type DeliverParts, type Detail, type EnvelopeInput, type InboxMessage } from './messageEnvelope.js'
+import { DELIVER_PARTS, SUMMARY_MAX, buildEnvelope, missingDeliverParts, present, type DeliverParts, type Detail, type EnvelopeInput, type InboxMessage, type TaskPriority, type TaskSpec, type TaskVerdict } from './messageEnvelope.js'
 import { ROSTER_PREFIX, loadRoster, resolveRoster, type RosterSeat } from './roster.js'
 
 const KEEP = 500
@@ -40,6 +40,12 @@ export interface SendInput {
   matter?: string
   /** A hand-over's six parts (type deliver only). */
   deliver?: DeliverParts
+  /** A task's work order (type task only). */
+  task?: TaskSpec
+  /** The task a later letter is about: a delivery, or its sender's verdict or new priority. */
+  task_id?: string
+  verdict?: TaskVerdict
+  priority?: TaskPriority
 }
 
 /**
@@ -68,7 +74,7 @@ export async function send(
     if (input.summary == null) return { error: 'a message with a type needs a summary (one line)' }
     const built = buildEnvelope({
       type: input.type, summary: input.summary, text: input.body, refs: input.refs, about: input.about, reply_to: input.reply_to,
-      deliver: input.deliver,
+      deliver: input.deliver, task: input.task, task_id: input.task_id, verdict: input.verdict, priority: input.priority,
     })
     if ('error' in built) return built
     if (input.kind && input.kind !== built.kind) {
@@ -81,8 +87,8 @@ export async function send(
     if (!missing.length || !sent || typeof sent !== 'object' || 'error' in (sent as object)) return sent
     return { ...(sent as Record<string, unknown>), missing_parts: missing, missing_note: `sent; a hand-over has six parts (deliver: ${DELIVER_PARTS.join(', ')}): this one lacks ${missing.join(', ')}` }
   }
-  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to || input.deliver) {
-    return { error: 'summary, refs, about, reply_to and deliver go with a type' }
+  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to || input.deliver || input.task || input.task_id || input.verdict || input.priority) {
+    return { error: 'summary, refs, about, reply_to, deliver, task, task_id, verdict and priority go with a type' }
   }
   if (!input.kind || !input.body) return { error: 'a message without a type needs kind and body' }
   return sendMessage({ to: input.to, kind: input.kind, body: input.body, matter: input.matter }, d)
@@ -155,4 +161,20 @@ export async function reportStatus(input: SeatStatusInput, d: RuntimeDeps = defa
   const line = input.doing.replace(/[\r\n]+/g, ' ').trim()
   const summary = line.length > SUMMARY_MAX ? line.slice(0, SUMMARY_MAX - 1) + '…' : line
   return send({ to: STATUS_BOARD, type: 'status', summary, body: JSON.stringify(fields) }, d)
+}
+
+/**
+ * The tasks to or from an actor with their states (GET /agentrt/tasks): for
+ * is an actor or roster address, this thread when left out; state open (the
+ * default) keeps the queued and claimed.
+ */
+export async function listTasks(
+  input: { for?: string; state?: 'open' | 'all' },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const q = new URLSearchParams()
+  if (input.for) q.set('for', input.for)
+  if (input.state) q.set('state', input.state)
+  const qs = q.toString()
+  return d.get(`/api/v1/agentrt/tasks${qs ? `?${qs}` : ''}`)
 }

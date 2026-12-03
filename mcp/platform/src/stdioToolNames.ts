@@ -133,6 +133,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'request_stop',
   'send_message',
   'request_work',
+  'list_tasks',
   'report_status',
   'wait_for_messages',
   'read_message',

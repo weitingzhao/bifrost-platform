@@ -2,8 +2,8 @@ import type { Reg } from './toolRegistry.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { MESSAGE_DATA_NOTE } from './runtimeTools.js'
-import { DELIVER_PART_MAX, ENVELOPE_TYPES, LEDGER_SUMMARY_MAX, SUMMARY_MAX } from './messageEnvelope.js'
-import { ack, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
+import { DELIVER_PART_MAX, ENVELOPE_TYPES, LEDGER_SUMMARY_MAX, SUMMARY_MAX, TASK_FIELD_MAX, TASK_PRIORITIES, TASK_VERDICTS } from './messageEnvelope.js'
+import { ack, listTasks, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
 
 /** Compact JSON: these results land in a model's context, where indentation is paid for. */
 function compact(data: unknown) {
@@ -17,7 +17,7 @@ function compact(data: unknown) {
 export function registerMessageTools(reg: Reg): void {
   reg(
     'send_message',
-    `Agent runtime: send a message to another actor — owner, seat:<name> (seat:chief_of_staff is the chief of staff), thread:<session>, or roster:<seat id or name> (the thread that sits that seat now, per the roster seats.yaml; the answer names it as resolved_to). Prefer a typed message: type (ask = you expect a letter back: one with no letter back in 4 hours rings the coordinator, so a decision or an instruction goes as note or deliver; decide = a question for a ruling, deliver = handing work over, status, note) with a one-line summary (≤${SUMMARY_MAX} chars) the receiver sees first — the summary is public: its first ${LEDGER_SUMMARY_MAX} chars go on the event ledger (message_posted) that Ops shows, while the body stays the receiver's — body as the optional full text, refs for artifact ids (sha256:…) or links instead of long text; kind is then left out. A deliver carries its six parts in deliver (done, evidence, where = how to see it on Ops, unverified, cost, after); it is sent without them, and the answer lists the missing ones. Untyped: kind (ask, answer, help, handover or note) and body. At most 8 KiB in all. Recorded as this thread. The answer's recipient counts the receiver's other unread letters and when it last read one; its note says when nobody may be reading that mailbox. ${MESSAGE_DATA_NOTE}`,
+    `Agent runtime: send a message to another actor — owner, seat:<name> (seat:chief_of_staff is the chief of staff), thread:<session>, or roster:<seat id or name> (the thread that sits that seat now, per the roster seats.yaml; the answer names it as resolved_to). Prefer a typed message: type (ask = you expect a letter back: one with no letter back in 4 hours rings the coordinator, so a decision or an instruction goes as note or deliver; decide = a question for a ruling, deliver = handing work over, task = work you hand another line or a desk to do, status, note) with a one-line summary (≤${SUMMARY_MAX} chars) the receiver sees first — the summary is public: its first ${LEDGER_SUMMARY_MAX} chars go on the event ledger (message_posted) that Ops shows, while the body stays the receiver's — body as the optional full text, refs for artifact ids (sha256:…) or links instead of long text; kind is then left out. A deliver carries its six parts in deliver (done, evidence, where = how to see it on Ops, unverified, cost, after); it is sent without them, and the answer lists the missing ones. A task carries its work order in task (task, repo, acceptance required: acceptance says how the result is judged; need_by, priority urgent/normal/whenever, needs, context, budget, grade, executor optional); it is not rung as an unanswered ask, it is overdue past its own need_by and expires there if still unread. Its receiver delivers with type deliver and task_id; its sender then sends task_id with verdict accepted or returned, or, before it is read, verdict cancelled or a new priority. list_tasks reads the states. Untyped: kind (ask, answer, help, handover or note) and body. At most 8 KiB in all. Recorded as this thread. The answer's recipient counts the receiver's other unread letters and when it last read one; its note says when nobody may be reading that mailbox. ${MESSAGE_DATA_NOTE}`,
     {
       to: z.string(),
       type: z.enum(ENVELOPE_TYPES).optional(),
@@ -35,10 +35,32 @@ export function registerMessageTools(reg: Reg): void {
         cost: z.string().max(DELIVER_PART_MAX).optional().describe('What it cost: time, runs, Owner interruptions'),
         after: z.string().max(DELIVER_PART_MAX).optional().describe('What comes after, and the doer\'s own feedback'),
       }).optional(),
+      task: z.object({
+        task: z.string().min(1).max(TASK_FIELD_MAX).describe('What to do'),
+        repo: z.string().min(1).max(200).describe('The repository it is done in'),
+        acceptance: z.string().min(1).max(TASK_FIELD_MAX).describe('How the result is judged: a command, a test name, a behaviour'),
+        grade: z.string().max(40).optional().describe('The size, as the work desk names it (片, 件, 段)'),
+        need_by: z.string().datetime({ offset: true }).optional().describe('The latest it is wanted (RFC 3339); left out: not urgent'),
+        priority: z.enum(TASK_PRIORITIES).optional().describe('Queue order only; normal when left out'),
+        needs: z.array(z.string().max(60)).max(10).optional().describe('Hard needs: mcp_write, multi_repo, network, long_running'),
+        context: z.array(z.string().max(512)).max(20).optional().describe('Files, commits, artifacts to read'),
+        budget: z.string().max(200).optional().describe('The most this order may cost'),
+        executor: z.string().max(200).optional().describe('An executor wanted, with the reason'),
+      }).optional().describe('A task\'s work order (type task only)'),
+      task_id: z.string().optional().describe('The task this letter is about (m_…): a delivery, or its sender\'s verdict or new priority'),
+      verdict: z.enum(TASK_VERDICTS).optional().describe('The sender\'s word on its task, with task_id'),
+      priority: z.enum(TASK_PRIORITIES).optional().describe('A task\'s new priority, with task_id, while it is unread'),
       matter: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/).optional()
         .describe('Whose domain the matter is: a domain id from config/domain-ownership.json (plan, coordination, audit…) or unknown; it goes on the ledger so Audit can count asks about your own domain and hand-overs of the receiver\'s own'),
     },
     async (input) => compact(await send(input)),
+  )
+
+  reg(
+    'list_tasks',
+    `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue and waited_seconds. for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed) or all. ${MESSAGE_DATA_NOTE}`,
+    { for: z.string().optional(), state: z.enum(['open', 'all']).optional() },
+    async (input) => compact(await listTasks(input)),
   )
 
   reg(

@@ -14,7 +14,7 @@
  */
 
 /** What a message is; 'fact' is the platform's own and is not sent from a tool. */
-export const ENVELOPE_TYPES = ['ask', 'decide', 'deliver', 'status', 'note'] as const
+export const ENVELOPE_TYPES = ['ask', 'decide', 'deliver', 'status', 'note', 'task'] as const
 export type EnvelopeType = (typeof ENVELOPE_TYPES)[number] | 'fact'
 
 /** The platform kind each type is stored as. */
@@ -22,6 +22,8 @@ export const KIND_OF: Record<EnvelopeType, 'ask' | 'handover' | 'note'> = {
   ask: 'ask',
   decide: 'ask',
   deliver: 'handover',
+  // A task waits on its own need_by, not on the four hours an ask has (coord/tasks.go).
+  task: 'handover',
   status: 'note',
   note: 'note',
   fact: 'note',
@@ -42,6 +44,44 @@ export type DeliverPart = (typeof DELIVER_PARTS)[number]
 export type DeliverParts = Partial<Record<DeliverPart, string>>
 export const DELIVER_PART_MAX = 1500
 
+/**
+ * A task's work order (LANE-COMMTASK): what to do, in which repo, and how its
+ * result is judged; the rest is optional. Its state (queued, claimed,
+ * delivered, accepted, returned, cancelled, expired) is read by the platform
+ * from the letters about it: list_tasks.
+ */
+export interface TaskSpec {
+  task: string
+  repo: string
+  acceptance: string
+  grade?: string
+  need_by?: string
+  priority?: TaskPriority
+  needs?: string[]
+  context?: string[]
+  budget?: string
+  executor?: string
+}
+export const TASK_PRIORITIES = ['urgent', 'normal', 'whenever'] as const
+export type TaskPriority = (typeof TASK_PRIORITIES)[number]
+/** A sender's word on its task: cancelled before it is read; accepted or returned after its delivery. */
+export const TASK_VERDICTS = ['accepted', 'returned', 'cancelled'] as const
+export type TaskVerdict = (typeof TASK_VERDICTS)[number]
+export const TASK_FIELD_MAX = 2000
+
+/** Why a work order cannot be sent, or undefined when it can. */
+export function taskSpecError(t: TaskSpec): string | undefined {
+  for (const k of ['task', 'repo', 'acceptance'] as const) {
+    if (!t[k]?.trim()) return `task.${k} is required`
+  }
+  for (const [k, v] of Object.entries(t)) {
+    if (typeof v === 'string' && v.length > TASK_FIELD_MAX) return `task.${k} is at most ${TASK_FIELD_MAX} characters: put the long part in an artifact and name it in task.context`
+  }
+  if (t.need_by && !(/^\d{4}-\d{2}-\d{2}T/.test(t.need_by) && !Number.isNaN(Date.parse(t.need_by)))) return 'task.need_by is an RFC 3339 time'
+  if (t.priority && !TASK_PRIORITIES.includes(t.priority)) return `task.priority is one of ${TASK_PRIORITIES.join(', ')}`
+  return undefined
+}
+
 export interface Envelope {
   v: 1
   type: EnvelopeType
@@ -51,6 +91,10 @@ export interface Envelope {
   reply_to?: string
   text?: string
   deliver?: DeliverParts
+  task?: TaskSpec
+  task_id?: string
+  verdict?: TaskVerdict
+  priority?: TaskPriority
 }
 
 export interface EnvelopeInput {
@@ -61,6 +105,10 @@ export interface EnvelopeInput {
   about?: string[]
   reply_to?: string
   deliver?: DeliverParts
+  task?: TaskSpec
+  task_id?: string
+  verdict?: TaskVerdict
+  priority?: TaskPriority
 }
 
 /** The parts of a deliver envelope that are missing or blank, in DELIVER_PARTS order. */
@@ -79,6 +127,26 @@ export function buildEnvelope(input: EnvelopeInput): { kind: string; body: strin
   if (input.about?.length) env.about = input.about
   if (input.reply_to) env.reply_to = input.reply_to
   if (input.text) env.text = input.text
+  if (input.task) {
+    if (input.type !== 'task') return { error: 'task goes with type task' }
+    const bad = taskSpecError(input.task)
+    if (bad) return { error: bad }
+    env.task = input.task
+  } else if (input.type === 'task') {
+    return { error: 'a task carries its work order in task (task, repo, acceptance; need_by, priority, needs, context, budget optional)' }
+  }
+  if (input.task_id) {
+    if (input.type === 'task') return { error: 'task_id names the task a later letter is about; a task is its own id' }
+    if (!/^m_[0-9A-HJKMNP-TV-Z]{26}$/.test(input.task_id)) return { error: 'task_id is the task letter\'s message id (m_…)' }
+    env.task_id = input.task_id
+  }
+  if (input.verdict || input.priority) {
+    if (!input.task_id) return { error: 'verdict and priority go with task_id: the task they are about' }
+    if (input.verdict && !TASK_VERDICTS.includes(input.verdict)) return { error: `verdict is one of ${TASK_VERDICTS.join(', ')}` }
+    if (input.priority && !TASK_PRIORITIES.includes(input.priority)) return { error: `priority is one of ${TASK_PRIORITIES.join(', ')}` }
+    if (input.verdict) env.verdict = input.verdict
+    if (input.priority) env.priority = input.priority
+  }
   if (input.deliver) {
     if (input.type !== 'deliver') return { error: 'deliver parts go with type deliver' }
     const parts: DeliverParts = {}
@@ -129,7 +197,7 @@ export type Detail = 'auto' | 'summary' | 'full'
  */
 export function wholeUnderAuto(m: InboxMessage): boolean {
   const env = parseEnvelope(m.body ?? '')
-  if (env) return env.type === 'ask' || env.type === 'decide' || env.type === 'deliver'
+  if (env) return env.type === 'ask' || env.type === 'decide' || env.type === 'deliver' || env.type === 'task'
   return m.kind !== 'note'
 }
 

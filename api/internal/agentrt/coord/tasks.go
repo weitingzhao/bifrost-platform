@@ -1,0 +1,254 @@
+package coord
+
+// Task letters: work one line hands another (a Codex run, a desk on another
+// machine) as a letter of type task, so who owes whom what stays in one
+// place, the mailbox (LANE-COMMTASK). A task letter carries a work order;
+// its state is not stored but read from the letters about it:
+//
+//	queued     sent, not read
+//	claimed    read by its receiver (one receiver per address today)
+//	delivered  its receiver sent a letter naming it in task_id
+//	accepted, returned   its sender's verdict on the delivery
+//	cancelled  its sender's verdict cancelled, sent before it was read
+//	expired    past need_by and still not read
+//
+// A later letter of its sender naming it in task_id with a priority changes
+// its priority while it is queued. Expiry and overdue are read against the
+// task's own need_by, not the four hours of an ask (seat.ask.overdue counts
+// kind ask; a task is stored as kind handover).
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	writer "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/notice"
+)
+
+// TaskWindow is how far back the task letters are read.
+const TaskWindow = 30 * 24 * time.Hour
+
+// TaskSpec is the work order (the work desk's order v2 fields).
+type TaskSpec struct {
+	Task       string   `json:"task"`
+	Repo       string   `json:"repo"`
+	Acceptance string   `json:"acceptance"`
+	Grade      string   `json:"grade,omitempty"`
+	NeedBy     string   `json:"need_by,omitempty"`
+	Priority   string   `json:"priority,omitempty"`
+	Needs      []string `json:"needs,omitempty"`
+	Context    []string `json:"context,omitempty"`
+	Budget     string   `json:"budget,omitempty"`
+	Executor   string   `json:"executor,omitempty"`
+}
+
+// Task is one task letter with its state as read now.
+type Task struct {
+	ID       string     `json:"task_id"`
+	From     string     `json:"from"`
+	To       string     `json:"to"`
+	Summary  string     `json:"summary"`
+	Spec     TaskSpec   `json:"spec"`
+	At       time.Time  `json:"at"`
+	ReadAt   *time.Time `json:"read_at"`
+	State    string     `json:"state"`
+	Priority string     `json:"priority"`
+	NeedBy   *time.Time `json:"need_by"`
+	// Overdue is an open task past its need_by.
+	Overdue bool `json:"overdue"`
+	// Position is the place in its receiver's queue (1 first), for a queued task.
+	Position int `json:"position,omitempty"`
+	// WaitedSeconds is from sending to delivery or, open, to this read.
+	WaitedSeconds int64      `json:"waited_seconds"`
+	Delivery      string     `json:"delivery,omitempty"`
+	DeliveredAt   *time.Time `json:"delivered_at,omitempty"`
+	Verdict       string     `json:"verdict,omitempty"`
+	VerdictAt     *time.Time `json:"verdict_at,omitempty"`
+	// CancelLate is a cancel its sender sent after the task was read: the
+	// receiver had it already, so it stands as claimed.
+	CancelLate bool `json:"cancel_late,omitempty"`
+}
+
+// Open says whether a task still waits on its receiver.
+func (t Task) Open() bool { return t.State == "queued" || t.State == "claimed" }
+
+var priorityRank = map[string]int{"urgent": 0, "normal": 1, "whenever": 2}
+
+// taskLetter is what the reading needs of a letter's envelope.
+type taskLetter struct {
+	id, from, to string
+	at           time.Time
+	readAt       *time.Time
+	typ          string
+	summary      string
+	taskID       string
+	verdict      string
+	priority     string
+	spec         *TaskSpec
+}
+
+func parseTaskLetter(l *taskLetter, body []byte) {
+	var env struct {
+		Version  int       `json:"v"`
+		Type     string    `json:"type"`
+		Summary  string    `json:"summary"`
+		TaskID   string    `json:"task_id"`
+		Verdict  string    `json:"verdict"`
+		Priority string    `json:"priority"`
+		Task     *TaskSpec `json:"task"`
+	}
+	if json.Unmarshal(body, &env) != nil || env.Version != 1 {
+		return
+	}
+	l.typ, l.summary, l.verdict, l.priority, l.spec = env.Type, env.Summary, env.Verdict, env.Priority, env.Task
+	if envelopeMessageID.MatchString(env.TaskID) {
+		l.taskID = env.TaskID
+	}
+}
+
+// ReadTasks reads the task letters to or from an actor in the last
+// TaskWindow, each with its state; open keeps those still waiting on their
+// receiver. Queued tasks are ranked per receiver: priority, then age.
+func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now time.Time) ([]Task, error) {
+	if writer.KindOf(actor) == "" {
+		return nil, eventlog.Invalid("%q is not an actor name", actor)
+	}
+	var ls []taskLetter
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		ls = nil
+		rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.created_at, m.acked_at, b.body
+		  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
+		  WHERE m.created_at >= $1 AND (m.from_actor_id = $2 OR m.to_actor_id = $2) AND m.message_kind IN ('handover', 'note')
+		  ORDER BY m.created_at, m.message_id`, now.Add(-TaskWindow), actor)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var l taskLetter
+			var body []byte
+			if err := rows.Scan(&l.id, &l.from, &l.to, &l.at, &l.readAt, &body); err != nil {
+				return err
+			}
+			parseTaskLetter(&l, body)
+			if l.typ != "" {
+				ls = append(ls, l)
+			}
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	tasks := TasksOf(ls, now)
+	if !open {
+		return tasks, nil
+	}
+	out := tasks[:0]
+	for _, t := range tasks {
+		if t.Open() {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// TasksOf reads the tasks out of letters given oldest first.
+func TasksOf(ls []taskLetter, now time.Time) []Task {
+	var tasks []Task
+	at := map[string]int{}
+	for _, l := range ls {
+		if l.typ != "task" || l.spec == nil {
+			continue
+		}
+		t := Task{ID: l.id, From: l.from, To: l.to, Summary: notice.Redact(l.summary), Spec: redactSpec(*l.spec),
+			At: l.at, ReadAt: l.readAt, Priority: l.spec.Priority}
+		if _, ok := priorityRank[t.Priority]; !ok {
+			t.Priority = "normal"
+		}
+		if nb, err := time.Parse(time.RFC3339, l.spec.NeedBy); err == nil {
+			t.NeedBy = &nb
+		}
+		at[l.id] = len(tasks)
+		tasks = append(tasks, t)
+	}
+	for _, l := range ls {
+		i, ok := at[l.taskID]
+		if !ok || l.id == l.taskID {
+			continue
+		}
+		t := &tasks[i]
+		switch {
+		case l.from == t.To && t.Delivery == "" && t.VerdictAt == nil:
+			t.Delivery, t.DeliveredAt = l.id, &l.at
+		case l.from == t.From && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
+			if t.ReadAt != nil && t.ReadAt.Before(l.at) {
+				t.CancelLate = true
+				continue
+			}
+			t.Verdict, t.VerdictAt = "cancelled", &l.at
+		case l.from == t.From && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
+			t.Verdict, t.VerdictAt = l.verdict, &l.at
+		case l.from == t.From && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
+			if _, ok := priorityRank[l.priority]; ok {
+				t.Priority = l.priority
+			}
+		}
+	}
+	queues := map[string][]int{}
+	for i := range tasks {
+		t := &tasks[i]
+		end := now
+		switch {
+		case t.Verdict != "":
+			t.State = t.Verdict
+		case t.Delivery != "":
+			t.State = "delivered"
+		case t.ReadAt != nil:
+			t.State = "claimed"
+		case t.NeedBy != nil && now.After(*t.NeedBy):
+			t.State = "expired"
+		default:
+			t.State = "queued"
+			queues[t.To] = append(queues[t.To], i)
+		}
+		if t.DeliveredAt != nil {
+			end = *t.DeliveredAt
+		} else if t.State == "cancelled" {
+			end = *t.VerdictAt
+		}
+		t.WaitedSeconds = int64(end.Sub(t.At) / time.Second)
+		t.Overdue = t.Open() && t.NeedBy != nil && now.After(*t.NeedBy)
+	}
+	for _, q := range queues {
+		sort.SliceStable(q, func(a, b int) bool {
+			x, y := tasks[q[a]], tasks[q[b]]
+			if priorityRank[x.Priority] != priorityRank[y.Priority] {
+				return priorityRank[x.Priority] < priorityRank[y.Priority]
+			}
+			return x.At.Before(y.At)
+		})
+		for n, i := range q {
+			tasks[i].Position = n + 1
+		}
+	}
+	return tasks
+}
+
+// redactSpec masks secrets in what the order says, as letters are on Ops.
+func redactSpec(s TaskSpec) TaskSpec {
+	s.Task, s.Acceptance, s.Budget = notice.Redact(s.Task), notice.Redact(s.Acceptance), notice.Redact(s.Budget)
+	ctx := make([]string, len(s.Context))
+	for i, c := range s.Context {
+		ctx[i] = notice.Redact(c)
+	}
+	if len(ctx) > 0 {
+		s.Context = ctx
+	}
+	return s
+}
