@@ -289,7 +289,7 @@ func webhookEventSkill(event string) string {
 // The trust gate is record-only (LAW-17 四): a run its trust level would not
 // let write is logged and goes on; whether it may act is still decided where
 // it acts (the local dispatcher's canActuate, PATROL_MODE=report).
-// wall: patrol.one-run law: LAW-6 一 guards: two runs of one skill acting at once, their restarts colliding revoke: when patrol writes carry their own locks reviewed: 2026-12-03
+// not-a-wall: a second trigger of a skill already running is recorded as skipped, not run twice: run integrity
 func (h *Handler) lookupReady(id string, trigger Trigger) (PatrolSkill, TriggerResponse, int, bool) {
 	h.mu.Lock()
 	skill, ok := h.byID[id]
