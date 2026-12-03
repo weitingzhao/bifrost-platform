@@ -78,13 +78,13 @@ func TestWallBlocks(t *testing.T) {
 		got[r.Labels["kind"]+"|"+r.Labels["wall"]+"|"+r.Labels["seat"]+"|"+r.Labels["class"]] = *r.Value
 	}
 	want := map[string]float64{
-		"land_refused|CI of|local_seat-a|":                                              1,
-		"land_refused|the branch is behind main and Gitea could not rebase it|unknown|": 1,
-		"land_refused|ci-not-green|unknown|":                                            1,
-		"ci_red|test-api|local_seat-a|":                                                 1,
-		"ci_red|code-health|local_seat-a|":                                              1,
-		"ci_red|unrecorded|unknown|":                                                    1,
-		"prod_refused|ci_strict|local_seat-a|gate":                                      1,
+		"land_refused|ci-red|local_seat-a|":        1,
+		"land_refused|rebase-conflict|unknown|":    1,
+		"land_refused|ci-not-green|unknown|":       1,
+		"ci_red|test-api|local_seat-a|":            1,
+		"ci_red|code-health|local_seat-a|":         1,
+		"ci_red|unrecorded|unknown|":               1,
+		"prod_refused|ci_strict|local_seat-a|gate": 1,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %v\nwant %v", got, want)
@@ -102,14 +102,19 @@ func TestWallBlocks(t *testing.T) {
 
 // Origin: 2026-12-01, the land refusals are matched by the admission
 // prefixes; a %s part matches any text between, the longest match wins,
-// and text matching none is "other".
+// and text matching none is "other". 2026-12-03 (3-4-verify-release-ci/I19):
+// the label was the matched text, so blocks_as land_refused:ci-red never
+// named the older runs ("no CI run of" 8, "CI of" 2 read law unknown); it is
+// the admission id.
 func TestRefusalWall(t *testing.T) {
 	for text, want := range map[string]string{
-		"refused: commit 0123 has no Change-Id trailer":                        "commit … has no Change-Id trailer",
-		"refused: commit 0123 has its Change-Id outside the last paragraph":    "commit … has its Change-Id outside the last paragraph",
-		"refused: CI did not judge 0123":                                       "CI did not judge",
-		"refused: could not read the pull request":                             "could not",
-		"refused: a pull request for this branch exists but could not be read": "a pull request for this branch exists but could not be read",
+		"refused: commit 0123 has no Change-Id trailer":                        "no-change-id",
+		"refused: commit 0123 has its Change-Id outside the last paragraph":    "change-id-not-last",
+		"refused: CI did not judge 0123":                                       "ci-not-on-main",
+		"refused: no CI run of 0123 passed":                                    "ci-not-green",
+		"refused: CI of 0123 failed":                                           "ci-red",
+		"refused: could not read the pull request":                             "gitea-read-failed",
+		"refused: a pull request for this branch exists but could not be read": "pull-request-unreadable",
 		"something else": "other",
 	} {
 		if got := refusalWall(text); got != want {

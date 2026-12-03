@@ -26,7 +26,8 @@ import (
 // 7: prod_refused leaves out the conditions that wait on a state
 // (prodWaits): they are no wall and no block; prod_wait_minutes counts them.
 // 8: ci_red labels a failed Go test a wall claims <task>/<TestName>, as
-// ci_failures 3.
+// ci_failures 3. A landing run recorded before refusal_id is labelled with
+// the admission id its text matches, not the matched text.
 const WallBlocksDefinitionVersion = "8"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
@@ -227,41 +228,42 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 }
 
 // landRefusals are the landing's refusals as infra scripts/landing/
-// admission.yaml listed them (its refusals[].match) before pipeline_seen
-// carried refusal_id: a wall is the match with "refused: " left off; %s
-// stands for a commit or a number. Only runs without refusal_id use it.
-var landRefusals = []string{
-	"refused: not a ready/ branch with a full commit id",
-	"refused: this repository is not in LANDING_REPOS",
-	"refused: commit %s has no Change-Id trailer",
-	"refused: commit %s has its Change-Id outside the last paragraph",
-	"refused: no CI run of",
-	"refused: CI of",
-	"refused: CI did not judge",
-	"refused: CI for",
-	"refused: main kept moving",
-	"refused: older landings took",
-	"refused: the branch is behind main and Gitea could not rebase it",
-	"refused: the branch moved after this run started",
-	"refused: the branch moved while this run read it",
-	"refused: after its rebase the branch does not hold the same changes",
-	"refused: pull request #",
-	"refused: more than 500 commits in one pull request",
-	"refused: %s is a trade-execution guard path",
-	"refused: Secret cicd/gitea-merger is not installed",
-	"refused: a pull request for this branch exists but could not be read",
-	"refused: could not",
-	"refused: Gitea",
-	"refused: merge failed",
-	"refused: the run list is paged",
+// admission.yaml lists them (refusals[].id and .match) for runs recorded
+// before pipeline_seen carried refusal_id; %s stands for a commit or a number.
+// The wall label is the id, as newer runs carry it, so blocks_as names one
+// label for old and new records alike.
+var landRefusals = []struct{ id, match string }{
+	{"not-ready-branch", "refused: not a ready/ branch with a full commit id"},
+	{"repo-not-landing", "refused: this repository is not in LANDING_REPOS"},
+	{"no-change-id", "refused: commit %s has no Change-Id trailer"},
+	{"change-id-not-last", "refused: commit %s has its Change-Id outside the last paragraph"},
+	{"ci-not-green", "refused: no CI run of"},
+	{"ci-red", "refused: CI of"},
+	{"ci-not-on-main", "refused: CI did not judge"},
+	{"ci-timeout", "refused: CI for"},
+	{"main-kept-moving", "refused: main kept moving"},
+	{"queue-too-long", "refused: older landings took"},
+	{"rebase-conflict", "refused: the branch is behind main and Gitea could not rebase it"},
+	{"branch-moved", "refused: the branch moved after this run started"},
+	{"branch-moved-while-read", "refused: the branch moved while this run read it"},
+	{"rebase-changed-content", "refused: after its rebase the branch does not hold the same changes"},
+	{"pull-request-closed", "refused: pull request #"},
+	{"too-many-commits", "refused: more than 500 commits in one pull request"},
+	{"d10-guard-path", "refused: %s is a trade-execution guard path"},
+	{"merger-secret-missing", "refused: Secret cicd/gitea-merger is not installed"},
+	{"pull-request-unreadable", "refused: a pull request for this branch exists but could not be read"},
+	{"gitea-read-failed", "refused: could not"},
+	{"gitea-merge-error", "refused: Gitea"},
+	{"merge-failed", "refused: merge failed"},
+	{"run-list-paged", "refused: the run list is paged"},
 }
 
-// refusalWall names the wall a refusal's text hit: the longest match whose
-// parts appear in order from the start, or "other".
+// refusalWall names the wall a refusal's text hit: the id of the longest
+// match whose parts appear in order from the start, or "other".
 func refusalWall(text string) string {
 	best, bestLen := "other", 0
-	for _, m := range landRefusals {
-		parts := strings.Split(m, "%s")
+	for _, r := range landRefusals {
+		parts := strings.Split(r.match, "%s")
 		if !strings.HasPrefix(text, parts[0]) {
 			continue
 		}
@@ -274,8 +276,8 @@ func refusalWall(text string) string {
 			}
 			rest = rest[i+len(p):]
 		}
-		if ok && len(m) > bestLen {
-			best, bestLen = strings.TrimSpace(strings.ReplaceAll(strings.TrimPrefix(m, "refused: "), "%s", "…")), len(m)
+		if ok && len(r.match) > bestLen {
+			best, bestLen = r.id, len(r.match)
 		}
 	}
 	return best
@@ -295,7 +297,8 @@ const prodRepo = "bifrost-platform"
 // commit, by kind, wall and seat (the commit's Claude-Session trailer):
 //   - land_refused: a landing run (pipeline_seen, pipeline bifrost-land)
 //     completed in the window with a refusal; wall = its refusal_id (the
-//     admission refusal it matched), or for older runs the matched prefix.
+//     admission refusal it matched), or for older runs the id of the
+//     admission refusal its text matches.
 //   - ci_red: a failed CI run (pipeline_seen kind=ci) completed in the
 //     window and not cancelled; wall = each failed task (as ci_failures);
 //     one per commit and task, so reruns do not add.
