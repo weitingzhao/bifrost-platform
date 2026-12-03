@@ -120,3 +120,23 @@ it('names a letter without a summary by the first line of its masked body, else 
   expect(card.querySelector('strong')?.textContent).toBe('bus: ci.run.finished land-x')
   expect(card.getAttribute('title')).toBe('bus: ci.run.finished land-x')
 })
+
+// Origin: 2026-12-03 STG Crew page showed "Letters could not be read (engine): HTTP 422": the since was fixed at page
+// load and kept in the query key, so a refetch more than a minute later asked for more than a week back, which the
+// platform refuses. The query's key names no since, and each read takes a since inside the week at that moment.
+it('lettersQuery keeps since out of the key and takes a fresh one at each read', async () => {
+  const readEngine=vi.fn(async()=>({reached:true,data:{letters:[],read_at:'x'},evidence:[]}))
+  vi.resetModules()
+  vi.doMock('@/api/engine',async(orig)=>({...(await orig<typeof import('@/api/engine')>()),readEngine}))
+  const m=await import('../letters')
+  let now=Date.parse('2026-12-03T15:00:00Z')
+  const q=m.lettersQuery(true,()=>now)
+  expect(JSON.stringify(q.queryKey)).not.toContain('since')
+  await q.queryFn({})
+  now+=3600_000
+  await q.queryFn({})
+  const sinces=readEngine.mock.calls.map(c=>(c as unknown as [string,{query:{since:string}}])[1].query.since)
+  expect(sinces).toEqual(['2026-11-26T15:01:00Z','2026-11-26T16:01:00Z'])
+  for (const [i,s] of sinces.entries()) expect(Date.parse(s)).toBeGreaterThanOrEqual([Date.parse('2026-12-03T15:00:00Z'),now][i]-7*86400_000)
+  vi.doUnmock('@/api/engine')
+})

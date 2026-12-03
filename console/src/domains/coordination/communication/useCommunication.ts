@@ -12,7 +12,7 @@ import { communicationSnapshot } from './adapter'
 import { ENGINE_COMMUNICATION_KEY, engineCommunicationOn, engineSnapshot, fetchEngineCommunication } from './engineRead'
 import { engineNotReachedText, useEngineLive } from '@/api/engineLive'
 import { withLetters } from '@bifrost/ui/communication'
-import { engineLettersOn, fetchLetters, lettersQueryKey, lettersSince } from './letters'
+import { engineLettersOn, lettersQuery, lettersSince } from './letters'
 import { useState } from 'react'
 
 const TYPES = ['message_posted', 'seat.mail.arrived', 'message_acked'] as const
@@ -35,10 +35,12 @@ export function useCommunicationObservation() {
   const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !engineLive.isLoading })
   const seated = seatSource(seats.data, seats.error)
   noteRosterMembers(seated.members)
-  // The letters with their texts, answers and waits (letters.ts); the window is fixed when the page opens.
+  // The letters with their texts, answers and waits (letters.ts). The since shown is the page's; each read takes its
+  // own, never kept in the key: a since fixed at load is more than a week back after a minute and the platform
+  // refuses it (HTTP 422, 2026-12-03).
   const [since] = useState(() => lettersSince())
   const lettersViaEngine = engineLettersOn(engineLive.data)
-  const letters = useQuery({ queryKey: [...lettersQueryKey(lettersViaEngine), since], queryFn: ({ signal }) => fetchLetters(lettersViaEngine, since, signal), refetchInterval: 60_000, retry: false, enabled: !engineLive.isLoading })
+  const letters = useQuery({ ...lettersQuery(lettersViaEngine), refetchInterval: 60_000, retry: false, enabled: !engineLive.isLoading })
   const lettered = (s: Parameters<typeof withLetters>[0]) => withLetters(s, letters.data, { error: letters.error ?? undefined, since })
   const bus = useBusStream()
   const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, staleTime: 300000 })

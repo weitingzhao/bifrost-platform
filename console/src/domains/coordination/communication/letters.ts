@@ -14,7 +14,7 @@ const ENGINE_PATH = '/engine/v1/agents'
 export const engineLettersOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_PATH, 'letters')
 export const lettersQueryKey = (viaEngine: boolean) => (viaEngine ? engineQueryKey(ENGINE_PATH, { read: 'letters' }) : ['agentrt', 'letters'])
 
-/** Since a week back, to the minute (a moving `since` would make every read a new request key). */
+/** Since a week back, to the minute, taken at each read (the platform refuses a since more than a week back; kept out of the query key). */
 export function lettersSince(now = Date.now()): string {
   const t = new Date(now - LETTERS_DAYS * 86400_000 + 60_000)
   t.setUTCSeconds(0, 0)
@@ -39,4 +39,10 @@ export async function fetchLetters(viaEngine: boolean, since: string, signal?: A
   }
   const r = await viewerRead('Letters', '/api/v1/agentrt/letters?' + new URLSearchParams(query).toString(), signal)
   return parse(await r.json())
+}
+
+/** The letters' query, one for every page that reads them: the key names only the route, and each read takes its own
+ * since (lettersSince at that moment), so a refetch an hour later still asks for the last week. */
+export function lettersQuery(viaEngine: boolean, now: () => number = Date.now) {
+  return { queryKey: lettersQueryKey(viaEngine), queryFn: ({ signal }: { signal?: AbortSignal }) => fetchLetters(viaEngine, lettersSince(now()), signal) }
 }

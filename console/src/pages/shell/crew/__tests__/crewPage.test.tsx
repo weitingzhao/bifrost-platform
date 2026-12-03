@@ -12,6 +12,7 @@ vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: n
 vi.mock('@/domains/coordination/communication/letters', () => ({
   engineLettersOn: () => false, lettersQueryKey: () => ['letters'], lettersSince: () => '2026-11-26T00:00:00Z',
   fetchLetters: vi.fn(async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' })),
+  lettersQuery: () => ({ queryKey: ['letters'], queryFn: async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' }) }),
 }))
 
 import { CrewPage } from '../CrewPage'
