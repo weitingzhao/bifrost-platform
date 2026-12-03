@@ -39,7 +39,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
@@ -174,12 +173,6 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			return nil
 		}
 		return a.LedgerSeats(actorID)
-	}}
-	ledgers.Refusals = wallrefusal.Recorder{DB: func() eventlog.DB {
-		if a == nil {
-			return nil
-		}
-		return a.DB
 	}}
 	ledgers.Evidence = lineledger.Evidence{Window: "the lineage's last 90 days",
 		Commits: func(ctx context.Context) ([]lineledger.Commit, error) {

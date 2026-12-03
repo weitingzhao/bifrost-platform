@@ -1172,7 +1172,7 @@
         "approvals"
       ],
       "status": "assigned",
-      "basis": "2026-12-03, LAW-17 四 and LAW-1 五 5: the record of a refusal by an approvals wall whose refusal left no other record (ledger.own_line, questions.body_cap, questions.answer.rule), event wall_refused (migration 0059). Imports eventlog only; ledger and questions write through it, the server wires its database."
+      "basis": "2026-12-03, LAW-17 四: declares the event type wall_refused (migration 0059) and writes none; the approvals walls' refusals are counted by bus/wallrefusal (wall.request.refused). Kept while the event_type_closed constraint lists the type. Imports eventlog only."
     },
     "api/internal/agentrt/runfacts": {
       "domains": [

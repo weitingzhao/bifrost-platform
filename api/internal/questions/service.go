@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/notice"
 )
 
@@ -23,9 +22,9 @@ type Service struct {
 	// Assessment reads an existing stream for HTTP views only; installed at startup.
 	// List reads are concurrent and must honor the shared context deadline.
 	Assessment func(context.Context, string) map[string]any
-	// Refusals, installed at startup, records what the walls whose refusal
-	// leaves no other record refuse.
-	Refusals     wallrefusal.Recorder
+	// Refused, installed at startup, counts a refusal by a wall no HTTP
+	// request carries (questions.answer.rule): wall, actor, status. Nil counts none.
+	Refused      func(wall, actor string, status int)
 	mu           sync.Mutex
 	store        *store
 	audit        *actuation.AuditLog

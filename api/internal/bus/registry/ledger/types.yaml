@@ -105,7 +105,7 @@ types:
   - {type: task_state_changed, domain: foundation}
   - {type: verification_recorded, domain: verification}
   - {type: wait_limit_passed, domain: approvals}
-  - {type: wall_refused, domain: approvals, note: "one refusal by a wall whose refusal leaves no other record (wall:<wall id>): which wall, whose request, what was asked; read by the walls' value review; agentrt/wallrefusal (migration 0059)"}
+  - {type: wall_refused, domain: approvals, note: "declared, no longer written (migration 0059 lists it): the approvals walls' refusals are wall.request.refused (bus/wallrefusal); agentrt/wallrefusal"}
   - {type: wave_abandoned, domain: foundation}
   - {type: wave_closed, domain: foundation}
   - {type: wave_opened, domain: foundation}
