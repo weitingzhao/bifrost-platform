@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { QueryKey } from '@tanstack/react-query'
-import { LIVE_FALLBACK_MS, LIVE_REFRESH, LIVE_REFRESH_COMING, LIVE_SETTLE_MS, RefreshBatch, keysFor, liveInterval, setRegisteredRefresh, staleFor } from '../liveRefresh'
+import { LIVE_FALLBACK_MS, LIVE_REFRESH, LIVE_REFRESH_COMING, LIVE_SETTLE_MS, RefreshBatch, keysFor, liveInterval, setRegisteredRefresh, settleFloor, staleFor } from '../liveRefresh'
 
 const registry = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../../api/internal/bus/registry/rocket.yaml')
 
@@ -52,7 +52,9 @@ describe('refresh batch', () => {
     b.add('owner.question.asked')
     expect(done).toEqual([])
     vi.advanceTimersByTime(1_000)
-    expect(done).toEqual([['approvals'], ['cockpit'], ['agent-runtime-progress'], ['questions']])
+    expect(done).toEqual([['questions']])
+    vi.advanceTimersByTime(14_000) // the approval keys settle for 15 s (事故 2026-12-03)
+    expect(done).toEqual([['questions'], ['approvals'], ['cockpit'], ['agent-runtime-progress']])
   })
 
   it('ignores a type nothing reads', () => {
@@ -79,8 +81,8 @@ describe('refresh batch', () => {
     expect(done).toEqual([])
     vi.advanceTimersByTime(10_000)
     expect(done).toEqual([['records'], ['audit']])
-    b.add('approval.card.created') // positive control: other rows keep their second
-    vi.advanceTimersByTime(1_000)
+    b.add('approval.card.created') // positive control: other rows keep their own settle
+    vi.advanceTimersByTime(15_000)
     expect(done.slice(2)).toEqual([['approvals'], ['cockpit'], ['agent-runtime-progress']])
   })
 })
@@ -112,7 +114,7 @@ describe('live refresh from the register', () => {
       const r = reg.get(type)
       expect(r, `${type} is in the fallback table but has no console_keys in the register`).toBeDefined()
       expect(fallback.map(f => f.key)).toEqual(r!.keys)
-      for (const f of fallback) expect(f.settleMs).toBe(r!.settle ?? LIVE_SETTLE_MS)
+      for (const f of fallback) expect(f.settleMs).toBe(Math.max(r!.settle ?? LIVE_SETTLE_MS, settleFloor(f.key)))
     }
   })
 

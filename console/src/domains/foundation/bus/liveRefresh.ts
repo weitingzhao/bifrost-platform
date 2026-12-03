@@ -14,6 +14,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { authHeaders } from '@/api/client'
 import { fetchBusContract } from './busNextgen'
 import { serverFetch } from '@/api/serverContact'
+import { fetchApproval, type ApprovalItem } from '@/api/approvals'
 import { SseParser } from './sseParser'
 
 export interface LiveRefreshRow {
@@ -90,6 +91,57 @@ function matches(pattern: string, type: string): boolean {
   return pattern.endsWith('.') ? type.startsWith(pattern) : type === pattern
 }
 
+// --- what an event may not cost (事故 2026-12-03) ---------------------------
+// PROD platform-api was OOMKilled again and again: every approval.card.* event made every open tab read the whole
+// approval history (/approvals?status=all, 828 KB each, through the engine), more than ten a second. An event now
+// patches the one card it names, the history is never read again for an event, and the rest settles for longer.
+
+/** Too big to read for an event: they take the event's card by patch and keep their fallback poll. */
+export const EVENT_HEAVY_KEYS: QueryKey[] = [['approvals', 'all']]
+
+/** Least settle per key prefix, whatever the row or the register says: one read per window per tab. */
+export const SETTLE_FLOOR_MS: { key: QueryKey; ms: number }[] = [
+  { key: ['approvals'], ms: 15_000 },
+  { key: ['cockpit'], ms: 15_000 },
+  { key: ['agent-runtime-progress'], ms: 15_000 },
+]
+
+/** Cards named in a burst are fetched together, each once per window. */
+export const CARD_SETTLE_MS = 5_000
+
+/** Types that change nothing a list shows: their card is patched, no query is made stale. */
+export const PATCH_ONLY_TYPES = ['approval.card.notified']
+
+const startsWith = (key: QueryKey, prefix: QueryKey) => prefix.every((p, i) => key[i] === p)
+
+/** Whether an event may make this query stale (the heavy ones it may not). */
+export function eventMayRefresh(key: QueryKey): boolean {
+  return !EVENT_HEAVY_KEYS.some(h => startsWith(key, h))
+}
+
+/** The least settle a key takes (0 when none is set). */
+export function settleFloor(key: QueryKey): number {
+  return SETTLE_FLOOR_MS.reduce((ms, f) => (startsWith(key, f.key) || startsWith(f.key, key) ? Math.max(ms, f.ms) : ms), 0)
+}
+
+/** The approval an approval.card.* event names (its ref is /api/v1/approvals/{id}), else null. */
+export function approvalIdOf(type: string, ref: string | undefined): string | null {
+  if (!type.startsWith('approval.card.') || !ref) return null
+  const m = /^\/api\/v1\/approvals\/([^/?#]+)$/.exec(ref)
+  return m ? decodeURIComponent(m[1]) : null
+}
+
+/** Puts one fresh card into every cached approval list and its item read; a list not cached is left alone. */
+export function upsertApproval(queryClient: QueryClient, item: ApprovalItem): void {
+  queryClient.setQueriesData<unknown>({ queryKey: ['approvals', 'all'] }, (old: unknown) => {
+    if (!Array.isArray(old)) return old
+    const list = old as ApprovalItem[]
+    const at = list.findIndex(x => x.id === item.id)
+    return at < 0 ? [item, ...list] : list.map((x, i) => (i === at ? item : x))
+  })
+  queryClient.setQueriesData<unknown>({ queryKey: ['approvals', 'item', item.id] }, (old: unknown) => (old == null ? old : item))
+}
+
 /** The query key prefixes an event of this type makes stale. */
 export function keysFor(type: string): QueryKey[] {
   const out: QueryKey[] = []
@@ -102,9 +154,10 @@ export function keysFor(type: string): QueryKey[] {
 /** The keys an event makes stale, each with how long it settles. */
 export function staleFor(type: string): { key: QueryKey; settleMs: number }[] {
   const out: { key: QueryKey; settleMs: number }[] = []
+  if (PATCH_ONLY_TYPES.includes(type)) return out
   for (const row of activeRows()) {
     if (row.types.some(p => matches(p, type))) {
-      for (const key of row.keys) out.push({ key, settleMs: row.settleMs ?? LIVE_SETTLE_MS })
+      for (const key of row.keys) out.push({ key, settleMs: Math.max(row.settleMs ?? LIVE_SETTLE_MS, settleFloor(key)) })
     }
   }
   return out
@@ -146,16 +199,34 @@ export function useLiveInterval(ownMs: number): number {
 /** Collects stale keys and refreshes each once its burst settles (a key's own settle, from its row). */
 export class RefreshBatch {
   private pending = new Map<string, { key: QueryKey; timer: ReturnType<typeof setTimeout> }>()
+  private cards = new Set<string>()
+  private cardTimer: ReturnType<typeof setTimeout> | undefined
 
-  constructor(private readonly refresh: (key: QueryKey) => void, private readonly settleMs = LIVE_SETTLE_MS) {}
+  constructor(
+    private readonly refresh: (key: QueryKey) => void,
+    private readonly settleMs = LIVE_SETTLE_MS,
+    private readonly patch: (approvalId: string) => void = () => undefined,
+  ) {}
 
-  add(type: string): void {
+  add(type: string, ref?: string): void {
+    const card = approvalIdOf(type, ref)
+    if (card != null) {
+      this.cards.add(card)
+      this.cardTimer ??= setTimeout(() => this.fireCards(), Math.max(this.settleMs, CARD_SETTLE_MS))
+    }
     for (const { key, settleMs } of staleFor(type)) {
       const id = JSON.stringify(key)
       if (this.pending.has(id)) continue
       const wait = settleMs === LIVE_SETTLE_MS ? this.settleMs : settleMs
       this.pending.set(id, { key, timer: setTimeout(() => this.fire(id), wait) })
     }
+  }
+
+  private fireCards(): void {
+    this.cardTimer = undefined
+    const ids = [...this.cards]
+    this.cards.clear()
+    for (const id of ids) this.patch(id)
   }
 
   private fire(id: string): void {
@@ -166,6 +237,7 @@ export class RefreshBatch {
   }
 
   flush(): void {
+    if (this.cardTimer !== undefined) { clearTimeout(this.cardTimer); this.fireCards() }
     for (const id of [...this.pending.keys()]) {
       clearTimeout(this.pending.get(id)!.timer)
       this.fire(id)
@@ -175,6 +247,9 @@ export class RefreshBatch {
   stop(): void {
     for (const p of this.pending.values()) clearTimeout(p.timer)
     this.pending.clear()
+    if (this.cardTimer !== undefined) clearTimeout(this.cardTimer)
+    this.cardTimer = undefined
+    this.cards.clear()
   }
 }
 
@@ -229,7 +304,8 @@ export function useLiveRefresh(queryClient: QueryClient): void {
   useEffect(() => {
     const abort = new AbortController()
     const { signal } = abort
-    const batch = new RefreshBatch(key => { void queryClient.invalidateQueries({ queryKey: key }) })
+    const refresh = (key: QueryKey) => { void queryClient.invalidateQueries({ queryKey: key, predicate: q => eventMayRefresh(q.queryKey) }) }
+    const batch = new RefreshBatch(refresh, LIVE_SETTLE_MS, id => { void fetchApproval(id).then(item => upsertApproval(queryClient, item), () => undefined) })
     let cursor: string | undefined
     let retry = RETRY_MS
     let wasLive = false
@@ -257,7 +333,7 @@ export function useLiveRefresh(queryClient: QueryClient): void {
             setLive(true)
             if (wasLive) {
               // Back after a gap: what changed meanwhile was not heard.
-              for (const row of activeRows()) for (const key of row.keys) void queryClient.invalidateQueries({ queryKey: key })
+              for (const row of activeRows()) for (const key of row.keys) refresh(key)
             }
             wasLive = true
             const parser = new SseParser()
@@ -271,8 +347,8 @@ export function useLiveRefresh(queryClient: QueryClient): void {
               if (got.retry != null) retry = got.retry
               for (const m of got.messages) {
                 try {
-                  const type = (JSON.parse(m.data) as { type?: string }).type
-                  if (type) batch.add(type)
+                  const env = JSON.parse(m.data) as { type?: string; ref?: string }
+                  if (env.type) batch.add(env.type, env.ref)
                 } catch {
                   // not an envelope: its id still moves the cursor
                 }
