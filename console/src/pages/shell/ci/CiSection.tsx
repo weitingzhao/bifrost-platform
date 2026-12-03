@@ -19,6 +19,7 @@ import { CiRunPanel } from './CiRunPanel'
 import { CiScoreStrip } from './CiScoreStrip'
 import { CiTimeline } from './CiTimeline'
 import { OpenRegressions } from './OpenRegressions'
+import { CicdDrift } from './CicdDrift'
 import { ProdJudgement } from './ProdJudgement'
 import {
   changeMap, ciSteps, defaultRepo, deliveryChainOf, deliveryPipelinesFor, domainCards, hhmm, inFlightOf, landedCommits, lastSucceeded, leftOutFact, median24h, notMeasured, ownRuns, placeLabel, selectiveFact,
@@ -268,6 +269,7 @@ export function CiSection() {
           <CiStages stages={stages} narrow={narrow} />
           {!causesInAnswer && <OpenRegressions repo={repo} />}
           {!causesInAnswer && <ProdJudgement repo={repo} />}
+          {repo === 'bifrost-trade-infra' && <CicdDrift />}
         </div>
       </>}
       <CiScoreStrip />
