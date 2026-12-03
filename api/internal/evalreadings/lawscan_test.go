@@ -1,6 +1,7 @@
 package evalreadings
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -57,6 +58,18 @@ func TestLawScanReadings(t *testing.T) {
 	for _, name := range []string{"law_scan_label", "law_scan_clause_refs", "law_scan_words"} {
 		if r := by[name]; r.Status != StatusUnmeasured || r.Value != nil || r.Note == "" {
 			t.Fatalf("%s with no record is unmeasured: %+v", name, r)
+		}
+	}
+}
+
+// Origin: 2026-12-03, audit (sha256:c47f076b1e13…) found window 12-02 of
+// law_scan_origin read as 12-02's commits while it counts 12-01's, and the
+// first fix called origin and label a state of main: they count a day's
+// commits (git log --since/--until), the other three main's head.
+func TestLawScanDefinitionSaysWhatItCounts(t *testing.T) {
+	for scan, want := range map[string]string{"origin": "commits of D-1", "label": "commits of D-1", "debt": "A stock", "clause_refs": "A stock", "words": "A stock"} {
+		if got := lawScanWhat(scan); !strings.Contains(got, want) {
+			t.Fatalf("%s: %q lacks %q", scan, got, want)
 		}
 	}
 }
