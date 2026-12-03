@@ -6,6 +6,7 @@ import {
   getAffectedNodeIds,
   getFailingTargets,
 } from '@/domains/foundation/runtime-map/lib/runtimeMapHealth'
+import { moveSentence, unreadProbes } from '@/domains/foundation/runtime-map/lib/hostWords'
 
 interface RuntimeHealthStripProps {
   topology: TopologyResponse | undefined
@@ -40,9 +41,8 @@ export function RuntimeHealthStrip({
   const answer = summary.fail > 0 ? `${summary.fail} of ${summary.total} probes failing`
     : summary.degraded > 0 ? `${summary.degraded} of ${summary.total} probes degraded`
       : summary.ok > 0 ? (summary.unknown > 0 ? `${summary.ok} of ${summary.total} probes answer, ${summary.unknown} not read` : `All ${summary.ok} probes answer`) : 'No probe answered'
-  const gap = gapOverview != null && gapOverview.totalComponents > 0
-    ? ` · completion ${gapOverview.overallCompletionPct}% · live ${gapOverview.liveComponents} · planned ${gapOverview.plannedComponents}${gapOverview.failComponents > 0 ? ` · failing ${gapOverview.failComponents}` : ''} · gap ${gapOverview.plannedComponents + gapOverview.failComponents}`
-    : ''
+  const gap = gapOverview != null && gapOverview.totalComponents > 0 ? `. ${moveSentence(gapOverview)}` : ''
+  const unread = unreadProbes(matrix)
   const causes: PageAnswerCause[] = getFailingTargets(matrix).map(target => {
     const hosts = getAffectedNodeIds(topology, target.id).map(id => topology.nodes.find(n => n.id === id)).filter(n => n != null)
     return {
@@ -63,8 +63,8 @@ export function RuntimeHealthStrip({
         level={2}
         answer={answer}
         status={status}
-        reason={`${matrix.label} · ok ${summary.ok} · failing ${summary.fail} · degraded ${summary.degraded}${summary.unknown > 0 ? ` · unknown ${summary.unknown}` : ''}${gap}`}
-        causes={causes}
+        reason={`${matrix.label}: ${summary.ok} ok, ${summary.fail} failing, ${summary.degraded} degraded${summary.unknown > 0 ? `, ${summary.unknown} not read` : ''}${gap}`}
+        causes={[...causes, ...(unread.length > 0 ? [{ key: 'unread', status: 'unknown' as const, text: `Not read: ${unread.join(', ')}` }] : [])]}
         maxCauses={Math.max(3, causes.length)}
         actions={onOpenCluster ? [{ label: 'Open Cluster', onClick: onOpenCluster }] : undefined}
       />

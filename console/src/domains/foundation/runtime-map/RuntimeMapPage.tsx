@@ -152,7 +152,7 @@ export function RuntimeMapPage({
 
       <SectionBand id="hosts-map" title="Hardware and software" persistKey={HOSTS_FOLD_KEY} className="mt-1 min-h-10 lg:mt-3"
         note="Select a host, a link or a component to sync both panels" />
-      <div className="runtime-map-layout runtime-map-split grid min-h-0 min-w-0 gap-4 lg:grid-cols-[11fr_9fr]">
+      <div className="runtime-map-layout runtime-map-split grid min-h-0 min-w-0 gap-4 min-[1600px]:grid-cols-[11fr_9fr]">
         <RuntimeHardwarePanel
           data={topology}
           clusterLive={clusterLive}

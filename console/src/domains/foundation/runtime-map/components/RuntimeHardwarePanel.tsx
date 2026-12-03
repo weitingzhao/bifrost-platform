@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { TopologyResponse } from '@/api/matrixTypes'
 import { InfraMapCanvas } from '@/domains/foundation/runtime-map/components/InfraMapCanvas'
+import { defaultRoleView } from '@/domains/foundation/runtime-map/lib/hostWords'
 import type { LayoutMode } from '@/domains/foundation/runtime-map/lib/infraMapLayout'
 import type { RoleView, StackChipModel } from '@/domains/foundation/runtime-map/lib/roleComponentRegistry'
 
@@ -33,7 +34,8 @@ export function RuntimeHardwarePanel({
   onSelectEdge,
   onSelectChip,
 }: RuntimeHardwarePanelProps) {
-  const [roleView, setRoleView] = useState<RoleView>('compose')
+  // Opens on the stack the topology readout says the system runs on (its deployment phase), not on a fixed view.
+  const [roleView, setRoleView] = useState<RoleView>(() => defaultRoleView(data.deployment_phase))
   const [showGhostOverlay, setShowGhostOverlay] = useState(false)
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('dataPath')
 

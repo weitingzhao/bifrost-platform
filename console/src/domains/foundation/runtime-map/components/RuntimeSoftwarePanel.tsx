@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { phaseWords, trackWords } from '@/domains/foundation/runtime-map/lib/hostWords'
 import { Button, DenseTag, StatusChip } from '@bifrost/ui'
 import type { MatrixResponse, TopologyResponse } from '@/api/matrixTypes'
 import type { OpsContextResponse } from '@/api/opsContextTypes'
@@ -108,7 +109,7 @@ export function RuntimeSoftwarePanel({
             {context != null && (
               <>
                 {' '}
-                · spine phase {context.deployment.phase} / track {context.deployment.active_track}
+                · deployment: {phaseWords(context.deployment.phase)} · current migration: {trackWords(context.deployment.active_track)}
               </>
             )}
           </p>

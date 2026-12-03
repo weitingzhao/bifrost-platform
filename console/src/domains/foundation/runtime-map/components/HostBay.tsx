@@ -39,6 +39,8 @@ const REACH_ORDER: Record<string, number> = {
 
 interface HostBayProps {
   node: TopologyNode
+  /** The host's shown name: its label, with its address when another host shares the label (hostNames). */
+  name?: string
   rect: NodeRect
   viewBox: InfraMapViewBox
   roleView: RoleView
@@ -58,6 +60,7 @@ interface HostBayProps {
 
 export function HostBay({
   node,
+  name = node.label,
   rect,
   viewBox,
   roleView,
@@ -112,11 +115,11 @@ export function HostBay({
         type="button"
         className="infra-host-bay__header"
         onClick={onSelectNode}
-        title={`${node.label} · ${node.status}`}
+        title={`${name} · ${node.status}`}
       >
         <div className="infra-host-bay__title-row">
           <StatusLamp value={node.status} kind="reach" />
-          <strong className="infra-host-bay__title">{node.label}</strong>
+          <strong className="infra-host-bay__title">{name}</strong>
           {showLiveBadge && onOpenCluster != null && (
             <button
               type="button"
@@ -144,8 +147,8 @@ export function HostBay({
         </div>
         {stats.total > 0 && (
           <div className="infra-host-bay__stats">
-            <DenseTag variant="category" className="font-mono-tabular text-dense-caption">
-              {stats.ok}/{stats.total}
+            <DenseTag variant="category" className="font-mono-tabular text-dense-caption" title={`${stats.ok} of ${stats.total} probes on this host answer`}>
+              probes {stats.ok}/{stats.total}
             </DenseTag>
             {stats.fail > 0 && (
               <DenseTag variant="danger" className="font-mono-tabular text-dense-caption">
@@ -163,7 +166,7 @@ export function HostBay({
       )}
       {gap != null && gap.totalCount > 0 && (
         <div className="infra-host-bay__gap-label">
-          <span>{gap.liveCount}/{gap.totalCount} live</span>
+          <span title={`${gap.liveCount} of the ${gap.totalCount} components planned on this host are live`}>{gap.liveCount}/{gap.totalCount} parts live</span>
           <span className={`gap-pct ${pctClass(gap.completionPct)}`}>
             {gap.completionPct}%
           </span>

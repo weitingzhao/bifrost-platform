@@ -1,5 +1,6 @@
 import { TenantEdgeLegend } from '@/domains/tenant/runtime-map/EdgeLegend'
 import { useMemo, useState } from 'react'
+import { hostNames, phaseWords } from '@/domains/foundation/runtime-map/lib/hostWords'
 import { Button, DenseTag, SegmentControl } from '@bifrost/ui'
 import type { TopologyResponse } from '@/api/matrixTypes'
 import { buildGapOverview, type GapOverview } from '@/domains/foundation/runtime-map/lib/gapAnalysis'
@@ -78,6 +79,8 @@ export function InfraMapCanvas({
     return map
   }, [gapOverview])
   const highlightNodeSet = useMemo(() => new Set(highlightNodeIds), [highlightNodeIds])
+  // Two hosts can share a label (two Mac Minis): each shows its address beside it, on the map as in the list.
+  const hostNamesById = useMemo(() => hostNames(data.nodes), [data.nodes])
   const highlightEdgeSet = useMemo(() => new Set(highlightEdgeIds), [highlightEdgeIds])
   const highlightChipSet = useMemo(() => new Set(highlightChipIds), [highlightChipIds])
 
@@ -92,7 +95,7 @@ export function InfraMapCanvas({
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <h3 className="m-0 text-[13px] font-semibold">Hardware topology</h3>
           <DenseTag variant="category">{data.label}</DenseTag>
-          <DenseTag variant="category">phase: {data.deployment_phase}</DenseTag>
+          <DenseTag variant="category" title={`deployment phase: ${data.deployment_phase}`}>{`Deployment: ${phaseWords(data.deployment_phase)}`}</DenseTag>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!narrow && <Button
@@ -121,7 +124,7 @@ export function InfraMapCanvas({
             onChange={v => onRoleViewChange(v as RoleView)}
             options={[
               { value: 'compose', label: 'Compose' },
-              { value: 'k3s', label: 'K3s target' },
+              { value: 'k3s', label: 'K3s' },
             ]}
           />
         </div>
@@ -227,6 +230,7 @@ export function InfraMapCanvas({
               <HostBay
                 key={node.id}
                 node={node}
+                name={hostNamesById.get(node.id)}
                 rect={rect}
                 viewBox={viewBox}
                 roleView={roleView}
