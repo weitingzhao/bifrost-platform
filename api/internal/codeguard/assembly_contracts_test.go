@@ -96,7 +96,7 @@ func assemblyReachErrors(got []string, held map[string]bool) []string {
 	return out
 }
 
-// wall: codeguard.assembly-reach law: LAW-10 三 reviewed: 2026-11-30 guards: the assembly root wiring a domain through internals the domain did not make public revoke: when the held list is empty and each domain is its own module
+// wall: codeguard.assembly-reach law: LAW-10 三 reviewed: 2026-11-30 guards: the assembly root wiring a domain through internals the domain did not make public revoke: when the held list is empty and each domain is its own module blocks_as: ci_red:test-api/TestAssemblyReachesDomainsThroughTheirPublicPackages
 func TestAssemblyReachesDomainsThroughTheirPublicPackages(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership

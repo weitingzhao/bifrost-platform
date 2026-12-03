@@ -73,7 +73,7 @@ func upward(o ownership, imports map[string][]string) []string {
 // the new one.
 var foundationUpward = []string{}
 
-// wall: codeguard.foundation-upward law: LAW-10 三 reviewed: 2026-11-30 guards: the base importing a domain, which fuses the base to that domain revoke: when foundation is its own module
+// wall: codeguard.foundation-upward law: LAW-10 三 reviewed: 2026-11-30 guards: the base importing a domain, which fuses the base to that domain revoke: when foundation is its own module blocks_as: ci_red:test-api/TestFoundationDoesNotImportTheDomainsAboveIt
 func TestFoundationDoesNotImportTheDomainsAboveIt(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership
