@@ -32,6 +32,10 @@ type Trees struct {
 	// flight is the blobs being read now: a second asker waits for the first
 	// one's answer.
 	flight map[string]*blobRead
+	// listings are the listings of the last commits asked for, by repo and
+	// commit id, oldest first in listed (a commit's tree never changes).
+	listings map[string]map[string]TreeEntry
+	listed   []string
 }
 
 type blobRead struct {
@@ -41,6 +45,12 @@ type blobRead struct {
 }
 
 const blobCacheBytes = 96 << 20
+
+// keptListings is how many commits' listings are kept: a scope read lists
+// the commit, its base and the repositories each pins (six listings, 18
+// Gitea pages for platform), and the next one asks again for the same base
+// and pins. platform's listing is about 4,300 entries.
+const keptListings = 24
 
 // Get reads one answer of the API under the organization's repositories.
 func (g *Trees) Get(ctx context.Context, path string, limit int64) ([]byte, error) {
@@ -70,9 +80,38 @@ func (g *Trees) Get(ctx context.Context, path string, limit int64) ([]byte, erro
 	return body, nil
 }
 
-// Listing is every entry of the tree of a commit of repo, by path.
+// Listing is every entry of the tree of a commit of repo, by path. A listing
+// by commit id is kept and the same map answers again: callers read it and
+// never change it.
 func (g *Trees) Listing(ctx context.Context, repo, commit string) (map[string]TreeEntry, error) {
-	return ListTree(func(u string, limit int64) ([]byte, error) { return g.Get(ctx, u, limit) }, url.PathEscape(repo)+"/git/trees/"+commit)
+	key := repo + "@" + commit
+	keep := CommitID.MatchString(commit)
+	if keep {
+		g.mu.Lock()
+		got, ok := g.listings[key]
+		g.mu.Unlock()
+		if ok {
+			return got, nil
+		}
+	}
+	listing, err := ListTree(func(u string, limit int64) ([]byte, error) { return g.Get(ctx, u, limit) }, url.PathEscape(repo)+"/git/trees/"+commit)
+	if err != nil || !keep {
+		return listing, err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.listings == nil {
+		g.listings = map[string]map[string]TreeEntry{}
+	}
+	if _, ok := g.listings[key]; !ok {
+		g.listings[key] = listing
+		g.listed = append(g.listed, key)
+		if len(g.listed) > keptListings {
+			delete(g.listings, g.listed[0])
+			g.listed = g.listed[1:]
+		}
+	}
+	return listing, nil
 }
 
 // FilePaths are the files of a listing, sorted: its blobs (regular files,
