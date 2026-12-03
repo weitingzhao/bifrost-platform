@@ -1,3 +1,4 @@
+import { DOCK_MAX, type Shortcuts } from '@bifrost/ui'
 import { SOURCES, defaultStack, type Scope, type Section, type SourceId } from './inboxModel'
 
 /*
@@ -20,8 +21,8 @@ export type ViewerLayout = {
   pins: string[]
   archived: string[]
   stacks: Record<Scope, Section[]>
-  dock: Shortcut[]
-  quick: Shortcut[]
+  /** The phone's shortcuts: up to DOCK_MAX in the dock, the rest behind + (edited with editShortcuts). */
+  shortcuts: Shortcuts
   side: { width: number; at: 'left' | 'right'; open: boolean }
   panes: Pane[]
   shares: number[]
@@ -29,12 +30,11 @@ export type ViewerLayout = {
 
 export const SIDE_MIN = 220
 export const SIDE_MAX = 480
-export const DOCK_MAX = 3
 export const PANES_MAX = 3
 
 export const DEFAULT_LAYOUT: ViewerLayout = {
   pins: [], archived: [], stacks: {},
-  dock: ['inbox', 'search', 'view:#work?section=ci'], quick: [],
+  shortcuts: { dock: ['inbox', 'search', 'view:#work?section=ci'], behind: [] },
   side: { width: 300, at: 'left', open: true },
   panes: [], shares: [1, 1, 1],
 }
@@ -63,6 +63,13 @@ function paneOf(v: unknown): Pane | null {
   return null
 }
 
+function shortcutsOf(v: unknown): Shortcuts {
+  if (!v || typeof v !== 'object') return structuredClone(DEFAULT_LAYOUT.shortcuts)
+  const o = v as Record<string, unknown>
+  const dock = strings(o.dock, DOCK_MAX)
+  return { dock, behind: strings(o.behind, 40).filter(k => !dock.includes(k)) }
+}
+
 /** Whatever was kept, made safe: unknown sources dropped, sizes clamped, a missing part from the defaults. */
 export function parseLayout(raw: string | null): ViewerLayout {
   if (!raw) return structuredClone(DEFAULT_LAYOUT)
@@ -84,8 +91,7 @@ export function parseLayout(raw: string | null): ViewerLayout {
     pins: strings(o.pins),
     archived: strings(o.archived, 2000),
     stacks,
-    dock: Array.isArray(o.dock) ? strings(o.dock, DOCK_MAX) : [...DEFAULT_LAYOUT.dock],
-    quick: strings(o.quick, 40),
+    shortcuts: shortcutsOf(o.shortcuts),
     side: { width: clamp(side.width, SIDE_MIN, SIDE_MAX, DEFAULT_LAYOUT.side.width), at: side.at === 'right' ? 'right' : 'left', open: side.open !== false },
     panes: Array.isArray(o.panes) ? o.panes.map(paneOf).filter((p): p is Pane => p != null).slice(0, PANES_MAX) : [],
     shares: shares.length === PANES_MAX ? shares : [...DEFAULT_LAYOUT.shares],
@@ -127,11 +133,5 @@ export function moveSection(l: ViewerLayout, s: Scope, id: string, to: number): 
 export const togglePin = (l: ViewerLayout, id: string): ViewerLayout => ({ ...l, pins: l.pins.includes(id) ? l.pins.filter(x => x !== id) : [id, ...l.pins] })
 export const archive = (l: ViewerLayout, id: string): ViewerLayout => (l.archived.includes(id) ? l : { ...l, archived: [id, ...l.archived].slice(0, 2000), pins: l.pins.filter(x => x !== id) })
 export const unarchive = (l: ViewerLayout, id: string): ViewerLayout => ({ ...l, archived: l.archived.filter(x => x !== id) })
-/** Into the dock (at most three; the oldest moves to the quick panel), or out of it back to the panel. */
-export function dockShortcut(l: ViewerLayout, sc: Shortcut): ViewerLayout {
-  if (l.dock.includes(sc)) return { ...l, dock: l.dock.filter(x => x !== sc), quick: [sc, ...l.quick.filter(x => x !== sc)] }
-  const dock = [...l.dock, sc]
-  const spill = dock.length > DOCK_MAX ? dock.slice(0, dock.length - DOCK_MAX) : []
-  return { ...l, dock: dock.slice(-DOCK_MAX), quick: [...spill, ...l.quick.filter(x => x !== sc && !spill.includes(x))] }
-}
+export const setShortcuts = (l: ViewerLayout, shortcuts: Shortcuts): ViewerLayout => ({ ...l, shortcuts })
 export const setSide = (l: ViewerLayout, o: Partial<ViewerLayout['side']>): ViewerLayout => ({ ...l, side: { ...l.side, ...o, width: clamp(o.width ?? l.side.width, SIDE_MIN, SIDE_MAX, l.side.width) } })

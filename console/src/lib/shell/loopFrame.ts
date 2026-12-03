@@ -7,22 +7,40 @@ import { HOME_ROUTE, LEGACY_HASH_REDIRECTS, locationId, resolveConsoleHash, reso
  * address is the old one, so links and bookmarks keep working) or a page of this frame (#loop…); what is not built
  * yet says so.
  *
- * The default frame. ?frame=classic switches this browser back to the classic frame, ?frame=loop returns to this one.
+ * The default frame. ?frame=classic switches this browser back to the classic frame, ?frame=loop returns to this one,
+ * ?frame=live draws the live frame over the same pages.
  */
 
 const FLAG = 'bifrost.console.frame'
 /** The frame a browser that never chose one gets: Loop, unless the build says classic (the test config does). */
 const DEFAULT_FRAME = import.meta.env.VITE_CONSOLE_DEFAULT_FRAME === 'classic' ? 'classic' : 'loop'
 
+/** The frame this browser asked for: ?frame= sets it and it stays; else the build's default. */
+function askedFrame(): 'loop' | 'classic' | 'live' {
+  const asked = new URLSearchParams(window.location.search).get('frame')
+  const known = (v: string | null): v is 'loop' | 'classic' | 'live' => v === 'loop' || v === 'classic' || v === 'live'
+  try {
+    if (known(asked)) localStorage.setItem(FLAG, asked)
+    const kept = localStorage.getItem(FLAG)
+    return known(asked) ? asked : known(kept) ? kept : DEFAULT_FRAME
+  } catch {
+    return known(asked) ? asked : DEFAULT_FRAME
+  }
+}
+
+/** The Loop frame's pages and addresses: the Loop frame itself, and the live frame drawn over the same pages. */
 export function loopFrameOn(): boolean {
   if (typeof window === 'undefined') return false
-  const asked = new URLSearchParams(window.location.search).get('frame')
-  try {
-    if (asked === 'loop' || asked === 'classic') localStorage.setItem(FLAG, asked)
-    return (asked ?? localStorage.getItem(FLAG) ?? DEFAULT_FRAME) === 'loop'
-  } catch {
-    return (asked ?? DEFAULT_FRAME) === 'loop'
-  }
+  return askedFrame() !== 'classic'
+}
+
+/**
+ * The live frame (?frame=live, LANE-UIDESIGN shell v5): no fixed menu and no tab row; a sidebar of live things
+ * whose scope button holds the menus, the page in a pane, a dock on the phone. Same pages and addresses as Loop.
+ */
+export function liveFrameOn(): boolean {
+  if (typeof window === 'undefined') return false
+  return askedFrame() === 'live'
 }
 
 export type LoopGroup = 'home' | 'take-part' | 'watch'

@@ -2,7 +2,7 @@
 // made safe on read (a hand-edited or old value must not break the shell).
 import { describe, expect, it } from 'vitest'
 import { defaultStack } from '../inboxModel'
-import { DEFAULT_LAYOUT, SIDE_MAX, addSection, archive, dockShortcut, layoutKey, loadLayout, moveSection, parseLayout, removeSection, resetStack, saveLayout, setSide, stackOf, togglePin } from '../viewerLayout'
+import { DEFAULT_LAYOUT, SIDE_MAX, addSection, archive, layoutKey, loadLayout, moveSection, parseLayout, removeSection, resetStack, saveLayout, setSide, stackOf, togglePin } from '../viewerLayout'
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m } }
 
@@ -38,14 +38,12 @@ describe('edits', () => {
     expect(stackOf(l, 'work').some(x => x.src === 'alerts')).toBe(false)
     expect(stackOf(resetStack(l, 'work'), 'work')).toEqual(defaultStack('work'))
   })
-  it('unpins what it archives, spills the dock past three into the panel, clamps the sidebar', () => {
+  it('unpins what it archives, keeps at most three in the dock and none twice, clamps the sidebar', () => {
     const l = archive(togglePin(DEFAULT_LAYOUT, 'x'), 'x')
     expect(l.pins).toEqual([])
     expect(l.archived).toEqual(['x'])
-    const d = dockShortcut(DEFAULT_LAYOUT, 'id:work:1')
-    expect(d.dock).toHaveLength(3)
-    expect(d.quick[0]).toBe('inbox')
-    expect(dockShortcut(d, 'id:work:1').dock).not.toContain('id:work:1')
+    const kept = parseLayout(JSON.stringify({ shortcuts: { dock: ['a', 'b', 'c', 'd'], behind: ['a', 'e'] } })).shortcuts
+    expect(kept).toEqual({ dock: ['a', 'b', 'c'], behind: ['e'] })
     expect(setSide(DEFAULT_LAYOUT, { width: 10 }).side.width).toBe(220)
   })
 })

@@ -2,6 +2,7 @@ import type { ApprovalItem } from '@/api/approvals'
 import type { TelemetryAlertEntry } from '@/api/clusterTypes'
 import type { Question } from '@/api/questions'
 import type { SeatStatus } from '@/api/seatStatus'
+import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
 import type { InboxItem, Scope } from './inboxModel'
 
 /*
@@ -34,7 +35,7 @@ export function fromApprovals(xs: readonly ApprovalItem[], now: number): InboxIt
       id: `card:${a.id}`, kind: 'card', scope: cardScope(a), stage: pending ? 'need' : 'done',
       title: a.summary?.trim() || a.action,
       sub: pending ? `Tier ${a.tier} · ${a.requester}` : `${a.status[0]?.toUpperCase() ?? ''}${a.status.slice(1)} · ${a.requester}`,
-      at, tone: pending ? (a.owner_class || a.track === 'law' ? 'fail' : 'warn') : failed ? 'fail' : 'ok',
+      at, tone: pending ? (a.owner_class || a.track === 'law' ? 'fail' : 'warn') : failed ? 'fail' : 'ok', href: approvalHref(a.id),
     }]
   })
 }
@@ -47,7 +48,7 @@ export function fromQuestions(xs: readonly Question[], now: number): InboxItem[]
     return [{
       id: `question:${q.id}`, kind: 'question', scope: q.owner_duty === 'rule' ? 'laws' : 'plan', stage: open ? 'need' : 'done',
       title: q.title, sub: open ? `${q.requester} asks you` : `${q.status[0].toUpperCase()}${q.status.slice(1)} · ${q.requester}`,
-      at, tone: open ? (q.urgency === 'high' ? 'fail' : 'warn') : 'ok',
+      at, tone: open ? (q.urgency === 'high' ? 'fail' : 'warn') : 'ok', href: questionHref(q.id),
     }]
   })
 }

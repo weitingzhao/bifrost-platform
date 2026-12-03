@@ -1,0 +1,37 @@
+/* The live frame's layout (LANE-UIDESIGN shell v5): the parts' look is @bifrost/ui/styles/frame; this only places them. */
+.live-frame { display: flex; height: 100dvh; min-height: 0; overflow: hidden; background: var(--background); color: var(--foreground); }
+.live-frame[data-live='wide'][data-side='right'] [data-frame='sidebar'] { margin: 8px 8px 8px 0; }
+.live-gutter { flex: none; width: 8px; cursor: col-resize; touch-action: none; }
+.live-gutter:hover, .live-gutter:focus-visible { background: color-mix(in srgb, var(--foreground) 6%, transparent); outline: none; }
+.live-flip { transform: scaleX(-1); }
+.live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted-foreground); }
+.live-status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted-foreground); vertical-align: 0; }
+.live-status[data-tone='ok']::before { background: var(--color-lamp-green); }
+.live-status[data-tone='warn']::before { background: var(--color-lamp-yellow); }
+.live-status[data-tone='fail']::before { background: var(--color-lamp-red); }
+.live-elsewhere { margin: 2px 8px 0; font-size: 12px; color: var(--muted-foreground); }
+.live-empty { margin: 4px 10px 8px; font-size: 12px; color: var(--muted-foreground); }
+.live-more, .live-add { display: block; margin: 2px 4px; padding: 6px 10px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; color: var(--primary); cursor: pointer; }
+.live-add { margin-top: 14px; color: var(--muted-foreground); }
+.live-more:hover, .live-add:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.live-n { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--background); background: var(--color-lamp-yellow); }
+.live-menu { display: flex; flex-direction: column; gap: 1px; width: 220px; padding: 6px; }
+.live-menu button { padding: 8px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--foreground); cursor: pointer; }
+.live-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.live-menu button:disabled { opacity: 0.4; cursor: default; }
+.live-menu hr { margin: 4px 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
+.live-switch-pop { width: min(720px, 92vw); padding: 14px; }
+.live-switch { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 18px; }
+.live-switch-menu { display: flex; align-items: center; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--foreground); cursor: pointer; }
+.live-switch-menu[aria-current='true'] { color: var(--primary); }
+.live-switch-pages { display: flex; flex-direction: column; align-items: flex-start; }
+.live-switch-pages button { padding: 3px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted-foreground); cursor: pointer; }
+.live-switch-pages button:hover { color: var(--foreground); }
+.live-sheet { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 24px; }
+.live-sheet .live-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+.live-sheet .live-switch-pages { flex-direction: row; flex-wrap: wrap; gap: 0 10px; }
+.live-large { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; }
+.live-large h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.live-where { font-size: 13px; color: var(--muted-foreground); }
+.live-frame[data-live='phone'] [data-frame='pane'] > [data-frame-part='body'] { padding: 56px 14px calc(96px + env(safe-area-inset-bottom)); }
+@media (pointer: coarse) { .live-more, .live-add, .live-menu button { min-height: 44px; } }

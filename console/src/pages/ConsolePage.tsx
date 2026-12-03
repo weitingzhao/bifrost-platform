@@ -49,8 +49,10 @@ import {
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
-import { loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
+import { liveFrameOn, loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
+// The live frame and its parts' styles load only for a browser that asked for it (?frame=live).
+const LiveFrame = lazy(() => import('@/components/shell/live/LiveFrame'))
 import { LoopIssues, LoopOverview, LoopSearch, LoopSoon } from '@/pages/shell/loop/LoopPages'
 import { LoopMap } from '@/pages/shell/loop/LoopMap'
 
@@ -149,6 +151,7 @@ function ConsolePageInner() {
   const [location, setLocation] = useState<ConsoleLocation>(readLocation)
   // The Loop frame (a skeleton behind ?frame=loop): its own pages are not classic routes.
   const [loop] = useState(loopFrameOn)
+  const [live] = useState(liveFrameOn)
   const [loopOnly, setLoopOnly] = useState<LoopOnlyRoute | null>(() => loop ? loopOnlyRoute(window.location.hash) : null)
 
   const applyHash = useCallback(() => {
@@ -258,6 +261,32 @@ function ConsolePageInner() {
   if (loop) {
     const place = loopPlaceOf(window.location.hash)
     const loopStatus = { line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, waiting: loopBadge, healthy: status.healthy, onRefresh: () => { void status.refetch() } }
+    // The same pages, drawn in the live frame: no fixed menu, no tab row (LANE-UIDESIGN shell v5).
+    const pages = (
+      <>
+        {loopOnly === 'loop' ? <LoopOverview /> : null}
+        {loopOnly === 'loop-issues' ? <LoopIssues /> : null}
+        {loopOnly === 'loop-soon' ? <LoopSoon /> : null}
+        {loopOnly === 'loop-search' ? <LoopSearch /> : null}
+        {loopOnly === 'loop-map' ? <LoopMap /> : null}
+        {loopOnly == null && location.kind === 'approval' ? <ApprovalsPage /> : null}
+        {loopOnly == null && location.kind === 'question' ? <QuestionPage /> : null}
+        {loopOnly == null && location.kind === 'more' ? <MorePage viewerEnv={status.viewerEnv} viewerEnvLoading={status.viewerEnvLoading} /> : null}
+        <div hidden={loopOnly != null || entry == null}><OwnerConsolePage entry={entry} /></div>
+        {loopOnly == null && Page != null ? <Page /> : null}
+      </>
+    )
+    if (live) {
+      return (
+        <TooltipProvider>
+          <Suspense fallback={<RouteLoading full place="the live frame" />}>
+            <LiveFrame status={{ line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, onRefresh: loopStatus.onRefresh }}>
+              <div className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">{pages}</div>
+            </LiveFrame>
+          </Suspense>
+        </TooltipProvider>
+      )
+    }
     return (
       <TooltipProvider>
         <SidebarProvider>
@@ -267,16 +296,7 @@ function ConsolePageInner() {
             {/* The page fills what is left under the top bar (not the whole height again), so a short page does not scroll the side nav away. */}
             {/* The page lies on the window's own ground, the same one the side nav floats on (no card plane of its own). */}
             <PageShell padding="compact" className="ops-page-content ops-workspace flex min-h-0 w-full min-w-0 shrink-0 grow flex-col gap-4 bg-transparent">
-              {loopOnly === 'loop' ? <LoopOverview /> : null}
-              {loopOnly === 'loop-issues' ? <LoopIssues /> : null}
-              {loopOnly === 'loop-soon' ? <LoopSoon /> : null}
-              {loopOnly === 'loop-search' ? <LoopSearch /> : null}
-              {loopOnly === 'loop-map' ? <LoopMap /> : null}
-              {loopOnly == null && location.kind === 'approval' ? <ApprovalsPage /> : null}
-              {loopOnly == null && location.kind === 'question' ? <QuestionPage /> : null}
-              {loopOnly == null && location.kind === 'more' ? <MorePage viewerEnv={status.viewerEnv} viewerEnvLoading={status.viewerEnvLoading} /> : null}
-              <div hidden={loopOnly != null || entry == null}><OwnerConsolePage entry={entry} /></div>
-              {loopOnly == null && Page != null ? <Page /> : null}
+              {pages}
             </PageShell>
           </SidebarInset>
           {layout === 'tabs' ? <LoopBottomBar active={place.menu} waiting={loopBadge} /> : null}

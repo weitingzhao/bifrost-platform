@@ -18,6 +18,7 @@ export default defineConfig({
       // Opt-in style sheets: plain CSS side-effect imports, before the bare styles entry that would swallow them.
       { find: '@bifrost/ui/styles/ops-look', replacement: path.join(uiRoot, 'dist/styles/ops-look.css') },
       { find: '@bifrost/ui/styles/layout', replacement: path.join(uiRoot, 'dist/styles/layout.css') },
+      { find: '@bifrost/ui/styles/frame', replacement: path.join(uiRoot, 'dist/styles/frame.css') },
       {
         find: '@bifrost/ui/styles',
         replacement: path.join(uiRoot, 'dist/styles/bifrost-ui.css'),
