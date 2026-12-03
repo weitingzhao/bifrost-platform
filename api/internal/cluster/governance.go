@@ -35,6 +35,19 @@ type ClusterCapabilityView struct {
 	Status       string             `json:"status"`
 	Reachability probe.Reachability `json:"reachability"`
 	Detail       string             `json:"detail"`
+	// Probe names what was read: storage_class, deployment, metrics_api, or
+	// none (no probe for this capability). The UI engine words the row from
+	// probe, status and the fields below.
+	Probe string `json:"probe"`
+	// Object is the StorageClass name, the Deployment found, or for a
+	// missing Deployment the name prefix searched in kube-system.
+	Object        string `json:"object,omitempty"`
+	Provisioner   string `json:"provisioner,omitempty"`
+	ReclaimPolicy string `json:"reclaim_policy,omitempty"`
+	Ready         *int32 `json:"ready,omitempty"`
+	Desired       *int32 `json:"desired,omitempty"`
+	// Error is the Kubernetes API error when the read itself failed.
+	Error string `json:"error,omitempty"`
 }
 
 type GovernanceResponse struct {
@@ -44,7 +57,11 @@ type GovernanceResponse struct {
 	Catalog      []CapabilityCatalogEntry `json:"catalog"`
 	NodeCoverage []CapabilityCoverageView `json:"node_coverage"`
 	ClusterCaps  []ClusterCapabilityView  `json:"cluster_capabilities"`
-	GeneratedAt  time.Time                `json:"generated_at"`
+	// GapCount is how many cluster capabilities read fail; Partial is true
+	// when a StorageClass or Deployment list could not be read.
+	GapCount    int       `json:"gap_count"`
+	Partial     bool      `json:"partial"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 func (s *Service) Governance(ctx context.Context) GovernanceResponse {
@@ -54,7 +71,7 @@ func (s *Service) Governance(ctx context.Context) GovernanceResponse {
 	nodesResp := s.NodesForDisplay(ctx) // a page; nothing acts on it
 	catalog := NodeCapabilityCatalog()
 	nodeCoverage := buildNodeCoverage(nodesResp.Nodes, catalog)
-	clusterCaps, clusterReach, clusterDetail := s.probeClusterCapabilities(ctx)
+	clusterCaps, clusterReach, clusterDetail, gaps, partial := s.probeClusterCapabilities(ctx)
 
 	reach := nodesResp.Reachability
 	detail := "governance snapshot ok"
@@ -76,6 +93,8 @@ func (s *Service) Governance(ctx context.Context) GovernanceResponse {
 		Catalog:      catalog,
 		NodeCoverage: nodeCoverage,
 		ClusterCaps:  clusterCaps,
+		GapCount:     gaps,
+		Partial:      partial,
 		GeneratedAt:  now,
 	}
 }
@@ -100,10 +119,11 @@ func buildNodeCoverage(nodes []NodeView, catalog []CapabilityCatalogEntry) []Cap
 	}
 	return out
 }
-func (s *Service) probeClusterCapabilities(ctx context.Context) ([]ClusterCapabilityView, probe.Reachability, string) {
+func (s *Service) probeClusterCapabilities(ctx context.Context) ([]ClusterCapabilityView, probe.Reachability, string, int, bool) {
 	clientset, _, err := s.buildClient()
 	if err != nil {
-		return missingClusterCapabilities(err.Error()), probe.ReachFail, err.Error()
+		caps := missingClusterCapabilities(err.Error())
+		return caps, probe.ReachFail, err.Error(), len(caps), true
 	}
 
 	scList, scErr := clientset.StorageV1().StorageClasses().List(ctx, metav1.ListOptions{})
@@ -147,6 +167,7 @@ func (s *Service) probeClusterCapabilities(ctx context.Context) ([]ClusterCapabi
 			view.Status = "unknown"
 			view.Reachability = probe.ReachDegraded
 			view.Detail = "probe not implemented"
+			view.Probe = "none"
 		}
 		if view.Reachability == probe.ReachFail {
 			failCount++
@@ -167,14 +188,16 @@ func (s *Service) probeClusterCapabilities(ctx context.Context) ([]ClusterCapabi
 		}
 		detail = fmt.Sprintf("%d cluster capability gap(s)", failCount)
 	}
-	return views, reach, detail
+	return views, reach, detail, failCount, scErr != nil || depErr != nil
 }
 
 func storageClassView(view ClusterCapabilityView, scByName map[string]storagev1.StorageClass, name string, listErr error) ClusterCapabilityView {
+	view.Probe, view.Object = "storage_class", name
 	if listErr != nil {
 		view.Status = "unknown"
 		view.Reachability = probe.ReachDegraded
 		view.Detail = fmt.Sprintf("list StorageClasses: %v", listErr)
+		view.Error = listErr.Error()
 		return view
 	}
 	sc, ok := scByName[name]
@@ -192,14 +215,17 @@ func storageClassView(view ClusterCapabilityView, scByName map[string]storagev1.
 	view.Status = "ready"
 	view.Reachability = probe.ReachOK
 	view.Detail = fmt.Sprintf("provisioner=%s reclaim=%s", prov, reclaim)
+	view.Provisioner, view.ReclaimPolicy = prov, reclaim
 	return view
 }
 
 func nfsProvisionerView(view ClusterCapabilityView, deployments []appsv1.Deployment, releasePrefix string, listErr error) ClusterCapabilityView {
+	view.Probe, view.Object = "deployment", releasePrefix
 	if listErr != nil {
 		view.Status = "unknown"
 		view.Reachability = probe.ReachDegraded
 		view.Detail = fmt.Sprintf("list deployments: %v", listErr)
+		view.Error = listErr.Error()
 		return view
 	}
 	for _, d := range deployments {
@@ -208,9 +234,10 @@ func nfsProvisionerView(view ClusterCapabilityView, deployments []appsv1.Deploym
 		}
 		ready := d.Status.ReadyReplicas
 		desired := d.Status.Replicas
-		if desired == 0 {
+		if desired == 0 && d.Spec.Replicas != nil {
 			desired = *d.Spec.Replicas
 		}
+		view.Object, view.Ready, view.Desired = d.Name, &ready, &desired
 		if ready >= 1 && ready >= desired {
 			view.Status = "ready"
 			view.Reachability = probe.ReachOK
@@ -229,6 +256,7 @@ func nfsProvisionerView(view ClusterCapabilityView, deployments []appsv1.Deploym
 }
 
 func metricsServerCapabilityView(view ClusterCapabilityView, ok bool) ClusterCapabilityView {
+	view.Probe = "metrics_api"
 	if ok {
 		view.Status = "ready"
 		view.Reachability = probe.ReachOK
@@ -260,6 +288,8 @@ func missingClusterCapabilities(reason string) []ClusterCapabilityView {
 			Status:       "unknown",
 			Reachability: probe.ReachFail,
 			Detail:       reason,
+			Probe:        "none",
+			Error:        reason,
 		}
 	}
 	return out
