@@ -69,8 +69,10 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   // STG 2026-11-25: same-name alerts are one group, one lamp per instance (20 groups were 9 names)
   const two = controlRoomOf({ ...input, hardware: { ...hardware, content: { ...hardware.content, alerts: { source: 'a', alerts: [
     { id: 'KubePodNotReady|pod=a', name: 'KubePodNotReady', severity: 'warning', summary: 'x', at: null },
-    { id: 'KubePodNotReady|pod=b', name: 'KubePodNotReady', severity: 'critical', summary: 'x', at: null }] } } } as never })
+    { id: 'KubePodNotReady|pod=b', name: 'KubePodNotReady', severity: 'critical', summary: 'x', at: null, since: '2026-11-30T15:00:00Z' }] } } } as never })
   const kp = two.items.filter(i => i.id.startsWith('alert:'))
+  // STG 2026-12-03: the evidence panel showed "critical since 2026-11-30T15:00:00Z"; the time reads on the operator's clock
+  expect(kp[0].lamps?.[1].detail).toBe('critical since Nov 30, 09:00 CST')
   expect(kp.map(i => [i.name, i.word, i.lamps?.map(l => l.label)])).toEqual([['KubePodNotReady', 'fail', ['a', 'b']]])
   expect(m.items.some(i => i.name.startsWith('Watchdog'))).toBe(false) // info alerts are not findings
   expect(m.items.find(i => i.id === 'domain:plan')?.usedBy).toEqual(['domain:assembly'])

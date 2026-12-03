@@ -6,6 +6,7 @@ import type { DataHusbandrySnapshot } from '@/domains/tenant/husbandry/api/dataH
 import { NO_ADDRESS } from './read'
 import type { DomainEdge } from './controlRoomReads'
 import type { ServicesRaw } from './servicesReads'
+import { operatorTime } from '@/lib/shell/operatorClock'
 
 /**
  * Signals' control room (ISSUE-9, 2026-11-24: a power plant's big screen, not a wall of cards; 箭10 approved the
@@ -124,9 +125,9 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
   for (const name of [...new Set(stray.map(a => a.name))]) {
     const xs = stray.filter(a => a.name === name)
     items.push({ id: 'alert:' + name, stage: 'alerts', name, word: worst(xs.map(a => sev(a.severity))),
-      lamps: xs.map(a => ({ label: subject(a.id) ?? 'firing', word: sev(a.severity), detail: `${a.severity}${a.since ? ' since ' + a.since : ''}` })),
+      lamps: xs.map(a => ({ label: subject(a.id) ?? 'firing', word: sev(a.severity), detail: `${a.severity}${a.since ? ' since ' + operatorTime(a.since) : ''}` })),
       plain: xs[0].summary || 'Monitoring reports it firing',
-      source: xs.map(a => `${subject(a.id) ?? a.name} (${a.severity})${a.since ? ' since ' + a.since : ''}: ${a.summary}`).join(' · '), evidence: alertEv })
+      source: xs.map(a => `${subject(a.id) ?? a.name} (${a.severity})${a.since ? ' since ' + operatorTime(a.since) : ''}: ${a.summary}`).join(' · '), evidence: alertEv })
   }
 
   servicesOf(input.services).forEach(i => items.push(i))
