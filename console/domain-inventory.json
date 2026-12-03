@@ -4497,6 +4497,7 @@
         "console/src/pages/shell/loop/LoopMap.tsx",
         "console/src/pages/shell/loop/LoopPages.tsx",
         "console/src/pages/shell/loop/LoopWaiting.tsx",
+        "console/src/pages/shell/loop/__tests__/LoopWaiting.test.tsx",
         "console/src/pages/shell/loop/__tests__/issueDeskModel.test.ts",
         "console/src/pages/shell/loop/__tests__/lawBookModel.test.ts",
         "console/src/pages/shell/loop/__tests__/loopWaitingModel.test.ts",
@@ -4538,6 +4539,7 @@
         "console/src/api",
         "console/src/api/approvals.ts",
         "console/src/domains/owner/city",
+        "console/src/pages/shell/owner",
         "console/src/test"
       ],
       "external_imports": [

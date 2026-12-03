@@ -85,3 +85,11 @@
 @media (prefers-reduced-motion: reduce) {
   .work-live-ring, .work-live-dot { animation: none; opacity: 1; }
 }
+
+/* Loop · Overview's group buttons: one at a time, the group shown is marked in the accent colour. The dark look styles
+   every library button flat and without a shadow, so the mark outranks it here (one more attribute than its rule). */
+[data-waiting-summary] [data-slot='button'][aria-pressed='true'],
+:root[data-ops-theme][data-ops-style] [data-waiting-summary] [data-slot='button'][aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}

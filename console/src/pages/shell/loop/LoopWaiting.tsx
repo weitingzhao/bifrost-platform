@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button, SegmentControl, ViewState } from '@bifrost/ui'
 import { needsYouCountText, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
@@ -110,27 +111,28 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
     setFolded(f => { const n = new Set(f); n.delete(seg); return n })
     window.setTimeout(() => document.getElementById(`waiting-${seg}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0)
   }
-  const modeButton = (m: OpenMode, label: string) => <button type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
-    className="min-h-9 rounded-[var(--control-radius)] border-0 bg-transparent px-3 text-xs font-semibold text-muted-foreground aria-[pressed=true]:bg-[var(--card-fill)] aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-sm">{label}</button>
   return <section aria-label="Waiting on you" className="flex min-w-0 flex-col gap-3">
     {only == null && <div data-waiting-summary className="flex flex-col gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
       <p className="m-0 flex items-baseline gap-2">
         <span className="text-2xl font-bold" style={rows.length > 0 ? { color: COUNT_COLOR[groupTone(rows, now)] } : undefined}>{known ? rows.length : needsYouCountText(needsYou.count)}</span>
         <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
-        {groups.map(g => <button key={g.segment} type="button" aria-pressed={one ? current === g.segment : undefined} onClick={() => jump(g.segment)}
-          className="inline-flex min-h-11 items-center justify-between gap-2 whitespace-nowrap rounded-[var(--control-radius)] border border-[var(--card-border)] bg-[var(--control-fill)] px-3 text-sm font-semibold text-foreground hover:border-[var(--primary)] aria-[pressed=true]:border-2 aria-[pressed=true]:border-[var(--primary)] aria-[pressed=true]:bg-[color-mix(in_srgb,var(--primary)_18%,transparent)]">
-          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />{!one && <span aria-hidden className="text-muted-foreground">↓</span>}</button>)}
+      {/* One library button per group (flat filled pill), the same in both modes: a press goes to that group; one at a
+          time, the group shown is marked in the accent colour (opsWorkspace.css). */}
+      <div role="group" aria-label="Groups" className="flex flex-wrap gap-2">
+        {groups.map(g => <Button key={g.segment} type="button" variant="secondary" aria-pressed={one ? current === g.segment : undefined} onClick={() => jump(g.segment)}
+          className="min-h-10 gap-2 px-4 text-sm font-semibold text-foreground">
+          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />{!one && <span aria-hidden className="text-muted-foreground">↓</span>}
+        </Button>)}
       </div>
     </div>}
-    {unknown && <p role="alert" className="m-0 text-sm">Not everything could be read, so these lists may be short: {unknown}</p>}
-    {data.alertsError && <p role="alert" className="m-0 text-sm">What needs your hands could not be read: {data.alertsError}</p>}
+    {/* Read state as the shared state strip: what was read stays below; amber when lists may be short, red when a read failed. */}
+    {unknown && <ViewState kind="stale" layout="strip" title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />}
+    {data.alertsError && <ViewState kind="failed" layout="strip" title="What needs your hands could not be read" detail={data.alertsError} />}
     {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>
-      <div role="group" aria-label="How the groups open" className="inline-flex rounded-[var(--control-radius)] bg-[var(--control-fill)] p-0.5">
-        {modeButton('all', 'All open')}{modeButton('one', 'One at a time')}
-      </div>
+      <SegmentControl size="md" ariaLabel="How the groups open" value={mode} onChange={m => setMode(m as OpenMode)} className="[&>button]:min-h-10"
+        options={[{ value: 'all', label: 'All open' }, { value: 'one', label: 'One at a time' }]} />
     </div>}
     <div className={only == null && !one ? 'grid grid-cols-1 items-start gap-3 xl:grid-cols-2' : 'flex flex-col gap-3'}>
     {shown.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}

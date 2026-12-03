@@ -1,0 +1,45 @@
+import { afterEach, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
+import { LoopWaiting } from '../LoopWaiting'
+
+afterEach(() => { cleanup(); localStorage.clear() })
+
+const approval = (id: string, track: 'law' | 'daily') => ({ id, action: track === 'law' ? 'amend_law' : 'owner_run_command', tier: 'C', params: {}, params_hash: 'h',
+  status: 'pending', reason: '', requester: 'x', track, summary: `Card ${id}`, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3_600_000).toISOString() })
+const data = (over: { count?: unknown; alertsError?: string | null } = {}) => ({
+  now: Date.now(), actionDomains: new Map(), alerts: { yours: [] }, alertsError: over.alertsError ?? null,
+  needsYou: { now: Date.now(), count: over.count ?? { state: 'known', count: 2 }, decide: [approval('a', 'law'), approval('b', 'daily')], terminal: [], check: [],
+    openQuestions: [], runtimeItems: [], recent: [] },
+}) as unknown as OwnerConsoleData
+
+// Dark look landing 2026-12-02 (landing-handoff.md): the group buttons were drawn by the page's own classes. The UI
+// owner's review of 7ed49e3e7 (2026-12-02): as a segmented control they read as one disabled grey block, and they are
+// jump buttons, not a choice; one library button per group, the same in both modes, the open-mode switch stays segmented.
+it('draws one library button per group, the same in both modes, and marks the group shown one at a time', () => {
+  const { unmount } = render(<LoopWaiting data={data()} />)
+  const all = within(screen.getByRole('group', { name: 'Groups' })).getAllByRole('button')
+  expect(all.map(b => b.getAttribute('data-slot'))).toEqual(Array(5).fill('button'))
+  expect(all.every(b => b.getAttribute('aria-pressed') == null)).toBe(true)
+  expect(screen.getByRole('group', { name: 'How the groups open' }).getAttribute('data-slot')).toBe('segment-control')
+  unmount()
+  localStorage.setItem('bifrost.console.waiting.open', 'one')
+  render(<LoopWaiting data={data()} />)
+  const groups = screen.getByRole('group', { name: 'Groups' })
+  expect(within(groups).getAllByRole('button').map(b => b.getAttribute('data-slot'))).toEqual(Array(5).fill('button'))
+  expect(within(groups).getByRole('button', { name: /Laws/ }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(within(groups).getByRole('button', { name: /Platform/ }))
+  expect(within(groups).getByRole('button', { name: /Platform/ }).getAttribute('aria-pressed')).toBe('true')
+  expect(within(groups).getByRole('button', { name: /Laws/ }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByText('Card b')).toBeTruthy()
+  expect(screen.queryByText('Card a')).toBeNull()
+})
+
+// Same landing: the two read failures were bare lines of text; they are the shared state strip, read as a status.
+it('says a short read and a failed alerts read with the shared state strip', () => {
+  render(<LoopWaiting data={data({ count: { state: 'unknown', reason: 'approvals: HTTP 401' }, alertsError: 'HTTP 502' })} />)
+  const strips = screen.getAllByRole('alert')
+  expect(strips.map(s => s.getAttribute('data-sr-state'))).toEqual(['stale', 'failed'])
+  expect(strips[0].textContent).toContain('These lists may be short: approvals: HTTP 401')
+  expect(strips[1].textContent).toContain('What needs your hands could not be read')
+})
