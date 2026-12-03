@@ -24,7 +24,8 @@ import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { usePlatformIdentity } from '@/api/platformIdentity'
-import { ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, useEngineTraffic, hardwareEngineKey, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, useEngineTraffic, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { cityReadsKey } from './cityReads'
 import { engineQueryKey } from '@/api/engine'
 import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions } from '@/domains/foundation/observation-access/domainStatus'
@@ -58,7 +59,7 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // rooms' details (units) in one query, so a room and its building show the same moment. An environment without the
   // engine says "engine unreachable" with why; City has no direct copy of these reads.
   const reads = useQuery({
-    queryKey: [...hardwareEngineKey(), 'city', 'units-engine'],
+    queryKey: cityReadsKey(),
     queryFn: async ({ signal }) => {
       const [hw, units] = await Promise.all([readHardwareViaEngine(signal), readUnitsViaEngine(UNIT_DETAILS, signal)])
       return { hardware: hw.hardware, alerts: hw.alerts, units, at: Date.now() }

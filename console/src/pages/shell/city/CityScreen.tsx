@@ -14,6 +14,7 @@ import { SignalsPinNote } from '@/components/shell/world-journey/SignalsPinNote'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useCityContent } from './useCityContent'
+import { cityReadsKey } from './cityReads'
 import './cityScreen.css'
 
 // The Table look of the same place, loaded when it is opened.
@@ -48,8 +49,8 @@ export default function CityScreen() {
   const status = useShellStatusLine()
   // Return: the place this journey came from (the trail every view's frame reads), not the level above.
   const back = useJourneyBack()
-  // The hardware's last reading (the query useCityContent runs): the frame's live time.
-  const hardware = useQuery<{ at: number }>({ queryKey: ['city', 'gen2', 'hardware'], enabled: false })
+  // The City's last engine reading (the query useCityContent runs): the frame's live time.
+  const hardware = useQuery<{ at: number }>({ queryKey: cityReadsKey(), enabled: false })
   useEffect(() => {
     const on = () => setQ(readCityQuery(queryOf()))
     window.addEventListener('hashchange', on)
