@@ -29,8 +29,10 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// sample count and source. Read-only; viewer and above.
 	// wall_blocks names a commit's seat from its message, read through Gitea.
 	var commitMessage evalreadings.CommitMessage
+	var commitFiles evalreadings.CommitFiles
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
+		commitFiles = s.delivery.PolicyFacts().CommitFiles
 	}
 	// The line_* readings name a session's domain from the seat roster the
 	// map last kept: the first of its seats that has one (a thread may sit a
@@ -43,7 +45,31 @@ func (s *Server) mountCoordination(r chi.Router) {
 		}
 		return ""
 	}
-	lookups := evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}
+	// line_out_of_domain: a session's domains are its seat's domain and
+	// also_domains; the agent commits come from lineage and a commit's
+	// changed paths from delivery. A path's owner is not lent yet: those
+	// readings stay unmeasured until it is.
+	seatDomains := func(session string) []string {
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
+				return append([]string{st.Domain}, st.AlsoDomains...)
+			}
+		}
+		return nil
+	}
+	var agentCommits evalreadings.AgentCommits
+	if s.lineage != nil {
+		agentCommits = func(days int) []evalreadings.AgentCommit {
+			cs := s.lineage.Commits(days)
+			out := make([]evalreadings.AgentCommit, 0, len(cs))
+			for _, c := range cs {
+				out = append(out, evalreadings.AgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At})
+			}
+			return out
+		}
+	}
+	lookups := evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
+		Commits: agentCommits, Files: commitFiles, SeatDomains: seatDomains}
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, lookups, nil))
 	s.evalLatest = evalreadings.Latest(s.recordDB, s.evalProm, lookups, nil)
 	// A checker's raw record of what one audit check read of a repository

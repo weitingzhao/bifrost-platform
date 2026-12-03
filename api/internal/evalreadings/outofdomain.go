@@ -1,0 +1,354 @@
+package evalreadings
+
+import (
+	"context"
+	"fmt"
+	"path"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+)
+
+// OutOfDomainDefinitionVersion is the line_out_of_domain readings' version.
+const OutOfDomainDefinitionVersion = "1"
+
+// AgentCommit is one commit an agent thread made, on main or on a branch,
+// as the lineage domain reads it from Gitea (repo, sha, session, when).
+type AgentCommit struct {
+	Repo, SHA, Session, Ref string
+	At                      time.Time
+}
+
+// AgentCommits are the agent threads' commits of the last days.
+type AgentCommits func(days int) []AgentCommit
+
+// CommitFiles are the paths one commit changes (a rename gives both); ok is
+// false when the commit is not there, truncated true when the list may be
+// cut short. The server lends it (the delivery domain's Gitea read).
+type CommitFiles func(ctx context.Context, repo, sha string) (paths []string, truncated, ok bool, err error)
+
+// commitPaths is one commit's changed paths as read.
+type commitPaths struct {
+	paths     []string
+	truncated bool
+}
+
+// PathOwner is who owns a path of a repository, as the map answers GET
+// /catalog/owner: the domains the row names, and whether any row covers it.
+type PathOwner func(repo, path string) (domains []string, perceived bool, err error)
+
+// SeatDomains are a session's domains from the roster, its own first and
+// then its also_domains; nil when the roster holds no seat for it.
+type SeatDomains func(session string) []string
+
+// Path classes: the main value counts code and config; tests and docs that
+// touch another domain are mostly reads and are kept apart.
+const (
+	classCode   = "code"
+	classConfig = "config"
+	classTest   = "test"
+	classDoc    = "doc"
+)
+
+func pathClass(p string) string {
+	base := path.Base(p)
+	switch {
+	case strings.HasSuffix(base, "_test.go"), strings.Contains(p, "/testdata/"), strings.HasPrefix(p, "testdata/"),
+		strings.Contains(base, ".test."), strings.Contains(base, ".spec."), strings.HasPrefix(base, "test_"),
+		strings.Contains(p, "/tests/"), strings.HasPrefix(p, "tests/"), strings.Contains(p, "/rule-tests/"):
+		return classTest
+	case strings.HasSuffix(base, ".md"), strings.HasPrefix(p, "docs/"), strings.Contains(p, "/docs/"):
+		return classDoc
+	}
+	switch path.Ext(base) {
+	case ".yaml", ".yml", ".json", ".toml", ".ini", ".conf", ".cfg":
+		return classConfig
+	}
+	return classCode
+}
+
+// commitFilesCache holds repo@sha -> paths: a commit does not change.
+var commitFilesCache sync.Map
+
+// filesOf reads each commit's paths, at most 8 at a time, waiting no longer
+// than the readout's commit budget (sessionWait); reads go on in the
+// background and fill the cache for the next readout. unread counts commits
+// not read in time.
+func filesOf(ctx context.Context, read CommitFiles, commits [][2]string) (map[[2]string]commitPaths, int) {
+	out := make(map[[2]string]commitPaths, len(commits))
+	var todo [][2]string
+	for _, c := range commits {
+		if v, ok := commitFilesCache.Load(c[0] + "@" + c[1]); ok {
+			out[c] = v.(commitPaths)
+			continue
+		}
+		todo = append(todo, c)
+	}
+	if len(todo) == 0 || read == nil {
+		return out, len(todo)
+	}
+	done := make(chan struct{})
+	safego.Go("evalreadings.commitFiles", func() {
+		defer close(done)
+		bg, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 8)
+		for _, c := range todo {
+			wg.Add(1)
+			slots <- struct{}{}
+			safego.Go("evalreadings.commitFile", func() {
+				defer wg.Done()
+				defer func() { <-slots }()
+				paths, cut, ok, err := read(bg, c[0], c[1])
+				if err == nil && ok {
+					commitFilesCache.Store(c[0]+"@"+c[1], commitPaths{paths: paths, truncated: cut})
+				}
+			})
+		}
+		wg.Wait()
+	})
+	timer := time.NewTimer(max(sessionWait(ctx), 0))
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+	unread := 0
+	for _, c := range todo {
+		if v, ok := commitFilesCache.Load(c[0] + "@" + c[1]); ok {
+			out[c] = v.(commitPaths)
+		} else {
+			unread++
+		}
+	}
+	if st := statsOf(ctx); st != nil {
+		st.unread.Add(int64(unread))
+	}
+	return out, unread
+}
+
+// outOfDomainReadings: line_out_of_domain, the times in the window a commit
+// changed a path owned only by domains other than its author's (by the
+// author's domain and the touched domain, code and config paths);
+// line_out_of_domain_test_doc the same for test and doc paths; and
+// line_out_of_domain_commits, the commits with at least one code or config
+// crossing, by the author's domain. Only seen, never refused.
+func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
+	src := "agent commits as lineage reads them from Gitea (main and branches; Claude-Session trailer), each commit's changed paths (Gitea, through delivery), each path's owner (the map, GET /catalog/owner over config/domain-ownership.json) and the seat roster (domain and also_domains)"
+	mk := func(name, rule string) Definition {
+		d := def(src, rule)
+		d.Version, d.Code = OutOfDomainDefinitionVersion, "api/internal/evalreadings/outofdomain.go"
+		return d
+	}
+	cross := "commits whose time is in the window; a path crosses when the map covers it and none of its owning domains is one of the author seat's domains (its own or also_domains); each (commit, touched domain) counts once"
+	dMain := mk("line_out_of_domain", cross+"; code and config paths; labels domain (the author's) and touched")
+	dMinor := mk("line_out_of_domain_test_doc", cross+"; test and doc paths only (mostly reads, kept out of the main value)")
+	dCommits := mk("line_out_of_domain_commits", "commits in the window with at least one code or config crossing, by the author's domain")
+	dShared := mk("line_out_of_domain_shared", "commits whose time is in the window; a code or config path the map gives several owners, one of them the author's: each other owner of it counts once per commit (not a crossing, counted apart)")
+	dUnknown := mk("line_out_of_domain_unknown_commits", "agent commits in the window by sessions the roster does not hold (not judged)")
+	none := func(note string) []Reading {
+		return []Reading{
+			finish(Reading{Name: "line_out_of_domain", Unit: "count", Window: w, Definition: dMain, Note: note}, false),
+			finish(Reading{Name: "line_out_of_domain_test_doc", Unit: "count", Window: w, Definition: dMinor, Note: note}, false),
+			finish(Reading{Name: "line_out_of_domain_commits", Unit: "count", Window: w, Definition: dCommits, Note: note}, false),
+			finish(Reading{Name: "line_out_of_domain_shared", Unit: "count", Window: w, Definition: dShared, Note: note}, false),
+			finish(Reading{Name: "line_out_of_domain_unknown_commits", Unit: "count", Window: w, Definition: dUnknown, Note: note}, false),
+		}
+	}
+	switch {
+	case s.agentCommits == nil:
+		return none("the agent commits (lineage) are not lent to the readout on this platform")
+	case s.commitFiles == nil:
+		return none("a commit's changed paths are not readable on this platform (no Gitea read of a commit's files is lent)")
+	case s.pathOwner == nil:
+		return none("the map's path owners are not lent to the readout on this platform")
+	case s.seatDomains == nil:
+		return none("the seat roster is not lent to the readout on this platform")
+	}
+	// One look-back for every window: lineage caches a build per days value,
+	// and the ledger's evidence already keeps the 90-day one warm.
+	const days = 90
+	if time.Since(w.From) > days*24*time.Hour {
+		return none("the window starts more than 90 days back; the look-back of agent commits is 90 days")
+	}
+	type commit struct {
+		key     [2]string
+		domains []string
+	}
+	var list []commit
+	strangers := 0
+	seen := map[[2]string]bool{}
+	for _, c := range s.agentCommits(days) {
+		if c.At.IsZero() || !in(c.At, w) || c.Repo == "" || c.SHA == "" {
+			continue
+		}
+		k := [2]string{c.Repo, c.SHA}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		ds := s.seatDomains(c.Session)
+		if len(ds) == 0 {
+			strangers++
+			continue
+		}
+		list = append(list, commit{key: k, domains: ds})
+	}
+	if len(list) == 0 && strangers == 0 {
+		r := none("no agent commit in the window")
+		for i := range r {
+			measuredZero(&r[i])
+		}
+		return r
+	}
+	keys := make([][2]string, len(list))
+	for i, c := range list {
+		keys[i] = c.key
+	}
+	ctx := s.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	files, unread := filesOf(ctx, s.commitFiles, keys)
+	type key struct{ domain, touched string }
+	mainN, minorN, sharedN, commitsN := map[key]int{}, map[key]int{}, map[key]int{}, map[string]int{}
+	unperceived, ownerErrs, cut := 0, 0, 0
+	for _, c := range list {
+		read, ok := files[c.key]
+		if !ok {
+			continue
+		}
+		if read.truncated {
+			cut++
+		}
+		paths := read.paths
+		mine := map[string]bool{}
+		for _, d := range c.domains {
+			mine[d] = true
+		}
+		author := c.domains[0]
+		hitMain, hitMinor, hitShared := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		for _, p := range paths {
+			owners, perceived, err := s.pathOwner(c.key[0], p)
+			if err != nil {
+				ownerErrs++
+				continue
+			}
+			if !perceived || len(owners) == 0 {
+				unperceived++
+				continue
+			}
+			own := false
+			for _, o := range owners {
+				if mine[o] {
+					own = true
+					break
+				}
+			}
+			cl := pathClass(p)
+			if own {
+				// A shared row with the author among its owners: not a
+				// crossing, but counted apart (code and config only).
+				if cl == classCode || cl == classConfig {
+					for _, o := range owners {
+						if !mine[o] {
+							hitShared[o] = true
+						}
+					}
+				}
+				continue
+			}
+			for _, o := range owners {
+				if cl == classCode || cl == classConfig {
+					hitMain[o] = true
+				} else {
+					hitMinor[o] = true
+				}
+			}
+		}
+		for o := range hitMain {
+			mainN[key{author, o}]++
+		}
+		for o := range hitMinor {
+			minorN[key{author, o}]++
+		}
+		for o := range hitShared {
+			sharedN[key{author, o}]++
+		}
+		if len(hitMain) > 0 {
+			commitsN[author]++
+		}
+	}
+	var notes []string
+	if strangers > 0 {
+		notes = append(notes, fmt.Sprintf("%d commits by sessions the roster does not hold are not judged (unknown)", strangers))
+	}
+	if unread > 0 {
+		notes = append(notes, fmt.Sprintf("the changed paths of %d commits were not read in time and are left out; they are being read for the next readout", unread))
+	}
+	if unperceived > 0 {
+		notes = append(notes, fmt.Sprintf("%d changed paths have no owner on the map and are not judged", unperceived))
+	}
+	if cut > 0 {
+		notes = append(notes, fmt.Sprintf("the path lists of %d commits may be cut short (Gitea lists at most so many): crossings in the paths left off are missing", cut))
+	}
+	if ownerErrs > 0 {
+		notes = append(notes, fmt.Sprintf("%d paths' owners could not be read", ownerErrs))
+	}
+	notes = append(notes, "work done for another seat's request_work order is not told apart yet: an order names no executor session and no paths")
+	note := strings.Join(notes, "; ")
+	judged := len(list) - unread
+	emit := func(name string, d Definition, m map[key]int) []Reading {
+		if len(m) == 0 {
+			r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)
+			if judged > 0 {
+				measuredZero(&r)
+			}
+			return []Reading{r}
+		}
+		ks := make([]key, 0, len(m))
+		for k := range m {
+			ks = append(ks, k)
+		}
+		sort.Slice(ks, func(i, j int) bool {
+			if ks[i].domain != ks[j].domain {
+				return ks[i].domain < ks[j].domain
+			}
+			return ks[i].touched < ks[j].touched
+		})
+		out := make([]Reading, 0, len(ks))
+		for _, k := range ks {
+			out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": k.domain, "touched": k.touched}, Value: count(m[k]), Unit: "count",
+				Samples: m[k], Window: w, Definition: d, Note: note}, false))
+		}
+		return out
+	}
+	out := emit("line_out_of_domain", dMain, mainN)
+	out = append(out, emit("line_out_of_domain_test_doc", dMinor, minorN)...)
+	out = append(out, emit("line_out_of_domain_shared", dShared, sharedN)...)
+	u := finish(Reading{Name: "line_out_of_domain_unknown_commits", Value: count(strangers), Unit: "count", Samples: strangers, Window: w, Definition: dUnknown, Note: note}, false)
+	measuredZero(&u)
+	out = append(out, u)
+	if len(commitsN) == 0 {
+		r := finish(Reading{Name: "line_out_of_domain_commits", Unit: "count", Window: w, Definition: dCommits, Note: note}, false)
+		if judged > 0 {
+			measuredZero(&r)
+		}
+		return append(out, r)
+	}
+	ds := make([]string, 0, len(commitsN))
+	for d := range commitsN {
+		ds = append(ds, d)
+	}
+	sort.Strings(ds)
+	for _, d := range ds {
+		out = append(out, finish(Reading{Name: "line_out_of_domain_commits", Labels: map[string]string{"domain": d}, Value: count(commitsN[d]), Unit: "count",
+			Samples: commitsN[d], Window: w, Definition: dCommits, Note: note}, false))
+	}
+	return out
+}

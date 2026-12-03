@@ -183,3 +183,40 @@ func TestReviewAgeDays(t *testing.T) {
 		t.Fatalf("no self-review yet: %+v", r)
 	}
 }
+
+// Origin: 2026-12-03, the seat-by-system project (station, standard S4) asks
+// how many messages and platform write actions the system can tie to a seat;
+// line_unknown_share covered commits and CI only. Audit counted 3637 of 4080
+// platform actions done under machine identities. One window holds: messages
+// from a rostered thread, an unrostered thread, the controller and the Owner;
+// actions by a rostered session, operator twice and head-release. The control:
+// a message before the window is not counted.
+func TestLineActorShares(t *testing.T) {
+	day := Window{From: time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)}
+	at := day.From.Add(time.Hour)
+	rows := map[string][]eventlog.Row{
+		"message_posted": {
+			{Actor: "thread:local_a", At: at}, {Actor: "thread:local_z", At: at}, {Actor: "controller", At: at}, {Actor: "owner", At: at},
+			{Actor: "controller", At: day.From.Add(-time.Hour)},
+		},
+		"audit.action.recorded": {
+			{At: at, Body: map[string]any{"seat": "local_a"}}, {At: at, Body: map[string]any{"seat": "operator"}},
+			{At: at, Body: map[string]any{"seat": "operator"}}, {At: at, Body: map[string]any{"seat": "head-release"}},
+		},
+	}
+	src := ledgerSource{
+		ofType:   func(typ string, _, _ time.Time) ([]eventlog.Row, error) { return rows[typ], nil },
+		domainOf: func(s string) string { return map[string]string{"local_a": "coordination"}[s] },
+	}
+	rs, err := src.lineActorShares(day)
+	if err != nil || len(rs) != 2 {
+		t.Fatalf("%v %+v", err, rs)
+	}
+	m, a := rs[0], rs[1]
+	if m.Labels["reading"] != "messages" || *m.Value != 0.5 || m.Samples != 4 || m.Note != "unknown 2 of 4: machine identities 1, sessions the roster does not hold 1; largest machine identities: controller 1" {
+		t.Fatalf("messages %+v %v", m, *m.Value)
+	}
+	if a.Labels["reading"] != "actions" || *a.Value != 0.75 || a.Note != "unknown 3 of 4: machine identities 3, sessions the roster does not hold 0; largest machine identities: operator 2, head-release 1" {
+		t.Fatalf("actions %+v %v", a, *a.Value)
+	}
+}

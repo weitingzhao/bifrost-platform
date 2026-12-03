@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -412,6 +413,84 @@ func (s ledgerSource) reviewAgeReadings(w Window) ([]Reading, error) {
 		v := w.To.Sub(at).Hours() / 24
 		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"line": line}, Value: &v, Unit: "days", Samples: 1, Window: w, Definition: d,
 			Note: "latest self-review " + at.UTC().Format(time.RFC3339)}, false))
+	}
+	return out, nil
+}
+
+// lineActorShares adds line_unknown_share for two kinds of action that are
+// not line_* readings: reading "messages" (message_posted, the letter's
+// actor) and reading "actions" (audit.action.recorded, the platform write
+// action's seat). An action is known when its actor is a session the roster
+// names a domain for, or the Owner; a machine identity (operator, admin,
+// head-release, a cronjob...) and a session the roster does not hold are not.
+// The note splits the two and names the largest machine identities.
+func (s ledgerSource) lineActorShares(w Window) ([]Reading, error) {
+	type source struct {
+		reading, typ, desc string
+		actor              func(r eventlog.Row) string
+	}
+	sources := []source{
+		{"messages", "message_posted", "event ledger message_posted (actor)", func(r eventlog.Row) string { return r.Actor }},
+		{"actions", "audit.action.recorded", "event ledger audit.action.recorded (body seat)", func(r eventlog.Row) string { return str(r.Body, "seat") }},
+	}
+	var out []Reading
+	for _, src := range sources {
+		d := lineDef(src.desc, "actions in the window whose actor is not a session with a roster domain (nor the Owner) / all actions in the window; reading = "+src.reading)
+		rows, err := s.ofType(src.typ, w.From, w.To)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", src.typ, err)
+		}
+		total, sessionsUnknown := 0, 0
+		machines := map[string]int{}
+		for _, r := range rows {
+			if !in(r.At, w) {
+				continue
+			}
+			total++
+			a := strings.TrimSpace(src.actor(r))
+			switch {
+			case a == "owner":
+			case strings.HasPrefix(a, "thread:local_") || strings.HasPrefix(a, "local_"):
+				if s.domain(a) == lineUnknown {
+					sessionsUnknown++
+				}
+			default:
+				if a == "" {
+					a = "none"
+				}
+				machines[a]++
+			}
+		}
+		labels := map[string]string{"reading": src.reading}
+		if total == 0 {
+			out = append(out, finish(Reading{Name: "line_unknown_share", Labels: labels, Unit: "ratio", Window: w, Definition: d, Note: "no samples"}, false))
+			continue
+		}
+		machineN := 0
+		names := make([]string, 0, len(machines))
+		for k, v := range machines {
+			machineN += v
+			names = append(names, k)
+		}
+		sort.Slice(names, func(i, j int) bool {
+			if machines[names[i]] != machines[names[j]] {
+				return machines[names[i]] > machines[names[j]]
+			}
+			return names[i] < names[j]
+		})
+		if len(names) > 5 {
+			names = names[:5]
+		}
+		top := make([]string, 0, len(names))
+		for _, k := range names {
+			top = append(top, fmt.Sprintf("%s %d", k, machines[k]))
+		}
+		share := float64(machineN+sessionsUnknown) / float64(total)
+		note := fmt.Sprintf("unknown %d of %d: machine identities %d, sessions the roster does not hold %d", machineN+sessionsUnknown, total, machineN, sessionsUnknown)
+		if len(top) > 0 {
+			note += "; largest machine identities: " + strings.Join(top, ", ")
+		}
+		out = append(out, finish(Reading{Name: "line_unknown_share", Labels: labels, Value: &share, Unit: "ratio", Samples: total, Window: w, Definition: d, Note: note}, false))
 	}
 	return out, nil
 }

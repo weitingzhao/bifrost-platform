@@ -36,6 +36,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
 	src.transcripts = func() (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) }
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
+	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	if lk.Tasks != nil {
 		src.tasks = func(repo, commit, run string) ([]string, error) { return lk.Tasks(ctx, repo, commit, run) }
 	}
@@ -68,6 +69,12 @@ type ledgerSource struct {
 	// mapStatus is the map's kept status document; nil leaves the law
 	// landing readings unmeasured.
 	mapStatus func() ([]byte, error)
+	// agentCommits, commitFiles, pathOwner and seatDomains feed the
+	// line_out_of_domain readings; any nil leaves them unmeasured.
+	agentCommits AgentCommits
+	commitFiles  CommitFiles
+	pathOwner    PathOwner
+	seatDomains  SeatDomains
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -108,6 +115,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	out = append(out, reviews...)
 	out = append(out, lineRollbackReading(w))
 	out = lineUnknownShares(out, w)
+	actorShares, err := s.lineActorShares(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, actorShares...)
 	out = append(out, s.lawLandingReadings(w)...)
 	laneRuns := runs
 	if since := w.To.Add(-laneLookBack); since.Before(w.From) {
@@ -146,6 +158,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, waits...)
+	out = append(out, s.outOfDomainReadings(w)...)
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {
 		return nil, err
