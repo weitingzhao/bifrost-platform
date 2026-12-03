@@ -3,6 +3,8 @@ package evalreadings
 import (
 	"testing"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // Origin: 2026-12-03, the workforce view (station I41) asks how the domains
@@ -12,13 +14,17 @@ import (
 // open ask from an unrostered thread to station sent before the window but
 // within the 7-day look-back, and an open ask from coordination to station in
 // the window. The control: a letter after the window's end is not counted.
+// Version 2 (same day): a letter's envelope type splits the letters (none
+// without one), a work order is counted on its edge, and the status board's
+// notices are counted apart by receiving domain, not as an edge.
 func TestEdgeReadings(t *testing.T) {
 	day := Window{From: time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)}
 	at := day.From.Add(time.Hour)
 	replied := at.Add(time.Hour)
 	rows := []letterRow{
-		{From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
-		{From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
+		{ID: "m1", From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
+		{ID: "m2", From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
+		{From: "controller", To: "thread:local_s", Kind: "note", At: at},
 		{From: "thread:local_c", To: "thread:local_s", Kind: "ask", At: at, Replied: &replied},
 		{From: "owner", To: "thread:local_c", Kind: "handover", At: at},
 		{From: "thread:local_x", To: "thread:local_s", Kind: "ask", At: day.From.Add(-48 * time.Hour)},
@@ -28,6 +34,13 @@ func TestEdgeReadings(t *testing.T) {
 	var asked [2]time.Time
 	src := ledgerSource{
 		letters: func(from, to time.Time) ([]letterRow, error) { asked = [2]time.Time{from, to}; return rows, nil },
+		ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+			if typ != "message_posted" {
+				t.Fatalf("read %s", typ)
+			}
+			return []eventlog.Row{{Body: map[string]any{"message_id": "m1", "type": "deliver"}},
+				{Body: map[string]any{"message_id": "m2", "type": "task", "work_order": true}}}, nil
+		},
 		domainOf: func(s string) string {
 			return map[string]string{"local_c": "coordination", "local_s": "station"}[s]
 		},
@@ -41,12 +54,15 @@ func TestEdgeReadings(t *testing.T) {
 	}
 	got := map[string]float64{}
 	for _, r := range rs {
-		got[r.Name+"|"+r.Labels["from"]+"|"+r.Labels["to"]+"|"+r.Labels["kind"]] = *r.Value
+		got[r.Name+"|"+r.Labels["from"]+"|"+r.Labels["to"]+"|"+r.Labels["kind"]+r.Labels["type"]] = *r.Value
 	}
 	want := map[string]float64{
-		"domain_edge_letters|coordination|station|note":             2,
-		"domain_edge_letters|coordination|station|ask":              2,
-		"domain_edge_letters|owner|coordination|handover":           1,
+		"domain_edge_letters|coordination|station|notedeliver":      1,
+		"domain_edge_letters|coordination|station|notetask":         1,
+		"domain_edge_letters|coordination|station|asknone":          2,
+		"domain_edge_letters|owner|coordination|handovernone":       1,
+		"domain_edge_work_orders|coordination|station|":             1,
+		"domain_edge_controller_letters||station|":                  1,
 		"domain_edge_open_asks|coordination|station|":               1,
 		"domain_edge_open_asks|unknown|station|":                    1,
 		"domain_edge_open_ask_oldest_seconds|coordination|station|": 7200,

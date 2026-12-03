@@ -13,27 +13,32 @@ import (
 )
 
 // EdgeDefinitionVersion is the domain_edge_* readings' version.
-const EdgeDefinitionVersion = "1"
+const EdgeDefinitionVersion = "2"
 
 // letterRow is one letter between seats; Replied is, for an ask, the first
 // letter its recipient sent back to its sender after it (nil: none before the
-// read's end).
+// read's end). Type is the envelope's type and WorkOrder its work-order mark,
+// as message_posted keeps them ("" and false for a letter without them).
 type letterRow struct {
-	From, To, Kind string
-	At             time.Time
-	Replied        *time.Time
+	ID, From, To, Kind, Type string
+	WorkOrder                bool
+	At                       time.Time
+	Replied                  *time.Time
 }
 
-// readLetters reads the letters sent in [from, to), neither side the status
-// board, with each ask's first reply (the asks' judgement, readAsks).
+// readLetters reads the letters sent in [from, to), none to the status board
+// (the board's own notices are read, and counted apart), with each ask's
+// first reply (the asks' judgement, readAsks) and its message id: the
+// letter's message_posted event, read through the event log, carries the
+// envelope's type and work-order mark (withTypes).
 func readLetters(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]letterRow, error) {
-	rows, err := tx.Query(ctx, `SELECT m.from_actor_id, m.to_actor_id, m.message_kind, m.created_at,
+	rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.message_kind, m.created_at,
 	    CASE WHEN m.message_kind = 'ask' THEN (SELECT min(r.created_at) FROM agentrt.message r
 	       WHERE r.from_actor_id = m.to_actor_id AND r.to_actor_id = m.from_actor_id
 	       AND r.created_at > m.created_at AND r.created_at < $2) END
 	  FROM agentrt.message m
 	  WHERE m.created_at >= $1 AND m.created_at < $2
-	    AND m.to_actor_id <> $3 AND m.from_actor_id <> $3`, from, to, coord.StatusBoard)
+	    AND m.to_actor_id <> $3`, from, to, coord.StatusBoard)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +46,7 @@ func readLetters(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]letterRo
 	var out []letterRow
 	for rows.Next() {
 		var l letterRow
-		if err := rows.Scan(&l.From, &l.To, &l.Kind, &l.At, &l.Replied); err != nil {
+		if err := rows.Scan(&l.ID, &l.From, &l.To, &l.Kind, &l.At, &l.Replied); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
@@ -64,29 +69,36 @@ func (s ledgerSource) edgeSide(actor string) string {
 }
 
 // edgeReadings: how the domains work together, by (from, to) domain:
-//   - domain_edge_letters{from,to,kind}: letters sent in the window;
+//   - domain_edge_letters{from,to,kind,type}: letters sent in the window,
+//     type the envelope's (ask, decide, deliver, status, note, task) or none;
+//   - domain_edge_work_orders{from,to}: request_work orders among them;
+//   - domain_edge_controller_letters{to}: the status board's own notices, by
+//     receiving domain, kept out of the edges as on the Bus page;
 //   - domain_edge_open_asks{from,to}: at the window's end, the asks of the 7
 //     days before it with no letter back from their recipient;
 //   - domain_edge_open_ask_oldest_seconds{from,to}: how long the oldest of
 //     them has waited.
 //
-// The status board (controller) is left out, as on the Bus page. The letter's
-// type (deliver, decide, status) and request_work orders are not recorded
-// apart from the kind yet.
+// Only letters through the platform mailbox count: talk inside one Claude
+// Desktop conversation, or between conversations outside it, is not seen.
 func (s ledgerSource) edgeReadings(w Window) ([]Reading, error) {
 	mk := func(rule string) Definition {
-		d := lineDef("agentrt.message (from, to, kind, created_at), neither side the status board; answered = the first letter from the recipient to the sender after the ask", rule)
+		d := lineDef("agentrt.message (from, to, kind, created_at), none to the status board, whose own notices are counted apart; type and work_order from the letter's message_posted event (by message id); answered = the first letter from the recipient to the sender after the ask", rule)
 		d.Version, d.Code = EdgeDefinitionVersion, "api/internal/evalreadings/edges.go"
 		return d
 	}
-	dl := mk("letters sent in the window by (from domain, to domain, kind); owner is the Owner; the letter's type is not recorded apart from its kind")
+	dl := mk("letters sent in the window by (from domain, to domain, kind, type); owner is the Owner; type is the envelope's, none for a letter without one; the status board's notices are not among them")
+	dwo := mk("request_work orders sent in the window by (from domain, to domain)")
+	dc := mk("the status board's (controller) letters sent in the window, by receiving domain")
 	do := mk("asks sent in the 7 days before the window's end with no answer by its end, by (from domain, to domain)")
 	dw := mk("seconds from the oldest open ask of the edge to the window's end")
-	const typeNote = "the letter's type (deliver, decide, status) and request_work orders are not recorded apart from the kind yet"
+	const typeNote = "only letters through the platform mailbox: talk inside or between Claude Desktop conversations is not seen; whether a work order was done is not read yet"
 	if s.letters == nil {
 		note := "the messages are not readable on this platform"
 		return []Reading{
 			finish(Reading{Name: "domain_edge_letters", Unit: "count", Window: w, Definition: dl, Note: note}, false),
+			finish(Reading{Name: "domain_edge_work_orders", Unit: "count", Window: w, Definition: dwo, Note: note}, false),
+			finish(Reading{Name: "domain_edge_controller_letters", Unit: "count", Window: w, Definition: dc, Note: note}, false),
 			finish(Reading{Name: "domain_edge_open_asks", Unit: "count", Window: w, Definition: do, Note: note}, false),
 			finish(Reading{Name: "domain_edge_open_ask_oldest_seconds", Unit: "seconds", Window: w, Definition: dw, Note: note}, false),
 		}, nil
@@ -99,18 +111,36 @@ func (s ledgerSource) edgeReadings(w Window) ([]Reading, error) {
 	if err != nil {
 		return nil, fmt.Errorf("letters: %w", err)
 	}
+	if err := s.withTypes(rows, from, w.To); err != nil {
+		return nil, fmt.Errorf("message_posted: %w", err)
+	}
 	type edge struct{ from, to string }
 	type lkey struct {
 		edge
-		kind string
+		kind, typ string
 	}
 	letters := map[lkey]int{}
+	orders := map[edge]int{}
+	board := map[string]int{}
 	open := map[edge]int{}
 	oldest := map[edge]time.Time{}
 	for _, l := range rows {
+		if l.From == coord.StatusBoard {
+			if in(l.At, w) {
+				board[s.edgeSide(l.To)]++
+			}
+			continue
+		}
 		e := edge{s.edgeSide(l.From), s.edgeSide(l.To)}
 		if in(l.At, w) {
-			letters[lkey{e, l.Kind}]++
+			typ := l.Type
+			if typ == "" {
+				typ = "none"
+			}
+			letters[lkey{e, l.Kind, typ}]++
+			if l.WorkOrder {
+				orders[e]++
+			}
 		}
 		if l.Kind == "ask" && l.Replied == nil && l.At.Before(w.To) && !l.At.Before(w.To.Add(-askLookBack)) {
 			open[e]++
@@ -137,13 +167,22 @@ func (s ledgerSource) edgeReadings(w Window) ([]Reading, error) {
 			if a.to != b.to {
 				return a.to < b.to
 			}
-			return a.kind < b.kind
+			if a.kind != b.kind {
+				return a.kind < b.kind
+			}
+			return a.typ < b.typ
 		})
 		for _, k := range ks {
-			out = append(out, finish(Reading{Name: "domain_edge_letters", Labels: map[string]string{"from": k.from, "to": k.to, "kind": k.kind},
+			out = append(out, finish(Reading{Name: "domain_edge_letters", Labels: map[string]string{"from": k.from, "to": k.to, "kind": k.kind, "type": k.typ},
 				Value: count(letters[k]), Unit: "count", Samples: letters[k], Window: w, Definition: dl, Note: typeNote}, false))
 		}
 	}
+	out = append(out, edgeCounts("domain_edge_work_orders", w, dwo, typeNote, orders,
+		func(e edge) map[string]string { return map[string]string{"from": e.from, "to": e.to} },
+		func(a, b edge) bool { return a.from < b.from || a.from == b.from && a.to < b.to })...)
+	out = append(out, edgeCounts("domain_edge_controller_letters", w, dc, "", board,
+		func(to string) map[string]string { return map[string]string{"to": to} },
+		func(a, b string) bool { return a < b })...)
 	if len(open) == 0 {
 		r := finish(Reading{Name: "domain_edge_open_asks", Unit: "count", Window: w, Definition: do}, false)
 		measuredZero(&r)
@@ -168,4 +207,56 @@ func (s ledgerSource) edgeReadings(w Window) ([]Reading, error) {
 			Note: "oldest open since " + oldest[e].UTC().Format(time.RFC3339)}, false))
 	}
 	return out, nil
+}
+
+// edgeCounts is one count reading per key, in order; an empty map gives one
+// measured zero reading without labels.
+func edgeCounts[K comparable](name string, w Window, d Definition, note string, m map[K]int, labels func(K) map[string]string, less func(a, b K) bool) []Reading {
+	if len(m) == 0 {
+		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)
+		measuredZero(&r)
+		return []Reading{r}
+	}
+	ks := make([]K, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Slice(ks, func(i, j int) bool { return less(ks[i], ks[j]) })
+	out := make([]Reading, 0, len(ks))
+	for _, k := range ks {
+		out = append(out, finish(Reading{Name: name, Labels: labels(k), Value: count(m[k]), Unit: "count", Samples: m[k], Window: w, Definition: d, Note: note}, false))
+	}
+	return out
+}
+
+// withTypes sets each letter's envelope type and work-order mark from the
+// message_posted events of [from, to), by message id; without the event log
+// the letters keep none.
+func (s ledgerSource) withTypes(rows []letterRow, from, to time.Time) error {
+	if s.ofType == nil || len(rows) == 0 {
+		return nil
+	}
+	posted, err := s.ofType("message_posted", from, to)
+	if err != nil {
+		return err
+	}
+	type mark struct {
+		typ string
+		wo  bool
+	}
+	byID := make(map[string]mark, len(posted))
+	for _, p := range posted {
+		id, _ := p.Body["message_id"].(string)
+		t, _ := p.Body["type"].(string)
+		wo, _ := p.Body["work_order"].(bool)
+		if id != "" {
+			byID[id] = mark{t, wo}
+		}
+	}
+	for i := range rows {
+		if m, ok := byID[rows[i].ID]; ok {
+			rows[i].Type, rows[i].WorkOrder = m.typ, m.wo
+		}
+	}
+	return nil
 }
