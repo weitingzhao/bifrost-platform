@@ -7,7 +7,12 @@
 // the platform:
 //
 //   - POST /alerts/alertmanager takes Alertmanager's webhook body and publishes
-//     one ntfy message per alert (firing and resolved);
+//     one ntfy message per alert (firing and resolved). When the push
+//     service says no more than Reserve messages are left in its quota, the
+//     alerts are held (counted, answered 200 so Alertmanager does not retry
+//     the batch) and the rest is kept for approval cards and the dead-man
+//     page: public ntfy.sh allows 250 messages a day per IP, and one alert
+//     storm used all of them on 2026-12-03 so no card reached the phone;
 //   - POST /alerts/heartbeat takes the always-firing Watchdog alert. When none
 //     arrives for HeartbeatMax, the relay pages that Alertmanager (or the path
 //     to it) is down: a dead-man's switch, since a dead Alertmanager sends
@@ -35,6 +40,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -52,10 +58,14 @@ type Config struct {
 	Token        string // bearer token Alertmanager sends
 	HeartbeatMax time.Duration
 	RepeatEvery  time.Duration // re-page while the heartbeat stays missing
+	// Reserve is how many messages of the push service's quota alerts leave
+	// for /alerts/notify and the dead-man page. 0 never holds an alert.
+	Reserve int
 }
 
 // ConfigFromEnv reads ALERT_RELAY (on|off), NTFY_URL, NTFY_TOPIC,
-// ALERT_RELAY_TOKEN and ALERT_RELAY_HEARTBEAT_MAX (Go duration, default 15m).
+// ALERT_RELAY_TOKEN, ALERT_RELAY_HEARTBEAT_MAX (Go duration, default 15m) and
+// ALERT_RELAY_NTFY_RESERVE (messages, default 50).
 func ConfigFromEnv() Config {
 	c := Config{
 		Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("ALERT_RELAY")), "on"),
@@ -64,12 +74,16 @@ func ConfigFromEnv() Config {
 		Token:        strings.TrimSpace(os.Getenv("ALERT_RELAY_TOKEN")),
 		HeartbeatMax: 15 * time.Minute,
 		RepeatEvery:  time.Hour,
+		Reserve:      50,
 	}
 	if c.NtfyURL == "" {
 		c.NtfyURL = "https://ntfy.sh"
 	}
 	if d, err := time.ParseDuration(strings.TrimSpace(os.Getenv("ALERT_RELAY_HEARTBEAT_MAX"))); err == nil && d > 0 {
 		c.HeartbeatMax = d
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv("ALERT_RELAY_NTFY_RESERVE"))); err == nil && n >= 0 {
+		c.Reserve = n
 	}
 	return c
 }
@@ -124,12 +138,21 @@ type Relay struct {
 	missingFrom time.Time // zero while the heartbeat is healthy
 	lastPage    time.Time
 	sent        int
+	held        int
 	lastErr     string
 	seen        map[string]time.Time // fingerprint|status -> sent at
+
+	// quota reads how many messages the push service still accepts; ok is
+	// false when it cannot tell, and then no alert is held.
+	quota      func(ctx context.Context) (remaining int, ok bool)
+	quotaAt    time.Time
+	quotaLeft  int
+	quotaKnown bool
 }
 
 func New(cfg Config) *Relay {
 	r := &Relay{cfg: cfg, client: &http.Client{Timeout: 10 * time.Second}, now: time.Now, seen: map[string]time.Time{}}
+	r.quota = r.ntfyQuota
 	r.started = r.now()
 	sum := sha256.Sum256([]byte(cfg.NtfyURL + "/" + cfg.Topic))
 	r.target = "ntfy:" + hex.EncodeToString(sum[:])[:12]
@@ -177,17 +200,22 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	var failed []string
-	published := 0
+	published, held := 0, 0
 	for _, a := range body.Alerts {
 		// Two routes (critical, backup) can both carry one alert: send it once.
 		key := a.Fingerprint + "|" + a.Status
 		if a.Fingerprint != "" && r.recentlySent(key) {
 			continue
 		}
+		if r.overReserve(req.Context()) {
+			held++
+			continue
+		}
 		if err := r.publish(req.Context(), FormatAlert(a.Status, a.Labels, a.Annotations, a.StartsAt)); err != nil {
 			failed = append(failed, err.Error())
 			continue
 		}
+		r.spendQuota()
 		published++
 		if a.Fingerprint != "" {
 			r.markSent(key)
@@ -195,10 +223,73 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 	}
 	if len(failed) > 0 {
 		// non-2xx makes Alertmanager retry the batch
-		writeJSON(w, http.StatusBadGateway, map[string]any{"published": published, "errors": failed})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"published": published, "held": held, "errors": failed})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"published": published})
+	writeJSON(w, http.StatusOK, map[string]any{"published": published, "held": held})
+}
+
+// quotaTTL is how long one read of the push service's quota is trusted.
+const quotaTTL = time.Minute
+
+// overReserve reports whether an alert must be held to keep the reserve, and
+// counts it when so.
+func (r *Relay) overReserve(ctx context.Context) bool {
+	if r.cfg.Reserve <= 0 {
+		return false
+	}
+	r.mu.Lock()
+	fresh := r.quotaKnown && r.now().Sub(r.quotaAt) < quotaTTL
+	r.mu.Unlock()
+	if !fresh {
+		left, ok := r.quota(ctx)
+		r.mu.Lock()
+		r.quotaAt, r.quotaLeft, r.quotaKnown = r.now(), left, ok
+		r.mu.Unlock()
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.quotaKnown || r.quotaLeft > r.cfg.Reserve {
+		return false
+	}
+	r.held++
+	return true
+}
+
+// spendQuota lowers the cached remaining quota by the message just sent, so a
+// burst inside one quotaTTL cannot run past the reserve.
+func (r *Relay) spendQuota() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.quotaKnown && r.quotaLeft > 0 {
+		r.quotaLeft--
+	}
+}
+
+// ntfyQuota reads GET <ntfy>/v1/account: for an anonymous publisher ntfy
+// answers the quota of the caller's IP. Any failure means "cannot tell".
+func (r *Relay) ntfyQuota(ctx context.Context) (int, bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.cfg.NtfyURL+"/v1/account", nil)
+	if err != nil {
+		return 0, false
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return 0, false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 0, false
+	}
+	var acct struct {
+		Stats *struct {
+			MessagesRemaining *int `json:"messages_remaining"`
+		} `json:"stats"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&acct); err != nil || acct.Stats == nil || acct.Stats.MessagesRemaining == nil {
+		return 0, false
+	}
+	return *acct.Stats.MessagesRemaining, true
 }
 
 // FormatAlert turns one Alertmanager alert into an ntfy message.
@@ -441,7 +532,13 @@ func (r *Relay) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		"started_at":      r.started.UTC(),
 		"heartbeat_max_s": int(r.cfg.HeartbeatMax / time.Second),
 		"published":       r.sent,
+		"held":            r.held,
+		"reserve":         r.cfg.Reserve,
 		"heartbeat_ok":    r.missingFrom.IsZero(),
+	}
+	if r.quotaKnown {
+		out["ntfy_remaining"] = r.quotaLeft
+		out["ntfy_remaining_at"] = r.quotaAt.UTC()
 	}
 	if !r.lastBeat.IsZero() {
 		out["last_heartbeat"] = r.lastBeat.UTC()

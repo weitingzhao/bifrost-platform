@@ -289,3 +289,97 @@ func TestNotifySetsTheClickHeader(t *testing.T) {
 		t.Fatalf("published %+v", got)
 	}
 }
+
+// 2026-12-03: an alert storm spent public ntfy.sh's 250 messages a day for the
+// relay's IP by 08:58 CT, and approval cards stopped reaching the phone until
+// the quota reset. Alerts now leave Reserve messages for cards.
+func TestAlertsAreHeldAtTheReserveAndCardsStillGo(t *testing.T) {
+	r, f, h, now := setup(t)
+	r.cfg.Reserve = 2
+	left, reads := 3, 0
+	r.quota = func(context.Context) (int, bool) { reads++; return left, true }
+
+	// One message above the reserve: the first alert goes, the second is held,
+	// and the batch is answered 200 so Alertmanager does not retry it.
+	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusOK {
+		t.Fatalf("code %d", code)
+	}
+	if got := len(f.messages()); got != 1 {
+		t.Fatalf("published %d alerts, want 1 (the second must be held)", got)
+	}
+	if r.held != 1 || reads != 1 {
+		t.Fatalf("held=%d reads=%d, want 1 and 1 (the cached quota counts the sent one)", r.held, reads)
+	}
+	// A card is never held.
+	if code := post(h, "/alerts/notify", "tok", notifyBody); code != http.StatusOK {
+		t.Fatalf("notify code %d", code)
+	}
+	if got := len(f.messages()); got != 2 {
+		t.Fatalf("messages %d, want the card published", got)
+	}
+	// After the quota resets the next batch goes again.
+	left = 250
+	*now = now.Add(2 * quotaTTL)
+	r.seen = map[string]time.Time{}
+	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusOK {
+		t.Fatalf("code %d", code)
+	}
+	if got := len(f.messages()); got != 4 {
+		t.Fatalf("messages %d, want both alerts after the reset", got)
+	}
+}
+
+// Positive control for the test above: when the quota cannot be read the
+// relay behaves as before and holds nothing.
+func TestAnUnknownQuotaHoldsNothing(t *testing.T) {
+	r, f, h, _ := setup(t)
+	r.cfg.Reserve = 50
+	r.quota = func(context.Context) (int, bool) { return 0, false }
+	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusOK {
+		t.Fatalf("code %d", code)
+	}
+	if got := len(f.messages()); got != 2 || r.held != 0 {
+		t.Fatalf("published %d held %d, want 2 and 0", got, r.held)
+	}
+}
+
+func TestNtfyQuotaReadsTheAccountAnswer(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		status     int
+		left       int
+		ok         bool
+	}{
+		{"anonymous answer", `{"role":"anonymous","stats":{"messages":251,"messages_remaining":0}}`, 200, 0, true},
+		{"room left", `{"stats":{"messages_remaining":120}}`, 200, 120, true},
+		{"no stats", `{"role":"anonymous"}`, 200, 0, false},
+		{"not served", `not found`, 404, 0, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path != "/v1/account" || req.Method != http.MethodGet {
+					t.Errorf("%s %s", req.Method, req.URL.Path)
+				}
+				w.WriteHeader(c.status)
+				_, _ = io.WriteString(w, c.body)
+			}))
+			defer s.Close()
+			r := New(Config{NtfyURL: s.URL, Topic: "topic-x"})
+			left, ok := r.ntfyQuota(context.Background())
+			if left != c.left || ok != c.ok {
+				t.Fatalf("got %d %v, want %d %v", left, ok, c.left, c.ok)
+			}
+		})
+	}
+}
+
+func TestReserveComesFromTheEnvironment(t *testing.T) {
+	t.Setenv("ALERT_RELAY_NTFY_RESERVE", "")
+	if c := ConfigFromEnv(); c.Reserve != 50 {
+		t.Fatalf("default reserve %d", c.Reserve)
+	}
+	t.Setenv("ALERT_RELAY_NTFY_RESERVE", "0")
+	if c := ConfigFromEnv(); c.Reserve != 0 {
+		t.Fatalf("reserve %d, want 0 (off)", c.Reserve)
+	}
+}
