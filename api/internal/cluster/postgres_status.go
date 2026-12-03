@@ -36,6 +36,7 @@ type PostgresInstanceView struct {
 	Role    string             `json:"role"`
 	Node    string             `json:"node"`
 	Phase   string             `json:"phase"`
+	Ready   bool               `json:"ready"`
 	Reach   probe.Reachability `json:"reachability"`
 	Detail  string             `json:"detail,omitempty"`
 }
@@ -54,6 +55,8 @@ type PostgresLegacyView struct {
 	Host      string             `json:"host,omitempty"`
 	Reach     probe.Reachability `json:"reachability"`
 	Detail    string             `json:"detail,omitempty"`
+	// Observed: not_deployed, scaled_to_zero or counted.
+	Observed string `json:"observed,omitempty"`
 }
 
 // PostgresLanAccessView surfaces the LAN NodePort entry point for external SQL
@@ -66,6 +69,8 @@ type PostgresLanAccessView struct {
 	User      string             `json:"user,omitempty"`
 	Reach     probe.Reachability `json:"reachability"`
 	Detail    string             `json:"detail,omitempty"`
+	// Reason: service_missing, no_node_port, no_ready_node or ok.
+	Reason string `json:"reason"`
 }
 
 type PostgresStatusResponse struct {
@@ -89,7 +94,16 @@ type PostgresStatusResponse struct {
 	Databases      []PostgresDatabaseView `json:"databases"`
 	Embedded       []PostgresLegacyView   `json:"embedded"`
 	PostgresRole   ServiceDependencyView  `json:"postgres_role"`
-	GeneratedAt    time.Time              `json:"generated_at"`
+	// The facts Summary is written from. SummaryCode: client_unavailable,
+	// cnpg_unavailable, ha_forming, backup_incomplete, embedded_active or
+	// ready. CnpgPhase is the Cluster CR's status.phase; BackupDestination
+	// and BackupEndpoint are its barmanObjectStore.
+	SummaryCode       string    `json:"summary_code"`
+	EmbeddedActive    int       `json:"embedded_active"`
+	CnpgPhase         string    `json:"cnpg_phase,omitempty"`
+	BackupDestination string    `json:"backup_destination,omitempty"`
+	BackupEndpoint    string    `json:"backup_endpoint,omitempty"`
+	GeneratedAt       time.Time `json:"generated_at"`
 }
 
 // ReadPostgres reads the status of the platform's PostgreSQL.
@@ -113,6 +127,7 @@ func ReadPostgres(ctx context.Context, src Source) PostgresStatusResponse {
 	if err != nil {
 		resp.Reachability = probe.ReachFail
 		resp.Summary = err.Error()
+		resp.SummaryCode = "client_unavailable"
 		markDatabasesFromCluster(resp.Databases, ServiceDependencyView{Reachability: probe.ReachUnknown, Detail: err.Error()})
 		return resp
 	}
@@ -129,19 +144,21 @@ func ReadPostgres(ctx context.Context, src Source) PostgresStatusResponse {
 		resp.CnpgCluster = ServiceDependencyView{
 			ID: "cnpg-cluster", Label: "CloudNativePG cluster",
 			Reachability: probe.ReachDegraded, Detail: dynErr.Error(),
+			Observed: "unread", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace, Error: dynErr.Error(),
 		}
 	} else {
 		resp.CnpgCluster, resp.Instances, resp.InstancesSpec, resp.InstancesReady,
-			resp.PrimaryPod, resp.PrimaryNode, resp.StorageClass, resp.StorageSize = cnpgClusterProbe(ctx, dyn, clientset)
+			resp.PrimaryPod, resp.PrimaryNode, resp.StorageClass, resp.StorageSize, resp.CnpgPhase = cnpgClusterProbe(ctx, dyn, clientset)
 	}
 
 	if dynErr != nil {
 		resp.Backup = ServiceDependencyView{
 			ID: "cnpg-backup", Label: "WAL archive (barman)",
 			Reachability: probe.ReachDegraded, Detail: dynErr.Error(),
+			Observed: "unread", Error: dynErr.Error(),
 		}
 	} else {
-		resp.Backup = backupDep(ctx, dyn, snap, resp.MinIO.Reachability)
+		resp.Backup, resp.BackupDestination, resp.BackupEndpoint = backupDep(ctx, dyn, snap, resp.MinIO.Reachability)
 	}
 	resp.Embedded = embeddedPostgresProbe(snap)
 	if dynErr != nil {
@@ -150,7 +167,7 @@ func ReadPostgres(ctx context.Context, src Source) PostgresStatusResponse {
 		markDatabasesFromCluster(resp.Databases, resp.CnpgCluster)
 	}
 
-	resp.Reachability, resp.Summary = summarizePostgresStatus(resp)
+	resp.Reachability, resp.Summary, resp.SummaryCode, resp.EmbeddedActive = summarizePostgresStatus(resp)
 	return resp
 }
 
@@ -180,11 +197,18 @@ func operatorDep(ctx context.Context, clientset kubernetes.Interface, snap Snaps
 		return ServiceDependencyView{
 			ID: "cnpg-operator", Label: "CloudNativePG operator",
 			Reachability: probe.ReachDegraded, Detail: "not deployed in cnpg-system",
+			Observed: "not_deployed", Object: "Deployment/" + CNPGOperatorDeployment, Namespace: CNPGOperatorNamespace,
 		}
 	}
 	reach, detail := snap.DeploymentReach(dep)
+	ready, total := int(dep.Status.ReadyReplicas), int(dep.Status.Replicas)
+	if total == 0 && dep.Spec.Replicas != nil {
+		total = int(*dep.Spec.Replicas)
+	}
 	return ServiceDependencyView{
 		ID: "cnpg-operator", Label: "CloudNativePG operator", Reachability: reach, Detail: detail,
+		Observed: "counted", Object: "Deployment/" + CNPGOperatorDeployment, Namespace: CNPGOperatorNamespace,
+		Ready: &ready, Total: &total,
 	}
 }
 
@@ -213,6 +237,7 @@ func lanAccessProbe(ctx context.Context, clientset kubernetes.Interface) Postgre
 	svc, err := clientset.CoreV1().Services(CNPGNamespace).Get(ctx, cnpgLanServiceName, metav1.GetOptions{})
 	if err != nil {
 		view.Detail = "NodePort service bifrost-postgres-lan not found — apply k8s/data/postgres-nodeport.yaml"
+		view.Reason = "service_missing"
 		return view
 	}
 
@@ -225,6 +250,7 @@ func lanAccessProbe(ctx context.Context, clientset kubernetes.Interface) Postgre
 	}
 	if nodePort == 0 {
 		view.Detail = "bifrost-postgres-lan has no NodePort assigned"
+		view.Reason = "no_node_port"
 		return view
 	}
 	view.NodePort = int(nodePort)
@@ -232,6 +258,7 @@ func lanAccessProbe(ctx context.Context, clientset kubernetes.Interface) Postgre
 	host := firstReadyNodeInternalIP(ctx, clientset)
 	if host == "" {
 		view.Detail = fmt.Sprintf("NodePort %d ready; no Ready node IP resolved", nodePort)
+		view.Reason = "no_ready_node"
 		return view
 	}
 
@@ -240,6 +267,7 @@ func lanAccessProbe(ctx context.Context, clientset kubernetes.Interface) Postgre
 	view.Endpoint = fmt.Sprintf("%s:%d", host, nodePort)
 	view.Reach = probe.ReachOK
 	view.Detail = "LAN-only — do not expose to public internet"
+	view.Reason = "ok"
 	return view
 }
 
@@ -279,45 +307,56 @@ func cnpgClusterProbe(
 	clusterDep ServiceDependencyView,
 	instances []PostgresInstanceView,
 	spec, ready int,
-	primaryPod, primaryNode, storageClass, storageSize string,
+	primaryPod, primaryNode, storageClass, storageSize, phase string,
 ) {
 	obj, err := dyn.Resource(CNPGClusterGVR).Namespace(CNPGNamespace).Get(ctx, CNPGClusterName, metav1.GetOptions{})
 	if err != nil {
 		return ServiceDependencyView{
 				ID: "cnpg-cluster", Label: "CloudNativePG bifrost-postgres",
 				Reachability: probe.ReachDegraded, Detail: "cluster CR not found in data namespace",
+				Observed: "missing", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace,
 			},
-			nil, 0, 0, "", "", "", ""
+			nil, 0, 0, "", "", "", "", ""
 	}
 
 	spec = intFromUnstructured(obj, "spec", "instances")
 	ready = intFromUnstructured(obj, "status", "readyInstances")
-	phase := stringFromUnstructured(obj, "status", "phase")
+	phase = stringFromUnstructured(obj, "status", "phase")
 	storageClass = stringFromUnstructured(obj, "spec", "storage", "storageClass")
 	storageSize = stringFromUnstructured(obj, "spec", "storage", "size")
 
 	detail := fmt.Sprintf("phase=%s ready %d/%d", phase, ready, spec)
 	reach := probe.ReachOK
+	var issue string
 	switch {
 	case spec < 2:
 		reach = probe.ReachDegraded
 		detail += " · HA target instances=2"
+		issue = "below_ha"
 	case ready < spec:
 		reach = probe.ReachDegraded
+		issue = "not_all_ready"
 	case phase != "" && phase != "Cluster in healthy state" && !strings.Contains(strings.ToLower(phase), "healthy"):
 		reach = probe.ReachDegraded
+		issue = "phase_unhealthy"
 	}
 
+	need := 2
 	clusterDep = ServiceDependencyView{
 		ID: "cnpg-cluster", Label: "CloudNativePG bifrost-postgres",
 		Reachability: reach, Detail: detail,
+		Observed: "counted", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace,
+		Ready: &ready, Total: &spec, Need: &need,
+	}
+	if issue != "" {
+		clusterDep.Issues = []string{issue}
 	}
 
 	pods, listErr := clientset.CoreV1().Pods(CNPGNamespace).List(ctx, metav1.ListOptions{
 		LabelSelector: "cnpg.io/cluster=" + CNPGClusterName,
 	})
 	if listErr != nil {
-		return clusterDep, instances, spec, ready, primaryPod, primaryNode, storageClass, storageSize
+		return clusterDep, instances, spec, ready, primaryPod, primaryNode, storageClass, storageSize, phase
 	}
 
 	for _, pod := range pods.Items {
@@ -339,6 +378,7 @@ func cnpgClusterProbe(
 			Role:    role,
 			Node:    pod.Spec.NodeName,
 			Phase:   string(pod.Status.Phase),
+			Ready:   podReady(&pod),
 			Reach:   instReach,
 			Detail:  instDetail,
 		})
@@ -347,10 +387,11 @@ func cnpgClusterProbe(
 			primaryNode = pod.Spec.NodeName
 		}
 	}
-	return clusterDep, instances, spec, ready, primaryPod, primaryNode, storageClass, storageSize
+	return clusterDep, instances, spec, ready, primaryPod, primaryNode, storageClass, storageSize, phase
 }
 
-func backupDep(ctx context.Context, dyn dynamic.Interface, snap Snapshot, minioReach probe.Reachability) ServiceDependencyView {
+// backupDep also returns the barmanObjectStore destination and endpoint.
+func backupDep(ctx context.Context, dyn dynamic.Interface, snap Snapshot, minioReach probe.Reachability) (ServiceDependencyView, string, string) {
 	_, err := dyn.Resource(schema.GroupVersionResource{
 		Group: "postgresql.cnpg.io", Version: "v1", Resource: "scheduledbackups",
 	}).Namespace(CNPGNamespace).Get(ctx, "bifrost-postgres-daily", metav1.GetOptions{})
@@ -358,7 +399,8 @@ func backupDep(ctx context.Context, dyn dynamic.Interface, snap Snapshot, minioR
 		return ServiceDependencyView{
 			ID: "cnpg-backup", Label: "Scheduled backup",
 			Reachability: probe.ReachDegraded, Detail: "ScheduledBackup bifrost-postgres-daily missing",
-		}
+			Observed: "missing", Object: "ScheduledBackup/bifrost-postgres-daily", Namespace: CNPGNamespace,
+		}, "", ""
 	}
 
 	obj, err := dyn.Resource(CNPGClusterGVR).Namespace(CNPGNamespace).Get(ctx, CNPGClusterName, metav1.GetOptions{})
@@ -366,7 +408,8 @@ func backupDep(ctx context.Context, dyn dynamic.Interface, snap Snapshot, minioR
 		return ServiceDependencyView{
 			ID: "cnpg-backup", Label: "Scheduled backup",
 			Reachability: probe.ReachDegraded, Detail: "cluster CR missing",
-		}
+			Observed: "missing", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace,
+		}, "", ""
 	}
 	ep := stringFromUnstructured(obj, "spec", "backup", "barmanObjectStore", "endpointURL")
 	dest := stringFromUnstructured(obj, "spec", "backup", "barmanObjectStore", "destinationPath")
@@ -374,23 +417,29 @@ func backupDep(ctx context.Context, dyn dynamic.Interface, snap Snapshot, minioR
 		return ServiceDependencyView{
 			ID: "cnpg-backup", Label: "WAL archive (barman)",
 			Reachability: probe.ReachDegraded, Detail: "barmanObjectStore not configured on cluster",
-		}
+			Observed: "present", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace,
+			Issues: []string{"object_store_unset"},
+		}, dest, ""
 	}
 	reach := probe.ReachOK
 	detail := fmt.Sprintf("%s · %s", dest, ep)
+	var issues []string
 	if minioReach != probe.ReachOK {
 		reach = probe.ReachDegraded
 		detail += " · MinIO not ready"
+		issues = append(issues, "minio_not_ready")
 	}
 	// An external MinIO keeps its data on its own disk, not on nfs-hot.
 	nfsHot := snap.NFSHot
 	if !snap.MinIO.External && nfsHot.Reachability != probe.ReachOK {
 		reach = probe.ReachDegraded
 		detail += " · nfs-hot unavailable"
+		issues = append(issues, "nfs_hot_unavailable")
 	}
 	return ServiceDependencyView{
 		ID: "cnpg-backup", Label: "WAL archive (barman)", Reachability: reach, Detail: detail,
-	}
+		Observed: "present", Object: "Cluster/" + CNPGClusterName, Namespace: CNPGNamespace, Issues: issues,
+	}, dest, ep
 }
 
 func embeddedPostgresProbe(snap Snapshot) []PostgresLegacyView {
@@ -401,7 +450,7 @@ func embeddedPostgresProbe(snap Snapshot) []PostgresLegacyView {
 		if !ok {
 			out = append(out, PostgresLegacyView{
 				Kind: "embedded", Namespace: env.Namespace, Reach: probe.ReachOK,
-				Detail: "not deployed (no " + key + " Deployment)",
+				Detail: "not deployed (no " + key + " Deployment)", Observed: "not_deployed",
 			})
 			continue
 		}
@@ -412,39 +461,41 @@ func embeddedPostgresProbe(snap Snapshot) []PostgresLegacyView {
 		if desired == 0 {
 			out = append(out, PostgresLegacyView{
 				Kind: "embedded", Namespace: env.Namespace, Reach: probe.ReachOK,
-				Detail: "scaled to zero",
+				Detail: "scaled to zero", Observed: "scaled_to_zero",
 			})
 			continue
 		}
 		reach, detail := snap.DeploymentReach(&d)
 		out = append(out, PostgresLegacyView{
 			Kind: "embedded", Namespace: env.Namespace, Reach: reach,
-			Detail: detail,
+			Detail: detail, Observed: "counted",
 		})
 	}
 	return out
 }
 
-func summarizePostgresStatus(r PostgresStatusResponse) (probe.Reachability, string) {
-	if r.Operator.Reachability == probe.ReachFail || r.CnpgCluster.Reachability == probe.ReachFail {
-		return probe.ReachFail, "CNPG operator or cluster unavailable"
-	}
-	if r.InstancesSpec < 2 || r.InstancesReady < 2 {
-		return probe.ReachDegraded, fmt.Sprintf("HA forming — %d/%d instances ready", r.InstancesReady, postgresMaxInt(r.InstancesSpec, 2))
-	}
-	if r.Backup.Reachability != probe.ReachOK {
-		return probe.ReachDegraded, "Cluster running · backup path incomplete"
-	}
+// summarizePostgresStatus returns the reachability, the summary sentence, its
+// code and the count of embedded postgres still active.
+func summarizePostgresStatus(r PostgresStatusResponse) (probe.Reachability, string, string, int) {
 	embeddedActive := 0
 	for _, e := range r.Embedded {
-		if e.Reach != probe.ReachOK && !strings.Contains(e.Detail, "not deployed") && !strings.Contains(e.Detail, "scaled to zero") {
+		if e.Reach != probe.ReachOK && e.Observed != "not_deployed" && e.Observed != "scaled_to_zero" {
 			embeddedActive++
 		}
 	}
-	if embeddedActive > 0 {
-		return probe.ReachDegraded, fmt.Sprintf("CNPG HA ready · %d embedded postgres still active", embeddedActive)
+	if r.Operator.Reachability == probe.ReachFail || r.CnpgCluster.Reachability == probe.ReachFail {
+		return probe.ReachFail, "CNPG operator or cluster unavailable", "cnpg_unavailable", embeddedActive
 	}
-	return probe.ReachOK, "CNPG HA + backup ready"
+	if r.InstancesSpec < 2 || r.InstancesReady < 2 {
+		return probe.ReachDegraded, fmt.Sprintf("HA forming — %d/%d instances ready", r.InstancesReady, postgresMaxInt(r.InstancesSpec, 2)), "ha_forming", embeddedActive
+	}
+	if r.Backup.Reachability != probe.ReachOK {
+		return probe.ReachDegraded, "Cluster running · backup path incomplete", "backup_incomplete", embeddedActive
+	}
+	if embeddedActive > 0 {
+		return probe.ReachDegraded, fmt.Sprintf("CNPG HA ready · %d embedded postgres still active", embeddedActive), "embedded_active", embeddedActive
+	}
+	return probe.ReachOK, "CNPG HA + backup ready", "ready", embeddedActive
 }
 
 func intFromUnstructured(obj *unstructured.Unstructured, fields ...string) int {

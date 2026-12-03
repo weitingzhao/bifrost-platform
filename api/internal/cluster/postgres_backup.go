@@ -23,19 +23,23 @@ var cnpgBackupGVR = schema.GroupVersionResource{
 
 // PostgresBackupStatusResponse is the freshness probe for CNPG Backup CRs.
 type PostgresBackupStatusResponse struct {
-	Fresh              bool      `json:"fresh"`
-	Signal             string    `json:"signal"`
-	Detail             string    `json:"detail"`
-	LastCompletedAt    string    `json:"last_completed_at,omitempty"`
-	LastBackupName     string    `json:"last_backup_name,omitempty"`
-	LastBackupPhase    string    `json:"last_backup_phase,omitempty"`
-	MaxAgeHours        int       `json:"max_age_hours"`
-	AgeHours           *float64  `json:"age_hours,omitempty"`
-	BackupCount        int       `json:"backup_count"`
-	StuckBackups       []string  `json:"stuck_backups,omitempty"`
-	WalArchivingOK     *bool     `json:"wal_archiving_ok,omitempty"`
-	WalArchivingDetail string    `json:"wal_archiving_detail,omitempty"`
-	GeneratedAt        time.Time `json:"generated_at"`
+	Fresh              bool     `json:"fresh"`
+	Signal             string   `json:"signal"`
+	Detail             string   `json:"detail"`
+	LastCompletedAt    string   `json:"last_completed_at,omitempty"`
+	LastBackupName     string   `json:"last_backup_name,omitempty"`
+	LastBackupPhase    string   `json:"last_backup_phase,omitempty"`
+	MaxAgeHours        int      `json:"max_age_hours"`
+	AgeHours           *float64 `json:"age_hours,omitempty"`
+	BackupCount        int      `json:"backup_count"`
+	StuckBackups       []string `json:"stuck_backups,omitempty"`
+	WalArchivingOK     *bool    `json:"wal_archiving_ok,omitempty"`
+	WalArchivingDetail string   `json:"wal_archiving_detail,omitempty"`
+	// Error is the API error when the Backups could not be read; FailedAt
+	// says which read: kube_client or list_backups.
+	Error       string    `json:"error,omitempty"`
+	FailedAt    string    `json:"failed_at,omitempty"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 type completedBackup struct {
@@ -54,12 +58,14 @@ func (s *Service) PostgresBackupStatus(ctx context.Context) PostgresBackupStatus
 	if err != nil {
 		resp.Signal = "fail"
 		resp.Detail = "kube client unavailable: " + err.Error()
+		resp.Error, resp.FailedAt = err.Error(), "kube_client"
 		return resp
 	}
 	list, err := dyn.Resource(cnpgBackupGVR).Namespace(cnpgNamespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
 		resp.Signal = "fail"
 		resp.Detail = "list CNPG backups: " + err.Error()
+		resp.Error, resp.FailedAt = err.Error(), "list_backups"
 		return resp
 	}
 	resp.BackupCount = len(list.Items)

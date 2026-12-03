@@ -19,6 +19,10 @@ type ServiceDependencyView struct {
 	Ready     *int   `json:"ready,omitempty"`
 	Total     *int   `json:"total,omitempty"`
 	Need      *int   `json:"need,omitempty"`
+	// Issues are codes for what keeps a present object from ok; Error is the
+	// API error when the object could not be read (observed unread).
+	Issues []string `json:"issues,omitempty"`
+	Error  string   `json:"error,omitempty"`
 }
 
 type ServiceDomainView struct {
