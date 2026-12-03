@@ -351,6 +351,7 @@ reg(
     params: z.record(z.string(), z.string()).optional().describe('Pipeline params, as for start_pipeline_run'),
   },
   async (input) => jsonResult(await checkReleasePolicy(input)),
+  { level: 'read', method: 'GET', route: '/api/v1/delivery/pipelines/{name}/policy-check', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
@@ -944,6 +945,7 @@ reg(
     commit: z.string().regex(/^[0-9a-f]{40}$/, 'a 40-character lowercase git SHA'),
   },
   async ({ commit }) => jsonResult(await platformPost('/api/v1/agentrt/migrations/run', { commit })),
+  { level: 'confirm', method: 'POST', route: '/api/v1/agentrt/migrations/run', role: 'operator', phase: 'Agent' },
 )
 
 reg(
@@ -1088,6 +1090,7 @@ reg(
     reason: z.string().min(1).max(500).describe('Why the card is taken back, one line'),
   },
   async ({ id, reason }) => jsonResult(await platformPost(`/api/v1/approvals/${encodeURIComponent(id)}/withdraw`, { reason })),
+  { level: 'routine', method: 'POST', route: '/api/v1/approvals/{id}/withdraw', role: 'operator', phase: 'Agent' },
 )
 
 reg(

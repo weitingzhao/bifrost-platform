@@ -8,6 +8,10 @@ export const TIER_NOTE =
   'Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running.'
 
 export const CONSEQUENCES: Record<string, { effect: string; undo: string }> = {
+  run_agentrt_migration: {
+    effect: "the platform starts its environment's migration Job, which applies that commit's agentrt migrations the database has not applied; add-only migrations covered by the signed rule run at once, others become an approval card.",
+    undo: 'none by the tool: an applied migration stays; a wrong one is undone by a new migration that reverses it.',
+  },
   cordon_node: { effect: 'marks the node unschedulable; pods already on it keep running.', undo: 'uncordon_node.' },
   uncordon_node: { effect: 'the node takes new pods again.', undo: 'cordon_node.' },
   drain_node: {

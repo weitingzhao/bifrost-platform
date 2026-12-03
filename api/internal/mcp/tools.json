@@ -302,11 +302,11 @@
   {
    "name": "check_release_policy",
    "description": "Judge this exact run request against the signed release policy, once, without starting anything: no run is started and no approval request is created. Returns {action, pipeline, tier, needs_approval, covered, policy_id, reasons, clauses, shas, outcome}: covered says whether start_pipeline_run with the same arguments would start, and reasons lists every reason when it would not. Pass the same name, revision, tag, who and params you would pass to start_pipeline_run.",
-   "level": null,
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null,
+   "level": "read",
+   "method": "GET",
+   "route": "/api/v1/delivery/pipelines/{name}/policy-check",
+   "role": "viewer",
+   "phase": "Agent",
    "params": [
     "name",
     "params",
@@ -1910,16 +1910,16 @@
   },
   {
    "name": "run_agentrt_migration",
-   "description": "Have the platform run, on its own environment, the agentrt migrations of one commit that its database has not applied (operator, tier C). The platform creates the environment's migration Job (bifrost-trade-infra k8s/agentrt-migrate/<env>/job.yaml at main) with the api image the source environment's successful delivery of that commit built, waits for it (up to five minutes) and returns {env, commit, job, namespace, image, pending, applied: [migration numbers], already_current}. already_current: true means the database had every migration of the commit and nothing was created. The signed release policy covers the call when the commit was delivered to the source environment (STG before PROD) and every pending migration file is new and cannot destroy rows; otherwise this returns an approval request for the Owner, and the platform runs the migration once he approves it. Run it before the release that needs the migration: the PROD pipeline refuses a build whose migrations are not applied.",
-   "level": null,
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null,
+   "description": "Have the platform run, on its own environment, the agentrt migrations of one commit that its database has not applied (operator, tier C). The platform creates the environment's migration Job (bifrost-trade-infra k8s/agentrt-migrate/<env>/job.yaml at main) with the api image the source environment's successful delivery of that commit built, waits for it (up to five minutes) and returns {env, commit, job, namespace, image, pending, applied: [migration numbers], already_current}. already_current: true means the database had every migration of the commit and nothing was created. The signed release policy covers the call when the commit was delivered to the source environment (STG before PROD) and every pending migration file is new and cannot destroy rows; otherwise this returns an approval request for the Owner, and the platform runs the migration once he approves it. Run it before the release that needs the migration: the PROD pipeline refuses a build whose migrations are not applied. Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: the platform starts its environment's migration Job, which applies that commit's agentrt migrations the database has not applied; add-only migrations covered by the signed rule run at once, others become an approval card. Undo: none by the tool: an applied migration stays; a wrong one is undone by a new migration that reverses it.",
+   "level": "confirm",
+   "method": "POST",
+   "route": "/api/v1/agentrt/migrations/run",
+   "role": "operator",
+   "phase": "Agent",
    "params": [
     "commit"
    ],
-   "consequence_note": false
+   "consequence_note": true
   },
   {
    "name": "run_probe_pod",
@@ -2216,11 +2216,11 @@
   {
    "name": "withdraw_request",
    "description": "Withdraw an approval card THIS thread built, before an executor has claimed it (a card built wrong or made moot; the Owner should not be asked to reject it). reason is required. The card ends rejected with a reason that starts \"withdrawn by requester\". It only narrows: it cannot approve or run anything, another thread's card is refused, and a card already running or run is refused. Returns {id, status, withdrawn}.",
-   "level": null,
-   "method": null,
-   "route": null,
-   "role": null,
-   "phase": null,
+   "level": "routine",
+   "method": "POST",
+   "route": "/api/v1/approvals/{id}/withdraw",
+   "role": "operator",
+   "phase": "Agent",
    "params": [
     "id",
     "reason"
