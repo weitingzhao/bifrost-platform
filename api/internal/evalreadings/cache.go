@@ -58,6 +58,14 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 	}
 	c.mu.Unlock()
 	ch := c.flight.DoChan(key, func() (any, error) {
+		// A flight that ended between the look above and this one has
+		// already stored its readings: take them instead of computing again.
+		c.mu.Lock()
+		if e, ok := c.m[key]; ok && c.now().Before(e.until) {
+			c.mu.Unlock()
+			return e.list, nil
+		}
+		c.mu.Unlock()
 		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), computeBudget)
 		defer cancel()
 		list, complete, err := c.compute(cctx, d, p, lk, win)
