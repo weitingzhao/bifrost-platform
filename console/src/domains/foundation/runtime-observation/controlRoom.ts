@@ -139,11 +139,16 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
   // a lamp each; every copy stays in the group's lamps and its evidence.
   const short = (subject: string) => subject.split('/').at(-1) ?? subject
   const family = (subject: string) => subject.replace(/-[0-9a-f]{8,}$/, '')
+  // Readings (8-3-metrics): a workload read as not ready is a fact read, warn; unknown is only a workload with no state.
+  // A CI run's own copy (cicd/<name>-<hash>, up and down with each run) not ready is routine, info. The bus carries no
+  // node for a DaemonSet's missing copy, so the info case for a copy missing on a down node cannot be told: warn.
+  const ciCopy = (subject: string) => subject.startsWith('cicd/') && family(subject) !== subject
+  const wordOf = (w: BusState): StatusWord => !w.state.ready ? 'unknown' : ciCopy(w.subject) ? 'info' : 'warn'
   for (const key of [...new Set(notReady.map(w => family(w.subject)))]) {
     const ws = notReady.filter(w => family(w.subject) === key), one = ws.length === 1
     items.push({ id: 'workload:' + (one ? ws[0].subject : key), stage: 'alerts', name: one ? short(ws[0].subject) : `${short(key)} · ${ws.length}`,
-      word: worst(ws.map(w => statusOfWord(w.state.ready))),
-      lamps: ws.map(w => ({ label: one ? 'ready' : short(w.subject), word: statusOfWord(w.state.ready), detail: w.state.ready })),
+      word: worst(ws.map(wordOf)),
+      lamps: ws.map(w => ({ label: one ? 'ready' : short(w.subject), word: wordOf(w), detail: w.state.ready ?? 'no state' })),
       plain: one ? `Workload reported ${ws[0].state.ready ?? 'nothing'}` : `${ws.length} workloads reported ${[...new Set(ws.map(w => w.state.ready ?? 'nothing'))].join(', ')}`,
       source: ws.map(w => `${w.subject}: ready ${w.state.ready}`).join(' · '), evidence: input.busEvidence?.['@workloads'] ?? [] })
   }

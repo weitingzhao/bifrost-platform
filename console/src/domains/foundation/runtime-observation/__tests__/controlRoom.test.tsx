@@ -61,7 +61,8 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   expect(word('ci:bifrost-ci-python')).toBe('unknown')     // its runs not read
   expect(word('data:olap')).toBe('warn')
   expect(word('db:data/bifrost-postgres')).toBe('fail')    // backup failed
-  expect(word('workload:ns/b')).toBe('unknown')
+  // 8-3-metrics 2026-12-03: not ready was drawn as unknown ("can't be read") though it was read; it is warn
+  expect(word('workload:ns/b')).toBe('warn')
   // STG 2026-12-03: two not-ready DaemonSets sat in DEVICES as if they were machines; they stand in Other alerts, still one item each
   expect(m.items.find(i => i.id === 'workload:ns/b')).toMatchObject({ stage: 'alerts', name: 'b' })
   expect(m.stages.map(s => s.id)).toContain('alerts')
@@ -69,7 +70,10 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   const ci = controlRoomOf({ ...input, workloads: { states: ['0a1b2c3d4e', '5f6a7b8c9d', 'abcdef0123'].map(h => ({ subject: `cicd/affinity-assistant-${h}`, state: { ready: 'not ready' } })) } } as never)
   const aa = ci.items.filter(i => i.id.startsWith('workload:'))
   expect(aa).toHaveLength(1)
-  expect(aa[0]).toMatchObject({ id: 'workload:cicd/affinity-assistant', name: 'affinity-assistant · 3', stage: 'alerts' })
+  expect(aa[0]).toMatchObject({ id: 'workload:cicd/affinity-assistant', name: 'affinity-assistant · 3', stage: 'alerts', word: 'info' })  // a CI run's copy: routine
+  // control: a workload with no ready state at all is the one that cannot be read
+  const none = controlRoomOf({ ...input, workloads: { states: [{ subject: 'ns/c', state: {} }] } } as never)
+  expect(none.items.find(i => i.id === 'workload:ns/c')?.word).toBe('unknown')
   expect(aa[0].lamps?.map(l => l.label)).toEqual(['affinity-assistant-0a1b2c3d4e', 'affinity-assistant-5f6a7b8c9d', 'affinity-assistant-abcdef0123'])
   expect(m.items.find(i => i.id === 'alert:TargetDown')?.plain).toBe('Some monitored targets are unreachable')
   // STG 2026-11-25: same-name alerts are one group, one lamp per instance (20 groups were 9 names)
@@ -126,9 +130,9 @@ it('reads as pending, not unknown, before the operations answer', () => {
 it('shows the control room first: what needs attention counted apart from what cannot be read, the card wall one tap away', () => {
   const snapshot = { ...hardware, layerPanels: { domains: [], ci: [], data: [] }, controlRoom: controlRoomOf(input) }
   render(<RuntimeWorld snapshot={snapshot} frame={{ hrefs: { city: '#city', agents: '#collaboration', console: '#system' }, env: 'PROD' }}/>)
-  // fail: node-b, infra CI, postgres; warn: node-a, olap, TargetDown → 6; unknown: station, python CI, ns/b → 3
-  expect(screen.getByRole('heading', { name: /need attention/ }).textContent).toBe('6 need attention')
-  expect(screen.getByText("3 can't be read")).toBeTruthy()
+  // fail: node-b, infra CI, postgres; warn: node-a, olap, TargetDown, ns/b (read as not ready) → 7; unknown: station, python CI → 2
+  expect(screen.getByRole('heading', { name: /need attention/ }).textContent).toBe('7 need attention')
+  expect(screen.getByText("2 can't be read")).toBeTruthy()
   const lamps = screen.getAllByRole('listitem').map(l => l.textContent ?? '')
   expect(lamps[0]).toMatch(/^fail/)
   expect(lamps.some(l => /win11|assembly/.test(l))).toBe(false) // boundary stays off the annunciator
