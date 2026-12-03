@@ -67,7 +67,8 @@ const deploys = (line: Line) => Object.keys(line.deploy).length > 0
 /** The pipelines whose results a line's cells show. */
 const shown = (line: Line) => (deploys(line) ? Object.values(line.deploy) : line.builds)
 
-type Note = { text: string; title?: string; href?: string }
+/** explain: how the cell is read (not news about the line); it sits behind the cell's "?", not on its face. */
+type Note = { text: string; title?: string; href?: string; explain?: boolean }
 /** `at`: when what the cell shows finished, NaN when unknown. */
 type Cell = { text: string; title?: string; notes: Note[]; mono?: boolean; at?: number }
 
@@ -170,7 +171,7 @@ function inFlight(pipeline: string | undefined, verb: string, p: ReleaseLanesPro
 /** The last successful delivery. deliver-* roll out before they verify, so a later run that ended unsuccessfully may have rolled out. */
 function deployCell(row: Line, env: string, p: ReleaseLanesProps): Cell {
   const pipeline = row.deploy[env]
-  if (pipeline == null) return { text: `No ${env.toUpperCase()}`, notes: [{ text: `release-rules.yaml has no deploying ${env} rule for ${row.id}` }] }
+  if (pipeline == null) return { text: `No ${env.toUpperCase()} for this line`, notes: [{ text: `release-rules.yaml has no deploying ${env} rule for ${row.id}`, explain: true }] }
   const cell = shipped(p, pipeline, r => r.deploys && r.lane === row.id && r.env === env) ?? missing(p, pipeline)
   const shownAt = cell.at ?? Number.NaN
   const ended = (r: DeliveryPipelineRunView) => r.completion_time ?? r.start_time
@@ -179,7 +180,7 @@ function deployCell(row: Line, env: string, p: ReleaseLanesProps): Cell {
   const risk = failed == null ? [] : [{ title: failed.name,
     text: `${Number.isFinite(shownAt) ? 'newer ' : ''}run ${failed.name} ${formatPipelineRunStatus(failed)} at ${when(ended(failed), p.now)} — it may have rolled out; what runs now is not confirmed` }]
   // Run-name rules (release-rules.yaml name_prefix) find runs this pipeline's run list does not hold.
-  const prefixed = row.prefixes.filter(x => x.env === env).map(x => ({ text: `runs named ${x.prefix}* are releases too but not in this run list: `
+  const prefixed = row.prefixes.filter(x => x.env === env).map(x => ({ explain: true, text: `runs named ${x.prefix}* are releases too but not in this run list: `
     + 'one shows here only once the recorder has recorded it, so one in flight or one that failed its checks after rolling out does not' }))
   return { ...cell, notes: [...cell.notes, ...risk, ...inFlight(pipeline, 'Delivering', p), ...prefixed] }
 }
@@ -189,8 +190,8 @@ function imageCell(row: Line, env: string, last: boolean, p: ReleaseLanesProps):
   const live = p.images.data?.find(c => c.lane === row.id && c.env === env)
   const cell = p.images.error != null ? unknown(`running-images: ${p.images.error}`) : p.images.data == null ? READING
     : live == null ? unknown(`running-images has no ${env} cell for ${row.id}`)
-    : live.absent === true ? { text: live.text, notes: [] }
-    : { mono: true, text: live.text, title: live.title, notes: [{ text: 'image in the Deployment spec; rollout state not read' }] }
+    : live.absent === true ? { text: `No ${env.toUpperCase()} for this line`, notes: [{ text: `running-images: ${live.text}`, explain: true }] }
+    : { mono: true, text: live.text, title: live.title, notes: [{ text: 'image in the Deployment spec; rollout state not read', explain: true }] }
   if (!last) return cell
   const built = row.builds.flatMap(build => {
     const last = shipped(p, build, r => r.pipeline === build)
@@ -210,11 +211,24 @@ function lineRepos(row: Line, p: ReleaseLanesProps): string {
   return repos.length === 0 ? 'repositories unknown: its pipelines name no clone' : repos.map(short).join(' · ')
 }
 
+/** A cell's versions one repository a line: "a 1.2 · b 3.4" reads as a list, not a sentence. */
+const versionLines = (cell: Cell): string[] => (cell.mono ? cell.text.split(' · ') : [cell.text])
+
 function LaneCell({ label, cell }: { label: string; cell: Cell }) {
+  const news = cell.notes.filter(n => !n.explain)
+  const explain = cell.notes.filter(n => n.explain)
   return <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
-    <span className="mr-2 text-xs font-semibold text-muted-foreground">{label}</span>
-    <span className={cell.mono ? 'font-mono-tabular' : ''} title={cell.title}><LongIds text={cell.text} /></span>
-    {cell.notes.map(note => <div key={`${note.text}/${note.title ?? ''}`} className="text-xs text-muted-foreground" title={note.title}>
+    <div className="flex items-center gap-2">
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+      {explain.length > 0 && <details className="group/why relative">
+        <summary aria-label={`${label}: how this is read`} className="inline-flex size-5 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--card-border)] text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">?</summary>
+        <div className="mt-1 text-xs text-muted-foreground">{explain.map(n => <p key={n.text} className="m-0" title={n.title}>{n.text}</p>)}</div>
+      </details>}
+    </div>
+    <div className={cell.mono ? 'font-mono-tabular' : ''} title={cell.title}>
+      {versionLines(cell).map(line => <div key={line}><LongIds text={line} /></div>)}
+    </div>
+    {news.map(note => <div key={`${note.text}/${note.title ?? ''}`} className="text-xs text-muted-foreground" title={note.title}>
       {note.href != null ? <a href={note.href} aria-label={`${label}: approval waiting ${note.title ?? ''}`}>{note.text}</a> : note.text}
     </div>)}
   </div>
@@ -310,8 +324,13 @@ function PhoneLine({ line, envs, p, row }: { line: Line; envs: string[]; p: Rele
     <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setChoice(!open)}
       className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
       <Lamp health={health} size="sm" label={health} />
-      <strong className="w-24 flex-none truncate text-[13px]">{line.id}</strong>
-      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{cells.map(c => `${c.env.toUpperCase()} ${shortenIds(c.cell.text)}`).join(' · ')}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1">
+        <strong className="text-[13px] [overflow-wrap:anywhere]">{line.id}</strong>
+        {/* One line an environment, wrapped, never cut: what the line last delivered there. */}
+        {cells.map(c => <span key={c.env} data-lane-env={c.env} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <span className="font-semibold">{c.env.toUpperCase()}</span>{` ${shortenIds(c.cell.text)}`}
+        </span>)}
+      </span>
       <span aria-hidden className={`flex-none text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
     </button>
     {open && <div id={bodyId} className="flex min-w-0 flex-col gap-2 pb-1">

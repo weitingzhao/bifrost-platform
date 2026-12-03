@@ -69,15 +69,17 @@ describe('ReleaseLanesSection', () => {
   it('shows each line: STG and PROD commits with time, runs in flight, and a link to a waiting approval', () => {
     render(<ReleaseLanesSection {...props()} />)
     const platform = within(lane('platform'))
-    expect(platform.getAllByText('platform abcd123 · ui 1234567')).toHaveLength(2)
+    // 2026-12-02, PROD at 1280 (finding 10): a cell's versions are one repository a line, not one long run of text.
+    expect(platform.getAllByText('platform abcd123')).toHaveLength(2)
+    expect(platform.getAllByText('ui 1234567')).toHaveLength(2)
     expect(lane('platform').textContent).toContain(`${operatorInstant('2026-11-01T03:00:00Z')} · 3h ago`)
     expect(platform.getByRole('link', { name: `${PRD}: approval waiting ap-prod-1` }).getAttribute('href')).toBe(approvalHref('ap-prod-1'))
     expect(lane('trade').textContent).toContain('Delivering abcd123 · started 10m ago')
     expect(lane('trade').textContent).toContain('trade-core · trade-worker · trade-api · trade-frontend · trade-infra · ui')
     expect(lane('trade').textContent).not.toContain('socket')
-    expect(lane('research').textContent).toContain('No STG')
+    expect(lane('research').textContent).toContain('No STG for this line')
     expect(lane('research').textContent).toContain('research · trade-infra')
-    expect(lane('market-data').textContent).toContain('market-data-api 0.61.0 · flex-query-api 0.9.1 · ib-gateway unreadimage in the Deployment spec; rollout state not read')
+    expect(lane('market-data').textContent).toContain('?image in the Deployment spec; rollout state not readmarket-data-api 0.61.0flex-query-api 0.9.1ib-gateway unread')
     expect(lane('market-data').textContent).toContain('last build-market-data platform-plugin-market-data abcd123 · time unknown')
     // flex-query's pipeline is listed but no rule names it: not a line of its own; listed as unruled with its last success.
     expect(lane('flex-query')).toBeNull()
@@ -96,10 +98,10 @@ describe('ReleaseLanesSection', () => {
     expect(newerRun).toContain(`${PRD}platform b0b0b0b${operatorInstant('2026-11-01T04:00:00Z')} · 2h ago`)
     // The record is the newer one: the record, on the trade line's STG.
     const newerRecord = versus('trade', 'bifrost-deliver-stg', 'stg', [['stg-A', '2026-11-01T05:00:00Z']], [run('stg-old', 'bifrost-deliver-stg', 'Succeeded', '2026-10-30T00:00:00Z', '2026-10-30T01:00:00Z', B)])
-    expect(newerRecord).toContain(`${STG}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T05:00:00Z')} · 1h ago`)
+    expect(newerRecord).toContain(`${STG}platform abcd123ui 1234567${operatorInstant('2026-11-01T05:00:00Z')} · 1h ago`)
     // One release in both, its run read again later: the record's exact commits.
     const same = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-9', '2026-11-01T03:00:00Z']], [run('prod-9', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T02:40:00Z', '2026-11-01T03:00:00Z')])
-    expect(same).toContain(`${PRD}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T03:00:00Z')}`)
+    expect(same).toContain(`${PRD}platform abcd123ui 1234567${operatorInstant('2026-11-01T03:00:00Z')}`)
     // A record with Go's zero time cannot be compared: the run, and the record named with time unknown.
     const unknownTime = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-A', '0001-01-01T00:00:00Z']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', B)])
     expect(unknownTime).toContain(`${PRD}platform b0b0b0b${operatorInstant('2026-11-01T04:00:00Z')} · 2h agoalso platform abcd123 · ui 1234567 · time unknown; which is newer is unknown`)
@@ -109,10 +111,10 @@ describe('ReleaseLanesSection', () => {
     expect(sharedMain).not.toContain('platform abcd123')
     // The record names run B: one release, the record's exact commits.
     const namedRun = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-B', '2026-11-01T04:00:00Z', 'main']], [run('prod-B', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z', 'main')])
-    expect(namedRun).toContain(`${PRD}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T04:00:00Z')} · 2h ago`)
+    expect(namedRun).toContain(`${PRD}platform abcd123ui 1234567${operatorInstant('2026-11-01T04:00:00Z')} · 2h ago`)
     // One release whose record has Go's zero time: the run's time.
     const zeroRecord = versus('platform', 'bifrost-deliver-platform-prod', 'prod', [['prod-9', '0001-01-01T00:00:00Z']], [run('prod-9', 'bifrost-deliver-platform-prod', 'Succeeded', '2026-11-01T03:40:00Z', '2026-11-01T04:00:00Z')])
-    expect(zeroRecord).toContain(`${PRD}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T04:00:00Z')} · 2h ago`)
+    expect(zeroRecord).toContain(`${PRD}platform abcd123ui 1234567${operatorInstant('2026-11-01T04:00:00Z')} · 2h ago`)
   })
 
   it('1: says it is the last successful delivery, and names a newer run that ended unsuccessfully', () => {
@@ -123,7 +125,7 @@ describe('ReleaseLanesSection', () => {
     const text = show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: null, data: [
       run('prod-C', 'bifrost-deliver-platform-prod', 'Failed', '2026-11-01T04:40:00Z', '2026-11-01T05:00:00Z'),
       run('prod-old', 'bifrost-deliver-platform-prod', 'Cancelled', '2026-10-30T00:00:00Z', '2026-10-30T00:10:00Z')] } } })
-    expect(text).toContain(`${PRD}platform abcd123 · ui 1234567${operatorInstant('2026-10-31T18:00:00Z')} · 12h ago`)
+    expect(text).toContain(`${PRD}platform abcd123ui 1234567${operatorInstant('2026-10-31T18:00:00Z')} · 12h ago`)
     expect(text).toContain(`newer run prod-C Failed at ${operatorInstant('2026-11-01T05:00:00Z')} · 1h ago — it may have rolled out; what runs now is not confirmed`)
     expect(text).not.toContain('prod-old Cancelled at')
   })
@@ -137,7 +139,7 @@ describe('ReleaseLanesSection', () => {
   // 2026-11-17, LAW-8: the lines were a hand-kept LANES list in this file; they now come from release-rules.yaml.
   it('builds the lines from the release rules, and says Unknown when the rules are not read', () => {
     expect(show('platform', { rules: { data: [rule('platform', 'stg', true, 'bifrost-deliver-platform'), rule('trade', 'prod', true, 'bifrost-deliver-prod')], error: null } }))
-      .toContain('PROD · last successful deliveryNo PRODrelease-rules.yaml has no deploying prod rule for platform')
+      .toContain("PROD · last successful delivery?release-rules.yaml has no deploying prod rule for platformNo PROD for this line")
     // 2026-12-02 ledger item 23: the columns are the registry's environments some rule deploys; none deploys dev or prod here.
     const stgOnly = show('platform', { rules: { data: [rule('platform', 'stg', true, 'bifrost-deliver-platform')], error: null } })
     expect(stgOnly).not.toContain('PROD ·')
@@ -154,13 +156,13 @@ describe('ReleaseLanesSection', () => {
 
   it('3: under a recorded release, says when its run list was not read', () => {
     expect(show('platform', { runs: {} }))
-      .toContain(`${STG}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet`)
+      .toContain(`${STG}platform abcd123ui 1234567${operatorInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read: pipeline not listed; a newer run may not be recorded yet`)
     expect(show('platform', { runs: { 'bifrost-deliver-platform-prod': { error: 'pipeline runs: HTTP 502' } } }))
       .toContain('runs not read: pipeline runs: HTTP 502; a newer run may not be recorded yet')
     // While the pipelines or a run list are read: Reading, and no note.
     expect(show('platform', { runs: {}, pipelines: { error: null } })).not.toContain('runs not read')
     expect(show('trade', { runs: {}, pipelines: { error: null } })).toContain(`${STG}Reading…`)
-    expect(show('platform', { runs: { 'bifrost-deliver-platform': { error: null } } })).not.toContain(`${STG}platform abcd123 · ui 1234567${operatorInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read`)
+    expect(show('platform', { runs: { 'bifrost-deliver-platform': { error: null } } })).not.toContain(`${STG}platform abcd123ui 1234567${operatorInstant('2026-11-01T03:00:00Z')} · 3h agoruns not read`)
     // The pipelines read failed: its error, not "pipeline not listed".
     const failed = { runs: {}, pipelines: { error: 'delivery pipelines: HTTP 502' } }
     expect(show('platform', failed)).toContain('runs not read: pipelines: delivery pipelines: HTTP 502')
@@ -246,7 +248,7 @@ describe('ReleaseLanesSection', () => {
     expect(state.most).toBeLessThanOrEqual(4)
     expect(state.calls.some(c => /landing\/missions|plan-view|plan\?root=|landing\/operations/.test(c.url))).toBe(false)
     expect(state.calls.filter(own).every(c => c.signal instanceof AbortSignal)).toBe(true)
-    await waitFor(() => expect(lane('research').textContent).toContain('STG · image in Deployment specNo STG'))
+    await waitFor(() => expect(lane('research').textContent).toContain('STG · image in Deployment spec?running-images: No STGNo STG for this line'))
   })
 
   it('6: a read cancelled while it waits for a slot is never sent', async () => {
@@ -279,5 +281,19 @@ describe('ReleaseLanesSection', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// 2026-12-02, PROD at 375 (finding 4): each line's phone row cut its summary ("STG None in the newest 40 reco…"), so
+// PROD was never seen, and "STG No STG" read like an error. Now one line an environment, wrapped, and an environment a
+// line does not deliver to says so.
+describe('ReleaseLanesSection on a phone', () => {
+  it('gives each environment its own line, never cut, and says a missing one plainly', () => {
+    render(<ReleaseLanesSection {...props({ narrow: true })} />)
+    const platform = lane('platform')
+    const envs = [...platform.querySelectorAll('[data-lane-env]')].map(e => e.getAttribute('data-lane-env'))
+    expect(envs).toEqual(['stg', 'prod'])
+    for (const e of platform.querySelectorAll('[data-lane-env]')) expect(e.className).not.toMatch(/truncate/)
+    expect(lane('research').querySelector('[data-lane-env="stg"]')!.textContent).toBe('STG No STG for this line')
   })
 })
