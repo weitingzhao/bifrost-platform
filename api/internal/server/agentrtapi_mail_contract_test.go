@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -53,11 +52,10 @@ func TestMailRoutesRecipientAndArchiveByAge(t *testing.T) {
 }
 
 // Origin: 2026-12-02, the letters between agents go on the Ops page: the
-// Console's viewer token and the Owner read them masked. An agent thread was
-// refused until #850 (LAW-17 四: no incident and no block on record); its read
-// is now served and recorded once a day as seat.letters.read. A send whose
+// Console's viewer token and the Owner read them; an agent thread does not,
+// as it does not read another's conversation (coord.thread-read). A send whose
 // text looks like a secret gets a note (a plain one does not: its control).
-func TestLettersAreReadByTheConsoleAndAThreadsReadIsRecorded(t *testing.T) {
+func TestLettersAreReadByTheConsoleNotByAThread(t *testing.T) {
 	t.Parallel()
 	pool, _ := world(t)
 	s := server(t, pool)
@@ -85,19 +83,8 @@ func TestLettersAreReadByTheConsoleAndAThreadsReadIsRecorded(t *testing.T) {
 			}
 		}
 	}
-	for range 2 {
-		if code, got := call(t, s, "operator", "GET", "letters", nil, session, "s1"); code != http.StatusOK {
-			t.Fatalf("an agent thread's read of the letters was not served: %d %v", code, got)
-		}
-	}
-	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM agentrt.event WHERE event_type = 'seat.letters.read'
-	  AND body_json->>'reader' = 'thread:s1' AND body_json->>'route' = 'letters'`).Scan(&n); err != nil || n != 1 {
-		t.Errorf("two reads by a thread in a day: %d records (%v), want 1", n, err)
-	}
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM agentrt.event WHERE event_type = 'seat.letters.read'
-	  AND body_json->>'reader' NOT LIKE 'thread:%'`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("the Owner's or the viewer's read was recorded: %d (%v)", n, err)
+	if code, got := call(t, s, "operator", "GET", "letters", nil, session, "s1"); code != http.StatusForbidden {
+		t.Errorf("an agent thread read the letters: %d %v", code, got)
 	}
 }
 
