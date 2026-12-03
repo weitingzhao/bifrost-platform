@@ -45,6 +45,20 @@ func TestReadAllLettersMasksAndLinksAnswersPG(t *testing.T) {
 	if !l.Redacted || strings.Contains(l.Text, "hunter2secret") || l.WaitedSeconds != nil {
 		t.Fatalf("a letter with a password: %+v", l)
 	}
+	// 2026-12-02: a decide sent with another kind by a client that is not the MCP still counts its wait.
+	var decide string
+	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		var err error
+		decide, err = coord.PostMessage(ctx, tx, a.Actor, "owner", "note", []byte(`{"v":1,"type":"decide","summary":"pick one"}`))
+		return err
+	}))
+	again, err := coord.ReadAllLetters(ctx, pool, coord.LetterFilter{}, time.Now())
+	ok2(t, err)
+	for _, x := range again {
+		if x.ID == decide && x.WaitedSeconds == nil {
+			t.Fatalf("a decide stored as a note has no wait: %+v", x)
+		}
+	}
 	if !coord.Leaks([]byte("token: abcdefgh12345678")) || coord.Leaks([]byte("ship it?")) {
 		t.Fatal("Leaks must flag a token and pass a plain text")
 	}

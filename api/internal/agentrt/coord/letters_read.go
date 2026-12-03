@@ -47,8 +47,9 @@ type Letter struct {
 	// or, for an ask, the first later letter back from its receiver to its
 	// sender (the rule seat.ask.overdue uses); null when none came.
 	AnsweredAt *time.Time `json:"answered_at"`
-	// WaitedSeconds is, for an ask, from its sending to its answer or to the
-	// read; null for other kinds.
+	// WaitedSeconds is, for an ask (kind ask, or envelope type ask or decide),
+	// from its sending to its answer, or, unanswered, to this read (the
+	// answer's read_at), not to the receiver's read; null for other letters.
 	WaitedSeconds *int64 `json:"waited_seconds"`
 	// Redacted is whether the text or summary had something masked.
 	Redacted bool `json:"redacted,omitempty"`
@@ -123,7 +124,7 @@ func linkAnswers(ls []Letter, now time.Time) {
 		if t, ok := first[l.ID]; ok && (l.AnsweredAt == nil || t.Before(*l.AnsweredAt)) {
 			l.AnsweredAt = &t
 		}
-		if l.Kind == "ask" {
+		if l.Kind == "ask" || l.Type == "ask" || l.Type == "decide" {
 			end := now
 			if l.AnsweredAt != nil {
 				end = *l.AnsweredAt
