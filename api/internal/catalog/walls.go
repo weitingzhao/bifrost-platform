@@ -71,7 +71,7 @@ var WallsRules = []string{
 	"15: law: and lands: read every law code (DAO, CORE, LAW, ZONE); rule 14 read LAW and CORE only, so a ZONE clause could not land",
 	"16: new kinds: refusal (a Go function that writes a refusing status, 401, 403, 409, 413, 423 or 429, or caps a request body; one wall per function, declared in the comment block above it), rbac (a Role or ClusterRole), network-policy (a NetworkPolicy), argo-project (an Argo AppProject), script (a non-zero exit of a release or landing script); and declared: a wall: declaration no point took is a wall of its own, so a gate no structure finds counts once its domain declares it",
 	"17: a refusal is 401, 403, 413 or 429 (or a capped body): 409 and 423 answer a state that does not allow the request (a lease, a duplicate, a record's own author), not who asks, and make no wall by themselves; a manifest object (rbac, network-policy, argo-project) may be declared by a sidecar under walls/: file: names the manifest, match: its Kind/name whole, namespace: narrows it; a declaration in the manifest itself wins",
-	"18: a declaration's blocks_as: (or a sidecar entry's blocks_as list) names the labels its blocks carry in the block records, <kind>:<label> with kind land_refused (the refusal id), ci_red (the failed task), prod_refused (the failing condition) or action (the action id); blocks_as maps each label to its wall (a dup's to its main wall), a label claimed by two walls is listed in blocks_as_clash and mapped to neither, a malformed one in blocks_as_invalid",
+	"18: a declaration's blocks_as: (or a sidecar entry's blocks_as list) names the labels its blocks carry in the block records, <kind>:<label> with kind land_refused (the refusal id), ci_red (the failed task), deliver_failed (<pipeline>/<failed task> of a delivery), prod_refused (the failing condition) or action (the action id); blocks_as maps each label to its wall (a dup's to its main wall), a label claimed by two walls is listed in blocks_as_clash and mapped to neither, a malformed one in blocks_as_invalid",
 	"19: a declaration's basis: (or a sidecar entry's basis) names what the wall is set on, comma-separated <source>[:<ref>]: a data record (incident:<YYYY-MM-DD>, regression:<id>, audit:<ref>, regret:<ref>, wall_blocks, guard_blocks) or six-class:CORE-1[.<n>] or irreversible; each wall carries its basis, based counts the walls (not dup) with a well-formed one, no_basis those without, basis_invalid names the malformed",
 	"20: a tekton point carries its task: the name of the pipeline task (tasks[] or finally[]) its step runs in, or in a Task file the Task's metadata.name, so a CI run's failed task finds its wall",
 }
@@ -96,7 +96,7 @@ var (
 	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of|blocks_as|basis):\s*`)
 	// blocksAsRe is one blocks_as label: the kinds of the block records
 	// (evalreadings wall_blocks, approvalreadings wall-blocks).
-	blocksAsRe = regexp.MustCompile(`^(land_refused|ci_red|prod_refused|action):[A-Za-z0-9_.:/-]+$`)
+	blocksAsRe = regexp.MustCompile(`^(land_refused|ci_red|deliver_failed|prod_refused|action):[A-Za-z0-9_.:/-]+$`)
 	// basisRe is one basis: entry (rule 19): a data record, a six-class
 	// clause or irreversible.
 	basisRe      = regexp.MustCompile(`^(?:incident:\d{4}-\d{2}-\d{2}|(?:regression|audit|regret):[A-Za-z0-9_.:#/-]+|wall_blocks|guard_blocks|six-class:CORE-1(?:\.\d{1,2}| ?[一二三四五六七八九十]{1,3})?|irreversible)$`)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -59,6 +60,7 @@ type PipelineRun struct {
 	// the class: "test" with a test named, "build" when a task that names
 	// its failed tests failed and named none (it did not get to a verdict
 	// of a test: it did not compile, or the test program died), "" else.
+	// A failed delivery run's FailedTasks go into its pipeline_seen record.
 	FailedTasks, FailedTests []string
 	FailClass                string
 }
@@ -71,8 +73,35 @@ func pipelineSeenBody(p PipelineRun) map[string]any {
 			b[k] = v
 		}
 	}
+	if p.Kind == "delivery" && len(p.FailedTasks) > 0 {
+		// The tasks a failed delivery failed on: the walls a delivery
+		// pipeline's tasks are count their blocks from it (wall_blocks
+		// deliver_failed). A CI run's are in its evidence row instead.
+		var kept []string
+		n := -1
+		for _, t := range p.FailedTasks {
+			if !taskName.MatchString(t) {
+				continue
+			}
+			if n+1+len(t) > maxSeenFailedTasks {
+				break
+			}
+			kept, n = append(kept, t), n+1+len(t)
+		}
+		if len(kept) > 0 {
+			b["failed_tasks"] = strings.Join(kept, ",")
+		}
+	}
 	return b
 }
+
+// maxSeenFailedTasks is the most characters failed_tasks holds (the
+// vocabulary takes 1000): names past it are left out, not the record.
+const maxSeenFailedTasks = 1000
+
+// taskName is a pipeline task's name as failed_tasks keeps it; another
+// name is left out rather than have the vocabulary refuse the record.
+var taskName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // CheckExternal says whether RecordExternal would refuse fact as one of kind:
 // nil when it would not. A caller that remembers what it recorded asks first,

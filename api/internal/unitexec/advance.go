@@ -16,6 +16,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/evidence"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitplan"
 )
 
@@ -606,7 +607,7 @@ func (e EvidenceRoute) writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// wall: units.evidence.dispatch_off law: LAW-16 一 guards: a platform whose unit dispatch is off (STG) creating unit TaskRuns, so the shared cicd cluster runs one commit's units from one platform only revoke: when dispatch is placed per cluster rather than per platform reviewed: 2026-12-02
+// wall: units.evidence.dispatch_off law: LAW-16 一 guards: a platform whose unit dispatch is off (STG) creating unit TaskRuns, so the shared cicd cluster runs one commit's units from one platform only revoke: when dispatch is placed per cluster rather than per platform reviewed: 2026-12-02 basis: wall_blocks
 func (e EvidenceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Repo   string `json:"repo"`
@@ -628,6 +629,7 @@ func (e EvidenceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg := ConfigFromEnv(src.Namespace)
 	if cfg.Mode == "off" {
+		wallrefusal.Mark(r.Context(), "units.evidence.dispatch_off")
 		e.writeJSON(w, http.StatusConflict, map[string]string{"error": "unit dispatch is off on this platform (" + DispatchEnv + ")"})
 		return
 	}

@@ -89,6 +89,10 @@ func (c *Controller) RecordPipelineRun(ctx context.Context, name string) (bool, 
 		return false, nil
 	}
 	p := r.p
+	m := &c.pipelines
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c.deliveryFailure(ctx, m, &p)
 	b := p.Body()
 	if err := seenfacts.CheckExternal("pipeline_seen", b); err != nil {
 		return false, fmt.Errorf("run %s: %w", p.Run, err)
@@ -98,9 +102,6 @@ func (c *Controller) RecordPipelineRun(ctx context.Context, name string) (bool, 
 		return false, fmt.Errorf("run %s: %w", p.Run, err)
 	}
 	key := p.Run + "\x00" + p.UID
-	m := &c.pipelines
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.docs[key] == string(doc) {
 		if m.known == nil {
 			m.known = map[string]bool{}

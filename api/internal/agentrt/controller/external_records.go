@@ -68,6 +68,38 @@ type pipelineMemo struct {
 	known  map[string]bool
 	listed bool
 	last   time.Time
+	// failed is what each listed failed delivery run failed on, by run and
+	// uid, read once (deliveryFailure): a completed run does not change.
+	failed map[string][]string
+}
+
+// deliveryFailure sets p.FailedTasks for a delivery run that failed on its
+// tasks, read from Sources.RunFailure once per run and kept in m (the caller
+// holds m.mu). A read that fails leaves them empty; a later pass asks again.
+func (c *Controller) deliveryFailure(ctx context.Context, m *pipelineMemo, p *seenfacts.PipelineRun) {
+	if p.Kind != "delivery" || p.Result != "Failed" || p.Reason != "Failed" || c.Sources.RunFailure == nil {
+		return
+	}
+	key := p.Run + "\x00" + p.UID
+	if tasks, ok := m.failed[key]; ok {
+		p.FailedTasks = tasks
+		return
+	}
+	type result struct {
+		tasks []string
+		err   error
+	}
+	r := bounded(c, ctx, func(ctx context.Context) result {
+		tasks, _, _, err := c.Sources.RunFailure(ctx, p.Run)
+		return result{tasks, err}
+	})
+	if r.err != nil {
+		return
+	}
+	if m.failed == nil {
+		m.failed = map[string][]string{}
+	}
+	m.failed[key], p.FailedTasks = r.tasks, r.tasks
 }
 
 // PipelineRecords records completed runs; the source omits unfinished runs.
@@ -115,6 +147,7 @@ func (c *Controller) pipelineRecords(ctx context.Context, reconcile bool) (int, 
 	var facts []map[string]any
 	var errs []error
 	for _, p := range r.runs {
+		c.deliveryFailure(ctx, m, &p)
 		b := p.Body()
 		if err := seenfacts.CheckExternal("pipeline_seen", b); err != nil {
 			errs = append(errs, fmt.Errorf("run %s: %w", p.Run, err))
@@ -153,6 +186,11 @@ func (c *Controller) pipelineRecords(ctx context.Context, reconcile bool) (int, 
 		}
 	}
 	m.docs = held
+	for key := range m.failed {
+		if _, listed := byKey[key]; !listed {
+			delete(m.failed, key)
+		}
+	}
 	m.known, m.listed = make(map[string]bool, len(byKey)), true
 	for key := range byKey {
 		m.known[key] = true
