@@ -98,6 +98,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		ctx = context.Background()
 	}
 	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+	out = append(out, prodWaitReadings(judged, w)...)
 	blocked := wallBlocks(runs, judged, s.tasks, w)
 	out = append(out, deliveryReading(runs, w))
 	out = append(out, landReadings(runs, w)...)

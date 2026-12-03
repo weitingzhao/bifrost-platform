@@ -84,7 +84,6 @@ func TestWallBlocks(t *testing.T) {
 		"ci_red|test-api|local_seat-a|":                                                 1,
 		"ci_red|code-health|local_seat-a|":                                              1,
 		"ci_red|unrecorded|unknown|":                                                    1,
-		"prod_refused|soaked|local_seat-a|wait":                                         1,
 		"prod_refused|ci_strict|local_seat-a|gate":                                      1,
 	}
 	if len(got) != len(want) {

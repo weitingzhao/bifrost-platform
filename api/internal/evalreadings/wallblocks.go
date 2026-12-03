@@ -23,7 +23,9 @@ import (
 // (pipeline_seen failed_tasks).
 // 6: deliver_failed reads the run's own failed_tasks, not the evidence
 // lookup (the evidence ledger keeps no delivery rows).
-const WallBlocksDefinitionVersion = "6"
+// 7: prod_refused leaves out the conditions that wait on a state
+// (prodWaits): they are no wall and no block; prod_wait_minutes counts them.
+const WallBlocksDefinitionVersion = "7"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -278,9 +280,11 @@ func refusalWall(text string) string {
 }
 
 // prodWaits are the PROD head-release conditions that hold a release only
-// until time passes or a run settles (class "wait"); the others are gates
-// (class "gate"). differs_from_prod failing means PROD already runs the
-// candidate: nothing is held, so it is not counted.
+// until time passes or a run settles: waits, not walls (walls rule 17), so
+// wall_blocks leaves them out and prod_wait_minutes counts what they cost
+// (1-plan/I15). soaked, spaced and in_hours left with LAW-14 二; older
+// records still name them. differs_from_prod failing means PROD already runs
+// the candidate: nothing is held, so it is counted nowhere.
 var prodWaits = map[string]bool{"soaked": true, "spaced": true, "in_hours": true, "prod_settled": true, "stg_settled": true, "window_free": true}
 
 const prodRepo = "bifrost-platform"
@@ -308,7 +312,7 @@ const prodRepo = "bifrost-platform"
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
+		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
@@ -417,16 +421,15 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]s
 			if c == "differs_from_prod" {
 				continue
 			}
+			if prodWaits[c] {
+				continue
+			}
 			k := "prod|" + commit + "|" + c
 			if seen[k] {
 				continue
 			}
 			seen[k] = true
-			class := "gate"
-			if prodWaits[c] {
-				class = "wait"
-			}
-			blocks = append(blocks, wallBlock{kind: "prod_refused", wall: c, class: class, repo: prodRepo, commit: commit})
+			blocks = append(blocks, wallBlock{kind: "prod_refused", wall: c, class: "gate", repo: prodRepo, commit: commit})
 		}
 	}
 	return blocks
