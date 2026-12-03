@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"log/slog"
 	"strings"
 	"time"
 
 	authv1 "k8s.io/api/authorization/v1"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -52,7 +52,7 @@ func (s *Service) takeRunWindow(ctx context.Context, pipeline, run string) (*run
 	if err != nil {
 		return nil, err
 	}
-	cm, err := cs.CoreV1().ConfigMaps(ns).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+	cm, err := cs.CoreV1().ConfigMaps(ns).Get(kubemetrics.WithSite(ctx, "window.run"), releaseWindowConfigMap, metav1.GetOptions{})
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,7 +33,7 @@ func (f PolicyFacts) ConfigMap(ctx context.Context, name string) (map[string]str
 	if err != nil {
 		return nil, false, err
 	}
-	cm, err := clientset.CoreV1().ConfigMaps(f.s.PipelinesNamespace()).Get(ctx, name, metav1.GetOptions{})
+	cm, err := clientset.CoreV1().ConfigMaps(f.s.PipelinesNamespace()).Get(kubemetrics.WithSite(ctx, "release-policy.facts"), name, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return nil, false, nil
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -240,7 +241,7 @@ func writeReleaseWindowOnce(ctx context.Context, cs kubernetes.Interface, ns str
 }
 
 func getReleaseWindow(ctx context.Context, cs kubernetes.Interface, ns string, now time.Time) (windowRecord, bool, error) {
-	cm, err := cs.CoreV1().ConfigMaps(ns).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+	cm, err := cs.CoreV1().ConfigMaps(ns).Get(kubemetrics.WithSite(ctx, "window.get"), releaseWindowConfigMap, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return windowRecord{}, false, nil
 	}
@@ -263,7 +264,7 @@ func getReleaseWindow(ctx context.Context, cs kubernetes.Interface, ns string, n
 }
 
 func deleteReleaseWindow(ctx context.Context, cs kubernetes.Interface, ns, who string, now time.Time) error {
-	cm, err := cs.CoreV1().ConfigMaps(ns).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+	cm, err := cs.CoreV1().ConfigMaps(ns).Get(kubemetrics.WithSite(ctx, "window.delete"), releaseWindowConfigMap, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return nil
 	}

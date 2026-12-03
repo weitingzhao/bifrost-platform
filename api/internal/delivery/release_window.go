@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -181,7 +182,7 @@ func (s *Service) readReleaseWindow(ctx context.Context) (bool, map[string]any, 
 	if err != nil {
 		return false, nil, err
 	}
-	cm, err := clientset.CoreV1().ConfigMaps(s.PipelinesNamespace()).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+	cm, err := clientset.CoreV1().ConfigMaps(s.PipelinesNamespace()).Get(kubemetrics.WithSite(ctx, "window.read"), releaseWindowConfigMap, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return false, nil, nil
 	}

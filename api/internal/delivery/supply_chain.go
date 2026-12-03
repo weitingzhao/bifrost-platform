@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"regexp"
 	"sort"
 	"strings"
@@ -169,7 +170,7 @@ func (s *Service) SupplyChain(ctx context.Context) SupplyChainResponse {
 			}
 		}
 		for _, name := range sortedSet(cmNames) {
-			cm, cmErr := clientset.CoreV1().ConfigMaps(out.CicdNamespace).Get(ctx, name, metav1.GetOptions{})
+			cm, cmErr := clientset.CoreV1().ConfigMaps(out.CicdNamespace).Get(kubemetrics.WithSite(ctx, "supply-chain"), name, metav1.GetOptions{})
 			if cmErr != nil {
 				out.DockerfileCMs = append(out.DockerfileCMs, DockerfileConfigMapView{
 					Name: name, Namespace: out.CicdNamespace, Present: false, Detail: cmErr.Error(),

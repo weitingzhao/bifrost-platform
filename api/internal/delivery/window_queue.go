@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -204,7 +205,7 @@ func notice(topic string, e queueEntry, holder windowRecord, extra string) windo
 func advanceWindowQueue(ctx context.Context, cs kubernetes.Interface, ns string, now time.Time, cfg windowQueueConfig) ([]windowNotice, error) {
 	var last error
 	for attempt := 0; attempt < 5; attempt++ {
-		cm, err := cs.CoreV1().ConfigMaps(ns).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+		cm, err := cs.CoreV1().ConfigMaps(ns).Get(kubemetrics.WithSite(ctx, "window.queue"), releaseWindowConfigMap, metav1.GetOptions{})
 		if apierrors.IsNotFound(err) {
 			return nil, nil
 		}

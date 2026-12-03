@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
@@ -319,7 +320,7 @@ func (s *Service) storedReleaseWindow(ctx context.Context) (windowRecord, bool, 
 	if err != nil {
 		return windowRecord{}, false, err
 	}
-	cm, err := cs.CoreV1().ConfigMaps(s.PipelinesNamespace()).Get(ctx, releaseWindowConfigMap, metav1.GetOptions{})
+	cm, err := cs.CoreV1().ConfigMaps(s.PipelinesNamespace()).Get(kubemetrics.WithSite(ctx, "release-context.window"), releaseWindowConfigMap, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
 		return windowRecord{}, false, nil
 	}
