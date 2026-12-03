@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -6,7 +7,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
  * The common flows as MCP prompts (MCP plan E): a harness lists them and an agent or person picks one. Each
  * returns its section of bifrost-trade-infra/docs/AGENT_FLOWS.md as it stands, so the flows have one text.
  */
-const FLOWS = fileURLToPath(new URL('../../../../bifrost-trade-infra/docs/AGENT_FLOWS.md', import.meta.url))
+// The workspace's infra checkout: BIFROST_WORKSPACE when set (the supervisor runs this file from a runtime copy), else beside this repository.
+const FLOWS = process.env.BIFROST_WORKSPACE?.trim()
+  ? join(process.env.BIFROST_WORKSPACE.trim(), 'bifrost-trade-infra/docs/AGENT_FLOWS.md')
+  : fileURLToPath(new URL('../../../../bifrost-trade-infra/docs/AGENT_FLOWS.md', import.meta.url))
 
 export const FLOW_PROMPTS: { name: string; title: string; heading: string }[] = [
   { name: 'start_work', title: 'Start of work', heading: '## 一、开工' },

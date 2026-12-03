@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -11,7 +12,10 @@ import { registeredTools } from './toolRegistry.js'
 export const FIND_CAPABILITY_DESCRIPTION =
   'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, where its tier comes from) and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
 
-const CAPABILITIES = fileURLToPath(new URL('../../../../bifrost-trade-infra/agent-config/CAPABILITIES.md', import.meta.url))
+// The workspace's infra checkout: BIFROST_WORKSPACE when set (the supervisor runs this file from a runtime copy), else beside this repository.
+const CAPABILITIES = process.env.BIFROST_WORKSPACE?.trim()
+  ? join(process.env.BIFROST_WORKSPACE.trim(), 'bifrost-trade-infra/agent-config/CAPABILITIES.md')
+  : fileURLToPath(new URL('../../../../bifrost-trade-infra/agent-config/CAPABILITIES.md', import.meta.url))
 const TIER = 'tier per action, namespace and environment: GET /api/v1/actions (B runs, C/D become a card); reads have no tier'
 
 function terms(q: string): string[] {
