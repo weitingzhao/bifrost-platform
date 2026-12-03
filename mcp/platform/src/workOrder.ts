@@ -10,7 +10,7 @@ import { MESSAGE_DATA_NOTE } from './runtimeTools.js'
  * calls), under each seat's weekly quota. The executor hands back to reply_to with a deliver letter; the
  * ordering line accepts or returns it.
  */
-export const WORK_DESK = 'roster:11-station'
+export const WORK_DESK = 'roster:11-station-desk'
 export const WORK_ORDER_KIND = 'bifrost.work_order/v1'
 export const GRADES = ['slice', 'piece', 'segment'] as const
 export const EXECUTORS = ['any', 'local', 'codex', 'claude'] as const
