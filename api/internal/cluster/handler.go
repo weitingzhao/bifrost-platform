@@ -61,11 +61,11 @@ func (h *Handler) HandleServiceReadiness(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *Handler) HandlePostgresStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.svc.PostgresStatus(r.Context()))
+	writeJSON(w, http.StatusOK, h.svc.PostgresStatus(r.Context()).withoutSentences())
 }
 
 func (h *Handler) HandlePostgresBackupStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, h.svc.PostgresBackupStatus(r.Context()))
+	writeJSON(w, http.StatusOK, h.svc.PostgresBackupStatus(r.Context()).withoutSentences())
 }
 
 func (h *Handler) HandleTriggerPostgresBackup(w http.ResponseWriter, r *http.Request) {

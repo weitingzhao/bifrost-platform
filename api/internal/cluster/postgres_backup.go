@@ -25,7 +25,7 @@ var cnpgBackupGVR = schema.GroupVersionResource{
 type PostgresBackupStatusResponse struct {
 	Fresh              bool     `json:"fresh"`
 	Signal             string   `json:"signal"`
-	Detail             string   `json:"detail"`
+	Detail             string   `json:"detail,omitempty"`
 	LastCompletedAt    string   `json:"last_completed_at,omitempty"`
 	LastBackupName     string   `json:"last_backup_name,omitempty"`
 	LastBackupPhase    string   `json:"last_backup_phase,omitempty"`

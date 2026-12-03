@@ -79,7 +79,7 @@ type PostgresLanAccessView struct {
 type PostgresStatusResponse struct {
 	ClusterID      string                 `json:"cluster_id"`
 	Reachability   probe.Reachability     `json:"reachability"`
-	Summary        string                 `json:"summary"`
+	Summary        string                 `json:"summary,omitempty"`
 	Operator       ServiceDependencyView  `json:"operator"`
 	CnpgCluster    ServiceDependencyView  `json:"cnpg_cluster"`
 	Instances      []PostgresInstanceView `json:"instances"`

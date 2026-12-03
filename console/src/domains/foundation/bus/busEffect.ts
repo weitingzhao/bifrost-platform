@@ -7,11 +7,13 @@ import { readThroughEngine } from '@/api/engineGroupRead'
  * work does could not be seen). A reading the platform could not take carries
  * `unmeasured` instead of a value.
  */
-export type BusEffectItem = { what: string; when: string; ref?: string }
+/** `when` is absent on an item with `n` when the engine is not serving (the engine words it from `n`). */
+export type BusEffectItem = { what: string; when?: string; n?: number; ref?: string }
 export type BusEffectRow = {
   key: string
   label: string
-  value: string
+  /** Worded by the UI engine from the platform's facts; absent on the platform's own answer. */
+  value?: string
   /** What the value is compared with: a baseline the system took at a time, or the previous window; absent when there is none. */
   before?: string
   before_kind?: 'baseline' | 'previous'

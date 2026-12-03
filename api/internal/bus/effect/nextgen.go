@@ -107,7 +107,7 @@ func (s Deps) baselineValue(ctx context.Context, b Baseline) (float64, error) {
 	return x, nil
 }
 
-// baselineInto sets a row's Before from the baseline of that key, when the
+// baselineInto sets a row's BeforeFacts from the baseline of that key, when the
 // system has one and can read it.
 func (s Deps) baselineInto(ctx context.Context, row *effectRow, key string) {
 	bs, err := Baselines()
@@ -119,7 +119,6 @@ func (s Deps) baselineInto(ctx context.Context, row *effectRow, key string) {
 			continue
 		}
 		if v, err := s.baselineValue(ctx, b); err == nil {
-			row.Before = fmt.Sprintf("%.0f per 10 min at %s (%s)", v, b.At, b.Note)
 			row.BeforeKind = "baseline"
 			row.BeforeFacts = map[string]float64{"per_10m": v}
 			row.BaselineAt, row.BaselineNote = b.At, b.Note
@@ -213,8 +212,6 @@ func effectSwitchRows(evidence func(string) Evidence, now time.Time) []effectRow
 		rows = append(rows, effectRow{
 			Key:   "switch_" + g.ID,
 			Label: "Source switch: " + g.Title,
-			Value: fmt.Sprintf("%d moved (%d seen running), %d retired, %d kept by design, %d open (of %d)",
-				counts[StatusMoved], running, counts[StatusRetired], counts[StatusKept], counts[StatusOpen], len(g.Readers)),
 			Facts: map[string]float64{"moved": float64(counts[StatusMoved]), "seen_running": float64(running), "retired": float64(counts[StatusRetired]),
 				"kept": float64(counts[StatusKept]), "open": float64(counts[StatusOpen]), "readers": float64(len(g.Readers))},
 			How:   "Counted from the register bus/effect/readers.yaml; its test checks each moved reader's code is there and each retired one's is gone. Seen running: the reader answered from its new source in this environment, as recently as its own pace says (bifrost_bus_reader_new_source_*, last 7 days).",

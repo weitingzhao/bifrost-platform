@@ -11,7 +11,7 @@ function EffectRow({ row }: { row: BusEffectRow }) {
         {row.unmeasured ? (
           <span className="text-sm" style={{ color: STATUS.unknown.ink }}>Not measured: {row.unmeasured}</span>
         ) : (
-          <span className="font-mono-tabular text-sm">{row.value}</span>
+          <span className="font-mono-tabular text-sm">{row.value ?? '—'}</span>
         )}
       </div>
       {row.before ? (
@@ -23,7 +23,7 @@ function EffectRow({ row }: { row: BusEffectRow }) {
         {row.items?.length ? (
           <ul className="m-0 mt-1 flex flex-col gap-0.5 pl-4">
             {row.items.map(i => (
-              <li key={`${i.what}/${i.when}`}>{i.what} · {i.when}{i.ref ? ` · ${i.ref}` : ''}</li>
+              <li key={i.what}>{i.what} · {i.when ?? i.n ?? '—'}{i.ref ? ` · ${i.ref}` : ''}</li>
             ))}
           </ul>
         ) : null}

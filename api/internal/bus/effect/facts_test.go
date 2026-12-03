@@ -2,6 +2,8 @@ package effect
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,5 +29,21 @@ func TestEffectRowsCarryFacts(t *testing.T) {
 	r := d.effectRelay(context.Background(), "stg")[0]
 	if r.Facts["relayed"] != 10 || r.Facts["errors"] != 2 || r.Facts["drift"] != 1 || r.Facts["last_cluster_event_s_ago"] != 7 {
 		t.Fatalf("relay facts: %+v", r.Facts)
+	}
+}
+
+// LANE-FDNENGINE (2026-12-03): the UI engine words value, before and the
+// counted items' when from the facts and matched all 72 on PROD, so a row
+// serves no value or before and an item with n no when.
+func TestEffectRowsServeFactsNotSentences(t *testing.T) {
+	row := effectRow{Key: "wakes", Facts: map[string]float64{"delivered": 3}, BeforeKind: "previous", BeforeFacts: map[string]float64{"delivered": 2},
+		Items: []effectItem{{What: "seat", N: num(3)}, {What: "reader", When: "moved"}}}
+	b, err := json.Marshal(row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if strings.Contains(s, `"value"`) || strings.Contains(s, `"before"`) || strings.Count(s, `"when"`) != 1 {
+		t.Fatalf("served a sentence: %s", s)
 	}
 }
