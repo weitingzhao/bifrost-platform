@@ -671,9 +671,20 @@ func TestDomainsThatOpenNothingAreProblems(t *testing.T) {
   {"id":"station","contracts":{"commands":[{"kind":"script","name":"precheck"}]}},
   {"id":"shared","contracts":{"package_exports":[{"package":"@bifrost/ui","repo":"bifrost-ui","entries":["./layout"],"users":["console"]}]}},
   {"id":"ui","contracts":{}},
-  {"id":"owner"}]`), &domains)
+  {"id":"owner"},
+  {"id":"held","no_seat":"held by the Owner in person","contracts":{"shared_storage":[{"table":"x"}]}}]`), &domains)
 	d := s.domainCheck(domains)
 	if len(d.Problems) != 2 || !strings.HasPrefix(d.Problems[0], "owner:") || !strings.HasPrefix(d.Problems[1], "ui:") {
 		t.Fatalf("problems %v", d.Problems)
+	}
+	// A domain no seat sits by decision (no_seat) is not asked a seat; the
+	// others with no seat are (control: owner here has no no_seat).
+	for _, n := range d.NotLive {
+		if n == "held" {
+			t.Errorf("a no_seat domain is not live: %v", d.NotLive)
+		}
+	}
+	if len(d.NotLive) != 4 {
+		t.Errorf("not live %v", d.NotLive)
 	}
 }

@@ -705,14 +705,29 @@
       "name": "Assembly",
       "tier": 4,
       "source": "domains/0-foundation-decouple/charter.md",
-      "contracts": {}
+      "contracts": {
+        "request_response": [
+          {"method": "GET", "path": "/health", "handler": "api/internal/server.(*Server).handleHealth", "consumers": ["compute", "delivery"], "note": "the process's health, outside /api/v1: Kubernetes probes and the release check after a deploy"},
+          {"method": "GET", "path": "/metrics", "handler": "api/internal/server.(*Server).handleMetrics", "consumers": ["foundation"], "note": "the process's Prometheus exposition, outside /api/v1: every domain's request counts and the platform's own gauges"}
+        ]
+      }
     },
     {
       "id": "owner",
       "name": "Owner",
       "tier": 0,
       "source": "decision 2026-12-01 (Owner, relayed by the legislation domain): the control surface of CORE-1's six classes, held by the Owner in person; no agent seat",
-      "contracts": {}
+      "no_seat": "decision 2026-12-01: held by the Owner in person; no agent sits it",
+      "contracts": {
+        "shared_storage": [
+          {"table": "bifrost-trade-infra:agent-config/OWNER_LAW.md", "owner": "the Owner", "write": "the Owner's rulings, entered on the day by the coordinator", "read": "every line before it acts on a direction (root CLAUDE.md points at it)"},
+          {"table": "bifrost-trade-infra:agent-config/OWNER_EXEC.md", "owner": "the Owner", "write": "the Owner, with the approvals line drafting", "read": "any line that needs the Owner's hand: how a card is built, what can only be done at his computer"},
+          {"table": "bifrost-trade-infra:agent-config/claude/auto-mode", "owner": "the Owner", "write": "the payload is prepared by agents; only the Owner applies it (apply-auto-mode.sh into ~/.claude/settings.json)", "read": "the Claude harness's auto mode classifier, through the applied settings"},
+          {"table": "bifrost-trade-infra:agent-config/release-policy", "owner": "the Owner", "write": "signed by the Owner (phone code card); the paths it guards are owner_only", "read": "api/internal/releasepolicy: which releases and migrations go without a card"},
+          {"table": "bifrost-platform:config/d10.yaml", "owner": "the Owner", "write": "the Owner's written instruction and this file together unlock trading (root CLAUDE.md section 3); the signed rules' no_d10_paths guard it", "read": "api/internal/opscontext (the platform's gate) and scripts/agent-guard/preflight.js"},
+          {"table": "bifrost-trade-infra:k8s/agent-access", "owner": "the Owner", "write": "the Owner applies RBAC", "read": "the cluster: what the agents' read-only identity may do"}
+        ]
+      }
     },
     {
       "id": "ui",
@@ -2243,7 +2258,7 @@
     "config/catalog-index.json": {"domains": ["foundation"], "status": "assigned", "basis": "2026-11-30 map line: re-claimed by the domain of the code that reads it (LAW-10 one; the census of the pool's first-review rows): the map's index of classes, read by the catalog package"},
     "config/clusters.yaml": {"domains": ["compute"], "status": "assigned", "basis": "2026-11-30 map line: re-claimed by the domain of the code that reads it (LAW-10 one; the census of the pool's first-review rows): the clusters and their nodes; compute reads it most (4 of 10 readers) and owns the nodes"},
     "config/domain-ownership.json": {"domains": ["foundation"], "status": "assigned", "basis": "2026-11-30 map line: re-claimed by the domain of the code that reads it (LAW-10 one; the census of the pool's first-review rows): the map's ownership table, kept by the catalog seat; read by many"},
-    "config/d10.yaml": {"domains": ["foundation"], "status": "assigned", "basis": "决定 2026-12-01 #826: the D10 freeze status, split out of ops-context.yaml so the signed no_d10_paths list guards only it; read by api/internal/opscontext like ops-context.yaml"},
+    "config/d10.yaml": {"domains": ["owner"], "status": "assigned", "basis": "决定 2026-12-01 #826: the D10 freeze status, split out of ops-context.yaml so the signed no_d10_paths list guards only it; the Owner's switch (trading is the first of CORE-1's six classes), read by api/internal/opscontext and preflight"},
     "config/environments.yaml": {"domains": ["foundation"], "status": "assigned", "basis": "2026-11-30 map line: re-claimed by the domain of the code that reads it (LAW-10 one; the census of the pool's first-review rows): the environments of the platform, read by foundation (5 of 6 readers)"},
     "config/migrate-waves": {"domains": ["ui"], "status": "assigned", "basis": "read by console/src/lib/architecture (migrateWaves.generated.ts)"},
     "config/ops-context.yaml": {"domains": ["foundation"], "status": "assigned", "basis": "read at startup by api/cmd/platform-api and by agent/git-bridge; the entry building is foundation"},

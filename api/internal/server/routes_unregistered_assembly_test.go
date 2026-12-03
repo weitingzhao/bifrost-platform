@@ -11,8 +11,6 @@ var _ = heldUnregistered(
 	"GET /api/v1/bus/problems",
 	"GET /api/v1/delivery/released",
 	"GET /api/v1/readings/evaluation",
-	"GET /health",
-	"GET /metrics",
 	"POST /api/v1/bus/acceptance",
 	"POST /api/v1/bus/guard-blocks",
 	"POST /api/v1/bus/privilege",

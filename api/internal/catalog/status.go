@@ -263,9 +263,12 @@ func (s *Scanner) inventory(tableRepo string) ([]RepoCount, map[string]int) {
 const keptStatus = "status"
 
 type contractDomain struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Tier      int    `json:"tier"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Tier int    `json:"tier"`
+	// NoSeat says why no agent seat sits the domain by decision (the
+	// Owner's domain); the domain check does not ask it a seat.
+	NoSeat    string `json:"no_seat"`
 	Contracts struct {
 		RequestResponse []struct {
 			Method string `json:"method"`
