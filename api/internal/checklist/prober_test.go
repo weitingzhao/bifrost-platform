@@ -281,6 +281,30 @@ func TestProberSelfHealthRidesOutARolloutGap(t *testing.T) {
 	}
 }
 
+// The detail reports the target's own answer, not this item's deadline cutting
+// the last try short: under CI load (ci-full-5e7703078bb2, 12-02) the last try
+// read "context deadline exceeded" and the refusal was lost.
+func TestProberSelfHealthKeepsTheTargetsAnswerOverItsOwnDeadline(t *testing.T) {
+	srv := fakePlatform(t, nil)
+	defer srv.Close()
+	var hits atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		<-r.Context().Done() // later tries hang until the item's deadline
+	}))
+	defer api.Close()
+	p := testProber(srv)
+	p.APIHealth = api.URL + "/health"
+	p.SelfRetry, p.SelfRetryEvery = 300*time.Millisecond, 20*time.Millisecond
+	s := bySignalID(p.Probe(context.Background()))["platform-api"]
+	if s.Signal != SignalFail || !strings.Contains(s.Detail, "HTTP 503") || strings.Contains(s.Detail, "deadline") {
+		t.Fatalf("platform-api = %s (%s), want fail with the 503, not the deadline", s.Signal, s.Detail)
+	}
+}
+
 func TestProberSelfHealthRedWhenItStaysDown(t *testing.T) {
 	srv := fakePlatform(t, nil)
 	defer srv.Close()

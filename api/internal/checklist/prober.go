@@ -395,15 +395,21 @@ func (p *Prober) httpOKWithin(ctx context.Context, url string) (string, string) 
 	ctx, cancel := context.WithTimeout(ctx, p.SelfRetry)
 	defer cancel()
 	tries := 0
+	last := ""
 	for {
 		tries++
 		sig, detail := p.httpOK(ctx, url)
 		if sig != SignalFail {
 			return sig, detail
 		}
+		// A try cut short by this item's own deadline says nothing about the
+		// target; report the last answer it really gave.
+		if ctx.Err() == nil || last == "" {
+			last = detail
+		}
 		select {
 		case <-ctx.Done():
-			return sig, fmt.Sprintf("%s (%d tries over %s)", detail, tries, p.SelfRetry)
+			return sig, fmt.Sprintf("%s (%d tries over %s)", last, tries, p.SelfRetry)
 		case <-time.After(every):
 		}
 	}
