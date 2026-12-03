@@ -9,9 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 func goodScan() LawScanReport {
@@ -185,10 +188,11 @@ func TestALawScanRecordNamesItsCommitAndSession(t *testing.T) {
 
 // Origin: 2026-12-03, LAW-17 四 (second paragraph, version 8) asks each gate
 // to keep a record of what it refused; the server records a handler's 401,
-// 403, 413 and 429 (wall.refused), and a body past the cap was answered 400,
+// 403, 413 and 429 (wall.request.refused), and a body past the cap was answered 400,
 // so the cap half of checkup.record and checkup.lawscan left no record. Both
-// routes: a body over the cap is 413, an unknown writer is 403. The control:
-// a malformed body under the cap stays 400.
+// routes: a body over the cap is 413, an unknown writer is 403, each marked
+// with the route's own wall so the record names it, not the route. The
+// control: a malformed body under the cap stays 400 and marks nothing.
 func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
 	writer := func(*http.Request) (actor.Writer, error) { return actor.Writer{Actor: "thread:scanner"}, nil }
 	nobody := func(*http.Request) (actor.Writer, error) { return actor.Writer{}, errors.New("no known writer") }
@@ -208,26 +212,36 @@ func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
 		handle func(API) http.HandlerFunc
 		cap    int
 		good   []byte
+		wall   string
 	}{
-		{"law-scan", func(a API) http.HandlerFunc { return a.HandleLawScan }, maxLawScanBody, scan},
-		{"checkup-coverage", func(a API) http.HandlerFunc { return a.HandleRecord }, maxBody, nil},
+		{"law-scan", func(a API) http.HandlerFunc { return a.HandleLawScan }, maxLawScanBody, scan, "checkup.lawscan"},
+		{"checkup-coverage", func(a API) http.HandlerFunc { return a.HandleRecord }, maxBody, nil, "checkup.record"},
 	}
 	for _, rt := range routes {
+		var marked string
 		post := func(a API, body string) int {
+			counter := wallrefusal.NewCounter()
+			mux := chi.NewRouter()
+			mux.Use(wallrefusal.Middleware(counter, func(*http.Request) string { return "thread:scanner" }))
+			mux.Post("/x", rt.handle(a))
 			rec := httptest.NewRecorder()
-			rt.handle(a)(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(body)))
+			marked = ""
+			for _, row := range counter.Drain() {
+				marked = row.Wall
+			}
 			return rec.Code
 		}
 		big := `{"scan":"` + strings.Repeat("x", rt.cap) + `"}`
-		if c := post(api(writer), big); c != http.StatusRequestEntityTooLarge {
-			t.Fatalf("%s: over the cap answered %d", rt.name, c)
+		if c := post(api(writer), big); c != http.StatusRequestEntityTooLarge || marked != rt.wall {
+			t.Fatalf("%s: over the cap answered %d, marked %q", rt.name, c, marked)
 		}
-		if c := post(api(writer), `{"scan":`); c != http.StatusBadRequest {
-			t.Fatalf("%s: malformed body answered %d", rt.name, c)
+		if c := post(api(writer), `{"scan":`); c != http.StatusBadRequest || marked != "" {
+			t.Fatalf("%s: malformed body answered %d, marked %q", rt.name, c, marked)
 		}
 		if rt.good != nil {
-			if c := post(api(nobody), string(rt.good)); c != http.StatusForbidden {
-				t.Fatalf("%s: unknown writer answered %d", rt.name, c)
+			if c := post(api(nobody), string(rt.good)); c != http.StatusForbidden || marked != rt.wall {
+				t.Fatalf("%s: unknown writer answered %d, marked %q", rt.name, c, marked)
 			}
 		}
 	}

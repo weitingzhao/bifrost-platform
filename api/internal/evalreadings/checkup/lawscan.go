@@ -15,6 +15,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // A law scan's raw record: one scanner run over one repository at one
@@ -252,6 +253,7 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
 		if tooLarge(err) {
+			wallrefusal.Mark(r.Context(), "checkup.lawscan")
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 			return
 		}
@@ -264,6 +266,7 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	}
 	who, err := a.Who(r)
 	if err != nil {
+		wallrefusal.Mark(r.Context(), "checkup.lawscan")
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}

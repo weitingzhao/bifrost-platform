@@ -33,6 +33,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // Type is the registered event type; Stream the ledger stream of all records.
@@ -398,6 +399,7 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
 		if tooLarge(err) {
+			wallrefusal.Mark(r.Context(), "checkup.record")
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 			return
 		}
@@ -410,6 +412,7 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	who, err := a.Who(r)
 	if err != nil {
+		wallrefusal.Mark(r.Context(), "checkup.record")
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}
