@@ -34,26 +34,23 @@ apply:
     - name: bifrost-platform-plugin-flex-query
       prefixes:
         - k8s
-  # B is dev/stg, monitoring (alert rules, monitors and dashboards: a bad
-  # one hides a signal, it loses no data, and the next apply undoes it), and
-  # research, the plugins and cicd: what is applied there is a file on main,
-  # the applier writes no Secret, RBAC or cluster-scoped object, and the
-  # previous version on main undoes it. PROD and data are C.
+  # B is dev/stg and monitoring (alert rules, monitors and dashboards: a bad
+  # one hides a signal, it loses no data, and the next apply undoes it).
+  # Every other allowed namespace is C.
   namespaces:
     bifrost-dev: B
     bifrost-stg: B
     bifrost-platform-stg: B
     monitoring: B
-    # Wall-Change: record-only action.apply_manifest.undoable (LAW-17 四): no
-    # incident set it, and none of its cards in the record were refused.
-    research: B
-    plugin-market-data: B
-    plugin-flex-query: B
-    cicd: B
     # wall: action.apply_manifest.prod law: CORE-1 三、四 guards: a manifest applied to a PROD namespace, or to data where the databases and their backups live revoke: never reviewed: 2026-11-30
     bifrost-prod: C
     bifrost-platform-prod: C
     data: C
+    # wall: action.apply_manifest.undoable law: LAW-6 一 guards: a manifest applied to research, the plugins or cicd (cicd holds the judging steps of delivery: the freeze and window checks) revoke: when the next value review finds the next apply undoes a bad one there; cicd after its judging steps are split from the builds reviewed: 2026-11-30
+    research: C
+    plugin-market-data: C
+    plugin-flex-query: C
+    cicd: C
   # Namespaced kinds the applier may write. No Secrets, no RBAC, no cluster scope.
   # A rendered Namespace is never applied: the check drops it when it already
   # exists with the same labels and refuses it otherwise (TD-275).
