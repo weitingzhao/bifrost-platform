@@ -114,7 +114,7 @@ func (s *Service) Apply(ctx context.Context, planID string) (map[string]any, err
 		}
 	}
 	name := s.objectName(ctx, "apply-"+planID, func() string { return applyRunName(planID, s.now()) })
-	if err := s.startRun(ctx, name, "apply", summary.Repo, summary.Path, summary.Commit, tier == "C" || tier == "D", planID); err != nil {
+	if err := s.startRun(ctx, name, "apply", summary.Repo, summary.Path, summary.Commit, onlyFromMain(tier, summary.Objects), planID); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -124,6 +124,23 @@ func (s *Service) Apply(ctx context.Context, planID string) (map[string]any, err
 		"objects":   len(summary.Objects),
 		"migrated":  migrated,
 	}, nil
+}
+
+// onlyFromMain says whether the apply run must take its commit from main:
+// when the platform's tier or the tier the plan run gave any object is C or
+// D. The plan run reads the policy copy in its ConfigMap, which can lag the
+// platform's; the run refuses a C object without requireOnMain, so the
+// stricter of the two is sent.
+func onlyFromMain(tier string, objects []Object) bool {
+	if tier == "C" || tier == "D" {
+		return true
+	}
+	for _, o := range objects {
+		if o.Tier == "C" || o.Tier == "D" {
+			return true
+		}
+	}
+	return false
 }
 
 // Object is one rendered resource.
