@@ -219,8 +219,13 @@ export function present(m: InboxMessage, detail: Detail): Record<string, unknown
     if (env.refs) head.refs = env.refs
     if (env.about) head.about = env.about
     if (env.reply_to) head.reply_to = env.reply_to
+    // A task's links are short and read at every detail; its work order is read whole, like a delivery.
+    if (env.task_id) head.task_id = env.task_id
+    if (env.verdict) head.verdict = env.verdict
+    if (env.priority) head.priority = env.priority
     if (whole) head.text = env.text ?? ''
     if (whole && env.deliver) head.deliver = env.deliver
+    if (whole && env.task) head.task = env.task
   } else {
     head.summary = firstLine(body)
     if (whole) head.body = body

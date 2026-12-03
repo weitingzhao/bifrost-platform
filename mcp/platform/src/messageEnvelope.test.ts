@@ -206,4 +206,22 @@ describe('task letters', () => {
     assert.equal(JSON.parse(ok.body).task_id, id)
     assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: order, task_id: id }) as { error: string }).error), /its own id/)
   })
+  // 2026-12-03, LANE-COMMTASK, found by the work desk (m_01M8XJXNFKRA77R3TSQBCGZZ33): present() dropped
+  // task_id, verdict, priority and the work order, so a work desk reading a delivery could not tell
+  // which task it closed.
+  it('a reader sees which task a letter is about at every detail, and the work order when whole', () => {
+    const id = 'm_01M8WZ3TEC5HPQCHK0RC0MXCXQ'
+    const d = buildEnvelope({ type: 'deliver', summary: 'done', task_id: id })
+    assert.ok(!('error' in d))
+    for (const detail of ['auto', 'summary', 'full'] as const) {
+      assert.equal(present({ message_id: 'm_2', kind: 'handover', body: d.body }, detail).task_id, id, detail)
+    }
+    const v = buildEnvelope({ type: 'note', summary: 'raise', task_id: id, priority: 'urgent' })
+    assert.ok(!('error' in v))
+    assert.equal(present({ message_id: 'm_3', kind: 'note', body: v.body }, 'summary').priority, 'urgent')
+    const t = buildEnvelope({ type: 'task', summary: 'gate tests', task: order })
+    assert.ok(!('error' in t))
+    assert.deepEqual(present({ message_id: 'm_4', kind: 'handover', body: t.body }, 'auto').task, order)
+    assert.equal(present({ message_id: 'm_4', kind: 'handover', body: t.body }, 'summary').task, undefined)
+  })
 })
