@@ -25,7 +25,9 @@ import (
 // lookup (the evidence ledger keeps no delivery rows).
 // 7: prod_refused leaves out the conditions that wait on a state
 // (prodWaits): they are no wall and no block; prod_wait_minutes counts them.
-const WallBlocksDefinitionVersion = "7"
+// 8: ci_red labels a failed Go test a wall claims <task>/<TestName>, as
+// ci_failures 3.
+const WallBlocksDefinitionVersion = "8"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery

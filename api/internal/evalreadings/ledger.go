@@ -39,7 +39,8 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	if lk.Tasks != nil {
-		src.tasks = func(repo, uid string) ([]string, error) { return lk.Tasks(ctx, repo, uid) }
+		m, _ := src.readMapLaws()
+		src.tasks = labelledTasks(ctx, lk.Tasks, claimedTests(m))
 	}
 	return src.readings(w)
 }

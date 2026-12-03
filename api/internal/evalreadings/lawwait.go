@@ -117,7 +117,8 @@ func lawReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]R
 		ctx: ctx, mapStatus: lk.MapStatus,
 	}
 	if lk.Tasks != nil {
-		src.tasks = func(repo, uid string) ([]string, error) { return lk.Tasks(ctx, repo, uid) }
+		m, _ := src.readMapLaws()
+		src.tasks = labelledTasks(ctx, lk.Tasks, claimedTests(m))
 	}
 	return src.lawOnly(w)
 }

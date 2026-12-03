@@ -16,7 +16,9 @@ const failedTaskUnrecorded = "unrecorded"
 // CIFailuresDefinitionVersion is ci_failures' own version.
 // 2: a failed run with no failed tasks whose pipeline_seen reason is not
 // Failed (a timeout, a cancel) is labelled reason:<reason>, not unrecorded.
-const CIFailuresDefinitionVersion = "2"
+// 3: a failed Go test a wall claims (blocks_as ci_red:<task>/<TestName>) is
+// labelled <task>/<TestName>; the task only for failures no test wall claims.
+const CIFailuresDefinitionVersion = "3"
 
 // failedLabels names what a failed run failed on: its failed tasks from the
 // evidence ledger; with none, reason:<reason> when the run ended for another
@@ -48,10 +50,80 @@ func cancelledRun(b map[string]any) bool {
 
 // FailedTasks is what the CI failure reading asks of the verification
 // domain: the pipeline tasks a run failed on, as its evidence ledger row says
-// (statement.predicate.failed_tasks); none when the ledger has no failed row
+// (statement.predicate.failed_tasks), and the Go tests it failed
+// (statement.predicate.failedTests); none when the ledger has no failed row
 // for the run. The server lends it, reading through the evidence package; this
 // package does not import another domain (codeguard domain walls).
-type FailedTasks func(ctx context.Context, repo, uid string) ([]string, error)
+type FailedTasks func(ctx context.Context, repo, uid string) (tasks, tests []string, err error)
+
+// claimedTests are the "<task>/<TestName>" labels the map's blocks_as claims
+// for ci_red: a wall that is one Go test inside a CI task (a codeguard test
+// in test-api) names its blocks that way.
+func claimedTests(m lawMap) map[string]bool {
+	out := map[string]bool{}
+	for label := range m.blocksAs {
+		if l, ok := strings.CutPrefix(label, "ci_red:"); ok && strings.Contains(l, "/") {
+			out[l] = true
+		}
+	}
+	return out
+}
+
+// topTest is the top-level test of a failedTests name ("<import path>.<Test>"),
+// "" for a package alone (it did not build or failed outside a test).
+func topTest(name string) string {
+	tail := name[strings.LastIndex(name, "/")+1:]
+	i := strings.LastIndex(tail, ".")
+	if i < 0 {
+		return ""
+	}
+	return tail[i+1:]
+}
+
+// testLabels names what a failed run failed on, one wall per failure: a failed
+// test whose "<task>/<TestName>" a wall claims is that label; the task itself
+// is a label when any of its failure is claimed by no test wall (a test no wall
+// claims, a package that did not build, or no test names at all). A run whose
+// only failures are claimed tests is not counted against the task's own wall.
+func testLabels(tasks, tests []string, claimed map[string]bool) []string {
+	if len(claimed) == 0 || len(tests) == 0 {
+		return tasks
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(l string) {
+		if !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	for _, t := range tasks {
+		rest := false
+		for _, n := range tests {
+			if top := topTest(n); top != "" && claimed[t+"/"+top] {
+				add(t + "/" + top)
+				continue
+			}
+			rest = true
+		}
+		if rest {
+			add(t)
+		}
+	}
+	return out
+}
+
+// labelledTasks is a run's labels for ci_failures and wall_blocks: the
+// lookup's tasks and tests through testLabels with the map's claims.
+func labelledTasks(ctx context.Context, lookup FailedTasks, claimed map[string]bool) func(repo, uid string) ([]string, error) {
+	return func(repo, uid string) ([]string, error) {
+		tasks, tests, err := lookup(ctx, repo, uid)
+		if err != nil {
+			return nil, err
+		}
+		return testLabels(tasks, tests, claimed), nil
+	}
+}
 
 // ciFailureReadings: the failed kind=ci runs completed in the window, by
 // pipeline and by the pipeline task that failed (the evidence row's
@@ -61,7 +133,7 @@ type FailedTasks func(ctx context.Context, repo, uid string) ([]string, error)
 // A run with two failed tasks counts under each.
 func ciFailureReadings(rows []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), w Window) []Reading {
 	src := "event ledger pipeline_seen kind=ci result=Failed, completed in window; failed tasks from the evidence ledger row of the same run"
-	d := def(src, "count of failed runs by pipeline and failed pipeline task; a run with no failed task row is labelled reason:<pipeline_seen reason> when that reason is not Failed (timeout, cancel), else unrecorded")
+	d := def(src, "count of failed runs by pipeline and failed pipeline task, a failed Go test a wall claims (blocks_as ci_red:<task>/<TestName>) as <task>/<TestName> and the task only for failures no test wall claims; a run with no failed task row is labelled reason:<pipeline_seen reason> when that reason is not Failed (timeout, cancel), else unrecorded")
 	d.Version = CIFailuresDefinitionVersion
 	type key struct{ pipeline, task string }
 	counts := map[key]int{}

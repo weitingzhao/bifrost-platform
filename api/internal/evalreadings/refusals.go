@@ -282,4 +282,6 @@ func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, 
 // through the map's blocks_as.
 // 3: follows wall_blocks 4 (cancelled CI runs are no block).
 // 4: follows wall_blocks 5 (adds kind deliver_failed).
-const LawBlocksDefinitionVersion = "4"
+// 5: follows wall_blocks 7 and 8 (PROD waits are no block; a claimed failed
+// Go test is a block of the wall that claims it).
+const LawBlocksDefinitionVersion = "5"

@@ -1,6 +1,8 @@
 package evalreadings
 
 import (
+	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -165,5 +167,48 @@ func TestFailedTasksLookedUpByRunUIDNotRevision(t *testing.T) {
 	rs := ciFailureReadings(rows, look, w)
 	if len(rs) != 1 || rs[0].Labels["failed_task"] != "test-console" {
 		t.Fatalf("got %+v", rs)
+	}
+}
+
+// 3-4-verify-release-ci/I21 (2026-12-03, 1-plan/I14): the codeguard walls are
+// Go tests inside test-api, and every block of theirs was counted as
+// ci_red:test-api, so none of them could be measured on its own. A failed test
+// a wall claims lands on that wall; the task keeps only what no test wall claims.
+func TestClaimedFailedTestLandsOnItsWallNotTheTask(t *testing.T) {
+	m, err := readLawMap([]byte(`{"walls":{"list":[{"id":"codeguard.test-only-exports","law":"LAW-10 三"},{"id":"tekton.ci-platform.api","law":"LAW-17 二"}],
+		"blocks_as":{"ci_red:test-api/TestNoNewNameIsExportedForAnotherPackagesTests":"codeguard.test-only-exports","ci_red:test-api":"tekton.ci-platform.api"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed := claimedTests(m)
+	const pkg = "github.com/weitingzhao/bifrost-platform/api/internal/codeguard"
+	cases := []struct {
+		name         string
+		tasks, tests []string
+		want         []string
+	}{
+		{"only a claimed test", []string{"test-api"}, []string{pkg + ".TestNoNewNameIsExportedForAnotherPackagesTests"},
+			[]string{"test-api/TestNoNewNameIsExportedForAnotherPackagesTests"}},
+		{"claimed and unclaimed", []string{"test-api"}, []string{pkg + ".TestNoNewNameIsExportedForAnotherPackagesTests", pkg + ".TestOther"},
+			[]string{"test-api/TestNoNewNameIsExportedForAnotherPackagesTests", "test-api"}},
+		{"a package that did not build", []string{"test-api"}, []string{pkg}, []string{"test-api"}},
+		{"no test names", []string{"test-api"}, nil, []string{"test-api"}},
+		{"another task failed beside", []string{"test-console", "test-api"}, []string{pkg + ".TestNoNewNameIsExportedForAnotherPackagesTests"},
+			[]string{"test-console", "test-api/TestNoNewNameIsExportedForAnotherPackagesTests"}},
+	}
+	for _, c := range cases {
+		lookup := func(context.Context, string, string) ([]string, []string, error) { return c.tasks, c.tests, nil }
+		got, err := labelledTasks(context.Background(), lookup, claimed)("bifrost-platform", "uid-1")
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %v, %v; want %v", c.name, got, err, c.want)
+		}
+	}
+	if l := m.lawOf("ci_red", "test-api/TestNoNewNameIsExportedForAnotherPackagesTests"); l != "LAW-10" {
+		t.Errorf("law of the claimed test's block = %q, want LAW-10", l)
+	}
+	// Positive control for the case above: with no claims the run is the task's.
+	got := testLabels([]string{"test-api"}, []string{pkg + ".TestNoNewNameIsExportedForAnotherPackagesTests"}, claimedTests(lawMap{}))
+	if !reflect.DeepEqual(got, []string{"test-api"}) {
+		t.Errorf("no claims: got %v, want [test-api]", got)
 	}
 }
