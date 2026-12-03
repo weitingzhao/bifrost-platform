@@ -60,12 +60,18 @@ function HostRow({ node, name, roleView, gap, open, highlightChipIds, selectedCh
       <button type="button" aria-expanded={open} onClick={onSelect} title={`${name} · ${node.status}`}
         className="flex min-h-11 w-full min-w-0 items-center gap-2 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
         <Lamp health={health} size="sm" label={health} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[13px] font-semibold">{name}</span>
-          <span className="truncate text-xs text-muted-foreground">{[role, `${GROUP_LABELS[node.group] ?? node.group}${node.host ? ` · ${node.host}` : ''}`].filter(Boolean).join(' · ')}</span>
+        {/* Name and sub-line wrap and the address shows whole; the probes and parts go on their own line under them. */}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-[13px] font-semibold [overflow-wrap:anywhere]">{name}</span>
+          <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {[role, GROUP_LABELS[node.group] ?? node.group].filter(Boolean).join(' · ')}
+            {node.host ? <> · <span data-host-address className="whitespace-nowrap font-mono-tabular">{node.host}</span></> : null}
+          </span>
+          {(stats.total > 0 || (gap != null && gap.totalCount > 0)) && <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {stats.total > 0 && <StatusChip status={stats.fail > 0 ? 'failing' : 'info'} title={`${stats.ok} of ${stats.total} probes on this host answer`}>{stats.fail > 0 ? `${stats.fail} probes failing` : `probes ${stats.ok}/${stats.total}`}</StatusChip>}
+            {gap != null && gap.totalCount > 0 && <span className="text-xs text-muted-foreground" title={`${gap.totalCount} components on this host in this view`}>{partsText(gap)}</span>}
+          </span>}
         </span>
-        {stats.total > 0 && <StatusChip status={stats.fail > 0 ? 'failing' : 'info'} className="shrink-0" title={`${stats.ok} of ${stats.total} probes on this host answer`}>{stats.fail > 0 ? `${stats.fail} probes failing` : `probes ${stats.ok}/${stats.total}`}</StatusChip>}
-        {gap != null && gap.totalCount > 0 && <span className="shrink-0 text-xs text-muted-foreground" title={`${gap.totalCount} components on this host in this view`}>{partsText(gap)}</span>}
         <span aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
       </button>
       {open && chips.length > 0 && <div className="flex flex-wrap gap-2 pb-3">

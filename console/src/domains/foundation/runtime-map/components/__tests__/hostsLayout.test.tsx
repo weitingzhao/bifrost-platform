@@ -47,6 +47,18 @@ describe('Hosts answer', () => {
 })
 
 describe('Hosts on a phone', () => {
+  // 2026-12-02 coordinator review of fix3 at 390: "mini-pc-c (ubt-k3s…" and "192.168.1…" were cut by truncate; the
+  // name and sub-line wrap and the address is one unbroken piece.
+  it('wraps the name and the sub-line and shows the whole address', () => {
+    const t = topology([node('mini-pc-c (ubt-k3s-agent-long-name)', 0, 0, { host: '192.168.10.123' })])
+    render(<HostList data={t} roleView="compose" gapOverview={buildGapOverview(t, undefined, 'compose')} selectedNodeId={null}
+      highlightNodeIds={new Set()} highlightChipIds={new Set()} onSelectNode={() => {}} />)
+    const row = screen.getByRole('button', { expanded: false })
+    expect(row.querySelector('.truncate')).toBeNull()
+    expect(row.querySelector('[data-host-address]')).toHaveTextContent(/^192\.168\.10\.123$/)
+    expect(row.querySelector('[data-host-address]')?.className).toMatch(/\bwhitespace-nowrap\b/)
+  })
+
   it('lists the hosts in topology order as 44px rows; a tap selects the host and the selected one opens', () => {
     const onSelectNode = vi.fn()
     const t = topology([node('b', 1, 0), node('a', 0, 1), node('c', 0, 0, { status: 'fail' })])

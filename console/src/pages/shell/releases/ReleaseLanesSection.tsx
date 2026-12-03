@@ -214,16 +214,24 @@ function lineRepos(row: Line, p: ReleaseLanesProps): string {
 /** A cell's versions one repository a line: "a 1.2 · b 3.4" reads as a list, not a sentence. */
 const versionLines = (cell: Cell): string[] => (cell.mono ? cell.text.split(' · ') : [cell.text])
 
+/** A "?" that opens how a reading is read: explanation stays out of the line until asked for. */
+function WhyMark({ label, notes }: { label: string; notes: readonly { text: string; title?: string }[] }) {
+  return <details className="group/why relative">
+    {/* The summary is the touch target (44px on a phone); the round mark inside it stays 20px. */}
+    <summary aria-label={`${label}: how this is read`} className="inline-flex min-w-5 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden">
+      <span aria-hidden className="inline-flex size-5 items-center justify-center rounded-full border border-[var(--card-border)] text-xs text-muted-foreground">?</span>
+    </summary>
+    <div className="mt-1 text-xs text-muted-foreground">{notes.map(n => <p key={n.text} className="m-0" title={n.title}>{n.text}</p>)}</div>
+  </details>
+}
+
 function LaneCell({ label, cell }: { label: string; cell: Cell }) {
   const news = cell.notes.filter(n => !n.explain)
   const explain = cell.notes.filter(n => n.explain)
   return <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
     <div className="flex items-center gap-2">
       <span className="text-xs font-semibold text-muted-foreground">{label}</span>
-      {explain.length > 0 && <details className="group/why relative">
-        <summary aria-label={`${label}: how this is read`} className="inline-flex size-5 cursor-pointer list-none items-center justify-center rounded-full border border-[var(--card-border)] text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">?</summary>
-        <div className="mt-1 text-xs text-muted-foreground">{explain.map(n => <p key={n.text} className="m-0" title={n.title}>{n.text}</p>)}</div>
-      </details>}
+      {explain.length > 0 && <WhyMark label={label} notes={explain} />}
     </div>
     <div className={cell.mono ? 'font-mono-tabular' : ''} title={cell.title}>
       {versionLines(cell).map(line => <div key={line}><LongIds text={line} /></div>)}
@@ -363,7 +371,7 @@ export function ReleaseLanesSection(p: ReleaseLanesProps) {
         {w.text.toLowerCase() !== word && <span className="font-medium">{w.text}</span>}
         {w.detail !== '' && <span className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">{w.detail}</span>}
       </>}
-      {w.state === 'held' && <strong>Blocks releases in every repository until it is released or expires.</strong>}
+      {w.state === 'held' && <WhyMark label="Release window" notes={[{ text: 'Blocks releases in every repository until it is released or expires.' }]} />}
     </div>
     <ul aria-label="Release lanes: last successful delivery per environment" className="m-0 list-none p-0">
       {p.rules.data == null && <li data-lane="unread" className={row}>

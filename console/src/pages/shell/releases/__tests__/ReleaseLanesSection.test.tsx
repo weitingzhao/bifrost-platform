@@ -191,6 +191,10 @@ describe('ReleaseLanesSection', () => {
     expect(text).toContain('platform is releasing, window 4 min left')
     expect(text).toContain('held by stgrel-bifrost-platform-12-1 · bifrost-platform · stg')
     expect(text).toContain('Blocks releases in every repository')
+    // 2026-12-02 coordinator review of fix9: the sentence is explanation, so it sits behind the window's "?", not bold.
+    const why = screen.getByLabelText('Release window: how this is read').closest('details')
+    expect(why?.textContent).toContain('Blocks releases in every repository')
+    expect(screen.getByTestId('release-lanes-window').querySelector('strong')).toBeNull()
   })
 
   it('shows Unknown with the reason when the reads fail, and does not crash', () => {
