@@ -15,6 +15,7 @@ import {
   platformAuthRoleBadgeClass,
 } from '@/lib/platformAuthUi'
 import { SIGN_IN_EVENT } from '@/lib/shell/signIn'
+import { PhoneNotifications, useReportPushSubscription } from '@/pwa/PhoneNotifications'
 
 export type UserMenuProps = {
   /** Ops platform-api health. */
@@ -49,6 +50,7 @@ export function UserMenu({
   const isUnreadable = capsError && caps == null
   const isInvalidToken = token !== '' && !isAuthenticated && !capsLoading && !isUnreadable
   const askSignIn = signIn && !isAuthenticated && !capsLoading
+  useReportPushSubscription(isAuthenticated)
 
   // A page that could not read something signed out asks here (askToSignIn); only the menu that says Sign in answers.
   useEffect(() => {
@@ -125,7 +127,7 @@ export function UserMenu({
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56" align="end" sideOffset={6}>
+      <DropdownMenuContent className="w-64" align="end" sideOffset={6}>
         <DropdownMenuLabel>Session</DropdownMenuLabel>
         <DropdownMenuGroup>
           <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5">
@@ -199,6 +201,13 @@ export function UserMenu({
               ) : null}
             </div>
           )}
+        </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuLabel>Phone notifications</DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <PhoneNotifications signedIn={isAuthenticated} />
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />

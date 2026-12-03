@@ -201,3 +201,45 @@ async function cacheFirstAsset(request) {
   }
   return response
 }
+
+/*
+ * Web Push: the relay sends {title, body, url, tag?} through the browser's push service. A tap opens the home-screen
+ * app itself at that same-origin url (focus a window it already has, else open one), never a browser tab.
+ */
+self.addEventListener('push', event => {
+  let d = {}
+  try { d = event.data ? event.data.json() : {} } catch { d = { body: event.data ? event.data.text() : '' } }
+  const title = d.title || 'Bifrost Ops'
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '', tag: d.tag || undefined, data: { url: sameOrigin(d.url) }, icon: '/icon-192.png', badge: '/icon-192.png',
+  }))
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const url = sameOrigin(event.notification.data && event.notification.data.url)
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const mine = windows.find(w => new URL(w.url).origin === self.location.origin)
+    if (mine) {
+      await mine.focus()
+      if ('navigate' in mine) { try { await mine.navigate(url); return } catch { /* not controlled yet: post instead */ } }
+      mine.postMessage({ type: 'bifrost-open', url })
+      return
+    }
+    await self.clients.openWindow(url)
+  })())
+})
+
+/* The push service rotated the subscription: subscribe again with the same key. The platform's subscription route
+   needs the signed-in token, which only the page holds, so the page reports the current subscription when it opens. */
+self.addEventListener('pushsubscriptionchange', event => {
+  const old = event.oldSubscription
+  const key = old && old.options && old.options.applicationServerKey
+  if (key) event.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(() => undefined))
+})
+
+/** A notification only ever opens this origin: anything else becomes the home page. */
+function sameOrigin(url) {
+  try { const u = new URL(url || '/', self.location.origin); return u.origin === self.location.origin ? u.pathname + u.search + u.hash : '/' } catch { return '/' }
+}
