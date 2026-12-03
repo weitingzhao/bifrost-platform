@@ -19,12 +19,41 @@ export const useOpenRegressions = (repo: string, enabled = true) => useQuery({
 
 export const useProdJudgements = (enabled = true) => useQuery({ queryKey: ['ci', 'prod-judgements'], queryFn: ({ signal }) => fetchProdJudgements(signal), refetchInterval: 60_000, enabled })
 
-/** The judgement's title, its line of facts, and its word: released is ok; held is a wait, not a fault (degraded). */
+/**
+ * The PROD loop's conditions in plain words (headrelease.ProdConditions; older records also name soaked, spaced and
+ * in_hours). A name not listed here is shown as the platform sent it.
+ */
+const CONDITION_WORDS: Record<string, string> = {
+  prod_settled: "PROD's last delivery has not settled",
+  stg_settled: 'STG has not settled',
+  differs_from_prod: 'PROD already runs this commit',
+  ci_strict: 'CI is not green on this commit',
+  policy_covers: 'the release policy does not cover it',
+  no_open_release_card: 'a release card is still open',
+  window_free: 'the release window is held',
+  not_frozen: 'releases are frozen',
+  soaked: 'STG has not soaked long enough',
+  spaced: 'too soon after the last PROD delivery',
+  in_hours: 'outside release hours',
+}
+export const conditionWords = (c: string): string => CONDITION_WORDS[c] ?? c
+
+/**
+ * The judgement's title, its line of facts, and its word. Released is ok. When PROD already runs the candidate
+ * (differs_from_prod failing: the platform's own readings count it as nothing held) there is nothing to release:
+ * ok, not a wait. Any other hold is a wait, not a fault (degraded), its conditions said in plain words.
+ */
 export function judgementView(data: ProdJudgements, last: ProdJudgement) {
   const r = last.record
-  const title = last.result === 'released' ? `PROD released${r.run ? ` (${r.run})` : ''}` : `PROD ${r.verdict ?? last.result}`
   const facts = `${operatorInstant(last.at)} · loop ${data.mode}${r.from ? ` · PROD ${r.from.slice(0, 8)}` : ''}${r.to ? ` → ${r.to.slice(0, 8)}` : ''}${r.commits != null ? ` · ${r.commits} commits` : ''}`
-  return { title, facts, word: last.result === 'released' ? 'ok' as const : 'degraded' as const, failing: r.failing ?? [], reasons: r.reasons ?? {}, text: r.text }
+  const failing = r.failing ?? []
+  if (last.result === 'released') return { title: `PROD released${r.run ? ` (${r.run})` : ''}`, facts, word: 'ok' as const, failing: [] as string[], reasons: r.reasons ?? {}, text: r.text }
+  if (failing.includes('differs_from_prod')) {
+    const at = (r.to ?? r.from)?.slice(0, 8)
+    return { title: `PROD is up to date${at ? `: it already runs ${at}` : ''}; nothing to release`, facts, word: 'ok' as const, failing: [] as string[], reasons: {}, text: undefined }
+  }
+  const title = failing.length > 0 ? `PROD waits: ${failing.map(conditionWords).join('; ')}` : `PROD ${r.verdict ?? last.result}`
+  return { title, facts, word: 'degraded' as const, failing, reasons: r.reasons ?? {}, text: r.text }
 }
 
 /** Known regressions as one cause row: failing with the list, unknown when unread, ok when none is open. */
@@ -50,7 +79,7 @@ export function judgementCause(read: ReturnType<typeof useProdJudgements>): Page
   return {
     key: 'prod', status: v.word,
     text: <span data-testid="ci-prod-judgement">{`${v.title} · ${v.facts}`}{v.failing.map(c => (
-      <span key={c} data-testid={`ci-prod-failing-${c}`}>{' · '}<code>{c}</code>{v.reasons[c] ? ` ${v.reasons[c]}` : ''}</span>
+      <span key={c} data-testid={`ci-prod-failing-${c}`} title={c}>{` · ${conditionWords(c)}`}{v.reasons[c] ? `: ${v.reasons[c]}` : ''}</span>
     ))}{v.text ? ` · ${v.text}` : ''}</span>,
   }
 }

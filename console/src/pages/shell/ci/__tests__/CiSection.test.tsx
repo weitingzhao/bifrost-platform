@@ -386,15 +386,15 @@ it('draws the verdict and the pipeline, and opens the run in flight from its lit
   expect(within(verdict).getByRole('heading', { level: 1 })).toHaveTextContent('Blocked — waits for PROD delivery › promote')
   expect(within(verdict).getByRole('list', { name: 'Causes' })).toHaveTextContent('PROD delivery failed last in promote')
   const ci = screen.getByTestId('ci-stage-ci')
-  expect(ci).toHaveTextContent('median 175 s · 24 h')
+  expect(ci).toHaveTextContent('median 175 s a run · last 24 h')
   expect(ci).toHaveTextContent('00000009is here')
   expect(ci).toHaveTextContent('Sides skipped: 0 of 4 runs left a module out')
   expect(within(ci).getByText('setup')).toHaveAttribute('data-state', 'done')
   expect(within(ci).getByText('console')).toHaveAttribute('data-state', 'idle')
-  expect(screen.getByTestId('ci-stage-land')).toHaveTextContent('median 14 s · 24 h')
+  expect(screen.getByTestId('ci-stage-land')).toHaveTextContent('median 14 s a run · last 24 h')
   expect(screen.getByTestId('ci-stage-land')).toHaveTextContent('waits for CI')
   const stg = screen.getByTestId('ci-stage-stg')
-  expect(stg).toHaveTextContent('median 225 s · 24 h')
+  expect(stg).toHaveTextContent('median 225 s a run · last 24 h')
   expect(stg).toHaveTextContent('last delivered 00000002')
   expect(stg).toHaveTextContent('Starts: median 11 s after main moves (1 delivery whose merge is loaded)')
   const prod = screen.getByTestId('ci-stage-prod')
@@ -578,7 +578,7 @@ it('on a phone: one row a stage, the failing one open; regressions and the PROD 
   const verdict = await screen.findByTestId('ci-verdict')
   const causes = await within(verdict).findByText(/Known regressions on main: 1/)
   expect(causes.closest('ul')).toHaveTextContent('the module list is empty')
-  expect(await within(verdict).findByTestId('ci-prod-failing-spaced')).toHaveTextContent('spaced 910s ago, of 1200s')
+  expect(await within(verdict).findByTestId('ci-prod-failing-spaced')).toHaveTextContent('too soon after the last PROD delivery: 910s ago, of 1200s')
   expect(screen.queryByRole('region', { name: 'Known regressions on main' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'PROD release' })).toBeNull()
   // Failing and degraded causes are never behind the fold (folded causes are not drawn, so finding them proves it).
@@ -587,8 +587,10 @@ it('on a phone: one row a stage, the failing one open; regressions and the PROD 
   // 2026-12-02: only a failing stage starts open on a phone; a running one is a row, opened by a tap.
   expect(row('ci')).toHaveAttribute('aria-expanded', 'false')
   expect(row('ci')).toHaveTextContent('test-api')
-  // 2026-12-02: the phone row keeps the median's window, so each row says what the number counts.
-  expect(row('ci')).toHaveTextContent('s · 24 h')
+  // 2026-12-02, PROD at 375 (finding 2): "338 s · 24 h" did not say what it counted. The phone row says "median N s"
+  // and its title the whole label, the window included.
+  expect(row('ci')).toHaveTextContent(/median \d+ s/)
+  expect(within(row('ci')).getByTitle(/^median \d+ s a run · last 24 h$/)).toBeInTheDocument()
   fireEvent.click(row('ci'))
   expect(row('ci')).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByTestId('ci-stage-ci')).toHaveTextContent('setup')

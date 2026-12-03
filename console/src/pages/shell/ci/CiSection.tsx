@@ -128,7 +128,7 @@ export function CiSection() {
     const selective = selectiveFact(runs)
     const leftOut = leftOutFact(runs)
     stages.push({
-      id: 'ci', title: 'CI', median: typical != null ? `median ${Math.round(typical)} s · 24 h` : null, steps: ciSteps(history.data.runs, reference),
+      id: 'ci', title: 'CI', median: typical != null ? `median ${Math.round(typical)} s a run · last 24 h` : null, steps: ciSteps(history.data.runs, reference),
       where: flying.length > 0
         ? <>{flying.map(r => <button key={r.name} type="button" className="mr-2 inline-flex min-h-10 items-center font-mono-tabular text-[var(--primary)] underline underline-offset-4" onClick={() => openInTime(r.name)}>{r.sha}</button>)}{flying.length === 1 ? 'is here' : 'are here'}</>
         : lastDone ? <span className={MUTED}>{`idle · last run ${lastDone.sha} ${lastDone.ok ? 'passed' : 'failed'} at ${hhmm(lastDone.at)}`}</span> : <span className={MUTED}>no run retained</span>,
@@ -148,7 +148,7 @@ export function CiSection() {
       // The newest finished run failed and nothing newer succeeded: the stage is failing (as the verdict reads it).
       const finished = stageRuns(list).find(r => r.status === 'Succeeded' || r.status === 'Failed')
       const failed = finished?.status === 'Failed' ? finished : undefined
-      return { id, title, color, median: m.seconds != null ? `median ${Math.round(m.seconds)} s · 24 h` : null, steps: stageSteps(list), where: null, facts: [],
+      return { id, title, color, median: m.seconds != null ? `median ${Math.round(m.seconds)} s a run · last 24 h` : null, steps: stageSteps(list), where: null, facts: [],
         summary: failed ? `failed${failed.failedTasks.length ? ` in ${failed.failedTasks.join(', ')}` : ''} · ${failed.commit.slice(0, 8) || failed.name}` : '',
         attention: inFlightOf(list) ? 'running' : failed ? 'failing' : undefined }
     }

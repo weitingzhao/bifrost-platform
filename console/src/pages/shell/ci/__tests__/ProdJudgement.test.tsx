@@ -17,7 +17,7 @@ it('shows why PROD is held, condition by condition', async () => {
     record: { verdict: 'wait: spaced, in_hours', from: 'abe26b2b'.padEnd(40, '0'), commits: 15, failing: ['spaced', 'in_hours'],
       reasons: { spaced: 'the last prod delivery finished 910s ago, of 1200s' } } }] })
   show()
-  expect(await screen.findByText('PROD wait: spaced, in_hours')).toBeInTheDocument()
+  expect(await screen.findByText('PROD waits: too soon after the last PROD delivery; outside release hours')).toBeInTheDocument()
   expect(screen.getByTestId('ci-prod-failing-spaced')).toHaveTextContent('910s ago, of 1200s')
   expect(screen.getByTestId('ci-prod-failing-in_hours')).toBeInTheDocument()
 })
@@ -35,4 +35,17 @@ it('says none when there is no judgement', async () => {
   vi.mocked(fetchProdJudgements).mockResolvedValue({ mode: 'on', judgements: [] })
   show()
   expect(await screen.findByTestId('ci-prod-judgement-none')).toBeInTheDocument()
+})
+
+// 2026-12-02, PROD at 375 (finding 2): "PROD wait: differs_from_prod … d160117c → d160117c · 0 commits" read as a
+// contradictory hold and counted as a degraded cause. differs_from_prod failing means PROD already runs the candidate
+// (headrelease prod_shadow.go; the platform's own readings count it as nothing held): the card says so, as ok.
+it('says PROD is up to date when it already runs the candidate, not that it waits', async () => {
+  vi.mocked(fetchProdJudgements).mockResolvedValue({ mode: 'on', judgements: [{ at: '2026-12-02T18:00:00Z', result: 'wait',
+    record: { verdict: 'wait: differs_from_prod', from: 'd160117c'.padEnd(40, '0'), to: 'd160117c'.padEnd(40, '0'), commits: 0, failing: ['differs_from_prod'],
+      reasons: { differs_from_prod: 'prod runs d160117c already' } } }] })
+  show()
+  expect(await screen.findByText('PROD is up to date: it already runs d160117c; nothing to release')).toBeInTheDocument()
+  expect(screen.queryByTestId('ci-prod-failing-differs_from_prod')).toBeNull()
+  expect(screen.getByTestId('ci-prod-judgement')).not.toHaveClass('border-l-4')
 })

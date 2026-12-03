@@ -77,7 +77,8 @@ function StageBody({ stage }: { stage: Stage }) {
   </>
 }
 
-const shortMedian = (median: string | null) => median?.replace(/^median /, '') ?? null
+/** The phone row's median: what it is and the number ("median 338 s"); the window is in the row's title. */
+const shortMedian = (median: string | null) => median?.replace(/ a run · last 24 h$/, '') ?? null
 /** Running is the accent (it is not a status); failing is the red lamp. The word is always read with it. */
 const MARK = { running: 'bg-[var(--primary)]', failing: 'bg-[var(--color-lamp-red)]' } as const
 
@@ -100,7 +101,7 @@ export function CiStages({ stages, narrow = false }: { stages: Stage[]; narrow?:
               <button type="button" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setOpen(o => ({ ...o, [stage.id]: !expanded }))}
                 className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]">
                 <span className="w-12 flex-none text-[13px] font-semibold" style={stage.color ? { color: stage.color } : undefined}>{stage.title}</span>
-                <span className="flex-none whitespace-nowrap font-mono-tabular text-[var(--muted-foreground)]">{shortMedian(stage.median) ?? '—'}</span>
+                <span className="flex-none whitespace-nowrap font-mono-tabular text-[var(--muted-foreground)]" title={stage.median ?? 'no completed run in the last 24 h'}>{shortMedian(stage.median) ?? '—'}</span>
                 {stage.attention && <span className="inline-flex flex-none items-center"><i aria-hidden="true" className={`inline-block size-2 rounded-full ${MARK[stage.attention]}`} /><span className="sr-only">{stage.attention}</span></span>}
                 <span className="min-w-0 flex-1 truncate">{stage.summary || <span className="text-[var(--muted-foreground)]">no run read</span>}</span>
                 <span aria-hidden="true" className={`flex-none text-[var(--muted-foreground)] transition-transform ${expanded ? 'rotate-90' : ''}`}>›</span>

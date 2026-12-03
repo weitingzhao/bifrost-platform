@@ -1,5 +1,5 @@
 import { StatusChip } from '@bifrost/ui'
-import { judgementView, useProdJudgements } from './ciAnswerCauses'
+import { conditionWords, judgementView, useProdJudgements } from './ciAnswerCauses'
 import { ReadFailed } from './ciReadState'
 
 /**
@@ -20,7 +20,7 @@ export function ProdJudgement() {
       {failing.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-xs">
           {failing.map(c => (
-            <li key={c} className="min-w-0 [overflow-wrap:anywhere]" data-testid={`ci-prod-failing-${c}`}><code>{c}</code>{reasons[c] ? ` ${reasons[c]}` : ''}</li>
+            <li key={c} className="min-w-0 [overflow-wrap:anywhere]" data-testid={`ci-prod-failing-${c}`} title={c}>{conditionWords(c)}{reasons[c] ? `: ${reasons[c]}` : ''}</li>
           ))}
         </ul>
       )}
