@@ -297,21 +297,31 @@ func memoryFromRow(r eventlog.Row) MemoryEntry {
 // MemoryFilter narrows a read. With Domain, ID or Clause the entries come with their
 // text, and a reader of another domain is recorded; without either they come
 // as an index (no text, no read recorded): another domain's memory is not
-// pushed, it is read when needed (LAW-18 六 3).
+// pushed, it is read when needed (LAW-18 六 3). TitlesOnly asks for the
+// index even then, so a session can list its whole domain cheaply at start
+// and read the entries it needs by id. Q keeps the entries whose title or
+// text holds it, case ignored.
 type MemoryFilter struct {
-	ID      string
-	Domain  string
-	Layer   string
-	Source  string
-	Clause  string
-	Kind    string
-	Retired bool
+	ID         string
+	Domain     string
+	Layer      string
+	Source     string
+	Clause     string
+	Kind       string
+	Q          string
+	TitlesOnly bool
+	Retired    bool
 }
+
+// MaxMemoryQuery bounds a read's search text.
+const MaxMemoryQuery = 200
 
 // WithText says whether the read returns the entries' text.
 //
 // lands: LAW-20.4 kind: answer
-func (f MemoryFilter) WithText() bool { return f.ID != "" || f.Domain != "" || f.Clause != "" }
+func (f MemoryFilter) WithText() bool {
+	return !f.TitlesOnly && (f.ID != "" || f.Domain != "" || f.Clause != "")
+}
 
 func allMemories(ctx context.Context, tx pgx.Tx) ([]MemoryEntry, error) {
 	rows, err := eventlog.LatestOfStreams(ctx, tx, "memory_written", "memory:", time.Time{})
@@ -373,6 +383,8 @@ func (f MemoryFilter) check() error {
 		return eventlog.Invalid("clause is LAW-<n> or LAW-<n>.<k>")
 	case f.Kind != "" && !memoryKinds[f.Kind]:
 		return eventlog.Invalid("kind is interpretation or precedent")
+	case len(f.Q) > MaxMemoryQuery:
+		return eventlog.Invalid("q is at most %d bytes", MaxMemoryQuery)
 	}
 	return nil
 }
@@ -390,7 +402,11 @@ func (f MemoryFilter) match(e MemoryEntry) bool {
 		!f.Retired && f.ID == "" && e.Status == "retired":
 		return false
 	}
-	return true
+	if f.Q == "" {
+		return true
+	}
+	q := strings.ToLower(f.Q)
+	return strings.Contains(strings.ToLower(e.Title), q) || strings.Contains(strings.ToLower(e.Text), q)
 }
 
 // recordMemoryReads writes one memory_read per entry, reader and day, for

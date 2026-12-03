@@ -43,12 +43,13 @@ func (rt Routes) HandleWriteMemories(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleReadMemories is GET
-// /memories[?id=][&domain=][&layer=][&source=][&retired=1]: with id or
-// domain, the entries with their text, and a read by an agent of another
-// domain is recorded; without either, an index without text.
+// /memories[?id=][&domain=][&layer=][&source=][&q=][&titles_only=1][&retired=1]:
+// with id or domain, the entries with their text, and a read by an agent of
+// another domain is recorded; without either, or with titles_only, an index
+// without text. q keeps the entries whose title or text holds it.
 func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Clause: q.Get("clause"), Kind: q.Get("kind"), Retired: q.Get("retired") == "1"}
+	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Clause: q.Get("clause"), Kind: q.Get("kind"), Q: q.Get("q"), TitlesOnly: q.Get("titles_only") == "1", Retired: q.Get("retired") == "1"}
 	who, err := rt.Host.Writer(r)
 	if err != nil {
 		rt.Host.Fail(w, err)

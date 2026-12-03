@@ -2,6 +2,7 @@ package coord_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -180,5 +181,39 @@ func TestMemoryByClausePG(t *testing.T) {
 	ok2(t, err)
 	if c := rd.ByClause["LAW-6.5"]; c[coord.MemoryKindInterpretation] < 1 || c[coord.MemoryKindPrecedent] < 1 {
 		t.Fatalf("by clause: %+v", rd.ByClause)
+	}
+}
+
+// 2026-12-03: after the local memory files moved into the store, a domain's
+// read returned every entry's text, more than the local index it replaced; a
+// session needs the titles at start and the entries it searches for.
+func TestMemoryTitlesOnlyAndSearchPG(t *testing.T) {
+	t.Parallel()
+	_, pool, _ := conclusionDB(t)
+	plan := actor.Writer{Actor: "thread:local_plan", Token: "plan"}
+	_, err := coord.WriteMemories(ctx, pool, plan, memoryRoster, []coord.Memory{
+		{Domain: "plan", Layer: coord.MemoryLayerDomain, Title: "Doorbell rings once", Text: "re-arm after each ring"},
+		{Domain: "plan", Layer: coord.MemoryLayerDomain, Title: "ready names", Text: "never reuse a READY name"},
+	})
+	ok2(t, err)
+	f := coord.MemoryFilter{Domain: "plan", TitlesOnly: true}
+	got, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, f)
+	ok2(t, err)
+	if f.WithText() || len(got) != 2 || got[0].Text != "" || got[1].Text != "" || got[0].Title == "" {
+		t.Fatalf("titles only: %+v", got)
+	}
+	// q matches the title or the text, case ignored; with domain the text comes.
+	got, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Domain: "plan", Q: "doorbell"})
+	ok2(t, err)
+	if len(got) != 1 || got[0].Title != "Doorbell rings once" || got[0].Text == "" {
+		t.Fatalf("q on title: %+v", got)
+	}
+	got, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Q: "ready name"})
+	ok2(t, err)
+	if len(got) != 1 || got[0].Title != "ready names" || got[0].Text != "" {
+		t.Fatalf("q on text, as an index: %+v", got)
+	}
+	if _, err := coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Q: strings.Repeat("x", coord.MaxMemoryQuery+1)}); !errors.Is(err, eventlog.ErrInvalid) {
+		t.Fatalf("a long q: %v", err)
 	}
 }

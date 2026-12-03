@@ -563,14 +563,15 @@ export async function getLawMaintenance(d: RuntimeDeps = defaultRuntimeDeps()): 
 }
 /** GET /memories: with id, domain or clause the entries with text (a read by another domain is recorded); otherwise an index. */
 export async function getMemories(
-  input: { id?: string; domain?: string; layer?: string; source?: string; clause?: string; kind?: string; retired?: boolean },
+  input: { id?: string; domain?: string; layer?: string; source?: string; clause?: string; kind?: string; q?: string; titles_only?: boolean; retired?: boolean },
   d: RuntimeDeps = defaultRuntimeDeps(),
 ): Promise<unknown> {
   const q = new URLSearchParams()
-  for (const k of ['id', 'domain', 'layer', 'source', 'clause', 'kind'] as const) {
+  for (const k of ['id', 'domain', 'layer', 'source', 'clause', 'kind', 'q'] as const) {
     const v = input[k]
     if (v) q.set(k, v)
   }
+  if (input.titles_only) q.set('titles_only', '1')
   if (input.retired) q.set('retired', '1')
   const qs = q.toString()
   return note(await d.get(`${BASE}/memories${qs ? `?${qs}` : ''}`))

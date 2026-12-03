@@ -470,7 +470,9 @@ describe('memory store tools', () => {
     const { d, calls } = deps()
     await getMemories({}, d)
     await getMemories({ domain: 'plan', layer: 'between', retired: true }, d)
-    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/memories', '/api/v1/agentrt/memories?domain=plan&layer=between&retired=1'])
+    await getMemories({ domain: 'plan', q: 'doorbell', titles_only: true }, d)
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/memories', '/api/v1/agentrt/memories?domain=plan&layer=between&retired=1',
+      '/api/v1/agentrt/memories?domain=plan&q=doorbell&titles_only=1'])
   })
   it('reports a machine\'s counts as given', async () => {
     const { d, calls } = deps()
