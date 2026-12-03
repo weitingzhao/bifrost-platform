@@ -9,7 +9,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/externalwork"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -76,12 +75,12 @@ func (h host) LimitedReporter(p actuation.Principal) bool { return limitedReport
 // ExternalDescription is the lineage's check of an external work
 // description, for recordsapi.
 func (h host) ExternalDescription(body []byte) error {
-	return externalwork.ValidateExternalDescription(body)
+	return lineageassembly.ValidateExternalDescription(body)
 }
 
 // NotOwnRecord is the lineage's error for a record that is not the
 // collector's own, for recordsapi.
-func (h host) NotOwnRecord() error { return externalwork.ErrNotOwnRecord }
+func (h host) NotOwnRecord() error { return lineageassembly.ErrNotOwnRecord }
 
 // recorderLogs binds the plan import's recorder logs (planapi.RecorderLogs)
 // to the lineage, which reads, checks and keeps a log (recorderimport,
@@ -93,6 +92,6 @@ func (recorderLogs) Format() string { return lineageassembly.RecorderFormat }
 func (recorderLogs) Request() any { return &lineageassembly.RecorderRequest{} }
 
 func (recorderLogs) Prepare(request any) (planstore.RecorderLog, error) {
-	log, err := externalwork.PrepareRecorderImport(*request.(*lineageassembly.RecorderRequest))
+	log, err := lineageassembly.PrepareRecorderImport(*request.(*lineageassembly.RecorderRequest))
 	return planstore.RecorderLog(log), err
 }

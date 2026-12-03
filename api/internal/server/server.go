@@ -66,7 +66,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
 	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/threadtitles"
 	"github.com/weitingzhao/bifrost-platform/api/internal/topology"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
@@ -296,7 +295,7 @@ func New(cfg *config.Config) (*Server, error) {
 		srv.delivery.SetNodeMetricsReader(deliveryNodeMetrics(srv.buildNodeMetrics))
 		srv.delivery.SetProdPrepare(srv.migrateBeforeProd)
 	}
-	titleStore := threadtitles.NewStore(releasesSvc.Status().Namespace, func() (kubernetes.Interface, error) {
+	titleStore := lineageassembly.NewTitleStore(releasesSvc.Status().Namespace, func() (kubernetes.Interface, error) {
 		core, _, err := clusterH.Service().KubernetesClient()
 		return core, err
 	})

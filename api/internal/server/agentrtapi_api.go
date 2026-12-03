@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"net/http"
 	"net/url"
 	"time"
@@ -34,15 +35,12 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/externalwork"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lineageapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/rulesapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/workregistration"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
@@ -146,7 +144,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// The handlers are in their domains' packages (2026-11-19, OWNER_LAW
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
-	plan := planapi.Routes{Host: host{a}, WorkSpans: workregistration.WorkSpans, RecorderLogs: recorderLogs{}}
+	plan := planapi.Routes{Host: host{a}, WorkSpans: lineageassembly.WorkSpans, RecorderLogs: recorderLogs{}}
 	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
 		if a == nil || a.Roster == nil {
 			return false, false
@@ -170,7 +168,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		}
 		return a.Roster()
 	}}
-	lineage := lineageapi.Routes{Host: host{a}}
+	lineage := lineageassembly.APIRoutes{Host: host{a}}
 	// The lines' ledgers; their seats and evidence are read when a route runs
 	// (a is nil while the runtime is not wired).
 	ledgers := lineledger.Routes{Host: host{a}, Seats: func(actorID string) []string {
@@ -332,13 +330,13 @@ func (a *agentrtAPI) logf(format string, args ...any) {
 func (a *agentrtAPI) fail(w http.ResponseWriter, err error) {
 	var pg *pgconn.PgError
 	switch {
-	case errors.Is(err, actor.ErrNotYours), errors.Is(err, externalwork.ErrNotOwnRecord):
+	case errors.Is(err, actor.ErrNotYours), errors.Is(err, lineageassembly.ErrNotOwnRecord):
 		writeError(w, http.StatusForbidden, "not_yours", err.Error())
 	case errors.Is(err, planstore.ErrNotOwner):
 		writeError(w, http.StatusForbidden, "not_owner", err.Error())
-	case errors.Is(err, externalwork.ErrIdentityRequired):
+	case errors.Is(err, lineageassembly.ErrIdentityRequired):
 		writeError(w, http.StatusBadRequest, "identity_required", err.Error())
-	case errors.Is(err, externalwork.ErrIdentityMismatch):
+	case errors.Is(err, lineageassembly.ErrIdentityMismatch):
 		writeError(w, http.StatusConflict, "identity_mismatch", err.Error())
 	case errors.Is(err, eventlog.ErrInvalid):
 		writeError(w, http.StatusUnprocessableEntity, "invalid", err.Error())

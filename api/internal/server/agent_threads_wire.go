@@ -10,7 +10,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
-	"github.com/weitingzhao/bifrost-platform/api/internal/threadtitles"
 )
 
 // agentThreadNotice fills the message type with the owner domain's link and
@@ -48,7 +47,7 @@ func (s *Server) wireSessionBindings() {
 
 // wireAgentThreads serves the heartbeat routes and, in the workers role,
 // starts the silent-thread watch.
-func (s *Server) wireAgentThreads(dataDir string, role config.Role, titleStore *threadtitles.Store) {
+func (s *Server) wireAgentThreads(dataDir string, role config.Role, titleStore *lineageassembly.TitleStore) {
 	s.agentThreads = lineageassembly.NewThreads(lineageassembly.ThreadsLent{
 		DataDir: dataDir, RunsAPI: role.RunsAPI(), RunsWorkers: role.RunsWorkers(),
 		Titles: titleStore, Audit: s.audit,
