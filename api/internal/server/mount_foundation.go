@@ -41,6 +41,7 @@ func (s *Server) mountFoundation(r chi.Router) {
 	r.With(s.auth.RequireAny(actuation.RoleAdmin)).Post("/harness-preview/grants", harnesssession.IssueForAdmin)
 	r.Get("/audit", s.audit.HandleList)
 	r.Get("/mcp/tools", s.mcp.HandleTools)
+	r.Get("/mcp/overview", s.mcp.HandleOverview)
 	r.Get("/mcp/status", s.mcp.HandleStatus)
 	r.Get("/network/status", s.network.HandleStatus)
 	r.Get("/network/zones", s.network.HandleZones)

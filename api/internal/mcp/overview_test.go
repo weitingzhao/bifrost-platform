@@ -1,0 +1,52 @@
+package mcp
+
+import (
+	"testing"
+	"time"
+)
+
+// MCP plan J (2026-12-02): the Console had no view of the MCP servers, their redundancy or naming; the overview
+// computes them from tools.json.
+func TestBuildOverviewRedundancyAndNaming(t *testing.T) {
+	raw := []byte(`{"servers":[
+	 {"name":"bifrost-platform","focus":null,"role":"full","tools":["get_cluster_summary","market_data_doctor","platform_mcp_health","wait_for_pipeline_run","get_delivery_run_logs"]},
+	 {"name":"bifrost-kubernetes","focus":"kubernetes","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]},
+	 {"name":"bifrost-redis","focus":"redis","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]}],
+	"tools":[
+	 {"name":"get_cluster_summary","params":[],"consequence_note":false},
+	 {"name":"market_data_doctor","params":[],"consequence_note":false},
+	 {"name":"platform_mcp_health","params":[],"consequence_note":false},
+	 {"name":"wait_for_pipeline_run","params":["run","revision"],"consequence_note":false},
+	 {"name":"get_delivery_run_logs","params":["run_id"],"consequence_note":false}]}`)
+	o, err := BuildOverview(raw, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Redundancy) != 1 || o.Redundancy[0].Tool != "get_cluster_summary" {
+		t.Fatalf("only get_cluster_summary is in 2+ slices; the health probe is exempt: %+v", o.Redundancy)
+	}
+	bad := map[string]bool{}
+	for _, n := range o.Naming.NonconformingTools {
+		bad[n.Tool] = true
+	}
+	if !bad["market_data_doctor"] || !bad["platform_mcp_health"] || bad["get_cluster_summary"] {
+		t.Fatalf("noun-first names: %+v", o.Naming.NonconformingTools)
+	}
+	if len(o.Naming.ParamConcepts) != 1 || o.Naming.ParamConcepts[0].Concept != "pipeline run" || o.Naming.ParamConcepts[0].Names["run_id"] != 1 {
+		t.Fatalf("pipeline run goes by run and run_id: %+v", o.Naming.ParamConcepts)
+	}
+	if o.Tools[0].Calls7d != nil || o.Tools[0].Calls7dUnmeasured == "" || o.Coverage != nil || o.CoverageUnmeasured == "" {
+		t.Fatal("usage and coverage are null with a reason until joined, never a default")
+	}
+}
+
+// The embedded tools.json builds an overview listing every server and tool.
+func TestBuildOverviewFromEmbeddedTools(t *testing.T) {
+	o, err := BuildOverview(toolsJSON, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Servers) < 4 || len(o.Tools) < 100 {
+		t.Fatalf("servers %d, tools %d", len(o.Servers), len(o.Tools))
+	}
+}
