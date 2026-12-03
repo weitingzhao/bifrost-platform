@@ -1,5 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
+import { LoopBottomBar } from '../LoopFrame'
+import { loopMenu } from '@/lib/shell/loopFrame'
 import { useScrolled } from '@/lib/shell/useScrolled'
 import main from '../../../../main.tsx?raw'
 import vite from '../../../../../vite.config.ts?raw'
@@ -28,4 +30,14 @@ it('imports the dark look and the layout layer after the Console sheets, aliased
   expect(vite.indexOf("find: '@bifrost/ui/styles/ops-look'")).toBeGreaterThan(-1)
   expect(vite.indexOf("find: '@bifrost/ui/styles/ops-look'")).toBeLessThan(bare)
   expect(vite.indexOf("find: '@bifrost/ui/styles/layout'")).toBeLessThan(bare)
+})
+
+// ISSUE-117 (2026-12-02): the phone's bottom bar ran edge to edge while the bar, tabs and cards sat on the gutter, and
+// read as jarring. It floats like the side nav, its sides on the page's gutter.
+it('floats the bottom bar on the page gutter instead of edge to edge', () => {
+  render(<LoopBottomBar active={loopMenu('loop')} />)
+  const bar = screen.getByRole('navigation', { name: 'Main' })
+  expect(bar.className).toContain('inset-x-[var(--ops-gutter,16px)]')
+  expect(bar.className).not.toContain('inset-x-0')
+  expect(bar.className).toContain('rounded-2xl')
 })

@@ -52,7 +52,7 @@ function Sheet({ open, onClose, side, children, label }: { open: boolean; onClos
   return <div className="fixed inset-0 z-40" role="dialog" aria-label={label}>
     <button type="button" aria-label="Close" className="absolute inset-0 border-0 bg-black/30" onClick={onClose} />
     <div className={cn('absolute inset-x-2 rounded-xl border border-[var(--card-border)] bg-card p-2 shadow-lg',
-      side === 'top' ? 'top-14' : 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]')}>{children}</div>
+      side === 'top' ? 'top-14' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]')}>{children}</div>
   </div>
 }
 
@@ -120,7 +120,7 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
         {status.waiting && <ConsoleNavBadgeMark badge={status.waiting} />}
       </button>
       {/* Who you are and signing in: always on the bar, never inside a menu. */}
-      <UserMenu opsApiHealthy={status.healthy} onRefresh={status.onRefresh} />
+      <UserMenu opsApiHealthy={status.healthy} onRefresh={status.onRefresh} signIn className="min-h-10" />
     </div>
     <LoopTabsRow menu={menu} tab={tab} />
     <Sheet open={views} onClose={() => setViews(false)} side="top" label="Views">
@@ -201,15 +201,12 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
         </a></li> })}
       </ul>
     </Sheet>
-    <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t border-[var(--table-rule)] bg-card px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
-      {/* The bar rises softly under Loop instead of a button jumping out of it. */}
-      <svg aria-hidden viewBox="0 0 120 16" preserveAspectRatio="none" className="pointer-events-none absolute -top-[15px] left-1/2 h-4 w-[120px] -translate-x-1/2">
-        <path d="M0 16 C 30 16, 35 1, 60 1 C 85 1, 90 16, 120 16 Z" fill="var(--card)" />
-        <path d="M0 16 C 30 16, 35 1, 60 1 C 85 1, 90 16, 120 16" fill="none" stroke="var(--table-rule)" strokeWidth="1" />
-      </svg>
+    {/* Floats like the side nav (a glass panel on the page's ground), its left and right edges on the page's gutter,
+        so the bar, the tabs, the cards and this bar share one edge (ISSUE-117). */}
+    <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-[var(--ops-gutter,16px)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-1 rounded-2xl border border-[var(--card-border)] bg-[color-mix(in_srgb,var(--card)_72%,transparent)] px-1 py-1.5 backdrop-blur-xl">
       <MenuButton m={laws} on={active.id === 'laws'} onClick={() => go(laws.tabs[0].href)} />
       <MenuButton m={plan} on={active.id === 'plan'} onClick={() => go(plan.tabs[0].href)} />
-      {/* Loop, the whole of the Console, sits in the middle: a round button resting in a gentle rise of the bar. */}
+      {/* Loop, the whole of the Console, sits in the middle: a round button rising a little out of the bar. */}
       <button type="button" data-loop-menu="loop" aria-current={onLoop ? 'page' : undefined} aria-label={waiting ? `Loop, ${waiting.title}` : 'Loop'} onClick={() => go(loop.tabs[0].href)}
         className="relative -mt-3 flex flex-col items-center justify-start gap-0.5 border-0 bg-transparent p-0 text-[11px] font-semibold text-foreground">
         <span className={cn('flex size-12 items-center justify-center rounded-full shadow-md ring-1 ring-[var(--table-rule)] transition-colors',

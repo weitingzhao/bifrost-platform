@@ -1025,6 +1025,7 @@
         "console/src/components/MatrixTable.tsx",
         "console/src/components/ReleasePolicyBanner.tsx",
         "console/src/components/StatusLamp.tsx",
+        "console/src/components/__tests__/UserMenuSignIn.test.tsx",
         "console/src/components/architecture/SelfHealthPanel.tsx",
         "console/src/components/feedback/OpsFeedback.tsx",
         "console/src/components/log/StaticLogConsole.tsx"
@@ -1033,9 +1034,19 @@
         "console/src/domains/delivery/policy",
         "console/src/domains/foundation/observation-ui"
       ],
-      "test_imports": [],
+      "test_imports": [
+        "console/src/api",
+        "console/src/api/cluster.ts",
+        "console/src/components/UserMenu.tsx",
+        "console/src/hooks/PlatformAuthProvider.tsx",
+        "console/src/lib/platformAuth.ts"
+      ],
       "external_imports": [
-        "@bifrost/ui"
+        "@bifrost/ui",
+        "@tanstack/react-query",
+        "@testing-library/react",
+        "react",
+        "vitest"
       ],
       "source_inputs": [],
       "test_inputs": [],

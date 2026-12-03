@@ -21,6 +21,11 @@ export type UserMenuProps = {
   /** Refresh matrices / context / health. */
   onRefresh: () => void
   className?: string
+  /**
+   * Say "Sign in" on the trigger while not signed in, and open straight on the token field (the Loop frame: the way
+   * in is on the bar, not inside a menu, ISSUE-117). The state word stays in the title and the menu.
+   */
+  signIn?: boolean
 }
 
 /** Shell User menu — session and shell health. */
@@ -28,6 +33,7 @@ export function UserMenu({
   opsApiHealthy,
   onRefresh,
   className,
+  signIn = false,
 }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const [showTokenForm, setShowTokenForm] = useState(false)
@@ -41,6 +47,7 @@ export function UserMenu({
   // only for a sign-in the server answered about and did not recognize.
   const isUnreadable = capsError && caps == null
   const isInvalidToken = token !== '' && !isAuthenticated && !capsLoading && !isUnreadable
+  const askSignIn = signIn && !isAuthenticated && !capsLoading
 
   function handleConnect() {
     const next = tokenInput.trim()
@@ -62,6 +69,7 @@ export function UserMenu({
       open={open}
       onOpenChange={next => {
         setOpen(next)
+        if (next && askSignIn) setShowTokenForm(true)
         if (!next) {
           setShowTokenForm(false)
           setTokenInput('')
@@ -88,19 +96,24 @@ export function UserMenu({
                   ? 'User menu — invalid token'
                   : 'User menu — session and shell'
           }
-          aria-label="User menu"
+          aria-label={askSignIn ? 'Sign in' : 'User menu'}
         >
           <User size={14} aria-hidden />
-          <span
-            className={cn(
-              'badge-ui max-w-[4.5rem] truncate text-[9px] uppercase leading-none',
-              isAuthenticated
-                ? platformAuthRoleBadgeClass(role)
-                : 'platform-auth-badge--warn',
-            )}
-          >
-            {capsLoading ? '…' : isAuthenticated ? role : isUnreadable ? 'Unknown' : isInvalidToken ? 'Invalid' : 'Guest'}
-          </span>
+          {askSignIn ? (
+            // The way in, said in words at the bar's own size, not a 9 px badge.
+            <span className="text-sm font-semibold">Sign in</span>
+          ) : (
+            <span
+              className={cn(
+                'badge-ui max-w-[4.5rem] truncate text-[9px] uppercase leading-none',
+                isAuthenticated
+                  ? platformAuthRoleBadgeClass(role)
+                  : 'platform-auth-badge--warn',
+              )}
+            >
+              {capsLoading ? '…' : isAuthenticated ? role : isUnreadable ? 'Unknown' : isInvalidToken ? 'Invalid' : 'Guest'}
+            </span>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end" sideOffset={6}>

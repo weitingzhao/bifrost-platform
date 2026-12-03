@@ -264,7 +264,7 @@ function ConsolePageInner() {
       <TooltipProvider>
         <SidebarProvider>
           {layout !== 'tabs' ? <LoopSideNav active={place.menu} waiting={loopBadge} /> : null}
-          <SidebarInset data-shell-layout={layout} data-frame="loop" className={cn('ops-console-main min-w-0 overflow-x-clip', layout === 'tabs' && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))]')}>
+          <SidebarInset data-shell-layout={layout} data-frame="loop" className={cn('ops-console-main min-w-0 overflow-x-clip', layout === 'tabs' && 'pb-[calc(5rem+env(safe-area-inset-bottom))]')}>
             <LoopTopBar menu={place.menu} tab={place.tab} status={loopStatus} layout={layout} />
             {/* The page fills what is left under the top bar (not the whole height again), so a short page does not scroll the side nav away. */}
             {/* The page lies on the window's own ground, the same one the side nav floats on (no card plane of its own). */}
