@@ -1,7 +1,8 @@
 // Command plane-publish signs a darwin operator-plane build and pushes it to
 // the registry as the artifact the Mac minis pull (internal/hostupdate). The
 // build pipeline (bifrost-build-operator-plane) runs it; it prints the
-// version and digest a deploy_host_binary card names.
+// version and digest a deploy_host_binary card names, and the public key the
+// hosts pin.
 //
 //	plane-publish -binary bin/operator-plane -version <sha12> -registry http://registry:5000 -key /signing/ed25519 [-results /tekton/results]
 package main
@@ -47,7 +48,7 @@ func main() {
 		log.Fatalf("publish: %v", err)
 	}
 	if *results != "" {
-		for name, v := range map[string]string{"version": pub.Version, "digest": pub.Digest} {
+		for name, v := range map[string]string{"version": pub.Version, "digest": pub.Digest, "public_key": pub.PublicKey} {
 			if err := os.WriteFile(filepath.Join(*results, name), []byte(v), 0o644); err != nil {
 				log.Fatalf("result %s: %v", name, err)
 			}

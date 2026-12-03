@@ -36,6 +36,9 @@ var versionR = regexp.MustCompile(`^[0-9a-f]{12}$`)
 type Published struct {
 	Version string `json:"version"`
 	Digest  string `json:"digest"`
+	// PublicKey is the base64 public half of the signing key: what each host
+	// pins as build.pub.
+	PublicKey string `json:"public_key"`
 }
 
 // SigningKey reads a base64 ed25519 seed (32 bytes) or private key (64 bytes).
@@ -96,7 +99,7 @@ func Publish(ctx context.Context, client *http.Client, registry, repo, version s
 	if err := expect(client, req, http.StatusCreated); err != nil {
 		return Published{}, fmt.Errorf("manifest: %w", err)
 	}
-	return Published{Version: version, Digest: digest}, nil
+	return Published{Version: version, Digest: digest, PublicKey: base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey))}, nil
 }
 
 func pushBlob(ctx context.Context, client *http.Client, base, digest string, body []byte) error {

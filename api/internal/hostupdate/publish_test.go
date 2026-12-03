@@ -80,8 +80,8 @@ func TestPublishedBuildInstalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(build)
-	if got.Digest != "sha256:"+hex.EncodeToString(sum[:]) {
-		t.Fatalf("digest %s", got.Digest)
+	if got.Digest != "sha256:"+hex.EncodeToString(sum[:]) || got.PublicKey != base64.StdEncoding.EncodeToString(pub) {
+		t.Fatalf("published %+v", got)
 	}
 	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"components": map[string]any{Component: map[string]any{"desired": got}}})
