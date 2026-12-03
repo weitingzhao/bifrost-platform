@@ -24,8 +24,10 @@ export function useCrew() {
   const statusInterval = useLiveInterval(30_000)
   const statuses = useQuery({ queryKey: ['seat-statuses'], queryFn: fetchSeatStatuses, refetchInterval: statusInterval, retry: false })
   const allLetters = useMemo(() => letters.data?.letters ?? [], [letters.data])
+  /** No letters held and the read is over: say not read, never none. */
+  const lettersUnread = letters.data == null && !letters.isPending
   const depts = useMemo(() => (wf.data ? crewOf(wf.data, allLetters, threads.data?.threads ?? [], statuses.data ?? []) : []), [wf.data, allLetters, threads.data, statuses.data])
   const people = useMemo(() => depts.flatMap(d => d.people), [depts])
   const book = useMemo(() => addressBook(people), [people])
-  return { wf, letters, threads, statuses, allLetters, depts, people, book }
+  return { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book }
 }

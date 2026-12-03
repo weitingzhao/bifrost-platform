@@ -88,11 +88,21 @@ describe('LiveFrame panes', () => {
 // and the grouped menus in the switcher, Map under Now, a phone that opens on the list, and no filler in empty sections.
 describe('LiveFrame against the settled shell', () => {
   beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/#command') })
+  // STG design review 2026-12-03: the subtitle said 6 things wait on you while the Overview page said 0; all six were
+  // firing alerts, which are notices. The count is the decisions only; alerts are named apart.
+  it('counts only what asks for a decision in the subtitle and names firing alerts apart', async () => {
+    const { fetchTelemetryAlerts } = await import('@/api/telemetry')
+    vi.mocked(fetchTelemetryAlerts).mockResolvedValue({ generated_at: t(0), alerts: [{ state: 'firing', activeAt: t(-60), labels: { alertname: 'NodeDown', severity: 'warning' }, annotations: {} }] } as never)
+    mount()
+    const pane = await screen.findByRole('region', { name: 'Overview' })
+    expect(await within(pane).findByText('1 thing waits on you · 1 alert firing')).toBeTruthy()
+    vi.mocked(fetchTelemetryAlerts).mockResolvedValue({ generated_at: t(0), alerts: [] })
+  })
   it('gives the page a large title and a line, the current page a row, and the foot status and a bell', async () => {
     mount()
     const pane = await screen.findByRole('region', { name: 'Overview' })
     expect(within(pane).getByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy()
-    expect(await within(pane).findByText('1 things wait on you')).toBeTruthy()
+    expect(await within(pane).findByText('1 thing waits on you')).toBeTruthy()
     expect(within(pane).getByRole('button', { name: 'Layout' })).toBeTruthy()
     expect(document.querySelector('.live-current')?.textContent).toContain('Overview')
     expect(screen.getByRole('button', { name: /^Status: STG · All up/ })).toBeTruthy()

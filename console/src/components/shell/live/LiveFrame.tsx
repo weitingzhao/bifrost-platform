@@ -235,7 +235,7 @@ function CrewPeople({ hash, scope, f, index, last, edit, onOpen }: { hash: strin
     >
       <div className="crew live-crew">
         {crew.wf.isError ? <p className="live-empty">The crew could not be read.</p> : null}
-        {crew.wf.data ? <CrewRoster depts={crew.depts} who={who} letters={crew.allLetters} book={crew.book} choose={seat => { go(crewHref(seat === EVERYONE ? null : seat)); onOpen?.() }} /> : null}
+        {crew.wf.data ? <CrewRoster depts={crew.depts} who={who} letters={crew.allLetters} unread={crew.lettersUnread} book={crew.book} choose={seat => { go(crewHref(seat === EVERYONE ? null : seat)); onOpen?.() }} /> : null}
       </div>
     </FrameSection>
   )
@@ -422,7 +422,13 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const [sheet, setSheet] = useState<null | 'switch' | 'quick' | 'edit'>(null)
   const title = paneTitle(hash)
   // A line under the page's large title: on Overview what waits, elsewhere what the menu answers.
-  const subtitle = place.tab?.href === '#command' ? (waits.length ? `${waits.length} things wait on you` : 'Nothing waits on you') : place.menu.question
+  // A firing alert sits in Needs you but is a notice: the count is only what asks for a decision, the same count as
+  // the Overview page's own (loopWaitingRows); alerts are named apart (STG design review, 2026-12-03).
+  const asks = waits.filter(t => t.kind !== 'alert').length
+  const firing = waits.length - asks
+  const subtitle = place.tab?.href === '#command'
+    ? [asks === 1 ? '1 thing waits on you' : asks ? `${asks} things wait on you` : 'Nothing waits on you', firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'} firing` : null].filter(Boolean).join(' · ')
+    : place.menu.question
   // On a phone a scope opens on its list; a row pushes its page, Back returns to the list.
   const [home, setHome] = useState(() => isHomeAddress(window.location.hash))
   // A row dragged from the sidebar: the page area offers to open it beside (the pages' own frames would swallow the drop).

@@ -57,7 +57,7 @@ function Avatar({ p, size = '' }: { p: Pick<Person, 'name' | 'awake'>; size?: ''
 
 export function CrewPage() {
   const now = Date.now()
-  const { wf, letters, threads, statuses, allLetters, depts, people, book } = useCrew()
+  const { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book } = useCrew()
 
   const [listed] = useState(sidebarLists)
   const [who, setWho] = useState<string>(() => whoFromHash() ?? EVERYONE)
@@ -81,12 +81,12 @@ export function CrewPage() {
 
   return (
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
-      {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} book={book} />}
+      {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} unread={lettersUnread} book={book} />}
       <div className="crew-main">
         {readNotes.length > 0 && <p role="status" className="crew-note">{readNotes.join(' ')}</p>}
         {person
           ? <Desk key={person.seat} p={person} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
-          : <Everyone people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
+          : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
       </div>
     </div>
   )
@@ -95,7 +95,7 @@ export function CrewPage() {
 /* ---------- left: the org as a list ---------- */
 
 /** The org as a list: the Crew page's own left column, and in the live frame the sidebar's People on Crew. */
-export function CrewRoster({ depts, who, choose, letters, book }: { depts: Dept[]; who: string; choose: (s: string) => void; letters: LetterRow[]; book: Map<string, Person> }) {
+export function CrewRoster({ depts, who, choose, letters, unread = false, book }: { depts: Dept[]; who: string; choose: (s: string) => void; letters: LetterRow[]; unread?: boolean; book: Map<string, Person> }) {
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const chosen = depts.flatMap(d => d.people).find(p => p.seat === who)
@@ -107,7 +107,7 @@ export function CrewRoster({ depts, who, choose, letters, book }: { depts: Dept[
       <input className="crew-q" type="search" value={q} onChange={e => setQ(e.currentTarget.value)} placeholder="Search people and work" aria-label="Search people and work" />
       <button type="button" className="crew-row crew-all" aria-current={who === EVERYONE} onClick={() => choose(EVERYONE)}>
         <span className="crew-av all" aria-hidden="true"><b>◎</b></span>
-        <span className="crew-rt"><b>Everyone</b><small>Who writes to whom · {letters.length} letters in 7 days</small></span>
+        <span className="crew-rt"><b>Everyone</b><small>Who writes to whom · {unread ? 'letters not read' : `${letters.length} letters in 7 days`}</small></span>
         {asks > 0 && <span className="crew-badge" title={`${asks} asks waiting for an answer`}>{asks}</span>}
       </button>
       {depts.map(d => {
@@ -272,7 +272,9 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
 
 /* ---------- Everyone: who writes to whom ---------- */
 
-function Everyone({ people, letters, book, now, choose, back, readAt }: { people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void; readAt: string }) {
+/** unread: the letters were not read (none held), so nothing about letters is said as none; the read error is in the page's notes. */
+function Everyone({ people, letters, unread = false, book, now, choose, back, readAt }: { people: Person[]; letters: LetterRow[]; unread?: boolean; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void; readAt: string }) {
+  const none = (text: string) => <p className="crew-none">{unread ? 'Letters not read.' : text}</p>
   const pairs = pairCounts(letters, book)
   const inGraph = people.filter(p => pairs.some(x => x.a === p.seat || x.b === p.seat))
   const W = 520, H = 400, C = { x: W / 2, y: H / 2 }, R = 150
@@ -285,12 +287,12 @@ function Everyone({ people, letters, book, now, choose, back, readAt }: { people
       <button type="button" className="crew-back" onClick={back}>‹ Crew</button>
       <header className="crew-head">
         <span className="crew-av l all" aria-hidden="true"><b>◎</b></span>
-        <div className="crew-hid"><h2>Everyone</h2><p className="crew-meta">{people.length} people · {awake} awake · {letters.length} letters in 7 days · read {ago(readAt, now)}</p></div>
+        <div className="crew-hid"><h2>Everyone</h2><p className="crew-meta">{people.length} people · {awake} awake · {unread ? 'letters not read' : `${letters.length} letters in 7 days`} · read {ago(readAt, now)}</p></div>
       </header>
       <div className="crew-cols">
         <section className="crew-card">
           <h3>Who writes to whom · 7 days</h3>
-          {pairs.length === 0 ? <p className="crew-none">No letters between people in 7 days.</p> : (
+          {pairs.length === 0 ? none('No letters between people in 7 days.') : (
             <svg className="crew-net" viewBox={`-90 0 ${W + 180} ${H}`} role="img" aria-label="Letters between people: a thicker line is more letters">
               {pairs.map(x => { const a = pos.get(x.a)!, b = pos.get(x.b)!; return <path key={`${x.a}|${x.b}`} d={`M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${C.x} ${C.y} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`} strokeWidth={1 + (x.n / top) * 5} className="crew-e" /> })}
               {inGraph.map(p => { const at = pos.get(p.seat)!; const lx = C.x + (R + 20) * ((at.x - C.x) / R), ly = C.y + (R + 20) * ((at.y - C.y) / R)
@@ -307,8 +309,8 @@ function Everyone({ people, letters, book, now, choose, back, readAt }: { people
         </section>
         <div className="crew-rail">
           <section className="crew-card">
-            <h3>Asks waiting · {waits.length}</h3>
-            {waits.length === 0 ? <p className="crew-none">None.</p> : (
+            <h3>Asks waiting · {unread ? '–' : waits.length}</h3>
+            {waits.length === 0 ? none('None.') : (
               <ul className="crew-asks">
                 {waits.slice(0, 20).map(l => { const f = book.get(l.from), t = book.get(l.to)
                   return <li key={l.message_id}><b>{f ? <button type="button" onClick={() => choose(f.seat)}>{f.name}</button> : l.from} → {t ? <button type="button" onClick={() => choose(t.seat)}>{t.name}</button> : l.to}</b><small>{l.summary || l.text}</small><small>{ago(l.at, now)}</small></li> })}
@@ -317,7 +319,7 @@ function Everyone({ people, letters, book, now, choose, back, readAt }: { people
           </section>
           <section className="crew-card">
             <h3>Busiest pairs</h3>
-            {pairs.length === 0 ? <p className="crew-none">None.</p> : (
+            {pairs.length === 0 ? none('None.') : (
               <ul className="crew-asks">{pairs.slice(0, 8).map(x => <li key={`${x.a}|${x.b}`}><b><button type="button" onClick={() => choose(x.a)}>{book.get(x.a)?.name ?? x.a}</button> ↔ <button type="button" onClick={() => choose(x.b)}>{book.get(x.b)?.name ?? x.b}</button></b><small>{x.n} letters</small></li>)}</ul>
             )}
           </section>

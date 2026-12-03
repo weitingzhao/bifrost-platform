@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LETTERS, WF } from './fixture'
+import { fetchLetters } from '@/domains/coordination/communication/letters'
 
 vi.mock('@/api/workforce', () => ({ WORKFORCE_REFRESH_MS: 60_000, fetchWorkforce: vi.fn(async () => WF) }))
 vi.mock('@/api/engineLive', () => ({ useEngineLive: () => ({ data: undefined, isLoading: false, state: 'off' }) }))
@@ -34,6 +35,16 @@ describe('CrewPage', () => {
     expect(await screen.findByText('Crew page on STG')).toBeTruthy()
     expect(screen.getByText('Debounce the refresh?')).toBeTruthy()
     expect(window.location.hash).toContain('who=8-ui')
+  })
+  // STG design review 2026-12-03: letters answered HTTP 422 and Everyone still said no letters between people; a read
+  // that failed says not read, never none.
+  it('says letters not read, not none, when the letters read fails', async () => {
+    vi.mocked(fetchLetters).mockRejectedValueOnce(new Error('letters (engine): HTTP 422'))
+    mount()
+    expect(await screen.findByText(/Letters could not be read: letters \(engine\): HTTP 422/)).toBeTruthy()
+    expect(screen.queryByText('No letters between people in 7 days.')).toBeNull()
+    expect(screen.getAllByText('Letters not read.').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/letters not read/).length).toBeGreaterThan(0)
   })
 })
 
