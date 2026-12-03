@@ -6,8 +6,9 @@
  *   npx tsx mcp/platform/src/foundationPost.ts acceptance FILE.json
  *
  * guard-blocks: posts the lines the agent guard appended to its local block
- * log (~/.bifrost-dev/logs/agent-guard-blocks.log, one "time<TAB>rule<TAB>session"
- * per refusal, written by preflight.js) since the last run, one
+ * log (~/.bifrost-dev/logs/agent-guard-blocks.log, one
+ * "time<TAB>rule<TAB>session[<TAB>wall<TAB>category]" per refusal, written by
+ * preflight.js) since the last run, one
  * POST /api/v1/bus/guard-blocks each, with this machine's name. Where it
  * stopped is kept beside the log (.shipped, a byte offset), so a line is
  * posted once; a line the platform refuses is skipped with one line on stderr.
@@ -25,7 +26,7 @@ import { pathToFileURL } from 'node:url'
 import { settingsFromMcpConfig } from './doorbell.js'
 import { defaultRuntimeDeps, type RuntimeDeps } from './runtimeTools.js'
 
-export interface Block { rule: string; session: string; host: string; blocked_at?: string }
+export interface Block { rule: string; session: string; host: string; blocked_at?: string; wall?: string; category?: string }
 
 /** A block and the log offset just after its line. */
 export interface Line { block: Block; end: number }
@@ -43,10 +44,12 @@ export function blocksSince(text: string, offset: number, host: string): { block
     const line = rest.slice(pos, nl)
     pos = nl + 1
     next = offset + Buffer.byteLength(rest.slice(0, pos))
-    const [at, rule, session] = line.split('\t')
+    const [at, rule, session, wall, category] = line.split('\t')
     if (rule) {
       const block: Block = { rule, session: session || '-', host }
       if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(at ?? '')) block.blocked_at = at
+      if (wall && wall !== '-') block.wall = wall
+      if (category && category !== '-') block.category = category
       blocks.push(block)
       lines.push({ block, end: next })
     }
@@ -72,13 +75,13 @@ export async function shipBlocks(logPath: string, deps: RuntimeDeps, err: (l: st
   const text = readFileSync(logPath, 'utf8')
   let offset = existsSync(mark) ? Number(readFileSync(mark, 'utf8').trim()) || 0 : 0
   if (offset > Buffer.byteLength(text)) offset = 0 // the log was rotated
-  // The log is ASCII (an ISO time, a rule id, a session id), so bytes and characters agree.
+  // The log is ASCII (an ISO time, a rule id, a session id, a wall id, a category), so bytes and characters agree.
   const { lines, next } = blocksSince(text, offset, machineName(hostname()))
   let sent = 0
   let done = offset
   for (const { block, end } of lines) {
     try {
-      await deps.send('POST', '/api/v1/bus/guard-blocks', block)
+      await postBlock(deps, block)
       sent++
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -97,6 +100,22 @@ export async function shipBlocks(logPath: string, deps: RuntimeDeps, err: (l: st
   }
   writeFileSync(mark, String(next))
   return sent
+}
+
+/**
+ * Posts one block. A platform that predates wall and category refuses a body
+ * carrying them (400, unknown field): the block is posted again without them,
+ * so a line is not lost while the platform catches up.
+ */
+export async function postBlock(deps: RuntimeDeps, block: Block): Promise<void> {
+  try {
+    await deps.send('POST', '/api/v1/bus/guard-blocks', block)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (!(block.wall || block.category) || !/HTTP 400\b/.test(msg) || !/unknown field/.test(msg)) throw e
+    const { wall: _w, category: _c, ...bare } = block
+    await deps.send('POST', '/api/v1/bus/guard-blocks', bare)
+  }
 }
 
 /** The machine's block log, where preflight.js appends one line per refusal. */

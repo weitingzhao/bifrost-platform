@@ -20,6 +20,11 @@ func TestABlockIsABodyTheRegisterAccepts(t *testing.T) {
 		{Rule: "D10"},
 		// Origin: 2026-11-21, the metrics line counts refusals by the day they happened.
 		{Rule: "owner", Session: "s", BlockedAt: "2026-11-21T17:05:01.123Z"},
+		// Origin: 2026-12-02, the plan line's wall review: a refusal names its
+		// declared wall and what kind of call it refused.
+		{Rule: "push-main", Session: "s1", Wall: "preflight.push-main", Category: "shell:git-push"},
+		{Rule: "D10", Session: "s1", Wall: "preflight.d10", Category: "mcp__bifrost-kubernetes__cordon_node"},
+		{Rule: "owner", Session: "s1", Wall: "-", Category: "-"},
 	} {
 		body, err := Body(b)
 		if err != nil {
@@ -34,6 +39,8 @@ func TestABlockIsABodyTheRegisterAccepts(t *testing.T) {
 		"space":        {Rule: "owner", Session: "a b"},
 		"host with /":  {Rule: "owner", Session: "s", Host: "a/b"},
 		"not a time":   {Rule: "owner", Session: "s", BlockedAt: "yesterday"},
+		"foreign wall": {Rule: "owner", Session: "s", Wall: "land.ci-red"},
+		"command text": {Rule: "owner", Session: "s", Category: "cat /Users/x/secret"},
 	} {
 		if _, err := Body(b); err == nil {
 			t.Errorf("%s: accepted, want refused", name)

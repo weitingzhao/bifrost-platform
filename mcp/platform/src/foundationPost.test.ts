@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { acceptanceBody, blocksSince, machineName, shipBlocks, shipBlocksLocked } from './foundationPost.js'
+import { acceptanceBody, blocksSince, machineName, postBlock, shipBlocks, shipBlocksLocked } from './foundationPost.js'
 import type { RuntimeDeps } from './runtimeTools.js'
 
 // Origin: 决定 2026-11-21, Foundation's state goes on the bus; the guard's
@@ -97,4 +97,34 @@ test('the offset moves past each line as it is posted', async () => {
   assert.equal(await shipBlocks(log, deps, () => {}, () => { touched++ }), 2)
   assert.deepEqual(seen, ['0', String(first.length)])
   assert.equal(touched, 2)
+})
+
+// Origin: 2026-12-02, the plan line's wall review: a refusal names its declared
+// wall and a category. A line of five columns carries both; a line of three
+// (an older guard) carries neither (the control).
+test('the wall and category columns ride along when the guard wrote them', () => {
+  const log = '2026-12-02T00:00:00.000Z\tpush-main\ts1\tpreflight.push-main\tshell:git-push\n2026-12-02T00:01:00.000Z\towner\ts2\n'
+  const { blocks } = blocksSince(log, 0, 'mac')
+  assert.equal(blocks[0].wall, 'preflight.push-main')
+  assert.equal(blocks[0].category, 'shell:git-push')
+  assert.equal(blocks[1].wall, undefined)
+  assert.equal(blocks[1].category, undefined)
+})
+
+// Origin: same day; the reporter runs from main while the platform it posts to
+// may predate the two fields and refuse them as unknown. The block is posted
+// again without them rather than skipped as a 400; a 400 for another reason is
+// not retried (the control).
+test('a platform that predates wall and category still gets the block', async () => {
+  const sent: Record<string, unknown>[] = []
+  const deps = (why: string) => ({ send: async (_m: string, _p: string, b: Record<string, unknown>) => {
+    if ('wall' in b) throw new Error(`POST /x: HTTP 400 {"error":"body is {...}: ${why}"}`)
+    sent.push(b)
+    return {}
+  } }) as unknown as RuntimeDeps
+  const block = { rule: 'push-main', session: 's1', host: 'mac', wall: 'preflight.push-main', category: 'shell:git-push' }
+  await postBlock(deps('json: unknown field \\"wall\\"'), block)
+  assert.deepEqual(sent, [{ rule: 'push-main', session: 's1', host: 'mac' }])
+  await assert.rejects(postBlock(deps('rule is one of D10'), block))
+  assert.equal(sent.length, 1)
 })

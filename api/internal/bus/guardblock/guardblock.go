@@ -6,12 +6,15 @@
 // needs it. A block carries the rule and the session, never the command:
 // a command can hold paths and names that must not leave the machine.
 //
-//	POST /api/v1/bus/guard-blocks   {rule, session, host?, blocked_at?}: one refusal
+//	POST /api/v1/bus/guard-blocks   {rule, session, host?, blocked_at?, wall?, category?}: one refusal
 //	                                 (201 recorded; 200 already recorded, see Record)
 //
 // blocked_at is when the guard refused (the block log's first column): a
 // reporter replays the log later, so the event's own time is when it was
-// posted, and a reading by day needs the refusal's.
+// posted, and a reading by day needs the refusal's. wall is the wall id the
+// guard declares for the rule (preflight.<id>); category is what kind of call
+// was refused (shell:git-push, Edit, an MCP tool's name), words only, never the
+// command.
 package guardblock
 
 import (
@@ -40,8 +43,10 @@ const (
 var Rules = []string{"D10", "nas", "owner", "approval", "dev-services", "shared-worktree", "push-main", "gitea-primary"}
 
 var (
-	sessionR = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
-	hostR    = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,63}$`)
+	sessionR  = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
+	hostR     = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,63}$`)
+	wallR     = regexp.MustCompile(`^preflight\.[a-z0-9][a-z0-9.-]{0,47}$`)
+	categoryR = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}$`)
 )
 
 // Block is one refusal as the reporter states it.
@@ -50,6 +55,8 @@ type Block struct {
 	Session   string `json:"session"`
 	Host      string `json:"host"`
 	BlockedAt string `json:"blocked_at"`
+	Wall      string `json:"wall"`
+	Category  string `json:"category"`
 }
 
 // Body is the event body of a block, or why it is refused.
@@ -82,6 +89,18 @@ func Body(b Block) (map[string]any, error) {
 			return nil, fmt.Errorf("blocked_at is an RFC 3339 time")
 		}
 		out["blocked_at"] = t.UTC().Format(time.RFC3339Nano)
+	}
+	if wl := strings.TrimSpace(b.Wall); wl != "" && wl != "-" {
+		if !wallR.MatchString(wl) {
+			return nil, fmt.Errorf("wall is the guard's wall id, preflight.<id>")
+		}
+		out["wall"] = wl
+	}
+	if c := strings.TrimSpace(b.Category); c != "" && c != "-" {
+		if !categoryR.MatchString(c) {
+			return nil, fmt.Errorf("category is a word like shell:git-push or a tool name, letters, digits and _.:- only")
+		}
+		out["category"] = c
 	}
 	return out, nil
 }
@@ -148,7 +167,7 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&b); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {rule, session, host?, blocked_at?}: " + err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {rule, session, host?, blocked_at?, wall?, category?}: " + err.Error()})
 		return
 	}
 	who, err := a.Who(r)

@@ -237,7 +237,7 @@ var catalog = []Action{
 	},
 	{
 		ID: "record_guard_block", Tier: TierB, Domain: "foundation",
-		Description: "Record one refusal by the agent guard (preflight.js): rule is the guard's kind (D10, nas, owner, approval, dev-services, shared-worktree, push-main, gitea-primary), session the session id, host the machine name. Never the command. Appends guard.block.recorded to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
+		Description: "Record one refusal by the agent guard (preflight.js): rule is the guard's kind (D10, nas, owner, approval, dev-services, shared-worktree, push-main, gitea-primary), session the session id, host the machine name, wall the guard's declared wall id (preflight.<id>), category what kind of call it refused (shell:git-push, a tool name). Never the command. Appends guard.block.recorded to the event log as the caller; starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/bus/guard-blocks",
 		Params: []Param{
 			{Name: "rule", Type: "string", Required: true, In: "body"},
