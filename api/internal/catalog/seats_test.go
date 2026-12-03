@@ -100,3 +100,22 @@ func TestAnUnsatSeatAnswersItsLiaison(t *testing.T) {
 		t.Errorf("a seated seat keeps its own thread %+v", c)
 	}
 }
+
+// Origin: 2026-12-03, the communication line: 11-station-tools (Codex,
+// session 01a23a6d-…) had a bare thread in GET /catalog/seats, so the server
+// could not send to roster:11-station-tools and the seat's own ledger and
+// memory writes (as thread:01a23a6d-…) did not match it. Control: a session
+// of no known shape (codex-01) is left as written.
+func TestThreadPrefixesClaudeAndCodexSessions(t *testing.T) {
+	for in, want := range map[string]string{
+		"local_76b5":                           "thread:local_76b5",
+		"01a23a6d-35b3-7d13-a19c-6bda729fdfba": "thread:01a23a6d-35b3-7d13-a19c-6bda729fdfba",
+		"codex-01":                             "codex-01",
+		"01A23A6D-35B3-7D13-A19C-6BDA729FDFBA": "01A23A6D-35B3-7D13-A19C-6BDA729FDFBA",
+		"":                                     "",
+	} {
+		if got := thread(in); got != want {
+			t.Errorf("thread(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

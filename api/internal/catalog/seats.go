@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -175,11 +176,16 @@ func (s *Scanner) seatsDoc() SeatsDoc {
 	return doc
 }
 
-// thread is a roster session as the mailbox names threads ("thread:local_…");
-// a session of another harness (codex-…) is left as written.
+// thread is a roster session as the mailbox names threads: a Claude sidebar
+// id ("local_…") or a Codex session id (a lowercase UUID) gets "thread:", as
+// the thread names itself when it writes; any other session is left as
+// written.
 func thread(session string) string {
-	if strings.HasPrefix(session, "local_") {
+	if strings.HasPrefix(session, "local_") || uuidRe.MatchString(session) {
 		return "thread:" + session
 	}
 	return session
 }
+
+// uuidRe is a Codex session id: a lowercase UUID.
+var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
