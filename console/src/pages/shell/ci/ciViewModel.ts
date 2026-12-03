@@ -145,6 +145,8 @@ export type RunRow = {
   statusVariant: StatusVariant
   modules: string
   why: string
+  /** The platform's placement line ("node-5 least loaded: …", "no node fits; …"); '' when none was recorded. */
+  node: string
   took: string
   tasks: TasksView
 }
@@ -162,6 +164,7 @@ export function runRow(run: UnitsRun): RunRow {
     // changes task answered ("*", it sees a commit already on main) is not what ran.
     modules: reused ? `none itself: stands on ${run.tested_by}` : modulesRunText(run),
     why: reused ? '' : (run.scope_why ?? ''),
+    node: run.build_node_why ?? '',
     took: tookText(run),
     tasks: tasksView(run),
   }
@@ -176,7 +179,7 @@ export function runRow(run: UnitsRun): RunRow {
 export function runsLedgerTable(rows: RunRow[]): Extract<Block, { kind: 'table' }> {
   return {
     kind: 'table',
-    head: ['Run', 'When', 'Commit', 'Kind', 'Status', 'Modules run', 'Why', 'Took', 'Tasks'].map(label => ({ label })),
+    head: ['Run', 'When', 'Commit', 'Kind', 'Status', 'Modules run', 'Why', 'Node', 'Took', 'Tasks'].map(label => ({ label })),
     rows: rows.map(row => {
       const word = statusOfWord(row.status)
       // Failed tasks first, each on its own line in fail; the passing ones on one line, as the dense table listed them.
@@ -196,6 +199,7 @@ export function runsLedgerTable(rows: RunRow[]): Extract<Block, { kind: 'table' 
           { text: word === row.status.toLowerCase() ? word : `${word} · ${row.status}`, tone: word, title: row.status },
           row.modules === 'not reported' ? { text: row.modules, tone: 'unknown' } : row.modules,
           row.why,
+          row.node === '' ? { text: 'not recorded', tone: 'unknown' } : row.node,
           row.took,
           { lines: tasks, empty: 'none reported' },
         ],

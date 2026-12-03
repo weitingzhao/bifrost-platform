@@ -45,6 +45,7 @@ func TestRecentRunsReadsWhatEachRunRan(t *testing.T) {
 		return o
 	}
 	landed := run("ci-landing", "proj", now.Add(-3*time.Hour), []any{map[string]any{"name": testedByResult, "value": ""}})
+	landed.SetAnnotations(map[string]string{buildNodeAnn: "node-5", buildNodeWhyAnn: "node-5 least loaded: CPU 11%, disk 0% busy\n"})
 	reuse := run("ci-reuse", "proj", now.Add(-2*time.Hour), []any{map[string]any{"name": testedByResult, "value": "ci-landing"}})
 	full := run("ci-full-aaaaaaaaaaaa-20261114", "proj", now.Add(-time.Hour), nil)
 	full.SetLabels(map[string]string{repoLabel: "proj", "bifrost.io/trigger": FullCITrigger})
@@ -65,11 +66,12 @@ func TestRecentRunsReadsWhatEachRunRan(t *testing.T) {
 	if got[0].Name != full.GetName() || !got[0].Full || got[0].Asked || len(got[0].Tasks) != 0 {
 		t.Errorf("the full run: %+v", got[0])
 	}
-	if got[1].Name != "ci-reuse" || got[1].TestedBy != "ci-landing" || got[1].RunModules != "*" || !got[1].Asked {
+	if got[1].Name != "ci-reuse" || got[1].TestedBy != "ci-landing" || got[1].RunModules != "*" || !got[1].Asked || got[1].BuildNodeWhy != "" {
 		t.Errorf("the reuse run: %+v", got[1])
 	}
 	l := got[2]
 	if l.Name != "ci-landing" || l.TestedBy != "" || !l.Asked || l.RunModules != " svc repo " || l.ScopeWhy != "not run, their keys are the base's: web" ||
+		l.BuildNode != "node-5" || l.BuildNodeWhy != "node-5 least loaded: CPU 11%, disk 0% busy" ||
 		l.Seconds != 200 || l.Status != "Succeeded" || l.Pipeline != "bifrost-ci-platform" || len(l.Tasks) != 2 {
 		t.Fatalf("the landing's run: %+v", l)
 	}

@@ -39,6 +39,7 @@
       "asked": true,
       "run_modules": "*",
       "scope_why": "not asked: the changes against main were not read",
+      "build_node_why": "no node fits; node-4 full: database node, 92 GB written in 2 h",
       "tasks": [
         {
           "task": "changes",
@@ -94,6 +95,8 @@
       "asked": true,
       "run_modules": " svc repo ",
       "scope_why": "not run, their keys are the base's: web",
+      "build_node": "node-5",
+      "build_node_why": "node-5 least loaded: CPU 11%, disk 0% busy",
       "tasks": [
         {
           "task": "changes",

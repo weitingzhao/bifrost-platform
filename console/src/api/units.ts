@@ -70,6 +70,9 @@ export type UnitsRun = {
   /** "*" or module names each between spaces. */
   run_modules?: string
   scope_why?: string
+  /** Where the platform placed the run and its one line on why; absent on a run it never saw. */
+  build_node?: string
+  build_node_why?: string
   tasks: UnitsRunTask[]
 }
 export type UnitsRuns = { repo: string; as_of: string; runs: UnitsRun[] }

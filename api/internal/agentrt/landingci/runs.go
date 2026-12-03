@@ -24,6 +24,10 @@ const (
 	ScopeWhyResult = "scope-why"
 	// testedByResult names the run whose verdict a run reused (ClaimsReuse).
 	testedByResult = "tested-by"
+	// buildNodeAnn and buildNodeWhyAnn are the platform's placement of a run
+	// (the same keys as releases.AnnBuildNode and AnnBuildNodeWhy).
+	buildNodeAnn    = "bifrost.io/build-node"
+	buildNodeWhyAnn = "bifrost.io/build-node-why"
 )
 
 // RunView is one CI run.
@@ -44,10 +48,15 @@ type RunView struct {
 	// module, otherwise the modules that ran, each between spaces) and
 	// ScopeWhy its reason; Asked is false when the run has no such result
 	// (a pipeline that does not ask, or a run from before it did).
-	Asked      bool       `json:"asked"`
-	RunModules string     `json:"run_modules,omitempty"`
-	ScopeWhy   string     `json:"scope_why,omitempty"`
-	Tasks      []TaskView `json:"tasks"`
+	Asked      bool   `json:"asked"`
+	RunModules string `json:"run_modules,omitempty"`
+	ScopeWhy   string `json:"scope_why,omitempty"`
+	// BuildNode and BuildNodeWhy are where the platform placed the run and
+	// its one line on why ("no node fits; ..." when none did, "not chosen"
+	// when it left the run to the scheduler); empty on a run it never saw.
+	BuildNode    string     `json:"build_node,omitempty"`
+	BuildNodeWhy string     `json:"build_node_why,omitempty"`
+	Tasks        []TaskView `json:"tasks"`
 }
 
 // TaskView is one task of a run.
@@ -108,6 +117,7 @@ func (c *Client) RecentRuns(ctx context.Context, repo string, limit int) ([]RunV
 			CreatedAt: item.GetCreationTimestamp().UTC().Format(time.RFC3339), TestedBy: results[testedByResult], Tasks: []TaskView{}}
 		v.Pipeline, _, _ = unstructured.NestedString(item.Object, "spec", "pipelineRef", "name")
 		v.Full = v.Trigger == FullCITrigger
+		v.BuildNode, v.BuildNodeWhy = item.GetAnnotations()[buildNodeAnn], strings.TrimSpace(item.GetAnnotations()[buildNodeWhyAnn])
 		v.Seconds = between(item, "startTime", "completionTime")
 		out = append(out, v)
 		names = append(names, v.Name)

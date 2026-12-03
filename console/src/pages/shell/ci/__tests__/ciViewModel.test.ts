@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  NOT_DECLARED_YET, configView, formatDuration, fullCiView, modulesRun, modulesRunText, runKindText, runRow, tasksView, tookText,
+  NOT_DECLARED_YET, configView, formatDuration, fullCiView, modulesRun, modulesRunText, runKindText, runRow, runsLedgerTable, tasksView, tookText,
 } from '../ciViewModel'
 import { contract } from './contract'
 
@@ -117,6 +117,18 @@ describe('run rows, from the contract', () => {
     expect(runRow(run('ci-full-444444444444-20261114')).statusVariant).toBe('danger')
     expect(runRow(run('ci-5')).statusVariant).toBe('info')
     expect(runRow({ ...run('ci-1'), status: 'Unknown' }).statusVariant).toBe('neutral')
+  })
+
+  // Origin: 2026-12-03, compute line's visibility gap 8 — why a run landed on its node was only on the
+  // PipelineRun annotation; the row carries the platform's line, and a run with none says so.
+  it('carries the placement line, and a run without one is not recorded', () => {
+    expect(runRow(run('ci-2')).node).toBe('node-5 least loaded: CPU 11%, disk 0% busy')
+    expect(runRow(run('ci-full-444444444444-20261114')).node).toMatch(/^no node fits;/)
+    expect(runRow(run('ci-1')).node).toBe('')
+    const table = runsLedgerTable([runRow(run('ci-2')), runRow(run('ci-1'))])
+    const at = table.head.findIndex(h => h.label === 'Node')
+    expect(table.rows[0].cells[at]).toBe('node-5 least loaded: CPU 11%, disk 0% busy')
+    expect(table.rows[1].cells[at]).toEqual({ text: 'not recorded', tone: 'unknown' })
   })
 
   // Origin: as above — a project with no retained run answers an empty list, which the page words as such.

@@ -59,11 +59,13 @@ func TestUnitsContractRuns(t *testing.T) {
 			Asked: true, RunModules: "*", ScopeWhy: "the platform says every module runs", Tasks: []landingci.TaskView{{Task: "changes", Status: "Succeeded", Seconds: 9, Waited: 6}, {Task: "test-web", Status: "Running", Waited: 5}}},
 		{Name: "ci-full-444444444444-20261114", Pipeline: "ci-pipeline", Revision: strings.Repeat("4", 40), Status: "Failed", Trigger: landingci.FullCITrigger, Full: true,
 			CreatedAt: "2026-11-14T09:00:00Z", Seconds: 215, Asked: true, RunModules: "*", ScopeWhy: "not asked: the changes against main were not read",
+			BuildNodeWhy: "no node fits; node-4 full: database node, 92 GB written in 2 h",
 			Tasks: []landingci.TaskView{{Task: "changes", Status: "Succeeded", Seconds: 8, Waited: 6}, {Task: "test-svc", Status: "Succeeded", Seconds: 130, Waited: 7}, {Task: "test-web", Status: "Failed", Seconds: 199, Waited: 6}}},
 		{Name: "ci-3", Pipeline: "ci-pipeline", Revision: strings.Repeat("3", 40), Status: "Succeeded", Trigger: "gitea-webhook", CreatedAt: "2026-11-14T08:05:00Z", Seconds: 25,
 			TestedBy: "ci-2", Asked: true, RunModules: "*", ScopeWhy: "not asked: the changes against main were not read", Tasks: []landingci.TaskView{{Task: "changes", Status: "Succeeded", Seconds: 8, Waited: 6}}},
 		{Name: "ci-2", Pipeline: "ci-pipeline", Revision: strings.Repeat("3", 40), Status: "Succeeded", Trigger: "gitea-webhook", CreatedAt: "2026-11-14T08:00:00Z", Seconds: 136,
 			Asked: true, RunModules: " svc repo ", ScopeWhy: "not run, their keys are the base's: web",
+			BuildNode: "node-5", BuildNodeWhy: "node-5 least loaded: CPU 11%, disk 0% busy",
 			Tasks: []landingci.TaskView{{Task: "changes", Status: "Succeeded", Seconds: 11, Waited: 6}, {Task: "test-svc", Status: "Succeeded", Seconds: 123, Waited: 7}, {Task: "test-web", Status: "Succeeded", Seconds: 12, Waited: 5}}},
 		{Name: "ci-1", Pipeline: "another-pipeline", Revision: strings.Repeat("2", 40), Status: "Succeeded", Trigger: "platform-api", CreatedAt: "2026-11-13T20:00:00Z", Seconds: 300, Tasks: []landingci.TaskView{}},
 	}

@@ -47,6 +47,7 @@
     "get_evaluation_readings",
     "get_full_ci",
     "get_gitops_apps",
+    "get_law_brief",
     "get_law_maintenance",
     "get_laws",
     "get_ledger",
@@ -800,7 +801,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_law_maintenance",
@@ -1164,7 +1167,7 @@
   },
   {
    "name": "get_unit_runs",
-   "description": "The newest CI runs of one project, newest first, read from the runs the cluster still retains (read-only). A project is the value of the bifrost.io/repo label its runs carry; a run that merges a branch is not listed. Returns {repo, as_of, runs: [{name, pipeline, revision, status, trigger?, full, created_at, seconds?, tested_by?, asked, run_modules?, scope_why?, tasks: [{task, status, seconds?, waited?}]}]}. as_of is when the cluster was read; one answer a project is kept for 30 seconds. status is Succeeded, Failed, Running or Unknown; seconds (start to completion) is absent while a run is going. full true: a daily full run, everything runs whatever changed. tested_by set: this run ran nothing itself and stands on that run's verdict (the run of main's push after a landing); ignore its run_modules, which is what its own check answered about a commit already on main. asked false: the run's pipeline does not report which modules ran (never read that as \"all\" or \"none\"). asked true: run_modules is \"*\" when every module ran, otherwise the names of the modules that ran, each between spaces (\" api repo \" means api and repo ran; the modules not named were left out and the base's passing run stands for them); scope_why is the reason as the run wrote it. EVERYTHING RAN (\"*\") with these reasons: \"the platform says every module runs\" (every module's keys changed, or the platform answered everything for its own reason: see get_unit_scope); \"the commit has no declaration: the project is one block\"; \"the platform gave no scope\" (it did not answer in time, e.g. while restarting); \"the answer is not one this task reads\"; \"not asked: the changes against main were not read\" (a commit already on main, a full run). tasks: seconds is creation to completion, waited is creation to its first step starting. An empty runs list means no CI run of that project is retained, not that none ever ran.",
+   "description": "The newest CI runs of one project, newest first, read from the runs the cluster still retains (read-only). A project is the value of the bifrost.io/repo label its runs carry; a run that merges a branch is not listed. Returns {repo, as_of, runs: [{name, pipeline, revision, status, trigger?, full, created_at, seconds?, tested_by?, asked, run_modules?, scope_why?, build_node?, build_node_why?, tasks: [{task, status, seconds?, waited?}]}]}. as_of is when the cluster was read; one answer a project is kept for 30 seconds. status is Succeeded, Failed, Running or Unknown; seconds (start to completion) is absent while a run is going. full true: a daily full run, everything runs whatever changed. tested_by set: this run ran nothing itself and stands on that run's verdict (the run of main's push after a landing); ignore its run_modules, which is what its own check answered about a commit already on main. asked false: the run's pipeline does not report which modules ran (never read that as \"all\" or \"none\"). asked true: run_modules is \"*\" when every module ran, otherwise the names of the modules that ran, each between spaces (\" api repo \" means api and repo ran; the modules not named were left out and the base's passing run stands for them); scope_why is the reason as the run wrote it. EVERYTHING RAN (\"*\") with these reasons: \"the platform says every module runs\" (every module's keys changed, or the platform answered everything for its own reason: see get_unit_scope); \"the commit has no declaration: the project is one block\"; \"the platform gave no scope\" (it did not answer in time, e.g. while restarting); \"the answer is not one this task reads\"; \"not asked: the changes against main were not read\" (a commit already on main, a full run). build_node and build_node_why: the node the platform placed the run on and its one line on why (\"no node fits; ...\" when none did, \"not chosen\" when it left the run to the scheduler); absent on a run it never saw. tasks: seconds is creation to completion, waited is creation to its first step starting. An empty runs list means no CI run of that project is retained, not that none ever ran.",
    "level": null,
    "method": null,
    "route": null,
