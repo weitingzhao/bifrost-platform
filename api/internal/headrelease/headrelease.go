@@ -150,6 +150,41 @@ type World interface {
 	Start(ctx context.Context, pipeline string, params map[string]string) (run string, wait string, err error)
 }
 
+// Ancestry is a World that can tell which of two commits of a repository is
+// newer: Contains says whether ancestor is in commit's history (true for the
+// same commit). A World without it releases what CI tested beside a head, as
+// before (keepNewer).
+type Ancestry interface {
+	Contains(ctx context.Context, repo, ancestor, commit string) (bool, error)
+}
+
+// keepNewer keeps, for each repository tested beside a head, the commit the
+// environment runs when it is newer than the one the head's CI ran with: a
+// delivery started by hand with a newer ui is live, and releasing the CI's
+// older ui over it took that ui's changes off the environment (2026-12-03:
+// STG's ui went 0d4d474 -> a307032 at 09:47Z and again at 10:39Z, a307032 ->
+// badecc2 at 09:21Z). The kept commit is the one the environment already
+// runs beside an older head. A commit that cannot be told apart keeps the
+// CI's.
+func keepNewer(ctx context.Context, w World, d Deliverable, out *Outcome) {
+	a, ok := w.(Ancestry)
+	if !ok || out.Previous == nil {
+		return
+	}
+	for _, c := range d.Commits {
+		if c.TestedWith == "" {
+			continue
+		}
+		tested, running := out.Commits[c.Param], out.Previous[c.Param]
+		if running == "" || running == tested {
+			continue
+		}
+		if newer, err := a.Contains(ctx, c.Repo, tested, running); err == nil && newer {
+			out.Commits[c.Param] = running
+		}
+	}
+}
+
 // Outcome is what one step of one deliverable did, and why.
 type Outcome struct {
 	Deliverable string `json:"deliverable"`
@@ -302,6 +337,7 @@ func judged(ctx context.Context, w World, d Deliverable) (Outcome, error) {
 			break
 		}
 	}
+	keepNewer(ctx, w, d, &out)
 	// A set that failed is not tried again by itself: a broken head must not
 	// fill the cluster with deliveries. A new head, or a person, moves it.
 	//

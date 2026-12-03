@@ -55,6 +55,9 @@ type Live struct {
 	// approved names a release the Owner approved that has not run yet
 	// ("" when there is none).
 	approved func() (string, error)
+	// contains says whether ancestor is in commit's history (Ancestry); nil
+	// makes the Live no Ancestry.
+	contains func(ctx context.Context, repo, ancestor, commit string) (bool, error)
 }
 
 // LiveDeps is what a Live stands on.
@@ -65,11 +68,24 @@ type LiveDeps struct {
 	Start    func(ctx context.Context, principal, pipeline, revision string, params map[string]string) (run, heldBy string, err error)
 	Frozen   func(ctx context.Context) (bool, string)
 	Approved func() (string, error)
+	Contains func(ctx context.Context, repo, ancestor, commit string) (bool, error)
 }
 
 // NewLive is the world of one pass.
 func NewLive(d LiveDeps) *Live {
-	return &Live{head: d.Head, ci: d.CI, runs: d.Runs, start: d.Start, frozen: d.Frozen, approved: d.Approved}
+	return &Live{head: d.Head, ci: d.CI, runs: d.Runs, start: d.Start, frozen: d.Frozen, approved: d.Approved, contains: d.Contains}
+}
+
+// Contains says whether ancestor is in commit's history; false without the
+// reading (Ancestry).
+func (w *Live) Contains(ctx context.Context, repo, ancestor, commit string) (bool, error) {
+	if ancestor == commit {
+		return true, nil
+	}
+	if w.contains == nil {
+		return false, nil
+	}
+	return w.contains(ctx, repo, ancestor, commit)
 }
 
 func (w *Live) Head(ctx context.Context, repo string) (string, error) { return w.head(ctx, repo) }

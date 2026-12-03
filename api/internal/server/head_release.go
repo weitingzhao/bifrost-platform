@@ -49,6 +49,12 @@ func (s *Server) headWorldOf() *deliveryassembly.HeadLive {
 			return s.delivery.PipelineRunsOf(kubemetrics.WithSite(ctx, "head-release"), pipeline)
 		},
 		Start: start,
+		// ChangedFiles fails when from is not in to's history and when it
+		// cannot tell: either keeps what CI tested.
+		Contains: func(ctx context.Context, repo, ancestor, commit string) (bool, error) {
+			_, err := s.delivery.PolicyFacts().ChangedFiles(ctx, repo, ancestor, commit)
+			return err == nil, nil
+		},
 		Frozen: func(ctx context.Context) (bool, string) {
 			if s.releasePolicy == nil {
 				return false, ""
