@@ -43,7 +43,9 @@ it('retains the host pin, selection and metrics across scene unmount without a s
   fireEvent.click(screen.getByText('Change place'))
   expect(screen.getByLabelText('Host snapshot').textContent).toBe('snapshot-A')
   expect(screen.getByLabelText('Host selection').textContent).toBe('missing-device')
-  expect((screen.getByLabelText('Measurements') as HTMLInputElement).checked).toBe(false)
+  // A native checkbox says checked; a switch (role=switch) says aria-checked.
+  const measurements = screen.getByLabelText('Measurements')
+  expect(measurements instanceof HTMLInputElement ? measurements.checked : measurements.getAttribute('aria-checked') === 'true').toBe(false)
   expect(vi.getTimerCount()).toBe(0)
   fireEvent.click(screen.getByRole('button', { name: 'Return to live', exact: true }))
   expect(screen.getByLabelText('Host snapshot').textContent).toBe('snapshot-B')
