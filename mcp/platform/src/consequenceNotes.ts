@@ -85,6 +85,14 @@ export const LAW_NOTES: Record<string, string> = {
   ack_messages: 'acknowledge after acting or deciding; older_than_days archives a backlog, nothing is deleted (LAW-12, LAW-18).',
   write_memory: 'the memory store is the one home of what agents learn; a local memory file is a cache (LAW-18).',
   get_memories: 'read your own domain\'s entries before working in it (LAW-18 六).',
+  request_action:
+    'within your own permissions decide and act, do not ask whether to (LAW-5 三, LAW-2 一); a card goes to the Owner only for a law or one of the six kinds that stay his (CORE-1 六); its reason gives who wants it, the measured return, the way back and why what exists is not enough (LAW-2 一); no card while he sleeps (LAW-6).',
+  ask_owner:
+    'a question is not a plan change, and its answer is no approval (LAW-14 三, LAW-6); within your own permissions decide yourself (LAW-5 三); if you must ask, give who wants it, the measured return, the way back and why what exists is not enough (LAW-2 一); none while he sleeps (LAW-6).',
+  rollout_restart_deployment: 'every action carries its way back; check the result yourself afterwards (LAW-5, LAW-3 一).',
+  scale_deployment: 'replicas for daemon are D10 and never proposed (CORE-1 六); every action carries its way back (LAW-3 一).',
+  delete_pod: 'a delete that cannot be undone needs its rescue first: tests, STG, a way back or a check after (LAW-3 一, LAW-3 二).',
+  apply_manifest: 'plan first and wait for the plan; a whole-file apply carries others\' unapplied edits, so compare with the cluster first (LAW-3 一).',
 }
 
 /** The description with the tier note, effect and undo, and the laws in view, appended where a table names the tool. */

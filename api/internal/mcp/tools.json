@@ -245,7 +245,7 @@
   },
   {
    "name": "apply_manifest",
-   "description": "Apply the objects of one plan (the plan_id plan_manifest returned) and return {apply_run, tier}. The call goes to the apply route itself and never creates an approval request. A tier C or D plan is applied only when the signed release policy covers it (the namespace, kinds and paths the policy lists, every object last applied by the platform's applier); otherwise nothing is applied and the answer is {started: false, error: \"approval required\", action, release_policy: [the policy's reasons], note}: create the request yourself with request_action (action apply_manifest, params {plan_id}). Read the plan's diff first (get_delivery_run_logs on the plan id).",
+   "description": "Apply the objects of one plan (the plan_id plan_manifest returned) and return {apply_run, tier}. The call goes to the apply route itself and never creates an approval request. A tier C or D plan is applied only when the signed release policy covers it (the namespace, kinds and paths the policy lists, every object last applied by the platform's applier); otherwise nothing is applied and the answer is {started: false, error: \"approval required\", action, release_policy: [the policy's reasons], note}: create the request yourself with request_action (action apply_manifest, params {plan_id}). Read the plan's diff first (get_delivery_run_logs on the plan id). Laws: plan first and wait for the plan; a whole-file apply carries others' unapplied edits, so compare with the cluster first (LAW-3 一).",
    "level": "confirm",
    "method": "POST",
    "route": "/api/v1/actuation/manifests/apply",
@@ -261,7 +261,7 @@
   },
   {
    "name": "ask_owner",
-   "description": "First check your seat card: what your line's permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Ask the Owner a question. An answer is information from the Owner, not an approval. It does not authorize any action in the approvals catalog (a release, a cluster write, DDL). For those, call request_action. Do not ask for approval here.",
+   "description": "First check your seat card: what your line's permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Ask the Owner a question. An answer is information from the Owner, not an approval. It does not authorize any action in the approvals catalog (a release, a cluster write, DDL). For those, call request_action. Do not ask for approval here. Laws: a question is not a plan change, and its answer is no approval (LAW-14 三, LAW-6); within your own permissions decide yourself (LAW-5 三); if you must ask, give who wants it, the measured return, the way back and why what exists is not enough (LAW-2 一); none while he sleeps (LAW-6).",
    "level": "routine",
    "method": "POST",
    "route": "/api/v1/questions",
@@ -377,7 +377,7 @@
   },
   {
    "name": "delete_pod",
-   "description": "Delete Pod (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: deletes the Pod; a Deployment, StatefulSet or Job starts a new one, a bare Pod is gone. Undo: none for a bare Pod; a controller-managed Pod comes back on its own.",
+   "description": "Delete Pod (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: deletes the Pod; a Deployment, StatefulSet or Job starts a new one, a bare Pod is gone. Undo: none for a bare Pod; a controller-managed Pod comes back on its own. Laws: a delete that cannot be undone needs its rescue first: tests, STG, a way back or a check after (LAW-3 一, LAW-3 二).",
    "level": "routine",
    "method": "DELETE",
    "route": "/api/v1/cluster/workloads/pods/{ns}/{name}",
@@ -1858,7 +1858,7 @@
   },
   {
    "name": "request_action",
-   "description": "First check your seat card: what your line's permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Create an approval request and return its id and number (#n). Does not run the action. The answer carries to_owner: a non-empty note means this card goes to the Owner's phone although it is neither a law ticket nor one of the six classes (LAW-6 二); do what the note says. When the Owner decides, the decision comes to this thread's platform inbox and is on the card (status, decided_by): read it with get_request or wait_for_request; do not ask the Owner whether he approved.",
+   "description": "First check your seat card: what your line's permissions cover you decide and do yourself, and do not ask or file here (LAW-5 三). Create an approval request and return its id and number (#n). Does not run the action. The answer carries to_owner: a non-empty note means this card goes to the Owner's phone although it is neither a law ticket nor one of the six classes (LAW-6 二); do what the note says. When the Owner decides, the decision comes to this thread's platform inbox and is on the card (status, decided_by): read it with get_request or wait_for_request; do not ask the Owner whether he approved. Laws: within your own permissions decide and act, do not ask whether to (LAW-5 三, LAW-2 一); a card goes to the Owner only for a law or one of the six kinds that stay his (CORE-1 六); its reason gives who wants it, the measured return, the way back and why what exists is not enough (LAW-2 一); no card while he sleeps (LAW-6).",
    "level": "routine",
    "method": "POST",
    "route": "/api/v1/approvals",
@@ -1943,7 +1943,7 @@
   },
   {
    "name": "rollout_restart_deployment",
-   "description": "Rollout restart Deployment (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: replaces the Deployment pods one by one with the same spec; capacity dips while they start. Undo: nothing to undo; if the new pods fail, fix the cause or gitops_rollback_app.",
+   "description": "Rollout restart Deployment (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: replaces the Deployment pods one by one with the same spec; capacity dips while they start. Undo: nothing to undo; if the new pods fail, fix the cause or gitops_rollback_app. Laws: every action carries its way back; check the result yourself afterwards (LAW-5, LAW-3 一).",
    "level": "routine",
    "method": "POST",
    "route": "/api/v1/cluster/workloads/rollout-restart",
@@ -1988,7 +1988,7 @@
   },
   {
    "name": "scale_deployment",
-   "description": "Scale Deployment (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: sets the Deployment replicas; 0 stops the service. Adding replicas to daemon is refused (D10). Undo: scale back to the earlier count (read it first).",
+   "description": "Scale Deployment (operator). Tier: set by the platform per action, namespace and environment (GET /api/v1/actions); B runs at once, C and D become an approval card instead of running. Effect: sets the Deployment replicas; 0 stops the service. Adding replicas to daemon is refused (D10). Undo: scale back to the earlier count (read it first). Laws: replicas for daemon are D10 and never proposed (CORE-1 六); every action carries its way back (LAW-3 一).",
    "level": "routine",
    "method": "POST",
    "route": "/api/v1/cluster/workloads/scale",
