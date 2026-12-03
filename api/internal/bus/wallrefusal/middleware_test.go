@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
@@ -67,5 +68,40 @@ func TestIssueReaderRefusalCountsUnderItsWall(t *testing.T) {
 	rows := counter.Drain()
 	if len(rows) != 1 || rows[0].Wall != "foundation.issue-reader-token" || rows[0].Status != http.StatusUnauthorized {
 		t.Fatalf("rows = %+v, want one under foundation.issue-reader-token", rows)
+	}
+}
+
+// 2026-12-03, LANE-COMMWALL, asked by audit (sha256:7d56a113): every refusal
+// on the letter walls was recorded as the token's name (operator), so a
+// check, a probe and a thread's real need could not be told apart. A refusal
+// carries the thread the request said it came from, apart per thread, and a
+// header that names no thread is left out.
+func TestARefusalCarriesTheThreadItSaid(t *testing.T) {
+	counter := wallrefusal.NewCounter()
+	r := chi.NewRouter()
+	r.Use(wallrefusal.Middleware(counter, func(*http.Request) string { return "operator" }))
+	r.Get("/api/v1/walled", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	for _, session := range []string{"local_a", "local_a", "local_b", "", "not a session"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/walled", nil)
+		if session != "" {
+			req.Header.Set("X-Bifrost-Session", session)
+		}
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	got := map[string]int{}
+	for _, row := range counter.Drain() {
+		got[row.Thread] = row.Count
+		if err := eventlog.CheckBody(wallrefusal.Type, wallrefusal.Body(row)); err != nil {
+			t.Errorf("body of %+v refused: %v", row, err)
+		}
+		if _, said := wallrefusal.Body(row)["thread_said"]; said != (row.Thread != "") {
+			t.Errorf("thread_said present %v for thread %q", said, row.Thread)
+		}
+	}
+	want := map[string]int{"thread:local_a": 2, "thread:local_b": 1, "": 2}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("thread %q counted %d, want %d (all %v)", k, got[k], v, got)
+		}
 	}
 }

@@ -1108,6 +1108,8 @@ channels:
       retention: 400d
       # bus/wallrefusal: the requests a gate turned away (401, 403, 413, 429),
       # one event per wall, caller, status and route per minute with a count.
+      # thread_said (optional) is the thread the request said it came from
+      # (X-Bifrost-Session), not bound to its token.
       # wall is the gate's wall: declaration id, or route:<METHOD pattern> when
       # the gate did not mark itself. The wall_blocks reading counts them
       # (LAW-17 四: a gate's ninety-day record).

@@ -47,6 +47,7 @@ var (
 	declaredRE = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,119}$`)
 	routeRE    = regexp.MustCompile(`^route:[A-Z]{3,7} /[!-~]{0,250}$`)
 	actorRE    = regexp.MustCompile(`^[!-~]{1,120}$`)
+	threadRE   = regexp.MustCompile(`^thread:[A-Za-z0-9._:-]{1,128}$`)
 )
 
 // Refused says which statuses are a gate turning a request away.
@@ -106,6 +107,10 @@ func Marked(ctx context.Context) string {
 type Key struct {
 	Wall, Actor, Route string
 	Status             int
+	// Thread is the thread the request said it came from (its
+	// X-Bifrost-Session header): what it said, not bound to its token; ""
+	// when it said none or nothing that names a thread.
+	Thread string
 }
 
 // Row is one key's minute.
@@ -164,6 +169,9 @@ func (c *Counter) Drain() []Row {
 		if a.Actor != b.Actor {
 			return a.Actor < b.Actor
 		}
+		if a.Thread != b.Thread {
+			return a.Thread < b.Thread
+		}
 		return a.Status < b.Status
 	})
 	return out
@@ -172,17 +180,39 @@ func (c *Counter) Drain() []Row {
 // valid says the bus can name r.
 func valid(r Row) bool {
 	return (validWall(r.Wall) || r.Wall == Overflow) && Refused(r.Status) && actorRE.MatchString(r.Actor) &&
+		(r.Thread == "" || threadRE.MatchString(r.Thread)) &&
 		(r.Route == "*" || routeRE.MatchString("route:"+r.Route)) && r.Count > 0 && !r.First.IsZero() && !r.Last.Before(r.First)
 }
 
 const stamp = "2006-01-02T15:04:05Z"
 
-// Body is r's event body.
+// Body is r's event body. thread_said is the thread the request said it came
+// from, unchecked against its token; it is left out when it said none.
 func Body(r Row) map[string]any {
-	return map[string]any{
+	b := map[string]any{
 		"subject": r.Wall, "ref": Ref, "wall": r.Wall, "status": r.Status, "route": r.Route, "actor": r.Actor,
 		"count": r.Count, "first_at": r.First.UTC().Format(stamp), "last_at": r.Last.UTC().Format(stamp),
 	}
+	if r.Thread != "" {
+		b["thread_said"] = r.Thread
+	}
+	return b
+}
+
+// sessionHeader is where a thread names itself (actor.ThreadActor).
+const sessionHeader = "X-Bifrost-Session"
+
+// saidThread is the thread r's session header names, or "".
+func saidThread(r *http.Request) string {
+	s := r.Header.Get(sessionHeader)
+	if s == "" {
+		return ""
+	}
+	t, err := actor.ThreadActor(s)
+	if err != nil {
+		return ""
+	}
+	return t
 }
 
 // Write records rows in one transaction. Before the bus's actor exists it
@@ -215,7 +245,7 @@ func init() {
 			{Name: "subject", Kind: eventlog.Str}, {Name: "ref", Kind: eventlog.Str},
 			{Name: "wall", Kind: eventlog.Str}, {Name: "status", Kind: eventlog.Int},
 			{Name: "route", Kind: eventlog.Str}, {Name: "actor", Kind: eventlog.Str},
-			{Name: "count", Kind: eventlog.Int},
+			{Name: "count", Kind: eventlog.Int}, {Name: "thread_said", Kind: eventlog.Str, Optional: true},
 			{Name: "first_at", Kind: eventlog.Str}, {Name: "last_at", Kind: eventlog.Str},
 		}},
 		After: map[string]func(map[string]any) error{Type: func(b map[string]any) error {
@@ -252,7 +282,7 @@ func Middleware(c *Counter, who func(*http.Request) string) func(http.Handler) h
 			if !actorRE.MatchString(name) {
 				name = "anonymous"
 			}
-			c.Observe(Key{Wall: wall, Actor: name, Route: route, Status: ww.Status()}, time.Now())
+			c.Observe(Key{Wall: wall, Actor: name, Route: route, Status: ww.Status(), Thread: saidThread(r)}, time.Now())
 		})
 	}
 }
