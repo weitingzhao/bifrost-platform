@@ -11,7 +11,24 @@ html[data-ops-theme] .console-shell-chrome { background: var(--background); }
   .ops-console-frame :is(.wf-places > *, .wf-looks > *, [data-console-tools] :is(button, a)) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
   .ops-console-frame [data-console-tools] .ops-appearance-trigger { width: 44px; height: 44px; }
 }
-html[data-ops-theme] .ops-page-content { padding: 8px 24px 32px; }
+/* One gutter for the page and the Loop frame's bar and tabs, so their left and right edges are one line. */
+html[data-ops-theme] { --ops-gutter: 24px; }
+html[data-ops-theme] .ops-page-content { padding: 8px var(--ops-gutter) 32px; }
+/* The bar's first word and the tabs' labels start on the gutter (the button pads 4 px, a tab 12 px); the bar's last control ends on it. */
+html[data-ops-theme] [data-frame='loop'] [data-loop-bar] { padding-inline: calc(var(--ops-gutter) - 4px) var(--ops-gutter); }
+html[data-ops-theme] [data-frame='loop'] [data-loop-tabs] { padding-inline: calc(var(--ops-gutter) - 12px); }
+/* The scroll edge: across the whole window, only once the page has scrolled, dimming and blurring what passes
+   under the bar, fading downwards. Fixed, so the content column's horizontal clip does not cut it at the side nav. */
+[data-frame='loop'] [data-loop-edge] {
+  /* The bar (48) and the tabs row (44 + its rule), then 24 px of fade. */
+  position: fixed; inset: 0 0 auto 0; height: 117px; z-index: -1; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--background) 96%, transparent), color-mix(in srgb, var(--background) 84%, transparent) 68%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(black 70%, transparent); mask-image: linear-gradient(black 70%, transparent);
+  opacity: 0; transition: opacity 250ms;
+}
+[data-frame='loop'] [data-loop-chrome][data-scrolled] [data-loop-edge] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { [data-frame='loop'] [data-loop-edge] { transition: none; } }
 html[data-ops-theme] [data-shell-chrome='floating'] { padding: 0; }
 html[data-ops-theme] [data-shell-chrome='floating'] > [data-slot='sidebar-inner'] {
   background: transparent; box-shadow: none; backdrop-filter: none;
@@ -46,10 +63,11 @@ html[data-ops-theme] .ops-appearance-menu { width: 224px; padding: 10px; backgro
   outline: 2px solid var(--ring); outline-offset: 3px;
 }
 @media (max-width: 1023px) {
-  html[data-ops-theme] .ops-page-content { padding: 8px 20px 24px; }
+  html[data-ops-theme] { --ops-gutter: 20px; }
+  html[data-ops-theme] .ops-page-content { padding: 8px var(--ops-gutter) 24px; }
 }
 @media (max-width: 420px) {
-  html[data-ops-theme] .ops-page-content { padding-inline: 16px; }
+  html[data-ops-theme] { --ops-gutter: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-ops-theme] [data-shell-chrome] { transition: none; }

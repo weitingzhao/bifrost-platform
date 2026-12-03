@@ -10,6 +10,7 @@ import { LOOP_MENU, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/lo
 import { useJourneyBack } from '@/components/shell/world-journey/journeyTrail'
 import { worldLocation } from '@/components/shell/world-journey/location'
 import type { ShellLayout } from '@/lib/shell/useShellLayout'
+import { useScrolled } from '@/lib/shell/useScrolled'
 
 /*
  * The Loop frame's chrome. Three layers, each in one place: the view (Console, City, Signals,
@@ -94,12 +95,16 @@ export function LoopTopBar({ menu, tab, status, layout }: { menu: LoopMenu; tab:
   const [views, setViews] = useState(false)
   const [more, setMore] = useState(false)
   const hidden = useHideOnScroll(layout === 'tabs')
+  const scrolled = useScrolled()
   // The way back, only when you came from another view (the City, Signals, the Agents scene).
   const back = useJourneyBack()
   const backPlace = back ? worldLocation(back.href).place : null
   const showBack = back != null && backPlace != null && backPlace !== 'Console' && backPlace !== 'Communication ledger'
-  return <div data-loop-chrome className={cn('sticky top-0 z-30 bg-card transition-transform duration-200', hidden && '-translate-y-full')}>
-    <div className="flex h-12 items-center gap-2 border-b border-[var(--table-rule)] px-3">
+  // The bar and tabs sit on the page's own ground; once the page scrolls, an edge across the whole window (behind the
+  // side nav too) dims and blurs what passes under them, fading downwards (opsShell.css, [data-loop-edge]).
+  return <div data-loop-chrome data-scrolled={scrolled || undefined} className={cn('sticky top-0 z-30 transition-transform duration-200', hidden && '-translate-y-full')}>
+    <div aria-hidden data-loop-edge />
+    <div data-loop-bar className="flex h-12 items-center gap-2 px-3">
       {showBack && <a href={back.href} aria-label={`Return to ${backPlace}`} className="inline-flex min-h-11 shrink-0 items-center rounded-[var(--control-radius)] px-1 text-sm text-[var(--primary)] no-underline">‹<span className="ml-1 hidden sm:inline">{backPlace}</span></a>}
       <button type="button" aria-haspopup="dialog" aria-expanded={views} onClick={() => setViews(v => !v)}
         className="inline-flex min-h-11 items-center gap-1 rounded-[var(--control-radius)] border-0 bg-transparent px-1 text-[15px] font-semibold">
@@ -157,13 +162,13 @@ export function LoopTabsRow({ menu, tab }: { menu: LoopMenu; tab: LoopTab | null
     seen?.observe(nav)
     return () => { nav.removeEventListener('scroll', sync); seen?.disconnect() }
   }, [menu.id, tab?.href])
-  return <div className="relative border-b border-[var(--table-rule)] bg-card">
-    <nav ref={ref} aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
+  return <div className="relative border-b border-[var(--table-rule)]">
+    <nav ref={ref} data-loop-tabs aria-label={`${menu.label} tabs`} className="flex min-w-0 gap-1 overflow-x-auto px-2 [scrollbar-width:none]">
       {menu.tabs.map(t => <a key={t.href} href={t.href} aria-current={tab?.href === t.href ? 'page' : undefined}
         className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm text-muted-foreground no-underline aria-[current=page]:border-[var(--primary)] aria-[current=page]:font-semibold aria-[current=page]:text-foreground">{t.label}</a>)}
     </nav>
-    {more.left && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[var(--card)] to-transparent" />}
-    {more.right && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-end bg-gradient-to-l from-[var(--card)] to-transparent pr-1 text-muted-foreground">›</span>}
+    {more.left && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[var(--background)] to-transparent" />}
+    {more.right && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-end bg-gradient-to-l from-[var(--background)] to-transparent pr-1 text-muted-foreground">›</span>}
   </div>
 }
 
@@ -227,15 +232,17 @@ export function LoopSideNav({ active, waiting }: { active: LoopMenu; waiting?: C
     <hr className="mx-2 my-1 border-[var(--table-rule)] xl:hidden" />
     {LOOP_MENU.filter(m => m.group === g).map(m => <MenuButton key={m.id} wide m={m} on={m.id === active.id} onClick={() => go(m.tabs[0].href)} />)}
   </div>
-  return <nav aria-label="Main" data-loop-nav="side" className="sticky top-0 flex h-svh w-[88px] shrink-0 flex-col gap-1 border-r border-[var(--table-rule)] bg-card px-2 py-3 xl:w-[200px]">
+  // Floats on the same ground as the content (a glass panel, held off the window's edges), above the scroll edge.
+  return <nav aria-label="Main" data-loop-nav="side" className="sticky top-2 z-[35] m-2 mr-0 flex h-[calc(100svh-16px)] w-[88px] shrink-0 flex-col gap-1 overflow-y-auto rounded-2xl border border-[var(--card-border)] bg-[color-mix(in_srgb,var(--card)_72%,transparent)] px-2 py-3 backdrop-blur-xl xl:w-[200px]">
     {/* Loop leads the side nav as its own block: the round mark of the phone's bar, the whole Console behind it. */}
     <button type="button" data-loop-menu="loop" aria-current={active.id === 'loop' ? 'page' : undefined} aria-label={waiting ? `Loop, ${waiting.title}` : 'Loop'} onClick={() => go('#command')}
-      className={cn('relative flex w-full flex-col items-center gap-1 rounded-2xl border-0 px-1 py-2 text-[11px] font-semibold xl:flex-row xl:gap-3 xl:px-3 xl:text-sm',
+      // Wide: the orb sits in the symbols' column and the words in theirs (orb 24 centred on the 20 px icons at 12 px).
+      className={cn('relative flex w-full flex-col items-center gap-1 rounded-2xl border-0 px-1 py-2 text-[11px] font-semibold xl:flex-row xl:gap-[10px] xl:pl-[10px] xl:pr-3 xl:text-sm',
         active.id === 'loop' ? 'bg-[color-mix(in_srgb,var(--primary)_22%,transparent)] text-foreground' : 'bg-[color-mix(in_srgb,var(--primary)_9%,transparent)] text-foreground hover:bg-[color-mix(in_srgb,var(--primary)_16%,transparent)]')}>
-      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full shadow-sm', active.id === 'loop' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_30%,var(--card))] text-[var(--primary)]')}>
-        <InfinityIcon className="size-5" aria-hidden />
+      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full shadow-sm xl:size-6', active.id === 'loop' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[color-mix(in_srgb,var(--primary)_30%,var(--card))] text-[var(--primary)]')}>
+        <InfinityIcon className="size-5 xl:size-4" aria-hidden />
       </span>
-      <span className="flex flex-col items-center xl:items-start"><span>Loop</span><span className="hidden text-[11px] font-normal text-muted-foreground xl:inline">The whole loop</span></span>
+      <span className="flex flex-col items-center xl:items-start xl:text-left"><span>Loop</span><span className="hidden text-[11px] font-normal text-muted-foreground xl:inline">The whole loop</span></span>
       {waiting && <span className="absolute right-1.5 top-1.5 xl:static xl:ml-auto"><ConsoleNavBadgeMark badge={waiting} /></span>}
     </button>
     {group('take-part', 'Take part')}

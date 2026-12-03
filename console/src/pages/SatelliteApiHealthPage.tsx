@@ -368,7 +368,7 @@ export function SatelliteApiHealthPage({
               <SheetHeader>
                 <SheetTitle>{selected.id}</SheetTitle>
               </SheetHeader>
-              <dl className="mt-4 space-y-3 text-[var(--text-dense-meta)]">
+              <dl className="mt-4 space-y-3 px-4 pb-6 text-[var(--text-dense-meta)]">
                 <div>
                   <dt className="text-[var(--muted-foreground)]">Category</dt>
                   <dd className="m-0 font-medium">{categoryLabel(selected.category)}</dd>

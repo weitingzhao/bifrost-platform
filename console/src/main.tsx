@@ -13,6 +13,11 @@ import './styles/opsShell.css'
 import './styles/opsForYou.css'
 import './styles/opsWorkspace.css'
 import './styles/opsDecisions.css'
+// The Console's dark look (ui 0.88.0, opt-in): colours, controls, dialogs and menus of the shared parts.
+import '@bifrost/ui/styles/ops-look'
+// The layout layer the LayoutProvider below writes its axes for: without it a sheet or dialog on a phone sits below
+// the screen (ui landing note 2026-12-02).
+import '@bifrost/ui/styles/layout'
 
 registerServiceWorker()
 

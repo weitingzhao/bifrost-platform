@@ -29,6 +29,8 @@
         "@bifrost/ui/city/cards",
         "@bifrost/ui/city/ledger",
         "@bifrost/ui/city/observation",
+        "@bifrost/ui/styles/layout",
+        "@bifrost/ui/styles/ops-look",
         "@tanstack/react-query",
         "@testing-library/react",
         "react",
@@ -1544,6 +1546,7 @@
         "console/src/components/shell/domainVerdict.ts",
         "console/src/components/shell/loop/Fold.tsx",
         "console/src/components/shell/loop/LoopFrame.tsx",
+        "console/src/components/shell/loop/__tests__/LoopFrame.test.tsx",
         "console/src/components/shell/world-journey/CameWithNote.tsx",
         "console/src/components/shell/world-journey/SignalsPinNote.tsx",
         "console/src/components/shell/world-journey/WorldJourney.tsx",
@@ -1577,6 +1580,7 @@
         "console/src/components/shell/RequestActionButton.tsx",
         "console/src/domains/foundation/runtime-observation",
         "console/src/domains/owner/city",
+        "console/src/lib/shell",
         "console/src/lib/tradeFrontendUrls.ts"
       ],
       "external_imports": [
@@ -1593,7 +1597,10 @@
       ],
       "source_inputs": [],
       "test_inputs": [],
-      "unresolved_imports": []
+      "unresolved_imports": [
+        "console/src/components/shell/loop/__tests__/LoopFrame.test.tsx: ../../../../../vite.config.ts?raw",
+        "console/src/components/shell/loop/__tests__/LoopFrame.test.tsx: ../../../../main.tsx?raw"
+      ]
     },
     {
       "path": "console/src/components/shell/clusterActionRequests.tsx",
@@ -3589,6 +3596,7 @@
         "console/src/lib/shell/stateWords.ts",
         "console/src/lib/shell/useConsoleAppearance.ts",
         "console/src/lib/shell/useHashSection.ts",
+        "console/src/lib/shell/useScrolled.ts",
         "console/src/lib/shell/useShellLayout.ts"
       ],
       "imports": [
