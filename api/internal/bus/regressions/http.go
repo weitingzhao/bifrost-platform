@@ -10,6 +10,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // The known regressions on main (information, no gate). Any seat records one
@@ -72,6 +73,7 @@ func (a API) HandleWrite(fixed bool) http.HandlerFunc {
 		}
 		who, err := a.Who(r)
 		if err != nil {
+			wallrefusal.Mark(r.Context(), "foundation.regression-write")
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 			return
 		}

@@ -53,3 +53,19 @@ func TestMiddlewareCountsEachRefusalUnderItsWall(t *testing.T) {
 		t.Fatalf("unmarked row = %+v", p)
 	}
 }
+
+// 2026-12-03: Foundation's other gates were unmarked, so their refusals counted
+// under the route and the wall's ninety-day record stayed empty (LAW-17 四).
+// The issue reader's gate is the in-package sample; the rest mark the same way.
+func TestIssueReaderRefusalCountsUnderItsWall(t *testing.T) {
+	var auth *actuation.AuthService
+	counter := wallrefusal.NewCounter()
+	r := chi.NewRouter()
+	r.Use(wallrefusal.Middleware(counter, func(*http.Request) string { return "anonymous" }))
+	r.With(auth.RequireIssueReader()).Get("/api/v1/issues", func(http.ResponseWriter, *http.Request) {})
+	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/issues", nil))
+	rows := counter.Drain()
+	if len(rows) != 1 || rows[0].Wall != "foundation.issue-reader-token" || rows[0].Status != http.StatusUnauthorized {
+		t.Fatalf("rows = %+v, want one under foundation.issue-reader-token", rows)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // HandleGetArtifact is GET /artifacts/{id}. A collector reads only an artifact
@@ -39,6 +40,7 @@ func (rt Routes) HandleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	if actuation.IsCollector(p) {
 		own, ok := actuation.CollectorActor(p)
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && (!ok || by != own) {
+			wallrefusal.Mark(r.Context(), "foundation.artifact-read-own")
 			rt.Host.Fail(w, rt.Host.NotOwnRecord())
 			return
 		}
@@ -54,6 +56,7 @@ func (rt Routes) HandleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	// bytes put earlier as "other", review 409 A1). agentd keeps the paper
 	// it was handed.
 	if host && (kind == "exam" || exam) {
+		wallrefusal.Mark(r.Context(), "foundation.artifact-read-own")
 		rt.Host.Error(w, http.StatusForbidden, "forbidden", "an agentd token does not read exam artifacts")
 		return
 	}
@@ -95,6 +98,7 @@ func (rt Routes) HandleGetEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if streamHidden(r, stream) {
+		wallrefusal.Mark(r.Context(), "foundation.events-read-own")
 		rt.Host.Error(w, http.StatusForbidden, "forbidden", "this token may not read stream "+stream)
 		return
 	}

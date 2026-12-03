@@ -42,6 +42,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
@@ -161,7 +162,12 @@ var (
 // 503 without its secret.
 func (s *Server) mountBus(r chi.Router) {
 	h := bushook.New(s.bus.db)
-	r.Post("/bus/hooks/gitea", h.ServeHTTP)
+	// Its only refusal is a bad signature (wall foundation.bus-hook-token); the
+	// hook package stays off wallrefusal, whose event is no bus state.
+	r.Post("/bus/hooks/gitea", func(w http.ResponseWriter, r *http.Request) {
+		wallrefusal.Mark(r.Context(), "foundation.bus-hook-token")
+		h.ServeHTTP(w, r)
+	})
 	if s.opsagent != nil {
 		s.opsagent.Announce = s.announceAlerts
 	}
@@ -291,7 +297,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
 		Readout: evalreadings.Handler(s.bus.db, s.evalProm, evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage,
 			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
-		Status:  s.catalogScanner().KeptStatus,
+		Status: s.catalogScanner().KeptStatus,
 	})
 	s.startBusDrill(ctx)
 	// The cicd drift pass runs on PROD's workers only: one platform records

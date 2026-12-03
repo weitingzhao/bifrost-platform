@@ -365,6 +365,7 @@ func (a *AuthService) RequireIssueReader() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			principal, ok := a.Authenticate(r)
 			if !ok || !a.IssueReader(principal) {
+				wallrefusal.Mark(r.Context(), "foundation.issue-reader-token")
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "an issue reader's token required"})
 				return
 			}

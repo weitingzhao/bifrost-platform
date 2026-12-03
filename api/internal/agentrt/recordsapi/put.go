@@ -11,6 +11,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // The artifact kinds agentd may upload: results, not specs or plans.
@@ -31,10 +32,12 @@ func (rt Routes) HandlePutArtifact(w http.ResponseWriter, r *http.Request) {
 	host, isAgentd := actuation.AgentdHost(p)
 	kind := r.Header.Get("X-Artifact-Kind")
 	if rt.Host.LimitedReporter(p) && kind != "other" {
+		wallrefusal.Mark(r.Context(), "foundation.artifact-put-own")
 		rt.Host.Error(w, http.StatusForbidden, "forbidden", "a reporter may only upload an external work description")
 		return
 	}
 	if p.Role == actuation.RoleAgentd && !isAgentd {
+		wallrefusal.Mark(r.Context(), "foundation.artifact-put-own")
 		rt.Host.Error(w, http.StatusForbidden, "forbidden", "an agentd token must be bound to a host")
 		return
 	}
@@ -43,16 +46,19 @@ func (rt Routes) HandlePutArtifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isAgentd && !agentdKinds[kind] {
+		wallrefusal.Mark(r.Context(), "foundation.artifact-put-own")
 		rt.Host.Error(w, http.StatusForbidden, "kind", "agentd may not upload artifacts of kind "+kind)
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err != nil {
+		wallrefusal.Mark(r.Context(), "foundation.artifact-put-own")
 		rt.Host.Error(w, http.StatusRequestEntityTooLarge, "too_large", "an artifact is at most 1 MiB")
 		return
 	}
 	if rt.Host.LimitedReporter(p) {
 		if err := rt.Host.ExternalDescription(body); err != nil {
+			wallrefusal.Mark(r.Context(), "foundation.artifact-put-own")
 			rt.Host.Error(w, http.StatusForbidden, "forbidden", "a reporter may only upload an external work description")
 			return
 		}
