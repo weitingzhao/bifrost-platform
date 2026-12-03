@@ -20,6 +20,7 @@ import (
 //	wall: <id> law: <LAW-k item> guards: <what> revoke: <when>
 //	wall: <id> dup-of: <main id>          (one more place guarding the same)
 //	wall: <id> ... blocks_as: <kind>:<label>[, ...]  (its label in a block record)
+//	wall: <id> ... basis: <source>[:<ref>][, ...]      (the data it is set on)
 //	policy: <id> law: <LAW-k item> ...    (a hard-coded standard that judges)
 //
 // The scan reads the directories the index names for class wall (and the
@@ -46,7 +47,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 18
+const WallsRule = 19
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -71,6 +72,7 @@ var WallsRules = []string{
 	"16: new kinds: refusal (a Go function that writes a refusing status, 401, 403, 409, 413, 423 or 429, or caps a request body; one wall per function, declared in the comment block above it), rbac (a Role or ClusterRole), network-policy (a NetworkPolicy), argo-project (an Argo AppProject), script (a non-zero exit of a release or landing script); and declared: a wall: declaration no point took is a wall of its own, so a gate no structure finds counts once its domain declares it",
 	"17: a refusal is 401, 403, 413 or 429 (or a capped body): 409 and 423 answer a state that does not allow the request (a lease, a duplicate, a record's own author), not who asks, and make no wall by themselves; a manifest object (rbac, network-policy, argo-project) may be declared by a sidecar under walls/: file: names the manifest, match: its Kind/name whole, namespace: narrows it; a declaration in the manifest itself wins",
 	"18: a declaration's blocks_as: (or a sidecar entry's blocks_as list) names the labels its blocks carry in the block records, <kind>:<label> with kind land_refused (the refusal id), ci_red (the failed task), prod_refused (the failing condition) or action (the action id); blocks_as maps each label to its wall (a dup's to its main wall), a label claimed by two walls is listed in blocks_as_clash and mapped to neither, a malformed one in blocks_as_invalid",
+	"19: a declaration's basis: (or a sidecar entry's basis) names what the wall is set on, comma-separated <source>[:<ref>]: a data record (incident:<YYYY-MM-DD>, regression:<id>, audit:<ref>, regret:<ref>, wall_blocks, guard_blocks) or six-class:CORE-1[.<n>] or irreversible; each wall carries its basis, based counts the walls (not dup) with a well-formed one, no_basis those without, basis_invalid names the malformed",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -90,10 +92,13 @@ var (
 	landsRe      = regexp.MustCompile(`(?:^|\s)lands:\s*((?:DAO|CORE|LAW|ZONE)-\d+(?:\.\d{1,2})?)\s+kind:\s*(do|answer|prompt|measure)\b`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
 	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
-	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of|blocks_as):\s*`)
+	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of|blocks_as|basis):\s*`)
 	// blocksAsRe is one blocks_as label: the kinds of the block records
 	// (evalreadings wall_blocks, approvalreadings wall-blocks).
-	blocksAsRe   = regexp.MustCompile(`^(land_refused|ci_red|prod_refused|action):[A-Za-z0-9_.:/-]+$`)
+	blocksAsRe = regexp.MustCompile(`^(land_refused|ci_red|prod_refused|action):[A-Za-z0-9_.:/-]+$`)
+	// basisRe is one basis: entry (rule 19): a data record, a six-class
+	// clause or irreversible.
+	basisRe      = regexp.MustCompile(`^(?:incident:\d{4}-\d{2}-\d{2}|(?:regression|audit|regret):[A-Za-z0-9_.:#/-]+|wall_blocks|guard_blocks|six-class:CORE-1(?:\.\d{1,2}| ?[一二三四五六七八九十]{1,3})?|irreversible)$`)
 	dateRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	funcNameRe   = regexp.MustCompile(`^func (?:\([^)]*\)\s*)?(\w+)\(`)
 	returnTierRe = regexp.MustCompile(`^\s*return Tier([CDX])\b`)
@@ -122,6 +127,9 @@ type WallDecl struct {
 	// written ("ci_red:test-api"); a malformed one is kept too and judged
 	// by the reading (rule 18).
 	BlocksAs []string `json:"blocks_as,omitempty"`
+	// Basis is what the wall is set on, as written, one entry each
+	// ("incident:2026-09-22", "six-class:CORE-1.3"); rule 19.
+	Basis []string `json:"basis,omitempty"`
 	// Clause is the clause law: names, "LAW-1.5" or an alias as written
 	// ("LAW-1 五"); "" when it names the law only (rule 14).
 	Clause string `json:"clause,omitempty"`
@@ -258,6 +266,7 @@ type sidecarEntry struct {
 	Owner    string   `yaml:"owner"`
 	DupOf    string   `yaml:"dup-of"`
 	BlocksAs []string `yaml:"blocks_as"`
+	Basis    string   `yaml:"basis"`
 	// File names the JSON file declared, in a sidecar under walls/.
 	File string `yaml:"file"`
 	// Namespace narrows a match of a manifest object (Kind/name) to that
@@ -301,7 +310,7 @@ func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDe
 				list, prefix = prefix[1:i], strings.TrimSpace(prefix[i+2:])
 			}
 		}
-		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, BlocksAs: e.BlocksAs, File: side, Line: n.Line}
+		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, BlocksAs: e.BlocksAs, Basis: splitBasis(e.Basis), File: side, Line: n.Line}
 		if m := declLawRe.FindStringSubmatch("law: " + e.Law); m != nil {
 			d.Law, d.Clause = m[1], clauseOf("law: "+e.Law)
 		}
@@ -491,6 +500,8 @@ func readDecls(file string, lines []string, rule bool) []WallDecl {
 					}
 				case "blocks_as":
 					d.BlocksAs = splitBlocksAs(v)
+				case "basis":
+					d.Basis = splitBasis(v)
 				}
 			}
 			out = append(out, d)
@@ -504,6 +515,18 @@ func splitBlocksAs(v string) []string {
 	var out []string
 	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
 		out = append(out, strings.TrimRight(f, ".;"))
+	}
+	return out
+}
+
+// splitBasis reads a basis: value: entries split by commas (a six-class
+// clause may hold a space, "CORE-1 三").
+func splitBasis(v string) []string {
+	var out []string
+	for _, f := range strings.Split(v, ",") {
+		if f = strings.TrimRight(strings.TrimSpace(f), ".;"); f != "" {
+			out = append(out, f)
+		}
 	}
 	return out
 }
@@ -1010,6 +1033,7 @@ type WallRow struct {
 	Revoke    string   `json:"revoke,omitempty"`
 	Reviewed  string   `json:"reviewed,omitempty"`
 	BlocksAs  []string `json:"blocks_as,omitempty"`
+	Basis     []string `json:"basis,omitempty"`
 	Complete  bool     `json:"complete"`
 	FirstSeen string   `json:"first_seen,omitempty"`
 	Overdue   bool     `json:"overdue"`
@@ -1160,12 +1184,18 @@ type WallsReading struct {
 	BlocksAs        map[string]string `json:"blocks_as"`
 	BlocksAsClash   []string          `json:"blocks_as_clash"`
 	BlocksAsInvalid []string          `json:"blocks_as_invalid"`
+	// Based counts the walls (not dup) whose basis is well formed, of
+	// Primary; NoBasis those with none; BasisInvalid names the malformed
+	// entries, "<entry> <kind> <name> (<where>)" (rule 19).
+	Based        int      `json:"based"`
+	NoBasis      int      `json:"no_basis"`
+	BasisInvalid []string `json:"basis_invalid"`
 }
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
 		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}, Unmatched: []string{},
-		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}}
+		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}, BasisInvalid: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -1283,7 +1313,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				state = judge(d)
 			}
 			w.List = append(w.List, WallRow{Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
-				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed, BlocksAs: d.BlocksAs})
+				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed, BlocksAs: d.BlocksAs, Basis: d.Basis})
 			if len(d.BlocksAs) > 0 {
 				wall := d.ID
 				if d.DupOf != "" {
@@ -1417,6 +1447,19 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 		}
 		w.Primary++
 		r.Complete = r.Law != "" && r.Guards != "" && r.Revoke != "" && r.Owner != ""
+		good := len(r.Basis) > 0
+		for _, b := range r.Basis {
+			if !basisRe.MatchString(b) {
+				good = false
+				w.BasisInvalid = append(w.BasisInvalid, b+" "+r.Kind+" "+r.Name+" ("+r.Where+")")
+			}
+		}
+		switch {
+		case good:
+			w.Based++
+		case len(r.Basis) == 0:
+			w.NoBasis++
+		}
 		if r.Complete {
 			w.Complete++
 		}
@@ -1438,6 +1481,7 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 		}
 	}
 	sort.Strings(w.OverdueList)
+	sort.Strings(w.BasisInvalid)
 }
 
 func lineSuffix(n int) string {

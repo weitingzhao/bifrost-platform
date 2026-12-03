@@ -546,3 +546,45 @@ func TestBlocksAsMapsBlockLabelsToWalls(t *testing.T) {
 		t.Errorf("sidecar %+v", e)
 	}
 }
+
+// 2026-12-02, the legislation line (LAW-17 三, its standard s9: every gate
+// set on data): a declaration's basis: names the data a wall is set on (a
+// record, a six-class clause, irreversible); each wall carries it and the
+// reading counts the walls with one and without. The controls: a wall with
+// no basis counts as no_basis; a malformed entry is listed and its wall is
+// neither based nor no_basis; a dup is not counted; a sidecar's basis is read.
+func TestBasisIsReadAndCounted(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"scripts/code-health/baselines.env": "# wall: baseline.a law: LAW-9 四 basis: incident:2026-09-22, six-class:CORE-1 三\nA_BASELINE=1\n\n" +
+			"# wall: baseline.a2 dup-of: baseline.a\nA2_BASELINE=1\n\n" +
+			"# wall: baseline.b law: LAW-9 四\nB_BASELINE=2\n\n" +
+			"# wall: baseline.c law: LAW-9 四 basis: theory\nC_BASELINE=3\n",
+	}
+	tree := Tree{Commit: "c1", Files: []string{"scripts/code-health/baselines.env"}, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-9": true})
+	if w.Primary != 3 || w.Based != 1 || w.NoBasis != 1 {
+		t.Errorf("primary %d based %d no_basis %d", w.Primary, w.Based, w.NoBasis)
+	}
+	if len(w.BasisInvalid) != 1 || !strings.HasPrefix(w.BasisInvalid[0], "theory baseline ") {
+		t.Errorf("invalid %v", w.BasisInvalid)
+	}
+	for _, r := range w.List {
+		if r.ID == "baseline.a" && strings.Join(r.Basis, "|") != "incident:2026-09-22|six-class:CORE-1 三" {
+			t.Errorf("basis %v", r.Basis)
+		}
+	}
+	var e sidecarEntry
+	items := sidecarItems([]byte("- match: x\n  wall: automode.x\n  basis: irreversible, regression:r-12\n"))
+	if len(items) != 1 || items[0].Decode(&e) != nil || strings.Join(splitBasis(e.Basis), "|") != "irreversible|regression:r-12" {
+		t.Errorf("sidecar %+v", e)
+	}
+}
