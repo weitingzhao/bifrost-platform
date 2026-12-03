@@ -55,13 +55,16 @@ export function parseRoster(text: string): RosterSeat[] {
   return out
 }
 
+/** A Claude sidebar thread (local_…) or a Codex thread (its bare UUID). */
+const SESSION_ID = /^(local_[A-Za-z0-9-]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
+
 /** thread:<session> for roster:<id or name>, or why it cannot be. */
 export function resolveRoster(to: string, seats: readonly RosterSeat[]): { to: string } | { error: string } {
   const want = to.slice(ROSTER_PREFIX.length).trim()
   const seat = seats.find(s => s.id === want) ?? seats.find(s => s.name === want)
   if (!seat) return { error: `${to}: no seat with that id or name in ${ROSTER_PATH}` }
   const session = seat.session ?? seat.liaison
-  if (!session || !/^local_[A-Za-z0-9-]+$/.test(session)) return { error: `${to}: seat ${seat.id} has no session in the roster to write to` }
+  if (!session || !SESSION_ID.test(session)) return { error: `${to}: seat ${seat.id} has no session in the roster to write to` }
   return { to: `thread:${session}` }
 }
 

@@ -45,3 +45,15 @@ test('the roster is read from infra main, the working tree only when git fails',
   assert.deepEqual(resolveRoster('roster:audit', offline.seats), { to: 'thread:local_old' })
   assert.match(offline.source, /working tree .*may be stale/)
 })
+
+// Origin: 2026-12-03, Station: roster:11-station-tools answered "has no session" though the seat
+// is sat by a resident Codex thread (bare UUID), and thread:<that id> is delivered. A Codex seat's
+// own session is an address like a Claude one (G4); text that is neither form is still refused.
+test('roster:<seat> resolves to a Codex thread by its bare id', () => {
+  const seats = parseRoster(`seats:
+  - {id: 11-station-tools, kind: contract, harness: codex, session: 01a23a6d-35b3-7d13-a19c-6bda729fdfba}
+  - {id: odd, harness: codex, session: codex-01a23a6d}
+`)
+  assert.deepEqual(resolveRoster('roster:11-station-tools', seats), { to: 'thread:01a23a6d-35b3-7d13-a19c-6bda729fdfba' })
+  assert.ok('error' in resolveRoster('roster:odd', seats))
+})
