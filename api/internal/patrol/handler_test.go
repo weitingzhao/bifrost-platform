@@ -169,7 +169,7 @@ func TestHandlerListGetEnableTrigger(t *testing.T) {
 	}
 }
 
-func TestHandlerTriggerL1CronEscalatesL2Blocked(t *testing.T) {
+func TestHandlerTrustGateIsRecordOnly(t *testing.T) {
 	h := testHandler(t)
 
 	resp, code := h.execute(context.Background(), "stale-pod-cleanup", TriggerManual)
@@ -177,13 +177,16 @@ func TestHandlerTriggerL1CronEscalatesL2Blocked(t *testing.T) {
 		t.Fatalf("L1 manual %+v code=%d", resp, code)
 	}
 
+	// 2026-12-03 (LAW-17 四, version 8): the trust gate is record-only; an L1
+	// cron run and an L2 run go on and are logged. Whether they act is decided
+	// where they act (TestLocal* cover canActuate).
 	resp, code = h.execute(context.Background(), "stale-pod-cleanup", TriggerCron)
-	if code != 200 || resp.Status != StatusBlocked || resp.Result != ResultEscalated {
+	if code != 200 || resp.Status == StatusBlocked {
 		t.Fatalf("L1 cron %+v code=%d", resp, code)
 	}
 
 	resp, code = h.execute(context.Background(), "reserved-l2", TriggerManual)
-	if code != 200 || resp.Status != StatusBlocked || resp.Result != ResultEscalated {
+	if code != 200 || resp.Status == StatusBlocked {
 		t.Fatalf("L2 %+v code=%d", resp, code)
 	}
 }

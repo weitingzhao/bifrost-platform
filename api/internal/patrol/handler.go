@@ -286,7 +286,10 @@ func webhookEventSkill(event string) string {
 }
 
 // lookupReady finds a skill and decides whether this trigger may run it.
-// wall: patrol.trust-gate law: CORE-1 三 guards: an unattended (cron or webhook) patrol run using write tools its trust level does not grant; the autopilot's tools include repair_cnpg_wal_store and gitops_sync_app, so such a run can change the database's backup store or roll a whole application revoke: when every patrol write is a tier-B action with its own undo reviewed: 2026-12-03
+// The trust gate is record-only (LAW-17 四): a run its trust level would not
+// let write is logged and goes on; whether it may act is still decided where
+// it acts (the local dispatcher's canActuate, PATROL_MODE=report).
+// wall: patrol.one-run law: LAW-6 一 guards: two runs of one skill acting at once, their restarts colliding revoke: when patrol writes carry their own locks reviewed: 2026-12-03
 func (h *Handler) lookupReady(id string, trigger Trigger) (PatrolSkill, TriggerResponse, int, bool) {
 	h.mu.Lock()
 	skill, ok := h.byID[id]
@@ -298,10 +301,8 @@ func (h *Handler) lookupReady(id string, trigger Trigger) (PatrolSkill, TriggerR
 		run := h.record(skill, trigger, ResultSkipped, "", "skill disabled")
 		return skill, TriggerResponse{RunID: run.ID, Status: StatusBlocked, Result: ResultSkipped, Error: "skill disabled"}, http.StatusOK, false
 	}
-	gate := EvaluateTrust(skill, trigger, h.writeTools)
-	if !gate.Allow {
-		run := h.record(skill, trigger, gate.Result, "", gate.Reason)
-		return skill, TriggerResponse{RunID: run.ID, Status: StatusBlocked, Result: gate.Result, Error: gate.Reason}, http.StatusOK, false
+	if gate := EvaluateTrust(skill, trigger, h.writeTools); !gate.Allow {
+		slog.Warn("patrol: trust gate (record-only) would have stopped this run", "skill", id, "trigger", trigger, "reason", gate.Reason)
 	}
 	if !h.begin(id) {
 		run := h.record(skill, trigger, ResultSkipped, "", "skill already running")
