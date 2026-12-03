@@ -7,6 +7,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"io"
@@ -26,7 +27,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
@@ -106,9 +106,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	// The memory store's view of the roster (LAW-18 六): the ownership
 	// table's domains and each seated thread's domains, from the map's last
 	// kept read; a seat that ended seats no one.
-	rt.api.Roster = func() coord.Roster {
+	rt.api.Roster = func() coordassembly.CoordRoster {
 		doc := s.catalogScanner().Seats()
-		ro := coord.Roster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{}}
+		ro := coordassembly.CoordRoster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{}}
 		for id := range doc.Domains {
 			ro.Domains[id] = true
 		}
@@ -207,10 +207,10 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				return l, nil
 			}
 			now := time.Now()
-			if mail, err := coord.ReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
+			if mail, err := coordassembly.CoordReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
 				l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
 			}
-			if sts, err := coord.SeatStatuses(ctx, db, now.AddDate(0, 0, -30)); err == nil {
+			if sts, err := coordassembly.CoordSeatStatuses(ctx, db, now.AddDate(0, 0, -30)); err == nil {
 				for _, st := range sts {
 					if st.Seat == l.Thread {
 						at := st.At
@@ -326,8 +326,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// from no earlier (review 528 A1b).
 		late.Open(pool, time.Now())
 		// The seats the token table names that the platform registers
-		// itself (coord.EnsureSeats): the coordinator's proposer seat.
-		if seats, err := coord.EnsureSeats(ctx, pool, s.auth.Seats()); err != nil {
+		// itself (coordassembly.CoordEnsureSeats): the coordinator's proposer seat.
+		if seats, err := coordassembly.CoordEnsureSeats(ctx, pool, s.auth.Seats()); err != nil {
 			slog.Error("agentrt: a configured seat could not be registered", "err", err)
 		} else if len(seats) > 0 {
 			slog.Info("agentrt: seats registered", "seats", seats)
@@ -408,7 +408,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				if err != nil {
 					return err
 				}
-				_, err = coord.PostMessage(ctx, tx, "controller", to, "note", []byte(body))
+				_, err = coordassembly.CoordPostMessage(ctx, tx, "controller", to, "note", []byte(body))
 				return err
 			},
 		}

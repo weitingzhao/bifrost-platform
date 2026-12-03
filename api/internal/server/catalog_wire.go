@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -30,7 +30,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
@@ -51,10 +50,10 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 		// record's rule names the map).
 		s.catalog.Coverage = func(ctx context.Context, c catalog.Coverage) error {
 			read := c.Read
-			rep := checkup.Report{Item: c.Item, Rule: c.Rule, Repo: c.Repo, Commit: c.Commit, FilesSHA256: c.FilesSHA256,
+			rep := coordassembly.CheckupReport{Item: c.Item, Rule: c.Rule, Repo: c.Repo, Commit: c.Commit, FilesSHA256: c.FilesSHA256,
 				Read: &read, CheckedAt: c.CheckedAt.UTC().Format(time.RFC3339Nano), Session: "-"}
 			for _, x := range c.Excluded {
-				rep.Excluded = append(rep.Excluded, checkup.Excluded{Glob: x.Glob, Why: x.Why})
+				rep.Excluded = append(rep.Excluded, coordassembly.CheckupExcluded{Glob: x.Glob, Why: x.Why})
 			}
 			_, _, err := s.checkup.Submit(ctx, actor.Writer{Actor: "controller"}, rep)
 			return err
@@ -363,7 +362,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 				sg.LastCommit = &at
 			}
 			if rt != nil {
-				if mail, err := coord.ReadRecipientMail(ctx, rt.api.DB, th, "", now); err == nil {
+				if mail, err := coordassembly.CoordReadRecipientMail(ctx, rt.api.DB, th, "", now); err == nil {
 					n := mail.Unread
 					sg.Unread, sg.OldestUnread, sg.LastRead = &n, mail.OldestUnreadAt, mail.LastReadAt
 				} else {

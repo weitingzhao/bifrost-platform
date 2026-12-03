@@ -4,9 +4,8 @@ import (
 	"context"
 	"errors"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/dynamic"
@@ -49,7 +48,7 @@ func (s *Server) landingCI() verificationassembly.CILent {
 		if db == nil {
 			return errors.New("the ledger is not connected")
 		}
-		_, err := coord.SendMessage(ctx, db, actor.Writer{Actor: "controller"}, to, "note", []byte(body), "verification")
+		_, err := coordassembly.CoordSendMessage(ctx, db, actor.Writer{Actor: "controller"}, to, "note", []byte(body), "verification")
 		return err
 	}}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"log/slog"
 	"net/http"
@@ -39,7 +40,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
@@ -57,7 +57,7 @@ import (
 type Server struct {
 	// checkup is POST /readings/checkup-coverage (evalreadings/checkup),
 	// set in New.
-	checkup checkup.API
+	checkup coordassembly.CheckupAPI
 	// fullCIRun starts the full CI of a revision with the daily full CI's runner
 	// (verification/assembly wireFullCI, PROD only); nil elsewhere.
 	fullCIRun func(ctx context.Context, revision string) (string, error)
@@ -227,22 +227,22 @@ func New(cfg *config.Config) (*Server, error) {
 	srv.mcp.Sessions = srv.httpMetrics.MCPSessions
 	// An audit check's coverage records: the platform lists repo@commit from
 	// Gitea and reads the catalog universe kept by the map at ingest.
-	srv.checkup = checkup.API{DB: srv.bus.db, Who: writerOf,
-		Tree: checkup.TreeOf(func() (checkup.Listing, error) {
+	srv.checkup = coordassembly.CheckupAPI{DB: srv.bus.db, Who: writerOf,
+		Tree: coordassembly.CheckupTreeOf(func() (coordassembly.CheckupListing, error) {
 			if srv.delivery == nil {
 				return nil, errors.New("this platform does not read Gitea")
 			}
 			srv.unitTreesOf()
 			return srv.unitTrees.Listing, nil
 		}),
-		Universe: func(context.Context) ([]checkup.UniverseRepo, error) {
+		Universe: func(context.Context) ([]coordassembly.CheckupUniverseRepo, error) {
 			u := srv.catalogScanner().Universe()
 			if len(u.Repos) == 0 {
 				return nil, errors.New("the catalog universe holds no repository yet")
 			}
-			out := make([]checkup.UniverseRepo, 0, len(u.Repos))
+			out := make([]coordassembly.CheckupUniverseRepo, 0, len(u.Repos))
 			for _, r := range u.Repos {
-				out = append(out, checkup.UniverseRepo{Repo: r.Repo, Commit: r.Commit})
+				out = append(out, coordassembly.CheckupUniverseRepo{Repo: r.Repo, Commit: r.Commit})
 			}
 			return out, nil
 		}}

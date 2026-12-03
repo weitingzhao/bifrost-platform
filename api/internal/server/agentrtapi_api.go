@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
@@ -32,8 +33,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
@@ -80,7 +79,7 @@ type agentrtAPI struct {
 	CommitReach func(ctx context.Context, repo, commit string) deliveryassembly.ViewCommitReach
 	// Roster is the memory store's view of the roster (nil: no writer is
 	// seated, no domain judged).
-	Roster func() coord.Roster
+	Roster func() coordassembly.CoordRoster
 	// LedgerSeats answers the seat ids an actor sits, for the ledgers' writes
 	// (nil: no writer sits any line).
 	LedgerSeats func(actor string) []string
@@ -161,9 +160,9 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	}}
 	// The roster is read when a memory route runs: a is nil while the
 	// runtime is not wired, and Roster is set after the routes are mounted.
-	coordination := coordapi.Routes{Host: host{a}, Roster: func() coord.Roster {
+	coordination := coordassembly.CoordAPIRoutes{Host: host{a}, Roster: func() coordassembly.CoordRoster {
 		if a == nil || a.Roster == nil {
-			return coord.Roster{}
+			return coordassembly.CoordRoster{}
 		}
 		return a.Roster()
 	}}

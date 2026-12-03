@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"net/http"
 	"time"
 
@@ -12,7 +13,6 @@ import (
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/acceptance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/effect"
@@ -48,7 +48,7 @@ func (s *Server) busGuardBlocks() guardblock.API {
 func (s *Server) busObserve() observe.Handler {
 	return observe.Handler{
 		Pool:    s.bus.pool.Load,
-		Letters: coord.ReadLetters,
+		Letters: coordassembly.CoordReadLetters,
 		Ledger: func(pool *pgxpool.Pool) relay.Ledger {
 			return &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: busEventsAfter}
 		},
@@ -71,7 +71,7 @@ func (s *Server) busEffect() effect.Deps {
 			if db == nil {
 				return effect.Wakes{}, errors.New("the agent runtime database is not connected")
 			}
-			w, err := coord.Wakes(ctx, db, since)
+			w, err := coordassembly.CoordWakes(ctx, db, since)
 			return effect.Wakes{Delivered: w.Delivered, Undeliverable: w.Undeliverable, Acked: w.Acked, AckMedianSecs: w.AckMedianSecs, BySeat: w.BySeat}, err
 		}
 	}
@@ -139,7 +139,7 @@ func (s *Server) promql(ctx context.Context, q string) (map[string]float64, erro
 	return s.telemetry.PromQLSum(ctx, q, effect.PromqlLabels)
 }
 
-// handleBusProblems is GET /api/v1/bus/problems (coord.ProblemsRoute).
+// handleBusProblems is GET /api/v1/bus/problems (coordassembly.CoordProblemsRoute).
 func (s *Server) handleBusProblems(w http.ResponseWriter, r *http.Request) {
-	coord.ProblemsRoute{DB: s.recordDB}.ServeHTTP(w, r)
+	coordassembly.CoordProblemsRoute{DB: s.recordDB}.ServeHTTP(w, r)
 }

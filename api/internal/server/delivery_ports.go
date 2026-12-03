@@ -5,6 +5,7 @@ import (
 	"fmt"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"net/http"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
 )
 
 // The delivery domain reaches verification's readings of CI runs (cirunview)
@@ -29,7 +29,7 @@ func init() {
 	bindDeliveryPlacement()
 	// The release window queue's thread addresses are the coordination
 	// domain's (threadinbox); delivery declares the port (window_queue.go).
-	deliveryassembly.DeliverySetThreadRecipient(threadinbox.Recipient)
+	deliveryassembly.DeliverySetThreadRecipient(coordassembly.InboxRecipient)
 	// The approvals domain's action runner; delivery declares the port
 	// (approvals_ports.go). Until 2026-11-22 delivery imported actions.
 	deliveryassembly.DeliveryBindActionRuns(deliveryassembly.DeliveryActionRuns{

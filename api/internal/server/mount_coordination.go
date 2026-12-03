@@ -1,13 +1,13 @@
 package server
 
 import (
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 )
 
 // mountCoordination registers the coordination domain's routes under /api/v1. They were lines
@@ -29,8 +29,8 @@ func (s *Server) mountCoordination(r chi.Router) {
 	// records over a closed window, with its definition version, window,
 	// sample count and source. Read-only; viewer and above.
 	// wall_blocks names a commit's seat from its message, read through Gitea.
-	var commitMessage evalreadings.CommitMessage
-	var commitFiles evalreadings.CommitFiles
+	var commitMessage coordassembly.EvalCommitMessage
+	var commitFiles coordassembly.EvalCommitFiles
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
 		commitFiles = s.delivery.PolicyFacts().CommitFiles
@@ -57,27 +57,27 @@ func (s *Server) mountCoordination(r chi.Router) {
 		}
 		return nil
 	}
-	var agentCommits evalreadings.AgentCommits
+	var agentCommits coordassembly.EvalAgentCommits
 	if s.lineage != nil {
-		agentCommits = func(days int) []evalreadings.AgentCommit {
+		agentCommits = func(days int) []coordassembly.EvalAgentCommit {
 			cs := s.lineage.Commits(days)
-			out := make([]evalreadings.AgentCommit, 0, len(cs))
+			out := make([]coordassembly.EvalAgentCommit, 0, len(cs))
 			for _, c := range cs {
-				out = append(out, evalreadings.AgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At})
+				out = append(out, coordassembly.EvalAgentCommit{Repo: c.Repo, SHA: c.SHA, Session: c.Session, Ref: c.Ref, At: c.At})
 			}
 			return out
 		}
 	}
-	lookups := evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
-		Commits: agentCommits, Files: commitFiles, PathOwner: evalreadings.MemoPathOwner(func(repo string) (func(string) ([]string, bool), error) {
+	lookups := coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
+		Commits: agentCommits, Files: commitFiles, PathOwner: coordassembly.EvalMemoPathOwner(func(repo string) (func(string) ([]string, bool), error) {
 			of, err := s.catalogScanner().OwnerLookup(repo)
 			if err != nil {
 				return nil, err
 			}
 			return func(p string) ([]string, bool) { o := of(p); return o.Domains, o.Perceived }, nil
 		}, time.Now), SeatDomains: seatDomains}
-	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, lookups, nil))
-	s.evalLatest = evalreadings.Latest(s.recordDB, s.evalProm, lookups, nil)
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", coordassembly.EvalHandler(s.recordDB, s.evalProm, lookups, nil))
+	s.evalLatest = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, nil)
 	// A checker's raw record of what one audit check read of a repository
 	// (evalreadings/checkup); the same writers as /bus/guard-blocks.
 	writers := s.auth.RequireAny(actuation.RoleReporter, actuation.RoleOperator, actuation.RoleAdmin)

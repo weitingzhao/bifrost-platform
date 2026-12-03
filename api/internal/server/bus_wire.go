@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
@@ -13,6 +12,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	"log/slog"
@@ -43,7 +43,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
@@ -133,7 +132,7 @@ func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact)
 		return nil
 	}
 	d := subscribe.Dispatcher{DB: db, Send: func(ctx context.Context, key, to, body string, cause int64) error {
-		return coord.PostConclusionCaused(ctx, db, key, to, body, cause)
+		return coordassembly.CoordPostConclusionCaused(ctx, db, key, to, body, cause)
 	}}
 	for _, f := range fired {
 		ev := subscribe.Event{ID: relay.EventID(f.EventID), Type: busalerts.Type, Subject: busalerts.SubjectOf(f.Alert),
@@ -277,9 +276,9 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return
 	}
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
-	coord.StartAskWatch(ctx, s.bus.db)
-	coord.StartTaskWatch(ctx, s.bus.db)
-	var commitMessage evalreadings.CommitMessage
+	coordassembly.CoordStartAskWatch(ctx, s.bus.db)
+	coordassembly.CoordStartTaskWatch(ctx, s.bus.db)
+	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage
 	}
@@ -294,7 +293,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return ""
 	}
 	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
-		Readout: evalreadings.Handler(s.bus.db, s.evalProm, evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage,
+		Readout: coordassembly.EvalHandler(s.bus.db, s.evalProm, coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage,
 			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
 		Status: s.catalogScanner().KeptStatus,
 	})
@@ -339,7 +338,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		s.bus.runHooks.Consume(ctx, js, env, gatecluster.TypeRunFinished)
 		s.consumeConclusions(ctx, js, env)
 		s.consumeWindowQueue(ctx, js, env)
-		alertletters.Consumer{DB: s.bus.db, Post: coord.PostConclusionCaused}.Consume(ctx, js, env)
+		alertletters.Consumer{DB: s.bus.db, Post: coordassembly.CoordPostConclusionCaused}.Consume(ctx, js, env)
 		s.consumeUnitWatch(ctx, js, env)
 		s.consumeReleaseRecords(ctx, js, env)
 		r := &relay.Relay{Ledger: &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: relayEventsAfter}, Out: &relay.JSOut{JS: js, Stream: relay.EventStreamName(relay.Tenant, env)},
@@ -396,7 +395,7 @@ func (s *Server) startRunCache(ctx context.Context) {
 // followSeatMail wakes the inbox waiters of this api process on
 // seat.mail.arrived (mailwake.Hub.Follow).
 func (s *Server) followSeatMail(ctx context.Context, nc *nats.Conn, receipts *relay.Receipts, env string) {
-	if err := s.bus.mail.Follow(ctx, nc, receipts, relay.EventSubject(relay.Tenant, env, coord.SeatMailType)); err != nil {
+	if err := s.bus.mail.Follow(ctx, nc, receipts, relay.EventSubject(relay.Tenant, env, coordassembly.CoordSeatMailType)); err != nil {
 		slog.Error("bus: seat mail subscription; inbox waiters only re-read", "error", err)
 		return
 	}
@@ -417,7 +416,7 @@ func (s *Server) mailWake(addr string) (<-chan struct{}, func()) {
 func (s *Server) subscriptions(pool *pgxpool.Pool) subscribe.Dispatcher {
 	d := subscribe.Dispatcher{DB: pool, Detail: s.busRunDetail(),
 		Send: func(ctx context.Context, key, to, body string, cause int64) error {
-			return coord.PostConclusionCaused(ctx, pool, key, to, body, cause)
+			return coordassembly.CoordPostConclusionCaused(ctx, pool, key, to, body, cause)
 		}}
 	if s.delivery != nil {
 		d.Read = s.delivery.PolicyFacts().CommitMessage

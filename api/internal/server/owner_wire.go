@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"strings"
 	"time"
 
@@ -12,8 +13,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
@@ -51,7 +50,7 @@ func (s *Server) mountOwner(r chi.Router) {
 				}
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				defer cancel()
-				recs, err := coord.SeatStatuses(ctx, db, time.Now().Add(-coordapi.SeatStatusWindow))
+				recs, err := coordassembly.CoordSeatStatuses(ctx, db, time.Now().Add(-coordassembly.CoordAPISeatStatusWindow))
 				if err != nil {
 					return nil, err
 				}
