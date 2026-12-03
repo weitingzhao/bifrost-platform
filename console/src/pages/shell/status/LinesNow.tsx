@@ -60,7 +60,13 @@ function Ledger({ l }: { l: LedgerRead }) {
  * The line's progress as the system reads it: its domain's law landing and its lanes' days since their last landed
  * commit (the evaluation readout). A lane the platform calls stopped wears "stalled"; the page judges nothing itself.
  */
-type ProgressRead = { readings: ProgressReadings | undefined; error: string | null; domain: string | null; work: string[] | null }
+type ProgressRead = {
+  readings: ProgressReadings | undefined; error: string | null; domain: string | null; work: string[] | null
+  /** Why work is null: the ledger is still being read, could not be read, or was read and names no lane for the line. */
+  workGap?: { kind: 'reading' } | { kind: 'error'; message: string } | { kind: 'none' }
+}
+const workGapText = (gap: ProgressRead['workGap']): string =>
+  gap?.kind === 'reading' ? 'lanes: reading the ledger…' : gap?.kind === 'error' ? `lanes: ledger not read: ${gap.message}` : 'lanes: no ledger names them'
 function Progress({ p }: { p: ProgressRead }) {
   if (p.error) return <p className="m-0 text-[12px] text-muted-foreground" data-line-progress>{`Progress readings not read: ${p.error}`}</p>
   if (!p.readings) return null
@@ -71,7 +77,7 @@ function Progress({ p }: { p: ProgressRead }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-line-progress>
       <span className="text-foreground">{landingText(p.readings, p.domain)}</span>
-      {lanes == null ? <span className="text-muted-foreground">lanes: no ledger names them</span>
+      {lanes == null ? <span className="text-muted-foreground" data-line-lanes-gap={p.workGap?.kind ?? 'none'}>{workGapText(p.workGap)}</span>
         : lanes.length === 0 ? <span className="text-muted-foreground">lanes: none named in the ledger</span>
           : <>
             {moving.slice(0, 3).map(({ lane, age }) => <Lane key={lane} lane={lane} age={age} />)}
@@ -238,6 +244,13 @@ export function LinesNow() {
   const domainOf = (session: string) => roster.data?.seats.find(seat => seat.thread === session || seat.thread === `thread:${session}`)?.domain ?? null
   const systemOf = (session: string) => readings.isError ? `could not be read: ${readings.error instanceof Error ? readings.error.message : 'request failed'}` : lineReadingText(readings.data, domainOf(session))
 
+  const workGapOf = (i: number, detail: { isError: boolean; error: unknown; data?: unknown } | undefined): ProgressRead['workGap'] => {
+    if (ledgers.isError) return { kind: 'error', message: ledgers.error instanceof Error ? ledgers.error.message : 'request failed' }
+    if (ledgers.data == null) return { kind: 'reading' }
+    if (i < 0) return { kind: 'none' }
+    if (detail?.isError) return { kind: 'error', message: detail.error instanceof Error ? detail.error.message : 'request failed' }
+    return detail?.data == null ? { kind: 'reading' } : undefined
+  }
   const progressFor = (r: LineRow): ProgressRead => {
     const found = ledgerOf(ledgers.data?.lines, r.status?.charter, r.session)
     const line = seatedElsewhere(r, found) ? undefined : found
@@ -247,6 +260,7 @@ export function LinesNow() {
       error: progress.isError ? (progress.error instanceof Error ? progress.error.message : 'request failed') : null,
       domain: domainOf(r.session),
       work: i >= 0 && details[i]?.data ? workOf(details[i].data) : null,
+      workGap: workGapOf(i, details[i]),
     }
   }
   const rows = linesOf(statuses.data ?? [], threads.data?.threads ?? [], approvals.data ?? [], lineage.data?.threads ?? [], new Date(), activeHours)
