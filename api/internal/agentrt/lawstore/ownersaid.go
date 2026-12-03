@@ -20,7 +20,7 @@ import (
 // hook reads his own messages from the transcript and posts them; each is
 // recorded once, as owner_said on owner-said:<transcript>, so the legislation
 // line can classify them and count, round by round, whether the same pain
-// comes back (LAW-1 s7, and the standards that waited on the Owner's
+// comes back (LAW-1 四, and the standards that waited on the Owner's
 // complaints being recorded in the system). The text is his, kept in the platform's database, never in a
 // repository.
 

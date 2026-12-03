@@ -171,7 +171,7 @@ func TestLawRecordsCannotBeDeleted(t *testing.T) {
 	}
 }
 
-// Origin: 2026-11-25, LAW-1 s5 (「废止即走」) had no reading: a repealed law is
+// Origin: 2026-11-25, LAW-1 四 (「废止即走」) had no reading: a repealed law is
 // not in the register's view, so the laws route says how many wait to be
 // deleted and how many are overdue, numbers and times only.
 func TestPurgeQueueCountsWaitingAndOverdue(t *testing.T) {

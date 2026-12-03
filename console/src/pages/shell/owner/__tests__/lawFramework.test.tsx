@@ -144,7 +144,7 @@ describe('Command → Laws reads', () => {
   })
 })
 
-// Origin: 2026-11-25, LAW-1 s5 had no reading on the page: the repealed are not shown, only how many wait to be
+// Origin: 2026-11-25, LAW-1 四 had no reading on the page: the repealed are not shown, only how many wait to be
 // deleted and whether any is overdue; a platform that does not send it says unknown, never 0.
 describe('purge queue line', () => {
   it('says the numbers, nothing waiting, and unknown', () => {

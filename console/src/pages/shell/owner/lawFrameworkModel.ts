@@ -69,7 +69,7 @@ export function stateTally(laws: readonly RegisterLaw[]): string {
 export const inForceCount = (laws: readonly RegisterLaw[]): number => laws.filter(l => l.state === IN_FORCE).length
 
 /**
- * "awaiting deletion 16 · overdue 0 · next 2026-12-01" (LAW-1 s5: a repealed law is deleted seven days on). Not sent by
+ * "awaiting deletion 16 · overdue 0 · next 2026-12-01" (LAW-1 四: a repealed law is deleted seven days on). Not sent by
  * the platform says so; nothing waiting says so.
  */
 export function purgeLine(q: PurgeQueue | null | undefined): string {

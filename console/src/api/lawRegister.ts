@@ -66,7 +66,7 @@ export type LawFramework = {
 }
 
 /**
- * The repealed laws waiting to be deleted (lawstore LawPurgeQueue, 2026-11-25, LAW-1 s5): numbers and times only, the
+ * The repealed laws waiting to be deleted (lawstore LawPurgeQueue, 2026-11-25, LAW-1 四): numbers and times only, the
  * repealed themselves are not in the register's view. Absent from an older platform.
  */
 export type PurgeQueue = { waiting: number; overdue: number; oldest_repealed_at?: string; next_purge_at?: string }

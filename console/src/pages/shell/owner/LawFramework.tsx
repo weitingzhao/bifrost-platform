@@ -117,7 +117,7 @@ export function LawFrameworkView({ framework: fw, laws, purge }: { framework: Fr
             <li key={s} data-state={s}><span className="text-muted-foreground">{s}</span> {n ?? <Unknown what={s} />}</li>
           ))}
         </ul>
-        {/* LAW-1 s5 (2026-11-25): the repealed are not shown, only how many wait to be deleted and whether any is overdue. */}
+        {/* LAW-1 四 (2026-11-25): the repealed are not shown, only how many wait to be deleted and whether any is overdue. */}
         <p className="m-0 text-sm text-muted-foreground" data-purge>{purgeLine(purge)}</p>
       </Block>
 

@@ -37,7 +37,7 @@ func (rt Routes) HandleGetLaws(w http.ResponseWriter, r *http.Request) {
 		plain[i] = l.Law
 	}
 	now := time.Now()
-	// The purge queue (LAW-1 s5): numbers and times only; a queue that
+	// The purge queue (LAW-1 四): numbers and times only; a queue that
 	// cannot be read leaves the field out rather than failing the register.
 	out := map[string]any{"framework": lawstore.TheFramework(plain, now), "laws": laws}
 	if domain != "" {
