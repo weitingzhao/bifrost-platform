@@ -1,0 +1,9 @@
+# Basis for walls declared in trust-anchor Go files (walls rule 21: a sidecar
+# fills basis without changing the file). assembly.action-rate is left out:
+# it classifies transient refusals and has no refusal record of its own.
+- file: api/internal/server/actions_wire.go
+  wall: assembly.action-through-executor
+  basis: wall_blocks, six-class:CORE-1.5
+- file: api/internal/server/release_policy_wire.go
+  wall: assembly.tier-b-release
+  basis: six-class:CORE-1.4
