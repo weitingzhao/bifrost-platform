@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"io"
 	"net/http"
@@ -245,6 +247,32 @@ func (s *Server) bindActionExecutors() {
 	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsLawAmendAction, ownerassembly.ActionsExecuteLawAmend)
 	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsOwnerDecisionAction, ownerassembly.ActionsExecuteOwnerDecision)
 	ownerassembly.ActionsRegisterExecutor(migrationActionID, s.runAgentrtMigration)
+	// deploy_host_binary records the desired version only; the host pulls it (bus/hostdeploy).
+	planes := hostdeploy.PlanesFromEnv()
+	ownerassembly.ActionsSetHostRunning(func(ctx context.Context, host, _ string) string {
+		base, ok := planes[host]
+		if !ok {
+			return ""
+		}
+		return hostdeploy.ReadPlane(ctx, http.DefaultClient, base).Version
+	})
+	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsDeployHostBinaryAction, func(ctx context.Context, params map[string]any) (any, error) {
+		if s.bus.db() == nil {
+			return nil, errors.New("the event log is not available")
+		}
+		id := ""
+		if rc := chi.RouteContext(ctx); rc != nil {
+			id = rc.URLParam("id")
+		}
+		d := hostdeploy.Desired{Host: text(params["host"]), Component: text(params["component"]),
+			Version: text(params["version"]), Digest: text(params["digest"]), RequestID: id}
+		ev, err := hostdeploy.Desire(ctx, s.bus.db(), actor.Writer{Actor: "owner"}, d)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"recorded": true, "event_id": ev, "desired": d,
+			"converges": "the host pulls it within a minute; GET /api/v1/hosts/" + d.Host + "/desired shows running and converged"}, nil
+	})
 	if s.work != nil {
 		svc := s.work.Svc
 		svc.ObserveApply = func(ctx context.Context, summary workactions.Summary) {

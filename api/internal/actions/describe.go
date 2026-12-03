@@ -71,6 +71,7 @@ var notifySafeKeys = map[string][]string{
 	"agentrt_rule_approve":       {"env", "rule_id", "rule_version"},
 	LawAmendAction:               {"op", "law"},
 	OwnerDecisionAction:          {"law", "source"},
+	DeployHostBinaryAction:       {"host", "component", "version"},
 }
 
 // Describe summarizes normalized params. approvalReason is the request's
@@ -154,6 +155,8 @@ func (a Action) Describe(ctx context.Context, params map[string]any, approvalRea
 		d.Env, d.Summary = "market-data", "DELETE /plugins/market-data/api/"+strings.Trim(p("path"), "/")
 	case "rolling_reboot":
 		d.Env, d.Summary = "nodes", "Weekend rolling reboot of the k3s nodes"
+	case DeployHostBinaryAction:
+		d.Env, d.Summary = "host", describeHostDeploy(ctx, params)
 	case "apply_manifest":
 		d.Env, d.Summary = describeApply(ctx, p("plan_id"))
 	case "run_agentrt_migration":

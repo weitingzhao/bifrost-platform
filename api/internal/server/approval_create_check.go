@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
+
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -15,6 +17,9 @@ func (s *Server) approvalCreateCheck(ctx context.Context, action string, params 
 	}
 	if action == ownerassembly.ActionsOwnerDecisionAction {
 		return ownerassembly.ActionsCheckOwnerDecision(ctx, params)
+	}
+	if action == ownerassembly.ActionsDeployHostBinaryAction {
+		return ownerassembly.ActionsHostDeployCheck{Hosts: hostdeploy.PlanesFromEnv(), Registry: ownerassembly.ActionsHostDeployRegistry()}.Check(ctx, params)
 	}
 	if action == RuleApproveAction {
 		return s.ruleApproveCreateCheck(ctx, params)

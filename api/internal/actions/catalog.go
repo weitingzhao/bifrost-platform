@@ -518,6 +518,18 @@ var catalog = []Action{
 		Params: []Param{{Name: "path", Type: "string", Required: true, In: "path"}},
 	},
 	{
+		// wall: action.deploy_host_binary law: LAW-6 guards: what runs on the hosts outside the cluster revoke: when host deploys have run without a failed or rolled-back update for a month, review whether one card per deploy still pays reviewed: 2026-12-03
+		ID: DeployHostBinaryAction, Tier: TierC, Domain: "foundation",
+		Hardware:    true,
+		Description: "Deploy one signed build of a component to a host outside the cluster (the Mac minis' operator plane). Tier C. host is primary or standby, component operator-plane, version the build's 12-character commit and digest its sha256, which must be the first layer of the build the registry holds for that version (checked when the card is created). The platform only records the desired version (host.deploy.desired); the host pulls the build, verifies its signature, swaps and restarts it, and rolls back on its own when the new build does not come up. Undo: the same action with the previous version. GET /api/v1/hosts/{host}/desired shows desired, running and converged.",
+		Params: []Param{
+			{Name: "host", Type: "string", Required: true, In: "body"},
+			{Name: "component", Type: "string", Required: true, In: "body"},
+			{Name: "version", Type: "string", Required: true, In: "body"},
+			{Name: "digest", Type: "string", Required: true, In: "body"},
+		},
+	},
+	{
 		// wall: action.rolling_reboot law: LAW-6 guards: rebooting the nodes revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
 		ID: "rolling_reboot", Tier: TierD, Runner: RunnerOwner, Domain: "foundation",
 		Hardware:    true,

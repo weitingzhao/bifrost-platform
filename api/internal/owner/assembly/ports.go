@@ -66,18 +66,20 @@ var (
 // The approvals domain's actions catalog and approval service (api/internal/actions,
 // api/internal/approvals), as the platform's assembly root wires them.
 type (
-	ActionsAction     = actions.Action
-	ActionsD10Paths   = actions.D10Paths
-	ActionsLawCard    = actions.LawCard
-	ActionsRuleChange = actions.RuleChange
-	ActionsTier       = actions.Tier
+	ActionsAction          = actions.Action
+	ActionsD10Paths        = actions.D10Paths
+	ActionsHostDeployCheck = actions.HostDeployCheck
+	ActionsLawCard         = actions.LawCard
+	ActionsRuleChange      = actions.RuleChange
+	ActionsTier            = actions.Tier
 )
 
 const (
-	ActionsLawAmendAction      = actions.LawAmendAction
-	ActionsNotRecordedHeader   = actions.NotRecordedHeader
-	ActionsOwnerDecisionAction = actions.OwnerDecisionAction
-	ActionsTierB               = actions.TierB
+	ActionsDeployHostBinaryAction = actions.DeployHostBinaryAction
+	ActionsLawAmendAction         = actions.LawAmendAction
+	ActionsNotRecordedHeader      = actions.NotRecordedHeader
+	ActionsOwnerDecisionAction    = actions.OwnerDecisionAction
+	ActionsTierB                  = actions.TierB
 )
 
 var (
@@ -85,6 +87,8 @@ var (
 	ActionsCatalog                = actions.Catalog
 	ActionsCheckLawAmend          = actions.CheckLawAmend
 	ActionsCheckOwnerDecision     = actions.CheckOwnerDecision
+	ActionsHostDeployRegistry     = actions.HostDeployRegistry
+	ActionsSetHostRunning         = actions.SetHostRunning
 	ActionsClassifyCreate         = actions.ClassifyCreate
 	ActionsCreateAttemptFrom      = actions.CreateAttemptFrom
 	ActionsExecuteLawAmend        = actions.ExecuteLawAmend

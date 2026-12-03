@@ -7,6 +7,7 @@
     "delete_finished_jobs",
     "delete_pipeline_run",
     "delete_pod",
+    "deploy_host_binary",
     "drain_node",
     "ensure_bifrost_namespaces",
     "gitops_rollback_app",
