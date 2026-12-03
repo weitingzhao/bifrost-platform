@@ -8,7 +8,9 @@ import (
 )
 
 // LawScanDefinitionVersion is the version of the law_scan_<scan> readings.
-const LawScanDefinitionVersion = "1"
+// 2: the rule says what a window holds (main as it stood at the scanned
+// commit, placed by when the scanner ran) and that rule versions differ.
+const LawScanDefinitionVersion = "2"
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
 var lawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
@@ -47,7 +49,10 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 	for _, scan := range lawScans {
 		name := "law_scan_" + scan
 		d := def("event ledger law.scan.recorded (one per scanner run and repository, POST /api/v1/readings/law-scan; infra scripts/laws/)",
-			"scan = "+scan+"; latest record by checked_at per repo in the window; value = sum of count over those repositories")
+			"scan = "+scan+"; latest record by checked_at per repo in the window; value = sum of count over those repositories. "+
+				"A record counts what is on each repository's main at its commit when the scanner ran (checked_at), not the commits of the window's day: "+
+				"the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. "+
+				"The label rule names the scanner's rule version; values under different rule versions are not comparable")
 		d.Version = LawScanDefinitionVersion
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
