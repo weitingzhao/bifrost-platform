@@ -25,6 +25,9 @@ const WatchInterval = 30 * time.Second
 // rather than a claim that never expires.
 const claimTTL = 2 * time.Minute
 
+// pushRetryAfter is how long a silence whose push failed waits for its next try.
+const pushRetryAfter = 10 * time.Minute
+
 // Push results, the label values of the pushes counter.
 const (
 	PushSent   = "sent"
@@ -196,7 +199,7 @@ func (w *Watcher) pushThreads(ctx context.Context, st State, push []string, titl
 		if err := w.notify(ctx, subject, body, "thread", k); err != nil {
 			slog.Warn("agent_threads_watch", "push", k, "err", err)
 			countPush(PushFailed)
-			if uerr := w.release(k, id); uerr != nil {
+			if uerr := w.release(k, id, now); uerr != nil {
 				slog.Warn("agent_threads_watch", "release", k, "err", uerr)
 			}
 			ok = false
@@ -249,16 +252,16 @@ func (w *Watcher) complete(key, id string, at, now time.Time) error {
 	})
 }
 
-// release drops a claim after a failed push so the next pass can retry.
-// A different claim id is left alone.
-func (w *Watcher) release(key, id string) error {
+// release keeps a claim for pushRetryAfter after a failed push, so a pass
+// retries it only then: while the push service was down every silent thread
+// was retried each pass (2026-12-03). A different claim id is left alone.
+func (w *Watcher) release(key, id string, now time.Time) error {
 	return w.store.Update(func(st *State) error {
 		t, found := st.Threads[key]
 		if !found || t.SilenceClaimID != id {
 			return nil
 		}
-		t.SilenceClaimID = ""
-		t.SilenceClaimExpires = time.Time{}
+		t.SilenceClaimExpires = now.Add(pushRetryAfter)
 		st.Threads[key] = t
 		return nil
 	})

@@ -18,6 +18,7 @@ type fakeNtfy struct {
 	mu   sync.Mutex
 	got  []Message
 	fail bool
+	code int // answer this status instead of publishing, when set
 }
 
 func (f *fakeNtfy) server(t *testing.T) *httptest.Server {
@@ -31,6 +32,10 @@ func (f *fakeNtfy) server(t *testing.T) *httptest.Server {
 		defer f.mu.Unlock()
 		if f.fail {
 			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		if f.code != 0 {
+			w.WriteHeader(f.code)
 			return
 		}
 		p := 0
@@ -77,7 +82,7 @@ func post(h http.Handler, path, token, body string) int {
 const twoAlerts = `{"status":"firing","alerts":[
  {"status":"firing","fingerprint":"aa","labels":{"alertname":"BifrostLogicalBackupMissing","severity":"critical","namespace":"data"},
   "annotations":{"summary":"No logical backup in 26h"},"startsAt":"2026-10-06T22:03:00Z"},
- {"status":"resolved","fingerprint":"bb","labels":{"alertname":"BifrostMinIONasDown","severity":"warning"},"annotations":{}}]}`
+ {"status":"firing","fingerprint":"bb","labels":{"alertname":"BifrostMinIONasDown","severity":"warning"},"annotations":{}}]}`
 
 func TestAlertsNeedTheRelayToken(t *testing.T) {
 	_, f, h, _ := setup(t)
@@ -111,20 +116,78 @@ func TestEachAlertIsPublishedOnceWithItsPriority(t *testing.T) {
 		!strings.Contains(got[0].Body, "No logical backup in 26h") || !strings.Contains(got[0].Body, "since 2026-10-06 22:03Z") {
 		t.Fatalf("firing message: %+v", got[0])
 	}
-	if got[1].Title != "RESOLVED BifrostMinIONasDown" || got[1].Priority != 2 {
-		t.Fatalf("resolved message: %+v", got[1])
+	if got[1].Title != "WARNING BifrostMinIONasDown" || got[1].Priority != 4 {
+		t.Fatalf("second message: %+v", got[1])
 	}
 }
 
-func TestNtfyFailureMakesAlertmanagerRetry(t *testing.T) {
-	_, f, h, _ := setup(t)
-	f.fail = true
-	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusBadGateway {
-		t.Fatalf("status %d, want 502 so Alertmanager retries", code)
+// 2026-12-03: of the pushes that day, resolved notices and the alerts saying
+// alerts were not getting through (raised by the relay's own failures) asked
+// for no hand; they are counted and left to the Console.
+func TestResolvedAndSelfLoopAlertsAreNotPaged(t *testing.T) {
+	r, f, h, _ := setup(t)
+	body := `{"status":"firing","alerts":[
+ {"status":"resolved","fingerprint":"r1","labels":{"alertname":"BifrostClusterNodeDown","severity":"critical"},"annotations":{}},
+ {"status":"firing","fingerprint":"s1","labels":{"alertname":"BifrostAlertmanagerWebhookFailing","severity":"critical"},"annotations":{}},
+ {"status":"firing","fingerprint":"s2","labels":{"alertname":"AlertmanagerClusterFailedToSendAlerts","severity":"critical","namespace":"monitoring"},"annotations":{}},
+ {"status":"firing","fingerprint":"c1","labels":{"alertname":"BifrostRedisDown","severity":"critical"},"annotations":{}}]}`
+	if code := post(h, "/alerts/alertmanager", "tok", body); code != http.StatusOK {
+		t.Fatalf("status %d", code)
 	}
+	got := f.messages()
+	if len(got) != 1 || got[0].Title != "CRITICAL BifrostRedisDown" {
+		t.Fatalf("published %+v, want only the firing BifrostRedisDown", got)
+	}
+	if r.notPaged != 3 {
+		t.Fatalf("not_paged %d, want 3", r.notPaged)
+	}
+}
+
+// 2026-12-03: the relay answered 502 on a failed publish, so Alertmanager
+// resent the whole batch again and again during an ntfy outage (1,671 tries
+// in two hours, which also fired the "webhook failing" alerts). A failed
+// alert is now queued in the relay and retried with backoff; the batch gets 200.
+func TestNtfyFailureIsQueuedAndRetriedWithBackoff(t *testing.T) {
+	r, f, h, now := setup(t)
+	f.fail = true
+	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusOK {
+		t.Fatalf("status %d, want 200: Alertmanager must not resend the batch", code)
+	}
+	if len(r.outbox) != 2 {
+		t.Fatalf("queued %d, want 2", len(r.outbox))
+	}
+	// due after a minute; still down: one try ends the pass, the wait doubles
+	*now = now.Add(retryFirst)
+	r.Retry(context.Background())
+	for _, q := range r.outbox {
+		if q.wait != 2*retryFirst {
+			t.Fatalf("wait %s, want %s", q.wait, 2*retryFirst)
+		}
+	}
+	// back up: the next due pass sends both, once
 	f.fail = false
+	*now = now.Add(2 * retryFirst)
+	r.Retry(context.Background())
+	r.Retry(context.Background())
+	if got := len(f.messages()); got != 2 || len(r.outbox) != 0 {
+		t.Fatalf("sent %d, outbox %d; want 2 and 0", got, len(r.outbox))
+	}
+	// the alerts are not sent again when Alertmanager repeats them
 	if code := post(h, "/alerts/alertmanager", "tok", twoAlerts); code != http.StatusOK || len(f.messages()) != 2 {
-		t.Fatalf("retry after a failure must publish (status %d, %d messages)", code, len(f.messages()))
+		t.Fatalf("repeat published again: %d messages", len(f.messages()))
+	}
+}
+
+// Positive control for the backoff test: a message waiting longer than
+// retryGiveUp is dropped and counted, so the outbox cannot grow forever.
+func TestQueuedMessagesAreDroppedAfterGiveUp(t *testing.T) {
+	r, f, h, now := setup(t)
+	f.fail = true
+	post(h, "/alerts/alertmanager", "tok", twoAlerts)
+	*now = now.Add(retryGiveUp)
+	r.Retry(context.Background())
+	if len(r.outbox) != 0 || r.dropped != 2 {
+		t.Fatalf("outbox %d dropped %d, want 0 and 2", len(r.outbox), r.dropped)
 	}
 }
 
@@ -381,5 +444,24 @@ func TestReserveComesFromTheEnvironment(t *testing.T) {
 	t.Setenv("ALERT_RELAY_NTFY_RESERVE", "0")
 	if c := ConfigFromEnv(); c.Reserve != 0 {
 		t.Fatalf("reserve %d, want 0 (off)", c.Reserve)
+	}
+}
+
+// 2026-12-03: ntfy.sh answered 429 for hours while the relay kept posting. A
+// 429 now counts as a spent quota: the next alert is held, and approval
+// cards (/alerts/notify) are never held.
+func TestA429HoldsTheNextAlerts(t *testing.T) {
+	r, f, h, _ := setup(t)
+	r.cfg.Reserve = 50
+	r.quota = func(context.Context) (int, bool) { return 0, false }
+	f.code = http.StatusTooManyRequests
+	post(h, "/alerts/alertmanager", "tok", `{"alerts":[{"status":"firing","fingerprint":"x1","labels":{"alertname":"A","severity":"critical"}}]}`)
+	f.code = 0
+	post(h, "/alerts/alertmanager", "tok", `{"alerts":[{"status":"firing","fingerprint":"x2","labels":{"alertname":"B","severity":"critical"}}]}`)
+	if r.held != 1 || len(f.messages()) != 0 {
+		t.Fatalf("held %d published %d, want 1 and 0", r.held, len(f.messages()))
+	}
+	if code := post(h, "/alerts/notify", "tok", notifyBody); code != http.StatusOK || len(f.messages()) != 1 {
+		t.Fatalf("a card after a 429: code %d, %d messages", code, len(f.messages()))
 	}
 }

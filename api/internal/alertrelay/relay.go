@@ -7,7 +7,12 @@
 // the platform:
 //
 //   - POST /alerts/alertmanager takes Alertmanager's webhook body and publishes
-//     one ntfy message per alert (firing and resolved). When the push
+//     one ntfy message per firing alert. A resolved alert, and the alerts that
+//     only say this path is failing (notPaged), are counted, not pushed: a
+//     push should ask for a hand. A failed publish is queued here and retried
+//     with backoff, and the batch is answered 200, so Alertmanager does not
+//     resend the whole batch on every failure (on 2026-12-03 that turned one
+//     ntfy outage into 1,671 attempts in two hours). When the push
 //     service says no more than Reserve messages are left in its quota, the
 //     alerts are held (counted, answered 200 so Alertmanager does not retry
 //     the batch) and the rest is kept for approval cards and the dead-man
@@ -139,6 +144,9 @@ type Relay struct {
 	lastPage    time.Time
 	sent        int
 	held        int
+	notPaged    int
+	dropped     int
+	outbox      map[string]*queued // fingerprint|status -> waiting retry
 	lastErr     string
 	seen        map[string]time.Time // fingerprint|status -> sent at
 
@@ -151,7 +159,7 @@ type Relay struct {
 }
 
 func New(cfg Config) *Relay {
-	r := &Relay{cfg: cfg, client: &http.Client{Timeout: 10 * time.Second}, now: time.Now, seen: map[string]time.Time{}}
+	r := &Relay{cfg: cfg, client: &http.Client{Timeout: 10 * time.Second}, now: time.Now, seen: map[string]time.Time{}, outbox: map[string]*queued{}}
 	r.quota = r.ntfyQuota
 	r.started = r.now()
 	sum := sha256.Sum256([]byte(cfg.NtfyURL + "/" + cfg.Topic))
@@ -199,9 +207,12 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "alertmanager body: " + err.Error()})
 		return
 	}
-	var failed []string
-	published, held := 0, 0
+	published, held, skipped, queuedN := 0, 0, 0, 0
 	for _, a := range body.Alerts {
+		if notPaged(a.Status, a.Labels["alertname"]) {
+			skipped++
+			continue
+		}
 		// Two routes (critical, backup) can both carry one alert: send it once.
 		key := a.Fingerprint + "|" + a.Status
 		if a.Fingerprint != "" && r.recentlySent(key) {
@@ -211,8 +222,10 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 			held++
 			continue
 		}
-		if err := r.publish(req.Context(), FormatAlert(a.Status, a.Labels, a.Annotations, a.StartsAt)); err != nil {
-			failed = append(failed, err.Error())
+		m := FormatAlert(a.Status, a.Labels, a.Annotations, a.StartsAt)
+		if err := r.publish(req.Context(), m); err != nil {
+			r.enqueue(key, m)
+			queuedN++
 			continue
 		}
 		r.spendQuota()
@@ -221,12 +234,111 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 			r.markSent(key)
 		}
 	}
-	if len(failed) > 0 {
-		// non-2xx makes Alertmanager retry the batch
-		writeJSON(w, http.StatusBadGateway, map[string]any{"published": published, "held": held, "errors": failed})
+	r.mu.Lock()
+	r.notPaged += skipped
+	r.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"published": published, "held": held, "not_paged": skipped, "queued": queuedN})
+}
+
+// selfLoop are the alerts that only say alerts are not getting through. They
+// are raised when this relay or the push service fails, so paging them goes
+// down the same failing path and adds to the storm; the Console shows them.
+var selfLoop = map[string]bool{
+	"AlertmanagerClusterFailedToSendAlerts": true,
+	"AlertmanagerFailedToSendAlerts":        true,
+	"BifrostAlertmanagerWebhookFailing":     true,
+}
+
+// notPaged reports whether an alert is kept off the phone: a resolved alert
+// asks for no hand, and a self-loop alert cannot be delivered by the path it
+// reports on.
+func notPaged(status, alertname string) bool {
+	return status == "resolved" || selfLoop[alertname]
+}
+
+// queued is a message whose publish failed, waiting for its next try.
+type queued struct {
+	msg   Message
+	first time.Time
+	next  time.Time
+	wait  time.Duration
+}
+
+const (
+	retryFirst  = time.Minute
+	retryMax    = 30 * time.Minute
+	retryGiveUp = 6 * time.Hour
+	outboxMax   = 100
+)
+
+// enqueue keeps m for retry under key; a newer message for the same key
+// replaces the older one. A full outbox drops the new message.
+func (r *Relay) enqueue(key string, m Message) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.now()
+	if q, ok := r.outbox[key]; ok {
+		q.msg = m
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"published": published, "held": held})
+	if len(r.outbox) >= outboxMax {
+		r.dropped++
+		return
+	}
+	r.outbox[key] = &queued{msg: m, first: now, next: now.Add(retryFirst), wait: retryFirst}
+}
+
+// Retry publishes the queued messages that are due. The first failure ends
+// the pass and pushes every due message back: while the push service is down
+// one try per pass is enough to tell. A message older than retryGiveUp is
+// dropped and counted.
+func (r *Relay) Retry(ctx context.Context) {
+	r.mu.Lock()
+	now := r.now()
+	var due []string
+	for k, q := range r.outbox {
+		if now.Sub(q.first) >= retryGiveUp {
+			delete(r.outbox, k)
+			r.dropped++
+			continue
+		}
+		if !q.next.After(now) {
+			due = append(due, k)
+		}
+	}
+	sort.Strings(due)
+	r.mu.Unlock()
+	for i, k := range due {
+		r.mu.Lock()
+		q, ok := r.outbox[k]
+		var m Message
+		if ok {
+			m = q.msg
+		}
+		r.mu.Unlock()
+		if !ok {
+			continue
+		}
+		if err := r.publish(ctx, m); err != nil {
+			r.mu.Lock()
+			for _, rest := range due[i:] {
+				if q, ok := r.outbox[rest]; ok {
+					q.wait *= 2
+					if q.wait > retryMax {
+						q.wait = retryMax
+					}
+					q.next = now.Add(q.wait)
+				}
+			}
+			r.mu.Unlock()
+			return
+		}
+		r.spendQuota()
+		r.mu.Lock()
+		delete(r.outbox, k)
+		r.mu.Unlock()
+		r.markSent(k)
+	}
 }
 
 // quotaTTL is how long one read of the push service's quota is trusted.
@@ -471,7 +583,7 @@ func (r *Relay) lastBeatTime() time.Time {
 	return r.lastBeat
 }
 
-// Start runs Check every minute until ctx ends.
+// Start runs Check and Retry every minute until ctx ends.
 func (r *Relay) Start(ctx context.Context) {
 	safego.Go("alertrelay.heartbeat", func() {
 		t := time.NewTicker(time.Minute)
@@ -482,6 +594,7 @@ func (r *Relay) Start(ctx context.Context) {
 				return
 			case <-t.C:
 				safego.Do("alertrelay.check", func() { r.Check(ctx) })
+				safego.Do("alertrelay.retry", func() { r.Retry(ctx) })
 			}
 		}
 	})
@@ -503,11 +616,13 @@ func (r *Relay) publish(ctx context.Context, m Message) error {
 		req.Header.Set("Click", m.ClickURL)
 	}
 	resp, err := r.client.Do(req)
+	quotaGone := false
 	if err == nil {
 		_ = resp.Body.Close()
 		if resp.StatusCode/100 != 2 {
 			err = fmt.Errorf("ntfy: status %d", resp.StatusCode)
 		}
+		quotaGone = resp.StatusCode == http.StatusTooManyRequests
 	} else if r.cfg.Topic != "" {
 		// A transport error quotes the URL, and the topic in it is the read
 		// credential; the error reaches /alerts/relay and approval records.
@@ -515,6 +630,11 @@ func (r *Relay) publish(ctx context.Context, m Message) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if quotaGone {
+		// the push service says the quota is spent: alerts are held until a
+		// later read of the quota says otherwise
+		r.quotaAt, r.quotaLeft, r.quotaKnown = r.now(), 0, true
+	}
 	if err != nil {
 		r.lastErr = err.Error()
 		slog.Warn("alert relay publish failed", "title", m.Title, "err", err)
@@ -533,6 +653,9 @@ func (r *Relay) handleStatus(w http.ResponseWriter, _ *http.Request) {
 		"heartbeat_max_s": int(r.cfg.HeartbeatMax / time.Second),
 		"published":       r.sent,
 		"held":            r.held,
+		"not_paged":       r.notPaged,
+		"queued":          len(r.outbox),
+		"dropped":         r.dropped,
 		"reserve":         r.cfg.Reserve,
 		"heartbeat_ok":    r.missingFrom.IsZero(),
 	}

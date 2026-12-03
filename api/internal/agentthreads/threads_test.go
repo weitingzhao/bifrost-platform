@@ -270,7 +270,10 @@ func TestDeclaredTimeoutOverrunPushes(t *testing.T) {
 	}
 }
 
-func TestFailedPushIsRetriedNextPass(t *testing.T) {
+// 2026-12-03: while the push service was down every silent thread was
+// retried on every pass. A failed push now waits pushRetryAfter, then is
+// retried once.
+func TestFailedPushIsRetriedAfterPushRetryAfter(t *testing.T) {
 	r := newRig(t, "")
 	r.beat(t, AfterTool, "Edit", 0)
 	r.page.fail = true
@@ -281,7 +284,12 @@ func TestFailedPushIsRetriedNextPass(t *testing.T) {
 	r.page.fail = false
 	r.at(11*time.Minute + WatchInterval)
 	r.tick(t)
-	r.at(12 * time.Minute)
+	if r.page.count() != 0 {
+		t.Fatalf("retried before pushRetryAfter: %d pushes", r.page.count())
+	}
+	r.at(11*time.Minute + pushRetryAfter + time.Second)
+	r.tick(t)
+	r.at(11*time.Minute + pushRetryAfter + WatchInterval)
 	r.tick(t)
 	if r.page.count() != 1 {
 		t.Fatalf("want exactly one push after the retry, got %d", r.page.count())
