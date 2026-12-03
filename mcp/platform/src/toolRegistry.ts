@@ -14,24 +14,24 @@ export interface ToolMeta {
   phase?: string
 }
 
-const tools = new Map<string, { description: string; meta: ToolMeta }>()
+const tools = new Map<string, { description: string; meta: ToolMeta; params: string[] }>()
 
-export function recordTool(name: string, description: string): void {
+export function recordTool(name: string, description: string, params: string[] = []): void {
   const t = tools.get(name)
-  tools.set(name, { description, meta: t?.meta ?? {} })
+  tools.set(name, { description, meta: t?.meta ?? {}, params })
 }
 
 export function recordMeta(name: string, meta: ToolMeta): void {
   const t = tools.get(name)
-  tools.set(name, { description: t?.description ?? '', meta })
+  tools.set(name, { description: t?.description ?? '', meta, params: t?.params ?? [] })
 }
 
-export function registeredTools(): Map<string, { description: string; meta: ToolMeta }> {
+export function registeredTools(): Map<string, { description: string; meta: ToolMeta; params: string[] }> {
   return tools
 }
 
 /** The directory as tools.json holds it: sorted by name; a field the registration does not carry is null. */
-export function toolDirectory(): { name: string; description: string; level: string | null; method: string | null; route: string | null; role: string | null; phase: string | null }[] {
+export function toolDirectory(consequential: (name: string) => boolean = () => false): { name: string; description: string; level: string | null; method: string | null; route: string | null; role: string | null; phase: string | null; params: string[]; consequence_note: boolean }[] {
   return [...tools.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([name, t]) => ({
@@ -42,6 +42,8 @@ export function toolDirectory(): { name: string; description: string; level: str
       route: t.meta.route ?? null,
       role: t.meta.role ?? null,
       phase: t.meta.phase ?? null,
+      params: [...t.params].sort(),
+      consequence_note: consequential(name),
     }))
 }
 

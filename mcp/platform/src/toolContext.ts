@@ -43,7 +43,9 @@ export function scopeToolHandlers(server: unknown): void {
     s[method] = (...args: unknown[]) => {
       const name = String(args[0])
       const desc = method === 'tool' ? args[1] : (args[1] as { description?: unknown } | undefined)?.description
-      recordTool(name, typeof desc === 'string' ? desc : '')
+      const shape = method === 'tool' ? args[2] : (args[1] as { inputSchema?: unknown } | undefined)?.inputSchema
+      const params = shape && typeof shape === 'object' && typeof shape !== 'function' ? Object.keys(shape as object) : []
+      recordTool(name, typeof desc === 'string' ? desc : '', params)
       const last = args.length - 1
       const handler = args[last]
       if (typeof handler === 'function') {

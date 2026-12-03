@@ -1,4 +1,215 @@
 {
+ "servers": [
+  {
+   "name": "bifrost-platform",
+   "focus": null,
+   "role": "full",
+   "tools": [
+    "ack_answer",
+    "ack_messages",
+    "apply_manifest",
+    "ask_owner",
+    "check_full_ci_landings",
+    "check_release_policy",
+    "cordon_node",
+    "create_job_from_cronjob",
+    "delete_finished_jobs",
+    "delete_pipeline_run",
+    "delete_pod",
+    "drain_node",
+    "ensure_bifrost_namespaces",
+    "find_by_task",
+    "find_capability",
+    "get_agent_bridge",
+    "get_approval_readings",
+    "get_artifact",
+    "get_audit_log",
+    "get_auth_capabilities",
+    "get_bus_states",
+    "get_catalog_index",
+    "get_catalog_repositories",
+    "get_checklist_signals",
+    "get_ci_scorecard",
+    "get_cluster_nodes",
+    "get_cluster_summary",
+    "get_commit_evidence",
+    "get_commit_lineage",
+    "get_connectivity_matrix",
+    "get_data_clone_status",
+    "get_data_freshness",
+    "get_delivery",
+    "get_delivery_pipelines",
+    "get_delivery_released",
+    "get_delivery_revisions",
+    "get_delivery_run_logs",
+    "get_domain",
+    "get_domain_status",
+    "get_evaluation_readings",
+    "get_full_ci",
+    "get_gitops_apps",
+    "get_law_maintenance",
+    "get_laws",
+    "get_ledger",
+    "get_ledger_entry",
+    "get_memories",
+    "get_memory_readings",
+    "get_ops_context",
+    "get_owner",
+    "get_owner_issues",
+    "get_owner_said",
+    "get_package_users",
+    "get_plan",
+    "get_plan_view",
+    "get_postgres_backup_status",
+    "get_question",
+    "get_release_context",
+    "get_release_window",
+    "get_repo_users",
+    "get_request",
+    "get_seats",
+    "get_stg_smoke",
+    "get_telemetry_alerts",
+    "get_telemetry_overview",
+    "get_telemetry_targets",
+    "get_trust_matrix",
+    "get_unit_config",
+    "get_unit_plan",
+    "get_unit_runs",
+    "get_unit_scope",
+    "get_unperceived",
+    "get_waits",
+    "get_wall_blocks",
+    "gitops_rollback_app",
+    "gitops_sync_app",
+    "hold_release_window",
+    "judge_law_text",
+    "label_node",
+    "list_environments",
+    "list_questions",
+    "list_records",
+    "list_regressions",
+    "list_requests",
+    "maintain_law_text",
+    "mark_regression_fixed",
+    "market_data_doctor",
+    "market_data_heal",
+    "plan_manifest",
+    "platform_mcp_health",
+    "post_plan_note",
+    "poweroff_compute_node",
+    "propose_plan_change",
+    "propose_plan_import",
+    "put_artifact",
+    "put_ledger_entry",
+    "read_message",
+    "record_external_work_event",
+    "record_owner_issues",
+    "record_privilege_use",
+    "register_external_work",
+    "release_release_window",
+    "repair_cnpg_wal_store",
+    "report_local_memory_counts",
+    "report_regression",
+    "report_status",
+    "request_action",
+    "request_stop",
+    "request_unit_evidence",
+    "rollout_restart_deployment",
+    "run_agentrt_migration",
+    "run_probe_pod",
+    "scale_deployment",
+    "search_artifacts",
+    "send_message",
+    "start_pipeline_run",
+    "trigger_cnpg_backup",
+    "trigger_data_clone",
+    "uncordon_node",
+    "verify_mission_snapshot",
+    "verify_payload",
+    "wait_for_answer",
+    "wait_for_event",
+    "wait_for_messages",
+    "wait_for_pipeline_run",
+    "wait_for_request",
+    "wait_for_shippable",
+    "wake_compute_node",
+    "whoami",
+    "withdraw_question",
+    "withdraw_request",
+    "write_memory"
+   ]
+  },
+  {
+   "name": "bifrost-kubernetes",
+   "focus": "kubernetes",
+   "role": "slice",
+   "tools": [
+    "cordon_node",
+    "delete_pod",
+    "drain_node",
+    "ensure_bifrost_namespaces",
+    "get_cluster_nodes",
+    "get_cluster_summary",
+    "get_connectivity_matrix",
+    "label_node",
+    "platform_mcp_health",
+    "poweroff_compute_node",
+    "rollout_restart_deployment",
+    "scale_deployment",
+    "uncordon_node",
+    "wake_compute_node"
+   ]
+  },
+  {
+   "name": "bifrost-redis",
+   "focus": "redis",
+   "role": "slice",
+   "tools": [
+    "get_cluster_summary",
+    "get_connectivity_matrix",
+    "platform_mcp_health",
+    "verify_mission_snapshot",
+    "verify_payload"
+   ]
+  },
+  {
+   "name": "bifrost-postgres",
+   "focus": "postgres",
+   "role": "slice",
+   "tools": [
+    "get_cluster_summary",
+    "get_connectivity_matrix",
+    "get_data_clone_status",
+    "get_data_freshness",
+    "get_postgres_backup_status",
+    "platform_mcp_health",
+    "verify_payload"
+   ]
+  },
+  {
+   "name": "bifrost-prometheus",
+   "focus": "prometheus",
+   "role": "bridge",
+   "tools": [
+    "list_alerts",
+    "list_targets",
+    "platform_mcp_health",
+    "query_prometheus"
+   ]
+  },
+  {
+   "name": "bifrost-local",
+   "focus": "local",
+   "role": "laptop",
+   "tools": [
+    "get_dev_session_logs",
+    "get_local_git_bridge",
+    "list_dev_sessions",
+    "platform_mcp_health",
+    "restart_dev_session"
+   ]
+  }
+ ],
  "tools": [
   {
    "name": "ack_answer",
@@ -7,7 +218,11 @@
    "method": "POST",
    "route": "/api/v1/questions/{id}/ack",
    "role": "reporter",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "ack_messages",
@@ -16,7 +231,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "message_ids",
+    "older_than_days"
+   ],
+   "consequence_note": false
   },
   {
    "name": "apply_manifest",
@@ -25,7 +245,14 @@
    "method": "POST",
    "route": "/api/v1/actuation/manifests/apply",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "plan_id",
+    "reason",
+    "rollback",
+    "unchecked"
+   ],
+   "consequence_note": false
   },
   {
    "name": "ask_owner",
@@ -34,7 +261,25 @@
    "method": "POST",
    "route": "/api/v1/questions",
    "role": "reporter",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "allow_text",
+    "body",
+    "idempotency_key",
+    "link",
+    "link_text",
+    "meanwhile",
+    "options",
+    "owner_duty",
+    "recommended",
+    "requester_thread",
+    "task_id",
+    "title",
+    "ttl_hours",
+    "urgency",
+    "work_id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "check_full_ci_landings",
@@ -43,7 +288,14 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "green",
+    "red",
+    "repo",
+    "run"
+   ],
+   "consequence_note": false
   },
   {
    "name": "check_release_policy",
@@ -52,7 +304,15 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "name",
+    "params",
+    "revision",
+    "tag",
+    "who"
+   ],
+   "consequence_note": false
   },
   {
    "name": "cordon_node",
@@ -61,7 +321,11 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/cordon",
    "role": "operator",
-   "phase": "P2"
+   "phase": "P2",
+   "params": [
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "create_job_from_cronjob",
@@ -70,7 +334,12 @@
    "method": "POST",
    "route": "/api/v1/actuation/jobs/from-cronjob",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "cronjob",
+    "namespace"
+   ],
+   "consequence_note": true
   },
   {
    "name": "delete_finished_jobs",
@@ -79,7 +348,13 @@
    "method": "POST",
    "route": "/api/v1/actuation/jobs/delete-finished",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "label_selector",
+    "names",
+    "namespace"
+   ],
+   "consequence_note": true
   },
   {
    "name": "delete_pipeline_run",
@@ -88,7 +363,12 @@
    "method": "DELETE",
    "route": "/api/v1/delivery/runs/{id}",
    "role": "operator",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [
+    "id",
+    "namespace"
+   ],
+   "consequence_note": true
   },
   {
    "name": "delete_pod",
@@ -97,7 +377,12 @@
    "method": "DELETE",
    "route": "/api/v1/cluster/workloads/pods/{ns}/{name}",
    "role": "operator",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "name",
+    "namespace"
+   ],
+   "consequence_note": true
   },
   {
    "name": "drain_node",
@@ -106,7 +391,13 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/drain",
    "role": "admin",
-   "phase": "P2"
+   "phase": "P2",
+   "params": [
+    "force",
+    "grace_period_seconds",
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "ensure_bifrost_namespaces",
@@ -115,7 +406,11 @@
    "method": "POST",
    "route": "/api/v1/cluster/namespaces/ensure-bifrost",
    "role": "operator",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "names"
+   ],
+   "consequence_note": false
   },
   {
    "name": "find_by_task",
@@ -124,7 +419,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "task"
+   ],
+   "consequence_note": false
   },
   {
    "name": "find_capability",
@@ -133,7 +432,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "query"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_agent_bridge",
@@ -142,7 +445,9 @@
    "method": "GET",
    "route": "/api/v1/agent/bridge",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_approval_readings",
@@ -151,7 +456,9 @@
    "method": "GET",
    "route": "/api/v1/readings/approvals",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_artifact",
@@ -160,7 +467,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_audit_log",
@@ -169,7 +480,15 @@
    "method": "GET",
    "route": "/api/v1/audit",
    "role": "viewer",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "action_prefix",
+    "limit",
+    "since",
+    "since_minutes",
+    "target_contains"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_auth_capabilities",
@@ -178,7 +497,9 @@
    "method": "GET",
    "route": "/api/v1/auth/capabilities",
    "role": "viewer",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_bus_states",
@@ -187,7 +508,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "tenant",
+    "type"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_catalog_index",
@@ -196,7 +522,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_catalog_repositories",
@@ -205,7 +533,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_checklist_signals",
@@ -214,7 +544,9 @@
    "method": "GET",
    "route": "/api/v1/checklist/signals",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_ci_scorecard",
@@ -223,7 +555,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_cluster_nodes",
@@ -232,7 +566,9 @@
    "method": "GET",
    "route": "/api/v1/cluster/nodes",
    "role": "viewer",
-   "phase": "P0"
+   "phase": "P0",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_cluster_summary",
@@ -241,7 +577,9 @@
    "method": "GET",
    "route": "/api/v1/cluster/",
    "role": "viewer",
-   "phase": "P0"
+   "phase": "P0",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_commit_evidence",
@@ -250,7 +588,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_commit_lineage",
@@ -259,7 +602,14 @@
    "method": "GET",
    "route": "/api/v1/lineage",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [
+    "change_id",
+    "days",
+    "refresh",
+    "session"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_connectivity_matrix",
@@ -268,7 +618,9 @@
    "method": "GET",
    "route": "/api/v1/matrix",
    "role": "viewer",
-   "phase": "P0"
+   "phase": "P0",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_data_clone_status",
@@ -277,7 +629,11 @@
    "method": "GET",
    "route": "/api/v1/cluster/data-clone/{id}",
    "role": "viewer",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_data_freshness",
@@ -286,7 +642,9 @@
    "method": "GET",
    "route": "/api/v1/cluster/data-freshness",
    "role": "viewer",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_delivery",
@@ -295,7 +653,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "repo",
+    "task"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_delivery_pipelines",
@@ -304,7 +668,9 @@
    "method": "GET",
    "route": "/api/v1/delivery/pipelines",
    "role": "viewer",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_delivery_released",
@@ -313,7 +679,12 @@
    "method": "GET",
    "route": "/api/v1/delivery/released",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_delivery_revisions",
@@ -322,7 +693,11 @@
    "method": "GET",
    "route": "/api/v1/delivery/revisions",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [
+    "repos"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_delivery_run_logs",
@@ -331,7 +706,12 @@
    "method": "GET",
    "route": "/api/v1/delivery/runs/{id}/logs",
    "role": "viewer",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [
+    "namespace",
+    "run_id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_dev_session_logs",
@@ -340,7 +720,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "lines",
+    "name"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_domain",
@@ -349,7 +734,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_domain_status",
@@ -358,7 +747,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "parts"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_evaluation_readings",
@@ -367,7 +760,15 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "compare",
+    "days",
+    "name",
+    "series",
+    "to"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_full_ci",
@@ -376,7 +777,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_gitops_apps",
@@ -385,7 +788,9 @@
    "method": "GET",
    "route": "/api/v1/gitops/apps",
    "role": "viewer",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_law_maintenance",
@@ -394,7 +799,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_laws",
@@ -403,7 +810,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "clause"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_ledger",
@@ -412,7 +823,11 @@
    "method": "GET",
    "route": "/api/v1/agentrt/ledger/lines",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "line"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_ledger_entry",
@@ -421,7 +836,11 @@
    "method": "GET",
    "route": "/api/v1/agentrt/ledger/entry",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_local_git_bridge",
@@ -430,7 +849,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_memories",
@@ -439,7 +860,17 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "clause",
+    "domain",
+    "id",
+    "kind",
+    "layer",
+    "retired",
+    "source"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_memory_readings",
@@ -448,7 +879,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_ops_context",
@@ -457,7 +890,9 @@
    "method": "GET",
    "route": "/api/v1/context",
    "role": "viewer",
-   "phase": "P0"
+   "phase": "P0",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_owner",
@@ -466,7 +901,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "domain",
+    "path",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_owner_issues",
@@ -475,7 +916,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "archived",
+    "to"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_owner_said",
@@ -484,7 +930,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "limit",
+    "since"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_package_users",
@@ -493,7 +944,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "package"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_plan",
@@ -502,7 +957,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "node",
+    "root"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_plan_view",
@@ -511,7 +971,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "recent_cursor",
+    "root"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_postgres_backup_status",
@@ -520,7 +985,9 @@
    "method": "GET",
    "route": "/api/v1/cluster/postgres/backup-status",
    "role": "viewer",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_question",
@@ -529,7 +996,11 @@
    "method": "GET",
    "route": "/api/v1/questions/{id}",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_release_context",
@@ -538,7 +1009,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_release_window",
@@ -547,7 +1023,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_repo_users",
@@ -556,7 +1034,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_request",
@@ -565,7 +1047,11 @@
    "method": "GET",
    "route": "/api/v1/approvals/{id}",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_seats",
@@ -574,7 +1060,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_stg_smoke",
@@ -583,7 +1071,9 @@
    "method": "GET",
    "route": "/api/v1/delivery/stg/smoke",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_telemetry_alerts",
@@ -592,7 +1082,9 @@
    "method": "GET",
    "route": "/api/v1/telemetry/alerts",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_telemetry_overview",
@@ -601,7 +1093,11 @@
    "method": "GET",
    "route": "/api/v1/telemetry/overview",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [
+    "namespace"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_telemetry_targets",
@@ -610,7 +1106,11 @@
    "method": "GET",
    "route": "/api/v1/telemetry/targets",
    "role": "viewer",
-   "phase": "P4"
+   "phase": "P4",
+   "params": [
+    "state"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_trust_matrix",
@@ -619,7 +1119,9 @@
    "method": "GET",
    "route": "/api/v1/agent/governance/trust-matrix",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_unit_config",
@@ -628,7 +1130,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_unit_plan",
@@ -637,7 +1144,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "inputs",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_unit_runs",
@@ -646,7 +1159,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "limit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_unit_scope",
@@ -655,7 +1173,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "base",
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_unperceived",
@@ -664,7 +1188,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "get_waits",
@@ -673,7 +1201,9 @@
    "method": "GET",
    "route": "/api/v1/readings/waits",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "get_wall_blocks",
@@ -682,7 +1212,11 @@
    "method": "GET",
    "route": "/api/v1/readings/wall-blocks",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "days"
+   ],
+   "consequence_note": false
   },
   {
    "name": "gitops_rollback_app",
@@ -691,7 +1225,12 @@
    "method": "POST",
    "route": "/api/v1/gitops/apps/{name}/rollback",
    "role": "admin",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [
+    "name",
+    "revision"
+   ],
+   "consequence_note": true
   },
   {
    "name": "gitops_sync_app",
@@ -700,7 +1239,11 @@
    "method": "POST",
    "route": "/api/v1/gitops/apps/{name}/sync",
    "role": "operator",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "hold_release_window",
@@ -709,7 +1252,16 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "queue",
+    "queue_minutes",
+    "reason",
+    "resume",
+    "ttl_minutes",
+    "what"
+   ],
+   "consequence_note": false
   },
   {
    "name": "judge_law_text",
@@ -718,7 +1270,14 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "code",
+    "note",
+    "verdict",
+    "version"
+   ],
+   "consequence_note": false
   },
   {
    "name": "label_node",
@@ -727,7 +1286,24 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/labels",
    "role": "operator",
-   "phase": "P2"
+   "phase": "P2",
+   "params": [
+    "name",
+    "remove",
+    "set"
+   ],
+   "consequence_note": false
+  },
+  {
+   "name": "list_alerts",
+   "description": "List firing and pending Prometheus alerts",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "list_dev_sessions",
@@ -736,7 +1312,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "list_environments",
@@ -745,7 +1323,9 @@
    "method": "GET",
    "route": "/api/v1/environments",
    "role": "viewer",
-   "phase": "P0"
+   "phase": "P0",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "list_questions",
@@ -754,7 +1334,11 @@
    "method": "GET",
    "route": "/api/v1/questions",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "status"
+   ],
+   "consequence_note": false
   },
   {
    "name": "list_records",
@@ -763,7 +1347,16 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "action",
+    "law",
+    "limit",
+    "seat",
+    "since",
+    "until"
+   ],
+   "consequence_note": false
   },
   {
    "name": "list_regressions",
@@ -772,7 +1365,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "open",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "list_requests",
@@ -781,7 +1379,26 @@
    "method": "GET",
    "route": "/api/v1/approvals",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "action",
+    "limit",
+    "status"
+   ],
+   "consequence_note": false
+  },
+  {
+   "name": "list_targets",
+   "description": "List Prometheus scrape target health",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "state"
+   ],
+   "consequence_note": false
   },
   {
    "name": "maintain_law_text",
@@ -790,7 +1407,17 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "after",
+    "batch",
+    "before",
+    "code",
+    "kinds",
+    "measures",
+    "table"
+   ],
+   "consequence_note": false
   },
   {
    "name": "mark_regression_fixed",
@@ -799,7 +1426,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "fixed",
+    "introduced",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "market_data_doctor",
@@ -808,7 +1441,11 @@
    "method": "GET",
    "route": "/api/v1/plugins/market-data/api/market/doctor",
    "role": "viewer",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [
+    "probes"
+   ],
+   "consequence_note": false
   },
   {
    "name": "market_data_heal",
@@ -817,7 +1454,12 @@
    "method": "POST",
    "route": "/api/v1/plugins/market-data/api/market/doctor/heal",
    "role": "operator",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [
+    "dry_run",
+    "finding_ids"
+   ],
+   "consequence_note": true
   },
   {
    "name": "plan_manifest",
@@ -826,7 +1468,13 @@
    "method": "POST",
    "route": "/api/v1/actuation/manifests/plan",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "commit",
+    "path",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "platform_mcp_health",
@@ -835,7 +1483,9 @@
    "method": null,
    "route": null,
    "role": "viewer",
-   "phase": "P5"
+   "phase": "P5",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "post_plan_note",
@@ -844,7 +1494,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "idempotency_key",
+    "plan_node_id",
+    "text"
+   ],
+   "consequence_note": false
   },
   {
    "name": "poweroff_compute_node",
@@ -853,7 +1509,11 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/poweroff",
    "role": "admin",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "propose_plan_change",
@@ -862,7 +1522,14 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "changes",
+    "idempotency_key",
+    "reason",
+    "root"
+   ],
+   "consequence_note": false
   },
   {
    "name": "propose_plan_import",
@@ -871,7 +1538,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "idempotency_key",
+    "reason",
+    "request_file"
+   ],
+   "consequence_note": false
   },
   {
    "name": "put_artifact",
@@ -880,7 +1553,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "content",
+    "kind",
+    "media_type"
+   ],
+   "consequence_note": false
   },
   {
    "name": "put_ledger_entry",
@@ -889,7 +1568,41 @@
    "method": "PUT",
    "route": "/api/v1/agentrt/ledger/entry",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "commits",
+    "dropped",
+    "handed_to",
+    "id",
+    "kind",
+    "line",
+    "measure",
+    "parent",
+    "reading",
+    "refs",
+    "revisit",
+    "standards",
+    "text",
+    "title",
+    "wait",
+    "waiting_on",
+    "work"
+   ],
+   "consequence_note": false
+  },
+  {
+   "name": "query_prometheus",
+   "description": "Run instant PromQL query via platform-api telemetry proxy",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "namespace",
+    "promql"
+   ],
+   "consequence_note": false
   },
   {
    "name": "read_message",
@@ -898,7 +1611,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "message_id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "record_external_work_event",
@@ -907,7 +1624,39 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "_cached",
+    "_def",
+    "and",
+    "array",
+    "augment",
+    "brand",
+    "catch",
+    "default",
+    "describe",
+    "isNullable",
+    "isOptional",
+    "nonstrict",
+    "nullable",
+    "nullish",
+    "optional",
+    "or",
+    "parse",
+    "parseAsync",
+    "pipe",
+    "promise",
+    "readonly",
+    "refine",
+    "refinement",
+    "safeParse",
+    "safeParseAsync",
+    "spa",
+    "superRefine",
+    "transform",
+    "~standard"
+   ],
+   "consequence_note": false
   },
   {
    "name": "record_owner_issues",
@@ -916,7 +1665,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "issues"
+   ],
+   "consequence_note": false
   },
   {
    "name": "record_privilege_use",
@@ -925,7 +1678,14 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "cause",
+    "stuck_because",
+    "what",
+    "who"
+   ],
+   "consequence_note": false
   },
   {
    "name": "register_external_work",
@@ -934,7 +1694,39 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "_cached",
+    "_def",
+    "and",
+    "array",
+    "augment",
+    "brand",
+    "catch",
+    "default",
+    "describe",
+    "isNullable",
+    "isOptional",
+    "nonstrict",
+    "nullable",
+    "nullish",
+    "optional",
+    "or",
+    "parse",
+    "parseAsync",
+    "pipe",
+    "promise",
+    "readonly",
+    "refine",
+    "refinement",
+    "safeParse",
+    "safeParseAsync",
+    "spa",
+    "superRefine",
+    "transform",
+    "~standard"
+   ],
+   "consequence_note": false
   },
   {
    "name": "release_release_window",
@@ -943,7 +1735,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "repair_cnpg_wal_store",
@@ -952,7 +1746,9 @@
    "method": "POST",
    "route": "/api/v1/cluster/postgres/wal-store/repair",
    "role": "operator",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [],
+   "consequence_note": true
   },
   {
    "name": "report_local_memory_counts",
@@ -961,7 +1757,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "counts"
+   ],
+   "consequence_note": false
   },
   {
    "name": "report_regression",
@@ -970,7 +1770,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "impact",
+    "introduced",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "report_status",
@@ -979,7 +1785,18 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "charter",
+    "doing",
+    "goal",
+    "next",
+    "percent",
+    "percent_basis",
+    "wait",
+    "waiting_on"
+   ],
+   "consequence_note": false
   },
   {
    "name": "request_action",
@@ -988,7 +1805,18 @@
    "method": "POST",
    "route": "/api/v1/approvals",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "action",
+    "drill",
+    "owner_class",
+    "params",
+    "reason",
+    "requester_thread",
+    "rollback",
+    "work_id"
+   ],
+   "consequence_note": false
   },
   {
    "name": "request_stop",
@@ -997,7 +1825,15 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "idempotency_key",
+    "kind",
+    "reason",
+    "scope",
+    "scope_ref"
+   ],
+   "consequence_note": false
   },
   {
    "name": "request_unit_evidence",
@@ -1006,7 +1842,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit",
+    "repo"
+   ],
+   "consequence_note": false
   },
   {
    "name": "restart_dev_session",
@@ -1015,7 +1856,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "name"
+   ],
+   "consequence_note": false
   },
   {
    "name": "rollout_restart_deployment",
@@ -1024,7 +1869,12 @@
    "method": "POST",
    "route": "/api/v1/cluster/workloads/rollout-restart",
    "role": "operator",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "name",
+    "namespace"
+   ],
+   "consequence_note": true
   },
   {
    "name": "run_agentrt_migration",
@@ -1033,7 +1883,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "commit"
+   ],
+   "consequence_note": false
   },
   {
    "name": "run_probe_pod",
@@ -1042,7 +1896,16 @@
    "method": "POST",
    "route": "/api/v1/actuation/probes",
    "role": "operator",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "args",
+    "command",
+    "env_from",
+    "image",
+    "namespace",
+    "timeout_seconds"
+   ],
+   "consequence_note": true
   },
   {
    "name": "scale_deployment",
@@ -1051,7 +1914,13 @@
    "method": "POST",
    "route": "/api/v1/cluster/workloads/scale",
    "role": "operator",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "name",
+    "namespace",
+    "replicas"
+   ],
+   "consequence_note": true
   },
   {
    "name": "search_artifacts",
@@ -1060,7 +1929,17 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "author",
+    "before",
+    "kind",
+    "limit",
+    "mission",
+    "since",
+    "task"
+   ],
+   "consequence_note": false
   },
   {
    "name": "send_message",
@@ -1069,7 +1948,20 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "about",
+    "body",
+    "deliver",
+    "kind",
+    "matter",
+    "refs",
+    "reply_to",
+    "summary",
+    "to",
+    "type"
+   ],
+   "consequence_note": false
   },
   {
    "name": "start_pipeline_run",
@@ -1078,7 +1970,18 @@
    "method": "POST",
    "route": "/api/v1/delivery/pipelines/{name}/runs",
    "role": "operator",
-   "phase": "P3"
+   "phase": "P3",
+   "params": [
+    "name",
+    "params",
+    "reason",
+    "revision",
+    "rollback",
+    "tag",
+    "unchecked",
+    "who"
+   ],
+   "consequence_note": false
   },
   {
    "name": "trigger_cnpg_backup",
@@ -1087,7 +1990,9 @@
    "method": "POST",
    "route": "/api/v1/cluster/postgres/backup",
    "role": "operator",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [],
+   "consequence_note": true
   },
   {
    "name": "trigger_data_clone",
@@ -1096,7 +2001,16 @@
    "method": "POST",
    "route": "/api/v1/cluster/data-clone",
    "role": "admin",
-   "phase": "Data"
+   "phase": "Data",
+   "params": [
+    "confirm",
+    "confirmation_token",
+    "mode",
+    "source",
+    "tables",
+    "targets"
+   ],
+   "consequence_note": true
   },
   {
    "name": "uncordon_node",
@@ -1105,7 +2019,11 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/uncordon",
    "role": "operator",
-   "phase": "P2"
+   "phase": "P2",
+   "params": [
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "verify_mission_snapshot",
@@ -1114,7 +2032,9 @@
    "method": "GET",
    "route": "/api/v1/mission/verify-snapshot",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "verify_payload",
@@ -1123,7 +2043,9 @@
    "method": "GET",
    "route": "/api/v1/mission/verify-payload",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "wait_for_answer",
@@ -1132,7 +2054,12 @@
    "method": "GET",
    "route": "/api/v1/questions/{id}",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id",
+    "timeout_seconds"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wait_for_event",
@@ -1141,7 +2068,17 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "after",
+    "client",
+    "limit",
+    "match",
+    "since",
+    "types",
+    "wait_seconds"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wait_for_messages",
@@ -1150,7 +2087,13 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "detail",
+    "limit",
+    "timeout_seconds"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wait_for_pipeline_run",
@@ -1159,7 +2102,15 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "pipeline",
+    "poll_seconds",
+    "revision",
+    "run",
+    "timeout_seconds"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wait_for_request",
@@ -1168,7 +2119,12 @@
    "method": "GET",
    "route": "/api/v1/approvals/{id}",
    "role": "viewer",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id",
+    "timeout_seconds"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wait_for_shippable",
@@ -1177,7 +2133,15 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "change_id",
+    "commit",
+    "poll_seconds",
+    "timeout_seconds",
+    "who"
+   ],
+   "consequence_note": false
   },
   {
    "name": "wake_compute_node",
@@ -1186,7 +2150,11 @@
    "method": "POST",
    "route": "/api/v1/cluster/nodes/{name}/wake",
    "role": "operator",
-   "phase": "P1"
+   "phase": "P1",
+   "params": [
+    "name"
+   ],
+   "consequence_note": true
   },
   {
    "name": "whoami",
@@ -1195,7 +2163,9 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [],
+   "consequence_note": false
   },
   {
    "name": "withdraw_question",
@@ -1204,7 +2174,12 @@
    "method": "POST",
    "route": "/api/v1/questions/{id}/withdraw",
    "role": "reporter",
-   "phase": "Agent"
+   "phase": "Agent",
+   "params": [
+    "id",
+    "reason"
+   ],
+   "consequence_note": false
   },
   {
    "name": "withdraw_request",
@@ -1213,7 +2188,12 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "id",
+    "reason"
+   ],
+   "consequence_note": false
   },
   {
    "name": "write_memory",
@@ -1222,7 +2202,11 @@
    "method": null,
    "route": null,
    "role": null,
-   "phase": null
+   "phase": null,
+   "params": [
+    "memories"
+   ],
+   "consequence_note": false
   }
  ]
 }

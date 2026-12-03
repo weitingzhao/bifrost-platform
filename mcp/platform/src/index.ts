@@ -14,7 +14,7 @@ import { jsonResult, platformDelete, platformGet, platformPost } from './platfor
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
-import { focusAllowList } from './focusBridges.js'
+import { SUPPORTED_FOCUS, focusAllowList } from './focusBridges.js'
 import {
   RUN_POLL_DEFAULT_SECONDS,
   RUN_POLL_MIN_SECONDS,
@@ -59,9 +59,9 @@ import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTIO
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
-import { withConsequence } from './consequenceNotes.js'
+import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
-import { recordMeta, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import { recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -1329,10 +1329,30 @@ async function main() {
   // npm run gen:tools: write the directory of the tools just registered and stop (toolRegistry.ts).
   if (process.env.MCP_DUMP_TOOLS) {
     // The laptop tools (bifrost-local) are listed too: patrol skills name restart_dev_session.
-    const local = new McpServer({ name: 'tool-directory-local', version: SERVER_VERSION })
-    scopeToolHandlers(local)
-    registerLocalBridge(local)
-    writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ tools: toolDirectory() }, null, 1) + '\n')
+    const fullNames = [...registeredTools().keys()].sort()
+    // A bridge server's own tool names, recorded as it registers them (its handlers are never called here).
+    const bridgeNames = (register: (s: McpServer) => void): string[] => {
+      const names: string[] = []
+      const b = new McpServer({ name: 'tool-directory-bridge', version: SERVER_VERSION })
+      scopeToolHandlers(b)
+      for (const m of ['tool', 'registerTool'] as const) {
+        const orig = (b[m] as (...a: unknown[]) => unknown).bind(b)
+        ;(b as unknown as Record<string, unknown>)[m] = (...a: unknown[]) => {
+          names.push(String(a[0]))
+          return orig(...a)
+        }
+      }
+      register(b)
+      return names.sort()
+    }
+    // The servers .mcp.json starts from this code: the full server, each focus slice and the bridges.
+    const servers = [
+      { name: 'bifrost-platform', focus: null, role: 'full', tools: fullNames },
+      ...SUPPORTED_FOCUS.map((f) => ({ name: `bifrost-${f}`, focus: f, role: 'slice', tools: [...(focusAllowList(f) ?? [])].sort() })),
+      { name: 'bifrost-prometheus', focus: 'prometheus', role: 'bridge', tools: bridgeNames(registerPrometheusBridge) },
+      { name: 'bifrost-local', focus: 'local', role: 'laptop', tools: bridgeNames(registerLocalBridge) },
+    ]
+    writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: toolDirectory((n) => n in CONSEQUENCES) }, null, 1) + '\n')
     return
   }
   const transport = new StdioServerTransport()
