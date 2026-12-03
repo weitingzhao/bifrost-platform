@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -324,7 +325,55 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/users", catalog.UsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seat", catalog.SeatRoute{Scanner: s.catalogScanner()})
-	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), s.workforceInputs()))
+	// The workforce read is lent each thread's signs from the
+	// platform's own records: its mailbox (last letter read, unread, the oldest
+	// unread), the lineage's commits of the last 14 days by session and the
+	// thread list's last heartbeat by session. The lines' open ledger items and
+	// the edges between domains are not lent yet: the read says so and leaves
+	// them null.
+	workforce := catalog.WorkforceInputs{Signs: func(ctx context.Context, threads []string) (map[string]catalog.ThreadSigns, error) {
+		out := map[string]catalog.ThreadSigns{}
+		lastCommit := map[string]time.Time{}
+		if s.lineage != nil {
+			for _, c := range s.lineage.Commits(14) {
+				if c.Session != "" && c.At.After(lastCommit[c.Session]) {
+					lastCommit[c.Session] = c.At
+				}
+			}
+		}
+		var rt *agentRuntime
+		if s.agentRuntime != nil && s.agentRuntime.api != nil && s.agentRuntime.api.DB != nil {
+			rt = s.agentRuntime
+		}
+		var beats map[string]time.Time
+		beatsRead := false
+		if s.agentThreads != nil {
+			if b, err := s.agentThreads.LastBeats(ctx); err == nil {
+				beats, beatsRead = b, true
+			}
+		}
+		now := time.Now()
+		for _, th := range threads {
+			sg := catalog.ThreadSigns{BeatsRead: beatsRead}
+			if at, ok := beats[strings.TrimPrefix(th, "thread:")]; ok {
+				sg.LastBeat = &at
+			}
+			if at, ok := lastCommit[strings.TrimPrefix(th, "thread:")]; ok {
+				sg.LastCommit = &at
+			}
+			if rt != nil {
+				if mail, err := coord.ReadRecipientMail(ctx, rt.api.DB, th, "", now); err == nil {
+					n := mail.Unread
+					sg.Unread, sg.OldestUnread, sg.LastRead = &n, mail.OldestUnreadAt, mail.LastReadAt
+				} else {
+					return out, err
+				}
+			}
+			out[th] = sg
+		}
+		return out, nil
+	}}
+	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})

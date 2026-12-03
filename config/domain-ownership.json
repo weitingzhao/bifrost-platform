@@ -236,6 +236,9 @@
       "tier": 2,
       "source": "domains/2-lineage/charter.md",
       "contracts": {
+        "go_surface": [
+          {"name": "api/internal/agentthreads.Handler.LastBeats", "users": ["api/internal/server"], "why": "each session's last heartbeat, keyed as the roster names it, for the map's workforce read"}
+        ],
         "public_packages": [
           "api/internal/lineage/assembly",
           "api/internal/agentrt/lineageapi",
