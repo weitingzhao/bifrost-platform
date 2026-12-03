@@ -106,6 +106,7 @@ func TestListSummaryViewDropsTheFullText(t *testing.T) {
 	}
 	for _, k := range heavyFields {
 		if _, ok := sum[0][k]; ok {
+			// The card never ran, so execution has nothing to keep either.
 			t.Fatalf("summary keeps %s", k)
 		}
 	}
@@ -116,5 +117,26 @@ func TestListSummaryViewDropsTheFullText(t *testing.T) {
 	}
 	if code, _ := get("status=all&view=full"); code != http.StatusBadRequest {
 		t.Fatalf("view=full answered %d, want 400", code)
+	}
+}
+
+// 2026-12-03: the Console overview still read the whole list because the
+// summary dropped execution, where it reads the finish time and exit code.
+func TestListSummaryKeepsTheExecutionOutcome(t *testing.T) {
+	body := map[string]any{"approvals": []any{
+		map[string]any{"id": "a", "execution": map[string]any{
+			"finished_at": "2026-12-03T21:00:00Z", "exit_code": 2, "output_tail": "boom", "lease_id": "l"}},
+		map[string]any{"id": "b", "execution": map[string]any{"attempts": 0, "deadline": "2026-12-03T21:00:00Z"}},
+		map[string]any{"id": "c"},
+	}}
+	got := summarized(body).(map[string]any)["approvals"].([]map[string]any)
+	ex, ok := got[0]["execution"].(map[string]any)
+	if !ok || len(ex) != 2 || ex["finished_at"] != "2026-12-03T21:00:00Z" || ex["exit_code"] != float64(2) {
+		t.Fatalf("ran card's execution = %v, want only finished_at and exit_code", got[0]["execution"])
+	}
+	for _, i := range []int{1, 2} {
+		if _, ok := got[i]["execution"]; ok {
+			t.Fatalf("card %s keeps execution: %v", got[i]["id"], got[i])
+		}
 	}
 }
