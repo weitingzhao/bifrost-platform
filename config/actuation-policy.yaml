@@ -156,7 +156,7 @@ jobs:
     # B: a Job here is one more run of a template its schedule already runs, and
     # the databases live in data, not here.
     bifrost-platform-prod: B
-    # wall: action.create_job_from_cronjob.c law: CORE-1 三、四 guards: a job started in Trade's PROD namespace, or in data where the databases and their backups live revoke: never reviewed: 2026-12-02 basis: six-class:CORE-1.3, six-class:CORE-1.4
+    # wall: action.create_job_from_cronjob.c law: CORE-1 三、四 guards: a job started in Trade's PROD namespace, or in data where the databases and their backups live revoke: never reviewed: 2026-12-02 basis: six-class:CORE-1.3, six-class:CORE-1.4 blocks_as: action:create_job_from_cronjob
     bifrost-prod: C
     data: C
     # B: one more run of a template the schedule already runs; their ingest
@@ -184,7 +184,7 @@ probe:
   # images only and no env_from, so a probe there reads, it cannot log in.
   namespaces:
     bifrost-dev: B
-    # wall: action.run_probe_pod.c law: CORE-1 guards: a probe that can reach Monitor /control/* revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.1
+    # wall: action.run_probe_pod.c law: CORE-1 guards: a probe that can reach Monitor /control/* revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.1 blocks_as: action:run_probe_pod
     bifrost-stg: C
     bifrost-platform-stg: B
     monitoring: B

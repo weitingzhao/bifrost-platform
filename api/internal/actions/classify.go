@@ -52,7 +52,7 @@ func ScaleTier(name string, requested, current int32, known bool) Tier {
 func classifyScale(ctx context.Context, params map[string]any) Tier {
 	requested, ok := asInt32(params["replicas"])
 	if !ok {
-		// wall: action.scale_deployment.c law: LAW-6 guards: scaling a workload; adding daemon replicas is X (D10) revoke: when a scale is undone in one call and the platform records the old count (then B) reviewed: 2026-11-30 basis: wall_blocks
+		// wall: action.scale_deployment.c law: LAW-6 guards: scaling a workload; adding daemon replicas is X (D10) revoke: when a scale is undone in one call and the platform records the old count (then B) reviewed: 2026-11-30 basis: wall_blocks blocks_as: action:scale_deployment
 		return TierC
 	}
 	name := str(params["name"])
