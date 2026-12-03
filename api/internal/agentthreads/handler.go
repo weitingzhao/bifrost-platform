@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
@@ -332,4 +333,38 @@ func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 		ThreadsRefused:       st.ThreadsRefused,
 		LastThreadRefusal:    st.LastThreadRefusal,
 	})
+}
+
+// hookSetStaleAfter: a host and vendor whose hooks were not reported for this long reads as stale.
+const hookSetStaleAfter = 30 * 24 * time.Hour
+
+type hookSetView struct {
+	Host       string    `json:"host"`
+	Vendor     string    `json:"vendor"`
+	Hooks      []string  `json:"hooks"`
+	ReportedAt time.Time `json:"reported_at"`
+	Stale      bool      `json:"stale"`
+}
+
+// HandleHooks is GET /api/v1/agent/hosts/hooks (viewer): the hooks each host and vendor last reported with
+// a session_start beat, names only (no paths, commands or settings). Whether a hook is trusted or live is not
+// the platform's to judge; a client may append it to a name (codex-stop:untrusted).
+func (h *Handler) HandleHooks(w http.ResponseWriter, r *http.Request) {
+	st, err := h.rec.State()
+	if err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+	now := h.now().UTC()
+	out := make([]hookSetView, 0, len(st.HookSets))
+	for _, s := range st.HookSets {
+		out = append(out, hookSetView{Host: s.Host, Vendor: s.Vendor, Hooks: s.Hooks, ReportedAt: s.ReportedAt, Stale: now.Sub(s.ReportedAt) > hookSetStaleAfter})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Host != out[j].Host {
+			return out[i].Host < out[j].Host
+		}
+		return out[i].Vendor < out[j].Vendor
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"generated_at": now, "hosts": out, "dropped": st.HooksDropped})
 }

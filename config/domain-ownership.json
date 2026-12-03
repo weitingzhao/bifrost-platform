@@ -222,6 +222,7 @@
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/lineage", "handler": "api/internal/lineage.HandleGet", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agent/hosts/hooks", "handler": "api/internal/agentthreads.HandleHooks", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/lineage/branches", "handler": "api/internal/lineage.HandleBranches", "consumers": ["console"]},
           {"method": "PUT", "path": "/api/v1/lineage/thread-title", "handler": "api/internal/lineage.HandleSetTitle", "consumers": ["console"]},
           {"method": "PUT", "path": "/api/v1/lineage/transcript-title", "handler": "api/internal/lineage.HandleReportTitle", "consumers": ["trade-infra"]}

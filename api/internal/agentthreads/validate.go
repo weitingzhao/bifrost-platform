@@ -5,6 +5,7 @@ package agentthreads
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -35,6 +36,7 @@ func (b *Beat) Validate() error {
 	b.Sidebar = strings.TrimSpace(b.Sidebar)
 	b.Session = strings.TrimSpace(b.Session)
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
+	b.normalizeHooks()
 	if err := b.validateIdentity(); err != nil {
 		return err
 	}
@@ -147,4 +149,40 @@ func knownVendor(name string) bool {
 		}
 	}
 	return false
+}
+
+const (
+	maxHooks    = 32
+	maxHookName = 64
+)
+
+var hookRe = regexp.MustCompile(`^[a-z0-9._:-]+$`)
+
+// normalizeHooks dedupes and sorts the hook names; a list that breaks the
+// limits (more than 32 names, a name over 64 characters or outside
+// [a-z0-9._:-]) is dropped and marked, so the beat itself is still taken.
+// The colon lets a client add a state to a name (codex-stop:untrusted).
+func (b *Beat) normalizeHooks() {
+	if b.Hooks == nil {
+		return
+	}
+	seen := map[string]bool{}
+	out := []string{} // an empty list clears the host's old set; no field (nil) leaves it
+	for _, h := range b.Hooks {
+		h = strings.TrimSpace(h)
+		if len(h) == 0 || len(h) > maxHookName || !hookRe.MatchString(h) {
+			b.Hooks, b.hooksDropped = nil, true
+			return
+		}
+		if !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	if len(out) > maxHooks {
+		b.Hooks, b.hooksDropped = nil, true
+		return
+	}
+	sort.Strings(out)
+	b.Hooks = out
 }

@@ -87,6 +87,7 @@ viewer	GET /api/v1/agent/bridge
 viewer	GET /api/v1/agent/deploy
 viewer	GET /api/v1/agent/governance/trust-matrix
 viewer	GET /api/v1/agent/launchd
+viewer	GET /api/v1/agent/hosts/hooks
 viewer	GET /api/v1/agent/threads
 viewer	GET /api/v1/agentrt/artifacts
 viewer	GET /api/v1/agentrt/artifacts/{id}
@@ -201,6 +202,7 @@ reporter	GET /api/v1/agent/bridge
 reporter	GET /api/v1/agent/deploy
 reporter	GET /api/v1/agent/governance/trust-matrix
 reporter	GET /api/v1/agent/launchd
+reporter	GET /api/v1/agent/hosts/hooks
 reporter	GET /api/v1/agent/threads
 reporter	GET /api/v1/agentrt/artifacts
 reporter	GET /api/v1/agentrt/artifacts/{id}
@@ -335,6 +337,7 @@ operator	GET /api/v1/agent/bridge
 operator	GET /api/v1/agent/deploy
 operator	GET /api/v1/agent/governance/trust-matrix
 operator	GET /api/v1/agent/launchd
+operator	GET /api/v1/agent/hosts/hooks
 operator	GET /api/v1/agent/threads
 operator	GET /api/v1/agentrt/artifacts
 operator	GET /api/v1/agentrt/artifacts/{id}
@@ -508,6 +511,7 @@ admin	GET /api/v1/agent/bridge
 admin	GET /api/v1/agent/deploy
 admin	GET /api/v1/agent/governance/trust-matrix
 admin	GET /api/v1/agent/launchd
+admin	GET /api/v1/agent/hosts/hooks
 admin	GET /api/v1/agent/threads
 admin	GET /api/v1/agentrt/artifacts
 admin	GET /api/v1/agentrt/artifacts/{id}
@@ -693,6 +697,7 @@ trade-satellite	GET /api/v1/agent/bridge
 trade-satellite	GET /api/v1/agent/deploy
 trade-satellite	GET /api/v1/agent/governance/trust-matrix
 trade-satellite	GET /api/v1/agent/launchd
+trade-satellite	GET /api/v1/agent/hosts/hooks
 trade-satellite	GET /api/v1/agent/threads
 trade-satellite	GET /api/v1/agentrt/artifacts
 trade-satellite	GET /api/v1/agentrt/artifacts/{id}

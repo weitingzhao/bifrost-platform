@@ -199,7 +199,12 @@ type Beat struct {
 	RegisterNonce string `json:"register_nonce,omitempty"`
 	TurnID        string `json:"turn_id"`
 	Seq           uint64 `json:"seq"`
-	Reason        string `json:"reason,omitempty"`
+	// Hooks names the hooks this harness runs on this host, sent with the
+	// session_start beat (Station's Console page). Normalized in Validate; a list
+	// that does not pass is dropped and counted, never a refused beat.
+	Hooks        []string `json:"hooks,omitempty"`
+	hooksDropped bool
+	Reason       string `json:"reason,omitempty"`
 	// Sidebar is the desktop thread id, when the client sends one. Empty for
 	// an old client. It is not listed.
 	Sidebar        string `json:"sidebar,omitempty"`
@@ -376,6 +381,21 @@ type State struct {
 	// refusal is younger than one hour.
 	ThreadsRefused    int       `json:"threads_refused,omitempty"`
 	LastThreadRefusal time.Time `json:"last_thread_refusal,omitempty"`
+	// HookSets is the latest hook list each host and vendor reported, keyed
+	// host/vendor. It outlives the threads that reported it; a set not renewed
+	// in 30 days reads as stale and is not deleted. HooksDropped counts lists
+	// that did not pass validation.
+	HookSets     map[string]HookSet `json:"hook_sets,omitempty"`
+	HooksDropped int                `json:"hooks_dropped,omitempty"`
+}
+
+// HookSet is one host and vendor's latest reported hooks.
+type HookSet struct {
+	Host       string    `json:"host"`
+	Vendor     string    `json:"vendor"`
+	Hooks      []string  `json:"hooks"`
+	ReportedAt time.Time `json:"reported_at"`
+	Thread     string    `json:"thread"`
 }
 
 // Key is the map key of a thread: vendor and thread id.
@@ -398,6 +418,33 @@ func foreignThread(t Thread, seen bool, b Beat) bool {
 // order key; it is what silence is measured from. Apply reports whether the
 // beat was stored.
 func (st *State) Apply(b Beat, at time.Time) bool {
+	ok := st.apply(b, at)
+	if ok && b.Event == SessionStart {
+		st.applyHooks(b, at)
+	}
+	return ok
+}
+
+// applyHooks keeps the hook list of a stored session_start beat for its host and vendor.
+func (st *State) applyHooks(b Beat, at time.Time) {
+	if b.hooksDropped {
+		st.HooksDropped++
+		return
+	}
+	if b.Hooks == nil {
+		return
+	}
+	if st.HookSets == nil {
+		st.HookSets = map[string]HookSet{}
+	}
+	k := b.Host + "/" + b.Vendor
+	if prev, seen := st.HookSets[k]; seen && at.Before(prev.ReportedAt) {
+		return
+	}
+	st.HookSets[k] = HookSet{Host: b.Host, Vendor: b.Vendor, Hooks: append([]string{}, b.Hooks...), ReportedAt: at, Thread: b.Thread}
+}
+
+func (st *State) apply(b Beat, at time.Time) bool {
 	if st.Threads == nil {
 		st.Threads = map[string]Thread{}
 	}
