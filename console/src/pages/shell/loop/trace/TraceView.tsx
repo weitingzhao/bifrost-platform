@@ -289,7 +289,7 @@ function AgentDetail({ agent: a, now }: { agent: TraceAgent; now: number }) {
     <div className="trace-cols">
       <div className="trace-main">
         <Group title={`Open · ${on.length}`}>{on.length ? on.map(i => itemRow(i, now)) : <Row title="Nothing open" />}</Group>
-        <Group title={`Done · ${done.length}`}>{done.length ? done.map(i => itemRow(i, now)) : <Row title="Nothing done yet" />}</Group>
+        <Group title={`${STAGE_LABEL.done} · ${done.length}`}>{done.length ? done.map(i => itemRow(i, now)) : <Row title="Nothing done yet" />}</Group>
       </div>
       <div className="trace-side">
         <Group title="Agent">

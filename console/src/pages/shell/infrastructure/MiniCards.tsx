@@ -6,6 +6,8 @@ import type { AgentBridgeResponse, AgentDeployTarget, RunnerStatus } from '@/api
 import { Lamp, Panel } from '@/components/layout/consoleLayoutV0'
 import type { Health } from '@/components/layout/consoleLayoutV0Model'
 import { findRunnerForDeployTarget, runnerStatusReach } from '@/lib/agent/macHostRole'
+import { fetchLineage } from '@/api/lineage'
+import { hostRunning, type HostRunning } from './hostRunning'
 
 type PlatformHealth = {
   status?: string
@@ -55,6 +57,29 @@ function seatLabel(role: string, url?: string): string {
   return host ? `${role} (${host})` : role
 }
 
+const LINEAGE_DAYS = 14
+const short = (sha: string) => sha.slice(0, 12)
+const clock = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) }
+
+/** The commit a runner runs, and how far main has moved past it, from the lineage graph of main. */
+function RunningLine({ running }: { running: HostRunning }) {
+  if (running.kind === 'unknown') return <p className="m-0 text-xs text-muted-foreground">Running commit not measured: {running.why}</p>
+  if (running.kind === 'older') return <p className="m-0 text-xs text-muted-foreground">
+    Running a commit older than the last {running.days} days of main{running.head ? <> · main at <span className="font-mono">{short(running.head.sha)}</span></> : null} · as of {clock(running.asOf)}
+  </p>
+  const { commit, behind, head, asOf } = running
+  return <>
+    <p className="m-0 text-xs [overflow-wrap:anywhere]">
+      <span className="text-muted-foreground">Running </span><span className="font-mono">{short(commit.sha)}</span>
+      <span className="text-muted-foreground"> · {commit.subject} · on main {clock(commit.at)}</span>
+    </p>
+    <p className="m-0 text-xs text-muted-foreground">
+      {behind === 0 ? 'Up to date with main' : <><span className="font-semibold text-foreground">{behind} commit{behind === 1 ? '' : 's'} behind main</span> (main at <span className="font-mono">{short(head.sha)}</span>)</>}
+      {' · as of '}{clock(asOf)}
+    </p>
+  </>
+}
+
 /** The operator-plane runners the deploy targets report: status and version, plus mutual watch. */
 export function MiniCards() {
   const healthQ = useQuery({
@@ -72,6 +97,12 @@ export function MiniCards() {
     queryFn: fetchAgentDeployStatus,
     refetchInterval: 60_000,
   })
+  const lineageQ = useQuery({
+    queryKey: ['lineage', 'hosts', LINEAGE_DAYS],
+    queryFn: () => fetchLineage(LINEAGE_DAYS, false, true),
+    refetchInterval: 5 * 60_000,
+    retry: false,
+  })
   const bridge = bridgeQ.data
   const runners =
     bridge?.runners != null && bridge.runners.length > 0
@@ -87,7 +118,7 @@ export function MiniCards() {
     <SectionBand id="hosts-operator-plane" title="Operator plane" persistKey="console#hosts" className="mt-1 min-h-10 lg:mt-3"
       note="Release actions live on Releases." />
     <Panel>
-      <p className="m-0 text-xs text-muted-foreground">Operator plane status and version on each runner its deploy target reports, plus mutual watch.</p>
+      <p className="m-0 text-xs text-muted-foreground">Operator plane status and version on each runner its deploy target reports, the commit it runs against main, plus mutual watch.</p>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="text-muted-foreground">Operator plane</span>
         <span className="font-mono [overflow-wrap:anywhere]">{plane ?? (healthQ.isLoading ? '…' : 'unknown')}</span>
@@ -116,6 +147,7 @@ export function MiniCards() {
                     ? card.runner.version
                     : 'version unknown'}
                 </p>
+                <RunningLine running={lineageQ.isLoading ? { kind: 'unknown', why: 'reading lineage…' } : hostRunning(card.runner.version, lineageQ.data)} />
                 <p className="m-0 text-xs text-muted-foreground">
                   {card.peer != null && card.peer !== '' ? `Mutual watch → ${card.peer}` : 'Mutual watch not reported'}
                 </p>
