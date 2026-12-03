@@ -133,3 +133,13 @@ describe('the lights alone', () => {
     client.clear()
   })
 })
+
+// STG Crew 2026-12-03: domainLampsQuery cached the bare response under this same key, so the lights reader read
+// `evidence` off it and the page stopped (TypeError reading 'expiresAt'). The two readers must never share a cache entry.
+it('the lights-only status and the domain lamps read keep separate cache entries through the engine', async () => {
+  const { domainLampsQuery } = await import('@/domains/foundation/catalog/api/domainHoldings')
+  const lamps = domainLampsQuery(STG_ENGINE).queryKey
+  const lights = engineDomainStatusOptions(LIGHTS_ONLY).queryKey
+  expect(lamps[0]).toBe('engine')
+  expect(lamps).not.toEqual(lights)
+})

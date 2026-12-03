@@ -62,7 +62,9 @@ export async function readDomainLamps(viaEngine: boolean, signal?: AbortSignal):
 export function domainLampsQuery(live: EngineLive | null | undefined) {
   const viaEngine = engineDomainsServed(live)
   return queryOptions({
-    queryKey: viaEngine ? engineQueryKey(ENGINE_DOMAINS_PATH, { parts: 'domains' }) : (['catalog', 'status', 'domains'] as const),
+    // Own key: useDomainStatusObservation(LIGHTS_ONLY) caches { data, evidence } under engineQueryKey(path, { parts }),
+    // this caches the bare response; one key for both crashed whichever reader came second (STG Crew, 2026-12-03).
+    queryKey: viaEngine ? ([...engineQueryKey(ENGINE_DOMAINS_PATH, { parts: 'domains' }), 'lamps'] as const) : (['catalog', 'status', 'domains'] as const),
     queryFn: ({ signal }) => readDomainLamps(viaEngine, signal),
   })
 }
