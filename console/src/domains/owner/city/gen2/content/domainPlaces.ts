@@ -2,6 +2,7 @@ import OWNERSHIP from '../../../../../../domain-ownership.json'
 import { DISTRICT } from '@bifrost/ui/city/grid'
 import { TOWN_ID, type Place } from '@bifrost/ui/city/places'
 import type { DomainHoldings } from './domainOwns'
+import { withProcesses, type PipelineRead } from './processes'
 import { buildingsOf, roleOf } from './districtBuildings'
 import { buildingFlow, counterRooms } from './counters'
 import type { CounterRoute } from '@bifrost/ui/city/units/counterRoom'
@@ -45,11 +46,11 @@ const nameOf = (d: Named) => d.name || d.id
 /** How far a district's own read is (the map's buildings for it): still reading, or not read and why. */
 export type InsideRead = Record<string, Place['inside']>
 
-export function domainTree(status: MapStatus | undefined, hardware: Place | null, why = '', holdings: Record<string, DomainHoldings> = {}, routes?: Map<string, CounterRoute[]>, flowSource = '', insideRead: InsideRead = {}, failRedFrom: number | null = null): Place {
+export function domainTree(status: MapStatus | undefined, hardware: Place | null, why = '', holdings: Record<string, DomainHoldings> = {}, routes?: Map<string, CounterRoute[]>, flowSource = '', insideRead: InsideRead = {}, failRedFrom: number | null = null, pipelines: PipelineRead = {}): Place {
   const domains = (status?.domains ?? []) as Named[]
   const children: Place[] = domains.map(d => d.id === COMPUTE && hardware
     ? { ...hardware, id: d.id, label: nameOf(d) }
-    : { id: d.id, kind: 'district', shape: DISTRICT, label: nameOf(d), question: `The ${nameOf(d)} domain: what it holds and how it stands, as the map sees it.`, dashboard: domainConsoleHref(d.id), children: buildingsOf(holdings[d.id], stateOf(d), routes ? pkgs => counterRooms(pkgs, routes, stateOf(d), failRedFrom) : undefined, routes && flowSource ? pkgs => buildingFlow(pkgs, routes, flowSource) : undefined, pkgs => roleOf(pkgs, routes ?? new Map(), holdings[d.id])), state: stateOf(d), ...(styleOf(d.id) ? { style: styleOf(d.id) } : {}), ...(!holdings[d.id] && insideRead[d.id] ? { inside: insideRead[d.id] } : {}) })
+    : { id: d.id, kind: 'district', shape: DISTRICT, label: nameOf(d), question: `The ${nameOf(d)} domain: what it holds and how it stands, as the map sees it.`, dashboard: domainConsoleHref(d.id), children: withProcesses(buildingsOf(holdings[d.id], stateOf(d), routes ? pkgs => counterRooms(pkgs, routes, stateOf(d), failRedFrom) : undefined, routes && flowSource ? pkgs => buildingFlow(pkgs, routes, flowSource) : undefined, pkgs => roleOf(pkgs, routes ?? new Map(), holdings[d.id])), holdings[d.id], pipelines), state: stateOf(d), ...(styleOf(d.id) ? { style: styleOf(d.id) } : {}), ...(!holdings[d.id] && insideRead[d.id] ? { inside: insideRead[d.id] } : {}) })
   // The hardware was read even when the map was not: it stands on its own rather than vanish.
   if (hardware && !domains.some(d => d.id === COMPUTE)) children.unshift(hardware)
   return {

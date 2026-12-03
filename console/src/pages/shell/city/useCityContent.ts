@@ -1,3 +1,4 @@
+import { fetchDeliveryPipelines } from '@/domains/delivery/api/delivery'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { authedFetch } from '@/api/client'
@@ -51,6 +52,8 @@ const getJson = async (path: string): Promise<unknown> => (await authedFetch('ci
  */
 export function useCityContent(focus?: string | null, at?: string | null): CityContent {
   const engineLive = useEngineLive()
+  // Share the CI/cluster catalogue read; inventory changes slowly and never implies execution state.
+  const pipelines = useQuery({ queryKey: ['delivery', 'pipelines'], queryFn: fetchDeliveryPipelines, staleTime: 60_000, refetchInterval: 60_000, retry: false })
   // City reads through the UI engine (/engine/v1/): the hardware (topology, every query, the firing alerts) and the
   // rooms' details (units) in one query, so a room and its building show the same moment. An environment without the
   // engine says "engine unreachable" with why; City has no direct copy of these reads.
@@ -163,6 +166,6 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       : null
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readHolding, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
-      { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null)
-  }, [roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
+      { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null, { data: pipelines.data, error: pipelines.error })
+  }, [pipelines.data, pipelines.error, roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
 }

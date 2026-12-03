@@ -29,3 +29,7 @@ api/internal/mcp/tools.json
 api/internal/owner/approvalhome/console_notification_contract.go
 # liveRefresh.test.ts reads the bus registry so its table names only registered types.
 api/internal/bus/registry/rocket.yaml
+
+# City pipeline inventory binds these registered package identities (2026-12-02).
+api/internal/delivery/
+api/internal/unitwatch/

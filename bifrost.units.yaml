@@ -279,6 +279,9 @@ modules:
       - api/internal/mcp/tools.json
       - api/internal/owner/approvalhome/console_notification_contract.go
       - api/internal/bus/registry/rocket.yaml
+      # City inventory tests bind these registered package identities.
+      - api/internal/delivery
+      - api/internal/unitwatch
       # Measured 2026-11-14 by running the console's tests with every file
       # access recorded: beside the five above they read these. A replay of
       # 150 commits of main had found six that changed only mcp/ and would

@@ -11,6 +11,9 @@
     "payload": {"kind": "payload-hangar", "page": "#services?section=applications"},
     "coordination": {"kind": "comms-tower", "page": "#bus"},
     "station": {"kind": "workshop", "page": "#work?section=activity"},
+    "assembly": {
+      "kind": "integration-hall"
+    },
     "audit": {"kind": "measuring-office"}
   },
   "frontend": {
