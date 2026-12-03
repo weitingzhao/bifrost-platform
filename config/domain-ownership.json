@@ -726,6 +726,14 @@
           {"table": "bifrost-trade-infra:agent-config/release-policy", "owner": "the Owner", "write": "signed by the Owner (phone code card); the paths it guards are owner_only", "read": "api/internal/releasepolicy: which releases and migrations go without a card"},
           {"table": "bifrost-platform:config/d10.yaml", "owner": "the Owner", "write": "the Owner's written instruction and this file together unlock trading (root CLAUDE.md section 3); the signed rules' no_d10_paths guard it", "read": "api/internal/opscontext (the platform's gate) and scripts/agent-guard/preflight.js"},
           {"table": "bifrost-trade-infra:k8s/agent-access", "owner": "the Owner", "write": "the Owner applies RBAC", "read": "the cluster: what the agents' read-only identity may do"}
+        ],
+        "commands": [
+          {"kind": "decision", "name": "decide a card", "use": "lines ask with request_action (the approvals domain's tool and routes); only the Owner approves or rejects C and D cards, on the PROD Console or his phone; agents never decide"},
+          {"kind": "decision", "name": "answer a question", "use": "lines ask with ask_owner and wait with wait_for_answer (the approvals domain's questions); only the Owner answers; an answer grants no approval"},
+          {"kind": "script", "name": "release policy sign", "path": "bifrost-trade-infra:scripts/release/release.sh policy sign", "use": "the Owner signs the release policy (by a phone code card); lines propose policy changes, never sign"},
+          {"kind": "script", "name": "release unfreeze", "path": "bifrost-trade-infra:scripts/release/release.sh unfreeze", "use": "the Owner lifts a release freeze"},
+          {"kind": "script", "name": "apply auto mode", "path": "bifrost-trade-infra:agent-config/claude/auto-mode/apply-auto-mode.sh", "use": "the Owner applies the auto mode payload agents prepare; agents never run it"},
+          {"kind": "script", "name": "apply release permissions", "path": "bifrost-trade-infra:agent-config/claude/auto-mode/apply-release-permissions.sh", "use": "the Owner applies the release permission payload into his user settings"}
         ]
       }
     },
