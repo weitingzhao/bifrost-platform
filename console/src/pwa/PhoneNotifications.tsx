@@ -4,6 +4,8 @@ import { Button } from '@bifrost/ui'
 import { currentSubscription, pushSupport, readWebPush, reportCurrent, sendWebPushTest, turnOff, turnOn } from '@/pwa/webPush'
 
 const KEY = ['notify', 'webpush'] as const
+// A finger needs 44 px; a mouse keeps the menu's small buttons.
+const TAP = 'pointer-coarse:min-h-11 pointer-coarse:px-3'
 const when = (at?: string | null) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
 
 /** The push service may rotate a subscription while the app is closed; once signed in, tell the platform the current one. */
@@ -53,19 +55,23 @@ export function PhoneNotifications({ signedIn }: { signedIn: boolean }) {
         <p className="m-0 text-[var(--text-dense-meta)] text-muted-foreground">Open the Console from its home-screen icon to turn on notifications on this phone.</p>
       ) : support === 'unsupported' ? (
         <p className="m-0 text-[var(--text-dense-meta)] text-muted-foreground">This browser can't receive push notifications.</p>
+      ) : state.isError ? (
+        <p className="m-0 text-[var(--text-dense-meta)] text-destructive" role="alert">
+          Not available here. {state.error instanceof Error ? state.error.message : String(state.error)}
+        </p>
       ) : (
         <div className="flex flex-wrap items-center gap-1.5">
           {subscribed ? (
             <>
-              <Button variant="outline" size="xs" disabled={busy !== ''} onClick={() => void run('test', sendWebPushTest, 'Test sent.')}>
+              <Button variant="outline" size="xs" className={TAP} disabled={busy !== ''} onClick={() => void run('test', sendWebPushTest, 'Test sent.')}>
                 {busy === 'test' ? 'Sending…' : 'Send test'}
               </Button>
-              <Button variant="outline" size="xs" disabled={busy !== ''} onClick={() => void run('off', turnOff, 'Turned off on this device.')}>
+              <Button variant="outline" size="xs" className={TAP} disabled={busy !== ''} onClick={() => void run('off', turnOff, 'Turned off on this device.')}>
                 {busy === 'off' ? 'Turning off…' : 'Turn off'}
               </Button>
             </>
           ) : (
-            <Button size="xs" disabled={busy !== '' || key === '' || subscribed == null} onClick={() => void run('on', () => turnOn(key), 'On for this device.')}>
+            <Button size="xs" className={TAP} disabled={busy !== '' || key === '' || subscribed == null} onClick={() => void run('on', () => turnOn(key), 'On for this device.')}>
               {busy === 'on' ? 'Turning on…' : 'Turn on notifications on this device'}
             </Button>
           )}
@@ -73,11 +79,6 @@ export function PhoneNotifications({ signedIn }: { signedIn: boolean }) {
       )}
       {note ? <p className="m-0 text-[var(--text-dense-meta)] text-muted-foreground" role="status">{note}</p> : null}
       {error ? <p className="m-0 text-[var(--text-dense-meta)] text-destructive" role="alert">{error}</p> : null}
-      {state.isError ? (
-        <p className="m-0 text-[var(--text-dense-meta)] text-destructive" role="alert">
-          Notifications service unreachable: {state.error instanceof Error ? state.error.message : String(state.error)}
-        </p>
-      ) : null}
       {state.data?.last_error ? <p className="m-0 text-[var(--text-dense-meta)] text-muted-foreground">Last send failed: {state.data.last_error}</p> : null}
       {devices.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label="Devices">
