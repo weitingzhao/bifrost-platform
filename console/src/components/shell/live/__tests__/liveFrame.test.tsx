@@ -134,7 +134,10 @@ describe('LiveFrame against the settled shell', () => {
     mount()
     fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
     const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
-    for (const a of within(within(nav).getByRole('group', { name: 'Views' })).getAllByRole('link')) expect(a.hasAttribute('data-rest')).toBe(false)
+    const views = within(nav).getByRole('group', { name: 'Views' })
+    // STG review 2026-12-03 of ea78228ca: with data-rest gone the views had no hover mark; they glide like the menus.
+    expect(views.hasAttribute('data-glide-box')).toBe(true)
+    for (const a of within(views).getAllByRole('link')) { expect(a.hasAttribute('data-rest')).toBe(false); expect(a.hasAttribute('data-glide')).toBe(true) }
   })
   // LANE-UIDESIGN 2026-12-03 (switcher hover handover, bifrost-ui 0.95.0): a mouse resting on a page in the
   // switcher goes there with the switcher still up; Escape goes back to where it was opened.

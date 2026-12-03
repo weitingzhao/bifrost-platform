@@ -99,8 +99,8 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
   const group = (g: LoopMenu['group']) => LOOP_MENU.filter(m => m.group === g)
   return (
     <nav className="live-switch-wrap" aria-label="Menus and pages">
-      <div className="live-views" role="group" aria-label="Views">
-        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
+      <div className="live-views" role="group" aria-label="Views" data-glide-box>
+        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} data-glide aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
       </div>
       <div className="live-switch">
         {group('home').map(col)}
