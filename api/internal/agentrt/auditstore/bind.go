@@ -15,8 +15,9 @@ import (
 // errNotConnected answers a table read before the database is connected.
 var errNotConnected = errors.New("the agent runtime database is not connected yet")
 
-// Bind writes every record of log as a row beside its document, and lets
-// GET /audit?source=table read the rows. process names the writer (api,
+// Bind writes every record of log as a row, and lets GET /audit read the
+// rows; once the database is connected the document is no longer rewritten
+// (TD-602). process names the writer (api,
 // workers); db is nil until the database connects. A failed row is logged;
 // the record and its action stand.
 func Bind(log *actuation.AuditLog, process string, db func() eventlog.DB) {
@@ -35,6 +36,7 @@ func Bind(log *actuation.AuditLog, process string, db func() eventlog.DB) {
 			}
 		})
 	})
+	log.StoreInTable(func() bool { return db() != nil })
 	log.UseTable(func(ctx context.Context, before int64, limit int) ([]actuation.AuditRecord, bool, error) {
 		d := db()
 		if d == nil {

@@ -39,6 +39,10 @@ type AuditLog struct {
 	// table reads the stored records newest first, before a record id (0:
 	// the newest); nil until a store is bound (UseTable).
 	table func(ctx context.Context, before int64, limit int) ([]AuditRecord, bool, error)
+	// stored says the table takes the records now; while it does, the
+	// document is no longer rewritten and keeps the records from before the
+	// table began (TD-602). nil: the document is written as before.
+	stored func() bool
 	// also lists the records other processes keep (the workers pod's audit,
 	// read by the api pod that serves GET /audit)
 	alsoList []string
@@ -348,10 +352,26 @@ func (l *AuditLog) load() error {
 	return nil
 }
 
+// StoreInTable stops rewriting the document while stored reports true: the
+// records then live in the table (UseTable reads it), and the document stays
+// as the archive of what came before the table. While stored is false (the
+// database not connected) the document is written as before.
+func (l *AuditLog) StoreInTable(stored func() bool) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.stored = stored
+}
+
 // saveLocked writes the records to the log's file and says so when it could
 // not: the record was emitted and is held in memory, but a restart loses it,
 // and nobody would know. The action itself is not failed for it.
 func (l *AuditLog) saveLocked() {
+	if l.stored != nil && l.stored() {
+		return
+	}
 	if err := l.persistLocked(); err != nil {
 		slog.Error("audit log not written to its file", "path", l.path, "held_in_memory", len(l.records), "error", err.Error())
 	}
