@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -48,7 +49,7 @@ func (s *Service) UnitTaskRuns(ctx context.Context, label, selector string) ([]u
 	}
 	return readThrough(s, routeUnitTasks, func(RunCache) []unstructured.Unstructured {
 		return uc.UnitTaskObjects(plan)
-	}, list, func(items []unstructured.Unstructured) []string { return unitTaskKeys(units.CompareKey, items) })
+	}, list, func(items []unstructured.Unstructured) []string { return unitTaskKeys(units.CompareKey, items) }, versionedKeys)
 }
 
 // UnitTaskCache is the part of the gate's cache that holds the unit TaskRuns.
@@ -58,11 +59,14 @@ type UnitTaskCache interface {
 	UnitTaskObjects(plan string) []unstructured.Unstructured
 }
 
-// unitTaskKeys is what the side-by-side compares, sorted by name.
+// unitTaskKeys is what the side-by-side compares, sorted by name, each with
+// its resourceVersion (diffVersioned): unit TaskRuns are compared while they
+// run.
 func unitTaskKeys(compareKey func(name string, obj map[string]any) string, items []unstructured.Unstructured) []string {
 	out := make([]string, 0, len(items))
 	for i := range items {
-		out = append(out, compareKey(items[i].GetName(), items[i].Object))
+		name, shown, _ := strings.Cut(compareKey(items[i].GetName(), items[i].Object), "\x00")
+		out = append(out, name+"\x00"+items[i].GetResourceVersion()+"\x00"+shown)
 	}
 	sort.Strings(out)
 	return out

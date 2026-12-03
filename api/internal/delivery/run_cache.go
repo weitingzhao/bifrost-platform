@@ -159,6 +159,9 @@ type cacheReaders struct {
 	clean map[string]int  // clean comparisons in a row
 	trust map[string]bool // N in a row reached (or earned): reads come from the cache
 	since map[string]int  // reads served from the cache since the last sample
+	// inflight is, per versioned route, the objects its last comparison
+	// passed over as changing ("<name>\x00<the cache's version>").
+	inflight map[string]map[string]bool
 }
 
 // SetRunCache hands the service the cluster gate's run cache; nil (or never
@@ -178,7 +181,8 @@ func (s *Service) SetRunCache(c RunCache, earned map[string]bool) {
 		}
 	}
 	s.readers.Store(&cacheReaders{cache: c, n: readersCompareN(), clean: map[string]int{}, trust: trust, since: map[string]int{},
-		logf: func(format string, args ...any) { slog.Info(fmt.Sprintf(format, args...)) }})
+		inflight: map[string]map[string]bool{},
+		logf:     func(format string, args ...any) { slog.Info(fmt.Sprintf(format, args...)) }})
 }
 
 // SetRunCache hands the service the cluster gate's run cache (wiring).
@@ -216,11 +220,15 @@ func (r *cacheReaders) serve(route string) bool {
 	return true
 }
 
-// record counts one comparison; diff is "" when it was clean.
-func (r *cacheReaders) record(route, diff string) {
+// record counts one comparison; diff is "" when it was clean. inflight is
+// what a versioned comparison passed over, for the next one.
+func (r *cacheReaders) record(route, diff string, inflight map[string]bool) {
 	readerMetric(&metricReadersCompared, route).Add(1)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.inflight != nil {
+		r.inflight[route] = inflight
+	}
 	if diff != "" {
 		readerMetric(&metricReadersMismatch, route).Add(1)
 		r.clean[route] = 0
@@ -241,8 +249,10 @@ func (r *cacheReaders) record(route, diff string) {
 // readThrough answers a display read: from listed while there is no synced
 // cache; from listed, compared with cached, while the route is not trusted;
 // from cached once it is. keys is what is compared, in order: one string per
-// run, "<name>\x00<what is shown of it>".
-func readThrough[T any](s *Service, route string, cached func(RunCache) T, listed func() (T, error), keys func(T) []string) (T, error) {
+// run, "<name>\x00<what is shown of it>". A route passing versioned keys
+// "<name>\x00<resourceVersion>\x00<what is shown of it>" instead
+// (diffVersioned).
+func readThrough[T any](s *Service, route string, cached func(RunCache) T, listed func() (T, error), keys func(T) []string, versioned ...keyVersions) (T, error) {
 	r := s.syncedCache()
 	if r == nil {
 		return listed()
@@ -252,18 +262,79 @@ func readThrough[T any](s *Service, route string, cached func(RunCache) T, liste
 		readerseen.Saw(routeReader[route])
 		return cached(r.cache), nil
 	}
+	compare := func(list, cache []string) (string, map[string]bool) { return diffKeys(list, cache), nil }
+	if len(versioned) > 0 && versioned[0] {
+		compare = func(list, cache []string) (string, map[string]bool) { return r.diffVersioned(route, list, cache) }
+	}
 	before := keys(cached(r.cache))
 	v, err := listed()
 	if err != nil {
 		return v, err
 	}
 	want := keys(v)
-	diff := diffKeys(want, before)
+	diff, inflight := compare(want, before)
 	if diff != "" {
-		diff = diffKeys(want, keys(cached(r.cache)))
+		diff, inflight = compare(want, keys(cached(r.cache)))
 	}
-	r.record(route, diff)
+	r.record(route, diff, inflight)
 	return v, nil
+}
+
+// keyVersions marks a route whose keys carry each object's resourceVersion.
+type keyVersions bool
+
+const versionedKeys keyVersions = true
+
+// diffVersioned is diffKeys for versioned keys. An object both sides hold at
+// different versions was changing while they were read: the watch can lag
+// the list by more than the list takes (a unit TaskRun going Running ->
+// Pending as its pod starts, 2026-12-03: every comparison of the unit route
+// differed by one such run, so it never earned the cache). It is passed over
+// once; the same object at the same cached version in the next comparison
+// too is a cache that stopped following it, and differs. Objects at the same
+// version are compared as diffKeys does.
+func (r *cacheReaders) diffVersioned(route string, list, cache []string) (string, map[string]bool) {
+	r.mu.Lock()
+	last := r.inflight[route]
+	r.mu.Unlock()
+	split := func(keys []string) (map[string]string, []string) {
+		vers := map[string]string{}
+		out := make([]string, 0, len(keys))
+		for _, k := range keys {
+			name, rest, _ := strings.Cut(k, "\x00")
+			ver, shown, _ := strings.Cut(rest, "\x00")
+			vers[name] = ver
+			out = append(out, name+"\x00"+shown)
+		}
+		return vers, out
+	}
+	lv, lk := split(list)
+	cv, ck := split(cache)
+	skip := map[string]bool{}
+	inflight := map[string]bool{}
+	for name, v := range lv {
+		c, ok := cv[name]
+		if !ok || c == v {
+			continue
+		}
+		id := name + "\x00" + c
+		if last[id] {
+			continue
+		}
+		skip[name] = true
+		inflight[id] = true
+	}
+	keep := func(keys []string) []string {
+		out := keys[:0:0]
+		for _, k := range keys {
+			name, _, _ := strings.Cut(k, "\x00")
+			if !skip[name] {
+				out = append(out, k)
+			}
+		}
+		return out
+	}
+	return diffKeys(keep(lk), keep(ck)), inflight
 }
 
 // diffKeys names the runs whose keys differ between the list's answer and
