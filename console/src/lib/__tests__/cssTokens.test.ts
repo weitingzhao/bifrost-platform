@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -27,12 +27,22 @@ const KNOWN_UNDEFINED = new Map<string, string>([
 ])
 
 function walk(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) walk(full, out)
-    else if (/\.tsx?$/.test(entry)) out.push(full)
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walk(full, out)
+    else if (/\.tsx?$/.test(entry.name)) out.push(full)
   }
   return out
+}
+
+/** Each scan reads its files once; the tests share the result instead of reading the tree again. */
+function once<T>(compute: () => T): () => T {
+  let value: T | undefined
+  let done = false
+  return () => {
+    if (!done) { value = compute(); done = true }
+    return value as T
+  }
 }
 
 /**
@@ -64,7 +74,9 @@ function readCssWithImports(file: string, seen = new Set<string>()): string {
   return out
 }
 
-function definedTokens(): Set<string> {
+const definedTokens = once(scanDefinedTokens)
+
+function scanDefinedTokens(): Set<string> {
   const names = new Set<string>()
   const seen = new Set<string>()
   for (const file of CSS_FILES) {
@@ -77,12 +89,15 @@ function definedTokens(): Set<string> {
 }
 
 /** Bare `var(--x)` only: a comma means the author supplied a fallback. */
-function bareReferences(): Map<string, string[]> {
+const bareReferences = once(scanBareReferences)
+
+function scanBareReferences(): Map<string, string[]> {
   const refs = new Map<string, string[]>()
   const self = fileURLToPath(import.meta.url)
   for (const file of walk(SRC)) {
     if (file === self) continue // this scanner's own prose is data, not usage
     const body = readFileSync(file, 'utf8')
+    if (!body.includes('var(--')) continue
     for (const m of body.matchAll(/var\((--[a-zA-Z0-9-]+)\)/g)) {
       const where = refs.get(m[1]) ?? []
       where.push(path.relative(SRC, file))
@@ -92,6 +107,8 @@ function bareReferences(): Map<string, string[]> {
   return refs
 }
 
+// 2026-12-02: "are all defined in the token layer" ran 16.2 s on a loaded CI shard (unit-b10d4c9c71bb76ae-186, past the
+// 15 s limit); each test read every source file again. One read per scan, shared by the tests.
 describe('CSS custom properties referenced without a fallback', () => {
   it('are all defined in the token layer', () => {
     const defined = definedTokens()
