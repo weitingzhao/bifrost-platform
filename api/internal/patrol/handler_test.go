@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -183,6 +184,9 @@ func TestHandlerTrustGateIsRecordOnly(t *testing.T) {
 	resp, code = h.execute(context.Background(), "stale-pod-cleanup", TriggerCron)
 	if code != 200 || resp.Status == StatusBlocked {
 		t.Fatalf("L1 cron %+v code=%d", resp, code)
+	}
+	if run := h.store.LastRun("stale-pod-cleanup"); run == nil || !strings.Contains(run.Evidence, "trust gate (record-only) would have stopped this run") {
+		t.Fatalf("the run should keep the gate's note: %+v", run)
 	}
 
 	resp, code = h.execute(context.Background(), "reserved-l2", TriggerManual)

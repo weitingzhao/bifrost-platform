@@ -301,9 +301,6 @@ func (h *Handler) lookupReady(id string, trigger Trigger) (PatrolSkill, TriggerR
 		run := h.record(skill, trigger, ResultSkipped, "", "skill disabled")
 		return skill, TriggerResponse{RunID: run.ID, Status: StatusBlocked, Result: ResultSkipped, Error: "skill disabled"}, http.StatusOK, false
 	}
-	if gate := EvaluateTrust(skill, trigger, h.writeTools); !gate.Allow {
-		slog.Warn("patrol: trust gate (record-only) would have stopped this run", "skill", id, "trigger", trigger, "reason", gate.Reason)
-	}
 	if !h.begin(id) {
 		run := h.record(skill, trigger, ResultSkipped, "", "skill already running")
 		return skill, TriggerResponse{RunID: run.ID, Status: StatusBlocked, Result: ResultSkipped, Error: "skill already running"}, http.StatusConflict, false
@@ -322,6 +319,7 @@ func (h *Handler) execute(ctx context.Context, id string, trigger Trigger) (Trig
 	run := h.startRecord(skill, trigger, started)
 	prompt := buildPrompt(skill, trigger, started)
 	outcome := h.dispatch.Dispatch(ctx, skill, trigger, prompt, h.progressWriter(run.ID))
+	outcome.Evidence = h.trustNote(skill, trigger) + outcome.Evidence
 	if outcome.Status == "" {
 		outcome.Status = StatusCompleted
 	}
@@ -348,6 +346,7 @@ func (h *Handler) enqueue(id string, trigger Trigger) (TriggerResponse, int) {
 		defer h.end(id)
 		prompt := buildPrompt(skill, trigger, started)
 		outcome := h.dispatch.Dispatch(context.Background(), skill, trigger, prompt, h.progressWriter(run.ID))
+		outcome.Evidence = h.trustNote(skill, trigger) + outcome.Evidence
 		if outcome.Status == "" {
 			outcome.Status = StatusCompleted
 		}
@@ -359,6 +358,16 @@ func (h *Handler) enqueue(id string, trigger Trigger) (TriggerResponse, int) {
 		Status: StatusStarted,
 		Result: ResultRunning,
 	}, http.StatusAccepted
+}
+
+// trustNote is the record-only trust gate's line in a run's evidence: what the
+// gate would have stopped, or "" when it would not. The runs keep it, so how
+// often the gate would have fired stays readable.
+func (h *Handler) trustNote(skill PatrolSkill, trigger Trigger) string {
+	if gate := EvaluateTrust(skill, trigger, h.writeTools); !gate.Allow {
+		return "trust gate (record-only) would have stopped this run: " + gate.Reason + "\n"
+	}
+	return ""
 }
 
 func notePatrolSkill(skillID string, result RunResult) {
