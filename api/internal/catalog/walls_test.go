@@ -590,6 +590,56 @@ func TestBasisIsReadAndCounted(t *testing.T) {
 	}
 }
 
+// 2026-12-03, the legislation line (1-plan/I14): three walls sit in Go files
+// of the trust anchor, where adding a basis: comment takes the Owner's
+// signature; a sidecar under walls/ could only declare JSON rules and
+// manifest objects. An entry with file: and wall: but no match: fills the
+// basis and blocks_as of that declaration. The controls: a declaration that
+// writes its basis beside keeps it and the amendment is listed; an id the
+// file does not declare is listed; an entry giving neither field is listed.
+func TestSidecarAmendsADeclarationInAnyFile(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	env := "scripts/code-health/baselines.env"
+	files := map[string]string{
+		env: "# wall: baseline.a law: LAW-9 四 basis: incident:2026-09-22\nA_BASELINE=1\n\n" +
+			"# wall: baseline.b law: LAW-9 四\nB_BASELINE=2\n",
+		"scripts/walls/anchor.walls.yaml": "- file: " + env + "\n  wall: baseline.b\n  basis: wall_blocks, six-class:CORE-1 三\n  blocks_as: [prod_refused:b_gate]\n" +
+			"- file: " + env + "\n  wall: baseline.a\n  basis: irreversible\n" +
+			"- file: " + env + "\n  wall: baseline.zz\n  basis: irreversible\n" +
+			"- file: " + env + "\n  wall: baseline.b\n  law: LAW-9 四\n",
+	}
+	var list []string
+	for f := range files {
+		list = append(list, f)
+	}
+	tree := Tree{Commit: "c1", Files: list, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-9": true})
+	basis := map[string]string{}
+	for _, r := range w.List {
+		basis[r.ID] = strings.Join(r.Basis, "|")
+	}
+	if basis["baseline.b"] != "wall_blocks|six-class:CORE-1 三" || basis["baseline.a"] != "incident:2026-09-22" {
+		t.Errorf("basis %v", basis)
+	}
+	if w.Based != 2 || w.NoBasis != 0 {
+		t.Errorf("based %d no_basis %d", w.Based, w.NoBasis)
+	}
+	if w.BlocksAs["prod_refused:b_gate"] != "baseline.b" {
+		t.Errorf("blocks_as %v", w.BlocksAs)
+	}
+	if len(w.Unmatched) != 3 {
+		t.Errorf("unmatched %v", w.Unmatched)
+	}
+}
+
 // 2026-12-02, the CI line (LAW-17 四, blocks recorded by wall): a failed CI
 // run names its pipeline task (test-console), the tekton point only its step
 // (typecheck-lint-test-build), so ci_red could not be counted by wall. Each

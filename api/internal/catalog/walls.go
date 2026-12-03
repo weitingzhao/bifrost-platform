@@ -47,7 +47,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 20
+const WallsRule = 21
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -74,6 +74,7 @@ var WallsRules = []string{
 	"18: a declaration's blocks_as: (or a sidecar entry's blocks_as list) names the labels its blocks carry in the block records, <kind>:<label> with kind land_refused (the refusal id), ci_red (the failed task), deliver_failed (<pipeline>/<failed task> of a delivery), prod_refused (the failing condition) or action (the action id); blocks_as maps each label to its wall (a dup's to its main wall), a label claimed by two walls is listed in blocks_as_clash and mapped to neither, a malformed one in blocks_as_invalid",
 	"19: a declaration's basis: (or a sidecar entry's basis) names what the wall is set on, comma-separated <source>[:<ref>]: a data record (incident:<YYYY-MM-DD>, regression:<id>, audit:<ref>, regret:<ref>, wall_blocks, guard_blocks) or six-class:CORE-1[.<n>] or irreversible; each wall carries its basis, based counts the walls (not dup) with a well-formed one, no_basis those without, basis_invalid names the malformed",
 	"20: a tekton point carries its task: the name of the pipeline task (tasks[] or finally[]) its step runs in, or in a Task file the Task's metadata.name, so a CI run's failed task finds its wall",
+	"21: a sidecar entry under walls/ with file: and wall: but no match: amends the declaration of that id in that file, whatever its kind (a Go file's too, so a file kept by the Owner need not change for it): its basis and blocks_as fill the declaration's when the declaration writes none; an amendment that finds no such declaration, gives neither field, or gives one the declaration already writes is listed in unmatched",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -291,6 +292,75 @@ func sidecarItems(raw []byte) []*yaml.Node {
 // the file they declare.
 func centralSidecar(f string) bool {
 	return strings.HasSuffix(f, ".walls.yaml") && path.Base(path.Dir(f)) == "walls"
+}
+
+// sideItems are the entries of a sidecar under walls/ that name one file.
+type sideItems struct {
+	side  string
+	items []*yaml.Node
+}
+
+// amendDecls applies the entries of the sidecars under walls/ that name a
+// wall but no match (rule 21) to the declarations of file f and the points
+// that carry them: basis and blocks_as fill a declaration's that writes none.
+// It returns the sidecars' other entries and the amendments that did not
+// land.
+func amendDecls(f string, cs []sideItems, decls []WallDecl, points []WallPoint) ([]sideItems, []string) {
+	var rest []sideItems
+	var unmatched []string
+	for _, c := range cs {
+		var keep []*yaml.Node
+		for _, n := range c.items {
+			var e sidecarEntry
+			if n.Decode(&e) != nil || e.Match != "" {
+				keep = append(keep, n)
+				continue
+			}
+			at := c.side + lineSuffix(n.Line) + " file " + f + " wall " + e.Wall
+			basis := splitBasis(e.Basis)
+			if len(basis) == 0 && len(e.BlocksAs) == 0 {
+				unmatched = append(unmatched, at+" (amends neither basis nor blocks_as)")
+				continue
+			}
+			hit, beside := false, false
+			fill := func(d *WallDecl) {
+				if d == nil || d.Kind != "wall" || d.ID != e.Wall {
+					return
+				}
+				hit = true
+				if len(basis) > 0 {
+					if len(d.Basis) == 0 {
+						d.Basis = basis
+					} else {
+						beside = true
+					}
+				}
+				if len(e.BlocksAs) > 0 {
+					if len(d.BlocksAs) == 0 {
+						d.BlocksAs = e.BlocksAs
+					} else {
+						beside = true
+					}
+				}
+			}
+			for i := range decls {
+				fill(&decls[i])
+			}
+			for i := range points {
+				fill(points[i].D)
+			}
+			switch {
+			case !hit:
+				unmatched = append(unmatched, at+" (no declaration of that id there)")
+			case beside:
+				unmatched = append(unmatched, at+" (the declaration writes it beside)")
+			}
+		}
+		if len(keep) > 0 {
+			rest = append(rest, sideItems{c.side, keep})
+		}
+	}
+	return rest, unmatched
 }
 
 // sidecarOf is the declaration file of a JSON file of rules.
@@ -925,10 +995,6 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 	}
 	k := keptWalls{Rule: WallsRule, Repo: repo, Commit: t.Commit, At: now.UTC(), Points: []WallPoint{}, Decls: []WallDecl{}, DeclDomains: map[string]string{}}
 	// The sidecars under walls/, by the file their entries name.
-	type sideItems struct {
-		side  string
-		items []*yaml.Node
-	}
 	central := map[string][]sideItems{}
 	unread, firstErr := 0, error(nil)
 	failed := func(err error) {
@@ -993,6 +1059,13 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 			k.Lands = append(k.Lands, landingsIn(f, lines)...)
 		}
 		points := pointsIn(f, raw, lines)
+		if cs := central[f]; len(cs) > 0 {
+			rest, um := amendDecls(f, cs, decls, points)
+			k.Unmatched = append(k.Unmatched, um...)
+			if central[f] = rest; len(rest) == 0 {
+				delete(central, f)
+			}
+		}
 		if ext := path.Ext(f); len(points) > 0 && (ext == ".json" || ext == ".yaml" || ext == ".yml") {
 			if ext == ".json" {
 				side, ok, err := t.Read(sidecarOf(f))
@@ -1042,7 +1115,11 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 			for _, n := range c.items {
 				var e sidecarEntry
 				_ = n.Decode(&e)
-				k.Unmatched = append(k.Unmatched, c.side+lineSuffix(n.Line)+" file "+orNone(target)+" (no rules read there) match "+e.Match)
+				what := " match " + e.Match
+				if e.Match == "" {
+					what = " wall " + e.Wall
+				}
+				k.Unmatched = append(k.Unmatched, c.side+lineSuffix(n.Line)+" file "+orNone(target)+" (no rules read there)"+what)
 			}
 		}
 	}
