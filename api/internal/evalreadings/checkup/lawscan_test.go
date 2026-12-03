@@ -182,3 +182,53 @@ func TestALawScanRecordNamesItsCommitAndSession(t *testing.T) {
 		t.Fatalf("kept: %v", b)
 	}
 }
+
+// Origin: 2026-12-03, LAW-17 四 (second paragraph, version 8) asks each gate
+// to keep a record of what it refused; the server records a handler's 401,
+// 403, 413 and 429 (wall.refused), and a body past the cap was answered 400,
+// so the cap half of checkup.record and checkup.lawscan left no record. Both
+// routes: a body over the cap is 413, an unknown writer is 403. The control:
+// a malformed body under the cap stays 400.
+func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
+	writer := func(*http.Request) (actor.Writer, error) { return actor.Writer{Actor: "thread:scanner"}, nil }
+	nobody := func(*http.Request) (actor.Writer, error) { return actor.Writer{}, errors.New("no known writer") }
+	api := func(who func(*http.Request) (actor.Writer, error)) API {
+		return API{DB: func() eventlog.DB { return fakeDB{} }, Who: who,
+			Universe: func(context.Context) ([]UniverseRepo, error) {
+				return []UniverseRepo{{Repo: "bifrost-trade-infra", Commit: commitA}}, nil
+			},
+			RecordLawScan: func(context.Context, eventlog.DB, actor.Writer, map[string]any) (int64, bool, error) {
+				return 1, false, nil
+			},
+		}
+	}
+	scan, _ := json.Marshal(goodScan())
+	routes := []struct {
+		name   string
+		handle func(API) http.HandlerFunc
+		cap    int
+		good   []byte
+	}{
+		{"law-scan", func(a API) http.HandlerFunc { return a.HandleLawScan }, maxLawScanBody, scan},
+		{"checkup-coverage", func(a API) http.HandlerFunc { return a.HandleRecord }, maxBody, nil},
+	}
+	for _, rt := range routes {
+		post := func(a API, body string) int {
+			rec := httptest.NewRecorder()
+			rt.handle(a)(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+			return rec.Code
+		}
+		big := `{"scan":"` + strings.Repeat("x", rt.cap) + `"}`
+		if c := post(api(writer), big); c != http.StatusRequestEntityTooLarge {
+			t.Fatalf("%s: over the cap answered %d", rt.name, c)
+		}
+		if c := post(api(writer), `{"scan":`); c != http.StatusBadRequest {
+			t.Fatalf("%s: malformed body answered %d", rt.name, c)
+		}
+		if rt.good != nil {
+			if c := post(api(nobody), string(rt.good)); c != http.StatusForbidden {
+				t.Fatalf("%s: unknown writer answered %d", rt.name, c)
+			}
+		}
+	}
+}

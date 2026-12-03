@@ -379,6 +379,13 @@ func (a API) submit(ctx context.Context, who actor.Writer, rep Report) (int64, b
 	return id, dup, body, err
 }
 
+// tooLarge says the body passed http.MaxBytesReader's cap: the request is
+// answered 413, so the refusal is counted as the wall's (wall.refused).
+func tooLarge(err error) bool {
+	var big *http.MaxBytesError
+	return errors.As(err, &big)
+}
+
 // wall: checkup.record law: LAW-8 二 reviewed: 2026-12-02 guards: a coverage reading recorded under no known writer (the readout could not attribute it), or a body past maxBody held in memory and written to the ledger revoke: when the route's auth refuses an unknown writer before the handler and the body cap moves to the router
 // HandleRecord is POST /readings/checkup-coverage.
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
@@ -390,6 +397,10 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
+		if tooLarge(err) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {item, rule, repo, commit, files_sha256, read, excluded?, checked_at, session?}: " + err.Error()})
 		return
 	}

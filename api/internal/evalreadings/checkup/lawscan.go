@@ -251,6 +251,10 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLawScanBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
+		if tooLarge(err) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, records: [{file, line, clause?, kind?, ref?, commit?, session?}], truncated?}: " + err.Error()})
 		return
 	}
