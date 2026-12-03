@@ -44,19 +44,23 @@ function setup(how: 'rows' | 'fail' | 'pending' = 'rows') {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CiScoreStrip /></QueryClientProvider>)
 }
 
-// Origin: as above — one row per repository and one for CI itself, on one line: a failing item is a pill with its
-// name, a passing one a dot with a title, an unmeasured one hollow. 2026-12-02 layout rules v0: the words are ok / failing / unknown.
-it('draws a row per repository and one for CI itself; only a failing item carries its name', async () => {
+// Origin: as above. 2026-12-02, PROD at 375 and 1280 (findings 1 and 8): a failing item was a pill with its name and a
+// passing one a bare dot, so a row read as dots of unknown days. Now one card per repository and one for CI itself, one
+// row per item: its name, its verdict as the same status word for every outcome, and its number.
+it('draws a card per repository and one for CI itself, every item named with its verdict word', async () => {
   setup()
   const platform = await screen.findByTestId('ci-score-row-bifrost-platform')
   expect(screen.getByRole('heading', { name: 'Three-day scores' })).toBeInTheDocument()
+  expect(within(platform).getByRole('heading', { name: 'bifrost-platform' })).toBeInTheDocument()
   const failed = within(platform).getByTestId('ci-score-bifrost-platform-landing_time')
   expect(failed).toHaveTextContent('Landing time')
+  expect(failed).toHaveTextContent('failing')
+  expect(failed).toHaveTextContent('median 183 s')
   expect(failed).toHaveAttribute('data-verdict', 'fail')
   const passed = within(platform).getByTestId('ci-score-bifrost-platform-red_ratio')
-  expect(passed).toHaveTextContent('')
-  expect(passed).toHaveAttribute('title', 'Red runs: ok')
-  expect(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change')).toHaveAttribute('title', 'Time follows the change: unknown')
+  expect(passed).toHaveTextContent('Red runs')
+  expect(passed).toHaveTextContent('ok')
+  expect(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change')).toHaveTextContent('Time follows the changeunknownnot measured')
   expect(within(screen.getByTestId('ci-score-row-provider')).getByRole('button', { name: 'CI itself · Cleanup keeps up: ok' })).toBeInTheDocument()
   expect(screen.queryByTestId('ci-score-detail')).toBeNull()
 })
