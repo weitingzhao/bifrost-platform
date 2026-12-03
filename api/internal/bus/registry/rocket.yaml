@@ -970,6 +970,34 @@ channels:
         - {name: subject, kind: str}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^(overdue|cycle)$'}
+  seat.task.overdue:
+    address: ev.rocket.{env}.seat.task.overdue
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<sender>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/agentrt/tasks"
+      reconcile: "the messages table is the truth; the workers read the task letters every 10 minutes and say each task and reason once"
+      on_unread: stale
+      retention: 30d
+      # A task letter past its need_by: expired (nobody read it in time) or
+      # overdue (read, not delivered). Said once per task and reason by
+      # coord.FlagOverdueTasks; the subscription table wakes its sender.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: task_id, kind: str, pattern: '^m_[0-9A-HJKMNP-TV-Z]{26}$'}
+        - {name: sender, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
+        - {name: taker, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
+        - {name: need_by, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        - {name: reason, kind: str, pattern: '^(expired|overdue)$'}
+        - {name: subject, kind: str}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^(expired|overdue)$'}
   owner.daily.notified:
     address: ev.rocket.{env}.owner.daily.notified
     x-bifrost:

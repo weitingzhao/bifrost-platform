@@ -280,6 +280,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
 	coord.StartAskWatch(ctx, s.bus.db)
+	coord.StartTaskWatch(ctx, s.bus.db)
 	var commitMessage evalreadings.CommitMessage
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage

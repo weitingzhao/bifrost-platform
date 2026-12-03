@@ -120,27 +120,9 @@ func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now
 	}
 	var ls []taskLetter
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-		ls = nil
-		rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.created_at, m.acked_at, b.body
-		  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
-		  WHERE m.created_at >= $1 AND (m.from_actor_id = $2 OR m.to_actor_id = $2) AND m.message_kind IN ('handover', 'note')
-		  ORDER BY m.created_at, m.message_id`, now.Add(-TaskWindow), actor)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var l taskLetter
-			var body []byte
-			if err := rows.Scan(&l.id, &l.from, &l.to, &l.at, &l.readAt, &body); err != nil {
-				return err
-			}
-			parseTaskLetter(&l, body)
-			if l.typ != "" {
-				ls = append(ls, l)
-			}
-		}
-		return rows.Err()
+		var err error
+		ls, err = readTaskLetters(ctx, tx, actor, now.Add(-TaskWindow))
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -156,6 +138,33 @@ func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now
 		}
 	}
 	return out, nil
+}
+
+// readTaskLetters reads the letters since then that may be or name a task
+// (kinds handover and note with a v1 envelope), oldest first: to or from
+// actor, or every actor's when actor is "".
+func readTaskLetters(ctx context.Context, tx pgx.Tx, actor string, since time.Time) ([]taskLetter, error) {
+	rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.created_at, m.acked_at, b.body
+	  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
+	  WHERE m.created_at >= $1 AND ($2 = '' OR m.from_actor_id = $2 OR m.to_actor_id = $2) AND m.message_kind IN ('handover', 'note')
+	  ORDER BY m.created_at, m.message_id`, since, actor)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ls []taskLetter
+	for rows.Next() {
+		var l taskLetter
+		var body []byte
+		if err := rows.Scan(&l.id, &l.from, &l.to, &l.at, &l.readAt, &body); err != nil {
+			return nil, err
+		}
+		parseTaskLetter(&l, body)
+		if l.typ != "" {
+			ls = append(ls, l)
+		}
+	}
+	return ls, rows.Err()
 }
 
 // TasksOf reads the tasks out of letters given oldest first.
