@@ -133,7 +133,8 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
 
   const workloads = input.workloads?.states
   const notReady = workloads?.filter(w => w.state.ready !== 'ready') ?? []
-  for (const w of notReady) items.push({ id: 'workload:' + w.subject, stage: 'devices', name: w.subject, word: statusOfWord(w.state.ready), lamps: [{ label: 'ready', word: statusOfWord(w.state.ready), detail: w.state.ready }],
+  // A workload is not a machine: one not ready stands with the alerts placed on no machine, one item each so none drops out of the count.
+  for (const w of notReady) items.push({ id: 'workload:' + w.subject, stage: 'alerts', name: w.subject.split('/').at(-1) ?? w.subject, word: statusOfWord(w.state.ready), lamps: [{ label: 'ready', word: statusOfWord(w.state.ready), detail: w.state.ready }],
     plain: `Workload reported ${w.state.ready ?? 'nothing'}`, source: `${w.subject}: ready ${w.state.ready}`, evidence: input.busEvidence?.['@workloads'] ?? [] })
   const infoAlerts = alerts.filter(a => sev(a.severity) === 'info').length
   const notes = [

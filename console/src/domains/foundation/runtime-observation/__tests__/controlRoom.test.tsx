@@ -62,12 +62,15 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   expect(word('data:olap')).toBe('warn')
   expect(word('db:data/bifrost-postgres')).toBe('fail')    // backup failed
   expect(word('workload:ns/b')).toBe('unknown')
+  // STG 2026-12-03: two not-ready DaemonSets sat in DEVICES as if they were machines; they stand in Other alerts, still one item each
+  expect(m.items.find(i => i.id === 'workload:ns/b')).toMatchObject({ stage: 'alerts', name: 'b' })
+  expect(m.stages.map(s => s.id)).toContain('alerts')
   expect(m.items.find(i => i.id === 'alert:TargetDown')?.plain).toBe('Some monitored targets are unreachable')
   // STG 2026-11-25: same-name alerts are one group, one lamp per instance (20 groups were 9 names)
   const two = controlRoomOf({ ...input, hardware: { ...hardware, content: { ...hardware.content, alerts: { source: 'a', alerts: [
     { id: 'KubePodNotReady|pod=a', name: 'KubePodNotReady', severity: 'warning', summary: 'x', at: null },
     { id: 'KubePodNotReady|pod=b', name: 'KubePodNotReady', severity: 'critical', summary: 'x', at: null }] } } } as never })
-  const kp = two.items.filter(i => i.stage === 'alerts')
+  const kp = two.items.filter(i => i.id.startsWith('alert:'))
   expect(kp.map(i => [i.name, i.word, i.lamps?.map(l => l.label)])).toEqual([['KubePodNotReady', 'fail', ['a', 'b']]])
   expect(m.items.some(i => i.name.startsWith('Watchdog'))).toBe(false) // info alerts are not findings
   expect(m.items.find(i => i.id === 'domain:plan')?.usedBy).toEqual(['domain:assembly'])
