@@ -21,7 +21,10 @@ it('keeps source files and static imports in the published frontend inventory cu
   expect(backup.imports).not.toContain('console/src/api/cluster.ts')
   expect(backup.imports.some(p => p.includes('/pages/') || p.includes('/tenant/'))).toBe(false)
   expect(backup.unresolved_imports).toEqual([])
-})
+  // 2026-12-02: parses every console source file; 1.4s locally but 17s and 39s
+  // in unit runs (unit-ea214cd6f98c7426-185, unit-8856f8c9a21477bc-185), past
+  // the 15s default, which turned console:test red with matching content.
+}, 120_000)
 
 it('resolves aliases, re-exports and literal dynamic imports, keeping unknown imports visible', () => {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'frontend-domain-'))
