@@ -61,8 +61,6 @@ export const SOURCES: Record<SourceId, Source> = {
 const REST: ReadonlySet<SourceId> = new Set(['moving', 'recent'])
 /** Rows a section shows before "N more". */
 export const SECTION_CAP = 6
-/** On Crew the people are the page's own list, like a list of sessions: all of them, no "N more". */
-export const capOf = (x: Section, s: Scope): number => (s === 'crew' && x.src === 'agents' ? Infinity : SECTION_CAP)
 
 export const section = (src: SourceId, o: Partial<Section> = {}): Section => ({ id: src, src, from: 'here', mode: 'active', shut: src === 'done', ...o })
 

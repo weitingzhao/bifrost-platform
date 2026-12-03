@@ -1,0 +1,44 @@
+// LANE-UIDESIGN 2026-12-03 (design line's STG review of f746529a2): on Crew the frame's sidebar listed people as flat
+// rows, losing departments, who brought whom in, search, asks waiting and Everyone, and showed the read time as each
+// person's time. The sidebar now holds the Crew page's own org list.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LETTERS, WF } from '@/pages/shell/crew/__tests__/fixture'
+
+vi.mock('@/api/approvals', async orig => ({ ...(await orig<typeof import('@/api/approvals')>()), fetchApprovalList: vi.fn(async () => []) }))
+vi.mock('@/api/questions', async orig => ({ ...(await orig<typeof import('@/api/questions')>()), fetchQuestionList: vi.fn(async () => []) }))
+vi.mock('@/api/telemetry', async orig => ({ ...(await orig<typeof import('@/api/telemetry')>()), fetchTelemetryAlerts: vi.fn(async () => ({ generated_at: '2026-12-03T17:00:00Z', alerts: [] })) }))
+vi.mock('@/api/seatStatus', () => ({ fetchSeatStatuses: vi.fn(async () => []) }))
+vi.mock('@/api/workforce', () => ({ WORKFORCE_REFRESH_MS: 60_000, fetchWorkforce: vi.fn(async () => WF) }))
+vi.mock('@/api/engineLive', () => ({ useEngineLive: () => ({ data: undefined, isLoading: false, state: 'off' }) }))
+vi.mock('@/hooks/useAgentThreads', () => ({ useAgentThreads: () => ({ data: { threads: [] }, isError: false }) }))
+vi.mock('@/hooks/usePlatformAuth', () => ({ usePlatformAuth: () => ({ caps: { authenticated: true, principal: 'viewer-a', role: 'viewer', can_operate: false, can_admin: false } }) }))
+vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: number) => ms }))
+vi.mock('@/domains/coordination/communication/letters', () => ({
+  engineLettersOn: () => false, lettersQueryKey: () => ['letters'], lettersSince: () => '2026-11-26T00:00:00Z',
+  fetchLetters: vi.fn(async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' })),
+}))
+
+import { LiveFrame } from '../LiveFrame'
+
+const mount = () => render(
+  <QueryClientProvider client={new QueryClient()}>
+    <LiveFrame status={{ line: 'All up', tone: 'ok', env: 'stg', onRefresh: () => undefined }}><p>Page body</p></LiveFrame>
+  </QueryClientProvider>,
+)
+
+describe('LiveFrame on Crew', () => {
+  beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/#crew?section=people') })
+  it('lists the org by department with search, Everyone and asks waiting, and choosing someone sets the address', async () => {
+    mount()
+    const nav = await screen.findByRole('navigation', { name: 'Crew' })
+    expect(within(nav).getByRole('searchbox', { name: 'Search people and work' })).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: /Everyone/ })).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: /^Ops/ })).toBeTruthy()
+    const consoleRow = within(nav).getAllByRole('button').find(b => b.textContent?.includes('Console'))!
+    expect(consoleRow.querySelector('.crew-badge')?.textContent).toBe('1')
+    fireEvent.click(consoleRow)
+    expect(window.location.hash).toBe('#crew?section=people&who=8-ui')
+  })
+})

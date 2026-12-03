@@ -2,7 +2,6 @@ import type { ApprovalItem } from '@/api/approvals'
 import type { TelemetryAlertEntry } from '@/api/clusterTypes'
 import type { Question } from '@/api/questions'
 import type { SeatStatus } from '@/api/seatStatus'
-import type { Workforce } from '@/api/workforce'
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
 import type { InboxItem, Scope } from './inboxModel'
 
@@ -89,22 +88,7 @@ export function fromSeats(xs: readonly SeatStatus[]): InboxItem[] {
 /** A person's desk on the Crew page; with no seat, everyone. */
 export const crewHref = (seat?: string | null): string => `#crew?section=people${seat ? `&who=${encodeURIComponent(seat)}` : ''}`
 
-/** Everyone on the roster who has sent no report of their own: listed by the roster's word on whether they are awake. */
-export function fromWorkforce(wf: Workforce, reported: ReadonlySet<string>): InboxItem[] {
-  return wf.domains.flatMap(d => d.members.filter(m => !reported.has(m.seat)).map((m): InboxItem => {
-    const awake = m.awake.value === 'awake'
-    const waits = (m.waits_owner?.cards ?? 0) + (m.waits_owner?.questions ?? 0)
-    const what = m.doing?.title ?? m.job ?? (awake ? 'Awake' : m.awake.value === 'asleep' ? 'Asleep' : 'Not known')
-    return {
-      id: `line:${m.seat}`, kind: 'line', scope: 'crew', stage: awake ? 'recent' : 'asleep',
-      title: m.seat, sub: `${d.name ?? d.domain} · ${what}`,
-      at: m.awake.last_beat || m.awake.at || wf.read_at, tone: waits ? 'warn' : awake ? 'ok' : '', initials: initials(m.seat),
-      href: crewHref(m.seat),
-    }
-  }))
-}
-
-export type InboxReads = { approvals?: readonly ApprovalItem[]; questions?: readonly Question[]; alerts?: { alerts: readonly TelemetryAlertEntry[]; generated_at: string }; seats?: readonly SeatStatus[]; workforce?: Workforce }
+export type InboxReads = { approvals?: readonly ApprovalItem[]; questions?: readonly Question[]; alerts?: { alerts: readonly TelemetryAlertEntry[]; generated_at: string }; seats?: readonly SeatStatus[] }
 
 /** Every read that answered, merged; a read that has not answered adds nothing (the shell says which are missing). */
 export function inboxItems(r: InboxReads, now: number): InboxItem[] {
@@ -113,6 +97,5 @@ export function inboxItems(r: InboxReads, now: number): InboxItem[] {
     ...(r.questions ? fromQuestions(r.questions, now) : []),
     ...(r.alerts ? fromAlerts(r.alerts.alerts, r.alerts.generated_at) : []),
     ...(r.seats ? fromSeats(r.seats) : []),
-    ...(r.workforce ? fromWorkforce(r.workforce, new Set((r.seats ?? []).map(x => x.seat))) : []),
   ]
 }

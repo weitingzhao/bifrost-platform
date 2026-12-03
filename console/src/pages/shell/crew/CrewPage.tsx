@@ -1,19 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import type { LetterRow } from '@bifrost/ui/communication'
-import { useEngineLive } from '@/api/engineLive'
-import { fetchSeatStatuses } from '@/api/seatStatus'
-import { WORKFORCE_REFRESH_MS, fetchWorkforce } from '@/api/workforce'
-import { engineLettersOn, fetchLetters, lettersQueryKey, lettersSince } from '@/domains/coordination/communication/letters'
-import { useLiveInterval } from '@/domains/foundation/bus/liveRefresh'
-import { useAgentThreads } from '@/hooks/useAgentThreads'
 import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
 import { liveFrameOn, paneFrameOn } from '@/lib/shell/loopFrame'
 import { ago } from '@/pages/shell/progress/attemptActionWords'
 import {
-  addressBook, chainOf, crewOf, initials, isAsk, isSystem, lettersOf, openAsk, pairCounts, partners,
+  chainOf, initials, isAsk, isSystem, lettersOf, openAsk, pairCounts, partners,
   type Dept, type Person,
 } from './crewModel'
+import { useCrew } from './useCrew'
 import './crew.css'
 
 /*
@@ -21,11 +15,11 @@ import './crew.css'
  * it brought in under it), and on the right the chosen person's desk: who and how they are now, what they are on,
  * their letters in and out, and who they work with. "Everyone" shows who writes to whom. Reads: workforce (people),
  * letters (7 days), agent threads (live turn), seat statuses (each line's own report).
- * In the live frame the frame's sidebar is the list (everyone on the roster is a row there), so the page is the desk
- * alone, full width, and follows the address the sidebar sets.
+ * In the live frame the frame's sidebar holds this same org list (CrewRoster), so the page is the desk alone, full
+ * width, and follows the address the sidebar sets.
  */
 
-const EVERYONE = '*'
+export const EVERYONE = '*'
 const KIND: Record<string, string> = { owner: 'Seat', contract: 'Contract', temporary: 'Temporary', outside: 'Outside' }
 const AWAKE: Record<string, [string, string]> = { awake: ['ok', 'Awake'], asleep: ['mute', 'Asleep'], unknown: ['warn', 'Not known'] }
 const LIVE: Record<string, [string, string]> = {
@@ -35,8 +29,8 @@ const LIVE: Record<string, [string, string]> = {
 type Filter = 'all' | 'people' | 'system' | 'waiting'
 const FILTERS: [Filter, string][] = [['all', 'All'], ['people', 'People'], ['system', 'System'], ['waiting', 'Waiting']]
 
-function whoFromHash(): string | null {
-  const q = window.location.hash.split('?')[1] ?? ''
+export function whoFromHash(hash = window.location.hash): string | null {
+  const q = hash.split('?')[1] ?? ''
   return new URLSearchParams(q).get('who')
 }
 /** Live frame (not a pane beside, which has no sidebar): the sidebar lists the people. */
@@ -63,19 +57,7 @@ function Avatar({ p, size = '' }: { p: Pick<Person, 'name' | 'awake'>; size?: ''
 
 export function CrewPage() {
   const now = Date.now()
-  const engineLive = useEngineLive()
-  const viaEngine = engineLettersOn(engineLive.data)
-  const since = useMemo(() => lettersSince(), [])
-  const wf = useQuery({ queryKey: ['catalog', 'workforce'], queryFn: ({ signal }) => fetchWorkforce(signal), refetchInterval: WORKFORCE_REFRESH_MS, retry: false })
-  const letters = useQuery({ queryKey: [...lettersQueryKey(viaEngine), since], queryFn: ({ signal }) => fetchLetters(viaEngine, since, signal), refetchInterval: 60_000, retry: false, enabled: !engineLive.isLoading })
-  const threads = useAgentThreads()
-  const statusInterval = useLiveInterval(30_000)
-  const statuses = useQuery({ queryKey: ['seat-statuses'], queryFn: fetchSeatStatuses, refetchInterval: statusInterval, retry: false })
-
-  const allLetters = useMemo(() => letters.data?.letters ?? [], [letters.data])
-  const depts = useMemo(() => (wf.data ? crewOf(wf.data, allLetters, threads.data?.threads ?? [], statuses.data ?? []) : []), [wf.data, allLetters, threads.data, statuses.data])
-  const people = useMemo(() => depts.flatMap(d => d.people), [depts])
-  const book = useMemo(() => addressBook(people), [people])
+  const { wf, letters, threads, statuses, allLetters, depts, people, book } = useCrew()
 
   const [listed] = useState(sidebarLists)
   const [who, setWho] = useState<string>(() => whoFromHash() ?? EVERYONE)
@@ -99,7 +81,7 @@ export function CrewPage() {
 
   return (
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
-      {listed ? null : <Side depts={depts} who={who} choose={choose} letters={allLetters} book={book} />}
+      {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} book={book} />}
       <div className="crew-main">
         {readNotes.length > 0 && <p role="status" className="crew-note">{readNotes.join(' ')}</p>}
         {person
@@ -112,7 +94,8 @@ export function CrewPage() {
 
 /* ---------- left: the org as a list ---------- */
 
-function Side({ depts, who, choose, letters, book }: { depts: Dept[]; who: string; choose: (s: string) => void; letters: LetterRow[]; book: Map<string, Person> }) {
+/** The org as a list: the Crew page's own left column, and in the live frame the sidebar's People on Crew. */
+export function CrewRoster({ depts, who, choose, letters, book }: { depts: Dept[]; who: string; choose: (s: string) => void; letters: LetterRow[]; book: Map<string, Person> }) {
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
   const chosen = depts.flatMap(d => d.people).find(p => p.seat === who)

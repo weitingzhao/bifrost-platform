@@ -10,12 +10,15 @@ import {
 import { ToolsMenu } from '@/components/ToolsMenu'
 import { UserMenu } from '@/components/UserMenu'
 import { useConsoleAppearance, type Appearance } from '@/lib/shell/useConsoleAppearance'
+import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
+import { CrewRoster, EVERYONE, whoFromHash } from '@/pages/shell/crew/CrewPage'
+import { useCrew } from '@/pages/shell/crew/useCrew'
 import '@bifrost/ui/styles/frame'
 import './liveFrame.css'
 import { LOOP_MENU, WORLD_VIEWS, loopPlaceOf, paneSrc, type LoopMenu } from '@/lib/shell/loopFrame'
 import type { VerdictTone } from '@/lib/shell/shellStatusLine'
 import {
-  NOW, SOURCES, canArchive, capOf, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
+  NOW, SECTION_CAP, SOURCES, canArchive, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
 } from '@/lib/shell/inbox/inboxModel'
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
@@ -217,15 +220,37 @@ function SectionMenu({ f, scope, edit, index, last }: { f: FilledSection; scope:
   )
 }
 
+/**
+ * On Crew the people are the Crew page's own org list (departments, who brought whom in, search, asks waiting,
+ * Everyone), not flat rows: choosing someone sets the address the page follows.
+ */
+function CrewPeople({ hash, scope, f, index, last, edit, onOpen }: { hash: string; scope: Scope; f: FilledSection; index: number; last: number; edit: Edit; onOpen?: () => void }) {
+  const crew = useCrew()
+  const who = whoFromHash(hash) ?? EVERYONE
+  return (
+    <FrameSection
+      title="People" count={crew.people.length} open={!f.section.shut}
+      onOpenChange={open => edit(l => editSection(l, scope, f.section.id, { shut: !open }))}
+      action={<SectionMenu f={f} scope={scope} edit={edit} index={index} last={last} />}
+    >
+      <div className="crew live-crew">
+        {crew.wf.isError ? <p className="live-empty">The crew could not be read.</p> : null}
+        {crew.wf.data ? <CrewRoster depts={crew.depts} who={who} letters={crew.allLetters} book={crew.book} choose={seat => { go(crewHref(seat === EVERYONE ? null : seat)); onOpen?.() }} /> : null}
+      </div>
+    </FrameSection>
+  )
+}
+
 function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { filled: FilledSection[]; scope: Scope; hash: string; now: number; pins: string[]; edit: Edit; onOpen?: () => void; beside?: (href: string) => void }) {
   const [more, setMore] = useState<Set<string>>(new Set())
   const left = sourcesLeft(filled.map(f => f.section))
   return (
     <>
       {filled.map((f, i) => {
+        if (scope === 'crew' && f.section.src === 'agents') return <CrewPeople key={f.section.id} hash={hash} scope={scope} f={f} index={i} last={filled.length - 1} edit={edit} onOpen={onOpen} />
         const key = `${scope}:${f.section.id}`
         const all = more.has(key)
-        const cap = capOf(f.section, scope)
+        const cap = SECTION_CAP
         const rows: ReactNode[] = f.section.src === 'pages'
           ? f.pages.map(t => (
             <RowMenu key={t.href} href={t.href} pinned={false} edit={edit} beside={beside}>
@@ -386,7 +411,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const room = useRoomToSplit()
   const place = loopPlaceOf(hash)
   const scope = place.menu.id
-  const inbox = useInbox(scope)
+  const inbox = useInbox()
   const [layout, edit] = useViewerLayout()
   const now = inbox.readAt || Date.now()
   const pinned = useMemo(() => new Set(layout.pins), [layout.pins])

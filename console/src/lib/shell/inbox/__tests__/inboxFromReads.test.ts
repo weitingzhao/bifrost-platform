@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { ApprovalItem } from '@/api/approvals'
 import type { Question } from '@/api/questions'
 import type { SeatStatus } from '@/api/seatStatus'
-import { WF } from '@/pages/shell/crew/__tests__/fixture'
-import { cardScope, crewHref, fromAlerts, fromApprovals, fromQuestions, fromSeats, fromWorkforce, inboxItems } from '../inboxFromReads'
+import { cardScope, fromAlerts, fromApprovals, fromQuestions, fromSeats, inboxItems } from '../inboxFromReads'
 
 const NOW = Date.parse('2026-12-03T12:00:00Z')
 const card = (o: Partial<ApprovalItem>): ApprovalItem => ({ id: 'a1', action: 'apply_manifest', tier: 'C', params: {}, params_hash: '', status: 'pending', reason: '', requester: 'console', created_at: '2026-12-03T11:00:00Z', expires_at: '', ...o }) as ApprovalItem
@@ -33,22 +32,5 @@ describe('other reads', () => {
     const s = (seat: string, stale: boolean): SeatStatus => ({ seat, message_id: 'm', at: '2026-12-03T11:00:00Z', goal: 'g', doing: 'd', percent: 0, percent_basis: '', next: '', stale })
     expect(fromSeats([s('8-ui', false), s('9-audit', true)]).map(x => [x.id, x.stage])).toEqual([['line:8-ui', 'moving'], ['line:9-audit', 'asleep']])
     expect(inboxItems({ approvals: [card({})], seats: [s('8-ui', false)] }, NOW)).toHaveLength(2)
-  })
-})
-
-// LANE-UIDESIGN 2026-12-03: in the live frame Crew's people are the sidebar's rows, so everyone on the roster is listed, not only those who reported.
-describe('fromWorkforce', () => {
-  it('lists everyone not already reporting, by the roster\'s awake word, each opening their desk', () => {
-    const xs = fromWorkforce(WF, new Set(['8-ui']))
-    expect(xs.map(x => [x.id, x.stage, x.tone, x.href])).toEqual([
-      ['line:tmp-a', 'asleep', '', crewHref('tmp-a')],
-      ['line:1-plan', 'recent', 'ok', crewHref('1-plan')],
-    ])
-    expect(xs[0].sub).toBe('Ops · Asleep')
-  })
-  it('merges with the seat reports without listing anyone twice', () => {
-    const s: SeatStatus = { seat: '8-ui', message_id: 'm', at: '2026-12-03T11:00:00Z', goal: 'g', doing: 'd', percent: 0, percent_basis: '', next: '', stale: false }
-    const ids = inboxItems({ seats: [s], workforce: WF }, NOW).map(x => x.id)
-    expect(ids.sort()).toEqual(['line:1-plan', 'line:8-ui', 'line:tmp-a'])
   })
 })

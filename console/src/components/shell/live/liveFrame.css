@@ -92,3 +92,6 @@
 .live-drop { position: absolute; inset: 8px 8px 8px 50%; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: 14px; font-weight: 600; color: var(--primary); }
 .live-drop[data-over] { background: color-mix(in srgb, var(--primary) 16%, transparent); }
 .live-panes[data-dragging] iframe { pointer-events: none; }
+/* Crew's org list inside the sidebar: the list's own rows, without the card it has on the Crew page. */
+.live-crew { display: block; }
+.live-crew .crew-side { position: static; max-height: none; padding: 0 2px; border-radius: 0; background: none; box-shadow: none; }
