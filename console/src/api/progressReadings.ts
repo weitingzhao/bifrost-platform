@@ -50,14 +50,25 @@ export function landingText(p: ProgressReadings | undefined, domain: string | nu
   if (!domain) return 'law landing: no domain for this seat in the roster'
   const l = p?.landing.get(domain)
   if (!l || l.ratio == null) return `law landing (${domain}): not measured`
-  return `law landing (${domain}) ${Math.round(l.ratio * 100)}%`
+  // The denominator, from the readout's own note ("landed 5, unlanded 3"); a bare percent only when the note has none.
+  const m = /landed (\d+), unlanded (\d+)/.exec(l.note ?? '')
+  const pct = `${Math.round(l.ratio * 100)}%`
+  return m ? `law landing (${domain}) landed ${m[1]} of ${Number(m[1]) + Number(m[2])} · ${pct}` : `law landing (${domain}) ${pct}`
 }
 
-/** The line's lanes with the readout's age, oldest first; a lane the readout does not list is not measured. */
+/** The line's lanes with the readout's age, most recent first; a lane the readout does not list (not measured) last. */
 export function lanesOf(p: ProgressReadings | undefined, work: readonly string[]): { lane: string; age: LaneAge | null }[] {
+  const days = (a: LaneAge | null) => (a == null || a.days == null ? Number.POSITIVE_INFINITY : a.days)
   return [...new Set(work)]
     .map(lane => ({ lane, age: p?.lanes.get(lane) ?? null }))
-    .sort((a, b) => (b.age?.days ?? -1) - (a.age?.days ?? -1))
+    .sort((a, b) => days(a.age) - days(b.age))
+}
+
+/** The lanes the platform calls stopped, and the oldest of them: shown as a count beside the moving ones, never hidden. */
+export function stalledOf(lanes: readonly { lane: string; age: LaneAge | null }[]): { n: number; oldest: LaneAge | null } {
+  const stopped = lanes.filter(l => l.age?.stopped)
+  const oldest = stopped.reduce<LaneAge | null>((o, l) => (o == null || (l.age?.days ?? 0) > (o.days ?? 0) ? l.age : o), null)
+  return { n: stopped.length, oldest }
 }
 
 /** "2.5 d", or "not measured". */

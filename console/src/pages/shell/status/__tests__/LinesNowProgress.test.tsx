@@ -42,7 +42,9 @@ describe('LinesNow progress', () => {
     const progress = await within(card).findByText('law landing (cockpit) 50%')
     const row = progress.closest('[data-line-progress]')!
     expect(within(row as HTMLElement).getByText('stalled')).toBeTruthy()
-    expect((row.querySelector('[data-lane="TD-602"]') as HTMLElement).textContent).toContain('last commit 9.0 d ago')
+    // The stopped lane is counted beside the moving one and listed in full a tap away (duty re-rating 2026-12-03).
+    expect(within(row as HTMLElement).getByText('1 stalled · oldest 9.0 d')).toBeTruthy()
+    expect((row.querySelector('[data-line-lanes] [data-lane="TD-602"]') as HTMLElement).textContent).toContain('last commit 9.0 d ago')
     expect((row.querySelector('[data-lane="LANE-UIDESIGN"]') as HTMLElement).textContent).not.toContain('stalled')
     // The percent appears once, as text, inside the signed self-statement; no bar, no progress element.
     const statement = card.querySelector('[data-self-statement]') as HTMLElement

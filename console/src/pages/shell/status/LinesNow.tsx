@@ -9,7 +9,7 @@ import { fetchApprovalList } from '@/api/approvals'
 import { fetchLineage } from '@/api/lineage'
 import { fetchSeatBoard, linesOf, type LineRow } from '@/api/seatStatus'
 import { fetchLedgerLine, fetchLedgerLines, ledgerOf, ledgerText, workOf, type LedgerLine } from '@/api/ledgerLines'
-import { ageText, fetchProgressReadings, landingText, lanesOf, type ProgressReadings } from '@/api/progressReadings'
+import { ageText, fetchProgressReadings, landingText, lanesOf, stalledOf, type LaneAge, type ProgressReadings } from '@/api/progressReadings'
 import { conclusionOn, verdictOf } from '@/api/auditConclusions'
 import { useAuditConclusions } from '@/pages/shell/owner/useAuditConclusions'
 import { GroupFold, ShowMore, StateRow } from '@/components/layout/consoleLayoutV0'
@@ -47,10 +47,11 @@ function Checked({ seat, charter }: { seat: string; charter?: string }) {
 }
 
 /** The line's standing as the platform computes it from its ledger (items' states from commits and audit conclusions). */
-type LedgerRead = { line: LedgerLine | undefined; read: boolean; error: string | null }
+type LedgerRead = { line: LedgerLine | undefined; read: boolean; error: string | null; notSeated?: boolean }
 function Ledger({ l }: { l: LedgerRead }) {
   if (l.error) return <span className="text-[12px] text-muted-foreground" title={l.error}>Ledger not read</span>
   if (!l.read) return null
+  if (l.notSeated) return <span className="text-[12px] text-muted-foreground" data-line-not-seated title="The seat roster names another session for this charter; its ledger goes with that session">Not seated · ledger with the seated session</span>
   if (!l.line) return <span className="text-[12px] text-muted-foreground" title="No ledger entry names this line or its session">No ledger</span>
   return <span className="text-[12px] font-medium text-foreground" data-line-ledger title={`Computed by the platform from the line's ledger (${l.line.id}): items' states from commits and audit conclusions`}>{`Ledger ${ledgerText(l.line)}`}</span>
 }
@@ -64,19 +65,37 @@ function Progress({ p }: { p: ProgressRead }) {
   if (p.error) return <p className="m-0 text-[12px] text-muted-foreground" data-line-progress>{`Progress readings not read: ${p.error}`}</p>
   if (!p.readings) return null
   const lanes = p.work == null ? null : lanesOf(p.readings, p.work)
+  // Up to three lanes that still move, most recent first; the stopped ones as a count with the oldest, all a tap away.
+  const moving = lanes?.filter(l => !l.age?.stopped) ?? []
+  const stalled = lanes ? stalledOf(lanes) : { n: 0, oldest: null }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" data-line-progress>
       <span className="text-foreground">{landingText(p.readings, p.domain)}</span>
       {lanes == null ? <span className="text-muted-foreground">lanes: no ledger names them</span>
         : lanes.length === 0 ? <span className="text-muted-foreground">lanes: none named in the ledger</span>
-          : lanes.slice(0, 3).map(({ lane, age }) => (
-            <span key={lane} className="inline-flex items-center gap-1" title={age?.note ?? `${lane}: the readout has no row`} data-lane={lane}>
-              <span className="text-muted-foreground">{lane}</span>
-              <span className={age == null || age.days == null ? 'text-muted-foreground' : 'text-foreground'}>{age == null || age.days == null ? 'not measured' : `last commit ${ageText(age)} ago`}</span>
-              {age?.stopped ? <StatusChip status="degraded">stalled</StatusChip> : null}
-            </span>
-          ))}
+          : <>
+            {moving.slice(0, 3).map(({ lane, age }) => <Lane key={lane} lane={lane} age={age} />)}
+            {stalled.n > 0 || lanes.length > 3
+              ? <details className="w-full" data-line-lanes>
+                  <summary className="flex min-h-10 cursor-pointer items-center gap-2">
+                    {stalled.n > 0 ? <StatusChip status="degraded">{`${stalled.n} stalled · oldest ${ageText(stalled.oldest)}`}</StatusChip> : null}
+                    <span className="text-muted-foreground">{`All ${lanes.length} lanes`}</span>
+                  </summary>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">{lanes.map(({ lane, age }) => <Lane key={lane} lane={lane} age={age} />)}</div>
+                </details>
+              : null}
+          </>}
     </div>
+  )
+}
+
+function Lane({ lane, age }: { lane: string; age: LaneAge | null }) {
+  return (
+    <span className="inline-flex items-center gap-1" title={age?.note ?? `${lane}: the readout has no row`} data-lane={lane}>
+      <span className="text-muted-foreground">{lane}</span>
+      <span className={age == null || age.days == null ? 'text-muted-foreground' : 'text-foreground'}>{age == null || age.days == null ? 'not measured' : `last commit ${ageText(age)} ago`}</span>
+      {age?.stopped ? <StatusChip status="degraded">stalled</StatusChip> : null}
+    </span>
   )
 }
 
@@ -192,11 +211,22 @@ export function LinesNow() {
   const progress = useQuery({ queryKey: ['readings', 'progress'], queryFn: ({ signal }) => fetchProgressReadings(signal), staleTime: 300_000, retry: false })
   const ledgerIds = (ledgers.data?.lines ?? []).map(l => l.id)
   const details = useQueries({ queries: ledgerIds.map(id => ({ queryKey: ['ledger', 'line', id], queryFn: () => fetchLedgerLine(id), staleTime: 300_000, retry: false })) })
-  const ledgerFor = (r: LineRow): LedgerRead => ({
-    line: ledgerOf(ledgers.data?.lines, r.status?.charter, r.session),
-    read: ledgers.data != null,
-    error: ledgers.isError ? (ledgers.error instanceof Error ? ledgers.error.message : 'request failed') : null,
-  })
+  // A ledger is the seated session's: when the roster names another session for the charter, this one is not seated.
+  const seatedElsewhere = (r: LineRow, line: LedgerLine | undefined) => {
+    if (!line || !roster.data) return false
+    const seat = roster.data.seats.find(s => s.seat === line.id && !s.ended)
+    return seat?.thread != null && seat.thread !== r.session && seat.thread !== `thread:${r.session}`
+  }
+  const ledgerFor = (r: LineRow): LedgerRead => {
+    const line = ledgerOf(ledgers.data?.lines, r.status?.charter, r.session)
+    const notSeated = seatedElsewhere(r, line)
+    return {
+      line: notSeated ? undefined : line,
+      read: ledgers.data != null,
+      error: ledgers.isError ? (ledgers.error instanceof Error ? ledgers.error.message : 'request failed') : null,
+      notSeated,
+    }
+  }
   const threads = useQuery({ queryKey: ['agent-threads'], queryFn: fetchAgentThreads, refetchInterval: REFRESH_MS, retry: false })
   const approvals = useQuery({ queryKey: ['approvals', 'pending'], queryFn: () => fetchApprovalList('pending'), refetchInterval: REFRESH_MS, retry: false })
   const lineage = useQuery({ queryKey: ['lineage-lines', LINEAGE_DAYS], queryFn: () => fetchLineage(LINEAGE_DAYS), staleTime: 60_000, retry: false })
@@ -209,7 +239,8 @@ export function LinesNow() {
   const systemOf = (session: string) => readings.isError ? `could not be read: ${readings.error instanceof Error ? readings.error.message : 'request failed'}` : lineReadingText(readings.data, domainOf(session))
 
   const progressFor = (r: LineRow): ProgressRead => {
-    const line = ledgerOf(ledgers.data?.lines, r.status?.charter, r.session)
+    const found = ledgerOf(ledgers.data?.lines, r.status?.charter, r.session)
+    const line = seatedElsewhere(r, found) ? undefined : found
     const i = line ? ledgerIds.indexOf(line.id) : -1
     return {
       readings: progress.data,
