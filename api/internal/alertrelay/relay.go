@@ -53,6 +53,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+	"github.com/weitingzhao/bifrost-platform/api/internal/webpush"
 )
 
 // Config comes from the plane's environment; the relay is off unless Enabled.
@@ -66,11 +67,17 @@ type Config struct {
 	// Reserve is how many messages of the push service's quota alerts leave
 	// for /alerts/notify and the dead-man page. 0 never holds an alert.
 	Reserve int
+	// WebPushFile holds the Console web push key pair and subscriptions;
+	// empty turns web push off. WebPushSubject is the VAPID contact.
+	WebPushFile    string
+	WebPushSubject string
 }
 
 // ConfigFromEnv reads ALERT_RELAY (on|off), NTFY_URL, NTFY_TOPIC,
-// ALERT_RELAY_TOKEN, ALERT_RELAY_HEARTBEAT_MAX (Go duration, default 15m) and
-// ALERT_RELAY_NTFY_RESERVE (messages, default 50).
+// ALERT_RELAY_TOKEN, ALERT_RELAY_HEARTBEAT_MAX (Go duration, default 15m),
+// ALERT_RELAY_NTFY_RESERVE (messages, default 50), ALERT_RELAY_WEBPUSH_FILE
+// (deploy_mac_mini.sh sets it; unset or "off" turns web push off) and
+// ALERT_RELAY_WEBPUSH_SUBJECT (default https://ops.bifrost.lan).
 func ConfigFromEnv() Config {
 	c := Config{
 		Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("ALERT_RELAY")), "on"),
@@ -89,6 +96,13 @@ func ConfigFromEnv() Config {
 	}
 	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv("ALERT_RELAY_NTFY_RESERVE"))); err == nil && n >= 0 {
 		c.Reserve = n
+	}
+	if f := strings.TrimSpace(os.Getenv("ALERT_RELAY_WEBPUSH_FILE")); !strings.EqualFold(f, "off") {
+		c.WebPushFile = f
+	}
+	c.WebPushSubject = strings.TrimSpace(os.Getenv("ALERT_RELAY_WEBPUSH_SUBJECT"))
+	if c.WebPushSubject == "" {
+		c.WebPushSubject = "https://ops.bifrost.lan"
 	}
 	return c
 }
@@ -156,6 +170,11 @@ type Relay struct {
 	quotaAt    time.Time
 	quotaLeft  int
 	quotaKnown bool
+
+	// push is the Console web push channel; nil when off or not opened.
+	push     *webpush.Pusher
+	pushSent int
+	pushErr  string
 }
 
 func New(cfg Config) *Relay {
@@ -164,6 +183,14 @@ func New(cfg Config) *Relay {
 	r.started = r.now()
 	sum := sha256.Sum256([]byte(cfg.NtfyURL + "/" + cfg.Topic))
 	r.target = "ntfy:" + hex.EncodeToString(sum[:])[:12]
+	if cfg.WebPushFile != "" {
+		p, err := webpush.Open(cfg.WebPushFile, cfg.WebPushSubject)
+		if err != nil {
+			slog.Error("alert relay web push off", "err", err)
+		} else {
+			r.push = p
+		}
+	}
 	return r
 }
 
@@ -173,6 +200,10 @@ func (r *Relay) Mount(rt chi.Router) {
 	rt.Post("/alerts/alertmanager", r.authed(r.handleAlerts))
 	rt.Post("/alerts/heartbeat", r.authed(r.handleHeartbeat))
 	rt.Post("/alerts/notify", r.authed(r.handleNotify))
+	rt.Get("/alerts/webpush", r.authed(r.handleWebPush))
+	rt.Post("/alerts/webpush/subscriptions", r.authed(r.handleSubscribe))
+	rt.Delete("/alerts/webpush/subscriptions", r.authed(r.handleUnsubscribe))
+	rt.Post("/alerts/webpush/test", r.authed(r.handleWebPushTest))
 }
 
 // not-a-wall: authenticates the relay's caller; what an alert may do is decided elsewhere
@@ -350,6 +381,10 @@ func (r *Relay) overReserve(ctx context.Context) bool {
 	if r.cfg.Reserve <= 0 {
 		return false
 	}
+	if r.push != nil && r.push.Count() > 0 {
+		// the ntfy quota does not bound web push
+		return false
+	}
 	r.mu.Lock()
 	fresh := r.quotaKnown && r.now().Sub(r.quotaAt) < quotaTTL
 	r.mu.Unlock()
@@ -509,19 +544,17 @@ func (r *Relay) handleNotify(w http.ResponseWriter, req *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "priority must be 1..5"})
 		return
 	}
-	err := r.publish(req.Context(), Message{
+	ds, err := r.deliver(req.Context(), Message{
 		Title:    title,
 		Body:     message,
 		Priority: priority,
 		ClickURL: strings.TrimSpace(body.ClickURL),
 	})
-	d := Delivery{Channel: "ntfy", Target: r.target, Result: DeliveryAccepted}
 	if err != nil {
-		d.Result, d.Error = DeliveryFailed, err.Error()
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "deliveries": []Delivery{d}})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error(), "deliveries": ds})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "sent", "deliveries": []Delivery{d}})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "sent", "deliveries": ds})
 }
 
 func (r *Relay) handleHeartbeat(w http.ResponseWriter, req *http.Request) {
@@ -600,7 +633,48 @@ func (r *Relay) Start(ctx context.Context) {
 	})
 }
 
+// publish delivers m on every channel and succeeds when one took it: a
+// device that got the web push needs no ntfy retry.
 func (r *Relay) publish(ctx context.Context, m Message) error {
+	_, err := r.deliver(ctx, m)
+	return err
+}
+
+// deliver sends m by web push (when a device is subscribed) and by ntfy,
+// and reports each channel. The error is nil when any channel accepted.
+func (r *Relay) deliver(ctx context.Context, m Message) ([]Delivery, error) {
+	var out []Delivery
+	pushed := false
+	if r.push != nil && r.push.Count() > 0 {
+		n, err := r.push.Send(ctx, webpush.Notification{
+			Title: m.Title, Body: m.Body, URL: webpush.ConsolePath(m.ClickURL), Urgent: m.Priority >= 4,
+		})
+		d := Delivery{Channel: "webpush", Target: fmt.Sprintf("webpush:%d", n), Result: DeliveryAccepted}
+		r.mu.Lock()
+		if err != nil {
+			d.Result, d.Error = DeliveryFailed, err.Error()
+			r.pushErr = err.Error()
+			slog.Warn("alert relay web push failed", "title", m.Title, "err", err)
+		} else {
+			pushed = true
+			r.pushSent++
+		}
+		r.mu.Unlock()
+		out = append(out, d)
+	}
+	err := r.publishNtfy(ctx, m)
+	d := Delivery{Channel: "ntfy", Target: r.target, Result: DeliveryAccepted}
+	if err != nil {
+		d.Result, d.Error = DeliveryFailed, err.Error()
+	}
+	out = append(out, d)
+	if pushed {
+		return out, nil
+	}
+	return out, err
+}
+
+func (r *Relay) publishNtfy(ctx context.Context, m Message) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.cfg.NtfyURL+"/"+r.cfg.Topic, bytes.NewBufferString(m.Body))
 	if err != nil {
 		return err
@@ -668,6 +742,13 @@ func (r *Relay) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	}
 	if r.lastErr != "" {
 		out["last_error"] = r.lastErr
+	}
+	if r.push != nil {
+		wpo := map[string]any{"devices": len(r.push.Devices()), "sent": r.pushSent}
+		if r.pushErr != "" {
+			wpo["last_error"] = r.pushErr
+		}
+		out["webpush"] = wpo
 	}
 	writeJSON(w, http.StatusOK, out)
 }

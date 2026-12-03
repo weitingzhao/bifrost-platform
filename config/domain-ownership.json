@@ -429,7 +429,7 @@
       "buildings": [
         {"id": "gate", "paths": ["api/internal/actions", "api/internal/actuationpolicy", "api/internal/workactions"]},
         {"id": "cards", "paths": ["api/internal/approvals", "api/internal/approvalrules"]},
-        {"id": "notify", "paths": ["api/internal/approvalnotify", "api/internal/alertrelay"]},
+        {"id": "notify", "paths": ["api/internal/approvalnotify", "api/internal/alertrelay", "api/internal/webpush"]},
         {"id": "readings", "paths": ["api/internal/approvalreadings", "api/internal/agentrt/assessmentreadings", "api/internal/assessmentview", "api/internal/agentrt/readslot", "api/internal/agentrt/approvalfacts", "api/internal/agentrt/wallrefusal"]},
         {"id": "questions", "paths": ["api/internal/questions", "api/internal/agentrt/questionbridge"]},
         {"id": "exec", "paths": ["api/internal/ownerexec", "api/cmd/owner-exec", "api/internal/hostrecipe"]},
@@ -477,6 +477,10 @@
           {"method": "POST", "path": "/api/v1/agentrt/plan/{id}/signoff", "handler": "api/internal/agentrt/planapi.HandleSignOffStep", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/progress", "handler": "api/internal/agentrt/planapi.HandleProgress", "consumers": ["console", "trade-infra"]},
           {"method": "GET", "path": "/api/v1/actions", "handler": "api/internal/actions.HandleList", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/notify/webpush", "handler": "api/internal/notice.WebPushProxy", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/notify/webpush/subscriptions", "handler": "api/internal/notice.WebPushProxy", "consumers": ["console"]},
+          {"method": "DELETE", "path": "/api/v1/notify/webpush/subscriptions", "handler": "api/internal/notice.WebPushProxy", "consumers": ["console"]},
+          {"method": "POST", "path": "/api/v1/notify/webpush/test", "handler": "api/internal/notice.WebPushProxy", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/lines", "handler": "api/internal/ledger.Routes.HandleLines", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/lines/{line}", "handler": "api/internal/ledger.Routes.HandleLine", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandleEntry", "consumers": ["console", "mcp"]},
@@ -1738,6 +1742,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-16 source and caller audit: shared authentication, action audit and job observations across domain handlers; implementation, authorization, refusal and dispatch behavior unchanged"
+    },
+    "api/internal/webpush": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-03 approvals (notify) adds it: the Console home-screen app's web push transport, used only by api/internal/alertrelay; it is the channel that reaches the Owner, the same job as alertrelay's ntfy, and decides nothing"
     },
     "api/internal/alertrelay": {
       "domains": [

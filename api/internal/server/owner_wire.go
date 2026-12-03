@@ -17,6 +17,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	"github.com/weitingzhao/bifrost-platform/api/internal/notice"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -128,6 +129,15 @@ func (s *Server) mountOwner(r chi.Router) {
 		CreateJob:      s.handleCreateJob,
 		DeleteFinished: s.handleDeleteFinished,
 		Probe:          s.handleProbe,
+	})
+	// Console web push (the home-screen app's notifications): admin only,
+	// since a subscribed device receives every Owner page.
+	r.Group(func(r chi.Router) {
+		r.Use(s.auth.Require(actuation.RoleAdmin))
+		for route, relay := range notice.WebPushPaths {
+			method, path, _ := strings.Cut(route, " ")
+			r.Method(method, path, notice.WebPushProxy(relay))
+		}
 	})
 }
 

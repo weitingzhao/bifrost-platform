@@ -573,6 +573,8 @@ export PLATFORM_DATA_DIR=${REMOTE_DIR}/operator-plane-data
 export OPERATOR_PLANE_LISTEN=:${OPERATOR_PLANE_PORT}
 export OPERATOR_PLANE_AUTOPILOT=${OPERATOR_PLANE_AUTOPILOT}
 export ALERT_RELAY=${ALERT_RELAY}
+# Console web push (internal/webpush): key pair and subscriptions, mode 0600; kept across deploys.
+export ALERT_RELAY_WEBPUSH_FILE=${REMOTE_DIR}/config/webpush.json
 export SATELLITE_PROBE_BRIDGE_URL=http://${PLATFORM_LAN_HOST}:8786
 export PLANE_HEALTH_URLS=http://192.168.10.50:${OPERATOR_PLANE_PORT},http://192.168.10.52:${OPERATOR_PLANE_PORT}
 # Self-update (internal/hostupdate): the host id the platform knows and the

@@ -272,3 +272,7 @@ deny	GET /api/v1/agentrt/ledger/lines
 deny	GET /api/v1/agentrt/ledger/lines/{line}
 deny	PUT /api/v1/agentrt/ledger/entry
 deny	GET /api/v1/readings/record-rows
+deny	GET /api/v1/notify/webpush
+deny	POST /api/v1/notify/webpush/subscriptions
+deny	DELETE /api/v1/notify/webpush/subscriptions
+deny	POST /api/v1/notify/webpush/test

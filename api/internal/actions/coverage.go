@@ -95,6 +95,11 @@ func init() {
 		"POST /api/v1/questions/{id}/withdraw",
 		"POST /api/v1/questions/{id}/ack",
 	)
+	exempt("Console web push: an admin registers or removes the device the Owner's notifications go to, or sends it a test; forwarded to the alert relay, changes no cluster resource",
+		"POST /api/v1/notify/webpush/subscriptions",
+		"DELETE /api/v1/notify/webpush/subscriptions",
+		"POST /api/v1/notify/webpush/test",
+	)
 	exempt("reads the level a request with these params would get; POST only because params can be a manifest or a command; creates and writes nothing",
 		"POST /api/v1/actions/{id}/classify",
 	)

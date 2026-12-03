@@ -71,6 +71,7 @@ modules:
       api/cmd/agentrt-recorder-import: ["api/cmd/agentrt-recorder-import"]
       api/cmd/infracheck: ["api/cmd/infracheck", "api/internal/agentrt/infracheck/testdata"]
       api/cmd/platform-api: ["api/cmd/platform-api"]
+      api/internal/webpush: ["api/internal/webpush"]
       api/internal/actions:
         - "api/internal/actions"
         - "api/internal/config"
