@@ -54,7 +54,7 @@ const clientWord = (s: string | undefined): StatusWord => (s && CLIENT_WORD[s]) 
 const RANK: Record<StatusWord, number> = { fail: 5, warn: 4, unknown: 3, pending: 2, info: 1, boundary: 0.5, ok: 0 }
 const worstOf = (ws: StatusWord[]): StatusWord => ws.reduce<StatusWord>((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok')
 /** A time on the operator's clock (America/Chicago); the text as given when it does not parse. */
-const clock = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZoneName: 'short' }) }
+const clock = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }) }
 /**
  * A seat's id as the board can show it: the seat roster's short name for the thread sitting it (catalog/seats), else
  * a thread's first 8 characters, any other id as it is.
