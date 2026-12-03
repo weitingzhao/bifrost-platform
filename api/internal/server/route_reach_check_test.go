@@ -170,7 +170,8 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/catalog/seats": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-02 (map line, the workshop's seat onboarding): one seat's card
 	// computed from the ownership table and the roster (read-only).
-	"GET /api/v1/catalog/seat": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/catalog/seat":      {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/catalog/workforce": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-25 (map line, Foundation R0D): who uses each repository, from
 	// the dependency files each round reads (read-only).
 	"GET /api/v1/catalog/repo-users": {"viewer", "reporter", "operator", "admin", "trade-satellite"},

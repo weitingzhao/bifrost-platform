@@ -1,0 +1,433 @@
+package catalog
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Who works in which domain and at which workstation: the roster the scan
+// kept, grouped by domain (every domain of the table, one with nobody too)
+// and by workstation (the roster's accounts, a harness on a machine), each
+// member with whether its thread is awake by the platform's own records.
+// The page aggregates nothing and judges nothing: the read does. Read-only.
+
+// AwakeWithin is how recent a thread's last sign must be to read awake.
+const AwakeWithin = 30 * time.Minute
+
+// workforceTTL is how long one answer is served from memory: the signs are
+// read from the database per thread, and a page polls.
+const workforceTTL = time.Minute
+
+// ThreadSigns are a thread's last signs in the platform's records; nil is
+// not recorded. BeatsRead is false when the heartbeats were not read at
+// all, so no heartbeat is "not read", not "never beat".
+type ThreadSigns struct {
+	LastBeat     *time.Time `json:"last_beat"`
+	LastRead     *time.Time `json:"last_read"`
+	LastCommit   *time.Time `json:"last_commit"`
+	Unread       *int       `json:"unread"`
+	OldestUnread *time.Time `json:"oldest_unread_at"`
+	BeatsRead    bool       `json:"-"`
+}
+
+// Doing is the newest open item of a seat's ledger line.
+type Doing struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// WorkforceInputs are what the platform lends the read; a nil input is
+// listed in notes and its fields are null.
+type WorkforceInputs struct {
+	// Signs are the given threads' signs, read in one go; a thread left out
+	// has none recorded.
+	Signs func(ctx context.Context, threads []string) (map[string]ThreadSigns, error)
+	Doing func(ctx context.Context, line string) (*Doing, error)
+	// Edges are the uses between domains as the metrics line computes them
+	// (section two of the contract), passed through as they come.
+	Edges func(ctx context.Context) (json.RawMessage, time.Time, error)
+}
+
+// Awake is whether a thread is awake: awake, asleep or unknown (no sign
+// recorded), with the signs it was judged from.
+type Awake struct {
+	Value string `json:"value"`
+	ThreadSigns
+	At time.Time `json:"at"`
+}
+
+// Member is one seat as the workforce read shows it.
+type Member struct {
+	Seat    string `json:"seat"`
+	Title   string `json:"title,omitempty"`
+	Kind    string `json:"kind"`
+	Harness string `json:"harness,omitempty"`
+	Account string `json:"account,omitempty"`
+	Thread  string `json:"thread,omitempty"`
+	Via     string `json:"via,omitempty"`
+	// Addresses are how mail names this seat in from and to: its thread,
+	// roster:<seat> and the seat's name.
+	Addresses []string `json:"addresses"`
+	Awake     Awake    `json:"awake"`
+	Doing     *Doing   `json:"doing"`
+	InvitedBy string   `json:"invited_by,omitempty"`
+	Job       string   `json:"job,omitempty"`
+	// WaitsOwner is not measured yet: always null.
+	WaitsOwner *int `json:"waits_owner"`
+}
+
+// DomainWorkforce is one domain's people.
+type DomainWorkforce struct {
+	Domain string `json:"domain"`
+	Name   string `json:"name,omitempty"`
+	// Order is the domain's place in the table (the map's order), Tier its
+	// tier there; -1 for a bucket the table does not have.
+	Order        int            `json:"order"`
+	Tier         int            `json:"tier"`
+	Members      []Member       `json:"members"`
+	Headcount    map[string]int `json:"headcount"`
+	AwakeCount   int            `json:"awake_count"`
+	UnknownCount int            `json:"unknown_count"`
+}
+
+// Occupant is a seat at a workstation.
+type Occupant struct {
+	Seat   string `json:"seat"`
+	Domain string `json:"domain,omitempty"`
+	Thread string `json:"thread,omitempty"`
+	Awake  string `json:"awake"`
+	Doing  *Doing `json:"current_job"`
+}
+
+// Workstation is one account of the roster: a harness on a machine.
+type Workstation struct {
+	Account   string     `json:"account"`
+	Host      string     `json:"host,omitempty"`
+	Harness   string     `json:"harness,omitempty"`
+	Occupants []Occupant `json:"occupants"`
+	// Awake is awake when any occupant is, unknown when none is known.
+	Awake string `json:"awake"`
+}
+
+// Workforce is GET /catalog/workforce.
+type Workforce struct {
+	Version int        `json:"version"`
+	ReadAt  time.Time  `json:"read_at"`
+	Roster  RosterFrom `json:"roster"`
+	// Rule says how awake is judged.
+	Rule         WorkforceRule     `json:"rule"`
+	Domains      []DomainWorkforce `json:"domains"`
+	Workstations []Workstation     `json:"workstations"`
+	// Edges are section two as the metrics line computes it; null when not
+	// lent. EdgesReadAt is when they were computed.
+	Edges       json.RawMessage `json:"edges"`
+	EdgesReadAt *time.Time      `json:"edges_read_at"`
+	Notes       []string        `json:"notes"`
+}
+
+// WorkforceRule is how awake is judged.
+type WorkforceRule struct {
+	AwakeWithinMinutes int    `json:"awake_within_minutes"`
+	Say                string `json:"say"`
+}
+
+// WorkforceRoute is GET /catalog/workforce.
+type WorkforceRoute struct {
+	Scanner *Scanner
+	In      WorkforceInputs
+	cache   *workforceCache
+}
+
+type workforceCache struct {
+	mu  sync.Mutex
+	at  time.Time
+	doc Workforce
+}
+
+// NewWorkforceRoute serves the workforce read, answered from memory for a
+// minute.
+func NewWorkforceRoute(s *Scanner, in WorkforceInputs) WorkforceRoute {
+	return WorkforceRoute{Scanner: s, In: in, cache: &workforceCache{}}
+}
+
+func (rt WorkforceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	now := rt.Scanner.now()
+	if rt.cache != nil {
+		rt.cache.mu.Lock()
+		defer rt.cache.mu.Unlock()
+		if !rt.cache.at.IsZero() && now.Sub(rt.cache.at) < workforceTTL && !rt.cache.at.After(now) {
+			writeJSON(w, http.StatusOK, rt.cache.doc)
+			return
+		}
+	}
+	doc := rt.Scanner.Workforce(r.Context(), rt.In)
+	if rt.cache != nil {
+		rt.cache.at, rt.cache.doc = now, doc
+	}
+	writeJSON(w, http.StatusOK, doc)
+}
+
+// awakeOf judges a thread's signs at now.
+func awakeOf(s ThreadSigns, now time.Time) Awake {
+	a := Awake{Value: "unknown", ThreadSigns: s, At: now.UTC()}
+	var last *time.Time
+	for _, t := range []*time.Time{s.LastBeat, s.LastRead, s.LastCommit} {
+		if t != nil && (last == nil || t.After(*last)) {
+			last = t
+		}
+	}
+	switch {
+	case last == nil:
+	case now.Sub(*last) <= AwakeWithin:
+		a.Value = "awake"
+	default:
+		a.Value = "asleep"
+	}
+	return a
+}
+
+// Workforce computes the read from the kept roster and the lent signs.
+func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
+	now := s.now()
+	doc := s.seatsDoc()
+	out := Workforce{Version: Version, ReadAt: now.UTC(), Roster: RosterFrom{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, At: doc.At},
+		Rule: WorkforceRule{AwakeWithinMinutes: int(AwakeWithin / time.Minute),
+			Say: "awake: the newest of the thread's last heartbeat, last read of its mail and last commit is within the window; asleep: older; unknown: none recorded"},
+		Domains: []DomainWorkforce{}, Workstations: []Workstation{}, Notes: []string{}}
+	if doc.Note != "" {
+		out.Notes = append(out.Notes, doc.Note)
+	}
+	if in.Signs == nil {
+		out.Notes = append(out.Notes, "the threads' signs are not lent: every member reads unknown")
+	}
+	if in.Doing == nil {
+		out.Notes = append(out.Notes, "the ledgers are not lent: doing is null")
+	}
+	beatsNoted := false
+	var signsOf map[string]ThreadSigns
+	if in.Signs != nil {
+		var threads []string
+		for _, st := range doc.Seats {
+			if st.Ended == "" && st.Thread != "" {
+				threads = append(threads, mailThread(st.Thread))
+			}
+		}
+		var err error
+		if signsOf, err = in.Signs(ctx, threads); err != nil {
+			out.Notes = append(out.Notes, "the threads' signs were not read: "+err.Error())
+		}
+	}
+	extra := s.rosterExtras()
+	byDomain := map[string]*DomainWorkforce{}
+	domainOf := func(id, name string) *DomainWorkforce {
+		if d, ok := byDomain[id]; ok {
+			return d
+		}
+		d := &DomainWorkforce{Domain: id, Name: name, Order: -1, Tier: -1, Members: []Member{}, Headcount: map[string]int{}}
+		byDomain[id] = d
+		return d
+	}
+	var table []contractDomain
+	if k, ok := s.keptSections(); ok {
+		_ = json.Unmarshal(k.Domains, &table)
+	}
+	for i, td := range table {
+		d := domainOf(td.ID, td.Name)
+		d.Order, d.Tier = i, td.Tier
+	}
+	domainOfSeat := map[string]string{}
+	for _, st := range doc.Seats {
+		domainOfSeat[st.Seat] = st.Domain
+	}
+	byAccount := map[string][]Occupant{}
+	for _, st := range doc.Seats {
+		if st.Ended != "" {
+			continue
+		}
+		m := Member{Seat: st.Seat, Title: st.Name, Kind: st.Kind, Harness: st.Harness, Account: st.Account, Thread: mailThread(st.Thread), Via: st.Via,
+			InvitedBy: st.InvitedBy, Job: extra[st.Seat].Job}
+		m.Addresses = addressesOf(m.Thread, st.Seat, st.Name)
+		var signs ThreadSigns
+		if sg, ok := signsOf[m.Thread]; ok {
+			signs = sg
+			if !sg.BeatsRead && !beatsNoted {
+				out.Notes, beatsNoted = append(out.Notes, "heartbeats are not read: awake is judged from mail reads and commits"), true
+			}
+		}
+		m.Awake = awakeOf(signs, now)
+		if in.Doing != nil {
+			m.Doing, _ = in.Doing(ctx, st.Seat)
+		}
+		// A temporary seat with no domain of its own works in the domain of
+		// the seat it works for; a seat with neither is in the outside bucket.
+		dom := st.Domain
+		if dom == "" {
+			dom = domainOfSeat[extra[st.Seat].WorksFor]
+		}
+		if dom == "" {
+			dom = "outside"
+		}
+		d := domainOf(dom, doc.Domains[dom])
+		d.Members = append(d.Members, m)
+		d.Headcount[orUnknown(m.Harness)]++
+		switch m.Awake.Value {
+		case "awake":
+			d.AwakeCount++
+		case "unknown":
+			d.UnknownCount++
+		}
+		for _, d := range append([]string{st.Domain}, st.AlsoDomains...) {
+			if d != "" && d != st.Domain {
+				also := domainOf(d, doc.Domains[d])
+				also.Members = append(also.Members, m)
+			}
+		}
+		if m.Account != "" {
+			byAccount[m.Account] = append(byAccount[m.Account], Occupant{Seat: m.Seat, Domain: dom, Thread: m.Thread, Awake: m.Awake.Value, Doing: m.Doing})
+		}
+	}
+	for _, d := range byDomain {
+		sort.Slice(d.Members, func(i, j int) bool { return d.Members[i].Seat < d.Members[j].Seat })
+		out.Domains = append(out.Domains, *d)
+	}
+	sort.Slice(out.Domains, func(i, j int) bool {
+		a, b := out.Domains[i], out.Domains[j]
+		if (a.Order < 0) != (b.Order < 0) {
+			return a.Order >= 0
+		}
+		if a.Order != b.Order {
+			return a.Order < b.Order
+		}
+		return a.Domain < b.Domain
+	})
+	for _, a := range rosterAccounts(doc.Roster) {
+		ws := Workstation{Account: a.ID, Host: a.Host, Harness: a.Harness, Occupants: byAccount[a.ID], Awake: "unknown"}
+		if ws.Occupants == nil {
+			ws.Occupants = []Occupant{}
+		}
+		for _, o := range ws.Occupants {
+			if o.Awake == "awake" {
+				ws.Awake = "awake"
+			} else if o.Awake == "asleep" && ws.Awake == "unknown" {
+				ws.Awake = "asleep"
+			}
+		}
+		out.Workstations = append(out.Workstations, ws)
+	}
+	if in.Edges == nil {
+		out.Notes = append(out.Notes, "the edges between domains are not lent yet (the metrics line computes them): edges is null")
+	} else if raw, at, err := in.Edges(ctx); err == nil && raw != nil {
+		out.Edges = raw
+		if !at.IsZero() {
+			at := at.UTC()
+			out.EdgesReadAt = &at
+		}
+	} else if err != nil {
+		out.Notes = append(out.Notes, "the edges were not read: "+err.Error())
+	}
+	return out
+}
+
+// mailThread is a roster session as the mailbox names its actor: a bare
+// session of another harness gets the thread: prefix too.
+func mailThread(t string) string {
+	if t == "" || strings.HasPrefix(t, "thread:") {
+		return t
+	}
+	return "thread:" + t
+}
+
+func orUnknown(s string) string {
+	if s == "" {
+		return "unknown"
+	}
+	return s
+}
+
+type rosterAccount struct {
+	ID      string `json:"id"`
+	Host    string `json:"host"`
+	Harness string `json:"harness"`
+}
+
+// rosterAccounts are the roster's accounts section as written, in order.
+func rosterAccounts(roster map[string]any) []rosterAccount {
+	raw, err := json.Marshal(roster["accounts"])
+	if err != nil {
+		return nil
+	}
+	var out []rosterAccount
+	_ = json.Unmarshal(raw, &out)
+	keep := out[:0]
+	for _, a := range out {
+		if a.ID != "" {
+			keep = append(keep, a)
+		}
+	}
+	return keep
+}
+
+// addressesOf are the ways mail names a seat, without repeats.
+func addressesOf(thread, seat, name string) []string {
+	out := []string{}
+	for _, a := range []string{thread, "roster:" + seat, seat, name} {
+		if a == "" || a == "roster:" {
+			continue
+		}
+		dup := false
+		for _, b := range out {
+			dup = dup || a == b
+		}
+		if !dup {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+type rosterExtra struct {
+	Job      string
+	WorksFor string
+}
+
+// rosterExtras are the roster fields the served seat leaves out (a
+// temporary seat's job and the seat it works for), as written.
+func (s *Scanner) rosterExtras() map[string]rosterExtra {
+	out := map[string]rosterExtra{}
+	raw, err := s.kept().Read(keptRosterRaw)
+	if err != nil || raw == nil {
+		return out
+	}
+	var w struct {
+		Roster map[string][]map[string]any `json:"roster"`
+	}
+	if json.Unmarshal(raw, &w) != nil {
+		return out
+	}
+	for _, sec := range []string{"seats", "temporary", "outside_seats"} {
+		for _, row := range w.Roster[sec] {
+			id, _ := row["id"].(string)
+			if id == "" {
+				continue
+			}
+			job, _ := row["job"].(string)
+			wf, _ := row["works_for"].(string)
+			out[id] = rosterExtra{Job: job, WorksFor: wf}
+		}
+	}
+	return out
+}
+
+// RosterFrom is where the roster was read and when.
+type RosterFrom struct {
+	Repo   string    `json:"repo,omitempty"`
+	Commit string    `json:"commit,omitempty"`
+	Path   string    `json:"path,omitempty"`
+	At     time.Time `json:"at,omitempty"`
+}

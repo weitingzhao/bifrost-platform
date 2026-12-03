@@ -81,6 +81,7 @@
     "get_unperceived",
     "get_waits",
     "get_wall_blocks",
+    "get_workforce",
     "gitops_rollback_app",
     "gitops_sync_app",
     "hold_release_window",
@@ -1246,6 +1247,17 @@
    "params": [
     "days"
    ],
+   "consequence_note": false
+  },
+  {
+   "name": "get_workforce",
+   "description": "Who works in which domain and at which workstation (read-only), computed by the map from the roster it keeps and the platform's own records; a page aggregates nothing. Returns {read_at, roster {repo, commit, path, at}, rule {awake_within_minutes, say}, domains: [{domain, name, order, tier, members: [{seat, title, kind, harness, account, thread, via, addresses, awake {value awake|asleep|unknown, last_beat, last_read, last_commit, unread, oldest_unread_at, at}, doing, invited_by, job, waits_owner}], headcount by harness, awake_count, unknown_count}], workstations: [{account, host, harness, occupants: [{seat, domain, thread, awake, current_job}], awake}], edges, edges_read_at, notes}. Every domain of the ownership table is listed, an empty one too, in the table order; a seat with no domain of its own is in the domain of the seat it works_for, else in outside; ended seats are left out. awake is the newest of the last heartbeat, last mail read and last commit within the window; unknown when none is recorded. null means not read or not lent, never 0: notes says which inputs are missing (heartbeats, the lines' ledgers, the edges between domains). Answered from memory for a minute.",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [],
    "consequence_note": false
   },
   {

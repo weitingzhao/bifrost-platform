@@ -1,0 +1,90 @@
+package catalog
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// Origin: 2026-12-03, the workshop's workforce contract (11-station I41): no
+// read said who works in which domain, on which workstation, and whether the
+// thread is awake; the page was to aggregate nothing. Every table domain is
+// listed, an empty one too, in the table's order; a temporary seat with no
+// domain works in the domain of the seat it works for; a bare codex session is
+// addressed as thread:<session>; awake is the newest sign within 30 minutes,
+// unknown when none is recorded, and an input not lent reads null with a note,
+// never 0. Control: a seat whose newest sign is an hour old reads asleep.
+func TestWorkforceGroupsTheRosterByDomainAndWorkstation(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	sec, _ := json.Marshal(map[string]any{"domains": []map[string]any{
+		{"id": "foundation", "name": "Foundation", "tier": 0}, {"id": "plan", "name": "Plan", "tier": 1}, {"id": "audit", "name": "Audit", "tier": 2}}})
+	_ = s.kept().Write(keptWorkloads, sec)
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: 0-2-catalog, name: catalog, charter: a.md, domain_id: foundation, kind: owner, harness: claude, account: claude@macpro, session: local_a}
+  - {id: 1-plan, charter: b.md, domain_id: plan, kind: owner, harness: codex, account: codex@win2, session: 01a23a6d}
+temporary:
+  - {id: visit, domain_id: null, kind: temporary, harness: codex, account: codex@win2, session: 02b, invited_by: 1-plan, works_for: 1-plan, job: "do one thing", started: 2026-12-03, ended: null}
+  - {id: gone, domain_id: plan, kind: temporary, harness: codex, invited_by: 1-plan, started: 2026-12-01, ended: 2026-12-01}
+accounts:
+  - {id: claude@macpro, host: macpro, harness: claude}
+  - {id: codex@win2, host: win2, harness: codex}
+  - {id: idle@box, host: box, harness: opencode}
+`), true, nil
+	}}
+	s.keepSeats("infra", tree)
+
+	recent, old := now.Add(-5*time.Minute), now.Add(-time.Hour)
+	one := 1
+	in := WorkforceInputs{Signs: func(_ context.Context, threads []string) (map[string]ThreadSigns, error) {
+		if len(threads) != 3 {
+			return nil, errors.New("the ended visit is not asked")
+		}
+		return map[string]ThreadSigns{"thread:local_a": {LastRead: &old, LastCommit: &recent, Unread: &one}, "thread:01a23a6d": {LastRead: &old}}, nil
+	}}
+	doc := NewWorkforceRoute(s, in)
+	w := httptest.NewRecorder()
+	doc.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/workforce", nil))
+	var got Workforce
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Domains) != 3 || got.Domains[0].Domain != "foundation" || got.Domains[1].Domain != "plan" || got.Domains[2].Domain != "audit" {
+		t.Fatalf("domains in the table's order, the empty one too: %+v", got.Domains)
+	}
+	f, p, a := got.Domains[0], got.Domains[1], got.Domains[2]
+	if len(a.Members) != 0 || a.Order != 2 || a.Tier != 2 {
+		t.Errorf("an empty domain %+v", a)
+	}
+	if len(f.Members) != 1 || f.Members[0].Awake.Value != "awake" || f.AwakeCount != 1 || *f.Members[0].Awake.Unread != 1 || f.Members[0].Doing != nil {
+		t.Errorf("foundation %+v", f)
+	}
+	if m := f.Members[0]; len(m.Addresses) != 4 || m.Addresses[0] != "thread:local_a" || m.Addresses[1] != "roster:0-2-catalog" {
+		t.Errorf("addresses %v", m.Addresses)
+	}
+	if len(p.Members) != 2 || p.Headcount["codex"] != 2 || p.UnknownCount != 1 {
+		t.Fatalf("plan: its owner and the visit working for it, not the ended one: %+v", p)
+	}
+	owner, visit := p.Members[0], p.Members[1]
+	if owner.Thread != "thread:01a23a6d" || owner.Awake.Value != "asleep" {
+		t.Errorf("the control: an hour-old sign reads asleep, a bare session gets thread: %+v", owner)
+	}
+	if visit.Seat != "visit" || visit.Job != "do one thing" || visit.InvitedBy != "1-plan" || visit.Awake.Value != "unknown" {
+		t.Errorf("visit %+v", visit)
+	}
+	if len(got.Workstations) != 3 || len(got.Workstations[1].Occupants) != 2 || got.Workstations[1].Awake != "asleep" || got.Workstations[2].Awake != "unknown" || len(got.Workstations[2].Occupants) != 0 {
+		t.Errorf("workstations %+v", got.Workstations)
+	}
+	if got.Workstations[1].Occupants[1].Domain != "plan" {
+		t.Errorf("an occupant's domain is the one it works in: %+v", got.Workstations[1].Occupants)
+	}
+	if (got.Edges != nil && string(got.Edges) != "null") || got.EdgesReadAt != nil || len(got.Notes) < 2 || got.Rule.AwakeWithinMinutes != 30 {
+		t.Errorf("inputs not lent are null with a note: %s", w.Body.String())
+	}
+}
