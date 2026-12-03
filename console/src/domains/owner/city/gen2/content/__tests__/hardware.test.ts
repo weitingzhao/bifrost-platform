@@ -19,6 +19,13 @@ describe('the hardware district, from one real read', () => {
   it('one building per device the topology lists, and nothing else', () => {
     expect(d.children.map(b => b.id).sort()).toEqual(reads.topology!.map(n => n.id).sort())
   })
+  // 2026-12-02, Signals line: mac-mini-1 and mac-mini-2 are both "Mac Mini" in the topology, so their signs read the same.
+  it('two devices the topology names alike carry their ids; a name of its own stays as it is', () => {
+    expect(dev('mac-mini-1').label).toBe('Mac Mini · mac-mini-1')
+    expect(dev('mac-mini-2').label).toBe('Mac Mini · mac-mini-2')
+    expect(dev('macbook').label).toBe('MacBook Dev')
+    expect(dev('win11-host').label).toBe('Win11 Host')
+  })
   it('states come from the readings: ready, asleep on purpose, nothing reading it', () => {
     expect(dev('mini-pc-a').state).toBe('online')
     expect(dev('gpu-server').state).toBe('standby')

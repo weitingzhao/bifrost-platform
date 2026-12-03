@@ -119,6 +119,10 @@ export function hardwareDistrict(r: HardwareReads, fn = 'system', when = '', uni
   // One measurement for every computer's rooms (unitRooms.ts cityRulers).
   const hostOf = (n: TopoNode) => (n.host && n.host !== '127.0.0.1' ? n.host : null)
   const common = units ? cityRulers((r.topology ?? []).flatMap(n => { const h = hostOf(n); return h ? [{ reads: units, host: h }] : [] })) : undefined
+  // Two boxes the topology gives the same name (mac-mini-1 and mac-mini-2 are both "Mac Mini") carry their id too.
+  const nameOf = (n: TopoNode) => n.label ?? n.id
+  const named = new Map<string, number>()
+  for (const n of r.topology ?? []) named.set(nameOf(n), (named.get(nameOf(n)) ?? 0) + 1)
   const devices = (r.topology ?? []).map(n => {
     const ip = n.host && n.host !== '127.0.0.1' ? n.host : null
     const node = ip ? nodeOfIp.get(ip) ?? null : null
@@ -194,8 +198,9 @@ export function hardwareDistrict(r: HardwareReads, fn = 'system', when = '', uni
     const face: Place['face'] = { roof: node && digits ? digits.padStart(2, '0') : undefined, sign: sign || undefined, ...(node ? { tally: { n: pods, what: 'pods', source: HARDWARE_QUERIES.pods } } : {}) }
     const building: Place = {
       face,
-      // The topology names the box, the cluster its node: show both where they differ (mini-pc-a · ubt-k3s-02).
-      id: n.id, kind: 'building', facility: facilityFor(look, gpu), shape: shapeOf(look, cores, gpu), label: node && !(n.label ?? n.id).includes(node) ? `${n.label ?? n.id} · ${node}` : n.label ?? n.id, look, state,
+      // The topology names the box, the cluster its node: show both where they differ (mini-pc-a · ubt-k3s-02);
+      // a name two boxes share gets the box's id (Mac Mini · mac-mini-1).
+      id: n.id, kind: 'building', facility: facilityFor(look, gpu), shape: shapeOf(look, cores, gpu), label: node && !nameOf(n).includes(node) ? `${nameOf(n)} · ${node}` : (named.get(nameOf(n)) ?? 0) > 1 && nameOf(n) !== n.id ? `${nameOf(n)} · ${n.id}` : nameOf(n), look, state,
       question: `${n.label ?? n.id}${ip ? ` (${ip})` : ''}: is it up, and how full is it?`, dashboard: null, children: rooms,
     }
     return building
