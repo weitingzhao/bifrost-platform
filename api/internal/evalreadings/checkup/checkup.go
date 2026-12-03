@@ -33,7 +33,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // Type is the registered event type; Stream the ledger stream of all records.
@@ -387,7 +386,10 @@ func tooLarge(err error) bool {
 	return errors.As(err, &big)
 }
 
-// wall: checkup.record law: LAW-8 二 reviewed: 2026-12-02 guards: a coverage reading recorded under no known writer (the readout could not attribute it), or a body past maxBody held in memory and written to the ledger revoke: when the route's auth refuses an unknown writer before the handler and the body cap moves to the router
+// The 413 (body past maxBody) and 403 (no known writer) are input checks
+// of a ledger write, not a gate on anyone's work: the route's writers
+// middleware refuses an unknown caller first, and the refusal middleware
+// records what is left under the route.
 // HandleRecord is POST /readings/checkup-coverage.
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {
@@ -399,7 +401,6 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
 		if tooLarge(err) {
-			wallrefusal.Mark(r.Context(), "checkup.record")
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 			return
 		}
@@ -412,7 +413,6 @@ func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	who, err := a.Who(r)
 	if err != nil {
-		wallrefusal.Mark(r.Context(), "checkup.record")
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}

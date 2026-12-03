@@ -15,7 +15,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // A law scan's raw record: one scanner run over one repository at one
@@ -264,7 +263,7 @@ func (a API) SubmitLawScan(ctx context.Context, who actor.Writer, rep LawScanRep
 	return record(ctx, db, who, body)
 }
 
-// wall: checkup.lawscan law: LAW-8 二 reviewed: 2026-12-02 guards: a law-scan reading recorded under no known writer (the readout could not attribute it), or a body past maxLawScanBody held in memory and written to the ledger revoke: when the route's auth refuses an unknown writer before the handler and the body cap moves to the router
+// The 413 and 403 are input checks of a ledger write, as HandleRecord's.
 // HandleLawScan is POST /readings/law-scan.
 func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {
@@ -276,7 +275,6 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
 		if tooLarge(err) {
-			wallrefusal.Mark(r.Context(), "checkup.lawscan")
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
 			return
 		}
@@ -289,7 +287,6 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	}
 	who, err := a.Who(r)
 	if err != nil {
-		wallrefusal.Mark(r.Context(), "checkup.lawscan")
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
 		return
 	}

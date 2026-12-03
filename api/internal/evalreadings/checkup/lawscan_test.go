@@ -190,9 +190,9 @@ func TestALawScanRecordNamesItsCommitAndSession(t *testing.T) {
 // to keep a record of what it refused; the server records a handler's 401,
 // 403, 413 and 429 (wall.request.refused), and a body past the cap was answered 400,
 // so the cap half of checkup.record and checkup.lawscan left no record. Both
-// routes: a body over the cap is 413, an unknown writer is 403, each marked
-// with the route's own wall so the record names it, not the route. The
-// control: a malformed body under the cap stays 400 and marks nothing.
+// routes: a body over the cap is 413, an unknown writer is 403, each recorded
+// under the route (they are input checks, not declared walls). The control:
+// a malformed body under the cap stays 400 and records nothing.
 func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
 	writer := func(*http.Request) (actor.Writer, error) { return actor.Writer{Actor: "thread:scanner"}, nil }
 	nobody := func(*http.Request) (actor.Writer, error) { return actor.Writer{}, errors.New("no known writer") }
@@ -214,8 +214,8 @@ func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
 		good   []byte
 		wall   string
 	}{
-		{"law-scan", func(a API) http.HandlerFunc { return a.HandleLawScan }, maxLawScanBody, scan, "checkup.lawscan"},
-		{"checkup-coverage", func(a API) http.HandlerFunc { return a.HandleRecord }, maxBody, nil, "checkup.record"},
+		{"law-scan", func(a API) http.HandlerFunc { return a.HandleLawScan }, maxLawScanBody, scan, "route:POST /x"},
+		{"checkup-coverage", func(a API) http.HandlerFunc { return a.HandleRecord }, maxBody, nil, "route:POST /x"},
 	}
 	for _, rt := range routes {
 		var marked string
