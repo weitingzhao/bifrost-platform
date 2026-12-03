@@ -250,8 +250,8 @@ func Compute(items []approvals.Approval, loc *time.Location, now time.Time) Read
 	}
 	toOwner := map[string]*ToOwner{}
 	for _, a := range items {
-		// The Owner's own Console shutdown did not reach him: he started it.
-		if a.Drill || a.InlineGPUShutdown || a.CreatedAt.IsZero() {
+		kind := approvals.ToOwner(a)
+		if kind == "" {
 			continue
 		}
 		d := a.CreatedAt.In(loc).Format("2006-01-02")
@@ -260,19 +260,19 @@ func Compute(items []approvals.Approval, loc *time.Location, now time.Time) Read
 			t = newToOwner()
 			toOwner[d] = t
 		}
-		switch {
-		case a.Action == approvals.OwnerDecisionAction:
+		switch kind {
+		case approvals.ToOwnerDecision:
 			t.Decision = append(t.Decision, a.Number)
-		case approvals.TrackOf(a.Action) == approvals.TrackLaw:
+		case approvals.ToOwnerLaw:
 			t.Law = append(t.Law, a.Number)
-		case approvals.SixClasses[a.OwnerClass] != "":
+		case approvals.ToOwnerSix:
 			t.Six = append(t.Six, a.Number)
 			t.SixByClass[a.OwnerClass] = append(t.SixByClass[a.OwnerClass], a.Number)
-		case approvals.IsHardware(a):
+		case approvals.ToOwnerHardware:
 			t.Hardware = append(t.Hardware, a.Number)
-		case a.OwnerClass == approvals.OwnerClassNoUndo:
+		case approvals.ToOwnerNoUndo:
 			t.NoUndo = append(t.NoUndo, a.Number)
-		default:
+		case approvals.ToOwnerDaily:
 			t.Daily = append(t.Daily, a.Number)
 		}
 	}

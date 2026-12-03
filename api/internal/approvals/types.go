@@ -283,6 +283,38 @@ func namesItem(a Approval, item string) bool {
 	return false
 }
 
+// What reached the Owner, one kind per card (LAW-6 二): ToOwner answers it.
+const (
+	ToOwnerDecision = "decision"
+	ToOwnerLaw      = "law"
+	ToOwnerSix      = "six"
+	ToOwnerHardware = "hardware"
+	ToOwnerNoUndo   = "no_undo"
+	ToOwnerDaily    = "daily"
+)
+
+// ToOwner is the kind a card that reached the Owner counts as: a decision
+// card, a law ticket, one of the six classes, a hardware change, a card with
+// no way back, else daily (the gap LAW-6 二 closes to 0). It is "" for what
+// did not reach him: a drill, his own Console shutdown, a card with no time.
+func ToOwner(a Approval) string {
+	switch {
+	case a.Drill || a.InlineGPUShutdown || a.CreatedAt.IsZero():
+		return ""
+	case a.Action == OwnerDecisionAction:
+		return ToOwnerDecision
+	case TrackOf(a.Action) == TrackLaw:
+		return ToOwnerLaw
+	case SixClasses[a.OwnerClass] != "":
+		return ToOwnerSix
+	case IsHardware(a):
+		return ToOwnerHardware
+	case a.OwnerClass == OwnerClassNoUndo:
+		return ToOwnerNoUndo
+	}
+	return ToOwnerDaily
+}
+
 // DailyCardNote is what the requesting thread reads back when it builds a
 // card that is neither a law ticket nor one of the six classes. LAW-6 二:
 // only those two reach the Owner's phone; everything else that can be undone

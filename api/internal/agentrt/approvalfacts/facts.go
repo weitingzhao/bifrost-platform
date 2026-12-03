@@ -36,7 +36,18 @@ func Fact(a approvals.Approval) (seenfacts.ApprovalFact, bool) {
 	if task == "" {
 		task = get("task", approvalTask)
 	}
-	return seenfacts.ApprovalFact{Number: int64(a.Number), Status: a.Status, Action: a.Action, Tier: a.Tier, Env: a.Env, Repo: get("repo", approvalRepo), Task: task, Op: get("op", approvalOp), Requester: actor(a.Requester), DecidedBy: actor(a.DecidedBy), CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt, Expired: a.Status == approvals.StatusExpired}, true
+	return seenfacts.ApprovalFact{Number: int64(a.Number), Status: a.Status, Action: a.Action, Tier: a.Tier, Env: a.Env, Repo: get("repo", approvalRepo), Task: task, Op: get("op", approvalOp), Requester: actor(a.Requester), DecidedBy: actor(a.DecidedBy), CreatedAt: a.CreatedAt, DecidedAt: a.DecidedAt, Expired: a.Status == approvals.StatusExpired,
+		ToOwner: approvals.ToOwner(a), OwnerClass: shaped(a.OwnerClass, ownerClass), Track: approvals.TrackOf(a.Action)}, true
+}
+
+// ownerClass is the shape of a six-class claim (H1-H6, HW, NR).
+var ownerClass = regexp.MustCompile(`^[A-Z0-9]{1,4}$`)
+
+func shaped(v string, re *regexp.Regexp) string {
+	if re.MatchString(v) {
+		return v
+	}
+	return ""
 }
 
 func actor(v string) string {

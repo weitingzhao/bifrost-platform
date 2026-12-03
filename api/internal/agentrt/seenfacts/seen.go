@@ -102,11 +102,15 @@ type ApprovalFact struct {
 	Requester, DecidedBy string
 	CreatedAt, DecidedAt time.Time
 	Expired              bool
+	// ToOwner is the kind the card counts as when it reached the Owner
+	// (approvals.ToOwner), "" when it did not; OwnerClass is the six-class
+	// claim it carries, Track its track (law for a change of law).
+	ToOwner, OwnerClass, Track string
 }
 
 func approvalSeenBody(a ApprovalFact) map[string]any {
 	body := map[string]any{"approval": a.Number, "status": a.Status, "action": a.Action, "tier": a.Tier, "created_at": a.CreatedAt.UTC().Format(time.RFC3339), "expired": a.Expired}
-	for k, v := range map[string]string{"env": a.Env, "repo": a.Repo, "task": a.Task, "op": a.Op, "requester": a.Requester, "decided_by": a.DecidedBy} {
+	for k, v := range map[string]string{"env": a.Env, "repo": a.Repo, "task": a.Task, "op": a.Op, "requester": a.Requester, "decided_by": a.DecidedBy, "to_owner": a.ToOwner, "owner_class": a.OwnerClass, "track": a.Track} {
 		if v != "" {
 			body[k] = v
 		}

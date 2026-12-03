@@ -67,3 +67,27 @@ func TestApprovalFactKeepsRequesterAndDecider(t *testing.T) {
 		t.Fatalf("free text or empty kept: %+v %v", f, b)
 	}
 }
+
+// 2026-12-02: the metrics line could not count daily cards by line and day
+// from the event ledger: approval_seen carried no track or owner class, and
+// the approval store keeps only the last few dozen cards. The fact now says
+// what kind the card counted as on the Owner's phone.
+func TestApprovalFactSaysWhatReachedTheOwner(t *testing.T) {
+	at := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	daily, _ := Fact(approvals.Approval{Number: 9, Status: approvals.StatusPending, Action: "owner_run_command", CreatedAt: at})
+	if daily.ToOwner != approvals.ToOwnerDaily || daily.OwnerClass != "" {
+		t.Fatalf("daily: %+v", daily)
+	}
+	six, _ := Fact(approvals.Approval{Number: 10, Status: approvals.StatusPending, Action: "owner_run_command", OwnerClass: "H5", CreatedAt: at})
+	if six.ToOwner != approvals.ToOwnerSix || six.OwnerClass != "H5" || six.Body()["owner_class"] != "H5" || six.Body()["to_owner"] != "six" {
+		t.Fatalf("six: %+v %v", six, six.Body())
+	}
+	drill, _ := Fact(approvals.Approval{Number: 11, Status: approvals.StatusPending, Action: "owner_run_command", Drill: true, CreatedAt: at})
+	if _, ok := drill.Body()["to_owner"]; ok {
+		t.Fatalf("a drill did not reach the Owner: %v", drill.Body())
+	}
+	odd, _ := Fact(approvals.Approval{Number: 12, Status: approvals.StatusPending, Action: "owner_run_command", OwnerClass: "h5; drop", CreatedAt: at})
+	if odd.OwnerClass != "" {
+		t.Fatalf("an unshaped class is not copied: %q", odd.OwnerClass)
+	}
+}
