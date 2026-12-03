@@ -28,18 +28,23 @@ func (w ancestryWorld) Contains(_ context.Context, repo, ancestor, commit string
 // The environment's ui, newer than the CI's, stays. The control: an
 // environment ui older than the CI's, or one the history does not hold,
 // gives way to the CI's.
+// 2026-12-03 (the coordinator's question on land-78fs9): a newer ui that is
+// not on ui's main (a branch run by hand) gives way too, or PROD would copy
+// it from STG; "off main gives way" is that case, "newer stays" its control.
 func TestAHeadDeliveryKeepsANewerUIThanItsCIRanWith(t *testing.T) {
 	for _, tc := range []struct {
-		name, running, want string
+		name, running, head, want string
 	}{
-		{"newer stays", "u3", "u3"},
-		{"older gives way", "u0", "u1"},
-		{"unknown gives way", "ux", "u1"},
+		{"newer stays", "u3", "u3", "u3"},
+		{"older gives way", "u0", "u3", "u1"},
+		{"unknown gives way", "ux", "u3", "u1"},
+		{"off main gives way", "u3", "u2", "u1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			base := newWorld()
 			w := ancestryWorld{world: base, history: map[string][]string{"bifrost-ui": {"u0", "u1", "u2", "u3"}}}
 			base.heads["bifrost-platform"] = "b"
+			base.heads["bifrost-ui"] = tc.head
 			base.green("b")
 			base.runs["bifrost-deliver-platform"] = []Run{{Name: "by-hand", Status: RunSucceeded,
 				Params: map[string]string{"revision": "a", "uiRevision": tc.running, "infraRevision": "i1"}}}

@@ -179,7 +179,17 @@ func keepNewer(ctx context.Context, w World, d Deliverable, out *Outcome) {
 		if running == "" || running == tested {
 			continue
 		}
-		if newer, err := a.Contains(ctx, c.Repo, tested, running); err == nil && newer {
+		newer, err := a.Contains(ctx, c.Repo, tested, running)
+		if err != nil || !newer {
+			continue
+		}
+		// The kept commit must be on the repository's main: a delivery by
+		// hand can run a branch, and PROD copies what STG ran.
+		head, err := w.Head(ctx, c.Repo)
+		if err != nil || head == "" {
+			continue
+		}
+		if landed, err := a.Contains(ctx, c.Repo, running, head); err == nil && landed {
 			out.Commits[c.Param] = running
 		}
 	}
