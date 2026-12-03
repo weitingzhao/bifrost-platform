@@ -743,7 +743,15 @@
         "events": [],
         "event_streams": [],
         "commands": [],
-        "shared_storage": []
+        "shared_storage": [],
+        "package_exports": [
+          {
+            "package": "@bifrost/ui",
+            "repo": "bifrost-ui",
+            "entries": [".", "./styles", "./styles/semantic", "./styles/materials", "./styles/patterns", "./styles/shell", "./styles/layout", "./layout", "./city", "./city/*", "./communication"],
+            "users": ["console", "engine"]
+          }
+        ]
       }
     }
   ],
