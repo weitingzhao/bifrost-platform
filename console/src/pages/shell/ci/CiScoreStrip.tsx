@@ -44,10 +44,11 @@ export function CiScoreStrip() {
                   <li key={key} className="min-w-0 border-b border-[var(--table-rule)] last:border-b-0">
                     <button type="button" data-testid={`ci-score-${row.id}-${item.id}`} data-verdict={item.verdict} aria-expanded={isOpen}
                       aria-label={`${row.name} · ${item.label}: ${word}`} onClick={() => setOpen(isOpen ? '' : key)}
-                      className="flex min-h-10 w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)]">
+                      className="flex min-h-10 w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1.5 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ring)]">
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.label}</span>
                       <StatusChip status={word} />
-                      <span className="max-w-[45%] shrink-0 truncate text-xs text-[var(--muted-foreground)]" title={item.value}>{item.verdict === 'unmeasured' ? 'not measured' : item.value}</span>
+                      {/* The value wraps under the name on a phone and sits at the end on a desk; it is never cut. */}
+                      <span className="w-full text-xs text-[var(--muted-foreground)] [overflow-wrap:anywhere] sm:w-auto sm:max-w-[50%] sm:text-right">{item.verdict === 'unmeasured' ? 'not measured' : item.value}</span>
                     </button>
                     {isOpen && (
                       <div data-testid="ci-score-detail" className="flex min-w-0 flex-col gap-1 px-3 pb-2 text-xs [overflow-wrap:anywhere]">

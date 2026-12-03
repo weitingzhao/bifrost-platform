@@ -55,13 +55,14 @@ export function judgementView(data: ProdJudgements, last: ProdJudgement) {
   const r = last.record
   const facts = `${operatorInstant(last.at)} · loop ${data.mode}${r.from ? ` · PROD ${r.from.slice(0, 8)}` : ''}${r.to ? ` → ${r.to.slice(0, 8)}` : ''}${r.commits != null ? ` · ${r.commits} commits` : ''}`
   const failing = r.failing ?? []
-  if (last.result === 'released') return { title: `PROD released${r.run ? ` (${r.run})` : ''}`, facts, word: 'ok' as const, failing: [] as string[], reasons: r.reasons ?? {}, text: r.text }
+  if (last.result === 'released') return { title: `PROD released${r.run ? ` (${r.run})` : ''}`, facts, word: 'ok' as const, failing: [] as string[], reasons: r.reasons ?? {}, text: r.text, quiet: false }
   if (failing.includes('differs_from_prod')) {
     const at = (r.to ?? r.from)?.slice(0, 8)
-    return { title: `PROD is up to date${at ? `: it already runs ${at}` : ''}; nothing to release`, facts, word: 'ok' as const, failing: [] as string[], reasons: {}, text: undefined }
+    // Up to date says all there is; the loop's facts (when, PROD from → to, 0 commits) stay one tap away, not on the face.
+    return { title: `PROD is up to date${at ? `: it already runs ${at}` : ''}; nothing to release`, facts, word: 'ok' as const, failing: [] as string[], reasons: {}, text: undefined, quiet: true }
   }
   const title = failing.length > 0 ? `PROD waits: ${failing.map(conditionWords).join('; ')}` : `PROD ${r.verdict ?? last.result}`
-  return { title, facts, word: 'degraded' as const, failing, reasons: r.reasons ?? {}, text: r.text }
+  return { title, facts, word: 'degraded' as const, failing, reasons: r.reasons ?? {}, text: r.text, quiet: false }
 }
 
 /** Known regressions as one cause row: failing with the list, unknown when unread, ok when none is open. */
@@ -97,7 +98,7 @@ export function judgementCause(read: ReturnType<typeof useProdJudgements>, repo:
   const v = judgementView(read.data, last)
   return {
     key: 'prod', status: v.word,
-    text: <span data-testid="ci-prod-judgement">{`${v.title} · ${v.facts}`}{v.failing.map(c => (
+    text: <span data-testid="ci-prod-judgement" title={v.quiet ? v.facts : undefined}>{v.quiet ? v.title : `${v.title} · ${v.facts}`}{v.failing.map(c => (
       <span key={c} data-testid={`ci-prod-failing-${c}`} title={c}>{` · ${conditionWords(c)}`}{v.reasons[c] ? `: ${v.reasons[c]}` : ''}</span>
     ))}{v.text ? ` · ${v.text}` : ''}</span>,
   }

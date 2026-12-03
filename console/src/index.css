@@ -4731,7 +4731,7 @@ html {
 }
 
 .infra-host-bay__role {
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
   font-weight: 600;
   line-height: 1.3;
   color: var(--foreground);
@@ -4743,7 +4743,7 @@ html {
 }
 
 .infra-host-bay__meta {
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
   color: var(--muted-foreground);
   margin-top: 2px;
 }
@@ -4780,7 +4780,7 @@ html {
   border-radius: var(--control-radius);
   background: var(--card-fill);
   padding: 3px 6px 3px 0;
-  font-size: var(--text-dense-meta);
+  font-size: var(--text-dense-label);
   line-height: 1.2;
   text-align: left;
   color: inherit;
@@ -4877,11 +4877,11 @@ button.infra-stack-chip:hover {
 }
 
 .infra-component-icon--chip .infra-component-icon__letter {
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
 }
 
 .infra-component-icon--scope .infra-component-icon__letter {
-  font-size: var(--text-dense-meta);
+  font-size: var(--text-dense-label);
 }
 
 .infra-component-icon--tile .infra-component-icon__letter {
@@ -5022,7 +5022,7 @@ button.infra-stack-chip:hover {
 }
 
 .infra-host-bay__tile-overflow {
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
   color: var(--muted-foreground);
   padding: 0 4px;
 }
@@ -5055,7 +5055,7 @@ button.infra-stack-chip:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
   color: var(--muted-foreground);
 }
 
@@ -5175,7 +5175,7 @@ button.infra-stack-chip:hover {
 .gap-pct {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-dense-caption);
+  font-size: var(--text-dense-label);
   font-weight: 700;
 }
 
@@ -5195,7 +5195,7 @@ button.infra-stack-chip:hover {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: var(--text-dense-meta);
+  font-size: var(--text-dense-label);
   color: var(--muted-foreground);
 }
 
@@ -5215,7 +5215,7 @@ button.infra-stack-chip:hover {
   justify-content: space-between;
   padding: 0 6px;
   margin-top: 1px;
-  font-size: var(--text-dense-micro);
+  font-size: var(--text-dense-label);
   color: var(--muted-foreground);
 }
 

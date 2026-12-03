@@ -63,6 +63,8 @@ it('draws a card per repository and one for CI itself, every item named with its
   expect(screen.getByTestId('ci-score-bifrost-trade-infra-follows_change')).toHaveTextContent('Time follows the changeunknownnot measured')
   expect(within(screen.getByTestId('ci-score-row-provider')).getByRole('button', { name: 'CI itself · Cleanup keeps up: ok' })).toBeInTheDocument()
   expect(screen.queryByTestId('ci-score-detail')).toBeNull()
+  // Review of fix 1: a value is wrapped under its item, never cut with an ellipsis.
+  expect(within(platform).getByText('median 183 s').className).not.toMatch(/truncate/)
 })
 
 // Origin: as above — the number behind a verdict and CI's pass line are one click away, for every item.

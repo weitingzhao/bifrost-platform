@@ -46,13 +46,13 @@ export function hostRoleSummary(node: Pick<TopologyNode, 'compose_roles' | 'k3s_
   return roles.map(r => r.replace(/_/g, ' ')).join(' · ')
 }
 
-/** The card's line: the view's roles, or the other view's when this one names none (a K3s-only node in the Compose view). */
+/**
+ * The card's line: the view's roles, or the other view's when this one names none (a host outside the cluster, such
+ * as the Windows TWS hosts in the K3s view): the roles alone, without naming the other view.
+ */
 export function hostRoleLine(node: Pick<TopologyNode, 'compose_roles' | 'k3s_roles'>, roleView: 'compose' | 'k3s'): string | undefined {
   const other = roleView === 'compose' ? 'k3s' : 'compose'
-  const own = hostRoleSummary(node, roleView)
-  if (own) return own
-  const theirs = hostRoleSummary(node, other)
-  return theirs ? `${other === 'k3s' ? 'K3s' : 'Compose'}: ${theirs}` : undefined
+  return hostRoleSummary(node, roleView) ?? hostRoleSummary(node, other)
 }
 
 /** A K3s server (control plane) per the topology's roles: where the cluster's own page is reached from. */

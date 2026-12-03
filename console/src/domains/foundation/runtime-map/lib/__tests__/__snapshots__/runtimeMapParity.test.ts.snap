@@ -15,17 +15,19 @@ exports[`runtime map extraction parity > preserves exact agent pack text includi
 
 Overall completion: 0% (0 live / 16 total)
 - Live: 0
-- Planned (not yet live): 11
+- Planned (not yet live): 1
 - Failing: 5
 - Degraded: 0
+- Not read (probe gave no answer): 10
 
 ### Per-server gap
 - **Fixture** (example.invalid): 0/16 live (0%)
-  - Planned: Docker Compose, K3s, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
+  - Planned: K3s
+  - Not read: Docker Compose, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
   - Failing: PostgreSQL, Redis, nginx, Trade APIs, Platform API
 
 ### Priority gap nodes (most planned components)
-- Fixture: 11 planned, 5 failing, completion 0%
+- Fixture: 1 planned, 5 failing, completion 0%
 
 ### Scope layer status
 - **uncategorised** uncategorised: PARTIAL
@@ -35,7 +37,7 @@ Overall completion: 0% (0 live / 16 total)
 (none — full environment view)
 
 ## Suggested Agent question
-Runtime completion is 0%. The biggest gap is on Fixture (11 planned). What should be deployed next, considering the current milestone track?
+Runtime completion is 0%. The biggest gap is on Fixture (1 planned). What should be deployed next, considering the current milestone track?
 
 ## Session discipline
 - Reply in Chinese for dialogue; English for UI strings and code identifiers.
@@ -54,17 +56,19 @@ Runtime completion is 0%. The biggest gap is on Fixture (11 planned). What shoul
 
 Overall completion: 0% (0 live / 16 total)
 - Live: 0
-- Planned (not yet live): 11
+- Planned (not yet live): 1
 - Failing: 5
 - Degraded: 0
+- Not read (probe gave no answer): 10
 
 ### Per-server gap
 - **Fixture** (example.invalid): 0/16 live (0%)
-  - Planned: Docker Compose, K3s, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
+  - Planned: K3s
+  - Not read: Docker Compose, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
   - Failing: PostgreSQL, Redis, nginx, Trade APIs, Platform API
 
 ### Priority gap nodes (most planned components)
-- Fixture: 11 planned, 5 failing, completion 0%
+- Fixture: 1 planned, 5 failing, completion 0%
 
 ### Scope layer status
 - **uncategorised** uncategorised: PARTIAL
@@ -96,17 +100,19 @@ Matrix target api-ops is failing in stg. List likely root causes and a read-only
 
 Overall completion: 0% (0 live / 16 total)
 - Live: 0
-- Planned (not yet live): 11
+- Planned (not yet live): 1
 - Failing: 5
 - Degraded: 0
+- Not read (probe gave no answer): 10
 
 ### Per-server gap
 - **Fixture** (example.invalid): 0/16 live (0%)
-  - Planned: Docker Compose, K3s, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
+  - Planned: K3s
+  - Not read: Docker Compose, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
   - Failing: PostgreSQL, Redis, nginx, Trade APIs, Platform API
 
 ### Priority gap nodes (most planned components)
-- Fixture: 11 planned, 5 failing, completion 0%
+- Fixture: 1 planned, 5 failing, completion 0%
 
 ### Scope layer status
 - **uncategorised** uncategorised: PARTIAL
@@ -129,7 +135,7 @@ Overall completion: 0% (0 live / 16 total)
 - nginx-spa: fail — fixture
 
 ## Suggested Agent question
-Node fixture has 11 planned components (Docker Compose, K3s, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service). What is the recommended order to bring them live, considering dependencies and current cluster state?
+Node fixture has 1 planned components (K3s). What is the recommended order to bring them live, considering dependencies and current cluster state?
 
 ## Session discipline
 - Reply in Chinese for dialogue; English for UI strings and code identifiers.
@@ -148,17 +154,19 @@ Node fixture has 11 planned components (Docker Compose, K3s, Gitea, ArgoCD, Tekt
 
 Overall completion: 0% (0 live / 16 total)
 - Live: 0
-- Planned (not yet live): 11
+- Planned (not yet live): 1
 - Failing: 5
 - Degraded: 0
+- Not read (probe gave no answer): 10
 
 ### Per-server gap
 - **Fixture** (example.invalid): 0/16 live (0%)
-  - Planned: Docker Compose, K3s, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
+  - Planned: K3s
+  - Not read: Docker Compose, Gitea, ArgoCD, Tekton, Prometheus, IB TWS, Ollama, IB Socket, Frontend, Service
   - Failing: PostgreSQL, Redis, nginx, Trade APIs, Platform API
 
 ### Priority gap nodes (most planned components)
-- Fixture: 11 planned, 5 failing, completion 0%
+- Fixture: 1 planned, 5 failing, completion 0%
 
 ### Scope layer status
 - **uncategorised** uncategorised: PARTIAL
@@ -168,7 +176,7 @@ Overall completion: 0% (0 live / 16 total)
 scope: TWS
 
 ## Suggested Agent question
-Runtime completion is 0%. The biggest gap is on Fixture (11 planned). What should be deployed next, considering the current milestone track?
+Runtime completion is 0%. The biggest gap is on Fixture (1 planned). What should be deployed next, considering the current milestone track?
 
 ## Session discipline
 - Reply in Chinese for dialogue; English for UI strings and code identifiers.
@@ -1071,7 +1079,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
         "liveCount": 0,
         "nodeId": "fixture",
         "nodeLabel": "Fixture",
-        "plannedCount": 16,
+        "plannedCount": 1,
         "roleCompose": "postgres · cnpg · redis · ingress · prod compose · k3s · api · gitea · argocd · tekton · monitoring · tws · ib host · ollama · celery · socket · frontend · platform console · kubectl · mcp client · ci · planned staging · dev workstation · postgres ib · compose socket · tws socket · unknown",
         "roleK3s": "api · tws · platform console · planned staging",
         "services": [
@@ -1081,7 +1089,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "postgres",
             "label": "PostgreSQL",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#DC382D",
@@ -1089,7 +1097,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "redis",
             "label": "Redis",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#009639",
@@ -1097,7 +1105,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "nginx",
             "label": "nginx",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#2496ED",
@@ -1105,7 +1113,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "docker",
             "label": "Docker Compose",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#FFC117",
@@ -1121,7 +1129,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "fastapi",
             "label": "Trade APIs",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#609926",
@@ -1129,7 +1137,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "gitea",
             "label": "Gitea",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#EF7B4D",
@@ -1137,7 +1145,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "argocd",
             "label": "ArgoCD",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#FD495C",
@@ -1145,7 +1153,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "tekton",
             "label": "Tekton",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#E6522C",
@@ -1153,7 +1161,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "prometheus",
             "label": "Prometheus",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#DB1222",
@@ -1161,7 +1169,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "ib",
             "label": "IB TWS",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#1a1a1a",
@@ -1169,7 +1177,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "ollama",
             "label": "Ollama",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#0ea5e9",
@@ -1177,7 +1185,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "socket",
             "label": "IB Socket",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#646cff",
@@ -1185,7 +1193,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "frontend",
             "label": "Frontend",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#00ADD8",
@@ -1193,7 +1201,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "platform",
             "label": "Platform API",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#6b7280",
@@ -1201,14 +1209,15 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "generic",
             "label": "Service",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
         ],
         "totalCount": 16,
+        "unknownCount": 15,
       },
     ],
     "overallCompletionPct": 0,
-    "plannedComponents": 16,
+    "plannedComponents": 1,
     "scopeGaps": [
       {
         "component": "uncategorised",
@@ -1231,7 +1240,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
         "liveCount": 0,
         "nodeId": "fixture",
         "nodeLabel": "Fixture",
-        "plannedCount": 16,
+        "plannedCount": 1,
         "roleCompose": "postgres · cnpg · redis · ingress · prod compose · k3s · api · gitea · argocd · tekton · monitoring · tws · ib host · ollama · celery · socket · frontend · platform console · kubectl · mcp client · ci · planned staging · dev workstation · postgres ib · compose socket · tws socket · unknown",
         "roleK3s": "api · tws · platform console · planned staging",
         "services": [
@@ -1241,7 +1250,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "postgres",
             "label": "PostgreSQL",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#DC382D",
@@ -1249,7 +1258,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "redis",
             "label": "Redis",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#009639",
@@ -1257,7 +1266,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "nginx",
             "label": "nginx",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#2496ED",
@@ -1265,7 +1274,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "docker",
             "label": "Docker Compose",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#FFC117",
@@ -1281,7 +1290,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "fastapi",
             "label": "Trade APIs",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#609926",
@@ -1289,7 +1298,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "gitea",
             "label": "Gitea",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#EF7B4D",
@@ -1297,7 +1306,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "argocd",
             "label": "ArgoCD",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#FD495C",
@@ -1305,7 +1314,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "tekton",
             "label": "Tekton",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#E6522C",
@@ -1313,7 +1322,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "prometheus",
             "label": "Prometheus",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#DB1222",
@@ -1321,7 +1330,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "ib",
             "label": "IB TWS",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#1a1a1a",
@@ -1329,7 +1338,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "ollama",
             "label": "Ollama",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#0ea5e9",
@@ -1337,7 +1346,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "socket",
             "label": "IB Socket",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#646cff",
@@ -1345,7 +1354,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "frontend",
             "label": "Frontend",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#00ADD8",
@@ -1353,7 +1362,7 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "platform",
             "label": "Platform API",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
           {
             "brandColor": "#6b7280",
@@ -1361,13 +1370,15 @@ exports[`runtime map extraction parity > preserves scope ordering and planned/un
             "componentId": "generic",
             "label": "Service",
             "scopeTag": undefined,
-            "status": "planned",
+            "status": "unknown",
           },
         ],
         "totalCount": 16,
+        "unknownCount": 15,
       },
     ],
     "totalComponents": 16,
+    "unknownComponents": 15,
   },
   "icons": [
     "platform",

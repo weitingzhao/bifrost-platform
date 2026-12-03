@@ -1,5 +1,6 @@
 import { isTenantCustomIcon } from '@/domains/tenant/runtime-map/visualAdapter'
 import { useMemo } from 'react'
+import { partsText } from '@/domains/foundation/runtime-map/lib/hostWords'
 import type { CSSProperties } from 'react'
 import { DenseTag } from '@bifrost/ui'
 import type { TopologyEdge, TopologyNode } from '@/api/matrixTypes'
@@ -13,13 +14,6 @@ import type { InfraMapViewBox } from '@/domains/foundation/runtime-map/lib/infra
 import { chipsForNode, type RoleView, type StackChipModel } from '@/domains/foundation/runtime-map/lib/roleComponentRegistry'
 import { countServiceStats, hostRoleLine, isK3sServer } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
 import { StackChip } from './StackChip'
-
-function pctClass(pct: number): string {
-  if (pct >= 80) return 'gap-pct--high'
-  if (pct >= 40) return 'gap-pct--mid'
-  if (pct > 0) return 'gap-pct--low'
-  return 'gap-pct--zero'
-}
 
 const GROUP_LABELS: Record<string, string> = {
   external: 'External',
@@ -123,7 +117,7 @@ export function HostBay({
           {showLiveBadge && onOpenCluster != null && (
             <button
               type="button"
-              className="text-dense-caption ml-1"
+              className="text-xs ml-1"
               onClick={e => {
                 e.stopPropagation()
                 onOpenCluster()
@@ -133,7 +127,7 @@ export function HostBay({
             </button>
           )}
           {showLiveBadge && onOpenCluster == null && (
-            <DenseTag variant="success" className="text-dense-caption ml-1">Live</DenseTag>
+            <DenseTag variant="success" className="text-xs ml-1">Live</DenseTag>
           )}
         </div>
         {roleSummary != null && (
@@ -147,11 +141,11 @@ export function HostBay({
         </div>
         {stats.total > 0 && (
           <div className="infra-host-bay__stats">
-            <DenseTag variant="category" className="font-mono-tabular text-dense-caption" title={`${stats.ok} of ${stats.total} probes on this host answer`}>
+            <DenseTag variant="category" className="font-mono-tabular text-xs" title={`${stats.ok} of ${stats.total} probes on this host answer`}>
               probes {stats.ok}/{stats.total}
             </DenseTag>
             {stats.fail > 0 && (
-              <DenseTag variant="danger" className="font-mono-tabular text-dense-caption">
+              <DenseTag variant="danger" className="font-mono-tabular text-xs">
                 {stats.fail} fail
               </DenseTag>
             )}
@@ -166,10 +160,7 @@ export function HostBay({
       )}
       {gap != null && gap.totalCount > 0 && (
         <div className="infra-host-bay__gap-label">
-          <span title={`${gap.liveCount} of the ${gap.totalCount} components meant for this host are live`}>{gap.liveCount}/{gap.totalCount} parts live</span>
-          <span className={`gap-pct ${pctClass(gap.completionPct)}`}>
-            {gap.completionPct}%
-          </span>
+          <span title={`${gap.totalCount} components on this host in this view`}>{partsText(gap)}</span>
         </div>
       )}
 

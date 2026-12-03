@@ -48,6 +48,8 @@ it('says PROD is up to date when it already runs the candidate, not that it wait
   expect(await screen.findByText('PROD is up to date: it already runs d160117c; nothing to release')).toBeInTheDocument()
   expect(screen.queryByTestId('ci-prod-failing-differs_from_prod')).toBeNull()
   expect(screen.getByTestId('ci-prod-judgement')).not.toHaveClass('border-l-4')
+  // Review of fix 2: the loop's facts (when, PROD from → to, 0 commits) are not on the face; they open on a tap.
+  expect(screen.getByText('When it was judged').closest('details')).not.toHaveAttribute('open')
 })
 
 // 2026-12-02, hardcoded item 16 / platform 83a9ca5b: each judgement records the repository it judged. The card was shown

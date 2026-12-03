@@ -16,7 +16,7 @@ export function GapProgressBar({ gap, className }: GapProgressBarProps) {
   return (
     <div
       className={`gap-progress-bar ${className ?? ''}`}
-      title={`${gap.liveCount} live, ${gap.degradedCount} degraded, ${gap.failCount} fail, ${gap.plannedCount} planned`}
+      title={`${gap.liveCount} live, ${gap.degradedCount} degraded, ${gap.failCount} fail, ${gap.plannedCount} planned, ${gap.unknownCount} not read`}
     >
       {livePct > 0 && (
         <div

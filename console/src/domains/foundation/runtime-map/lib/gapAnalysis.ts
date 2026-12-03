@@ -13,7 +13,8 @@ import {
 } from '@/domains/foundation/runtime-map/lib/infraVisualRegistry'
 import { buildScopeLayers, hostRoleLine, type ScopeLayer } from '@/domains/foundation/runtime-map/lib/runtimeMapRegistry'
 
-export type ServiceGapStatus = 'live' | 'planned' | 'degraded' | 'fail'
+/** A component on a host: live, planned (not built yet), degraded, failing, or not read (its probe gave no answer). */
+export type ServiceGapStatus = 'live' | 'planned' | 'degraded' | 'fail' | 'unknown'
 
 export type ServiceGapItem = {
   chipId: string
@@ -34,6 +35,8 @@ export type NodeGapSummary = {
   plannedCount: number
   failCount: number
   degradedCount: number
+  /** Components whose probe gave no answer. */
+  unknownCount: number
   totalCount: number
   completionPct: number
   services: ServiceGapItem[]
@@ -57,6 +60,8 @@ export type GapOverview = {
   plannedComponents: number
   failComponents: number
   degradedComponents: number
+  /** Built components whose probe gave no answer. */
+  unknownComponents: number
   overallCompletionPct: number
   nodeGaps: NodeGapSummary[]
   scopeGaps: ScopeGapSummary[]
@@ -64,7 +69,9 @@ export type GapOverview = {
 }
 
 function chipToGapStatus(chip: StackChipModel): ServiceGapStatus {
-  if (chip.planned || chip.reachability === 'unknown') return 'planned'
+  // Planned is the topology's word (not built yet); a built component whose probe gave no answer is not read, not planned.
+  if (chip.planned) return 'planned'
+  if (chip.reachability === 'unknown') return 'unknown'
   if (chip.reachability === 'fail') return 'fail'
   if (chip.reachability === 'degraded') return 'degraded'
   return 'live'
@@ -91,6 +98,7 @@ function buildNodeGap(
   const plannedCount = services.filter(s => s.status === 'planned').length
   const failCount = services.filter(s => s.status === 'fail').length
   const degradedCount = services.filter(s => s.status === 'degraded').length
+  const unknownCount = services.filter(s => s.status === 'unknown').length
   const totalCount = services.length
 
   return {
@@ -103,6 +111,7 @@ function buildNodeGap(
     plannedCount,
     failCount,
     degradedCount,
+    unknownCount,
     totalCount,
     completionPct: totalCount > 0 ? Math.round((liveCount / totalCount) * 100) : 0,
     services,
@@ -149,6 +158,7 @@ export function buildGapOverview(
       plannedComponents: 0,
       failComponents: 0,
       degradedComponents: 0,
+      unknownComponents: 0,
       overallCompletionPct: 0,
       nodeGaps: [],
       scopeGaps: [],
@@ -163,6 +173,7 @@ export function buildGapOverview(
   const plannedComponents = nodeGaps.reduce((s, n) => s + n.plannedCount, 0)
   const failComponents = nodeGaps.reduce((s, n) => s + n.failCount, 0)
   const degradedComponents = nodeGaps.reduce((s, n) => s + n.degradedCount, 0)
+  const unknownComponents = nodeGaps.reduce((s, n) => s + n.unknownCount, 0)
 
   const scopeLayers = buildScopeLayers(matrix)
   const scopeGaps = scopeLayers.map(l => buildScopeGap(l, matrix))
@@ -177,6 +188,7 @@ export function buildGapOverview(
     plannedComponents,
     failComponents,
     degradedComponents,
+    unknownComponents,
     overallCompletionPct:
       totalComponents > 0 ? Math.round((liveComponents / totalComponents) * 100) : 0,
     nodeGaps,
@@ -195,6 +207,7 @@ export function formatGapForLlm(gap: GapOverview, roleView: RoleView): string {
     `- Planned (not yet live): ${gap.plannedComponents}`,
     `- Failing: ${gap.failComponents}`,
     `- Degraded: ${gap.degradedComponents}`,
+    `- Not read (probe gave no answer): ${gap.unknownComponents}`,
     '',
     '### Per-server gap',
   ]
@@ -208,6 +221,9 @@ export function formatGapForLlm(gap: GapOverview, roleView: RoleView): string {
         .filter(s => s.status === 'planned')
         .map(s => s.label)
       lines.push(`  - Planned: ${planned.join(', ')}`)
+    }
+    if (node.unknownCount > 0) {
+      lines.push(`  - Not read: ${node.services.filter(s => s.status === 'unknown').map(s => s.label).join(', ')}`)
     }
     if (node.failCount > 0) {
       const failing = node.services
