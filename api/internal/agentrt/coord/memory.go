@@ -313,6 +313,22 @@ type MemoryFilter struct {
 	Retired    bool
 }
 
+// MemoryTitle is an entry as a titles-only read lists it.
+type MemoryTitle struct {
+	ID    string `json:"id"`
+	Layer string `json:"layer"`
+	Title string `json:"title"`
+}
+
+// MemoryTitles keeps of each entry what a titles-only read lists.
+func MemoryTitles(es []MemoryEntry) []MemoryTitle {
+	out := make([]MemoryTitle, 0, len(es))
+	for _, e := range es {
+		out = append(out, MemoryTitle{ID: e.ID, Layer: e.Layer, Title: e.Title})
+	}
+	return out
+}
+
 // MaxMemoryQuery bounds a read's search text.
 const MaxMemoryQuery = 200
 

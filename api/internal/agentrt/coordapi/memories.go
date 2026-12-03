@@ -46,7 +46,8 @@ func (rt Routes) HandleWriteMemories(w http.ResponseWriter, r *http.Request) {
 // /memories[?id=][&domain=][&layer=][&source=][&q=][&titles_only=1][&retired=1]:
 // with id or domain, the entries with their text, and a read by an agent of
 // another domain is recorded; without either, or with titles_only, an index
-// without text. q keeps the entries whose title or text holds it.
+// without text; titles_only answers only each entry's id, layer and title.
+// q keeps the entries whose title or text holds it.
 func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	f := coord.MemoryFilter{ID: q.Get("id"), Domain: q.Get("domain"), Layer: q.Get("layer"), Source: q.Get("source"), Clause: q.Get("clause"), Kind: q.Get("kind"), Q: q.Get("q"), TitlesOnly: q.Get("titles_only") == "1", Retired: q.Get("retired") == "1"}
@@ -58,6 +59,10 @@ func (rt Routes) HandleReadMemories(w http.ResponseWriter, r *http.Request) {
 	out, err := coord.ReadMemories(r.Context(), rt.Host.DB(), who, rt.roster(), f)
 	if err != nil {
 		rt.Host.Fail(w, err)
+		return
+	}
+	if f.TitlesOnly {
+		rt.Host.JSON(w, http.StatusOK, map[string]any{"memories": coord.MemoryTitles(out), "with_text": false})
 		return
 	}
 	if out == nil {

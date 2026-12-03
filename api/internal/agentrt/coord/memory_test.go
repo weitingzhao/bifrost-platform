@@ -202,6 +202,9 @@ func TestMemoryTitlesOnlyAndSearchPG(t *testing.T) {
 	if f.WithText() || len(got) != 2 || got[0].Text != "" || got[1].Text != "" || got[0].Title == "" {
 		t.Fatalf("titles only: %+v", got)
 	}
+	if ts := coord.MemoryTitles(got); len(ts) != 2 || ts[0].ID == "" || ts[0].Title == "" || ts[0].Layer != coord.MemoryLayerDomain {
+		t.Fatalf("titles: %+v", ts)
+	}
 	// q matches the title or the text, case ignored; with domain the text comes.
 	got, err = coord.ReadMemories(ctx, pool, plan, memoryRoster, coord.MemoryFilter{Domain: "plan", Q: "doorbell"})
 	ok2(t, err)
