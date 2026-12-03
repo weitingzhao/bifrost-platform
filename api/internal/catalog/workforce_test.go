@@ -113,3 +113,43 @@ func TestAwakeUnknownNamesTheSourcesNotRead(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// 2026-12-03, PROD read: get_workforce answered 400 KB, 300 KB of it the
+// edges, each of 243 readings repeating its window, definition and note.
+// They are said once at the top. The controls: a reading whose window or
+// note differs keeps its own; edges that do not read come back unchanged.
+func TestEdgesSayTheirRepeatsOnce(t *testing.T) {
+	win := `{"from":"a","to":"b","days":7}`
+	def := `{"version":"2","rule":"r"}`
+	raw := json.RawMessage(`{"window":` + win + `,"readings":[` +
+		`{"name":"domain_edge_letters","labels":{"from":"x"},"value":1,"window":` + win + `,"definition":` + def + `,"note":"n","provenance":"system"},` +
+		`{"name":"domain_edge_letters","labels":{"from":"y"},"value":2,"window":` + win + `,"definition":` + def + `,"note":"other","provenance":"system"},` +
+		`{"name":"domain_edge_open_asks","labels":{},"value":3,"window":{"from":"c"},"definition":{"version":"1"},"provenance":"system"}]}`)
+	var got struct {
+		Window      json.RawMessage              `json:"window"`
+		Definitions map[string]json.RawMessage   `json:"definitions"`
+		Notes       map[string]string            `json:"notes"`
+		Provenance  string                       `json:"provenance"`
+		Readings    []map[string]json.RawMessage `json:"readings"`
+	}
+	if err := json.Unmarshal(compactEdges(raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Readings) != 3 || len(got.Definitions) != 2 || got.Notes["domain_edge_letters"] != "n" || got.Provenance != "system" {
+		t.Fatalf("got %+v", got)
+	}
+	r0, r1, r2 := got.Readings[0], got.Readings[1], got.Readings[2]
+	if r0["window"] != nil || r0["definition"] != nil || r0["note"] != nil || r0["provenance"] != nil || string(r0["value"]) != "1" {
+		t.Errorf("r0 %v", r0)
+	}
+	if string(r1["note"]) != `"other"` {
+		t.Errorf("r1 keeps its own note: %v", r1)
+	}
+	if r2["window"] == nil || r2["definition"] != nil {
+		t.Errorf("r2 keeps its own window: %v", r2)
+	}
+	bad := json.RawMessage(`[1,2]`)
+	if string(compactEdges(bad)) != "[1,2]" {
+		t.Errorf("unreadable edges changed")
+	}
+}

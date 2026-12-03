@@ -369,13 +369,79 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	if in.Edges == nil {
 		out.Notes = append(out.Notes, "the edges between domains are not lent yet (the metrics line computes them): edges is null")
 	} else if raw, at, err := in.Edges(ctx); err == nil && raw != nil {
-		out.Edges = raw
+		out.Edges = compactEdges(raw)
 		if !at.IsZero() {
 			at := at.UTC()
 			out.EdgesReadAt = &at
 		}
 	} else if err != nil {
 		out.Notes = append(out.Notes, "the edges were not read: "+err.Error())
+	}
+	return out
+}
+
+// compactEdges says once what every reading of the edges repeats: the
+// window, each reading name's definition and note, and the provenance go to
+// the top (window, definitions, notes, provenance) and leave the readings
+// that carry the same; a reading that differs keeps its own. Nothing is
+// dropped. Each reading repeats about 1.2 KB of them, and 243 readings
+// were 300 KB of the 400 KB answer (2026-12-03). raw is returned as it is
+// when it does not read.
+func compactEdges(raw json.RawMessage) json.RawMessage {
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(raw, &doc) != nil {
+		return raw
+	}
+	var readings []map[string]json.RawMessage
+	if json.Unmarshal(doc["readings"], &readings) != nil || len(readings) == 0 {
+		return raw
+	}
+	same := func(a, b json.RawMessage) bool { return a != nil && b != nil && string(a) == string(b) }
+	defs, notes := map[string]json.RawMessage{}, map[string]json.RawMessage{}
+	prov := readings[0]["provenance"]
+	for _, r := range readings {
+		var name string
+		_ = json.Unmarshal(r["name"], &name)
+		if _, ok := defs[name]; !ok && r["definition"] != nil {
+			defs[name] = r["definition"]
+		}
+		if _, ok := notes[name]; !ok && r["note"] != nil {
+			notes[name] = r["note"]
+		}
+		if !same(r["provenance"], prov) {
+			prov = nil
+		}
+	}
+	for _, r := range readings {
+		var name string
+		_ = json.Unmarshal(r["name"], &name)
+		if same(r["window"], doc["window"]) {
+			delete(r, "window")
+		}
+		if same(r["definition"], defs[name]) {
+			delete(r, "definition")
+		}
+		if same(r["note"], notes[name]) {
+			delete(r, "note")
+		}
+		if prov != nil {
+			delete(r, "provenance")
+		}
+	}
+	put := func(k string, v any) {
+		if b, err := json.Marshal(v); err == nil {
+			doc[k] = b
+		}
+	}
+	put("readings", readings)
+	put("definitions", defs)
+	put("notes", notes)
+	if prov != nil {
+		doc["provenance"] = prov
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return raw
 	}
 	return out
 }
