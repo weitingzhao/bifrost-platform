@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchApprovalList } from '@/api/approvals'
+import { fetchApprovalSummaries } from '@/api/approvals'
 import { fetchQuestionList } from '@/api/questions'
 import { fetchSeatStatuses } from '@/api/seatStatus'
 import { fetchTelemetryAlerts } from '@/api/telemetry'
@@ -22,7 +22,7 @@ export function useInbox(): InboxRead {
   const live = useLiveInterval(NEEDS_YOU_REFRESH_MS)
   const alertsEvery = useLiveInterval(30_000)
   const seatsEvery = useLiveInterval(30_000)
-  const approvals = useQuery({ queryKey: ['approvals', 'all'], queryFn: () => fetchApprovalList('all'), refetchInterval: live, retry: false })
+  const approvals = useQuery({ queryKey: ['approvals', 'all', 'summary'], queryFn: fetchApprovalSummaries, refetchInterval: live, retry: false })
   const questions = useQuery({ queryKey: ['questions', 'all'], queryFn: () => fetchQuestionList('all'), refetchInterval: live, retry: false })
   const alerts = useQuery({ queryKey: ['telemetry', 'alerts'], queryFn: fetchTelemetryAlerts, refetchInterval: alertsEvery, retry: false })
   const seats = useQuery({ queryKey: ['seat-statuses'], queryFn: fetchSeatStatuses, refetchInterval: seatsEvery, retry: false })

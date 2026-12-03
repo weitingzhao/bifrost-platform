@@ -5,9 +5,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const now = Date.now(), t = (m: number) => new Date(now - m * 60000).toISOString()
-vi.mock('@/api/approvals', async orig => ({ ...(await orig<typeof import('@/api/approvals')>()), fetchApprovalList: vi.fn(async () => [
-  { id: 'a1', action: 'start_pipeline_run', tier: 'C', params: {}, params_hash: '', status: 'pending', reason: '', requester: 'console', created_at: t(12), expires_at: '', summary: 'Deploy platform to PROD' },
-]) }))
+const CARDS = vi.hoisted(() => [
+  { id: 'a1', action: 'start_pipeline_run', tier: 'C', params: {}, params_hash: '', status: 'pending', reason: '', requester: 'console', created_at: new Date(Date.now() - 12 * 60_000).toISOString(), expires_at: '', summary: 'Deploy platform to PROD' },
+])
+vi.mock('@/api/approvals', async orig => ({ ...(await orig<typeof import('@/api/approvals')>()), fetchApprovalList: vi.fn(async () => CARDS), fetchApprovalSummaries: vi.fn(async () => CARDS) }))
 vi.mock('@/api/questions', async orig => ({ ...(await orig<typeof import('@/api/questions')>()), fetchQuestionList: vi.fn(async () => []) }))
 vi.mock('@/api/telemetry', async orig => ({ ...(await orig<typeof import('@/api/telemetry')>()), fetchTelemetryAlerts: vi.fn(async () => ({ generated_at: t(0), alerts: [] })) }))
 vi.mock('@/api/seatStatus', async orig => ({ ...(await orig<typeof import('@/api/seatStatus')>()), fetchSeatStatuses: vi.fn(async () => [{ seat: '8-ui', message_id: 'm', at: t(1), goal: 'g', doing: 'Drawing the frame', percent: 0, percent_basis: '', next: '', stale: false }]) }))

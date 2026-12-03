@@ -209,6 +209,29 @@ export async function fetchApprovalList(status: 'pending' | 'open' | 'all'): Pro
   )
 }
 
+/** The inbox's read: every status, newest SUMMARY_LIMIT. */
+export const SUMMARY_LIMIT = 500
+
+/**
+ * The list without the full-text fields (params, result, execution, deliveries, reason, rollback): GET
+ * /api/v1/approvals?status=all&view=summary&limit=N, for readers that need only id, status, action, summary, tier,
+ * requester and times. Open one in full with fetchApproval. An engine that does not list view yet answers 400; then
+ * the whole list is read as before, so the reader never loses the cards (engine ddd0796e, PROD lag).
+ */
+export async function fetchApprovalSummaries(): Promise<ApprovalItem[]> {
+  const params = { status: 'all', view: 'summary', limit: String(SUMMARY_LIMIT) }
+  try {
+    return await runWithDeadline(
+      APPROVAL_READ_DEADLINE_MS,
+      () => new Error('approvals read timed out'),
+      async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', params,
+        async () => (await approvalsRead(`/api/v1/approvals?${new URLSearchParams(params)}`, signal)).json(), signal)),
+    )
+  } catch {
+    return fetchApprovalList('all')
+  }
+}
+
 export async function fetchApproval(id: string): Promise<ApprovalItem> {
   return readApprovals(`/api/v1/approvals/${encodeURIComponent(id)}`, async response => {
     const body: unknown = await response.json()
