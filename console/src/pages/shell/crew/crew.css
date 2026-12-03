@@ -4,6 +4,7 @@
 .crew [data-tone="ok"]{--tone:var(--color-lamp-green)}.crew [data-tone="warn"]{--tone:var(--color-lamp-yellow)}.crew [data-tone="fail"]{--tone:var(--color-lamp-red)}.crew [data-tone="mute"]{--tone:var(--muted-foreground)}
 .crew button{font:inherit;color:inherit}
 .crew-error,.crew-loading,.crew-note{margin:0;font-size:13px;color:var(--muted-foreground)}
+.crew-note>p{margin:0}
 .crew-error{color:var(--color-lamp-red)}
 .crew-side{position:sticky;top:12px;max-height:calc(100dvh - 140px);overflow:auto;display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:18px;background:var(--card-fill,var(--card));box-shadow:inset 0 0 0 1px var(--card-border)}
 .crew-q{min-height:40px;margin:0 0 6px;padding:0 12px;border-radius:12px;border:1px solid var(--card-border);background:var(--background);color:var(--foreground);font-size:14px}

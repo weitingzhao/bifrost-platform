@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LETTERS, WF } from './fixture'
 import { fetchLetters } from '@/domains/coordination/communication/letters'
+import { fetchWorkforce } from '@/api/workforce'
 
 vi.mock('@/api/workforce', () => ({ WORKFORCE_REFRESH_MS: 60_000, fetchWorkforce: vi.fn(async () => WF) }))
 vi.mock('@/api/engineLive', () => ({ useEngineLive: () => ({ data: undefined, isLoading: false, state: 'off' }) }))
@@ -48,6 +49,13 @@ describe('CrewPage', () => {
     expect(screen.queryByText('No letters between people in 7 days.')).toBeNull()
     expect(screen.getAllByText('Letters not read.').length).toBeGreaterThan(0)
     expect(screen.getAllByText(/letters not read/).length).toBeGreaterThan(0)
+  })
+  // STG walk 2026-12-03: the workforce read's two notes ran together as one sentence; each note is its own line.
+  it('puts each read note on its own line', async () => {
+    vi.mocked(fetchWorkforce).mockResolvedValueOnce({ ...WF, notes: ['First note.', 'Second note.'] } as typeof WF)
+    mount()
+    expect(await screen.findByText('First note.')).toBeTruthy()
+    expect(screen.getByText('Second note.')).toBeTruthy()
   })
 })
 

@@ -85,7 +85,7 @@ export function CrewPage() {
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
       {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} unread={lettersUnread} book={book} />}
       <div className="crew-main">
-        {readNotes.length > 0 && <p role="status" className="crew-note">{readNotes.join(' ')}</p>}
+        {readNotes.length > 0 && <div role="status" className="crew-note">{readNotes.map(n => <p key={n}>{n}</p>)}</div>}
         {person
           ? <Desk key={person.seat} p={person} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
