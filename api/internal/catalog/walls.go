@@ -47,7 +47,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 21
+const WallsRule = 22
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -75,6 +75,7 @@ var WallsRules = []string{
 	"19: a declaration's basis: (or a sidecar entry's basis) names what the wall is set on, comma-separated <source>[:<ref>]: a data record (incident:<YYYY-MM-DD>, regression:<id>, audit:<ref>, regret:<ref>, wall_blocks, guard_blocks) or six-class:CORE-1[.<n>] or irreversible; each wall carries its basis, based counts the walls (not dup) with a well-formed one, no_basis those without, basis_invalid names the malformed",
 	"20: a tekton point carries its task: the name of the pipeline task (tasks[] or finally[]) its step runs in, or in a Task file the Task's metadata.name, so a CI run's failed task finds its wall",
 	"21: a sidecar entry under walls/ with file: and wall: but no match: amends the declaration of that id in that file, whatever its kind (a Go file's too, so a file kept by the Owner need not change for it): its basis and blocks_as fill the declaration's when the declaration writes none; an amendment that finds no such declaration, gives neither field, or gives one the declaration already writes is listed in unmatched",
+	"22: a declaration's tier: (or a sidecar entry's tier) is probe or block, block when it writes none (LAW-17 六): each wall carries its tier; probes counts the probes, which are not walls and so not in primary, based, no_basis, complete or overdue; a probe whose point fails the action by its structure (any point kind but declared: a refusal, a rule, a test, a pipeline step) or that names blocks_as is listed in declared_mismatch and read as a block; another tier word is listed in tier_invalid and read as a block; the not-a-wall points are counted apart in not_a_wall, neither probes nor walls",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -94,7 +95,7 @@ var (
 	landsRe      = regexp.MustCompile(`(?:^|\s)lands:\s*((?:DAO|CORE|LAW|ZONE)-\d+(?:\.\d{1,2})?)\s+kind:\s*(do|answer|prompt|measure)\b`)
 	declDupRe    = regexp.MustCompile(`\bdup-of:\s*([A-Za-z0-9_.:/-]+)`)
 	declOwnerRe  = regexp.MustCompile(`\bowner:\s*([a-z][a-z0-9-]*)`)
-	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of|blocks_as|basis):\s*`)
+	declFieldRe  = regexp.MustCompile(`\b(law|guards|revoke|reviewed|owner|dup-of|blocks_as|basis|tier):\s*`)
 	// blocksAsRe is one blocks_as label: the kinds of the block records
 	// (evalreadings wall_blocks, approvalreadings wall-blocks).
 	blocksAsRe = regexp.MustCompile(`^(land_refused|ci_red|deliver_failed|prod_refused|action):[A-Za-z0-9_.:/-]+$`)
@@ -132,6 +133,8 @@ type WallDecl struct {
 	// Basis is what the wall is set on, as written, one entry each
 	// ("incident:2026-09-22", "six-class:CORE-1.3"); rule 19.
 	Basis []string `json:"basis,omitempty"`
+	// Tier is probe or block as written, "" for none (rule 22).
+	Tier string `json:"tier,omitempty"`
 	// Clause is the clause law: names, "LAW-1.5" or an alias as written
 	// ("LAW-1 五"); "" when it names the law only (rule 14).
 	Clause string `json:"clause,omitempty"`
@@ -272,6 +275,7 @@ type sidecarEntry struct {
 	DupOf    string   `yaml:"dup-of"`
 	BlocksAs []string `yaml:"blocks_as"`
 	Basis    string   `yaml:"basis"`
+	Tier     string   `yaml:"tier"`
 	// File names the JSON file declared, in a sidecar under walls/.
 	File string `yaml:"file"`
 	// Namespace narrows a match of a manifest object (Kind/name) to that
@@ -384,7 +388,7 @@ func applySidecar(side string, items []*yaml.Node, points []WallPoint) ([]WallDe
 				list, prefix = prefix[1:i], strings.TrimSpace(prefix[i+2:])
 			}
 		}
-		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, BlocksAs: e.BlocksAs, Basis: splitBasis(e.Basis), File: side, Line: n.Line}
+		d := WallDecl{Kind: "wall", ID: e.Wall, DupOf: e.DupOf, Owner: e.Owner, Guards: e.Guards, Revoke: e.Revoke, BlocksAs: e.BlocksAs, Basis: splitBasis(e.Basis), Tier: strings.TrimSpace(e.Tier), File: side, Line: n.Line}
 		if m := declLawRe.FindStringSubmatch("law: " + e.Law); m != nil {
 			d.Law, d.Clause = m[1], clauseOf("law: "+e.Law)
 		}
@@ -576,6 +580,10 @@ func readDecls(file string, lines []string, rule bool) []WallDecl {
 					d.BlocksAs = splitBlocksAs(v)
 				case "basis":
 					d.Basis = splitBasis(v)
+				case "tier":
+					if f := strings.Fields(v); len(f) > 0 {
+						d.Tier = f[0]
+					}
 				}
 			}
 			out = append(out, d)
@@ -1164,10 +1172,14 @@ type WallRow struct {
 	BlocksAs []string `json:"blocks_as,omitempty"`
 	Basis    []string `json:"basis,omitempty"`
 	// Task is a tekton wall's pipeline task (rule 20).
-	Task      string `json:"task,omitempty"`
-	Complete  bool   `json:"complete"`
-	FirstSeen string `json:"first_seen,omitempty"`
-	Overdue   bool   `json:"overdue"`
+	Task string `json:"task,omitempty"`
+	// Tier is probe or block as the reading takes it; TierDeclared the
+	// declaration's word when the reading does not take it (rule 22).
+	Tier         string `json:"tier"`
+	TierDeclared string `json:"tier_declared,omitempty"`
+	Complete     bool   `json:"complete"`
+	FirstSeen    string `json:"first_seen,omitempty"`
+	Overdue      bool   `json:"overdue"`
 }
 
 // domainAt is the domain of a path of a repository by the map: its table's
@@ -1321,12 +1333,20 @@ type WallsReading struct {
 	Based        int      `json:"based"`
 	NoBasis      int      `json:"no_basis"`
 	BasisInvalid []string `json:"basis_invalid"`
+	// Probes counts the probes; DeclaredMismatch names the probes read as
+	// blocks, TierInvalid the tier words that are neither; NotAWall counts
+	// the not-a-wall points (rule 22).
+	Probes           int      `json:"probes"`
+	DeclaredMismatch []string `json:"declared_mismatch"`
+	TierInvalid      []string `json:"tier_invalid"`
+	NotAWall         int      `json:"not_a_wall"`
 }
 
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
 		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}, Unmatched: []string{},
-		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}, BasisInvalid: []string{}}
+		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}, BasisInvalid: []string{},
+		DeclaredMismatch: []string{}, TierInvalid: []string{}}
 }
 
 // walls gathers the kept walls of every repository: walls (points and their
@@ -1424,6 +1444,9 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				continue
 			}
 			if pt.Excluded != "" {
+				if pt.Excluded == "not-a-wall" {
+					w.NotAWall++
+				}
 				w.Excluded++
 				w.ExcludedList = append(w.ExcludedList, where+" "+pt.Excluded)
 				continue
@@ -1443,7 +1466,20 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 			if pt.Decl != "" {
 				state = judge(d)
 			}
-			w.List = append(w.List, WallRow{Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
+			tier, tierDeclared := "block", ""
+			switch {
+			case d.Tier == "" || d.Tier == "block":
+			case d.Tier != "probe":
+				tierDeclared = d.Tier
+				w.TierInvalid = append(w.TierInvalid, d.Tier+" "+where)
+			case pt.Kind != "declared" || len(d.BlocksAs) > 0:
+				tierDeclared = d.Tier
+				w.DeclaredMismatch = append(w.DeclaredMismatch, where+" declared probe, "+mismatchWhy(pt.Kind, d.BlocksAs))
+			default:
+				tier = "probe"
+				w.Probes++
+			}
+			w.List = append(w.List, WallRow{Tier: tier, TierDeclared: tierDeclared, Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
 				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed, BlocksAs: d.BlocksAs, Basis: d.Basis, Task: pt.Task})
 			if len(d.BlocksAs) > 0 {
 				wall := d.ID
@@ -1573,7 +1609,7 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 			seen[key], changed = today, true
 		}
 		r.FirstSeen = seen[key]
-		if r.State == "dup" {
+		if r.State == "dup" || r.Tier == "probe" {
 			continue
 		}
 		w.Primary++
@@ -1613,6 +1649,16 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 	}
 	sort.Strings(w.OverdueList)
 	sort.Strings(w.BasisInvalid)
+	sort.Strings(w.DeclaredMismatch)
+	sort.Strings(w.TierInvalid)
+}
+
+// mismatchWhy says why a declared probe is read as a block (rule 22).
+func mismatchWhy(kind string, blocksAs []string) string {
+	if len(blocksAs) > 0 {
+		return "names blocks_as " + strings.Join(blocksAs, ", ")
+	}
+	return "a " + kind + " point fails the action"
 }
 
 func lineSuffix(n int) string {

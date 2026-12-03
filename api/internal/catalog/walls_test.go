@@ -590,6 +590,54 @@ func TestBasisIsReadAndCounted(t *testing.T) {
 	}
 }
 
+// 2026-12-03, LAW-17 六 (two tiers, measure and block; the declaration
+// format from the legislation line): a declaration's tier: probe makes a
+// probe, which the map lists apart and does not count as a wall. The
+// controls: a probe on a point that fails the action (a baseline) and a
+// probe naming blocks_as are listed in declared_mismatch and read as blocks;
+// an unknown tier word is listed and read as a block; a not-a-wall hook is
+// counted apart, neither probe nor wall.
+func TestProbesAreListedApartFromWalls(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"scripts/readings.py": "# wall: probe.ok law: LAW-17 tier: probe guards: x\n" +
+			"# wall: probe.ba law: LAW-17 tier: probe blocks_as: ci_red:x\n" +
+			"# wall: probe.bad law: LAW-17 tier: maybe\nx = 1\n",
+		"scripts/code-health/baselines.env": "# wall: baseline.p law: LAW-9 四 tier: probe\nA_BASELINE=1\n",
+		"scripts/git-hooks/commit-msg":      "#!/bin/sh\n# not-a-wall: adds trailers, refuses nothing\nexit 0\n",
+	}
+	var list []string
+	for f := range files {
+		list = append(list, f)
+	}
+	tree := Tree{Commit: "c1", Files: list, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-9": true, "LAW-17": true})
+	tiers := map[string]string{}
+	for _, r := range w.List {
+		tiers[r.ID] = r.Tier + "/" + r.TierDeclared
+	}
+	want := map[string]string{"probe.ok": "probe/", "probe.ba": "block/probe", "probe.bad": "block/maybe", "baseline.p": "block/probe"}
+	for id, v := range want {
+		if tiers[id] != v {
+			t.Errorf("%s tier %q, want %q (all %v)", id, tiers[id], v, tiers)
+		}
+	}
+	if w.Probes != 1 || len(w.DeclaredMismatch) != 2 || len(w.TierInvalid) != 1 || w.NotAWall != 1 {
+		t.Errorf("probes %d mismatch %v invalid %v not_a_wall %d", w.Probes, w.DeclaredMismatch, w.TierInvalid, w.NotAWall)
+	}
+	if w.Primary != 3 {
+		t.Errorf("primary %d, want 3 (the probe is not a wall)", w.Primary)
+	}
+}
+
 // 2026-12-03, the legislation line (1-plan/I14): three walls sit in Go files
 // of the trust anchor, where adding a basis: comment takes the Owner's
 // signature; a sidecar under walls/ could only declare JSON rules and

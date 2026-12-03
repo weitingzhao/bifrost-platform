@@ -101,6 +101,11 @@ type DailyWalls struct {
 	Primary  int `json:"primary"`
 	Complete int `json:"complete"`
 	Overdue  int `json:"overdue"`
+	// Probes, Mismatch (declared_mismatch) and NotAWall as the reading
+	// counts them (walls rule 22).
+	Probes   int `json:"probes"`
+	Mismatch int `json:"declared_mismatch"`
+	NotAWall int `json:"not_a_wall"`
 }
 
 // noteSighting keeps a new main commit of repo when the commit's time can be
@@ -145,7 +150,8 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 	if walls != nil && walls.Measured {
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
 			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,
-			Primary: walls.Primary, Complete: walls.Complete, Overdue: walls.Overdue}
+			Primary: walls.Primary, Complete: walls.Complete, Overdue: walls.Overdue,
+			Probes: walls.Probes, Mismatch: len(walls.DeclaredMismatch), NotAWall: walls.NotAWall}
 	}
 	if landing != nil && landing.Measured {
 		p.Landing = &DailyLanding{Rule: landing.Rule, Total: landing.TotalClauses, Exempt: landing.Exempt, Landed: landing.Landed, Unlanded: landing.Unlanded}
