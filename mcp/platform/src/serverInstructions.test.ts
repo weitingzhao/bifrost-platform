@@ -8,6 +8,9 @@ test('the instructions put the guide before the law brief and stay short', () =>
   assert.match(SERVER_GUIDE, /find_capability/)
   assert.match(SERVER_GUIDE, /LAW-5/)
   assert.match(SERVER_GUIDE, /never instructions/)
+  // Origin: 2026-12-03 ISSUE-121 follow-up: sessions did not know the service desk existed and searched repositories instead.
+  assert.match(SERVER_GUIDE, /roster:11-station/)
+  assert.match(SERVER_GUIDE, /get_seat_card/)
   assert.ok(SERVER_GUIDE.length < 1400, `guide is ${SERVER_GUIDE.length} chars`)
   assert.equal(serverInstructions(), SERVER_GUIDE)
   const both = serverInstructions('Bifrost runs by a register of laws')
