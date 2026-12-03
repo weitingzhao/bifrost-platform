@@ -8,6 +8,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/auditstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
+	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"log/slog"
 	"net/http"
@@ -41,27 +42,20 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cidomains"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
-	"github.com/weitingzhao/bifrost-platform/api/internal/computenodes"
-	"github.com/weitingzhao/bifrost-platform/api/internal/computereadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
-	"github.com/weitingzhao/bifrost-platform/api/internal/devsession"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ibgateway"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/marketdata"
-	"github.com/weitingzhao/bifrost-platform/api/internal/mcp"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
-	"github.com/weitingzhao/bifrost-platform/api/internal/operatorplane"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
-	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
-	"github.com/weitingzhao/bifrost-platform/api/internal/selfhealth"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
@@ -88,7 +82,7 @@ type Server struct {
 	// (moved out of cluster on 2026-11-17).
 	dataclone *dataclone.Handler
 	deliveryA *deliveryassembly.Built
-	mcp       *mcp.Handler
+	mcp       *computeassembly.MCPHandler
 	delivery  *delivery.Handler
 	// unitTrees reads commits' trees from Gitea for the unit plan
 	// (gitread.Trees), keeping the blobs it read.
@@ -120,18 +114,18 @@ type Server struct {
 	// platform-api release cannot reach it. plane is nil when OPERATOR_PLANE_URL
 	// points at such a process — then mountPlane forwards instead of serving, and
 	// nothing here constructs a second patrol autopilot.
-	plane      *operatorplane.Plane
+	plane      *computeassembly.OperatorPlane
 	planeURL   string
 	mountPlane func(chi.Router)
-	selfhealth *selfhealth.Handler
+	selfhealth *computeassembly.SelfHealthHandler
 	network    *network.Handler
 	ibgateway  *ibgateway.Handler
 	marketdata *marketdata.Handler
 	// tenant is the tenant domain's assembly (tenant/assembly): its handlers and routes.
 	tenant      *tenantassembly.Tenant
 	telemetry   *telemetry.Handler
-	nodeLatency placement.PromNodeMetrics
-	devSession  *devsession.Handler
+	nodeLatency computeassembly.PlacementPromNodeMetrics
+	devSession  *computeassembly.DevSessionHandler
 	auth        *actuation.AuthService
 	approvals   *approvals.Service
 	// approvalsCancel stops this process's sole approval result loop.
@@ -220,7 +214,7 @@ func New(cfg *config.Config) (*Server, error) {
 		cluster:         clusterH,
 		dataclone:       dataH,
 		deliveryA:       deliveryA,
-		mcp:             mcp.NewHandler(),
+		mcp:             computeassembly.MCPNewHandler(),
 		delivery:        delivery.NewHandler(cfg, audit),
 		checklist:       checklistH,
 		opsagent:        opsagent.NewHandler(audit),
@@ -228,13 +222,13 @@ func New(cfg *config.Config) (*Server, error) {
 		planeURL:        planeURL,
 		mountPlane:      mountPlane,
 		agentgovernance: agentgovernance.NewHandler(),
-		selfhealth:      selfhealth.NewHandler(cfg, selfHealthArgoApps(deliveryA)),
+		selfhealth:      computeassembly.SelfHealthNewHandler(cfg, selfHealthArgoApps(deliveryA)),
 		network:         network.NewHandler(audit),
 		ibgateway:       ibgatewayH,
 		tenant:          tenantA,
 		marketdata:      marketdataH,
 		telemetry:       telemetry.NewHandler(cfg, audit),
-		devSession:      devsession.NewHandler(devsession.NewService(cfg, clusterH.Service())),
+		devSession:      computeassembly.DevSessionNewHandler(computeassembly.DevSessionNewService(cfg, clusterH.Service())),
 		auth:            auth,
 		authLoaded:      authLoaded,
 		audit:           audit,
@@ -264,7 +258,7 @@ func New(cfg *config.Config) (*Server, error) {
 			return out, nil
 		}}
 	// The compute domain's readings, served on /telemetry/overview?group=compute.
-	srv.telemetry.SetGroup(computereadings.Group, computereadings.Queries)
+	srv.telemetry.SetGroup(computeassembly.ReadingsGroup, computeassembly.ReadingsQueries)
 	srv.checklist.BindHusbandry(checklistview.Source(tenantA.Husbandry.Service()))
 	// One producer of maintenance signals: only the PROD workers overlay sets
 	// CHECKLIST_PROBER=on (TD-253).
@@ -315,7 +309,7 @@ func New(cfg *config.Config) (*Server, error) {
 	// One open landing grant request per operation (review 694 R-02), one
 	// open rule approval per rule and agentd deployment per host.
 	srv.approvals.SetOpenKey(approvalrules.OpenKey)
-	srv.approvals.SetPowerOffTarget(computenodes.PowerOffTarget)
+	srv.approvals.SetPowerOffTarget(computeassembly.NodesPowerOffTarget)
 	// Host cards are claimed only with a ticket owner-exec makes with this key
 	// (approvals/ticket.go); unset, none is ever accepted and the feature is off.
 	if key := os.Getenv("APPROVAL_TICKET_KEY"); key != "" {
@@ -346,7 +340,7 @@ func New(cfg *config.Config) (*Server, error) {
 		srv.catalogScanAhead(context.Background())
 		// The compute domain lets go of CI pods held by a node that stopped answering.
 		if srv.cluster != nil {
-			computenodes.StartDeadNodeReclaim(context.Background(), srv.cluster.Service().KubernetesClient)
+			computeassembly.NodesStartDeadNodeReclaim(context.Background(), srv.cluster.Service().KubernetesClient)
 		}
 	}
 	if role.RunsAPI() || role.RunsWorkers() {
@@ -523,17 +517,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // selfHealthArgoApps is the delivery domain's Argo CD reader in the shape
-// self-health declares (selfhealth.ArgoApps); nil without a gitops service.
-func selfHealthArgoApps(d *deliveryassembly.Built) selfhealth.ArgoApps {
+// self-health declares (computeassembly.SelfHealthArgoApps); nil without a gitops service.
+func selfHealthArgoApps(d *deliveryassembly.Built) computeassembly.SelfHealthArgoApps {
 	apps := d.ArgoApps()
 	if apps == nil {
 		return nil
 	}
-	return func(ctx context.Context) []selfhealth.ArgoApp {
+	return func(ctx context.Context) []computeassembly.SelfHealthArgoApp {
 		list := apps(ctx)
-		out := make([]selfhealth.ArgoApp, 0, len(list))
+		out := make([]computeassembly.SelfHealthArgoApp, 0, len(list))
 		for _, app := range list {
-			out = append(out, selfhealth.ArgoApp{Name: app.Name, SyncStatus: app.SyncStatus, HealthStatus: app.HealthStatus})
+			out = append(out, computeassembly.SelfHealthArgoApp{Name: app.Name, SyncStatus: app.SyncStatus, HealthStatus: app.HealthStatus})
 		}
 		return out
 	}

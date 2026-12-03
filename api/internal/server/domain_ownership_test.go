@@ -34,7 +34,7 @@ func TestServerBindsThePoolEvaluator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(src), "clusterH.Service().BindPools(placement.ClusterPools)") {
+	if !strings.Contains(string(src), "clusterH.Service().BindPools(computeassembly.PlacementClusterPools)") {
 		t.Fatal("bindClusterReadings does not bind placement.ClusterPools to the cluster service")
 	}
 	// The same for the tenant's readings of applications
@@ -43,12 +43,12 @@ func TestServerBindsThePoolEvaluator(t *testing.T) {
 		t.Fatal("bindClusterReadings does not bind tenant/appreadings to the cluster package")
 	}
 	// And for compute's readings of the elastic domains (cluster.BindComputeReadings).
-	if !strings.Contains(string(src), "cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: elasticreadings.GPUDomain, WorkersDomain: elasticreadings.WorkersDomain})") {
+	if !strings.Contains(string(src), "cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: computeassembly.ElasticGPUDomain, WorkersDomain: computeassembly.ElasticWorkersDomain})") {
 		t.Fatal("bindClusterReadings does not bind elasticreadings to the cluster package")
 	}
 	// And for compute's nodes (cluster.BindComputeNodes, 2026-11-19): unbound,
 	// every node counts as a core node and the power actions refuse.
-	if !strings.Contains(string(src), "cluster.BindComputeNodes(computenodes.New().ClusterPort())") {
+	if !strings.Contains(string(src), "cluster.BindComputeNodes(computeassembly.NodesNew().ClusterPort())") {
 		t.Fatal("bindClusterReadings does not bind computenodes to the cluster package")
 	}
 }

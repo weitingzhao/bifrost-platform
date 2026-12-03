@@ -2,14 +2,12 @@ package server
 
 import (
 	"github.com/go-chi/chi/v5"
+	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
-	"github.com/weitingzhao/bifrost-platform/api/internal/computenodes"
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
-	"github.com/weitingzhao/bifrost-platform/api/internal/elasticreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/marketdata"
-	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/tenant/appreadings"
 )
 
@@ -80,13 +78,13 @@ func (s *Server) mountDevSessions(r chi.Router) {
 // package, which gathers their inputs. Lines of New until 2026-11-16.
 func bindClusterReadings(clusterH *cluster.Handler) {
 	// The compute domain evaluates the node pools; cluster declares the shape.
-	clusterH.Service().BindPools(placement.ClusterPools)
+	clusterH.Service().BindPools(computeassembly.PlacementClusterPools)
 	// The tenant domain reads its applications from what cluster gathers.
 	cluster.BindAppReadings(cluster.AppReadings{ApplicationsDomain: appreadings.EvalApplicationsDomain})
 	// The compute domain reads its domains (GPU, data warehouse, general workers) of service readiness.
-	cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: elasticreadings.GPUDomain, WorkersDomain: elasticreadings.WorkersDomain})
+	cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: computeassembly.ElasticGPUDomain, WorkersDomain: computeassembly.ElasticWorkersDomain})
 	// The compute domain's nodes: which are on demand, their mode, their power (moved out of cluster on 2026-11-19).
-	cluster.BindComputeNodes(computenodes.New().ClusterPort())
+	cluster.BindComputeNodes(computeassembly.NodesNew().ClusterPort())
 }
 
 // bindDataClone wires the tenant's data clone (package dataclone, moved out of

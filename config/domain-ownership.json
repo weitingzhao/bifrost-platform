@@ -550,7 +550,7 @@
         "go_surface": [
           {"name": "api/internal/computenodes.PowerOffTarget", "users": ["api/internal/approvals"], "why": "the approvals inline shutdown asks which node is powered on and off on demand"}
         ],
-        "public_packages": ["api/internal/computenodes", "api/internal/computereadings", "api/internal/devsession", "api/internal/elasticreadings", "api/internal/mcp", "api/internal/operatorplane", "api/internal/patrol", "api/internal/placement", "api/internal/selfhealth"],
+        "public_packages": ["api/internal/compute/assembly", "api/internal/computenodes", "api/internal/computereadings", "api/internal/devsession", "api/internal/elasticreadings", "api/internal/mcp", "api/internal/operatorplane", "api/internal/patrol", "api/internal/placement", "api/internal/selfhealth"],
         "measured_at": "2e93ae09",
         "request_response": [
           {"method": "GET", "path": "/api/v1/dev-sessions/", "handler": "api/internal/devsession.HandleList", "consumers": ["mcp"]},
@@ -1899,7 +1899,14 @@
       "status": "assigned",
       "basis": "2026-11-19: foundation's alone, the Kubernetes adapter (client, nodes, workloads, pods, capabilities, actuation, the node rollup and service readiness gathering). The last compute block left that day for api/internal/computenodes (compute): the node power read, Wake-on-LAN wake and drain-and-power-off over SSH, which nodes are compute-managed, the elastic node classification and the host reachability probes (node_power.go and most of elastic_node_health.go). cluster declares the port (ComputeNodes, bound by the server) and keeps NodePower, WakeNode, PowerOffNode and their handlers as forwarders, since the trust-anchored action wiring names HandleWakeNode and HandlePowerOffNode; it keeps the Kubernetes-generic node helpers computenodes runs through (NodeReadyStatus, NodePodCounts, kubectl drain and uncordon). The GPU, data warehouse and workers readiness are compute's readings (elasticreadings) bound through ComputeReadings; cluster only gathers their inputs. What stays of the tenant holds no tenant logic: data_clone_forward.go forwards the two data clone write handlers the action wiring names (bound to api/internal/dataclone), app_readings.go declares the port the tenant's application reading is bound through, and placement.go the port compute's pool evaluator is bound through; ports and forwarders are the adapter's, so foundation's. Earlier: the PostgreSQL and Redis status reads left on 2026-11-18 for api/internal/datastore (foundation; PostgresStatus, RedisStatus and DatastoreSnapshot stay here as forwarders, the backup and WAL repair actions stay); the data clone, data freshness and data probe left on 2026-11-17 for api/internal/dataclone (tenant). 2026-11-20: datastore folded back in (it had no other user): the PostgreSQL and Redis status reads are cluster's again (postgres_status.go, redis_status.go, matrix_datastore.go, datastore_source.go, datastore_doc.go), unchanged; Source and Snapshot remain the line between them and the rest of cluster."
     },
-    "api/internal/computenodes": {
+    "api/internal/compute/assembly": {
+      "domains": [
+        "compute"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-03 (TD-604): the compute domain's entry for the server; aliases the names the server binds from computenodes, computereadings, devsession, elasticreadings, mcp, operatorplane, patrol, placement and selfhealth. Imports compute only."
+    },
+  "api/internal/computenodes": {
       "domains": [
         "compute"
       ],

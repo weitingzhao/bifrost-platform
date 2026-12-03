@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
+	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/opsevents"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/maintainer"
-	"github.com/weitingzhao/bifrost-platform/api/internal/patrol"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
@@ -29,7 +29,7 @@ func (s *Server) wireOpsEvents() {
 	s.ibgateway.OnAutoRepair(func(ctx context.Context, ok bool, message string) {
 		bus.Say(ctx, opsevents.AutoRepair(ok, message))
 	})
-	patrol.OnFix(func(ctx context.Context, item string, ok bool, detail string) {
+	computeassembly.PatrolOnFix(func(ctx context.Context, item string, ok bool, detail string) {
 		bus.Say(ctx, opsevents.PatrolFix(checklist.ViewerEnv(), item, ok, detail))
 	})
 	if s.delivery != nil {

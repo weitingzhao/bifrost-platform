@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	"net/http"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -16,7 +17,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/placement"
 	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 )
@@ -121,7 +121,7 @@ func (t *deliveryTimings) Serve(w http.ResponseWriter, r *http.Request, pipeline
 // 2026-11-21 delivery imported placement and named its label rules.
 func bindDeliveryPlacement() {
 	delivery.BindPlacementReadings(delivery.PlacementReadings{
-		HostIDLabel: placement.HostIDLabel,
+		HostIDLabel: computeassembly.PlacementHostIDLabel,
 		RoleLabel: func(role delivery.NodeRole) (string, string, bool) {
 			r, ok := deliveryNodeRoles[role]
 			return r.Key, r.Value, ok
@@ -134,33 +134,33 @@ func bindDeliveryPlacement() {
 				}
 				return delivery.BuildPlacement{Why: "not placed: " + err.Error()}, true
 			}
-			var read placement.NodeMetricsReader
+			var read computeassembly.PlacementNodeMetricsReader
 			if metrics != nil {
 				read = placementNodeMetrics(metrics)
 			}
-			p, placed := placement.Placer{Clientset: clientset, Metrics: read}.Place(ctx, t, current)
+			p, placed := computeassembly.PlacementPlacer{Clientset: clientset, Metrics: read}.Place(ctx, t, current)
 			return delivery.BuildPlacement(p), placed
 		},
 		CIPreflightReason: func(nodes []delivery.NodeInput) string {
-			in := make([]placement.NodeInput, len(nodes))
+			in := make([]computeassembly.PlacementNodeInput, len(nodes))
 			for i, n := range nodes {
-				in[i] = placement.NodeInput{Name: n.Name, Architecture: n.Architecture, WorkloadLabel: n.WorkloadLabel, Reachability: n.Reachability}
+				in[i] = computeassembly.PlacementNodeInput{Name: n.Name, Architecture: n.Architecture, WorkloadLabel: n.WorkloadLabel, Reachability: n.Reachability}
 			}
-			return placement.CIPreflightReason(in)
+			return computeassembly.PlacementCIPreflightReason(in)
 		},
 	})
 }
 
 // deliveryNodeRoles are the labels of the node roles delivery names.
-var deliveryNodeRoles = map[delivery.NodeRole]placement.LabelRule{
-	delivery.NodeEtcd:            placement.EtcdNode,
-	delivery.NodeDatabasePrimary: placement.PostgresPrimary,
+var deliveryNodeRoles = map[delivery.NodeRole]computeassembly.PlacementLabelRule{
+	delivery.NodeEtcd:            computeassembly.PlacementEtcdNode,
+	delivery.NodeDatabasePrimary: computeassembly.PlacementPostgresPrimary,
 }
 
 // placementTask is delivery's task in placement's words; a role with no
 // label is an error, never a rule dropped.
-func placementTask(t delivery.TaskProfile) (placement.TaskProfile, error) {
-	out := placement.TaskProfile{DiskHeavy: t.DiskHeavy, MaxDiskTier: t.MaxDiskTier, CPUCores: t.CPUCores, MemoryBytes: t.MemoryBytes,
+func placementTask(t delivery.TaskProfile) (computeassembly.PlacementTaskProfile, error) {
+	out := computeassembly.PlacementTaskProfile{DiskHeavy: t.DiskHeavy, MaxDiskTier: t.MaxDiskTier, CPUCores: t.CPUCores, MemoryBytes: t.MemoryBytes,
 		MinAvailableMemory: t.MinAvailableMemory, Spread: t.Spread}
 	for _, role := range t.ExcludeNodes {
 		r, ok := deliveryNodeRoles[role]
@@ -173,15 +173,15 @@ func placementTask(t delivery.TaskProfile) (placement.TaskProfile, error) {
 }
 
 // placementNodeMetrics reads delivery's metrics reader as placement's.
-func placementNodeMetrics(read delivery.NodeMetricsReader) placement.NodeMetricsReader {
-	return func(ctx context.Context) (map[string]placement.NodeMetrics, error) {
+func placementNodeMetrics(read delivery.NodeMetricsReader) computeassembly.PlacementNodeMetricsReader {
+	return func(ctx context.Context) (map[string]computeassembly.PlacementNodeMetrics, error) {
 		m, err := read(ctx)
 		if m == nil {
 			return nil, err
 		}
-		out := make(map[string]placement.NodeMetrics, len(m))
+		out := make(map[string]computeassembly.PlacementNodeMetrics, len(m))
 		for k, v := range m {
-			out[k] = placement.NodeMetrics(v)
+			out[k] = computeassembly.PlacementNodeMetrics(v)
 		}
 		return out, err
 	}
@@ -189,7 +189,7 @@ func placementNodeMetrics(read delivery.NodeMetricsReader) placement.NodeMetrics
 
 // deliveryNodeMetrics reads placement's metrics reader (the server's
 // Prometheus reading) as delivery's.
-func deliveryNodeMetrics(read placement.NodeMetricsReader) delivery.NodeMetricsReader {
+func deliveryNodeMetrics(read computeassembly.PlacementNodeMetricsReader) delivery.NodeMetricsReader {
 	return func(ctx context.Context) (map[string]delivery.NodeMetrics, error) {
 		m, err := read(ctx)
 		if m == nil {
