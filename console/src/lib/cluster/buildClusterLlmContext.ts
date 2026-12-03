@@ -155,7 +155,7 @@ export function buildClusterLlmContext(input: ClusterLlmContextInput): string {
       govLines.push(tableRow(['ID', 'Status', 'Reach', 'Detail']))
       govLines.push(tableRow(['---', '---', '---', '---']))
       for (const c of governance.cluster_capabilities) {
-        govLines.push(tableRow([c.id, c.status, c.reachability, c.detail]))
+        govLines.push(tableRow([c.id, c.status, c.reachability, c.detail ?? '']))
       }
     }
     if (governance.node_coverage.length > 0) {

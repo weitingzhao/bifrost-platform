@@ -23,6 +23,8 @@ type ServiceDependencyView struct {
 	// API error when the object could not be read (observed unread).
 	Issues []string `json:"issues,omitempty"`
 	Error  string   `json:"error,omitempty"`
+	// Endpoint is the address probed, for a dependency outside the cluster.
+	Endpoint string `json:"endpoint,omitempty"`
 }
 
 type ServiceDomainView struct {

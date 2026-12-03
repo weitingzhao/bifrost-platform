@@ -548,12 +548,25 @@ func deploymentDep(snap readinessSnapshot, ns, name, label string) ServiceDepend
 		return ServiceDependencyView{
 			ID: "workload-" + name, Label: label,
 			Reachability: probe.ReachDegraded, Detail: "not deployed in " + ns,
+			Observed: "not_deployed", Object: "Deployment/" + name, Namespace: ns,
 		}
 	}
 	reach, detail := deploymentReach(&d)
+	ready, total := deploymentCounts(&d)
 	return ServiceDependencyView{
 		ID: "workload-" + ns + "-" + name, Label: label, Reachability: reach, Detail: detail,
+		Observed: "counted", Object: "Deployment/" + name, Namespace: ns, Ready: &ready, Total: &total,
 	}
+}
+
+// deploymentCounts is a Deployment's ready replicas and the replicas it
+// wants (status, else spec), as deploymentReach reads them.
+func deploymentCounts(d *appsv1.Deployment) (ready, desired int) {
+	want := d.Status.Replicas
+	if want == 0 && d.Spec.Replicas != nil {
+		want = *d.Spec.Replicas
+	}
+	return int(d.Status.ReadyReplicas), int(want)
 }
 
 func firstReadyDeployment(snap readinessSnapshot, refs []deployRef) *ServiceDependencyView {

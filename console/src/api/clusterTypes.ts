@@ -61,7 +61,8 @@ export interface ClusterCapabilityProbe {
   category: string
   status: string
   reachability: Reachability
-  detail: string
+  /** Worded by the UI engine; absent when the read falls back to the platform (LANE-FDNENGINE). */
+  detail?: string
 }
 
 export interface ClusterGovernanceResponse {

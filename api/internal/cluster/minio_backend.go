@@ -36,6 +36,11 @@ type minioBackend struct {
 	Endpoint string // http://host:port, external only
 	Reach    probe.Reachability
 	Detail   string
+	// Issue is a code for what is wrong (list_failed, no_endpoint,
+	// unreachable, quorum_lost, unexpected_status; empty when healthy) and
+	// Error the raw error or "HTTP <n>".
+	Issue string
+	Error string
 }
 
 // minioEndpointFromService returns the external endpoint of a selectorless
@@ -121,11 +126,11 @@ func (s *Service) resolveMinioBackend(ctx context.Context, clientset kubernetes.
 		LabelSelector: discoveryv1.LabelServiceName + "=" + minioServiceName,
 	})
 	if err != nil {
-		return minioBackend{External: true, Reach: probe.ReachDegraded, Detail: "MinIO outside the cluster: list EndpointSlices: " + err.Error()}
+		return minioBackend{External: true, Reach: probe.ReachDegraded, Detail: "MinIO outside the cluster: list EndpointSlices: " + err.Error(), Issue: "list_failed", Error: err.Error()}
 	}
 	_, endpoint := minioEndpointFromService(svc, list.Items)
 	if endpoint == "" {
-		return minioBackend{External: true, Reach: probe.ReachFail, Detail: "Service data/minio has no selector and no ready EndpointSlice address"}
+		return minioBackend{External: true, Reach: probe.ReachFail, Detail: "Service data/minio has no selector and no ready EndpointSlice address", Issue: "no_endpoint"}
 	}
 	probeFn := s.minioHealthProbe
 	if probeFn == nil {
@@ -133,5 +138,14 @@ func (s *Service) resolveMinioBackend(ctx context.Context, clientset kubernetes.
 	}
 	status, perr := probeFn(ctx, endpoint)
 	reach, detail := classifyMinioHealth(endpoint, status, perr)
-	return minioBackend{External: true, Endpoint: endpoint, Reach: reach, Detail: detail}
+	b := minioBackend{External: true, Endpoint: endpoint, Reach: reach, Detail: detail}
+	switch {
+	case perr != nil:
+		b.Issue, b.Error = "unreachable", perr.Error()
+	case status == http.StatusServiceUnavailable:
+		b.Issue, b.Error = "quorum_lost", fmt.Sprintf("HTTP %d", status)
+	case status != http.StatusOK:
+		b.Issue, b.Error = "unexpected_status", fmt.Sprintf("HTTP %d", status)
+	}
+	return b
 }

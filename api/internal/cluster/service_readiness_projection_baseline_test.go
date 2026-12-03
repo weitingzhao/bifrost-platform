@@ -224,7 +224,7 @@ func TestServiceReadinessProjectionOriginalParity(t *testing.T) {
 						snap.deployments["ns/frontend"] = d
 						snap.deployments["kube-system/traefik"] = d
 					}
-					got, want := withoutFacts(evalApplicationsDomain(snap)), baselineEvalApplicationsDomain(snap)
+					got, want := withoutFacts(evalApplicationsDomain(snap)), withoutFacts(baselineEvalApplicationsDomain(snap))
 					if !reflect.DeepEqual(got, want) {
 						t.Fatalf("apps desired=%d ready=%d n=%d ingress=%v: %#v != %#v", desired, ready, n, ingress, got, want)
 					}
@@ -232,7 +232,7 @@ func TestServiceReadinessProjectionOriginalParity(t *testing.T) {
 			}
 		}
 	}
-	if got, want := withoutFacts(evalApplicationsDomain(readinessSnapshot{})), baselineEvalApplicationsDomain(readinessSnapshot{}); !reflect.DeepEqual(got, want) {
+	if got, want := withoutFacts(evalApplicationsDomain(readinessSnapshot{})), withoutFacts(baselineEvalApplicationsDomain(readinessSnapshot{})); !reflect.DeepEqual(got, want) {
 		t.Fatal("empty mismatch")
 	}
 }

@@ -110,7 +110,7 @@ function GroupCard({ group, compact }: { group: GovernanceGroup; compact: boolea
                 {cap.status}
               </DenseTableCell>
               <DenseTableCell className="text-[var(--muted-foreground)] max-w-[20rem]">
-                {cap.detail}
+                {cap.detail ?? '—'}
               </DenseTableCell>
             </DenseTableRow>
           ))}

@@ -28,6 +28,9 @@ type MinIOReading struct {
 	External bool
 	Reach    probe.Reachability
 	Detail   string
+	Endpoint string
+	Issue    string
+	Error    string
 }
 
 // Snapshot is the part of a cluster readiness snapshot the status reads use.

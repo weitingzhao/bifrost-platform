@@ -55,8 +55,11 @@ type PostgresLegacyView struct {
 	Host      string             `json:"host,omitempty"`
 	Reach     probe.Reachability `json:"reachability"`
 	Detail    string             `json:"detail,omitempty"`
-	// Observed: not_deployed, scaled_to_zero or counted.
+	// Observed: not_deployed, scaled_to_zero or counted; Ready and Desired
+	// are set when counted.
 	Observed string `json:"observed,omitempty"`
+	Ready    *int   `json:"ready,omitempty"`
+	Desired  *int   `json:"desired,omitempty"`
 }
 
 // PostgresLanAccessView surfaces the LAN NodePort entry point for external SQL
@@ -98,7 +101,9 @@ type PostgresStatusResponse struct {
 	// cnpg_unavailable, ha_forming, backup_incomplete, embedded_active or
 	// ready. CnpgPhase is the Cluster CR's status.phase; BackupDestination
 	// and BackupEndpoint are its barmanObjectStore.
-	SummaryCode       string    `json:"summary_code"`
+	SummaryCode string `json:"summary_code"`
+	// Error is the client error when summary_code is client_unavailable.
+	Error             string    `json:"error,omitempty"`
 	EmbeddedActive    int       `json:"embedded_active"`
 	CnpgPhase         string    `json:"cnpg_phase,omitempty"`
 	BackupDestination string    `json:"backup_destination,omitempty"`
@@ -128,6 +133,7 @@ func ReadPostgres(ctx context.Context, src Source) PostgresStatusResponse {
 		resp.Reachability = probe.ReachFail
 		resp.Summary = err.Error()
 		resp.SummaryCode = "client_unavailable"
+		resp.Error = err.Error()
 		markDatabasesFromCluster(resp.Databases, ServiceDependencyView{Reachability: probe.ReachUnknown, Detail: err.Error()})
 		return resp
 	}
@@ -221,10 +227,16 @@ func minioDep(snap Snapshot) ServiceDependencyView {
 // Service points outside it (the Deployment is then 0 on purpose).
 func MinIODependency(snap Snapshot, label string) ServiceDependencyView {
 	if snap.MinIO.External {
-		return ServiceDependencyView{
+		dep := ServiceDependencyView{
 			ID: "minio-backup-external", Label: "MinIO backup (outside the cluster)",
 			Reachability: snap.MinIO.Reach, Detail: snap.MinIO.Detail,
+			Observed: "external", Object: "Service/" + minioServiceName, Namespace: CNPGNamespace,
+			Endpoint: snap.MinIO.Endpoint, Error: snap.MinIO.Error,
 		}
+		if snap.MinIO.Issue != "" {
+			dep.Issues = []string{snap.MinIO.Issue}
+		}
+		return dep
 	}
 	return snap.DeploymentDep(CNPGNamespace, "minio", label)
 }
@@ -466,9 +478,10 @@ func embeddedPostgresProbe(snap Snapshot) []PostgresLegacyView {
 			continue
 		}
 		reach, detail := snap.DeploymentReach(&d)
+		ready, want := deploymentCounts(&d)
 		out = append(out, PostgresLegacyView{
 			Kind: "embedded", Namespace: env.Namespace, Reach: reach,
-			Detail: detail, Observed: "counted",
+			Detail: detail, Observed: "counted", Ready: &ready, Desired: &want,
 		})
 	}
 	return out

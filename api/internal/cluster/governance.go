@@ -34,7 +34,9 @@ type ClusterCapabilityView struct {
 	Category     string             `json:"category"`
 	Status       string             `json:"status"`
 	Reachability probe.Reachability `json:"reachability"`
-	Detail       string             `json:"detail"`
+	// Detail is not served: the UI engine words the row from the fields
+	// below. Service readiness still reads it until that read moves too.
+	Detail string `json:"-"`
 	// Probe names what was read: storage_class, deployment, metrics_api, or
 	// none (no probe for this capability). The UI engine words the row from
 	// probe, status and the fields below.

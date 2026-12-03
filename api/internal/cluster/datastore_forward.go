@@ -70,7 +70,7 @@ func (snap readinessSnapshot) datastoreSnapshot() Snapshot {
 		Environments:    snap.appEnvs,
 		Datastores:      snap.datastores,
 		Deployments:     snap.deployments,
-		MinIO:           MinIOReading{External: snap.minio.External, Reach: snap.minio.Reach, Detail: snap.minio.Detail},
+		MinIO:           MinIOReading{External: snap.minio.External, Reach: snap.minio.Reach, Detail: snap.minio.Detail, Endpoint: snap.minio.Endpoint, Issue: snap.minio.Issue, Error: snap.minio.Error},
 		NFSHot:          clusterCapDep(snap, "storage-class-nfs-hot", "nfs-hot"),
 		PostgresRole:    nodeCovDep(snap, "postgres-role", "PostgreSQL host nodes"),
 		DeploymentReach: deploymentReach,

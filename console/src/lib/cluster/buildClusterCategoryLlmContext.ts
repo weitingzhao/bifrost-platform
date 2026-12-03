@@ -384,13 +384,13 @@ export function buildClusterCategoryLlmContext(input: ClusterCategoryLlmInput): 
             govLines.push(llmTableRow(['ID', 'Label', 'Status', 'Reach', 'Detail']))
             govLines.push(llmTableRow(['---', '---', '---', '---', '---']))
             for (const c of governance.cluster_capabilities) {
-              govLines.push(llmTableRow([c.id, c.label, c.status, c.reachability, c.detail]))
+              govLines.push(llmTableRow([c.id, c.label, c.status, c.reachability, c.detail ?? '']))
             }
             const capGaps = governance.cluster_capabilities.filter(c => c.reachability !== 'ok')
             if (capGaps.length > 0) {
               govLines.push('', `Capability gaps: ${capGaps.length}`)
               for (const c of capGaps) {
-                govLines.push(`- [${c.reachability}] ${c.label} (${c.id}): ${c.detail}`)
+                govLines.push(`- [${c.reachability}] ${c.label} (${c.id})${c.detail ? `: ${c.detail}` : ''}`)
               }
             }
           }
