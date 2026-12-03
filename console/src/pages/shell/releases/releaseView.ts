@@ -1,6 +1,7 @@
 import type { Block } from '@bifrost/ui/city/cards'
 import { instantTitle, operatorInstant } from '@/lib/shell/operatorClock'
-import { formatTimeRemaining, type ApprovalItem } from '@/api/approvals'
+import type { ApprovalItem } from '@/api/approvals'
+import { heldWords } from '@/lib/delivery/releaseWindowWords'
 import type { DeliveryPipelineRunView, GitOpsApplicationView, ReleaseWindowResponse } from '@/api/deliveryTypes'
 import type { ReleaseRecord, ReleaseRule, RunningImageCell } from '@/api/releases'
 import {
@@ -262,14 +263,15 @@ export function releaseWindowView(input: {
   const held = input.data.window
   if (!input.data.open || held == null) return { state: 'free', text: RELEASE_WINDOW_FREE, detail: '' }
   const now = input.now ?? Date.now()
+  // The headline says what is releasing and the time left; the holder (often a run name) is the detail.
   const parts = [
+    `held by ${held.who}`,
     held.what.trim() !== '' ? held.what : '',
     held.env.trim() !== '' ? held.env : '',
-    held.expires_at != null && held.expires_at !== '' ? formatTimeRemaining(held.expires_at, now) : '',
     `held ${formatDuration(now - instantMs(held.started_at))}`,
     held.reason?.trim() ?? '',
   ].filter(part => part !== '')
-  return { state: 'held', text: `Held by ${held.who}`, detail: parts.join(' · ') }
+  return { state: 'held', text: heldWords(held, now), detail: parts.join(' · ') }
 }
 
 /** Pending release requests (actions the delivery domain owns, per the actions catalogue), longest waiting first. A drill is none: it ships nothing and waits for no one (review 480 B1). */
@@ -331,7 +333,7 @@ export function releasesVerdict(input: {
 }): ReleasesVerdict {
   const failed = input.runs.filter(r => r.kind === 'failed').length
   const prod = input.records?.find(r => r.env === 'prod' && r.deploys)
-  const windowPart = input.window.state === 'free' ? 'window free' : input.window.state === 'held' ? `window held · ${input.window.text}` : input.window.state === 'loading' ? 'window …' : 'window not read'
+  const windowPart = input.window.state === 'free' ? 'window free' : input.window.state === 'held' ? 'window held' : input.window.state === 'loading' ? 'window …' : 'window not read'
   const prodPart = input.recordsError != null || input.records == null ? 'last PROD not read' : prod ? `last PROD ${agoText(prod.completed_at, input.now)}` : `no PROD in the newest ${RELEASE_RECORD_LIMIT} records`
   const extra = [failed > 0 ? `${failed} failed` : '', input.pending > 0 ? `${input.pending} waiting for approval` : ''].filter(Boolean)
   const word: ReleasesVerdict['word'] = failed > 0 ? 'fail'
@@ -339,7 +341,8 @@ export function releasesVerdict(input: {
     : input.window.state === 'no-token' || input.window.state === 'error' || input.recordsError != null ? 'unknown'
     : input.window.state === 'held' ? 'info'
     : input.window.state === 'free' ? 'ok' : 'unknown'
-  return { word, sentence: [`Releases ${word}`, windowPart, prodPart, ...extra].join(' · ') }
+  // The sentence names the page's status word (VERDICT_STATUS), never the internal `info`.
+  return { word, sentence: [`Releases ${VERDICT_STATUS[word]}`, windowPart, prodPart, ...extra].join(' · ') }
 }
 
 /**
@@ -405,7 +408,7 @@ export function releasesAnswer(verdict: ReleasesVerdict, runs: readonly Attentio
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   const answer = failed.length > 0 ? `${plural(failed.length, 'release run failed', 'release runs failed')} with no later success`
     : pending.length > 0 ? `${plural(pending.length, 'release request waits', 'release requests wait')} for approval`
-      : window.state === 'held' ? `A release is under way: ${window.text}`
+      : window.state === 'held' ? window.text
         : verdict.word === 'ok' ? 'Nothing failed and the release window is free'
           : 'What is releasing is not fully read'
   return {

@@ -1,4 +1,5 @@
 import { CI_CHANGES_MAX, type CiChange, type CiDomainGraph } from '@/api/ciDomains'
+import { heldWords } from '@/lib/delivery/releaseWindowWords'
 import { OPERATOR_ZONE } from '@/lib/shell/operatorClock'
 import type { CiScorecard, CiScoreItem } from '@/api/ciScorecard'
 import type { TimingRun } from '@/api/ciTimings'
@@ -106,7 +107,7 @@ export function median24h(runs: PageRun[], asOf: string): number | null {
 
 export type StageRun = { name: string; commit: string; status: 'Succeeded' | 'Failed' | 'Running' | string; failedTasks: string[] }
 export type DeliveryStage = { label: string; runs: StageRun[] }
-export type WindowHolder = { who: string; what: string }
+export type WindowHolder = { who: string; what: string; expires_at?: string | null }
 
 export type VerdictInput = {
   /** Own-test runs, newest first. */
@@ -185,13 +186,15 @@ export function verdict(input: VerdictInput): Verdict {
     }
   }
   const step = waitsFor
-  if (input.window) waitsFor = waitsFor ? `${waitsFor}; the release window is held by ${input.window.who}` : `the release window, held by ${input.window.who}`
+  // The window in plain words (what is releasing, time left); the holder's name only in the window's cause.
+  const held = input.window ? heldWords(input.window, Date.parse(input.asOf)) : ''
+  if (input.window) waitsFor = waitsFor ? `${waitsFor}; the release window (${held})` : `the release window: ${held}`
 
   const flight = inFlight.length === 0 ? 'Nothing is in CI.'
     : inFlight.length === 1 ? `One change is in CI${inFlight[0].nowTasks.length ? `, at ${inFlight[0].nowTasks.join(', ')}` : ''}.`
       : `${inFlight.length} changes are in CI.`
   const recent = last.length ? ` Of the last ${last.length} runs ${last.length - red} ${last.length - red === 1 ? 'is' : 'are'} green, ${red} red.` : ''
-  const window = input.window === undefined ? '' : input.window === null ? ' Nobody holds the release window.' : ` The release window is held by ${input.window.who}${input.window.what ? ` (${input.window.what})` : ''}.`
+  const window = input.window === undefined ? '' : input.window === null ? ' Nobody holds the release window.' : ` The release window is held: ${held}.`
   return { level, waitsFor, sentence: `${flight}${recent}${window}`, reasons, step, situation: `${flight}${recent}`, window: window.trim() }
 }
 

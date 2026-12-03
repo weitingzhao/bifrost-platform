@@ -66,8 +66,12 @@ describe('verdict', () => {
   // Guards "who it waits for": a held window is named whatever the level; a window that was not read is not called free.
   it('names the window holder, and says nothing about a window it did not read', () => {
     const held = verdict(input({ window: { who: 'agent-8-comm', what: 'bifrost-platform' } }))
-    expect(held.waitsFor).toBe('the release window, held by agent-8-comm')
-    expect(held.sentence).toContain('The release window is held by agent-8-comm (bifrost-platform).')
+    // 2026-12-02 PROD phone check item 9: the window is said as what is releasing; the holder's name is not the words.
+    expect(held.waitsFor).toBe('the release window: platform is releasing')
+    expect(held.sentence).toContain('The release window is held: platform is releasing.')
+    const timed = verdict(input({ window: { who: 'bifrost-deliver-platform-1796257025', what: '', expires_at: new Date(Date.parse(AS_OF) + 4 * 60_000).toISOString() } }))
+    expect(timed.window).toBe('The release window is held: platform is releasing, window 4 min left.')
+    expect(timed.sentence).not.toContain('1796257025')
     expect(verdict(input({ window: undefined })).sentence).not.toContain('window')
   })
 
@@ -76,7 +80,7 @@ describe('verdict', () => {
   it('gives the step and the window clause apart', () => {
     const held = verdict(input({ window: { who: 'agent-8-comm', what: 'bifrost-platform' } }))
     expect(held.step).toBeNull()
-    expect(held.window).toBe('The release window is held by agent-8-comm (bifrost-platform).')
+    expect(held.window).toBe('The release window is held: platform is releasing.')
     expect(held.sentence).toBe(`${held.situation} ${held.window}`)
     expect(verdict(input({ window: undefined })).window).toBe('')
   })

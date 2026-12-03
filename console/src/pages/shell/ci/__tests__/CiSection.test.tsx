@@ -379,8 +379,11 @@ it('draws the verdict and the pipeline, and opens the run in flight from its lit
   // 2026-12-02: the headline names only the step; who holds the release window is said once, as a cause.
   expect(within(verdict).getByRole('heading', { level: 1 })).not.toHaveTextContent('release window')
   expect(verdict).toHaveTextContent('One change is in CI, at test-api. Of the last 4 runs 3 are green, 1 red.')
-  expect(within(verdict).getByRole('list', { name: 'Causes' })).toHaveTextContent('The release window is held by agent-8-comm (bifrost-platform).')
-  expect(verdict.textContent!.split('The release window is held by agent-8-comm').length - 1).toBe(1)
+  // 2026-12-02 PROD phone check item 9: the cause's face says what is releasing; the holder opens under it.
+  const windowCause = within(verdict).getByText('The release window is held: platform is releasing.')
+  expect(windowCause.tagName).toBe('SUMMARY')
+  expect(windowCause.closest('details')).toHaveTextContent('held by agent-8-comm for bifrost-platform')
+  expect(verdict.textContent!.split('The release window is held').length - 1).toBe(1)
   // 2026-12-02 layout rules v0: the verdict is the PageAnswer; Blocked reads failing, its reasons are the causes.
   expect(within(verdict).getByText('failing')).toBeInTheDocument()
   expect(within(verdict).getByRole('heading', { level: 1 })).toHaveTextContent('Blocked — waits for PROD delivery › promote')

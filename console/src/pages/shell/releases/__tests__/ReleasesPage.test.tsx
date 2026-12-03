@@ -407,10 +407,10 @@ describe('ReleasesPage', () => {
     expect(screen.queryByText(NOTHING_NEEDS_YOU)).toBeNull()
 
     await waitFor(() => {
-      expect(screen.getByTestId('release-lanes-window').textContent).toContain('Held by ada@host')
+      expect(screen.getByTestId('release-lanes-window').textContent).toContain('platform is releasing, window 4 min left')
     })
     const windowText = screen.getByTestId('release-lanes-window').textContent ?? ''
-    expect(windowText).toContain('bifrost-platform · prod · 4m left · held 2m')
+    expect(windowText).toContain('held by ada@host · bifrost-platform · prod · held 2m')
 
     const windowCall = vi.mocked(fetch).mock.calls.find(call => String(call[0]).endsWith('/release-window'))
     expect(new Headers(windowCall?.[1]?.headers).get('Authorization')).toBe('Bearer viewer-token')

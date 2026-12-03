@@ -188,8 +188,8 @@ describe('ReleaseLanesSection', () => {
       started_at: '2026-11-01T05:40:00Z', expires_at: '2026-11-01T06:04:00Z' } }
     render(<ReleaseLanesSection {...props({ window: releaseWindowView({ hasToken: true, isLoading: false, error: null, data, now: NOW }) })} />)
     const text = screen.getByTestId('release-lanes-window').textContent
-    expect(text).toContain('Held by stgrel-bifrost-platform-12-1')
-    expect(text).toContain('bifrost-platform · stg · 4m left')
+    expect(text).toContain('platform is releasing, window 4 min left')
+    expect(text).toContain('held by stgrel-bifrost-platform-12-1 · bifrost-platform · stg')
     expect(text).toContain('Blocks releases in every repository')
   })
 

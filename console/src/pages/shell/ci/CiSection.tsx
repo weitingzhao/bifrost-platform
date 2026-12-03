@@ -117,7 +117,7 @@ export function CiSection() {
   const deliveries: DeliveryStage[] = delivers ? [{ label: 'STG delivery', runs: stageRuns(stgRuns) }, { label: 'PROD delivery', runs: stageRuns(prodRuns) }] : []
   const now = history.data == null ? null : verdict({
     runs, asOf, mainHead: config.data?.commit, landed: delivers && land.data ? landedCommits(landRuns) : undefined, deliveries,
-    window: windowRead.data == null ? undefined : windowRead.data.open && windowRead.data.window ? { who: windowRead.data.window.who, what: windowRead.data.window.what } : null,
+    window: windowRead.data == null ? undefined : windowRead.data.open && windowRead.data.window ? { who: windowRead.data.window.who, what: windowRead.data.window.what, expires_at: windowRead.data.window.expires_at } : null,
   })
   const flying = runs.filter(r => r.running)
   const reference = history.data?.runs.find(r => r.name === flying[0]?.name)
@@ -236,7 +236,10 @@ export function CiSection() {
   const causes: PageAnswerCause[] = [
     ...(now ? now.reasons.map(text => ({ text, status: LEVEL_WORD[now.level] })) : []),
     ...extra.filter(urgentWord),
-    ...(windowCause && now ? [{ key: 'window', text: now.window }] : []),
+    // The holder (a run name or process id) is the expanded part of the window's cause, not its face.
+    ...(windowCause && now ? [{ key: 'window', text: windowRead.data?.window?.who
+      ? <details><summary className="cursor-pointer">{now.window}</summary><span className="text-xs">held by <span className="font-mono-tabular [overflow-wrap:anywhere]">{windowRead.data.window.who}</span>{windowRead.data.window.what ? ` for ${windowRead.data.window.what}` : ''}</span></details>
+      : now.window }] : []),
     ...extra.filter(c => !urgentWord(c)),
   ]
   // Failing and degraded rows are never folded behind "N more".
