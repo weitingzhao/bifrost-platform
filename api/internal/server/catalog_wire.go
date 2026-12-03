@@ -392,6 +392,22 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return ""
 	}})
+	// The side sessions are the thread list's desktop threads whose beats
+	// named the thread that started them, heard within the read's window.
+	workforce.Sides = func(ctx context.Context) ([]catalog.SideSession, error) {
+		if s.agentThreads == nil {
+			return nil, errors.New("the thread list is not wired")
+		}
+		sp, err := s.agentThreads.Spawned(ctx, time.Now().Add(-catalog.SidesWithin))
+		if err != nil {
+			return nil, err
+		}
+		out := make([]catalog.SideSession, 0, len(sp))
+		for _, x := range sp {
+			out = append(out, catalog.SideSession{Thread: x.Sidebar, OpenedBy: x.SpawnedFrom, Title: x.Title})
+		}
+		return out, nil
+	}
 	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})

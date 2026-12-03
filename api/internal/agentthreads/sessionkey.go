@@ -64,6 +64,9 @@ func (st *State) applySide(k string, t Thread, seen bool, b Beat, at time.Time, 
 	if b.Sidebar != "" {
 		t.Sidebar = b.Sidebar
 	}
+	if b.SpawnedFrom != "" {
+		t.SpawnedFrom = b.SpawnedFrom
+	}
 	if b.Event == PreCompact {
 		t.Compactions++
 		t.MetaAt = at

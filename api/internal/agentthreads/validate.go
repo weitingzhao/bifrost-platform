@@ -34,6 +34,9 @@ func (b *Beat) Validate() error {
 	b.ThreadKey = strings.TrimSpace(b.ThreadKey)
 	b.RegisterNonce = strings.TrimSpace(b.RegisterNonce)
 	b.Sidebar = strings.TrimSpace(b.Sidebar)
+	if b.SpawnedFrom = strings.TrimSpace(b.SpawnedFrom); !idRe.MatchString(b.SpawnedFrom) || b.SpawnedFrom == b.Sidebar {
+		b.SpawnedFrom = ""
+	}
 	b.Session = strings.TrimSpace(b.Session)
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
 	b.normalizeHooks()

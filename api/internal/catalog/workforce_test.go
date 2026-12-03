@@ -153,3 +153,70 @@ func TestEdgesSayTheirRepeatsOnce(t *testing.T) {
 		t.Errorf("unreadable edges changed")
 	}
 }
+
+// Origin: 2026-12-03, UI line's letter: a seat's side sessions were not in
+// the read, so Crew showed the UI department as one person. A side session
+// is listed under the seat whose thread started it, directly (invited_by the
+// seat) or through another side session (invited_by that session's thread),
+// in the root seat's domain and workstation, awake from its own signs; one
+// that reaches no seat is counted in notes, not listed. Control: a lent
+// side whose thread is a seat's is not listed twice.
+func TestSideSessionsHangUnderTheSeatThatOpenedThem(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	sec, _ := json.Marshal(map[string]any{"domains": []map[string]any{{"id": "ui", "name": "UI", "tier": 1}}})
+	_ = s.kept().Write(keptWorkloads, sec)
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: 10-cockpit, charter: a.md, domain_id: ui, kind: owner, harness: claude, account: claude@macpro, session: local_lead}
+accounts:
+  - {id: claude@macpro, host: macpro, harness: claude}
+`), true, nil
+	}}
+	s.keepSeats("infra", tree)
+	recent := now.Add(-time.Minute)
+	in := WorkforceInputs{
+		Sides: func(context.Context) ([]SideSession, error) {
+			return []SideSession{
+				{Thread: "local_kid", OpenedBy: "local_lead", Title: "ui-console"},
+				{Thread: "local_grandkid", OpenedBy: "local_kid", Title: "ui-design"},
+				{Thread: "local_stray", OpenedBy: "local_nobody"},
+				{Thread: "local_lead", OpenedBy: "local_boss"},
+			}, nil
+		},
+		Signs: func(_ context.Context, threads []string) (map[string]ThreadSigns, error) {
+			if len(threads) != 3 {
+				return nil, errors.New("the seat and its two side sessions are asked")
+			}
+			return map[string]ThreadSigns{"thread:local_kid": {LastBeat: &recent, BeatsRead: true}}, nil
+		},
+	}
+	got := s.Workforce(context.Background(), in)
+	ui := got.Domains[0]
+	if ui.Domain != "ui" || len(ui.Members) != 3 || ui.Headcount["claude"] != 3 || ui.AwakeCount != 1 {
+		t.Fatalf("ui %+v", ui)
+	}
+	by := map[string]Member{}
+	for _, m := range ui.Members {
+		by[m.Seat] = m
+	}
+	kid, gk := by["local_kid"], by["local_grandkid"]
+	if kid.Kind != "side" || kid.InvitedBy != "10-cockpit" || kid.Title != "ui-console" || kid.Thread != "thread:local_kid" || kid.Account != "claude@macpro" || kid.Awake.Value != "awake" {
+		t.Errorf("kid %+v", kid)
+	}
+	if gk.InvitedBy != "local_kid" || gk.Awake.Value != "unknown" || len(gk.Addresses) != 1 {
+		t.Errorf("grandkid %+v", gk)
+	}
+	if n := len(got.Workstations[0].Occupants); n != 3 {
+		t.Errorf("occupants %d", n)
+	}
+	noted := false
+	for _, n := range got.Notes {
+		noted = noted || strings.Contains(n, "2 listed, 1 reach no seat")
+	}
+	if !noted {
+		t.Errorf("notes %v", got.Notes)
+	}
+}

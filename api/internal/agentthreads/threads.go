@@ -209,6 +209,10 @@ type Beat struct {
 	// an old client. It is not listed.
 	Sidebar        string `json:"sidebar,omitempty"`
 	sidebarPresent bool
+	// SpawnedFrom is the desktop thread that started this one (a side
+	// session's opener), when the client sends one. A value that fails the
+	// thread-id rule is dropped, never a refused beat.
+	SpawnedFrom string `json:"spawned_from,omitempty"`
 	// Session is the vendor's raw session id and Epoch the client's count of
 	// that session's lives (R5:5.5-12 §3.1): with the host and vendor, the
 	// key a session is bound by. An old client sends neither; its key is its
@@ -289,6 +293,9 @@ type Thread struct {
 	// client did not send one. It stays in the statefile and is omitted from
 	// the list. Session identity is preserved.
 	Sidebar string `json:"sidebar,omitempty"`
+	// SpawnedFrom is the desktop thread that started this session's sidebar
+	// thread, as last sent. It is not listed; Spawned reads it.
+	SpawnedFrom string `json:"spawned_from,omitempty"`
 	// OpenedTurn is set once this session has sent turn_start. It is not listed.
 	OpenedTurn bool `json:"opened_turn,omitempty"`
 	// OpenedTurnAt is the last actual turn_start, independent of later events.
@@ -546,6 +553,9 @@ func (st *State) apply(b Beat, at time.Time) bool {
 	t.TurnID, t.Seq = b.TurnID, b.Seq
 	if b.Sidebar != "" {
 		t.Sidebar = b.Sidebar
+	}
+	if b.SpawnedFrom != "" {
+		t.SpawnedFrom = b.SpawnedFrom
 	}
 	if b.Event == TurnStart {
 		t.OpenedTurn = true

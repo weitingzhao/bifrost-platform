@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -56,7 +57,25 @@ type WorkforceInputs struct {
 	// Edges are the uses between domains as the metrics line computes them
 	// (section two of the contract), passed through as they come.
 	Edges func(ctx context.Context) (json.RawMessage, time.Time, error)
+	// Sides are the side sessions: desktop threads another thread started,
+	// as their heartbeats name the opener, heard within SidesWithin.
+	Sides func(ctx context.Context) ([]SideSession, error)
 }
+
+// SideSession is a desktop thread another one started: Thread and OpenedBy
+// are bare thread ids (local_…).
+type SideSession struct {
+	Thread   string
+	OpenedBy string
+	Title    string
+}
+
+// SidesWithin is how recently a side session must have beat to be listed.
+const SidesWithin = 7 * 24 * time.Hour
+
+// sideDepth bounds the walk from a side session up to the seat whose thread
+// started it (directly or through other side sessions).
+const sideDepth = 8
 
 // Awake is whether a thread is awake: awake, asleep or unknown (no sign
 // recorded), with the signs it was judged from. Reason says why it is
@@ -252,6 +271,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	out.Notes = append(out.Notes, "waits_owner is not measured yet: null",
 		"a workstation's capacity, taken_7d and delivered_7d are not measured yet: null")
 	beatsNoted := false
+	extra := s.rosterExtras()
+	sides := s.sidesOf(ctx, in, doc, extra, &out)
 	var signsOf map[string]ThreadSigns
 	if in.Signs != nil {
 		var threads []string
@@ -260,12 +281,14 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 				threads = append(threads, mailThread(st.Thread))
 			}
 		}
+		for _, sd := range sides {
+			threads = append(threads, sd.m.Thread)
+		}
 		var err error
 		if signsOf, err = in.Signs(ctx, threads); err != nil {
 			out.Notes = append(out.Notes, "the threads' signs were not read: "+err.Error())
 		}
 	}
-	extra := s.rosterExtras()
 	byDomain := map[string]*DomainWorkforce{}
 	domainOf := func(id, name string) *DomainWorkforce {
 		if d, ok := byDomain[id]; ok {
@@ -336,6 +359,26 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		}
 		if m.Account != "" {
 			byAccount[m.Account] = append(byAccount[m.Account], Occupant{Seat: m.Seat, Domain: dom, Thread: m.Thread, Awake: m.Awake.Value, Doing: m.Doing})
+		}
+	}
+	for _, sd := range sides {
+		m := sd.m
+		var signs ThreadSigns
+		if sg, ok := signsOf[m.Thread]; ok {
+			signs = sg
+		}
+		m.Awake = awakeOf(signs, now)
+		d := domainOf(sd.dom, doc.Domains[sd.dom])
+		d.Members = append(d.Members, m)
+		d.Headcount[orUnknown(m.Harness)]++
+		switch m.Awake.Value {
+		case "awake":
+			d.AwakeCount++
+		case "unknown":
+			d.UnknownCount++
+		}
+		if m.Account != "" {
+			byAccount[m.Account] = append(byAccount[m.Account], Occupant{Seat: m.Seat, Domain: sd.dom, Thread: m.Thread, Awake: m.Awake.Value})
 		}
 	}
 	for _, d := range byDomain {
@@ -542,4 +585,85 @@ type RosterFrom struct {
 	Commit string    `json:"commit,omitempty"`
 	Path   string    `json:"path,omitempty"`
 	At     time.Time `json:"at,omitempty"`
+}
+
+// side is a side session placed under the seat its thread descends from.
+type side struct {
+	m   Member
+	dom string
+}
+
+// seatDomain is the domain a seat's members are listed in: its own, else
+// the domain of the seat it works for, else "outside".
+func seatDomain(st Seat, extra map[string]rosterExtra, domainOfSeat map[string]string) string {
+	if st.Domain != "" {
+		return st.Domain
+	}
+	if d := domainOfSeat[extra[st.Seat].WorksFor]; d != "" {
+		return d
+	}
+	return "outside"
+}
+
+// sidesOf places the lent side sessions: each under the seat whose thread
+// started it, directly or through other side sessions, as kind "side" with
+// invited_by the member that started it (a seat id, or the opener's thread
+// id when the opener is itself a side session) and the root seat's domain
+// and account. A side session that reaches no seat, or whose thread is a
+// seat's, is left out and counted in notes.
+func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc, extra map[string]rosterExtra, out *Workforce) []side {
+	if in.Sides == nil {
+		out.Notes = append(out.Notes, "side sessions are not lent: a seat's side sessions are not listed")
+		return nil
+	}
+	lent, err := in.Sides(ctx)
+	if err != nil {
+		out.Notes = append(out.Notes, "side sessions were not read: "+err.Error())
+		return nil
+	}
+	domainOfSeat := map[string]string{}
+	for _, st := range doc.Seats {
+		domainOfSeat[st.Seat] = st.Domain
+	}
+	seatOf := map[string]Seat{}
+	for _, st := range doc.Seats {
+		if st.Ended == "" && st.Thread != "" && st.Via == "" {
+			seatOf[strings.TrimPrefix(st.Thread, "thread:")] = st
+		}
+	}
+	openedBy := map[string]SideSession{}
+	for _, sd := range lent {
+		if sd.Thread != "" && sd.OpenedBy != "" && sd.Thread != sd.OpenedBy {
+			openedBy[sd.Thread] = sd
+		}
+	}
+	var placed []side
+	unplaced := 0
+	for _, sd := range lent {
+		if _, isSeat := seatOf[sd.Thread]; isSeat || openedBy[sd.Thread].Thread == "" {
+			continue
+		}
+		at, root, found := sd.OpenedBy, Seat{}, false
+		for i := 0; i < sideDepth && at != ""; i++ {
+			if st, ok := seatOf[at]; ok {
+				root, found = st, true
+				break
+			}
+			at = openedBy[at].OpenedBy
+		}
+		if !found {
+			unplaced++
+			continue
+		}
+		inviter := sd.OpenedBy
+		if st, ok := seatOf[sd.OpenedBy]; ok {
+			inviter = st.Seat
+		}
+		th := mailThread(sd.Thread)
+		m := Member{Seat: sd.Thread, Title: sd.Title, Kind: "side", Harness: root.Harness, Account: root.Account, Thread: th,
+			InvitedBy: inviter, Addresses: addressesOf(th, "", "")}
+		placed = append(placed, side{m: m, dom: seatDomain(root, extra, domainOfSeat)})
+	}
+	out.Notes = append(out.Notes, fmt.Sprintf("side sessions: threads a seat's thread started, directly or through other side sessions, as their heartbeats name the opener, heard in the last %d days; %d listed, %d reach no seat", int(SidesWithin/(24*time.Hour)), len(placed), unplaced))
+	return placed
 }

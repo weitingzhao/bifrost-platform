@@ -36,3 +36,77 @@ func TestLastBeatsKeyBySidebarElseThread(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// Origin: 2026-12-03, UI line's letter: a seat's side sessions were not in
+// the workforce read, so Crew could not show who works in a department. The
+// beat now names the thread that started it; Spawned lists those threads,
+// one per sidebar from its newest session, and leaves out threads that named
+// no opener or were last heard before the window. Control: local_b (no
+// opener) and local_old (heard before since) are left out.
+func TestSpawnedListsSideThreadsOncePerSidebar(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "s.json"))
+	at := time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)
+	if err := store.Update(func(st *State) error {
+		st.Threads = map[string]Thread{
+			"claude/t1": {Thread: "t1", Vendor: "claude", Sidebar: "local_a", SpawnedFrom: "local_p", Title: "old", At: at},
+			"claude/t2": {Thread: "t2", Vendor: "claude", Sidebar: "local_a", SpawnedFrom: "local_p", Title: "ui-console", At: at.Add(time.Minute)},
+			"claude/t3": {Thread: "t3", Vendor: "claude", Sidebar: "local_b", At: at},
+			"claude/t4": {Thread: "t4", Vendor: "claude", Sidebar: "local_old", SpawnedFrom: "local_p", At: at.Add(-48 * time.Hour)},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(NewRecorder(store, DefaultConfig()), DefaultConfig(), nil, nil)
+	got, err := h.Spawned(context.Background(), at.Add(-24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Sidebar != "local_a" || got[0].SpawnedFrom != "local_p" || got[0].Title != "ui-console" || !got[0].LastBeat.Equal(at.Add(time.Minute)) {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// Origin: same letter. A beat's spawned_from that fails the thread-id rule,
+// or names the beat's own sidebar, is dropped instead of refusing the beat.
+// Control: a well-formed opener is kept.
+func TestSpawnedFromThatDoesNotFitIsDropped(t *testing.T) {
+	for _, c := range []struct{ in, want string }{{"local_p", "local_p"}, {"has space", ""}, {"local_a", ""}, {"", ""}} {
+		b := Beat{Thread: "t1", Vendor: "claude", Host: "macpro", Event: TurnStart, TurnID: "u1", Seq: 1, Sidebar: "local_a", SpawnedFrom: c.in}
+		if err := b.Validate(); err != nil {
+			t.Fatalf("%q: %v", c.in, err)
+		}
+		if b.SpawnedFrom != c.want {
+			t.Fatalf("%q: got %q", c.in, b.SpawnedFrom)
+		}
+	}
+}
+
+// Origin: same letter. A posted beat's spawned_from is kept on the thread
+// and survives a later beat that does not send it (a side beat or an old
+// client), so Spawned still reads it. Control: the thread without one is
+// not listed.
+func TestPostedSpawnedFromIsKeptAcrossBeats(t *testing.T) {
+	rec := NewRecorder(NewStore(""), DefaultConfig())
+	h := NewHandler(rec, DefaultConfig(), nil, nil)
+	for _, b := range []Beat{
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: TurnStart, TurnID: "t1", Seq: 1, Sidebar: "local_kid", SpawnedFrom: "local_lead"},
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: BeforeTool, Tool: "Bash", TurnID: "t1", Seq: 2, Sidebar: "local_kid"},
+		{Thread: "s2", Vendor: "claude", Host: "mbp", Event: TurnStart, TurnID: "t1", Seq: 1, Sidebar: "local_lead"},
+	} {
+		if err := b.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		rec.Record(b)
+	}
+	if err := rec.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.Spawned(context.Background(), time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Sidebar != "local_kid" || got[0].SpawnedFrom != "local_lead" {
+		t.Fatalf("%+v", got)
+	}
+}
