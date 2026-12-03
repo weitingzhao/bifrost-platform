@@ -15,8 +15,8 @@ import (
 // The frontend's file groups are computed from the commit's tree here, not
 // read from a generated file in the repository: that file changed with every
 // console file added or moved and made unrelated landings collide
-// (LANE-CI-INVENTORY). The rules are those of the TypeScript generator it
-// replaces (console/scripts/frontend-domain-map.mjs):
+// (LANE-CI-INVENTORY). The rules are those of the TypeScript generator that
+// produced it, deleted with it:
 //   - a file belongs to the longest declared group path that is it or holds it;
 //   - a module specifier is the string of an import or export ... from, a
 //     side-effect import, or the one string argument of import() or require();
