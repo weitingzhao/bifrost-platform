@@ -100,7 +100,7 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
   return (
     <nav className="live-switch-wrap" aria-label="Menus and pages">
       <div className="live-views" role="group" aria-label="Views">
-        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} data-rest={v.href} data-rest-ms={VIEW_REST_MS} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
+        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
       </div>
       <div className="live-switch">
         {group('home').map(col)}
@@ -110,9 +110,6 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
     </nav>
   )
 }
-
-/** The views are whole worlds to draw, so resting on one waits a little longer before going there. */
-const VIEW_REST_MS = 240
 
 /**
  * The scope button and its switcher. A mouse resting on the button opens it; resting on a page, menu or view goes

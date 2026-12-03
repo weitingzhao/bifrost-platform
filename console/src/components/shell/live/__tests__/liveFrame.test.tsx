@@ -128,6 +128,14 @@ describe('LiveFrame against the settled shell', () => {
     expect(within(nav).getByText('Watch')).toBeTruthy()
     expect(within(nav).getByRole('button', { name: 'Map' })).toBeTruthy()
   })
+  // LANE-UIDESIGN STG review 2026-12-03 (platform 47855aa45): resting on City went to City, a page without
+  // this shell, so the switcher and its Escape-back were gone. The views go only on a click.
+  it('does not go to a view a mouse rests on', async () => {
+    mount()
+    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
+    const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
+    for (const a of within(within(nav).getByRole('group', { name: 'Views' })).getAllByRole('link')) expect(a.hasAttribute('data-rest')).toBe(false)
+  })
   // LANE-UIDESIGN 2026-12-03 (switcher hover handover, bifrost-ui 0.95.0): a mouse resting on a page in the
   // switcher goes there with the switcher still up; Escape goes back to where it was opened.
   it('goes to a page a mouse rests on and keeps the switcher up; Escape goes back', async () => {
