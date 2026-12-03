@@ -1,15 +1,10 @@
 import type { ReadEvidence } from '@bifrost/ui/city/observation'
 import type { CapturedReads } from '../runtime-observation/read'
-import { engineServes, type EngineLive } from '@/api/engineLive'
 
 /**
- * The hardware read through the UI engine (`GET /engine/v1/hardware`): Signals reads only this. engineHardwareOn says
- * whether an environment's engine lists the route, for readers that still keep a direct read of their own.
+ * The hardware read through the UI engine (`GET /engine/v1/hardware`): Signals and City read only this.
  */
 export const ENGINE_HARDWARE_PATH = '/engine/v1/hardware'
-
-/** Whether this environment reads the hardware through the engine (its live answer lists the route); unknown is the direct read. */
-export const engineHardwareOn = (live: EngineLive | null | undefined): boolean => engineServes(live, ENGINE_HARDWARE_PATH)
 
 type EnginePoint = { labels?: Record<string, string>; value: number; timestamp?: number }
 /** The fields of the engine's v1 hardware envelope this adapter reads (bifrost-engine src/hardware.ts). */
