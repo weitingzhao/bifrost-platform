@@ -19,7 +19,8 @@ import (
 // 3: adds kind refusal, the platform server's own refusals (refusals.go).
 // 4: ci_red leaves out cancelled runs; a run with no failed task row is
 // labelled reason:<reason> when it ended for another reason (as ci_failures).
-const WallBlocksDefinitionVersion = "4"
+// 5: adds kind deliver_failed, a failed delivery run's failed tasks.
+const WallBlocksDefinitionVersion = "5"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -289,6 +290,12 @@ const prodRepo = "bifrost-platform"
 //   - ci_red: a failed CI run (pipeline_seen kind=ci) completed in the
 //     window and not cancelled; wall = each failed task (as ci_failures);
 //     one per commit and task, so reruns do not add.
+//   - deliver_failed: a failed delivery run (pipeline_seen kind=delivery)
+//     completed in the window and not cancelled; wall = <pipeline>/<label>,
+//     label as ci_red's (a failed task, reason:<reason>, unrecorded): a
+//     delivery pipeline's own tasks are walls (a schema check before the
+//     roll, a digest check after it), and one task name recurs across
+//     pipelines; one per (pipeline, commit, label).
 //   - prod_refused: the PROD head-release judgement (prod_release_judged)
 //     held a platform commit; wall = each failing condition, once per
 //     commit and condition; class says whether it waits on time or is a gate.
@@ -296,8 +303,8 @@ const prodRepo = "bifrost-platform"
 // Card tiers (approvalreadings /readings/wall-blocks) and the agent guard
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), read CommitMessage, w Window) []Reading {
-	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
+	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci and kind=delivery Failed with the failed tasks the lent lookup names) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
+		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
@@ -367,7 +374,21 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, commit, run stri
 			blocks = append(blocks, wallBlock{kind: "land_refused", wall: wall, repo: repo, commit: commit})
 			continue
 		}
-		if str(b, "kind") != "ci" || str(b, "result") != "Failed" || cancelledRun(b) {
+		if str(b, "result") != "Failed" || cancelledRun(b) {
+			continue
+		}
+		if str(b, "kind") == "delivery" {
+			p := str(b, "pipeline")
+			for _, t := range failedLabels(b, tasksOf) {
+				k := "deliver|" + p + "|" + commit + "|" + t
+				if !seen[k] {
+					seen[k] = true
+					blocks = append(blocks, wallBlock{kind: "deliver_failed", wall: p + "/" + t, repo: repo, commit: commit})
+				}
+			}
+			continue
+		}
+		if str(b, "kind") != "ci" {
 			continue
 		}
 		for _, t := range failedLabels(b, tasksOf) {

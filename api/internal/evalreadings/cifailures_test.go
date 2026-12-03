@@ -107,3 +107,50 @@ func TestFailedRunWithoutTasksLabelledByReason(t *testing.T) {
 		t.Fatalf("wall blocks: %v", walls)
 	}
 }
+
+// 2026-12-03, verification line: two delivery walls (tekton.platform-prod.
+// agentrt-schema, tekton.platform.verify-digests) stop a release by failing a
+// task, and wall_blocks counted only kind=ci, so their blocks had no record.
+// A failed delivery run is now deliver_failed, wall <pipeline>/<task>;
+// cancelled runs are not counted, and the same task in another pipeline is
+// another wall.
+func TestDeliverFailedIsAWallBlock(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), 1)
+	at := w.From.Add(time.Hour).Format(time.RFC3339)
+	run := func(name, pipeline, reason string) eventlog.Row {
+		return eventlog.Row{Body: map[string]any{"kind": "delivery", "run": name, "pipeline": pipeline, "result": "Failed", "reason": reason,
+			"repo": "bifrost-platform", "revision": "c1", "started_at": at, "completed_at": at}}
+	}
+	rows := []eventlog.Row{
+		run("a", "bifrost-deliver-platform-prod", "Failed"),
+		run("b", "bifrost-deliver-platform-prod", "Failed"), // rerun of the same commit: not added
+		run("c", "bifrost-deliver-platform", "Failed"),
+		run("d", "bifrost-deliver-platform", "Cancelled"),
+		run("e", "bifrost-deliver-stg", "Failed"),
+	}
+	look := func(repo, commit, run string) ([]string, error) {
+		switch run {
+		case "a", "b":
+			return []string{"agentrt-schema"}, nil
+		case "c", "d":
+			return []string{"verify-digests"}, nil
+		}
+		return nil, nil
+	}
+	got := map[string]int{}
+	for _, b := range wallBlocks(rows, nil, look, w) {
+		if b.kind != "deliver_failed" {
+			t.Fatalf("kind %q", b.kind)
+		}
+		got[b.wall]++
+	}
+	want := map[string]int{"bifrost-deliver-platform-prod/agentrt-schema": 1, "bifrost-deliver-platform/verify-digests": 1, "bifrost-deliver-stg/unrecorded": 1}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%s: got %d, want %d (all %v)", k, got[k], v, got)
+		}
+	}
+}

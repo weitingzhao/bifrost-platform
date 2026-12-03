@@ -167,13 +167,13 @@ func (s ledgerSource) readMapLaws() (lawMap, string) {
 // (every block by the law its wall declares and its kind). Refusals with no
 // row in the window are unmeasured, not zero: the server records them only
 // from the release that added the recorder on. blocks are the window's
-// other wall_blocks (land_refused, ci_red, prod_refused), which name their
+// other wall_blocks (land_refused, ci_red, deliver_failed, prod_refused), which name their
 // wall through the map's blocks_as.
 func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, error) {
 	wd := def("event ledger wall.request.refused (the platform server, one row per wall, actor, status and route per minute with count)",
 		"sum of count by (wall, seat = actor, status) over rows with first_at in the window; wall is the declared wall id, or route:<METHOD pattern> when the refusing function marks none")
 	wd.Version = WallBlocksDefinitionVersion
-	ld := def("event ledger wall.request.refused and the wall_blocks of kinds land_refused, ci_red and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
+	ld := def("event ledger wall.request.refused and the wall_blocks of kinds land_refused, ci_red, deliver_failed and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
 		"count by (law, kind): a refusal's wall is the one it names, another block's is blocks_as[<kind>:<label>]; law = that wall's law (LAW-n), unknown when there is no wall or the map declares no law for it. Windows over 92 days are not computed")
 	ld.Version = LawBlocksDefinitionVersion
 	rs, err := s.refusals(w)
@@ -281,4 +281,5 @@ func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, 
 // 2: every wall_blocks kind, labelled by kind; blocks name their wall
 // through the map's blocks_as.
 // 3: follows wall_blocks 4 (cancelled CI runs are no block).
-const LawBlocksDefinitionVersion = "3"
+// 4: follows wall_blocks 5 (adds kind deliver_failed).
+const LawBlocksDefinitionVersion = "4"
