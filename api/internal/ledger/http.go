@@ -48,6 +48,33 @@ type LineView struct {
 	// Headline is the one thing on the line most worth a look, or nil when
 	// nothing is open but ok, info and done.
 	Headline *Headline `json:"headline,omitempty"`
+	// LastReviewAt is when the line's newest self-review item was written,
+	// and ReviewAgeDays how many whole days ago; both nil when the line has
+	// none. A self-review is an item whose title starts with 自评 or
+	// "self-review" (any case). ISSUE-118.
+	LastReviewAt  *time.Time `json:"last_review_at"`
+	ReviewAgeDays *int       `json:"review_age_days"`
+}
+
+// isReview says whether an item's title marks it as the line's self-review.
+func isReview(title string) bool {
+	t := strings.TrimSpace(title)
+	return strings.HasPrefix(t, "自评") || len(t) >= 11 && strings.EqualFold(t[:11], "self-review")
+}
+
+// lastReview is when the newest self-review item of a line was first
+// written; later versions of the same item (marking it done) do not move it.
+func lastReview(line string, latest map[string]Version, all map[string][]Version) *time.Time {
+	var last *time.Time
+	for id, v := range latest {
+		if v.Line != line || v.Kind != KindItem || !isReview(v.Title) {
+			continue
+		}
+		if at := firstAt(all[id]); last == nil || at.After(*last) {
+			last = &at
+		}
+	}
+	return last
 }
 
 // Headline names the entry a line's row leads with: a failing item, then a
@@ -352,6 +379,10 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 			if v.Line == line && v.At.After(lv.LastWriteAt) {
 				lv.LastWriteAt = v.At
 			}
+		}
+		if lv.LastReviewAt = lastReview(line, latest, all); lv.LastReviewAt != nil {
+			days := int(rt.now().Sub(*lv.LastReviewAt).Hours() / 24)
+			lv.ReviewAgeDays = &days
 		}
 		out = append(out, lv)
 	}
