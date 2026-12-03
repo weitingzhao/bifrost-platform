@@ -2,6 +2,8 @@ package unitexec
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"sync"
 )
 
@@ -46,4 +48,37 @@ func (p *passCluster) Create(ctx context.Context, obj map[string]any) (bool, err
 	p.read, p.all = false, nil
 	p.mu.Unlock()
 	return created, err
+}
+
+// passPlacement is one controller pass's placement: where the units go is
+// worked out once (listing the nodes and their pods) and kept until the pass
+// creates a run, then worked out again. "No node fits" is kept too: on PROD
+// 2026-12-03 every commit of a pass asked for it, about 0.8 pod lists a
+// second, beside the unit lists on the same client rate limit. Any other
+// error is not kept.
+type passPlacement struct {
+	placed func(context.Context) (Config, error)
+	mu     sync.Mutex
+	cfg    Config
+	err    error
+	read   bool
+}
+
+func (p *passPlacement) get(ctx context.Context) (Config, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.read {
+		p.cfg, p.err = p.placed(ctx)
+		p.read = p.err == nil || errors.Is(p.err, ErrNoNode)
+	}
+	cfg := p.cfg
+	cfg.NodeSelector = maps.Clone(p.cfg.NodeSelector)
+	return cfg, p.err
+}
+
+// forget has the next get work the placement out again.
+func (p *passPlacement) forget() {
+	p.mu.Lock()
+	p.read = false
+	p.mu.Unlock()
 }

@@ -554,8 +554,9 @@ func RunsSource(d RunsDeps) func(context.Context) error {
 		cfg := ConfigFromEnv(d.Namespace())
 		var advance AdvanceFunc
 		if cfg.Mode != "off" {
+			where := &passPlacement{placed: d.Placed}
 			advance = func(ctx context.Context, repo, commit, tier string) (bool, error) {
-				placed, err := d.Placed(ctx)
+				placed, err := where.get(ctx)
 				if errors.Is(err, ErrNoNode) {
 					slog.Info("units: waiting for a node", "repo", repo, "commit", commit, "why", err)
 					return true, nil
@@ -564,6 +565,9 @@ func RunsSource(d RunsDeps) func(context.Context) error {
 					return false, err
 				}
 				out, err := Advance(ctx, db, trees, cl, placed, repo, commit, tier)
+				if len(out.Created) > 0 {
+					where.forget()
+				}
 				return out.Deferred > 0, err
 			}
 		}
