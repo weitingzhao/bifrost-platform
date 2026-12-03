@@ -34,6 +34,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
 	src.plan = func(to time.Time) ([]planStep, error) { return readPlan(ctx, tx, to) }
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
+	src.transcripts = func() (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) }
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	if lk.Tasks != nil {
 		src.tasks = func(repo, commit, run string) ([]string, error) { return lk.Tasks(ctx, repo, commit, run) }
@@ -61,6 +62,9 @@ type ledgerSource struct {
 	plan      func(to time.Time) ([]planStep, error)
 	ownerAsks func(from, to time.Time) ([]ownerAsk, error)
 	domainOf  DomainOf
+	// transcripts maps a Claude Code transcript id to its sidebar thread; nil
+	// leaves every guard refusal's line unknown.
+	transcripts func() (map[string]string, error)
 	// mapStatus is the map's kept status document; nil leaves the law
 	// landing readings unmeasured.
 	mapStatus func() ([]byte, error)
@@ -116,6 +120,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, blocks)
+	lineBlocks, err := s.lineGuardBlockReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, lineBlocks...)
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {
 		return nil, err

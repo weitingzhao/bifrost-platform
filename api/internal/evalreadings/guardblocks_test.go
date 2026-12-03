@@ -1,6 +1,7 @@
 package evalreadings
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -54,5 +55,45 @@ func TestGuardBlocks(t *testing.T) {
 	guardBlockedSince = day.From.Add(time.Hour)
 	if r, _ := src.guardBlockReading(day); r.Status != StatusUnmeasured {
 		t.Fatalf("a window starting before the start: %+v", r)
+	}
+}
+
+// Origin: the audit's spec 2026-12-02 (law brief before and after): guard_blocks had no split by line. A refusal names
+// a transcript id; owner_said pairs transcripts with threads, the roster threads with domains. A transcript with no
+// pair counts under unknown and the note says how many; a refusal posted twice counts once, as in guard_blocks.
+func TestLineGuardBlocks(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC), 1)
+	at := ts(day.From.Add(time.Hour))
+	block := func(session, rule string) eventlog.Row {
+		return row("guard.block.recorded", day.From.Add(2*time.Hour), map[string]any{"host": "mac", "session": session, "rule": rule, "blocked_at": at})
+	}
+	src := ledgerSource{
+		ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+			return []eventlog.Row{block("tr-plan", "push-main"), block("tr-plan", "push-main"), block("tr-plan", "add-all"), block("tr-stranger", "push-main"), block("-", "push-main")}, nil
+		},
+		transcripts: func() (map[string]string, error) { return map[string]string{"tr-plan": "local_plan"}, nil },
+		domainOf: func(s string) string {
+			if s == "local_plan" {
+				return "plan"
+			}
+			return ""
+		},
+	}
+	rs, err := src.lineGuardBlockReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Reading{}
+	for _, r := range rs {
+		got[r.Labels["domain"]] = r
+	}
+	if r := got["plan"]; r.Value == nil || *r.Value != 2 {
+		t.Fatalf("plan: %+v", r)
+	}
+	if r := got[lineUnknown]; r.Value == nil || *r.Value != 1 || !strings.Contains(r.Note, "1 refusals name a transcript") {
+		t.Fatalf("unknown: %+v", r)
+	}
+	if len(got) != 2 {
+		t.Fatalf("domains: %+v", got)
 	}
 }

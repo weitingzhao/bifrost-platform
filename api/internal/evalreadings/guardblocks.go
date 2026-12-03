@@ -44,32 +44,16 @@ func (s ledgerSource) guardBlockReading(w Window) (Reading, error) {
 		return finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "the ledger keeps refusal times only since " + guardBlockedSince.Format(time.RFC3339) + "; this window starts earlier"}, false), nil
 	}
-	// Rows are posted after the refusal: read every row posted from the
-	// window's start on and place each by blocked_at.
-	rows, err := s.ofType("guard.block.recorded", w.From, farFuture)
+	blocks, err := s.guardBlocks(w)
 	if err != nil {
-		return Reading{}, fmt.Errorf("guard.block.recorded: %w", err)
+		return Reading{}, err
 	}
 	byRule := map[string]int{}
 	hosts := map[string]bool{}
-	seen := map[string]bool{}
-	n := 0
-	for _, r := range rows {
-		if selfTestSessions[str(r.Body, "session")] {
-			continue
-		}
-		at, ok := instant(r.Body, "blocked_at")
-		if !ok || !in(at, w) {
-			continue
-		}
-		key := strings.Join([]string{str(r.Body, "host"), str(r.Body, "session"), str(r.Body, "rule"), at.UTC().Format(time.RFC3339Nano)}, "|")
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		hosts[str(r.Body, "host")] = true
-		byRule[str(r.Body, "rule")]++
-		n++
+	n := len(blocks)
+	for _, b := range blocks {
+		hosts[b.host] = true
+		byRule[b.rule]++
 	}
 	var labels map[string]string
 	if len(byRule) > 0 {
@@ -94,4 +78,83 @@ func (s ledgerSource) guardBlockReading(w Window) (Reading, error) {
 	r := finish(Reading{Name: name, Labels: labels, Value: count(n), Unit: "count", Samples: n, Window: w, Definition: d}, false)
 	measuredZero(&r)
 	return r, nil
+}
+
+type guardBlock struct{ host, session, rule string }
+
+// guardBlocks are the window's refusals, deduplicated as guard_blocks counts
+// them: self-test sessions left out, placed by blocked_at.
+func (s ledgerSource) guardBlocks(w Window) ([]guardBlock, error) {
+	// Rows are posted after the refusal: read every row posted from the
+	// window's start on and place each by blocked_at.
+	rows, err := s.ofType("guard.block.recorded", w.From, farFuture)
+	if err != nil {
+		return nil, fmt.Errorf("guard.block.recorded: %w", err)
+	}
+	seen := map[string]bool{}
+	var out []guardBlock
+	for _, r := range rows {
+		if selfTestSessions[str(r.Body, "session")] {
+			continue
+		}
+		at, ok := instant(r.Body, "blocked_at")
+		if !ok || !in(at, w) {
+			continue
+		}
+		key := strings.Join([]string{str(r.Body, "host"), str(r.Body, "session"), str(r.Body, "rule"), at.UTC().Format(time.RFC3339Nano)}, "|")
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, guardBlock{host: str(r.Body, "host"), session: str(r.Body, "session"), rule: str(r.Body, "rule")})
+	}
+	return out, nil
+}
+
+// lineGuardBlockReadings: line_guard_blocks, guard_blocks by the line of the
+// refused session. A refusal names a Claude Code transcript id; the thread it
+// belongs to comes from the owner_said facts (TranscriptThreads), the line from
+// the roster (domainOf). A transcript with no thread there, or a thread with no
+// domain, counts under unknown; the note says how many.
+func (s ledgerSource) lineGuardBlockReadings(w Window) ([]Reading, error) {
+	const name = "line_guard_blocks"
+	d := lineDef("guard_blocks' refusals (guard.block.recorded) and owner_said's transcript-to-thread pairs",
+		"refusals counted as guard_blocks counts them, by the roster domain of the refused transcript's thread; unknown when the transcript names no thread in owner_said or the thread no domain")
+	if guardBlockedSince.IsZero() || w.From.Before(guardBlockedSince) {
+		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
+			Note: "the ledger keeps refusal times only since " + guardBlockedSince.Format(time.RFC3339) + "; this window starts earlier"}, false)}, nil
+	}
+	blocks, err := s.guardBlocks(w)
+	if err != nil {
+		return nil, err
+	}
+	threads := map[string]string{}
+	if s.transcripts != nil {
+		if threads, err = s.transcripts(); err != nil {
+			return nil, fmt.Errorf("transcript threads: %w", err)
+		}
+	}
+	by := map[string]int{}
+	noThread := 0
+	for _, b := range blocks {
+		thread, ok := threads[b.session]
+		if !ok {
+			noThread++
+		}
+		by[s.domain(thread)]++
+	}
+	if len(by) == 0 {
+		r := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d}, false)
+		measuredZero(&r)
+		return []Reading{r}, nil
+	}
+	note := ""
+	if noThread > 0 {
+		note = fmt.Sprintf("%d refusals name a transcript owner_said never paired with a thread; they are under unknown", noThread)
+	}
+	out := make([]Reading, 0, len(by))
+	for _, dom := range sortedKeys(by) {
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom}, Value: count(by[dom]), Unit: "count", Samples: by[dom], Window: w, Definition: d, Note: note}, false))
+	}
+	return out, nil
 }

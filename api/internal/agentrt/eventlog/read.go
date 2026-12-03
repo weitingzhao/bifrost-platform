@@ -214,6 +214,28 @@ func PlanStateChanges(ctx context.Context, tx pgx.Tx, to time.Time) ([]PlanState
 	return out, rows.Err()
 }
 
+// TranscriptThreads maps a Claude Code transcript id to the sidebar thread it
+// belongs to, from the owner_said facts that carry both (the Stop hook writes
+// them). A transcript seen with two threads keeps the later one.
+func TranscriptThreads(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (body_json->>'transcript') body_json->>'transcript', body_json->>'thread' FROM agentrt.event
+	  WHERE event_type = 'owner_said' AND body_json ? 'transcript' AND body_json ? 'thread'
+	  ORDER BY body_json->>'transcript', event_id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var transcript, thread string
+		if err := rows.Scan(&transcript, &thread); err != nil {
+			return nil, err
+		}
+		out[transcript] = thread
+	}
+	return out, rows.Err()
+}
+
 // TypeCounts is how many events of each type the ledger holds since a time
 // (the map compares the written types with the register).
 func TypeCounts(ctx context.Context, tx pgx.Tx, since time.Time) (map[string]int, error) {
