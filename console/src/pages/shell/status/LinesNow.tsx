@@ -41,8 +41,8 @@ function Checked({ seat, charter }: { seat: string; charter?: string }) {
     const v = verdictOf(c.verdict)
     return <span className="text-[12px] font-medium" style={{ color: v.color }} title={`Audit conclusion ${c.artifact}`}>{`Checked ${c.at.slice(0, 10)} · ${v.en}`}</span>
   }
-  return <span className="text-[12px] text-muted-foreground" title="Written by the session itself; no audit conclusion points at it">
-    {`Not checked: ${charter ?? seat} self-reported`}
+  return <span className="text-[12px] text-muted-foreground" title={`${charter ?? seat}: no audit conclusion points at this report`}>
+    The line&apos;s own report; the audit has not checked it
   </span>
 }
 
@@ -96,7 +96,7 @@ function NotYetItem({ r, system, activeHours, ledger, progress }: { r: LineRow; 
   return (
     <li className={`${lineCard} border-dashed`} data-line={r.session} data-not-reporting>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 truncate text-[13px] font-semibold">{r.title}</span>
+        <span className="min-w-0 text-[13px] font-semibold [overflow-wrap:anywhere]">{r.title}</span>
         <Dot r={r} />
         <span className="text-[12px] font-medium text-muted-foreground">No status yet</span>
         <Ledger l={ledger} />
@@ -117,52 +117,59 @@ function NotYetItem({ r, system, activeHours, ledger, progress }: { r: LineRow; 
   )
 }
 
-function LineItem({ r, system, activeHours, ledger, progress }: { r: LineRow; system: string; activeHours: number | null; ledger: LedgerRead; progress: ProgressRead }) {
+const NO_LEDGER: LedgerRead = { line: undefined, read: false, error: null }
+const NO_PROGRESS: ProgressRead = { readings: undefined, error: null, domain: null, work: null }
+
+export function LineItem({ r, system, activeHours, ledger = NO_LEDGER, progress = NO_PROGRESS }: { r: LineRow; system: string; activeHours: number | null; ledger?: LedgerRead; progress?: ProgressRead }) {
   const st = r.status
   if (!st) return <NotYetItem r={r} system={system} activeHours={activeHours} ledger={ledger} progress={progress} />
   const said = statedBy(st)
   const minutes = st.age_minutes ?? r.statusAgeMinutes ?? 0
   const stale = st.stale === true
   const c = r.commits
+  // The face is name, state, what it waits on and how old the status is; everything else opens on tap.
   return (
     <li className={lineCard} data-line={r.session}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 truncate text-[13px] font-semibold">{r.title}</span>
+        <span className="min-w-0 text-[13px] font-semibold [overflow-wrap:anywhere]">{r.title}</span>
         <Dot r={r} />
         <Ledger l={ledger} />
         <ForYou n={r.ownerCards} />
       </div>
       <Progress p={progress} />
       {st.problem ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground"><StatusChip status="failing" />Format wrong ({st.seat}): {st.problem}{st.summary ? ` · it said: ${st.summary}` : ''}</p>
+        <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground" data-line-problem>
+          <StatusChip status="failing" />Status format wrong, not read
+        </p>
       ) : null}
-      {/* The seat's own statement: what it says it does, its percent and basis, under its author and time. */}
-      <div className="flex min-w-0 flex-col gap-0.5 border-l-2 border-[var(--card-border)] pl-2" data-self-statement>
-        <p className="m-0 text-[12px] text-muted-foreground" title={said.title}>{said.text}</p>
-        <p className="m-0 text-[12px] text-muted-foreground">{`Says ${st.percent}% · ${st.percent_basis}`}</p>
-        <p className="m-0 line-clamp-2 text-[13px]" title={st.doing}><span className="text-muted-foreground">Doing </span>{st.doing}</p>
-        {st.waiting_on ? <p className="m-0 text-[13px]"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
-        <p className="m-0 text-[13px]"><span className="text-muted-foreground">Next </span>{st.next}</p>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        {/* Older than the declared freshness is stale: failing. */}
-        <span className={`inline-flex items-center gap-2 text-[12px] ${stale ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
-          status {age(minutes)}
-          {stale ? <StatusChip status="failing">stale</StatusChip> : null}
-        </span>
-        <Checked seat={st.seat} charter={st.charter} />
-      </div>
-      <details className="text-[12px] text-muted-foreground">
-        <summary className="flex min-h-10 cursor-pointer items-center">Goal, commits, session, system</summary>
-        {ledger.line?.goal ? <p className="m-0 text-foreground"><span className="text-muted-foreground">Goal, ledger {ledger.line.id} </span>{ledger.line.goal}</p> : null}
-        <p className="m-0" title={said.title} data-self-statement>{`Goal as the line states it (${said.text.replace('Self-statement · ', '')}): ${st.goal}`}</p>
-        <p className="m-0">
-          Commits (last {LINEAGE_DAYS} days, furthest stage): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
-        </p>
-        <p className="m-0">
-          Session: {r.thread ? `${r.thread.status}, last beat ${formatSeconds(r.thread.quiet_seconds)} ago` : 'no heartbeat known'}
-        </p>
-        <p className="m-0 text-foreground" data-line-system><span className="text-muted-foreground">System, {LINE_READING_DAYS} days </span>{system}</p>
+      {st.waiting_on ? <p className="m-0 text-[13px]"><span className="text-muted-foreground">Waiting on </span>{st.waiting_on}</p> : null}
+      {/* Older than the declared freshness is stale: failing. */}
+      <span className={`inline-flex items-center gap-2 text-[12px] ${stale ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+        updated {age(minutes)}
+        {stale ? <StatusChip status="failing">stale</StatusChip> : null}
+      </span>
+      <details className="text-[12px] text-muted-foreground" data-line-more>
+        <summary className="flex min-h-10 cursor-pointer items-center">Doing, next and more</summary>
+        <div className="flex flex-col gap-1">
+          {st.problem ? <p className="m-0 [overflow-wrap:anywhere]">Format problem ({st.seat}): {st.problem}{st.summary ? ` · it said: ${st.summary}` : ''}</p> : null}
+          {/* The seat's own statement: what it says it does, its percent and basis, under its author and time. */}
+          <div className="flex min-w-0 flex-col gap-0.5 border-l-2 border-[var(--card-border)] pl-2" data-self-statement>
+            <p className="m-0 text-[12px] text-muted-foreground" title={said.title}>{said.text}</p>
+            <p className="m-0 text-[13px] text-foreground"><span className="text-muted-foreground">Doing </span>{st.doing}</p>
+            <p className="m-0 text-[13px] text-foreground"><span className="text-muted-foreground">Next </span>{st.next}</p>
+            {st.goal ? <p className="m-0"><span>Goal </span>{st.goal}</p> : null}
+            <p className="m-0">{`Says ${st.percent}% · ${st.percent_basis}`}</p>
+          </div>
+          {ledger.line?.goal ? <p className="m-0 text-foreground"><span className="text-muted-foreground">Goal, ledger {ledger.line.id} </span>{ledger.line.goal}</p> : null}
+          <Checked seat={st.seat} charter={st.charter} />
+          <p className="m-0">
+            Commits (last {LINEAGE_DAYS} days, furthest stage): written {c.written} · main {c.main} · STG {c.stg} · PROD {c.prod}
+          </p>
+          <p className="m-0">
+            Session: {r.thread ? `${r.thread.status}, last beat ${formatSeconds(r.thread.quiet_seconds)} ago` : 'no heartbeat known'}
+          </p>
+          <p className="m-0 text-foreground" data-line-system><span className="text-muted-foreground">System, {LINE_READING_DAYS} days </span>{system}</p>
+        </div>
       </details>
     </li>
   )
