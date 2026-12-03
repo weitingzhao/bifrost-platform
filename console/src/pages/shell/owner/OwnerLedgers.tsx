@@ -33,6 +33,20 @@ function asDetail(d: LedgerLineDetail): LedgerLineDetail {
   if (d == null || typeof d.id !== 'string' || !Array.isArray(d.items) || !Array.isArray(d.standards)) throw new Error('the answer is not a line\'s ledger')
   return { ...d, goals: Array.isArray(d.goals) ? d.goals : [], refs: Array.isArray(d.refs) ? d.refs : [] }
 }
+/** The all-lines read, shared by Ledgers and Trace (one cache entry). */
+export const ledgerLinesQuery = (viaEngine: boolean, ready: boolean) => ({
+  queryKey: viaEngine ? engineQueryKey(AGENTS, { read: 'ledger-lines' }) : ['ledger', 'lines'],
+  queryFn: ({ signal }: { signal: AbortSignal }) => (viaEngine ? readAgents<LedgerLines>({ read: 'ledger-lines' }, signal) : readDirect<LedgerLines>('Ledgers', LINES, signal)).then(asLines),
+  enabled: ready, refetchInterval: 60_000, retry: false,
+})
+/** One line's ledger, shared by Ledgers and Trace. */
+export const ledgerLineQuery = (viaEngine: boolean, ready: boolean, line: string) => ({
+  queryKey: viaEngine ? engineQueryKey(AGENTS, { read: 'ledger-line', line }) : ['ledger', 'line', line],
+  queryFn: ({ signal }: { signal: AbortSignal }) => (viaEngine
+    ? readAgents<LedgerLineDetail>({ read: 'ledger-line', line }, signal)
+    : readDirect<LedgerLineDetail>('Ledger', `${LINES}/${encodeURIComponent(line)}`, signal)).then(asDetail),
+  enabled: ready && line !== '', refetchInterval: 60_000, retry: false,
+})
 const errorText = (label: string, e: unknown) => `${label} could not be read: ${e instanceof Error ? e.message : String(e)}`
 const ledgersHref = (line: string) => formatShellHash('command', new URLSearchParams(line ? { section: 'ledgers', line } : { section: 'ledgers' }).toString())
 
@@ -45,18 +59,8 @@ export function OwnerLedgers() {
   const viaEngine = engineLedgersOn(live.data)
   const ready = !live.isLoading
   const selected = useHashParam('line') ?? ''
-  const lines = useQuery({
-    queryKey: viaEngine ? engineQueryKey(AGENTS, { read: 'ledger-lines' }) : ['ledger', 'lines'],
-    queryFn: ({ signal }) => (viaEngine ? readAgents<LedgerLines>({ read: 'ledger-lines' }, signal) : readDirect<LedgerLines>('Ledgers', LINES, signal)).then(asLines),
-    enabled: ready, refetchInterval: 60_000, retry: false,
-  })
-  const detail = useQuery({
-    queryKey: viaEngine ? engineQueryKey(AGENTS, { read: 'ledger-line', line: selected }) : ['ledger', 'line', selected],
-    queryFn: ({ signal }) => (viaEngine
-      ? readAgents<LedgerLineDetail>({ read: 'ledger-line', line: selected }, signal)
-      : readDirect<LedgerLineDetail>('Ledger', `${LINES}/${encodeURIComponent(selected)}`, signal)).then(asDetail),
-    enabled: ready && selected !== '', refetchInterval: 60_000, retry: false,
-  })
+  const lines = useQuery(ledgerLinesQuery(viaEngine, ready))
+  const detail = useQuery(ledgerLineQuery(viaEngine, ready, selected))
   const errors = [
     ...(lines.isError ? [errorText('The ledgers', lines.error)] : []),
     ...(detail.isError ? [errorText(`The ledger of ${selected}`, detail.error)] : []),

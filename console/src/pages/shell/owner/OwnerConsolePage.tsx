@@ -21,6 +21,7 @@ import { LawBook } from '@/pages/shell/loop/LawBook'
 import { IssueDesk } from '@/pages/shell/loop/IssueDesk'
 import { loopColors, loopCounts, loopWaitingRows } from '@/pages/shell/loop/loopWaitingModel'
 import { LoopOverview } from '@/pages/shell/loop/LoopPages'
+import { OverviewViews } from '@/pages/shell/loop/trace/OverviewViews'
 import { OwnerStop } from './OwnerStop'
 import { formatShellHash, type EntryRouteId } from '@/lib/shell/consoleRoutes'
 import { useWorkView } from '@/pages/shell/agents/workViewModel'
@@ -137,6 +138,6 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
       <section aria-label="Machine power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">Machines the platform powers on demand stay on standby to save power: wake one before work that needs it, shut it down after.</p><OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
     </div>
     // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
-    : <><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} /></>
+    : <OverviewViews now={<><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} /></>} />
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }
