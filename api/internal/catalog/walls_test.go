@@ -500,3 +500,49 @@ func TestADeclarationSplitsATier(t *testing.T) {
 		t.Errorf("no declaration: one wall %+v", p)
 	}
 }
+
+// 2026-12-02, the legislation line (LAW-17 四): three of the four kinds of
+// block records carry a label no wall declares (a release condition, a CI
+// task, a refusal id), so the blocks summed by law fall to unknown. A
+// declaration's blocks_as: names its labels and the reading maps each label
+// to its wall; a dup's labels go to its main wall. The controls: a label two
+// walls claim maps to neither and is a clash; a malformed label is listed as
+// invalid; a sidecar entry's blocks_as list is read.
+func TestBlocksAsMapsBlockLabelsToWalls(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"infra:scripts/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"infra"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"scripts/code-health/baselines.env": "# wall: baseline.a law: LAW-9 四 blocks_as: ci_red:test-api, prod_refused:soaked\nA_BASELINE=1\n\n" +
+			"# wall: baseline.a2 dup-of: baseline.a blocks_as: land_refused:no-change-id\nA2_BASELINE=1\n\n" +
+			"# wall: baseline.b law: LAW-9 四 blocks_as: ci_red:test-api bogus:x\nB_BASELINE=2\n",
+	}
+	tree := Tree{Commit: "c1", Files: []string{"scripts/code-health/baselines.env"}, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("infra", tree, time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-9": true})
+	want := map[string]string{"prod_refused:soaked": "baseline.a", "land_refused:no-change-id": "baseline.a"}
+	if len(w.BlocksAs) != len(want) {
+		t.Errorf("blocks_as %v", w.BlocksAs)
+	}
+	for l, id := range want {
+		if w.BlocksAs[l] != id {
+			t.Errorf("%s -> %q, want %q (%v)", l, w.BlocksAs[l], id, w.BlocksAs)
+		}
+	}
+	if len(w.BlocksAsClash) != 1 || w.BlocksAsClash[0] != "ci_red:test-api baseline.a, baseline.b" {
+		t.Errorf("clash %v", w.BlocksAsClash)
+	}
+	if len(w.BlocksAsInvalid) != 1 || !strings.HasPrefix(w.BlocksAsInvalid[0], "bogus:x infra:scripts/code-health/baselines.env:") {
+		t.Errorf("invalid %v", w.BlocksAsInvalid)
+	}
+	var e sidecarEntry
+	items := sidecarItems([]byte("- match: x\n  wall: automode.x\n  blocks_as: [action:apply_manifest, ci_red:check]\n"))
+	if len(items) != 1 || items[0].Decode(&e) != nil || strings.Join(e.BlocksAs, "|") != "action:apply_manifest|ci_red:check" {
+		t.Errorf("sidecar %+v", e)
+	}
+}
