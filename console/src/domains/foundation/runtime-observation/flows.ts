@@ -4,15 +4,16 @@ import type { BusContract } from '@/domains/foundation/bus/busNextgen'
 import type { BusObserve } from '@/domains/foundation/bus/busNerve'
 import type { BusClientsResponse } from '@/domains/foundation/bus/useBusStream'
 import { traceTimeline, type BusTraceResponse } from '@/domains/foundation/bus/busTrace'
+import type { SeatRow } from '@/domains/coordination/communication/seatRoster'
 
 type Get = (path: string) => Promise<unknown>
 /** A topic's newest event of the window as bus/observe gives it (listening.topics[].last_event). */
 type LastEvent = { id: string; at: string }
 const lastOf = (t: unknown): LastEvent | undefined => (t as { last_event?: LastEvent }).last_event
-export type FlowsRaw = { contract?: BusContract; clients?: BusClientsResponse; observe?: BusObserve; traces?: Record<string, BusTraceResponse | string> }
+export type FlowsRaw = { contract?: BusContract; clients?: BusClientsResponse; observe?: BusObserve; seats?: { seats?: SeatRow[] }; traces?: Record<string, BusTraceResponse | string> }
 /** At most this many journeys are read per refresh: only topics that need a look are traced. */
 export const MAX_TRACES = 8
-const SOURCES = { contract: '/api/v1/bus/contract', clients: '/api/v1/bus/clients?hours=24', observe: '/api/v1/bus/observe?hours=24' } as const
+const SOURCES = { contract: '/api/v1/bus/contract', clients: '/api/v1/bus/clients?hours=24', observe: '/api/v1/bus/observe?hours=24', seats: '/api/v1/catalog/seats' } as const
 
 /** Flows' reads: the communication line's three bus routes, each read as answered (a failed one stays unknown). */
 export async function readFlows(get: Get): Promise<{ raw: FlowsRaw; evidence: Record<string, ReadEvidence[]> }> {
@@ -54,8 +55,14 @@ const RANK: Record<StatusWord, number> = { fail: 5, warn: 4, unknown: 3, pending
 const worstOf = (ws: StatusWord[]): StatusWord => ws.reduce<StatusWord>((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok')
 /** A time on the operator's clock (America/Chicago); the text as given when it does not parse. */
 const clock = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZoneName: 'short' }) }
-/** A seat's id as the board can show it: a thread's first 8 characters, any other id as it is. */
-const seat = (id: string) => id.startsWith('thread:local_') ? id.slice(13, 21) : id
+/**
+ * A seat's id as the board can show it: the seat roster's short name for the thread sitting it (catalog/seats), else
+ * a thread's first 8 characters, any other id as it is.
+ */
+function seatNamer(rows: readonly SeatRow[] = []) {
+  const byThread = new Map(rows.filter(r => r.thread).map(r => [r.thread!.replace(/^thread:/, ''), r.name || r.seat]))
+  return (id: string) => byThread.get(id.replace(/^thread:/, '')) ?? (id.startsWith('thread:local_') ? id.slice(13, 21) : id)
+}
 const ago = (iso?: string) => { const t = Date.parse(iso ?? ''); if (!Number.isFinite(t)) return 'unknown'; const m = Math.round((Date.now() - t) / 60000); return m < 120 ? `${m} min` : `${Math.round(m / 60)} h` }
 
 /**
@@ -98,11 +105,21 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
   }
   if (!contract) items.push({ id: 'flows:@contract', stage: 'look', name: 'Bus contract', word: 'unknown', plain: 'Who publishes what could not be read', source: ev('contract')[0]?.detail, evidence: ev('contract') })
 
-  const open = (observe?.links ?? []).filter(l => l.unacked > 0 || (l.open_asks ?? 0) > 0).sort((a, b) => (a.oldest_open ?? a.oldest_ask ?? '').localeCompare(b.oldest_open ?? b.oldest_ask ?? ''))
-  for (const l of open) items.push({ id: `flows:link:${l.from}>${l.to}:${l.kind}`, stage: 'look', name: `→ ${seat(l.to)}`, word: 'warn',
-    lamps: [{ label: 'unanswered', word: 'warn', detail: `${l.unacked} of ${l.count} ${l.kind}s` }, ...(l.open_asks ? [{ label: 'asks open', word: 'warn' as StatusWord, detail: `${l.open_asks}, oldest ${ago(l.oldest_ask)}` }] : [])],
-    plain: `${l.unacked} unanswered from ${seat(l.from)}, oldest ${ago(l.oldest_open ?? l.oldest_ask)} ago`,
-    source: `${l.from} → ${l.to} (${l.kind}): ${l.count} in ${observe?.hours ?? '?'}h · unanswered ${l.unacked} · oldest ${l.oldest_open ?? 'none'} · reply p50 ${l.ack_p50_s ?? 'not measured'} s`, evidence: ev('observe') })
+  // Unanswered letters and asks, one group per recipient (oldest first), one lamp per sender.
+  const seat = seatNamer(f.raw.seats?.seats)
+  const open = (observe?.links ?? []).filter(l => l.unacked > 0 || (l.open_asks ?? 0) > 0)
+  const oldest = (l: (typeof open)[number]) => l.oldest_open ?? l.oldest_ask ?? ''
+  const byTo = new Map<string, typeof open>()
+  for (const l of open) byTo.set(l.to, [...(byTo.get(l.to) ?? []), l])
+  const firstOf = (ls: typeof open) => ls.reduce((x, y) => (oldest(y) < oldest(x) ? y : x))
+  for (const [to, ls] of [...byTo].sort((a, b) => oldest(firstOf(a[1])).localeCompare(oldest(firstOf(b[1]))))) {
+    const first = firstOf(ls), unanswered = ls.reduce((n, l) => n + l.unacked, 0)
+    items.push({ id: `flows:to:${to}`, stage: 'look', name: `→ ${seat(to)}`, word: 'warn',
+      lamps: ls.map(l => ({ label: `from ${seat(l.from)}`, word: 'warn' as StatusWord, detail: `${l.unacked} of ${l.count} ${l.kind}s unanswered${l.open_asks ? `, ${l.open_asks} asks open` : ''}, oldest ${ago(oldest(l))} ago` })),
+      plain: `${unanswered} unanswered from ${ls.length === 1 ? seat(first.from) : `${ls.length} senders`}, oldest ${ago(oldest(first))} ago`,
+      source: ls.map(l => `${l.from} → ${l.to} (${l.kind}): ${l.count} in ${observe?.hours ?? '?'}h · unanswered ${l.unacked} · oldest ${l.oldest_open ?? 'none'} · reply p50 ${l.ack_p50_s ?? 'not measured'} s`).join(' · '),
+      evidence: [...ev('observe'), ...ev('seats')] })
+  }
   if (!observe) items.push({ id: 'flows:@observe', stage: 'look', name: 'Bus observe', word: 'unknown', plain: 'Waits and listening could not be read', source: ev('observe')[0]?.detail, evidence: ev('observe') })
 
   const notes = ['publish→receipt latency per topic: unknown (no route offers it)', ...(observe?.unmeasured ?? []).map(u => `${u.what}: unmeasured (${u.why})`)]

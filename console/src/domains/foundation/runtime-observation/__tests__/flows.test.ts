@@ -34,7 +34,7 @@ it('opens only what needs a look and says the latency it cannot read', () => {
   expect([stage('flows:topic:card.decided'), word('flows:topic:card.decided')]).toEqual(['look', 'fail'])     // its reader is lost
   expect([stage('flows:topic:plan.noted'), m.items.find(i => i.id === 'flows:topic:plan.noted')?.plain]).toEqual(['look', 'Published 4 in 24h, nobody heard'])
   expect(stage('flows:topic:ci.verdict.changed')).toBe('topics')
-  const letters = m.items.filter(i => i.id.startsWith('flows:link:')).map(i => i.name)
+  const letters = m.items.filter(i => i.id.startsWith('flows:to:')).map(i => i.name)
   expect(letters).toEqual(['→ owner', '→ accccb4e'])                                                     // oldest first; answered links stay out
   expect(m.notes?.some(n => /latency per topic: unknown/.test(n))).toBe(true)
 })
@@ -62,4 +62,24 @@ it('traces only topics that need a look and shows the newest event journey with 
   const lamp = flowsOf(f)!.items.find(i => i.id === 'flows:topic:plan.noted')?.lamps?.find(l => l.label === 'last event')
   expect(lamp?.word).toBe('warn')
   expect(lamp?.detail).toMatch(/^ev-257300 at Dec 2, 00:30:00 CST: Ledger written, Published to NATS \+0\.400s, Receipt missing \(no consumer has received it yet\)$/)
+})
+
+// 决定 2026-12-02 (design review of Flows): two senders to one recipient read as one group with a lamp each, and a
+// thread shows as its seat's short name from catalog/seats; a thread no seat names keeps its first 8 characters.
+it('groups unanswered letters by recipient and names threads by their seat', () => {
+  const at = '2026-12-02T23:00:00Z'
+  const m = flowsOf({ evidence: {}, raw: {
+    seats: { seats: [{ seat: '8-3-metrics', name: 'Metrics', thread: 'local_3361afbd-aaaa' }, { seat: 'coordinator', name: 'Coordinator', thread: 'local_6ab1ad67-bbbb' }] },
+    observe: { hours: 24, generated_at: at, seats: [], unmeasured: [], links: [
+      { from: 'controller', to: 'thread:local_3361afbd-aaaa', kind: 'letter', count: 11, unacked: 2, oldest_open: '2026-12-01T06:59:08Z' },
+      { from: 'thread:local_6ab1ad67-bbbb', to: 'thread:local_3361afbd-aaaa', kind: 'letter', count: 5, unacked: 1, oldest_open: '2026-12-01T06:49:05Z' },
+      { from: 'controller', to: 'thread:local_514e47d1-cccc', kind: 'letter', count: 8, unacked: 3, oldest_open: '2026-12-01T16:26:49Z' },
+    ] },
+  } })!
+  const groups = m.items.filter(i => i.id.startsWith('flows:to:'))
+  expect(groups.map(g => [g.name, g.lamps?.map(l => l.label)])).toEqual([
+    ['→ Metrics', ['from controller', 'from Coordinator']],
+    ['→ 514e47d1', ['from controller']],
+  ])
+  expect(groups[0].plain).toMatch(/^3 unanswered from 2 senders, oldest /)
 })
