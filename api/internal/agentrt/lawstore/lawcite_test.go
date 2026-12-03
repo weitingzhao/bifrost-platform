@@ -136,3 +136,38 @@ func TestCitersIndexRegistersAFirstTimeThread(t *testing.T) {
 		t.Fatalf("the index of a first-time thread was not kept: %+v", got)
 	}
 }
+
+// 2026-12-03: LAW-1 version 14 moved only a measure and every domain citing LAW-1
+// got a letter to check 144 places that say the same as before; a text version
+// with the same text writes no letter, and one that changes the text still does.
+func TestCitersLettersSkipAMeasureOnlyVersion(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	lawsForText(t, w)
+	_, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
+	ok(t, err)
+	sent := 0
+	n := lawstore.CitersNotify{Owners: func(string) []string { return []string{"thread:x"} },
+		Post: func(context.Context, pgx.Tx, string, string) error { sent++; return nil }}
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	text := "一、Agents answer within 2 days.\n二、See LAW-1 一."
+	_, err = lawstore.MaintainText(ctx, w.rt, "thread:local_plan", "LAW-1",
+		lawstore.TextEdit{Before: text, After: text, Measures: map[string]string{"s1": "count y, by week"}, Table: unchanged(), Batch: "m1"})
+	ok(t, err)
+	sent = 0
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if sent != 0 {
+		t.Fatalf("a measure-only version wrote %d letters", sent)
+	}
+	// Positive control: a version that changes the text is still told.
+	_, err = lawstore.MaintainText(ctx, w.rt, "thread:local_plan", "LAW-1",
+		lawstore.TextEdit{Before: text, After: "一、Agents reply within 2 days.\n二、See LAW-1 一.", Table: unchanged(), Batch: "m2"})
+	ok(t, err)
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if sent == 0 {
+		t.Fatal("a version that changes the text wrote no letter")
+	}
+}

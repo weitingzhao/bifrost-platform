@@ -316,7 +316,17 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 			}
 			version := fmt.Sprint(ver)
 			by := map[string][]CiterRef{}
+			same, err := sameTextAsBefore(ctx, tx, r, int(ver))
+			if err != nil {
+				return err
+			}
+			// A text version whose text is the version before's (only a
+			// measure moved) changes nothing a citing place says: recorded as
+			// told, with no letters.
 			for _, c := range citersOf(idx, code) {
+				if same {
+					break
+				}
 				by[c.Domain] = append(by[c.Domain], c)
 			}
 			domains := make([]string, 0, len(by))
@@ -354,6 +364,22 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 		return nil
 	})
 	return sent, err
+}
+
+// sameTextAsBefore says whether r, a text or text_revert record, carries the
+// same law text as the version before it.
+func sameTextAsBefore(ctx context.Context, tx pgx.Tx, r eventlog.Row, ver int) (bool, error) {
+	op, _ := r.Body["op"].(string)
+	law, _ := r.Body["law"].(string)
+	if (op != "text" && op != "text_revert") || law == "" || ver < 2 {
+		return false, nil
+	}
+	vs, err := lawVersions(ctx, tx, law)
+	if err != nil {
+		return false, err
+	}
+	prev, ok := vs[ver-1]
+	return ok && prev.Body["text"] == r.Body["text"], nil
 }
 
 func citersLetter(code, version, op, domain string, refs []CiterRef, indexAt, recordedAt time.Time) string {
