@@ -46,6 +46,10 @@ const clockSkew = 5 * time.Minute
 type PathRule struct {
 	Repo  string   `yaml:"repo"`
 	Paths []string `yaml:"paths"`
+	// LinesIgnored and MirrorOf say when a file of this entry is no hit in a
+	// change (exempt.go); absent, every change to the file is a hit.
+	LinesIgnored []string `yaml:"lines_ignored,omitempty"`
+	MirrorOf     *Mirror  `yaml:"mirror_of,omitempty"`
 }
 
 // Policy is policy.yaml as release.sh policy sign writes it (canonical JSON).

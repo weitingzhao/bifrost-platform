@@ -257,6 +257,9 @@ type Decision struct {
 	// this pipeline delivers has already applied with the same bytes
 	// (migrations_applied): "repo:path". The release runs nothing of it.
 	AppliedDDL []string `json:",omitempty"`
+	// Exempted names each file a signed path entry said is no hit in this
+	// change (lines_ignored, mirror_of; exempt.go): "repo:path (why)".
+	Exempted []string `json:",omitempty"`
 	// OwnerOnlyAdditions names each owner-only file whose change was proved
 	// to only add must-refuse cases, or only to move the file
 	// (owner_only_additions, ownerAdditions): "repo:path".
@@ -774,6 +777,11 @@ func (e *Engine) repoReasons(ctx context.Context, pol *Policy, d *Decision, repo
 			judged = anchored
 		}
 		hits := RuleHits(pol.Paths, rule, repo, judged)
+		if len(hits) == 0 {
+			continue
+		}
+		hits, exempt := e.exempted(ctx, pol, rule, repo, old, next, hits)
+		d.Exempted = append(d.Exempted, exempt...)
 		if len(hits) == 0 {
 			continue
 		}
