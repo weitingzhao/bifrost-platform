@@ -14,8 +14,8 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
@@ -24,8 +24,8 @@ const releasePolicyCheckInterval = time.Hour
 
 // releasePolicyNotice is owner-written. It has no fallback: a hidden
 // character in it is posted as the stock withheld title.
-func releasePolicyNotice(title, message string) approvalnotify.Message {
-	return approvalnotify.Message{Title: title, Message: message, Kind: "release_policy"}
+func releasePolicyNotice(title, message string) ownerassembly.NoticeMessage {
+	return ownerassembly.NoticeMessage{Title: title, Message: message, Kind: "release_policy"}
 }
 
 // recordDeployed reads the release records of a pipeline
@@ -106,7 +106,7 @@ func (s *Server) wireReleasePolicy(releasesSvc *deliveryassembly.ReleasesService
 	if runsWorkers && releasepolicy.RemindersWanted() {
 		releasepolicy.NewChecker(s.releasePolicy, func() int { return pendingReleases(s.approvals) },
 			func(ctx context.Context, title, message string) error {
-				if err := approvalnotify.Notify(ctx, releasePolicyNotice(title, message)); err != nil {
+				if err := ownerassembly.Notify(ctx, releasePolicyNotice(title, message)); err != nil {
 					return err
 				}
 				st := s.releasePolicy.Status(ctx)

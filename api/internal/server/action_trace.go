@@ -9,8 +9,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // The trace (what it records, when, and what it redacts) lives in actionrecord;
@@ -34,7 +34,7 @@ func (s *Server) tracer() actionrecord.Tracer {
 			}
 			return s.agentRuntime.late
 		},
-		Redact:       approvalnotify.Redact,
+		Redact:       ownerassembly.NoticeRedact,
 		FromExecutor: fromExecutor,
 		ReadBody:     readAndRestore,
 		PipelineOf:   func(r *http.Request) string { return chi.URLParam(r, "name") },

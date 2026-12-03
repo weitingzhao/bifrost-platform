@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
 )
@@ -25,4 +26,13 @@ var LedgerApprovalsReading = lineledger.ApprovalsReading
 const (
 	ConsoleNeedsYou = approvalhome.ConsoleNeedsYou
 	LookFallback    = approvalhome.LookFallback
+)
+
+// The approval notices (approvalnotify): a push, its message, and the
+// redaction applied to what a push or a trace shows.
+type NoticeMessage = approvalnotify.Message
+
+var (
+	Notify       = approvalnotify.Notify
+	NoticeRedact = approvalnotify.Redact
 )

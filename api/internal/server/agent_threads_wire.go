@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownernotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -16,8 +15,8 @@ import (
 // fallback. It stays here: agentthreads may not import approvalnotify, and
 // approvalhome may not either (questions imports approvalhome and must not
 // reach approvalnotify).
-func agentThreadNotice(title, body, kind, id string) approvalnotify.Message {
-	return approvalnotify.Message{
+func agentThreadNotice(title, body, kind, id string) ownerassembly.NoticeMessage {
+	return ownerassembly.NoticeMessage{
 		Title: title, Message: body, ClickURL: ownerassembly.ConsoleNeedsYou,
 		Fallback: ownerassembly.LookFallback, Kind: kind, ID: id,
 	}
@@ -52,7 +51,7 @@ func (s *Server) wireAgentThreads(dataDir string, role config.Role, titleStore *
 		DataDir: dataDir, RunsAPI: role.RunsAPI(), RunsWorkers: role.RunsWorkers(),
 		Titles: titleStore, Audit: s.audit,
 		Notify: func(ctx context.Context, title, body, kind, id string) error {
-			if err := approvalnotify.Notify(ctx, agentThreadNotice(title, body, kind, id)); err != nil {
+			if err := ownerassembly.Notify(ctx, agentThreadNotice(title, body, kind, id)); err != nil {
 				return err
 			}
 			if n, ok := ownernotice.Liveness(kind, id); ok {
