@@ -49,6 +49,11 @@ export async function readFlows(get: Get): Promise<{ raw: FlowsRaw; evidence: Re
 /** A client's status as the bus roster says it: lost is red, a name that came undeclared is yellow, idle (nothing yet) is quiet. */
 const CLIENT_WORD: Record<string, StatusWord> = { active: 'ok', lost: 'fail', new: 'warn', idle: 'boundary' }
 const clientWord = (s: string | undefined): StatusWord => (s && CLIENT_WORD[s]) || 'unknown'
+/** Worst first, as the board ranks them; quiet-by-design sits just above ok. */
+const RANK: Record<StatusWord, number> = { fail: 5, warn: 4, unknown: 3, pending: 2, info: 1, boundary: 0.5, ok: 0 }
+const worstOf = (ws: StatusWord[]): StatusWord => ws.reduce<StatusWord>((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok')
+/** A time on the operator's clock (America/Chicago); the text as given when it does not parse. */
+const clock = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? iso : t.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZoneName: 'short' }) }
 /** A seat's id as the board can show it: a thread's first 8 characters, any other id as it is. */
 const seat = (id: string) => id.startsWith('thread:local_') ? id.slice(13, 21) : id
 const ago = (iso?: string) => { const t = Date.parse(iso ?? ''); if (!Number.isFinite(t)) return 'unknown'; const m = Math.round((Date.now() - t) / 60000); return m < 120 ? `${m} min` : `${Math.round(m / 60)} h` }
@@ -85,10 +90,10 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
     const lamps = [{ label: 'published 24h', word: (published == null ? 'unknown' : published > 0 ? 'ok' : 'boundary') as StatusWord, detail: published == null ? 'not counted' : String(published) },
       ...(unheard ? [{ label: 'heard', word: 'warn' as StatusWord, detail: 'nobody heard it' }] : []), ...readers,
       ...(trace ? [journeyLamp(last!, trace)] : [])]
-    const word: StatusWord = unheard ? 'warn' : readers.some(r => r.word === 'fail') ? 'fail' : 'ok'
-    items.push({ id: 'flows:topic:' + t.type, stage: word === 'ok' ? 'topics' : 'look', name: t.type, word, lamps,
-      plain: unheard ? `Published ${published} in 24h, nobody heard` : word === 'fail' ? 'A reader of it is lost' : `From ${t.publisher}${t.domain ? ' (' + t.domain + ')' : ''} to ${t.consumers.length} reader(s)`,
-      source: `${t.type} v${t.version} · publisher ${t.publisher} · domain ${t.domain ?? 'not declared'} · readers ${t.consumers.join(', ') || 'none declared'} · published ${published ?? 'not counted'} · heard ${heard?.heard ?? 'not counted'}${last ? ` · last event ${last.id} at ${last.at}` : ''}`,
+    const word = worstOf(lamps.map(l => l.word))
+    items.push({ id: 'flows:topic:' + t.type, stage: word === 'fail' || word === 'warn' ? 'look' : 'topics', name: t.type, word, lamps,
+      plain: readers.some(r => r.word === 'fail') ? 'A reader of it is lost' : unheard ? `Published ${published} in 24h, nobody heard` : readers.some(r => r.word === 'warn') ? 'A reader of it is not declared' : `From ${t.publisher}${t.domain ? ' (' + t.domain + ')' : ''} to ${t.consumers.length} reader(s)`,
+      source: `${t.type} v${t.version} · publisher ${t.publisher} · domain ${t.domain ?? 'not declared'} · readers ${t.consumers.join(', ') || 'none declared'} · published ${published ?? 'not counted'} · heard ${heard?.heard ?? 'not counted'}${last ? ` · last event ${last.id} at ${clock(last.at)}` : ''}`,
       evidence: [...ev('contract'), ...ev('observe'), ...ev('trace:' + t.type)] })
   }
   if (!contract) items.push({ id: 'flows:@contract', stage: 'look', name: 'Bus contract', word: 'unknown', plain: 'Who publishes what could not be read', source: ev('contract')[0]?.detail, evidence: ev('contract') })
@@ -114,5 +119,5 @@ function journeyLamp(last: LastEvent, trace: BusTraceResponse | string): NonNull
   if (typeof trace === 'string') return { label: 'last event', word: 'unknown', detail: `${last.id}: journey not read (${trace})` }
   const rows = traceTimeline(trace)
   const steps = rows.map(r => r.missing ? `${r.consumer ?? r.label} missing${r.note ? ' (' + r.note + ')' : ''}` : `${r.consumer ?? r.label}${r.delta ? ' ' + r.delta : ''}`)
-  return { label: 'last event', word: rows.some(r => r.missing) ? 'warn' : 'ok', detail: `${last.id} at ${last.at}: ${steps.join(', ')}` }
+  return { label: 'last event', word: rows.some(r => r.missing) ? 'warn' : 'ok', detail: `${last.id} at ${clock(last.at)}: ${steps.join(', ')}` }
 }

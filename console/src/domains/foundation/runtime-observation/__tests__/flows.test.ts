@@ -61,5 +61,5 @@ it('traces only topics that need a look and shows the newest event journey with 
   expect(asked.filter(p => p.includes('/bus/trace'))).toEqual(['/api/v1/bus/trace?id=ev-257300'])   // the heard topic is not traced
   const lamp = flowsOf(f)!.items.find(i => i.id === 'flows:topic:plan.noted')?.lamps?.find(l => l.label === 'last event')
   expect(lamp?.word).toBe('warn')
-  expect(lamp?.detail).toMatch(/^ev-257300 at .*Ledger written, Published to NATS \+0\.400s, Receipt missing \(no consumer has received it yet\)$/)
+  expect(lamp?.detail).toMatch(/^ev-257300 at Dec 2, 00:30:00 CST: Ledger written, Published to NATS \+0\.400s, Receipt missing \(no consumer has received it yet\)$/)
 })
