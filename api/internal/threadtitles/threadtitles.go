@@ -12,6 +12,7 @@ package threadtitles
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -132,7 +133,7 @@ func (s *Store) SetManual(ctx context.Context, session, title string, now time.T
 		return fmt.Errorf("session is required")
 	}
 	if len([]rune(title)) > maxTitle {
-		return fmt.Errorf("title longer than %d characters", maxTitle)
+		return fmt.Errorf("%w: longer than %d characters", ErrTitleTooLong, maxTitle)
 	}
 	return s.update(ctx, func(t *Titles) bool {
 		if title == "" {
@@ -150,6 +151,9 @@ func (s *Store) SetManual(ctx context.Context, session, title string, now time.T
 	})
 }
 
+// ErrTitleTooLong is a title over the cap; the handlers answer it 413.
+var ErrTitleTooLong = errors.New("title too long")
+
 var transcriptID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // ReportTranscript records the title a session reported for its own transcript
@@ -164,7 +168,7 @@ func (s *Store) ReportTranscript(ctx context.Context, transcript, title string, 
 		return fmt.Errorf("title is required")
 	}
 	if len([]rune(title)) > maxTitle {
-		return fmt.Errorf("title longer than %d characters", maxTitle)
+		return fmt.Errorf("%w: longer than %d characters", ErrTitleTooLong, maxTitle)
 	}
 	return s.update(ctx, func(t *Titles) bool {
 		if cur, ok := t.Transcripts[transcript]; ok && cur.Title == title {

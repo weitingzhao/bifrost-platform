@@ -3,11 +3,17 @@ package lineage
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
+	"github.com/weitingzhao/bifrost-platform/api/internal/threadtitles"
 )
 
 const (
@@ -611,5 +617,38 @@ func TestStaleLineageIsServedWhileOneRebuildRuns(t *testing.T) {
 	h.cache[14] = cached{resp: old, at: time.Now().Add(-staleMax - time.Minute)}
 	if got := h.get(req, 14, false); got.Reachability == "stale-marker" {
 		t.Fatal("a build older than staleMax was served instead of rebuilt")
+	}
+}
+
+// 2026-12-03: the title caps answered 400, which the wall refusal record does
+// not count, so lineage.title-report-cap and lineage.title-set-cap had no
+// record behind their basis; an over-cap title now answers 413 and is marked.
+func TestATitleOverTheCapIsRefused413AndMarked(t *testing.T) {
+	s, _ := newTestService(t)
+	tooLong := func(context.Context, string, string) error {
+		return fmt.Errorf("%w: longer than 200 characters", threadtitles.ErrTitleTooLong)
+	}
+	h := NewHandler(s).WithTitleReports(tooLong).WithTitles(nil, tooLong)
+	c := wallrefusal.NewCounter()
+	r := chi.NewRouter()
+	r.Use(wallrefusal.Middleware(c, func(*http.Request) string { return "operator" }))
+	r.Put("/report", h.HandleReportTitle)
+	r.Put("/set", h.HandleSetTitle)
+	for _, path := range []string{"/report", "/set"} {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, path, strings.NewReader(`{"transcript":"t1","session":"s1","title":"x"}`)))
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s: %d, want 413", path, rec.Code)
+		}
+	}
+	got := map[string]string{}
+	for _, row := range c.Drain() {
+		got[row.Route] = row.Wall
+	}
+	want := map[string]string{"PUT /report": "lineage.title-report-cap", "PUT /set": "lineage.title-set-cap"}
+	for route, wall := range want {
+		if got[route] != wall {
+			t.Errorf("%s counted under %q, want %q (all: %v)", route, got[route], wall, got)
+		}
 	}
 }

@@ -3,8 +3,12 @@ package lineage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
+	"github.com/weitingzhao/bifrost-platform/api/internal/threadtitles"
 )
 
 // TitleAt is a title and when it was last seen.
@@ -49,7 +53,7 @@ type reportTitleRequest struct {
 // (reporter): a session reports its own current title — the user's rename or the
 // generated one — so threads get named from any machine, as soon as the session
 // next stops, without the workstation syncer.
-// wall: lineage.title-report-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title report revoke: when titles come from the bus
+// wall: lineage.title-report-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title report revoke: when titles come from the bus basis: wall_blocks
 func (h *Handler) HandleReportTitle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if h.reportTitle == nil {
@@ -64,6 +68,12 @@ func (h *Handler) HandleReportTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.reportTitle(r.Context(), req.Transcript, req.Title); err != nil {
+		if errors.Is(err, threadtitles.ErrTitleTooLong) {
+			wallrefusal.Mark(r.Context(), "lineage.title-report-cap")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return
@@ -102,7 +112,7 @@ type setTitleRequest struct {
 
 // HandleSetTitle is PUT /api/v1/lineage/thread-title {session, title} (operator).
 // An empty title removes the hand-set name, falling back to the synced session title.
-// wall: lineage.title-set-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title revoke: when titles come from the bus
+// wall: lineage.title-set-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized thread title revoke: when titles come from the bus basis: wall_blocks
 func (h *Handler) HandleSetTitle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if h.setTitle == nil {
@@ -117,6 +127,12 @@ func (h *Handler) HandleSetTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.setTitle(r.Context(), req.Session, req.Title); err != nil {
+		if errors.Is(err, threadtitles.ErrTitleTooLong) {
+			wallrefusal.Mark(r.Context(), "lineage.title-set-cap")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 		return

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 // Auditor records a rejected thread-key write. *actuation.AuditLog satisfies it.
@@ -47,7 +48,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 // HandleBeat is POST /api/v1/agent/threads/heartbeat (reporter): one session
 // reports one of its own events.
-// wall: lineage.thread-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a heartbeat for another thread, a stale one, too frequent, or oversized revoke: when heartbeats come from the bus
+// wall: lineage.thread-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a heartbeat for another thread, a stale one, too frequent, or oversized revoke: when heartbeats come from the bus basis: wall_blocks
 func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 	var b Beat
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
@@ -79,12 +80,15 @@ func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 			if h.audit != nil {
 				h.audit.Record(r, "agent_thread.key_rejected", Key(b.Vendor, b.Thread), "denied", "unknown key")
 			}
+			wallrefusal.Mark(r.Context(), "lineage.thread-beat")
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "unknown key"})
 			return
 		case errors.Is(err, ErrOlderTurn):
+			wallrefusal.Mark(r.Context(), "lineage.thread-beat")
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "older turn refused"})
 			return
 		case errors.Is(err, ErrThreadFull):
+			wallrefusal.Mark(r.Context(), "lineage.thread-beat")
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": ErrThreadFull.Error()})
 			return
 		case errors.Is(err, ErrOtherHost):
@@ -94,6 +98,7 @@ func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 			if h.audit != nil {
 				h.audit.Record(r, "agent_thread.host_rejected", p.Name, "denied", "a collector updates only its own host's threads")
 			}
+			wallrefusal.Mark(r.Context(), "lineage.thread-beat")
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "a collector token reports only for its own host's threads"})
 			return
 		}
@@ -112,7 +117,7 @@ func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 
 // HandleHost is POST /api/v1/agent/hosts/heartbeat (reporter): one machine
 // reports its hook wiring and whether the reporter token is readable.
-// wall: lineage.host-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a host heartbeat too frequent or oversized revoke: when heartbeats come from the bus
+// wall: lineage.host-beat law: LAW-10 三 reviewed: 2026-12-02 guards: a host heartbeat too frequent or oversized revoke: when heartbeats come from the bus basis: wall_blocks
 func (h *Handler) HandleHost(w http.ResponseWriter, r *http.Request) {
 	var b HostBeat
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&b); err != nil {
@@ -128,6 +133,7 @@ func (h *Handler) HandleHost(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.rec.RecordHost(b); err != nil {
 		if errors.Is(err, ErrHostFull) {
+			wallrefusal.Mark(r.Context(), "lineage.host-beat")
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": ErrHostFull.Error()})
 			return
 		}
@@ -212,7 +218,7 @@ func (h *Handler) SessionCoverage(ctx context.Context) (SessionCounts, error) {
 // (R5:5.5-12 §1.4): a beat naming another host is refused 403 and audited,
 // as a key not held is (HandleBeat). Any other token passes: it reports for
 // whichever host it names, as before.
-// wall: lineage.collector-host law: LAW-5 四 reviewed: 2026-12-02 guards: a collector reporting a host other than its own revoke: when collectors have their own listener
+// wall: lineage.collector-host law: LAW-5 四 reviewed: 2026-12-02 guards: a collector reporting a host other than its own revoke: when collectors have their own listener basis: wall_blocks
 func (h *Handler) collectorHost(w http.ResponseWriter, r *http.Request, named string) bool {
 	p := actuation.PrincipalFromContext(r.Context())
 	if !actuation.IsCollector(p) {
@@ -225,6 +231,7 @@ func (h *Handler) collectorHost(w http.ResponseWriter, r *http.Request, named st
 	if h.audit != nil {
 		h.audit.Record(r, "agent_thread.host_rejected", p.Name, "denied", "a collector reports only for its own host")
 	}
+	wallrefusal.Mark(r.Context(), "lineage.collector-host")
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": "a collector token reports only for its own host"})
 	return false
 }
@@ -280,7 +287,7 @@ func (c Config) ownHost(st State, host string) (Config, State) {
 
 // HandleList is GET /api/v1/agent/threads: every retained thread with its
 // status, newest first. A collector reads its own host only (ownHost).
-// wall: lineage.thread-list-read law: LAW-5 四 reviewed: 2026-12-02 guards: the thread list read without a viewer token revoke: when the list is public data
+// wall: lineage.thread-list-read law: LAW-5 四 reviewed: 2026-12-02 guards: the thread list read without a viewer token revoke: when the list is public data basis: wall_blocks
 func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 	st, err := h.rec.State()
 	if err != nil {
@@ -295,6 +302,7 @@ func (h *Handler) HandleList(w http.ResponseWriter, r *http.Request) {
 	if p := actuation.PrincipalFromContext(r.Context()); actuation.IsCollector(p) {
 		host, ok := actuation.CollectorHost(p)
 		if !ok {
+			wallrefusal.Mark(r.Context(), "lineage.thread-list-read")
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "a collector token is bound to a host"})
 			return
 		}
