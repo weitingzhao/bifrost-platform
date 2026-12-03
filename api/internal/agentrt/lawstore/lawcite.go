@@ -341,7 +341,7 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 					unseated = append(unseated, d)
 					continue
 				}
-				body := citersLetter(code, version, op, d, by[d], at, r.At)
+				body := citersLetter(code, version, op, d, by[d], idx.CommitSet, at, r.At)
 				for _, to := range owners {
 					if err := n.Post(ctx, tx, to, body); err != nil {
 						return err
@@ -382,21 +382,32 @@ func sameTextAsBefore(ctx context.Context, tx pgx.Tx, r eventlog.Row, ver int) (
 	return ok && prev.Body["text"] == r.Body["text"], nil
 }
 
-func citersLetter(code, version, op, domain string, refs []CiterRef, indexAt, recordedAt time.Time) string {
+// citersLetter lists each place at the commit the index read it at
+// (repo@sha:file:line): the line numbers are that commit's, and a file moved
+// on since shows other lines at its head.
+func citersLetter(code, version, op, domain string, refs []CiterRef, commits map[string]string, indexAt, recordedAt time.Time) string {
 	what := map[string]string{"add": "立了", "amend": "改了", "repeal": "废了", "text": "改了文字", "text_revert": "撤回了文字版本"}[op]
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s（第 %s 版）。%s 领域里有 %d 处引用它，请核对这些地方说的还对不对（LAW-20 三：引用跟着被引的一起改）。\n", code, what, version, domain, len(refs))
 	if recordedAt.Sub(indexAt) > citersStale {
 		fmt.Fprintf(&b, "引用清单是 %s 的，比这次改动早 7 天以上，可能不全。\n", indexAt.UTC().Format("2006-01-02"))
 	}
+	fmt.Fprintf(&b, "行号是 @ 后那个提交里的；文件后来改过的，在最新版里行号会变。\n")
 	for i, r := range refs {
 		if i == citersShown {
 			fmt.Fprintf(&b, "……另有 %d 处。\n", len(refs)-citersShown)
 			break
 		}
-		fmt.Fprintf(&b, "- %s:%s:%d\n", r.Repo, r.File, r.Line)
+		fmt.Fprintf(&b, "- %s@%s:%s:%d\n", r.Repo, shortSHA(commits[r.Repo]), r.File, r.Line)
 	}
 	fmt.Fprintf(&b, "全部：GET /api/v1/agentrt/laws/citers?clause=%s；原文：get_laws。有疑问回 roster:1-plan。", code)
 	env, _ := json.Marshal(map[string]any{"v": 1, "type": "note", "summary": fmt.Sprintf("%s %s：%s 领域有 %d 处引用，请核对", code, what, domain, len(refs)), "text": b.String()})
 	return string(env)
+}
+
+func shortSHA(sha string) string {
+	if len(sha) > 12 {
+		return sha[:12]
+	}
+	return sha
 }

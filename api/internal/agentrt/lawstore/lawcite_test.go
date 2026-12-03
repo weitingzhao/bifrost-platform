@@ -67,8 +67,8 @@ func TestCitersIndexAndLetters(t *testing.T) {
 	}
 	var env struct{ Summary, Text string }
 	ok(t, json.Unmarshal([]byte(letters["thread:plan"][0]), &env))
-	if !strings.Contains(env.Text, "bifrost-platform:api/internal/agentrt/lawstore/lawtext.go:5") || !strings.Contains(env.Text, weekAgo.UTC().Format("2006-01-02")) {
-		t.Fatalf("the letter names the place and the index's day: %s", env.Text)
+	if !strings.Contains(env.Text, "bifrost-platform@a409319ad37a:api/internal/agentrt/lawstore/lawtext.go:5") || !strings.Contains(env.Text, weekAgo.UTC().Format("2006-01-02")) {
+		t.Fatalf("the letter names the place at the commit it was read at, and the index's day: %s", env.Text)
 	}
 	if strings.Contains(letters["thread:plan"][0], "LAW-10") {
 		t.Fatalf("LAW-10's citers are not LAW-1's: %s", env.Text)
