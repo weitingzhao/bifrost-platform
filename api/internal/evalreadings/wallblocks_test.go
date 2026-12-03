@@ -79,7 +79,6 @@ func TestWallBlocks(t *testing.T) {
 	}
 	want := map[string]float64{
 		"land_refused|ci-red|local_seat-a|":        1,
-		"land_refused|rebase-conflict|unknown|":    1,
 		"land_refused|ci-not-green|unknown|":       1,
 		"ci_red|test-api|local_seat-a|":            1,
 		"ci_red|code-health|local_seat-a|":         1,

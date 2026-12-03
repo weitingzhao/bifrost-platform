@@ -25,8 +25,8 @@ func TestLandReadings(t *testing.T) {
 	}
 	old := []eventlog.Row{
 		run("a", "bifrost-platform", 100, map[string]any{"outcome": "landed"}),
-		run("b", "bifrost-platform", 300, map[string]any{"outcome": "refused", "refusal": "no CI run: ci-platform for abc never ran"}),
-		run("c", "bifrost-trade-infra", 50, map[string]any{"outcome": "refused", "refusal": "rebase conflict"}),
+		run("b", "bifrost-platform", 300, map[string]any{"outcome": "refused", "refusal": "refused: no CI run of abc passed"}),
+		run("c", "bifrost-trade-infra", 50, map[string]any{"outcome": "refused", "refusal": "refused: the branch is behind main and Gitea could not rebase it", "refusal_id": "rebase-conflict"}),
 		run("d", "bifrost-trade-infra", 70, nil),
 		// A CI run and a landing outside the window are not landings of the day.
 		row("pipeline_seen", day.From, map[string]any{"uid": "e", "kind": "ci", "pipeline": "bifrost-ci-platform", "started_at": ts(day.From), "completed_at": ts(day.From.Add(time.Minute))}),
@@ -43,8 +43,8 @@ func TestLandReadings(t *testing.T) {
 		t.Fatalf("two runs are under the sample floor: %+v", r)
 	}
 	for k, want := range map[string]float64{
-		"land_outcomes|landed/": 1, "land_outcomes|refused/no CI run": 1,
-		"land_outcomes|refused/rebase conflict": 1, "land_outcomes|unrecorded/": 1,
+		"land_outcomes|landed/": 1, "land_outcomes|refused/ci-not-green": 1,
+		"land_outcomes|refused/rebase-conflict": 1, "land_outcomes|unrecorded/": 1,
 	} {
 		if r := got[k]; r.Status != StatusOK || *r.Value != want {
 			t.Fatalf("%s: %+v", k, r)
@@ -85,15 +85,21 @@ func TestLandReadings(t *testing.T) {
 	}
 }
 
-func TestRefusalReason(t *testing.T) {
-	for in, want := range map[string]string{
-		"no CI run: ci-platform for abc": "no CI run",
-		"rebase conflict":                "rebase conflict",
-		"  freeze chain : D10  ":         "freeze chain",
-		"a refusal that has no colon at all and is longer than forty characters": "a refusal that has no colon at all and i",
+// 2026-12-03 (1-plan/I19): every refusal begins "refused:", so the reason
+// taken before the first colon read "refused" for all of them; the reason is
+// the admission id, from refusal_id or, for older runs, the matched text.
+func TestLandRefusalID(t *testing.T) {
+	for _, c := range []struct {
+		body map[string]any
+		want string
+	}{
+		{map[string]any{"refusal": "refused: could not read the pull request", "refusal_id": "gitea-read-failed"}, "gitea-read-failed"},
+		{map[string]any{"refusal": "refused: CI of abc failed"}, "ci-red"},
+		{map[string]any{"refusal": "something nobody listed"}, "other"},
+		{map[string]any{"outcome": "landed"}, ""},
 	} {
-		if got := refusalReason(in); got != want {
-			t.Fatalf("%q -> %q, want %q", in, got, want)
+		if got := landRefusalID(c.body); got != c.want {
+			t.Errorf("%v -> %q, want %q", c.body, got, c.want)
 		}
 	}
 }

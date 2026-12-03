@@ -27,7 +27,8 @@ import (
 // (prodWaits): they are no wall and no block; prod_wait_minutes counts them.
 // 8: ci_red labels a failed Go test a wall claims <task>/<TestName>, as
 // ci_failures 3. A landing run recorded before refusal_id is labelled with
-// the admission id its text matches, not the matched text.
+// the admission id its text matches, not the matched text; land_refused
+// leaves out the refusals that report a state (landStates).
 const WallBlocksDefinitionVersion = "8"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
@@ -283,6 +284,13 @@ func refusalWall(text string) string {
 	return best
 }
 
+// landStates are the landing refusals that report a state, not a wall (walls
+// rule 17; 1-plan/I19, as I15 did for prodWaits): a real conflict with main,
+// a branch a newer push replaced, a Gitea read that failed. wall_blocks leaves
+// them out; land_outcomes counts them by id (gitea-read-failed is the Git
+// server's availability).
+var landStates = map[string]bool{"rebase-conflict": true, "branch-moved": true, "branch-moved-while-read": true, "rebase-changed-content": true, "gitea-read-failed": true}
+
 // prodWaits are the PROD head-release conditions that hold a release only
 // until time passes or a run settles: waits, not walls (walls rule 17), so
 // wall_blocks leaves them out and prod_wait_minutes counts what they cost
@@ -317,7 +325,7 @@ const prodRepo = "bifrost-platform"
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
+		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id (older runs: the id the text matches), states (rebase-conflict, branch-moved, branch-moved-while-read, rebase-changed-content, gitea-read-failed) not counted; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
@@ -380,11 +388,10 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]s
 		}
 		repo, commit := str(b, "repo"), str(b, "revision")
 		if str(b, "pipeline") == "bifrost-land" && str(b, "refusal") != "" {
-			wall := str(b, "refusal_id")
-			if wall == "" {
-				wall = refusalWall(str(b, "refusal"))
+			wall := landRefusalID(b)
+			if !landStates[wall] {
+				blocks = append(blocks, wallBlock{kind: "land_refused", wall: wall, repo: repo, commit: commit})
 			}
-			blocks = append(blocks, wallBlock{kind: "land_refused", wall: wall, repo: repo, commit: commit})
 			continue
 		}
 		if str(b, "result") != "Failed" || cancelledRun(b) {

@@ -22,14 +22,16 @@ const landPipeline = "bifrost-land"
 var landRerunSince = time.Date(2026, 11, 30, 14, 9, 10, 0, time.UTC)
 
 type landRun struct {
-	repo     string
-	seconds  float64
-	outcome  string
-	refusal  string
-	rerun    string
-	trailers string
-	hasRerun bool
-	hasTrail bool
+	repo    string
+	seconds float64
+	outcome string
+	refusal string
+	// refusalID is the admission id of the refusal (landRefusalID).
+	refusalID string
+	rerun     string
+	trailers  string
+	hasRerun  bool
+	hasTrail  bool
 }
 
 // landRuns: the latest fact of each bifrost-land run that completed in the
@@ -50,7 +52,7 @@ func landRuns(rows []eventlog.Row, w Window) []landRun {
 		_, hasTrail := b["trailers"].(string)
 		out = append(out, landRun{
 			repo: str(b, "repo"), seconds: done.Sub(started).Seconds(),
-			outcome: str(b, "outcome"), refusal: str(b, "refusal"),
+			outcome: str(b, "outcome"), refusal: str(b, "refusal"), refusalID: landRefusalID(b),
 			rerun: str(b, "rerun"), trailers: str(b, "trailers"),
 			hasRerun: hasRerun, hasTrail: hasTrail,
 		})
@@ -58,18 +60,23 @@ func landRuns(rows []eventlog.Row, w Window) []landRun {
 	return out
 }
 
-// refusalReason is the part of a refusal before its first colon, or its first
-// 40 characters when it has none: the kind of refusal, not its details.
-func refusalReason(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.Index(s, ":"); i > 0 {
-		return strings.TrimSpace(s[:i])
+// landRefusalID is a refused landing run's admission id: the refusal_id its
+// pipeline_seen fact carries, or for older runs the id its refusal text
+// matches (refusalWall); "" when the run was not refused.
+func landRefusalID(b map[string]any) string {
+	if id := str(b, "refusal_id"); id != "" {
+		return id
 	}
-	if r := []rune(s); len(r) > 40 {
-		return string(r[:40])
+	if t := str(b, "refusal"); t != "" {
+		return refusalWall(t)
 	}
-	return s
+	return ""
 }
+
+// LandOutcomesDefinitionVersion is land_outcomes' own version.
+// 2: a refusal's reason is its admission id, not the text before its first
+// colon (every refusal begins "refused:", so all read "refused").
+const LandOutcomesDefinitionVersion = "2"
 
 // trailersAdded says the run added trailers to the commit it landed. The
 // pipeline writes none (or nothing) when it added none.
@@ -108,11 +115,12 @@ func landReadings(rows []eventlog.Row, w Window) []Reading {
 		}
 		key := o
 		if o == "refused" {
-			key = o + "\x00" + refusalReason(r.refusal)
+			key = o + "\x00" + r.refusalID
 		}
 		outcomes[key]++
 	}
-	odef := def(src, "runs by outcome (landed, refused, unrecorded when the run has none); refused by the part of refusal before its first colon")
+	odef := def(src, "runs by outcome (landed, refused, unrecorded when the run has none); refused by the admission id of its refusal (refusal_id, else the id its text matches, else other)")
+	odef.Version = LandOutcomesDefinitionVersion
 	if len(outcomes) == 0 {
 		r := finish(Reading{Name: "land_outcomes", Unit: "count", Window: w, Definition: odef}, false)
 		out = append(out, r)
