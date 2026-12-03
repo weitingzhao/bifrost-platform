@@ -550,7 +550,7 @@ func RunsSource(d RunsDeps) func(context.Context) error {
 		if db == nil {
 			return nil
 		}
-		trees, cl := d.Trees(), d.Cluster()
+		trees, cl := d.Trees(), Cluster(newPassCluster(d.Cluster()))
 		cfg := ConfigFromEnv(d.Namespace())
 		var advance AdvanceFunc
 		if cfg.Mode != "off" {
