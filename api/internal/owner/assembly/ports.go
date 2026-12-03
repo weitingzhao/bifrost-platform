@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
@@ -35,4 +36,27 @@ type NoticeMessage = approvalnotify.Message
 var (
 	Notify       = approvalnotify.Notify
 	NoticeRedact = approvalnotify.Redact
+)
+
+// The plan store (agentrt/planstore): the law plans, the audit's
+// conclusions, the plan read's sources and the store's refusals.
+const PlanAuditDomain = planstore.AuditDomain
+
+type (
+	PlanLawItem     = planstore.LawItem
+	PlanLawStandard = planstore.LawStandard
+	PlanSources     = planstore.PlanSources
+	PlanRecorderLog = planstore.RecorderLog
+)
+
+var (
+	PlanLawPlans           = planstore.LawPlans
+	PlanNewestConclusion   = planstore.NewestConclusion
+	PlanNewestConclusionBy = planstore.NewestConclusionBy
+	PlanSetAuditors        = planstore.SetAuditors
+	PlanSetReadings        = planstore.SetReadings
+	PlanBindExternalWork   = planstore.BindPlanExternalWork
+	ErrPlanAsk             = planstore.ErrAsk
+	ErrPlanBusy            = planstore.ErrBusy
+	ErrPlanNotOwner        = planstore.ErrNotOwner
 )

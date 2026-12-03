@@ -32,7 +32,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
@@ -62,11 +61,11 @@ type agentRuntime struct {
 }
 
 // lawPlans binds the register's plan read (lawstore.LawPlansOf) to the
-// plan's published read (planstore.LawPlans): since the plan tree is the
+// plan's published read (ownerassembly.PlanLawPlans): since the plan tree is the
 // approvals line's (2026-11-30, LAW-10), legislation names the port and the
 // assembly fills it, so neither domain imports the other.
 var lawPlans lawstore.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawstore.LawPlan, error) {
-	got, err := planstore.LawPlans(ctx, db, ids)
+	got, err := ownerassembly.PlanLawPlans(ctx, db, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -244,12 +243,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			seats := s.catalogScanner().Seats().Seats
 			judge := ""
 			for _, st := range seats {
-				if st.Seat == line && st.Domain == planstore.AuditDomain {
+				if st.Seat == line && st.Domain == ownerassembly.PlanAuditDomain {
 					judge = "plan"
 				}
 			}
 			if judge == "" {
-				c, ok, err := planstore.NewestConclusion(ctx, db, "ledger_item", item)
+				c, ok, err := ownerassembly.PlanNewestConclusion(ctx, db, "ledger_item", item)
 				return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 			}
 			var who []string
@@ -258,7 +257,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 					who = append(who, st.Thread)
 				}
 			}
-			c, ok, err := planstore.NewestConclusionBy(ctx, db, "ledger_item", item, who)
+			c, ok, err := ownerassembly.PlanNewestConclusionBy(ctx, db, "ledger_item", item, who)
 			return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
@@ -361,7 +360,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// rule with them, the workers' plan loop evaluates with them. The map's
 		// kept status (catalog.StatusSource) is the one served; any other
 		// source is unknown, so a rule naming it never holds.
-		planstore.SetReadings(func(_ context.Context, source string) ([]byte, bool) {
+		ownerassembly.PlanSetReadings(func(_ context.Context, source string) ([]byte, bool) {
 			if source != catalog.StatusSource {
 				return nil, false
 			}
@@ -371,13 +370,13 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// Who the audit is, for the owner_signoff atom (planstore/auditdone.go):
 		// the seated threads whose domains include the audit, from the map's
 		// last kept read of the roster.
-		planstore.SetAuditors(func() []string {
+		ownerassembly.PlanSetAuditors(func() []string {
 			var out []string
 			for _, st := range s.catalogScanner().Seats().Seats {
 				if st.Thread == "" || st.Ended != "" {
 					continue
 				}
-				if st.Domain == planstore.AuditDomain || slices.Contains(st.AlsoDomains, planstore.AuditDomain) {
+				if st.Domain == ownerassembly.PlanAuditDomain || slices.Contains(st.AlsoDomains, ownerassembly.PlanAuditDomain) {
 					out = append(out, st.Thread)
 				}
 			}
@@ -483,7 +482,7 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 			return cards, read
 		}
 		// The cards as the plan's items: the one place that names both.
-		p.Sources.Laws = func(ctx context.Context) ([]planstore.LawItem, bool) {
+		p.Sources.Laws = func(ctx context.Context) ([]ownerassembly.PlanLawItem, bool) {
 			if !read {
 				return nil, false
 			}
@@ -491,9 +490,9 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 			if err != nil {
 				return nil, false
 			}
-			items := make([]planstore.LawItem, 0, len(cards))
+			items := make([]ownerassembly.PlanLawItem, 0, len(cards))
 			for i, c := range cards {
-				it := planstore.LawItem{ApprovalID: c.ApprovalID, Number: c.Number, Op: c.Op, Text: c.After,
+				it := ownerassembly.PlanLawItem{ApprovalID: c.ApprovalID, Number: c.Number, Op: c.Op, Text: c.After,
 					Enforced: c.Frame == nil || c.Frame.Enforce == lawstore.EnforceOn, RepealedVersions: held[i].Earlier}
 				if it.Text == "" {
 					it.Text = c.Before
@@ -506,7 +505,7 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 					it.Repeals = append(it.Repeals, rp.Law)
 				}
 				for _, s := range c.Standards {
-					it.Standards = append(it.Standards, planstore.LawStandard{ID: s.ID, Standard: s.Standard, Measure: s.Measure})
+					it.Standards = append(it.Standards, ownerassembly.PlanLawStandard{ID: s.ID, Standard: s.Standard, Measure: s.Measure})
 				}
 				items = append(items, it)
 			}

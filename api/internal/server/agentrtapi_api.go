@@ -37,7 +37,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
@@ -330,7 +329,7 @@ func (a *agentrtAPI) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, actor.ErrNotYours), errors.Is(err, lineageassembly.ErrNotOwnRecord):
 		writeError(w, http.StatusForbidden, "not_yours", err.Error())
-	case errors.Is(err, planstore.ErrNotOwner):
+	case errors.Is(err, ownerassembly.ErrPlanNotOwner):
 		writeError(w, http.StatusForbidden, "not_owner", err.Error())
 	case errors.Is(err, lineageassembly.ErrIdentityRequired):
 		writeError(w, http.StatusBadRequest, "identity_required", err.Error())
@@ -340,9 +339,9 @@ func (a *agentrtAPI) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusUnprocessableEntity, "invalid", err.Error())
 	case verificationports.Unsigned(err):
 		writeError(w, http.StatusForbidden, "unsigned", err.Error())
-	case errors.Is(err, planstore.ErrAsk):
+	case errors.Is(err, ownerassembly.ErrPlanAsk):
 		writeError(w, http.StatusServiceUnavailable, "owner_unreachable", err.Error())
-	case errors.Is(err, planstore.ErrBusy):
+	case errors.Is(err, ownerassembly.ErrPlanBusy):
 		w.Header().Set("Retry-After", "1")
 		writeError(w, http.StatusServiceUnavailable, "busy", err.Error())
 	case errors.As(err, &pg) && constraintCodes[pg.Code]:

@@ -4,13 +4,13 @@ import (
 	"context"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/mainhistory"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
-func (s *Server) agentRuntimePlanSources() planstore.PlanSources {
-	var src planstore.PlanSources
+func (s *Server) agentRuntimePlanSources() ownerassembly.PlanSources {
+	var src ownerassembly.PlanSources
 	if s.delivery != nil {
 		reader := lineageassembly.PlanHistory(func(ctx context.Context) (lineageassembly.Gitea, error) {
 			a, err := s.delivery.GiteaAccess(ctx)

@@ -10,8 +10,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // host lends the domains' routes what every /agentrt route shares, read from
@@ -91,7 +91,7 @@ func (recorderLogs) Format() string { return lineageassembly.RecorderFormat }
 
 func (recorderLogs) Request() any { return &lineageassembly.RecorderRequest{} }
 
-func (recorderLogs) Prepare(request any) (planstore.RecorderLog, error) {
+func (recorderLogs) Prepare(request any) (ownerassembly.PlanRecorderLog, error) {
 	log, err := lineageassembly.PrepareRecorderImport(*request.(*lineageassembly.RecorderRequest))
-	return planstore.RecorderLog(log), err
+	return ownerassembly.PlanRecorderLog(log), err
 }
