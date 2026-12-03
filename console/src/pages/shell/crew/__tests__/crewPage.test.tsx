@@ -1,7 +1,7 @@
 // LANE-UIDESIGN 2026-12-03: Crew is one page; choosing a person shows their desk and letters, Everyone shows the pairs.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LETTERS, WF } from './fixture'
 
 vi.mock('@/api/workforce', () => ({ WORKFORCE_REFRESH_MS: 60_000, fetchWorkforce: vi.fn(async () => WF) }))
@@ -33,5 +33,19 @@ describe('CrewPage', () => {
     expect(await screen.findByText('Crew page on STG')).toBeTruthy()
     expect(screen.getByText('Debounce the refresh?')).toBeTruthy()
     expect(window.location.hash).toContain('who=8-ui')
+  })
+})
+
+// LANE-UIDESIGN 2026-12-03: in the live frame the page kept its own seat list beside the frame's sidebar, a second sidebar; the frame's list is the only one.
+describe('CrewPage in the live frame', () => {
+  beforeEach(() => { window.localStorage.setItem('bifrost.console.frame', 'live'); window.history.replaceState(null, '', '/?frame=live#crew?section=people') })
+  afterEach(() => { window.localStorage.removeItem('bifrost.console.frame'); window.history.replaceState(null, '', '/#crew') })
+  it('has no list of its own and follows the address the sidebar sets', async () => {
+    const { container } = mount()
+    expect(await screen.findByText(/Busiest pairs/i)).toBeTruthy()
+    expect(container.querySelector('.crew-side')).toBeNull()
+    window.location.hash = 'crew?section=people&who=8-ui'
+    fireEvent(window, new HashChangeEvent('hashchange'))
+    expect(await screen.findByText('Crew page on STG')).toBeTruthy()
   })
 })

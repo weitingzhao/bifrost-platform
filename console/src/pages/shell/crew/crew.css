@@ -32,6 +32,9 @@
 .crew-main{min-width:0;display:flex;flex-direction:column;gap:10px}
 .crew-desk{display:flex;flex-direction:column;gap:14px;min-width:0}
 .crew-back{display:none}
+/* Live frame: the frame's sidebar is the list; the desk takes the whole page and needs no way back to a list. */
+.crew[data-listed="frame"]{grid-template-columns:minmax(0,1fr)}
+.crew[data-listed="frame"] .crew-back{display:none}
 .crew-head{display:flex;align-items:flex-start;gap:14px;min-width:0}
 .crew-hid{min-width:0;display:flex;flex-direction:column;gap:4px}
 .crew-hid h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}

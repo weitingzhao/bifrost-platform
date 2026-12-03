@@ -1,7 +1,7 @@
 // LANE-UIDESIGN shell v5 (2026-12-03): the sidebar is a stack of sections over one list of live things; these pin
 // how a stack fills (claims, Moving/Recent as the rest, archive, pins, scopes) and the archive rule.
 import { describe, expect, it } from 'vitest'
-import { NOW, canArchive, defaultStack, fillStack, pagesOf, section, sectionName, sourcesLeft, waitsIn, type InboxItem } from '../inboxModel'
+import { NOW, SECTION_CAP, canArchive, capOf, defaultStack, fillStack, pagesOf, section, sectionName, sourcesLeft, waitsIn, type InboxItem } from '../inboxModel'
 
 const t = (id: string, o: Partial<InboxItem>): InboxItem => ({ id, kind: 'work', scope: 'plan', stage: 'moving', title: id, sub: '', at: '2026-12-03T10:00:00Z', tone: '', ...o })
 const ITEMS = [
@@ -51,5 +51,14 @@ describe('rules', () => {
     expect(canArchive(ITEMS[6])).toBe(true)
     expect(sourcesLeft(defaultStack(NOW))).toEqual(expect.arrayContaining(['alerts', 'laws', 'cards', 'moving']))
     expect(sectionName(section('pages', { from: 'crew' }), 'crew')).toBe('Pages')
+  })
+})
+
+// LANE-UIDESIGN 2026-12-03: Crew's people list is the page's own list in the live frame; cutting it at six hid most of the crew.
+describe('capOf', () => {
+  it('lists every person on Crew and caps the rest', () => {
+    expect(capOf(section('agents'), 'crew')).toBe(Infinity)
+    expect(capOf(section('agents'), NOW)).toBe(SECTION_CAP)
+    expect(capOf(section('need'), 'crew')).toBe(SECTION_CAP)
   })
 })

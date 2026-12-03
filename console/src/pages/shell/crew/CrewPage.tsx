@@ -7,6 +7,8 @@ import { WORKFORCE_REFRESH_MS, fetchWorkforce } from '@/api/workforce'
 import { engineLettersOn, fetchLetters, lettersQueryKey, lettersSince } from '@/domains/coordination/communication/letters'
 import { useLiveInterval } from '@/domains/foundation/bus/liveRefresh'
 import { useAgentThreads } from '@/hooks/useAgentThreads'
+import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
+import { liveFrameOn, paneFrameOn } from '@/lib/shell/loopFrame'
 import { ago } from '@/pages/shell/progress/attemptActionWords'
 import {
   addressBook, chainOf, crewOf, initials, isAsk, isSystem, lettersOf, openAsk, pairCounts, partners,
@@ -19,6 +21,8 @@ import './crew.css'
  * it brought in under it), and on the right the chosen person's desk: who and how they are now, what they are on,
  * their letters in and out, and who they work with. "Everyone" shows who writes to whom. Reads: workforce (people),
  * letters (7 days), agent threads (live turn), seat statuses (each line's own report).
+ * In the live frame the frame's sidebar is the list (everyone on the roster is a row there), so the page is the desk
+ * alone, full width, and follows the address the sidebar sets.
  */
 
 const EVERYONE = '*'
@@ -35,7 +39,16 @@ function whoFromHash(): string | null {
   const q = window.location.hash.split('?')[1] ?? ''
   return new URLSearchParams(q).get('who')
 }
+/** Live frame (not a pane beside, which has no sidebar): the sidebar lists the people. */
+const sidebarLists = () => liveFrameOn() && !paneFrameOn()
+
 function writeWho(seat: string | null) {
+  if (sidebarLists()) {
+    // A new address, not a replaced one: the sidebar follows it and Back returns to the last person.
+    const href = crewHref(seat)
+    if (window.location.hash !== href) window.location.hash = href.slice(1)
+    return
+  }
   const [path, q = ''] = window.location.hash.split('?')
   const p = new URLSearchParams(q)
   if (seat) p.set('who', seat)
@@ -64,8 +77,14 @@ export function CrewPage() {
   const people = useMemo(() => depts.flatMap(d => d.people), [depts])
   const book = useMemo(() => addressBook(people), [people])
 
+  const [listed] = useState(sidebarLists)
   const [who, setWho] = useState<string>(() => whoFromHash() ?? EVERYONE)
-  const [desk, setDesk] = useState(() => whoFromHash() != null) // under 900 px: the list first, then the desk
+  const [desk, setDesk] = useState(() => listed || whoFromHash() != null) // under 900 px: the list first, then the desk
+  useEffect(() => {
+    const on = () => setWho(whoFromHash() ?? EVERYONE)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
   const choose = (seat: string) => { setWho(seat); setDesk(true); writeWho(seat === EVERYONE ? null : seat) }
   const person = who === EVERYONE ? null : people.find(p => p.seat === who) ?? null
 
@@ -79,8 +98,8 @@ export function CrewPage() {
   ].filter(Boolean) as string[]
 
   return (
-    <div className="crew" data-desk={desk ? 'on' : 'off'} data-testid="crew-page">
-      <Side depts={depts} who={who} choose={choose} letters={allLetters} book={book} />
+    <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
+      {listed ? null : <Side depts={depts} who={who} choose={choose} letters={allLetters} book={book} />}
       <div className="crew-main">
         {readNotes.length > 0 && <p role="status" className="crew-note">{readNotes.join(' ')}</p>}
         {person

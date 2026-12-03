@@ -9,7 +9,7 @@ import './liveFrame.css'
 import { LOOP_MENU, loopPlaceOf, paneSrc } from '@/lib/shell/loopFrame'
 import type { VerdictTone } from '@/lib/shell/shellStatusLine'
 import {
-  NOW, SECTION_CAP, SOURCES, canArchive, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
+  NOW, SOURCES, canArchive, capOf, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
 } from '@/lib/shell/inbox/inboxModel'
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
@@ -132,13 +132,14 @@ function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { fi
       {filled.map((f, i) => {
         const key = `${scope}:${f.section.id}`
         const all = more.has(key)
+        const cap = capOf(f.section, scope)
         const rows: ReactNode[] = f.section.src === 'pages'
           ? f.pages.map(t => (
             <RowMenu key={t.href} href={t.href} pinned={false} edit={edit} beside={beside}>
               <LiveRow title={t.label} selected={hash === t.href} onClick={() => { go(t.href); onOpen?.() }} {...(beside ? dragFrom(t.href) : {})} />
             </RowMenu>
           ))
-          : (all ? f.items : f.items.slice(0, SECTION_CAP)).map(t => (
+          : (all ? f.items : f.items.slice(0, cap)).map(t => (
             <RowMenu key={t.id} item={t} href={t.href} pinned={pins.includes(t.id)} edit={edit} beside={beside}>
               <LiveRow
                 title={t.title} sub={t.sub} tone={toneOf(t.tone)} face={t.initials}
@@ -150,7 +151,7 @@ function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { fi
               />
             </RowMenu>
           ))
-        const rest = f.section.src === 'pages' || all ? 0 : f.items.length - SECTION_CAP
+        const rest = f.section.src === 'pages' || all ? 0 : f.items.length - cap
         return (
           <FrameSection
             key={f.section.id} title={f.name} count={f.total} open={!f.section.shut}
@@ -287,10 +288,10 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const hash = useHash()
   const wide = useWide()
   const room = useRoomToSplit()
-  const inbox = useInbox()
-  const [layout, edit] = useViewerLayout()
   const place = loopPlaceOf(hash)
   const scope = place.menu.id
+  const inbox = useInbox(scope)
+  const [layout, edit] = useViewerLayout()
   const now = inbox.readAt || Date.now()
   const pinned = useMemo(() => new Set(layout.pins), [layout.pins])
   const archived = useMemo(() => new Set(layout.archived), [layout.archived])
