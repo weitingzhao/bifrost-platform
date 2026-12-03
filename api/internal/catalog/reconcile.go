@@ -931,7 +931,7 @@ func (s *Scanner) domainCheck(domains []contractDomain) ClassCheck {
 			c.NotLive = append(c.NotLive, d.ID)
 		}
 		if d.opensNothing() {
-			c.Problems = append(c.Problems, d.ID+": its contract names nothing it opens (no route, event, stream, command, shared storage or Go surface)")
+			c.Problems = append(c.Problems, d.ID+": its contract names nothing it opens (no route, event, stream, command, shared storage, Go surface or package export)")
 		}
 	}
 	sort.Strings(c.NotLive)

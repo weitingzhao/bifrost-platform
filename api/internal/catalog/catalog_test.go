@@ -657,8 +657,9 @@ func TestReleaseRulesAreComparedWithTheClustersPipelines(t *testing.T) {
 // Origin: 2026-12-02, the brain line's MCP coverage count: station, audit,
 // assembly, owner and ui had empty contracts, so what they give the others
 // (and the agents) could not be judged; LAW-10 calls that unperceived. The
-// domain check names each such domain as a problem. Control: a domain that
-// opens only commands is not one.
+// domain check names each such domain as a problem. Controls: a domain that
+// opens only commands, or only an npm package's exports (package_exports,
+// asked by the engine line for @bifrost/ui), is not one.
 func TestDomainsThatOpenNothingAreProblems(t *testing.T) {
 	s := &Scanner{Kept: memKept{}}
 	plan := "plan"
@@ -668,6 +669,7 @@ func TestDomainsThatOpenNothingAreProblems(t *testing.T) {
 	_ = json.Unmarshal([]byte(`[
   {"id":"plan","contracts":{"request_response":[{"method":"GET","path":"/api/v1/p"}]}},
   {"id":"station","contracts":{"commands":[{"kind":"script","name":"precheck"}]}},
+  {"id":"shared","contracts":{"package_exports":[{"package":"@bifrost/ui","repo":"bifrost-ui","entries":["./layout"],"users":["console"]}]}},
   {"id":"ui","contracts":{}},
   {"id":"owner"}]`), &domains)
 	d := s.domainCheck(domains)

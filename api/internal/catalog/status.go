@@ -282,16 +282,21 @@ type contractDomain struct {
 		Events        []json.RawMessage `json:"events"`
 		EventStreams  []json.RawMessage `json:"event_streams"`
 		SharedStorage []json.RawMessage `json:"shared_storage"`
+		// PackageExports are the entry points of a package another
+		// repository installs (an npm package's exports): {package, repo,
+		// entries, users}.
+		PackageExports []json.RawMessage `json:"package_exports"`
 	} `json:"contracts"`
 }
 
 // opensNothing is a domain whose contract names none of the five forms
-// (request_response, events, event_streams, commands, shared_storage) nor a
-// Go surface: what it opens to the others is not perceived (LAW-10).
+// (request_response, events, event_streams, commands, shared_storage), no Go
+// surface and no package exports: what it opens to the others is not
+// perceived (LAW-10).
 func (d contractDomain) opensNothing() bool {
 	c := d.Contracts
 	return len(c.RequestResponse) == 0 && len(c.GoSurface) == 0 && len(c.Commands) == 0 &&
-		len(c.Events) == 0 && len(c.EventStreams) == 0 && len(c.SharedStorage) == 0
+		len(c.Events) == 0 && len(c.EventStreams) == 0 && len(c.SharedStorage) == 0 && len(c.PackageExports) == 0
 }
 
 // ComputeStatus reads the kept table, pools and owners, and in.
