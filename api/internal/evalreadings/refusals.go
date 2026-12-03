@@ -18,6 +18,10 @@ const refusalPostLag = 5 * time.Minute
 // the server records it under its route.
 const routeWallPrefix = "route:"
 
+// refusalType is the event the platform server records its refusals as
+// (bus/wallrefusal Type).
+const refusalType = "wall.request.refused"
+
 // lawUnknown is the law of a refusal whose wall the map does not declare.
 const lawUnknown = "unknown"
 
@@ -28,12 +32,12 @@ type refusal struct {
 	n                   int
 }
 
-// refusals are the wall.refused rows whose first_at falls in the window
+// refusals are the wall.request.refused rows whose first_at falls in the window
 // (one row per wall, actor, status and route per minute, count refusals).
 func (s ledgerSource) refusals(w Window) ([]refusal, error) {
-	rows, err := s.ofType("wall.refused", w.From, w.To.Add(refusalPostLag))
+	rows, err := s.ofType(refusalType, w.From, w.To.Add(refusalPostLag))
 	if err != nil {
-		return nil, fmt.Errorf("wall.refused: %w", err)
+		return nil, fmt.Errorf("%s: %w", refusalType, err)
 	}
 	var out []refusal
 	for _, r := range rows {
@@ -165,10 +169,10 @@ func (s ledgerSource) readMapLaws() (lawMap, string) {
 // other wall_blocks (land_refused, ci_red, prod_refused), which name their
 // wall through the map's blocks_as.
 func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, error) {
-	wd := def("event ledger wall.refused (the platform server, one row per wall, actor, status and route per minute with count)",
+	wd := def("event ledger wall.request.refused (the platform server, one row per wall, actor, status and route per minute with count)",
 		"sum of count by (wall, seat = actor, status) over rows with first_at in the window; wall is the declared wall id, or route:<METHOD pattern> when the refusing function marks none")
 	wd.Version = WallBlocksDefinitionVersion
-	ld := def("event ledger wall.refused and the wall_blocks of kinds land_refused, ci_red and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
+	ld := def("event ledger wall.request.refused and the wall_blocks of kinds land_refused, ci_red and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
 		"count by (law, kind): a refusal's wall is the one it names, another block's is blocks_as[<kind>:<label>]; law = that wall's law (LAW-n), unknown when there is no wall or the map declares no law for it. Windows over 92 days are not computed")
 	ld.Version = LawBlocksDefinitionVersion
 	rs, err := s.refusals(w)
@@ -178,7 +182,7 @@ func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, 
 	var out []Reading
 	if len(rs) == 0 {
 		out = append(out, finish(Reading{Name: "wall_blocks", Labels: map[string]string{"kind": "refusal"}, Unit: "count", Window: w, Definition: wd,
-			Note: "no wall.refused in the window: the platform server records refusals only from the release that added the recorder on"}, false))
+			Note: "no wall.request.refused in the window: the platform server records refusals only from the release that added the recorder on"}, false))
 	}
 	type key struct{ wall, actor, status string }
 	byWall := map[key]int{}

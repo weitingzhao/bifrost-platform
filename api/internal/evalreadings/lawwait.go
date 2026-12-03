@@ -99,7 +99,7 @@ var LongNames = map[string]bool{"law_blocks": true, "law_wait_minutes": true, "l
 const LongWindowDays = 92
 
 // lawReadings computes only LongNames over w, from the ledger (pipeline_seen,
-// prod_release_judged, wall.refused, approval_seen) and the map's status.
+// prod_release_judged, wall.request.refused, approval_seen) and the map's status.
 func lawReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]Reading, error) {
 	ctx = withSessionDeadline(ctx, time.Now().Add(sessionReadBudget))
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})

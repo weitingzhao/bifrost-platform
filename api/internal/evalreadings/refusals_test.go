@@ -20,7 +20,7 @@ func TestRefusalReadings(t *testing.T) {
 	day := Window{From: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)}
 	at := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
 	row := func(posted, first, wall, actor string, status float64, n float64) eventlog.Row {
-		return eventlog.Row{Type: "wall.refused", At: at(posted), Body: map[string]any{
+		return eventlog.Row{Type: refusalType, At: at(posted), Body: map[string]any{
 			"wall": wall, "status": status, "actor": actor, "count": n, "first_at": first, "route": "POST /api/v1/x"}}
 	}
 	rows := []eventlog.Row{
@@ -33,7 +33,7 @@ func TestRefusalReadings(t *testing.T) {
 	var asked [2]time.Time
 	src := ledgerSource{
 		ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
-			if typ != "wall.refused" {
+			if typ != "wall.request.refused" {
 				t.Fatalf("read %s", typ)
 			}
 			asked = [2]time.Time{from, to}
@@ -106,7 +106,7 @@ func TestLawBlocksEveryKind(t *testing.T) {
 	day := Window{From: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)}
 	src := ledgerSource{
 		ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
-			return []eventlog.Row{{Type: "wall.refused", At: day.From.Add(time.Hour), Body: map[string]any{
+			return []eventlog.Row{{Type: refusalType, At: day.From.Add(time.Hour), Body: map[string]any{
 				"wall": "assembly.body-cap", "status": 413.0, "actor": "seat:a", "count": 2.0, "first_at": day.From.Add(time.Hour).Format(time.RFC3339)}}}, nil
 		},
 		mapStatus: func() ([]byte, error) {
