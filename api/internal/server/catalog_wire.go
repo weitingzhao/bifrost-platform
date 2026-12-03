@@ -31,7 +31,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
-	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -377,7 +377,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 			return nil, nil
 		}
 		a := s.agentRuntime.api
-		d, err := lineledger.Routes{Host: host{a}, Evidence: a.LedgerEvidence}.Doing(ctx, line)
+		d, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.Doing(ctx, line)
 		if err != nil || d == nil {
 			return nil, err
 		}

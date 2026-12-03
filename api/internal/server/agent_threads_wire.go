@@ -9,7 +9,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownernotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // agentThreadNotice fills the message type with the owner domain's link and
@@ -18,8 +18,8 @@ import (
 // reach approvalnotify).
 func agentThreadNotice(title, body, kind, id string) approvalnotify.Message {
 	return approvalnotify.Message{
-		Title: title, Message: body, ClickURL: approvalhome.ConsoleNeedsYou,
-		Fallback: approvalhome.LookFallback, Kind: kind, ID: id,
+		Title: title, Message: body, ClickURL: ownerassembly.ConsoleNeedsYou,
+		Fallback: ownerassembly.LookFallback, Kind: kind, ID: id,
 	}
 }
 

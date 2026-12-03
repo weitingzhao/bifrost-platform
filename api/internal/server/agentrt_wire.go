@@ -9,7 +9,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"io"
 	"log/slog"
 	"net/http"
@@ -138,12 +138,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}
-	rt.api.LedgerEvidence = lineledger.Evidence{
+	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without
 		// its trailer), with its first PROD release and, for a manifest that
 		// takes effect by apply_manifest, the direct apply of its plan that
 		// succeeded (apply run apply-plan-<sha8>-…; the action record).
-		Commits: func(ctx context.Context) ([]lineledger.Commit, error) {
+		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
 			if s.lineage == nil {
 				return nil, nil
 			}
@@ -164,9 +164,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 					}
 				}
 			}
-			var out []lineledger.Commit
+			var out []ownerassembly.LedgerCommit
 			for _, c := range s.lineage.Commits(90) {
-				lc := lineledger.Commit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, Subject: c.Subject}
+				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, Subject: c.Subject}
 				for _, reach := range c.Reached {
 					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
 						lc.ProdAt = reach.At
@@ -183,8 +183,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		},
 		// A line's liveness from the platform's own records: its thread's
 		// last commit (the lineage), last read of its mailbox, last status.
-		Live: func(ctx context.Context, line string) (lineledger.Liveness, error) {
-			var l lineledger.Liveness
+		Live: func(ctx context.Context, line string) (ownerassembly.LedgerLiveness, error) {
+			var l ownerassembly.LedgerLiveness
 			for _, st := range s.catalogScanner().Seats().Seats {
 				if st.Seat == line && st.Thread != "" && st.Ended == "" {
 					l.Thread = st.Thread
@@ -221,7 +221,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			return l, nil
 		},
-		Reading: func(ctx context.Context, r lineledger.ReadingRef) (float64, bool, error) {
+		Reading: func(ctx context.Context, r ownerassembly.LedgerReadingRef) (float64, bool, error) {
 			if r.Source == "evaluation" {
 				if s.evalLatest == nil {
 					return 0, false, nil
@@ -231,12 +231,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if s.approvals == nil {
 				return 0, false, nil
 			}
-			return lineledger.ApprovalsReading(s.approvals.Observations, planpace.BriefZone)(ctx, r)
+			return ownerassembly.LedgerApprovalsReading(s.approvals.Observations, planpace.BriefZone)(ctx, r)
 		},
-		Audit: func(ctx context.Context, item string) (lineledger.Verdict, bool, error) {
+		Audit: func(ctx context.Context, item string) (ownerassembly.LedgerVerdict, bool, error) {
 			db := rt.api.DB
 			if db == nil {
-				return lineledger.Verdict{}, false, nil
+				return ownerassembly.LedgerVerdict{}, false, nil
 			}
 			// The audit line's own items are concluded by the plan line's
 			// seats (no line judges itself); every other line's by the audit.
@@ -250,7 +250,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			if judge == "" {
 				c, ok, err := planstore.NewestConclusion(ctx, db, "ledger_item", item)
-				return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
+				return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 			}
 			var who []string
 			for _, st := range seats {
@@ -259,7 +259,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				}
 			}
 			c, ok, err := planstore.NewestConclusionBy(ctx, db, "ledger_item", item, who)
-			return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
+			return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
 	// A new process starts with an empty lineage cache: the first read of a

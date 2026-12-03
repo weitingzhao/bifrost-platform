@@ -20,7 +20,7 @@ import (
 	"fmt"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
@@ -83,7 +83,7 @@ type agentrtAPI struct {
 	// (nil: no writer sits any line).
 	LedgerSeats func(actor string) []string
 	// LedgerEvidence is what the ledgers' states are computed from.
-	LedgerEvidence lineledger.Evidence
+	LedgerEvidence ownerassembly.LedgerEvidence
 	// Back records when runtime routes became ready. Progress retains this
 	// input for compatibility but no longer computes dispatch host presence.
 	Back func() time.Time
@@ -168,32 +168,32 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	lineage := lineageassembly.APIRoutes{Host: host{a}}
 	// The lines' ledgers; their seats and evidence are read when a route runs
 	// (a is nil while the runtime is not wired).
-	ledgers := lineledger.Routes{Host: host{a}, Seats: func(actorID string) []string {
+	ledgers := ownerassembly.LedgerRoutes{Host: host{a}, Seats: func(actorID string) []string {
 		if a == nil || a.LedgerSeats == nil {
 			return nil
 		}
 		return a.LedgerSeats(actorID)
 	}}
-	ledgers.Evidence = lineledger.Evidence{Window: "the lineage's last 90 days",
-		Commits: func(ctx context.Context) ([]lineledger.Commit, error) {
+	ledgers.Evidence = ownerassembly.LedgerEvidence{Window: "the lineage's last 90 days",
+		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
 			if a == nil || a.LedgerEvidence.Commits == nil {
 				return nil, nil
 			}
 			return a.LedgerEvidence.Commits(ctx)
 		},
-		Audit: func(ctx context.Context, item string) (lineledger.Verdict, bool, error) {
+		Audit: func(ctx context.Context, item string) (ownerassembly.LedgerVerdict, bool, error) {
 			if a == nil || a.LedgerEvidence.Audit == nil {
-				return lineledger.Verdict{}, false, nil
+				return ownerassembly.LedgerVerdict{}, false, nil
 			}
 			return a.LedgerEvidence.Audit(ctx, item)
 		},
-		Live: func(ctx context.Context, line string) (lineledger.Liveness, error) {
+		Live: func(ctx context.Context, line string) (ownerassembly.LedgerLiveness, error) {
 			if a == nil || a.LedgerEvidence.Live == nil {
-				return lineledger.Liveness{}, nil
+				return ownerassembly.LedgerLiveness{}, nil
 			}
 			return a.LedgerEvidence.Live(ctx, line)
 		},
-		Reading: func(ctx context.Context, r lineledger.ReadingRef) (float64, bool, error) {
+		Reading: func(ctx context.Context, r ownerassembly.LedgerReadingRef) (float64, bool, error) {
 			if a == nil || a.LedgerEvidence.Reading == nil {
 				return 0, false, nil
 			}
