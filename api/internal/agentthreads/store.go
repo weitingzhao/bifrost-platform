@@ -43,6 +43,7 @@ func clone(st State) State {
 		Hosts:             make(map[string]Host, len(st.Hosts)),
 		ThreadsRefused:    st.ThreadsRefused,
 		LastThreadRefusal: st.LastThreadRefusal,
+		LastLookPush:      st.LastLookPush,
 	}
 	for k, t := range st.Threads {
 		if t.PriorTurns != nil {

@@ -374,6 +374,8 @@ type Host struct {
 type State struct {
 	Threads map[string]Thread `json:"threads"`
 	Hosts   map[string]Host   `json:"hosts,omitempty"`
+	// LastLookPush is when the last silent-thread push went out (lookEvery).
+	LastLookPush time.Time `json:"last_look_push,omitempty"`
 	// ThreadsRefused counts new thread registrations that were refused
 	// because the live cap was full. LastThreadRefusal is when the last one
 	// happened. Neither is a thread row, so a refusal does not consume a slot.
@@ -719,6 +721,22 @@ func (c Config) Message(t Thread, now time.Time) (title, body string) {
 		"in turn "+human(now.Sub(t.TurnStartedAt)),
 	)
 	body = "Nothing is working on it. Open the thread.\n" + strings.Join(parts, " · ") + ". Nothing was restarted."
+	return title, body
+}
+
+// Digest is one push for the threads that fell silent since the last one:
+// a single thread reads as Message; several are named in one line each.
+func (c Config) Digest(ts []Thread, now time.Time) (title, body string) {
+	if len(ts) == 1 {
+		return c.Message(ts[0], now)
+	}
+	sort.Slice(ts, func(i, j int) bool { return ts[i].At.Before(ts[j].At) })
+	title = fmt.Sprintf("Look · %d threads stopped", len(ts))
+	lines := make([]string, 0, len(ts))
+	for _, t := range ts {
+		lines = append(lines, fmt.Sprintf("%s — silent %s (%s on %s)", t.Name(), human(now.Sub(t.At)), t.Vendor, t.Host))
+	}
+	body = "Nothing is working on them. Open the threads.\n" + strings.Join(lines, "\n") + "\nNothing was restarted."
 	return title, body
 }
 

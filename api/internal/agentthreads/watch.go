@@ -25,6 +25,9 @@ const WatchInterval = 30 * time.Second
 // rather than a claim that never expires.
 const claimTTL = 2 * time.Minute
 
+// lookEvery is the least time between two silent-thread pushes.
+const lookEvery = 30 * time.Minute
+
 // pushRetryAfter is how long a silence whose push failed waits for its next try.
 const pushRetryAfter = 10 * time.Minute
 
@@ -170,7 +173,19 @@ func (w *Watcher) tick(ctx context.Context) bool {
 }
 
 func (w *Watcher) pushThreads(ctx context.Context, st State, push []string, titles map[string]string, now time.Time) bool {
+	// One push at most every lookEvery, naming every thread that fell
+	// silent since: on 2026-12-03 eleven lines stopping in 90 minutes were
+	// eleven pushes. Until the next one is due the silences stay unpushed
+	// and are picked up by it.
+	if !st.LastLookPush.IsZero() && now.Sub(st.LastLookPush) < lookEvery {
+		return true
+	}
 	ok := true
+	type held struct {
+		key, id string
+		t       Thread
+	}
+	var got []held
 	for _, k := range push {
 		t := st.Threads[k]
 		id, claimed, err := w.claim(k, t.At, now)
@@ -185,32 +200,48 @@ func (w *Watcher) pushThreads(ctx context.Context, st State, push []string, titl
 		if title, found := titles[t.Thread]; found {
 			t.Title = title
 		}
-		subject, body := w.cfg.Message(t, now)
 		slog.Info("agent_thread_silent", "thread", k, "host", t.Host, "last_event", t.Event, "quiet", now.Sub(t.At).String(), "claim", id)
-		// Retryable delivery, not exactly once. The relay has no dedup id:
-		// a crash after notify returns and before complete sends this again.
-		if w.notify == nil {
-			if cerr := w.complete(k, id, t.At, now); cerr != nil {
-				slog.Warn("agent_threads_watch", "complete", k, "err", cerr)
-				ok = false
-			}
-			continue
+		got = append(got, held{k, id, t})
+	}
+	if len(got) == 0 {
+		return ok
+	}
+	threads := make([]Thread, len(got))
+	for i, h := range got {
+		threads[i] = h.t
+	}
+	subject, body := w.cfg.Digest(threads, now)
+	// Retryable delivery, not exactly once. The relay has no dedup id:
+	// a crash after notify returns and before complete sends this again.
+	if w.notify != nil {
+		key := got[0].key
+		if len(got) > 1 {
+			key = "digest"
 		}
-		if err := w.notify(ctx, subject, body, "thread", k); err != nil {
-			slog.Warn("agent_threads_watch", "push", k, "err", err)
-			countPush(PushFailed)
-			if uerr := w.release(k, id, now); uerr != nil {
-				slog.Warn("agent_threads_watch", "release", k, "err", uerr)
+		if err := w.notify(ctx, subject, body, "thread", key); err != nil {
+			slog.Warn("agent_threads_watch", "push", key, "threads", len(got), "err", err)
+			for _, h := range got {
+				countPush(PushFailed)
+				if uerr := w.release(h.key, h.id, now); uerr != nil {
+					slog.Warn("agent_threads_watch", "release", h.key, "err", uerr)
+				}
 			}
+			return false
+		}
+		if err := w.store.Update(func(st *State) error { st.LastLookPush = now; return nil }); err != nil {
+			slog.Warn("agent_threads_watch", "last_look_push_err", err)
+			ok = false
+		}
+	}
+	for _, h := range got {
+		if cerr := w.complete(h.key, h.id, h.t.At, now); cerr != nil {
+			slog.Warn("agent_threads_watch", "complete", h.key, "err", cerr)
 			ok = false
 			continue
 		}
-		if cerr := w.complete(k, id, t.At, now); cerr != nil {
-			slog.Warn("agent_threads_watch", "complete", k, "err", cerr)
-			ok = false
-			continue
+		if w.notify != nil {
+			countPush(PushSent)
 		}
-		countPush(PushSent)
 	}
 	return ok
 }

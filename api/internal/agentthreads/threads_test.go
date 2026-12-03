@@ -707,3 +707,27 @@ func mustState(t *testing.T, r *rig) State {
 	}
 	return st
 }
+
+// 2026-12-03: eleven Look pushes in ninety minutes on one morning made the
+// phone noise; silent threads now share one digest at most every lookEvery.
+func TestSilentThreadsShareOneDigestPerLookEvery(t *testing.T) {
+	r := newRig(t, "")
+	r.beatOn(t, "11111111-1111-4111-8111-111111111111", "mbp", AfterTool, "Edit", 0)
+	r.beatOn(t, "22222222-2222-4222-8222-222222222222", "mbp", AfterTool, "Read", 0)
+	r.at(11 * time.Minute)
+	r.tick(t)
+	if r.page.count() != 1 || !strings.Contains(r.page.sent[0], "2 threads") {
+		t.Fatalf("want one digest for two threads, got %v", r.page.sent)
+	}
+	r.beatOn(t, "33333333-3333-4333-8333-333333333333", "mbp", AfterTool, "Bash", 0)
+	r.at(23 * time.Minute)
+	r.tick(t)
+	if r.page.count() != 1 {
+		t.Fatalf("pushed again inside lookEvery: %v", r.page.sent)
+	}
+	r.at(11*time.Minute + lookEvery + time.Second)
+	r.tick(t)
+	if r.page.count() != 2 || strings.Contains(r.page.sent[1], "threads stopped") {
+		t.Fatalf("want the third thread alone in the next digest, got %v", r.page.sent)
+	}
+}
