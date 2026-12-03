@@ -10,11 +10,14 @@ vi.mock('@/api/engineLive', () => ({ useEngineLive: () => ({ data: undefined, is
 vi.mock('@/api/seatStatus', () => ({ fetchSeatStatuses: vi.fn(async () => [{ seat: '8-ui', goal: 'Crew page on STG', doing: 'Writing tests', percent: 60, next: 'Push', at: '2026-12-03T17:00:00Z' }]) }))
 vi.mock('@/hooks/useAgentThreads', () => ({ useAgentThreads: () => ({ data: { threads: [] }, isError: false }) }))
 vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: number) => ms }))
-vi.mock('@/domains/coordination/communication/letters', () => ({
-  engineLettersOn: () => false, lettersQueryKey: () => ['letters'], lettersSince: () => '2026-11-26T00:00:00Z',
-  fetchLetters: vi.fn(async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' })),
-  lettersQuery: () => ({ queryKey: ['letters'], queryFn: async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' }) }),
-}))
+vi.mock('@/domains/coordination/communication/letters', () => {
+  const fetchLetters = vi.fn(async () => ({ letters: LETTERS, read_at: '2026-12-03T17:00:00Z' }))
+  return {
+    engineLettersOn: () => false, lettersQueryKey: () => ['letters'], lettersSince: () => '2026-11-26T00:00:00Z',
+    fetchLetters,
+    lettersQuery: () => ({ queryKey: ['letters'], queryFn: () => fetchLetters(), retry: false }),
+  }
+})
 
 import { CrewPage } from '../CrewPage'
 
