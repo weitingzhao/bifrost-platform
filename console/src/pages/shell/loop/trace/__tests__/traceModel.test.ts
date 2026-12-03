@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LedgerLine, LedgerLineDetail } from '@bifrost/ui/city/linesledger'
 import type { LineageThread } from '@/api/lineage'
 import { buildTrace, commitStage, itemStage, pressing } from '../traceModel'
-import { hashWith, lensOf } from '../TraceView'
+import { hashWith, initials, lensOf } from '../TraceView'
 
 // Trace by plan / agent / domain (LANE-UIDESIGN, 2026-12-03): one record seen three ways. Shapes follow the PROD
 // ledger read of 10-cockpit (evidence notes "not on main", "on main, not on PROD", "on PROD", "applied by …").
@@ -83,5 +83,10 @@ describe('traceModel', () => {
   it('moves in the address by setting keys and keeping the rest', () => {
     expect(hashWith('#command?section=x', { trace: 'agent' })).toBe('#command?section=x&trace=agent')
     expect(hashWith('#command?trace=agent&id=a', { trace: null, id: null })).toBe('#command')
+  })
+
+  // Cards show their kind by shape (LANE-UIDESIGN, 2026-12-03): an agent card's badge carries the initials of its thread title.
+  it('takes an agent badge from the first two words of its name', () => {
+    expect(['UI / Console', 'Workshop', 'local_fe87c412', '10-cockpit seat', ''].map(initials)).toEqual(['UC', 'W', 'LF', '1C', '?'])
   })
 })
