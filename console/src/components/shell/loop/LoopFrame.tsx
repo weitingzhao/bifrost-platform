@@ -208,7 +208,7 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
     </Sheet>
     {/* Floats like the side nav (a glass panel on the page's ground), its left and right edges on the page's gutter,
         so the bar, the tabs, the cards and this bar share one edge (ISSUE-117). */}
-    <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-[var(--ops-gutter,16px)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-1 rounded-2xl border border-[var(--card-border)] bg-[color-mix(in_srgb,var(--card)_72%,transparent)] px-1 py-1.5 backdrop-blur-xl">
+    <nav aria-label="Main" data-loop-nav="tabs" className="fixed inset-x-[var(--ops-gutter,16px)] bottom-[max(8px,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-1 rounded-2xl border border-[var(--card-border)] bg-[color-mix(in_srgb,var(--card)_92%,transparent)] px-1 py-1.5 backdrop-blur-xl">
       <MenuButton m={laws} on={active.id === 'laws'} onClick={() => go(laws.tabs[0].href)} />
       <MenuButton m={plan} on={active.id === 'plan'} onClick={() => go(plan.tabs[0].href)} />
       {/* Loop, the whole of the Console, sits in the middle: a round button rising a little out of the bar. */}

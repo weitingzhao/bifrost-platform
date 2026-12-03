@@ -18,13 +18,14 @@ html[data-ops-theme] .ops-page-content { padding: 8px var(--ops-gutter) 32px; }
 html[data-ops-theme] [data-frame='loop'] [data-loop-bar] { padding-inline: calc(var(--ops-gutter) - 4px) var(--ops-gutter); }
 html[data-ops-theme] [data-frame='loop'] [data-loop-tabs] { padding-inline: calc(var(--ops-gutter) - 12px); }
 /* The scroll edge: across the whole window, only once the page has scrolled, dimming and blurring what passes
-   under the bar, fading downwards. Fixed, so the content column's horizontal clip does not cut it at the side nav. */
+   under the bar, fading downwards. Dense and blurred enough that text under the bar cannot be read through it.
+   Fixed, so the content column's horizontal clip does not cut it at the side nav. */
 [data-frame='loop'] [data-loop-edge] {
   /* The bar (48) and the tabs row (44 + its rule), then 24 px of fade. */
   position: fixed; inset: 0 0 auto 0; height: 117px; z-index: -1; pointer-events: none;
-  background: linear-gradient(color-mix(in srgb, var(--background) 96%, transparent), color-mix(in srgb, var(--background) 84%, transparent) 68%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(black 70%, transparent); mask-image: linear-gradient(black 70%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--background) 97%, transparent), color-mix(in srgb, var(--background) 93%, transparent) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  -webkit-mask-image: linear-gradient(black 76%, transparent); mask-image: linear-gradient(black 76%, transparent);
   opacity: 0; transition: opacity 250ms;
 }
 [data-frame='loop'] [data-loop-chrome][data-scrolled] [data-loop-edge] { opacity: 1; }
