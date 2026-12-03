@@ -1,0 +1,63 @@
+package evalreadings
+
+import (
+	"testing"
+	"time"
+)
+
+// Origin: 2026-12-03, the workforce view (station I41) asks how the domains
+// work together, by (from domain, to domain), and the readout had only
+// seat-blind ask readings. One window holds: two notes and an answered ask
+// from coordination to station, a handover from the Owner to coordination, an
+// open ask from an unrostered thread to station sent before the window but
+// within the 7-day look-back, and an open ask from coordination to station in
+// the window. The control: a letter after the window's end is not counted.
+func TestEdgeReadings(t *testing.T) {
+	day := Window{From: time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)}
+	at := day.From.Add(time.Hour)
+	replied := at.Add(time.Hour)
+	rows := []letterRow{
+		{From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
+		{From: "thread:local_c", To: "thread:local_s", Kind: "note", At: at},
+		{From: "thread:local_c", To: "thread:local_s", Kind: "ask", At: at, Replied: &replied},
+		{From: "owner", To: "thread:local_c", Kind: "handover", At: at},
+		{From: "thread:local_x", To: "thread:local_s", Kind: "ask", At: day.From.Add(-48 * time.Hour)},
+		{From: "thread:local_c", To: "thread:local_s", Kind: "ask", At: day.To.Add(-2 * time.Hour)},
+		{From: "thread:local_c", To: "thread:local_s", Kind: "note", At: day.To.Add(time.Minute)},
+	}
+	var asked [2]time.Time
+	src := ledgerSource{
+		letters: func(from, to time.Time) ([]letterRow, error) { asked = [2]time.Time{from, to}; return rows, nil },
+		domainOf: func(s string) string {
+			return map[string]string{"local_c": "coordination", "local_s": "station"}[s]
+		},
+	}
+	rs, err := src.edgeReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !asked[0].Equal(day.To.Add(-askLookBack)) || !asked[1].Equal(day.To) {
+		t.Fatalf("read %v", asked)
+	}
+	got := map[string]float64{}
+	for _, r := range rs {
+		got[r.Name+"|"+r.Labels["from"]+"|"+r.Labels["to"]+"|"+r.Labels["kind"]] = *r.Value
+	}
+	want := map[string]float64{
+		"domain_edge_letters|coordination|station|note":             2,
+		"domain_edge_letters|coordination|station|ask":              2,
+		"domain_edge_letters|owner|coordination|handover":           1,
+		"domain_edge_open_asks|coordination|station|":               1,
+		"domain_edge_open_asks|unknown|station|":                    1,
+		"domain_edge_open_ask_oldest_seconds|coordination|station|": 7200,
+		"domain_edge_open_ask_oldest_seconds|unknown|station|":      3 * 24 * 3600,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%s = %v, want %v (all %v)", k, got[k], v, got)
+		}
+	}
+}

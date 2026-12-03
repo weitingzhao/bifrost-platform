@@ -32,6 +32,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 		},
 	}
 	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
+	src.letters = func(from, to time.Time) ([]letterRow, error) { return readLetters(ctx, tx, from, to) }
 	src.plan = func(to time.Time) ([]planStep, error) { return readPlan(ctx, tx, to) }
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
 	src.transcripts = func() (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) }
@@ -53,6 +54,9 @@ type ledgerSource struct {
 	// asks reads the asks between seats and their answers; nil leaves the
 	// ask readings unmeasured.
 	asks func(from, to time.Time) ([]askRow, error)
+	// letters are the letters between seats (domain_edge_*); nil leaves
+	// those readings unmeasured.
+	letters func(from, to time.Time) ([]letterRow, error)
 	// ctx and read name a commit's session for wall_blocks; read nil leaves
 	// every seat unknown.
 	ctx  context.Context
@@ -174,6 +178,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, asks...)
+	edges, err := s.edgeReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, edges...)
 	ui, err := s.uiStableReadings(w)
 	if err != nil {
 		return nil, err
