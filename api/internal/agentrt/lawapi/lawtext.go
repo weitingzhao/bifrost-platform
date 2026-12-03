@@ -12,7 +12,7 @@ import (
 
 // seated answers 403 or 503 unless the writer sits in the domain, and returns
 // the writer's actor id.
-// wall: lawapi.seated law: LAW-20 三 reviewed: 2026-12-02 guards: a law's text version or an audit verdict written by a seat outside the plan or audit domain revoke: when LAW-20 三 no longer gives text to the plan seats and verdicts to the audit seats
+// wall: lawapi.seated law: LAW-20 三 reviewed: 2026-12-02 guards: a law's text version or an audit verdict written by a seat outside the plan or audit domain revoke: when LAW-20 三 no longer gives text to the plan seats and verdicts to the audit seats basis: wall_blocks
 func (rt Routes) seated(w http.ResponseWriter, r *http.Request, domain, what string) (string, bool) {
 	who, err := rt.Host.Writer(r)
 	if err != nil {
