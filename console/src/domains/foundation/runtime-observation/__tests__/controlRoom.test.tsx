@@ -65,6 +65,12 @@ it('words every signal it read: boundary by design is quiet, a failed read is un
   // STG 2026-12-03: two not-ready DaemonSets sat in DEVICES as if they were machines; they stand in Other alerts, still one item each
   expect(m.items.find(i => i.id === 'workload:ns/b')).toMatchObject({ stage: 'alerts', name: 'b' })
   expect(m.stages.map(s => s.id)).toContain('alerts')
+  // STG 2026-12-03: three affinity-assistant-<hash> workloads (one per CI run) took three cells; one cell, a lamp each
+  const ci = controlRoomOf({ ...input, workloads: { states: ['0a1b2c3d4e', '5f6a7b8c9d', 'abcdef0123'].map(h => ({ subject: `cicd/affinity-assistant-${h}`, state: { ready: 'not ready' } })) } } as never)
+  const aa = ci.items.filter(i => i.id.startsWith('workload:'))
+  expect(aa).toHaveLength(1)
+  expect(aa[0]).toMatchObject({ id: 'workload:cicd/affinity-assistant', name: 'affinity-assistant · 3', stage: 'alerts' })
+  expect(aa[0].lamps?.map(l => l.label)).toEqual(['affinity-assistant-0a1b2c3d4e', 'affinity-assistant-5f6a7b8c9d', 'affinity-assistant-abcdef0123'])
   expect(m.items.find(i => i.id === 'alert:TargetDown')?.plain).toBe('Some monitored targets are unreachable')
   // STG 2026-11-25: same-name alerts are one group, one lamp per instance (20 groups were 9 names)
   const two = controlRoomOf({ ...input, hardware: { ...hardware, content: { ...hardware.content, alerts: { source: 'a', alerts: [

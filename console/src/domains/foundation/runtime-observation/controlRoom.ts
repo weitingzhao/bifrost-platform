@@ -134,9 +134,19 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
 
   const workloads = input.workloads?.states
   const notReady = workloads?.filter(w => w.state.ready !== 'ready') ?? []
-  // A workload is not a machine: one not ready stands with the alerts placed on no machine, one item each so none drops out of the count.
-  for (const w of notReady) items.push({ id: 'workload:' + w.subject, stage: 'alerts', name: w.subject.split('/').at(-1) ?? w.subject, word: statusOfWord(w.state.ready), lamps: [{ label: 'ready', word: statusOfWord(w.state.ready), detail: w.state.ready }],
-    plain: `Workload reported ${w.state.ready ?? 'nothing'}`, source: `${w.subject}: ready ${w.state.ready}`, evidence: input.busEvidence?.['@workloads'] ?? [] })
+  // A workload is not a machine: one not ready stands with the alerts placed on no machine. Like alerts (one group per
+  // name), copies that differ only by a generated suffix (affinity-assistant-<hash>, one per CI run) are one group with
+  // a lamp each; every copy stays in the group's lamps and its evidence.
+  const short = (subject: string) => subject.split('/').at(-1) ?? subject
+  const family = (subject: string) => subject.replace(/-[0-9a-f]{8,}$/, '')
+  for (const key of [...new Set(notReady.map(w => family(w.subject)))]) {
+    const ws = notReady.filter(w => family(w.subject) === key), one = ws.length === 1
+    items.push({ id: 'workload:' + (one ? ws[0].subject : key), stage: 'alerts', name: one ? short(ws[0].subject) : `${short(key)} · ${ws.length}`,
+      word: worst(ws.map(w => statusOfWord(w.state.ready))),
+      lamps: ws.map(w => ({ label: one ? 'ready' : short(w.subject), word: statusOfWord(w.state.ready), detail: w.state.ready })),
+      plain: one ? `Workload reported ${ws[0].state.ready ?? 'nothing'}` : `${ws.length} workloads reported ${[...new Set(ws.map(w => w.state.ready ?? 'nothing'))].join(', ')}`,
+      source: ws.map(w => `${w.subject}: ready ${w.state.ready}`).join(' · '), evidence: input.busEvidence?.['@workloads'] ?? [] })
+  }
   const infoAlerts = alerts.filter(a => sev(a.severity) === 'info').length
   const notes = [
     workloads ? `${workloads.length - notReady.length} of ${workloads.length} workloads ready (bus)` : 'workloads not read',
