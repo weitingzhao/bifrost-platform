@@ -31,6 +31,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
+	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -328,9 +329,9 @@ func (s *Server) mountCatalog(r chi.Router) {
 	// The workforce read is lent each thread's signs from the
 	// platform's own records: its mailbox (last letter read, unread, the oldest
 	// unread), the lineage's commits of the last 14 days by session and the
-	// thread list's last heartbeat by session. The lines' open ledger items and
-	// the edges between domains are not lent yet: the read says so and leaves
-	// them null.
+	// thread list's last heartbeat by session; and each seat's newest open
+	// ledger item. The edges between domains are not lent yet: the read says
+	// so and leaves them null.
 	workforce := catalog.WorkforceInputs{Signs: func(ctx context.Context, threads []string) (map[string]catalog.ThreadSigns, error) {
 		out := map[string]catalog.ThreadSigns{}
 		lastCommit := map[string]time.Time{}
@@ -372,6 +373,16 @@ func (s *Server) mountCatalog(r chi.Router) {
 			out[th] = sg
 		}
 		return out, nil
+	}, Doing: func(ctx context.Context, line string) (*catalog.Doing, error) {
+		if s.agentRuntime == nil || s.agentRuntime.api == nil {
+			return nil, nil
+		}
+		a := s.agentRuntime.api
+		d, err := lineledger.Routes{Host: host{a}, Evidence: a.LedgerEvidence}.Doing(ctx, line)
+		if err != nil || d == nil {
+			return nil, err
+		}
+		return &catalog.Doing{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt}, nil
 	}}
 	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
