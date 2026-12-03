@@ -118,6 +118,8 @@
   .crew[data-desk="off"] .crew-main{display:none}
   .crew[data-desk="on"] .crew-side{display:none}
   .crew-back{all:unset;display:block;cursor:pointer;min-height:44px;font-size:15px;font-weight:600;color:var(--crew-accent)}
-  .crew-msg{max-width:94%}.crew-thread{max-height:none}
+  .crew-msg{max-width:94%}
+  /* Without a box of its own the thread is the page: newest first, or the latest letter sits under hundreds. */
+  .crew-thread{max-height:none;flex-direction:column-reverse}
 }
 @media (max-width:640px){.crew-mission,.crew-steps{grid-template-columns:minmax(0,1fr)}.crew-rail{display:flex}}
