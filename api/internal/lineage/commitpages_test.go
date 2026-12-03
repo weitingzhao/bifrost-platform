@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -115,5 +116,30 @@ func TestCommitsBatchedWalkReportsAFailedPage(t *testing.T) {
 	}
 	if len(got) != 2*pageLimit {
 		t.Fatalf("kept %d commits before the failed page, want %d", len(got), 2*pageLimit)
+	}
+}
+
+// TD-617 (2026-12-03): the batched walk did not shorten STG's cold build
+// (90 days 24.1 s, 2 days 30.9 s), so the build log names the slowest repo
+// scans with their request count; this pins that the count is kept.
+func TestGiteaStatsCountRequests(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	p := &pagedCommits{total: 120, now: now}
+	srv := p.server(t)
+	st := &giteaStats{}
+	g := &gitea{acc: Access{Base: srv.URL, Org: "o"}, client: srv.Client(), stats: st}
+	if _, err := g.commits(context.Background(), "r", "main", now.Add(-10000*time.Hour), 40, nil); err != nil {
+		t.Fatal(err)
+	}
+	// page 1 alone, then 2–5 together
+	if got := st.n.Load(); got != 5 {
+		t.Fatalf("counted %d requests, want 5", got)
+	}
+	if st.max.Load() <= 0 || st.total.Load() < st.max.Load() {
+		t.Fatalf("times not kept: total %d max %d", st.total.Load(), st.max.Load())
+	}
+	s := slowestScans([]repoScan{{repo: "a", took: time.Second, stats: st}, {repo: "b", took: 2 * time.Second, stats: st}, {repo: "c"}}, 3)
+	if !strings.HasPrefix(s, "b:2000ms/5req/") || !strings.Contains(s, ",a:1000ms/5req/") {
+		t.Fatalf("slowest = %q", s)
 	}
 }

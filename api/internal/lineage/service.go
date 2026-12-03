@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -66,6 +67,9 @@ type repoScan struct {
 	// primary: Gitea's own repository, not a pull mirror (review 242 B2).
 	primary  bool
 	mirrored *time.Time
+	// took and stats time the scan of this repository (build log only)
+	took     time.Duration
+	stats    *giteaStats
 	main     []giteaCommit
 	branches map[string][]giteaCommit
 	err      error
@@ -121,12 +125,16 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 			defer safego.Recover("lineage.scan")
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			scans[i] = scanRepo(ctx, g, r, since)
+			rg := &gitea{acc: g.acc, client: g.client, stats: &giteaStats{}}
+			began := time.Now()
+			scans[i] = scanRepo(ctx, rg, r, since)
+			scans[i].took, scans[i].stats = time.Since(began), rg.stats
 			scans[i].agentsHere = acc.AgentOrg != "" && acc.AgentOrg == acc.Org
 		}(i, r)
 	}
 	wg.Wait()
 	phase.mark(&phase.scan)
+	phase.slowest = slowestScans(scans, 3)
 	agentScans, agentRepos := s.scanAgents(ctx, acc, scans, since)
 	phase.mark(&phase.agents)
 
@@ -468,6 +476,23 @@ type buildPhases struct {
 	start, last                               time.Time
 	list, mirrors, scan, agents, reach, graph time.Duration
 	repos                                     int
+	slowest                                   string
+}
+
+// slowestScans names the n slowest repository scans as
+// "repo:<ms>ms/<requests>req/<max request ms>max", slowest first.
+func slowestScans(scans []repoScan, n int) string {
+	s := append([]repoScan(nil), scans...)
+	sort.Slice(s, func(i, j int) bool { return s[i].took > s[j].took })
+	var parts []string
+	for _, sc := range s {
+		if len(parts) == n || sc.stats == nil {
+			break
+		}
+		parts = append(parts, fmt.Sprintf("%s:%dms/%dreq/%dmax", sc.repo, sc.took.Milliseconds(),
+			sc.stats.n.Load(), time.Duration(sc.stats.max.Load()).Milliseconds()))
+	}
+	return strings.Join(parts, ",")
 }
 
 func (p *buildPhases) mark(d *time.Duration) {
@@ -483,5 +508,5 @@ func (p *buildPhases) log(days, errs int) {
 	ms := func(d time.Duration) int64 { return d.Milliseconds() }
 	slog.Info("lineage build", "days", days, "repos", p.repos, "errors", errs,
 		"total_ms", ms(time.Since(p.start)), "list_ms", ms(p.list), "mirrors_ms", ms(p.mirrors),
-		"scan_ms", ms(p.scan), "agents_ms", ms(p.agents), "reach_ms", ms(p.reach), "graph_ms", ms(p.graph))
+		"scan_ms", ms(p.scan), "slowest", p.slowest, "agents_ms", ms(p.agents), "reach_ms", ms(p.reach), "graph_ms", ms(p.graph))
 }

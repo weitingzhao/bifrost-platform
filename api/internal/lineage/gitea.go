@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
@@ -47,6 +48,26 @@ type giteaBranch struct {
 type gitea struct {
 	acc    Access
 	client *http.Client
+	stats  *giteaStats // optional: request count and time, for the build log
+}
+
+// giteaStats counts the Gitea requests of one scan and their time.
+type giteaStats struct {
+	n, total, max atomic.Int64 // total and max in nanoseconds
+}
+
+func (s *giteaStats) record(d time.Duration) {
+	if s == nil {
+		return
+	}
+	s.n.Add(1)
+	s.total.Add(int64(d))
+	for {
+		m := s.max.Load()
+		if int64(d) <= m || s.max.CompareAndSwap(m, int64(d)) {
+			return
+		}
+	}
 }
 
 const pageLimit = 50
@@ -63,6 +84,8 @@ func (g *gitea) get(ctx context.Context, path string, q url.Values, out any) err
 	if g.acc.User != "" && g.acc.Pass != "" {
 		req.SetBasicAuth(g.acc.User, g.acc.Pass)
 	}
+	start := time.Now()
+	defer func() { g.stats.record(time.Since(start)) }()
 	resp, err := g.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("http: %w", err)
