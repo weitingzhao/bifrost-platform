@@ -13,7 +13,7 @@ import (
 )
 
 // OutOfDomainDefinitionVersion is the line_out_of_domain readings' version.
-const OutOfDomainDefinitionVersion = "1"
+const OutOfDomainDefinitionVersion = "2"
 
 // AgentCommit is one commit an agent thread made, on main or on a branch,
 // as the lineage domain reads it from Gitea (repo, sha, session, when).
@@ -107,10 +107,15 @@ func pathClass(p string) string {
 // commitFilesCache holds repo@sha -> paths: a commit does not change.
 var commitFilesCache sync.Map
 
+// commitFilesReading marks the commits being read, so readouts at once do
+// not read the same commit from Gitea twice.
+var commitFilesReading sync.Map
+
 // filesOf reads each commit's paths, at most 8 at a time, waiting no longer
 // than the readout's commit budget (sessionWait); reads go on in the
-// background and fill the cache for the next readout. unread counts commits
-// not read in time.
+// background and fill the cache for the next readout; a commit another
+// readout is already reading is left to it. unread counts commits not read
+// in time.
 func filesOf(ctx context.Context, read CommitFiles, commits [][2]string) (map[[2]string]commitPaths, int) {
 	out := make(map[[2]string]commitPaths, len(commits))
 	var todo [][2]string
@@ -132,11 +137,16 @@ func filesOf(ctx context.Context, read CommitFiles, commits [][2]string) (map[[2
 		var wg sync.WaitGroup
 		slots := make(chan struct{}, 8)
 		for _, c := range todo {
+			key := c[0] + "@" + c[1]
+			if _, busy := commitFilesReading.LoadOrStore(key, true); busy {
+				continue
+			}
 			wg.Add(1)
 			slots <- struct{}{}
 			safego.Go("evalreadings.commitFile", func() {
 				defer wg.Done()
 				defer func() { <-slots }()
+				defer commitFilesReading.Delete(key)
 				paths, cut, ok, err := read(bg, c[0], c[1])
 				if err == nil && ok {
 					commitFilesCache.Store(c[0]+"@"+c[1], commitPaths{paths: paths, truncated: cut})
@@ -323,7 +333,7 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 		notes = append(notes, fmt.Sprintf("%d commits by sessions the roster does not hold are not judged (unknown)", strangers))
 	}
 	if unread > 0 {
-		notes = append(notes, fmt.Sprintf("the changed paths of %d commits were not read in time and are left out; they are being read for the next readout", unread))
+		notes = append(notes, fmt.Sprintf("the changed paths of %d of %d commits are still being read: no value until all are read, so a window reads the same whenever it is asked", unread, len(list)))
 	}
 	if unperceived > 0 {
 		notes = append(notes, fmt.Sprintf("%d changed paths have no owner on the map and are not judged", unperceived))
@@ -373,7 +383,7 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 		if judged > 0 {
 			measuredZero(&r)
 		}
-		return append(out, r)
+		return partial(append(out, r), unread)
 	}
 	ds := make([]string, 0, len(commitsN))
 	for d := range commitsN {
@@ -384,5 +394,20 @@ func (s ledgerSource) outOfDomainReadings(w Window) []Reading {
 		out = append(out, finish(Reading{Name: "line_out_of_domain_commits", Labels: map[string]string{"domain": d}, Value: count(commitsN[d]), Unit: "count",
 			Samples: commitsN[d], Window: w, Definition: dCommits, Note: note}, false))
 	}
-	return out
+	return partial(out, unread)
+}
+
+// partial: while some commits' paths are unread, the counts that need them
+// are a part of the window, not its value; they read too_few until all are
+// read. The unknown commits need no paths and keep their value.
+func partial(rs []Reading, unread int) []Reading {
+	if unread == 0 {
+		return rs
+	}
+	for i := range rs {
+		if rs[i].Name != "line_out_of_domain_unknown_commits" {
+			rs[i].Status, rs[i].Value = StatusTooFew, nil
+		}
+	}
+	return rs
 }

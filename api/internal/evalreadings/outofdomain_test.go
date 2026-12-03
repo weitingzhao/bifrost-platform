@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -50,12 +51,12 @@ func TestOutOfDomainReadings(t *testing.T) {
 		"console/src/shared/b.ts":        {"ui", "foundation"},
 	}
 	seats := map[string][]string{"s-coord": {"coordination"}, "s-ui": {"ui", "station"}}
-	reads := 0
+	var reads atomic.Int32
 	src := ledgerSource{
 		ctx:          context.Background(),
 		agentCommits: func(int) []AgentCommit { return commits },
 		commitFiles: func(_ context.Context, repo, sha string) ([]string, bool, bool, error) {
-			reads++
+			reads.Add(1)
 			p, ok := files[sha]
 			return p, sha == "c5", ok, nil
 		},
@@ -95,14 +96,14 @@ func TestOutOfDomainReadings(t *testing.T) {
 		!strings.Contains(note, "the path lists of 1 commits may be cut short") {
 		t.Fatalf("note %q", note)
 	}
-	if reads != 3 { // c1, c2, c5: not the stranger's, not the one before the window, c1 once
-		t.Fatalf("read %d commits' files", reads)
+	if reads.Load() != 3 { // c1, c2, c5: not the stranger's, not the one before the window, c1 once
+		t.Fatalf("read %d commits' files", reads.Load())
 	}
 
 	// Read again: the paths come from the cache.
 	src.outOfDomainReadings(day)
-	if reads != 3 {
-		t.Fatalf("read %d commits' files on the second readout", reads)
+	if reads.Load() != 3 {
+		t.Fatalf("read %d commits' files on the second readout", reads.Load())
 	}
 
 	// Without the changed paths the readings are unmeasured, not zero.
@@ -133,5 +134,65 @@ func TestPathClass(t *testing.T) {
 		if got := pathClass(p); got != want {
 			t.Fatalf("%s: %s, want %s", p, got, want)
 		}
+	}
+}
+
+// Origin: 2026-12-03, the first readouts on PROD after the release counted
+// 194 commits' crossings while 199 were still unread, status ok: the same
+// window read a different value a minute later. And three readouts at once
+// each read every unread commit from Gitea. While a commit is unread, the
+// counts that need its paths are too_few; a commit being read is not read
+// again. The control: unknown_commits needs no paths and keeps its value.
+func TestOutOfDomainPartialWindowIsNotAValue(t *testing.T) {
+	commitFilesCache.Range(func(k, _ any) bool { commitFilesCache.Delete(k); return true })
+	day := Window{From: time.Now().Add(-48 * time.Hour).Truncate(time.Hour), To: time.Now().Add(-24 * time.Hour).Truncate(time.Hour)}
+	at := day.From.Add(time.Hour)
+	release := make(chan struct{})
+	var reads atomic.Int32
+	src := ledgerSource{
+		agentCommits: func(int) []AgentCommit {
+			return []AgentCommit{{Repo: "p", SHA: "slow", Session: "s-coord", At: at}, {Repo: "p", SHA: "x", Session: "s-stranger", At: at}}
+		},
+		commitFiles: func(context.Context, string, string) ([]string, bool, bool, error) {
+			reads.Add(1)
+			<-release
+			return []string{"api/internal/catalog/y.go"}, false, true, nil
+		},
+		pathOwner:   func(_, _ string) ([]string, bool, error) { return []string{"foundation"}, true, nil },
+		seatDomains: func(s string) []string { return map[string][]string{"s-coord": {"coordination"}}[s] },
+	}
+	src.ctx = context.WithValue(context.Background(), sessionDeadlineKey{}, time.Now().Add(20*time.Millisecond))
+	for range 3 {
+		for _, r := range src.outOfDomainReadings(day) {
+			if r.Name == "line_out_of_domain_unknown_commits" {
+				if r.Value == nil || *r.Value != 1 {
+					t.Fatalf("unknown commits: %+v", r)
+				}
+				continue
+			}
+			if r.Status != StatusTooFew || r.Value != nil {
+				t.Fatalf("%s with a commit unread: %s %v", r.Name, r.Status, r.Value)
+			}
+		}
+	}
+	if n := reads.Load(); n != 1 {
+		t.Fatalf("the unread commit was read %d times by three readouts", n)
+	}
+	close(release)
+	for i := 0; i < 100; i++ {
+		if _, ok := commitFilesCache.Load("p@slow"); ok {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	src.ctx = context.Background()
+	got := false
+	for _, r := range src.outOfDomainReadings(day) {
+		if r.Name == "line_out_of_domain" && r.Value != nil && *r.Value == 1 {
+			got = true
+		}
+	}
+	if !got {
+		t.Fatal("once read, the crossing has its value")
 	}
 }
