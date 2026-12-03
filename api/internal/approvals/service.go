@@ -47,7 +47,8 @@ type Service struct {
 	// Installed at startup; nil, or a store that cannot be read, is awake.
 	OwnerAsleep func(context.Context) (bool, time.Time)
 	mu          sync.Mutex
-	ticketKey   []byte // see ticket.go; empty: no ticket is accepted
+	lists       listShare // list_cache.go
+	ticketKey   []byte    // see ticket.go; empty: no ticket is accepted
 	store       *store
 	audit       *actuation.AuditLog
 	now         func() time.Time

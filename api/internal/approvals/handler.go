@@ -1,6 +1,7 @@
 package approvals
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/versionedread"
@@ -112,19 +113,41 @@ func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
-	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	q := r.URL.Query()
+	status := strings.TrimSpace(q.Get("status"))
 	if status == "" {
 		status = StatusPending
 	}
-	track := strings.TrimSpace(r.URL.Query().Get("track"))
+	track := strings.TrimSpace(q.Get("track"))
 	if track != "" && track != TrackLaw && track != TrackDaily {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "track must be law or daily"})
 		return
 	}
+	limit := 0
+	if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "limit must be a positive integer"})
+			return
+		}
+		limit = n
+	}
+	item := strings.TrimSpace(q.Get("item"))
+	key := status + "\x00" + track + "\x00" + item + "\x00" + strconv.Itoa(limit)
+	code, body := s.cachedList(r.Context(), key, func(ctx context.Context) (int, any) {
+		return s.listAnswer(ctx, status, track, item, limit)
+	})
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_, _ = w.Write(body)
+}
+
+// listAnswer builds the list answer: newest first, at most limit cards when
+// limit > 0.
+func (s *Service) listAnswer(ctx context.Context, status, track, item string, limit int) (int, any) {
 	list, code, body := s.list(status)
 	if code != http.StatusOK {
-		writeJSON(w, code, body)
-		return
+		return code, body
 	}
 	if track != "" {
 		kept := list[:0:0]
@@ -137,11 +160,10 @@ func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
 	}
 	// item: the executed owner_decision cards whose scope names it
 	// (ISSUE-105), whatever status was asked for.
-	if item := strings.TrimSpace(r.URL.Query().Get("item")); item != "" {
+	if item != "" {
 		if status != "all" {
 			if list, code, body = s.list("all"); code != http.StatusOK {
-				writeJSON(w, code, body)
-				return
+				return code, body
 			}
 		}
 		kept := list[:0:0]
@@ -152,13 +174,16 @@ func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
 		}
 		list = kept
 	}
+	if limit > 0 && len(list) > limit {
+		list = list[:limit]
+	}
 	ids := make([]string, 0, len(list))
 	for _, a := range list {
 		if a.Number > 0 {
 			ids = append(ids, strconv.Itoa(a.Number))
 		}
 	}
-	snapshots := assessmentview.ReadList(r.Context(), ids, s.Assessment)
+	snapshots := assessmentview.ReadList(ctx, ids, s.Assessment)
 	out := make([]any, 0, len(list))
 	for _, a := range list {
 		if snapshot, ok := snapshots[strconv.Itoa(a.Number)]; ok {
@@ -167,7 +192,7 @@ func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
 			out = append(out, a.public())
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"approvals": out})
+	return http.StatusOK, map[string]any{"approvals": out}
 }
 
 func (s *Service) HandleGet(w http.ResponseWriter, r *http.Request) {

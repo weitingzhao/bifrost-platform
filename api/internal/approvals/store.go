@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
 )
@@ -35,7 +36,12 @@ const maxDocBytes = 800 * 1024
 type store struct {
 	path   string
 	mirror Mirror
+	// gen counts the writes this process stored; a shared list answer built
+	// before one is not reused (list_cache.go).
+	gen atomic.Uint64
 }
+
+func (s *store) generation() uint64 { return s.gen.Load() }
 
 func newStore(path string) *store {
 	return &store{path: path}
@@ -243,6 +249,7 @@ func (s *store) update(mutate func(doc *file) error) error {
 		slog.Info("approval business records pruned; conclusions follow retained records", "count", pruned)
 	}
 	if err == nil {
+		s.gen.Add(1)
 		s.mirrorChanged(changed, changedDocs)
 	}
 	return err
