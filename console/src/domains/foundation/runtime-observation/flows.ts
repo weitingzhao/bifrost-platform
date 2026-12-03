@@ -122,9 +122,11 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
   }
   if (!observe) items.push({ id: 'flows:@observe', stage: 'look', name: 'Bus observe', word: 'unknown', plain: 'Waits and listening could not be read', source: ev('observe')[0]?.detail, evidence: ev('observe') })
 
-  const notes = ['publish→receipt latency per topic: unknown (no route offers it)', ...(observe?.unmeasured ?? []).map(u => `${u.what}: unmeasured (${u.why})`)]
-  if (observe?.rate) notes.unshift(`${observe.rate.per_minute.toFixed(1)} events a minute over ${observe.rate.minutes} min`)
-  return { stages: [{ id: 'look', label: 'Needs a look' }, { id: 'topics', label: 'Topics', folded: true }, { id: 'readers', label: 'Readers', folded: true }], items, trends: [], notes }
+  // The page keeps the numbers; why each one is missing sits behind the "?" (notesWhy).
+  const unmeasured = [{ what: 'publish→receipt latency per topic', why: 'no route offers it' }, ...(observe?.unmeasured ?? [])]
+  const notes = [...(observe?.rate ? [`${observe.rate.per_minute.toFixed(1)} events a minute over ${observe.rate.minutes} min`] : []), `${unmeasured.length} not measured`]
+  const notesWhy = unmeasured.map(u => `${u.what}: ${u.why}`)
+  return { stages: [{ id: 'look', label: 'Needs a look' }, { id: 'topics', label: 'Topics', folded: true }, { id: 'readers', label: 'Readers', folded: true }], items, trends: [], notes, notesWhy }
 }
 
 /**

@@ -36,7 +36,8 @@ it('opens only what needs a look and says the latency it cannot read', () => {
   expect(stage('flows:topic:ci.verdict.changed')).toBe('topics')
   const letters = m.items.filter(i => i.id.startsWith('flows:to:')).map(i => i.name)
   expect(letters).toEqual(['→ owner', '→ accccb4e'])                                                     // oldest first; answered links stay out
-  expect(m.notes?.some(n => /latency per topic: unknown/.test(n))).toBe(true)
+  expect(m.notesWhy?.some(n => /latency per topic: no route offers it/.test(n))).toBe(true)
+  expect(m.notes?.some(n => /not measured$/.test(n))).toBe(true)
 })
 
 // F3 (决定 2026-12-02): bus/observe gives each topic's newest event (last_event); a topic that needs a look shows that
