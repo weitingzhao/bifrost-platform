@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"errors"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
@@ -12,7 +13,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -36,7 +36,7 @@ func (s *Server) headWorldOf() *deliveryassembly.HeadLive {
 	}
 	return deliveryassembly.HeadNewLive(deliveryassembly.HeadLiveDeps{
 		Head: s.agentRuntimeMains(),
-		CI:   evidenceread.CIBeside(evidenceread.LedgerCI(db, tree), db),
+		CI:   verificationassembly.EvidenceCIBeside(verificationassembly.EvidenceLedgerCI(db, tree), db),
 		Runs: func(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error) {
 			// The bus run cache when it is synced: a pass, and the PROD
 			// shadow once a minute, read it instead of listing every run in

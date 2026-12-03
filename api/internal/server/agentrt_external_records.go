@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
@@ -44,7 +42,7 @@ func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources
 			if err != nil || !ok {
 				return seenfacts.PipelineRun{}, false, err
 			}
-			f, ok := runfacts.PipelineRun(item)
+			f, ok := verificationassembly.RunFactsPipelineRun(item)
 			return f, ok, nil
 		}
 		src.PipelineRuns = func(ctx context.Context) ([]seenfacts.PipelineRun, error) {
@@ -54,7 +52,7 @@ func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources
 			}
 			var out []seenfacts.PipelineRun
 			for _, item := range items {
-				if f, ok := runfacts.PipelineRun(item); ok {
+				if f, ok := verificationassembly.RunFactsPipelineRun(item); ok {
 					out = append(out, f)
 				}
 			}
@@ -65,9 +63,9 @@ func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources
 
 // runFailure adapts delivery observations to the CI failure projection.
 func runFailure(failed []delivery.FailedTask) (tasks, tests []string, class string) {
-	var observations []cirunview.FailedTask
+	var observations []verificationassembly.CIRunViewFailedTask
 	for _, f := range failed {
-		observations = append(observations, cirunview.FailedTask{Task: f.Task, Tests: f.Tests, NamesTests: f.NamesTests})
+		observations = append(observations, verificationassembly.CIRunViewFailedTask{Task: f.Task, Tests: f.Tests, NamesTests: f.NamesTests})
 	}
-	return cirunview.Failure(observations)
+	return verificationassembly.CIRunViewFailure(observations)
 }

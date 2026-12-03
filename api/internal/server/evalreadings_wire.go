@@ -1,10 +1,10 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
 )
 
@@ -34,7 +34,7 @@ func (s *Server) evalProm() evalreadings.Prom {
 
 // evalFailedTasks lends the evaluation readout the failed tasks of a CI run,
 // read from the evidence ledger through the verification domain's public read
-// (evidenceread.FailedTasks).
+// (verificationassembly.EvidenceFailedTasks).
 func (s *Server) evalFailedTasks(ctx context.Context, repo, commit, run string) ([]string, error) {
-	return evidenceread.FailedTasks(ctx, s.recordDB(), repo, commit, run)
+	return verificationassembly.EvidenceFailedTasks(ctx, s.recordDB(), repo, commit, run)
 }

@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"encoding/json"
 	"errors"
@@ -29,7 +30,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
@@ -128,8 +128,8 @@ func (s *Server) catalogScanAhead(ctx context.Context) {
 	if s.delivery == nil {
 		return
 	}
-	fallback := make([]string, 0, len(ciscore.Repos))
-	for _, r := range ciscore.Repos {
+	fallback := make([]string, 0, len(verificationassembly.CIScoreRepos))
+	for _, r := range verificationassembly.CIScoreRepos {
 		fallback = append(fallback, r.Repo)
 	}
 	fallback = append(fallback, catalog.DatabaseRepo, catalog.ClusterRepo)

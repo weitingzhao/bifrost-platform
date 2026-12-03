@@ -28,7 +28,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
@@ -61,7 +60,7 @@ type agentRuntime struct {
 	// fullCI is the controller's daily full CI once the workers process
 	// has wired it (verification/assembly), for the gauge /metrics serves; nil in a
 	// process that runs no controller, or where the loop is off.
-	fullCI atomic.Pointer[fullci.FullCI]
+	fullCI atomic.Pointer[verificationassembly.FullCIFullCI]
 }
 
 // lawPlans binds the register's plan read (lawstore.LawPlansOf) to the

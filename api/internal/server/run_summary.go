@@ -1,16 +1,16 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 )
 
 // startRunSummaries writes each finished run's task summary onto the run
-// (cirunview.StartSummaries).
+// (verificationassembly.CIRunViewStartSummaries).
 func (s *Server) startRunSummaries(ctx context.Context) {
 	if s.delivery == nil {
 		return
 	}
-	cirunview.StartSummaries(ctx, &s.bus.runHooks, s.delivery.PipelinesNamespace(), s.clusterDynamic)
+	verificationassembly.CIRunViewStartSummaries(ctx, &s.bus.runHooks, s.delivery.PipelinesNamespace(), s.clusterDynamic)
 }

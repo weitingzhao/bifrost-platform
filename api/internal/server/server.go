@@ -39,8 +39,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cidomains"
-	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
@@ -86,13 +84,13 @@ type Server struct {
 	// unitTrees reads commits' trees from Gitea for the unit plan
 	// (gitread.Trees), keeping the blobs it read.
 	unitTrees *gitread.Trees
-	// unitRunsKept keeps the run view's answers a short while (cirunview.Cache).
+	// unitRunsKept keeps the run view's answers a short while (verificationassembly.CIRunViewCache).
 	unitRunsKept verificationassembly.RunsKept
 	// ciScorecardKept keeps the CI scorecard a short while (ci_read_wire.go).
-	ciScorecardKept ciscore.Cache
+	ciScorecardKept verificationassembly.CIScoreCache
 	// ciDomainsKept keeps the CI page's domain graph and the files commits
 	// changed (ci_read_wire.go).
-	ciDomainsKept cidomains.Cache
+	ciDomainsKept verificationassembly.CIDomainsCache
 	unitTreesOnce sync.Once
 	// catalog is the map's pool scanner (catalog_wire.go).
 	catalog     *catalog.Scanner

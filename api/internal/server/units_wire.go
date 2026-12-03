@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	"net/http"
@@ -9,18 +10,16 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
-	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
-	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
 )
 
 // Units as the platform runs them live in unitexec (the plan's dispatch, the
 // receiving pass, the evidence-request route) and unitwatch (the daily run);
 // this file hands them the cluster, Gitea's trees and the ledger.
 
-type unitTreesFunc = unitexec.TreesFunc
+type unitTreesFunc = verificationassembly.UnitExecTreesFunc
 
-func (s *Server) unitClusterOf() unitexec.Cluster {
-	return unitexec.FuncCluster{
+func (s *Server) unitClusterOf() verificationassembly.UnitExecCluster {
+	return verificationassembly.UnitExecFuncCluster{
 		ListFn: func(ctx context.Context, label, selector string) ([]map[string]any, error) {
 			items, err := s.delivery.UnitTaskRuns(kubemetrics.WithSite(ctx, "units.dispatch"), label, selector)
 			if err != nil {
@@ -40,13 +39,13 @@ func (s *Server) unitTreesOf() unitTreesFunc {
 	s.unitTreesOnce.Do(func() {
 		s.unitTrees = &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
 	})
-	return unitexec.GiteaTrees(s.unitTrees)
+	return verificationassembly.UnitExecGiteaTrees(s.unitTrees)
 }
 
 // placedUnitConfig is the dispatch configuration with the node the units go to
 // now, read from the node profiles.
-func (s *Server) placedUnitConfig(ctx context.Context) (unitexec.Config, error) {
-	return unitexec.PlacedConfig(ctx, s.delivery.PipelinesNamespace(), computeassembly.PlacementHostIDLabel,
+func (s *Server) placedUnitConfig(ctx context.Context) (verificationassembly.UnitExecConfig, error) {
+	return verificationassembly.UnitExecPlacedConfig(ctx, s.delivery.PipelinesNamespace(), computeassembly.PlacementHostIDLabel,
 		func(ctx context.Context) (string, string, bool) {
 			p, measured := s.delivery.PlaceTask(ctx, delivery.UnitTask)
 			return p.Node, p.Why, measured
@@ -59,7 +58,7 @@ func (s *Server) unitRunsSource() func(context.Context) error {
 	if s.delivery == nil {
 		return nil
 	}
-	return unitexec.RunsSource(unitexec.RunsDeps{
+	return verificationassembly.UnitExecRunsSource(verificationassembly.UnitExecRunsDeps{
 		DB:        s.recordDB,
 		Trees:     s.unitTreesOf,
 		Cluster:   s.unitClusterOf,
@@ -73,7 +72,7 @@ func (s *Server) unitsDailySource() func(context.Context) error {
 	if s.delivery == nil {
 		return nil
 	}
-	return unitwatch.DailySource(unitwatch.DailyDeps{
+	return verificationassembly.UnitWatchDailySource(verificationassembly.UnitWatchDailyDeps{
 		Head:        s.giteaMainHead,
 		FirstParent: s.giteaFirstParent,
 		DB:          s.recordDB,
@@ -85,13 +84,13 @@ func (s *Server) unitsDailySource() func(context.Context) error {
 }
 
 func (s *Server) handleUnitEvidenceRequest(w http.ResponseWriter, r *http.Request) {
-	unitexec.EvidenceRoute{
+	verificationassembly.UnitExecEvidenceRoute{
 		RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (unitexec.EvidenceSources, bool) {
+		Sources: func() (verificationassembly.UnitExecEvidenceSources, bool) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil || s.delivery == nil {
-				return unitexec.EvidenceSources{}, false
+				return verificationassembly.UnitExecEvidenceSources{}, false
 			}
-			return unitexec.EvidenceSources{DB: s.agentRuntime.api.DB, Trees: s.unitTreesOf(), Cluster: s.unitClusterOf(),
+			return verificationassembly.UnitExecEvidenceSources{DB: s.agentRuntime.api.DB, Trees: s.unitTreesOf(), Cluster: s.unitClusterOf(),
 				Namespace: s.delivery.PipelinesNamespace()}, true
 		},
 		Placed: s.placedUnitConfig,

@@ -12,7 +12,7 @@ import (
 )
 
 // The unit scope shadow is verification's (verification/assembly.ScopeShadow,
-// over cirunview.ScopeShadow); this file lends it Gitea's trees, the ledger
+// over verificationassembly.CIRunViewScopeShadow); this file lends it Gitea's trees, the ledger
 // and the audit log.
 
 // unitScopeShadowSource is the controller's RunEvidenced, or nil when the

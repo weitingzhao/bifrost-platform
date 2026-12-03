@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"errors"
 	"fmt"
@@ -14,7 +15,6 @@ import (
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
-	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
 	"log/slog"
 	"net/http"
 	"os"
@@ -45,7 +45,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
-	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 )
 
 // The bus, step 1 (api/internal/bus/RULES.md): the ledger is agentrt's event
@@ -362,7 +361,7 @@ func (s *Server) startGateCluster(ctx context.Context, env string) {
 		ns = s.delivery.PipelinesNamespace()
 	}
 	g := &gatecluster.Gate{Ledger: &gatecluster.PGLedger{DB: s.bus.db}, Namespace: ns, Env: env, Logf: busLogf, OnFinished: s.bus.finished.Add,
-		UnitTaskLabel: unitexec.LabelPlan, Dynamic: s.clusterDynamic, Watches: watchSpecs("rocket")}
+		UnitTaskLabel: verificationassembly.UnitExecLabelPlan, Dynamic: s.clusterDynamic, Watches: watchSpecs("rocket")}
 	if s.delivery != nil {
 		s.delivery.SetRunCache(g, s.earnedReadRoutes(ctx))
 	}
@@ -388,7 +387,7 @@ func (s *Server) startRunCache(ctx context.Context) {
 		return
 	}
 	ns := s.delivery.PipelinesNamespace()
-	g := &gatecluster.Gate{CacheOnly: true, WatchTasks: true, UnitTaskLabel: unitexec.LabelPlan, Namespace: ns, Logf: busLogf, Dynamic: s.clusterDynamic}
+	g := &gatecluster.Gate{CacheOnly: true, WatchTasks: true, UnitTaskLabel: verificationassembly.UnitExecLabelPlan, Namespace: ns, Logf: busLogf, Dynamic: s.clusterDynamic}
 	s.delivery.SetRunCache(g, s.earnedReadRoutes(ctx))
 	safego.Go("bus-run-cache", func() { g.Run(kubemetrics.WithSite(ctx, "bus.run-cache")) })
 	slog.Info("bus run cache: watching PipelineRuns for the display reads", "namespace", ns)
@@ -459,11 +458,11 @@ func (s *Server) consumeUnitWatch(ctx context.Context, js jetstream.JetStream, e
 		return
 	}
 	// When main moves, the declaration is read and main's head gets the unit
-	// evidence it has none of (unitwatch.MainEvidenceSource).
-	evidence := unitwatch.MainEvidenceSource(unitwatch.DailyDeps{Head: s.giteaMainHead, DB: s.recordDB, Trees: s.unitTreesOf,
+	// evidence it has none of (verificationassembly.UnitWatchMainEvidenceSource).
+	evidence := verificationassembly.UnitWatchMainEvidenceSource(verificationassembly.UnitWatchDailyDeps{Head: s.giteaMainHead, DB: s.recordDB, Trees: s.unitTreesOf,
 		Cluster: s.unitClusterOf, Namespace: s.delivery.PipelinesNamespace, Placed: s.placedUnitConfig})
 	pass := func(ctx context.Context) error { return errors.Join(s.unitWatchPass(ctx), evidence(ctx)) }
-	unitwatch.OnMainMoved(ctx, env, pass, func(name string, each func(context.Context)) {
+	verificationassembly.UnitWatchOnMainMoved(ctx, env, pass, func(name string, each func(context.Context)) {
 		relay.ConsumePasses(ctx, js, env, name, []string{bushook.Type}, each)
 	})
 }
@@ -473,7 +472,7 @@ func (s *Server) unitWatchPass(ctx context.Context) error {
 	if db == nil {
 		return errors.New("the ledger is not connected")
 	}
-	return unitwatch.Watch{DB: db, Head: s.giteaMainHead, Tree: s.unitTreesOf(), FirstParent: s.giteaFirstParent}.Pass(ctx)
+	return verificationassembly.UnitWatchWatch{DB: db, Head: s.giteaMainHead, Tree: s.unitTreesOf(), FirstParent: s.giteaFirstParent}.Pass(ctx)
 }
 
 // consumeReleaseRecords asks the release recorder for a pass when a run ends

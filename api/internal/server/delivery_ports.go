@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"fmt"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
@@ -11,12 +12,9 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
-	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
-	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 )
 
 // The delivery domain reaches verification's readings of CI runs (cirunview)
@@ -56,28 +54,28 @@ func init() {
 
 func bindDeliveryVerification() {
 	delivery.BindCIRunReadings(delivery.CIRunReadings{
-		TaskRunState: cirunview.TaskRunState,
-		PipelineTask: cirunview.PipelineTask,
+		TaskRunState: verificationassembly.CIRunViewTaskRunState,
+		PipelineTask: verificationassembly.CIRunViewPipelineTask,
 		RunObservation: func(obj unstructured.Unstructured, pipelineName string) delivery.PipelineRunView {
-			return delivery.PipelineRunView(cirunview.PipelineRunObservation(obj, pipelineName))
+			return delivery.PipelineRunView(verificationassembly.CIRunViewPipelineRunObservation(obj, pipelineName))
 		},
 		RunStartedAt: func(view delivery.PipelineRunView) int64 {
-			return cirunview.PipelineRunStartedAt(cirunview.PipelineObservation(view))
+			return verificationassembly.CIRunViewPipelineRunStartedAt(verificationassembly.CIRunViewPipelineObservation(view))
 		},
 		TaskRunFacts: func(obj unstructured.Unstructured, run string) delivery.TaskRunFacts {
-			t := cirunview.TaskTiming(obj, run)
+			t := verificationassembly.CIRunViewTaskTiming(obj, run)
 			return delivery.TaskRunFacts{Name: t.Name, Task: t.Task, Status: t.Status, Finished: t.Finished, Results: fmt.Sprint(t.Results), Steps: len(t.Steps)}
 		},
 		ReadRunSteps: func(ctx context.Context, client func() (dynamic.Interface, error), clusterID, namespace, runName string, tasks delivery.TaskRead) delivery.PipelineRunStepsResponse {
-			return cirunview.ReadRunStepsVia(ctx, client, clusterID, namespace, runName, cirunview.TaskRead(tasks))
+			return verificationassembly.CIRunViewReadRunStepsVia(ctx, client, clusterID, namespace, runName, verificationassembly.CIRunViewTaskRead(tasks))
 		},
-		UnitTaskRuns: cirunview.UnitTaskRuns,
+		UnitTaskRuns: verificationassembly.CIRunViewUnitTaskRuns,
 		NewTimings:   func() delivery.TimingsReader { return &deliveryTimings{} },
 	})
 	// The landing table of GET /delivery/pipelines is verification's
 	// reading (ciscore); delivery declares the port (pipeline_kind.go).
 	delivery.BindLandingRepos(func(pipe *unstructured.Unstructured) ([]delivery.LandedRepo, error) {
-		repos, err := ciscore.LandingRepos(pipe)
+		repos, err := verificationassembly.CIScoreLandingRepos(pipe)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +88,7 @@ func bindDeliveryVerification() {
 	// The ready queue reads the same table through the same reading; its
 	// port is agentrt/deliveryapi/landing_repos.go.
 	deliveryassembly.APIBindLandingTable(func(pipe *unstructured.Unstructured) ([]deliveryassembly.ViewLandingRepo, error) {
-		repos, err := ciscore.LandingRepos(pipe)
+		repos, err := verificationassembly.CIScoreLandingRepos(pipe)
 		if err != nil {
 			return nil, err
 		}
@@ -101,16 +99,16 @@ func bindDeliveryVerification() {
 		return out, nil
 	})
 	delivery.BindUnitTaskReadings(delivery.UnitTaskReadings{
-		PlanOfSelector: unitexec.PlanOfSelector,
-		CompareKey:     unitexec.CompareKey,
+		PlanOfSelector: verificationassembly.UnitExecPlanOfSelector,
+		CompareKey:     verificationassembly.UnitExecCompareKey,
 	})
 }
 
 // deliveryTimings is cirunview's timings cache behind delivery.TimingsReader.
-type deliveryTimings struct{ cache cirunview.TimingsCache }
+type deliveryTimings struct{ cache verificationassembly.CIRunViewTimingsCache }
 
 func (t *deliveryTimings) Serve(w http.ResponseWriter, r *http.Request, pipeline string, src delivery.TimingsSource) {
-	t.cache.Serve(w, r, pipeline, cirunview.TimingsSource(src))
+	t.cache.Serve(w, r, pipeline, verificationassembly.CIRunViewTimingsSource(src))
 }
 
 // bindDeliveryPlacement binds compute's node placement (placement) to the

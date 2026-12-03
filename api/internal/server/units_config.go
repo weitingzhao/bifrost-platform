@@ -4,18 +4,17 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/ciconfig"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
-// GET /api/v1/units/config (ciconfig.Route, read by
+// GET /api/v1/units/config (verificationassembly.CIConfigRoute, read by
 // verificationassembly.UnitConfig); this file hands it Gitea.
 
 func (s *Server) handleUnitConfig(w http.ResponseWriter, r *http.Request) {
-	ciconfig.Route{RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
+	verificationassembly.CIConfigRoute{RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
 		Available: func() bool { return s.delivery != nil },
 		MainHead:  s.mainHead,
-		Read: func(ctx context.Context, repo, commit string) (ciconfig.Answer, error) {
+		Read: func(ctx context.Context, repo, commit string) (verificationassembly.CIConfigAnswer, error) {
 			return verificationassembly.UnitConfig(ctx, s.unitTreesOf(), repo, commit)
 		}}.ServeHTTP(w, r)
 }

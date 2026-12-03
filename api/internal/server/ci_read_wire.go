@@ -7,11 +7,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cidomains"
-	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -23,62 +19,62 @@ import (
 // reads, the cluster, the ledger.
 
 func (s *Server) handleEvidenceCommit(w http.ResponseWriter, r *http.Request) {
-	evidenceread.CommitRoute{
+	verificationassembly.EvidenceCommitRoute{
 		RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (evidenceread.CommitSources, bool) {
+		Sources: func() (verificationassembly.EvidenceCommitSources, bool) {
 			main := mainHead(nil)
 			if m := s.agentRuntimeMains(); m != nil {
 				main = s.mainOf("evidence", m)
 			}
 			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil || s.delivery == nil || main == nil {
-				return evidenceread.CommitSources{}, false
+				return verificationassembly.EvidenceCommitSources{}, false
 			}
-			return evidenceread.CommitSources{DB: s.agentRuntime.api.DB, Tree: giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second}), Main: main}, true
+			return verificationassembly.EvidenceCommitSources{DB: s.agentRuntime.api.DB, Tree: giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second}), Main: main}, true
 		},
 	}.ServeHTTP(w, r)
 }
 
 func (s *Server) handleUnitPlan(w http.ResponseWriter, r *http.Request) {
-	evidenceread.PlanRoute{
+	verificationassembly.EvidencePlanRoute{
 		RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (evidenceread.PlanSources, bool) {
+		Sources: func() (verificationassembly.EvidencePlanSources, bool) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil || s.delivery == nil {
-				return evidenceread.PlanSources{}, false
+				return verificationassembly.EvidencePlanSources{}, false
 			}
-			return evidenceread.PlanSources{DB: s.agentRuntime.api.DB, Trees: s.unitTreesOf()}, true
+			return verificationassembly.EvidencePlanSources{DB: s.agentRuntime.api.DB, Trees: s.unitTreesOf()}, true
 		},
 	}.ServeHTTP(w, r)
 }
 
 func (s *Server) handleUnitFullCICheck(w http.ResponseWriter, r *http.Request) {
-	fullci.CheckRoute{
+	verificationassembly.FullCICheckRoute{
 		RepoOK: giteaName.MatchString, RunOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (fullci.CheckSources, bool) {
+		Sources: func() (verificationassembly.FullCISources, bool) {
 			if s.cluster == nil || s.delivery == nil {
-				return fullci.CheckSources{}, false
+				return verificationassembly.FullCISources{}, false
 			}
 			s.unitTreesOf()
-			return verificationassembly.FullCICheckSources(s.landingCI(), fullci.FirstParentsFrom(s.unitTrees.Get)), true
+			return verificationassembly.FullCICheckSources(s.landingCI(), verificationassembly.FullCIFirstParentsFrom(s.unitTrees.Get)), true
 		},
 	}.ServeHTTP(w, r)
 }
 
 func (s *Server) handleCIScorecard(w http.ResponseWriter, r *http.Request) {
-	ciscore.Route{Cache: &s.ciScorecardKept, Source: func() (ciscore.Source, bool) {
+	verificationassembly.CIScoreRoute{Cache: &s.ciScorecardKept, Source: func() (verificationassembly.CIScoreSource, bool) {
 		if s.cluster == nil || s.delivery == nil {
-			return ciscore.Source{}, false
+			return verificationassembly.CIScoreSource{}, false
 		}
 		return s.ciScoreSourceOf(), true
 	}}.ServeHTTP(w, r)
 }
 
-func (s *Server) ciScoreSourceOf() ciscore.Source {
-	return ciscore.Source{
+func (s *Server) ciScoreSourceOf() verificationassembly.CIScoreSource {
+	return verificationassembly.CIScoreSource{
 		Runs: s.delivery.PipelineRunsOf,
 		Tasks: func(ctx context.Context, selector string) ([]unstructured.Unstructured, error) {
 			return s.delivery.UnitTaskRuns(ctx, "", selector)
 		},
-		Declaration: func(ctx context.Context, repo string) ciscore.Declaration {
+		Declaration: func(ctx context.Context, repo string) verificationassembly.CIScoreDeclaration {
 			return s.ciScorecardKept.Declaration(ctx, repo, s.mainHead, s.unitTreesOf())
 		},
 		Cleanup: func(ctx context.Context) (time.Time, error) {
@@ -86,24 +82,24 @@ func (s *Server) ciScoreSourceOf() ciscore.Source {
 			if err != nil {
 				return time.Time{}, err
 			}
-			return ciscore.LastCleanup(ctx, client, s.delivery.PipelinesNamespace())
+			return verificationassembly.CIScoreLastCleanup(ctx, client, s.delivery.PipelinesNamespace())
 		},
 		Pipeline: s.delivery.PipelineObject,
-		Registry: func() ciscore.Registry {
+		Registry: func() verificationassembly.CIScoreRegistry {
 			doc := s.catalogScanner().Repositories()
-			reg := ciscore.Registry{Measured: doc.Measured, Note: doc.Note}
+			reg := verificationassembly.CIScoreRegistry{Measured: doc.Measured, Note: doc.Note}
 			for _, r := range doc.Rows {
-				reg.Rows = append(reg.Rows, ciscore.RegistryRow{Name: r.Name, Tier: r.Tier, Ready: r.Ready != nil && *r.Ready})
+				reg.Rows = append(reg.Rows, verificationassembly.CIScoreRegistryRow{Name: r.Name, Tier: r.Tier, Ready: r.Ready != nil && *r.Ready})
 			}
 			return reg
 		},
 	}
 }
 
-func (s *Server) ciDomainsRoute() cidomains.Route {
-	return cidomains.Route{Cache: &s.ciDomainsKept, RepoOK: giteaName.MatchString, Source: func() (cidomains.Source, bool) {
+func (s *Server) ciDomainsRoute() verificationassembly.CIDomainsRoute {
+	return verificationassembly.CIDomainsRoute{Cache: &s.ciDomainsKept, RepoOK: giteaName.MatchString, Source: func() (verificationassembly.CIDomainsSource, bool) {
 		if s.delivery == nil {
-			return cidomains.Source{}, false
+			return verificationassembly.CIDomainsSource{}, false
 		}
 		return s.ciDomainsSourceOf(), true
 	}}
@@ -117,19 +113,19 @@ func (s *Server) handleCIChanges(w http.ResponseWriter, r *http.Request) {
 	s.ciDomainsRoute().HandleChanges(w, r)
 }
 
-func (s *Server) ciDomainsSourceOf() cidomains.Source {
+func (s *Server) ciDomainsSourceOf() verificationassembly.CIDomainsSource {
 	tree := s.unitTreesOf()
-	return cidomains.Source{Head: s.mainHead, Tree: tree, Files: cidomains.ChangedFilesFrom(s.unitTrees.Get), CommitOK: commitID.MatchString}
+	return verificationassembly.CIDomainsSource{Head: s.mainHead, Tree: tree, Files: verificationassembly.CIDomainsChangedFilesFrom(s.unitTrees.Get), CommitOK: commitID.MatchString}
 }
 
 // ciDomainsAhead reads the domain graph of each repository the scorecard knows
-// before anybody asks (cidomains.Cache.ReadAhead).
+// before anybody asks (verificationassembly.CIDomainsCache.ReadAhead).
 func (s *Server) ciDomainsAhead(ctx context.Context) {
 	if s.delivery == nil {
 		return
 	}
-	repos := make([]string, 0, len(ciscore.Repos))
-	for _, r := range ciscore.Repos {
+	repos := make([]string, 0, len(verificationassembly.CIScoreRepos))
+	for _, r := range verificationassembly.CIScoreRepos {
 		repos = append(repos, r.Repo)
 	}
 	s.ciDomainsKept.ReadAhead(ctx, repos, s.ciDomainsSourceOf)
@@ -143,7 +139,7 @@ func (s *Server) wireEvidenceGate() delivery.CIReader {
 		return nil
 	}
 	// Strict: this reader is the release policy's ci_succeeded.
-	reader := evidenceread.LedgerCIStrict(func() eventlog.DB {
+	reader := verificationassembly.EvidenceLedgerCIStrict(func() eventlog.DB {
 		if s.agentRuntime == nil || s.agentRuntime.api == nil {
 			return nil
 		}
@@ -155,25 +151,25 @@ func (s *Server) wireEvidenceGate() delivery.CIReader {
 }
 
 func (s *Server) handleEvidenceCI(w http.ResponseWriter, r *http.Request) {
-	evidenceread.CIRoute{
+	verificationassembly.EvidenceCIRoute{
 		RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (evidenceread.CISources, bool) {
+		Sources: func() (verificationassembly.EvidenceCISources, bool) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil || s.delivery == nil {
-				return evidenceread.CISources{}, false
+				return verificationassembly.EvidenceCISources{}, false
 			}
-			return evidenceread.CISources{DB: s.agentRuntime.api.DB, Tree: giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second})}, true
+			return verificationassembly.EvidenceCISources{DB: s.agentRuntime.api.DB, Tree: giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second})}, true
 		},
 	}.ServeHTTP(w, r)
 }
 
 func (s *Server) handleUnitScope(w http.ResponseWriter, r *http.Request) {
-	evidenceread.ScopeRoute{
+	verificationassembly.EvidenceScopeRoute{
 		RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString,
-		Sources: func() (evidenceread.ScopeSources, bool) {
+		Sources: func() (verificationassembly.EvidenceScopeSources, bool) {
 			if s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil || s.delivery == nil {
-				return evidenceread.ScopeSources{}, false
+				return verificationassembly.EvidenceScopeSources{}, false
 			}
-			return evidenceread.ScopeSources{DB: s.agentRuntime.api.DB,
+			return verificationassembly.EvidenceScopeSources{DB: s.agentRuntime.api.DB,
 				Tree:  giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second}),
 				Trees: s.unitTreesOf()}, true
 		},

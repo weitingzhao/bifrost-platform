@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -40,7 +39,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	// The daily full CI's gauge and the controller's records counts: only
 	// the process whose controller runs the full CI (workers, PROD) has it.
-	var full *fullci.FullCI
+	var full *verificationassembly.FullCIFullCI
 	if s.agentRuntime != nil {
 		full = s.agentRuntime.fullCI.Load()
 	}

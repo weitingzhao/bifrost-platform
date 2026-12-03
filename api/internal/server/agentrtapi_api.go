@@ -14,6 +14,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"encoding/json"
 	"errors"
@@ -39,7 +40,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/rulesapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
@@ -208,7 +208,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			}
 			return a.LedgerEvidence.Reading(ctx, r)
 		}}
-	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
+	rules := verificationassembly.RulesRoutes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
 	delivery := deliveryassembly.APIRoutes{Host: host{a}, Boundaries: boundarySource,
 		Reach: func() func(context.Context, string, string) deliveryassembly.ViewCommitReach {
 			if a == nil {

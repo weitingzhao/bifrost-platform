@@ -1,6 +1,7 @@
 package server
 
 import (
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
@@ -8,7 +9,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 )
 
@@ -33,7 +33,7 @@ func (s *Server) prodShadowReads() deliveryassembly.HeadProdReads {
 	}
 	reads := deliveryassembly.HeadProdReads{
 		Now:    time.Now,
-		CI:     evidenceread.LedgerCIStrict(db, giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second})),
+		CI:     verificationassembly.EvidenceLedgerCIStrict(db, giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second})),
 		Window: facts.WindowHolder,
 		Frozen: func(ctx context.Context) (bool, string) {
 			if s.releasePolicy == nil {
