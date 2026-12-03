@@ -158,6 +158,9 @@ export function noteRecent(hash: string): void {
 // The frame's own pages that no menu tab names.
 const LOOP_PAGE_NAME: Partial<Record<LoopOnlyRoute, string>> = { 'loop-map': 'Map', 'loop-issues': 'Laws · Issues' }
 const NOT_AN_ITEM = new Set(['section', 'tab', 'look'])
+// The item names a person reads as they are (ISSUE-114, LAW-5); any other value (a message id, a ledger line's
+// key) is a machine id, and the place is named by its page alone.
+const READABLE_ITEM = /^(ISSUE|LAW|RULE)-\d+(\.\d+)?$/
 
 /** How a place reads in a list: "Work · CI", plus the item when the address names one ("Laws · Issues · ISSUE-114").
  *  Null when no page claims the address: a list leaves it out rather than calling it by its menu. */
@@ -171,7 +174,7 @@ export function placeName(hash: string): string | null {
   if (!tab) return null
   const named = new URLSearchParams(tab.href.split('?')[1] ?? '')
   const item = [...new URLSearchParams(canonicalOf(hash).split('?')[1] ?? '')].find(([k, v]) => v && !NOT_AN_ITEM.has(k) && !named.has(k))?.[1]
-  return [menu.label, tab.label, item].filter(Boolean).join(' · ')
+  return [menu.label, tab.label, item && READABLE_ITEM.test(item) ? item : null].filter(Boolean).join(' · ')
 }
 
 /** The recent places with their names, newest first: one entry per name, unnamed addresses left out. */

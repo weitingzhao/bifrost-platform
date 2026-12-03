@@ -13,4 +13,10 @@ describe('recent places', () => {
     expect(placeName('#command?section=issues&issue=ISSUE-114')).toBe('Laws · Issues · ISSUE-114')
     expect(placeName('#loop')).toBe('Loop · Overview')
   })
+  // 2026-12-03 PROD 375 wide: a recent row read "Crew · Lines · message:m_01M8Y0A9VP3S0A8D0J3SQRQT39" and another
+  // "Plan · Ledgers · 0-foundation-decouple": machine ids nobody can read.
+  it('names the place by its page alone when the item is a machine id', () => {
+    expect(placeName('#collaboration?look=console&pick=message:m_01M8Y0A9VP3S0A8D0J3SQRQT39')).toBe('Crew · Lines')
+    expect(placeName('#command?section=ledgers&line=0-foundation-decouple')).toBe('Plan · Ledgers')
+  })
 })
