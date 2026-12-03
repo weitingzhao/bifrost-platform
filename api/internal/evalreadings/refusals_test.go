@@ -2,6 +2,7 @@ package evalreadings
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestRefusalReadings(t *testing.T) {
 			return []byte(`{"walls":{"list":[{"id":"assembly.body-cap","law":"LAW-5"},{"id":"assembly.write-own","law":"LAW-10 二"}]}}`), nil
 		},
 	}
-	rs, err := src.refusalReadings(day)
+	rs, err := src.refusalReadings(day, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestRefusalReadings(t *testing.T) {
 			walls[r.Labels["wall"]+"|"+r.Labels["seat"]+"|"+r.Labels["status"]] = *r.Value
 		case "law_blocks":
 			laws[r.Labels["law"]] = *r.Value
-			if r.Note != "6 of 13 refusals have a wall the map declares with a law" {
+			if r.Labels["kind"] != "refusal" || r.Note != "blocks whose wall the map declares with a law: refusal 6 of 13" {
 				t.Fatalf("law note %q", r.Note)
 			}
 		}
@@ -77,19 +78,92 @@ func TestRefusalReadings(t *testing.T) {
 		t.Fatalf("laws %v", laws)
 	}
 
-	// No row: unmeasured, not a zero (the recorder may not be released).
+	// No row: the refusal count is unmeasured, not a zero (the recorder may
+	// not be released); law_blocks, with no block of any kind, is a zero.
 	empty := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil }}
-	rs, _ = empty.refusalReadings(day)
-	if len(rs) != 2 || rs[0].Status != StatusUnmeasured || rs[1].Status != StatusUnmeasured || rs[0].Labels["kind"] != "refusal" {
+	rs, _ = empty.refusalReadings(day, nil)
+	if len(rs) != 2 || rs[0].Status != StatusUnmeasured || rs[0].Labels["kind"] != "refusal" || rs[1].Name != "law_blocks" || rs[1].Value == nil || *rs[1].Value != 0 {
 		t.Fatalf("empty %+v", rs)
 	}
 
 	// The map unreadable: every law unknown, said in the note.
 	src.mapStatus = func() ([]byte, error) { return nil, errors.New("down") }
-	rs, _ = src.refusalReadings(day)
+	rs, _ = src.refusalReadings(day, nil)
 	for _, r := range rs {
-		if r.Name == "law_blocks" && (r.Labels["law"] != lawUnknown || r.Note != "the map has kept no status yet: every law is unknown") {
+		if r.Name == "law_blocks" && (r.Labels["law"] != lawUnknown || !strings.HasPrefix(r.Note, "the map has kept no status yet: every law is unknown; ")) {
 			t.Fatalf("map down %+v", r)
 		}
 	}
+}
+
+// Origin: 2026-12-03, I11 (#850, LAW-17 four): the other gates' blocks are
+// counted by law too, each naming its wall through the map's blocks_as. One
+// window holds a refusal, a landing refusal and a CI failure the map maps to
+// walls with laws, a PROD refusal it maps to a wall with no law, and a CI
+// failure no blocks_as label names. A wall with a law that no label names
+// and that did not refuse is said in the note.
+func TestLawBlocksEveryKind(t *testing.T) {
+	day := Window{From: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)}
+	src := ledgerSource{
+		ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
+			return []eventlog.Row{{Type: "wall.refused", At: day.From.Add(time.Hour), Body: map[string]any{
+				"wall": "assembly.body-cap", "status": 413.0, "actor": "seat:a", "count": 2.0, "first_at": day.From.Add(time.Hour).Format(time.RFC3339)}}}, nil
+		},
+		mapStatus: func() ([]byte, error) {
+			return []byte(`{"walls":{"list":[{"id":"assembly.body-cap","law":"LAW-5"},{"id":"land.trailers","law":"LAW-10 五"},{"id":"ci.go-test","law":"LAW-9"},{"id":"prod.hold"},{"id":"quiet.wall","law":"LAW-3"}],
+				"blocks_as":{"land_refused:missing-trailer":"land.trailers","ci_red:test-api":"ci.go-test","prod_refused:ci_full_missing":"prod.hold"}}}`), nil
+		},
+	}
+	blocks := []wallBlock{
+		{kind: "land_refused", wall: "missing-trailer"},
+		{kind: "land_refused", wall: "missing-trailer"},
+		{kind: "ci_red", wall: "test-api"},
+		{kind: "ci_red", wall: "test-console"},
+		{kind: "prod_refused", wall: "ci_full_missing"},
+	}
+	rs, err := src.refusalReadings(day, blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	var note string
+	for _, r := range rs {
+		if r.Name == "law_blocks" {
+			got[r.Labels["law"]+"|"+r.Labels["kind"]] = *r.Value
+			note = r.Note
+			if r.Definition.Version != LawBlocksDefinitionVersion {
+				t.Fatalf("version %s", r.Definition.Version)
+			}
+		}
+	}
+	want := map[string]float64{"LAW-5|refusal": 2, "LAW-10|land_refused": 2, "LAW-9|ci_red": 1, lawUnknown + "|ci_red": 1, lawUnknown + "|prod_refused": 1}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	// assembly.body-cap and quiet.wall carry a law and no label.
+	if note != "blocks whose wall the map declares with a law: ci_red 1 of 2, land_refused 2 of 2, prod_refused 0 of 1, refusal 2 of 2; 2 walls with a law are named by no blocks_as label: they are counted here only when they refuse" {
+		t.Fatalf("note %q", note)
+	}
+
+	// Over 92 days: not computed.
+	long := Window{From: day.To.Add(-93 * 24 * time.Hour), To: day.To}
+	for _, r := range mustRefusals(t, src, long, blocks) {
+		if r.Name == "law_blocks" && r.Status != StatusUnmeasured {
+			t.Fatalf("long window %+v", r)
+		}
+	}
+}
+
+func mustRefusals(t *testing.T, s ledgerSource, w Window, b []wallBlock) []Reading {
+	t.Helper()
+	rs, err := s.refusalReadings(w, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rs
 }

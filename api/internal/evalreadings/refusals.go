@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -63,57 +64,121 @@ func (s ledgerSource) refusals(w Window) ([]refusal, error) {
 	return out, nil
 }
 
-// wallLaws maps a declared wall id to its law (LAW-n) from the map's kept
-// status (walls.list); nil when the map has kept no status.
-func wallLaws(raw []byte) (map[string]string, error) {
+// lawMap is what the map's kept status says about walls and laws: each
+// declared wall's law (walls.list) and the wall each block record label
+// stands for (walls.blocks_as, "<kind>:<label>").
+type lawMap struct {
+	laws     map[string]string
+	blocksAs map[string]string
+}
+
+// readLawMap parses the map's kept status; empty maps when it keeps no walls.
+func readLawMap(raw []byte) (lawMap, error) {
 	var doc struct {
 		Walls *struct {
 			List []struct {
 				ID  string `json:"id"`
 				Law string `json:"law"`
 			} `json:"list"`
+			BlocksAs map[string]string `json:"blocks_as"`
 		} `json:"walls"`
 	}
+	m := lawMap{laws: map[string]string{}, blocksAs: map[string]string{}}
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, err
+		return m, err
 	}
-	out := map[string]string{}
 	if doc.Walls == nil {
-		return out, nil
+		return m, nil
 	}
 	for _, row := range doc.Walls.List {
 		if row.ID == "" {
 			continue
 		}
-		if m := lawIDRe.FindString(row.Law); m != "" {
-			out[row.ID] = m
+		if l := lawIDRe.FindString(row.Law); l != "" {
+			m.laws[row.ID] = l
 		}
 	}
-	return out, nil
+	for label, wall := range doc.Walls.BlocksAs {
+		m.blocksAs[label] = wall
+	}
+	return m, nil
+}
+
+// wallOf is the declared wall a block stands for: a refusal names it, the
+// other kinds through blocks_as; "" when the map says none.
+func (m lawMap) wallOf(kind, label string) string {
+	if kind == "refusal" {
+		return label
+	}
+	return m.blocksAs[kind+":"+label]
+}
+
+// lawOf is the law of the wall a block stands for, lawUnknown when none.
+func (m lawMap) lawOf(kind, label string) string {
+	if l := m.laws[m.wallOf(kind, label)]; l != "" {
+		return l
+	}
+	return lawUnknown
+}
+
+// unnamed counts the walls with a law that no blocks_as label names: if
+// they block, it is only as refusals that they are counted by law.
+func (m lawMap) unnamed() int {
+	named := map[string]bool{}
+	for _, w := range m.blocksAs {
+		named[w] = true
+	}
+	n := 0
+	for w := range m.laws {
+		if !named[w] {
+			n++
+		}
+	}
+	return n
+}
+
+// lawWindowCap is the longest window the law_* readings are computed for.
+const lawWindowCap = 92 * 24 * time.Hour
+
+// readMapLaws reads the map's kept status; the note says why it is empty.
+func (s ledgerSource) readMapLaws() (lawMap, string) {
+	empty := lawMap{laws: map[string]string{}, blocksAs: map[string]string{}}
+	if s.mapStatus == nil {
+		return empty, "the map's status is not readable on this platform: every law is unknown"
+	}
+	raw, err := s.mapStatus()
+	if err != nil || raw == nil {
+		return empty, "the map has kept no status yet: every law is unknown"
+	}
+	m, err := readLawMap(raw)
+	if err != nil {
+		return empty, "the map's status does not read: " + err.Error()
+	}
+	return m, ""
 }
 
 // refusalReadings: wall_blocks of kind refusal (the platform's own handlers
 // answering 401, 403, 413 or 429, by wall, seat and status) and law_blocks
-// (the same refusals by the law their wall declares). No row in the window
-// is unmeasured, not zero: the server records refusals only from the
-// release that added the recorder on.
-func (s ledgerSource) refusalReadings(w Window) ([]Reading, error) {
+// (every block by the law its wall declares and its kind). Refusals with no
+// row in the window are unmeasured, not zero: the server records them only
+// from the release that added the recorder on. blocks are the window's
+// other wall_blocks (land_refused, ci_red, prod_refused), which name their
+// wall through the map's blocks_as.
+func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, error) {
 	wd := def("event ledger wall.refused (the platform server, one row per wall, actor, status and route per minute with count)",
 		"sum of count by (wall, seat = actor, status) over rows with first_at in the window; wall is the declared wall id, or route:<METHOD pattern> when the refusing function marks none")
 	wd.Version = WallBlocksDefinitionVersion
-	ld := def("event ledger wall.refused, and the map's kept status (walls.list: each declared wall's law)",
-		"sum of count by the law the refusal's wall declares (LAW-n); unknown when the wall is a route: wall or the map declares no law for it. Only refusals: the other wall_blocks kinds name no declared wall")
+	ld := def("event ledger wall.refused and the wall_blocks of kinds land_refused, ci_red and prod_refused; the map's kept status (walls.list: each declared wall's law; walls.blocks_as: the wall a block label stands for)",
+		"count by (law, kind): a refusal's wall is the one it names, another block's is blocks_as[<kind>:<label>]; law = that wall's law (LAW-n), unknown when there is no wall or the map declares no law for it. Windows over 92 days are not computed")
 	ld.Version = LawBlocksDefinitionVersion
 	rs, err := s.refusals(w)
 	if err != nil {
 		return nil, err
 	}
+	var out []Reading
 	if len(rs) == 0 {
-		note := "no wall.refused in the window: the platform server records refusals only from the release that added the recorder on"
-		return []Reading{
-			finish(Reading{Name: "wall_blocks", Labels: map[string]string{"kind": "refusal"}, Unit: "count", Window: w, Definition: wd, Note: note}, false),
-			finish(Reading{Name: "law_blocks", Unit: "count", Window: w, Definition: ld, Note: note}, false),
-		}, nil
+		out = append(out, finish(Reading{Name: "wall_blocks", Labels: map[string]string{"kind": "refusal"}, Unit: "count", Window: w, Definition: wd,
+			Note: "no wall.refused in the window: the platform server records refusals only from the release that added the recorder on"}, false))
 	}
 	type key struct{ wall, actor, status string }
 	byWall := map[key]int{}
@@ -134,47 +199,80 @@ func (s ledgerSource) refusalReadings(w Window) ([]Reading, error) {
 		}
 		return a.status < b.status
 	})
-	out := make([]Reading, 0, len(keys)+4)
 	for _, k := range keys {
 		out = append(out, finish(Reading{Name: "wall_blocks", Labels: map[string]string{"kind": "refusal", "wall": k.wall, "seat": k.actor, "status": k.status},
 			Value: count(byWall[k]), Unit: "count", Samples: byWall[k], Window: w, Definition: wd}, false))
 	}
 
-	var laws map[string]string
-	lawNote := ""
-	if s.mapStatus == nil {
-		lawNote = "the map's status is not readable on this platform: every law is unknown"
-	} else if raw, err := s.mapStatus(); err != nil || raw == nil {
-		lawNote = "the map has kept no status yet: every law is unknown"
-	} else if laws, err = wallLaws(raw); err != nil {
-		lawNote = "the map's status does not read: " + err.Error()
+	if w.To.Sub(w.From) > lawWindowCap {
+		return append(out, finish(Reading{Name: "law_blocks", Unit: "count", Window: w, Definition: ld, Note: "windows over 92 days are not computed"}, false)), nil
 	}
-	byLaw := map[string]int{}
-	total, matched := 0, 0
-	for _, r := range rs {
-		total += r.n
-		law := laws[r.wall]
-		if law == "" {
-			law = lawUnknown
-		} else {
-			matched += r.n
+	m, mapNote := s.readMapLaws()
+	type lk struct{ law, kind string }
+	byLaw := map[lk]int{}
+	total, matched := map[string]int{}, map[string]int{}
+	add := func(kind, label string, n int) {
+		law := m.lawOf(kind, label)
+		byLaw[lk{law, kind}] += n
+		total[kind] += n
+		if law != lawUnknown {
+			matched[kind] += n
 		}
-		byLaw[law] += r.n
 	}
-	if lawNote == "" {
-		lawNote = fmt.Sprintf("%d of %d refusals have a wall the map declares with a law", matched, total)
+	for _, r := range rs {
+		add("refusal", r.wall, r.n)
 	}
-	names := make([]string, 0, len(byLaw))
+	for _, b := range blocks {
+		add(b.kind, b.wall, 1)
+	}
+	if len(byLaw) == 0 {
+		r := finish(Reading{Name: "law_blocks", Unit: "count", Window: w, Definition: ld,
+			Note: "no block in the window; refusals are recorded only from the release that added the recorder on"}, false)
+		if len(rs) == 0 && len(blocks) == 0 {
+			measuredZero(&r)
+		}
+		return append(out, r), nil
+	}
+	kinds := make([]string, 0, len(total))
+	for k := range total {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	parts := make([]string, 0, len(kinds)+2)
+	for _, k := range kinds {
+		parts = append(parts, fmt.Sprintf("%s %d of %d", k, matched[k], total[k]))
+	}
+	lawNote := "blocks whose wall the map declares with a law: " + strings.Join(parts, ", ")
+	if mapNote != "" {
+		lawNote = mapNote + "; " + lawNote
+	} else if len(m.blocksAs) == 0 {
+		if len(blocks) > 0 {
+			lawNote += "; the map names no blocks_as label yet: every block but a refusal is unknown"
+		}
+	} else if n := m.unnamed(); n > 0 {
+		lawNote += fmt.Sprintf("; %d walls with a law are named by no blocks_as label: they are counted here only when they refuse", n)
+	}
+	if len(rs) == 0 {
+		lawNote += "; no refusal recorded in the window"
+	}
+	lks := make([]lk, 0, len(byLaw))
 	for k := range byLaw {
-		names = append(names, k)
+		lks = append(lks, k)
 	}
-	sort.Strings(names)
-	for _, law := range names {
-		out = append(out, finish(Reading{Name: "law_blocks", Labels: map[string]string{"law": law}, Value: count(byLaw[law]), Unit: "count",
-			Samples: byLaw[law], Window: w, Definition: ld, Note: lawNote}, false))
+	sort.Slice(lks, func(i, j int) bool {
+		if lks[i].law != lks[j].law {
+			return lks[i].law < lks[j].law
+		}
+		return lks[i].kind < lks[j].kind
+	})
+	for _, k := range lks {
+		out = append(out, finish(Reading{Name: "law_blocks", Labels: map[string]string{"law": k.law, "kind": k.kind}, Value: count(byLaw[k]), Unit: "count",
+			Samples: byLaw[k], Window: w, Definition: ld, Note: lawNote}, false))
 	}
 	return out, nil
 }
 
 // LawBlocksDefinitionVersion is law_blocks' own version.
-const LawBlocksDefinitionVersion = "1"
+// 2: every wall_blocks kind, labelled by kind; blocks name their wall
+// through the map's blocks_as.
+const LawBlocksDefinitionVersion = "2"

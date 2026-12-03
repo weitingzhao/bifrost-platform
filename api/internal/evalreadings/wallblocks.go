@@ -297,68 +297,7 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
 		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task); prod_refused once per (commit, failing condition), differs_from_prod not counted")
 	d.Version = WallBlocksDefinitionVersion
-	type block struct{ kind, wall, class, repo, commit string }
-	var blocks []block
-	seen := map[string]bool{}
-	for _, r := range runs {
-		b := r.Body
-		done, ok := instant(b, "completed_at")
-		if !ok || !in(done, w) {
-			continue
-		}
-		repo, commit := str(b, "repo"), str(b, "revision")
-		if str(b, "pipeline") == "bifrost-land" && str(b, "refusal") != "" {
-			wall := str(b, "refusal_id")
-			if wall == "" {
-				wall = refusalWall(str(b, "refusal"))
-			}
-			blocks = append(blocks, block{kind: "land_refused", wall: wall, repo: repo, commit: commit})
-			continue
-		}
-		if str(b, "kind") != "ci" || str(b, "result") != "Failed" {
-			continue
-		}
-		var tasks []string
-		if tasksOf != nil {
-			tasks, _ = tasksOf(repo, commit, str(b, "run"))
-		}
-		if len(tasks) == 0 {
-			tasks = []string{failedTaskUnrecorded}
-		}
-		for _, t := range tasks {
-			k := "ci|" + repo + "|" + commit + "|" + t
-			if !seen[k] {
-				seen[k] = true
-				blocks = append(blocks, block{kind: "ci_red", wall: t, repo: repo, commit: commit})
-			}
-		}
-	}
-	for _, r := range judged {
-		rec, _ := r.Body["record"].(map[string]any)
-		if rec == nil || rec["would_release"] == true {
-			continue
-		}
-		at, ok := instant(rec, "at")
-		if !ok || !in(at, w) {
-			continue
-		}
-		commit := str(rec, "to")
-		for _, c := range strList(rec, "failing") {
-			if c == "differs_from_prod" {
-				continue
-			}
-			k := "prod|" + commit + "|" + c
-			if seen[k] {
-				continue
-			}
-			seen[k] = true
-			class := "gate"
-			if prodWaits[c] {
-				class = "wait"
-			}
-			blocks = append(blocks, block{kind: "prod_refused", wall: c, class: class, repo: prodRepo, commit: commit})
-		}
-	}
+	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
 	for _, b := range blocks {
 		commits[[2]string{b.repo, b.commit}] = true
@@ -400,6 +339,77 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 			Samples: counts[k], Window: w, Definition: d, Note: unreadNote}, false))
 	}
 	return out
+}
+
+// wallBlock is one time a wall stopped a commit (wallBlockReadings); wall
+// is the label the block record carries (refusal id, failed task, failing
+// condition).
+type wallBlock struct{ kind, wall, class, repo, commit string }
+
+// wallBlocks are the blocks of the window, as wallBlockReadings counts them.
+func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), w Window) []wallBlock {
+	var blocks []wallBlock
+	seen := map[string]bool{}
+	for _, r := range runs {
+		b := r.Body
+		done, ok := instant(b, "completed_at")
+		if !ok || !in(done, w) {
+			continue
+		}
+		repo, commit := str(b, "repo"), str(b, "revision")
+		if str(b, "pipeline") == "bifrost-land" && str(b, "refusal") != "" {
+			wall := str(b, "refusal_id")
+			if wall == "" {
+				wall = refusalWall(str(b, "refusal"))
+			}
+			blocks = append(blocks, wallBlock{kind: "land_refused", wall: wall, repo: repo, commit: commit})
+			continue
+		}
+		if str(b, "kind") != "ci" || str(b, "result") != "Failed" {
+			continue
+		}
+		var tasks []string
+		if tasksOf != nil {
+			tasks, _ = tasksOf(repo, commit, str(b, "run"))
+		}
+		if len(tasks) == 0 {
+			tasks = []string{failedTaskUnrecorded}
+		}
+		for _, t := range tasks {
+			k := "ci|" + repo + "|" + commit + "|" + t
+			if !seen[k] {
+				seen[k] = true
+				blocks = append(blocks, wallBlock{kind: "ci_red", wall: t, repo: repo, commit: commit})
+			}
+		}
+	}
+	for _, r := range judged {
+		rec, _ := r.Body["record"].(map[string]any)
+		if rec == nil || rec["would_release"] == true {
+			continue
+		}
+		at, ok := instant(rec, "at")
+		if !ok || !in(at, w) {
+			continue
+		}
+		commit := str(rec, "to")
+		for _, c := range strList(rec, "failing") {
+			if c == "differs_from_prod" {
+				continue
+			}
+			k := "prod|" + commit + "|" + c
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			class := "gate"
+			if prodWaits[c] {
+				class = "wait"
+			}
+			blocks = append(blocks, wallBlock{kind: "prod_refused", wall: c, class: class, repo: prodRepo, commit: commit})
+		}
+	}
+	return blocks
 }
 
 // unreadSessions says how many commits' sessions were not read in time.

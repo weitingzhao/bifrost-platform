@@ -87,6 +87,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		ctx = context.Background()
 	}
 	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+	blocked := wallBlocks(runs, judged, s.tasks, w)
 	out = append(out, deliveryReading(runs, w))
 	out = append(out, landReadings(runs, w)...)
 	out = append(out, s.lineCIReadings(ctx, runs, w)...)
@@ -135,11 +136,16 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, lineBlocks...)
-	refused, err := s.refusalReadings(w)
+	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, refused...)
+	waits, err := s.lawWaitReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, waits...)
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {
 		return nil, err
