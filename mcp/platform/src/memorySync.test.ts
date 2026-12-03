@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { cutBytes, entryOf, memoryDir, parseMemoryFile, seatDomainOf, syncOnce, type SyncDeps } from './memorySync.js'
+import { copiesMemory, cutBytes, entryOf, memoryDir, parseMemoryFile, seatDomainOf, syncOnce, type SyncDeps } from './memorySync.js'
 
 // Origin: 2026-12-01, ISSUE-116 (LAW-18 一): the store held 2 entries while one
 // machine kept 525 memory files; writing into the store was left to each agent
@@ -86,5 +86,14 @@ describe('memory sync', () => {
     assert.equal(cutBytes('short', 200), 'short')
     assert.equal(seatDomainOf('local_a', [{ id: 'x', session: 'local_a' }, { id: 'y', session: 'local_a', domain_id: 'coordination' }]), 'coordination')
     assert.equal(memoryDir('/w/Desktop/stocks', '/h'), '/h/.claude/projects/-w-Desktop-stocks/memory')
+  })
+  // 2026-12-03: the viewer bridges ran the copy too and every write was
+  // refused 401 (about 1,900 a day on foundation.any-role-required).
+  it('copies from the full PROD bridge only', () => {
+    assert.equal(copiesMemory({}), true)
+    assert.equal(copiesMemory({ PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' }), true)
+    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'redis', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_VIEWER_TOKEN' }), false)
+    assert.equal(copiesMemory({ MCP_BRIDGE_FOCUS: 'kubernetes', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' }), false)
+    assert.equal(copiesMemory({ PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_STG_OPERATOR_TOKEN' }), false)
   })
 })

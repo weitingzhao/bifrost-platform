@@ -152,13 +152,25 @@ export async function syncOnce(d: SyncDeps, copied: Map<string, number>): Promis
   return sent
 }
 
+/**
+ * Whether this MCP server copies: only the full bridge to PROD (no
+ * MCP_BRIDGE_FOCUS, token pinned to the PROD operator or not pinned). The
+ * other bridges of the same session run the same code with a viewer, STG or
+ * admin token; a viewer's write is refused 401, and the store's home is PROD.
+ */
+export function copiesMemory(env: NodeJS.ProcessEnv): boolean {
+  if ((env.MCP_BRIDGE_FOCUS ?? '').trim() !== '') return false
+  const key = (env.PLATFORM_TOKEN_ENV_KEY ?? '').trim()
+  return key === '' || key === 'PLATFORM_OPERATOR_TOKEN'
+}
+
 /** Start copying for this MCP server's session; a no-op outside a Claude Code session. */
 export function startMemorySync(
   env: NodeJS.ProcessEnv = process.env,
   rt: RuntimeDeps = defaultRuntimeDeps(),
 ): void {
   const cli = env.CLAUDE_CODE_SESSION_ID ?? ''
-  if (!cli || env.BIFROST_MEMORY_SYNC === 'off') return
+  if (!cli || env.BIFROST_MEMORY_SYNC === 'off' || !copiesMemory(env)) return
   const d: SyncDeps = {
     dir: memoryDir(env.CLAUDE_PROJECT_DIR || process.cwd()),
     cli,
@@ -175,7 +187,9 @@ export function startMemorySync(
     mtime: (path) => statSync(path).mtimeMs,
   }
   const copied = new Map<string, number>()
-  const round = () => void syncOnce(d, copied).catch(() => undefined)
+  // A failed round is retried next round; it is said on stderr (the MCP
+  // server's log), not swallowed.
+  const round = () => void syncOnce(d, copied).catch((e) => console.error(`memory sync: ${String(e).slice(0, 300)}`))
   setTimeout(round, 5_000).unref()
   setInterval(round, EVERY_MS).unref()
 }
