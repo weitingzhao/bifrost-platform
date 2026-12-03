@@ -47,7 +47,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 19
+const WallsRule = 20
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -73,6 +73,7 @@ var WallsRules = []string{
 	"17: a refusal is 401, 403, 413 or 429 (or a capped body): 409 and 423 answer a state that does not allow the request (a lease, a duplicate, a record's own author), not who asks, and make no wall by themselves; a manifest object (rbac, network-policy, argo-project) may be declared by a sidecar under walls/: file: names the manifest, match: its Kind/name whole, namespace: narrows it; a declaration in the manifest itself wins",
 	"18: a declaration's blocks_as: (or a sidecar entry's blocks_as list) names the labels its blocks carry in the block records, <kind>:<label> with kind land_refused (the refusal id), ci_red (the failed task), prod_refused (the failing condition) or action (the action id); blocks_as maps each label to its wall (a dup's to its main wall), a label claimed by two walls is listed in blocks_as_clash and mapped to neither, a malformed one in blocks_as_invalid",
 	"19: a declaration's basis: (or a sidecar entry's basis) names what the wall is set on, comma-separated <source>[:<ref>]: a data record (incident:<YYYY-MM-DD>, regression:<id>, audit:<ref>, regret:<ref>, wall_blocks, guard_blocks) or six-class:CORE-1[.<n>] or irreversible; each wall carries its basis, based counts the walls (not dup) with a well-formed one, no_basis those without, basis_invalid names the malformed",
+	"20: a tekton point carries its task: the name of the pipeline task (tasks[] or finally[]) its step runs in, or in a Task file the Task's metadata.name, so a CI run's failed task finds its wall",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -201,6 +202,9 @@ type WallPoint struct {
 	// Namespace is a manifest object's metadata.namespace, matched by a
 	// sidecar entry's namespace (rule 17).
 	Namespace string `json:"namespace,omitempty"`
+	// Task is a tekton point's task: the pipeline task its step runs in,
+	// or the Task's metadata.name in a Task file (rule 20).
+	Task string `json:"task,omitempty"`
 }
 
 // declare gives the point its declaration.
@@ -754,9 +758,32 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 func tektonSteps(file string, lines []string) []WallPoint {
 	var out []WallPoint
 	steps := -1
+	// task is the pipeline task the lines are in (rule 20): an item name of
+	// a tasks: or finally: list, or the Task's own metadata.name.
+	task, tasks, item, meta := "", -1, -1, false
 	for i, l := range lines {
 		indent := len(l) - len(strings.TrimLeft(l, " "))
 		t := strings.TrimSpace(l)
+		if t == "---" {
+			task, tasks, item, meta = "", -1, -1, false
+		} else if t != "" && !strings.HasPrefix(t, "#") {
+			switch {
+			case indent == 0:
+				meta = t == "metadata:"
+			case meta && task == "" && strings.HasPrefix(t, "name:"):
+				task = strings.Trim(strings.TrimSpace(strings.TrimPrefix(t, "name:")), `"'`)
+			}
+			if t == "tasks:" || t == "finally:" {
+				tasks, item = indent, -1
+			} else if tasks >= 0 && indent <= tasks && !strings.HasPrefix(t, "-") {
+				tasks, item = -1, -1
+			} else if tasks >= 0 && strings.HasPrefix(t, "-") && (item < 0 || indent == item) {
+				item = indent
+				if m := stepNameRe.FindStringSubmatch(l); m != nil {
+					task = m[2]
+				}
+			}
+		}
 		if t == "steps:" {
 			steps = indent
 			continue
@@ -768,7 +795,7 @@ func tektonSteps(file string, lines []string) []WallPoint {
 			continue
 		}
 		if m := stepNameRe.FindStringSubmatch(l); m != nil && len(m[1]) <= steps+2 && checkWordRe.MatchString(m[2]) {
-			out = append(out, WallPoint{Kind: "tekton", Name: m[2], File: file, Line: i + 1})
+			out = append(out, WallPoint{Kind: "tekton", Name: m[2], File: file, Line: i + 1, Task: task})
 		}
 	}
 	return out
@@ -1029,14 +1056,16 @@ type WallRow struct {
 	// the scan first saw this wall (kept from rule 6 on); Overdue when the
 	// last review is over ReviewDays old, or a wall first seen NewWallDays
 	// ago or more has none (ruling #806, LAW-17 three).
-	Guards    string   `json:"guards,omitempty"`
-	Revoke    string   `json:"revoke,omitempty"`
-	Reviewed  string   `json:"reviewed,omitempty"`
-	BlocksAs  []string `json:"blocks_as,omitempty"`
-	Basis     []string `json:"basis,omitempty"`
-	Complete  bool     `json:"complete"`
-	FirstSeen string   `json:"first_seen,omitempty"`
-	Overdue   bool     `json:"overdue"`
+	Guards   string   `json:"guards,omitempty"`
+	Revoke   string   `json:"revoke,omitempty"`
+	Reviewed string   `json:"reviewed,omitempty"`
+	BlocksAs []string `json:"blocks_as,omitempty"`
+	Basis    []string `json:"basis,omitempty"`
+	// Task is a tekton wall's pipeline task (rule 20).
+	Task      string `json:"task,omitempty"`
+	Complete  bool   `json:"complete"`
+	FirstSeen string `json:"first_seen,omitempty"`
+	Overdue   bool   `json:"overdue"`
 }
 
 // domainAt is the domain of a path of a repository by the map: its table's
@@ -1313,7 +1342,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 				state = judge(d)
 			}
 			w.List = append(w.List, WallRow{Kind: pt.Kind, Name: pt.Name, ID: pt.Decl, Law: d.Law, State: state, Owner: owner,
-				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed, BlocksAs: d.BlocksAs, Basis: d.Basis})
+				Where: k.Repo + ":" + pt.File + lineSuffix(pt.Line), Guards: d.Guards, Revoke: d.Revoke, Reviewed: d.Reviewed, BlocksAs: d.BlocksAs, Basis: d.Basis, Task: pt.Task})
 			if len(d.BlocksAs) > 0 {
 				wall := d.ID
 				if d.DupOf != "" {

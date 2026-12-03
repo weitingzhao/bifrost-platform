@@ -588,3 +588,60 @@ func TestBasisIsReadAndCounted(t *testing.T) {
 		t.Errorf("sidecar %+v", e)
 	}
 }
+
+// 2026-12-02, the CI line (LAW-17 四, blocks recorded by wall): a failed CI
+// run names its pipeline task (test-console), the tekton point only its step
+// (typecheck-lint-test-build), so ci_red could not be counted by wall. Each
+// tekton point carries the task its step runs in. The controls: a step in a
+// Task file carries the Task's metadata.name; a params item named like a
+// task inside a task item does not become the task.
+func TestTektonPointsCarryTheirTask(t *testing.T) {
+	pipeline := strings.Join([]string{
+		"apiVersion: tekton.dev/v1",
+		"kind: Pipeline",
+		"metadata:",
+		"  name: bifrost-ci-platform",
+		"spec:",
+		"  tasks:",
+		"    - name: clone",
+		"      taskRef:",
+		"        name: git-clone",
+		"    - name: test-console",
+		"      params:",
+		"        - name: reuse",
+		"          value: x",
+		"      taskSpec:",
+		"        steps:",
+		"          # wall: tekton.ci-platform.console law: LAW-17 二",
+		"          - name: typecheck-lint-test-build",
+		"            image: node",
+		"  finally:",
+		"    - name: report",
+		"      taskSpec:",
+		"        steps:",
+		"          - name: verify-report",
+		"            image: x",
+	}, "\n")
+	task := strings.Join([]string{
+		"apiVersion: tekton.dev/v1",
+		"kind: Task",
+		"metadata:",
+		"  name: bifrost-ci-platform-test-api",
+		"spec:",
+		"  params:",
+		"    - name: reuse",
+		"  steps:",
+		"    - name: go-vet-check",
+		"      image: golang",
+	}, "\n")
+	var got []string
+	for _, p := range tektonSteps("k8s/cicd/tekton/pipeline-ci-platform.yaml", strings.Split(pipeline, "\n")) {
+		got = append(got, p.Name+"@"+p.Task)
+	}
+	for _, p := range tektonSteps("k8s/cicd/tekton/task-test-api.yaml", strings.Split(task, "\n")) {
+		got = append(got, p.Name+"@"+p.Task)
+	}
+	if strings.Join(got, "|") != "typecheck-lint-test-build@test-console|verify-report@report|go-vet-check@bifrost-ci-platform-test-api" {
+		t.Errorf("%v", got)
+	}
+}
