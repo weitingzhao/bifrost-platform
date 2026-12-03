@@ -6,9 +6,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
-	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
-	"github.com/weitingzhao/bifrost-platform/api/internal/marketdata"
-	"github.com/weitingzhao/bifrost-platform/api/internal/tenant/appreadings"
+	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 )
 
 // mountCluster registers the cluster package's routes (foundation's
@@ -80,7 +78,7 @@ func bindClusterReadings(clusterH *cluster.Handler) {
 	// The compute domain evaluates the node pools; cluster declares the shape.
 	clusterH.Service().BindPools(computeassembly.PlacementClusterPools)
 	// The tenant domain reads its applications from what cluster gathers.
-	cluster.BindAppReadings(cluster.AppReadings{ApplicationsDomain: appreadings.EvalApplicationsDomain})
+	cluster.BindAppReadings(cluster.AppReadings{ApplicationsDomain: tenantassembly.AppReadingsEvalApplicationsDomain})
 	// The compute domain reads its domains (GPU, data warehouse, general workers) of service readiness.
 	cluster.BindComputeReadings(cluster.ComputeReadings{GPUDomain: computeassembly.ElasticGPUDomain, WorkersDomain: computeassembly.ElasticWorkersDomain})
 	// The compute domain's nodes: which are on demand, their mode, their power (moved out of cluster on 2026-11-19).
@@ -92,7 +90,7 @@ func bindClusterReadings(clusterH *cluster.Handler) {
 // trust-anchored) names its two write handlers on the cluster handler, which
 // forwards them; the market-data plugin's watchlist union reads the
 // environments' watchlists from its data probe.
-func bindDataClone(clusterH *cluster.Handler, dataH *dataclone.Handler, marketdataH *marketdata.Handler) {
+func bindDataClone(clusterH *cluster.Handler, dataH *tenantassembly.DataCloneHandler, marketdataH *tenantassembly.MarketDataHandler) {
 	clusterH.BindDataClone(cluster.DataCloneWrites{Clone: dataH.HandleDataClone, SchedulePut: dataH.HandleDataCloneSchedulePut})
 	marketdataH.Service().BindWatchlist(dataH.Service().WatchlistSymbols)
 }

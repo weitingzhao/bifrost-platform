@@ -39,7 +39,7 @@ func TestServerBindsThePoolEvaluator(t *testing.T) {
 	}
 	// The same for the tenant's readings of applications
 	// (cluster.BindAppReadings): unbound, the applications domain is unknown.
-	if !strings.Contains(string(src), "cluster.BindAppReadings(cluster.AppReadings{ApplicationsDomain: appreadings.EvalApplicationsDomain})") {
+	if !strings.Contains(string(src), "cluster.BindAppReadings(cluster.AppReadings{ApplicationsDomain: tenantassembly.AppReadingsEvalApplicationsDomain})") {
 		t.Fatal("bindClusterReadings does not bind tenant/appreadings to the cluster package")
 	}
 	// And for compute's readings of the elastic domains (cluster.BindComputeReadings).

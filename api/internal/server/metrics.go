@@ -6,6 +6,7 @@ import (
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
+	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 	"net/http"
 	"strings"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/maintainer"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry/pluginmetrics"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
@@ -32,7 +32,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	maintainer.Write(&b)
 	actuation.WriteAuthLoaded(&b, s.authLoaded)
 	if s.releasePolicy != nil {
-		ctx, cancel := context.WithTimeout(r.Context(), pluginmetrics.ProbeTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), tenantassembly.PluginMetricsProbeTimeout)
 		s.releasePolicy.Status(ctx)
 		cancel()
 	}
@@ -64,5 +64,5 @@ func (s *Server) pluginProbeFns() []func(context.Context) probe.PluginHealth {
 }
 
 func (s *Server) writePluginMetrics(b *strings.Builder, r *http.Request) {
-	pluginmetrics.Write(r.Context(), b, s.pluginProbeFns())
+	tenantassembly.PluginMetricsWrite(r.Context(), b, s.pluginProbeFns())
 }

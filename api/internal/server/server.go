@@ -21,8 +21,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/tenant/husbandry/checklistview"
-
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -41,12 +39,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
-	"github.com/weitingzhao/bifrost-platform/api/internal/ibgateway"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/marketdata"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
@@ -55,7 +50,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
 	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/topology"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
@@ -75,7 +69,7 @@ type Server struct {
 	cluster    *cluster.Handler
 	// dataclone is the tenant's data clone, freshness and data probe
 	// (moved out of cluster on 2026-11-17).
-	dataclone *dataclone.Handler
+	dataclone *tenantassembly.DataCloneHandler
 	deliveryA *deliveryassembly.Built
 	mcp       *computeassembly.MCPHandler
 	delivery  *deliveryassembly.DeliveryHandler
@@ -114,8 +108,8 @@ type Server struct {
 	mountPlane func(chi.Router)
 	selfhealth *computeassembly.SelfHealthHandler
 	network    *network.Handler
-	ibgateway  *ibgateway.Handler
-	marketdata *marketdata.Handler
+	ibgateway  *tenantassembly.IBGatewayHandler
+	marketdata *tenantassembly.MarketDataHandler
 	// tenant is the tenant domain's assembly (tenant/assembly): its handlers and routes.
 	tenant      *tenantassembly.Tenant
 	telemetry   *telemetry.Handler
@@ -254,7 +248,7 @@ func New(cfg *config.Config) (*Server, error) {
 		}}
 	// The compute domain's readings, served on /telemetry/overview?group=compute.
 	srv.telemetry.SetGroup(computeassembly.ReadingsGroup, computeassembly.ReadingsQueries)
-	srv.checklist.BindHusbandry(checklistview.Source(tenantA.Husbandry.Service()))
+	srv.checklist.BindHusbandry(tenantassembly.ChecklistSource(tenantA.Husbandry.Service()))
 	// One producer of maintenance signals: only the PROD workers overlay sets
 	// CHECKLIST_PROBER=on (TD-253).
 	if role.RunsWorkers() && checklist.ProberWanted() {
@@ -477,7 +471,7 @@ func (s *Server) datastoreSnapshot(ctx context.Context) *probe.DatastoreSnapshot
 }
 
 func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) {
-	topology.Route{Cfg: s.cfg, Live: s.liveHosts,
+	tenantassembly.TopologyRoute{Cfg: s.cfg, Live: s.liveHosts,
 		Matrix: func(ctx context.Context, env config.Environment) probe.MatrixResponse {
 			return s.prober.ProbeEnvironmentWithDatastore(ctx, env, s.datastoreSnapshot(ctx))
 		}}.ServeHTTP(w, r)
@@ -486,8 +480,8 @@ func (s *Server) handleTopology(w http.ResponseWriter, r *http.Request) {
 // liveHosts reads which machines are cluster nodes and which hosts Prometheus
 // scrapes, for the topology answer. Either source may be missing (no cluster
 // in a local run, Prometheus down): the answer then keeps what the file says.
-func (s *Server) liveHosts(ctx context.Context) topology.Live {
-	live := topology.Live{ClusterNodes: map[string]string{}}
+func (s *Server) liveHosts(ctx context.Context) tenantassembly.TopologyLive {
+	live := tenantassembly.TopologyLive{ClusterNodes: map[string]string{}}
 	if s.cluster != nil {
 		nodes := s.cluster.ClusterNodes(ctx)
 		if nodes.Reachability != probe.ReachFail && len(nodes.Nodes) > 0 {
