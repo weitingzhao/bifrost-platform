@@ -7,7 +7,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
@@ -53,6 +52,6 @@ var boundarySource = func() deliveryassembly.ViewBoundarySource {
 		},
 		Tuning:            keys,
 		WaitBoundaries:    b.WaitBoundaries,
-		ComparisonFileCap: releasepolicy.ComparisonFileCap(),
+		ComparisonFileCap: deliveryassembly.PolicyComparisonFileCap(),
 	}
 }()

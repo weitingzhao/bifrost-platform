@@ -9,7 +9,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -24,7 +23,7 @@ const migrationActionID = deliveryassembly.MigrateActionID
 // this server wired.
 type ownMigrations struct{ s *Server }
 
-func (o ownMigrations) Own(ctx context.Context) (releasepolicy.OwnMigrations, error) {
+func (o ownMigrations) Own(ctx context.Context) (deliveryassembly.PolicyOwnMigrations, error) {
 	s := o.s
 	return deliveryassembly.MigrateOwnSource{
 		Applied: func() (map[int]string, bool, bool) {

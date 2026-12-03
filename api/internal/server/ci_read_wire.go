@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -134,7 +134,7 @@ func (s *Server) ciDomainsAhead(ctx context.Context) {
 // wireEvidenceGate makes the ledger the delivery service's CI reader and
 // returns it; nil when this process has no delivery service. The database is
 // read when asked: before it connects, or without one, the answer is an error.
-func (s *Server) wireEvidenceGate() delivery.CIReader {
+func (s *Server) wireEvidenceGate() deliveryassembly.DeliveryCIReader {
 	if s.delivery == nil {
 		return nil
 	}

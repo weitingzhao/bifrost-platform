@@ -1,10 +1,10 @@
 package server
 
 import (
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"errors"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
@@ -12,7 +12,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -74,9 +73,9 @@ func (s *Server) headWorldOf() *deliveryassembly.HeadLive {
 // layer: git.main.advanced -> the run -> release.deploy.finished could not be
 // followed, no event carried a cause). A run started by the loop's own
 // reconciliation, with no wake since the last start, names none.
-func (s *Server) startHeadRelease(ctx context.Context, principal, pipeline, revision string, params map[string]string) (delivery.PipelineRunView, string, error) {
+func (s *Server) startHeadRelease(ctx context.Context, principal, pipeline, revision string, params map[string]string) (deliveryassembly.DeliveryPipelineRunView, string, error) {
 	cause := s.bus.head.LastWake()
-	run, heldBy, err := s.delivery.StartDeliveryIfFree(delivery.WithCause(ctx, cause, s.bus.head.WakeEnv()), principal, pipeline, revision, params)
+	run, heldBy, err := s.delivery.StartDeliveryIfFree(deliveryassembly.DeliveryWithCause(ctx, cause, s.bus.head.WakeEnv()), principal, pipeline, revision, params)
 	if err == nil && run.Name != "" && cause != "" {
 		s.bus.head.ClearWake(cause)
 	}

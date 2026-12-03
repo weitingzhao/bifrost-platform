@@ -36,8 +36,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
@@ -53,7 +51,7 @@ type agentRuntime struct {
 	schema *schemawatch.Watch
 	// evidenceCI is the ledger answering "did CI pass" (evidence_gate.go);
 	// nil in a process with no delivery service: then CI is not read.
-	evidenceCI delivery.CIReader
+	evidenceCI deliveryassembly.DeliveryCIReader
 	// late is the runtime's database as it connects: its routes are ready
 	// once it is (/health says agentrt_ready); nil without AGENTRT_DSN.
 	late *runtimedb.Late
@@ -102,7 +100,7 @@ var lawPlans lawstore.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids
 func (s *Server) wireAgentRuntime(role config.Role) {
 	rt := &agentRuntime{api: &agentrtAPI{Logf: func(format string, args ...any) {
 		slog.Warn("agentrt", "detail", fmt.Sprintf(format, args...))
-	}, Ask: s.questionRuntime.Ask(), Anchor: releasepolicy.RuleAnchors(),
+	}, Ask: s.questionRuntime.Ask(), Anchor: deliveryassembly.PolicyRuleAnchors(),
 		DiskFloor: deliveryassembly.ViewDiskFloorFromEnv(), MailWake: s.mailWake}, env: strings.TrimSpace(os.Getenv("AGENTRT_ENV"))}
 	s.agentRuntime = rt
 	// The memory store's view of the roster (LAW-18 六): the ownership
@@ -271,7 +269,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 	}
 	if s.delivery != nil {
-		s.delivery.ReadConfigurationMainThrough(func(gitea delivery.MainHeadReader) delivery.MainHeadReader {
+		s.delivery.ReadConfigurationMainThrough(func(gitea deliveryassembly.DeliveryMainHeadReader) deliveryassembly.DeliveryMainHeadReader {
 			return func(ctx context.Context, repo string) (string, error) {
 				return s.mainOf("config-boundaries", gitea)(ctx, repo)
 			}
@@ -552,7 +550,7 @@ func passOf(pass func(context.Context) (int, error)) func(context.Context) error
 func (s *Server) agentRuntimeSources() agentrtSources {
 	var (
 		ap  approvalReader
-		ci  delivery.CIReader
+		ci  deliveryassembly.DeliveryCIReader
 		rel currentDeployment
 	)
 	if s.approvals != nil {

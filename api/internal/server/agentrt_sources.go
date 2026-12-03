@@ -13,7 +13,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 )
 
 // What the agent runtime reads of the platform's stores lives in the
@@ -30,7 +29,7 @@ var (
 )
 
 // gitAccess is the delivery service's Gitea access as gitread reads it.
-func gitAccess(access func(context.Context) (delivery.GiteaAccess, error)) func(context.Context) (gitread.Access, error) {
+func gitAccess(access func(context.Context) (deliveryassembly.DeliveryGiteaAccess, error)) func(context.Context) (gitread.Access, error) {
 	return func(ctx context.Context) (gitread.Access, error) {
 		a, err := access(ctx)
 		return gitread.Access{Base: a.Base, Org: a.Org, User: a.User, Pass: a.Pass}, err
@@ -39,7 +38,7 @@ func gitAccess(access func(context.Context) (delivery.GiteaAccess, error)) func(
 
 // giteaCommitTree reads the git tree of a commit of <org>/<repo> from Gitea
 // with the delivery service's read-only credential (gitread.CommitTree).
-func giteaCommitTree(access func(context.Context) (delivery.GiteaAccess, error), client *http.Client) func(context.Context, string, string) (string, error) {
+func giteaCommitTree(access func(context.Context) (deliveryassembly.DeliveryGiteaAccess, error), client *http.Client) func(context.Context, string, string) (string, error) {
 	return gitread.CommitTree(gitAccess(access), client)
 }
 
@@ -88,7 +87,7 @@ type (
 // release records. A record that cannot be read now is
 // ok=false: the plan loop records nothing for it, a fact seen before stays
 // seen, and gates_passed on the deployment is unknown.
-func agentRuntimeSources(ap approvalReader, question func(context.Context, string) (seenfacts.Question, bool), ci delivery.CIReader, rel currentDeployment) agentrtSources {
+func agentRuntimeSources(ap approvalReader, question func(context.Context, string) (seenfacts.Question, bool), ci deliveryassembly.DeliveryCIReader, rel currentDeployment) agentrtSources {
 	src := agentrtSources{Sources: planloop.Sources{
 		Approval: func(context.Context, int64) (seenfacts.ApprovalFact, bool) { return seenfacts.ApprovalFact{}, false },
 		Question: func(context.Context, string) (seenfacts.Question, bool) { return seenfacts.Question{}, false },

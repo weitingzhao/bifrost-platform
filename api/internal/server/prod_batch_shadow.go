@@ -1,15 +1,14 @@
 package server
 
 import (
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 )
 
 // The shadow of "the platform releases PROD in batches": the judgement is in
@@ -46,7 +45,7 @@ func (s *Server) prodShadowReads() deliveryassembly.HeadProdReads {
 		reads.Rule, reads.Current = s.releases.Service().RuleOf, s.releases.Service().Current
 	}
 	if s.releasePolicy != nil {
-		reads.Policy = func(ctx context.Context, params map[string]any) releasepolicy.Decision {
+		reads.Policy = func(ctx context.Context, params map[string]any) deliveryassembly.PolicyDecision {
 			return s.releasePolicy.Evaluate(ctx, prodShadowAsksAbout, params)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"time"
 
@@ -21,7 +22,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/regressions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 )
 
@@ -93,7 +93,7 @@ func (s *Server) earnedReadRoutes(ctx context.Context) map[string]bool {
 	if s.telemetry == nil {
 		return nil
 	}
-	return s.busEffect().EarnedReadRoutes(ctx, delivery.CacheRoutes(), delivery.ReadersCompareN())
+	return s.busEffect().EarnedReadRoutes(ctx, deliveryassembly.DeliveryCacheRoutes(), deliveryassembly.DeliveryReadersCompareN())
 }
 
 // busRunDetail answers a subscription row's params.detail.
@@ -110,7 +110,7 @@ func (s *Server) busRunDetail() subscribe.Detail {
 
 // openRegressions is the release context's reader: repo's known regressions
 // on main with no fix recorded, newest first.
-func (s *Server) openRegressions(ctx context.Context, repo string) ([]delivery.KnownRegression, error) {
+func (s *Server) openRegressions(ctx context.Context, repo string) ([]deliveryassembly.DeliveryKnownRegression, error) {
 	open, err := s.busRegressions().Open(ctx, repo)
 	if err != nil {
 		return nil, err
@@ -118,10 +118,10 @@ func (s *Server) openRegressions(ctx context.Context, repo string) ([]delivery.K
 	return knownRegressions(open), nil
 }
 
-func knownRegressions(open []regressions.Regression) []delivery.KnownRegression {
-	out := make([]delivery.KnownRegression, 0, len(open))
+func knownRegressions(open []regressions.Regression) []deliveryassembly.DeliveryKnownRegression {
+	out := make([]deliveryassembly.DeliveryKnownRegression, 0, len(open))
 	for _, g := range open {
-		out = append(out, delivery.KnownRegression{Introduced: g.Introduced, Impact: g.Impact, By: g.By, KnownAt: g.KnownAt.UTC().Format(time.RFC3339)})
+		out = append(out, deliveryassembly.DeliveryKnownRegression{Introduced: g.Introduced, Impact: g.Impact, By: g.By, KnownAt: g.KnownAt.UTC().Format(time.RFC3339)})
 	}
 	return out
 }

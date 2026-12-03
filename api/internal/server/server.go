@@ -42,7 +42,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/dataclone"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ibgateway"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
@@ -51,7 +50,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
@@ -80,7 +78,7 @@ type Server struct {
 	dataclone *dataclone.Handler
 	deliveryA *deliveryassembly.Built
 	mcp       *computeassembly.MCPHandler
-	delivery  *delivery.Handler
+	delivery  *deliveryassembly.DeliveryHandler
 	// unitTrees reads commits' trees from Gitea for the unit plan
 	// (gitread.Trees), keeping the blobs it read.
 	unitTrees *gitread.Trees
@@ -130,7 +128,7 @@ type Server struct {
 	// questionRuntime is the Owner-question record; the type lives in
 	// agentrt/questionbridge.
 	questionRuntime *questionbridge.Runtime
-	releasePolicy   *releasepolicy.Engine
+	releasePolicy   *deliveryassembly.PolicyEngine
 	agentThreads    *lineageassembly.Threads
 	agentRuntime    *agentRuntime
 	bus             busWiring // the event bus, step 1 (bus_wire.go)
@@ -212,7 +210,7 @@ func New(cfg *config.Config) (*Server, error) {
 		dataclone:       dataH,
 		deliveryA:       deliveryA,
 		mcp:             computeassembly.MCPNewHandler(),
-		delivery:        delivery.NewHandler(cfg, audit),
+		delivery:        deliveryassembly.DeliveryNewHandler(cfg, audit),
 		checklist:       checklistH,
 		opsagent:        opsagent.NewHandler(audit),
 		plane:           plane,

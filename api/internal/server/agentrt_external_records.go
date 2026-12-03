@@ -2,13 +2,13 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"os"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
@@ -62,7 +62,7 @@ func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources
 }
 
 // runFailure adapts delivery observations to the CI failure projection.
-func runFailure(failed []delivery.FailedTask) (tasks, tests []string, class string) {
+func runFailure(failed []deliveryassembly.DeliveryFailedTask) (tasks, tests []string, class string) {
 	var observations []verificationassembly.CIRunViewFailedTask
 	for _, f := range failed {
 		observations = append(observations, verificationassembly.CIRunViewFailedTask{Task: f.Task, Tests: f.Tests, NamesTests: f.NamesTests})

@@ -1,10 +1,10 @@
 package server
 
 import (
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 )
 
 // handleReleaseContext serves GET /api/v1/delivery/context (read-only,
@@ -13,7 +13,7 @@ import (
 // request time: release records, approvals, questions and the known
 // regressions on main, each read without a sweep or any write.
 func (s *Server) handleReleaseContext(w http.ResponseWriter, r *http.Request) {
-	src := delivery.ReleaseContextSources{}
+	src := deliveryassembly.DeliveryReleaseContextSources{}
 	if s.releases != nil && s.releases.Service() != nil {
 		src.Current = s.releases.Service().Current
 		src.Rule = s.releases.Service().RuleOf
@@ -34,15 +34,15 @@ func (s *Server) handleReleaseContext(w http.ResponseWriter, r *http.Request) {
 // approvalsSeen reads the owner's approval records as delivery's release
 // context reads them (delivery.ApprovalSeen): which status is a rejection is
 // the store's word, said here.
-func approvalsSeen(read func() ([]approvals.Approval, error)) func() ([]delivery.ApprovalSeen, error) {
-	return func() ([]delivery.ApprovalSeen, error) {
+func approvalsSeen(read func() ([]approvals.Approval, error)) func() ([]deliveryassembly.DeliveryApprovalSeen, error) {
+	return func() ([]deliveryassembly.DeliveryApprovalSeen, error) {
 		list, err := read()
 		if err != nil {
 			return nil, err
 		}
-		out := make([]delivery.ApprovalSeen, 0, len(list))
+		out := make([]deliveryassembly.DeliveryApprovalSeen, 0, len(list))
 		for _, a := range list {
-			out = append(out, delivery.ApprovalSeen{
+			out = append(out, deliveryassembly.DeliveryApprovalSeen{
 				ID: a.ID, Number: a.Number, Action: a.Action, Requester: a.Requester, Summary: a.Summary,
 				CreatedAt: a.CreatedAt, Params: a.Params, KeyParams: a.KeyParams,
 				Channel: a.Channel, Rejected: a.Status == approvals.StatusRejected, RejectReason: a.RejectReason,

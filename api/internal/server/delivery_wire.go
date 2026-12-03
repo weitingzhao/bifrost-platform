@@ -12,7 +12,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 )
 
 // mountDelivery hands the delivery domain's routes (delivery/assembly, since
@@ -43,14 +42,14 @@ func (s *Server) mountDelivery(r chi.Router) {
 	// (handleReleasePolicyCheck) answers for the same request: the action's
 	// own Extract and tier, then the engine's Check. Read when called: the
 	// policy is wired after the routes are mounted.
-	shippablePolicy := func(ctx context.Context, pipeline, revision, who string, params map[string]string) (releasepolicy.CheckAnswer, error) {
+	shippablePolicy := func(ctx context.Context, pipeline, revision, who string, params map[string]string) (deliveryassembly.PolicyCheckAnswer, error) {
 		const id = "start_pipeline_run"
 		if s.releasePolicy == nil {
-			return releasepolicy.CheckAnswer{}, errors.New("the release policy is not wired")
+			return deliveryassembly.PolicyCheckAnswer{}, errors.New("the release policy is not wired")
 		}
 		act, ok := actions.ByID(id)
 		if !ok {
-			return releasepolicy.CheckAnswer{}, errors.New(id + " is not in the action catalog")
+			return deliveryassembly.PolicyCheckAnswer{}, errors.New(id + " is not in the action catalog")
 		}
 		body := map[string]any{"name": pipeline, "revision": revision, "params": params}
 		if who != "" {
@@ -58,14 +57,14 @@ func (s *Server) mountDelivery(r chi.Router) {
 		}
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return releasepolicy.CheckAnswer{}, err
+			return deliveryassembly.PolicyCheckAnswer{}, err
 		}
 		request, err := act.Extract(nil, raw)
 		if err != nil {
-			return releasepolicy.CheckAnswer{}, err
+			return deliveryassembly.PolicyCheckAnswer{}, err
 		}
 		tier := act.TierOf(ctx, request)
-		return s.releasePolicy.Check(ctx, id, releasepolicy.Tier(tier), tier.NeedsApproval(), pipeline, request), nil
+		return s.releasePolicy.Check(ctx, id, deliveryassembly.PolicyTier(tier), tier.NeedsApproval(), pipeline, request), nil
 	}
 	deliveryassembly.Mount(r, deliveryassembly.Gates{
 		Viewer:   s.auth.Require(actuation.RoleViewer),

@@ -1,14 +1,14 @@
 package server
 
 import (
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 )
 
@@ -47,7 +47,7 @@ func (s *Server) unitTreesOf() unitTreesFunc {
 func (s *Server) placedUnitConfig(ctx context.Context) (verificationassembly.UnitExecConfig, error) {
 	return verificationassembly.UnitExecPlacedConfig(ctx, s.delivery.PipelinesNamespace(), computeassembly.PlacementHostIDLabel,
 		func(ctx context.Context) (string, string, bool) {
-			p, measured := s.delivery.PlaceTask(ctx, delivery.UnitTask)
+			p, measured := s.delivery.PlaceTask(ctx, deliveryassembly.DeliveryUnitTask)
 			return p.Node, p.Why, measured
 		})
 }

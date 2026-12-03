@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"net/http"
@@ -12,10 +13,8 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/maintainer"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry/pluginmetrics"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
@@ -44,11 +43,11 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 		full = s.agentRuntime.fullCI.Load()
 	}
 	verificationassembly.WriteMetrics(&b, full)
-	releasepolicy.WriteMetrics(&b)
+	deliveryassembly.PolicyWriteMetrics(&b)
 	lineageassembly.WriteThreadMetrics(&b)
 	relay.WriteMetrics(&b)
 	gatecluster.WriteMetrics(&b)
-	delivery.WriteBusReaderMetrics(&b)
+	deliveryassembly.DeliveryWriteBusReaderMetrics(&b)
 	readerseen.WriteMetrics(&b)
 	kubemetrics.Write(&b)
 	s.httpMetrics.Write(&b)

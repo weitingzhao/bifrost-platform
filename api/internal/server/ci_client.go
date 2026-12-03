@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"errors"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
-	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/dynamic"
@@ -20,7 +20,7 @@ func (s *Server) landingGateRuns() func(string, func(*unstructured.Unstructured)
 		return nil
 	}
 	return func(pipeline string, keep func(*unstructured.Unstructured) bool, listed func() ([]unstructured.Unstructured, error)) ([]unstructured.Unstructured, error) {
-		return s.delivery.GateRuns(delivery.RouteLandingFull, []string{pipeline}, keep, listed)
+		return s.delivery.GateRuns(deliveryassembly.DeliveryRouteLandingFull, []string{pipeline}, keep, listed)
 	}
 }
 
