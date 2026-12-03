@@ -114,13 +114,20 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	// kept read; a seat that ended seats no one.
 	rt.api.Roster = func() coord.Roster {
 		doc := s.catalogScanner().Seats()
-		ro := coord.Roster{Domains: map[string]bool{}, Seats: map[string][]string{}}
+		ro := coord.Roster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{}}
 		for id := range doc.Domains {
 			ro.Domains[id] = true
 		}
 		for _, st := range doc.Seats {
 			if st.Thread != "" && st.Domain != "" && st.Ended == "" {
 				ro.Seats[st.Thread] = append(append(ro.Seats[st.Thread], st.Domain), st.AlsoDomains...)
+			}
+			// Mail to roster:<seat>: the thread the map gives it (a liaison's when no one sits it).
+			if st.Thread != "" && st.Ended == "" {
+				ro.Addresses[st.Seat] = st.Thread
+				if st.Name != "" {
+					ro.Addresses[st.Name] = st.Thread
+				}
 			}
 		}
 		ro.Known = len(ro.Domains) > 0 && len(ro.Seats) > 0

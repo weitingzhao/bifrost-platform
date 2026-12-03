@@ -32,18 +32,32 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, b.To, b.Kind, []byte(b.Body), b.Matter)
+	to := b.To
+	if strings.HasPrefix(to, coord.RosterPrefix) {
+		ro := coord.Roster{}
+		if rt.Roster != nil {
+			ro = rt.Roster()
+		}
+		if to, err = ro.ResolveAddress(b.To); err != nil {
+			rt.Host.Fail(w, err)
+			return
+		}
+	}
+	id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, to, b.Kind, []byte(b.Body), b.Matter)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
 	}
-	out := map[string]any{"message_id": id, "from": who.Actor, "to": b.To}
+	out := map[string]any{"message_id": id, "from": who.Actor, "to": to}
+	if to != b.To {
+		out["resolved_from"] = b.To
+	}
 	// The letter is sent; a failed count only leaves the receiver's state out.
 	if coord.Leaks([]byte(b.Body)) {
 		out["secret_note"] = "this letter looks like it holds a secret (a key, token or password); Ops shows letters masked, but the stored text keeps it: do not write secrets into letters"
 	}
-	if coord.ReadsMail(b.To) {
-		if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), b.To, id, time.Now()); err == nil {
+	if coord.ReadsMail(to) {
+		if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), to, id, time.Now()); err == nil {
 			out["recipient"] = rm
 		}
 	}
