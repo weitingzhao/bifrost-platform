@@ -28,7 +28,7 @@ func TestWallBlocks(t *testing.T) {
 	}
 	ci := func(commit, run string, at time.Time) eventlog.Row {
 		return row("pipeline_seen", at, map[string]any{"pipeline": "bifrost-ci-platform", "kind": "ci", "repo": "bifrost-platform",
-			"revision": commit, "run": run, "completed_at": ts(at), "result": "Failed"})
+			"revision": commit, "run": run, "uid": "u-" + run, "completed_at": ts(at), "result": "Failed"})
 	}
 	runs := []eventlog.Row{
 		land(cA, "refused: CI of 27cb629cd20b82d50eefc96fd5c620d6a37766ce failed (ci-platform-2kzgn); fix it and push ready/ again", h(1)),
@@ -39,11 +39,11 @@ func TestWallBlocks(t *testing.T) {
 		ci(cA, "ci-2", h(3)), // rerun of the same commit
 		ci(cC, "ci-3", h(4)),
 	}
-	tasks := func(_, _, run string) ([]string, error) {
-		switch run {
-		case "ci-1":
+	tasks := func(_, uid string) ([]string, error) {
+		switch uid {
+		case "u-ci-1":
 			return []string{"test-api", "code-health"}, nil
-		case "ci-2":
+		case "u-ci-2":
 			return []string{"test-api"}, nil
 		}
 		return nil, errors.New("no row")

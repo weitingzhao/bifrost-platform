@@ -35,6 +35,6 @@ func (s *Server) evalProm() coordassembly.EvalProm {
 // evalFailedTasks lends the evaluation readout the failed tasks of a CI run,
 // read from the evidence ledger through the verification domain's public read
 // (verificationassembly.EvidenceFailedTasks).
-func (s *Server) evalFailedTasks(ctx context.Context, repo, commit, run string) ([]string, error) {
-	return verificationassembly.EvidenceFailedTasks(ctx, s.recordDB(), repo, commit, run)
+func (s *Server) evalFailedTasks(ctx context.Context, repo, uid string) ([]string, error) {
+	return verificationassembly.EvidenceFailedTasks(ctx, s.recordDB(), repo, uid)
 }

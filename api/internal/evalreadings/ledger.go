@@ -39,7 +39,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	if lk.Tasks != nil {
-		src.tasks = func(repo, commit, run string) ([]string, error) { return lk.Tasks(ctx, repo, commit, run) }
+		src.tasks = func(repo, uid string) ([]string, error) { return lk.Tasks(ctx, repo, uid) }
 	}
 	return src.readings(w)
 }
@@ -50,7 +50,7 @@ type ledgerSource struct {
 	ofType      func(typ string, from, to time.Time) ([]eventlog.Row, error)
 	// tasks reads a failed run's tasks for the CI failure reading; nil leaves
 	// every failed run's task unrecorded.
-	tasks func(repo, commit, run string) ([]string, error)
+	tasks func(repo, uid string) ([]string, error)
 	// asks reads the asks between seats and their answers; nil leaves the
 	// ask readings unmeasured.
 	asks func(from, to time.Time) ([]askRow, error)

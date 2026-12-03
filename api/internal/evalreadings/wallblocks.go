@@ -306,7 +306,7 @@ const prodRepo = "bifrost-platform"
 //
 // Card tiers (approvalreadings /readings/wall-blocks) and the agent guard
 // (guard_blocks) are counted elsewhere.
-func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), read CommitMessage, w Window) []Reading {
+func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
 		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
 	d.Version = WallBlocksDefinitionVersion
@@ -360,7 +360,7 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 type wallBlock struct{ kind, wall, class, repo, commit string }
 
 // wallBlocks are the blocks of the window, as wallBlockReadings counts them.
-func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), w Window) []wallBlock {
+func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), w Window) []wallBlock {
 	var blocks []wallBlock
 	seen := map[string]bool{}
 	for _, r := range runs {

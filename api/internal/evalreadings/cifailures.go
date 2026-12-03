@@ -22,11 +22,11 @@ const CIFailuresDefinitionVersion = "2"
 // evidence ledger; with none, reason:<reason> when the run ended for another
 // reason than a failed task (the evidence ledger writes rows only for
 // reason Failed: a timeout or a cancel is not evidence); else unrecorded.
-func failedLabels(b map[string]any, tasksOf func(repo, commit, run string) ([]string, error)) []string {
+func failedLabels(b map[string]any, tasksOf func(repo, uid string) ([]string, error)) []string {
 	var tasks []string
 	if tasksOf != nil {
 		// A failed lookup leaves the run unrecorded rather than failing the readout.
-		tasks, _ = tasksOf(str(b, "repo"), str(b, "revision"), str(b, "run"))
+		tasks, _ = tasksOf(str(b, "repo"), str(b, "uid"))
 	}
 	if len(tasks) > 0 {
 		return tasks
@@ -51,7 +51,7 @@ func cancelledRun(b map[string]any) bool {
 // (statement.predicate.failed_tasks); none when the ledger has no failed row
 // for the run. The server lends it, reading through the evidence package; this
 // package does not import another domain (codeguard domain walls).
-type FailedTasks func(ctx context.Context, repo, commit, run string) ([]string, error)
+type FailedTasks func(ctx context.Context, repo, uid string) ([]string, error)
 
 // ciFailureReadings: the failed kind=ci runs completed in the window, by
 // pipeline and by the pipeline task that failed (the evidence row's
@@ -59,7 +59,7 @@ type FailedTasks func(ctx context.Context, repo, commit, run string) ([]string, 
 // guard tests that stopped a commit (test-api, code-health) apart from CI's
 // own faults (ci-infra): a fall in ci_success_ratio was mostly the former.
 // A run with two failed tasks counts under each.
-func ciFailureReadings(rows []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), w Window) []Reading {
+func ciFailureReadings(rows []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), w Window) []Reading {
 	src := "event ledger pipeline_seen kind=ci result=Failed, completed in window; failed tasks from the evidence ledger row of the same run"
 	d := def(src, "count of failed runs by pipeline and failed pipeline task; a run with no failed task row is labelled reason:<pipeline_seen reason> when that reason is not Failed (timeout, cancel), else unrecorded")
 	d.Version = CIFailuresDefinitionVersion

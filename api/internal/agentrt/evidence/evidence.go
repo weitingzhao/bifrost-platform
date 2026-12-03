@@ -423,6 +423,13 @@ func EvidenceByCommit(ctx context.Context, db eventlog.DB, repo, commit string, 
 	  WHERE repo = $1 AND commit_sha = $2 ORDER BY evidence_id DESC LIMIT $3`, repo, commit, limit)
 }
 
+// EvidenceByRunUID is the rows one run recorded, newest first. The run_uid
+// leads the unique key evidence_run_row_key, so this reads an index.
+func EvidenceByRunUID(ctx context.Context, db eventlog.DB, uid string, limit int) ([]EvidenceRow, error) {
+	return evidenceQuery(ctx, db, `SELECT `+evidenceColumns+` FROM agentrt.evidence
+	  WHERE run_uid = $1 ORDER BY evidence_id DESC LIMIT $2`, uid, limit)
+}
+
 // EvidenceByTree is the newest rows the CI pipelines' runs recorded for a git
 // tree of a repository, under whatever commit and whatever was beside it,
 // newest first.

@@ -16,7 +16,7 @@ func TestCIFailuresByFailedTask(t *testing.T) {
 	at := w.From.Add(time.Hour).Format(time.RFC3339)
 	run := func(name, pipeline, result string) eventlog.Row {
 		return eventlog.Row{Body: map[string]any{"kind": "ci", "run": name, "pipeline": pipeline, "result": result,
-			"repo": "bifrost-platform", "revision": "c-" + name, "started_at": at, "completed_at": at}}
+			"repo": "bifrost-platform", "revision": "c-" + name, "uid": "u-" + name, "started_at": at, "completed_at": at}}
 	}
 	rows := []eventlog.Row{
 		run("ci-api-a", "ci-platform", "Failed"),
@@ -26,10 +26,10 @@ func TestCIFailuresByFailedTask(t *testing.T) {
 	}
 	// What the server's lookup returns per run (land runs write no evidence row).
 	ledger := map[string][]string{
-		"c-ci-api-a/ci-api-a": {"test-api"},
-		"c-ci-api-b/ci-api-b": {"test-api", "code-health"},
+		"u-ci-api-a": {"test-api"},
+		"u-ci-api-b": {"test-api", "code-health"},
 	}
-	look := func(repo, commit, run string) ([]string, error) { return ledger[commit+"/"+run], nil }
+	look := func(repo, uid string) ([]string, error) { return ledger[uid], nil }
 	got := map[string]float64{}
 	for _, r := range ciFailureReadings(rows, look, w) {
 		got[r.Labels["pipeline"]+"/"+r.Labels["failed_task"]] = *r.Value
@@ -70,15 +70,15 @@ func TestFailedRunWithoutTasksLabelledByReason(t *testing.T) {
 	at := w.From.Add(time.Hour).Format(time.RFC3339)
 	run := func(name, reason string) eventlog.Row {
 		b := map[string]any{"kind": "ci", "run": name, "pipeline": "ci-platform", "result": "Failed",
-			"repo": "bifrost-platform", "revision": "c-" + name, "started_at": at, "completed_at": at}
+			"repo": "bifrost-platform", "revision": "c-" + name, "uid": "u-" + name, "started_at": at, "completed_at": at}
 		if reason != "" {
 			b["reason"] = reason
 		}
 		return eventlog.Row{Body: b}
 	}
 	rows := []eventlog.Row{run("a", "PipelineRunTimeout"), run("b", "Cancelled"), run("c", "Failed"), run("d", ""), run("e", "Failed")}
-	look := func(repo, commit, run string) ([]string, error) {
-		if run == "e" {
+	look := func(repo, uid string) ([]string, error) {
+		if uid == "u-e" {
 			return []string{"test-api"}, nil
 		}
 		return nil, nil
@@ -131,7 +131,7 @@ func TestDeliverFailedIsAWallBlock(t *testing.T) {
 		run("f", "bifrost-deliver-stg", "PipelineRunTimeout", ""),
 	}
 	// The evidence lookup is not asked for delivery runs.
-	look := func(repo, commit, run string) ([]string, error) { return []string{"from-evidence"}, nil }
+	look := func(repo, uid string) ([]string, error) { return []string{"from-evidence"}, nil }
 	got := map[string]int{}
 	for _, b := range wallBlocks(rows, nil, look, w) {
 		if b.kind != "deliver_failed" {
@@ -148,5 +148,22 @@ func TestDeliverFailedIsAWallBlock(t *testing.T) {
 		if got[k] != v {
 			t.Fatalf("%s: got %d, want %d (all %v)", k, got[k], v, got)
 		}
+	}
+}
+
+// 2026-12-03, verification line: 31 of 77 failed bifrost-ci-platform runs on
+// 2026-12-02 read "unrecorded". They were bifrost-ui push gates, which run with
+// revision "main"; the lookup asked the ledger by that revision and found no
+// row, though each run had one. The lookup now names the run by its uid.
+func TestFailedTasksLookedUpByRunUIDNotRevision(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), 1)
+	at := w.From.Add(time.Hour).Format(time.RFC3339)
+	rows := []eventlog.Row{{Body: map[string]any{"kind": "ci", "run": "ci-platform-pk4hl", "uid": "u-pk4hl", "pipeline": "bifrost-ci-platform",
+		"result": "Failed", "reason": "Failed", "repo": "bifrost-platform", "revision": "main", "started_at": at, "completed_at": at}}}
+	ledger := map[string][]string{"u-pk4hl": {"test-console"}}
+	look := func(repo, uid string) ([]string, error) { return ledger[uid], nil }
+	rs := ciFailureReadings(rows, look, w)
+	if len(rs) != 1 || rs[0].Labels["failed_task"] != "test-console" {
+		t.Fatalf("got %+v", rs)
 	}
 }
