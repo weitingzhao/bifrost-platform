@@ -73,3 +73,27 @@ func TestLawScanDefinitionSaysWhatItCounts(t *testing.T) {
 		}
 	}
 }
+
+// Origin: same day; the scanner now sends the span a flow scan read. A
+// label record checked after midnight whose span is the window's day lands
+// in that day, and one whose span is the day before does not, though its
+// checked_at is inside the window.
+func TestLawScanFlowRecordPlacedBySpan(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), 1)
+	const c = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	rec := func(since time.Time, at time.Time, n int) eventlog.Row {
+		return row("law.scan.recorded", at, map[string]any{"scan": "label", "repo": "infra", "commit": c, "rule": "label 5",
+			"count": float64(n), "checked_at": ts(at), "since": ts(since), "until": ts(since.Add(24 * time.Hour))})
+	}
+	rows := []eventlog.Row{
+		rec(day.From, day.To.Add(30*time.Minute), 6),                      // the window's day, checked after it
+		rec(day.From.Add(-24*time.Hour), day.From.Add(30*time.Minute), 9), // the day before, checked inside the window
+	}
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return rows, nil }}
+	rs, _ := src.lawScanReadings(day)
+	for _, r := range rs {
+		if r.Name == "law_scan_label" && (r.Value == nil || *r.Value != 6) {
+			t.Fatalf("label %+v", r)
+		}
+	}
+}

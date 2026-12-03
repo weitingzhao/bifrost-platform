@@ -60,7 +60,9 @@ type LawScanRecord struct {
 
 // LawScanReport is one scanner run as the scanner states it. Count is the
 // full number of places; Records holds them, the first MaxLawScanRecords
-// when there are more (Truncated says so and must agree).
+// when there are more (Truncated says so and must agree). Since and Until
+// are the span of commits a flow scan (origin, label) read, [since, until),
+// RFC 3339; both or neither, and only on a flow scan.
 type LawScanReport struct {
 	Scan      string          `json:"scan"`
 	Rule      string          `json:"rule"`
@@ -71,7 +73,12 @@ type LawScanReport struct {
 	Count     *int            `json:"count"`
 	Records   []LawScanRecord `json:"records"`
 	Truncated bool            `json:"truncated"`
+	Since     string          `json:"since,omitempty"`
+	Until     string          `json:"until,omitempty"`
 }
+
+// LawFlowScans are the scans that read a span of commits, not main's head.
+var LawFlowScans = map[string]bool{"origin": true, "label": true}
 
 func clean(s string, max int) (string, bool) {
 	s = strings.TrimSpace(s)
@@ -128,6 +135,18 @@ func LawScanBody(r LawScanReport) (map[string]any, error) {
 	if r.Truncated != (count > len(r.Records)) {
 		return nil, fmt.Errorf("truncated is true exactly when count is more than the records sent")
 	}
+	var since, until time.Time
+	if r.Since != "" || r.Until != "" {
+		if !LawFlowScans[scan] {
+			return nil, fmt.Errorf("since and until are sent only by origin and label, which read a span of commits")
+		}
+		var e1, e2 error
+		since, e1 = time.Parse(time.RFC3339, strings.TrimSpace(r.Since))
+		until, e2 = time.Parse(time.RFC3339, strings.TrimSpace(r.Until))
+		if e1 != nil || e2 != nil || !since.Before(until) {
+			return nil, fmt.Errorf("since and until are both RFC 3339 times, since before until (the span read, [since, until))")
+		}
+	}
 	recs := make([]any, 0, len(r.Records))
 	for i, x := range r.Records {
 		file, ok := clean(x.File, maxScanFile)
@@ -172,11 +191,15 @@ func LawScanBody(r LawScanReport) (map[string]any, error) {
 		}
 		recs = append(recs, rec)
 	}
-	return map[string]any{
+	body := map[string]any{
 		"subject": scan + "/" + repo, "scan": scan, "rule": rule, "repo": repo, "commit": commit,
 		"checked_at": at.UTC().Format(time.RFC3339Nano), "session": s,
 		"count": count, "records": recs, "ref": LawScanRef, "change": "recorded",
-	}, nil
+	}
+	if !since.IsZero() {
+		body["since"], body["until"] = since.UTC().Format(time.RFC3339), until.UTC().Format(time.RFC3339)
+	}
+	return body, nil
 }
 
 // RecordLawScan appends one complete law scan body as the writer; 0 with

@@ -246,3 +246,32 @@ func TestCheckupRoutesAnswerTheirRefusals(t *testing.T) {
 		}
 	}
 }
+
+// Origin: 2026-12-03, audit found the flow scans' window guessed from
+// checked_at; the scanner sends the span it read. The register takes it,
+// in UTC; a stock scan, half a span or a span backwards is refused.
+func TestALawScanFlowRecordNamesItsSpan(t *testing.T) {
+	r := goodScan()
+	r.Scan, r.Since, r.Until = "origin", "2026-12-02T00:00:00-06:00", "2026-12-03T00:00:00-06:00"
+	b, err := LawScanBody(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := eventlog.CheckBody(LawScanType, b); err != nil {
+		t.Fatalf("register refuses the body: %v", err)
+	}
+	if b["since"] != "2026-12-02T06:00:00Z" || b["until"] != "2026-12-03T06:00:00Z" {
+		t.Fatalf("span %v %v", b["since"], b["until"])
+	}
+	for name, f := range map[string]func(*LawScanReport){
+		"stock scan": func(x *LawScanReport) { x.Scan = "debt" },
+		"half":       func(x *LawScanReport) { x.Until = "" },
+		"backwards":  func(x *LawScanReport) { x.Since, x.Until = x.Until, x.Since },
+	} {
+		x := r
+		f(&x)
+		if _, err := LawScanBody(x); err == nil {
+			t.Fatalf("%s accepted", name)
+		}
+	}
+}

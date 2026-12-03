@@ -871,6 +871,9 @@ channels:
         # [{file, line, clause?, kind?, ref?, commit?, session?}], at most 2000
         - {name: records, kind: any}
         - {name: platform_universe_commit, kind: str, optional: true, pattern: '^[0-9a-f]{40}$'}
+        # origin and label only: the span of commits read, [since, until), UTC
+        - {name: since, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        - {name: until, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^recorded$'}
   catalog.users.changed:

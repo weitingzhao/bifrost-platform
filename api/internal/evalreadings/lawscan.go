@@ -9,7 +9,8 @@ import (
 
 // LawScanDefinitionVersion is the version of the law_scan_<scan> readings.
 // 2: the rule says what a window's value counts (a day's commits or main's
-// state, by scan) and that rule versions differ.
+// state, by scan) and that rule versions differ; a flow record that names
+// its span (since) is placed by it.
 const LawScanDefinitionVersion = "2"
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
@@ -21,9 +22,9 @@ var lawFlowScans = map[string]bool{"origin": true, "label": true}
 
 // lawScanWhat says what one record of scan counts and which day it is.
 func lawScanWhat(scan string) string {
-	const rerun = " A manual run may read another span; the record does not say which."
+	const rerun = " A manual run of a record without since may read another span the record does not name."
 	if lawFlowScans[scan] {
-		return "A record counts the hits on the commits that entered main in the span the scanner read; the daily run after Chicago midnight reads the Chicago day before, so window D counts the commits of D-1. A flow: days add up." + rerun
+		return "A record counts the hits on the commits that entered main in the span the scanner read. A record that names its span (since, until) is placed by since, so window D counts the commits of D; one that does not is placed by checked_at, and the daily run after Chicago midnight reads the Chicago day before, so there window D counts the commits of D-1. A flow: days add up." + rerun
 	}
 	return "A record counts what main's head held when the scanner ran (checked_at); the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. A stock: days do not add up."
 }
@@ -46,7 +47,15 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 	samples := map[string]int{}
 	for _, r := range rows {
 		at, ok := instant(r.Body, "checked_at")
-		if !ok || !in(at, w) {
+		if !ok {
+			continue
+		}
+		// A flow record that names its span is placed by the span's start.
+		if since, ok := instant(r.Body, "since"); ok {
+			if !in(since, w) {
+				continue
+			}
+		} else if !in(at, w) {
 			continue
 		}
 		scan, repo := str(r.Body, "scan"), str(r.Body, "repo")
@@ -67,7 +76,7 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 		d.Version = LawScanDefinitionVersion
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
-				Note: "no law.scan.recorded for this scan with checked_at in the window"}, false))
+				Note: "no law.scan.recorded for this scan in the window (placed by since, else checked_at)"}, false))
 			continue
 		}
 		repos := make([]string, 0, len(latest[scan]))
