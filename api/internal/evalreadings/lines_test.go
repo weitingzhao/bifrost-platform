@@ -2,6 +2,7 @@ package evalreadings
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,5 +103,51 @@ func TestLineReadings(t *testing.T) {
 	}
 	if rs, _ := (ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil }}).lineOwnerReadings(day); rs[0].Status != StatusUnmeasured {
 		t.Fatalf("no reader must be unmeasured: %+v", rs[0])
+	}
+}
+
+// Origin: the audit's spec 2026-12-02 (law brief before and after) needs the Owner's daily cards by line and day;
+// approval_seen carries to_owner (approvals.ToOwner) from the approvals line's 71977161 on. Facts written before it
+// cannot be classified: none classified is unmeasured, some is counted with the rest named in the note.
+func TestLineOwnerDailyCards(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	h := func(n float64) string { return ts(day.From.Add(time.Duration(n * float64(time.Hour)))) }
+	card := func(n int, requester string, toOwner any) eventlog.Row {
+		b := map[string]any{"approval": float64(n), "created_at": h(float64(n)), "requester": requester}
+		if toOwner != nil {
+			b["to_owner"] = toOwner
+		}
+		return row("approval_seen", day.From.Add(time.Hour), b)
+	}
+	src := func(rows ...eventlog.Row) ledgerSource {
+		return ledgerSource{
+			latestByKey: func(string, string, time.Time) ([]eventlog.Row, error) { return rows, nil },
+			domainOf: func(s string) string {
+				if s == "local_plan" {
+					return "plan"
+				}
+				return ""
+			},
+		}
+	}
+	rs, err := src(card(1, "thread:local_plan", "daily"), card(2, "thread:local_plan", "daily"), card(3, "thread:local_plan", "law"),
+		card(4, "thread:local_x", "daily"), card(5, "thread:local_plan", nil)).lineOwnerDailyCardReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Reading{}
+	for _, r := range rs {
+		got[r.Labels["domain"]] = r
+	}
+	if r := got["plan"]; r.Value == nil || *r.Value != 2 || !strings.Contains(r.Note, "1 cards of the window were written before") {
+		t.Fatalf("plan: %+v", r)
+	}
+	if r := got[lineUnknown]; r.Value == nil || *r.Value != 1 {
+		t.Fatalf("unknown: %+v", r)
+	}
+	// Control: only facts without to_owner is unmeasured, not 0.
+	rs, _ = src(card(5, "thread:local_plan", nil)).lineOwnerDailyCardReadings(day)
+	if len(rs) != 1 || rs[0].Status != StatusUnmeasured {
+		t.Fatalf("unclassified only: %+v", rs)
 	}
 }

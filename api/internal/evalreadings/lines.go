@@ -314,3 +314,55 @@ func lineUnknownShares(list []Reading, w Window) []Reading {
 	}
 	return list
 }
+
+// lineOwnerDailyCardReadings: line_owner_daily_cards, the cards created in the
+// window that reach the Owner as daily cards (approval_seen to_owner "daily",
+// classified by approvals.ToOwner when the fact was written), by the line of
+// the requesting thread. series=day gives them per day. Facts written before
+// approval_seen carried to_owner cannot be classified: when no card of the
+// window carries it the reading is unmeasured, and cards that do not are
+// counted in the note.
+func (s ledgerSource) lineOwnerDailyCardReadings(w Window) ([]Reading, error) {
+	const name = "line_owner_daily_cards"
+	d := lineDef("event ledger approval_seen (latest fact per card: created_at, requester, to_owner)",
+		"cards created in the window whose to_owner is daily, by the roster domain of the requester")
+	facts, err := s.latestByKey("approval_seen", "approval", time.Time{})
+	if err != nil {
+		return nil, fmt.Errorf("approval_seen: %w", err)
+	}
+	by := map[string]int{}
+	classified, unclassified := 0, 0
+	for _, r := range facts {
+		created, ok := instant(r.Body, "created_at")
+		if !ok || !in(created, w) {
+			continue
+		}
+		cls, has := r.Body["to_owner"].(string)
+		if !has {
+			unclassified++
+			continue
+		}
+		classified++
+		if cls == "daily" {
+			by[s.domain(str(r.Body, "requester"))]++
+		}
+	}
+	if classified == 0 {
+		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
+			Note: "no card of the window carries to_owner (approval_seen has it only on facts written since the approvals line added it)"}, false)}, nil
+	}
+	note := ""
+	if unclassified > 0 {
+		note = fmt.Sprintf("%d cards of the window were written before approval_seen carried to_owner and are not counted", unclassified)
+	}
+	if len(by) == 0 {
+		z := finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: note}, false)
+		measuredZero(&z)
+		return []Reading{z}, nil
+	}
+	out := make([]Reading, 0, len(by))
+	for _, dom := range sortedKeys(by) {
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"domain": dom}, Value: count(by[dom]), Unit: "count", Samples: by[dom], Window: w, Definition: d, Note: note}, false))
+	}
+	return out, nil
+}
