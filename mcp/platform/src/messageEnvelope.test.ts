@@ -206,6 +206,13 @@ describe('task letters', () => {
     assert.equal(JSON.parse(ok.body).task_id, id)
     assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: order, task_id: id }) as { error: string }).error), /its own id/)
   })
+  // 2026-12-03, LANE-COMMTASK: a read task its receiver will not deliver is closed by withdrawn.
+  it('a sender may withdraw a task with task_id', () => {
+    const id = 'm_01M8WZ3TEC5HPQCHK0RC0MXCXQ'
+    const w = buildEnvelope({ type: 'note', summary: 'withdrawn', task_id: id, verdict: 'withdrawn' })
+    assert.ok(!('error' in w))
+    assert.equal(JSON.parse(w.body).verdict, 'withdrawn')
+  })
   // 2026-12-03, LANE-COMMTASK, found by the work desk (m_01M8XJXNFKRA77R3TSQBCGZZ33): present() dropped
   // task_id, verdict, priority and the work order, so a work desk reading a delivery could not tell
   // which task it closed.

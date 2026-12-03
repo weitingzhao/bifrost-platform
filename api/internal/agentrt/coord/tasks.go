@@ -10,6 +10,8 @@ package coord
 //	delivered  its receiver sent a letter naming it in task_id
 //	accepted, returned   its sender's verdict on the delivery
 //	cancelled  its sender's verdict cancelled, sent before it was read
+//	withdrawn  its sender's verdict withdrawn, sent before a delivery: the
+//	           sender closes a task its receiver read but will not deliver
 //	expired    past need_by and still not read
 //
 // A later letter of its sender naming it in task_id with a priority changes
@@ -70,7 +72,7 @@ type Task struct {
 	Verdict       string     `json:"verdict,omitempty"`
 	VerdictAt     *time.Time `json:"verdict_at,omitempty"`
 	// CancelLate is a cancel its sender sent after the task was read: the
-	// receiver had it already, so it stands as claimed.
+	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
 }
 
@@ -201,6 +203,8 @@ func TasksOf(ls []taskLetter, now time.Time) []Task {
 				continue
 			}
 			t.Verdict, t.VerdictAt = "cancelled", &l.at
+		case l.from == t.From && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
+			t.Verdict, t.VerdictAt = "withdrawn", &l.at
 		case l.from == t.From && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = l.verdict, &l.at
 		case l.from == t.From && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
@@ -228,7 +232,7 @@ func TasksOf(ls []taskLetter, now time.Time) []Task {
 		}
 		if t.DeliveredAt != nil {
 			end = *t.DeliveredAt
-		} else if t.State == "cancelled" {
+		} else if t.State == "cancelled" || t.State == "withdrawn" {
 			end = *t.VerdictAt
 		}
 		t.WaitedSeconds = int64(end.Sub(t.At) / time.Second)

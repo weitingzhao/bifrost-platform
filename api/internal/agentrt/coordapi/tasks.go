@@ -50,5 +50,5 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 		tasks = []coord.Task{}
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "tasks": tasks, "read_at": now.UTC().Format(time.RFC3339),
-		"note": "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), expired (past need_by, not read). position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
+		"note": "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery, closing a task read but not to be delivered), expired (past need_by, not read). position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
 }

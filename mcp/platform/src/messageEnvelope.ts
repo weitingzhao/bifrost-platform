@@ -47,7 +47,7 @@ export const DELIVER_PART_MAX = 1500
 /**
  * A task's work order (LANE-COMMTASK): what to do, in which repo, and how its
  * result is judged; the rest is optional. Its state (queued, claimed,
- * delivered, accepted, returned, cancelled, expired) is read by the platform
+ * delivered, accepted, returned, cancelled, withdrawn, expired) is read by the platform
  * from the letters about it: list_tasks.
  */
 export interface TaskSpec {
@@ -64,8 +64,11 @@ export interface TaskSpec {
 }
 export const TASK_PRIORITIES = ['urgent', 'normal', 'whenever'] as const
 export type TaskPriority = (typeof TASK_PRIORITIES)[number]
-/** A sender's word on its task: cancelled before it is read; accepted or returned after its delivery. */
-export const TASK_VERDICTS = ['accepted', 'returned', 'cancelled'] as const
+/**
+ * A sender's word on its task: cancelled before it is read; withdrawn before a delivery (a task read
+ * but not to be delivered); accepted or returned after its delivery.
+ */
+export const TASK_VERDICTS = ['accepted', 'returned', 'cancelled', 'withdrawn'] as const
 export type TaskVerdict = (typeof TASK_VERDICTS)[number]
 export const TASK_FIELD_MAX = 2000
 

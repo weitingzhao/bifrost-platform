@@ -78,3 +78,37 @@ func TestAClaimedTaskPastItsNeedByIsOverdue(t *testing.T) {
 		t.Errorf("overdue %v %v, want true false", ts[0].Overdue, ts[1].Overdue)
 	}
 }
+
+// 2026-12-03, LANE-COMMTASK, found on PROD by the work desk: a task an old
+// desk read as an ordinary letter would never be delivered, and its sender
+// could not close it (cancelled holds only before the read, returned needs a
+// delivery). withdrawn closes a read task before a delivery; after a
+// delivery it changes nothing.
+func TestASenderWithdrawsAReadTaskBeforeADelivery(t *testing.T) {
+	t0 := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	r := t0.Add(time.Minute)
+	id := func(n byte) string { return "m_01M8WZ3TEC5HPQCHK0RC0MXCX" + string(rune('A'+n)) }
+	const a, b = "thread:local_a", "thread:local_b"
+	spec := &TaskSpec{Task: "t", Repo: "r", Acceptance: "a", NeedBy: t0.Add(10 * time.Minute).Format(time.RFC3339)}
+	ls := []taskLetter{
+		{id: id(0), from: a, to: b, at: t0, readAt: &r, typ: "task", spec: spec},
+		{id: id(1), from: a, to: b, at: t0, readAt: &r, typ: "task", spec: spec},
+		{id: id(2), from: a, to: b, at: t0, readAt: &r, typ: "task", spec: spec},
+		{id: id(3), from: a, to: b, at: t0.Add(5 * time.Minute), typ: "note", taskID: id(0), verdict: "withdrawn"},
+		{id: id(5), from: b, to: a, at: t0.Add(6 * time.Minute), typ: "deliver", taskID: id(2)},
+		{id: id(6), from: a, to: b, at: t0.Add(7 * time.Minute), typ: "note", taskID: id(2), verdict: "withdrawn"},
+	}
+	ts := TasksOf(ls, t0.Add(time.Hour))
+	if ts[0].State != "withdrawn" || ts[0].Overdue || ts[0].WaitedSeconds != 300 {
+		t.Errorf("withdrawn by its sender: state %q overdue %v waited %d, want withdrawn false 300", ts[0].State, ts[0].Overdue, ts[0].WaitedSeconds)
+	}
+	if ts[1].State != "claimed" || !ts[1].Overdue {
+		t.Errorf("not withdrawn: state %q overdue %v, want claimed true", ts[1].State, ts[1].Overdue)
+	}
+	if ts[2].State != "delivered" {
+		t.Errorf("withdrawn after a delivery: state %q, want delivered", ts[2].State)
+	}
+	if got := OverdueTasks(ts); len(got) != 1 || got[0].ID != id(1) {
+		t.Errorf("overdue %v, want only the task not withdrawn", got)
+	}
+}
