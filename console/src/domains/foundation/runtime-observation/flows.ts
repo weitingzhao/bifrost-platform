@@ -5,6 +5,7 @@ import type { BusObserve } from '@/domains/foundation/bus/busNerve'
 import type { BusClientsResponse } from '@/domains/foundation/bus/useBusStream'
 import { traceTimeline, type BusTraceResponse } from '@/domains/foundation/bus/busTrace'
 import type { SeatRow } from '@/domains/coordination/communication/seatRoster'
+import { unreadPlain } from './plain'
 
 type Get = (path: string) => Promise<unknown>
 /** A topic's newest event of the window as bus/observe gives it (listening.topics[].last_event). */
@@ -86,7 +87,7 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
       plain: c.status === 'lost' ? `Lost: nothing read within ${c.lost_after ?? 'its limit'}` : c.status === 'new' ? 'Reads without being declared' : c.status === 'idle' ? 'Declared, nothing to read yet' : `Last seen ${ago(c.last_seen)} ago`,
       source: `${c.name}: ${c.status} · kind ${c.kind ?? 'unknown'} · last seen ${c.last_seen ?? 'never'} · ${c.receipts} receipts in ${clients?.hours ?? '?'}h${c.note ? ' · ' + c.note : ''}`, evidence: ev('clients') })
   }
-  if (!clients) items.push({ id: 'flows:@clients', stage: 'look', name: 'Bus clients', word: 'unknown', plain: 'Who listens could not be read', source: ev('clients')[0]?.detail, evidence: ev('clients') })
+  if (!clients) items.push({ id: 'flows:@clients', stage: 'look', name: 'Bus clients', word: 'unknown', plain: unreadPlain('Who listens', ev('clients')), source: ev('clients')[0]?.detail, evidence: ev('clients') })
 
   for (const t of contract?.topics ?? []) {
     const heard = listen.get(t.type)
@@ -103,7 +104,7 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
       source: `${t.type} v${t.version} · publisher ${t.publisher} · domain ${t.domain ?? 'not declared'} · readers ${t.consumers.join(', ') || 'none declared'} · published ${published ?? 'not counted'} · heard ${heard?.heard ?? 'not counted'}${last ? ` · last event ${last.id} at ${clock(last.at)}` : ''}`,
       evidence: [...ev('contract'), ...ev('observe'), ...ev('trace:' + t.type)] })
   }
-  if (!contract) items.push({ id: 'flows:@contract', stage: 'look', name: 'Bus contract', word: 'unknown', plain: 'Who publishes what could not be read', source: ev('contract')[0]?.detail, evidence: ev('contract') })
+  if (!contract) items.push({ id: 'flows:@contract', stage: 'look', name: 'Bus contract', word: 'unknown', plain: unreadPlain('Who publishes what', ev('contract')), source: ev('contract')[0]?.detail, evidence: ev('contract') })
 
   // Unanswered letters and asks, one group per recipient (oldest first), one lamp per sender.
   const seat = seatNamer(f.raw.seats?.seats)
@@ -120,7 +121,7 @@ export function flowsOf(f: { raw: FlowsRaw; evidence: Record<string, readonly Re
       source: ls.map(l => `${l.from} → ${l.to} (${l.kind}): ${l.count} in ${observe?.hours ?? '?'}h · unanswered ${l.unacked} · oldest ${l.oldest_open ?? 'none'} · reply p50 ${l.ack_p50_s ?? 'not measured'} s`).join(' · '),
       evidence: [...ev('observe'), ...ev('seats')] })
   }
-  if (!observe) items.push({ id: 'flows:@observe', stage: 'look', name: 'Bus observe', word: 'unknown', plain: 'Waits and listening could not be read', source: ev('observe')[0]?.detail, evidence: ev('observe') })
+  if (!observe) items.push({ id: 'flows:@observe', stage: 'look', name: 'Bus observe', word: 'unknown', plain: unreadPlain('Waits and listening', ev('observe')), source: ev('observe')[0]?.detail, evidence: ev('observe') })
 
   // The page keeps the numbers; why each one is missing sits behind the "?" (notesWhy).
   const unmeasured = [{ what: 'publish→receipt latency per topic', why: 'no route offers it' }, ...(observe?.unmeasured ?? [])]

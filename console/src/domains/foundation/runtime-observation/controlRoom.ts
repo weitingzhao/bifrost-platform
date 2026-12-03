@@ -7,6 +7,7 @@ import { NO_ADDRESS } from './read'
 import type { DomainEdge } from './controlRoomReads'
 import type { ServicesRaw } from './servicesReads'
 import { operatorTime } from '@/lib/shell/operatorClock'
+import { unreadPlain } from './plain'
 
 /**
  * Signals' control room (ISSUE-9, 2026-11-24: a power plant's big screen, not a wall of cards; 箭10 approved the
@@ -66,13 +67,13 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
       uses: edges.filter(e => e.from === d.id).map(e => 'domain:' + e.to), usedBy: edges.filter(e => e.to === d.id).map(e => 'domain:' + e.from),
       evidence: [...(ev['domain:' + d.id] ?? ev['@domains'] ?? []), ...(input.edgesEvidence ? [input.edgesEvidence] : [])] })
   } else if (!input.operations) items.push({ id: '@domains', stage: 'domains', name: 'Domain status', word: 'pending', plain: 'Reading…', evidence: [] })
-  else items.push({ id: '@domains', stage: 'domains', name: 'Domain status', word: 'unknown', plain: 'The domain status could not be read', source: ev['@domains']?.[0]?.detail, evidence: ev['@domains'] ?? [] })
+  else items.push({ id: '@domains', stage: 'domains', name: 'Domain status', word: 'unknown', plain: unreadPlain('The domain status', ev['@domains']), source: ev['@domains']?.[0]?.detail, evidence: ev['@domains'] ?? [] })
 
   // CI: each registered CI pipeline's latest retained run.
-  if (input.operations && input.operations.raw.ciCatalog === false) items.push({ id: '@ci', stage: 'ci', name: 'CI catalog', word: 'unknown', plain: 'The CI pipeline list could not be read', source: ev['@ci']?.[0]?.detail, evidence: ev['@ci'] ?? [] })
+  if (input.operations && input.operations.raw.ciCatalog === false) items.push({ id: '@ci', stage: 'ci', name: 'CI catalog', word: 'unknown', plain: unreadPlain('The CI pipeline list', ev['@ci']), source: ev['@ci']?.[0]?.detail, evidence: ev['@ci'] ?? [] })
   for (const { name, data } of input.operations?.raw.ci ?? []) {
     const key = 'ci:' + name, label = name
-    if (!Array.isArray(data?.runs)) { items.push({ id: key, stage: 'ci', name: label, word: 'unknown', plain: 'Its runs could not be read', source: ev[key]?.[0]?.detail, evidence: ev[key] ?? [] }); continue }
+    if (!Array.isArray(data?.runs)) { items.push({ id: key, stage: 'ci', name: label, word: 'unknown', plain: unreadPlain('Its runs', ev[key]), source: ev[key]?.[0]?.detail, evidence: ev[key] ?? [] }); continue }
     const runs = [...data.runs].sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? '')), latest = runs[0]
     const end = Date.parse(data.generated_at), day = runs.filter(r => r.start_time && Date.parse(r.start_time) > end - 864e5)
     const failed = day.filter(r => r.status === 'False').length
@@ -89,7 +90,7 @@ export function controlRoomOf(input: ControlRoomInput): ControlRoomModel {
   if (hb?.lanes) for (const l of hb.lanes) {
     const word = statusOfWord(l.verdict)
     items.push({ id: 'data:' + l.id, stage: 'data', name: l.label, word, lamps: [{ label: 'reported', word, detail: `${l.verdict}: ${l.detail}` }], plain: word === 'ok' ? 'Healthy' : `Reported ${l.verdict}`, source: `${l.verdict}: ${l.detail}`, evidence: ev['data:' + l.id] ?? [] })
-  } else if (input.operations) items.push({ id: '@data', stage: 'data', name: 'Data husbandry', word: 'unknown', plain: 'The data lanes could not be read', source: ev['@data']?.[0]?.detail, evidence: ev['@data'] ?? [] })
+  } else if (input.operations) items.push({ id: '@data', stage: 'data', name: 'Data husbandry', word: 'unknown', plain: unreadPlain('The data lanes', ev['@data']), source: ev['@data']?.[0]?.detail, evidence: ev['@data'] ?? [] })
   for (const db of input.databases?.states ?? []) {
     const s = db.state, parts = (['ready', 'backup', 'archiving'] as const).map(k => ({ k, w: statusOfWord(s[k]) }))
     const bad = parts.filter(p => p.w !== 'ok').sort((a, b) => RANK[b.w] - RANK[a.w])[0]
@@ -171,7 +172,7 @@ function group(id: string, name: string, lamps: Lamp[], plainOk: string, evidenc
     source: lamps.map(l => `${l.label} ${l.detail ?? l.word}`).join(' · '), evidence, ...extra }
 }
 const unread = (id: string, name: string, what: string, evidence: readonly ReadEvidence[] = []): SignalItem =>
-  ({ id, stage: 'services', name, word: 'unknown', plain: `${what} could not be read`, source: evidence[0]?.detail, evidence })
+  ({ id, stage: 'services', name, word: 'unknown', plain: unreadPlain(what, evidence), source: evidence[0]?.detail, evidence })
 
 /**
  * Services: what runs on the platform and the trade environment it is viewed from, each module one lamp group.

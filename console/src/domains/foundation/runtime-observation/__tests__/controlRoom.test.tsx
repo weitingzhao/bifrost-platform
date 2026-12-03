@@ -127,6 +127,17 @@ it('reads as pending, not unknown, before the operations answer', () => {
   expect(m.items.find(i => i.id === '@domains')?.word).toBe('pending')
 })
 
+// 2026-12-03 STG signed out: Domain status said "could not be read" when the read was refused with 401; a signed-out read
+// says it needs a signed-in viewer (status or the source's own words); other failures still say could not be read, and why.
+it('says a signed-out read needs a signed-in viewer, not that it could not be read', () => {
+  const refused = (detail: string, status?: number) => ({ hardware, operations: { raw: {} as never, evidence: { '@domains': [{ source: '/api/v1/catalog/status', receivedAt: at, outcome: 'error' as const, detail, status }] } } })
+  const plain = (i: ControlRoomInput) => controlRoomOf(i).items.find(x => x.id === '@domains')?.plain
+  expect(plain(refused('Error: viewer or reporter or operator or admin or agentd token required'))).toBe('The domain status: needs a signed-in viewer')
+  expect(plain(refused('Error: request failed', 401))).toBe('The domain status: needs a signed-in viewer')
+  expect(plain(refused('TypeError: Failed to fetch'))).toBe('The domain status could not be read: the source could not be reached')
+  expect(plain(refused('something new'))).toBe('The domain status could not be read')  // control: an unclassified failure keeps the old line
+})
+
 it('shows the control room first: what needs attention counted apart from what cannot be read, the card wall one tap away', () => {
   const snapshot = { ...hardware, layerPanels: { domains: [], ci: [], data: [] }, controlRoom: controlRoomOf(input) }
   render(<RuntimeWorld snapshot={snapshot} frame={{ hrefs: { city: '#city', agents: '#collaboration', console: '#system' }, env: 'PROD' }}/>)
