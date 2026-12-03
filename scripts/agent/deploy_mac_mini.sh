@@ -2,7 +2,7 @@
 # Deploy the Mac mini out-of-band stack: operator-plane, peer-watchdog, and the
 # notification tokens those two need (NTFY_URL, NTFY_TOPIC, ALERT_RELAY_TOKEN,
 # plus the PROD viewer token).
-# Invoked by: python scripts/run_agent.py deploy · Console Operator Plane → Update primary/standby
+# Invoked by: python scripts/run_agent.py deploy (Owner's Mac; no Console button)
 #
 # Does not install a remediation runner, a Hermes gateway, Nous Hermes, or a
 # cluster kubeconfig. Each deploy removes those leftovers if a previous deploy
@@ -355,7 +355,7 @@ echo "==> Preflight SSH (BatchMode) → ${REMOTE}"
 if ! ssh "${SSH_OPTS[@]}" "${REMOTE}" 'echo ok' >/dev/null; then
   echo "ERROR: SSH BatchMode failed for ${REMOTE} with ${SSH_IDENTITY}." >&2
   echo "Fix: ssh-copy-id -i ${SSH_IDENTITY}.pub ${REMOTE}" >&2
-  echo "Console cannot type passwords — key auth is required for Update primary/standby." >&2
+  echo "The deploy runs non-interactively — key auth is required." >&2
   exit 2
 fi
 
