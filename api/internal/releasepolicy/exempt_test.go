@@ -60,6 +60,18 @@ func TestSignedPathEntriesExemptTagBumpsAndExactMirrors(t *testing.T) {
 	t.Run("the copy differs from its source: still a trust-anchor change", func(t *testing.T) {
 		wantWait(t, world(t, true, bumped, "rule: b\n").decide(nil), "no_trust_anchor_change")
 	})
+	t.Run("another entry without exemptions names the copy: still a hit", func(t *testing.T) {
+		f := world(t, true, bumped, "rule: a\n")
+		f.signPolicy(t, f.key, rptest.PolicyTextWith("rp-exempt-2", now.Add(-time.Hour), 90, func(doc map[string]any) {
+			paths := doc["paths"].(map[string]any)
+			paths["no_ddl"] = []map[string]any{{"repo": "repo-app", "paths": []string{job}, "lines_ignored": []string{`^\s*image:\s*\S+$`}}}
+			paths["no_trust_anchor_change"] = []map[string]any{
+				{"repo": "repo-app", "paths": []string{"k8s/**"}},
+				{"repo": "repo-app", "paths": []string{copyPath}, "mirror_of": map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}},
+			}
+		}, pipeline))
+		wantWait(t, f.decide(nil), "no_trust_anchor_change")
+	})
 	t.Run("a policy without the fields: every change hits, as before", func(t *testing.T) {
 		wantWait(t, world(t, false, bumped, "rule: a\n").decide(nil), "ddl-apply.yaml")
 	})

@@ -25,7 +25,9 @@ const maxExemptFiles = 20
 //   - mirror_of: the file at next is byte-for-byte the mirror's file at the
 //     head of the mirror repository's main, where the rules judge it.
 //
-// What cannot be read is no exemption: the file stays a hit.
+// A file that an entry without these fields also names stays a hit: an
+// exemption narrows only its own entry. What cannot be read is no
+// exemption either.
 func (e *Engine) exempted(ctx context.Context, pol *Policy, rule, repo, old, next string, hits []string) (rest, dropped []string) {
 	entries := exemptEntries(pol.Paths[rule], repo)
 	if len(entries) == 0 || len(hits) > maxExemptFiles {
@@ -34,6 +36,10 @@ func (e *Engine) exempted(ctx context.Context, pol *Policy, rule, repo, old, nex
 	heads := map[string]string{}
 	for _, path := range hits {
 		why := ""
+		if plainEntryNames(pol.Paths[rule], repo, path) {
+			rest = append(rest, path)
+			continue
+		}
 		for _, entry := range entries {
 			if !entryNames(entry, path) {
 				continue
@@ -67,6 +73,19 @@ func exemptEntries(table []PathRule, repo string) []PathRule {
 		}
 	}
 	return out
+}
+
+// plainEntryNames: an entry of repo or "*" without exemptions names path.
+func plainEntryNames(table []PathRule, repo, path string) bool {
+	for _, entry := range table {
+		if entry.Repo != "*" && entry.Repo != repo {
+			continue
+		}
+		if len(entry.LinesIgnored) == 0 && entry.MirrorOf == nil && entryNames(entry, path) {
+			return true
+		}
+	}
+	return false
 }
 
 func entryNames(entry PathRule, path string) bool {
