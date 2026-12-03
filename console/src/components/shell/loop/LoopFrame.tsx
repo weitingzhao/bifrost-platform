@@ -219,7 +219,8 @@ export function LoopBottomBar({ active, waiting }: { active: LoopMenu; waiting?:
           <InfinityIcon className="size-6" aria-hidden />
         </span>
         <span className={onLoop ? 'text-primary' : 'text-muted-foreground'}>Loop</span>
-        {waiting && <span className="absolute left-[calc(50%+12px)] -top-1"><ConsoleNavBadgeMark badge={waiting} /></span>}
+        {/* Clear of the 48 px circle (radius 24): at 18 px right of centre its edge is 8 px down, the mark ends above it. */}
+        {waiting && <span data-loop-badge className="absolute left-[calc(50%+18px)] -top-2.5"><ConsoleNavBadgeMark badge={waiting} /></span>}
       </button>
       <MenuButton m={audit} on={active.id === 'audit'} onClick={() => go(audit.tabs[0].href)} />
       <MenuButton m={{ id: 'observe', label: 'Observe' }} on={active.group === 'watch'} onClick={() => setObserve(v => !v)} />
