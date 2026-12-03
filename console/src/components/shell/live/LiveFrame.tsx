@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FramePane, FrameSection, FrameSidebar, LiveRow, PhoneDock, Popover, PopoverContent, PopoverTrigger,
-  RoundButton, ScopeButton, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
+  RoundButton, ScopeButton, SegmentControl, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
 import {
   Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
@@ -14,9 +14,8 @@ import { LIGHTS_ONLY, useDomainStatusObservation } from '@/domains/foundation/ob
 import { domainConsoleHref } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { UserMenu } from '@/components/UserMenu'
 import { useConsoleAppearance, type Appearance } from '@/lib/shell/useConsoleAppearance'
-import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
-import { CrewRoster, EVERYONE, whoFromHash } from '@/pages/shell/crew/CrewPage'
-import { useCrew } from '@/pages/shell/crew/useCrew'
+import { whoFromHash } from '@/pages/shell/crew/CrewPage'
+import { CrewAround, CrewSidebar } from './CrewSidebar'
 import '@bifrost/ui/styles/frame'
 import './liveFrame.css'
 import { LOOP_MENU, WORLD_VIEWS, loopPlaceOf, paneSrc, type LoopMenu } from '@/lib/shell/loopFrame'
@@ -46,6 +45,8 @@ export const MENU_ICON: Record<string, LucideIcon> = {
 
 const toneOf = (t: Tone): FrameTone | undefined => (t === '' ? undefined : t)
 const go = (href: string) => { window.location.hash = href.replace(/^#/, '') }
+/** Crew's page-head views; Activity and Lines fold into the desk and Everyone (anchor design). */
+const CREW_VIEWS = new Set(['People', 'Capability', 'Skills & tools', 'References'])
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000))
   return m < 1 ? 'now' : m < 60 ? `${m} m` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`
@@ -273,34 +274,12 @@ function SectionMenu({ f, scope, edit, index, last }: { f: FilledSection; scope:
   )
 }
 
-/**
- * On Crew the people are the Crew page's own org list (departments, who brought whom in, search, asks waiting,
- * Everyone), not flat rows: choosing someone sets the address the page follows.
- */
-function CrewPeople({ hash, scope, f, index, last, edit, onOpen }: { hash: string; scope: Scope; f: FilledSection; index: number; last: number; edit: Edit; onOpen?: () => void }) {
-  const crew = useCrew()
-  const who = whoFromHash(hash) ?? EVERYONE
-  return (
-    <FrameSection
-      title="People" count={crew.people.length} open={!f.section.shut}
-      onOpenChange={open => edit(l => editSection(l, scope, f.section.id, { shut: !open }))}
-      action={<SectionMenu f={f} scope={scope} edit={edit} index={index} last={last} />}
-    >
-      <div className="crew live-crew">
-        {crew.wf.isError ? <p className="live-empty">The crew could not be read.</p> : null}
-        {crew.wf.data ? <CrewRoster depts={crew.depts} who={who} letters={crew.allLetters} unread={crew.lettersUnread} book={crew.book} choose={seat => { go(crewHref(seat === EVERYONE ? null : seat)); onOpen?.() }} /> : null}
-      </div>
-    </FrameSection>
-  )
-}
-
 function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { filled: FilledSection[]; scope: Scope; hash: string; now: number; pins: string[]; edit: Edit; onOpen?: () => void; beside?: (href: string) => void }) {
   const [more, setMore] = useState<Set<string>>(new Set())
   const left = sourcesLeft(filled.map(f => f.section))
   return (
     <>
       {filled.map((f, i) => {
-        if (scope === 'crew' && f.section.src === 'agents') return <CrewPeople key={f.section.id} hash={hash} scope={scope} f={f} index={i} last={filled.length - 1} edit={edit} onOpen={onOpen} />
         const key = `${scope}:${f.section.id}`
         const all = more.has(key)
         const cap = SECTION_CAP
@@ -481,6 +460,14 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   // the Overview page's own (loopWaitingRows); alerts are named apart (STG design review, 2026-12-03).
   const asks = waits.filter(t => t.kind !== 'alert').length
   const firing = waits.length - asks
+  // Crew's ways of looking at the people sit in the page head, not in the sidebar (anchor design, LANE-UIDESIGN).
+  const views = scope === 'crew' ? (
+    <SegmentControl
+      className="live-views-seg" ariaLabel="Crew views" value={place.tab?.href ?? ''} onChange={go}
+      options={place.menu.tabs.filter(t => CREW_VIEWS.has(t.label)).map(t => ({ value: t.href, label: t.label }))}
+    />
+  ) : null
+  const [aroundFor, setAroundFor] = useState<string | null>(null)
   const subtitle = place.tab?.href === '#command'
     ? [asks === 1 ? '1 thing waits on you' : asks ? `${asks} things wait on you` : 'Nothing waits on you', firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'} firing` : null].filter(Boolean).join(' · ')
     : place.menu.question
@@ -546,7 +533,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
             </header>
             {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
             {current(() => setHome(false))}
-            <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} onOpen={() => setHome(false)} />
+            {scope === 'crew' ? <CrewSidebar hash={hash} onOpen={() => setHome(false)} /> : <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} onOpen={() => setHome(false)} />}
             {notes ? <p className="live-empty">{notes}</p> : null}
           </main>
         ) : (
@@ -604,7 +591,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     >
       {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
       {current()}
-      <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />
+      {scope === 'crew' ? <CrewSidebar hash={hash} /> : <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />}
       {notes ? <p className="live-empty">{notes}</p> : null}
     </FrameSidebar>
   ) : null
@@ -623,7 +610,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
         </>}
         controls={<LayoutMenu layout={layout} edit={edit} />}
       >
-        <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p></header>
+        <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p>{views}</header>
         {children}
       </FramePane>
       {besides.map((href, i) => (
@@ -641,9 +628,12 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       ) : null}
     </div>
   )
+  const around = scope === 'crew' && whoFromHash(hash) && aroundFor !== whoFromHash(hash)
+    ? <CrewAround hash={hash} onClose={() => setAroundFor(whoFromHash(hash))} />
+    : null
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
-      {side.at === 'left' ? <>{sidebar}{gutter}{pane}</> : <>{pane}{gutter}{sidebar}</>}
+      {side.at === 'left' ? <>{sidebar}{gutter}{pane}{around}</> : <>{around}{pane}{gutter}{sidebar}</>}
     </div>
   )
 }

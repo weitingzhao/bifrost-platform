@@ -36,10 +36,23 @@ describe('LiveFrame on Crew', () => {
     const nav = await screen.findByRole('navigation', { name: 'Crew' })
     expect(within(nav).getByRole('searchbox', { name: 'Search people and work' })).toBeTruthy()
     expect(within(nav).getByRole('button', { name: /Everyone/ })).toBeTruthy()
-    expect(within(nav).getByRole('button', { name: /^Ops/ })).toBeTruthy()
+    expect(within(nav).getByText('Ops')).toBeTruthy()
     const consoleRow = within(nav).getAllByRole('button').find(b => b.textContent?.includes('Console'))!
-    expect(consoleRow.querySelector('.crew-badge')?.textContent).toBe('1')
+    expect(consoleRow.getAttribute('aria-description')).toBe('1 asks waiting for this person')
     fireEvent.click(consoleRow)
     expect(window.location.hash).toBe('#crew?section=people&who=8-ui')
+  })
+  // LANE-UIDESIGN anchor design 2026-12-03: Crew's anchor is the department; the generic stack (Needs you, Pages,
+  // Done) is gone from Crew's sidebar, its views sit in the page head, and the chosen person's web is on the right.
+  it('keeps no generic sections, puts the views in the page head and opens the chosen person\'s web on the right', async () => {
+    window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
+    mount()
+    const nav = await screen.findByRole('navigation', { name: 'Crew' })
+    expect(within(nav).queryByText('Needs you')).toBeNull()
+    expect(within(nav).queryByText('Done')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Crew views' })).toBeTruthy()
+    expect(await screen.findByLabelText(/^Around /)).toBeTruthy()
+    fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search people and work' }), { target: { value: 'zzz' } })
+    expect(within(nav).getByText('Nobody matches.')).toBeTruthy()
   })
 })
