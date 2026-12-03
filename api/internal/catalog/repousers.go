@@ -117,7 +117,9 @@ func (s *Scanner) retiredNames(listed []string) []string {
 	return out
 }
 
-// keepRepoRefs keeps which files of repo's tree name another repository.
+// keepRepoRefs keeps which files of repo's tree name another repository. A
+// file not read keeps nothing: its uses would read as gone until the next
+// round.
 func (s *Scanner) keepRepoRefs(repo string, t Tree, now time.Time) {
 	names := s.repoNames()
 	if len(names) == 0 {
@@ -151,7 +153,11 @@ func (s *Scanner) keepRepoRefs(repo string, t Tree, now time.Time) {
 				continue
 			}
 			raw, ok, err := t.Read(f)
-			if err != nil || !ok || len(raw) > RepoRefMaxBytes {
+			if err != nil {
+				slog.Warn("catalog: repository references not kept, a file not read", "repo", repo, "file", f, "err", err)
+				return
+			}
+			if !ok || len(raw) > RepoRefMaxBytes {
 				continue
 			}
 			text := string(raw)

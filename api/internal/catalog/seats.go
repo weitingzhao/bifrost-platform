@@ -72,7 +72,8 @@ type rosterAsWritten struct {
 var RosterSections = []string{"seats", "temporary", "outside_seats", "humans", "accounts"}
 
 // keepRosterAsWritten keeps the roster's sections and the cards beside it as
-// written; a card that does not parse is left out and logged.
+// written; a card that does not parse is left out and logged, and a card not
+// read keeps nothing (the previous roster stays until the next round).
 func (s *Scanner) keepRosterAsWritten(repo string, t Tree, file string, raw []byte) {
 	var all map[string]any
 	if err := yaml.Unmarshal(raw, &all); err != nil {
@@ -96,7 +97,11 @@ func (s *Scanner) keepRosterAsWritten(repo string, t Tree, file string, raw []by
 	sort.Strings(cards)
 	for _, f := range cards {
 		b, ok, err := t.Read(f)
-		if err != nil || !ok {
+		if err != nil {
+			slog.Warn("catalog: roster not kept, a card not read", "repo", repo, "file", f, "err", err)
+			return
+		}
+		if !ok {
 			continue
 		}
 		var card any

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -643,5 +644,77 @@ func TestTektonPointsCarryTheirTask(t *testing.T) {
 	}
 	if strings.Join(got, "|") != "typecheck-lint-test-build@test-console|verify-report@report|go-vet-check@bifrost-ci-platform-test-api" {
 		t.Errorf("%v", got)
+	}
+}
+
+// Origin: 2026-12-03, PROD's walls reading after the rule-20 deploy lacked 71
+// of bifrost-trade-infra's walls: the round's reads failed from k8s/data on
+// (alphabetical), the files were skipped and the partial reading was kept for
+// the commit, which is not read again.
+func TestWallsKeepNothingWhenAFileIsNotRead(t *testing.T) {
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"plat:api/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	files := map[string]string{
+		"api/internal/codeguard/a_test.go": "// wall: codeguard.a law: LAW-10 三\nfunc TestA(t *testing.T) {}",
+		"api/internal/codeguard/b_test.go": "// wall: codeguard.b law: LAW-10 三\nfunc TestB(t *testing.T) {}",
+	}
+	list := []string{"api/internal/codeguard/a_test.go", "api/internal/codeguard/b_test.go"}
+	broken := true
+	read := func(p string) ([]byte, bool, error) {
+		if broken && strings.HasSuffix(p, "b_test.go") {
+			return nil, false, errors.New("gitea: timeout")
+		}
+		return []byte(files[p]), true, nil
+	}
+	s.keepWalls("plat", Tree{Commit: "c", Files: list, Read: read}, now)
+	if w, _ := s.walls(map[string]bool{"LAW-10": true}); w.Measured {
+		t.Fatalf("a commit with a file not read keeps no reading: %+v", w.WallCounts)
+	}
+	broken = false
+	s.keepWalls("plat", Tree{Commit: "c", Files: list, Read: read}, now)
+	if w, _ := s.walls(map[string]bool{"LAW-10": true}); w.Primary != 2 {
+		t.Errorf("the same commit is read again in the next round: %+v", w.WallCounts)
+	}
+}
+
+// Control of the case above: a path the tree does not have (ok false) is
+// not a failed read and the reading is kept.
+func TestWallsKeepWhenAFileIsAbsent(t *testing.T) {
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"plat:api/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	list := []string{"api/internal/codeguard/a_test.go", "api/gone.go"}
+	s.keepWalls("plat", Tree{Commit: "c", Files: list, Read: func(p string) ([]byte, bool, error) {
+		if p == "api/gone.go" {
+			return nil, false, nil
+		}
+		return []byte("// wall: codeguard.a law: LAW-10 三\nfunc TestA(t *testing.T) {}"), true, nil
+	}}, now)
+	if w, _ := s.walls(map[string]bool{"LAW-10": true}); w.Primary != 1 {
+		t.Errorf("%+v", w.WallCounts)
+	}
+}
+
+// Origin: the same 2026-12-03 failure as TestWallsKeepNothingWhenAFileIsNotRead:
+// the MCP tools kept each round skipped a file not read, and its tools read
+// as unregistered until the next round.
+func TestMCPToolsKeepNothingWhenAFileIsNotRead(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	list := []string{"mcp/platform/src/a.ts", "mcp/platform/src/b.ts"}
+	s.keepMCPTools(Tree{Commit: "c", Files: list, Read: func(p string) ([]byte, bool, error) {
+		if p == "mcp/platform/src/b.ts" {
+			return nil, false, errors.New("gitea: timeout")
+		}
+		return []byte("server.tool('get_a', 'x')"), true, nil
+	}})
+	if raw, _ := s.kept().Read(keptMCPTools); raw != nil {
+		t.Fatalf("a file not read keeps nothing: %s", raw)
 	}
 }

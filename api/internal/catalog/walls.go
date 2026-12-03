@@ -900,6 +900,9 @@ func inRawString(lines []string) []bool {
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // keepWalls reads the wall roots of repo's tree when its commit changed.
+// A file that could not be read keeps nothing: the reading of the commit
+// would lack every wall in it, and an unchanged commit is not read again, so
+// the previous reading stays and the next round reads the commit again.
 func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 	roots := s.wallRoots(repo)
 	if len(roots) == 0 {
@@ -927,12 +930,22 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		items []*yaml.Node
 	}
 	central := map[string][]sideItems{}
+	unread, firstErr := 0, error(nil)
+	failed := func(err error) {
+		if unread++; firstErr == nil {
+			firstErr = err
+		}
+	}
 	for _, f := range t.Files {
 		if !centralSidecar(f) {
 			continue
 		}
 		raw, ok, err := t.Read(f)
-		if err != nil || !ok {
+		if err != nil {
+			failed(err)
+			continue
+		}
+		if !ok {
 			continue
 		}
 		byFile := map[string][]*yaml.Node{}
@@ -963,7 +976,11 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 			continue
 		}
 		raw, ok, err := t.Read(f)
-		if err != nil || !ok || len(raw) > RepoRefMaxBytes {
+		if err != nil {
+			failed(err)
+			continue
+		}
+		if !ok || len(raw) > RepoRefMaxBytes {
 			continue
 		}
 		text := string(raw)
@@ -978,7 +995,11 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 		points := pointsIn(f, raw, lines)
 		if ext := path.Ext(f); len(points) > 0 && (ext == ".json" || ext == ".yaml" || ext == ".yml") {
 			if ext == ".json" {
-				if side, ok, err := t.Read(sidecarOf(f)); err == nil && ok && len(side) > 0 {
+				side, ok, err := t.Read(sidecarOf(f))
+				if err != nil {
+					failed(err)
+				}
+				if err == nil && ok && len(side) > 0 {
 					sd, um := applySidecar(sidecarOf(f), sidecarItems(side), points)
 					decls = append(decls, sd...)
 					k.Unmatched = append(k.Unmatched, um...)
@@ -1024,6 +1045,10 @@ func (s *Scanner) keepWalls(repo string, t Tree, now time.Time) {
 				k.Unmatched = append(k.Unmatched, c.side+lineSuffix(n.Line)+" file "+orNone(target)+" (no rules read there) match "+e.Match)
 			}
 		}
+	}
+	if unread > 0 {
+		slog.Warn("catalog: walls not kept, files not read", "repo", repo, "commit", t.Commit, "unread", unread, "err", firstErr)
+		return
 	}
 	if out, err := json.Marshal(k); err == nil {
 		if err := s.kept().Write(keptWallsPrefix+repo, out); err != nil {

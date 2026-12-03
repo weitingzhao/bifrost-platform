@@ -296,7 +296,8 @@ type keptTools struct {
 }
 
 // keepMCPTools keeps the MCP tools the table repository's servers register
-// (mcp/<server>/src, tests left out).
+// (mcp/<server>/src, tests left out). A file not read keeps nothing: the
+// tools in it would read as unregistered until the next round.
 func (s *Scanner) keepMCPTools(t Tree) {
 	k := keptTools{Commit: t.Commit, Tools: map[string]string{}}
 	for _, f := range t.Files {
@@ -305,7 +306,11 @@ func (s *Scanner) keepMCPTools(t Tree) {
 			continue
 		}
 		raw, ok, err := t.Read(f)
-		if err != nil || !ok {
+		if err != nil {
+			slog.Warn("catalog: mcp tools not kept, a file not read", "file", f, "err", err)
+			return
+		}
+		if !ok {
 			continue
 		}
 		for _, m := range mcpToolCall.FindAllSubmatch(raw, -1) {
