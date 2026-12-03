@@ -40,6 +40,40 @@ type commitPaths struct {
 // /catalog/owner: the domains the row names, and whether any row covers it.
 type PathOwner func(repo, path string) (domains []string, perceived bool, err error)
 
+// pathOwnerTTL is how long MemoPathOwner reuses one repository's owner
+// tables before reading the map's newest scan again.
+const pathOwnerTTL = 10 * time.Minute
+
+// MemoPathOwner is a PathOwner over lookup (one repository's owner answer:
+// a path's domains and whether a row covers it), reading each repository
+// once per pathOwnerTTL: a readout asks for many paths of a few
+// repositories. A failed read is not kept.
+func MemoPathOwner(lookup func(repo string) (func(path string) ([]string, bool), error), now func() time.Time) PathOwner {
+	type entry struct {
+		at time.Time
+		of func(path string) ([]string, bool)
+	}
+	var mu sync.Mutex
+	memo := map[string]entry{}
+	return func(repo, path string) ([]string, bool, error) {
+		mu.Lock()
+		e, ok := memo[repo]
+		mu.Unlock()
+		if !ok || now().Sub(e.at) > pathOwnerTTL {
+			of, err := lookup(repo)
+			if err != nil {
+				return nil, false, err
+			}
+			e = entry{at: now(), of: of}
+			mu.Lock()
+			memo[repo] = e
+			mu.Unlock()
+		}
+		d, perceived := e.of(path)
+		return d, perceived, nil
+	}
+}
+
 // SeatDomains are a session's domains from the roster, its own first and
 // then its also_domains; nil when the roster holds no seat for it.
 type SeatDomains func(session string) []string

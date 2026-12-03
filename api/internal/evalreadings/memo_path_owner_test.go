@@ -1,11 +1,9 @@
-package server
+package evalreadings
 
 import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 )
 
 // Origin: 2026-12-03, line_out_of_domain reads a path's owner from the map
@@ -13,23 +11,23 @@ import (
 // owner tables per path would read the kept tables thousands of times a
 // readout. One repository's tables are read once per TTL, a path answers
 // its domains and whether the map covers it, and a failed read is not kept.
-func TestPathOwnersReadsARepositoryOncePerTTL(t *testing.T) {
+func TestMemoPathOwnerReadsARepositoryOncePerTTL(t *testing.T) {
 	now := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
 	reads := 0
 	fail := false
-	lookup := func(repo string) (func(string) catalog.Owner, error) {
+	lookup := func(repo string) (func(string) ([]string, bool), error) {
 		reads++
 		if fail {
 			return nil, errors.New("kept store down")
 		}
-		return func(p string) catalog.Owner {
+		return func(p string) ([]string, bool) {
 			if p == "api/internal/x/a.go" {
-				return catalog.Owner{Perceived: true, Domains: []string{"foundation"}}
+				return []string{"foundation"}, true
 			}
-			return catalog.Owner{}
+			return nil, false
 		}, nil
 	}
-	of := pathOwners(lookup, func() time.Time { return now })
+	of := MemoPathOwner(lookup, func() time.Time { return now })
 	d, ok, err := of("bifrost-platform", "api/internal/x/a.go")
 	if err != nil || !ok || len(d) != 1 || d[0] != "foundation" {
 		t.Fatalf("covered path: %v %v %v", d, ok, err)
