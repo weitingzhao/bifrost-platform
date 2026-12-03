@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // Host is what the routes stand on (the agent runtime's routes lend it).
@@ -340,6 +342,63 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	return d
 }
 
+// Doing is a line's newest open item: what the line is on now.
+type Doing struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Doing is line's open item (not done, decided, dropped or handed out; notes
+// do not count) whose latest version is the newest, or nil when it has none
+// or no entries. Open is the line's page's own judgement, from the same
+// evidence. For other domains in process (the workforce's doing column).
+func (rt Routes) Doing(ctx context.Context, line string) (*Doing, error) {
+	latest, all, commits, err := rt.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.doing(ctx, line, latest, all, commits), nil
+}
+
+func (rt Routes) doing(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) *Doing {
+	var out *Doing
+	for _, it := range rt.detail(ctx, line, latest, all, commits).Items {
+		v, ok := latest[it.ID]
+		if !ok || it.Kind != KindItem {
+			continue
+		}
+		if out == nil || v.At.After(out.UpdatedAt) {
+			out = &Doing{ID: it.ID, Title: it.Title, UpdatedAt: v.At}
+		}
+	}
+	return out
+}
+
+// linesAtOnce bounds how many lines' evidence is read at the same time.
+const linesAtOnce = 8
+
+// details computes the lines' pages side by side: each line's evidence
+// (audit conclusions, readings, liveness) is read on its own, so the page of
+// all lines takes about as long as its slowest line, not the sum. The order
+// is names'.
+func (rt Routes) details(ctx context.Context, names []string, latest map[string]Version, all map[string][]Version, commits []Commit) []LineDetail {
+	out := make([]LineDetail, len(names))
+	sem := make(chan struct{}, linesAtOnce)
+	var wg sync.WaitGroup
+	for i, line := range names {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int, line string) {
+			defer func() { <-sem; wg.Done() }()
+			defer safego.Recover("ledger.lines")
+			out[i] = rt.detail(ctx, line, latest, all, commits)
+		}(i, line)
+	}
+	wg.Wait()
+	return out
+}
+
 func latestEvidence(iv ItemView) time.Time {
 	var t time.Time
 	for _, e := range iv.Evidence {
@@ -357,9 +416,11 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
+	names := lines(latest)
+	details := rt.details(r.Context(), names, latest, all, commits)
 	out := []LineView{}
-	for _, line := range lines(latest) {
-		d := rt.detail(r.Context(), line, latest, all, commits)
+	for i, line := range names {
+		d := details[i]
 		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d),
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
 		for _, it := range d.Items {

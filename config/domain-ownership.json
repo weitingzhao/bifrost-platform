@@ -538,6 +538,9 @@
           {"kind": "mcp_tool", "name": "run_probe_pod", "routes": ["/api/v1/actuation/probes"]},
           {"kind": "mcp_tool", "name": "withdraw_request", "routes": ["/api/v1/approvals/{id}/withdraw"]}
         ],
+        "go_surface": [
+          {"name": "api/internal/ledger.Routes.Doing", "users": ["api/internal/server"], "why": "a line's newest open item, by the ledger's own judgement of open, for the workforce's doing column"}
+        ],
         "shared_storage": []
       }
     },
