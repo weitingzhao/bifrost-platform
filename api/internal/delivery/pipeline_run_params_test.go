@@ -22,3 +22,15 @@ func TestPipelineRunParamsUIRevision(t *testing.T) {
 		t.Fatalf("research params = %v, want a tag and no uiRevision", got)
 	}
 }
+
+// 2026-12-03: a flex-query build asked for tag 0.14.1 pushed the pipeline's
+// default image tag 0.2.0 instead: the tag was mapped for market-data only.
+func TestPipelineRunParamsFlexQueryTagNamesTheImage(t *testing.T) {
+	got := paramMap(pipelineRunParams("bifrost-build-flex-query", "main", "0.14.1"))
+	if got["image"] != flexQueryRegistryRepo+":0.14.1" {
+		t.Fatalf("image = %v", got["image"])
+	}
+	if _, ok := paramMap(pipelineRunParams("bifrost-build-flex-query", "main", ""))["image"]; ok {
+		t.Fatal("no tag: the pipeline's default image stands")
+	}
+}

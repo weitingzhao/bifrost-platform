@@ -631,6 +631,8 @@ const researchRegistryRepo = "registry.cicd.svc.cluster.local:5000/bifrost-resea
 
 const marketDataRegistryRepo = "registry.cicd.svc.cluster.local:5000/bifrost-market-data"
 
+const flexQueryRegistryRepo = "registry.cicd.svc.cluster.local:5000/bifrost-flex-query"
+
 // pipelineRunParams are the params a run of a revision-taking pipeline is started with.
 // The deliveries of pipelineTakesUIRevision take the ui ref separately as uiRevision; a
 // run started here clones it at the same ref as everything else, which RefPreflight has
@@ -658,6 +660,12 @@ func pipelineRunParams(pipelineName, rev, tag string) []map[string]any {
 		// than a tag; the repository is the plugin's own.
 		if t := strings.TrimSpace(tag); t != "" {
 			params = append(params, map[string]any{"name": "image", "value": marketDataRegistryRepo + ":" + t})
+		}
+	case "bifrost-build-flex-query":
+		// Same shape as market-data: without it a tag asked for is dropped and
+		// the run pushes the pipeline's default image tag.
+		if t := strings.TrimSpace(tag); t != "" {
+			params = append(params, map[string]any{"name": "image", "value": flexQueryRegistryRepo + ":" + t})
 		}
 	case "bifrost-build-research-dagster":
 		// This pipeline names a full image rather than a tag, and Dagster's
