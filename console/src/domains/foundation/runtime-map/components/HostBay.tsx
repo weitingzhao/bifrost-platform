@@ -166,7 +166,7 @@ export function HostBay({
       )}
       {gap != null && gap.totalCount > 0 && (
         <div className="infra-host-bay__gap-label">
-          <span title={`${gap.liveCount} of the ${gap.totalCount} components planned on this host are live`}>{gap.liveCount}/{gap.totalCount} parts live</span>
+          <span title={`${gap.liveCount} of the ${gap.totalCount} components meant for this host are live`}>{gap.liveCount}/{gap.totalCount} parts live</span>
           <span className={`gap-pct ${pctClass(gap.completionPct)}`}>
             {gap.completionPct}%
           </span>

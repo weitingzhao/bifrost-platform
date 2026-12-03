@@ -11,10 +11,10 @@ describe('page design records', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it('give every page a business question and a dated review or an owed one', () => {
+  it('give every page a business question and a reviewer or an owed one', () => {
     for (const p of PAGE_DESIGN) {
       expect(p.question.trim().length).toBeGreaterThan(0)
-      if (p.review) expect(p.review.at).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      if (p.review) expect(p.review.by.trim().length).toBeGreaterThan(0)
     }
   })
 

@@ -65,7 +65,7 @@ function HostRow({ node, name, roleView, gap, open, highlightChipIds, selectedCh
           <span className="truncate text-xs text-muted-foreground">{[role, `${GROUP_LABELS[node.group] ?? node.group}${node.host ? ` · ${node.host}` : ''}`].filter(Boolean).join(' · ')}</span>
         </span>
         {stats.total > 0 && <StatusChip status={stats.fail > 0 ? 'failing' : 'info'} className="shrink-0" title={`${stats.ok} of ${stats.total} probes on this host answer`}>{stats.fail > 0 ? `${stats.fail} probes failing` : `probes ${stats.ok}/${stats.total}`}</StatusChip>}
-        {gap != null && gap.totalCount > 0 && <span className="shrink-0 font-mono-tabular text-xs text-muted-foreground" title={`${gap.liveCount} of the ${gap.totalCount} components planned on this host are live`}>{`${gap.liveCount}/${gap.totalCount} parts live`}</span>}
+        {gap != null && gap.totalCount > 0 && <span className="shrink-0 font-mono-tabular text-xs text-muted-foreground" title={`${gap.liveCount} of the ${gap.totalCount} components meant for this host are live`}>{`${gap.liveCount}/${gap.totalCount} parts live`}</span>}
         <span aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
       </button>
       {open && chips.length > 0 && <div className="flex flex-wrap gap-2 pb-3">
