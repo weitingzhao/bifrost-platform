@@ -3,6 +3,7 @@ package coordapi
 import (
 	"context"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -146,19 +147,11 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// wall: coord.letters-read law: LAW-5 四 reviewed: 2026-12-02 guards: an agent thread reading every letter between agents, which would undo coord.thread-read revoke: when a thread's identity is bound to its token for reads too
+// not-a-wall: records only (#850, LAW-17 四; was coord.letters-read); revoke: refuse an agent thread again
 // HandleLetters is the letters between agents for the Ops page (GET
-// /letters?since=&with=&kind=&limit=): the Console's viewer token, the Owner and
-// seats read it; an agent thread does not, as for a conversation
-// (coord.thread-read). Texts are masked (coord.ReadAllLetters).
+// /letters?since=&with=&kind=&limit=). Texts are masked (coord.ReadAllLetters).
+// An agent thread's read is served and recorded (seat.letters.read).
 func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
-	if actuation.PrincipalFromContext(r.Context()).Role != actuation.RoleViewer {
-		who, err := rt.Host.Writer(r)
-		if err != nil || (who.Actor != "owner" && !strings.HasPrefix(who.Actor, "seat:")) {
-			rt.Host.Error(w, http.StatusForbidden, "forbidden", "the letters are read on Ops by the Console, the Owner or a seat, not by an agent thread")
-			return
-		}
-	}
 	q := r.URL.Query()
 	f := coord.LetterFilter{Actor: q.Get("with"), Kind: q.Get("kind")}
 	if s := q.Get("since"); s != "" {
@@ -186,11 +179,15 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 	if letters == nil {
 		letters = []coord.Letter{}
 	}
+	// Only a read that is served is recorded.
+	if actuation.PrincipalFromContext(r.Context()).Role != actuation.RoleViewer {
+		rt.recordThreadRead(r, "letters", q.Get("with"))
+	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"letters": letters, "read_at": now.UTC().Format(time.RFC3339),
 		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught. waited_seconds is for asks (kind ask, or type ask or decide): to answered_at, or, unanswered, to this answer's read_at, not to the letter's read_at"})
 }
 
-// wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too
+// not-a-wall: records only (#850, LAW-17 四; was coord.thread-read); revoke: refuse an agent thread again
 // HandleThreadMessages is the caller's conversation with another actor, both
 // directions, read or not (GET /messages/thread?with=…&limit=1..100), for the
 // Console's chief of staff page.
@@ -201,12 +198,7 @@ func (rt Routes) HandleThreadMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A thread's identity is the session header it sends, which no token
-	// binds: a conversation, read or not, is the Owner's or a seat's to read
-	// (review 269 B5).
-	if who.Actor != "owner" && !strings.HasPrefix(who.Actor, "seat:") {
-		rt.Host.Error(w, http.StatusForbidden, "forbidden", "a conversation is read by the Owner or a seat")
-		return
-	}
+	// binds (review 269 B5), so a thread's read is recorded.
 	q := r.URL.Query()
 	limit := 50
 	if s := q.Get("limit"); s != "" {
@@ -223,6 +215,7 @@ func (rt Routes) HandleThreadMessages(w http.ResponseWriter, r *http.Request) {
 	if ms == nil {
 		ms = []coord.Message{}
 	}
+	rt.recordThreadRead(r, "thread", q.Get("with"))
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"actor": who.Actor, "with": q.Get("with"), "messages": ms})
 }
 
@@ -262,4 +255,17 @@ func (rt Routes) HandleAckMessages(w http.ResponseWriter, r *http.Request) {
 		done = []string{}
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"actor": who.Actor, "acknowledged": done})
+}
+
+// recordThreadRead records an agent thread's read of letters (route letters
+// or thread) as seat.letters.read; the Owner's and seats' reads are not
+// recorded, and a record that fails does not refuse the read.
+func (rt Routes) recordThreadRead(r *http.Request, route, peer string) {
+	who, err := rt.Host.Writer(r)
+	if err != nil || who.Actor == "owner" || strings.HasPrefix(who.Actor, "seat:") {
+		return
+	}
+	if err := coord.RecordLettersRead(r.Context(), rt.Host.DB(), who.Actor, route, peer, time.Now()); err != nil {
+		slog.Warn("coord: a thread's read of letters was served unrecorded", "reader", who.Actor, "route", route, "err", err)
+	}
 }

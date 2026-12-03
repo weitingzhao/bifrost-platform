@@ -964,6 +964,34 @@ channels:
         - {name: subject, kind: str}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^(overdue|cycle)$'}
+  seat.letters.read:
+    address: ev.rocket.{env}.seat.letters.read
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<reader>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/agentrt/letters"
+      reconcile: "the record is the truth; a reader's read is said once a UTC day per route and peer"
+      on_unread: stale
+      retention: 30d
+      # #850 (LAW-17 四): an agent thread reading the letters between agents
+      # (route letters) or another actor's conversation (route thread) was
+      # refused with no incident behind it and no block on record; it is
+      # served and recorded here instead, for Audit to read afterwards.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: reader, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$'}
+        - {name: route, kind: str, pattern: '^(letters|thread)$'}
+        - {name: with, kind: str}
+        - {name: day, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - {name: subject, kind: str}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^read$'}
   owner.daily.notified:
     address: ev.rocket.{env}.owner.daily.notified
     x-bifrost:

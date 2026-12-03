@@ -64,6 +64,8 @@ var routeExpect = map[string]string{
 	"POST laws/citers":           expectWrites,
 	"POST rules/{rule_id}/check": expectAnswers, "POST rules/{rule_id}/proposals": expectWrites,
 	"POST rules/{rule_id}/sign": expectWrites, "POST rules/{rule_id}/tighten": expectWrites,
+	// A thread's read of the letters is recorded once a day (seat.letters.read, #850).
+	"GET letters": expectWrites,
 	// A report names branches the cleanup offered, the attempt branches of
 	// finished tasks: no world here finishes one, so the valid report is the
 	// empty one (TestPruneRoutes records real ones).
@@ -186,6 +188,8 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	ok("PUT artifacts/{id}", "operator", "PUT", "artifacts/"+artifactID(extSpec), extSpec, "X-Artifact-Kind", "other")
 	ext := ok("POST external-work", "operator", "POST", "external-work", map[string]any{"idempotency_key": "ext", "root": "R2", "plan_node_id": "R2:1-1", "source_run_key": "fuzz-run", "artifact_id": artifactID(extSpec)})
 	ok("POST external-work/{id}/events", "operator", "POST", "external-work/"+ext["external_work_id"].(string)+"/events", map[string]any{"idempotency_key": "ext-start", "seq": 1, "type": "started"})
+	// A thread reads the letters between agents: served, and recorded (#850).
+	ok("GET letters", "agentd:h2", "GET", "letters", nil)
 	// An owner_said message, posted by the session hook.
 	ok("POST owner-said", "operator", "POST", "owner-said", map[string]any{"messages": []any{map[string]any{"message_id": "11111111-1111-4111-8111-111111111111",
 		"transcript": "7274b722-9792-4ba2-bd5c-2dd8aff76cb5", "said_at": "2026-11-25T13:00:00Z", "text": "a sample message"}}})
