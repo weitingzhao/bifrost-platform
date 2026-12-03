@@ -58,7 +58,14 @@ func Name(key string) string {
 	return namePrefx + n
 }
 
+// site names the key on the client's request counts (kubemetrics), so a key
+// read too often shows as statefile:<key> instead of the unnamed "-".
+func site(ctx context.Context, key string) context.Context {
+	return kubemetrics.WithSite(ctx, "statefile:"+key)
+}
+
 func (b *Backend) Read(ctx context.Context, key string) ([]byte, error) {
+	ctx = site(ctx, key)
 	core, err := b.clients()
 	if err != nil {
 		return nil, err
@@ -78,6 +85,7 @@ func (b *Backend) Read(ctx context.Context, key string) ([]byte, error) {
 }
 
 func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
+	ctx = site(ctx, key)
 	warnIfLarge(key, len(data))
 	if len(data) > MaxBytes {
 		return fmt.Errorf("state %s is %d bytes, over the %d-byte ConfigMap budget", key, len(data), MaxBytes)
@@ -124,6 +132,7 @@ func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
 // resourceVersion from that Get. A conflict or an AlreadyExists on create
 // reads again and runs mutate on the new bytes.
 func (b *Backend) Update(ctx context.Context, key string, mutate func(old []byte) ([]byte, error)) error {
+	ctx = site(ctx, key)
 	core, err := b.clients()
 	if err != nil {
 		return err
