@@ -33,6 +33,10 @@ type ThreadSigns struct {
 	Unread       *int       `json:"unread"`
 	OldestUnread *time.Time `json:"oldest_unread_at"`
 	BeatsRead    bool       `json:"-"`
+	// MailRead and CommitsRead are false when the thread's mailbox or the
+	// lineage's commits were not read (so no sign there is "not read").
+	MailRead    bool `json:"-"`
+	CommitsRead bool `json:"-"`
 }
 
 // Doing is the newest open item of a seat's ledger line.
@@ -55,11 +59,24 @@ type WorkforceInputs struct {
 }
 
 // Awake is whether a thread is awake: awake, asleep or unknown (no sign
-// recorded), with the signs it was judged from.
+// recorded), with the signs it was judged from. Reason says why it is
+// unknown: no_signal (every source was read and holds nothing) or
+// source_unreadable (SourcesFailed names heartbeat, mailbox or commits); null
+// when awake or asleep.
 type Awake struct {
 	Value string `json:"value"`
 	ThreadSigns
-	At time.Time `json:"at"`
+	At            time.Time `json:"at"`
+	Reason        *string   `json:"reason"`
+	SourcesFailed []string  `json:"sources_failed,omitempty"`
+}
+
+// WaitsOwner is what a thread waits on the Owner for: its open approval
+// cards and unanswered questions, and the oldest of them.
+type WaitsOwner struct {
+	Cards     int        `json:"cards"`
+	Questions int        `json:"questions"`
+	OldestAt  *time.Time `json:"oldest_at"`
 }
 
 // Member is one seat as the workforce read shows it.
@@ -78,8 +95,10 @@ type Member struct {
 	Doing     *Doing   `json:"doing"`
 	InvitedBy string   `json:"invited_by,omitempty"`
 	Job       string   `json:"job,omitempty"`
-	// WaitsOwner is not measured yet: always null.
-	WaitsOwner *int `json:"waits_owner"`
+	// Since is the roster's started for the seat, null when it has none.
+	Since *string `json:"since"`
+	// WaitsOwner is not measured yet: always null (notes say so).
+	WaitsOwner *WaitsOwner `json:"waits_owner"`
 }
 
 // DomainWorkforce is one domain's people.
@@ -113,6 +132,12 @@ type Workstation struct {
 	Occupants []Occupant `json:"occupants"`
 	// Awake is awake when any occupant is, unknown when none is known.
 	Awake string `json:"awake"`
+	// Capacity is how many jobs the workstation takes at once; Taken7d and
+	// Delivered7d its jobs received and delivered in the last 7 days. Not
+	// measured yet: the keys are always there, null (notes say so).
+	Capacity    *int `json:"capacity"`
+	Taken7d     *int `json:"taken_7d"`
+	Delivered7d *int `json:"delivered_7d"`
 }
 
 // Workforce is GET /catalog/workforce.
@@ -184,6 +209,21 @@ func awakeOf(s ThreadSigns, now time.Time) Awake {
 	}
 	switch {
 	case last == nil:
+		var failed []string
+		if !s.BeatsRead {
+			failed = append(failed, "heartbeat")
+		}
+		if !s.MailRead {
+			failed = append(failed, "mailbox")
+		}
+		if !s.CommitsRead {
+			failed = append(failed, "commits")
+		}
+		reason := "no_signal"
+		if len(failed) > 0 {
+			reason, a.SourcesFailed = "source_unreadable", failed
+		}
+		a.Reason = &reason
 	case now.Sub(*last) <= AwakeWithin:
 		a.Value = "awake"
 	default:
@@ -209,6 +249,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	if in.Doing == nil {
 		out.Notes = append(out.Notes, "the ledgers are not lent: doing is null")
 	}
+	out.Notes = append(out.Notes, "waits_owner is not measured yet: null",
+		"a workstation's capacity, taken_7d and delivered_7d are not measured yet: null")
 	beatsNoted := false
 	var signsOf map[string]ThreadSigns
 	if in.Signs != nil {
@@ -253,6 +295,10 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		m := Member{Seat: st.Seat, Title: st.Name, Kind: st.Kind, Harness: st.Harness, Account: st.Account, Thread: mailThread(st.Thread), Via: st.Via,
 			InvitedBy: st.InvitedBy, Job: extra[st.Seat].Job}
 		m.Addresses = addressesOf(m.Thread, st.Seat, st.Name)
+		if st.Started != "" {
+			since := st.Started
+			m.Since = &since
+		}
 		var signs ThreadSigns
 		if sg, ok := signsOf[m.Thread]; ok {
 			signs = sg

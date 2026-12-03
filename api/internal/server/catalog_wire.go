@@ -354,7 +354,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		now := time.Now()
 		for _, th := range threads {
-			sg := catalog.ThreadSigns{BeatsRead: beatsRead}
+			sg := catalog.ThreadSigns{BeatsRead: beatsRead, CommitsRead: s.lineage != nil}
 			if at, ok := beats[strings.TrimPrefix(th, "thread:")]; ok {
 				sg.LastBeat = &at
 			}
@@ -364,7 +364,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 			if rt != nil {
 				if mail, err := coordassembly.CoordReadRecipientMail(ctx, rt.api.DB, th, "", now); err == nil {
 					n := mail.Unread
-					sg.Unread, sg.OldestUnread, sg.LastRead = &n, mail.OldestUnreadAt, mail.LastReadAt
+					sg.Unread, sg.OldestUnread, sg.LastRead, sg.MailRead = &n, mail.OldestUnreadAt, mail.LastReadAt, true
 				} else {
 					return out, err
 				}

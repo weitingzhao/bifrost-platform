@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,7 +47,8 @@ accounts:
 		if len(threads) != 3 {
 			return nil, errors.New("the ended visit is not asked")
 		}
-		return map[string]ThreadSigns{"thread:local_a": {LastRead: &old, LastCommit: &recent, Unread: &one}, "thread:01a23a6d": {LastRead: &old}}, nil
+		return map[string]ThreadSigns{"thread:local_a": {LastRead: &old, LastCommit: &recent, Unread: &one}, "thread:01a23a6d": {LastRead: &old},
+			"thread:02b": {BeatsRead: true, MailRead: true, CommitsRead: true}}, nil
 	}}
 	doc := NewWorkforceRoute(s, in)
 	w := httptest.NewRecorder()
@@ -78,6 +80,17 @@ accounts:
 	if visit.Seat != "visit" || visit.Job != "do one thing" || visit.InvitedBy != "1-plan" || visit.Awake.Value != "unknown" {
 		t.Errorf("visit %+v", visit)
 	}
+	if visit.Since == nil || *visit.Since != "2026-12-03" || owner.Since != nil {
+		t.Errorf("since is the roster's started, null without one: %v %v", visit.Since, owner.Since)
+	}
+	if visit.Awake.Reason == nil || *visit.Awake.Reason != "no_signal" || len(visit.Awake.SourcesFailed) != 0 || owner.Awake.Reason != nil {
+		t.Errorf("every source read and empty is no_signal; asleep has no reason: %+v %+v", visit.Awake, owner.Awake)
+	}
+	for _, key := range []string{`"capacity":null`, `"taken_7d":null`, `"delivered_7d":null`, `"waits_owner":null`} {
+		if !strings.Contains(w.Body.String(), key) {
+			t.Errorf("%s: a key not measured is there, null", key)
+		}
+	}
 	if len(got.Workstations) != 3 || len(got.Workstations[1].Occupants) != 2 || got.Workstations[1].Awake != "asleep" || got.Workstations[2].Awake != "unknown" || len(got.Workstations[2].Occupants) != 0 {
 		t.Errorf("workstations %+v", got.Workstations)
 	}
@@ -86,5 +99,17 @@ accounts:
 	}
 	if (got.Edges != nil && string(got.Edges) != "null") || got.EdgesReadAt != nil || len(got.Notes) < 2 || got.Rule.AwakeWithinMinutes != 30 {
 		t.Errorf("inputs not lent are null with a note: %s", w.Body.String())
+	}
+}
+
+// Origin: 2026-12-03, the workshop (workforce contract v1.1, from the Console
+// line's comparison with PROD): unknown did not say whether the thread left
+// no sign or a source could not be read. Control: the no_signal case in
+// TestWorkforceGroupsTheRosterByDomainAndWorkstation.
+func TestAwakeUnknownNamesTheSourcesNotRead(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	a := awakeOf(ThreadSigns{MailRead: true}, now)
+	if a.Value != "unknown" || a.Reason == nil || *a.Reason != "source_unreadable" || strings.Join(a.SourcesFailed, ",") != "heartbeat,commits" {
+		t.Errorf("%+v", a)
 	}
 }
