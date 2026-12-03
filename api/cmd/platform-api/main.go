@@ -16,6 +16,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/server"
 )
@@ -42,6 +43,8 @@ func main() {
 	handler := srv.Router()
 	logRouteCoverage(handler)
 	httpServer := &http.Server{Addr: cfg.Listen, Handler: handler}
+	// Where the heap sits, in the pod log (事故 2026-12-03).
+	safego.Go("heap.top", func() { httpmetrics.LogHeapTop(ctx, 10*time.Minute) })
 	done := make(chan struct{})
 	safego.Go("server.shutdown", func() {
 		defer close(done)
