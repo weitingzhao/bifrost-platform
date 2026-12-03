@@ -83,3 +83,48 @@ func TestAReceiptRefreshReadsOnlyWhatIsNew(t *testing.T) {
 		t.Fatalf("the refresh lost or doubled receipts: %v", counts)
 	}
 }
+
+// Origin: 事故 2026-12-03, the heap top of PROD platform-api charged ~80% of
+// the sampled heap to recentReceipts: each refresh appended what was new and
+// dropped only what left the day, so the kept rows had no count limit. The
+// cache holds at most the scan's max, the newest, and a read reaching past the
+// oldest kept row says it was cut; a read inside the kept rows does not (the
+// control).
+func TestKeptReceiptsAreCappedAtTheScanMax(t *testing.T) {
+	now := time.Now()
+	var stream []receiptRow
+	for i := 0; i < receiptScanMax; i++ {
+		stream = append(stream, receiptRow{"ev", "consumer-a", now.Add(-20*time.Hour + time.Duration(i)*time.Millisecond), uint64(i + 1)})
+	}
+	j := &JSJourney{scan: func(_ context.Context, from time.Time, max int, row func(receiptRow)) error {
+		n := 0
+		for _, r := range stream {
+			if !r.at.Before(from) && n < max {
+				row(r)
+				n++
+			}
+		}
+		return nil
+	}}
+	ctx := context.Background()
+	if _, err := j.ReceiptsSince(ctx, now.Add(-24*time.Hour), 100); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 1000; i++ {
+		stream = append(stream, receiptRow{"ev", "consumer-b", now.Add(-time.Minute + time.Duration(i)*time.Millisecond), uint64(receiptScanMax + i + 1)})
+	}
+	j.receipts.at = now.Add(-2 * receiptScanFor)
+	counts, err := j.ReceiptsSince(ctx, now.Add(-2*time.Minute), receiptScanMax)
+	if err != nil || counts["consumer-b"].Count != 1000 {
+		t.Fatalf("the newest receipts: %v, %v", counts["consumer-b"], err)
+	}
+	if n := len(j.receipts.rows); n != receiptScanMax {
+		t.Fatalf("kept %d rows, want the cap %d", n, receiptScanMax)
+	}
+	if _, cut, _ := j.ReceiptsByEvent(ctx, now.Add(-20*time.Hour), receiptScanMax+1); !cut {
+		t.Fatal("a read past the oldest kept receipt does not say it was cut")
+	}
+	if _, cut, _ := j.ReceiptsByEvent(ctx, now.Add(-2*time.Minute), receiptScanMax); cut {
+		t.Fatal("a read inside the kept receipts says it was cut")
+	}
+}
