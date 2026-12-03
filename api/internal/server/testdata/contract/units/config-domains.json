@@ -3,7 +3,7 @@
     "frontend": {
       "root": "web",
       "module": "web",
-      "source": "frontend-inventory.json",
+      "source": "computed from web",
       "groups": [
         {
           "source_inputs": [],
