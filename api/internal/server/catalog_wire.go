@@ -29,7 +29,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
@@ -385,7 +384,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 	// Section two, the uses between domains, is the metrics line's
 	// domain_edge_* readings over the last ended days; a letter's end is
 	// mapped to the domain of the seat its thread sits.
-	workforce.Edges = evalreadings.WorkforceEdges(s.recordDB, evalreadings.Lookups{DomainOf: func(session string) string {
+	workforce.Edges = coordassembly.EvalWorkforceEdges(s.recordDB, coordassembly.EvalLookups{DomainOf: func(session string) string {
 		for _, st := range s.catalogScanner().Seats().Seats {
 			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
 				return st.Domain

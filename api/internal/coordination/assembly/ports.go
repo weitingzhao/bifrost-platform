@@ -57,6 +57,8 @@ type EvalLookups = evalreadings.Lookups
 type EvalProm = evalreadings.Prom
 type EvalSample = evalreadings.Sample
 
+var EvalWorkforceEdges = evalreadings.WorkforceEdges
+
 // From checkup.
 type CheckupAPI = checkup.API
 type CheckupExcluded = checkup.Excluded
