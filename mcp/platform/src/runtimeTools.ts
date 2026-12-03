@@ -425,8 +425,8 @@ export async function ackMessages(input: { message_ids?: string[]; older_than_da
 export async function getPlanView(input: { root: string; recent_cursor?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   return note(await d.get(`${BASE}/plan-view?root=${id(input.root)}${input.recent_cursor ? `&recent_cursor=${id(input.recent_cursor)}` : ''}`))
 }
-export async function getLaws(input: { clause?: string } = {}, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  if (!input.clause) return note(await d.get(`${BASE}/laws`))
+export async function getLaws(input: { clause?: string, domain?: string } = {}, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  if (!input.clause) return note(await d.get(input.domain ? `${BASE}/laws?domain=${encodeURIComponent(input.domain)}` : `${BASE}/laws`))
   return note(await lawClause(input.clause, d))
 }
 

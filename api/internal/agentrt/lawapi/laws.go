@@ -15,8 +15,14 @@ import (
 // standards are reached, missed and unmeasured (closed loop, standard 2;
 // lawstore.LawsView). Read-only. framework is the framework of laws itself
 // (levels, fields, subjects, rules, states with their counts), so a page
-// shows the frame even when no law is in force.
+// shows the frame even when no law is in force. domain (a domain id) narrows
+// laws to the ones a seat of that domain works under (lawstore.ApplicableTo).
 func (rt Routes) HandleGetLaws(w http.ResponseWriter, r *http.Request) {
+	domain := r.URL.Query().Get("domain")
+	if domain != "" && !lawstore.ValidDomain(domain) {
+		rt.Host.Error(w, 400, "invalid", "domain is a domain id such as plan or approvals")
+		return
+	}
 	laws, err := lawstore.LawsView(r.Context(), rt.Host.DB(), rt.Plans)
 	if err != nil {
 		rt.Host.Logf("laws: %v", err)
@@ -34,6 +40,10 @@ func (rt Routes) HandleGetLaws(w http.ResponseWriter, r *http.Request) {
 	// The purge queue (LAW-1 s5): numbers and times only; a queue that
 	// cannot be read leaves the field out rather than failing the register.
 	out := map[string]any{"framework": lawstore.TheFramework(plain, now), "laws": laws}
+	if domain != "" {
+		out["laws"] = lawstore.ApplicableTo(laws, domain)
+		out["domain"] = domain
+	}
 	if q, err := lawstore.LawPurgeQueue(r.Context(), rt.Host.DB(), now); err == nil {
 		out["purge"] = q
 	} else {
