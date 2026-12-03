@@ -3,9 +3,9 @@ package server
 import (
 	"context"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
@@ -53,7 +53,7 @@ func (s *Server) ruleApproveCreateCheck(ctx context.Context, params map[string]a
 	return s.ruleApproveRuntime().CreateCheck(ctx, params)
 }
 
-func (s *Server) ruleApproveChanges(ctx context.Context, params map[string]any) ([]actions.RuleChange, error) {
+func (s *Server) ruleApproveChanges(ctx context.Context, params map[string]any) ([]ownerassembly.ActionsRuleChange, error) {
 	return s.ruleApproveRuntime().Changes(ctx, params)
 }
 

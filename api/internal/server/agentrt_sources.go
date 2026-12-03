@@ -6,13 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // What the agent runtime reads of the platform's stores lives in the
@@ -74,8 +73,8 @@ type lawSources struct {
 // The readers agentRuntimeSources takes; a nil one reads nothing.
 type (
 	approvalReader interface {
-		Lookup(ref string) (approvals.Approval, bool, error)
-		Observations() ([]approvals.Approval, error)
+		Lookup(ref string) (ownerassembly.ApprovalsApproval, bool, error)
+		Observations() ([]ownerassembly.ApprovalsApproval, error)
 	}
 	currentDeployment = deliveryassembly.DeployDeployments
 )
@@ -108,7 +107,7 @@ func agentRuntimeSources(ap approvalReader, question func(context.Context, strin
 			}
 			var out []lawstore.LawCard
 			for _, a := range all {
-				if a.Action != actions.LawAmendAction || a.Status != approvals.StatusExecuted {
+				if a.Action != ownerassembly.ActionsLawAmendAction || a.Status != ownerassembly.ApprovalsStatusExecuted {
 					continue
 				}
 				la, err := lawstore.ReadLawAmend(a.Params)

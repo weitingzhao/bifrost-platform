@@ -22,7 +22,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
@@ -549,7 +548,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 	}
 	in.Actions = func() []string {
 		ids := []string{}
-		for _, a := range actions.Catalog() {
+		for _, a := range ownerassembly.ActionsCatalog() {
 			ids = append(ids, a.ID)
 		}
 		return ids

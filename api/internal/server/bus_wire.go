@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
@@ -89,7 +89,7 @@ func (b *busWiring) db() eventlog.DB {
 
 // announceCards writes the approval cards' transitions to the bus (bus/cards),
 // in the background: the approvals flow does not wait on the ledger.
-func (s *Server) announceCards(ts []approvals.Transition) {
+func (s *Server) announceCards(ts []ownerassembly.ApprovalsTransition) {
 	db := s.bus.db()
 	if db == nil {
 		return

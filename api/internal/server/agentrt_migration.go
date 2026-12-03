@@ -8,7 +8,7 @@ import (
 
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -48,8 +48,8 @@ func (o ownMigrations) Own(ctx context.Context) (deliveryassembly.PolicyOwnMigra
 // migrationErrors are the owner domain's classes of error and the identity of
 // the approval run, as the migration action says them.
 var migrationErrors = deliveryassembly.MigrateErrors{
-	Transient: actions.Transient, Uncertain: actions.Uncertain,
-	ClassifyCreate: actions.ClassifyCreate, Identity: actions.IdentityAnnotations,
+	Transient: ownerassembly.ActionsTransient, Uncertain: ownerassembly.ActionsUncertain,
+	ClassifyCreate: ownerassembly.ActionsClassifyCreate, Identity: ownerassembly.ActionsIdentityAnnotations,
 }
 
 func (s *Server) migrationRunner() (*deliveryassembly.MigrateRunner, error) {
@@ -93,5 +93,5 @@ func (s *Server) migrateBeforeProd(ctx context.Context, commit string) {
 // handleAgentrtMigration is POST /api/v1/agentrt/migrations/run {commit}
 // (deliveryassembly.MigrateRoute).
 func (s *Server) handleAgentrtMigration(w http.ResponseWriter, r *http.Request) {
-	deliveryassembly.MigrateRoute{Runner: s.migrationRunner, IsUncertain: actions.IsUncertain, IsTransient: actions.IsTransient}.ServeHTTP(w, r)
+	deliveryassembly.MigrateRoute{Runner: s.migrationRunner, IsUncertain: ownerassembly.ActionsIsUncertain, IsTransient: ownerassembly.ActionsIsTransient}.ServeHTTP(w, r)
 }

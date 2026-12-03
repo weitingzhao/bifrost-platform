@@ -12,7 +12,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 )
 
@@ -34,21 +34,21 @@ func init() {
 	// (approvals_ports.go). Until 2026-11-22 delivery imported actions.
 	deliveryassembly.DeliveryBindActionRuns(deliveryassembly.DeliveryActionRuns{
 		AttemptName: func(ctx context.Context, base string) (string, bool) {
-			att, ok := actions.CreateAttemptFrom(ctx)
+			att, ok := ownerassembly.ActionsCreateAttemptFrom(ctx)
 			if !ok {
 				return "", false
 			}
-			return actions.ObjectName(base, att), true
+			return ownerassembly.ActionsObjectName(base, att), true
 		},
-		IdentityAnnotations: actions.IdentityAnnotations,
-		ObjectExists:        actions.ObjectExists,
-		ClassifyCreate:      actions.ClassifyCreate,
-		IsUncertain:         actions.IsUncertain,
-		NotRecordedHeader:   actions.NotRecordedHeader,
+		IdentityAnnotations: ownerassembly.ActionsIdentityAnnotations,
+		ObjectExists:        ownerassembly.ActionsObjectExists,
+		ClassifyCreate:      ownerassembly.ActionsClassifyCreate,
+		IsUncertain:         ownerassembly.ActionsIsUncertain,
+		NotRecordedHeader:   ownerassembly.ActionsNotRecordedHeader,
 	})
 	// Which Argo CD applications are PROD is the actions catalog's one rule;
 	// the gitops read says it per application (gitops.BindProdApp).
-	deliveryassembly.BindProdApp(actions.ProdApp)
+	deliveryassembly.BindProdApp(ownerassembly.ActionsProdApp)
 }
 
 func bindDeliveryVerification() {

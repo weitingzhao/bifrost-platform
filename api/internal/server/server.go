@@ -28,13 +28,11 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
@@ -44,6 +42,7 @@ import (
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
@@ -116,7 +115,7 @@ type Server struct {
 	nodeLatency computeassembly.PlacementPromNodeMetrics
 	devSession  *computeassembly.DevSessionHandler
 	auth        *actuation.AuthService
-	approvals   *approvals.Service
+	approvals   *ownerassembly.ApprovalsService
 	// approvalsCancel stops this process's sole approval result loop.
 	approvalsCancel context.CancelFunc
 	// questionRuntime is the Owner-question record; the type lives in
@@ -293,7 +292,7 @@ func New(cfg *config.Config) (*Server, error) {
 	if dataDir == "" {
 		dataDir = filepath.Join(cfg.ConfigDir(), "..", "data")
 	}
-	srv.approvals = approvals.New(filepath.Join(dataDir, "approvals"), audit)
+	srv.approvals = ownerassembly.ApprovalsNew(filepath.Join(dataDir, "approvals"), audit)
 	srv.approvals.SetCreateCheck(srv.approvalCreateCheck)
 	// One open landing grant request per operation (review 694 R-02), one
 	// open rule approval per rule and agentd deployment per host.
@@ -304,7 +303,7 @@ func New(cfg *config.Config) (*Server, error) {
 	if key := os.Getenv("APPROVAL_TICKET_KEY"); key != "" {
 		srv.approvals.SetTicketKey([]byte(key))
 	}
-	actions.SetRuleChangeLookup(srv.ruleApproveChanges)
+	ownerassembly.ActionsSetRuleChangeLookup(srv.ruleApproveChanges)
 	// law_amend cards are checked against the plan domain's register of laws.
 	lawDB := func() (eventlog.DB, error) {
 		if rt := srv.agentRuntime; rt != nil && rt.api != nil && rt.api.DB != nil {
@@ -313,7 +312,7 @@ func New(cfg *config.Config) (*Server, error) {
 		return nil, errors.New("the agent runtime database is not wired")
 	}
 	lawLookup := lawstore.DBLawLookup(lawDB)
-	actions.SetLawCard(&actions.LawCard{
+	ownerassembly.ActionsSetLawCard(&ownerassembly.ActionsLawCard{
 		Check:   func(ctx context.Context, p map[string]any) error { return lawstore.CheckLawCard(ctx, lawLookup, p) },
 		Summary: func(ctx context.Context, p map[string]any) string { return lawstore.LawCardSummary(ctx, lawLookup, p) },
 		Read:    func(p map[string]any) (any, error) { return lawstore.ReadLawAmend(p) },
@@ -392,7 +391,7 @@ func (s *Server) Router() http.Handler {
 		// L-1 surface. Served here for convenience while platform-api is healthy;
 		// cmd/operator-plane serves the same routes off-cluster for when it is not.
 		s.mountPlane(r)
-		approvals.Mount(r, s.auth, s.approvals)
+		ownerassembly.ApprovalsMount(r, s.auth, s.approvals)
 		s.mountQuestions(r)
 		s.mountAgentRuntime(r)
 		s.mountBus(r)

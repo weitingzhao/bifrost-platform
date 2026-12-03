@@ -9,9 +9,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"k8s.io/client-go/dynamic"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // mountDelivery hands the delivery domain's routes (delivery/assembly, since
@@ -47,7 +47,7 @@ func (s *Server) mountDelivery(r chi.Router) {
 		if s.releasePolicy == nil {
 			return deliveryassembly.PolicyCheckAnswer{}, errors.New("the release policy is not wired")
 		}
-		act, ok := actions.ByID(id)
+		act, ok := ownerassembly.ActionsByID(id)
 		if !ok {
 			return deliveryassembly.PolicyCheckAnswer{}, errors.New(id + " is not in the action catalog")
 		}

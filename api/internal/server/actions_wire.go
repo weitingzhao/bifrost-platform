@@ -18,8 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
@@ -59,7 +58,7 @@ func (s *Server) guardUntraced(id string, next http.HandlerFunc) http.HandlerFun
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "request body could not be read", "action": id})
 			return
 		}
-		act, ok := actions.ByID(id)
+		act, ok := ownerassembly.ActionsByID(id)
 		if !ok {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "action is not in the catalog", "action": id})
 			return
@@ -87,12 +86,12 @@ func (s *Server) guardUntraced(id string, next http.HandlerFunc) http.HandlerFun
 		law := "action catalog: tier " + string(tier)
 		said := actionrecord.CallerWords(raw)
 		defer func() {
-			if sc.Header().Get(actions.NotRecordedHeader) == "" {
+			if sc.Header().Get(ownerassembly.ActionsNotRecordedHeader) == "" {
 				s.recordDirect(r, act, params, said, law, sc.status, sc.keep)
 			}
 		}()
 		if !tier.NeedsApproval() {
-			if tier == actions.TierB && s.checkTierBRelease(sc, r, id, params) {
+			if tier == ownerassembly.ActionsTierB && s.checkTierBRelease(sc, r, id, params) {
 				return
 			}
 			next(sc, r)
@@ -154,8 +153,8 @@ func (s *Server) lookupDaemonReplicas(ctx context.Context, namespace string) (in
 // d10Paths is what owner_run_command is classified against: the D10
 // status and the no_d10_paths globs of the signed release policy. Anything
 // unreadable counts as locked and unknown, which classifies as tier X.
-func (s *Server) d10Paths(ctx context.Context) actions.D10Paths {
-	d := actions.D10Paths{Locked: true, Match: releasepolicy.PathMatches}
+func (s *Server) d10Paths(ctx context.Context) ownerassembly.ActionsD10Paths {
+	d := ownerassembly.ActionsD10Paths{Locked: true, Match: releasepolicy.PathMatches}
 	if s.cluster != nil {
 		d.Locked = !s.cluster.Service().D10Unlocked()
 	}
@@ -233,19 +232,19 @@ func (s *Server) bindActionExecutors() {
 	if s.approvals != nil {
 		s.approvals.BeforeExecution = s.beginApprovalTrace
 		s.approvals.AfterExecution = s.endApprovalTrace
-		s.approvals.FollowUp = func(ctx context.Context, rec approvals.Approval, result any) (any, error) {
+		s.approvals.FollowUp = func(ctx context.Context, rec ownerassembly.ApprovalsApproval, result any) (any, error) {
 			if s.work == nil || s.work.Svc == nil {
 				return result, nil
 			}
-			return approvals.FollowApplyRun(ctx, rec, result, s.work.Svc.ApplyRunOutcome, approvals.ApplyFollowEvery)
+			return ownerassembly.ApprovalsFollowApplyRun(ctx, rec, result, s.work.Svc.ApplyRunOutcome, ownerassembly.ApprovalsApplyFollowEvery)
 		}
 	}
-	actions.RegisterExecutor("rolling_reboot", actions.ExecuteRollingReboot)
-	actions.RegisterExecutor("owner_run_command", actions.ExecuteOwnerRunCommand)
-	actions.RegisterExecutor(RuleApproveAction, s.ruleApprove)
-	actions.RegisterExecutor(actions.LawAmendAction, actions.ExecuteLawAmend)
-	actions.RegisterExecutor(actions.OwnerDecisionAction, actions.ExecuteOwnerDecision)
-	actions.RegisterExecutor(migrationActionID, s.runAgentrtMigration)
+	ownerassembly.ActionsRegisterExecutor("rolling_reboot", ownerassembly.ActionsExecuteRollingReboot)
+	ownerassembly.ActionsRegisterExecutor("owner_run_command", ownerassembly.ActionsExecuteOwnerRunCommand)
+	ownerassembly.ActionsRegisterExecutor(RuleApproveAction, s.ruleApprove)
+	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsLawAmendAction, ownerassembly.ActionsExecuteLawAmend)
+	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsOwnerDecisionAction, ownerassembly.ActionsExecuteOwnerDecision)
+	ownerassembly.ActionsRegisterExecutor(migrationActionID, s.runAgentrtMigration)
 	if s.work != nil {
 		svc := s.work.Svc
 		svc.ObserveApply = func(ctx context.Context, summary workactions.Summary) {
@@ -253,20 +252,20 @@ func (s *Server) bindActionExecutors() {
 				t.Object = map[string]any{"request": t.Object, "plan_summary": summary}
 			}
 		}
-		actions.RegisterExecutor("apply_manifest", func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor("apply_manifest", func(ctx context.Context, params map[string]any) (any, error) {
 			out, err := svc.Apply(ctx, text(params["plan_id"]))
 			return out, transientKube(err)
 		})
-		actions.RegisterExecutor("create_job_from_cronjob", func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor("create_job_from_cronjob", func(ctx context.Context, params map[string]any) (any, error) {
 			return svc.CreateJobFromCronJob(ctx, text(params["namespace"]), text(params["cronjob"]), "approval")
 		})
-		actions.RegisterExecutor("delete_finished_jobs", func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor("delete_finished_jobs", func(ctx context.Context, params map[string]any) (any, error) {
 			return svc.DeleteFinished(ctx, text(params["namespace"]), stringList(params["names"]), text(params["label_selector"]))
 		})
-		actions.RegisterExecutor("run_probe_pod", func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor("run_probe_pod", func(ctx context.Context, params map[string]any) (any, error) {
 			return svc.Probe(ctx, text(params["namespace"]), text(params["image"]), stringList(params["command"]), stringList(params["args"]), text(params["env_from"]), intParam(params["timeout_seconds"]), "approval")
 		})
-		actions.RegisterExecutor("plan_manifest", func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor("plan_manifest", func(ctx context.Context, params map[string]any) (any, error) {
 			id, err := svc.Plan(ctx, text(params["repo"]), text(params["path"]), text(params["commit"]))
 			if err != nil {
 				return nil, err
@@ -279,7 +278,7 @@ func (s *Server) bindActionExecutors() {
 		// invokeAction, is what lets that call through. A direct HTTP request
 		// never carries the marker.
 		guarded := s.guard(id, h)
-		actions.RegisterExecutor(id, func(ctx context.Context, params map[string]any) (any, error) {
+		ownerassembly.ActionsRegisterExecutor(id, func(ctx context.Context, params map[string]any) (any, error) {
 			var route map[string]string
 			if routeOf != nil {
 				route = routeOf(params)
@@ -537,10 +536,10 @@ func interpretAction(code int, raw []byte) (any, error) {
 		if msg == "" {
 			msg = "create timed out; outcome needs checking"
 		}
-		return nil, actions.Uncertain(msg)
+		return nil, ownerassembly.ActionsUncertain(msg)
 	}
 	if transientRefusal(code, msg) {
-		return nil, actions.Transient(msg)
+		return nil, ownerassembly.ActionsTransient(msg)
 	}
 	return nil, fmt.Errorf("%s", msg)
 }
@@ -574,14 +573,14 @@ func transientRefusal(code int, msg string) bool {
 // the object is absent, so those are uncertain and are not retried. Throttling
 // and an unavailable API server still mean "try again later".
 func transientKube(err error) error {
-	if err == nil || actions.IsTransient(err) || actions.IsUncertain(err) {
+	if err == nil || ownerassembly.ActionsIsTransient(err) || ownerassembly.ActionsIsUncertain(err) {
 		return err
 	}
 	if apierrors.IsTimeout(err) || apierrors.IsServerTimeout(err) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return actions.Uncertain("create timed out; outcome needs checking")
+		return ownerassembly.ActionsUncertain("create timed out; outcome needs checking")
 	}
 	if apierrors.IsTooManyRequests(err) || apierrors.IsServiceUnavailable(err) {
-		return actions.Transient(err.Error())
+		return ownerassembly.ActionsTransient(err.Error())
 	}
 	return err
 }

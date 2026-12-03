@@ -5,7 +5,6 @@ import (
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -13,12 +12,12 @@ import (
 // questions declare a port each and are bound here, so neither imports another
 // domain (the foundation line's wall debt, 2026-11-21).
 func init() {
-	approvals.SetInboxPorts(approvals.InboxPorts{
+	ownerassembly.ApprovalsSetInboxPorts(ownerassembly.ApprovalsInboxPorts{
 		Recipient: coordassembly.InboxRecipient,
 		Text:      coordassembly.InboxText,
-		NewRunner: func() approvals.InboxRunner {
+		NewRunner: func() ownerassembly.ApprovalsInboxRunner {
 			var scan coordassembly.InboxScan
-			return func(ctx context.Context, load func(context.Context) ([]approvals.InboxItem, error), send approvals.InboxSender) error {
+			return func(ctx context.Context, load func(context.Context) ([]ownerassembly.ApprovalsInboxItem, error), send ownerassembly.ApprovalsInboxSender) error {
 				return scan.Run(ctx, func(ctx context.Context) ([]coordassembly.InboxConclusion, error) {
 					items, err := load(ctx)
 					out := make([]coordassembly.InboxConclusion, len(items))

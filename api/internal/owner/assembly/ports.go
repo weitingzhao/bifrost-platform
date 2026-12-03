@@ -1,8 +1,10 @@
 package assembly
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
 )
@@ -59,4 +61,72 @@ var (
 	ErrPlanAsk             = planstore.ErrAsk
 	ErrPlanBusy            = planstore.ErrBusy
 	ErrPlanNotOwner        = planstore.ErrNotOwner
+)
+
+// The approvals domain's actions catalog and approval service (api/internal/actions,
+// api/internal/approvals), as the platform's assembly root wires them.
+type (
+	ActionsAction     = actions.Action
+	ActionsD10Paths   = actions.D10Paths
+	ActionsLawCard    = actions.LawCard
+	ActionsRuleChange = actions.RuleChange
+	ActionsTier       = actions.Tier
+)
+
+const (
+	ActionsLawAmendAction      = actions.LawAmendAction
+	ActionsNotRecordedHeader   = actions.NotRecordedHeader
+	ActionsOwnerDecisionAction = actions.OwnerDecisionAction
+	ActionsTierB               = actions.TierB
+)
+
+var (
+	ActionsByID                   = actions.ByID
+	ActionsCatalog                = actions.Catalog
+	ActionsCheckLawAmend          = actions.CheckLawAmend
+	ActionsCheckOwnerDecision     = actions.CheckOwnerDecision
+	ActionsClassifyCreate         = actions.ClassifyCreate
+	ActionsCreateAttemptFrom      = actions.CreateAttemptFrom
+	ActionsExecuteLawAmend        = actions.ExecuteLawAmend
+	ActionsExecuteOwnerDecision   = actions.ExecuteOwnerDecision
+	ActionsExecuteOwnerRunCommand = actions.ExecuteOwnerRunCommand
+	ActionsExecuteRollingReboot   = actions.ExecuteRollingReboot
+	ActionsIdentityAnnotations    = actions.IdentityAnnotations
+	ActionsIsTransient            = actions.IsTransient
+	ActionsIsUncertain            = actions.IsUncertain
+	ActionsObjectExists           = actions.ObjectExists
+	ActionsObjectName             = actions.ObjectName
+	ActionsParamsHash             = actions.ParamsHash
+	ActionsProdApp                = actions.ProdApp
+	ActionsRegisterExecutor       = actions.RegisterExecutor
+	ActionsSetLawCard             = actions.SetLawCard
+	ActionsSetRuleChangeLookup    = actions.SetRuleChangeLookup
+	ActionsTransient              = actions.Transient
+	ActionsUncertain              = actions.Uncertain
+)
+
+type (
+	ApprovalsApproval     = approvals.Approval
+	ApprovalsAutoApprover = approvals.AutoApprover
+	ApprovalsInboxItem    = approvals.InboxItem
+	ApprovalsInboxPorts   = approvals.InboxPorts
+	ApprovalsInboxRunner  = approvals.InboxRunner
+	ApprovalsInboxSender  = approvals.InboxSender
+	ApprovalsService      = approvals.Service
+	ApprovalsTransition   = approvals.Transition
+)
+
+const (
+	ApprovalsApplyFollowEvery = approvals.ApplyFollowEvery
+	ApprovalsSessionHeader    = approvals.SessionHeader
+	ApprovalsStatusExecuted   = approvals.StatusExecuted
+	ApprovalsStatusRejected   = approvals.StatusRejected
+)
+
+var (
+	ApprovalsFollowApplyRun = approvals.FollowApplyRun
+	ApprovalsMount          = approvals.Mount
+	ApprovalsNew            = approvals.New
+	ApprovalsRedact         = approvals.Redact
+	ApprovalsSetInboxPorts  = approvals.SetInboxPorts
 )

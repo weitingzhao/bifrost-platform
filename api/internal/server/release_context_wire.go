@@ -4,7 +4,7 @@ import (
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // handleReleaseContext serves GET /api/v1/delivery/context (read-only,
@@ -34,7 +34,7 @@ func (s *Server) handleReleaseContext(w http.ResponseWriter, r *http.Request) {
 // approvalsSeen reads the owner's approval records as delivery's release
 // context reads them (delivery.ApprovalSeen): which status is a rejection is
 // the store's word, said here.
-func approvalsSeen(read func() ([]approvals.Approval, error)) func() ([]deliveryassembly.DeliveryApprovalSeen, error) {
+func approvalsSeen(read func() ([]ownerassembly.ApprovalsApproval, error)) func() ([]deliveryassembly.DeliveryApprovalSeen, error) {
 	return func() ([]deliveryassembly.DeliveryApprovalSeen, error) {
 		list, err := read()
 		if err != nil {
@@ -45,7 +45,7 @@ func approvalsSeen(read func() ([]approvals.Approval, error)) func() ([]delivery
 			out = append(out, deliveryassembly.DeliveryApprovalSeen{
 				ID: a.ID, Number: a.Number, Action: a.Action, Requester: a.Requester, Summary: a.Summary,
 				CreatedAt: a.CreatedAt, Params: a.Params, KeyParams: a.KeyParams,
-				Channel: a.Channel, Rejected: a.Status == approvals.StatusRejected, RejectReason: a.RejectReason,
+				Channel: a.Channel, Rejected: a.Status == ownerassembly.ApprovalsStatusRejected, RejectReason: a.RejectReason,
 				DecidedAt: a.DecidedAt, DecidedBy: a.DecidedBy,
 			})
 		}

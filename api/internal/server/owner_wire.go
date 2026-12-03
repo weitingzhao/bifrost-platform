@@ -15,7 +15,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
@@ -34,7 +33,7 @@ func (s *Server) mountOwner(r chi.Router) {
 		Governance:       s.agentgovernance,
 		ApprovalReadings: s.handleApprovalReadings,
 		Waits: approvalreadings.WaitsRoute{
-			Approvals: func() ([]approvals.Approval, error) {
+			Approvals: func() ([]ownerassembly.ApprovalsApproval, error) {
 				if s.approvals == nil {
 					return nil, nil
 				}

@@ -9,7 +9,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -55,7 +54,7 @@ func (s *Server) tracedAction(id string, next http.HandlerFunc) http.HandlerFunc
 	return s.tracer().Middleware(id, next)
 }
 
-func (s *Server) beginApprovalTrace(ctx context.Context, a approvals.Approval) context.Context {
+func (s *Server) beginApprovalTrace(ctx context.Context, a ownerassembly.ApprovalsApproval) context.Context {
 	return s.tracer().BeginApproval(ctx, actionrecord.ApprovalRun{ID: a.ID, Action: a.Action, Reason: a.Reason, Rollback: a.Rollback,
 		Requester: a.Requester, RequesterThread: a.RequesterThread, Params: a.Params, Record: &a})
 }

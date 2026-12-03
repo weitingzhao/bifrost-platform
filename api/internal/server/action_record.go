@@ -7,11 +7,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
@@ -27,14 +26,14 @@ import (
 // action's answer never waits for it and never changes because of it. What
 // the record says is decided in actionrecord.FromDirect; this reads the
 // request and the action for it.
-func (s *Server) recordDirect(r *http.Request, act actions.Action, params map[string]any, said map[string]any, law string, status int, body []byte) {
+func (s *Server) recordDirect(r *http.Request, act ownerassembly.ActionsAction, params map[string]any, said map[string]any, law string, status int, body []byte) {
 	db := s.recordDB()
 	if db == nil {
 		slog.Warn("action record not written: the agent runtime database is not connected", "action", act.ID)
 		return
 	}
 	d := actionrecord.Direct{
-		SessionHeader: r.Header.Get(approvals.SessionHeader),
+		SessionHeader: r.Header.Get(ownerassembly.ApprovalsSessionHeader),
 		Principal:     actuation.PrincipalFromContext(r.Context()).Name,
 		Action:        act.ID,
 		Target:        act.Describe(r.Context(), params, "").Summary,
@@ -42,7 +41,7 @@ func (s *Server) recordDirect(r *http.Request, act actions.Action, params map[st
 		Params:        actionrecord.WithCallerWords(params, said),
 		Status:        status,
 	}
-	if hash, err := actions.ParamsHash(params); err == nil {
+	if hash, err := ownerassembly.ActionsParamsHash(params); err == nil {
 		d.ParamsHash = hash
 	}
 	rec := actionrecord.FromDirect(d)
@@ -52,11 +51,11 @@ func (s *Server) recordDirect(r *http.Request, act actions.Action, params map[st
 		outcome := s.work.Svc.ApplyRunOutcome
 		safego.Go("action-record-apply-follow", func() {
 			rec := actionrecord.AfterApplyRun(context.Background(), rec, run, outcome, applyFollowEvery, applyFollowMax)
-			actionrecord.InsertInBackground(db, rec, approvals.Redact)
+			actionrecord.InsertInBackground(db, rec, ownerassembly.ApprovalsRedact)
 		})
 		return
 	}
-	actionrecord.InsertInBackground(db, rec, approvals.Redact)
+	actionrecord.InsertInBackground(db, rec, ownerassembly.ApprovalsRedact)
 }
 
 // How a direct apply's record follows its run: read every 5 s, for at most

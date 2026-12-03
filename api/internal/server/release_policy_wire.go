@@ -12,9 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
@@ -120,8 +118,8 @@ func (s *Server) wireReleasePolicy(releasesSvc *deliveryassembly.ReleasesService
 
 // releasePolicyApprover answers POST /api/v1/approvals for tier C: a policy
 // id sends the caller to the direct route, where guard decides again.
-func (s *Server) releasePolicyApprover() approvals.AutoApprover {
-	return func(ctx context.Context, action string, tier actions.Tier, params map[string]any) string {
+func (s *Server) releasePolicyApprover() ownerassembly.ApprovalsAutoApprover {
+	return func(ctx context.Context, action string, tier ownerassembly.ActionsTier, params map[string]any) string {
 		if s.releasePolicy == nil {
 			return ""
 		}
@@ -132,7 +130,7 @@ func (s *Server) releasePolicyApprover() approvals.AutoApprover {
 	}
 }
 
-func pendingReleases(svc *approvals.Service) int {
+func pendingReleases(svc *ownerassembly.ApprovalsService) int {
 	n := 0
 	for _, a := range svc.Pending() {
 		if a.Action == "start_pipeline_run" {
@@ -144,7 +142,7 @@ func pendingReleases(svc *approvals.Service) int {
 
 // autoApprove decides a tier C direct call on the signed policy and audits an
 // approval. false means the call keeps needing a manual approval; reasons say why.
-func (s *Server) autoApprove(r *http.Request, id string, tier actions.Tier, params map[string]any) (bool, []string) {
+func (s *Server) autoApprove(r *http.Request, id string, tier ownerassembly.ActionsTier, params map[string]any) (bool, []string) {
 	if s.releasePolicy == nil || (id != "start_pipeline_run" && id != "apply_manifest" && id != migrationActionID) {
 		return false, nil
 	}
@@ -259,7 +257,7 @@ func (s *Server) handleReleasePolicyCheck(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "release policy not wired"})
 		return
 	}
-	act, ok := actions.ByID(id)
+	act, ok := ownerassembly.ActionsByID(id)
 	if !ok {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": id + " is not in the action catalog"})
 		return
@@ -341,7 +339,7 @@ func (s *Server) handleReleaseUnfreeze(w http.ResponseWriter, r *http.Request) {
 }
 
 func policyRequester(r *http.Request) string {
-	if v := strings.TrimSpace(r.Header.Get(approvals.SessionHeader)); v != "" {
+	if v := strings.TrimSpace(r.Header.Get(ownerassembly.ApprovalsSessionHeader)); v != "" {
 		return v
 	}
 	if name := actuation.PrincipalFromContext(r.Context()).Name; name != "" {
