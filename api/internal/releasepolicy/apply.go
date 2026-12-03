@@ -143,6 +143,17 @@ func (e *Engine) evaluateApply(ctx context.Context, params map[string]any) Decis
 		return d
 	}
 	d.Clauses = append(d.Clauses, "plan_passed")
+	if rules.RequireCI {
+		switch ok, err := e.applyCI(ctx, plan); {
+		case err != nil:
+			d.Reasons = []string{"cannot read the CI of " + plan.Repo + " " + short(plan.Commit) + ": " + err.Error()}
+			return d
+		case !ok:
+			d.Reasons = []string{plan.Repo + " " + short(plan.Commit) + " has no Succeeded ci run; " + ciNext(plan.Repo, plan.Commit)}
+			return d
+		}
+		d.Clauses = append(d.Clauses, "apply_ci")
+	}
 	if len(plan.Objects) == 0 {
 		d.Reasons = []string{"plan " + d.Plan + " lists no objects"}
 		return d
@@ -260,4 +271,15 @@ func listed(names []string) string {
 		return strings.Join(names[:5], ", ") + fmt.Sprintf(" (+%d more)", len(names)-5)
 	}
 	return strings.Join(names, ", ")
+}
+
+// applyCI reads whether the plan's commit has a Succeeded ci run.
+func (e *Engine) applyCI(ctx context.Context, plan ApplyPlan) (bool, error) {
+	if e.d.CI == nil {
+		return false, fmt.Errorf("no CI reader")
+	}
+	if plan.Repo == "" || plan.Commit == "" {
+		return false, fmt.Errorf("the plan names no repository commit")
+	}
+	return e.d.CI.Succeeded(ctx, plan.Repo, plan.Commit)
 }

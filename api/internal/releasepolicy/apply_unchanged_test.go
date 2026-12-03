@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
+	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy/rptest"
 )
 
 const pluginNS = "plugin-market-data"
@@ -79,4 +80,21 @@ func TestUnchangedObjectsWithOneThingWrongWait(t *testing.T) {
 			wantWait(t, f.apply(), c.want)
 		})
 	}
+}
+
+// Card #878 (2026-12-03): the plugin commit applied there had no ci run. With
+// require_ci a plan is covered only when its commit's ci Succeeded; the
+// positive control is the first assertion.
+func TestApplyWithRequireCIReadsThePlansCommit(t *testing.T) {
+	f := newUnchangedFixture(t, func(doc map[string]any) { doc["apply"].(map[string]any)["require_ci"] = true })
+	f.facts.Green["repo-ops@"+rptest.SHA("ops")] = true
+	d := f.apply()
+	wantAuto(t, d)
+	if !strings.Contains(d.ClauseText(), "apply_ci") {
+		t.Fatalf("clauses = %s, want apply_ci", d.ClauseText())
+	}
+	g := newUnchangedFixture(t, func(doc map[string]any) { doc["apply"].(map[string]any)["require_ci"] = true })
+	wantWait(t, g.apply(), "has no Succeeded ci run")
+	// Without require_ci the same red commit is covered, as before.
+	wantAuto(t, newUnchangedFixture(t, nil).apply())
 }

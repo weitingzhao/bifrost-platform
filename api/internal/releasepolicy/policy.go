@@ -129,6 +129,10 @@ type ApplyRules struct {
 	// the objects around the one that changed). ExcludeObjects still holds.
 	// Absent (every policy signed before), every object is judged.
 	IgnoreUnchanged bool `yaml:"ignore_unchanged,omitempty"`
+	// RequireCI covers a plan only when its repository's commit has a
+	// Succeeded ci run (the same reader as the ci_succeeded clause). Absent,
+	// a plan's CI is not read.
+	RequireCI bool `yaml:"require_ci,omitempty"`
 }
 
 // ObjectRef names one object of include_objects:
