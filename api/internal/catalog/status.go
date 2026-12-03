@@ -85,6 +85,11 @@ type Reference struct {
 	Registered   int    `json:"registered"`
 	Unregistered int    `json:"unregistered"`
 	WrongWay     bool   `json:"wrong_way"`
+	// UnregisteredPairs names the unregistered production imports,
+	// "<importing package> -> <imported package>", sorted: one go_surface
+	// item of the imported package with the importing package among its
+	// users registers a pair.
+	UnregisteredPairs []string `json:"unregistered_pairs,omitempty"`
 }
 
 // StatusInputs are what the status reads besides the scan's own keeping. A
@@ -637,8 +642,11 @@ func references(edges []Edge, domains []contractDomain, uses *Uses) ([]Reference
 		for _, p := range e.Pairs {
 			if registered[p] {
 				r.Registered++
+			} else {
+				r.UnregisteredPairs = append(r.UnregisteredPairs, p[0]+" -> "+p[1])
 			}
 		}
+		sort.Strings(r.UnregisteredPairs)
 		r.Unregistered = r.Imports - r.Registered
 	}
 	if uses != nil {

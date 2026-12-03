@@ -209,8 +209,14 @@ func TestReferencesCountWhoToWhomAndWhatTheContractRegisters(t *testing.T) {
 	if r := refs[0]; r.From != "owner" || r.To != "coordination" || r.Imports != 2 || r.Registered != 1 || r.Unregistered != 1 {
 		t.Errorf("%+v", r)
 	}
+	// 2026-12-03, the decoupling line: the 34 unregistered imports of
+	// assembly were a count with no names, so no domain could tell what to
+	// register. The unregistered pairs are named.
+	if p := refs[0].UnregisteredPairs; len(p) != 1 || p[0] != "api/internal/questions -> api/internal/threadinbox" {
+		t.Errorf("unregistered pairs %v", p)
+	}
 	// Positive control: with no contract, both pairs are unregistered.
-	if refs, _ := references(edges, nil, nil); refs[0].Unregistered != 2 {
+	if refs, _ := references(edges, nil, nil); refs[0].Unregistered != 2 || len(refs[0].UnregisteredPairs) != 2 {
 		t.Errorf("no contract: %+v", refs)
 	}
 	if got := packageOf("api/internal/threadinbox.Inbox.Post"); got != "api/internal/threadinbox" {
