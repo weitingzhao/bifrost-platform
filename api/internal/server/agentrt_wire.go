@@ -262,6 +262,17 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return lineledger.Verdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
+	// A new process starts with an empty lineage cache: the first read of a
+	// window builds it (up to the lineage's build bound) and every request
+	// waiting on that window waits as long. Build the two windows the ledger
+	// reads (commits 90 days, liveness 14 days) in the background at start,
+	// so the first page of lines after a release reads a warm cache.
+	if s.lineage != nil && role.RunsAPI() {
+		safego.Go("ledger-lineage-warm", func() {
+			s.lineage.Commits(90)
+			s.lineage.Commits(14)
+		})
+	}
 	rt.evidenceCI = s.wireEvidenceGate()
 	if s.releases != nil && s.releases.Service() != nil {
 		rt.api.ProductionDelivery = func(ctx context.Context) deliveryassembly.ViewDeliveryProduction {
