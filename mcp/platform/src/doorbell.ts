@@ -4,7 +4,7 @@
  * Code session) or a supervisor that starts a turn on exit (codex exec resume,
  * a local model) can sleep until it has mail, at no model cost while it waits.
  *
- *   npx tsx mcp/platform/src/doorbell.ts [--minutes N] [--mcp-config PATH] [--server NAME] [--no-register]
+ *   npx tsx mcp/platform/src/doorbell.ts [--minutes N] [--mcp-config PATH] [--server NAME] [--no-register] [--ring-waiting]
  *   npx tsx mcp/platform/src/doorbell.ts --stop   (stops this session's doorbell only)
  *
  * One per session: starting one stops this session's earlier doorbell, and
@@ -15,6 +15,10 @@
  *         kind, size; never the body, which the receiver reads itself)
  * exit 2: none came before the deadline (default 60 minutes)
  * exit 1: an error (one line on stderr)
+ *
+ * Letters already waiting when it starts do not ring, unless --ring-waiting: a
+ * supervisor whose last turn ended with letters still unread (the platform was
+ * away, the model failed) passes it so those letters start the next turn.
  *
  * The caller is the thread its session names (X-Bifrost-Session), as for the
  * MCP tools. The token is resolved the way the MCP server resolves it
@@ -95,7 +99,7 @@ const RETRY_MS = 5000
 const BACKLOG_MS = 30_000
 
 /** One run: register, then wait until a message or the deadline. Returns the exit code. */
-export async function ring(opts: { minutes: number; register: boolean }, io: DoorbellIO): Promise<number> {
+export async function ring(opts: { minutes: number; register: boolean; ringWaiting?: boolean }, io: DoorbellIO): Promise<number> {
   const { deps, out, now } = io
   if (deps.fellBack()) {
     throw new Error('no session id: run inside a harness session (Claude CLAUDE_CODE_HOST_SESSION_ID, Codex CODEX_THREAD_ID, or a Cursor conversation)')
@@ -136,6 +140,11 @@ export async function ring(opts: { minutes: number; register: boolean }, io: Doo
     }
     if (got.error) throw new Error(JSON.stringify(got).slice(0, 300))
     const all = got.messages ?? []
+    if (known === undefined && opts.ringWaiting && all.length > 0) {
+      out(`doorbell: ${all.length} letter(s) already waiting for ${got.actor ?? 'this thread'} (${new Date(now()).toISOString()})`)
+      for (const m of all) out(`  ${m.message_id} from=${m.from} kind=${m.kind} bytes=${Buffer.byteLength(m.body ?? '')}`)
+      return 0
+    }
     if (known === undefined) {
       known = new Set(all.map((m) => m.message_id ?? ''))
       for (const m of all) if ((m.created_at ?? '') > since) since = m.created_at ?? ''
@@ -182,7 +191,7 @@ export async function main(argv: string[]): Promise<number> {
   const deps = defaultRuntimeDeps()
   if (!argv.includes('--no-guard-ship')) shipGuardBlocksEvery(deps, GUARD_SHIP_MS)
   const code = await ring(
-    { minutes, register: !argv.includes('--no-register') },
+    { minutes, register: !argv.includes('--no-register'), ringWaiting: argv.includes('--ring-waiting') },
     { deps, out: (l) => console.log(l), now: Date.now },
   )
   const stale = own ? staleLine(own) : undefined

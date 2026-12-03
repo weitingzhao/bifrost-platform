@@ -144,3 +144,18 @@ test('an older letter that comes into view after newer ones are acknowledged doe
   assert.ok(f.lines.some((l) => /m_c from=thread:y/.test(l)), 'the new letter rings')
   assert.ok(!f.lines.some((l) => /m_a from=/.test(l)), 'the older letter is not rung for')
 })
+
+// Origin: 2026-12-03 mini-01 wake test. A resumed Codex turn could not read its
+// letter (platform away for minutes); the next doorbell took that letter as
+// already waiting and never rang again, so the letter sat unread.
+test('--ring-waiting rings at once for letters already waiting', async () => {
+  const f = fake([{ actor: 'thread:local_test', messages: [{ message_id: 'm_old', from: 'thread:x', kind: 'ask', body: 'hi' }] }])
+  assert.equal(await ring({ minutes: 1, register: false, ringWaiting: true }, f.io), 0)
+  assert.match(f.lines[0], /1 letter\(s\) already waiting for thread:local_test/)
+  assert.match(f.lines[1], /m_old from=thread:x kind=ask bytes=2/)
+})
+
+test('without --ring-waiting the same backlog does not ring (control for the test above)', async () => {
+  const f = fake([{ messages: [{ message_id: 'm_old', from: 'thread:x', kind: 'ask', body: 'hi' }] }])
+  assert.equal(await ring({ minutes: 0.05, register: false }, f.io), 2)
+})
