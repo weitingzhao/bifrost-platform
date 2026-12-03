@@ -2071,7 +2071,8 @@ html {
 
 .platform-auth-badge--admin {
   background: color-mix(in srgb, #f97316 15%, transparent);
-  color: #fb923c;
+  /* Mixed toward the text colour so it reads on both themes (light: darker orange, dark: lighter). */
+  color: color-mix(in srgb, #f97316 60%, var(--foreground));
   border-color: transparent;
   font-weight: 700;
   text-transform: uppercase;
