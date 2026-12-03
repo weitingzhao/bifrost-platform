@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { platformGet, platformGetText, platformSend, platformUpload } from './platformClient.js'
+import { seatFields } from './whoamiSeat.js'
 
 // The agent runtime's tools (design v5 §5.2 「MCP 工具」): reads of the plan
 // and artifacts, and the writes a thread may make — propose
@@ -56,8 +57,11 @@ function note(body: unknown): unknown {
 // artifact). ':' is legal in a path segment.
 const id = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':')
 
-export async function whoami(d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  return d.get(`${BASE}/whoami`)
+export async function whoami(d: RuntimeDeps = defaultRuntimeDeps(), seat: typeof seatFields = seatFields): Promise<unknown> {
+  const out = await d.get(`${BASE}/whoami`)
+  if (!out || typeof out !== 'object' || 'error' in (out as object)) return out
+  const actor = (out as { actor?: unknown }).actor
+  return { ...(out as Record<string, unknown>), ...seat(typeof actor === 'string' ? actor : undefined) }
 }
 
 /** The roots; with root, that subtree; with node, one node in full. */

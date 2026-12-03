@@ -25,12 +25,19 @@ import { join } from 'node:path'
 export const ROSTER_PREFIX = 'roster:'
 export const ROSTER_PATH = join('bifrost-trade-infra', 'agent-config', 'charters', 'seats.yaml')
 
-export interface RosterSeat { id: string; name?: string; session?: string; liaison?: string; domain_id?: string }
+export interface RosterSeat { id: string; name?: string; session?: string; liaison?: string; domain_id?: string; also_domain_ids?: string[] }
 
 const field = (line: string, key: string): string | undefined => {
   const m = new RegExp(`[{,]\\s*${key}:\\s*([^,}]+)`).exec(line)
   const v = m?.[1].trim().replace(/^["']|["']$/g, '')
   return v && v !== 'null' ? v : undefined
+}
+
+/** A flow list field, key: [a, b]; field() stops at the first comma, so a list is read here. */
+const listField = (line: string, key: string): string[] | undefined => {
+  const m = new RegExp(`[{,]\\s*${key}:\\s*\\[([^\\]]*)\\]`).exec(line)
+  const items = m?.[1].split(',').map(v => v.trim().replace(/^["']|["']$/g, '')).filter(Boolean)
+  return items && items.length > 0 ? items : undefined
 }
 
 /** The roster's seats, one per "- {id: …}" line. */
@@ -40,7 +47,10 @@ export function parseRoster(text: string): RosterSeat[] {
     if (!/^\s*-\s*\{\s*id:/.test(line)) continue
     const id = field(line, 'id')
     if (!id) continue
-    out.push({ id, name: field(line, 'name'), session: field(line, 'session'), liaison: field(line, 'liaison'), domain_id: field(line, 'domain_id') })
+    const seat: RosterSeat = { id, name: field(line, 'name'), session: field(line, 'session'), liaison: field(line, 'liaison'), domain_id: field(line, 'domain_id') }
+    const also = listField(line, 'also_domain_ids')
+    if (also) seat.also_domain_ids = also
+    out.push(seat)
   }
   return out
 }
@@ -71,15 +81,20 @@ export function loadRoster(
   env: NodeJS.ProcessEnv = process.env,
   read: (p: string) => string = p => readFileSync(p, 'utf8'),
   git: Git = runGit,
-): { seats: RosterSeat[]; source: string } {
+): { seats: RosterSeat[]; source: string; read: (pathInInfra: string) => string } {
   const root = env.BIFROST_WORKSPACE?.trim() || process.cwd()
   const infra = join(root, INFRA_DIR)
   try {
     git(infra, ['fetch', '-q', 'origin', 'main'])
-    const text = git(infra, ['show', `origin/main:${ROSTER_IN_INFRA}`])
     const sha = git(infra, ['rev-parse', '--short', 'origin/main']).trim()
-    return { seats: parseRoster(text), source: `${INFRA_DIR} origin/main@${sha}` }
+    const text = git(infra, ['show', `${sha}:${ROSTER_IN_INFRA}`])
+    // Other files of agent-config are read at the same commit as the roster.
+    return { seats: parseRoster(text), source: `${INFRA_DIR} origin/main@${sha}`, read: p => git(infra, ['show', `${sha}:${p}`]) }
   } catch {
-    return { seats: parseRoster(read(join(root, ROSTER_PATH))), source: `${ROSTER_PATH} working tree (main could not be fetched; may be stale)` }
+    return {
+      seats: parseRoster(read(join(root, ROSTER_PATH))),
+      source: `${ROSTER_PATH} working tree (main could not be fetched; may be stale)`,
+      read: p => read(join(infra, p)),
+    }
   }
 }

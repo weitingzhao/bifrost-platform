@@ -1125,7 +1125,7 @@ registerQuestionTools(reg)
 
 // The agent runtime (design v5 §5.2 「MCP 工具」). Writes are recorded as
 // this thread; see runtimeTools.ts.
-reg('whoami', 'Agent runtime: who this caller is, who its writes are recorded as and what it may do', {}, async () =>
+reg('whoami', 'Agent runtime: who this caller is, who its writes are recorded as and what it may do; and the roster seat its thread sits (seat, domain), what that seat decides alone and its walls, from its identity card (seat null: not seated; source: the roster and card read). Check this before asking anyone about a thing in your own seat', {}, async () =>
   jsonResult(await whoami()),
 )
 
