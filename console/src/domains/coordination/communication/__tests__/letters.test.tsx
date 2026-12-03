@@ -3,7 +3,7 @@
 // (agentrt/letters, d160117c); the page never measures a wait or decides an answer itself.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { AgentWorld, exchangesOf, threadsOf, waitText, waitingOn, withLetters, type CommunicationFact, type LetterRow } from '@bifrost/ui/communication'
+import { AgentWorld, exchangesOf, letterHeadline, threadsOf, waitText, waitingOn, withLetters, type CommunicationFact, type LetterRow } from '@bifrost/ui/communication'
 afterEach(cleanup)
 const ev=(id:string,at:string)=>({id,source:'agentrt/events',at})
 const facts:CommunicationFact[]=[{id:'s1',communication:'m_ask',channel:'message',stage:'sent',from:'thread:a',to:'thread:b',label:'ask',evidence:ev('1','2026-12-02T20:00:00Z')}]
@@ -105,4 +105,18 @@ it('reads the letters through the engine where it lists them, else directly, for
   expect(got.letters).toHaveLength(6)
   expect(m.lettersSince(Date.parse('2026-12-02T23:00:30Z'))).toBe('2026-11-25T23:01:00Z')
   vi.doUnmock('@/api/engine'); vi.doUnmock('@/api/approvals')
+})
+
+// STG 2026-12-02: letters relayed from the bus carry no summary, and every thread card and heading read "note".
+it('names a letter without a summary by the first line of its masked body, else by its type', () => {
+  expect(letterHeadline({text:'\n  bus: ci.run.finished land-x\nDetail: y',label:'note'})).toBe('bus: ci.run.finished land-x')
+  expect(letterHeadline({summary:'Handover',text:'body',label:'note'})).toBe('Handover')
+  expect(letterHeadline({label:'note'})).toBe('note')
+  expect(letterHeadline({text:'x'.repeat(200),label:'note'})).toHaveLength(120)
+  const relay=withLetters(base,{letters:[row('m_bus','thread:a','thread:b','note','2026-12-02T22:30:00Z',{text:'bus: ci.run.finished land-x\nDetail: y'})],read_at:'2026-12-02T23:00:00Z'},{since:'2026-11-25T23:00:00Z'})
+  render(<AgentWorld snapshot={relay} stationImage="" cityHref="#city" consoleHref="#console"/>)
+  fireEvent.click(screen.getByRole('button',{name:'By thread'}))
+  const card=screen.getByLabelText('Letters by thread').querySelector('.agent-thread-card')!
+  expect(card.querySelector('strong')?.textContent).toBe('bus: ci.run.finished land-x')
+  expect(card.getAttribute('title')).toBe('bus: ci.run.finished land-x')
 })

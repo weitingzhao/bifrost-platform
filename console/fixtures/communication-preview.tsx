@@ -14,7 +14,7 @@ const members: Member[] = ([
 ] as [string,string,string|null,string][]).map(([id,label,domain,role])=>({id,label,memberships:[{seat:id,organization:'Platform',domain,role:role as 'owner'|'temporary'}],...(id==='atlas'||id==='vega'?{tool:'codex'}:{tool:'claude'}),...(id==='juno'?{}:{mailbox:'registered' as const})}))
 const times=['22:42:00','22:42:04','22:42:08','22:42:12','22:42:16']
 // ?letters=1 lays an illustrative letters read over the scenario: an ask to the Owner, open and answered asks, a
-// thread linked by reply_to and one by about, a long letter and one with a masked secret.
+// thread linked by reply_to and one by about, a long letter, one with a masked secret, and a bus relay with no summary.
 const letter=(id:string,from:string,to:string,kind:string,at:string,summary:string,text:string,more:Partial<LetterRow>={}):LetterRow=>({message_id:id,from,to,kind,at:'2026-11-22T'+at+'Z',summary,text,read_at:null,answered_at:null,waited_seconds:null,...more})
 const LETTERS:LetterRow[]=[
   letter('demo-m-014','orion','atlas','ask','22:42:00','Prepare a build worker','Atlas, please prepare one build worker for the integration run.\nIt needs the release toolchain and 8 GB of memory.',{type:'ask',waited_seconds:16,about:['build-worker']}),
@@ -22,6 +22,7 @@ const LETTERS:LetterRow[]=[
   letter('demo-m-011','vale','orion','ask','12:05:00','Which records count as delivered?','Orion, when a letter shows Inbox delivery but no ACK, does it count as delivered for the audit?',{type:'ask',waited_seconds:38416,about:['delivery-rule']}),
   letter('demo-m-012','lyra','atlas','ask','21:30:00','Is the worker image pinned?','Is the worker image pinned to a digest?',{type:'ask',waited_seconds:1200,answered_at:'2026-11-22T21:50:00Z',read_at:'2026-11-22T21:31:00Z'}),
   letter('demo-m-013','atlas','lyra','answer','21:50:00','Yes, pinned','Yes: the worker image is pinned to its digest in the build profile.',{reply_to:'demo-m-012',read_at:'2026-11-22T21:52:00Z'}),
+  letter('demo-m-016','controller','vale','note','22:30:00','','bus: ci.run.finished land-demo (change succeeded). Read /api/v1/delivery/runs/land-demo.\nDetail: tripwire=api/internal/headrelease; branch=refs/heads/ready/demo'),
   letter('demo-m-015','juno','orion','note','20:00:00','Daily handover','Handover for today:\n'+Array.from({length:18},(_,i)=>(i+1)+'. item '+(i+1)+' of the handover list').join('\n')+'\nToken for the probe: [redacted: bearer]',{type:'deliver',redacted:true,about:['delivery-rule'],read_at:'2026-11-22T20:10:00Z'}),
 ]
 function Demo(){
