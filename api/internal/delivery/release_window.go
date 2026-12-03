@@ -43,6 +43,7 @@ var shaRevisionPipelines = map[string]bool{
 	"bifrost-deliver-research":       true,
 	"bifrost-build-research-dagster": true,
 	"bifrost-build-ib-gateway":       true,
+	"bifrost-build-operator-plane":   true,
 }
 
 func setOf(names ...string) map[string]bool {

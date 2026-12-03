@@ -61,6 +61,11 @@ rules:
     lane: research
     env: pine-image
     deploys: false
+  # Signed darwin/arm64 artifact; an approved deploy_host_binary card deploys it
+  - match: { pipeline: bifrost-build-operator-plane }
+    lane: platform
+    env: operator-plane
+    deploys: false
   - match: { pipeline: bifrost-build-market-data }
     lane: market-data
     env: image
