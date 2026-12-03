@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 事故 2026-11-23 (箭10): a tablet keeps the Console open; after a deploy it kept the old bundle (UI / Console saw
 // index-BtAdWEWW on PROD while the server served index-CMxX5eLY), so the view of our changes was simply old. The frame
 // now says "New version · Reload" and an idle page reloads itself; a page in use does not, and the decision page keeps

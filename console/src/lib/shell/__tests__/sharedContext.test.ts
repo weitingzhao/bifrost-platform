@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 2026-11-25 箭10, gap ③ of the progress score (design cockpit/ui-console/shared-context-design.md, reviewed): switching
 // place keeps the scope, the focus and the time instead of landing on the place's home; a focus the target cannot show
 // travels as from= and is said, never dropped quietly. The address is the only truth; each place has an adapter.

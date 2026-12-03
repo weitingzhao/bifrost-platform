@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import latest from '../__fixtures__/agentrt-events-across.testdb.json'
 import readOn from '../__fixtures__/agentrt-events-after.testdb.json'

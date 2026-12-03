@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 2026-11-16 read-client migration: preserve the complete HTTP boundary, not only imported names.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as delivery from '@/domains/delivery/api/delivery'

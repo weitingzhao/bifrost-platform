@@ -14,7 +14,6 @@ export default defineConfig({
     // Bound jsdom concurrency so loaded CI workers do not time out healthy tests.
     maxWorkers: 2,
     testTimeout: 15_000,
-    environment: 'jsdom',
     globals: true,
     css: false,
     // The real clock is moved ten years ahead for every test file (TD-318).
@@ -22,5 +21,13 @@ export default defineConfig({
     // The shell tests were written for the classic frame; a test about the Loop frame turns it on itself.
     env: { VITE_CONSOLE_DEFAULT_FRAME: 'classic' },
     setupFiles: ['./src/test/webStorage.ts', './src/test/clockShift.ts', './src/test/environmentRegistry.ts', './src/test/engineGroupRead.ts'],
+    // Components need a DOM; logic tests do not. A jsdom environment per file
+    // cost 324 s of worker time against 100 s of tests (2026-12-03, 389 files,
+    // 6 workers), so .test.ts files run in node and a .test.ts that needs a DOM
+    // says so in its first line: // @vitest-environment jsdom
+    projects: [
+      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'] } },
+      { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts'] } },
+    ],
   },
 })

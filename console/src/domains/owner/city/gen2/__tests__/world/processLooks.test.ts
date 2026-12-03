@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// The city units it builds parse SVG with DOMParser (bifrost-ui stable pin, 2026-12-03).
 import { describe, expect, it } from 'vitest'
 import { TOWN_LANDMARKS } from '@bifrost/ui/city/library/towns'
 import { processBuilding, processKey, processRoom, processSlots, type ProcessWorks } from '@bifrost/ui/city/units/processRoom'

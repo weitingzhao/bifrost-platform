@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // 2026-12-02: the Loop frame became the default; ?frame=classic still switches a browser back and is remembered.

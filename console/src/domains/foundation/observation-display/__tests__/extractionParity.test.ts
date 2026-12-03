@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { tradeEnvTagVariant, tradeEnvSegmentActiveClass } from '@/lib/envVisual'
 import { consumeSatelliteApiEnv, consumeSatelliteHealthSection } from '@/lib/task-mode/readinessChipActions'

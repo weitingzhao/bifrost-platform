@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 2026-11-23, 箭10: the common journey bar is the engine's WorldFrame; its Return slot is the place you came from,
 // fed by the World line. The trail lived inside the Places panel only, so no frame could show it. These cases pin
 // the shared trail: Return names the stop (the Console's page too), going back unwinds instead of looping, a view

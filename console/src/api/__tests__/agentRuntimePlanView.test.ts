@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import goView from '../__fixtures__/agentrt-plan-view.go.json'
 import imported from '../__fixtures__/agentrt-plan-imported.testdb.json'

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // 2026-11-24 箭10: every view's frame says "N laws · M actions" waiting. The shell publishes the numbers once; a frame
 // only reads them (a hosted view mounts no readers of its own), and outside the shell (a preview page) it reads
 // nothing and the frame draws nothing.
