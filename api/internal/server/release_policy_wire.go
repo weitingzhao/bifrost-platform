@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownernotice"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
 
@@ -29,11 +29,13 @@ func releasePolicyNotice(title, message string) approvalnotify.Message {
 }
 
 // recordDeployed reads the release records of a pipeline
-// (releases.Service.List is newest first).
-type recordDeployed struct{ svc *releases.Service }
+// (deliveryassembly.ReleasesService.List is newest first).
+type recordDeployed struct {
+	svc *deliveryassembly.ReleasesService
+}
 
 // Shipped is every retained record of the pipeline. Each one succeeded: the
-// recorder writes a record only for a run that did (releases.Service.Tick).
+// recorder writes a record only for a run that did (deliveryassembly.ReleasesService.Tick).
 func (d recordDeployed) Shipped(ctx context.Context, pipeline string) ([]releasepolicy.Shipment, error) {
 	recs, err := d.svc.List(ctx)
 	if err != nil {
@@ -75,7 +77,7 @@ func (d recordDeployed) Deployed(ctx context.Context, pipeline string) (map[stri
 
 // wireReleasePolicy builds the engine, hooks it into approval creation and,
 // in the workers role, starts the hourly expiry reminders.
-func (s *Server) wireReleasePolicy(releasesSvc *releases.Service, dataDir string, runsWorkers bool) {
+func (s *Server) wireReleasePolicy(releasesSvc *deliveryassembly.ReleasesService, dataDir string, runsWorkers bool) {
 	facts := s.delivery.PolicyFacts()
 	s.releasePolicy = releasepolicy.New(releasepolicy.Deps{
 		ConfigMaps: facts,

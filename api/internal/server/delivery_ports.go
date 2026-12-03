@@ -11,8 +11,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cirunview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/ciscore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
@@ -91,14 +89,14 @@ func bindDeliveryVerification() {
 	})
 	// The ready queue reads the same table through the same reading; its
 	// port is agentrt/deliveryapi/landing_repos.go.
-	deliveryapi.BindLandingTable(func(pipe *unstructured.Unstructured) ([]deliveryview.LandingRepo, error) {
+	deliveryassembly.APIBindLandingTable(func(pipe *unstructured.Unstructured) ([]deliveryassembly.ViewLandingRepo, error) {
 		repos, err := ciscore.LandingRepos(pipe)
 		if err != nil {
 			return nil, err
 		}
-		out := make([]deliveryview.LandingRepo, 0, len(repos))
+		out := make([]deliveryassembly.ViewLandingRepo, 0, len(repos))
 		for _, r := range repos {
-			out = append(out, deliveryview.LandingRepo{Name: r.Repo, CIPipeline: r.Pipeline})
+			out = append(out, deliveryassembly.ViewLandingRepo{Name: r.Repo, CIPipeline: r.Pipeline})
 		}
 		return out, nil
 	})

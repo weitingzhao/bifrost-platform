@@ -2,19 +2,19 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 )
 
 // The shadow of "the platform releases PROD in batches": the judgement is in
 // headrelease/prod_shadow.go, when it runs in headrelease/prod_shadow_build.go
-// and what it reads is headrelease.ProdReads (each one a read; the one thing
+// and what it reads is deliveryassembly.HeadProdReads (each one a read; the one thing
 // it writes is the audit record). The shadow has no hands; this file hands it
 // what it reads from.
 
@@ -23,7 +23,7 @@ import (
 const prodShadowAsksAbout = "start_pipeline_run"
 
 // prodShadowReads joins the shadow's reads to this process's services.
-func (s *Server) prodShadowReads() headrelease.ProdReads {
+func (s *Server) prodShadowReads() deliveryassembly.HeadProdReads {
 	facts := s.delivery.PolicyFacts()
 	db := func() eventlog.DB {
 		if s.agentRuntime == nil || s.agentRuntime.api == nil {
@@ -31,7 +31,7 @@ func (s *Server) prodShadowReads() headrelease.ProdReads {
 		}
 		return s.agentRuntime.api.DB
 	}
-	reads := headrelease.ProdReads{
+	reads := deliveryassembly.HeadProdReads{
 		Now:    time.Now,
 		CI:     evidenceread.LedgerCIStrict(db, giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second})),
 		Window: facts.WindowHolder,

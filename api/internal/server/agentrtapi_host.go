@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
@@ -18,7 +18,7 @@ import (
 // the API at each request: its database and wiring, who a request is
 // recorded as (writer, actorOf), the strict body readers, the answers and
 // the mapping of an error to a status (fail). It implements planapi.Host,
-// coordapi.Host, lineageapi.Host, rulesapi.Host, deliveryapi.Host and
+// coordapi.Host, lineageapi.Host, rulesapi.Host, deliveryassembly.APIHost and
 // recordsapi.Host. Two of recordsapi's are the lineage's checks bound here
 // (ExternalDescription, NotOwnRecord); nothing else here is a domain's.
 type host struct{ a *agentrtAPI }
@@ -66,7 +66,7 @@ func (h host) ConfigurationBoundaries() func(context.Context, string, string, []
 	return h.a.ConfigurationBoundaries
 }
 
-func (h host) ProductionDelivery() func(context.Context) deliveryview.DeliveryProduction {
+func (h host) ProductionDelivery() func(context.Context) deliveryassembly.ViewDeliveryProduction {
 	return h.a.ProductionDelivery
 }
 

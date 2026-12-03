@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deploysource"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
@@ -28,7 +27,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
@@ -40,7 +38,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
-	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
@@ -107,7 +104,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	rt := &agentRuntime{api: &agentrtAPI{Logf: func(format string, args ...any) {
 		slog.Warn("agentrt", "detail", fmt.Sprintf(format, args...))
 	}, Ask: s.questionRuntime.Ask(), Anchor: releasepolicy.RuleAnchors(),
-		DiskFloor: deliveryview.DiskFloorFromEnv(), MailWake: s.mailWake}, env: strings.TrimSpace(os.Getenv("AGENTRT_ENV"))}
+		DiskFloor: deliveryassembly.ViewDiskFloorFromEnv(), MailWake: s.mailWake}, env: strings.TrimSpace(os.Getenv("AGENTRT_ENV"))}
 	s.agentRuntime = rt
 	// The memory store's view of the roster (LAW-18 六): the ownership
 	// table's domains and each seated thread's domains, from the map's last
@@ -270,8 +267,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	}
 	rt.evidenceCI = s.wireEvidenceGate()
 	if s.releases != nil && s.releases.Service() != nil {
-		rt.api.ProductionDelivery = func(ctx context.Context) deliveryview.DeliveryProduction {
-			return deploysource.ProductionEvidence(ctx, s.releases.Service())
+		rt.api.ProductionDelivery = func(ctx context.Context) deliveryassembly.ViewDeliveryProduction {
+			return deliveryassembly.DeployProductionEvidence(ctx, s.releases.Service())
 		}
 	}
 	if s.delivery != nil {
@@ -281,8 +278,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 		})
 		rt.api.ConfigurationBoundaries = s.delivery.ConfigurationBoundaries
-		rt.api.CommitReach = func(ctx context.Context, repo, commit string) deliveryview.CommitReach {
-			return headrelease.CommitReach(ctx, s.headWorldOf(), headrelease.RecordsOf(s.releases), repo, commit, s.delivery.IsAncestor)
+		rt.api.CommitReach = func(ctx context.Context, repo, commit string) deliveryassembly.ViewCommitReach {
+			return deliveryassembly.HeadCommitReach(ctx, s.headWorldOf(), deliveryassembly.HeadRecordsOf(s.releases), repo, commit, s.delivery.IsAncestor)
 		}
 	}
 	if s.approvals != nil {

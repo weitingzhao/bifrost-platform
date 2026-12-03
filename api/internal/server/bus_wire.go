@@ -11,8 +11,7 @@ import (
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cicddrift"
-	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
@@ -66,7 +65,7 @@ type busWiring struct {
 	gate atomic.Pointer[gate.Gate]
 	// head is how the bus starts head-release's pass and which event a started
 	// run names as its cause.
-	head headrelease.Waker
+	head deliveryassembly.HeadWaker
 	// finished names the runs gate-cluster said finished, for the pipeline
 	// records (bus step 2).
 	finished gatecluster.FinishedRuns
@@ -305,7 +304,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	// it, and the actuation policy it compares is the one PROD mounts.
 	if s.delivery != nil && os.Getenv("AGENTRT_ENV") == "prod" {
 		s.unitTreesOf()
-		cicddrift.Start(ctx, cicddrift.Deps{Trees: s.unitTrees, Dynamic: s.clusterDynamic,
+		deliveryassembly.DriftStart(ctx, deliveryassembly.DriftDeps{Trees: s.unitTrees, Dynamic: s.clusterDynamic,
 			Namespace: s.delivery.PipelinesNamespace(), ConfigDir: s.cfg.ConfigDir(), DB: s.bus.db})
 	}
 	if (hookOn || natsOn) && s.delivery != nil {
@@ -334,7 +333,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 			return
 		}
 		safego.Go("bus-stream-sizes", func() { relay.WatchStreamSizes(ctx, js, relay.Tenant, env) })
-		if headrelease.Enabled() {
+		if deliveryassembly.HeadEnabled() {
 			s.bus.head.Consume(ctx, js, env)
 		}
 		s.subscriptions(pool).Run(ctx, js, env)

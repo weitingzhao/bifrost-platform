@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 )
 
 // wireLineage builds the lineage handler (lineage/assembly) from what it
@@ -15,7 +15,7 @@ import (
 // (delivery) and the thread titles. Lines of New until 2026-11-16, unchanged;
 // the lineage's own part left for lineage/assembly on 2026-11-19, and this
 // file keeps the binding to delivery.
-func (srv *Server) wireLineage(releasesSvc *releases.Service, titleStore *lineageassembly.TitleStore) {
+func (srv *Server) wireLineage(releasesSvc *deliveryassembly.ReleasesService, titleStore *lineageassembly.TitleStore) {
 	srv.lineage = lineageassembly.Wire(func(ctx context.Context) (lineageassembly.Gitea, error) {
 		a, err := srv.delivery.GiteaAccess(ctx)
 		return lineageassembly.Gitea{Base: a.Base, Org: a.Org, User: a.User, Pass: a.Pass}, err

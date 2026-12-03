@@ -29,8 +29,8 @@ func (s *Server) unitScopeShadowSource() func(context.Context, seenfacts.Pipelin
 			}
 			return s.agentRuntime.api.DB
 		},
-		Tree:  giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second}),
-		Trees: s.unitTreesOf,
+		Tree:        giteaCommitTree(s.delivery.GiteaAccess, &http.Client{Timeout: 10 * time.Second}),
+		Trees:       s.unitTreesOf,
 		FirstParent: s.giteaFirstParent,
 		Audit: func(principal, action, target, status, detail string) {
 			s.audit.RecordDirect(principal, actuation.RoleOperator, action, target, status, detail)

@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deploysource"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
@@ -22,7 +22,7 @@ import (
 // sources from them (the controller's are agentrt_external_records.go's).
 
 // agentrtDeployRepo is the repository whose deployments the runtime reads.
-const agentrtDeployRepo = deploysource.Repo
+const agentrtDeployRepo = deliveryassembly.DeployRepo
 
 var (
 	giteaName = gitread.Name
@@ -78,7 +78,7 @@ type (
 		Lookup(ref string) (approvals.Approval, bool, error)
 		Observations() ([]approvals.Approval, error)
 	}
-	currentDeployment = deploysource.Deployments
+	currentDeployment = deliveryassembly.DeployDeployments
 )
 
 // agentRuntimeSources reads the records the runtime does not own from the
@@ -139,7 +139,7 @@ func agentRuntimeSources(ap approvalReader, question func(context.Context, strin
 		}
 	}
 	if rel != nil {
-		src.Deployed = deploysource.Deployed(rel)
+		src.Deployed = deliveryassembly.DeployDeployed(rel)
 	}
 	return src
 }

@@ -54,7 +54,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/releases"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
@@ -107,7 +106,7 @@ type Server struct {
 	opsagent        *opsagent.Handler
 	agentgovernance *agentgovernance.Handler
 	lineage         *lineageassembly.Handler
-	releases        *releases.Handler
+	releases        *deliveryassembly.ReleasesHandler
 	work            *workactions.Handler
 	// The out-of-band operator plane (L-1). It is one deployable: cmd/operator-plane
 	// serves exactly these routes beside the operator plane, where a bad
@@ -265,7 +264,7 @@ func New(cfg *config.Config) (*Server, error) {
 	if role.RunsWorkers() && checklist.ProberWanted() {
 		srv.checklist.StartProber(context.Background(), checklist.NewProberFromEnv(), checklist.ProberInterval())
 	}
-	releasesSvc := releases.NewService(cfg.ConfigDir(), func() (kubernetes.Interface, dynamic.Interface, error) {
+	releasesSvc := deliveryassembly.ReleasesNewService(cfg.ConfigDir(), func() (kubernetes.Interface, dynamic.Interface, error) {
 		core, _, err := clusterH.Service().KubernetesClient()
 		if err != nil {
 			return nil, nil, err
@@ -277,10 +276,10 @@ func New(cfg *config.Config) (*Server, error) {
 		dyn, err := dynamic.NewForConfig(rc)
 		return core, dyn, err
 	})
-	if role.RunsWorkers() && releases.RecorderWanted() {
+	if role.RunsWorkers() && deliveryassembly.ReleasesRecorderWanted() {
 		releasesSvc.Start(kubemetrics.WithSite(context.Background(), "releases.tick"), 5*time.Minute)
 	}
-	srv.releases = releases.NewHandler(releasesSvc)
+	srv.releases = deliveryassembly.ReleasesNewHandler(releasesSvc)
 	// A unit plan's pin with advance stg follows what STG ships (TD-588).
 	verificationassembly.FollowRelease(releasesSvc.Follow("platform", "stg"))
 	if srv.delivery != nil {

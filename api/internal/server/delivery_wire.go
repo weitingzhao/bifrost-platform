@@ -11,12 +11,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
-	"github.com/weitingzhao/bifrost-platform/api/internal/cicddrift"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 )
 
@@ -30,19 +25,19 @@ func (s *Server) mountDelivery(r chi.Router) {
 	// time; the recorded runs from the evidence ledger; the runs under way
 	// from the cluster. Each is read when a request comes: the platform
 	// connects them after the routes are mounted.
-	queueGet := deliveryview.CachedGet(func(ctx context.Context, path string, limit int64) ([]byte, error) {
+	queueGet := deliveryassembly.ViewCachedGet(func(ctx context.Context, path string, limit int64) ([]byte, error) {
 		if s.delivery == nil {
 			return nil, errors.New("the delivery service is not connected")
 		}
 		s.unitTreesOf()
 		return s.unitTrees.Get(ctx, path, limit)
 	}, 20*time.Second, 1024, time.Now)
-	ledgerRuns := func(ctx context.Context, commits []string) ([]deliveryview.Run, error) {
+	ledgerRuns := func(ctx context.Context, commits []string) ([]deliveryassembly.ViewRun, error) {
 		db := s.recordDB()
 		if db == nil {
 			return nil, errors.New("the evidence ledger is not connected")
 		}
-		return deliveryreadings.ReadCommitsRuns(ctx, db, commits)
+		return deliveryassembly.ReadingsReadCommitsRuns(ctx, db, commits)
 	}
 	// The shippable read asks the policy what policy-check
 	// (handleReleasePolicyCheck) answers for the same request: the action's
@@ -90,10 +85,10 @@ func (s *Server) mountDelivery(r chi.Router) {
 		Released:             s.handleReleased,
 		ReleaseContext:       s.handleReleaseContext,
 		AgentrtMigration:     s.handleAgentrtMigration,
-		ProdJudgements:       headrelease.ProdJudgementsRoute{DB: s.recordDB},
-		CicdDrift:            cicddrift.Route{DB: s.recordDB},
-		ReadyQueue: deliveryapi.ReadyQueueRoute{
-			Repos: deliveryapi.LandingReposFromCluster(func() (dynamic.Interface, error) {
+		ProdJudgements:       deliveryassembly.HeadProdJudgementsRoute{DB: s.recordDB},
+		CicdDrift:            deliveryassembly.DriftRoute{DB: s.recordDB},
+		ReadyQueue: deliveryassembly.APIReadyQueueRoute{
+			Repos: deliveryassembly.APILandingReposFromCluster(func() (dynamic.Interface, error) {
 				if s.cluster == nil || s.delivery == nil {
 					return nil, errors.New("the cluster is not connected")
 				}
@@ -101,7 +96,7 @@ func (s *Server) mountDelivery(r chi.Router) {
 			}, func() string { return s.delivery.PipelinesNamespace() }, time.Now),
 			Get:  queueGet,
 			Runs: ledgerRuns,
-			Live: func(ctx context.Context, pipeline string) ([]deliveryview.LiveRun, error) {
+			Live: func(ctx context.Context, pipeline string) ([]deliveryassembly.ViewLiveRun, error) {
 				w := s.headWorldOf()
 				if w == nil {
 					return nil, errors.New("the delivery service or the evidence ledger is not connected")
@@ -109,9 +104,9 @@ func (s *Server) mountDelivery(r chi.Router) {
 				return w.LiveRuns(ctx, pipeline)
 			},
 		},
-		Unreleased: headrelease.UnreleasedRoute{RepoOK: giteaName.MatchString, World: s.headWorldOf,
-			Recorded: func() *headrelease.Recorded { return headrelease.RecordsOf(s.releases) },
+		Unreleased: deliveryassembly.HeadUnreleasedRoute{RepoOK: giteaName.MatchString, World: s.headWorldOf,
+			Recorded: func() *deliveryassembly.HeadRecorded { return deliveryassembly.HeadRecordsOf(s.releases) },
 			Get:      queueGet, Landings: ledgerRuns},
-		Shippable: headrelease.ShippableRoute{World: s.headWorldOf, Get: queueGet, Policy: shippablePolicy},
+		Shippable: deliveryassembly.HeadShippableRoute{World: s.headWorldOf, Get: queueGet, Policy: shippablePolicy},
 	})
 }

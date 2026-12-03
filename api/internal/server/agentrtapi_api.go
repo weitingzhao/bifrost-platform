@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lineledger "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"net/http"
@@ -32,8 +33,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coordapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryapi"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
@@ -76,10 +75,10 @@ type agentrtAPI struct {
 	Sessions func(context.Context) (any, error)
 	// ProductionDelivery reads the current PROD release for GET /delivery;
 	// nil means not wired, and the PROD stages say so.
-	ProductionDelivery func(context.Context) deliveryview.DeliveryProduction
+	ProductionDelivery func(context.Context) deliveryassembly.ViewDeliveryProduction
 	// CommitReach reads, for GET /delivery of a commit no work named, whether
 	// main and each environment have it; nil means not wired.
-	CommitReach func(ctx context.Context, repo, commit string) deliveryview.CommitReach
+	CommitReach func(ctx context.Context, repo, commit string) deliveryassembly.ViewCommitReach
 	// Roster is the memory store's view of the roster (nil: no writer is
 	// seated, no domain judged).
 	Roster func() coord.Roster
@@ -210,8 +209,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			return a.LedgerEvidence.Reading(ctx, r)
 		}}
 	rules := rulesapi.Routes{Host: host{a}, Verify: releasepolicy.VerifyAnchored}
-	delivery := deliveryapi.Routes{Host: host{a}, Boundaries: boundarySource,
-		Reach: func() func(context.Context, string, string) deliveryview.CommitReach {
+	delivery := deliveryassembly.APIRoutes{Host: host{a}, Boundaries: boundarySource,
+		Reach: func() func(context.Context, string, string) deliveryassembly.ViewCommitReach {
 			if a == nil {
 				return nil
 			}

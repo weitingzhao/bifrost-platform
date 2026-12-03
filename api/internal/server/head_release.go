@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 	"time"
 
@@ -12,7 +13,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/delivery"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/headrelease"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -24,7 +24,7 @@ import (
 
 // headWorldOf builds the world of one pass, or nil when this process has no
 // delivery service or no ledger.
-func (s *Server) headWorldOf() *headrelease.Live {
+func (s *Server) headWorldOf() *deliveryassembly.HeadLive {
 	if s.delivery == nil || s.agentRuntime == nil || s.agentRuntime.api == nil || s.agentRuntime.api.DB == nil {
 		return nil
 	}
@@ -34,7 +34,7 @@ func (s *Server) headWorldOf() *headrelease.Live {
 		run, heldBy, err := s.startHeadRelease(ctx, principal, pipeline, revision, params)
 		return run.Name, heldBy, err
 	}
-	return headrelease.NewLive(headrelease.LiveDeps{
+	return deliveryassembly.HeadNewLive(deliveryassembly.HeadLiveDeps{
 		Head: s.agentRuntimeMains(),
 		CI:   evidenceread.CIBeside(evidenceread.LedgerCI(db, tree), db),
 		Runs: func(ctx context.Context, pipeline string) ([]unstructured.Unstructured, error) {
@@ -88,15 +88,15 @@ func (s *Server) headReleaseSource() func(context.Context) error {
 	if s.delivery == nil {
 		return nil
 	}
-	return headrelease.Source(s.headHands())
+	return deliveryassembly.HeadSource(s.headHands())
 }
 
 // headHands lends the head-release loop what it reaches outside delivery:
 // this process's audit log and action trace, Gitea, the delivery start, the
 // PROD shadow's reads, the daily full CI and the ledger. The loop's own work
 // (records, the shadow, the PROD release) is in headrelease (Source).
-func (s *Server) headHands() headrelease.Hands {
-	return headrelease.Hands{
+func (s *Server) headHands() deliveryassembly.HeadHands {
+	return deliveryassembly.HeadHands{
 		WorldOf: s.headWorldOf,
 		Git:     gitAccess(s.delivery.GiteaAccess),
 		Audit: func(principal, action, target, result, detail string) {
@@ -127,10 +127,10 @@ func (s *Server) headHands() headrelease.Hands {
 	}
 }
 
-// handleReleased is GET /api/v1/delivery/released (headrelease.ReleasedRoute).
+// handleReleased is GET /api/v1/delivery/released (deliveryassembly.HeadReleasedRoute).
 func (s *Server) handleReleased(w http.ResponseWriter, r *http.Request) {
-	headrelease.ReleasedRoute{RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString, World: s.headWorldOf,
-		Recorded: func() *headrelease.Recorded { return headrelease.RecordsOf(s.releases) },
+	deliveryassembly.HeadReleasedRoute{RepoOK: giteaName.MatchString, CommitOK: commitID.MatchString, World: s.headWorldOf,
+		Recorded: func() *deliveryassembly.HeadRecorded { return deliveryassembly.HeadRecordsOf(s.releases) },
 		ChangedFiles: func(ctx context.Context, repo, from, to string) ([]string, error) {
 			return s.delivery.PolicyFacts().ChangedFiles(ctx, repo, from, to)
 		}}.ServeHTTP(w, r)

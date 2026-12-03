@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
 )
 
 type unresponsiveAssessmentDB struct{ calls atomic.Int32 }

@@ -3,12 +3,12 @@ package server
 import (
 	"context"
 	"errors"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"net/http"
 
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/migraterun"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
@@ -17,16 +17,16 @@ import (
 // in agentrt/migraterun; this file hands it what it stands on and serves the
 // route.
 
-const migrationActionID = migraterun.ActionID
+const migrationActionID = deliveryassembly.MigrateActionID
 
 // ownMigrations is what the release policy reads of this platform's own
-// environment (migraterun.OwnSource), from the runtime and release records
+// environment (deliveryassembly.MigrateOwnSource), from the runtime and release records
 // this server wired.
 type ownMigrations struct{ s *Server }
 
 func (o ownMigrations) Own(ctx context.Context) (releasepolicy.OwnMigrations, error) {
 	s := o.s
-	return migraterun.OwnSource{
+	return deliveryassembly.MigrateOwnSource{
 		Applied: func() (map[int]string, bool, bool) {
 			rt := s.agentRuntime
 			if rt == nil || rt.schema == nil {
@@ -48,17 +48,17 @@ func (o ownMigrations) Own(ctx context.Context) (releasepolicy.OwnMigrations, er
 
 // migrationErrors are the owner domain's classes of error and the identity of
 // the approval run, as the migration action says them.
-var migrationErrors = migraterun.Errors{
+var migrationErrors = deliveryassembly.MigrateErrors{
 	Transient: actions.Transient, Uncertain: actions.Uncertain,
 	ClassifyCreate: actions.ClassifyCreate, Identity: actions.IdentityAnnotations,
 }
 
-func (s *Server) migrationRunner() (*migraterun.Runner, error) {
+func (s *Server) migrationRunner() (*deliveryassembly.MigrateRunner, error) {
 	if s.releasePolicy == nil || s.delivery == nil || s.cluster == nil || s.releases == nil || s.releases.Service() == nil || s.agentRuntime == nil {
 		return nil, errors.New("the release policy, delivery, cluster or agent runtime is not wired on this platform")
 	}
 	facts := s.delivery.PolicyFacts()
-	return &migraterun.Runner{
+	return &deliveryassembly.MigrateRunner{
 		Env: s.agentRuntime.env, Namespace: k8sstate.Namespace(),
 		State: s.releasePolicy.PendingMigrations, Source: s.releasePolicy.SourcePipeline,
 		Records: s.releases.Service().List, MainHead: facts.MainHead, FileAt: facts.FileAt,
@@ -66,8 +66,8 @@ func (s *Server) migrationRunner() (*migraterun.Runner, error) {
 			cs, _, err := s.cluster.Service().KubernetesClient()
 			return cs, err
 		},
-		PodLog: migraterun.PodLog,
-		Wait:   migraterun.DefaultWait, Poll: migraterun.DefaultPoll,
+		PodLog: deliveryassembly.MigratePodLog,
+		Wait:   deliveryassembly.MigrateDefaultWait, Poll: deliveryassembly.MigrateDefaultPoll,
 		Errors: migrationErrors,
 	}, nil
 }
@@ -83,16 +83,16 @@ func (s *Server) runAgentrtMigration(ctx context.Context, params map[string]any)
 }
 
 // migrateBeforeProd is the delivery's step before a platform PROD run
-// (migraterun.BeforeProd).
+// (deliveryassembly.MigrateBeforeProd).
 func (s *Server) migrateBeforeProd(ctx context.Context, commit string) {
 	if s.releasePolicy == nil {
 		return
 	}
-	migraterun.BeforeProd{Pending: s.releasePolicy.PendingMigrations, Evaluate: s.releasePolicy.Evaluate, Run: s.runAgentrtMigration}.Prepare(ctx, commit)
+	deliveryassembly.MigrateBeforeProd{Pending: s.releasePolicy.PendingMigrations, Evaluate: s.releasePolicy.Evaluate, Run: s.runAgentrtMigration}.Prepare(ctx, commit)
 }
 
 // handleAgentrtMigration is POST /api/v1/agentrt/migrations/run {commit}
-// (migraterun.Route).
+// (deliveryassembly.MigrateRoute).
 func (s *Server) handleAgentrtMigration(w http.ResponseWriter, r *http.Request) {
-	migraterun.Route{Runner: s.migrationRunner, IsUncertain: actions.IsUncertain, IsTransient: actions.IsTransient}.ServeHTTP(w, r)
+	deliveryassembly.MigrateRoute{Runner: s.migrationRunner, IsUncertain: actions.IsUncertain, IsTransient: actions.IsTransient}.ServeHTTP(w, r)
 }
