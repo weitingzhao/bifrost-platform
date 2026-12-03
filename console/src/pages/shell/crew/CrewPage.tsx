@@ -74,7 +74,7 @@ export function CrewPage() {
 
   const readNotes = [
     letters.isError ? `Letters could not be read: ${letters.error instanceof Error ? letters.error.message : String(letters.error)}` : null,
-    threads.isError ? 'Live turns could not be read.' : null,
+    threads.isError ? 'Agent turns could not be read.' : null,
     statuses.isError ? 'Line reports could not be read.' : null,
   ].filter(Boolean) as string[]
 
@@ -214,7 +214,7 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
           <ol className="crew-steps">
             <li data-now="on"><span>Doing</span><b>{s.doing || '–'}</b>{p.doing && <small>{p.doing.id} · {ago(p.doing.updated_at, now)}</small>}</li>
             <li><span>Next</span><b>{s.next || '–'}</b></li>
-            <li data-block={s.waiting_on || p.asksOut.length ? 'on' : undefined}><span>Blocked by</span><b>{s.waiting_on || (p.asksOut.length ? p.asksOut.map(l => book.get(l.to)?.name ?? l.to).join(', ') : 'Nothing')}</b></li>
+            <li data-block={s.waiting_on || p.asksOut.length ? 'on' : undefined}><span>Waiting on</span><b>{s.waiting_on || (p.asksOut.length ? p.asksOut.map(l => book.get(l.to)?.name ?? l.to).join(', ') : 'Nothing')}</b></li>
             <li data-block={p.asksWaiting.length ? 'on' : undefined}><span>Waiting for them</span><b>{p.asksWaiting.length ? `${p.asksWaiting.length} ask${p.asksWaiting.length > 1 ? 's' : ''} · ${[...new Set(p.asksWaiting.map(l => book.get(l.from)?.name ?? l.from))].join(', ')}` : 'Nothing'}</b></li>
           </ol>
         </section>
