@@ -16,7 +16,7 @@ import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
  * owner_class (one of the six that stay the Owner's, hardware, no way back), tier, environment, drill.
  */
 
-export type WaitingSegment = 'laws' | 'plan' | 'work' | 'platform' | 'crew' | 'hands'
+export type WaitingSegment = 'laws' | 'plan' | 'work' | 'platform' | 'hands'
 
 /** The groups always shown, in the loop's order, zero included, so the Owner knows where each kind will appear. */
 export const SEGMENT_ORDER: readonly WaitingSegment[] = ['laws', 'plan', 'work', 'platform', 'hands']
@@ -27,7 +27,6 @@ export const SEGMENT_WHAT: Record<WaitingSegment, string> = {
   plan: 'Questions to answer and agent cards: open one to act on it.',
   work: 'Releases and syncs to approve: open one to approve or reject it.',
   platform: 'Cluster, machine and command cards to approve: open one to approve or reject it.',
-  crew: 'Lines that need you.',
   hands: 'What only you can do, outside the system.',
 }
 
@@ -36,7 +35,6 @@ export const SEGMENT_TITLE: Record<WaitingSegment, string> = {
   plan: 'Plan',
   work: 'Release',
   platform: 'Platform',
-  crew: 'Crew',
   hands: 'Your hands',
 }
 
@@ -99,7 +97,6 @@ export type WaitingInput = {
   check: readonly ApprovalItem[]
   openQuestions: readonly Question[]
   runtimeItems: readonly WaitingItem[]
-  silent: readonly { thread: string; title?: string }[]
   hands: readonly OwnerRow[]
   /** Each action's owning domain from the actions catalogue; null while unread. */
   domains?: ReadonlyMap<string, string> | null
@@ -110,9 +107,7 @@ export function waitingRows(input: WaitingInput): WaitingRow[] {
     id: item.id, segment: approvalSegment(item, input.domains), title: item.summary || item.action, href: approvalHref(item.id), action: HOW[how],
     since: item.created_at, tags: approvalTags(item), note: item.reason || undefined,
   }) satisfies WaitingRow))
-  const silent = input.silent.map(t => ({ id: `silent-${t.thread}`, segment: 'crew' as const, title: t.title || t.thread, href: '#collaboration?look=console', action: 'Open',
-    tags: [{ text: 'Went quiet', tone: 'level' as const }] }))
-  return [...approvals, ...input.openQuestions.map(questionRow), ...input.runtimeItems.map(runtimeRow), ...silent, ...input.hands.map(handsRow)]
+  return [...approvals, ...input.openQuestions.map(questionRow), ...input.runtimeItems.map(runtimeRow), ...input.hands.map(handsRow)]
 }
 
 /** The rows by segment, in the loop's order; every group is there, empty ones too. */
@@ -121,7 +116,7 @@ export function groupWaiting(rows: readonly WaitingRow[]): { segment: WaitingSeg
 }
 
 /** The figure's segments: Results stands for platform and runs; your hands are on no segment. */
-const FIGURE: Partial<Record<WaitingSegment, string>> = { laws: 'laws', plan: 'plan', work: 'work', platform: 'payload', crew: 'crew' }
+const FIGURE: Partial<Record<WaitingSegment, string>> = { laws: 'laws', plan: 'plan', work: 'work', platform: 'payload' }
 
 export function loopCounts(rows: readonly WaitingRow[]): Partial<Record<string, number>> {
   const out: Partial<Record<string, number>> = {}
@@ -135,8 +130,9 @@ export function loopWaitingRows(data: OwnerConsoleData): WaitingRow[] {
   return waitingRows({
     decide: needsYou.decide, terminal: needsYou.terminal, check: needsYou.check,
     openQuestions: needsYou.openQuestions, runtimeItems: needsYou.runtimeItems,
-    // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info.
-    silent: [], hands: alerts?.yours ?? [], domains: data.actionDomains,
+    // Threads gone quiet are not the Owner's to do (the coordinator checks them): they show under For your info,
+    // so nothing here counts them and the figure's Crew and Audit carry no number.
+    hands: alerts?.yours ?? [], domains: data.actionDomains,
   })
 }
 
