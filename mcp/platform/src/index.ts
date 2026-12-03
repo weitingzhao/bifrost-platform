@@ -47,7 +47,7 @@ import {
 import { registerMessageTools } from './registerMessages.js'
 import { startMemorySync } from './memorySync.js'
 import { writeStamp } from './codeStamp.js'
-import { loadLawBrief } from './lawBrief.js'
+import { lawBrief, loadLawBrief } from './lawBrief.js'
 import { startReloadWatch } from './mcpReload.js'
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import { scopeToolHandlers } from './toolContext.js'
@@ -1135,6 +1135,11 @@ reg(
 
 reg('get_plan_view', `One read-only plan snapshot, including external work freshness. ${RUNTIME_DATA_NOTE}`,
   { root: z.string(), recent_cursor: z.string().optional() }, async (input) => jsonResult(await getPlanView(input)))
+reg('get_law_brief', `The register of laws in brief, the same text the full server sends as its instructions when a session starts: one line a law (道 DAO, 根本法 CORE, 基本法 LAW, 领域法 ZONE), CORE-1's classes and DAO-2's beliefs item by item, and where to read more. A harness that does not show a server's instructions reads it here; call it when you start work. Read live from the register; get_laws has every law whole. ${RUNTIME_DATA_NOTE}`,
+  {}, async () => {
+    const r = (await platformGet('/api/v1/agentrt/laws')) as { laws?: Parameters<typeof lawBrief>[0] }
+    return jsonResult({ brief: lawBrief(r?.laws ?? []) })
+  })
 reg('get_laws', `The register of laws (read-only): every law by number as it stands (version, text, status, the law_amend card that last changed it), and for a law an approved card changed, its plan item and how many of its standards are reached, missed and unmeasured (达到 reached; 部分 and 没达到 missed; 没核 or no conclusion unmeasured). Each law has domains: the domain ids of the places citing it, by the newest citers index (domains_as_of; null before the first index). An amend or repeal card must quote a law's text as it stands here. Pass clause (LAW-6.5, CORE-1.2 or LAW-6 五) for one clause instead: its text, its law's version, and where it lands as the map reads it (kinds and where, or exempt; null when it lands nowhere). ${RUNTIME_DATA_NOTE}`,
   { clause: z.string().optional() }, async (input) => jsonResult(await getLaws(input)))
 reg('get_owner_issues', `The Owner's complaints, pains and needs as issues (read-only; one place every line reads; ISSUE-新): each issue is one thing he keeps saying, with his own words, how many times, first and last said, the owner_said message ids, where it goes (law-new, law-amend, enforce: the law is there and not enforced, rule: a domain's own rule, conflict: he decides, drop), the line or domain that acts on it (to), the law that answers it and, once that law is in force, said_after_law: how many times he said it again afterwards. Each issue has a stage: open (no law answers it, or he said it again after the law), watching (the law in force under 7 days, not said since), solved (7 days or more, not said since) or dropped; stage_since says when it entered that stage. An issue solved or dropped 30 days is archived and left out unless archived is true; nothing is deleted, and one said again is open again. Pass to (a domain id such as plan, approvals, audit, delivery, verification, compute, or ui) for your own business. Read your domain's issues before planning work in it. ${RUNTIME_DATA_NOTE}`,

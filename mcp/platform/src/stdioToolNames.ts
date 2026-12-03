@@ -114,6 +114,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'record_owner_issues',
   'write_memory',
   'get_ledger',
+  'get_law_brief',
   'get_ledger_entry',
   'put_ledger_entry',
   'get_memories',
