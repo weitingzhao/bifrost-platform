@@ -6,7 +6,7 @@ import { ToolsMenu } from '@/components/ToolsMenu'
 import { UserMenu } from '@/components/UserMenu'
 import { ConsoleNavBadgeMark, type ConsoleNavBadge } from '@/components/shell/ConsoleNavSlotItem'
 import { VERDICT_DOT_COLOR, type VerdictTone } from '@/lib/shell/shellStatusLine'
-import { LOOP_MENU, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/loopFrame'
+import { LOOP_MENU, WORLD_VIEWS, loopMenu, type LoopMenu, type LoopTab } from '@/lib/shell/loopFrame'
 import { useJourneyBack } from '@/components/shell/world-journey/journeyTrail'
 import { worldLocation } from '@/components/shell/world-journey/location'
 import type { ShellLayout } from '@/lib/shell/useShellLayout'
@@ -23,12 +23,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   loop: InfinityIcon, laws: BookOpen, plan: ListChecks, audit: ShieldCheck, crew: Users, work: Rocket, payload: Package, platform: Gauge,
 }
 
-const VIEWS = [
-  { id: 'console', label: 'Console', href: '#command', note: 'You, on the loop' },
-  { id: 'city', label: 'City', href: '#city?look=city', note: 'The system as a city' },
-  { id: 'signals', label: 'Signals', href: '#observation', note: 'Readings as they come' },
-  { id: 'agents', label: 'Agents', href: '#collaboration', note: 'Who is talking' },
-] as const
+const VIEWS = WORLD_VIEWS
 
 export type LoopFrameStatus = {
   line: string

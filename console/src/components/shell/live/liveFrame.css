@@ -3,12 +3,6 @@
 .live-frame[data-live='wide'][data-side='right'] [data-frame='sidebar'] { margin: 8px 8px 8px 0; }
 .live-gutter { flex: none; width: 8px; cursor: col-resize; touch-action: none; }
 .live-gutter:hover, .live-gutter:focus-visible { background: color-mix(in srgb, var(--foreground) 6%, transparent); outline: none; }
-.live-flip { transform: scaleX(-1); }
-.live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted-foreground); }
-.live-status::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted-foreground); vertical-align: 0; }
-.live-status[data-tone='ok']::before { background: var(--color-lamp-green); }
-.live-status[data-tone='warn']::before { background: var(--color-lamp-yellow); }
-.live-status[data-tone='fail']::before { background: var(--color-lamp-red); }
 .live-elsewhere { margin: 2px 8px 0; font-size: 12px; color: var(--muted-foreground); }
 .live-empty { margin: 4px 10px 8px; font-size: 12px; color: var(--muted-foreground); }
 .live-more, .live-add { display: block; margin: 2px 4px; padding: 6px 10px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; color: var(--primary); cursor: pointer; }
@@ -20,19 +14,69 @@
 .live-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 .live-menu button:disabled { opacity: 0.4; cursor: default; }
 .live-menu hr { margin: 4px 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
-.live-switch-pop { width: min(720px, 92vw); padding: 14px; }
-.live-switch { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 18px; }
-.live-switch-menu { display: flex; align-items: center; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--foreground); cursor: pointer; }
-.live-switch-menu[aria-current='true'] { color: var(--primary); }
-.live-switch-pages { display: flex; flex-direction: column; align-items: flex-start; }
-.live-switch-pages button { padding: 3px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted-foreground); cursor: pointer; }
-.live-switch-pages button:hover { color: var(--foreground); }
+.live-switch-pop { width: auto; max-width: 96vw; padding: 12px; border-radius: 24px; }
+/* The four views, then the menus across in their groups; the menu being read is a pill. */
+.live-views { display: inline-flex; gap: 2px; padding: 2px; margin: 0 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.live-views a { padding: 4px 12px; border-radius: 999px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
+.live-views a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); color: var(--foreground); font-weight: 600; }
+.live-switch { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 8px; }
+.live-switch > .live-switch-col { padding-top: 19px; }
+.live-switch-grp h4, .live-menu h4 { margin: 0; padding: 0 8px 2px; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+.live-switch-g { display: flex; flex-wrap: wrap; }
+.live-switch-col { width: 112px; }
+.live-switch-menu { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--foreground); cursor: pointer; }
+.live-switch-menu svg { width: 15px; height: 15px; }
+.live-switch-menu:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.live-switch-menu[aria-current='true'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
+.live-switch-pages { display: flex; flex-direction: column; }
+.live-switch-pages button { min-height: 28px; padding: 2px 10px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; text-align: left; color: var(--muted-foreground); cursor: pointer; }
+.live-switch-pages button:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
+.live-switch-pages button[aria-current='page'] { color: var(--foreground); font-weight: 600; }
+@media (pointer: coarse) and (min-width: 768px) { .live-switch-pages button { min-height: 36px; } }
 .live-sheet { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 24px; }
-.live-sheet .live-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
-.live-sheet .live-switch-pages { flex-direction: row; flex-wrap: wrap; gap: 0 10px; }
+/* Phone: each menu a card of its pages, two to a row, rows 44 high. */
+.live-sheet .live-views { display: flex; width: 100%; }
+.live-sheet .live-views a { flex: 1; min-height: 34px; display: grid; place-items: center; }
+.live-sheet .live-switch, .live-sheet .live-switch-g { display: block; }
+.live-sheet .live-switch > .live-switch-col { padding-top: 0; }
+.live-sheet .live-switch-grp h4 { padding: 10px 8px 2px; }
+.live-sheet .live-switch-col { width: auto; padding: 3px 0; }
+.live-sheet .live-switch-menu { width: auto; height: 34px; font-size: 15px; font-weight: 600; }
+.live-sheet .live-switch-pages { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.live-sheet .live-switch-pages button { min-height: 44px; padding: 0 14px; border-radius: 0; font-size: 14.5px; color: var(--foreground); box-shadow: 0 -0.5px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
+/* The sidebar's foot: who you are, how the system is, what waits. */
+.live-env { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 8%, transparent); font: inherit; font-size: 12px; color: var(--foreground); cursor: pointer; }
+.live-env span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-env::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted-foreground); }
+.live-env[data-tone='ok']::before { background: var(--color-lamp-green); }
+.live-env[data-tone='warn']::before { background: var(--color-lamp-yellow); }
+.live-env[data-tone='fail']::before { background: var(--color-lamp-red); }
+.live-env:not(:has(span)) { width: 34px; padding: 0; justify-content: center; }
+[data-frame='sidebar'] .live-env { flex: 1; }
+.live-me { flex: none; }
+.live-menu a { padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--foreground); text-decoration: none; }
+.live-menu a:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.live-menu h4 { padding: 8px 10px 2px; }
+.live-menu button[aria-pressed='true']::after { content: ' ✓'; }
+.live-menu-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: 13px; }
+.live-bell button { display: flex; justify-content: space-between; gap: 10px; }
+.live-bell small { flex: none; color: var(--muted-foreground); }
+.live-seg { display: flex; gap: 2px; margin: 2px 6px 4px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.live-seg button { flex: 1; padding: 5px 8px; border-radius: 999px; text-align: center; font-size: 12px; }
+.live-seg button[aria-pressed='true'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); font-weight: 600; }
+.live-seg button[aria-pressed='true']::after { content: none; }
+.live-current { margin: 2px 0 4px; }
 .live-large { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; }
 .live-large h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.live-where { font-size: 13px; color: var(--muted-foreground); }
+/* The page's large title and its line; once it scrolls away the pane's toolbar names the page. */
+.live-title { flex-direction: column; align-items: flex-start; gap: 2px; margin: 0 0 14px; }
+.live-title p { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+@container (max-width: 460px) { .live-title h1 { font-size: 24px; } }
+/* Phone home: the scope's list is the page; the account and status sit right of the large title. */
+.live-home { flex: 1; min-width: 0; overflow: auto; padding: calc(env(safe-area-inset-top) + 8px) 8px calc(96px + env(safe-area-inset-bottom)); }
+.live-home-head { align-items: center; justify-content: space-between; padding: 0 8px; }
+.live-home-head h1 { font-size: 32px; }
+.live-home-me { display: inline-flex; align-items: center; gap: 6px; }
 .live-frame[data-live='phone'] [data-frame='pane'] > [data-frame-part='body'] { padding: 56px 14px calc(96px + env(safe-area-inset-bottom)); }
 @media (pointer: coarse) { .live-more, .live-add, .live-menu button { min-height: 44px; } }
 /* Panes side by side: the main page and up to two beside it, each a share of the width. */

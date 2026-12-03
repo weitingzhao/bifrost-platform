@@ -68,6 +68,8 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     // The switches the Owner works himself: stop and resume all agent work, the GPU machine's power.
     { label: 'Controls', href: '#command?section=controls', aliases: ['#command?section=gpu-power', '#command?section=work-control'] },
     { label: 'Decided', href: '#records?tab=closed' },
+    // The map of everything, reachable before only from search.
+    { label: 'Map', href: '#loop-map' },
   ] },
   { id: 'laws', label: 'Laws', group: 'take-part', segment: 'Legislation', question: 'Which laws hold, which issues are open, what changes are proposed?', tabs: [
     { label: 'In force', href: '#command?section=laws' },
@@ -130,6 +132,14 @@ export const LOOP_MENU: readonly LoopMenu[] = [
 ]
 
 /** The frame's own pages: not in the classic routes, so the shell must not send them home. */
+/** The four ways to look at the system; the Console is the one these menus belong to. */
+export const WORLD_VIEWS = [
+  { id: 'console', label: 'Console', href: '#command', note: 'You, on the loop' },
+  { id: 'city', label: 'City', href: '#city?look=city', note: 'The system as a city' },
+  { id: 'signals', label: 'Signals', href: '#observation', note: 'Readings as they come' },
+  { id: 'agents', label: 'Agents', href: '#collaboration', note: 'Who is talking' },
+] as const
+
 export const LOOP_ONLY_ROUTES = ['loop', 'loop-issues', 'loop-soon', 'loop-search', 'loop-map'] as const
 export type LoopOnlyRoute = (typeof LOOP_ONLY_ROUTES)[number]
 

@@ -2,7 +2,7 @@
 // waits on the viewer from the reads the Console already makes, and its scope button opens every menu's pages.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const now = Date.now(), t = (m: number) => new Date(now - m * 60000).toISOString()
 vi.mock('@/api/approvals', async orig => ({ ...(await orig<typeof import('@/api/approvals')>()), fetchApprovalList: vi.fn(async () => [
@@ -15,7 +15,7 @@ vi.mock('@/hooks/usePlatformAuth', () => ({ usePlatformAuth: () => ({ caps: { au
 vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: number) => ms }))
 
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
-import { LiveFrame, paneTitle } from '../LiveFrame'
+import { LiveFrame, isHomeAddress, paneTitle } from '../LiveFrame'
 
 const mount = () => render(
   <QueryClientProvider client={new QueryClient()}>
@@ -80,5 +80,54 @@ describe('LiveFrame panes', () => {
     expect(paneTitle('#work?section=ci')).toBe('CI')
     expect(paneTitle(CARD_HREF)).toBe('Card')
     expect(paneTitle(questionHref('q1'))).toBe('Question')
+  })
+})
+
+// LANE-UIDESIGN 2026-12-03: the live frame missed parts of the settled shell prototype (the design line's list of
+// differences): the page's large title, the current page's row, the foot's account, status and bell, the four views
+// and the grouped menus in the switcher, Map under Now, a phone that opens on the list, and no filler in empty sections.
+describe('LiveFrame against the settled shell', () => {
+  beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/#command') })
+  it('gives the page a large title and a line, the current page a row, and the foot status and a bell', async () => {
+    mount()
+    const pane = await screen.findByRole('region', { name: 'Overview' })
+    expect(within(pane).getByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy()
+    expect(await within(pane).findByText('1 things wait on you')).toBeTruthy()
+    expect(within(pane).getByRole('button', { name: 'Layout' })).toBeTruthy()
+    expect(document.querySelector('.live-current')?.textContent).toContain('Overview')
+    expect(screen.getByRole('button', { name: /^Status: STG · All up/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^Inbox, 1 waiting/ })).toBeTruthy()
+    expect(screen.queryByText('Nothing here now')).toBeNull()
+  })
+  it('opens the switcher with the four views, the menus in their groups, and Map under Now', async () => {
+    mount()
+    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
+    const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
+    expect(within(within(nav).getByRole('group', { name: 'Views' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Console', 'City', 'Signals', 'Agents'])
+    expect(within(nav).getByText('Take part')).toBeTruthy()
+    expect(within(nav).getByText('Watch')).toBeTruthy()
+    expect(within(nav).getByRole('button', { name: 'Map' })).toBeTruthy()
+  })
+})
+
+describe('LiveFrame on a phone', () => {
+  const real = window.matchMedia
+  beforeEach(() => {
+    localStorage.clear(); window.history.replaceState(null, '', '/#command')
+    window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => { window.matchMedia = real })
+  it('opens a scope on its list; a row pushes its page and Back returns to the list', async () => {
+    mount()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Now' })).toBeTruthy()
+    expect(screen.queryByText('Page body')).toBeNull()
+    fireEvent.click(await screen.findByText('Deploy platform to PROD'))
+    expect(await screen.findByText('Page body')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Now' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Now' })).toBeTruthy()
+  })
+  it('treats only the home addresses as the list', () => {
+    expect(isHomeAddress('#command')).toBe(true)
+    expect(isHomeAddress('#crew?section=people')).toBe(false)
   })
 })

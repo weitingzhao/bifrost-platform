@@ -3,10 +3,16 @@ import {
   BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FramePane, FrameSection, FrameSidebar, LiveRow, PhoneDock, Popover, PopoverContent, PopoverTrigger,
   RoundButton, ScopeButton, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
-import { Activity, ArrowLeftRight, Inbox, MoreHorizontal, PanelLeft, RefreshCw, Search, Star, X } from 'lucide-react'
+import {
+  Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
+  Search, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon,
+} from 'lucide-react'
+import { ToolsMenu } from '@/components/ToolsMenu'
+import { UserMenu } from '@/components/UserMenu'
+import { useConsoleAppearance, type Appearance } from '@/lib/shell/useConsoleAppearance'
 import '@bifrost/ui/styles/frame'
 import './liveFrame.css'
-import { LOOP_MENU, loopPlaceOf, paneSrc } from '@/lib/shell/loopFrame'
+import { LOOP_MENU, WORLD_VIEWS, loopPlaceOf, paneSrc, type LoopMenu } from '@/lib/shell/loopFrame'
 import type { VerdictTone } from '@/lib/shell/shellStatusLine'
 import {
   NOW, SOURCES, canArchive, capOf, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
@@ -14,7 +20,7 @@ import {
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
   addSection, archive, closePane, editSection, moveSection, openBeside, removeSection, resetStack, setShares, setShortcuts, setSide, stackOf, swapPane,
-  SIDE_MAX, SIDE_MIN, togglePin,
+  DEFAULT_LAYOUT, SIDE_MAX, SIDE_MIN, togglePin,
 } from '@/lib/shell/inbox/viewerLayout'
 
 /*
@@ -24,7 +30,12 @@ import {
  * Parts and look are @bifrost/ui's frame; what is listed, where it goes and what is kept are decided here.
  */
 
-export type LiveFrameStatus = { line: string; tone: VerdictTone; env: string | null; onRefresh: () => void }
+export type LiveFrameStatus = { line: string; tone: VerdictTone; env: string | null; healthy?: boolean; onRefresh: () => void }
+
+/** Each menu's mark: on the switcher, and on a page's shortcut in the phone dock. */
+export const MENU_ICON: Record<string, LucideIcon> = {
+  loop: InfinityIcon, laws: BookOpen, plan: ListChecks, audit: ShieldCheck, crew: Users, work: ArrowUpFromLine, payload: Package, platform: Gauge,
+}
 
 const toneOf = (t: Tone): FrameTone | undefined => (t === '' ? undefined : t)
 const go = (href: string) => { window.location.hash = href.replace(/^#/, '') }
@@ -59,24 +70,106 @@ function useHash(): string {
   return hash
 }
 
-/** The menus and their pages, one step to any page; a number is what waits there. */
-function Switcher({ scope, items, onPick }: { scope: Scope; items: InboxItem[]; onPick: () => void }) {
+/**
+ * The menus and their pages, one step to any page; a number is what waits there. Above them the four views; the
+ * menus run across in their groups (Now, then Take part, then Watch).
+ */
+function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; items: InboxItem[]; onPick: (home: boolean) => void }) {
+  const col = (m: LoopMenu) => {
+    const n = waitsIn(items, m.id).length
+    const Icon = MENU_ICON[m.id]
+    return (
+      <div key={m.id} className="live-switch-col">
+        <button type="button" className="live-switch-menu" aria-current={m.id === scope ? 'true' : undefined} onClick={() => { go(m.tabs[0]?.href ?? '#command'); onPick(true) }}>
+          {m.id === NOW && Icon ? <Icon aria-hidden /> : null}<b>{scopeName(m.id)}</b>{n ? <span className="live-n">{n}</span> : null}
+        </button>
+        <div className="live-switch-pages">
+          {m.tabs.map(t => <button key={t.href} type="button" aria-current={t.href === hash ? 'page' : undefined} onClick={() => { go(t.href); onPick(false) }}>{t.label}</button>)}
+        </div>
+      </div>
+    )
+  }
+  const group = (g: LoopMenu['group']) => LOOP_MENU.filter(m => m.group === g)
   return (
-    <nav className="live-switch" aria-label="Menus and pages">
-      {LOOP_MENU.map(m => {
-        const n = waitsIn(items, m.id).length
-        return (
-          <div key={m.id} className="live-switch-col">
-            <button type="button" className="live-switch-menu" aria-current={m.id === scope ? 'true' : undefined} onClick={() => { go(m.tabs[0]?.href ?? '#loop'); onPick() }}>
-              {scopeName(m.id)}{n ? <span className="live-n">{n}</span> : null}
-            </button>
-            <div className="live-switch-pages">
-              {m.tabs.map(t => <button key={t.href} type="button" onClick={() => { go(t.href); onPick() }}>{t.label}</button>)}
-            </div>
-          </div>
-        )
-      })}
+    <nav className="live-switch-wrap" aria-label="Menus and pages">
+      <div className="live-views" role="group" aria-label="Views">
+        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
+      </div>
+      <div className="live-switch">
+        {group('home').map(col)}
+        <div className="live-switch-grp"><h4>Take part</h4><div className="live-switch-g">{group('take-part').map(col)}</div></div>
+        <div className="live-switch-grp"><h4>Watch</h4><div className="live-switch-g">{group('watch').map(col)}</div></div>
+      </div>
     </nav>
+  )
+}
+
+/** The viewer's look: Light, Dark or the system's. */
+function Looks() {
+  const { appearance, chooseAppearance } = useConsoleAppearance()
+  const LOOKS: [Appearance, string][] = [['dark', 'Dark'], ['light', 'Light'], ['system', 'Auto']]
+  return (
+    <div className="live-seg" role="group" aria-label="Appearance">
+      {LOOKS.map(([k, n]) => <button key={k} type="button" aria-pressed={appearance === k} onClick={() => chooseAppearance(k)}>{n}</button>)}
+    </div>
+  )
+}
+
+const statusToneOf = (t: VerdictTone): FrameTone => (t === 'ok' ? 'ok' : t === 'degraded' ? 'warn' : t === 'failing' ? 'fail' : 'unknown')
+
+/** The environment and how it is: opens Refresh, the look, the external tools and the classic frame. */
+function StatusMenu({ status, compact }: { status: LiveFrameStatus; compact?: boolean }) {
+  const tone = statusToneOf(status.tone)
+  const head = `${status.env ? `${status.env.toUpperCase()} · ` : ''}${status.line}`
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="live-env" data-tone={tone} title={head} aria-label={`Status: ${head}`}>{compact ? null : <span>{head}</span>}</button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" className="live-menu live-status-menu">
+        <h4>{head}</h4>
+        <button type="button" onClick={status.onRefresh}>Refresh</button>
+        <h4>Appearance</h4>
+        <Looks />
+        <h4>More</h4>
+        <div className="live-menu-row"><ToolsMenu /><span>External tools</span></div>
+        <a href="?frame=classic">Classic frame</a>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** What waits on the viewer, everywhere: the bell. */
+function BellMenu({ items, now, onOpen }: { items: InboxItem[]; now: number; onOpen?: () => void }) {
+  const waits = waitsIn(items, NOW)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <RoundButton label={waits.length ? `Inbox, ${waits.length} waiting` : 'Inbox'} badge={waits.length || undefined} badgeTone={waits.some(t => t.tone === 'fail') ? 'fail' : 'warn'}><Bell aria-hidden /></RoundButton>
+      </PopoverTrigger>
+      <PopoverContent align="end" side="top" className="live-menu live-bell">
+        <h4>Inbox</h4>
+        {waits.length ? waits.map(t => (
+          <button key={t.id} type="button" onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}><span>{t.title}</span><small>{ago(t.at, now)}</small></button>
+        )) : <p className="live-empty">Nothing waits on you</p>}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Where the sidebar sits, whether it shows, and starting over. */
+function LayoutMenu({ layout, edit }: { layout: ReturnType<typeof useViewerLayout>[0]; edit: Edit }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild><RoundButton label="Layout"><SlidersHorizontal aria-hidden /></RoundButton></PopoverTrigger>
+      <PopoverContent align="end" className="live-menu">
+        <button type="button" aria-pressed={layout.side.at === 'left'} onClick={() => edit(l => setSide(l, { at: 'left' }))}>Sidebar on the left</button>
+        <button type="button" aria-pressed={layout.side.at === 'right'} onClick={() => edit(l => setSide(l, { at: 'right' }))}>Sidebar on the right</button>
+        <button type="button" onClick={() => edit(l => setSide(l, { open: !l.side.open }))}>{layout.side.open ? 'Hide sidebar (⌘\\)' : 'Show sidebar (⌘\\)'}</button>
+        <hr />
+        <button type="button" onClick={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))}>Reset layout</button>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -158,7 +251,7 @@ function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { fi
             onOpenChange={open => edit(l => editSection(l, scope, f.section.id, { shut: !open }))}
             action={<SectionMenu f={f} scope={scope} edit={edit} index={i} last={filled.length - 1} />}
           >
-            {rows.length ? rows : <p className="live-empty">Nothing here now</p>}
+            {rows}
             {rest > 0 ? <button type="button" className="live-more" onClick={() => setMore(s => new Set(s).add(key))}>{rest} more</button> : null}
           </FrameSection>
         )
@@ -195,6 +288,9 @@ function Gutter({ width, side, onWidth, onFold }: { width: number; side: 'left' 
     />
   )
 }
+
+/** A scope's own home: the addresses a phone opens on the list rather than a page. */
+export const isHomeAddress = (hash: string): boolean => ['', '#', '#command', '#loop'].includes(hash)
 
 /** A pane's name: its page, or for a card or a question (no page in the menus) what it is. */
 export function paneTitle(href: string): string {
@@ -298,8 +394,12 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const filled = useMemo(() => fillStack(stackOf(layout, scope), inbox.items, scope, { pinned, archived }), [layout, scope, inbox.items, pinned, archived])
   const waits = waitsIn(inbox.items, scope)
   const elsewhere = scope === NOW ? 0 : waitsIn(inbox.items, NOW).length - waits.length
-  const [sheet, setSheet] = useState<null | 'list' | 'quick' | 'edit'>(null)
+  const [sheet, setSheet] = useState<null | 'switch' | 'quick' | 'edit'>(null)
   const title = paneTitle(hash)
+  // A line under the page's large title: on Overview what waits, elsewhere what the menu answers.
+  const subtitle = place.tab?.href === '#command' ? (waits.length ? `${waits.length} things wait on you` : 'Nothing waits on you') : place.menu.question
+  // On a phone a scope opens on its list; a row pushes its page, Back returns to the list.
+  const [home, setHome] = useState(() => isHomeAddress(window.location.hash))
   // A row dragged from the sidebar: the page area offers to open it beside (the pages' own frames would swallow the drop).
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState(false)
@@ -321,43 +421,65 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const scopeButton = (onClick: () => void) => (
     <ScopeButton label={scopeName(scope)} count={waits.length || undefined} countTone={waits.some(t => t.tone === 'fail') ? 'fail' : 'warn'} onClick={onClick} />
   )
-  const statusTone: FrameTone = status.tone === 'ok' ? 'ok' : status.tone === 'degraded' ? 'warn' : status.tone === 'failing' ? 'fail' : 'unknown'
+  const account = <UserMenu opsApiHealthy={status.healthy} onRefresh={status.onRefresh} signIn className="live-me" />
+  const current = (onOpen?: () => void) => (
+    <div className="live-current"><LiveRow title={title} selected onClick={onOpen} /></div>
+  )
   const notes = inbox.missing.length ? `Not read: ${inbox.missing.join(', ')}` : null
 
   if (!wide) {
     const describe = (key: string): { label: string; icon: ReactNode; onSelect: () => void; from?: string } => {
-      if (key === 'inbox') return { label: 'Inbox', icon: <Inbox aria-hidden />, onSelect: () => setSheet('list') }
+      if (key === 'inbox') return { label: 'Inbox', icon: <Bell aria-hidden />, onSelect: () => setHome(true) }
       if (key === 'search') return { label: 'Search', icon: <Search aria-hidden />, onSelect: () => go('#loop-search') }
       if (key === 'status') return { label: 'Status', icon: <Activity aria-hidden />, onSelect: status.onRefresh }
       if (key.startsWith('view:')) {
         const href = key.slice(5), p = loopPlaceOf(href)
-        return { label: p.tab?.label ?? p.menu.label, from: scopeName(p.menu.id), icon: <Star aria-hidden />, onSelect: () => go(href) }
+        const Icon = MENU_ICON[p.menu.id] ?? Activity
+        return { label: p.tab?.label ?? p.menu.label, from: scopeName(p.menu.id), icon: <Icon aria-hidden />, onSelect: () => { go(href); setHome(false) } }
       }
       const item = inbox.items.find(t => `id:${t.id}` === key)
-      return { label: item?.title ?? 'Gone', icon: <Star aria-hidden />, onSelect: () => { if (item?.href) go(item.href) } }
+      const Icon = item ? MENU_ICON[item.scope] ?? Activity : Activity
+      return { label: item?.title ?? 'Gone', icon: <Icon aria-hidden />, onSelect: () => { if (item?.href) { go(item.href); setHome(false) } } }
     }
-    const shortcut = (key: string): ShortcutItem => { const d = describe(key); return { key, label: d.label, icon: d.icon, onSelect: () => { setSheet(null); d.onSelect() } } }
+    const allWaits = waitsIn(inbox.items, NOW)
+    const shortcut = (key: string): ShortcutItem => {
+      const d = describe(key)
+      const badge = key === 'inbox' && allWaits.length ? allWaits.length : undefined
+      return { key, label: d.label, icon: d.icon, badge, tone: badge ? (allWaits.some(t => t.tone === 'fail') ? 'fail' : 'warn') : undefined, onSelect: () => { setSheet(null); d.onSelect() } }
+    }
     const fixed = ['inbox', 'search', 'status'].filter(k => !layout.shortcuts.dock.includes(k))
     const behind = [...fixed, ...layout.shortcuts.behind.filter(k => !fixed.includes(k))]
     const pageKeys = LOOP_MENU.flatMap(m => m.tabs.map(t => `view:${t.href}`))
     return (
-      <div className="live-frame" data-live="phone">
-        <FramePane title={title}>
-          <div className="live-large"><h1>{title}</h1><span className="live-where">{scopeName(scope)}</span></div>
-          {children}
-        </FramePane>
-        <PhoneDock
-          scope={scopeButton(() => setSheet('list'))}
-          items={layout.shortcuts.dock.map(shortcut)}
-          onMore={() => setSheet(s => (s === 'quick' ? null : 'quick'))}
-          moreOpen={sheet === 'quick'}
-        />
-        <BottomSheet open={sheet === 'list'} onOpenChange={o => setSheet(o ? 'list' : null)} title={scopeName(scope)} label="Sidebar" flush>
-          <div className="live-sheet" data-frame="sidebar-sheet">
-            <Switcher scope={scope} items={inbox.items} onPick={() => setSheet(null)} />
+      <div className="live-frame" data-live="phone" data-home={home ? '' : undefined}>
+        {home ? (
+          <main className="live-home" data-frame="sidebar-sheet">
+            <header className="live-large live-home-head">
+              <h1>{scopeName(scope)}</h1>
+              <span className="live-home-me"><StatusMenu status={status} compact />{account}</span>
+            </header>
             {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
-            <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} onOpen={() => setSheet(null)} />
+            {current(() => setHome(false))}
+            <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} onOpen={() => setHome(false)} />
             {notes ? <p className="live-empty">{notes}</p> : null}
+          </main>
+        ) : (
+          <FramePane title={title} leading={<RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>}>
+            <div className="live-large"><h1>{title}</h1></div>
+            {children}
+          </FramePane>
+        )}
+        {home ? (
+          <PhoneDock
+            scope={scopeButton(() => setSheet(s => (s === 'switch' ? null : 'switch')))}
+            items={layout.shortcuts.dock.map(shortcut)}
+            onMore={() => setSheet(s => (s === 'quick' ? null : 'quick'))}
+            moreOpen={sheet === 'quick'}
+          />
+        ) : null}
+        <BottomSheet open={sheet === 'switch'} onOpenChange={o => setSheet(o ? 'switch' : null)} title="Go to" label="Menus and pages" flush>
+          <div className="live-sheet">
+            <Switcher scope={scope} hash={hash} items={inbox.items} onPick={h => { setSheet(null); setHome(h) }} />
           </div>
         </BottomSheet>
         <BottomSheet open={sheet === 'quick'} onOpenChange={o => setSheet(o ? 'quick' : null)} title="Shortcuts" label="Shortcuts">
@@ -386,18 +508,19 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       header={<>
         <Popover>
           <PopoverTrigger asChild>{scopeButton(() => undefined)}</PopoverTrigger>
-          <PopoverContent align="start" className="live-switch-pop"><Switcher scope={scope} items={inbox.items} onPick={() => undefined} /></PopoverContent>
+          <PopoverContent align="start" className="live-switch-pop"><Switcher scope={scope} hash={hash} items={inbox.items} onPick={() => undefined} /></PopoverContent>
         </Popover>
         <RoundButton label="Hide sidebar (⌘\)" onClick={() => edit(l => setSide(l, { open: false }))}><PanelLeft aria-hidden /></RoundButton>
       </>}
       onSearch={() => go('#loop-search')} searchHint="⌘K"
       footer={<>
-        <span className="live-status" data-tone={statusTone}>{status.env ? `${status.env} · ` : ''}{status.line}</span>
-        <RoundButton label="Refresh" onClick={status.onRefresh}><RefreshCw aria-hidden /></RoundButton>
-        <RoundButton label={side.at === 'left' ? 'Move sidebar right' : 'Move sidebar left'} onClick={() => edit(l => setSide(l, { at: l.side.at === 'left' ? 'right' : 'left' }))}><PanelLeft aria-hidden className={side.at === 'left' ? 'live-flip' : undefined} /></RoundButton>
+        {account}
+        <StatusMenu status={status} />
+        <BellMenu items={inbox.items} now={now} />
       </>}
     >
       {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
+      {current()}
       <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />
       {notes ? <p className="live-empty">{notes}</p> : null}
     </FrameSidebar>
@@ -411,7 +534,9 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       <FramePane
         title={title} split={split} focused={split} style={split ? { flex: shares[0] } : undefined}
         leading={side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
+        controls={<LayoutMenu layout={layout} edit={edit} />}
       >
+        <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p></header>
         {children}
       </FramePane>
       {besides.map((href, i) => (

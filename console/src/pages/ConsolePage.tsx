@@ -289,7 +289,7 @@ function ConsolePageInner() {
       return (
         <TooltipProvider>
           <Suspense fallback={<RouteLoading full place="the live frame" />}>
-            <LiveFrame status={{ line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, onRefresh: loopStatus.onRefresh }}>
+            <LiveFrame status={{ line: status.statusLine, tone: status.statusTone, env: status.viewerEnv ?? null, healthy: status.healthy, onRefresh: loopStatus.onRefresh }}>
               <div className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">{pages}</div>
             </LiveFrame>
           </Suspense>
