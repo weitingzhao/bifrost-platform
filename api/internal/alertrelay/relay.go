@@ -696,6 +696,7 @@ func (r *Relay) publishNtfy(ctx context.Context, m Message) error {
 		if resp.StatusCode/100 != 2 {
 			err = fmt.Errorf("ntfy: status %d", resp.StatusCode)
 		}
+		// not-a-wall: reads ntfy's 429 to our own publish; it refuses no request made to us
 		quotaGone = resp.StatusCode == http.StatusTooManyRequests
 	} else if r.cfg.Topic != "" {
 		// A transport error quotes the URL, and the topic in it is the read
