@@ -71,5 +71,6 @@ export function OwnerLedgers() {
     onSelect={id => { window.location.hash = ledgersHref(id) }}
     detail={detail.data ?? null}
     errors={errors}
+    detailError={detail.isError ? (detail.error instanceof Error ? detail.error.message : String(detail.error)) : undefined}
   />
 }
