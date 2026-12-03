@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"sort"
@@ -89,6 +90,11 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 
 	ctx, cancel := context.WithTimeout(ctx, buildTimeout)
 	defer cancel()
+	// One line per build with the time of each phase, to tell which part of
+	// a cold build is slow (TD-617).
+	var phase buildPhases
+	phase.start = time.Now()
+	defer func() { phase.log(days, len(out.Errors)) }()
 
 	acc, err := s.access(ctx)
 	if err != nil {
@@ -101,7 +107,9 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 		out.Errors = append(out.Errors, "list repos: "+err.Error())
 		return out
 	}
+	phase.mark(&phase.list)
 	repos, out.MirrorSync = s.refreshMirrors(ctx, g, repos)
+	phase.mark(&phase.mirrors)
 
 	scans := make([]repoScan, len(repos))
 	sem := make(chan struct{}, repoConcurrency)
@@ -118,7 +126,9 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 		}(i, r)
 	}
 	wg.Wait()
+	phase.mark(&phase.scan)
 	agentScans, agentRepos := s.scanAgents(ctx, acc, scans, since)
+	phase.mark(&phase.agents)
 
 	threads := map[string]*threadAcc{}
 	for _, sc := range append(append([]repoScan{}, scans...), agentScans...) {
@@ -129,7 +139,10 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 	}
 	out.Threads = finish(threads)
 	rels := s.annotateReach(ctx, &out, scans)
+	phase.mark(&phase.reach)
 	out.Graph = buildGraph(scans, rels)
+	phase.mark(&phase.graph)
+	phase.repos = len(repos) + agentRepos
 
 	switch {
 	case len(out.Errors) == 0:
@@ -447,4 +460,28 @@ func (mi mainIndex) branchLanding(subject, changeID string) (dup bool, landedSHA
 		return false, sha, "subject"
 	}
 	return false, "", ""
+}
+
+// buildPhases times one Build. Each mark records the time since the previous
+// mark; a phase a build never reached stays zero.
+type buildPhases struct {
+	start, last                               time.Time
+	list, mirrors, scan, agents, reach, graph time.Duration
+	repos                                     int
+}
+
+func (p *buildPhases) mark(d *time.Duration) {
+	now := time.Now()
+	from := p.last
+	if from.IsZero() {
+		from = p.start
+	}
+	*d, p.last = now.Sub(from), now
+}
+
+func (p *buildPhases) log(days, errs int) {
+	ms := func(d time.Duration) int64 { return d.Milliseconds() }
+	slog.Info("lineage build", "days", days, "repos", p.repos, "errors", errs,
+		"total_ms", ms(time.Since(p.start)), "list_ms", ms(p.list), "mirrors_ms", ms(p.mirrors),
+		"scan_ms", ms(p.scan), "agents_ms", ms(p.agents), "reach_ms", ms(p.reach), "graph_ms", ms(p.graph))
 }
