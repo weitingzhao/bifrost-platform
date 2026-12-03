@@ -11,6 +11,9 @@ import { fetchLineage } from '@/api/lineage'
 import { communicationSnapshot } from './adapter'
 import { ENGINE_COMMUNICATION_KEY, engineCommunicationOn, engineSnapshot, fetchEngineCommunication } from './engineRead'
 import { useEngineLive } from '@/api/engineLive'
+import { withLetters } from '@bifrost/ui/communication'
+import { engineLettersOn, fetchLetters, lettersQueryKey, lettersSince } from './letters'
+import { useState } from 'react'
 
 const TYPES = ['message_posted', 'seat.mail.arrived', 'message_acked'] as const
 const CAP = 10000
@@ -31,6 +34,11 @@ export function useCommunicationObservation() {
   const seats = useQuery({ queryKey: seatsQueryKey(seatsViaEngine), queryFn: ({ signal }) => fetchSeatRoster(seatsViaEngine, signal), staleTime: 60_000, refetchInterval: 300_000, retry: false, enabled: !engineLive.isLoading })
   const seated = seatSource(seats.data, seats.error)
   noteRosterMembers(seated.members)
+  // The letters with their texts, answers and waits (letters.ts); the window is fixed when the page opens.
+  const [since] = useState(() => lettersSince())
+  const lettersViaEngine = engineLettersOn(engineLive.data)
+  const letters = useQuery({ queryKey: [...lettersQueryKey(lettersViaEngine), since], queryFn: ({ signal }) => fetchLetters(lettersViaEngine, since, signal), refetchInterval: 60_000, retry: false, enabled: !engineLive.isLoading })
+  const lettered = (s: Parameters<typeof withLetters>[0]) => withLetters(s, letters.data, { error: letters.error ?? undefined, since })
   const bus = useBusStream()
   const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, staleTime: 300000 })
   const events = useQuery<EventWindow>({
@@ -87,13 +95,13 @@ export function useCommunicationObservation() {
     // The engine reads the same seat roster for its members (engine 17c30a7, compared on STG 2026-11-25: the same 18
     // memberships plus the Owner) and says so in its own note.
     // The engine's members carry the roster's memberships, tool and mailbox itself (engine 17c30a7, d2cde09).
-    return { snapshot: engineSnapshot(engine.data, engine.error, facts, busNote), history: {
+    return { snapshot: lettered(engineSnapshot(engine.data, engine.error, facts, busNote)), history: {
       loadOlder: () => {}, loading: false, hasOlder: false,
       // The engine's history note is written for programs ("read again with before=…"); the page says it plainly.
       note: !engine.data ? 'Reading letters; how far back they go is not known yet.' : engine.data.coverage.history.hasOlder ? 'Earlier letters exist; loading them on this page is not available yet.' : 'This is as far back as the letters are kept.',
     } }
   }
-  return { snapshot, history: {
+  return { snapshot: lettered(snapshot), history: {
     loadOlder: () => older.mutate({key:queryKey}), loading: historyIsCurrent && older.isPending,
     hasOlder: Boolean(events.data?.hasOlder && events.data.rows.length<CAP),
     error: historyIsCurrent && older.error ? String(older.error) : undefined,
