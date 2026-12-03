@@ -155,3 +155,27 @@ func mustAction(t *testing.T, id string) actions.Action {
 	}
 	return act
 }
+
+// Cards #878 and #880 (2026-12-03): the plan run's "changed" reaches the
+// policy as Unchanged only when it says false; a plan made before the run
+// recorded it is judged object by object, as before.
+func TestPolicyPlansCarryTheRunsDiff(t *testing.T) {
+	no, yes := false, true
+	sum := workactions.Summary{Objects: []workactions.Object{
+		{Namespace: "cicd", Kind: "Pipeline", Name: "same", Ownership: "migrate", Changed: &no},
+		{Namespace: "cicd", Kind: "Pipeline", Name: "edited", Ownership: "ssa", Changed: &yes},
+		{Namespace: "cicd", Kind: "Pipeline", Name: "older-plan", Ownership: "ssa"},
+	}}
+	var objs []workactions.Object
+	if err := json.Unmarshal([]byte(`[{"namespace":"cicd","kind":"Pipeline","name":"same","ownership":"migrate","changed":false}]`), &objs); err != nil || objs[0].Changed == nil || *objs[0].Changed {
+		t.Fatalf("parsed %+v, %v; want changed=false", objs, err)
+	}
+	plan, err := policyPlans{summarize: func(context.Context, string) (workactions.Summary, error) { return sum, nil }}.ApplyPlan(context.Background(), "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []bool{plan.Objects[0].Unchanged, plan.Objects[1].Unchanged, plan.Objects[2].Unchanged}
+	if got[0] != true || got[1] != false || got[2] != false {
+		t.Fatalf("unchanged = %v, want [true false false]", got)
+	}
+}

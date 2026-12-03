@@ -43,6 +43,9 @@ type ApplyPlan struct {
 type ApplyObject struct {
 	Namespace, Kind, Name string
 	Ownership             string
+	// Unchanged is true only when the plan run's server-side diff found
+	// nothing to change; a plan that did not record the diff says false.
+	Unchanged bool
 }
 
 // Live reads the cluster's own copy of an object.
@@ -151,11 +154,17 @@ func (e *Engine) evaluateApply(ctx context.Context, params map[string]any) Decis
 	}
 
 	var place, excluded, previous []string
-	created, included := false, false
+	created, included, skipped := false, false, false
 	for _, o := range plan.Objects {
 		name := o.Namespace + "/" + o.Kind + "/" + o.Name
 		if contains(rules.ExcludeObjects, o.Kind+"/"+o.Name) {
 			excluded = append(excluded, name)
+		}
+		if rules.IgnoreUnchanged && o.Unchanged {
+			// Applying it changes no field, so there is nothing to go back
+			// from; only exclude_objects above still holds for it.
+			skipped = true
+			continue
 		}
 		if !contains(rules.Namespaces, o.Namespace) || !contains(rules.Kinds, o.Kind) {
 			if !rules.includes(o) {
@@ -178,6 +187,9 @@ func (e *Engine) evaluateApply(ctx context.Context, params map[string]any) Decis
 		}
 	}
 	var reasons []string
+	if skipped {
+		d.Clauses = append(d.Clauses, "apply_unchanged")
+	}
 	if len(place) > 0 {
 		reasons = append(reasons, "outside the policy's apply namespaces and kinds: "+listed(place))
 	} else {

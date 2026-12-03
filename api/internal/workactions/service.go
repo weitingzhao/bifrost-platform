@@ -150,6 +150,10 @@ type Object struct {
 	Name      string `json:"name"`
 	Tier      string `json:"tier"`
 	Ownership string `json:"ownership,omitempty"`
+	// Changed is the plan run's server-side diff of the object against the
+	// cluster: false when applying it would change nothing. Absent from plans
+	// made before the run recorded it.
+	Changed *bool `json:"changed,omitempty"`
 }
 
 // Summary is what an approval card shows for a plan.

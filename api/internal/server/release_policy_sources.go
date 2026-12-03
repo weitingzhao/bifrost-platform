@@ -31,6 +31,7 @@ func (p policyPlans) ApplyPlan(ctx context.Context, planID string) (releasepolic
 	for _, o := range sum.Objects {
 		out.Objects = append(out.Objects, releasepolicy.ApplyObject{
 			Namespace: o.Namespace, Kind: o.Kind, Name: o.Name, Ownership: o.Ownership,
+			Unchanged: o.Changed != nil && !*o.Changed,
 		})
 	}
 	return out, nil

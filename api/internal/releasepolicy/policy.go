@@ -123,6 +123,12 @@ type ApplyRules struct {
 	// Apply entry: the section never takes over an object another manager
 	// wrote. Absent (every policy signed before), no first creation is covered.
 	FirstCreationKinds []string `yaml:"first_creation_kinds"`
+	// IgnoreUnchanged leaves out of the namespace, kind and previous
+	// generation checks every object the plan run's server-side diff found
+	// unchanged (a take-over of field ownership with the same content, or
+	// the objects around the one that changed). ExcludeObjects still holds.
+	// Absent (every policy signed before), every object is judged.
+	IgnoreUnchanged bool `yaml:"ignore_unchanged,omitempty"`
 }
 
 // ObjectRef names one object of include_objects:
