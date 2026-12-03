@@ -10,6 +10,7 @@
 .live-more:hover, .live-add:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 .live-n { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--background); background: var(--color-lamp-yellow); }
 .live-menu { display: flex; flex-direction: column; gap: 2px; width: 220px; padding: 8px; border-radius: 22px; }
+.live-status-menu { width: 320px; }
 .live-menu button { display: flex; align-items: center; min-height: 28px; padding: 4px 10px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--foreground); cursor: pointer; }
 .live-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 .live-menu button:disabled { opacity: 0.4; cursor: default; }
@@ -21,7 +22,7 @@
 .live-views a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); color: var(--foreground); font-weight: 600; }
 .live-switch { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 8px; }
 .live-switch > .live-switch-col { padding-top: 19px; }
-.live-switch-grp h4, .live-menu h4 { margin: 0; padding: 0 8px 2px; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+.live-switch-grp h4, .live-menu h4 { margin: 0; padding: 0 8px 2px; font-size: 11.5px; font-weight: 600; color: var(--muted-foreground); }
 .live-switch-g { display: flex; flex-wrap: wrap; }
 .live-switch-col { width: 112px; }
 /* At 768 and up the items are @bifrost/ui's switcher capsules (data-frame switch-*); a phone keeps its cards. */
@@ -79,7 +80,7 @@
 .live-home-head h1 { font-size: 32px; }
 .live-home-me { display: inline-flex; align-items: center; gap: 6px; }
 .live-frame[data-live='phone'] [data-frame='pane'] > [data-frame-part='body'] { padding: 56px 14px calc(96px + env(safe-area-inset-bottom)); }
-@media (pointer: coarse) { .live-more, .live-add, .live-menu button, .live-menu a, .live-menu-row { min-height: 44px; } .live-env { height: 44px; border-radius: 22px; } .live-env:not(:has(span)) { width: 44px; } }
+@media (pointer: coarse) { .live-more, .live-add, .live-menu button, .live-menu a, .live-menu-row { min-height: 44px; } .live-env { height: 44px; border-radius: 22px; } [data-frame='sidebar'] .live-me { height: 40px; border-radius: 20px; } .live-env:not(:has(span)) { width: 44px; } }
 /* Panes side by side: the main page and up to two beside it, each a share of the width. */
 .live-panes { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 /* The main page lays out by the window's width, so it keeps room for that; a beside page is its own window and
