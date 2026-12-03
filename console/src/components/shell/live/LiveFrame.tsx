@@ -591,7 +591,14 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     <div className="live-panes" data-dragging={dragging ? '' : undefined}>
       <FramePane
         title={title} split={split} focused={split} style={split ? { flex: shares[0] } : undefined}
-        leading={side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
+        leading={side.open ? null : <>
+          <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>
+          {/* With the sidebar folded the scope button stays at the top left, so every view and menu is still one tap away. */}
+          <Popover>
+            <PopoverTrigger asChild>{scopeButton(() => undefined)}</PopoverTrigger>
+            <PopoverContent align="start" className="live-switch-pop"><Switcher scope={scope} hash={hash} items={inbox.items} onPick={() => undefined} /></PopoverContent>
+          </Popover>
+        </>}
         controls={<LayoutMenu layout={layout} edit={edit} />}
       >
         <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p></header>

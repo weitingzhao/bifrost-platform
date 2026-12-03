@@ -47,6 +47,15 @@ describe('LiveFrame', () => {
     const pane = screen.getByRole('region', { name: /Overview|Loop/ })
     expect(within(pane).getByRole('button', { name: /Show sidebar/ })).toBeTruthy()
   })
+  // LANE-UIDESIGN 2026-12-03: with the sidebar folded the pane kept only Show sidebar, so the other views and menus
+  // were out of reach; the settled prototype keeps the scope button beside it.
+  it('keeps the scope button and its switcher at the top left with the sidebar folded', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))
+    const pane = screen.getByRole('region', { name: /Overview|Loop/ })
+    fireEvent.click(within(pane).getByRole('button', { name: /^Now/ }))
+    expect(await screen.findByText('City')).toBeTruthy()
+  })
 })
 
 const CARD_HREF = approvalHref('a1')
