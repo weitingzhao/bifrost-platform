@@ -195,7 +195,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.run_agentrt_migration law: CORE-1 guards: a migration that can destroy rows; the add-only ones pass on the signed policy revoke: never reviewed: 2026-11-30
+		// wall: action.run_agentrt_migration law: CORE-1 guards: a migration that can destroy rows; the add-only ones pass on the signed policy revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.3, irreversible
 		ID: "run_agentrt_migration", Tier: TierC, Domain: "delivery",
 		Description: "Run, on this platform's own environment, the agentrt migrations of a commit that its database has not applied. The platform creates the environment's migration Job (bifrost-trade-infra k8s/agentrt-migrate/<env>/job.yaml at main) with the api image the source environment's successful delivery of that commit built, waits for it, and returns {job, applied, already_current}; nothing is created when the database is already current for the commit. Tier C. The signed release policy covers it (ddl_reversible) when the commit was delivered to the source environment and every pending migration file is new and cannot destroy rows; otherwise the Owner approves the card and the platform runs it.",
 		Method:      "POST", Pattern: "/api/v1/agentrt/migrations/run",
@@ -372,7 +372,7 @@ var catalog = []Action{
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
 	{
-		// wall: action.drain_node law: LAW-6 guards: taking a node out of the cluster at this stage revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
+		// wall: action.drain_node law: LAW-6 guards: taking a node out of the cluster at this stage revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30 basis: wall_blocks
 		ID: "drain_node", Tier: TierD, Domain: "foundation",
 		Hardware:    true,
 		Description: "Drain workloads off a node. Tier D.",
@@ -385,7 +385,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.poweroff_compute_node law: LAW-6 guards: powering a machine off revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30
+		// wall: action.poweroff_compute_node law: LAW-6 guards: powering a machine off revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30 basis: wall_blocks
 		ID: "poweroff_compute_node", Tier: TierD, Domain: "foundation",
 		Hardware:    true,
 		Description: "Drain a compute node and power it off. Tier D.",
@@ -405,7 +405,7 @@ var catalog = []Action{
 		Params: []Param{},
 	},
 	{
-		// wall: action.repair_cnpg_wal_store law: CORE-1 guards: the store the PROD database restores from revoke: never reviewed: 2026-11-30
+		// wall: action.repair_cnpg_wal_store law: CORE-1 guards: the store the PROD database restores from revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.3, irreversible
 		ID: "repair_cnpg_wal_store", Tier: TierD, Domain: "foundation",
 		Description: "Repair the CNPG WAL object store and trigger a backup. Tier D. Does not delete Backup CRs.",
 		Method:      "POST", Pattern: "/api/v1/cluster/postgres/wal-store/repair",
@@ -440,14 +440,14 @@ var catalog = []Action{
 		Params: []Param{},
 	},
 	{
-		// wall: action.ib_mode law: CORE-1 guards: the IB gateway mode, the edge of trading (D10) revoke: never reviewed: 2026-11-30
+		// wall: action.ib_mode law: CORE-1 guards: the IB gateway mode, the edge of trading (D10) revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.1
 		ID: "ib_mode", Tier: TierC, Domain: "payload",
 		Description: "Switch the IB gateway mode. Tier C.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
 		Params: []Param{{Name: "mode", Type: "string", Required: true, In: "body"}},
 	},
 	{
-		// wall: action.ib_maintenance law: CORE-1 guards: IB gateway maintenance, the edge of trading (D10) revoke: never reviewed: 2026-11-30
+		// wall: action.ib_maintenance law: CORE-1 guards: IB gateway maintenance, the edge of trading (D10) revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.1
 		ID: "ib_maintenance", Tier: TierC, Domain: "payload",
 		Description: "Set IB gateway maintenance. Tier C.",
 		Method:      "POST", Pattern: "/api/v1/plugins/ib-gateway/control/{action}",
@@ -511,7 +511,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.market_data_delete law: CORE-1 guards: deleting market data revoke: never reviewed: 2026-11-30
+		// wall: action.market_data_delete law: CORE-1 guards: deleting market data revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.3
 		ID: "market_data_delete", Tier: TierC, Domain: "payload",
 		Description: "Delete a Market Data plugin API resource. Tier C. path is the suffix after /plugins/market-data/api/.",
 		Method:      "DELETE", Pattern: "/api/v1/plugins/market-data/api/*",
@@ -548,7 +548,7 @@ var catalog = []Action{
 		Classify: classifyPlanManifest,
 	},
 	{
-		// wall: action.apply_manifest law: CORE-1 guards: a manifest applied to a namespace the actuation policy puts at C (PROD, data and the rest it names) revoke: never reviewed: 2026-11-30
+		// wall: action.apply_manifest law: CORE-1 guards: a manifest applied to a namespace the actuation policy puts at C (PROD, data and the rest it names) revoke: never reviewed: 2026-11-30 basis: wall_blocks
 		ID: "apply_manifest", Tier: TierC, Domain: "approvals",
 		Description: "Apply a completed manifest plan. Tier is the highest namespace in the plan. A rendered daemon Deployment is tier X and cannot be requested. Does not prune.",
 		Method:      "POST", Pattern: "/api/v1/actuation/manifests/apply",
@@ -592,7 +592,7 @@ var catalog = []Action{
 		Classify: classifyProbe,
 	},
 	{
-		// wall: action.agentrt_rule_approve law: CORE-1 guards: a signed rule taking effect without its signature revoke: never reviewed: 2026-11-30
+		// wall: action.agentrt_rule_approve law: CORE-1 guards: a signed rule taking effect without its signature revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.5
 		ID: "agentrt_rule_approve", Tier: TierD, Domain: "approvals",
 		Description: "Approve a capacity change of an agent runtime rule: the proposed next version (rule_proposed) takes effect without the Owner's signature, recorded with this approval (rule_approved). Tier D: only the Owner approves on the Console. " +
 			"Request and approve on the PROD platform at ops.bifrost.lan. PROD only (env: prod); rule_id, rule_version and text_artifact_id name the draft exactly as rule_proposed recorded it. " +
@@ -606,7 +606,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.law_amend law: LAW-6 guards: a change of law revoke: when a change of law is no longer the Owner's to approve (LAW-6 二 1) reviewed: 2026-11-30
+		// wall: action.law_amend law: LAW-6 guards: a change of law revoke: when a change of law is no longer the Owner's to approve (LAW-6 二 1) reviewed: 2026-11-30 basis: wall_blocks
 		ID: LawAmendAction, Tier: TierD, Domain: "plan",
 		Description: "Change one law: add, amend or repeal it, with the measurable standards it is judged by. Tier D: only the Owner approves. " +
 			"The platform runs nothing; the approved card is that version of the law and is never edited (a new version is a new card). approval.card.executed announces it; read the card at its ref. " +
@@ -631,7 +631,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.owner_decision law: LAW-6 guards: a decision kept as the Owner's revoke: when the Owner's decisions are kept as records another way (LAW-6 三) reviewed: 2026-11-30
+		// wall: action.owner_decision law: LAW-6 guards: a decision kept as the Owner's revoke: when the Owner's decisions are kept as records another way (LAW-6 三) reviewed: 2026-11-30 basis: wall_blocks
 		ID: OwnerDecisionAction, Tier: TierD, Domain: "approvals",
 		Description: "Keep one decision of the Owner as a record (ISSUE-105). Tier D: only the Owner approves. The platform runs nothing; the approved card is the record, never edited. " +
 			"items is the exact list of changes the decision covers (wall numbers such as wall:106, action ids, commits), at most 200; law is the law it rests on (LAW-k or CORE-1); " +
@@ -646,7 +646,7 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.owner_run_command law: CORE-1 guards: a command run on a host revoke: never reviewed: 2026-11-30
+		// wall: action.owner_run_command law: CORE-1 guards: a command run on a host revoke: never reviewed: 2026-11-30 basis: wall_blocks
 		ID: "owner_run_command", Tier: TierD, Runner: RunnerOwner, Domain: "approvals",
 		Classify:    classifyOwnerRun,
 		Description: "Approve an exact shell command. Tier D. The platform does not execute it. While D10 is locked, a command that names a no_d10_paths file is tier X and refused. runner owner (default): the approval stays approved until scripts/owner/owner-run.sh <id> claims it and posts the result. runner host: the out-of-band executor claims it. host (a machine name such as mac-pro or mini-1, only with runner host): the card runs on that machine's own executor, and only with a ticket, which the Owner's one-time code earns; without a ticket nobody claims it. Commands applying paths covered by policy are refused; request plan_manifest then apply_manifest instead. Exit code 75 means \"not now, wrote nothing\": the card goes back to the queue and reruns on backoff for up to 30 minutes after the decision (never past its deadline), then fails with a wait-timeout error. Exit 75 only if this run has written nothing; after any write, exit with another code. Any other non-zero exit fails the card (see OWNER_RUN_CARDS.md in the approvals package).",
@@ -661,7 +661,7 @@ var catalog = []Action{
 
 func classifyPipeline(_ context.Context, params map[string]any) Tier {
 	if ProdPipeline(str(params["name"])) {
-		// wall: action.start_pipeline_run.c law: CORE-1 guards: a release to PROD; platform PROD passes on the signed policy revoke: never reviewed: 2026-11-30
+		// wall: action.start_pipeline_run.c law: CORE-1 guards: a release to PROD; platform PROD passes on the signed policy revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.4
 		return TierC
 	}
 	return TierB
@@ -669,7 +669,7 @@ func classifyPipeline(_ context.Context, params map[string]any) Tier {
 
 func classifyApp(_ context.Context, params map[string]any) Tier {
 	if ProdApp(str(params["name"])) {
-		// wall: action.gitops_sync_app.c law: CORE-1 guards: syncing a PROD application; those the signed policy names pass on it revoke: never reviewed: 2026-11-30
+		// wall: action.gitops_sync_app.c law: CORE-1 guards: syncing a PROD application; those the signed policy names pass on it revoke: never reviewed: 2026-11-30 basis: six-class:CORE-1.4
 		return TierC
 	}
 	return TierB

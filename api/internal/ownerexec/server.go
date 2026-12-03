@@ -102,7 +102,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 //  6. the claimed command is hashed again. A mismatch hands the card back.
 //  7. run, heartbeat, post the result.
 //
-// wall: ownerexec.run law: LAW-6 二 guards: a command run as the Owner without his admin sign-in and one-time code revoke: never reviewed: 2026-12-02
+// wall: ownerexec.run law: LAW-6 二 guards: a command run as the Owner without his admin sign-in and one-time code revoke: never reviewed: 2026-12-02 basis: six-class:CORE-1.5
 func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	if s.egressOpen.Load() {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "egress policy is not enforced; refusing to run"})

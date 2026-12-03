@@ -677,7 +677,7 @@ func keepSwept(evs []event) error {
 // value an admin-token caller sends: channel is a label, not proof that the
 // request came from the Console. Rejection carries no channel and stays open
 // on every route.
-// wall: approvals.approve.tier_d_console law: LAW-6 二 guards: a tier D card approved from a chat by any holder of a token revoke: never reviewed: 2026-12-02
+// wall: approvals.approve.tier_d_console law: LAW-6 二 guards: a tier D card approved from a chat by any holder of a token revoke: never reviewed: 2026-12-02 basis: six-class:CORE-1.5
 func consoleOnly(rec Approval, channel string) *decided {
 	if rec.Tier != string(actions.TierD) || channel != "chat" {
 		return nil
