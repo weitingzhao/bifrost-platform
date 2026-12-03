@@ -36,6 +36,9 @@ const readTimeout = 10 * time.Second
 type shared struct {
 	flight    singleflight.Group
 	following atomic.Bool
+	// parked counts waiters past their read and waiting for a wake or the
+	// timer: a test knows from it that every waiter has made its first read.
+	parked atomic.Int32
 	// answers between two wakes: every waiter woken by one wake asks the
 	// same thing, so one read answers them all. A new wake starts afresh, so
 	// an answer is never handed out after the wake that could change it.

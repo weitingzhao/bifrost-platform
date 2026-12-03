@@ -288,16 +288,20 @@ func (g *Gate) read(ctx context.Context, q query) ([]relay.Envelope, relay.Curso
 			wait = min(left, g.poll())
 		}
 		t := time.NewTimer(wait)
+		g.shared.parked.Add(1)
 		select {
 		case <-ctx.Done():
+			g.shared.parked.Add(-1)
 			t.Stop()
 			return []relay.Envelope{}, cursor, ctx.Err()
 		case <-woken:
 		case <-t.C:
 			if following {
+				g.shared.parked.Add(-1)
 				return []relay.Envelope{}, cursor, nil
 			}
 		}
+		g.shared.parked.Add(-1)
 		t.Stop()
 	}
 }
