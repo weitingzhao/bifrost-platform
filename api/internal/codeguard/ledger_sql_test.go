@@ -167,7 +167,7 @@ var ledgerWrites = map[string]int{
 	"agentrt/coord": 1,
 }
 
-// wall: codeguard.ledger-write law: LAW-10 三 reviewed: 2026-11-30 guards: writes to the event and actor tables that skip actor.CheckWriter, so a record can name a writer that never wrote it revoke: when the database grants allow only eventlog's role to write these tables
+// wall: codeguard.ledger-write law: LAW-10 三 reviewed: 2026-11-30 guards: writes to the event and actor tables that skip actor.CheckWriter, so a record can name a writer that never wrote it revoke: when the database grants allow only eventlog's role to write these tables basis: irreversible
 func TestLedgerTablesAreWrittenByTheirPackagesOnly(t *testing.T) {
 	found := map[string]int{}
 	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {

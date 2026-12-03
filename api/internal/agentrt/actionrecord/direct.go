@@ -38,7 +38,7 @@ type Direct struct {
 // FromDirect turns a direct call into a record. The fields come from what the
 // caller sent (reason, rollback, unchecked, the same keys the action trace
 // reads); nothing is invented: what the caller left out says so.
-// wall: foundation.action-record-own law: LAW-10 三 reviewed: 2026-12-02 guards: an action record written for another seat revoke: when records are written only by the executor
+// wall: foundation.action-record-own law: LAW-10 三 reviewed: 2026-12-02 guards: an action record written for another seat revoke: when records are written only by the executor basis: irreversible
 func FromDirect(d Direct) Record {
 	seat := strings.TrimSpace(d.SessionHeader)
 	if seat == "" {

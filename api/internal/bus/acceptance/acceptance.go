@@ -116,7 +116,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // HandleRecord is POST /bus/acceptance.
-// wall: foundation.acceptance-record law: LAW-10 三 reviewed: 2026-12-02 guards: an acceptance written for another seat, or an oversized body revoke: when acceptances are written by the platform only
+// wall: foundation.acceptance-record law: LAW-10 三 reviewed: 2026-12-02 guards: an acceptance written for another seat, or an oversized body revoke: when acceptances are written by the platform only basis: irreversible
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	db := a.DB()
 	if db == nil {

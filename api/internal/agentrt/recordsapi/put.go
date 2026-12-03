@@ -25,7 +25,7 @@ var agentdKinds = map[string]bool{"report": true, "verify": true, "review": true
 // (artifact.LocalPath). The first upload of a body records artifact_put, as
 // the writer (agentd as its host, others as for proposals); uploading it
 // again is harmless.
-// wall: foundation.artifact-put-own law: LAW-10 三 reviewed: 2026-12-02 guards: an artifact put by a writer that may not, or one past the size cap revoke: when artifacts move to object storage with its own policy
+// wall: foundation.artifact-put-own law: LAW-10 三 reviewed: 2026-12-02 guards: an artifact put by a writer that may not, or one past the size cap revoke: when artifacts move to object storage with its own policy basis: irreversible
 func (rt Routes) HandlePutArtifact(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	p := actuation.PrincipalFromContext(r.Context())

@@ -323,7 +323,7 @@ func (a *agentrtAPI) logf(format string, args ...any) {
 // agentd acts on; a proposal that breaks its own rules or a guard of the
 // database is 422 with the rule it broke (T32 through the interface); a
 // missing row is 404; anything else is 500 and logged.
-// wall: assembly.agentrt-write-own law: LAW-10 三 reviewed: 2026-12-02 guards: an agent runtime write for another seat, or a conflicting one revoke: when the runtime routes move into their domains' entries
+// wall: assembly.agentrt-write-own law: LAW-10 三 reviewed: 2026-12-02 guards: an agent runtime write for another seat, or a conflicting one revoke: when the runtime routes move into their domains' entries basis: irreversible
 func (a *agentrtAPI) fail(w http.ResponseWriter, err error) {
 	var pg *pgconn.PgError
 	switch {
