@@ -797,6 +797,33 @@ channels:
         - {name: category, kind: str, optional: true, pattern: '^[A-Za-z0-9_.:-]{1,80}$'}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^recorded$'}
+  host.deploy.desired:
+    address: ev.rocket.{env}.host.deploy.desired
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<host>/<component>"
+      publisher: gate-db
+      domain: foundation
+      ref: "/api/v1/hosts"
+      reconcile: "the ledger is the truth; the host converges on its latest desired version and its /health says what it runs"
+      on_unread: stale
+      retention: 400d
+      # The version an approved deploy_host_binary card wants on a host outside
+      # the cluster (bus/hostdeploy). The host pulls it; nothing pushes.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str}
+        - {name: host, kind: str, pattern: '^[a-z0-9][a-z0-9-]{0,31}$'}
+        - {name: component, kind: str, pattern: '^operator-plane$'}
+        - {name: version, kind: str, pattern: '^[0-9a-f]{12}$'}
+        - {name: digest, kind: str, pattern: '^sha256:[0-9a-f]{64}$'}
+        - {name: request_id, kind: str, pattern: '^[A-Za-z0-9_.:-]{1,80}$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^desired$'}
   checkup.coverage.recorded:
     address: ev.rocket.{env}.checkup.coverage.recorded
     x-bifrost:

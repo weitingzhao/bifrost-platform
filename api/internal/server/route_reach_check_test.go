@@ -41,6 +41,9 @@ var oldPrincipals = []string{"", "viewer", "reporter", "operator", "admin", "tra
 // this walk reaches the guarded handler, not the controller operation; the
 // handler-level approval refusal is checked by TestFixedIPWriteMatchesFirewallApprovalBoundary.
 var intendedRouteAdditions = map[string][]string{
+	// 2026-12-03 (Mac mini deploy from Console): a host reads the version it
+	// should run with its read token; every reader reads.
+	"GET /api/v1/hosts/{host}/desired": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-25 (ISSUE-104, collected automatically): the
 	// session hook posts with a reporter token; every reader reads.
 	"POST /api/v1/agentrt/owner-said": {"reporter", "operator", "admin", "trade-satellite"},

@@ -7,12 +7,16 @@
 
   <!-- A static Go binary, unlike the Node runner beside it: no npm install, no
        tsx, and deliberately no KUBECONFIG. The plane is L-1 — it must survive a
-       cluster it exists to repair. -->
+       cluster it exists to repair.
+       The prelude is the self-update's way back (internal/hostupdate): while
+       operator-plane.pending exists it counts launches, and after three that
+       did not clear it puts operator-plane.prev back and names the failed
+       version in operator-plane.reverted. -->
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
     <string>-c</string>
-    <string>source /Users/vision/bifrost-agent/config/env.sh &amp;&amp; source /Users/vision/bifrost-agent/config/.env 2>/dev/null; source /Users/vision/bifrost-agent/config/env.operator-plane.sh; exec /Users/vision/bifrost-agent/operator-plane</string>
+    <string>source /Users/vision/bifrost-agent/config/env.sh &amp;&amp; source /Users/vision/bifrost-agent/config/.env 2>/dev/null; source /Users/vision/bifrost-agent/config/env.operator-plane.sh; B=/Users/vision/bifrost-agent/operator-plane; if [ -f "$B.pending" ]; then n=$(( $(cat "$B.pending.count" 2&gt;/dev/null || echo 0) + 1 )); echo "$n" &gt; "$B.pending.count"; if [ "$n" -gt 3 ] &amp;&amp; [ -f "$B.prev" ]; then cp "$B.pending" "$B.reverted"; mv -f "$B.prev" "$B"; rm -f "$B.pending" "$B.pending.count"; fi; fi; exec "$B"</string>
   </array>
 
   <key>WorkingDirectory</key>

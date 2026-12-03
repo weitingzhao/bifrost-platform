@@ -28,6 +28,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/alertrelay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	"github.com/weitingzhao/bifrost-platform/api/internal/hostupdate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/operatorplane"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
@@ -80,6 +81,20 @@ func main() {
 		}
 	}
 
+	// Self-update (bus/hostdeploy, internal/hostupdate): the plane pulls the
+	// version an approved card desires for this host. Off without a host id,
+	// a viewer token or a pinned build key.
+	var update func() hostupdate.Status
+	if uc, ok, why := hostupdate.ConfigFromEnv(version); ok {
+		u := hostupdate.New(uc)
+		u.Boot()
+		u.Start(context.Background())
+		update = u.Status
+		slog.Info("self-update on", "host", uc.Host, "platform", uc.Platform)
+	} else {
+		update = func() hostupdate.Status { return hostupdate.Off(why) }
+	}
+
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
@@ -91,6 +106,7 @@ func main() {
 			"autopilot":        autopilot,
 			"alert_relay":      relay != nil,
 			"contained_panics": safego.Contained(),
+			"update":           update(),
 		})
 	})
 	r.Route("/api/v1", func(sub chi.Router) {

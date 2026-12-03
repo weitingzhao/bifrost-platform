@@ -96,6 +96,10 @@
       "version": 1,
       "hash": "a5e2aec8d6a1bd18"
     },
+    "host.deploy.desired": {
+      "version": 1,
+      "hash": "449d2ae5ce61f69c"
+    },
     "law.scan.recorded": {
       "version": 1,
       "hash": "2a5948561155ba70"
@@ -179,6 +183,10 @@
     "seat.status.changed": {
       "version": 2,
       "hash": "409a9e171f00ec57"
+    },
+    "seat.task.overdue": {
+      "version": 1,
+      "hash": "731f88b352c9b8f4"
     },
     "wall.request.refused": {
       "version": 1,

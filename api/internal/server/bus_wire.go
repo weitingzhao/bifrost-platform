@@ -38,6 +38,7 @@ import (
 	bushook "github.com/weitingzhao/bifrost-platform/api/internal/bus/hook"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/mailwake"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownerq"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
@@ -209,6 +210,8 @@ func (s *Server) mountBus(r chi.Router) {
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/nextgen", s.handleBusNextgen)
 	// What the bus promises and to whom, from its registers (bus/registry).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/contract", registry.HandleContract)
+	// The desired version of what runs on the hosts outside the cluster, and what they run (bus/hostdeploy).
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/hosts/{host}/desired", hostdeploy.API{DB: s.bus.db, Planes: hostdeploy.PlanesFromEnv()}.HandleDesired)
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/observe", s.busObserve().ServeHTTP)
 }
 

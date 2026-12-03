@@ -56,6 +56,7 @@ deny	POST /api/v1/agentrt/laws/{code}/text
 deny	POST /api/v1/agentrt/laws/{code}/text/{version}/verdict
 deny	POST /api/v1/agentrt/owner-said
 deny	GET /api/v1/agentrt/owner-said
+deny	GET /api/v1/hosts/{host}/desired
 deny	POST /api/v1/agentrt/owner-issues
 deny	GET /api/v1/agentrt/owner-issues
 deny	POST /api/v1/agentrt/memories

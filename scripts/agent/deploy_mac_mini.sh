@@ -575,6 +575,10 @@ export OPERATOR_PLANE_AUTOPILOT=${OPERATOR_PLANE_AUTOPILOT}
 export ALERT_RELAY=${ALERT_RELAY}
 export SATELLITE_PROBE_BRIDGE_URL=http://${PLATFORM_LAN_HOST}:8786
 export PLANE_HEALTH_URLS=http://192.168.10.50:${OPERATOR_PLANE_PORT},http://192.168.10.52:${OPERATOR_PLANE_PORT}
+# Self-update (internal/hostupdate): the host id the platform knows and the
+# pinned build key. Without build.pub on the Mini the updater stays off.
+export HOST_UPDATE_HOST=${AGENT_ROLE}
+export HOST_UPDATE_PUBKEY=${REMOTE_DIR}/config/build.pub
 ENVEOF
 echo '  wrote env.operator-plane.sh (port=${OPERATOR_PLANE_PORT} autopilot=${OPERATOR_PLANE_AUTOPILOT} alert_relay=${ALERT_RELAY})'"
   # Stop first: macOS refuses to overwrite a running executable.
