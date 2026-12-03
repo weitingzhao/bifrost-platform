@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,7 +18,8 @@ import (
 // Handler serves GET /api/v1/readings/evaluation?days=7&to=&name=&compare=1&series=day.
 //
 // days is the window: the last `days` whole days in the Owner's zone that have
-// ended (1 to 31, default 7); to (YYYY-MM-DD, a day that has ended) is the
+// ended (1 to 31, default 7; up to 92 when name holds only LongNames, without
+// compare or series, and then only those are computed); to (YYYY-MM-DD, a day that has ended) is the
 // window's last day instead of yesterday. name keeps only the readings of
 // those names (comma-separated). series=day answers one reading per day of the
 // window for the named readings (Series).
@@ -33,8 +36,8 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 		days := 7
 		if v := q.Get("days"); v != "" {
 			n, err := strconv.Atoi(v)
-			if err != nil || n < 1 || n > 31 {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "days is 1 to 31"})
+			if err != nil || n < 1 || n > LongWindowDays || (n > 31 && !longAsk(q)) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "days is 1 to 31; up to 92 when name holds only law_blocks, law_wait_minutes or law_wait_minutes_total, without compare or series"})
 				return
 			}
 			days = n
@@ -92,6 +95,30 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			})
 			return
 		}
+		if days > 31 {
+			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			defer cancel()
+			var list []Reading
+			if db != nil {
+				var err error
+				if list, err = lawReadings(ctx, db(), lk, win); err != nil {
+					writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+					return
+				}
+			} else {
+				for n := range names {
+					list = append(list, finish(Reading{Name: n, Window: win, Note: "the event ledger is not readable on this platform"}, false))
+				}
+				sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"window":             win,
+				"definition_version": DefinitionVersion,
+				"readings":           keep(list),
+				"note":               "LAW-8: numbers come only from the system. A window over 31 days computes only the law readings asked for.",
+			})
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
 		var d eventlog.DB
@@ -145,6 +172,25 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			"note":               "LAW-8: numbers come only from the system. unmeasured = no records; too_few = fewer samples than min_samples, no percentile given.",
 		})
 	}
+}
+
+// longAsk says whether q may read a window over 31 days: name holds only
+// LongNames, and neither compare nor series is asked.
+func longAsk(q url.Values) bool {
+	if q.Get("compare") == "1" || q.Get("series") != "" {
+		return false
+	}
+	any := false
+	for _, n := range strings.Split(q.Get("name"), ",") {
+		if n = strings.TrimSpace(n); n == "" {
+			continue
+		}
+		if !LongNames[n] {
+			return false
+		}
+		any = true
+	}
+	return any
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

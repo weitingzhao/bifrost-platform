@@ -1,6 +1,9 @@
 package evalreadings
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -74,5 +77,55 @@ func TestLawWaitReadings(t *testing.T) {
 	rs, _ = src.lawWaitReadings(day)
 	if len(rs) != 2 || rs[0].Status != StatusUnmeasured || rs[1].Value == nil || *rs[1].Value != 0 {
 		t.Fatalf("no card %+v", rs)
+	}
+}
+
+// Origin: same day; #850 reads each gate's blocks over 90 days, and the
+// readout stopped at 31. A long window is taken only for the law readings
+// and computes only them; any other name, compare or series is refused.
+func TestHandlerLongWindowOnlyForLawReadings(t *testing.T) {
+	h := Handler(nil, nil, Lookups{}, func() time.Time { return time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC) })
+	get := func(q string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h(rec, httptest.NewRequest(http.MethodGet, "/api/v1/readings/evaluation?"+q, nil))
+		return rec
+	}
+	for _, q := range []string{"days=90", "days=90&name=law_blocks,wall_blocks", "days=90&name=law_blocks&compare=1", "days=90&name=law_blocks&series=day", "days=93&name=law_blocks"} {
+		if rec := get(q); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", q, rec.Code)
+		}
+	}
+	rec := get("days=90&name=law_blocks,law_wait_minutes")
+	var body struct {
+		Window   Window    `json:"window"`
+		Readings []Reading `json:"readings"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if body.Window.Days != 90 || len(body.Readings) != 2 || body.Readings[0].Name != "law_blocks" || body.Readings[0].Status != StatusUnmeasured {
+		t.Fatalf("body %+v", body)
+	}
+}
+
+// The law-only path reads the same blocks as the full readout and keeps
+// only the law readings.
+func TestLawOnly(t *testing.T) {
+	day := Window{From: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)}
+	src := ledgerSource{
+		latestByKey: func(string, string, time.Time) ([]eventlog.Row, error) { return nil, nil },
+		ofType:      func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil },
+	}
+	rs, err := src.lawOnly(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rs {
+		if !LongNames[r.Name] {
+			t.Fatalf("kept %s", r.Name)
+		}
+	}
+	if len(rs) != 3 {
+		t.Fatalf("readings %+v", rs)
 	}
 }

@@ -1,9 +1,14 @@
 package evalreadings
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // LawWaitDefinitionVersion is the law_wait_* readings' version.
@@ -82,6 +87,64 @@ func (s ledgerSource) lawWaitReadings(w Window) ([]Reading, error) {
 		out = append(out,
 			finish(Reading{Name: "law_wait_minutes", Labels: map[string]string{"law": l}, Value: median(xs), Unit: "minutes", Samples: len(xs), Window: w, Definition: pd, Note: note}, true),
 			finish(Reading{Name: "law_wait_minutes_total", Labels: map[string]string{"law": l}, Value: &sum, Unit: "minutes", Samples: len(xs), Window: w, Definition: td, Note: note}, false))
+	}
+	return out, nil
+}
+
+// LongNames are the readings a window longer than 31 days (up to 92) may
+// ask for: the law readings read only the event ledger and the map.
+var LongNames = map[string]bool{"law_blocks": true, "law_wait_minutes": true, "law_wait_minutes_total": true}
+
+// LongWindowDays is the longest window LongNames are computed for.
+const LongWindowDays = 92
+
+// lawReadings computes only LongNames over w, from the ledger (pipeline_seen,
+// prod_release_judged, wall.refused, approval_seen) and the map's status.
+func lawReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]Reading, error) {
+	ctx = withSessionDeadline(ctx, time.Now().Add(sessionReadBudget))
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	src := ledgerSource{
+		latestByKey: func(typ, key string, since time.Time) ([]eventlog.Row, error) {
+			return eventlog.LatestByKey(ctx, tx, typ, key, since)
+		},
+		ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
+			return eventlog.OfType(ctx, tx, typ, from, to)
+		},
+		ctx: ctx, mapStatus: lk.MapStatus,
+	}
+	if lk.Tasks != nil {
+		src.tasks = func(repo, commit, run string) ([]string, error) { return lk.Tasks(ctx, repo, commit, run) }
+	}
+	return src.lawOnly(w)
+}
+
+// lawOnly is lawReadings over a ledger source (tests give it rows).
+func (s ledgerSource) lawOnly(w Window) ([]Reading, error) {
+	runs, err := s.latestByKey("pipeline_seen", "uid", w.From)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline_seen: %w", err)
+	}
+	judged, err := s.ofType("prod_release_judged", w.From, farFuture)
+	if err != nil {
+		return nil, fmt.Errorf("prod_release_judged: %w", err)
+	}
+	refused, err := s.refusalReadings(w, wallBlocks(runs, judged, s.tasks, w))
+	if err != nil {
+		return nil, err
+	}
+	waits, err := s.lawWaitReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	var out []Reading
+	for _, r := range append(refused, waits...) {
+		if LongNames[r.Name] {
+			out = append(out, r)
+		}
 	}
 	return out, nil
 }
