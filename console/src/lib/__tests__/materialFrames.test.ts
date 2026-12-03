@@ -112,7 +112,9 @@ function scanNeutralCss(): { selector: string; where: string }[] {
 
 // 2026-12-02: the class scan timed out at 15 s twice on loaded CI shards (ci-platform-4mhhf, r7l9l); two tests
 // each walked and read every source file. One walk per scan, shared by the tests.
-describe('1a material: no neutral 1px --border frames in Ops-owned markup', () => {
+// 2026-12-03: it timed out again in ci-full-95cbddd5e5f2-20261203 (19.2 s for the file) while the cluster's nodes
+// ran at 87-95% CPU; the same scan takes 83 ms on an idle machine (794 files). A whole-tree scan gets its own bound.
+describe('1a material: no neutral 1px --border frames in Ops-owned markup', { timeout: 60_000 }, () => {
   it('has no neutral frame classes beyond the known marks', () => {
     const over = [...neutralClassCounts()]
       .filter(([file, classes]) => classes.length > (KNOWN_NEUTRAL.get(file)?.count ?? 0))

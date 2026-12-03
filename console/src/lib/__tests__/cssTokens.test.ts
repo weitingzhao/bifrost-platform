@@ -109,7 +109,9 @@ function scanBareReferences(): Map<string, string[]> {
 
 // 2026-12-02: "are all defined in the token layer" ran 16.2 s on a loaded CI shard (unit-b10d4c9c71bb76ae-186, past the
 // 15 s limit); each test read every source file again. One read per scan, shared by the tests.
-describe('CSS custom properties referenced without a fallback', () => {
+// 2026-12-03: 9.1 s in ci-full-95cbddd5e5f2-20261203 on a loaded node, beside materialFrames' timeout; it scans the
+// whole tree too, so it gets the same bound rather than the 15 s every test has.
+describe('CSS custom properties referenced without a fallback', { timeout: 60_000 }, () => {
   it('are all defined in the token layer', () => {
     const defined = definedTokens()
     const undefinedRefs = [...bareReferences()]
