@@ -61,3 +61,15 @@ describe('CrewPage in the live frame', () => {
     expect(await screen.findByText('Crew page on STG')).toBeTruthy()
   })
 })
+
+// STG 2026-12-03: just after a deploy every person read Not known and the page said nothing failed; the workforce
+// read names the sources it could not read, and the page says so.
+describe('awakeUnread', () => {
+  it('names how many people the failed sources left not known, and which sources', async () => {
+    const { awakeUnread } = await import('../CrewPage')
+    const p = (seat: string, value: string, failed?: string[]) => ({ seat, awake: { value, at: '', sources_failed: failed } }) as never
+    expect(awakeUnread([p('a', 'awake'), p('b', 'unknown')])).toBeNull()
+    expect(awakeUnread([p('a', 'unknown', ['beats']), p('b', 'unknown', ['reads', 'beats']), p('c', 'asleep')]))
+      .toBe('Whether 2 people are awake could not be read: beats, reads failed.')
+  })
+})

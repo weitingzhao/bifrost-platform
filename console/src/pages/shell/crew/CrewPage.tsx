@@ -77,6 +77,8 @@ export function CrewPage() {
     letters.isError ? `Letters could not be read: ${letters.error instanceof Error ? letters.error.message : String(letters.error)}` : null,
     threads.isError ? 'Agent turns could not be read.' : null,
     statuses.isError ? 'Line reports could not be read.' : null,
+    awakeUnread(people),
+    ...(wf.data.notes ?? []),
   ].filter(Boolean) as string[]
 
   return (
@@ -268,6 +270,17 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
       </div>
     </div>
   )
+}
+
+/**
+ * Whether people are awake comes from the workforce read's sources (beats, reads, commits); where some failed, the
+ * people they left Not known are said as not read, with the sources, not shown as a quiet Not known (STG 2026-12-03).
+ */
+export function awakeUnread(people: readonly Person[]): string | null {
+  const hit = people.filter(p => p.awake.value === 'unknown' && (p.awake.sources_failed?.length ?? 0) > 0)
+  if (hit.length === 0) return null
+  const sources = [...new Set(hit.flatMap(p => p.awake.sources_failed ?? []))].sort()
+  return `Whether ${hit.length} ${hit.length === 1 ? 'person is' : 'people are'} awake could not be read: ${sources.join(', ')} failed.`
 }
 
 /* ---------- Everyone: who writes to whom ---------- */
