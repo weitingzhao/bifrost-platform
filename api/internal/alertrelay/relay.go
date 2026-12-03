@@ -39,6 +39,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -249,17 +250,16 @@ func (r *Relay) handleAlerts(w http.ResponseWriter, req *http.Request) {
 		if a.Fingerprint != "" && r.recentlySent(key) {
 			continue
 		}
-		if r.overReserve(req.Context()) {
-			held++
-			continue
-		}
 		m := FormatAlert(a.Status, a.Labels, a.Annotations, a.StartsAt)
-		if err := r.publish(req.Context(), m); err != nil {
+		if err := r.publishAlert(req.Context(), m); err != nil {
+			if errors.Is(err, errHeld) {
+				held++
+				continue
+			}
 			r.enqueue(key, m)
 			queuedN++
 			continue
 		}
-		r.spendQuota()
 		published++
 		if a.Fingerprint != "" {
 			r.markSent(key)
@@ -350,7 +350,11 @@ func (r *Relay) Retry(ctx context.Context) {
 		if !ok {
 			continue
 		}
-		if err := r.publish(ctx, m); err != nil {
+		if err := r.publishAlert(ctx, m); err != nil {
+			if errors.Is(err, errHeld) {
+				// the reserve is kept for cards: the rest waits for the quota
+				return
+			}
 			r.mu.Lock()
 			for _, rest := range due[i:] {
 				if q, ok := r.outbox[rest]; ok {
@@ -364,7 +368,6 @@ func (r *Relay) Retry(ctx context.Context) {
 			r.mu.Unlock()
 			return
 		}
-		r.spendQuota()
 		r.mu.Lock()
 		delete(r.outbox, k)
 		r.mu.Unlock()
@@ -375,14 +378,38 @@ func (r *Relay) Retry(ctx context.Context) {
 // quotaTTL is how long one read of the push service's quota is trusted.
 const quotaTTL = time.Minute
 
-// overReserve reports whether an alert must be held to keep the reserve, and
-// counts it when so.
-func (r *Relay) overReserve(ctx context.Context) bool {
-	if r.cfg.Reserve <= 0 {
-		return false
+// errHeld is publishAlert's answer for an alert kept off ntfy to leave the
+// reserve for cards and the dead-man page.
+var errHeld = errors.New("held for the ntfy reserve")
+
+// publishAlert sends one alert. At the reserve it goes by web push alone
+// (when a device is subscribed) or is held, so neither a fresh alert nor a
+// queued retry spends the quota kept for cards.
+func (r *Relay) publishAlert(ctx context.Context, m Message) error {
+	if r.atReserve(ctx) {
+		if r.push != nil && r.push.Count() > 0 {
+			if d, ok := r.sendPush(ctx, m); ok {
+				return nil
+			} else if d.Error != "" {
+				slog.Warn("alert relay held: web push failed at the ntfy reserve", "title", m.Title)
+			}
+		}
+		r.mu.Lock()
+		r.held++
+		r.mu.Unlock()
+		return errHeld
 	}
-	if r.push != nil && r.push.Count() > 0 {
-		// the ntfy quota does not bound web push
+	if err := r.publish(ctx, m); err != nil {
+		return err
+	}
+	r.spendQuota()
+	return nil
+}
+
+// atReserve reports whether the ntfy quota left is at or under the reserve.
+// Unknown quota is not at the reserve.
+func (r *Relay) atReserve(ctx context.Context) bool {
+	if r.cfg.Reserve <= 0 {
 		return false
 	}
 	r.mu.Lock()
@@ -396,11 +423,7 @@ func (r *Relay) overReserve(ctx context.Context) bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.quotaKnown || r.quotaLeft > r.cfg.Reserve {
-		return false
-	}
-	r.held++
-	return true
+	return r.quotaKnown && r.quotaLeft <= r.cfg.Reserve
 }
 
 // spendQuota lowers the cached remaining quota by the message just sent, so a
@@ -646,20 +669,8 @@ func (r *Relay) deliver(ctx context.Context, m Message) ([]Delivery, error) {
 	var out []Delivery
 	pushed := false
 	if r.push != nil && r.push.Count() > 0 {
-		n, err := r.push.Send(ctx, webpush.Notification{
-			Title: m.Title, Body: m.Body, URL: webpush.ConsolePath(m.ClickURL), Urgent: m.Priority >= 4,
-		})
-		d := Delivery{Channel: "webpush", Target: fmt.Sprintf("webpush:%d", n), Result: DeliveryAccepted}
-		r.mu.Lock()
-		if err != nil {
-			d.Result, d.Error = DeliveryFailed, err.Error()
-			r.pushErr = err.Error()
-			slog.Warn("alert relay web push failed", "title", m.Title, "err", err)
-		} else {
-			pushed = true
-			r.pushSent++
-		}
-		r.mu.Unlock()
+		d, ok := r.sendPush(ctx, m)
+		pushed = ok
 		out = append(out, d)
 	}
 	err := r.publishNtfy(ctx, m)
@@ -672,6 +683,24 @@ func (r *Relay) deliver(ctx context.Context, m Message) ([]Delivery, error) {
 		return out, nil
 	}
 	return out, err
+}
+
+// sendPush sends m to every subscribed device and reports the delivery.
+func (r *Relay) sendPush(ctx context.Context, m Message) (Delivery, bool) {
+	n, err := r.push.Send(ctx, webpush.Notification{
+		Title: m.Title, Body: m.Body, URL: webpush.ConsolePath(m.ClickURL), Urgent: m.Priority >= 4,
+	})
+	d := Delivery{Channel: "webpush", Target: fmt.Sprintf("webpush:%d", n), Result: DeliveryAccepted}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err != nil {
+		d.Result, d.Error = DeliveryFailed, err.Error()
+		r.pushErr = err.Error()
+		slog.Warn("alert relay web push failed", "title", m.Title, "err", err)
+		return d, false
+	}
+	r.pushSent++
+	return d, true
 }
 
 func (r *Relay) publishNtfy(ctx context.Context, m Message) error {

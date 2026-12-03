@@ -1,6 +1,7 @@
 package alertrelay
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/webpush"
 )
@@ -111,5 +113,47 @@ func TestSubscribedDeviceGetsThePageWhileNtfyIsDown(t *testing.T) {
 	}
 	if pushes.Load() != 3 {
 		t.Fatalf("pushes %d, want 3 (one notice, two alerts)", pushes.Load())
+	}
+}
+
+// 2026-12-03: a card push at 13:26 CT got ntfy's 429 although alerts were held
+// at the reserve. Two paths spent the reserve: an alert queued while ntfy was
+// failing was retried with no reserve check, and with a web push device
+// subscribed every alert went to ntfy too. At the reserve an alert now goes
+// by web push alone, or waits.
+func TestAtTheReserveAlertsGoByWebPushAloneAndRetriesWait(t *testing.T) {
+	r, f, h, now := setup(t)
+	r.cfg.Reserve = 50
+	left := 250
+	r.quota = func(context.Context) (int, bool) { return left, true }
+
+	// ntfy fails: both alerts are queued for retry.
+	f.fail = true
+	post(h, "/alerts/alertmanager", "tok", twoAlerts)
+	if len(r.outbox) != 2 {
+		t.Fatalf("queued %d, want 2", len(r.outbox))
+	}
+	// ntfy is back but the quota is at the reserve: the retry sends nothing.
+	f.fail = false
+	left = 40
+	*now = now.Add(2 * quotaTTL)
+	r.Retry(context.Background())
+	if got := len(f.messages()); got != 0 || len(r.outbox) != 2 {
+		t.Fatalf("retry at the reserve published %d, outbox %d; want 0 and 2", got, len(r.outbox))
+	}
+
+	// With a device subscribed, an alert at the reserve goes by web push only.
+	pushes := withWebPush(t, r)
+	if rec := call(h, http.MethodPost, "/alerts/webpush/subscriptions", "tok", browserSubscription(t)); rec.Code != http.StatusOK {
+		t.Fatalf("subscribe: %d", rec.Code)
+	}
+	r.seen = map[string]time.Time{}
+	post(h, "/alerts/alertmanager", "tok", `{"alerts":[{"status":"firing","fingerprint":"w1","labels":{"alertname":"W","severity":"critical"}}]}`)
+	if got := len(f.messages()); got != 0 || pushes.Load() != 1 {
+		t.Fatalf("ntfy %d pushes %d, want 0 and 1", got, pushes.Load())
+	}
+	// A card still goes to ntfy at the reserve.
+	if code := post(h, "/alerts/notify", "tok", notifyBody); code != http.StatusOK || len(f.messages()) != 1 {
+		t.Fatalf("card: code %d ntfy %d", code, len(f.messages()))
 	}
 }
