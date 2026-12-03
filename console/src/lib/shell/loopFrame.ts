@@ -1,4 +1,4 @@
-import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
+import { HOME_ROUTE, LEGACY_HASH_REDIRECTS, locationId, resolveConsoleHash, resolveHashTab } from '@/lib/shell/consoleRoutes'
 
 /*
  * The Loop frame: the menus follow the two loops
@@ -155,10 +155,34 @@ export function noteRecent(hash: string): void {
   try { localStorage.setItem(RECENT, JSON.stringify(next)) } catch { /* not kept: fine */ }
 }
 
-/** How a place reads in a list: "Work · CI". */
-export function placeLabel(hash: string): string {
+// The frame's own pages that no menu tab names.
+const LOOP_PAGE_NAME: Partial<Record<LoopOnlyRoute, string>> = { 'loop-map': 'Map', 'loop-issues': 'Laws · Issues' }
+const NOT_AN_ITEM = new Set(['section', 'tab', 'look'])
+
+/** How a place reads in a list: "Work · CI", plus the item when the address names one ("Laws · Issues · ISSUE-114").
+ *  Null when no page claims the address: a list leaves it out rather than calling it by its menu. */
+export function placeName(hash: string): string | null {
+  const own = loopOnlyRoute(hash)
+  if (own && LOOP_PAGE_NAME[own]) return LOOP_PAGE_NAME[own]!
+  // An address no route knows is sent home; it is not the home page.
+  const route = hash.replace(/^#/, '').split('?')[0]
+  if (!own && route !== HOME_ROUTE && !Object.hasOwn(LEGACY_HASH_REDIRECTS, route) && locationId(resolveHashTab(route).location) === HOME_ROUTE) return null
   const { menu, tab } = loopPlaceOf(hash)
-  return tab ? `${menu.label} · ${tab.label}` : menu.label
+  if (!tab) return null
+  const named = new URLSearchParams(tab.href.split('?')[1] ?? '')
+  const item = [...new URLSearchParams(canonicalOf(hash).split('?')[1] ?? '')].find(([k, v]) => v && !NOT_AN_ITEM.has(k) && !named.has(k))?.[1]
+  return [menu.label, tab.label, item].filter(Boolean).join(' · ')
+}
+
+/** The recent places with their names, newest first: one entry per name, unnamed addresses left out. */
+export function recentPlaces(): { href: string; name: string }[] {
+  const seen = new Set<string>()
+  return readRecent().flatMap(href => {
+    const name = placeName(href)
+    if (!name || seen.has(name)) return []
+    seen.add(name)
+    return [{ href, name }]
+  })
 }
 
 /** Every tab, for the search box: what can be found now is the menus themselves; the map comes later. */
