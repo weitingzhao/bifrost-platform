@@ -38,7 +38,7 @@ export function toolDirectory(consequential: (name: string) => boolean = () => f
     .map(([name, t]) => ({
       name,
       description: t.description,
-      level: t.meta.level ?? null,
+      level: levelOf(name, t.meta) ?? null,
       method: t.meta.method ?? null,
       route: t.meta.route ?? null,
       role: t.meta.role ?? null,
@@ -53,13 +53,46 @@ export function toolDirectory(consequential: (name: string) => boolean = () => f
 export type Reg = McpServer['tool'] & ((name: string, description: string, schema: Record<string, any>, cb: (...a: any[]) => unknown, meta: ToolMeta) => unknown)
 
 /**
+ * The level of a tool whose registration carries no metadata. A registration
+ * that carries a level wins; take the tool out of this table when it gains one.
+ */
+export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
+  check_full_ci_landings: 'read', find_by_task: 'read', find_capability: 'read', get_artifact: 'read',
+  get_bus_states: 'read', get_catalog_index: 'read', get_catalog_repositories: 'read', get_ci_scorecard: 'read',
+  get_commit_evidence: 'read', get_delivery: 'read', get_dev_session_logs: 'read', get_domain: 'read',
+  get_domain_status: 'read', get_evaluation_readings: 'read', get_full_ci: 'read', get_law_brief: 'read',
+  get_law_maintenance: 'read', get_laws: 'read', get_local_git_bridge: 'read', get_memories: 'read',
+  get_memory_readings: 'read', get_owner: 'read', get_owner_issues: 'read', get_owner_said: 'read',
+  get_package_users: 'read', get_plan: 'read', get_plan_view: 'read', get_release_context: 'read',
+  get_release_window: 'read', get_repo_users: 'read', get_seats: 'read', get_unit_config: 'read',
+  get_unit_plan: 'read', get_unit_runs: 'read', get_unit_scope: 'read', get_unperceived: 'read',
+  judge_law_text: 'read', list_alerts: 'read', list_dev_sessions: 'read', list_records: 'read',
+  list_regressions: 'read', list_targets: 'read', query_prometheus: 'read', read_message: 'read',
+  search_artifacts: 'read', wait_for_event: 'read', wait_for_messages: 'read', wait_for_pipeline_run: 'read',
+  wait_for_shippable: 'read', whoami: 'read',
+  ack_messages: 'routine', hold_release_window: 'routine', release_release_window: 'routine',
+  maintain_law_text: 'routine', mark_regression_fixed: 'routine', post_plan_note: 'routine',
+  propose_plan_change: 'routine', propose_plan_import: 'routine', put_artifact: 'routine',
+  record_external_work_event: 'routine', record_owner_issues: 'routine', record_privilege_use: 'routine',
+  register_external_work: 'routine', report_local_memory_counts: 'routine', report_regression: 'routine',
+  report_status: 'routine', request_unit_evidence: 'routine', request_work: 'routine',
+  restart_dev_session: 'routine', send_message: 'routine', write_memory: 'routine',
+  request_stop: 'confirm',
+}
+
+/** A tool's level: its registration's, else the table's. */
+export function levelOf(name: string, meta: ToolMeta = {}): string | undefined {
+  return meta.level ?? LEVEL_OF_UNMETERED[name]
+}
+
+/**
  * The MCP tool annotations a registration's level gives, so a client can tell
  * a read from a write without parsing the description: read is read-only and
  * idempotent; routine writes but destroys nothing; confirm may destroy or is
  * hard to undo. A tool without a level gets its title only: a hint the server
  * cannot back is left out rather than guessed.
  */
-export function annotationsFor(name: string, level?: string): ToolAnnotations {
+export function annotationsFor(name: string, level: string | undefined = LEVEL_OF_UNMETERED[name]): ToolAnnotations {
   const title = name.replace(/_/g, ' ')
   switch (level) {
     case 'read':

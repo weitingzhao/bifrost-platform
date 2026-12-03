@@ -64,7 +64,7 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESC
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { serverInstructions } from './serverInstructions.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
-import { annotationsFor, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
 const SERVER_NAME = 'mcp-server-platform'
@@ -111,7 +111,7 @@ const reg = ((...args: unknown[]) => {
   if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
   const tool = (server.tool as unknown as (...a: unknown[]) => { annotations?: ToolAnnotations } | undefined)(...args)
   // The protocol's tool annotations, from the level (toolRegistry.ts annotationsFor).
-  if (tool) tool.annotations = annotationsFor(String(args[0]), meta?.level)
+  if (tool) tool.annotations = annotationsFor(String(args[0]), levelOf(String(args[0]), meta))
   return tool
 }) as unknown as Reg
 
