@@ -2,13 +2,14 @@ package coordapi
 
 import (
 	"context"
-	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
 
 type messageBody struct {
@@ -155,6 +156,7 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 	if actuation.PrincipalFromContext(r.Context()).Role != actuation.RoleViewer {
 		who, err := rt.Host.Writer(r)
 		if err != nil || (who.Actor != "owner" && !strings.HasPrefix(who.Actor, "seat:")) {
+			wallrefusal.Mark(r.Context(), "coord.letters-read")
 			rt.Host.Error(w, http.StatusForbidden, "forbidden", "the letters are read on Ops by the Console, the Owner or a seat, not by an agent thread")
 			return
 		}
@@ -204,6 +206,7 @@ func (rt Routes) HandleThreadMessages(w http.ResponseWriter, r *http.Request) {
 	// binds: a conversation, read or not, is the Owner's or a seat's to read
 	// (review 269 B5).
 	if who.Actor != "owner" && !strings.HasPrefix(who.Actor, "seat:") {
+		wallrefusal.Mark(r.Context(), "coord.thread-read")
 		rt.Host.Error(w, http.StatusForbidden, "forbidden", "a conversation is read by the Owner or a seat")
 		return
 	}
