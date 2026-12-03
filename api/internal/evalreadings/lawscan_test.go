@@ -37,7 +37,7 @@ func TestLawScanReadings(t *testing.T) {
 		return rows, nil
 	}}
 	rs, err := src.lawScanReadings(day)
-	if err != nil || len(rs) != 4 {
+	if err != nil || len(rs) != 5 {
 		t.Fatalf("readings %d, %v", len(rs), err)
 	}
 	by := map[string]Reading{}
@@ -54,7 +54,7 @@ func TestLawScanReadings(t *testing.T) {
 	if o := by["law_scan_origin"]; o.Status != StatusOK || *o.Value != 0 {
 		t.Fatalf("a scan that found nothing is 0, measured: %+v", o)
 	}
-	for _, name := range []string{"law_scan_label", "law_scan_clause_refs"} {
+	for _, name := range []string{"law_scan_label", "law_scan_clause_refs", "law_scan_words"} {
 		if r := by[name]; r.Status != StatusUnmeasured || r.Value != nil || r.Note == "" {
 			t.Fatalf("%s with no record is unmeasured: %+v", name, r)
 		}

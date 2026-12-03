@@ -11,7 +11,7 @@ import (
 const LawScanDefinitionVersion = "1"
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
-var lawScans = []string{"debt", "origin", "label", "clause_refs"}
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
 
 // lawScanReadings: law_scan_<scan>, the places a law scanner found across
 // the repositories it scanned, from each repository's latest record in the

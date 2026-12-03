@@ -51,9 +51,11 @@ func TestALawScanIsABodyTheRegisterAccepts(t *testing.T) {
 		"parent file": func(r *LawScanReport) {
 			r.Records[0].File = strings.Repeat(".", 2) + "/x" /* a parent path, spelled so the units guard does not take it for a read */
 		},
-		"bad clause":    func(r *LawScanReport) { r.Records[0].Clause = "law 9" },
-		"negative line": func(r *LawScanReport) { r.Records[0].Line = -1 },
-		"bad time":      func(r *LawScanReport) { r.CheckedAt = "yesterday" },
+		"bad clause":          func(r *LawScanReport) { r.Records[0].Clause = "law 9" },
+		"short record commit": func(r *LawScanReport) { r.Records[0].Commit = "abc123" },
+		"bad record session":  func(r *LawScanReport) { r.Records[0].Session = "local x" },
+		"negative line":       func(r *LawScanReport) { r.Records[0].Line = -1 },
+		"bad time":            func(r *LawScanReport) { r.CheckedAt = "yesterday" },
 		"over the cap": func(r *LawScanReport) {
 			n := MaxLawScanRecords + 1
 			r.Count = &n
@@ -155,5 +157,28 @@ func TestALawScanPostedTwiceIsRecordedOnce(t *testing.T) {
 	}
 	if n != 2 {
 		t.Errorf("%d events, want 2", n)
+	}
+}
+
+// Origin: 2026-12-02, the legislation line's scans name for each place the commit that added the line (git blame) and
+// its Claude-Session, and residual_scan's words report as a fifth scan, so the readout can split the Owner's words
+// added to code by session. Both fields are optional; the register keeps them on the record.
+func TestALawScanRecordNamesItsCommitAndSession(t *testing.T) {
+	r := goodScan()
+	r.Scan = "words"
+	r.Records = append([]LawScanRecord(nil), r.Records...)
+	r.Records[0].Commit = commitA
+	r.Records[0].Session = "local_6ab1ad67-09a8-4522-9b4a-a03125b10b2c"
+	b, err := LawScanBody(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b["platform_universe_commit"] = commitA
+	if err := eventlog.CheckBody(LawScanType, b); err != nil {
+		t.Fatalf("register refuses the body: %v", err)
+	}
+	rec := b["records"].([]any)[0].(map[string]any)
+	if rec["commit"] != commitA || rec["session"] != "local_6ab1ad67-09a8-4522-9b4a-a03125b10b2c" || b["scan"] != "words" {
+		t.Fatalf("kept: %v", b)
 	}
 }

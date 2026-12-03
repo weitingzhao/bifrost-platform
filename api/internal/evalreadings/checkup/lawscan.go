@@ -28,8 +28,8 @@ const (
 )
 
 // LawScans are the scanners that report (infra scripts/laws/): debt_scan,
-// origin_scan, label_scan and clause_refs.
-var LawScans = []string{"debt", "origin", "label", "clause_refs"}
+// origin_scan, label_scan, clause_refs and residual_scan's words.
+var LawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
 
 // Limits of a law scan record.
 const (
@@ -45,13 +45,16 @@ var clauseR = regexp.MustCompile(`^(DAO|CORE|LAW|ZONE)-[0-9]+(\.[0-9]{1,2})?$`)
 // LawScanRecord is one place a scanner found: file relative to the
 // repository root, line (0 when the finding is the whole file), the clause
 // it breaks, the scanner's own kind and the reference text it found (a card
-// number, an issue id).
+// number, an issue id). Commit is the commit that added the line (from git
+// blame) and Session that commit's Claude-Session trailer; both optional.
 type LawScanRecord struct {
-	File   string `json:"file"`
-	Line   int    `json:"line"`
-	Clause string `json:"clause"`
-	Kind   string `json:"kind"`
-	Ref    string `json:"ref"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Clause  string `json:"clause"`
+	Kind    string `json:"kind"`
+	Ref     string `json:"ref"`
+	Commit  string `json:"commit"`
+	Session string `json:"session"`
 }
 
 // LawScanReport is one scanner run as the scanner states it. Count is the
@@ -154,6 +157,18 @@ func LawScanBody(r LawScanReport) (map[string]any, error) {
 		if ref != "" {
 			rec["ref"] = ref
 		}
+		if c := strings.TrimSpace(x.Commit); c != "" {
+			if !commitR.MatchString(c) {
+				return nil, fmt.Errorf("records[%d].commit is the full 40-character lower-case hex id of the commit that added the line", i)
+			}
+			rec["commit"] = c
+		}
+		if ss := strings.TrimSpace(x.Session); ss != "" {
+			if !sessionR.MatchString(ss) {
+				return nil, fmt.Errorf("records[%d].session is that commit's Claude-Session, letters, digits and _.:- only", i)
+			}
+			rec["session"] = ss
+		}
 		recs = append(recs, rec)
 	}
 	return map[string]any{
@@ -236,7 +251,7 @@ func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLawScanBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rep); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, records: [{file, line, clause?, kind?, ref?}], truncated?}: " + err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body is {scan, rule, repo, commit, checked_at, session?, count, records: [{file, line, clause?, kind?, ref?, commit?, session?}], truncated?}: " + err.Error()})
 		return
 	}
 	if _, err := LawScanBody(rep); err != nil {
