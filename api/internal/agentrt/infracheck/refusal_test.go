@@ -1,9 +1,11 @@
 package infracheck
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -29,7 +31,7 @@ func quickFixture(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
-	writeFixture(t, dir, ".git/venv/bin/python3", "#!/bin/sh\nprintf '%s\\n' \"$PYTEST_DISABLE_PLUGIN_AUTOLOAD\" \"$@\" > pytest-ran\n", 0700)
+	writeFixture(t, dir, ".git/venv/bin/python3", "#!/bin/sh\necho \"$PYTEST_DISABLE_PLUGIN_AUTOLOAD $*\" >> pytest-ran\n", 0700)
 	return dir
 }
 
@@ -93,6 +95,9 @@ func TestQuickFollowsDirectorySymlinks(t *testing.T) {
 
 func TestQuickValidTreeRunsIsolatedPytest(t *testing.T) {
 	dir := quickFixture(t)
+	writeFixture(t, dir, "scripts/landing/test_a.py", "", 0600)
+	writeFixture(t, dir, "scripts/landing/nested/b_test.py", "", 0600)
+	writeFixture(t, dir, "scripts/landing/helper.py", "", 0600)
 	cmd := exec.Command("sh", "-c", Check())
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -102,8 +107,47 @@ func TestQuickValidTreeRunsIsolatedPytest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "1\n-I\n-m\npytest\n-c\n/dev/null\n--rootdir=" + dir + "\n--noconftest\n-q\n-p\nno:cacheprovider\n"
-	if string(raw) != want+strings.Join(infraTests, "\n")+"\n" {
-		t.Fatalf("pytest lost isolation or its test list: %s", raw)
+	isolation := "1 -I -m pytest -c /dev/null --rootdir=" + dir + " --noconftest -q -p no:cacheprovider "
+	var want []string
+	for _, entry := range infraTests {
+		if strings.HasSuffix(entry, ".py") {
+			want = append(want, isolation+entry)
+		}
+	}
+	want = append(want, isolation+"scripts/landing/test_a.py", isolation+"scripts/landing/nested/b_test.py")
+	got := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("pytest lost isolation or its test list:\n%s", raw)
+	}
+}
+
+// 2026-12-03: the check runs one pytest per file in parallel. A failing file
+// fails the check after every file has run; a file with nothing to collect
+// (pytest exit 5) does not fail it (control).
+func TestQuickParallelFailureAndEmptyFile(t *testing.T) {
+	for _, tc := range []struct {
+		code int
+		fail bool
+	}{{1, true}, {5, false}} {
+		dir := quickFixture(t)
+		writeFixture(t, dir, ".git/venv/bin/python3", fmt.Sprintf("#!/bin/sh\necho \"$*\" >> pytest-ran\ncase \"$*\" in *test_scrub_config_secrets.py) exit %d ;; esac\n", tc.code), 0700)
+		cmd := exec.Command("sh", "-c", Check())
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if (err != nil) != tc.fail {
+			t.Fatalf("exit %d: failed=%v, want %v: %s", tc.code, err != nil, tc.fail, out)
+		}
+		raw, _ := os.ReadFile(filepath.Join(dir, "pytest-ran"))
+		files := 0
+		for _, entry := range infraTests {
+			if strings.HasSuffix(entry, ".py") {
+				files++
+			}
+		}
+		if n := strings.Count(string(raw), "\n"); n != files {
+			t.Fatalf("exit %d: %d files ran, want %d", tc.code, n, files)
+		}
 	}
 }

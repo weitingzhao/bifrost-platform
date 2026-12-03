@@ -23,7 +23,13 @@ var infraPackages = []string{"pytest==9.0.2", "pluggy==1.6.0", "iniconfig==2.1.0
 // __init__.py, whose pytest_plugins can make it a plugin that sets the run's
 // outcome, and neither -c, --noconftest nor the autoload switch stops that
 // (review 331 A1). infra has no package; a change that makes one there is
-// refused, the file named. Then it runs pytest, as the comment on Repos says.
+// refused, the file named. Then it runs pytest, as the comment on Repos says:
+// one process per test file, the largest file first, quickJobs at a time (one
+// process ran all of them in about 180 s, CPU-throttled at the step's 2-core
+// limit, 2026-12-03). The file list is the entries with directories expanded
+// to pytest's default file patterns; a file in which pytest collects nothing
+// (exit 5) is not a failure, as it was not in the single run. Any other
+// failure fails the check once every file has run.
 func Check() string {
 	var inits, trees []string
 	seen := map[string]bool{}
@@ -46,9 +52,15 @@ func Check() string {
 	return `for f in ` + strings.Join(infraTests, " ") + `; do if [ ! -e "$f" ]; then echo "$f: quick list entry missing" >&2; exit 3; fi; done; ` +
 		`for f in ` + strings.Join(inits, " ") + `; do if [ -e "$f" ] || [ -L "$f" ]; then ` + refuse + `; fi; done; ` +
 		`f=$(find -L ` + strings.Join(trees, " ") + ` -name __init__.py -print 2>/dev/null | head -n 1); if [ -n "$f" ]; then ` + refuse + `; fi; ` +
-		`PATH="$PWD/` + infraVenv + `/bin:$PATH" GOCACHE="${TMPDIR:-$HOME/.cache}/go-build" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ` +
-		`exec python3 -I -m pytest -c /dev/null --rootdir="$PWD" --noconftest -q -p no:cacheprovider ` + strings.Join(infraTests, " ")
+		`files=$(for p in ` + strings.Join(infraTests, " ") + `; do if [ -d "$p" ]; then find -L "$p" -type f \( -name 'test_*.py' -o -name '*_test.py' \); else echo "$p"; fi; done | xargs ls -S); ` +
+		`if [ -z "$files" ]; then echo "the infra check found no test file" >&2; exit 3; fi; ` +
+		`printf '%s\n' $files | PATH="$PWD/` + infraVenv + `/bin:$PATH" GOCACHE="${TMPDIR:-$HOME/.cache}/go-build" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ` +
+		`exec xargs -n 1 -P "${INFRA_CHECK_JOBS:-` + quickJobs + `}" sh -c 'out=$(python3 -I -m pytest -c /dev/null --rootdir="$PWD" --noconftest -q -p no:cacheprovider "$1" 2>&1); rc=$?; printf "== %s\n%s\n" "$1" "$out"; [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ]' quick`
 }
+
+// quickJobs is how many test files the check runs at once unless
+// INFRA_CHECK_JOBS says otherwise.
+const quickJobs = "4"
 
 // infraTests are the infra tests the checks run, under two minutes on
 // 2026-10-19's main: those that pass with the repository alone and no network
