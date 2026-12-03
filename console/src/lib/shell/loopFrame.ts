@@ -62,6 +62,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Patrol', href: '#records?tab=patrol' },
   ] },
   { id: 'crew', label: 'Crew', group: 'watch', segment: 'Lines take the work', question: 'Who is working, and what can they do?', tabs: [
+    { label: 'People', href: '#crew?section=people' },
     { label: 'Activity', href: '#work?section=activity' },
     { label: 'Lines', href: '#collaboration?look=console' },
     { label: 'Capability', href: '#crew?section=capability-evidence' },

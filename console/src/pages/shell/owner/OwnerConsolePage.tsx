@@ -16,6 +16,7 @@ import { useEffect } from 'react'
 import { GovernanceReferences } from '../progress/GovernanceReferences'
 import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
+import { CrewPage } from '@/pages/shell/crew/CrewPage'
 import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
 import { LawBook } from '@/pages/shell/loop/LawBook'
 import { IssueDesk } from '@/pages/shell/loop/IssueDesk'
@@ -82,6 +83,8 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
   const section = useDomainSection()
   const loop = loopFrameOn()
   if (entry === 'command' && loop) return <LoopCommandPart part={section} data={data} />
+  // Crew's first tab is one page (people on the left, the chosen one's desk on the right); the older tabs stay until folded in.
+  if (entry === 'crew' && loop && (section == null || section === 'people')) return <div id="owner-console" data-testid="owner-console" data-entry={entry} className="@container flex w-full min-w-0 flex-col gap-4 pb-8"><DomainVerdictStrip title="Crew" domain="crew" /><CrewPage /></div>
   // In the Loop frame a tab shows its one part; the classic frame shows them all and scrolls.
   const shows = (id: string) => !loop || section == null || section === id
   return <div id="owner-console" data-testid="owner-console" data-entry={entry} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">
@@ -112,6 +115,7 @@ export function OwnerConsolePage({ entry = 'command' }: { entry?: EntryRouteId |
     {blocks.services && <><DomainVerdictStrip title="Services" domain="payload" />{shows('overview') && <OwnerData data={data} />}<DomainSection active={shows('versions')} id="versions" label="Running versions"><ServiceVersions /></DomainSection><DomainSection active={shows('applications')} id="applications" label="Applications"><SatelliteHealthPage lockToViewer /></DomainSection></>}
     {blocks.crew && <>
       <DomainVerdictStrip title="Crew" domain="crew" />
+      {!loop && <DomainSection active id="people" label="People"><CrewPage /></DomainSection>}
       <DomainSection active={shows('capability-evidence')} id="capability-evidence" label="Capability evidence"><CapabilityEvidence /></DomainSection>
       <DomainSection active={shows('instruments')} id="instruments" label="Laws, skills & tools"><CrewInstruments /></DomainSection>
       {shows('references') && <GovernanceReferences />}
