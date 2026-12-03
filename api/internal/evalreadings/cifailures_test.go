@@ -58,3 +58,52 @@ func TestCIFailuresNoneIsZero(t *testing.T) {
 		t.Fatalf("got %+v", rs)
 	}
 }
+
+// 2026-12-03, verification line: wall_blocks and ci_failures read 3 ci_red
+// unrecorded in 7 days; they were runs that timed out or were cancelled
+// (ci-platform-h54pq, PipelineRunTimeout), which the evidence ledger writes no
+// failed row for by design. A run with no failed task row is now labelled by
+// its pipeline_seen reason; unrecorded is left for reason Failed with no row.
+// A cancelled run is no wall block.
+func TestFailedRunWithoutTasksLabelledByReason(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), 1)
+	at := w.From.Add(time.Hour).Format(time.RFC3339)
+	run := func(name, reason string) eventlog.Row {
+		b := map[string]any{"kind": "ci", "run": name, "pipeline": "ci-platform", "result": "Failed",
+			"repo": "bifrost-platform", "revision": "c-" + name, "started_at": at, "completed_at": at}
+		if reason != "" {
+			b["reason"] = reason
+		}
+		return eventlog.Row{Body: b}
+	}
+	rows := []eventlog.Row{run("a", "PipelineRunTimeout"), run("b", "Cancelled"), run("c", "Failed"), run("d", ""), run("e", "Failed")}
+	look := func(repo, commit, run string) ([]string, error) {
+		if run == "e" {
+			return []string{"test-api"}, nil
+		}
+		return nil, nil
+	}
+	got := map[string]float64{}
+	for _, r := range ciFailureReadings(rows, look, w) {
+		if r.Definition.Version != CIFailuresDefinitionVersion {
+			t.Fatalf("version %q", r.Definition.Version)
+		}
+		got[r.Labels["failed_task"]] = *r.Value
+	}
+	want := map[string]float64{"reason:PipelineRunTimeout": 1, "reason:Cancelled": 1, "unrecorded": 2, "test-api": 1}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("%s: got %v, want %v (all: %v)", k, got[k], v, got)
+		}
+	}
+	walls := map[string]int{}
+	for _, b := range wallBlocks(rows, nil, look, w) {
+		walls[b.wall]++
+	}
+	if walls["reason:Cancelled"] != 0 || walls["reason:PipelineRunTimeout"] != 1 || walls["unrecorded"] != 2 || walls["test-api"] != 1 || len(walls) != 3 {
+		t.Fatalf("wall blocks: %v", walls)
+	}
+}

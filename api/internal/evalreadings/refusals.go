@@ -279,4 +279,5 @@ func (s ledgerSource) refusalReadings(w Window, blocks []wallBlock) ([]Reading, 
 // LawBlocksDefinitionVersion is law_blocks' own version.
 // 2: every wall_blocks kind, labelled by kind; blocks name their wall
 // through the map's blocks_as.
-const LawBlocksDefinitionVersion = "2"
+// 3: follows wall_blocks 4 (cancelled CI runs are no block).
+const LawBlocksDefinitionVersion = "3"

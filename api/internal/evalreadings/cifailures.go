@@ -3,6 +3,7 @@ package evalreadings
 import (
 	"context"
 	"sort"
+	"strings"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
@@ -11,6 +12,39 @@ import (
 // row with task names for (a land-* run writes none; neither does a run whose
 // tasks did not say).
 const failedTaskUnrecorded = "unrecorded"
+
+// CIFailuresDefinitionVersion is ci_failures' own version.
+// 2: a failed run with no failed tasks whose pipeline_seen reason is not
+// Failed (a timeout, a cancel) is labelled reason:<reason>, not unrecorded.
+const CIFailuresDefinitionVersion = "2"
+
+// failedLabels names what a failed run failed on: its failed tasks from the
+// evidence ledger; with none, reason:<reason> when the run ended for another
+// reason than a failed task (the evidence ledger writes rows only for
+// reason Failed: a timeout or a cancel is not evidence); else unrecorded.
+func failedLabels(b map[string]any, tasksOf func(repo, commit, run string) ([]string, error)) []string {
+	var tasks []string
+	if tasksOf != nil {
+		// A failed lookup leaves the run unrecorded rather than failing the readout.
+		tasks, _ = tasksOf(str(b, "repo"), str(b, "revision"), str(b, "run"))
+	}
+	if len(tasks) > 0 {
+		return tasks
+	}
+	if r := str(b, "reason"); r != "" && r != "Failed" {
+		return []string{"reason:" + r}
+	}
+	return []string{failedTaskUnrecorded}
+}
+
+// cancelledRun says a run ended because it was cancelled or stopped
+// (Tekton reasons Cancelled, CancelledRunFinally, StoppedRunFinally,
+// PipelineRunCancelled): mostly a newer commit took its place, so no wall
+// stopped anyone.
+func cancelledRun(b map[string]any) bool {
+	r := str(b, "reason")
+	return strings.HasPrefix(r, "Cancelled") || r == "StoppedRunFinally" || r == "PipelineRunCancelled"
+}
 
 // FailedTasks is what the CI failure reading asks of the verification
 // domain: the pipeline tasks a run failed on, as its evidence ledger row says
@@ -27,7 +61,8 @@ type FailedTasks func(ctx context.Context, repo, commit, run string) ([]string, 
 // A run with two failed tasks counts under each.
 func ciFailureReadings(rows []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), w Window) []Reading {
 	src := "event ledger pipeline_seen kind=ci result=Failed, completed in window; failed tasks from the evidence ledger row of the same run"
-	d := def(src, "count of failed runs by pipeline and failed pipeline task")
+	d := def(src, "count of failed runs by pipeline and failed pipeline task; a run with no failed task row is labelled reason:<pipeline_seen reason> when that reason is not Failed (timeout, cancel), else unrecorded")
+	d.Version = CIFailuresDefinitionVersion
 	type key struct{ pipeline, task string }
 	counts := map[key]int{}
 	failed := 0
@@ -42,15 +77,7 @@ func ciFailureReadings(rows []eventlog.Row, tasksOf func(repo, commit, run strin
 		}
 		failed++
 		p := str(b, "pipeline")
-		var tasks []string
-		if tasksOf != nil {
-			// A failed lookup leaves the run unrecorded rather than failing the readout.
-			tasks, _ = tasksOf(str(b, "repo"), str(b, "revision"), str(b, "run"))
-		}
-		if len(tasks) == 0 {
-			tasks = []string{failedTaskUnrecorded}
-		}
-		for _, t := range tasks {
+		for _, t := range failedLabels(b, tasksOf) {
 			counts[key{p, t}]++
 		}
 	}
