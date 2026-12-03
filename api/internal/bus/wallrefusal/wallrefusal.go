@@ -51,6 +51,7 @@ var (
 )
 
 // Refused says which statuses are a gate turning a request away.
+// not-a-wall: classifies refusal records; the gates that refuse declare themselves
 func Refused(status int) bool {
 	switch status {
 	case http.StatusUnauthorized, http.StatusForbidden, http.StatusRequestEntityTooLarge, http.StatusTooManyRequests:
