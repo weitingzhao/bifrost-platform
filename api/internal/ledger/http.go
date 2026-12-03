@@ -15,6 +15,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
@@ -33,6 +34,8 @@ type Routes struct {
 	Host     Host
 	Seats    Seats
 	Evidence Evidence
+	// Refusals records each write refused as another line's.
+	Refusals wallrefusal.Recorder
 }
 
 // LineView is one line on the all-lines page: its goal, its open items
@@ -496,6 +499,7 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := Write(r.Context(), rt.Host.DB(), rt.Seats, who, e)
 	if errors.Is(err, ErrNotYours) {
+		rt.Refusals.Refused(r.Context(), "ledger.own_line", who.Actor, "write "+e.ID+" of line "+e.Line)
 		rt.Host.JSON(w, http.StatusForbidden, map[string]string{"error": "forbidden", "message": err.Error()})
 		return
 	}

@@ -30,6 +30,8 @@ import (
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	// ledger_entry_written is declared by ledger (2026-12-02, migration 0058): the same.
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
+	// wall_refused is declared by agentrt/wallrefusal (2026-12-02, migration 0059).
+	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 )
 
 // The vocabulary a reader may filter by is the database's, not only the

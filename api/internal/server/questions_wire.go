@@ -3,9 +3,10 @@ package server
 import (
 	"github.com/go-chi/chi/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -48,5 +49,6 @@ func (s *Server) wireQuestionAssessments() {
 func (s *Server) announceQuestionsOnBus() {
 	if s.questionRuntime != nil && s.questionRuntime.Svc != nil {
 		s.questionRuntime.Svc.Announce = questionbridge.Announcer(func() eventlog.DB { return s.bus.db() })
+		s.questionRuntime.Svc.Refusals = wallrefusal.Recorder{DB: s.bus.db}
 	}
 }

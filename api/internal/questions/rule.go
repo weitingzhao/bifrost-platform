@@ -59,6 +59,12 @@ func (s *Service) AnswerAsRule(ctx context.Context, requester, rule, ref, option
 		return fail(http.StatusBadRequest, "a rule names itself", nil)
 	}
 	c := caller{session: requester, principal: clipPrincipal(rule), role: "operator", op: "answer", ref: ref}
+	refused := "" // what the wall refused, recorded once the store is let go
+	defer func() {
+		if refused != "" {
+			s.Refusals.Refused(ctx, "questions.answer.rule", c.principal, refused)
+		}
+	}()
 	return s.apply(ctx, c, func(doc *document, now time.Time) applied {
 		i, ok := doc.find(strings.TrimSpace(ref))
 		if !ok {
@@ -71,11 +77,13 @@ func (s *Service) AnswerAsRule(ctx context.Context, requester, rule, ref, option
 		case !now.Before(until):
 			return applied{res: fail(http.StatusConflict, "the rule no longer holds", nil)}
 		case q.Requester != requester:
+			refused = "answer question " + q.ID + " asked by " + q.Requester + " for " + requester
 			return applied{res: fail(http.StatusForbidden, "a rule answers only its own runtime's questions", nil)}
 		case q.Status != StatusOpen:
 			return applied{res: fail(http.StatusConflict, "not open", map[string]any{"status": q.Status})}
 		case option == q.Recommended && option != "":
 		case strings.TrimSpace(why) == "":
+			refused = "answer question " + q.ID + " with " + option + " against " + q.Recommended + " without why"
 			return applied{res: fail(http.StatusConflict, "a rule answers with the option the question recommends, or says why it takes another", nil)}
 		case !q.hasOption(option):
 			return applied{res: fail(http.StatusConflict, "no such option", map[string]any{"option": option})}

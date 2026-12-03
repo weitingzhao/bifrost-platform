@@ -38,7 +38,7 @@ func Mount(r chi.Router, auth *actuation.AuthService, svc *Service) {
 }
 
 func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
-	raw, ok := readBody(w, r)
+	raw, ok := s.readBody(w, r)
 	if !ok {
 		return
 	}
@@ -67,7 +67,7 @@ func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) HandleWithdraw(w http.ResponseWriter, r *http.Request) {
-	raw, ok := readBody(w, r)
+	raw, ok := s.readBody(w, r)
 	if !ok {
 		return
 	}
@@ -79,7 +79,7 @@ func (s *Service) HandleWithdraw(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) HandleAck(w http.ResponseWriter, r *http.Request) {
-	raw, ok := readBody(w, r)
+	raw, ok := s.readBody(w, r)
 	if !ok {
 		return
 	}
@@ -91,7 +91,7 @@ func (s *Service) HandleAck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) HandleAnswer(w http.ResponseWriter, r *http.Request) {
-	raw, ok := readBody(w, r)
+	raw, ok := s.readBody(w, r)
 	if !ok {
 		return
 	}
@@ -125,7 +125,7 @@ func callerFrom(w http.ResponseWriter, r *http.Request) (session, principal, rol
 }
 
 // wall: questions.body_cap law: LAW-10 三 guards: a request body over 16 KiB, which would fill the question store revoke: never reviewed: 2026-12-02
-func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+func (s *Service) readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if r.Body == nil {
 		return nil, true
 	}
@@ -135,6 +135,7 @@ func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		return nil, false
 	}
 	if len(raw) > maxBodyBytes {
+		s.Refusals.Refused(r.Context(), "questions.body_cap", actuation.PrincipalFromContext(r.Context()).Name, r.Method+" "+r.URL.Path+" with a body over 16 KiB")
 		writeResult(w, fail(http.StatusRequestEntityTooLarge, "request body exceeds 16 KiB", nil))
 		return nil, false
 	}

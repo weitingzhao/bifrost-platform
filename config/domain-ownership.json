@@ -425,7 +425,7 @@
         {"id": "gate", "paths": ["api/internal/actions", "api/internal/actuationpolicy", "api/internal/workactions"]},
         {"id": "cards", "paths": ["api/internal/approvals", "api/internal/approvalrules"]},
         {"id": "notify", "paths": ["api/internal/approvalnotify", "api/internal/alertrelay"]},
-        {"id": "readings", "paths": ["api/internal/approvalreadings", "api/internal/agentrt/assessmentreadings", "api/internal/assessmentview", "api/internal/agentrt/readslot", "api/internal/agentrt/approvalfacts"]},
+        {"id": "readings", "paths": ["api/internal/approvalreadings", "api/internal/agentrt/assessmentreadings", "api/internal/assessmentview", "api/internal/agentrt/readslot", "api/internal/agentrt/approvalfacts", "api/internal/agentrt/wallrefusal"]},
         {"id": "questions", "paths": ["api/internal/questions", "api/internal/agentrt/questionbridge"]},
         {"id": "exec", "paths": ["api/internal/ownerexec", "api/cmd/owner-exec", "api/internal/hostrecipe"]},
         {"id": "governance", "paths": ["api/internal/agentgovernance"]},
@@ -444,6 +444,7 @@
           "api/internal/actuationpolicy",
           "api/internal/agentgovernance",
           "api/internal/agentrt/approvalfacts",
+          "api/internal/agentrt/wallrefusal",
           "api/internal/agentrt/assessmentreadings",
           "api/internal/agentrt/questionbridge",
           "api/internal/approvalrecords",
@@ -1161,6 +1162,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-18, moved out of api/internal/server unchanged (agentrt_sources.go, agentrt_external_records.go; decoupling item 5, A4): the fields of an approval the agent runtime may record (seenfacts.ApprovalFact), and when a read approval is not yet a record. Imports owner (approvals) and foundation (seenfacts) only."
+    },
+    "api/internal/agentrt/wallrefusal": {
+      "domains": [
+        "approvals"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-03, LAW-17 四 and LAW-1 五 5: the record of a refusal by an approvals wall whose refusal left no other record (ledger.own_line, questions.body_cap, questions.answer.rule), event wall_refused (migration 0059). Imports eventlog only; ledger and questions write through it, the server wires its database."
     },
     "api/internal/agentrt/runfacts": {
       "domains": [
