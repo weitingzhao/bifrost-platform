@@ -454,8 +454,12 @@ export interface ClusterEventsResponse {
 export interface ClusterPodMetric {
   namespace: string
   name: string
-  cpu: string
-  memory: string
+  /** Formatted by the UI engine from cpu_milli; absent on the direct platform read. */
+  cpu?: string
+  /** Formatted by the UI engine from memory_bytes; absent on the direct platform read. */
+  memory?: string
+  cpu_milli?: number
+  memory_bytes?: number
 }
 
 export interface ClusterMetricsResponse {

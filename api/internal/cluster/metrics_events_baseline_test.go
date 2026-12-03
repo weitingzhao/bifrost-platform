@@ -32,15 +32,11 @@ func baselineTopPodsByCPU(pods []metricsv1beta1.PodMetrics, nsFilter map[string]
 		for _, c := range pm.Containers {
 			totalMem.Add(c.Usage[corev1.ResourceMemory])
 		}
-		cpuStr := formatCPU(totalCPU)
-		memStr := formatMemory(totalMem)
 		rankedPods = append(rankedPods, ranked{
 			cpu: cpu,
 			view: PodMetricView{
 				Namespace:   pm.Namespace,
 				Name:        pm.Name,
-				CPU:         cpuStr,
-				Memory:      memStr,
 				CPUMilli:    totalCPU.MilliValue(),
 				MemoryBytes: totalMem.Value(),
 			},

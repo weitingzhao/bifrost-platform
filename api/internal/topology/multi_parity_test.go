@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"testing"
 	"time"
 )
@@ -36,9 +35,6 @@ func TestMultipleTargetsProjectionParity(t *testing.T) {
 			for i := range got.Nodes {
 				n := &got.Nodes[i]
 				sort.Slice(n.MatrixServices, func(i, j int) bool { return n.MatrixServices[i].ID < n.MatrixServices[j].ID })
-				parts := strings.Split(n.Detail, "; ")
-				sort.Strings(parts)
-				n.Detail = strings.Join(parts, "; ")
 			}
 			raw, err := json.MarshalIndent(got, "", "  ")
 			if err != nil {

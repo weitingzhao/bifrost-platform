@@ -134,10 +134,8 @@ type EventsResponse struct {
 type PodMetricView struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
-	CPU       string `json:"cpu"`
-	Memory    string `json:"memory"`
-	// CPUMilli and MemoryBytes are the same readings unformatted, for the UI
-	// engine to format.
+	// CPUMilli and MemoryBytes are the pod's summed container usage; the UI
+	// engine formats them.
 	CPUMilli    int64 `json:"cpu_milli"`
 	MemoryBytes int64 `json:"memory_bytes"`
 }

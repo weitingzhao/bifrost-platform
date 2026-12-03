@@ -11,7 +11,7 @@ func TestProjectionUsesOnlySuppliedDisplayAdapter(t *testing.T) {
 	env := config.Environment{ID: "fixture"}
 	matrix := probe.MatrixResponse{Targets: []probe.Target{{ID: "custom-target", Reachability: probe.ReachFail, Detail: "unreachable"}}}
 	bare := Build(topo, env, matrix, Live{}, Adapter{})
-	if len(bare.Nodes[0].MatrixServices) != 0 || bare.Edges[0].Detail != "static link" {
+	if len(bare.Nodes[0].MatrixServices) != 0 || bare.Edges[0].Source != "static" {
 		t.Fatalf("unexpected implicit mapping: %+v", bare)
 	}
 	injected := Build(topo, env, matrix, Live{}, Adapter{
@@ -21,9 +21,9 @@ func TestProjectionUsesOnlySuppliedDisplayAdapter(t *testing.T) {
 			}
 			return []string{"custom"}
 		},
-		EdgeDetail: func(kind string) (string, bool) { return "adapter-only detail", kind == "custom" },
+		Unprobed: func(kind string) bool { return kind == "custom" },
 	})
-	if injected.Nodes[0].Status != probe.ReachFail || len(injected.Nodes[0].MatrixServices) != 1 || injected.Edges[0].Detail != "adapter-only detail" {
+	if injected.Nodes[0].Status != probe.ReachFail || len(injected.Nodes[0].MatrixServices) != 1 || injected.Edges[0].Source != "kind_note" {
 		t.Fatalf("adapter not projected: %+v", injected)
 	}
 	if injected.Edges[0].Status != probe.ReachUnknown {

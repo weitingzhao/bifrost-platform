@@ -21,7 +21,8 @@ interface ClusterTopPodsTableProps {
 }
 
 /** Dense display: Gi/Mi/Ki → G/M/K (CPU millicores unchanged). */
-function formatDenseResource(raw: string): string {
+function formatDenseResource(raw: string | undefined): string {
+  if (!raw) return '—'
   return raw
     .replace(/([0-9.]+)Gi\b/gi, '$1G')
     .replace(/([0-9.]+)Mi\b/gi, '$1M')

@@ -12,12 +12,8 @@ import (
 // nodes only through edges and the node's own matrix_targets in topology.yaml,
 // and are otherwise not placed (unknown).
 func tenantAdapter() topologyview.Adapter {
-	return topologyview.Adapter{EdgeDetail: edgeDetail}
+	return topologyview.Adapter{Unprobed: unprobed}
 }
 
-func edgeDetail(kind string) (string, bool) {
-	if kind == "ib" {
-		return "IB/TWS external — not probed by platform (by design)", true
-	}
-	return "", false
-}
+// unprobed: IB/TWS is external and the platform does not probe it.
+func unprobed(kind string) bool { return kind == "ib" }

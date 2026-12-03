@@ -11,10 +11,8 @@ import (
 type PodMetricView struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
-	CPU       string `json:"cpu"`
-	Memory    string `json:"memory"`
-	// CPUMilli and MemoryBytes are the same readings unformatted, for the UI
-	// engine to format.
+	// CPUMilli and MemoryBytes are the pod's summed container usage; the UI
+	// engine formats them.
 	CPUMilli    int64 `json:"cpu_milli"`
 	MemoryBytes int64 `json:"memory_bytes"`
 }
@@ -54,15 +52,11 @@ func TopPodsByCPU(pods []metricsv1beta1.PodMetrics, nsFilter map[string]bool, li
 		for _, c := range pm.Containers {
 			totalMem.Add(c.Usage[corev1.ResourceMemory])
 		}
-		cpuStr := FormatCPU(totalCPU)
-		memStr := FormatMemory(totalMem)
 		rankedPods = append(rankedPods, ranked{
 			cpu: cpu,
 			view: PodMetricView{
 				Namespace:   pm.Namespace,
 				Name:        pm.Name,
-				CPU:         cpuStr,
-				Memory:      memStr,
 				CPUMilli:    totalCPU.MilliValue(),
 				MemoryBytes: totalMem.Value(),
 			},

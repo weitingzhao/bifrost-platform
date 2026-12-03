@@ -104,7 +104,7 @@ export function buildClusterLlmContext(input: ClusterLlmContextInput): string {
       metricsLines.push(tableRow(['Namespace', 'Pod', 'CPU', 'Memory']))
       metricsLines.push(tableRow(['---', '---', '---', '---']))
       for (const pod of metrics.top_pods) {
-        metricsLines.push(tableRow([pod.namespace, pod.name, pod.cpu, pod.memory]))
+        metricsLines.push(tableRow([pod.namespace, pod.name, pod.cpu ?? '—', pod.memory ?? '—']))
       }
     }
     lines.push(...section('Metrics (Layer A · metrics-server)', metricsLines))

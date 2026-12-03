@@ -17,7 +17,6 @@
         "col": 0
       },
       "status": "fail",
-      "detail": "api-ops: api ok; postgres: pg ok; redis: redis fail",
       "probed": "probed",
       "matrix_services": [
         {
@@ -53,7 +52,6 @@
         "col": 0
       },
       "status": "fail",
-      "detail": "redis: redis fail",
       "probed": "probed",
       "matrix_services": [
         {
@@ -77,7 +75,6 @@
         "col": 0
       },
       "status": "fail",
-      "detail": "api-ops: api ok; postgres: pg ok; redis: redis fail",
       "probed": "probed",
       "matrix_services": [
         {
@@ -116,7 +113,6 @@
       "kind": "",
       "matrix_target": "api-ops",
       "status": "ok",
-      "detail": "api ok",
       "source": "probe"
     },
     {
@@ -127,7 +123,6 @@
       "kind": "",
       "matrix_target": "postgres",
       "status": "ok",
-      "detail": "pg ok",
       "source": "probe"
     },
     {
@@ -138,7 +133,6 @@
       "kind": "ib",
       "matrix_target": "redis",
       "status": "fail",
-      "detail": "redis fail",
       "source": "probe"
     },
     {
@@ -148,7 +142,6 @@
       "label": "",
       "kind": "ib",
       "status": "unknown",
-      "detail": "IB/TWS external — not probed by platform (by design)",
       "source": "kind_note"
     }
   ]

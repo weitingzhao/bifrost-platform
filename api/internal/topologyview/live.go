@@ -46,13 +46,13 @@ func applyLive(nodes []NodeView, live Live) []NodeView {
 	}
 
 	col := 0
-	add := func(ip, name string, inCluster bool, detail string) {
+	add := func(ip, name string, inCluster bool) {
 		nodes = append(nodes, NodeView{
 			ID: name, Label: name, Host: ip, Group: "linux",
 			ComposeRoles: []string{}, K3sRoles: []string{},
 			InK3sCluster: inCluster, Discovered: true,
 			Grid:   config.GridPos{Row: maxRow + 1, Col: col},
-			Status: probe.ReachUnknown, Detail: detail, Probed: "no_probes",
+			Status: probe.ReachUnknown, Probed: "no_probes",
 			MatrixServices: []ServiceView{},
 		})
 		drawn[ip] = true
@@ -61,13 +61,13 @@ func applyLive(nodes []NodeView, live Live) []NodeView {
 	if live.ClusterKnown {
 		for _, ip := range sortedKeys(live.ClusterNodes) {
 			if !drawn[ip] {
-				add(ip, live.ClusterNodes[ip], true, "cluster node, read from the cluster; not drawn in topology.yaml")
+				add(ip, live.ClusterNodes[ip], true)
 			}
 		}
 	}
 	for _, ip := range sortedKeys(live.Scraped) {
 		if !drawn[ip] {
-			add(ip, live.Scraped[ip], false, "host scraped by Prometheus; not drawn in topology.yaml")
+			add(ip, live.Scraped[ip], false)
 		}
 	}
 	return nodes
