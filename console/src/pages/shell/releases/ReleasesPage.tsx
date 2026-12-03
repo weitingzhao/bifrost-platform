@@ -285,7 +285,9 @@ export function ReleasesPage() {
       </section>
 
       <section aria-label="Roll back a PROD application" className="flex w-full min-w-0 flex-col gap-3">
-        <SectionBand id="release-rollback" title="Roll back a PROD application" {...band} />
+        {/* Folded by default: a rollback is a rare move, the page's first screens are for what is releasing now. */}
+        <SectionBand id="release-rollback" title="Roll back a PROD application" {...band} defaultOpen={false}
+          summary={gitops.data != null ? `${prodApps.length} ${prodApps.length === 1 ? 'app' : 'apps'}` : undefined} summaryWhenFolded />
         <Panel>
           <p className="m-0 text-xs text-muted-foreground">Ask to roll a PROD Argo CD application back to its previous revision. Approval runs the rollback; this page does not.</p>
           {!gitops.isError && unmarked.length > 0 && unmarked.length < apps.length
@@ -307,7 +309,7 @@ export function ReleasesPage() {
                         <tr key={`${app.namespace}/${app.name}`} className="border-t border-[var(--table-rule)]">
                           <td className={`${TD} font-mono-tabular`} data-label="Application">{app.name}</td>
                           <td className={`${TD} font-mono-tabular`} data-label="Revision" title={app.revision}>{shortSha(app.revision) || '—'}</td>
-                          <td className={TD} data-label="Action">
+                          <td className={TD}>
                             <RequestActionButton
                               action={RELEASE_ROLLBACK_ACTION}
                               params={{ name: app.name }}

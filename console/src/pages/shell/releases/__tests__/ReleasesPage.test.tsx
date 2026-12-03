@@ -340,6 +340,12 @@ describe('ReleasesPage', () => {
 
     expect(screen.getAllByRole('button', { name: 'Request rollback' })).toHaveLength(1)
     expect(screen.getByText('bifrost-prod')).toBeTruthy()
+    // 2026-12-02 PROD phone check item 5: the rollback band starts folded and says how many apps it holds; its
+    // button cell carries no "Action" label, which on a phone card was a word alone beside the button.
+    const rollbackBand = screen.getByRole('button', { name: /^Roll back a PROD application/ })
+    expect(rollbackBand.getAttribute('aria-expanded')).toBe('false')
+    expect(rollbackBand.textContent).toContain('1 app')
+    expect(screen.getByRole('button', { name: 'Request rollback' }).closest('td')?.hasAttribute('data-label')).toBe(false)
     expect(screen.queryByRole('button', { name: 'Rollback' })).toBeNull()
     expect(screen.queryByRole('button', { name: /AI Deploy/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /AI Release/i })).toBeNull()

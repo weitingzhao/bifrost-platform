@@ -161,6 +161,8 @@
     font-weight: 600;
   }
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:first-child::before { content: none; }
+  /* A cell with no label is a control (a row's button): it sits at the line's end, with no word in front of it. */
+  [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:not([data-label]):not(:first-child) { justify-content: flex-end; }
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td[colspan] { display: block; text-align: left; }
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td:empty,
   [data-layout='v0'] table[data-phone='cards'] > tbody > tr > td.hidden { display: none; }
