@@ -250,6 +250,10 @@ func DecideProd(f ProdFacts) ProdDecision {
 	}
 
 	switch {
+	case stg && prod && d.From == d.To:
+		// Nothing to release: the other conditions do not matter, and a
+		// record of "wait" read as if a release were held back.
+		d.Verdict = "up to date: prod runs " + short(d.To) + "; nothing to release"
 	case len(d.Unknown) > 0:
 		d.Verdict = "unknown: " + d.Unknown[0] + ": " + strings.TrimPrefix(d.Reasons[d.Unknown[0]], "unknown: ")
 	case !prod:
@@ -331,7 +335,7 @@ type ProdShadowLoop struct {
 	Gather func(ctx context.Context) ProdFacts
 	// Batch reads the commits between two commits; nil records "unknown".
 	Batch func(ctx context.Context, from, to string) ProdBatch
-	// Record writes one record: result is would_release, wait or unknown.
+	// Record writes one record: result is would_release, up_to_date, wait or unknown.
 	Record func(result, detail string)
 	// Release releases revision with params beside it to PROD by the
 	// pipeline the loop was built for, or says why not now (wait). Mode on
@@ -416,6 +420,8 @@ func (s *ProdShadowLoop) Pass(ctx context.Context) (d ProdDecision, recorded boo
 		result = done.result
 	case d.WouldRelease:
 		result = "would_release"
+	case d.From != "" && d.From == d.To:
+		result = "up_to_date"
 	case len(d.Unknown) > 0:
 		result = "unknown"
 	}

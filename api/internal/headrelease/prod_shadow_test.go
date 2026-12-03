@@ -68,7 +68,7 @@ func TestDecideProd(t *testing.T) {
 		{name: "prod unsettled", edit: func(f *ProdFacts) { f.Prod = Deployed{Unsettled: "a delivery is newer than the record"} },
 			failing: []string{CondProdSettled}, skipped: []string{CondDiffers}, verdictHas: "wait: prod is not settled", to: shadowC},
 		{name: "prod runs it already", edit: func(f *ProdFacts) { f.Stg.Commit = shadowP },
-			failing: []string{CondDiffers}, verdictHas: "wait: differs_from_prod", from: shadowP, to: shadowP},
+			failing: []string{CondDiffers}, verdictHas: "up to date: prod runs", from: shadowP, to: shadowP},
 		{name: "full CI has no verdict", edit: func(f *ProdFacts) { f.CI, f.CIRun = "", "" },
 			failing: []string{CondCIStrict}, reasonOf: CondCIStrict, reasonHas: "no verdict yet", from: shadowP, to: shadowC},
 		{name: "full CI failed", edit: func(f *ProdFacts) { f.CI = CIFailed },

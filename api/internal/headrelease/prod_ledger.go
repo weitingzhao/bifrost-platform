@@ -43,7 +43,7 @@ func init() {
 	})
 }
 
-// NoteProdJudged appends one judgement: result (would_release, wait,
+// NoteProdJudged appends one judgement: result (would_release, up_to_date, wait,
 // unknown, released, error) and the record the audit entry carries as its
 // detail (prodRecord, JSON). A detail that is not a JSON object is kept as
 // its text, so nothing the loop says is dropped.
