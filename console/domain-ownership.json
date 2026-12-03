@@ -18,7 +18,6 @@
   },
   "frontend": {
     "root": "console/src",
-    "inventory": "console/domain-inventory.json",
     "groups": {
       "console/src/domains/foundation/observation-access": {
         "domains": [
