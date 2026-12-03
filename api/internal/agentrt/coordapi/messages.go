@@ -147,7 +147,7 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// wall: coord.letters-read law: LAW-5 四 reviewed: 2026-12-02 guards: an agent thread reading every letter between agents, which would undo coord.thread-read revoke: when a thread's identity is bound to its token for reads too
+// wall: coord.letters-read law: LAW-5 四 reviewed: 2026-12-02 guards: an agent thread reading every letter between agents, which would undo coord.thread-read revoke: when a thread's identity is bound to its token for reads too basis: wall_blocks
 // HandleLetters is the letters between agents for the Ops page (GET
 // /letters?since=&with=&kind=&limit=): the Console's viewer token, the Owner and
 // seats read it; an agent thread does not, as for a conversation
@@ -192,7 +192,7 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught. waited_seconds is for asks (kind ask, or type ask or decide): to answered_at, or, unanswered, to this answer's read_at, not to the letter's read_at"})
 }
 
-// wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too
+// wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too basis: wall_blocks
 // HandleThreadMessages is the caller's conversation with another actor, both
 // directions, read or not (GET /messages/thread?with=…&limit=1..100), for the
 // Console's chief of staff page.
