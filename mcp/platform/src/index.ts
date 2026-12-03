@@ -57,7 +57,7 @@ import { bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
 import { registerPlanImportTools } from './registerPlanImport.js'
-import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
+import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
 import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESCRIPTION, MARK_REGRESSION_FIXED_DESCRIPTION, RECORD_PRIVILEGE_USE_DESCRIPTION, REPORT_REGRESSION_DESCRIPTION, WAIT_FOR_EVENT_DESCRIPTION, busEventsPath, busStatesPath, regressionsPath } from './busTools.js'
 
@@ -759,6 +759,21 @@ reg(
   GET_SEATS_DESCRIPTION,
   {},
   async () => jsonResult(await platformGet(SEATS_PATH)),
+)
+
+reg(
+  'get_seat_card',
+  GET_SEAT_CARD_DESCRIPTION,
+  {
+    seat: z.string().min(1).max(64).optional().describe('A seat id, e.g. 0-2-catalog'),
+    thread: z.string().min(1).max(128).optional().describe('A thread, e.g. thread:local_...; leave seat out'),
+  },
+  async ({ seat, thread }) => {
+    if (!seat === !thread) {
+      return jsonResult({ error: 'give one of seat or thread' })
+    }
+    return jsonResult(await platformGet(seatCardPath(seat, thread)))
+  },
 )
 
 reg(
