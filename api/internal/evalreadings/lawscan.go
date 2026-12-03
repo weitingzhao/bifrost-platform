@@ -11,7 +11,7 @@ import (
 // 2: the rule says what a window's value counts (a day's commits or main's
 // state, by scan) and that rule versions differ; a flow record that names
 // its span (since) is placed by it.
-const LawScanDefinitionVersion = "2"
+const LawScanDefinitionVersion = "3"
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
 var lawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
@@ -72,7 +72,8 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 		name := "law_scan_" + scan
 		d := def("event ledger law.scan.recorded (one per scanner run and repository, POST /api/v1/readings/law-scan; infra scripts/laws/)",
 			"scan = "+scan+"; latest record by checked_at per repo in the window; value = sum of count over those repositories. "+lawScanWhat(scan)+
-				" The label rule names the scanner's rule version; values under different rule versions are not comparable")
+				" The label rule names the scanner's rule version; values under different rule versions are not comparable."+
+				" The label stale names the repositories whose record scanned a commit other than the one the platform's universe named for that repository (platform_universe_commit): the scanner read another checkout than the one the platform knows, so that repository's count may not match it. It does not say the number is old")
 		d.Version = LawScanDefinitionVersion
 		if samples[scan] == 0 {
 			out = append(out, finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,

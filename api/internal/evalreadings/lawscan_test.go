@@ -49,6 +49,9 @@ func TestLawScanReadings(t *testing.T) {
 		}
 	}
 	d := by["law_scan_debt"]
+	if !strings.Contains(d.Definition.Rule, "The label stale names") {
+		t.Fatalf("rule does not say what stale means: %s", d.Definition.Rule)
+	}
 	if d.Status != StatusOK || *d.Value != 7 || d.Samples != 3 || d.Labels["by_repo"] != "infra 4, platform 3" || d.Labels["stale"] != "platform" {
 		t.Fatalf("debt: %+v", d)
 	}
