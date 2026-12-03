@@ -99,3 +99,14 @@ it('lets the short-read reason wrap instead of cutting it', () => {
   expect(strip.className).toContain('[&>span]:whitespace-normal')
   expect(strip.textContent).toContain('approvals (engine): sign in to read (HTTP 401)')
 })
+
+// STG review 2026-12-03 (stg-overview-v2-390/820.png): the "?" was a tall oval where buttons are raised to 44px, and
+// at 820 the strip's Sign in fell to the start of the second line; the "?" grows to 44px on both axes and the action
+// keeps to the end of its line.
+it('keeps the "?" round at touch size and the strip action at the end', () => {
+  render(<LoopWaiting data={data({ count: { state: 'unknown', reason: 'approvals (engine): sign in to read (HTTP 401)' } })} />)
+  const tip = screen.getByRole('button', { name: 'About Laws' })
+  expect(tip.className).toContain('max-lg:size-11')
+  expect(tip.className).toContain('pointer-coarse:size-11')
+  expect(screen.getAllByRole('alert')[0].className).toContain('[&>:last-child]:ml-auto')
+})

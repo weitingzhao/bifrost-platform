@@ -50,7 +50,7 @@ function Row({ row, now }: { row: WaitingRow; now: number }) {
 }
 
 /** The strip's reason wraps instead of being cut on a phone: the reason is what the reader needs. */
-const WRAP_STRIP = 'flex-wrap [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]'
+const WRAP_STRIP = 'flex-wrap [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere] [&>:last-child]:ml-auto'
 
 const DECIDED_SHOWN = 3
 
