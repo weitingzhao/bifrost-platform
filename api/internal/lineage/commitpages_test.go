@@ -143,3 +143,61 @@ func TestGiteaStatsCountRequests(t *testing.T) {
 		t.Fatalf("slowest = %q", s)
 	}
 }
+
+// TD-617 (2026-12-03): the build log named bifrost-ui's scan the slowest
+// (20.7 s, 124 requests): its 113 branches were walked one by one. Branch
+// walks of one repository now run branchConcurrency at once; this pins that
+// they overlap and that every branch is still read.
+func TestScanRepoWalksBranchesConcurrently(t *testing.T) {
+	now := time.Now().UTC()
+	var mu sync.Mutex
+	inflight, peak := 0, 0
+	const n = 12
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/repos/o/r/branches":
+			var out []map[string]any
+			if r.URL.Query().Get("page") == "1" {
+				out = append(out, map[string]any{"name": "main", "commit": map[string]any{"id": "m0", "timestamp": now}})
+				for i := 0; i < n; i++ {
+					out = append(out, map[string]any{"name": fmt.Sprintf("ready/b%d", i), "commit": map[string]any{"id": fmt.Sprintf("b%d", i), "timestamp": now}})
+				}
+			}
+			_ = json.NewEncoder(w).Encode(out)
+		case r.URL.Path == "/api/v1/repos/o/r/commits":
+			ref := r.URL.Query().Get("sha")
+			if ref == "main" {
+				_ = json.NewEncoder(w).Encode([]map[string]any{{"sha": "m0", "commit": map[string]any{"message": "m", "committer": map[string]any{"date": now}}}})
+				return
+			}
+			mu.Lock()
+			inflight++
+			if inflight > peak {
+				peak = inflight
+			}
+			mu.Unlock()
+			time.Sleep(30 * time.Millisecond)
+			mu.Lock()
+			inflight--
+			mu.Unlock()
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"sha": "x-" + ref, "commit": map[string]any{"message": "b", "committer": map[string]any{"date": now}}},
+				{"sha": "m0", "commit": map[string]any{"message": "m", "committer": map[string]any{"date": now}}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	g := &gitea{acc: Access{Base: srv.URL, Org: "o"}, client: srv.Client()}
+	sc := scanRepo(context.Background(), g, giteaRepo{Name: "r", Default: "main"}, now.Add(-24*time.Hour))
+	if sc.err != nil {
+		t.Fatal(sc.err)
+	}
+	if len(sc.branches) != n {
+		t.Fatalf("read %d branches, want %d", len(sc.branches), n)
+	}
+	if peak < 2 || peak > branchConcurrency {
+		t.Fatalf("peak %d branch walks at once, want 2..%d", peak, branchConcurrency)
+	}
+}

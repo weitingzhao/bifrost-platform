@@ -22,7 +22,9 @@ const (
 	mainMaxPages    = 40 // 2,000 commits per repo per window
 	branchMaxPages  = 4
 	repoConcurrency = 4
-	buildTimeout    = 90 * time.Second
+	// branchConcurrency is how many branch walks of one repository run at once.
+	branchConcurrency = 8
+	buildTimeout      = 90 * time.Second
 )
 
 // Service builds lineage from the Gitea mirror.
@@ -183,18 +185,34 @@ func scanRepo(ctx context.Context, g *gitea, r giteaRepo, since time.Time) repoS
 			return sc
 		}
 	}
+	// Branch walks are independent and mostly one request each; read
+	// branchConcurrency at once (TD-617: 113 branches of bifrost-ui read one
+	// by one took 20.7 s of a cold build).
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, branchConcurrency)
 	for _, b := range brs {
 		if b.Name == r.Default || b.At.Before(since) {
 			continue
 		}
-		// a branch walk stops where it joins the default branch
-		cs, err := g.commits(ctx, r.Name, b.Name, since, branchMaxPages, func(sha string) bool { return onMain[sha] })
-		if err != nil {
-			sc.err = errors.Join(sc.err, fmt.Errorf("branch %s: %w", b.Name, err)) // a cut list stays reported (review 242 C)
-			continue
-		}
-		sc.branches[b.Name] = cs
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			defer safego.Recover("lineage.branch")
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			// a branch walk stops where it joins the default branch
+			cs, err := g.commits(ctx, r.Name, name, since, branchMaxPages, func(sha string) bool { return onMain[sha] })
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				sc.err = errors.Join(sc.err, fmt.Errorf("branch %s: %w", name, err)) // a cut list stays reported (review 242 C)
+				return
+			}
+			sc.branches[name] = cs
+		}(b.Name)
 	}
+	wg.Wait()
 	return sc
 }
 
