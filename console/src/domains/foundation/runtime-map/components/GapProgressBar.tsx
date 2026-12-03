@@ -1,4 +1,5 @@
 import type { NodeGapSummary } from '@/domains/foundation/runtime-map/lib/gapAnalysis'
+import { partsText } from '@/domains/foundation/runtime-map/lib/hostWords'
 
 interface GapProgressBarProps {
   gap: NodeGapSummary
@@ -16,7 +17,7 @@ export function GapProgressBar({ gap, className }: GapProgressBarProps) {
   return (
     <div
       className={`gap-progress-bar ${className ?? ''}`}
-      title={`${gap.liveCount} live, ${gap.degradedCount} degraded, ${gap.failCount} fail, ${gap.plannedCount} planned, ${gap.unknownCount} not read`}
+      title={partsText(gap)}
     >
       {livePct > 0 && (
         <div
