@@ -63,7 +63,8 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESC
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { serverInstructions } from './serverInstructions.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
-import { recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import { annotationsFor, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
@@ -100,12 +101,17 @@ const reg = ((...args: unknown[]) => {
   if (allow && !allow.has(String(args[0]))) return undefined
   // A trailing plain object after the handler is the tool's directory metadata (toolRegistry.ts).
   const last = args[args.length - 1]
+  let meta: ToolMeta | undefined
   if (args.length >= 5 && typeof args[args.length - 2] === 'function' && last && typeof last === 'object') {
-    recordMeta(String(args[0]), args.pop() as ToolMeta)
+    meta = args.pop() as ToolMeta
+    recordMeta(String(args[0]), meta)
   }
   // Consequential tools carry the tier note, effect and undo (consequenceNotes.ts).
   if (typeof args[1] === 'string') args[1] = withConsequence(String(args[0]), args[1])
-  return (server.tool as unknown as (...a: unknown[]) => unknown)(...args)
+  const tool = (server.tool as unknown as (...a: unknown[]) => { annotations?: ToolAnnotations } | undefined)(...args)
+  // The protocol's tool annotations, from the level (toolRegistry.ts annotationsFor).
+  if (tool) tool.annotations = annotationsFor(String(args[0]), meta?.level)
+  return tool
 }) as unknown as Reg
 
 reg('platform_mcp_health', 'MCP server health + version', {}, async () =>

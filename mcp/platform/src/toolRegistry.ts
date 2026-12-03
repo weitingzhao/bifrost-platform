@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 
 /**
  * Every tool this server registers, with its description and the metadata its registration carries (MCP plan
@@ -50,3 +51,24 @@ export function toolDirectory(consequential: (name: string) => boolean = () => f
 /** server.tool, plus the form with the tool's directory metadata after the handler. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Reg = McpServer['tool'] & ((name: string, description: string, schema: Record<string, any>, cb: (...a: any[]) => unknown, meta: ToolMeta) => unknown)
+
+/**
+ * The MCP tool annotations a registration's level gives, so a client can tell
+ * a read from a write without parsing the description: read is read-only and
+ * idempotent; routine writes but destroys nothing; confirm may destroy or is
+ * hard to undo. A tool without a level gets its title only: a hint the server
+ * cannot back is left out rather than guessed.
+ */
+export function annotationsFor(name: string, level?: string): ToolAnnotations {
+  const title = name.replace(/_/g, ' ')
+  switch (level) {
+    case 'read':
+      return { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true }
+    case 'routine':
+      return { title, readOnlyHint: false, destructiveHint: false }
+    case 'confirm':
+      return { title, readOnlyHint: false, destructiveHint: true }
+    default:
+      return { title }
+  }
+}
