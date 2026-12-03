@@ -80,9 +80,10 @@ func TestRefusalReadings(t *testing.T) {
 
 	// No row: the refusal count is unmeasured, not a zero (the recorder may
 	// not be released); law_blocks, with no block of any kind, is a zero.
+	// The three tier readings follow (tiers_test.go).
 	empty := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil }}
 	rs, _ = empty.refusalReadings(day, nil)
-	if len(rs) != 2 || rs[0].Status != StatusUnmeasured || rs[0].Labels["kind"] != "refusal" || rs[1].Name != "law_blocks" || rs[1].Value == nil || *rs[1].Value != 0 {
+	if len(rs) != 5 || rs[0].Status != StatusUnmeasured || rs[0].Labels["kind"] != "refusal" || rs[1].Name != "law_blocks" || rs[1].Value == nil || *rs[1].Value != 0 {
 		t.Fatalf("empty %+v", rs)
 	}
 
