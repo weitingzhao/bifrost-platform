@@ -189,7 +189,7 @@ modules:
       api/internal/approvals: ["api/internal/approvals", "api/internal/config", "config/agent-tasks.yaml"]
       api/internal/approvals/mustrefuse: ["api/internal/approvals/mustrefuse"]
       api/internal/checklist: ["api/internal/checklist"]
-      api/internal/cluster: ["api/internal/cluster"]
+      api/internal/cluster: ["api/internal/cluster", "config/clusters.yaml"]
       # Guards that read every Go file of the module, and the walls between
       # packages (go list -deps); moved here from delivery and questions so
       # that those are rerun for their own changes.
