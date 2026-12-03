@@ -8,13 +8,13 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -56,7 +56,8 @@ type ImageCell struct {
 }
 
 func loadImageFile(configDir string) (imageFile, error) {
-	raw, err := os.ReadFile(filepath.Join(configDir, "running-images.yaml"))
+	// The mounted file, or the image's copy when the mount lacks it.
+	raw, err := os.ReadFile(config.SharedConfigFile(configDir, "running-images.yaml"))
 	if err != nil {
 		return imageFile{}, err
 	}

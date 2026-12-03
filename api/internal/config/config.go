@@ -116,7 +116,7 @@ func Load() (*Config, error) {
 	platformAuthPath := ResolvePlatformAuthPath(configDir)
 
 	opsCtxPath := opscontext.ResolvePath(configPath)
-	opsCtx, err := opscontext.Load(opsCtxPath)
+	opsCtx, err := opscontext.Load(opsContextFile(opsCtxPath))
 	if err != nil {
 		return nil, err
 	}
@@ -137,6 +137,17 @@ func Load() (*Config, error) {
 		PlatformAuthPath: platformAuthPath,
 		OpsContextPath:   opsCtxPath,
 	}, nil
+}
+
+// opsContextFile is where the spine is read: PLATFORM_OPS_CONTEXT as set, else
+// the mounted ops-context.yaml or, when the mount lacks it, the image's copy
+// (SharedConfigFile). opsCtxPath itself stays the mounted path: d10.yaml is
+// read beside it and never from the image.
+func opsContextFile(opsCtxPath string) string {
+	if strings.TrimSpace(os.Getenv("PLATFORM_OPS_CONTEXT")) != "" {
+		return opsCtxPath
+	}
+	return SharedConfigFile(filepath.Dir(opsCtxPath), filepath.Base(opsCtxPath))
 }
 
 func defaultConfigPath() string {

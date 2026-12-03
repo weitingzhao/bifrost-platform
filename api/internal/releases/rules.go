@@ -9,9 +9,9 @@ package releases
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -53,12 +53,13 @@ type Rules struct {
 	Rules []Rule `yaml:"rules"`
 }
 
-// LoadRules reads PLATFORM_RELEASE_RULES or <configDir>/release-rules.yaml.
+// LoadRules reads PLATFORM_RELEASE_RULES or <configDir>/release-rules.yaml
+// (the image's copy when the mount lacks it, config.SharedConfigFile).
 // A missing file is not an error: nothing is recorded.
 func LoadRules(configDir string) (Rules, string, error) {
 	path := strings.TrimSpace(os.Getenv("PLATFORM_RELEASE_RULES"))
 	if path == "" {
-		path = filepath.Join(configDir, rulesFile)
+		path = config.SharedConfigFile(configDir, rulesFile)
 	}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
