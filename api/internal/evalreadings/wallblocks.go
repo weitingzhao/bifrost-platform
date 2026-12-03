@@ -19,8 +19,11 @@ import (
 // 3: adds kind refusal, the platform server's own refusals (refusals.go).
 // 4: ci_red leaves out cancelled runs; a run with no failed task row is
 // labelled reason:<reason> when it ended for another reason (as ci_failures).
-// 5: adds kind deliver_failed, a failed delivery run's failed tasks.
-const WallBlocksDefinitionVersion = "5"
+// 5: adds kind deliver_failed, a failed delivery run's failed tasks
+// (pipeline_seen failed_tasks).
+// 6: deliver_failed reads the run's own failed_tasks, not the evidence
+// lookup (the evidence ledger keeps no delivery rows).
+const WallBlocksDefinitionVersion = "6"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -292,7 +295,8 @@ const prodRepo = "bifrost-platform"
 //     one per commit and task, so reruns do not add.
 //   - deliver_failed: a failed delivery run (pipeline_seen kind=delivery)
 //     completed in the window and not cancelled; wall = <pipeline>/<label>,
-//     label as ci_red's (a failed task, reason:<reason>, unrecorded): a
+//     label a task of the run's failed_tasks, else reason:<reason> or
+//     unrecorded as ci_red's: a
 //     delivery pipeline's own tasks are walls (a schema check before the
 //     roll, a digest check after it), and one task name recurs across
 //     pipelines; one per (pipeline, commit, label).
@@ -303,8 +307,8 @@ const prodRepo = "bifrost-platform"
 // Card tiers (approvalreadings /readings/wall-blocks) and the agent guard
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, commit, run string) ([]string, error), read CommitMessage, w Window) []Reading {
-	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci and kind=delivery Failed with the failed tasks the lent lookup names) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
+	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
+		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing condition), differs_from_prod not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
@@ -379,7 +383,7 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, commit, run stri
 		}
 		if str(b, "kind") == "delivery" {
 			p := str(b, "pipeline")
-			for _, t := range failedLabels(b, tasksOf) {
+			for _, t := range deliverLabels(b) {
 				k := "deliver|" + p + "|" + commit + "|" + t
 				if !seen[k] {
 					seen[k] = true
@@ -426,6 +430,24 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, commit, run stri
 		}
 	}
 	return blocks
+}
+
+// deliverLabels names what a failed delivery run failed on: the failed_tasks
+// its pipeline_seen body carries (comma-separated pipeline task names; the
+// evidence ledger keeps no delivery rows, so a delivery run does not turn a
+// commit's CI red); with none, reason:<reason> when it ended for another
+// reason than a failed task, else unrecorded.
+func deliverLabels(b map[string]any) []string {
+	var out []string
+	for _, t := range strings.Split(str(b, "failed_tasks"), ",") {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	return failedLabels(b, nil)
 }
 
 // unreadSessions says how many commits' sessions were not read in time.

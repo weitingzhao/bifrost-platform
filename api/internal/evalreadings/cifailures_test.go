@@ -111,32 +111,27 @@ func TestFailedRunWithoutTasksLabelledByReason(t *testing.T) {
 // 2026-12-03, verification line: two delivery walls (tekton.platform-prod.
 // agentrt-schema, tekton.platform.verify-digests) stop a release by failing a
 // task, and wall_blocks counted only kind=ci, so their blocks had no record.
-// A failed delivery run is now deliver_failed, wall <pipeline>/<task>;
-// cancelled runs are not counted, and the same task in another pipeline is
-// another wall.
+// A failed delivery run is now deliver_failed, wall <pipeline>/<task>, the
+// tasks from its own pipeline_seen failed_tasks (the evidence ledger keeps no
+// delivery rows: one would turn the commit's CI red); cancelled runs are not
+// counted, and the same task in another pipeline is another wall.
 func TestDeliverFailedIsAWallBlock(t *testing.T) {
 	w := ClosedWindow(time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), 1)
 	at := w.From.Add(time.Hour).Format(time.RFC3339)
-	run := func(name, pipeline, reason string) eventlog.Row {
+	run := func(name, pipeline, reason, tasks string) eventlog.Row {
 		return eventlog.Row{Body: map[string]any{"kind": "delivery", "run": name, "pipeline": pipeline, "result": "Failed", "reason": reason,
-			"repo": "bifrost-platform", "revision": "c1", "started_at": at, "completed_at": at}}
+			"repo": "bifrost-platform", "revision": "c1", "started_at": at, "completed_at": at, "failed_tasks": tasks}}
 	}
 	rows := []eventlog.Row{
-		run("a", "bifrost-deliver-platform-prod", "Failed"),
-		run("b", "bifrost-deliver-platform-prod", "Failed"), // rerun of the same commit: not added
-		run("c", "bifrost-deliver-platform", "Failed"),
-		run("d", "bifrost-deliver-platform", "Cancelled"),
-		run("e", "bifrost-deliver-stg", "Failed"),
+		run("a", "bifrost-deliver-platform-prod", "Failed", "agentrt-schema"),
+		run("b", "bifrost-deliver-platform-prod", "Failed", "agentrt-schema"), // rerun of the same commit: not added
+		run("c", "bifrost-deliver-platform", "Failed", "rollout,smoke"),
+		run("d", "bifrost-deliver-platform", "Cancelled", "rollout"),
+		run("e", "bifrost-deliver-stg", "Failed", ""),
+		run("f", "bifrost-deliver-stg", "PipelineRunTimeout", ""),
 	}
-	look := func(repo, commit, run string) ([]string, error) {
-		switch run {
-		case "a", "b":
-			return []string{"agentrt-schema"}, nil
-		case "c", "d":
-			return []string{"verify-digests"}, nil
-		}
-		return nil, nil
-	}
+	// The evidence lookup is not asked for delivery runs.
+	look := func(repo, commit, run string) ([]string, error) { return []string{"from-evidence"}, nil }
 	got := map[string]int{}
 	for _, b := range wallBlocks(rows, nil, look, w) {
 		if b.kind != "deliver_failed" {
@@ -144,7 +139,8 @@ func TestDeliverFailedIsAWallBlock(t *testing.T) {
 		}
 		got[b.wall]++
 	}
-	want := map[string]int{"bifrost-deliver-platform-prod/agentrt-schema": 1, "bifrost-deliver-platform/verify-digests": 1, "bifrost-deliver-stg/unrecorded": 1}
+	want := map[string]int{"bifrost-deliver-platform-prod/agentrt-schema": 1, "bifrost-deliver-platform/rollout": 1, "bifrost-deliver-platform/smoke": 1,
+		"bifrost-deliver-stg/unrecorded": 1, "bifrost-deliver-stg/reason:PipelineRunTimeout": 1}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
