@@ -12,7 +12,7 @@ import (
 // commit changed only the image tag of k8s/jobs/ddl-apply.yaml, and because
 // infra's byte-for-byte copies of the actuation policy changed. A signed path
 // entry can now say which line changes are no hit (lines_ignored) and which
-// file the entry's files mirror (mirror_of); everything else still hits.
+// files of an entry are copies of which source (mirrors); everything else still hits.
 func TestSignedPathEntriesExemptTagBumpsAndExactMirrors(t *testing.T) {
 	oldSHA, newSHA := rptest.SHA("old"), rptest.SHA("new")
 	job := "k8s/jobs/ddl-apply.yaml"
@@ -23,7 +23,7 @@ func TestSignedPathEntriesExemptTagBumpsAndExactMirrors(t *testing.T) {
 			anchor := []map[string]any{{"repo": "repo-app", "paths": []string{copyPath}}}
 			if exemptions {
 				ddl[0]["lines_ignored"] = []string{`^\s*image:\s*\S+$`}
-				anchor[0]["mirror_of"] = map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}
+				anchor[0]["mirrors"] = []map[string]any{{"path": copyPath, "of": map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}}}
 			}
 			paths := doc["paths"].(map[string]any)
 			paths["no_ddl"] = ddl
@@ -50,7 +50,7 @@ func TestSignedPathEntriesExemptTagBumpsAndExactMirrors(t *testing.T) {
 		d := world(t, true, bumped, "rule: a\n").decide(nil)
 		wantAuto(t, d)
 		got := strings.Join(d.Exempted, ",")
-		if !strings.Contains(got, "repo-app:"+job+" (lines_ignored)") || !strings.Contains(got, "repo-app:"+copyPath+" (mirror_of repo-lib:config/policy.yaml)") {
+		if !strings.Contains(got, "repo-app:"+job+" (lines_ignored)") || !strings.Contains(got, "repo-app:"+copyPath+" (mirror of repo-lib:config/policy.yaml)") {
 			t.Fatalf("exempted = %q", got)
 		}
 	})
@@ -67,10 +67,21 @@ func TestSignedPathEntriesExemptTagBumpsAndExactMirrors(t *testing.T) {
 			paths["no_ddl"] = []map[string]any{{"repo": "repo-app", "paths": []string{job}, "lines_ignored": []string{`^\s*image:\s*\S+$`}}}
 			paths["no_trust_anchor_change"] = []map[string]any{
 				{"repo": "repo-app", "paths": []string{"k8s/**"}},
-				{"repo": "repo-app", "paths": []string{copyPath}, "mirror_of": map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}},
+				{"repo": "repo-app", "paths": []string{copyPath}, "mirrors": []map[string]any{{"path": copyPath, "of": map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}}}},
 			}
 		}, pipeline))
 		wantWait(t, f.decide(nil), "no_trust_anchor_change")
+	})
+	t.Run("the wider entry lists the copy among its mirrors: covered", func(t *testing.T) {
+		f := world(t, true, bumped, "rule: a\n")
+		f.signPolicy(t, f.key, rptest.PolicyTextWith("rp-exempt-3", now.Add(-time.Hour), 90, func(doc map[string]any) {
+			paths := doc["paths"].(map[string]any)
+			paths["no_ddl"] = []map[string]any{{"repo": "repo-app", "paths": []string{job}, "lines_ignored": []string{`^\s*image:\s*\S+$`}}}
+			paths["no_trust_anchor_change"] = []map[string]any{
+				{"repo": "repo-app", "paths": []string{"k8s/policy-*", "k8s/anchors/**"}, "mirrors": []map[string]any{{"path": copyPath, "of": map[string]any{"repo": "repo-lib", "path": "config/policy.yaml"}}}},
+			}
+		}, pipeline))
+		wantAuto(t, f.decide(nil))
 	})
 	t.Run("a policy without the fields: every change hits, as before", func(t *testing.T) {
 		wantWait(t, world(t, false, bumped, "rule: a\n").decide(nil), "ddl-apply.yaml")

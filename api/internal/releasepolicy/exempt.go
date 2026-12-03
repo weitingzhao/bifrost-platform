@@ -6,82 +6,78 @@ import (
 	"strings"
 )
 
-// Mirror names the file a path entry's files are byte-for-byte copies of.
+// Mirror names a file in another repository.
 type Mirror struct {
 	Repo string `yaml:"repo"`
 	Path string `yaml:"path"`
 }
 
+// MirrorFile says that one file of a path entry is a byte-for-byte copy of Of.
+type MirrorFile struct {
+	Path string `yaml:"path"`
+	Of   Mirror `yaml:"of"`
+}
+
 // maxExemptFiles bounds the per-file reads the exemptions make in one rule.
 const maxExemptFiles = 20
 
-// exempted drops from hits the files a signed path entry says are no hit in
-// this change, and returns the rest with the dropped ones as "repo:path
-// (why)". Two kinds, each only on the entry that names the file:
+// exempted drops from hits the files the signed path entries say are no hit
+// in this change, and returns the rest with the dropped ones as "repo:path
+// (why)". A file is dropped only when every entry that names it grants it:
 //
 //   - lines_ignored: every line that differs between old and next (removed or
 //     added, blank lines aside) matches one of the entry's patterns. A file
 //     that is new or deleted is not exempt.
-//   - mirror_of: the file at next is byte-for-byte the mirror's file at the
-//     head of the mirror repository's main, where the rules judge it.
+//   - mirrors: the entry lists the file, and the file at next is byte-for-byte
+//     its source at the head of the source repository's main, where the rules
+//     judge the source.
 //
-// A file that an entry without these fields also names stays a hit: an
-// exemption narrows only its own entry. What cannot be read is no
-// exemption either.
+// An entry with neither grants nothing, so a wider glob keeps its files.
+// What cannot be read is no exemption either.
 func (e *Engine) exempted(ctx context.Context, pol *Policy, rule, repo, old, next string, hits []string) (rest, dropped []string) {
-	entries := exemptEntries(pol.Paths[rule], repo)
-	if len(entries) == 0 || len(hits) > maxExemptFiles {
+	table := pol.Paths[rule]
+	if !anyExemptions(table, repo) || len(hits) > maxExemptFiles {
 		return hits, nil
 	}
 	heads := map[string]string{}
 	for _, path := range hits {
-		why := ""
-		if plainEntryNames(pol.Paths[rule], repo, path) {
-			rest = append(rest, path)
-			continue
-		}
-		for _, entry := range entries {
-			if !entryNames(entry, path) {
+		var whys []string
+		for _, entry := range table {
+			if (entry.Repo != "*" && entry.Repo != repo) || !entryNames(entry, path) {
 				continue
 			}
-			if len(entry.LinesIgnored) > 0 && e.onlyIgnoredLines(ctx, repo, old, next, path, entry.LinesIgnored) {
-				why = "lines_ignored"
+			why := e.grants(ctx, entry, repo, old, next, path, heads)
+			if why == "" {
+				whys = nil
 				break
 			}
-			if entry.MirrorOf != nil && e.mirrors(ctx, repo, next, path, *entry.MirrorOf, heads) {
-				why = "mirror_of " + entry.MirrorOf.Repo + ":" + entry.MirrorOf.Path
-				break
-			}
+			whys = append(whys, why)
 		}
-		if why == "" {
+		if len(whys) == 0 {
 			rest = append(rest, path)
 			continue
 		}
-		dropped = append(dropped, repo+":"+path+" ("+why+")")
+		dropped = append(dropped, repo+":"+path+" ("+strings.Join(whys, "; ")+")")
 	}
 	return rest, dropped
 }
 
-func exemptEntries(table []PathRule, repo string) []PathRule {
-	var out []PathRule
-	for _, entry := range table {
-		if entry.Repo != repo {
-			continue // "*" entries exempt nothing: an exemption names its repo
-		}
-		if len(entry.LinesIgnored) > 0 || entry.MirrorOf != nil {
-			out = append(out, entry)
+// grants is why entry lets path through in this change, or "".
+func (e *Engine) grants(ctx context.Context, entry PathRule, repo, old, next, path string, heads map[string]string) string {
+	if len(entry.LinesIgnored) > 0 && e.onlyIgnoredLines(ctx, repo, old, next, path, entry.LinesIgnored) {
+		return "lines_ignored"
+	}
+	for _, m := range entry.Mirrors {
+		if m.Path == path && e.mirrors(ctx, repo, next, path, m.Of, heads) {
+			return "mirror of " + m.Of.Repo + ":" + m.Of.Path
 		}
 	}
-	return out
+	return ""
 }
 
-// plainEntryNames: an entry of repo or "*" without exemptions names path.
-func plainEntryNames(table []PathRule, repo, path string) bool {
+func anyExemptions(table []PathRule, repo string) bool {
 	for _, entry := range table {
-		if entry.Repo != "*" && entry.Repo != repo {
-			continue
-		}
-		if len(entry.LinesIgnored) == 0 && entry.MirrorOf == nil && entryNames(entry, path) {
+		if (entry.Repo == "*" || entry.Repo == repo) && (len(entry.LinesIgnored) > 0 || len(entry.Mirrors) > 0) {
 			return true
 		}
 	}

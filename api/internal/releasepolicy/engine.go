@@ -258,7 +258,7 @@ type Decision struct {
 	// (migrations_applied): "repo:path". The release runs nothing of it.
 	AppliedDDL []string `json:",omitempty"`
 	// Exempted names each file a signed path entry said is no hit in this
-	// change (lines_ignored, mirror_of; exempt.go): "repo:path (why)".
+	// change (lines_ignored, mirrors; exempt.go): "repo:path (why)".
 	Exempted []string `json:",omitempty"`
 	// OwnerOnlyAdditions names each owner-only file whose change was proved
 	// to only add must-refuse cases, or only to move the file
