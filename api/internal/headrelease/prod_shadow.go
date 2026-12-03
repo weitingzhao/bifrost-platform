@@ -113,6 +113,14 @@ type ProdFacts struct {
 	Beside map[string]string
 }
 
+// The gates among the conditions, by the label a held commit carries in
+// prod_release_judged. The others wait on a state (prod_settled,
+// stg_settled, window_free) and are not walls (walls rule 17).
+//
+// wall: headrelease.prod-ci-strict law: LAW-17 二 owner: delivery reviewed: 2026-12-03 guards: platform PROD releasing a commit with no green full CI run revoke: when units give a full verdict per commit blocks_as: prod_refused:ci_strict basis: wall_blocks
+// wall: headrelease.prod-policy law: CORE-1 五 owner: delivery reviewed: 2026-12-03 guards: platform PROD releasing a commit the signed release policy does not cover revoke: never blocks_as: prod_refused:policy_covers basis: wall_blocks
+// wall: headrelease.prod-one-card law: LAW-5 九 owner: delivery reviewed: 2026-12-03 guards: a self-release beside an open PROD release card of the same deliverable revoke: when cards and self-release share one queue blocks_as: prod_refused:no_open_release_card basis: wall_blocks
+
 // The conditions, by the names the record uses. Older records also name
 // soaked, spaced and in_hours (dropped by LAW-14 二); readers take them as
 // plain names.
