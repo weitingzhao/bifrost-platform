@@ -2,10 +2,13 @@ package server
 
 import (
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 )
 
@@ -46,9 +49,8 @@ func (s *Server) mountCoordination(r chi.Router) {
 		return ""
 	}
 	// line_out_of_domain: a session's domains are its seat's domain and
-	// also_domains; the agent commits come from lineage and a commit's
-	// changed paths from delivery. A path's owner is not lent yet: those
-	// readings stay unmeasured until it is.
+	// also_domains; the agent commits come from lineage, a commit's changed
+	// paths from delivery and a path's owner from the map (pathOwner).
 	seatDomains := func(session string) []string {
 		for _, st := range s.catalogScanner().Seats().Seats {
 			if st.Domain != "" && strings.TrimPrefix(st.Thread, "thread:") == session {
@@ -69,7 +71,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 		}
 	}
 	lookups := evalreadings.Lookups{Tasks: s.evalFailedTasks, Read: commitMessage, DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus,
-		Commits: agentCommits, Files: commitFiles, SeatDomains: seatDomains}
+		Commits: agentCommits, Files: commitFiles, PathOwner: pathOwners(s.catalogScanner().OwnerLookup, time.Now), SeatDomains: seatDomains}
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", evalreadings.Handler(s.recordDB, s.evalProm, lookups, nil))
 	s.evalLatest = evalreadings.Latest(s.recordDB, s.evalProm, lookups, nil)
 	// A checker's raw record of what one audit check read of a repository
@@ -78,4 +80,37 @@ func (s *Server) mountCoordination(r chi.Router) {
 	r.With(writers).Post("/readings/checkup-coverage", s.guard("record_checkup_coverage", s.checkup.HandleRecord))
 	// A law scanner's raw record of the places it found in a repository.
 	r.With(writers).Post("/readings/law-scan", s.guard("record_law_scan", s.checkup.HandleLawScan))
+}
+
+// pathOwnerTTL is how long one repository's owner tables are reused before
+// the map's newest scan is read again.
+const pathOwnerTTL = 10 * time.Minute
+
+// pathOwners answers a path's owning domains by the map, reading each
+// repository's owner tables once per pathOwnerTTL (a readout asks for many
+// paths of a few repositories).
+func pathOwners(lookup func(repo string) (func(path string) catalog.Owner, error), now func() time.Time) evalreadings.PathOwner {
+	type entry struct {
+		at time.Time
+		of func(path string) catalog.Owner
+	}
+	var mu sync.Mutex
+	memo := map[string]entry{}
+	return func(repo, path string) ([]string, bool, error) {
+		mu.Lock()
+		e, ok := memo[repo]
+		mu.Unlock()
+		if !ok || now().Sub(e.at) > pathOwnerTTL {
+			of, err := lookup(repo)
+			if err != nil {
+				return nil, false, err
+			}
+			e = entry{at: now(), of: of}
+			mu.Lock()
+			memo[repo] = e
+			mu.Unlock()
+		}
+		o := e.of(path)
+		return o.Domains, o.Perceived, nil
+	}
 }
