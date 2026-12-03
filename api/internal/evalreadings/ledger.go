@@ -135,6 +135,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, lineBlocks...)
+	refused, err := s.refusalReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, refused...)
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {
 		return nil, err

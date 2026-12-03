@@ -16,7 +16,8 @@ import (
 // WallBlocksDefinitionVersion is wall_blocks' own version.
 // 2: a land refusal's wall is the refusal_id the landing recorded; the
 // prefix match is kept only for runs recorded before it carried one.
-const WallBlocksDefinitionVersion = "2"
+// 3: adds kind refusal, the platform server's own refusals (refusals.go).
+const WallBlocksDefinitionVersion = "3"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
