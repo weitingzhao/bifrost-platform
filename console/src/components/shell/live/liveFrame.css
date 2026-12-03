@@ -24,15 +24,15 @@
 .live-switch-grp h4, .live-menu h4 { margin: 0; padding: 0 8px 2px; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
 .live-switch-g { display: flex; flex-wrap: wrap; }
 .live-switch-col { width: 112px; }
-.live-switch-menu { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--foreground); cursor: pointer; }
-.live-switch-menu svg { width: 15px; height: 15px; }
-.live-switch-menu:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
-.live-switch-menu[aria-current='true'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
-.live-switch-pages { display: flex; flex-direction: column; }
-.live-switch-pages button { min-height: 28px; padding: 2px 10px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; text-align: left; color: var(--muted-foreground); cursor: pointer; }
-.live-switch-pages button:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
-.live-switch-pages button[aria-current='page'] { color: var(--foreground); font-weight: 600; }
-@media (pointer: coarse) and (min-width: 768px) { .live-switch-pages button { min-height: 36px; } }
+/* At 768 and up the items are @bifrost/ui's switcher capsules (data-frame switch-*); a phone keeps its cards. */
+@media (max-width: 767.98px) {
+  .live-switch-menu { display: flex; align-items: center; gap: 6px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--foreground); cursor: pointer; }
+  .live-switch-menu svg { width: 15px; height: 15px; }
+  .live-switch-menu[aria-current='true'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--foreground) 22%, transparent); }
+  .live-switch-pages { display: flex; flex-direction: column; }
+  .live-switch-pages button { min-height: 28px; padding: 2px 10px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 12.5px; text-align: left; color: var(--muted-foreground); cursor: pointer; }
+  .live-switch-pages button[aria-current='page'] { color: var(--foreground); font-weight: 600; }
+}
 .live-sheet { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 24px; }
 /* Phone: each menu a card of its pages, two to a row, rows 44 high. */
 .live-sheet .live-views { display: flex; width: 100%; }

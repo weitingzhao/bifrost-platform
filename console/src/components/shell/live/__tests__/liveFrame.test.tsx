@@ -1,7 +1,7 @@
 // LANE-UIDESIGN shell v5 (2026-12-03): ?frame=live draws the same pages in the live frame; its sidebar lists what
 // waits on the viewer from the reads the Console already makes, and its scope button opens every menu's pages.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const now = Date.now(), t = (m: number) => new Date(now - m * 60000).toISOString()
@@ -127,6 +127,20 @@ describe('LiveFrame against the settled shell', () => {
     expect(within(nav).getByText('Take part')).toBeTruthy()
     expect(within(nav).getByText('Watch')).toBeTruthy()
     expect(within(nav).getByRole('button', { name: 'Map' })).toBeTruthy()
+  })
+  // LANE-UIDESIGN 2026-12-03 (switcher hover handover, bifrost-ui 0.95.0): a mouse resting on a page in the
+  // switcher goes there with the switcher still up; Escape goes back to where it was opened.
+  it('goes to a page a mouse rests on and keeps the switcher up; Escape goes back', async () => {
+    mount()
+    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
+    const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
+    const map = within(nav).getByRole('button', { name: 'Map' })
+    expect(map.getAttribute('data-frame')).toBe('switch-page')
+    fireEvent.pointerMove(map, { pointerType: 'mouse' })
+    await waitFor(() => expect(window.location.hash).toBe(map.getAttribute('data-rest')))
+    expect(screen.getByRole('navigation', { name: 'Menus and pages' })).toBeTruthy()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => expect(window.location.hash).toBe('#command'))
   })
 })
 

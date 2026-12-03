@@ -7,7 +7,7 @@ import {
   Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
   Search, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon,
 } from 'lucide-react'
-import { StatusList, type StatusRow } from '@bifrost/ui/frame'
+import { StatusList, useGlide, useHoverMenu, type StatusRow } from '@bifrost/ui/frame'
 import { statusOfWord } from '@bifrost/ui/city/world'
 import { ToolsMenu } from '@/components/ToolsMenu'
 import { LIGHTS_ONLY, useDomainStatusObservation } from '@/domains/foundation/observation-access/domainStatus'
@@ -86,12 +86,12 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
     const n = waitsIn(items, m.id).length
     const Icon = MENU_ICON[m.id]
     return (
-      <div key={m.id} className="live-switch-col">
-        <button type="button" className="live-switch-menu" aria-current={m.id === scope ? 'true' : undefined} onClick={() => { go(m.tabs[0]?.href ?? '#command'); onPick(true) }}>
+      <div key={m.id} className="live-switch-col" data-frame="switch-col">
+        <button type="button" className="live-switch-menu" data-frame="switch-menu" data-rest={m.tabs[0]?.href ?? '#command'} aria-current={m.id === scope ? 'true' : undefined} onClick={() => { go(m.tabs[0]?.href ?? '#command'); onPick(true) }}>
           {m.id === NOW && Icon ? <Icon aria-hidden /> : null}<b>{scopeName(m.id)}</b>{n ? <span className="live-n">{n}</span> : null}
         </button>
-        <div className="live-switch-pages">
-          {m.tabs.map(t => <button key={t.href} type="button" aria-current={t.href === hash ? 'page' : undefined} onClick={() => { go(t.href); onPick(false) }}>{t.label}</button>)}
+        <div className="live-switch-pages" data-frame="switch-pages">
+          {m.tabs.map(t => <button key={t.href} type="button" data-frame="switch-page" data-rest={t.href} aria-current={t.href === hash ? 'page' : undefined} onClick={() => { go(t.href); onPick(false) }}>{t.label}</button>)}
         </div>
       </div>
     )
@@ -100,7 +100,7 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
   return (
     <nav className="live-switch-wrap" aria-label="Menus and pages">
       <div className="live-views" role="group" aria-label="Views">
-        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
+        {WORLD_VIEWS.map(v => <a key={v.id} href={v.href} data-rest={v.href} data-rest-ms={VIEW_REST_MS} aria-current={v.id === 'console' ? 'page' : undefined}>{v.label}</a>)}
       </div>
       <div className="live-switch">
         {group('home').map(col)}
@@ -108,6 +108,35 @@ function Switcher({ scope, hash, items, onPick }: { scope: Scope; hash: string; 
         <div className="live-switch-grp"><h4>Watch</h4><div className="live-switch-g">{group('watch').map(col)}</div></div>
       </div>
     </nav>
+  )
+}
+
+/** The views are whole worlds to draw, so resting on one waits a little longer before going there. */
+const VIEW_REST_MS = 240
+
+/**
+ * The scope button and its switcher. A mouse resting on the button opens it; resting on a page, menu or view goes
+ * there with the switcher still up; Escape goes back to where it was opened. Clicks and touch work as before.
+ */
+function ScopeSwitch({ button, scope, hash, items }: { button: ReactNode; scope: Scope; hash: string; items: InboxItem[] }) {
+  const [open, setOpen] = useState(false)
+  const back = useRef(hash)
+  const change = (next: boolean) => {
+    if (next && !open) back.current = window.location.hash || hash
+    setOpen(next)
+  }
+  const hover = useHoverMenu(open, {
+    onOpenChange: change,
+    onRest: el => { const href = el.dataset.rest; if (href) go(href) },
+    onBack: () => go(back.current),
+  })
+  return (
+    <Popover open={open} onOpenChange={change}>
+      <PopoverTrigger asChild {...hover.triggerProps}>{button}</PopoverTrigger>
+      <PopoverContent align="start" className="live-switch-pop" {...hover.contentProps}>
+        <Switcher scope={scope} hash={hash} items={items} onPick={() => undefined} />
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -155,9 +184,9 @@ function StatusMenu({ status, compact }: { status: LiveFrameStatus; compact?: bo
       <PopoverTrigger asChild>
         <button type="button" className="live-env" data-tone={tone} title={head} aria-label={`Status: ${head}`}>{compact ? null : <span>{head}</span>}</button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" className="live-menu live-status-menu">
+      <PopoverContent align="start" side="top" data-glide-box className="live-menu live-status-menu">
         <h4>{head}</h4>
-        <button type="button" onClick={status.onRefresh}>Refresh</button>
+        <button type="button" data-glide onClick={status.onRefresh}>Refresh</button>
         <DomainStatusList />
         <h4>Appearance</h4>
         <Looks />
@@ -177,10 +206,10 @@ function BellMenu({ items, now, onOpen }: { items: InboxItem[]; now: number; onO
       <PopoverTrigger asChild>
         <RoundButton label={waits.length ? `Inbox, ${waits.length} waiting` : 'Inbox'} badge={waits.length || undefined} badgeTone={waits.some(t => t.tone === 'fail') ? 'fail' : 'warn'}><Bell aria-hidden /></RoundButton>
       </PopoverTrigger>
-      <PopoverContent align="end" side="top" className="live-menu live-bell">
+      <PopoverContent align="end" side="top" data-glide-box className="live-menu live-bell">
         <h4>Inbox</h4>
         {waits.length ? waits.map(t => (
-          <button key={t.id} type="button" onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}><span>{t.title}</span><small>{ago(t.at, now)}</small></button>
+          <button key={t.id} type="button" data-glide onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}><span>{t.title}</span><small>{ago(t.at, now)}</small></button>
         )) : <p className="live-empty">Nothing waits on you</p>}
       </PopoverContent>
     </Popover>
@@ -192,12 +221,12 @@ function LayoutMenu({ layout, edit }: { layout: ReturnType<typeof useViewerLayou
   return (
     <Popover>
       <PopoverTrigger asChild><RoundButton label="Layout"><SlidersHorizontal aria-hidden /></RoundButton></PopoverTrigger>
-      <PopoverContent align="end" className="live-menu">
-        <button type="button" aria-pressed={layout.side.at === 'left'} onClick={() => edit(l => setSide(l, { at: 'left' }))}>Sidebar on the left</button>
-        <button type="button" aria-pressed={layout.side.at === 'right'} onClick={() => edit(l => setSide(l, { at: 'right' }))}>Sidebar on the right</button>
-        <button type="button" onClick={() => edit(l => setSide(l, { open: !l.side.open }))}>{layout.side.open ? 'Hide sidebar (⌘\\)' : 'Show sidebar (⌘\\)'}</button>
+      <PopoverContent align="end" data-glide-box className="live-menu">
+        <button type="button" data-glide aria-pressed={layout.side.at === 'left'} onClick={() => edit(l => setSide(l, { at: 'left' }))}>Sidebar on the left</button>
+        <button type="button" data-glide aria-pressed={layout.side.at === 'right'} onClick={() => edit(l => setSide(l, { at: 'right' }))}>Sidebar on the right</button>
+        <button type="button" data-glide onClick={() => edit(l => setSide(l, { open: !l.side.open }))}>{layout.side.open ? 'Hide sidebar (⌘\\)' : 'Show sidebar (⌘\\)'}</button>
         <hr />
-        <button type="button" onClick={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))}>Reset layout</button>
+        <button type="button" data-glide onClick={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))}>Reset layout</button>
       </PopoverContent>
     </Popover>
   )
@@ -233,15 +262,15 @@ function SectionMenu({ f, scope, edit, index, last }: { f: FilledSection; scope:
       <PopoverTrigger asChild>
         <RoundButton label={`${f.name} options`}><MoreHorizontal aria-hidden /></RoundButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="live-menu">
+      <PopoverContent align="end" data-glide-box className="live-menu">
         {d.activeName ? (
-          <button type="button" onClick={() => edit(l => editSection(l, scope, x.id, { mode: x.mode === 'active' ? 'all' : 'active' }))}>
+          <button type="button" data-glide onClick={() => edit(l => editSection(l, scope, x.id, { mode: x.mode === 'active' ? 'all' : 'active' }))}>
             {x.mode === 'active' ? `Show all (${d.name})` : `Only live (${d.activeName})`}
           </button>
         ) : null}
-        <button type="button" disabled={index === 0} onClick={() => edit(l => moveSection(l, scope, x.id, index - 1))}>Move up</button>
-        <button type="button" disabled={index === last} onClick={() => edit(l => moveSection(l, scope, x.id, index + 1))}>Move down</button>
-        <button type="button" onClick={() => edit(l => removeSection(l, scope, x.id))}>Remove section</button>
+        <button type="button" data-glide disabled={index === 0} onClick={() => edit(l => moveSection(l, scope, x.id, index - 1))}>Move up</button>
+        <button type="button" data-glide disabled={index === last} onClick={() => edit(l => moveSection(l, scope, x.id, index + 1))}>Move down</button>
+        <button type="button" data-glide onClick={() => edit(l => removeSection(l, scope, x.id))}>Remove section</button>
       </PopoverContent>
     </Popover>
   )
@@ -310,10 +339,10 @@ function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { fi
       })}
       <Popover>
         <PopoverTrigger asChild><button type="button" className="live-add">+ Add section</button></PopoverTrigger>
-        <PopoverContent align="start" className="live-menu">
-          {left.map(src => <button key={src} type="button" onClick={() => edit(l => addSection(l, scope, src))}>{SOURCES[src].activeName ?? SOURCES[src].name}</button>)}
+        <PopoverContent align="start" data-glide-box className="live-menu">
+          {left.map(src => <button key={src} type="button" data-glide onClick={() => edit(l => addSection(l, scope, src))}>{SOURCES[src].activeName ?? SOURCES[src].name}</button>)}
           {left.length ? <hr /> : null}
-          <button type="button" onClick={() => edit(l => resetStack(l, scope))}>Reset {scopeName(scope)} to default</button>
+          <button type="button" data-glide onClick={() => edit(l => resetStack(l, scope))}>Reset {scopeName(scope)} to default</button>
         </PopoverContent>
       </Popover>
     </>
@@ -435,6 +464,8 @@ function BesidePaneSlot({ href, index, shares, edit, main }: { href: string; ind
 export function LiveFrame({ status, children }: { status: LiveFrameStatus; children: ReactNode }) {
   const hash = useHash()
   const wide = useWide()
+  // The gliding hover mark for every menu marked data-glide-box (@bifrost/ui/frame).
+  useGlide()
   const room = useRoomToSplit()
   const place = loopPlaceOf(hash)
   const scope = place.menu.id
@@ -564,10 +595,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     <FrameSidebar
       side={side.at} width={side.width}
       header={<>
-        <Popover>
-          <PopoverTrigger asChild>{scopeButton(() => undefined)}</PopoverTrigger>
-          <PopoverContent align="start" className="live-switch-pop"><Switcher scope={scope} hash={hash} items={inbox.items} onPick={() => undefined} /></PopoverContent>
-        </Popover>
+        <ScopeSwitch button={scopeButton(() => undefined)} scope={scope} hash={hash} items={inbox.items} />
         <RoundButton label="Hide sidebar (⌘\)" onClick={() => edit(l => setSide(l, { open: false }))}><PanelLeft aria-hidden /></RoundButton>
       </>}
       onSearch={() => go('#loop-search')} searchHint="⌘K"
@@ -594,10 +622,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
         leading={side.open ? null : <>
           <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>
           {/* With the sidebar folded the scope button stays at the top left, so every view and menu is still one tap away. */}
-          <Popover>
-            <PopoverTrigger asChild>{scopeButton(() => undefined)}</PopoverTrigger>
-            <PopoverContent align="start" className="live-switch-pop"><Switcher scope={scope} hash={hash} items={inbox.items} onPick={() => undefined} /></PopoverContent>
-          </Popover>
+          <ScopeSwitch button={scopeButton(() => undefined)} scope={scope} hash={hash} items={inbox.items} />
         </>}
         controls={<LayoutMenu layout={layout} edit={edit} />}
       >
