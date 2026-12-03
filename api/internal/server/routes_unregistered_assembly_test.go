@@ -6,6 +6,5 @@ package server
 var _ = heldUnregistered(
 	"GET /api/v1/agentrt/whoami",
 	"GET /api/v1/bus/problems",
-	"GET /api/v1/delivery/released",
 	"GET /api/v1/readings/evaluation",
 )
