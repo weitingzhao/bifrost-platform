@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { Button, SegmentControl, ViewState } from '@bifrost/ui'
 import { needsYouCountText, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
+import { isSignedOut } from '@/pages/shell/ci/ciStatusWords'
+import { askToSignIn } from '@/lib/shell/signIn'
+import { WhatTip } from './WhatTip'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
 import {
   COUNT_COLOR, SEGMENT_TITLE, SEGMENT_WHAT, decidedRows, groupTone, groupWaiting, loopWaitingRows,
@@ -26,8 +29,9 @@ const TAG_TONE: Record<WaitingTag['tone'], string> = {
 /** The one thing to press: a filled button with its verb. */
 const BUTTON = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-[var(--control-radius)] bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] no-underline shadow-sm hover:opacity-90'
 
-function CountPill({ n, tone }: { n: number; tone: WaitTone }) {
-  if (n === 0) return <span className="text-xs text-muted-foreground">0</span>
+/** known false: the lists may be short, so an empty one is a dash, never 0 (nothing read is not nothing waiting). */
+function CountPill({ n, tone, known }: { n: number; tone: WaitTone; known: boolean }) {
+  if (n === 0) return known ? <span className="text-xs text-muted-foreground">0</span> : <span className="text-xs text-muted-foreground" title="Not read">–</span>
   return <span className="inline-flex min-w-6 items-center justify-center rounded-full px-2 text-xs font-bold text-black" style={{ backgroundColor: COUNT_COLOR[tone] }}>{n}</span>
 }
 
@@ -56,14 +60,14 @@ function outcomeOf(line: string): string {
   return line.split(' at ')[0]
 }
 
-function Decided({ rows, now }: { rows: DecidedRow[]; now: number }) {
+function Decided({ rows, now, known }: { rows: DecidedRow[]; now: number; known: boolean }) {
   return <div className="flex flex-col gap-1 border-t border-[var(--table-rule)] pt-2">
     <p className="m-0 flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-      <span>Decided recently · {rows.length}</span>
+      <span>Decided recently · {known || rows.length > 0 ? rows.length : '–'}</span>
       <a href="#records?tab=closed" className="text-xs font-semibold text-[var(--primary)] underline underline-offset-2">All decided →</a>
     </p>
     {rows.length === 0
-      ? <p className="m-0 text-xs text-muted-foreground">Nothing in the last days.</p>
+      ? <p className="m-0 text-xs text-muted-foreground">{known ? 'Nothing in the last days.' : 'Not read yet'}</p>
       : <ul className="m-0 flex list-none flex-col gap-0.5 p-0">{rows.slice(0, DECIDED_SHOWN).map(r => <li key={r.id}>
           <a href={r.href} className="flex min-h-10 flex-col justify-center gap-0.5 rounded px-1 text-xs text-foreground no-underline hover:bg-secondary">
             <span className="truncate font-semibold">{r.title}</span>
@@ -122,12 +126,14 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
       <div role="group" aria-label="Groups" className="flex flex-wrap gap-2">
         {groups.map(g => <Button key={g.segment} type="button" variant="secondary" aria-pressed={one ? current === g.segment : undefined} onClick={() => jump(g.segment)}
           className="min-h-10 gap-2 px-4 text-sm font-semibold text-foreground">
-          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />{!one && <span aria-hidden className="text-muted-foreground">↓</span>}
+          {SEGMENT_TITLE[g.segment]} <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} known={known} />{!one && <span aria-hidden className="text-muted-foreground">↓</span>}
         </Button>)}
       </div>
     </div>}
     {/* Read state as the shared state strip: what was read stays below; amber when lists may be short, red when a read failed. */}
-    {unknown && <ViewState kind="stale" layout="strip" title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />}
+    {unknown && (isSignedOut(unknown)
+      ? <ViewState kind="stale" layout="strip" title="Sign in to read everything" detail={`These lists may be short: ${unknown}`} actionLabel="Sign in" onAction={askToSignIn} />
+      : <ViewState kind="stale" layout="strip" title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />)}
     {data.alertsError && <ViewState kind="failed" layout="strip" title="What needs your hands could not be read" detail={data.alertsError} />}
     {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>
@@ -138,22 +144,22 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
     {shown.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
       className="flex scroll-mt-28 flex-col gap-2 rounded-xl border border-[var(--card-border)] p-3"
       style={g.rows.length > 0 ? { borderColor: COUNT_COLOR[groupTone(g.rows, now)] } : undefined}>
-      <h3 className="m-0">
+      <h3 className="m-0 flex items-center gap-2">
         {one || only != null
-          ? <span className="flex min-h-11 items-center gap-2 text-base font-semibold"><span>{SEGMENT_TITLE[g.segment]}</span><CountPill n={g.rows.length} tone={groupTone(g.rows, now)} /></span>
+          ? <span className="flex min-h-11 flex-1 items-center gap-2 text-base font-semibold"><span>{SEGMENT_TITLE[g.segment]}</span><CountPill n={g.rows.length} tone={groupTone(g.rows, now)} known={known} /></span>
           : <button type="button" aria-expanded={isOpen(g.segment)} aria-controls={`waiting-${g.segment}-body`} onClick={() => toggle(g.segment)}
-              className="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent p-0 text-left text-base font-semibold text-foreground">
+              className="flex min-h-11 flex-1 items-center gap-2 border-0 bg-transparent p-0 text-left text-base font-semibold text-foreground">
               <span aria-hidden className="inline-block w-4 text-muted-foreground">{isOpen(g.segment) ? '▾' : '▸'}</span>
               <span>{SEGMENT_TITLE[g.segment]}</span>
-              <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} />
+              <CountPill n={g.rows.length} tone={groupTone(g.rows, now)} known={known} />
             </button>}
+        <WhatTip label={SEGMENT_TITLE[g.segment]}>{SEGMENT_WHAT[g.segment]}</WhatTip>
       </h3>
       {isOpen(g.segment) && <div id={`waiting-${g.segment}-body`} className="flex flex-col gap-2">
-        <p className="m-0 text-xs text-muted-foreground">{SEGMENT_WHAT[g.segment]}</p>
         {g.rows.length > 0
           ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={now} />)}</ul>
           : <p className="m-0 flex min-h-12 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-sm text-muted-foreground">{known ? 'Nothing waits here now' : 'Not read yet'}</p>}
-        {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} />}
+        {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} known={known} />}
       </div>}
     </div>)}
     </div>

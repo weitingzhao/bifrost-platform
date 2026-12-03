@@ -43,3 +43,50 @@ it('says a short read and a failed alerts read with the shared state strip', () 
   expect(strips[0].textContent).toContain('These lists may be short: approvals: HTTP 401')
   expect(strips[1].textContent).toContain('What needs your hands could not be read')
 })
+
+// STG review of the dark look 2026-12-02 (stg-overview-390.png): signed out, the total said Unknown while every empty
+// group and "Decided recently" said 0 and "Nothing in the last days"; a list that was not read is a dash, not none.
+it('writes a dash, not 0, for empty groups and decisions when the lists may be short', () => {
+  render(<LoopWaiting data={data({ count: { state: 'unknown', reason: 'approvals (engine): sign in to read (HTTP 401)' } })} />)
+  const groups = within(screen.getByRole('group', { name: 'Groups' })).getAllByRole('button')
+  const empty = groups.filter(b => !/Laws/.test(b.textContent ?? '') && b.textContent?.includes('–'))
+  expect(empty.length).toBeGreaterThan(0)
+  expect(groups.some(b => /\b0\b/.test(b.textContent ?? ''))).toBe(false)
+  expect(screen.getAllByText(/Decided recently · –/).length).toBeGreaterThan(0)
+  expect(screen.queryByText('Nothing in the last days.')).toBeNull()
+})
+
+// Positive control of the case above: with the count read, an empty list is a real 0.
+it('keeps 0 for empty groups when the count was read', () => {
+  render(<LoopWaiting data={data()} />)
+  const groups = within(screen.getByRole('group', { name: 'Groups' })).getAllByRole('button')
+  expect(groups.some(b => /\b0\b/.test(b.textContent ?? ''))).toBe(true)
+  expect(screen.getAllByText('Decided recently · 0').length).toBeGreaterThan(0)
+})
+
+// Same review: signed out, the strip offers the way in instead of a paragraph about HTTP 401 (ISSUE-117).
+it('offers Sign in on the strip when the short read is a signed-out one', () => {
+  let asked = 0
+  const onAsk = () => { asked += 1 }
+  window.addEventListener('bifrost:sign-in', onAsk)
+  render(<LoopWaiting data={data({ count: { state: 'unknown', reason: 'approvals: HTTP 401' } })} />)
+  const strip = screen.getAllByRole('alert')[0]
+  expect(strip.textContent).toContain('Sign in to read everything')
+  fireEvent.click(within(strip).getByRole('button', { name: 'Sign in' }))
+  window.removeEventListener('bifrost:sign-in', onAsk)
+  expect(asked).toBe(1)
+})
+
+// Same review, ZONE-1 五: each group's explaining sentence took a line; it opens from a "?" beside the title.
+it('keeps each group explanation behind a ? beside the title', () => {
+  render(<LoopWaiting data={data()} />)
+  expect(screen.queryByText(/open one to approve or reject it/)).toBeNull()
+  expect(screen.getAllByRole('button', { name: /^About / }).length).toBe(5)
+})
+
+// Control for the case above: the sentence is still there, one press away.
+it('opens a group explanation from its ?', () => {
+  render(<LoopWaiting data={data()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'About Laws' }))
+  expect(screen.getByRole('note').textContent).toContain('open one to approve or reject it')
+})

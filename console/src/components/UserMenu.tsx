@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, StatusLamp, cn } from '@bifrost/ui'
 import { RefreshCw, User } from 'lucide-react'
 import {
@@ -14,6 +14,7 @@ import {
   platformAuthAuthenticatedBadgeClass,
   platformAuthRoleBadgeClass,
 } from '@/lib/platformAuthUi'
+import { SIGN_IN_EVENT } from '@/lib/shell/signIn'
 
 export type UserMenuProps = {
   /** Ops platform-api health. */
@@ -48,6 +49,14 @@ export function UserMenu({
   const isUnreadable = capsError && caps == null
   const isInvalidToken = token !== '' && !isAuthenticated && !capsLoading && !isUnreadable
   const askSignIn = signIn && !isAuthenticated && !capsLoading
+
+  // A page that could not read something signed out asks here (askToSignIn); only the menu that says Sign in answers.
+  useEffect(() => {
+    if (!askSignIn) return
+    const onAsk = () => { setOpen(true); setShowTokenForm(true) }
+    window.addEventListener(SIGN_IN_EVENT, onAsk)
+    return () => window.removeEventListener(SIGN_IN_EVENT, onAsk)
+  }, [askSignIn])
 
   function handleConnect() {
     const next = tokenInput.trim()

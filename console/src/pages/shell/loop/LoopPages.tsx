@@ -1,6 +1,7 @@
 import { useSearchIndex } from './useSearchIndex'
 import { byKind, KIND_LABEL, searchHits } from './searchModel'
 import { useState } from 'react'
+import { WhatTip } from './WhatTip'
 import { OwnerIssues } from '@/pages/shell/owner/OwnerIssues'
 import { loopMenu, placeLabel, readRecent } from '@/lib/shell/loopFrame'
 
@@ -26,7 +27,8 @@ const SEGMENTS: Segment[] = [
 export type LoopCounts = Partial<Record<string, number>>
 
 export function LoopOverview({ counts, colors }: { counts?: LoopCounts; colors?: Partial<Record<string, string>> }) {
-  return <section aria-label="Loop" className="flex flex-col gap-2">
+  return <section aria-label="Loop" className="relative flex flex-col gap-2">
+    <div className="absolute right-0 top-0"><WhatTip label="the loop">Left, your loop: laws, plan, audit. Right, the agents&apos; loop. A number is what waits on you there.</WhatTip></div>
     <svg viewBox="20 135 640 230" role="img" aria-label="The two loops as one figure eight" className="w-full max-w-[560px] self-center">
       <path fill="none" stroke="var(--muted-foreground)" strokeWidth="2.5" strokeDasharray="8 10"
         d="M340 250 C410 160 570 140 570 250 C570 360 410 340 340 250 C270 160 110 140 110 250 C110 360 270 340 340 250" />
@@ -37,7 +39,6 @@ export function LoopOverview({ counts, colors }: { counts?: LoopCounts; colors?:
         {n > 0 && <g><circle cx={s.x + 78} cy={s.y - 30} r="16" fill={colors?.[s.menu] ?? 'var(--color-warning)'} /><text x={s.x + 78} y={s.y - 24} textAnchor="middle" fontSize="17" fontWeight="700" fill="#000">{n}</text></g>}
       </a> })}
     </svg>
-    <p className="m-0 text-center text-xs text-muted-foreground">Left, your loop: laws, plan, audit. Right, the agents&apos; loop. A number is what waits on you there.</p>
   </section>
 }
 
