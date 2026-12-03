@@ -158,7 +158,7 @@ func New(cfg *config.Config) (*Server, error) {
 	auditPath := ""
 	if dataDir := strings.TrimSpace(os.Getenv("PLATFORM_DATA_DIR")); dataDir != "" && k8sstate.Wanted() {
 		if ns := k8sstate.Namespace(); ns != "" {
-			statefile.Use(k8sstate.New(ns, k8sstate.ClientsFromEnv()), dataDir)
+			statefile.Use(k8sstate.New(ns, k8sstate.ClientsFromEnv()).WithWatchedReads(), dataDir)
 			auditPath = filepath.Join(dataDir, "audit", "audit-"+config.CurrentRole().String()+".json")
 			slog.Info("platform state in ConfigMaps", "namespace", ns, "data_dir", dataDir, "audit", auditPath)
 		} else {

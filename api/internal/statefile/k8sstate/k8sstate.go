@@ -40,6 +40,11 @@ const (
 type Backend struct {
 	ns      string
 	clients func() (kubernetes.Interface, error)
+
+	// watched: Read answers from a watch (WithWatchedReads).
+	watched   bool
+	cacheOnce sync.Once
+	rc        *readCache
 }
 
 func New(namespace string, clients func() (kubernetes.Interface, error)) *Backend {
@@ -58,9 +63,13 @@ func Name(key string) string {
 	return namePrefx + n
 }
 
-// site names the key on the client's request counts (kubemetrics), so a key
-// read too often shows as statefile:<key> instead of the unnamed "-".
+// site names the key's first segment on the client's request counts
+// (kubemetrics), statefile:catalog for catalog/seats.json: the series stay
+// as few as the stores, not one per key.
 func site(ctx context.Context, key string) context.Context {
+	if i := strings.IndexByte(key, '/'); i > 0 {
+		key = key[:i]
+	}
 	return kubemetrics.WithSite(ctx, "statefile:"+key)
 }
 
@@ -70,10 +79,7 @@ func (b *Backend) Read(ctx context.Context, key string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	cm, err := core.CoreV1().ConfigMaps(b.ns).Get(ctx, Name(key), metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil, fs.ErrNotExist
-	}
+	cm, err := b.readThrough(ctx, core, Name(key))
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +105,8 @@ func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
 	for attempt := 0; attempt < 3; attempt++ {
 		cm, err := cms.Get(ctx, name, metav1.GetOptions{})
 		if apierrors.IsNotFound(err) {
-			_, err = cms.Create(ctx, &corev1.ConfigMap{
+			var made *corev1.ConfigMap
+			made, err = cms.Create(ctx, &corev1.ConfigMap{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: name, Namespace: b.ns,
 					Labels:      map[string]string{labelKey: "true", "app.kubernetes.io/managed-by": "bifrost-platform"},
@@ -110,6 +117,9 @@ func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
 			if apierrors.IsAlreadyExists(err) {
 				continue
 			}
+			if err == nil {
+				b.cache().wrote(made)
+			}
 			return err
 		}
 		if err != nil {
@@ -119,9 +129,12 @@ func (b *Backend) Write(ctx context.Context, key string, data []byte) error {
 			cm.Data = map[string]string{}
 		}
 		cm.Data[dataKey] = string(data)
-		_, err = cms.Update(ctx, cm, metav1.UpdateOptions{})
+		done, err := cms.Update(ctx, cm, metav1.UpdateOptions{})
 		if apierrors.IsConflict(err) {
 			continue
+		}
+		if err == nil {
+			b.cache().wrote(done)
 		}
 		return err
 	}
@@ -149,9 +162,12 @@ func (b *Backend) Update(ctx context.Context, key string, mutate func(old []byte
 			if err := tooBig(key, next); err != nil {
 				return err
 			}
-			_, err = cms.Create(ctx, newConfigMap(b.ns, name, key, next), metav1.CreateOptions{})
+			made, err := cms.Create(ctx, newConfigMap(b.ns, name, key, next), metav1.CreateOptions{})
 			if apierrors.IsAlreadyExists(err) {
 				continue
+			}
+			if err == nil {
+				b.cache().wrote(made)
 			}
 			return err
 		}
@@ -176,9 +192,12 @@ func (b *Backend) Update(ctx context.Context, key string, mutate func(old []byte
 		}
 		warnIfLarge(key, len(next))
 		cm.Data[dataKey] = string(next)
-		_, err = cms.Update(ctx, cm, metav1.UpdateOptions{})
+		done, err := cms.Update(ctx, cm, metav1.UpdateOptions{})
 		if apierrors.IsConflict(err) {
 			continue
+		}
+		if err == nil {
+			b.cache().wrote(done)
 		}
 		return err
 	}
