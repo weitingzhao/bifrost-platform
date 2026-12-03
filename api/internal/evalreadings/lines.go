@@ -366,3 +366,52 @@ func (s ledgerSource) lineOwnerDailyCardReadings(w Window) ([]Reading, error) {
 	}
 	return out, nil
 }
+
+// reviewPrefix starts the title of a line's self-review ledger item
+// (ISSUE-118: one every 7 days, before-and-after numbers in its text).
+const reviewPrefix = "自评"
+
+// reviewAgeReadings: review_age_days, per line, the days from its latest
+// self-review (a ledger item whose title starts with reviewPrefix, from
+// ledger_entry_written) to the window's end. A line with ledger entries but
+// no self-review before the window's end is unmeasured.
+func (s ledgerSource) reviewAgeReadings(w Window) ([]Reading, error) {
+	const name = "review_age_days"
+	d := lineDef("event ledger ledger_entry_written (the lines' ledgers, put_ledger_entry)",
+		"per line: window end - the time of the latest item whose title starts with "+reviewPrefix+" written before it, in days")
+	rows, err := s.ofType("ledger_entry_written", time.Time{}, w.To)
+	if err != nil {
+		return nil, fmt.Errorf("ledger_entry_written: %w", err)
+	}
+	lines := map[string]bool{}
+	latest := map[string]time.Time{}
+	for _, r := range rows {
+		line := str(r.Body, "line")
+		if line == "" || !r.At.Before(w.To) {
+			continue
+		}
+		lines[line] = true
+		if str(r.Body, "kind") != "item" || !strings.HasPrefix(strings.TrimSpace(str(r.Body, "title")), reviewPrefix) {
+			continue
+		}
+		if r.At.After(latest[line]) {
+			latest[line] = r.At
+		}
+	}
+	if len(lines) == 0 {
+		return []Reading{finish(Reading{Name: name, Unit: "days", Window: w, Definition: d, Note: "no line wrote a ledger entry before the window's end"}, false)}, nil
+	}
+	out := make([]Reading, 0, len(lines))
+	for _, line := range sortedKeys(lines) {
+		at, ok := latest[line]
+		if !ok {
+			out = append(out, finish(Reading{Name: name, Labels: map[string]string{"line": line}, Unit: "days", Window: w, Definition: d,
+				Note: "no self-review item (title starting " + reviewPrefix + ") before the window's end"}, false))
+			continue
+		}
+		v := w.To.Sub(at).Hours() / 24
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"line": line}, Value: &v, Unit: "days", Samples: 1, Window: w, Definition: d,
+			Note: "latest self-review " + at.UTC().Format(time.RFC3339)}, false))
+	}
+	return out, nil
+}

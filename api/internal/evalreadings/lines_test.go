@@ -151,3 +151,35 @@ func TestLineOwnerDailyCards(t *testing.T) {
 		t.Fatalf("unclassified only: %+v", rs)
 	}
 }
+
+// Origin: ISSUE-118 (2026-12-02): each line writes a self-review ledger item every 7 days, titled starting 自评; the
+// ledger binds a standard to review_age_days. A line with entries but no self-review is unmeasured, not 0; an item
+// titled otherwise and an entry after the window's end do not count.
+func TestReviewAgeDays(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC), 1)
+	entry := func(line, kind, title string, at time.Time) eventlog.Row {
+		return row("ledger_entry_written", at, map[string]any{"line": line, "kind": kind, "title": title})
+	}
+	src := ledgerSource{ofType: func(typ string, _, _ time.Time) ([]eventlog.Row, error) {
+		return []eventlog.Row{
+			entry("8-2-comm-desk", "item", "自评 2026-12-02：沟通模块", day.To.Add(-7*24*time.Hour)),
+			entry("8-2-comm-desk", "item", "Bus 页提速", day.To.Add(-time.Hour)),
+			entry("8-2-comm-desk", "item", "自评 2026-12-10", day.To.Add(time.Hour)),
+			entry("8-3-metrics", "goal", "自评 is not a goal", day.To.Add(-2*time.Hour)),
+		}, nil
+	}}
+	rs, err := src.reviewAgeReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Reading{}
+	for _, r := range rs {
+		got[r.Labels["line"]] = r
+	}
+	if r := got["8-2-comm-desk"]; r.Value == nil || *r.Value != 7 {
+		t.Fatalf("comm desk: %+v", r)
+	}
+	if r := got["8-3-metrics"]; r.Status != StatusUnmeasured || r.Value != nil {
+		t.Fatalf("no self-review yet: %+v", r)
+	}
+}

@@ -100,6 +100,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, daily...)
+	reviews, err := s.reviewAgeReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, reviews...)
 	out = append(out, lineRollbackReading(w))
 	out = lineUnknownShares(out, w)
 	out = append(out, s.lawLandingReadings(w)...)
