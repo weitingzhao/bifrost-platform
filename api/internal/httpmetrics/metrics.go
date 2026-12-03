@@ -71,6 +71,7 @@ type Metrics struct {
 	requests map[httpRequestKey]*atomic.Uint64
 	latency  map[httpLatencyKey]*httpLatency
 	tools    toolCalls
+	sessions mcpSessions
 }
 
 func New() *Metrics {
@@ -163,6 +164,7 @@ func (m *Metrics) Middleware(mux *chi.Mux) func(http.Handler) http.Handler {
 			streamed := upgraded || strings.HasPrefix(ww.Header().Get("Content-Type"), "text/event-stream")
 			m.record(rctx.RoutePattern(), r.Method, status, elapsed, streamed)
 			m.recordTool(r, status)
+			m.sessions.record(r)
 		})
 	}
 }

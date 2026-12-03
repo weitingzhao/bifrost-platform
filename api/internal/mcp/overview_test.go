@@ -3,6 +3,8 @@ package mcp
 import (
 	"testing"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
 )
 
 // MCP plan J (2026-12-02): the Console had no view of the MCP servers, their redundancy or naming; the overview
@@ -48,5 +50,19 @@ func TestBuildOverviewFromEmbeddedTools(t *testing.T) {
 	}
 	if len(o.Servers) < 4 || len(o.Tools) < 100 {
 		t.Fatalf("servers %d, tools %d", len(o.Servers), len(o.Tools))
+	}
+}
+
+// Origin: 2026-12-02, the overview's sessions: a session at behind 0 is
+// current, more is behind, one that could not count is unknown; none seen is
+// an empty list, not null.
+func TestSessionsOverviewCounts(t *testing.T) {
+	zero, two := 0, 2
+	o := SessionsOverview([]httpmetrics.MCPSession{{Session: "a", Behind: &zero}, {Session: "b", Behind: &two}, {Session: "c"}}, time.Time{})
+	if o.Current != 1 || o.Behind != 1 || o.Unknown != 1 || len(o.Items) != 3 || o.Rule == "" {
+		t.Fatalf("%+v", o)
+	}
+	if e := SessionsOverview(nil, time.Time{}); e.Items == nil || e.Current+e.Behind+e.Unknown != 0 {
+		t.Fatalf("%+v", e)
 	}
 }

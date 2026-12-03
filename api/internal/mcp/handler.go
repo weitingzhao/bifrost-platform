@@ -6,12 +6,19 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
 )
 
-type Handler struct{}
+type Handler struct {
+	// Sessions lists which MCP code the sessions that called this platform run (overview's sessions).
+	Sessions func() []httpmetrics.MCPSession
+	// Started is when this platform began keeping them.
+	Started time.Time
+}
 
 func NewHandler() *Handler {
-	return &Handler{}
+	return &Handler{Started: time.Now().UTC()}
 }
 
 func (h *Handler) HandleTools(w http.ResponseWriter, _ *http.Request) {

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"sort"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
 )
 
 // Overview is GET /api/v1/mcp/overview: what the platform MCP offers agents, computed from tools.json (written
@@ -23,6 +25,40 @@ type Overview struct {
 	Tools              []OverviewTool    `json:"tools"`
 	Coverage           any               `json:"coverage"`
 	CoverageUnmeasured string            `json:"coverage_unmeasured,omitempty"`
+	Sessions           OverviewSessions  `json:"sessions"`
+}
+
+// OverviewSessions is which MCP code the sessions that called the platform in the last day run, as their
+// MCP servers say (httpmetrics.MCPSession): current is behind 0, behind is more, unknown is a server that
+// could not count. Kept in memory since the platform started.
+type OverviewSessions struct {
+	Rule    string                   `json:"rule"`
+	Since   time.Time                `json:"since"`
+	Current int                      `json:"current"`
+	Behind  int                      `json:"behind"`
+	Unknown int                      `json:"unknown"`
+	Items   []httpmetrics.MCPSession `json:"items"`
+}
+
+const sessionsRule = "behind: commits that changed mcp/platform/src between the commit a session's MCP server started from and the origin/main its checkout last fetched; 0 is current"
+
+// SessionsOverview sums the sessions a platform saw.
+func SessionsOverview(items []httpmetrics.MCPSession, since time.Time) OverviewSessions {
+	o := OverviewSessions{Rule: sessionsRule, Since: since, Items: items}
+	if o.Items == nil {
+		o.Items = []httpmetrics.MCPSession{}
+	}
+	for _, it := range o.Items {
+		switch {
+		case it.Behind == nil:
+			o.Unknown++
+		case *it.Behind == 0:
+			o.Current++
+		default:
+			o.Behind++
+		}
+	}
+	return o
 }
 
 type OverviewRules struct {
@@ -205,5 +241,10 @@ func (h *Handler) HandleOverview(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "tools.json does not parse: " + err.Error()})
 		return
 	}
+	var seen []httpmetrics.MCPSession
+	if h.Sessions != nil {
+		seen = h.Sessions()
+	}
+	o.Sessions = SessionsOverview(seen, h.Started)
 	writeJSON(w, http.StatusOK, o)
 }

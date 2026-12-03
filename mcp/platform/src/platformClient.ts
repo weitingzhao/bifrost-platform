@@ -5,6 +5,7 @@ import { defaultMcpTokenFilePath, readMcpTokenFile, resolveTokenFrom } from './t
 import { bifrostSessionId } from './sessionId.js'
 import { currentTool, harnessOf } from './toolContext.js'
 import { OWNER_WAIT_NOTE, planWrite } from './writeGate.js'
+import { codeHeaders } from './mcpCode.js'
 
 function apiBase(): string {
   return process.env.PLATFORM_API_URL?.replace(/\/$/, '') ?? 'http://127.0.0.1:8780'
@@ -61,6 +62,7 @@ function requestHeaders(json: boolean): Record<string, string> {
     Accept: 'application/json',
     'X-Bifrost-Session': bifrostSessionId(),
     'X-Bifrost-Harness': harnessOf(),
+    ...codeHeaders(),
   }
   const tool = currentTool()
   if (tool) headers['X-Bifrost-MCP-Tool'] = tool

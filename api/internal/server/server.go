@@ -238,6 +238,7 @@ func New(cfg *config.Config) (*Server, error) {
 		audit:           audit,
 		httpMetrics:     newHTTPMetrics(),
 	}
+	srv.mcp.Sessions = srv.httpMetrics.MCPSessions
 	// An audit check's coverage records: the platform lists repo@commit from
 	// Gitea and reads the catalog universe kept by the map at ingest.
 	srv.checkup = checkup.API{DB: srv.bus.db, Who: writerOf,
