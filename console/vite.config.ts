@@ -27,6 +27,8 @@ export default defineConfig({
       { find: /^@bifrost\/ui\/city$/, replacement: path.join(uiRoot, 'dist/city/index.js') },
       { find: /^@bifrost\/ui\/city\/(.*)$/, replacement: path.join(uiRoot, 'dist/city/$1') },
       { find: '@bifrost/ui/communication', replacement: path.join(uiRoot, 'dist/communication/index.js') },
+      // The frame parts not re-exported at the root (StatusList, 0.93.0).
+      { find: /^@bifrost\/ui\/frame$/, replacement: path.join(uiRoot, 'dist/frame/index.js') },
       { find: '@bifrost/ui', replacement: path.join(uiRoot, 'dist/index.js') },
     ],
   },

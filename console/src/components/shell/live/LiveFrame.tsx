@@ -7,7 +7,11 @@ import {
   Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
   Search, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon,
 } from 'lucide-react'
+import { StatusList, type StatusRow } from '@bifrost/ui/frame'
+import { statusOfWord } from '@bifrost/ui/city/world'
 import { ToolsMenu } from '@/components/ToolsMenu'
+import { LIGHTS_ONLY, useDomainStatusObservation } from '@/domains/foundation/observation-access/domainStatus'
+import { domainConsoleHref } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { UserMenu } from '@/components/UserMenu'
 import { useConsoleAppearance, type Appearance } from '@/lib/shell/useConsoleAppearance'
 import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
@@ -121,6 +125,28 @@ function Looks() {
 const statusToneOf = (t: VerdictTone): FrameTone => (t === 'ok' ? 'ok' : t === 'degraded' ? 'warn' : t === 'failing' ? 'fail' : 'unknown')
 
 /** The environment and how it is: opens Refresh, the look, the external tools and the classic frame. */
+const LIST_TONE: Record<string, FrameTone> = { ok: 'ok', warn: 'warn', fail: 'fail' }
+
+/**
+ * Each domain's state in the status menu (bifrost-ui StatusList): the map's lights (catalog status, lights only),
+ * the word as the platform's overall says it. Reading, not read and older than the scan rounds are said in the note;
+ * a failed read keeps the domains it last read, each unknown, never ok and never an empty list.
+ */
+export function DomainStatusList() {
+  const q = useDomainStatusObservation(LIGHTS_ONLY)
+  const domains = q.data?.domains ?? []
+  const failed = q.error ? (q.error instanceof Error ? q.error.message : String(q.error)) : null
+  const rows: StatusRow[] = domains.map(d => {
+    const word = failed ? 'unknown' : statusOfWord(d.overall)
+    const name = (d as { name?: string }).name || d.id
+    return { key: d.id, label: name, word, tone: LIST_TONE[word] ?? 'unknown', onSelect: () => { window.location.hash = domainConsoleHref(d.id) } }
+  })
+  const note = failed ? `Not read: ${failed}`
+    : q.data == null ? 'Reading…'
+      : q.data.stale ? `Older than the scan rounds · ${q.data.at ?? 'time not given'}` : undefined
+  return <StatusList title="Domains" rows={rows} note={note} />
+}
+
 function StatusMenu({ status, compact }: { status: LiveFrameStatus; compact?: boolean }) {
   const tone = statusToneOf(status.tone)
   const head = `${status.env ? `${status.env.toUpperCase()} · ` : ''}${status.line}`
@@ -132,6 +158,7 @@ function StatusMenu({ status, compact }: { status: LiveFrameStatus; compact?: bo
       <PopoverContent align="start" side="top" className="live-menu live-status-menu">
         <h4>{head}</h4>
         <button type="button" onClick={status.onRefresh}>Refresh</button>
+        <DomainStatusList />
         <h4>Appearance</h4>
         <Looks />
         <h4>More</h4>

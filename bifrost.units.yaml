@@ -22,7 +22,7 @@ version: 1
 # ./api/cmd/unitplan, a process that has not read it yet); the plan's pin says
 # which and why.
 pins:
-  bifrost-ui: {commit: 024f34231f0f95175fb8a2143591d60d0ef4048f, advance: stg}
+  bifrost-ui: {commit: 58cc912ac0925dcc1e54408776468a49dff80e21, advance: stg}
   bifrost-trade-infra: {commit: b2bf087eba9d4db160ed501af3c9e8a7bd61aca2, advance: manual}
 
 modules:
