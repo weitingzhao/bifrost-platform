@@ -21,6 +21,8 @@ type effectItem struct {
 	What string `json:"what"`
 	When string `json:"when"`
 	Ref  string `json:"ref"`
+	// N is the item's number (a count, or seconds ago for a relay type).
+	N *float64 `json:"n,omitempty"`
 }
 
 type effectRow struct {
@@ -36,7 +38,17 @@ type effectRow struct {
 	How        string       `json:"how"`
 	Unmeasured string       `json:"unmeasured,omitempty"`
 	Items      []effectItem `json:"items,omitempty"`
+	// Facts and BeforeFacts are the numbers Value and Before are written
+	// from, by name, for the UI engine to word; each row's names are fixed
+	// (see the row's function). BaselineAt and BaselineNote say which
+	// baseline BeforeFacts came from when before_kind is baseline.
+	Facts        map[string]float64 `json:"facts,omitempty"`
+	BeforeFacts  map[string]float64 `json:"before_facts,omitempty"`
+	BaselineAt   string             `json:"baseline_at,omitempty"`
+	BaselineNote string             `json:"baseline_note,omitempty"`
 }
+
+func num(v float64) *float64 { return &v }
 
 type busEffect struct {
 	GeneratedAt time.Time   `json:"generated_at"`
@@ -80,8 +92,13 @@ func (s Deps) effectMainToSTG(now time.Time) effectRow {
 	} else {
 		row.Value = fmt.Sprintf("median %.0f s (%d landings, %d within 60 s)", m, n, fast)
 	}
+	row.Facts = map[string]float64{"landings": float64(n)}
+	if n > 0 {
+		row.Facts["median_s"], row.Facts["within_60s"] = m, float64(fast)
+	}
 	if pn > 0 {
 		row.Before, row.BeforeKind = fmt.Sprintf("median %.0f s the 24 h before (%d landings)", pm, pn), "previous"
+		row.BeforeFacts = map[string]float64{"median_s": pm, "landings": float64(pn)}
 	}
 	return row
 }
@@ -176,12 +193,14 @@ func (s Deps) effectListRuns(ctx context.Context, env string) []effectRow {
 		cluster.Unmeasured = err.Error()
 	} else {
 		cluster.Value = fmt.Sprintf("%.0f per 10 min", v[""])
+		cluster.Facts = map[string]float64{"per_10m": v[""]}
 		// Beside it, how busy CI was: runs created in the same 10 minutes
 		// and runs the cluster keeps (other clients list by what is kept).
 		if s.CachedRuns != nil {
 			if runs, ok := s.CachedRuns(""); ok {
 				created, kept := runsCreatedSince(runs, time.Now().Add(-10*time.Minute)), len(runs)
 				cluster.Value += fmt.Sprintf(" · %d runs started in the same 10 min, %d kept", created, kept)
+				cluster.Facts["runs_started_10m"], cluster.Facts["runs_kept"] = float64(created), float64(kept)
 			}
 		}
 	}
@@ -208,8 +227,9 @@ func (s Deps) effectListRuns(ctx context.Context, env string) []effectRow {
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].v > all[j].v })
 	own.Value = fmt.Sprintf("%.0f per 10 min", total)
+	own.Facts = map[string]float64{"per_10m": total}
 	for _, e := range all {
-		own.Items = append(own.Items, effectItem{What: e.k, When: fmt.Sprintf("%.0f", e.v)})
+		own.Items = append(own.Items, effectItem{What: e.k, When: fmt.Sprintf("%.0f", e.v), N: num(e.v)})
 	}
 	readers := effectRow{Key: "display_reads", Label: "Display pages reading runs",
 		How: "bifrost_bus_readers_*: reads answered from the run cache, sampled comparisons with a list, differences; since this process started."}
@@ -217,6 +237,7 @@ func (s Deps) effectListRuns(ctx context.Context, env string) []effectRow {
 		readers.Unmeasured = err.Error()
 	} else {
 		readers.Value = fmt.Sprintf("%.0f from the cache, %.0f sampled, %.0f differences", r["bifrost_bus_readers_cache_served_total"], r["bifrost_bus_readers_compared_total"], r["bifrost_bus_readers_mismatch_total"])
+		readers.Facts = map[string]float64{"cache_served": r["bifrost_bus_readers_cache_served_total"], "sampled": r["bifrost_bus_readers_compared_total"], "differences": r["bifrost_bus_readers_mismatch_total"]}
 	}
 	s.baselineInto(ctx, &cluster, "list_cluster")
 	s.baselineInto(ctx, &own, "list_platform_"+env)
@@ -236,13 +257,14 @@ func (s Deps) effectWakes(ctx context.Context, now time.Time) effectRow {
 		return row
 	}
 	row.Value = fmt.Sprintf("%d delivered, %d to the duty seat; %d acknowledged, median %.0f s", w.Delivered, w.Undeliverable, w.Acked, w.AckMedianSecs)
+	row.Facts = map[string]float64{"delivered": float64(w.Delivered), "to_duty_seat": float64(w.Undeliverable), "acknowledged": float64(w.Acked), "ack_median_s": w.AckMedianSecs}
 	seats := make([]string, 0, len(w.BySeat))
 	for k := range w.BySeat {
 		seats = append(seats, k)
 	}
 	sort.Strings(seats)
 	for _, k := range seats {
-		row.Items = append(row.Items, effectItem{What: k, When: fmt.Sprintf("%d", w.BySeat[k])})
+		row.Items = append(row.Items, effectItem{What: k, When: fmt.Sprintf("%d", w.BySeat[k]), N: num(float64(w.BySeat[k]))})
 	}
 	return row
 }
@@ -258,9 +280,11 @@ func (s Deps) effectRelay(ctx context.Context, env string) []effectRow {
 	}
 	age, err := s.Promql(ctx, fmt.Sprintf(`time() - max(bifrost_bus_gate_cluster_last_event_timestamp_seconds{namespace=%q})`, ns))
 	last := "unknown"
+	row.Facts = map[string]float64{"relayed": v["bifrost_bus_relay_published_total"], "errors": v["bifrost_bus_relay_errors_total"], "drift": v["bifrost_bus_relay_drift_total"]}
 	if err == nil {
 		if a, ok := age[""]; ok {
 			last = fmt.Sprintf("%.0f s ago", a)
+			row.Facts["last_cluster_event_s_ago"] = a
 		}
 	}
 	row.Value = fmt.Sprintf("%.0f relayed, %.0f errors, %.0f drift; last cluster event %s", v["bifrost_bus_relay_published_total"], v["bifrost_bus_relay_errors_total"], v["bifrost_bus_relay_drift_total"], last)
@@ -273,7 +297,7 @@ func (s Deps) effectRelay(ctx context.Context, env string) []effectRow {
 		}
 		sort.Strings(types)
 		for _, t := range types {
-			row.Items = append(row.Items, effectItem{What: t, When: "last published " + secondsAgo(ages[t])})
+			row.Items = append(row.Items, effectItem{What: t, When: "last published " + secondsAgo(ages[t]), N: num(ages[t])})
 		}
 	}
 	return []effectRow{row}
