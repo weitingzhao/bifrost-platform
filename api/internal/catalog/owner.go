@@ -362,3 +362,27 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }
+
+// OwnerLookup is the owner read of one repository for a reader in the same
+// process: the kept tables are read once and each path is answered as
+// GET /catalog/owner answers it (domains, perceived, by, entry; without the
+// nearest owner and the claim, which only the route computes). A repository
+// not scanned yet answers every path with the note "not scanned yet".
+func (s *Scanner) OwnerLookup(repo string) (func(path string) Owner, error) {
+	o, err := s.lastOwners(repo)
+	if err != nil {
+		return nil, err
+	}
+	pool, _ := s.Last(repo)
+	return func(p string) Owner { return OwnerOf(o, pool, p) }, nil
+}
+
+// OwnerOf is one path's owner by the map, as OwnerLookup answers it. For
+// many paths of one repository, take OwnerLookup once.
+func (s *Scanner) OwnerOf(repo, p string) (Owner, error) {
+	f, err := s.OwnerLookup(repo)
+	if err != nil {
+		return Owner{}, err
+	}
+	return f(p), nil
+}

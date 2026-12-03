@@ -117,3 +117,29 @@ func TestOutOfScopeClassesRestOnARulingInForce(t *testing.T) {
 		t.Error("an out-of-scope class with no ruling was taken")
 	}
 }
+
+// 2026-12-02, the metrics line (seat onboarding S5, actions outside the
+// doer's domain): the reading looks up tens of paths per commit in the same
+// process, where a request per path does not fit. OwnerLookup reads the
+// tables once and answers each path as the route does. The controls: a path
+// no row covers is unperceived as the route says; a repository not scanned
+// says so.
+func TestOwnerLookupAnswersAsTheRoute(t *testing.T) {
+	s := scanned(t, "api/internal/a/a.go", "api/internal/m/m.go", "api/internal/b/b.go", "console/src/pages/x/y.tsx")
+	look, err := s.OwnerLookup("r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"api/internal/a/a.go", "api/internal/m/m.go", "api/internal/b/b.go", "console/src/pages/x/y.tsx"} {
+		got, want := look(p), owner(t, s, p)
+		if got.Perceived != want.Perceived || got.By != want.By || len(got.Domains) != len(want.Domains) {
+			t.Errorf("%s: lookup %+v route %+v", p, got, want)
+		}
+	}
+	if o, err := s.OwnerOf("r", "api/internal/b/b.go"); err != nil || o.Perceived || o.Entry == nil {
+		t.Errorf("no row %+v %v", o, err)
+	}
+	if o, err := s.OwnerOf("never", "x"); err != nil || o.Perceived || o.Note != "not scanned yet" {
+		t.Errorf("not scanned %+v %v", o, err)
+	}
+}
