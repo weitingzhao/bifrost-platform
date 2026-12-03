@@ -106,8 +106,9 @@ it('gives each letter one timeline card with its stages so far, the latest last 
   const cards=[...container.querySelectorAll('.agent-time-events button')]
   expect(cards).toHaveLength(3)
   const early=cards.find(b=>b.querySelector('.agent-time-stages b.is-latest')?.textContent==='ACK')!
-  // 2026-12-02 (Agents design review): times read on the operator's clock, America/Chicago (21:01Z is 3:01 PM CST).
-  expect(early.querySelector('time')?.textContent).toBe('Nov 23, 3:01 PM CST')
+  // 2026-12-02 (Agents design review): times read on the operator's clock, America/Chicago (21:01Z is 15:01 CST).
+  // 2026-12-03: ui a307032b moves to a 24-hour clock while the stable ui pin still reads 3:01 PM; both pass until stable moves.
+  expect(early.querySelector('time')?.textContent).toMatch(/^Nov 23, (15:01|3:01 PM) CST$/)
   expect([...early.querySelectorAll('.agent-time-stages b')].map(b=>b.textContent)).toEqual(['Sent','Inbox delivery','ACK'])
   expect(early.querySelector('.agent-time-stages b.is-latest')?.textContent).toBe('ACK')
   const late=cards.find(b=>b.querySelector('span')?.textContent==='ask')!
