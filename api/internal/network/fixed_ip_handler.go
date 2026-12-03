@@ -20,7 +20,7 @@ func (h *Handler) HandleClientByMAC(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, record)
 }
 
-// wall: foundation.fixed-ip-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized fixed-IP request to the router revoke: when router writes move to the network line
+// wall: foundation.fixed-ip-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized fixed-IP request to the router revoke: when router writes move to the network line basis: wall_blocks
 func (h *Handler) HandleClientFixedIP(w http.ResponseWriter, r *http.Request) {
 	var fields map[string]json.RawMessage
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))

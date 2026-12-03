@@ -8,7 +8,7 @@ import (
 )
 
 // IssueForAdmin relies on the platform's existing Admin route middleware.
-// wall: foundation.harness-session-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized session request revoke: when sessions are issued by the preview gateway only
+// wall: foundation.harness-session-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized session request revoke: when sessions are issued by the preview gateway only basis: wall_blocks
 func IssueForAdmin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")

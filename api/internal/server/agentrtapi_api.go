@@ -369,7 +369,7 @@ func writeError(w http.ResponseWriter, status int, code, msg string) {
 
 // decode reads a JSON body of at most maxBody bytes into v, refusing unknown
 // fields.
-// wall: assembly.agentrt-body-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized agent runtime request revoke: when the runtime routes move into their domains' entries
+// wall: assembly.agentrt-body-cap law: LAW-10 三 reviewed: 2026-12-02 guards: an oversized agent runtime request revoke: when the runtime routes move into their domains' entries basis: wall_blocks
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 	dec.DisallowUnknownFields()
