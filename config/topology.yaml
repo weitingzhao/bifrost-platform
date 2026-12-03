@@ -27,7 +27,7 @@ nodes:
     label: mini-pc-a
     host: 192.168.10.70
     group: linux
-    compose_roles: [prod_compose, redis, nginx]
+    compose_roles: []
     k3s_roles: [k3s_server_1, api, redis, ingress, gitea, argocd]
     in_k3s_cluster: true
     grid: { row: 1, col: 0 }
@@ -48,7 +48,7 @@ nodes:
     label: mini-pc-c (ubt-k3s-01)
     host: 192.168.10.73
     group: linux
-    compose_roles: [planned_staging]
+    compose_roles: []
     k3s_roles: [k3s_server_1, k3s_server_3, monitoring, tekton]
     in_k3s_cluster: true
     grid: { row: 1, col: 3 }
@@ -57,7 +57,7 @@ nodes:
     label: gpu-server (4090)
     host: 192.168.10.60
     group: compute
-    compose_roles: [ollama_dev]
+    compose_roles: []
     k3s_roles: [k3s_agent_compute, ai_gpu, tekton_heavy]
     in_k3s_cluster: true
     grid: { row: 2, col: 1 }
@@ -67,7 +67,7 @@ nodes:
     host: 192.168.10.50
     ssh_port: 22
     group: mac
-    compose_roles: [dev_compose]
+    compose_roles: []
     k3s_roles: [agent_host, out_of_band]
     in_k3s_cluster: false
     grid: { row: 2, col: 0 }
@@ -77,7 +77,7 @@ nodes:
     host: 192.168.10.52
     ssh_port: 22
     group: mac
-    compose_roles: [ci, watchdog]
+    compose_roles: []
     k3s_roles: [agent_host, out_of_band]
     in_k3s_cluster: false
     grid: { row: 2, col: 2 }
