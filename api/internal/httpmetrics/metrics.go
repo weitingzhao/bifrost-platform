@@ -34,8 +34,9 @@ import (
 // not recorded at all: its path is client-chosen.
 
 // Buckets reach past the 2 s the latency rule alerts on. The Trade histograms
-// stop at 1 s, which is why that rule cannot fire for them (TD-194).
-var httpDurationBuckets = [...]float64{0.1, 0.5, 1, 2.5, 5, 10}
+// stop at 1 s, which is why that rule cannot fire for them (TD-194). The three
+// below 0.1 s tell a read's p95 apart where almost every request lands (TD-603).
+var httpDurationBuckets = [...]float64{0.01, 0.025, 0.05, 0.1, 0.5, 1, 2.5, 5, 10}
 
 // Not recorded: scraping /metrics is not traffic, and it probes four plugins for
 // up to 8 s each scrape, which would read as the API being slow.
