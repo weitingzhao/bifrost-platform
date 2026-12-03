@@ -132,10 +132,19 @@ func (s *Service) HandleList(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
+	view := strings.TrimSpace(q.Get("view"))
+	if view != "" && view != viewSummary {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "view must be summary"})
+		return
+	}
 	item := strings.TrimSpace(q.Get("item"))
-	key := status + "\x00" + track + "\x00" + item + "\x00" + strconv.Itoa(limit)
+	key := status + "\x00" + track + "\x00" + item + "\x00" + strconv.Itoa(limit) + "\x00" + view
 	code, body := s.cachedList(r.Context(), key, func(ctx context.Context) (int, any) {
-		return s.listAnswer(ctx, status, track, item, limit)
+		code, body := s.listAnswer(ctx, status, track, item, limit)
+		if view == viewSummary && code == http.StatusOK {
+			body = summarized(body)
+		}
+		return code, body
 	})
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)

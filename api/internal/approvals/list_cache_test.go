@@ -78,3 +78,43 @@ func TestListRefusesABadLimit(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-03: the UI engine's GET approvals?status=all answered 828 KB each
+// time, mostly the cards' commands and executor results. ?view=summary leaves
+// those out and keeps what a list row shows; without it the answer is whole.
+func TestListSummaryViewDropsTheFullText(t *testing.T) {
+	s, _ := lifetimeService(t)
+	if res := s.create(context.Background(), "cache", "ib_maintenance", "one", "", nil); res.Status != http.StatusCreated {
+		t.Fatalf("create: %d %v", res.Status, res.Body)
+	}
+	get := func(q string) (int, []map[string]any) {
+		w := httptest.NewRecorder()
+		s.HandleList(w, httptest.NewRequest(http.MethodGet, "/api/v1/approvals?"+q, nil))
+		var body struct {
+			Approvals []map[string]any `json:"approvals"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &body)
+		return w.Code, body.Approvals
+	}
+	_, full := get("status=all")
+	_, sum := get("status=all&view=summary")
+	if len(full) != 1 || len(sum) != 1 {
+		t.Fatalf("full %d cards, summary %d", len(full), len(sum))
+	}
+	if _, ok := full[0]["params"]; !ok {
+		t.Fatalf("full card has no params: %v", full[0])
+	}
+	for _, k := range heavyFields {
+		if _, ok := sum[0][k]; ok {
+			t.Fatalf("summary keeps %s", k)
+		}
+	}
+	for _, k := range []string{"id", "number", "status", "summary", "action"} {
+		if sum[0][k] != full[0][k] {
+			t.Fatalf("summary lost %s: %v", k, sum[0])
+		}
+	}
+	if code, _ := get("status=all&view=full"); code != http.StatusBadRequest {
+		t.Fatalf("view=full answered %d, want 400", code)
+	}
+}
