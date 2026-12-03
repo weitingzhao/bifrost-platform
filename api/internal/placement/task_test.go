@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 // These tests moved from delivery (run_refusal_test.go) with the choice on
@@ -84,8 +85,8 @@ func TestBuildPlacementFollowsTheProfiles(t *testing.T) {
 		{"CPU busy", two, set(fast, func(n *NodeMetrics) { n.CPUBusy = 0.9 }), slow, "CPU 90% busy"},
 		{"disk busy", two, set(fast, func(n *NodeMetrics) { n.DiskBusy = 0.9 }), slow, "disk 90% busy"},
 		{"memory short", two, set(fast, func(n *NodeMetrics) { n.MemoryAvailable = 0.1 }), slow, "memory 10% available"},
-		// The fake client ignores the pod list's node filter, so 05 is made big enough to hold 07's pod too.
-		{"requests leave no room", []runtime.Object{placementNode(fast, true, false, "16"), placementNode(slow, true, false, "32"), placementPod("busy", fast, "13", corev1.PodRunning)}, today(), slow, "CPU unrequested"},
+		// The pods are grouped by node, so 07's pod takes nothing from 05.
+		{"requests leave no room", []runtime.Object{placementNode(fast, true, false, "16"), placementNode(slow, true, false, "16"), placementPod("busy", fast, "13", corev1.PodRunning)}, today(), slow, "CPU unrequested"},
 		{"cordoned", []runtime.Object{placementNode(fast, true, true, "16"), placementNode(slow, true, false, "16")}, today(), slow, "cordoned"},
 		{"not ready", []runtime.Object{placementNode(fast, false, false, "16"), placementNode(slow, true, false, "16")}, today(), slow, "not ready"},
 		{"not measured", two, with(func(m map[string]NodeMetrics) { delete(m, "ip-"+fast) }), slow, "not measured"},
@@ -285,5 +286,25 @@ func TestACIRunKeepsOffTheRunningPrimaryWhateverTheLabelSays(t *testing.T) {
 	}
 	if p, _ := pl.Place(context.Background(), unitTask, ""); p.Node == "" {
 		t.Fatalf("a unit task does not exclude the primary, got %+v", p)
+	}
+}
+
+// 2026-12-03, the comm line's PROD reading: placement made 0.30 pod LISTs a
+// second, one per candidate node on every Place, the largest share of the
+// workers' pod LISTs. One Place lists the pods once, the primary check included.
+// Positive control: a list per node and one for the primary make four here.
+func TestAPlaceListsThePodsOnce(t *testing.T) {
+	objects := []runtime.Object{placementNode("ubt-k3s-02", true, false, "8"), placementNode("ubt-k3s-04", true, false, "8"), placementNode("ubt-k3s-07", true, false, "8")}
+	cs := k8sfake.NewSimpleClientset(objects...)
+	lists := 0
+	cs.PrependReactor("list", "pods", func(k8stesting.Action) (bool, runtime.Object, error) { lists++; return false, nil, nil })
+	m := NodeMetrics{WriteLatencySeconds: 0.001, CPUBusy: 0.1, DiskBusy: 0.1, MemoryAvailable: 0.8}
+	pl := Placer{Clientset: func() (kubernetes.Interface, error) { return cs, nil }, Metrics: func(context.Context) (map[string]NodeMetrics, error) {
+		return map[string]NodeMetrics{"ip-ubt-k3s-02": m, "ip-ubt-k3s-04": m, "ip-ubt-k3s-07": m}, nil
+	}}
+	run := ciRunTask
+	run.MinAvailableMemory = 0
+	if p, _ := pl.Place(context.Background(), run, ""); p.Node == "" || lists != 1 {
+		t.Fatalf("placed %+v with %d pod lists, want a node and 1 list", p, lists)
 	}
 }

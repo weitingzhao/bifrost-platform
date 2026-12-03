@@ -331,49 +331,74 @@ func (pl Placer) nodeProfiles(ctx context.Context, task TaskProfile) ([]NodeProf
 	if err != nil {
 		return nil, fmt.Errorf("the nodes could not be read: %w", err)
 	}
-	primaries, err := databasePrimaryNodes(ctx, cs, task)
-	if err != nil {
-		return nil, err
+	// One list of the pods still holding requests serves every node and the
+	// primary check: a list per node cost a LIST per candidate on each Place.
+	pods, podsErr := cs.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{FieldSelector: activePodsSelector})
+	if podsErr != nil && task.excludesPrimary() {
+		return nil, fmt.Errorf("the database primary could not be read: %w", podsErr)
+	}
+	var byNode map[string][]corev1.Pod
+	var primaries map[string]bool
+	if podsErr == nil {
+		byNode = podsByNode(pods.Items)
+		primaries = databasePrimaryNodes(pods.Items, task)
 	}
 	nodes := make([]NodeProfile, 0, len(list.Items))
 	for i := range list.Items {
 		if !task.Excludes(list.Items[i].Labels) && !primaries[list.Items[i].Name] {
-			nodes = append(nodes, nodeProfile(ctx, cs, &list.Items[i], metrics))
+			nodes = append(nodes, nodeProfile(&list.Items[i], metrics, byNode[list.Items[i].Name], podsErr == nil))
 		}
 	}
 	return nodes, nil
 }
 
-// cnpgPrimarySelector names the pod CNPG runs as an instance's primary; CNPG
+// activePodsSelector leaves out pods that finished: they hold no requests.
+const activePodsSelector = "status.phase!=Succeeded,status.phase!=Failed"
+
+// podsByNode groups the scheduled pods by the node they run on.
+func podsByNode(pods []corev1.Pod) map[string][]corev1.Pod {
+	out := map[string][]corev1.Pod{}
+	for i := range pods {
+		if n := pods[i].Spec.NodeName; n != "" {
+			out[n] = append(out[n], pods[i])
+		}
+	}
+	return out
+}
+
+func (t TaskProfile) excludesPrimary() bool {
+	for _, r := range t.ExcludeLabels {
+		if r == PostgresPrimary {
+			return true
+		}
+	}
+	return false
+}
+
+// cnpgPrimaryLabel names the pod CNPG runs as an instance's primary; CNPG
 // moves the label at a failover, which the node label does not follow.
-const cnpgPrimarySelector = "cnpg.io/instanceRole=primary"
+const cnpgPrimaryLabel, cnpgPrimaryValue = "cnpg.io/instanceRole", "primary"
 
 // databasePrimaryNodes is the nodes running a database primary now, when the
 // task excludes the primary; nil when it does not. Nothing moves the node label at
 // a failover, so the running primary is excluded as well as the labelled node. A
-// failed read places nothing.
-func databasePrimaryNodes(ctx context.Context, cs kubernetes.Interface, task TaskProfile) (map[string]bool, error) {
-	wanted := false
-	for _, r := range task.ExcludeLabels {
-		wanted = wanted || r == PostgresPrimary
-	}
-	if !wanted {
-		return nil, nil
-	}
-	pods, err := cs.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{LabelSelector: cnpgPrimarySelector})
-	if err != nil {
-		return nil, fmt.Errorf("the database primary could not be read: %w", err)
+// failed read places nothing (nodeProfiles returns the error).
+func databasePrimaryNodes(pods []corev1.Pod, task TaskProfile) map[string]bool {
+	if !task.excludesPrimary() {
+		return nil
 	}
 	out := map[string]bool{}
-	for _, p := range pods.Items {
-		if p.Spec.NodeName != "" {
-			out[p.Spec.NodeName] = true
+	for i := range pods {
+		if pods[i].Labels[cnpgPrimaryLabel] == cnpgPrimaryValue && pods[i].Spec.NodeName != "" {
+			out[pods[i].Spec.NodeName] = true
 		}
 	}
-	return out, nil
+	return out
 }
 
-func nodeProfile(ctx context.Context, cs kubernetes.Interface, node *corev1.Node, metrics map[string]NodeMetrics) NodeProfile {
+// nodeProfile reads one node from its metrics and the pods on it; podsRead is
+// false when the pod list failed, and the node is then left unplaced.
+func nodeProfile(node *corev1.Node, metrics map[string]NodeMetrics, pods []corev1.Pod, podsRead bool) NodeProfile {
 	p := NodeProfile{Host: node.Labels[HostIDLabel], Name: node.Name, Protected: node.Labels[batchLabel] == "deny"}
 	if !nodeUsable(node) {
 		p.Problem = "not ready or cordoned"
@@ -386,17 +411,16 @@ func nodeProfile(ctx context.Context, cs kubernetes.Interface, node *corev1.Node
 	}
 	p.Metrics = m
 	p.AvailableMemory = m.MemoryAvailable * node.Status.Allocatable.Memory().AsApproximateFloat64()
-	pods, err := cs.CoreV1().Pods(metav1.NamespaceAll).List(ctx, metav1.ListOptions{FieldSelector: "spec.nodeName=" + node.Name})
-	if err != nil {
+	if !podsRead {
 		p.Problem = "requests not read"
 		return p
 	}
 	cpu, memory := node.Status.Allocatable.Cpu().DeepCopy(), node.Status.Allocatable.Memory().DeepCopy()
-	for i := range pods.Items {
-		if phase := pods.Items[i].Status.Phase; phase == corev1.PodSucceeded || phase == corev1.PodFailed {
+	for i := range pods {
+		if phase := pods[i].Status.Phase; phase == corev1.PodSucceeded || phase == corev1.PodFailed {
 			continue
 		}
-		for _, c := range pods.Items[i].Spec.Containers {
+		for _, c := range pods[i].Spec.Containers {
 			cpu.Sub(*c.Resources.Requests.Cpu())
 			memory.Sub(*c.Resources.Requests.Memory())
 		}
