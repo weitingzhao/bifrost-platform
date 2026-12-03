@@ -49,7 +49,7 @@ import {
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
-import { liveFrameOn, loopFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
+import { liveFrameOn, loopFrameOn, paneFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
 // The live frame and its parts' styles load only for a browser that asked for it (?frame=live).
 const LiveFrame = lazy(() => import('@/components/shell/live/LiveFrame'))
@@ -152,6 +152,7 @@ function ConsolePageInner() {
   // The Loop frame (a skeleton behind ?frame=loop): its own pages are not classic routes.
   const [loop] = useState(loopFrameOn)
   const [live] = useState(liveFrameOn)
+  const [pane] = useState(paneFrameOn)
   const [loopOnly, setLoopOnly] = useState<LoopOnlyRoute | null>(() => loop ? loopOnlyRoute(window.location.hash) : null)
 
   const applyHash = useCallback(() => {
@@ -276,6 +277,14 @@ function ConsolePageInner() {
         {loopOnly == null && Page != null ? <Page /> : null}
       </>
     )
+    // Beside another page in the live frame: the page alone, the frame around it is the parent's.
+    if (pane) {
+      return (
+        <TooltipProvider>
+          <div data-live-pane className="ops-page-content ops-workspace flex w-full min-w-0 flex-col gap-4">{pages}</div>
+        </TooltipProvider>
+      )
+    }
     if (live) {
       return (
         <TooltipProvider>

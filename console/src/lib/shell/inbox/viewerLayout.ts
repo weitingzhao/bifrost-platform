@@ -24,6 +24,7 @@ export type ViewerLayout = {
   /** The phone's shortcuts: up to DOCK_MAX in the dock, the rest behind + (edited with editShortcuts). */
   shortcuts: Shortcuts
   side: { width: number; at: 'left' | 'right'; open: boolean }
+  /** Pages open beside the main one, left to right (at most PANES_MAX - 1). */
   panes: Pane[]
   shares: number[]
 }
@@ -36,7 +37,7 @@ export const DEFAULT_LAYOUT: ViewerLayout = {
   pins: [], archived: [], stacks: {},
   shortcuts: { dock: ['inbox', 'search', 'view:#work?section=ci'], behind: [] },
   side: { width: 300, at: 'left', open: true },
-  panes: [], shares: [1, 1, 1],
+  panes: [], shares: [2, 1, 1],
 }
 
 const strings = (v: unknown, max = 500): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '').slice(0, max) : [])
@@ -93,7 +94,7 @@ export function parseLayout(raw: string | null): ViewerLayout {
     stacks,
     shortcuts: shortcutsOf(o.shortcuts),
     side: { width: clamp(side.width, SIDE_MIN, SIDE_MAX, DEFAULT_LAYOUT.side.width), at: side.at === 'right' ? 'right' : 'left', open: side.open !== false },
-    panes: Array.isArray(o.panes) ? o.panes.map(paneOf).filter((p): p is Pane => p != null).slice(0, PANES_MAX) : [],
+    panes: Array.isArray(o.panes) ? o.panes.map(paneOf).filter((p): p is Pane => p != null).slice(0, PANES_MAX - 1) : [],
     shares: shares.length === PANES_MAX ? shares : [...DEFAULT_LAYOUT.shares],
   }
 }
@@ -135,3 +136,21 @@ export const archive = (l: ViewerLayout, id: string): ViewerLayout => (l.archive
 export const unarchive = (l: ViewerLayout, id: string): ViewerLayout => ({ ...l, archived: l.archived.filter(x => x !== id) })
 export const setShortcuts = (l: ViewerLayout, shortcuts: Shortcuts): ViewerLayout => ({ ...l, shortcuts })
 export const setSide = (l: ViewerLayout, o: Partial<ViewerLayout['side']>): ViewerLayout => ({ ...l, side: { ...l.side, ...o, width: clamp(o.width ?? l.side.width, SIDE_MIN, SIDE_MAX, l.side.width) } })
+
+/* Panes beside the main one (wide screens). The main pane is the address; these are the others, left to right. */
+const paneHref = (p: Pane): string | null => ('href' in p ? p.href : null)
+/** Open a page beside the main one; already open, nothing changes; full, the last one makes way. */
+export function openBeside(l: ViewerLayout, href: string, main: string): ViewerLayout {
+  if (!href.startsWith('#') || href === main || l.panes.some(p => paneHref(p) === href)) return l
+  const room = PANES_MAX - 1
+  return { ...l, panes: [...(l.panes.length < room ? l.panes : l.panes.slice(0, room - 1)), { href }] }
+}
+export const closePane = (l: ViewerLayout, i: number): ViewerLayout => ({ ...l, panes: l.panes.filter((_, j) => j !== i) })
+/** The pane at `i` becomes the main one (the caller moves the address there); the old main takes its place. */
+export function swapPane(l: ViewerLayout, i: number, main: string): ViewerLayout {
+  if (!l.panes[i]) return l
+  return { ...l, panes: l.panes.map((p, j) => (j === i ? { href: main } : p)) }
+}
+/** The panes' widths as shares (main first), each kept between a fifth and five times the others'. */
+export const setShares = (l: ViewerLayout, shares: number[]): ViewerLayout =>
+  ({ ...l, shares: Array.from({ length: PANES_MAX }, (_, i) => clamp(shares[i] ?? l.shares[i], 0.2, 5, 1)) })

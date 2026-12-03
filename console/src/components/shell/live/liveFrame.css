@@ -35,3 +35,16 @@
 .live-where { font-size: 13px; color: var(--muted-foreground); }
 .live-frame[data-live='phone'] [data-frame='pane'] > [data-frame-part='body'] { padding: 56px 14px calc(96px + env(safe-area-inset-bottom)); }
 @media (pointer: coarse) { .live-more, .live-add, .live-menu button { min-height: 44px; } }
+/* Panes side by side: the main page and up to two beside it, each a share of the width. */
+.live-panes { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+/* The main page lays out by the window's width, so it keeps room for that; a beside page is its own window and
+   lays out by its pane, so the beside panes take the squeeze. */
+.live-panes > [data-frame='pane'] { flex: 1; min-width: 0; }
+.live-panes > [data-frame='pane'][data-split]:first-child { min-width: min(640px, 60%); }
+.live-pane-gutter { width: 6px; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: 54px 0 0; overflow: hidden; display: flex; }
+.live-beside-page { flex: 1; width: 100%; height: 100%; border: 0; background: transparent; }
+.live-drop { position: absolute; inset: 8px 8px 8px 50%; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: 14px; font-weight: 600; color: var(--primary); }
+.live-drop[data-over] { background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.live-panes[data-dragging] iframe { pointer-events: none; }

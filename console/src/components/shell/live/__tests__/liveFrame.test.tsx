@@ -14,7 +14,8 @@ vi.mock('@/api/seatStatus', async orig => ({ ...(await orig<typeof import('@/api
 vi.mock('@/hooks/usePlatformAuth', () => ({ usePlatformAuth: () => ({ caps: { authenticated: true, principal: 'viewer-a', role: 'viewer', can_operate: false, can_admin: false } }) }))
 vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: number) => ms }))
 
-import { LiveFrame } from '../LiveFrame'
+import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
+import { LiveFrame, paneTitle } from '../LiveFrame'
 
 const mount = () => render(
   <QueryClientProvider client={new QueryClient()}>
@@ -44,5 +45,40 @@ describe('LiveFrame', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))
     const pane = screen.getByRole('region', { name: /Overview|Loop/ })
     expect(within(pane).getByRole('button', { name: /Show sidebar/ })).toBeTruthy()
+  })
+})
+
+const CARD_HREF = approvalHref('a1')
+
+// LANE-UIDESIGN shell v5 (2026-12-03): right-click (or a long press) on a row opens its menu; Open beside puts the
+// page in a frameless pane of its own address, which can become the main page or close.
+describe('LiveFrame panes', () => {
+  beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/#command') })
+  it('opens a card beside the page from its row menu, swaps it in, and closes it', async () => {
+    mount()
+    const row = (await screen.findByText('Deploy platform to PROD')).closest('button')!
+    fireEvent.contextMenu(row)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open beside' }))
+    const frame = await screen.findByTitle('Card')
+    expect(frame.getAttribute('src')).toBe(`/?pane=1${CARD_HREF}`)
+    expect(screen.getByRole('region', { name: 'Card' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Make this the main page' }))
+    expect(window.location.hash).toBe(CARD_HREF)
+    const kept = Object.keys(localStorage).find(k => k.endsWith(':viewer-a'))!
+    expect(JSON.parse(localStorage.getItem(kept)!).panes).toEqual([{ href: '#command' }])
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByTitle('Overview')).toBeNull()
+  })
+  it('pins from the row menu', async () => {
+    mount()
+    fireEvent.contextMenu((await screen.findByText('Deploy platform to PROD')).closest('button')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Pin' }))
+    const kept = Object.keys(localStorage).find(k => k.endsWith(':viewer-a'))!
+    expect(JSON.parse(localStorage.getItem(kept)!).pins).toEqual(['card:a1'])
+  })
+  it('names a pane by its page, or by what a card or a question is', () => {
+    expect(paneTitle('#work?section=ci')).toBe('CI')
+    expect(paneTitle(CARD_HREF)).toBe('Card')
+    expect(paneTitle(questionHref('q1'))).toBe('Question')
   })
 })

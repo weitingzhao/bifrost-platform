@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  BottomSheet, FramePane, FrameSection, FrameSidebar, LiveRow, PhoneDock, Popover, PopoverContent, PopoverTrigger,
+  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FramePane, FrameSection, FrameSidebar, LiveRow, PhoneDock, Popover, PopoverContent, PopoverTrigger,
   RoundButton, ScopeButton, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
-import { Activity, Inbox, MoreHorizontal, PanelLeft, RefreshCw, Search, Star } from 'lucide-react'
+import { Activity, ArrowLeftRight, Inbox, MoreHorizontal, PanelLeft, RefreshCw, Search, Star, X } from 'lucide-react'
 import '@bifrost/ui/styles/frame'
 import './liveFrame.css'
-import { LOOP_MENU, loopPlaceOf } from '@/lib/shell/loopFrame'
+import { LOOP_MENU, loopPlaceOf, paneSrc } from '@/lib/shell/loopFrame'
 import type { VerdictTone } from '@/lib/shell/shellStatusLine'
 import {
-  NOW, SECTION_CAP, SOURCES, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
+  NOW, SECTION_CAP, SOURCES, canArchive, fillStack, scopeName, sourcesLeft, waitsIn, type FilledSection, type InboxItem, type Scope, type Tone,
 } from '@/lib/shell/inbox/inboxModel'
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
-  addSection, editSection, moveSection, removeSection, resetStack, setShortcuts, setSide, stackOf, SIDE_MAX, SIDE_MIN, togglePin,
+  addSection, archive, closePane, editSection, moveSection, openBeside, removeSection, resetStack, setShares, setShortcuts, setSide, stackOf, swapPane,
+  SIDE_MAX, SIDE_MIN, togglePin,
 } from '@/lib/shell/inbox/viewerLayout'
 
 /*
@@ -32,18 +33,21 @@ const ago = (iso: string, now: number) => {
   return m < 1 ? 'now' : m < 60 ? `${m} m` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`
 }
 
-function useWide(): boolean {
-  const q = '(min-width: 768px)'
-  const [wide, setWide] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia(q).matches)
+function useMedia(q: string): boolean {
+  const [on, setOn] = useState(() => typeof window === 'undefined' || !window.matchMedia || window.matchMedia(q).matches)
   useEffect(() => {
     if (!window.matchMedia) return
     const m = window.matchMedia(q)
-    const on = () => setWide(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return wide
+    const change = () => setOn(m.matches)
+    m.addEventListener('change', change)
+    return () => m.removeEventListener('change', change)
+  }, [q])
+  return on
 }
+const useWide = () => useMedia('(min-width: 768px)')
+/** Room for pages side by side: below it the panes beside are kept but not shown, and none is offered. */
+export const SPLIT_MIN_PX = 1200
+const useRoomToSplit = () => useMedia(`(min-width: ${SPLIT_MIN_PX}px)`)
 
 function useHash(): string {
   const [hash, setHash] = useState(() => window.location.hash)
@@ -78,6 +82,27 @@ function Switcher({ scope, items, onPick }: { scope: Scope; items: InboxItem[]; 
 
 type Edit = ReturnType<typeof useViewerLayout>[1]
 
+/** What a row carries when dragged onto the page: the address it opens. */
+export const DRAG_TYPE = 'application/x-bifrost-href'
+const dragFrom = (href: string | undefined) => (href ? {
+  draggable: true,
+  onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(DRAG_TYPE, href); e.dataTransfer.effectAllowed = 'copy' },
+} : {})
+
+/** Right-click, or a long press on touch: pin, open beside, archive. */
+function RowMenu({ item, href, pinned, edit, beside, children }: { item?: InboxItem; href?: string; pinned: boolean; edit: Edit; beside?: (href: string) => void; children: ReactNode }) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        {item ? <ContextMenuItem onSelect={() => edit(l => togglePin(l, item.id))}>{pinned ? 'Unpin' : 'Pin'}</ContextMenuItem> : null}
+        {href && beside ? <ContextMenuItem onSelect={() => beside(href)}>Open beside</ContextMenuItem> : null}
+        {item && canArchive(item) ? <><ContextMenuSeparator /><ContextMenuItem onSelect={() => edit(l => archive(l, item.id))}>Archive</ContextMenuItem></> : null}
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
 function SectionMenu({ f, scope, edit, index, last }: { f: FilledSection; scope: Scope; edit: Edit; index: number; last: number }) {
   const x = f.section, d = SOURCES[x.src]
   return (
@@ -99,7 +124,7 @@ function SectionMenu({ f, scope, edit, index, last }: { f: FilledSection; scope:
   )
 }
 
-function Sections({ filled, scope, hash, now, pins, edit, onOpen }: { filled: FilledSection[]; scope: Scope; hash: string; now: number; pins: string[]; edit: Edit; onOpen?: () => void }) {
+function Sections({ filled, scope, hash, now, pins, edit, onOpen, beside }: { filled: FilledSection[]; scope: Scope; hash: string; now: number; pins: string[]; edit: Edit; onOpen?: () => void; beside?: (href: string) => void }) {
   const [more, setMore] = useState<Set<string>>(new Set())
   const left = sourcesLeft(filled.map(f => f.section))
   return (
@@ -108,16 +133,22 @@ function Sections({ filled, scope, hash, now, pins, edit, onOpen }: { filled: Fi
         const key = `${scope}:${f.section.id}`
         const all = more.has(key)
         const rows: ReactNode[] = f.section.src === 'pages'
-          ? f.pages.map(t => <LiveRow key={t.href} title={t.label} selected={hash === t.href} onClick={() => { go(t.href); onOpen?.() }} />)
+          ? f.pages.map(t => (
+            <RowMenu key={t.href} href={t.href} pinned={false} edit={edit} beside={beside}>
+              <LiveRow title={t.label} selected={hash === t.href} onClick={() => { go(t.href); onOpen?.() }} {...(beside ? dragFrom(t.href) : {})} />
+            </RowMenu>
+          ))
           : (all ? f.items : f.items.slice(0, SECTION_CAP)).map(t => (
-            <LiveRow
-              key={t.id} title={t.title} sub={t.sub} tone={toneOf(t.tone)} face={t.initials}
-              trailing={ago(t.at, now)} trailingTone={t.stage === 'need' ? toneOf(t.tone) : undefined}
-              selected={t.href != null && hash === t.href}
-              aria-description={pins.includes(t.id) ? 'Pinned' : undefined}
-              onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}
-              onContextMenu={e => { e.preventDefault(); edit(l => togglePin(l, t.id)) }}
-            />
+            <RowMenu key={t.id} item={t} href={t.href} pinned={pins.includes(t.id)} edit={edit} beside={beside}>
+              <LiveRow
+                title={t.title} sub={t.sub} tone={toneOf(t.tone)} face={t.initials}
+                trailing={ago(t.at, now)} trailingTone={t.stage === 'need' ? toneOf(t.tone) : undefined}
+                selected={t.href != null && hash === t.href}
+                aria-description={pins.includes(t.id) ? 'Pinned' : undefined}
+                onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}
+                {...(beside ? dragFrom(t.href) : {})}
+              />
+            </RowMenu>
           ))
         const rest = f.section.src === 'pages' || all ? 0 : f.items.length - SECTION_CAP
         return (
@@ -164,9 +195,98 @@ function Gutter({ width, side, onWidth, onFold }: { width: number; side: 'left' 
   )
 }
 
+/** A pane's name: its page, or for a card or a question (no page in the menus) what it is. */
+export function paneTitle(href: string): string {
+  const path = href.replace(/^#/, '').split('?')[0]
+  if (path === 'approvals') return 'Card'
+  if (path === 'questions') return 'Question'
+  const p = loopPlaceOf(href)
+  return p.tab?.label ?? p.menu.label
+}
+
+/** A page beside the main one: the same Console, frameless, in its own frame; it keeps its own address. */
+function BesidePane({ href, share, onSwap, onClose, onMoved }: { href: string; share: number; onSwap: () => void; onClose: () => void; onMoved: (href: string) => void }) {
+  const name = paneTitle(href)
+  const ref = useRef<HTMLIFrameElement>(null)
+  // The frame loads once; afterwards the pane moves by its own address, never by reloading.
+  const [src] = useState(() => paneSrc(href))
+  const latest = useRef({ href, onMoved })
+  latest.current = { href, onMoved }
+  useEffect(() => {
+    const frame = ref.current
+    if (!frame) return
+    let win: Window | null = null
+    // A link followed inside the pane moves it; the layout follows so a reload opens it there.
+    const moved = () => { const h = win?.location.hash; if (h && h !== latest.current.href) latest.current.onMoved(h) }
+    const attach = () => { win?.removeEventListener('hashchange', moved); win = frame.contentWindow; win?.addEventListener('hashchange', moved) }
+    attach()
+    frame.addEventListener('load', attach)
+    return () => { frame.removeEventListener('load', attach); win?.removeEventListener('hashchange', moved) }
+  }, [])
+  // The layout moved the pane (a swap): take it there.
+  useEffect(() => {
+    const win = ref.current?.contentWindow
+    try { if (win && win.location.pathname === src.split('?')[0] && win.location.hash !== href) win.location.hash = href } catch { /* not loaded yet: src is right */ }
+  }, [href, src])
+  return (
+    <FramePane
+      title={name} split className="live-beside" style={{ flex: share }}
+      controls={<>
+        <RoundButton label="Make this the main page" onClick={onSwap}><ArrowLeftRight aria-hidden /></RoundButton>
+        <RoundButton label="Close" onClick={onClose}><X aria-hidden /></RoundButton>
+      </>}
+    >
+      <iframe ref={ref} src={src} title={name} className="live-beside-page" />
+    </FramePane>
+  )
+}
+
+/** Between two panes: drag to share the width. */
+function PaneGutter({ index, shares, onShares }: { index: number; shares: number[]; onShares: (s: number[]) => void }) {
+  const start = useRef<{ x: number; total: number; a: number; b: number; px: number } | null>(null)
+  return (
+    <div
+      className="live-gutter live-pane-gutter" role="separator" aria-orientation="vertical" aria-label="Resize panes" tabIndex={0}
+      onPointerDown={e => {
+        const row = e.currentTarget.parentElement
+        start.current = { x: e.clientX, total: shares[index] + shares[index + 1], a: shares[index], b: shares[index + 1], px: row?.clientWidth || 1000 }
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={e => {
+        const s = start.current
+        if (!s) return
+        const sum = shares.reduce((x, y) => x + y, 0)
+        const d = ((e.clientX - s.x) / s.px) * sum
+        const a = Math.max(0.2, Math.min(s.total - 0.2, s.a + d))
+        onShares(shares.map((v, i) => (i === index ? a : i === index + 1 ? s.total - a : v)))
+      }}
+      onPointerUp={() => { start.current = null }}
+      onKeyDown={e => {
+        const d = e.key === 'ArrowLeft' ? -0.1 : e.key === 'ArrowRight' ? 0.1 : 0
+        if (d) onShares(shares.map((v, i) => (i === index ? v + d : i === index + 1 ? v - d : v)))
+      }}
+    />
+  )
+}
+
+function BesidePaneSlot({ href, index, shares, edit, main }: { href: string; index: number; shares: number[]; edit: Edit; main: string }) {
+  const onMoved = useCallback((h: string) => edit(l => ({ ...l, panes: l.panes.map((p, j) => (j === index ? { href: h } : p)) })), [edit, index])
+  return (
+    <>
+      <PaneGutter index={index} shares={shares} onShares={next => edit(l => setShares(l, next))} />
+      <BesidePane
+        href={href} share={shares[index + 1]} onMoved={onMoved}
+        onSwap={() => { edit(l => swapPane(l, index, main)); go(href) }}
+        onClose={() => edit(l => closePane(l, index))}
+      />
+    </>
+  )
+}
+
 export function LiveFrame({ status, children }: { status: LiveFrameStatus; children: ReactNode }) {
   const hash = useHash()
   const wide = useWide()
+  const room = useRoomToSplit()
   const inbox = useInbox()
   const [layout, edit] = useViewerLayout()
   const place = loopPlaceOf(hash)
@@ -178,7 +298,18 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const waits = waitsIn(inbox.items, scope)
   const elsewhere = scope === NOW ? 0 : waitsIn(inbox.items, NOW).length - waits.length
   const [sheet, setSheet] = useState<null | 'list' | 'quick' | 'edit'>(null)
-  const title = place.tab?.label ?? place.menu.label
+  const title = paneTitle(hash)
+  // A row dragged from the sidebar: the page area offers to open it beside (the pages' own frames would swallow the drop).
+  const [dragging, setDragging] = useState(false)
+  const [over, setOver] = useState(false)
+  useEffect(() => {
+    const on = (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) setDragging(true) }
+    const off = () => { setDragging(false); setOver(false) }
+    document.addEventListener('dragstart', on)
+    document.addEventListener('dragend', off)
+    document.addEventListener('drop', off)
+    return () => { document.removeEventListener('dragstart', on); document.removeEventListener('dragend', off); document.removeEventListener('drop', off) }
+  }, [])
   // ⌘\ shows or hides the sidebar.
   useEffect(() => {
     const on = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); edit(l => setSide(l, { open: !l.side.open })) } }
@@ -220,7 +351,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
           onMore={() => setSheet(s => (s === 'quick' ? null : 'quick'))}
           moreOpen={sheet === 'quick'}
         />
-        <BottomSheet open={sheet === 'list'} onOpenChange={o => setSheet(o ? 'list' : null)} title={scopeName(scope)} label="Live list" flush>
+        <BottomSheet open={sheet === 'list'} onOpenChange={o => setSheet(o ? 'list' : null)} title={scopeName(scope)} label="Sidebar" flush>
           <div className="live-sheet" data-frame="sidebar-sheet">
             <Switcher scope={scope} items={inbox.items} onPick={() => setSheet(null)} />
             {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
@@ -247,6 +378,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   }
 
   const side = layout.side
+  const open = (href: string) => edit(l => openBeside(l, href, hash))
   const sidebar = side.open ? (
     <FrameSidebar
       side={side.at} width={side.width}
@@ -265,18 +397,36 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       </>}
     >
       {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
-      <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} />
+      <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />
       {notes ? <p className="live-empty">{notes}</p> : null}
     </FrameSidebar>
   ) : null
   const gutter = side.open ? <Gutter width={side.width} side={side.at} onWidth={w => edit(l => setSide(l, { width: w }))} onFold={() => edit(l => setSide(l, { open: false }))} /> : null
+  const besides = room ? layout.panes.flatMap(p => ('href' in p ? [p.href] : [])) : []
+  const split = besides.length > 0
+  const shares = layout.shares
   const pane = (
-    <FramePane
-      title={title}
-      leading={side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
-    >
-      {children}
-    </FramePane>
+    <div className="live-panes" data-dragging={dragging ? '' : undefined}>
+      <FramePane
+        title={title} split={split} focused={split} style={split ? { flex: shares[0] } : undefined}
+        leading={side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
+      >
+        {children}
+      </FramePane>
+      {besides.map((href, i) => (
+        <BesidePaneSlot key={i} href={href} index={i} shares={shares} edit={edit} main={hash} />
+      ))}
+      {dragging && room ? (
+        <div
+          className="live-drop" data-over={over ? '' : undefined}
+          onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true) }}
+          onDragLeave={() => setOver(false)}
+          onDrop={e => { e.preventDefault(); const h = e.dataTransfer.getData(DRAG_TYPE); setDragging(false); setOver(false); if (h) open(h) }}
+        >
+          <span>Open beside</span>
+        </div>
+      ) : null}
+    </div>
   )
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>

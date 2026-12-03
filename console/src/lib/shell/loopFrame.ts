@@ -43,6 +43,18 @@ export function liveFrameOn(): boolean {
   return askedFrame() === 'live'
 }
 
+/**
+ * A page opened beside another in the live frame (?pane=1, inside the frame's own iframe): the same page with no
+ * frame around it. Read from this address only; it never changes the frame the browser keeps.
+ */
+export function paneFrameOn(): boolean {
+  if (typeof window === 'undefined') return false
+  return new URLSearchParams(window.location.search).get('pane') === '1'
+}
+
+/** The address a beside pane loads: this Console, frameless, at `href`. */
+export const paneSrc = (href: string, path = typeof window === 'undefined' ? '/' : window.location.pathname): string => `${path}?pane=1${href.startsWith('#') ? href : `#${href}`}`
+
 export type LoopGroup = 'home' | 'take-part' | 'watch'
 /** aliases: other addresses that open this tab (old links, notifications). */
 export type LoopTab = { label: string; href: string; aliases?: string[] }
