@@ -8,7 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // Access is the Gitea base URL, org and basic auth (delivery.GiteaAccess, adapted by the server).
@@ -159,42 +162,77 @@ func (g *gitea) branches(ctx context.Context, repo string) ([]giteaBranch, error
 	return out, fmt.Errorf("%w (%d)", errBranchesCut, len(out))
 }
 
+// commitPagesAhead is how many commit pages a walk reads at once after its
+// first page. The first page is read alone because most branch walks end on
+// it; a long default-branch walk then costs about a quarter of the round trips
+// (TD-617: 90 days of platform main is 40 pages, read one by one in ~10 s).
+const commitPagesAhead = 4
+
+var errPageNotRead = errors.New("commit page not read")
+
+type rawCommit struct {
+	SHA    string `json:"sha"`
+	Commit struct {
+		Message   string `json:"message"`
+		Committer struct {
+			Date time.Time `json:"date"`
+		} `json:"committer"`
+	} `json:"commit"`
+	Parents []struct {
+		SHA string `json:"sha"`
+	} `json:"parents"`
+}
+
+func (g *gitea) commitPage(ctx context.Context, repo, ref string, page int) ([]rawCommit, error) {
+	var raw []rawCommit
+	q := url.Values{
+		"sha": {ref}, "limit": {fmt.Sprint(pageLimit)}, "page": {fmt.Sprint(page)},
+		"stat": {"false"}, "verification": {"false"}, "files": {"false"},
+	}
+	err := g.get(ctx, g.repoPath(repo)+"/commits", q, &raw)
+	return raw, err
+}
+
 // commits walks ref's history newest first and stops at the first commit older
 // than since, at a commit for which stop returns true, or after maxPages pages.
+// Pages after the first are fetched commitPagesAhead at a time and read in
+// order, so the result is the same as a page-by-page walk.
 func (g *gitea) commits(ctx context.Context, repo, ref string, since time.Time, maxPages int, stop func(sha string) bool) ([]giteaCommit, error) {
 	var out []giteaCommit
-	for page := 1; page <= maxPages; page++ {
-		var raw []struct {
-			SHA    string `json:"sha"`
-			Commit struct {
-				Message   string `json:"message"`
-				Committer struct {
-					Date time.Time `json:"date"`
-				} `json:"committer"`
-			} `json:"commit"`
-			Parents []struct {
-				SHA string `json:"sha"`
-			} `json:"parents"`
+	for page, batch := 1, 1; page <= maxPages; page, batch = page+batch, commitPagesAhead {
+		if batch > maxPages-page+1 {
+			batch = maxPages - page + 1
 		}
-		q := url.Values{
-			"sha": {ref}, "limit": {fmt.Sprint(pageLimit)}, "page": {fmt.Sprint(page)},
-			"stat": {"false"}, "verification": {"false"}, "files": {"false"},
+		pages := make([][]rawCommit, batch)
+		errs := make([]error, batch)
+		var wg sync.WaitGroup
+		for i := range pages {
+			errs[i] = errPageNotRead
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				defer safego.Recover("lineage.commits")
+				pages[i], errs[i] = g.commitPage(ctx, repo, ref, page+i)
+			}(i)
 		}
-		if err := g.get(ctx, g.repoPath(repo)+"/commits", q, &raw); err != nil {
-			return out, err
-		}
-		for _, c := range raw {
-			if c.Commit.Committer.Date.Before(since) || (stop != nil && stop(c.SHA)) {
+		wg.Wait()
+		for i, raw := range pages {
+			if errs[i] != nil {
+				return out, errs[i]
+			}
+			for _, c := range raw {
+				if c.Commit.Committer.Date.Before(since) || (stop != nil && stop(c.SHA)) {
+					return out, nil
+				}
+				gc := giteaCommit{SHA: c.SHA, Msg: c.Commit.Message, At: c.Commit.Committer.Date}
+				for _, p := range c.Parents {
+					gc.Parents = append(gc.Parents, p.SHA)
+				}
+				out = append(out, gc)
+			}
+			if len(raw) < pageLimit {
 				return out, nil
 			}
-			gc := giteaCommit{SHA: c.SHA, Msg: c.Commit.Message, At: c.Commit.Committer.Date}
-			for _, p := range c.Parents {
-				gc.Parents = append(gc.Parents, p.SHA)
-			}
-			out = append(out, gc)
-		}
-		if len(raw) < pageLimit {
-			break
 		}
 	}
 	return out, nil
