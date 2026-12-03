@@ -51,6 +51,8 @@ func TestEventFieldValues(t *testing.T) {
 		{"message_posted", "summary", "window fixed", "two\nlines"},
 		// 2026-11-22: public reply reference uses the existing message ID shape.
 		{"message_posted", "reply_to", "m_" + ulid, "not-a-message"},
+		// 2026-12-03: the envelope's declared type, for metrics' edges by type.
+		{"message_posted", "type", "deliver", "gossip"},
 		{"message_acked", "message_id", "m_" + ulid, "message"},
 		{"memory_written", "id", "mem_" + ulid, "m_" + ulid},
 		{"memory_written", "layer", "between", "team"},

@@ -300,6 +300,12 @@ func postMessageAs(ctx context.Context, tx pgx.Tx, from, to, kind string, body [
 	if summary := letterSummary(body); summary != "" {
 		posted["summary"] = summary
 	}
+	if t := letterType(body); t != "" {
+		posted["type"] = t
+	}
+	if isWorkOrder(body) {
+		posted["work_order"] = true
+	}
 	ev, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "mbox:" + to, Type: "message_posted", Actor: from, MissionID: mission, TaskID: task,
 		Body: posted, Cause: cause})
 	if err != nil {

@@ -37,3 +37,26 @@ func TestLetterSummary(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-03: metrics asked for each letter's type and the work-order mark on
+// message_posted, to count the edges between domains by type (8-3). Only the
+// declared type and the mark go out.
+func TestLetterTypeAndWorkOrder(t *testing.T) {
+	if got := letterType([]byte(`{"v":1,"type":"deliver","summary":"s","text":"private"}`)); got != "deliver" {
+		t.Fatalf("got %q", got)
+	}
+	for _, body := range []string{`plain`, `{"v":2,"type":"note"}`, `{"v":1,"type":"gossip"}`, `{"v":1}`} {
+		if got := letterType([]byte(body)); got != "" {
+			t.Fatalf("%s: unexpected type %q", body, got)
+		}
+	}
+	order := `{"v":1,"type":"note","summary":"work order","text":"{\"v\":1,\"kind\":\"bifrost.work_order/v1\",\"task\":\"t\"}"}`
+	if !isWorkOrder([]byte(order)) {
+		t.Fatal("a work order was not marked")
+	}
+	for _, body := range []string{`{"v":1,"type":"note","text":"kind bifrost.work_order/v1"}`, `{"v":1,"type":"note","text":"{\"kind\":\"other\"}"}`, `plain`} {
+		if isWorkOrder([]byte(body)) {
+			t.Fatalf("%s: marked as a work order", body)
+		}
+	}
+}

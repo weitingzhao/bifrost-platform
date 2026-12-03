@@ -3,6 +3,7 @@ package coord
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -48,4 +49,42 @@ func letterSummary(body []byte) string {
 		line = string(r[:MaxLetterSummary-1]) + "…"
 	}
 	return line
+}
+
+// LetterTypes are the v1 envelope types a letter may declare (the MCP's
+// ENVELOPE_TYPES; task is the task letter's).
+var LetterTypes = []string{"ask", "decide", "deliver", "status", "note", "task"}
+
+// WorkOrderKind marks a work order's text (MCP request_work, workOrder.ts).
+const WorkOrderKind = "bifrost.work_order/v1"
+
+// letterType is the type a v1 envelope declares, for message_posted, so a
+// reading can count letters by type without reading them; "" for a letter
+// with no envelope or a type outside LetterTypes.
+func letterType(body []byte) string {
+	var envelope struct {
+		Version int    `json:"v"`
+		Type    string `json:"type"`
+	}
+	if json.Unmarshal(body, &envelope) != nil || envelope.Version != 1 || !slices.Contains(LetterTypes, envelope.Type) {
+		return ""
+	}
+	return envelope.Type
+}
+
+// isWorkOrder says whether a v1 envelope's text is a work order (its kind is
+// WorkOrderKind), for message_posted's work_order. Only the mark is
+// published, nothing of the order.
+func isWorkOrder(body []byte) bool {
+	var envelope struct {
+		Version int    `json:"v"`
+		Text    string `json:"text"`
+	}
+	if json.Unmarshal(body, &envelope) != nil || envelope.Version != 1 || !strings.HasPrefix(strings.TrimSpace(envelope.Text), "{") {
+		return false
+	}
+	var order struct {
+		Kind string `json:"kind"`
+	}
+	return json.Unmarshal([]byte(envelope.Text), &order) == nil && order.Kind == WorkOrderKind
 }

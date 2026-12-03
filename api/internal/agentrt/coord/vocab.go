@@ -22,7 +22,9 @@ func init() {
 		Bodies: map[string][]eventlog.Field{
 			"message_posted": {{Name: "message_id", Kind: eventlog.ID}, {Name: "to", Kind: eventlog.ID}, {Name: "kind", Kind: eventlog.Str},
 				{Name: "matter", Kind: eventlog.Str, Optional: true}, {Name: "reply_to", Kind: eventlog.ID, Optional: true},
-				{Name: "summary", Kind: eventlog.Str, Optional: true}},
+				{Name: "summary", Kind: eventlog.Str, Optional: true},
+				// The envelope's type and the work-order mark (letterType, isWorkOrder).
+				{Name: "type", Kind: eventlog.Str, Optional: true}, {Name: "work_order", Kind: eventlog.Bool, Optional: true}},
 			"message_acked": {{Name: "message_id", Kind: eventlog.ID}},
 			"control_set": {{Name: "control_id", Kind: eventlog.ID}, {Name: "scope", Kind: eventlog.Str}, {Name: "kind", Kind: eventlog.Str},
 				{Name: "reason", Kind: eventlog.Str}, {Name: "scope_ref", Kind: eventlog.ID, Optional: true}, {Name: "token", Kind: eventlog.Str, Optional: true}},
@@ -55,7 +57,8 @@ func init() {
 			"message_posted": {"message_id": messageID, "kind": eventlog.OneOf("ask", "answer", "help", "handover", "note", "wake"),
 				"matter": eventlog.Shaped("a domain id or unknown", matterRE), "reply_to": messageID,
 				"summary": eventlog.Shaped(fmt.Sprintf("one line of at most %d characters", MaxLetterSummary),
-					regexp.MustCompile(fmt.Sprintf(`^[^\n\r]{1,%d}$`, MaxLetterSummary)))},
+					regexp.MustCompile(fmt.Sprintf(`^[^\n\r]{1,%d}$`, MaxLetterSummary))),
+				"type": eventlog.OneOf(LetterTypes...)},
 			"message_acked": {"message_id": messageID},
 			"memory_written": {"id": memID, "layer": eventlog.OneOf(MemoryLayerAll, MemoryLayerBetween, MemoryLayerDomain),
 				"status": eventlog.OneOf("active", "retired"), "clause": eventlog.Shaped("a clause of the register of laws", memoryClauseRE),
