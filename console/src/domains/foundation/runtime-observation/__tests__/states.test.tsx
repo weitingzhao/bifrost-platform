@@ -73,6 +73,8 @@ describe('plain failure reasons', () => {
   it('classifies the failure and keeps the raw text in evidence', async () => {
     expect(plainReason("SyntaxError: Unexpected token '<', \"<!doctype \"... is not valid JSON")).toBe('the source did not answer with data')
     expect(plainReason('Error: Signal source: viewer token required (401)')).toBe('needs a signed-in viewer')
+    // 2026-12-03 PROD: an unsigned read's own text names the roles, not "viewer token", and was called a failed read.
+    expect(plainReason('viewer or reporter or operator or admin or agentd token required')).toBe('needs a signed-in viewer')
     expect(plainReason('TypeError: Failed to fetch')).toBe('the source could not be reached')
     expect(plainReason('something new')).toBe('the read failed')
     const s = await readStates(async () => { throw new Error('viewer token required') })

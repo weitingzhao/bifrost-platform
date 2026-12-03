@@ -9,7 +9,7 @@ import { statusOfWord, type StatusWord } from '@bifrost/ui/city/world'
  */
 export function plainReason(raw: string | undefined): string {
   const t = raw ?? ''
-  if (/\b401\b|viewer token|unauthori[sz]ed|sign(ed)?[- ]in/i.test(t)) return 'needs a signed-in viewer'
+  if (/\b401\b|viewer token|token required|unauthori[sz]ed|sign(ed)?[- ]in/i.test(t)) return 'needs a signed-in viewer'
   if (/\b403\b|forbidden|not allowed/i.test(t)) return 'this viewer may not read it'
   if (/SyntaxError|Unexpected token|not valid JSON/i.test(t)) return 'the source did not answer with data'
   if (/Failed to fetch|NetworkError|fetch failed|ECONN|unreachable/i.test(t)) return 'the source could not be reached'
