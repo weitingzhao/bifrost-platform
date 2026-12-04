@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
-import { NOTE_MEDIA, noteBody, readNotes } from '../briefNotes'
+import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 
@@ -601,6 +601,18 @@ describe('agent notes', () => {
     // get it shown.
     const [legacy] = await readNotes(['efefefefefef'], list, text, Date.parse('2026-12-05T00:00:00Z'))
     expect(legacy).toEqual({ id: 'efefefefefef', missing: 'stored as plain text by an older put_brief_note, which this page cannot read; reconnect the MCP and put the note again' })
+  })
+  // 2026-12-04, CI line: a note about Dec 3 against Dec 2 sat on a week-against-week page and said the opposite of the
+  // blocks. A note carries the window it was written for; the page marks it and says so when it shows another window.
+  it('marks a note with its window and says so when the page shows another', async () => {
+    const one = async (p: string) => (p.endsWith(sha) ? { media_type: NOTE_MEDIA, text: noteBody('Worse than Dec 2.', 1) } : { media_type: NOTE_MEDIA, text: '{}' })
+    const [n] = await readNotes(['ab12cd34ef56'], list, one)
+    expect(n).toMatchObject({ text: 'Worse than Dec 2.', days: 1 })
+    expect(noteByline(n)).toContain('· for the last 1 day')
+    expect(noteWindow(n, 1)).toBeNull()
+    expect(noteWindow(n, 7)).toBe('Written for the last 1 day; this page shows the last 7 days. What it calls better or worse is about its own 1 day.')
+    const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56&days=7')
+    expect(briefText(s, buildBlocks(s, { evaluation: { ok: true, data: { readings: [] } } }), 'head', false, [n])).toContain('(Written for the last 1 day; this page shows the last 7 days.')
   })
   it('counts system blocks and notes at the top, and keeps the note in the text face', async () => {
     const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56')

@@ -905,8 +905,8 @@ reg(
 reg(
   'put_brief_note',
   PUT_BRIEF_NOTE_DESCRIPTION,
-  { text: z.string().min(1).max(4000).describe('The note, plain text') },
-  async ({ text }) => jsonResult(await putBriefNote(text, putArtifact)),
+  { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse') },
+  async ({ text, days }) => jsonResult(await putBriefNote(text, putArtifact, days)),
 )
 
 reg(

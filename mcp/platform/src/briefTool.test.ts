@@ -54,4 +54,8 @@ test('put_brief_note stores the text and answers the address token', async () =>
   assert.equal(out.b_token, `note-${out.note}`)
   assert.deepEqual(await putBriefNote('   ', async () => ({})), { error: 'empty note: put no note when there is nothing to say' })
   assert.match(String(((await putBriefNote('x'.repeat(4001), async () => ({}))) as { error: string }).error), /at most 4000/)
+  // 2026-12-04, CI line: a note about one day sat on a seven-day page; the window it was written for is stored with it.
+  const withDays: { content: string }[] = []
+  await putBriefNote('Worse than Dec 2.', async i => { withDays.push(i); return {} }, 1)
+  assert.equal(withDays[0].content, JSON.stringify({ kind: 'brief-note', text: 'Worse than Dec 2.', days: 1 }))
 })

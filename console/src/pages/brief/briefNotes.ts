@@ -15,16 +15,18 @@ export const NOTE_KIND = 'brief-note'
 export const LEGACY_NOTE_MEDIA = 'text/x-brief-note'
 export const LEGACY_NOTE = 'stored as plain text by an older put_brief_note, which this page cannot read; reconnect the MCP and put the note again'
 
-/** The stored body of a note: what put_brief_note writes and readNotes checks. */
-export function noteBody(text: string): string {
-  return JSON.stringify({ kind: NOTE_KIND, text })
+/** The stored body of a note: what put_brief_note writes and readNotes checks. days is the window (days=N) the agent
+ *  wrote it for, when it said one: a note's "better" or "worse" is about that window, not whatever the page shows. */
+export function noteBody(text: string, days?: number): string {
+  return JSON.stringify({ kind: NOTE_KIND, text, ...(days != null ? { days } : {}) })
 }
 
-/** The note's words from a stored body, or null when the body is not a brief note. */
-export function noteText(body: string): string | null {
+/** The note's words (and the window it was written for) from a stored body, or null when the body is not a brief note. */
+export function noteText(body: string): { text: string; days?: number } | null {
   try {
-    const o = JSON.parse(body) as { kind?: unknown; text?: unknown }
-    return o && o.kind === NOTE_KIND && typeof o.text === 'string' ? o.text : null
+    const o = JSON.parse(body) as { kind?: unknown; text?: unknown; days?: unknown }
+    if (!o || o.kind !== NOTE_KIND || typeof o.text !== 'string') return null
+    return { text: o.text, ...(typeof o.days === 'number' && Number.isInteger(o.days) && o.days > 0 ? { days: o.days } : {}) }
   } catch {
     return null
   }
@@ -40,7 +42,7 @@ export const NOTE_ID = /^[0-9a-f]{12}$/
 export const NOTE_PAGES = 5
 
 export type NoteMeta = { artifact_id: string; artifact_kind?: string; media_type?: string; created_by_actor_id?: string; created_at?: string }
-export type BriefNote = { id: string; text: string; by: string; at: string } | { id: string; missing: string }
+export type BriefNote = { id: string; text: string; by: string; at: string; days?: number } | { id: string; missing: string }
 
 type ListGet = (path: string) => Promise<unknown>
 type TextGet = (path: string) => Promise<{ media_type: string; text: string }>
@@ -83,7 +85,7 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
       const t = await text(`${BASE}/${m.artifact_id}`)
       const words = noteText(t.text)
       if (words === null) return { id, missing: 'this id is not a brief note' }
-      return { id, text: words.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
+      return { id, text: words.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '', ...(words.days ? { days: words.days } : {}) }
     } catch (e) {
       return { id, missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
     }
@@ -97,7 +99,17 @@ export function noteByline(n: BriefNote): string {
   if ('missing' in n) return `Agent's note ${n.id} · not shown: ${n.missing}`
   // A session id as people tell them apart (local_ and its first eight hex), the whole id stays in the record.
   const by = n.by.replace(/(local_[0-9a-f]{8})[0-9a-f-]*/, '$1')
-  return `Agent's note · ${by}${n.at ? ` · ${CT.format(new Date(n.at))} CT` : ''}`
+  return `Agent's note · ${by}${n.at ? ` · ${CT.format(new Date(n.at))} CT` : ''}${n.days ? ` · for the last ${days(n.days)}` : ''}`
+}
+
+const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`
+
+/** When a note was written for another window than the page shows: say so beside it, since its "better" or "worse"
+ *  is about its own window (CI line, 2026-12-04: a note about Dec 3 against Dec 2 sat on a week-against-week page and
+ *  said the opposite of the blocks). */
+export function noteWindow(n: BriefNote, pageDays: number): string | null {
+  if ('missing' in n || !n.days || n.days === pageDays) return null
+  return `Written for the last ${days(n.days)}; this page shows the last ${days(pageDays)}. What it calls better or worse is about its own ${days(n.days)}.`
 }
 
 export const NOTE_CAVEAT = "An agent's words: any number in it is the agent's own statement, not a reading."

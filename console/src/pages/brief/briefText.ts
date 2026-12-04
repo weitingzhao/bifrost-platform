@@ -1,7 +1,7 @@
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import { seriesNames } from './briefViews'
-import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
+import { type BriefNote, NOTE_CAVEAT, noteByline, noteWindow, readNotes } from './briefNotes'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -82,8 +82,9 @@ export function pageItems(spec: BriefSpec, blocks: Block[], notes: BriefNote[] =
 }
 
 /** A note in the text face: its byline, its words, the caveat. */
-function noteText(n: BriefNote): string {
-  return 'missing' in n ? `## ${noteByline(n)}` : `## ${noteByline(n)}\n${n.text}\n(${NOTE_CAVEAT})`
+function noteSection(n: BriefNote, pageDays: number): string {
+  const w = noteWindow(n, pageDays)
+  return 'missing' in n ? `## ${noteByline(n)}` : `## ${noteByline(n)}\n${w ? `(${w})\n` : ''}${n.text}\n(${NOTE_CAVEAT})`
 }
 
 /** The text face's first line, then the blocks. */
@@ -97,7 +98,7 @@ export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied
   let run: Block[] = []
   const flush = () => { if (run.length) out.push(briefDigest('', run).replace(/^\n/, '')); run = [] }
   for (const i of items) {
-    if ('note' in i) { flush(); out.push('', noteText(i.note)) } else run.push(i)
+    if ('note' in i) { flush(); out.push('', noteSection(i.note, spec.days)) } else run.push(i)
   }
   flush()
   return out.join('\n')

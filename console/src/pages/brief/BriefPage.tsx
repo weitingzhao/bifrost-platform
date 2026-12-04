@@ -5,7 +5,7 @@ import {
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
 import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
-import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
+import { type BriefNote, NOTE_CAVEAT, noteByline, noteWindow, readNotes } from './briefNotes'
 import { reloadIfNewer } from './briefReload'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
@@ -121,12 +121,14 @@ function Contents({ items }: { items: PageItem[] }) {
 
 /** An agent's words, set apart from the system's blocks: its own frame, who wrote it and when, and that its numbers
  *  are the agent's say. The text is shown as text, never as markup. */
-function NoteView({ note }: { note: BriefNote }) {
+function NoteView({ note, days }: { note: BriefNote; days: number }) {
+  const window = noteWindow(note, days)
   return (
     <section className="brief-note-block" id={`brief-note-${note.id}`} data-testid="brief-note" aria-label={`Agent's note ${note.id}`}>
       <p className="brief-note-by">{noteByline(note)}</p>
       {'missing' in note ? null : (
         <>
+          {window ? <p className="brief-note-window">{window}</p> : null}
           <p className="brief-note-text">{note.text}</p>
           <p className="brief-note-caveat">{NOTE_CAVEAT}</p>
         </>
@@ -231,7 +233,7 @@ export function BriefPage() {
         {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
         {items ? <Contents items={items} /> : null}
       </header>
-      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} /> : <BlockView key={`${i.id}-${k}`} block={i} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )
 }
