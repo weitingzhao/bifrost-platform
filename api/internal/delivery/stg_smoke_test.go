@@ -73,7 +73,7 @@ func TestAggregateStgSmoke(t *testing.T) {
 				{ID: "stg-api-ops", Reachability: probe.ReachDegraded},
 			},
 			reach: probe.ReachOK,
-			want:  "stg 2/2 API domains reachable",
+			want:  "",
 		},
 		{
 			name: "partial-api",
@@ -82,7 +82,7 @@ func TestAggregateStgSmoke(t *testing.T) {
 				{ID: "stg-api-ops", Reachability: probe.ReachFail},
 			},
 			reach: probe.ReachDegraded,
-			want:  "stg 1/2 API domains reachable",
+			want:  "",
 		},
 		{
 			name: "first-target-fail",

@@ -197,7 +197,6 @@ func (s *Service) PipelineRuns(ctx context.Context, pipelineName string) Pipelin
 		Namespace:    ns,
 		Pipeline:     pipelineName,
 		Reachability: probe.ReachOK,
-		Detail:       fmt.Sprintf("%d run(s) for pipeline %s", len(views), pipelineName),
 		Runs:         views,
 		GeneratedAt:  now,
 	}
@@ -918,9 +917,9 @@ func aggregateStgSmoke(targets []StgSmokeTargetView) (probe.Reachability, string
 	}
 	switch {
 	case apiTotal > 0 && apiOK == apiTotal:
-		return probe.ReachOK, fmt.Sprintf("stg %d/%d API domains reachable", apiOK, apiTotal)
+		return probe.ReachOK, ""
 	case apiOK > 0:
-		return probe.ReachDegraded, fmt.Sprintf("stg %d/%d API domains reachable", apiOK, apiTotal)
+		return probe.ReachDegraded, ""
 	case len(targets) > 0 && targets[0].Reachability == probe.ReachFail:
 		return probe.ReachFail, "stg smoke unreachable"
 	default:
@@ -1409,7 +1408,6 @@ func (s *Service) Compare(ctx context.Context, repo, from, to string) CompareRes
 	}
 	if from == to {
 		out.Reachability = probe.ReachOK
-		out.Detail = "identical refs — no files"
 		return out
 	}
 
@@ -1426,7 +1424,6 @@ func (s *Service) Compare(ctx context.Context, repo, from, to string) CompareRes
 	}
 	out.Files = files
 	out.Reachability = probe.ReachOK
-	out.Detail = fmt.Sprintf("%d files", len(files))
 	return out
 }
 

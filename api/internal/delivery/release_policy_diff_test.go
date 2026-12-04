@@ -237,7 +237,7 @@ func TestCompareReadsThroughTheCommitList(t *testing.T) {
 	}, nil)
 	t.Setenv(giteaReaderDirEnv, writeReader(t, map[string]string{"username": readerUserFixture + "\n", "password": readerTokenFixture + "\n"}))
 	out := s.Compare(context.Background(), "repo-app", "main", factSHA1)
-	if out.Detail != "2 files" || strings.Join(out.Files, ",") != "a.go,b.go" {
+	if out.Detail != "" || strings.Join(out.Files, ",") != "a.go,b.go" {
 		t.Fatalf("Compare = %+v", out)
 	}
 	for _, p := range asked() {

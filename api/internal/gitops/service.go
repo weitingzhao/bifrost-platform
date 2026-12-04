@@ -243,7 +243,7 @@ func (s *Service) listApplications(ctx context.Context, namespace string) ([]App
 	if len(views) == 0 {
 		return views, "Argo CD installed; no Application resources yet", probe.ReachOK
 	}
-	return views, fmt.Sprintf("%d application(s)", len(views)), probe.ReachOK
+	return views, "", probe.ReachOK
 }
 
 func (s *Service) buildDynamicClient() (dynamic.Interface, error) {

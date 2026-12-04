@@ -220,13 +220,9 @@ func (s *Service) SupplyChain(ctx context.Context) SupplyChainResponse {
 	}
 
 	out.Reachability = probe.ReachOK
-	out.Detail = fmt.Sprintf(
-		"%d Dockerfile CMs · %d STG workloads · %d tracked repos · mirror creds=%v",
-		len(out.DockerfileCMs), len(out.StgWorkloads), len(out.TrackedRepos), out.MirrorCredentialsConfigured,
-	)
 	if len(unread) > 0 {
 		out.Reachability = probe.ReachDegraded
-		out.Detail += " · not read: " + strings.Join(unread, "; ")
+		out.Detail = "not read: " + strings.Join(unread, "; ")
 	}
 	return out
 }
