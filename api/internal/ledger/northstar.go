@@ -80,6 +80,7 @@ func (rt Routes) northStar(r *http.Request, ns NorthStar, latest map[string]Vers
 			}
 			rv.Linked = append(rv.Linked, iv)
 		}
+		rv.Rollup.finish()
 		rv.State = rt.rungState(r, rung.ID, rv.Rollup, len(rv.Linked))
 		if out.Next == "" && rv.State.Status != StateOK {
 			out.Next = rung.ID

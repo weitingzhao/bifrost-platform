@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -185,6 +186,36 @@ type Rollup struct {
 	ByState      map[string]int `json:"by_state"`
 	CommitsDone  int            `json:"commits_done"`
 	CommitsTotal int            `json:"commits_total"`
+	// PercentDone is ItemsDone over the measured items (done plus open) in
+	// percent, one decimal, by RollupRule; nil when nothing is measured.
+	PercentDone *float64 `json:"percent_done"`
+	Rule        string   `json:"rule"`
+}
+
+// RollupRule names how PercentDone is computed; a change to the rule
+// changes its version.
+const RollupRule = "items-v1: items_done / (items_done + items_open); unmeasured items are left out"
+
+// finish sets the percent from the counts.
+func (r *Rollup) finish() {
+	r.Rule = RollupRule
+	r.PercentDone = nil
+	if n := r.ItemsDone + r.ItemsOpen; n > 0 {
+		p := math.Round(float64(r.ItemsDone)*1000/float64(n)) / 10
+		r.PercentDone = &p
+	}
+}
+
+// merge adds another rollup's counts.
+func (r *Rollup) merge(o Rollup) {
+	r.ItemsDone += o.ItemsDone
+	r.ItemsOpen += o.ItemsOpen
+	r.ItemsUnknown += o.ItemsUnknown
+	r.CommitsDone += o.CommitsDone
+	r.CommitsTotal += o.CommitsTotal
+	for k, v := range o.ByState {
+		r.ByState[k] += v
+	}
 }
 
 func newRollup() *Rollup {
@@ -414,12 +445,14 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		done = done[:recentDone]
 	}
 	d.Done.Recent = append(d.Done.Recent, done...)
+	total.finish()
 	d.Rollup = *total
 	for i, g := range d.Goals {
 		r := byGoal[g.ID]
 		if r == nil {
 			r = newRollup()
 		}
+		r.finish()
 		d.Goals[i].Rollup = r
 	}
 	d.Liveness = rt.liveness(ctx, line, latest)
@@ -527,6 +560,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	names := lines(latest)
 	details := rt.details(r.Context(), names, latest, all, commits)
 	out := []LineView{}
+	sum := newRollup()
 	for i, line := range names {
 		d := details[i]
 		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup,
@@ -553,9 +587,11 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 			days := int(rt.now().Sub(*lv.LastReviewAt).Hours() / 24)
 			lv.ReviewAgeDays = &days
 		}
+		sum.merge(d.Rollup)
 		out = append(out, lv)
 	}
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window})
+	sum.finish()
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window})
 }
 
 // HandleLine is GET /ledger/lines/{line}.

@@ -12,7 +12,9 @@ import (
 // (handover m_01M8ZQNVQ4CDX3FA6ZK120BQVW). An item with 15 of its 17
 // commits on PROD reads progress {15, 17}; its goal's rollup and the line's
 // count it open with those commits, a done item under a sub-item counts done
-// for the goal, and an unmeasured item counts apart, not open.
+// for the goal, and an unmeasured item counts apart, not open. Percent
+// (12-04, same issue: the page needed one overall figure) is done over
+// done plus open, null with nothing measured; lines sum into the total.
 func TestItemProgressAndGoalRollup(t *testing.T) {
 	at := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 	line := "0-foundation-decouple"
@@ -59,6 +61,21 @@ func TestItemProgressAndGoalRollup(t *testing.T) {
 	}
 	if r := d.Rollup; r.ItemsDone != 2 || r.ItemsOpen != 1 || r.ItemsUnknown != 1 || r.CommitsTotal != 19 {
 		t.Fatalf("line rollup = %+v, want I4 added: done 2, 19 commits", r)
+	}
+	if g.PercentDone == nil || *g.PercentDone != 50 || d.Rollup.PercentDone == nil || *d.Rollup.PercentDone != 66.7 || d.Rollup.Rule != RollupRule {
+		t.Fatalf("percent goal %v line %v (%q), want 50 and 66.7: done over done plus open, unmeasured left out", g.PercentDone, d.Rollup.PercentDone, d.Rollup.Rule)
+	}
+	sum := newRollup()
+	sum.merge(d.Rollup)
+	sum.merge(Rollup{ItemsOpen: 1, ByState: map[string]int{StatePending: 1}})
+	sum.finish()
+	if sum.PercentDone == nil || *sum.PercentDone != 50 || sum.ByState[StatePending] != 2 {
+		t.Fatalf("summed rollup = %+v, want 2 of 4 measured = 50%%", sum)
+	}
+	empty := newRollup()
+	empty.finish()
+	if empty.PercentDone != nil {
+		t.Fatalf("empty rollup percent = %v, want null", *empty.PercentDone)
 	}
 	for _, it := range d.Items {
 		if it.ID == line+"/I3" && it.Progress != nil {
