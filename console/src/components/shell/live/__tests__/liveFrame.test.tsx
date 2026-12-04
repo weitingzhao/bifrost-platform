@@ -1,7 +1,7 @@
 // LANE-UIDESIGN shell v5 (2026-12-03): ?frame=live draws the same pages in the live frame; its sidebar lists what
 // waits on the viewer from the reads the Console already makes, and its scope button opens every menu's pages.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const now = Date.now(), t = (m: number) => new Date(now - m * 60000).toISOString()
@@ -103,6 +103,24 @@ describe('LiveFrame', () => {
     }
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Undo/ }))
     expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab').length).toBe(before)
+  })
+  // Design review of STG 92cf15c83 (2026-12-03): the toast still left five seconds after the first reset.
+  it('gives a second reset its own five seconds of Undo', async () => {
+    localStorage.setItem('bifrost.shell.layout.v1:viewer-a', JSON.stringify({ tabs: ['#command', '#work?section=ci'], tab: 0 }))
+    mount()
+    await screen.findByRole('tablist', { name: 'Open pages' })
+    const reset = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'View: Console' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Reset layout' }))
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await reset()
+      await act(async () => { vi.advanceTimersByTime(4000) })
+      await reset()
+      await act(async () => { vi.advanceTimersByTime(4000) })
+      expect(within(screen.getByRole('status')).getByRole('button', { name: /Undo/ })).toBeTruthy()
+    } finally { vi.useRealTimers() }
   })
   it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()

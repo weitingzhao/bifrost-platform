@@ -178,7 +178,7 @@
 .live-switch-here { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
 .live-switch-here button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer; }
 .live-switch-here button[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 16%, transparent); font-weight: 600; }
-@media (pointer: coarse) { .live-switch-here button { min-height: 40px; } }
+@media (pointer: coarse) { .live-switch-here button { min-height: 44px; } }
 /* The four views at the pane's top right, beside the frame's controls. */
 .live-views.live-views-top { margin: 0 4px 0 0; flex: none; }
 .live-views.live-views-top a { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
@@ -285,10 +285,10 @@
   :is(.crew-card h3, .crew-t, .crew-goal > span, .crew-steps span, .crew-org span),
   [data-frame='dock'] [data-frame-part='slots'] small { font-size: 12px; }
 }
-/* Phone touch: every control at least 40px, the tucked dock's menu and the page's Back included. */
+/* Phone touch: every control at least 40px, the tucked dock's menu and the page's Back included; page tabs 44. */
 @media (max-width: 767px) {
-  .live-phone-views [data-slot='segment-control'] > button { min-height: 40px; }
-  .live-open-tabs button { height: 40px; }
+  .live-phone-views [data-slot='segment-control'] > button { min-height: 44px; }
+  .live-open-tabs button { height: 44px; }
   .live-frame .live-phone-page > [data-frame-part='toolbar'] > button[data-frame='round'] { width: 40px; height: 40px; }
   .live-frame [data-frame='dock'][data-collapsed] > [data-frame-part='where'] { height: 48px; }
   .live-frame [data-frame='dock'][data-collapsed] > [data-frame-part='where'] [data-frame='scope'] { height: 40px; }

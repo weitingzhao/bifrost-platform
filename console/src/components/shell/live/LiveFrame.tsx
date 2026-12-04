@@ -646,6 +646,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   // Reset layout clears tabs, splits and the sidebar at once: it asks nothing and offers the way back instead.
   // A second reset while the toast is up keeps the layout from before the first, so Undo still goes all the way back.
   const [resetFrom, setResetFrom] = useState<typeof layout | null>(null)
+  // Each reset counts: the toast is keyed by it, so a second reset starts its five seconds again.
+  const [resets, setResets] = useState(0)
   // The shown tab follows the address (a link followed, back and forward).
   useEffect(() => { edit(l => followTab(l, hash)) }, [hash, edit])
   // The tab's page area, cut as the viewer cut it (wide enough screens only), and the part being worked in. The sidebar
@@ -865,7 +867,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
       <Tabs layout={layout} edit={edit} hash={hash} onPart={setFocus} />
       {picker}
-      <div className="live-chrome-controls"><ViewsMenu onReset={() => { setResetFrom(prev => prev ?? layout); edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts })) }} /></div>
+      <div className="live-chrome-controls"><ViewsMenu onReset={() => { setResetFrom(prev => prev ?? layout); setResets(n => n + 1); edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts })) }} /></div>
     </div>
   )
   const mainPane = (
@@ -923,7 +925,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
       {side.at === 'left' ? <>{sidebar}{gutter}{pane}</> : <>{pane}{gutter}{sidebar}</>}
-      <UndoToast open={resetFrom != null} message="Layout reset" onAction={() => { const prev = resetFrom; if (prev) edit(() => prev) }} onClose={() => setResetFrom(null)} />
+      <UndoToast key={resets} open={resetFrom != null} message="Layout reset" onAction={() => { const prev = resetFrom; if (prev) edit(() => prev) }} onClose={() => setResetFrom(null)} />
     </div>
   )
 }
