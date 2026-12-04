@@ -47,7 +47,7 @@ export type BriefSources = {
   prodRecords?: boolean | null
 }
 
-export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string }
+export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number }
 export type Block = {
   id: BlockId
   title: string

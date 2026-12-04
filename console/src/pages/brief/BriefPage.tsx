@@ -79,7 +79,7 @@ function BlockView({ block }: { block: Block }) {
             {block.rows.map((row, r) => (
               <DenseTableRow key={r}>
                 {row.map((cell, i) => (
-                  <DenseTableCell key={i} col={colOf(block.id, i)} {...(cell.title ? { title: cell.title } : {})}>
+                  <DenseTableCell key={i} col={colOf(block.id, i)} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
                     <CellText block={block.id} index={i} cell={cell} />
                   </DenseTableCell>
                 ))}

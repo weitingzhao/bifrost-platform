@@ -182,6 +182,8 @@ function reachedLine(c: Ctx): string | undefined {
   const s = o.data.sessions
   if (!s) return 'Reached: not measured'
   const n = (s.current ?? 0) + (s.behind ?? 0) + (s.unknown ?? 0)
+  // Right after a deploy no session has called yet: "current in 0 of 0" read as a broken count.
+  if (n === 0) return 'Reached: no session has called the MCP since the platform started · skills and hooks not measured'
   return `Reached: MCP current in ${s.current ?? 0} of ${n} sessions${s.behind ? `, ${s.behind} behind` : ''}${s.unknown ? `, ${s.unknown} unknown` : ''} · skills and hooks not measured`
 }
 
@@ -286,10 +288,12 @@ function tools(c: Ctx): Block {
       k === 0 ? muted('–') : valueText(fail.get(n)),
     ] as Cell[]
   })
-  // The tools nobody called fold into one row that still names every one of them (all listed, not one row each).
+  // The tools nobody called fold into one row across the table that still names every one of them (a phone gave
+  // the names only the first column: narrow and very long, design review 2026-12-04).
   if (idle.length) {
     const before = both ? idle.reduce((t, n) => t + Math.max(0, both.get(n) ?? 0), 0) : null
-    out.push([{ text: `${idle.length} not called`, sub: idle.join(', ') }, muted('0'), before == null ? muted('–') : before === 0 ? muted('0') : { text: String(Math.round(before)) }, muted('–')])
+    const was = before ? ` · ${Math.round(before)} call${Math.round(before) === 1 ? '' : 's'} in the window before` : ''
+    out.push([{ text: `${idle.length} not called${was}`, sub: idle.join(', '), span: 4 }])
   }
   const notes = [
     `${unused} of ${names.size} tools were not called in the window: the last row names them.`,
@@ -468,7 +472,7 @@ function currentBlock(c: Ctx): Block {
   const since = s.since ? CT_TIME.format(new Date(s.since)) : null
   return {
     ...base, rows,
-    lead: `MCP: ${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}`,
+    ...(rows.length ? { lead: `MCP: ${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}` } : {}),
     notes: [
       ...(s.rule ? [`${s.rule[0].toUpperCase()}${s.rule.slice(1)}.`] : []),
       `Skills and hooks per session: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`,

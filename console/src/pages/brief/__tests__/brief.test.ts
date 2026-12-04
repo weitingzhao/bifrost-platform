@@ -171,10 +171,11 @@ describe('services blocks', () => {
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
       ['send_message', '18', '7', '5.0%'],
       ['get_ledger', '2', '0', 'too few (2)'],
-      ['2 not called', '0', '5', '–'],
+      ['2 not called · 5 calls in the window before'],
     ])
     expect(b.rows[0][0].sub).toBe('claude, codex · Agent runtime: send a message to another actor')
     expect(b.rows[2][0].sub).toBe('cordon_node, drain_node')
+    expect(b.rows[2][0].span).toBe(4)
     expect(b.notes?.[0]).toBe('2 of 4 tools were not called in the window: the last row names them.')
     expect(b.notes?.join(' ')).toContain(MISSING.answerSize)
   })
@@ -413,5 +414,18 @@ describe('who calls the MCP tools', () => {
     expect(users.rows.map(r => [r[0].text, r[3].text])).toEqual([['claude', '97.0%'], ['codex', '3.0%']])
     expect(users.lead).toMatch(/^Share of calls: claude 97\.0%, codex 3\.0%/)
     expect(users.notes).toContain('Share counts MCP tool calls, not tokens or time.')
+  })
+})
+
+// 2026-12-04, design review of PROD right after a deploy: "MCP current in 0 of 0 sessions" read as a broken count.
+describe('no session has called yet', () => {
+  it('says so in words instead of 0 of 0', () => {
+    const [svc, cur] = buildBlocks(parseBriefHash('#brief?b=services,services-current'), {
+      evaluation: { ok: true, data: { readings: [] } },
+      mcpOverview: { ok: true, data: { sessions: { current: 0, behind: 0, unknown: 0, items: [] } } },
+    } as never)
+    expect(svc.lead).toBe('Reached: no session has called the MCP since the platform started · skills and hooks not measured')
+    expect(cur.lead).toBeUndefined()
+    expect(cur.empty).toBe('no session has called since the platform started')
   })
 })
