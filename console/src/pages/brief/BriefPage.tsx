@@ -4,7 +4,7 @@ import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
-import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
+import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview, fetchReach, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { type BriefNote, NOTE_CAVEAT, noteByline, noteWindow, readNotes } from './briefNotes'
 import { reloadIfNewer } from './briefReload'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
@@ -105,7 +105,7 @@ function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | '
   // The other views' drawn columns (bars, a share bar) take the room the way text does.
   if (column === 'By day' || column === 'Share') return 'text'
   if (block === 'ci-failures' && i === 1) return 'wrap'
-  if ((block === 'services-actions' && (i === 1 || i === 2)) || (block === 'services-can' && i >= 1) || block === 'services-gaps' || (block === 'services-current' && i === 1)) return 'text'
+  if ((block === 'services-actions' && (i === 1 || i === 2)) || (block === 'services-can' && i >= 1) || block === 'services-gaps' || (block === 'services-current' && i === 1) || (block === 'services-reach' && i === 1)) return 'text'
   return 'num'
 }
 
@@ -199,6 +199,7 @@ export function BriefPage() {
   const overview = useQuery({ queryKey: ['brief', 'mcp-overview'], queryFn: ({ signal }) => fetchMcpOverview(signal), enabled: wantsOverview, staleTime: 60_000 })
   const mainLists = useQuery({ queryKey: ['brief', 'services-manifest'], queryFn: ({ signal }) => fetchServicesManifest(signal), enabled: wantsOverview, staleTime: 60_000, retry: 1 })
   const sessionLists = useQuery({ queryKey: ['brief', 'session-manifests'], queryFn: ({ signal }) => fetchSessionManifests(signal), enabled: wantsOverview, staleTime: 60_000 })
+  const reach = useQuery({ queryKey: ['brief', 'reach'], queryFn: ({ signal }) => fetchReach(signal), enabled: plan.reach, staleTime: 60_000, retry: false })
   const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsHosts, staleTime: 60_000 })
   // Which platform this is: STG keeps none of PROD's action record, guard ledger or heartbeats.
   const identity = useQuery({ queryKey: ['platform', 'identity'], queryFn: ({ signal }) => fetchPlatformIdentity(signal), staleTime: 300_000, retry: 1 })
@@ -213,12 +214,12 @@ export function BriefPage() {
   const evaluation: Read<NonNullable<typeof ev.data>> | undefined = names.length === 0 ? { ok: true, data: { readings: [] } } : readOf(ev)
   const pending = (on: boolean, q: { isPending: boolean }) => on && q.isPending
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview) || pending(wantsOverview, mainLists) || pending(wantsOverview, sessionLists)
-    || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
+    || pending(plan.reach, reach) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
   const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
     ? {
         evaluation, servicesTwoWindows: readOf(two),
-        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists), sessionManifests: readOf(sessionLists) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}),
+        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists), sessionManifests: readOf(sessionLists) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}), ...(plan.reach ? { reach: readOf(reach) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
     : null

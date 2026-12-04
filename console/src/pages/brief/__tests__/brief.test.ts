@@ -5,6 +5,7 @@ import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shor
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
+import { behindOf, reachBlock, waitText } from '../reachBlock'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -661,5 +662,48 @@ describe('a brief address in a tab on an older build', () => {
   it('keeps the page when the build is the same or the newer script does not load yet', async () => {
     expect(await newerBuild(fetcher('/assets/index-a.js'), doc('/assets/index-a.js'))).toBeNull()
     expect(await newerBuild(fetcher('/assets/index-new.js', false), doc('/assets/index-old.js'))).toBeNull()
+  })
+})
+
+// 2026-12-04 (step 2, delivery visible): a landed batch sat on main 40-odd minutes without a release and nobody saw it;
+// services-reach puts each place behind main in a row with how many commits and how long the oldest waited.
+describe('services-reach', () => {
+  const list = {
+    repo: 'bifrost-platform', main: 'c3', prod: { deliverable: 'platform-prod', commit: 'c0' }, count: 3, complete: true,
+    commits: [
+      { commit: 'c3', entered_main_at: '2026-12-04T22:50:00Z', entered_main_source: 'landing', waiting_seconds: 600 },
+      { commit: 'c2', entered_main_at: '2026-12-04T22:20:00Z', entered_main_source: 'landing', waiting_seconds: 2400 },
+      { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 },
+    ],
+    oldest: { commit: 'c1', entered_main_at: '2026-12-04T21:00:00Z', entered_main_source: 'committed', waiting_seconds: 7200 },
+  }
+  it('counts what an environment lacks from main\'s list of what PROD lacks', () => {
+    expect(behindOf('c3', list)).toEqual({ behind: 0, atLeast: false })
+    expect(behindOf('c2', list)).toMatchObject({ behind: 1, oldest: { commit: 'c3' } })
+    expect(behindOf('c0', list)).toMatchObject({ behind: 3, oldest: { commit: 'c1' } })
+    expect(behindOf('zz', list)).toBeNull()
+  })
+  it('says a wait in minutes, hours, then days', () => {
+    expect(waitText(2400)).toBe('40m')
+    expect(waitText(7200 + 300)).toBe('2h 5m')
+    expect(waitText(86400 * 3)).toBe('3d')
+  })
+  it('puts what is behind first, longest wait first, and names the records that are missing', () => {
+    const reach = { ok: true as const, data: {
+      released: { running: [
+        { deliverable: 'platform-stg', environment: 'stg', pipeline: 'bifrost-deliver-platform', commits: { 'bifrost-platform': 'c2' } },
+        { deliverable: 'platform-prod', environment: 'prod', pipeline: 'bifrost-deliver-platform-prod', commits: { 'bifrost-platform': 'c0' } },
+        { deliverable: 'market-data-prod', environment: 'prod', reason: 'no workload runs an image a record built' },
+      ] },
+      unreleased: { 'bifrost-platform': { ok: true as const, data: list } },
+    } }
+    const b = reachBlock(reach, { ok: true, data: { sessions: { current: 3, behind: 1, unknown: 0 } } })
+    const text = b.rows.map(r => r.map(c => c.text).join(' | '))
+    expect(text[0]).toBe('bifrost-platform | platform-prod | 3 | 2h')
+    expect(text[1]).toBe('bifrost-platform | platform-stg | 1 | 10m')
+    expect(text[2]).toBe('MCP server code | sessions | 1 of 4 | not measured')
+    expect(text.some(t => t.startsWith('Commits on main | shared checkouts | not measured'))).toBe(true)
+    expect(text.some(t => t.startsWith('Skill text | sessions | not measured'))).toBe(true)
+    expect(b.lead).toContain('waiting longest: bifrost-platform on platform-prod, 2h')
   })
 })

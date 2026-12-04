@@ -1,6 +1,7 @@
 import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
+import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
 /*
@@ -85,4 +86,13 @@ export async function fetchSessionManifests(signal?: AbortSignal): Promise<Sessi
   const body = (await r.json()) as { sessions?: unknown }
   if (body == null || !Array.isArray(body.sessions)) throw new Error('session manifests: unexpected answer')
   return body.sessions as SessionManifest[]
+}
+
+/** What each environment runs, then per repository the commits main has that PROD lacks (services-reach), through the
+ *  engine's delivery reads (released, unreleased), else the platform's answer. */
+export async function fetchReach(signal?: AbortSignal): Promise<Reach> {
+  return readReach((read, params, path) => readThroughEngine<unknown>('delivery', read, params, async () => {
+    const r = await authedFetch('delivery', path, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
 }

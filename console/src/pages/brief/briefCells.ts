@@ -1,3 +1,4 @@
+import type { Reach } from './reachBlock'
 import type { BlockId } from './briefSpec'
 
 /*
@@ -61,6 +62,8 @@ export type BriefSources = {
   /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
    *  where those blocks say "not read here"; null while /health is not read. */
   prodRecords?: boolean | null
+  /** What each environment runs and the commits main has that it lacks (services-reach). */
+  reach?: Read<Reach>
 }
 
 export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** Days the readout judged too few to give a value (a row with too_few), drawn apart from a day with no record. */ barsFew?: boolean[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }

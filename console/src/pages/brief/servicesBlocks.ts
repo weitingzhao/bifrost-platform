@@ -3,6 +3,7 @@ import {
   NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
+import { reachBlock } from './reachBlock'
 
 /*
  * The services the system gives agents, as blocks: what there is (catalogs), whether it is used and by whom (MCP
@@ -11,7 +12,7 @@ import type { BlockId, BriefSpec } from './briefSpec'
  * records still owed.
  */
 
-export const SERVICE_BLOCKS = ['services', 'services-current', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps'] as const
+export const SERVICE_BLOCKS = ['services', 'services-current', 'services-reach', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps'] as const
 export type ServiceBlockId = (typeof SERVICE_BLOCKS)[number]
 
 export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
@@ -26,6 +27,7 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   'services-users': ['mcp_tool_calls'],
   'services-lines': ['mcp_line_calls', 'mcp_line_response_bytes', 'mcp_line_duration_seconds'],
   'services-current': [],
+  'services-reach': [],
   'services-gaps': [],
 }
 
@@ -630,6 +632,7 @@ function blockOf(id: ServiceBlockId, c: Ctx): Block {
     case 'services-outcomes': return outcomesBlock(c)
     case 'services-users': return usersBlock(c)
     case 'services-current': return currentBlock(c)
+    case 'services-reach': return reachBlock(c.src.reach, c.src.mcpOverview)
     case 'services-lines': return linesBlock(c)
     case 'services-gaps': return gapsBlock()
   }
