@@ -88,23 +88,23 @@ export function CrewPage() {
   if (wf.isError) return <p role="alert" className="crew-error">The crew could not be read: {wf.error instanceof Error ? wf.error.message : String(wf.error)}</p>
   if (!wf.data) return <p className="crew-loading">Reading the crew…</p>
 
-  const readNotes = [
+  // A read that failed leads the page; what the platform does not measure yet sits with the sources at the foot.
+  const readErrors = [
     letters.isError ? `Letters could not be read: ${letters.error instanceof Error ? letters.error.message : String(letters.error)}` : null,
     threads.isError ? 'Agent turns could not be read.' : null,
     statuses.isError ? 'Line reports could not be read.' : null,
-    awakeUnread(people),
-    ...(wf.data.notes ?? []),
   ].filter(Boolean) as string[]
+  const readNotes = [awakeUnread(people), ...(wf.data.notes ?? [])].filter(Boolean) as string[]
 
   return (
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
       {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} unread={lettersUnread} book={book} />}
       <div className="crew-main">
-        {readNotes.length > 0 && <div role="status" className="crew-note">{readNotes.map(n => <p key={n}>{n}</p>)}</div>}
+        {readErrors.length > 0 && <div role="status" className="crew-note">{readErrors.map(n => <p key={n}>{n}</p>)}</div>}
         {person
           ? <Desk key={person.seat} p={person} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
-        <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} />
+        <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} notes={readNotes} />
       </div>
     </div>
   )
@@ -484,11 +484,12 @@ function Everyone({ people, letters, unread = false, book, now, choose, back, re
 /* ---------- where it comes from ---------- */
 
 /** Every number on the page from its source, and what is not collected (LAW-8): said once, under the desk. */
-function Sources({ wf, now, lettersRead }: { wf: Workforce; now: number; lettersRead: boolean }) {
+function Sources({ wf, now, lettersRead, notes }: { wf: Workforce; now: number; lettersRead: boolean; notes: string[] }) {
   const r = wf.roster
   return (
     <details className="crew-src">
-      <summary>Where this comes from · read {ago(wf.read_at, now)}</summary>
+      <summary>Where this comes from · read {ago(wf.read_at, now)}{notes.length ? ` · ${notes.length} not measured` : ''}</summary>
+      {notes.length ? <ul className="crew-src-notes" aria-label="Not measured or not read">{notes.map(n => <li key={n}>{n}</li>)}</ul> : null}
       <dl className="crew-dl">
         <dt>People and departments</dt><dd>{r ? <>The roster <span className="mono">{r.path}</span> in {r.repo} at <span className="mono">{r.commit.slice(0, 8)}</span></> : 'The roster (source not given)'}</dd>
         <dt>Names</dt><dd>The session title each thread reports in its heartbeat; else the roster's seat name</dd>

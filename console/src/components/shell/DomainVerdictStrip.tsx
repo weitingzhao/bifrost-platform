@@ -12,6 +12,9 @@ export function DomainVerdictStrip({ title, domain }: { title: string; domain: s
   const q = useDomainStatusObservation(LIGHTS_ONLY)
   const error = q.error ? (q.error instanceof Error ? q.error.message : 'request failed') : null
   const v = domainVerdict(title, domain, q.data?.domains, error)
+  // A domain the map keeps no lights for has no verdict to lead with: the strip would only say so, above the page's
+  // own content. It shows again once the map lights the domain, or when the lights cannot be read.
+  if (error == null && q.data?.domains && !q.data.domains.some(r => r.id === domain)) return null
   return (
     <OpsVerdictStrip
       compact
