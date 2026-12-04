@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LETTERS, WF } from './fixture'
 import { fetchLetters } from '@/domains/coordination/communication/letters'
 import { fetchWorkforce } from '@/api/workforce'
+import { splitWorkforceNotes } from '../CrewPage'
 
 vi.mock('@/api/workforce', () => ({ WORKFORCE_REFRESH_MS: 60_000, fetchWorkforce: vi.fn(async () => WF) }))
 vi.mock('@/api/engineLive', () => ({ useEngineLive: () => ({ data: undefined, isLoading: false, state: 'off' }) }))
@@ -82,6 +83,17 @@ describe('CrewPage', () => {
     expect(top.textContent).toContain(miss)
     expect(top.textContent).not.toContain('Tokens are not measured yet.')
   })
+  // 2026-12-04, design review on STG after a deploy: the platform's first rebuild after a start says the ledgers were
+  // not read within its wait (doing null until the next rebuild); the page led with it as a read failure.
+  it('says a ledger not read within the rebuild\'s wait as not read yet, apart from the read errors', async () => {
+    const late = 'the ledgers were not read within 5s: doing is null until the next rebuild'
+    vi.mocked(fetchWorkforce).mockResolvedValueOnce({ ...WF, notes: [late] } as typeof WF)
+    mount()
+    const line = await screen.findByText('The ledgers: not read yet, doing fills in on the next rebuild.')
+    expect(line.closest('.crew-note')!.getAttribute('data-pending')).toBe('on')
+    expect(line.closest('[role="status"]')).toBeNull()
+    expect(screen.queryByText(late)).toBeNull()
+  })
 })
 
 // LANE-UIDESIGN 2026-12-03: in the live frame the page kept its own seat list beside the frame's sidebar, a second sidebar; the frame's list is the only one.
@@ -109,3 +121,19 @@ describe('awakeUnread', () => {
       .toBe('Whether 2 people are awake could not be read: beats, reads failed.')
   })
 })
+
+// 2026-12-04, design review on STG after a deploy: a cold rebuild's late note is not a failure; a failed read still is.
+describe('splitWorkforceNotes', () => {
+  it('keeps late, failed and not-measured notes apart', () => {
+    expect(splitWorkforceNotes([
+      'the edges were not read within 5s: edges is null until the next rebuild',
+      'the ledgers were not read: doing is null: timeout',
+      'Tokens are not measured yet.',
+    ])).toEqual({
+      pending: ['The edges: not read yet, edges fills in on the next rebuild.'],
+      failed: ['the ledgers were not read: doing is null: timeout'],
+      read: ['Tokens are not measured yet.'],
+    })
+  })
+})
+

@@ -91,23 +91,23 @@ export function CrewPage() {
 
   // A read that failed leads the page; what the platform does not measure yet sits with the sources at the foot.
   // A failed read is never shown as zero or tucked away (LAW-8 二): the workforce read's own "not read" notes lead too.
-  const failedNote = (n: string) => /not read|could not/i.test(n)
-  const wfNotes = wf.data.notes ?? []
-  const ledgerUnread = wfNotes.some(n => /ledger/i.test(n) && failedNote(n))
+  const wfNotes = splitWorkforceNotes(wf.data.notes ?? [])
+  const ledgerUnread: LedgerRead = wfNotes.failed.some(n => /ledger/i.test(n)) ? 'error' : wfNotes.pending.some(n => /ledger/i.test(n)) ? 'late' : 'ok'
   const readErrors = [
     awakeUnread(people),
-    ...wfNotes.filter(failedNote),
+    ...wfNotes.failed,
     letters.isError ? `Letters could not be read: ${letters.error instanceof Error ? letters.error.message : String(letters.error)}` : null,
     threads.isError ? 'Agent turns could not be read.' : null,
     statuses.isError ? 'Line reports could not be read.' : null,
   ].filter(Boolean) as string[]
-  const readNotes = wfNotes.filter(n => !failedNote(n))
+  const readNotes = wfNotes.read
 
   return (
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
       {listed ? null : <CrewRoster depts={depts} who={who} choose={choose} letters={allLetters} unread={lettersUnread} book={book} />}
       <div className="crew-main">
         {readErrors.length > 0 && <div role="status" className="crew-note">{readErrors.map(n => <p key={n}>{n}</p>)}</div>}
+        {wfNotes.pending.length > 0 && <div className="crew-note" data-pending="on">{wfNotes.pending.map(n => <p key={n}>{n}</p>)}</div>}
         {person
           ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} threadsRead={threads.isError ? 'error' : threads.data ? 'ok' : 'loading'} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
@@ -330,7 +330,7 @@ function Tokens({ p, now, read }: { p: Person; now: number; read: ThreadsRead })
   </section>
 }
 
-function Desk({ p, ledgerUnread = false, threadsRead = 'ok', people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: boolean; threadsRead?: ThreadsRead; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
+function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: LedgerRead; threadsRead?: ThreadsRead; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
   const [filter, setFilter] = useState<Filter>('inbox')
   const counts = boxCounts(p, letters, book)
   const [withSeat, setWithSeat] = useState<string | null>(null)
@@ -376,7 +376,7 @@ function Desk({ p, ledgerUnread = false, threadsRead = 'ok', people, letters, bo
       ) : (
         <section className="crew-mission empty" aria-label="Working on">
           <span>Working on</span>
-          <b>{p.doing ? p.doing.title : p.job ?? (ledgerUnread ? 'Ledger not read: open work unknown.' : 'Nothing open on its ledger.')}</b>
+          <b>{p.doing ? p.doing.title : p.job ?? (ledgerUnread === 'error' ? 'Ledger not read: open work unknown.' : ledgerUnread === 'late' ? 'Ledger not read yet: open work fills in on the next rebuild.' : 'Nothing open on its ledger.')}</b>
           <small>{p.doing ? `${p.doing.id} · updated ${ago(p.doing.updated_at, now)} · from its ledger` : p.job ? 'The job it was brought in for' : 'Its ledger has no open item, and it has sent no status.'}</small>
         </section>
       )}
@@ -432,6 +432,26 @@ function Desk({ p, ledgerUnread = false, threadsRead = 'ok', people, letters, bo
       <Suspense fallback={null}><SeatCard seat={p.seat} /></Suspense>
     </div>
   )
+}
+
+/** Whether the ledgers behind a person's open work were read: ok, failed, or not yet (a cold rebuild after a start). */
+export type LedgerRead = 'ok' | 'error' | 'late'
+
+/**
+ * The workforce read's notes in three kinds. failed: a source could not be read (leads the page as a read error).
+ * pending: a source was not read within the rebuild's wait, so a field is null until the next rebuild (the platform's
+ * first rebuild after a start; the people and who is awake are read all the same), said as not read yet, not as a
+ * failure and not as zero. read: what is not measured, with the sources at the foot.
+ */
+export function splitWorkforceNotes(notes: readonly string[]): { failed: string[]; pending: string[]; read: string[] } {
+  const out = { failed: [] as string[], pending: [] as string[], read: [] as string[] }
+  for (const n of notes) {
+    const late = /^(.+?) (?:was|were) not read within [^:]+: (.+?) is null until the next rebuild\.?$/i.exec(n.trim())
+    if (late) out.pending.push(`${late[1][0].toUpperCase()}${late[1].slice(1)}: not read yet, ${late[2]} fills in on the next rebuild.`)
+    else if (/not read|could not/i.test(n)) out.failed.push(n)
+    else out.read.push(n)
+  }
+  return out
 }
 
 /**
