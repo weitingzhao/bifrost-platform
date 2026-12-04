@@ -18,11 +18,12 @@ describe('audit conclusions', () => {
   // Audit verdict b57d257c (2026-12-04): a grade showed with no author or date; GET /laws now signs it and the row says so.
   it('signs a grade with who gave it and the day, and says when the platform did not', () => {
     const l = law('9', ['达到', '没达到'])
-    l.steps![0] = { ...l.steps![0], grade_from: 'verify', grade_by: 'thread:audit', grade_at: '2026-12-04T15:00:00Z' }
+    l.steps![0] = { ...l.steps![0], grade_from: 'verify', grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' }
     const [signed, plain] = standardsOf([l])
-    expect(signed.graded).toEqual({ from: 'verify', by: 'thread:audit', at: '2026-12-04T15:00:00Z' })
+    // STG a40b058e8 review (2026-12-04): Graded printed the whole thread id; it is shortened like the sidebar.
+    expect(signed.graded).toEqual({ from: 'verify', by: 'local_dd4f492f', at: '2026-12-04T15:00:00Z' })
     expect(cell(signed, 1)).toMatchObject({ text: 'reached · Dec 4' })
-    expect(auditDetail(signed)?.flatMap(b => ('rows' in b ? b.rows ?? [] : []) as unknown[]).some(x => JSON.stringify(x).includes('thread:audit on Dec 4 (audit verify)'))).toBe(true)
+    expect(auditDetail(signed)?.flatMap(b => ('rows' in b ? b.rows ?? [] : []) as unknown[]).some(x => JSON.stringify(x).includes('local_dd4f492f on Dec 4 (audit verify)'))).toBe(true)
     expect(plain.graded).toBeUndefined()
     expect(cell(plain, 1)).toMatchObject({ text: 'missed' })
   })

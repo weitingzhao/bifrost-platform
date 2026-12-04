@@ -26,7 +26,12 @@ export type UsageView =
 const limitWords = (w: AgentThreadLimitWindow | 'unmeasured' | undefined, label: string) =>
   w && w !== 'unmeasured' && typeof w.used_percent === 'number' ? `${label} ${Math.round(w.used_percent)}% used${w.resets_at ? `, resets ${w.resets_at.slice(5, 16).replace('T', ' ')}` : ''}` : ''
 
-export function usageOf(live: Pick<AgentThread, 'usage' | 'account' | 'limits'> | null | undefined): UsageView {
+/** read: how the sessions read went; a failed or pending read never reads as "no live session". */
+export type ThreadsRead = 'ok' | 'error' | 'loading'
+
+export function usageOf(live: Pick<AgentThread, 'usage' | 'account' | 'limits'> | null | undefined, read: ThreadsRead = 'ok'): UsageView {
+  if (!live && read === 'error') return { state: 'none', why: 'Not read: the sessions read failed.' }
+  if (!live && read === 'loading') return { state: 'none', why: 'Reading…' }
   if (!live) return { state: 'none', why: 'No live session: nothing to read.' }
   const u = live.usage
   if (!u || u === 'unmeasured') return { state: 'none', why: 'Not measured: the session has not reported its tokens since the platform began keeping them (it reports at a turn end).' }

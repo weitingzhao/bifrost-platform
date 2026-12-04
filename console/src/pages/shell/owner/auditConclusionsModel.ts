@@ -1,4 +1,5 @@
 import type { Block, Cell } from '@bifrost/ui/city/cards'
+import { shortActor } from '@/lib/delivery/releaseWindowWords'
 import { stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
 import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
 import { engineServes, type EngineLive } from '@/api/engineLive'
@@ -140,7 +141,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
         ...(s.version ? { card: s.version } : {}),
-        ...(s.grade && s.grade_at ? { graded: { from: s.grade_from ?? '', by: s.grade_by ?? '', at: s.grade_at } } : {}),
+        ...(s.grade && s.grade_at ? { graded: { from: s.grade_from ?? '', by: shortActor(s.grade_by ?? ''), at: s.grade_at } } : {}),
         ...(l.said_on ? { saidOn: l.said_on } : {}),
         ...((l as RegisterLaw & { code?: string }).code ? { lawCode: (l as RegisterLaw & { code?: string }).code } : {}),
       }

@@ -37,4 +37,10 @@ describe('usageModel', () => {
     expect(usageOf({ usage: 'unmeasured', account: 'unmeasured', limits: 'unmeasured' }).state).toBe('none')
     expect(usageOf(null).state).toBe('none')
   })
+
+  // STG a40b058e8 review (2026-12-04): with the sessions read failing, the card said "No live session".
+  it('says not read, or reading, when the sessions read failed or is pending', () => {
+    expect(usageOf(null, 'error')).toEqual({ state: 'none', why: 'Not read: the sessions read failed.' })
+    expect(usageOf(undefined, 'loading')).toEqual({ state: 'none', why: 'Reading…' })
+  })
 })

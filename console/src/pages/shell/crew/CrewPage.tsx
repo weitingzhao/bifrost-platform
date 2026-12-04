@@ -1,4 +1,4 @@
-import { usageOf } from './usageModel'
+import { usageOf, type ThreadsRead } from './usageModel'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { LetterRow } from '@bifrost/ui/communication'
 import { ModelTag } from '@bifrost/ui'
@@ -109,7 +109,7 @@ export function CrewPage() {
       <div className="crew-main">
         {readErrors.length > 0 && <div role="status" className="crew-note">{readErrors.map(n => <p key={n}>{n}</p>)}</div>}
         {person
-          ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
+          ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} threadsRead={threads.isError ? 'error' : threads.data ? 'ok' : 'loading'} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
         <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} notes={readNotes} />
       </div>
@@ -316,8 +316,8 @@ function Saying({ p, now }: { p: Person; now: number }) {
 }
 
 /** Tokens the person's session used, its client's own count at its last turn end (GET /api/v1/agent/threads usage). */
-function Tokens({ p, now }: { p: Person; now: number }) {
-  const u = usageOf(p.live)
+function Tokens({ p, now, read }: { p: Person; now: number; read: ThreadsRead }) {
+  const u = usageOf(p.live, read)
   return <section className="crew-card crew-tokens" aria-label="Tokens used">
     <h3>Tokens used{u.state === 'read' ? <time className="crew-said-at" dateTime={u.at} title={u.at}>{ago(u.at, now)}</time> : null}</h3>
     {u.state === 'none' ? <p className="crew-none">{u.why}</p> : <>
@@ -330,7 +330,7 @@ function Tokens({ p, now }: { p: Person; now: number }) {
   </section>
 }
 
-function Desk({ p, ledgerUnread = false, people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: boolean; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
+function Desk({ p, ledgerUnread = false, threadsRead = 'ok', people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: boolean; threadsRead?: ThreadsRead; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
   const [filter, setFilter] = useState<Filter>('inbox')
   const counts = boxCounts(p, letters, book)
   const [withSeat, setWithSeat] = useState<string | null>(null)
@@ -417,7 +417,7 @@ function Desk({ p, ledgerUnread = false, people, letters, book, now, choose, bac
               <div><span>Brought in</span>{kids.length ? kids.map(k => <button key={k.seat} type="button" onClick={() => choose(k.seat)}><Avatar p={k} size="s" />{k.name}</button>) : <b>No one</b>}</div>
             </div>
           </section>
-          <Tokens p={p} now={now} />
+          <Tokens p={p} now={now} read={threadsRead} />
           <section className="crew-card">
             <h3>Charter and job</h3>
             <dl className="crew-dl">
