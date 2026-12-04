@@ -183,3 +183,37 @@ func TestWorkforceDoesNotWaitForALateInput(t *testing.T) {
 		t.Errorf("control: edges in time are kept: %s", got.Edges)
 	}
 }
+
+// Origin: 2026-12-04, UI line's letter: Crew's Lead view could hang members
+// only by invited_by, so the coordinator showed one member; the roster now
+// writes reports_to. A member reports to the roster's reports_to, else its
+// works_for, else a side session's opener; the top reports to owner, the
+// Owner's own word for no seat; a line naming nobody in the read,
+// or on a loop, is cut with a note. Control: a member on a chain into a
+// loop keeps its own line.
+func TestReportsToFollowsTheRosterThenWorksForThenOpener(t *testing.T) {
+	out := Workforce{Domains: []DomainWorkforce{{Members: []Member{
+		{Seat: "lead"}, {Seat: "a"}, {Seat: "t", Kind: "temporary"}, {Seat: "local_s", Kind: "side", InvitedBy: "a"},
+		{Seat: "x"}, {Seat: "y"}, {Seat: "c"}, {Seat: "ghost-fan"}, {Seat: "top"},
+	}}}}
+	extra := map[string]rosterExtra{
+		"a": {ReportsTo: "lead"}, "t": {WorksFor: "a"},
+		"x": {ReportsTo: "y"}, "y": {ReportsTo: "x"}, "c": {ReportsTo: "x"},
+		"ghost-fan": {ReportsTo: "nobody"}, "top": {ReportsTo: "owner"},
+	}
+	reportsTo(&out, extra)
+	got := map[string][2]string{}
+	for _, m := range out.Domains[0].Members {
+		got[m.Seat] = [2]string{m.ReportsTo, m.ReportsToFrom}
+	}
+	want := map[string][2]string{"lead": {}, "a": {"lead", "roster"}, "t": {"a", "works_for"}, "local_s": {"a", "opener"},
+		"x": {}, "y": {}, "c": {"x", "roster"}, "ghost-fan": {}, "top": {"owner", "roster"}}
+	for k, w := range want {
+		if got[k] != w {
+			t.Errorf("%s: got %v want %v", k, got[k], w)
+		}
+	}
+	if n := len(out.Notes); n != 1 || !strings.Contains(out.Notes[0], "1 lines name no member of this read, 2 are on a loop") {
+		t.Errorf("notes %v", out.Notes)
+	}
+}

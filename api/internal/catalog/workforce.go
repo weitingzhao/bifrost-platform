@@ -127,6 +127,13 @@ type Member struct {
 	// name, else its thread's title, else the roster's name, else the seat
 	// id. DisplayFrom says which: roster, thread, name or seat.
 	DisplayName string `json:"display_name"`
+	// ReportsTo is the seat the member reports to (one at most): the roster's
+	// reports_to, else the seat it works_for, else, for a side session, the
+	// thread that opened it. ReportsToFrom says which: roster, works_for or
+	// opener; "owner" for one at the top. Absent for a member that reports to
+	// nobody here.
+	ReportsTo     string `json:"reports_to,omitempty"`
+	ReportsToFrom string `json:"reports_to_from,omitempty"`
 	// Sessions are the harness sessions the member's thread beat from, newest
 	// first, as the thread list names them (vendor, thread); absent when none.
 	Sessions    []SessionRef `json:"sessions,omitempty"`
@@ -604,7 +611,77 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	} else if edges.err != nil {
 		out.Notes = append(out.Notes, "the edges were not read: "+edges.err.Error())
 	}
+	reportsTo(&out, extra)
 	return out
+}
+
+// OwnerSeat is the reports_to of a member at the top: it reports to the
+// Owner, who sits no seat.
+const OwnerSeat = "owner"
+
+// reportsTo sets each member's reports_to: the roster's, else its
+// works_for, else a side session's opener. A line that names no member of
+// this answer, or that would close a loop, is left out with a note.
+func reportsTo(out *Workforce, extra map[string]rosterExtra) {
+	type up struct{ to, from string }
+	ups := map[string]up{}
+	known := map[string]bool{}
+	for _, d := range out.Domains {
+		for _, m := range d.Members {
+			known[m.Seat] = true
+			switch x := extra[m.Seat]; {
+			case m.Kind == "side":
+				if m.InvitedBy != "" {
+					ups[m.Seat] = up{m.InvitedBy, "opener"}
+				}
+			case x.ReportsTo != "":
+				ups[m.Seat] = up{x.ReportsTo, "roster"}
+			case x.WorksFor != "":
+				ups[m.Seat] = up{x.WorksFor, "works_for"}
+			}
+		}
+	}
+	unknown, loops := 0, 0
+	for seat, u := range ups {
+		if u.to == OwnerSeat {
+			continue
+		}
+		if !known[u.to] || u.to == seat {
+			delete(ups, seat)
+			unknown++
+		}
+	}
+	// A member is on a loop when walking up from it comes back to it; every
+	// member on a loop is cut, so the answer does not hang on map order.
+	var onLoop []string
+	for seat := range ups {
+		at := seat
+		for n := 0; n <= len(ups); n++ {
+			u, ok := ups[at]
+			if !ok {
+				break
+			}
+			if at = u.to; at == seat {
+				onLoop = append(onLoop, seat)
+				break
+			}
+		}
+	}
+	for _, seat := range onLoop {
+		delete(ups, seat)
+	}
+	loops = len(onLoop)
+	for i := range out.Domains {
+		for j := range out.Domains[i].Members {
+			m := &out.Domains[i].Members[j]
+			if u, ok := ups[m.Seat]; ok {
+				m.ReportsTo, m.ReportsToFrom = u.to, u.from
+			}
+		}
+	}
+	if unknown > 0 || loops > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("reports_to: %d lines name no member of this read, %d are on a loop; those members report to nobody here", unknown, loops))
+	}
 }
 
 type edgesRead struct {
@@ -737,8 +814,9 @@ func addressesOf(thread, seat, name string) []string {
 }
 
 type rosterExtra struct {
-	Job      string
-	WorksFor string
+	Job       string
+	WorksFor  string
+	ReportsTo string
 }
 
 // rosterExtras are the roster fields the served seat leaves out (a
@@ -763,7 +841,8 @@ func (s *Scanner) rosterExtras() map[string]rosterExtra {
 			}
 			job, _ := row["job"].(string)
 			wf, _ := row["works_for"].(string)
-			out[id] = rosterExtra{Job: job, WorksFor: wf}
+			rt, _ := row["reports_to"].(string)
+			out[id] = rosterExtra{Job: job, WorksFor: wf, ReportsTo: strings.TrimSpace(rt)}
 		}
 	}
 	return out
