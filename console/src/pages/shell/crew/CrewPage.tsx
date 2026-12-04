@@ -403,9 +403,10 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
               <dt>Since</dt><dd>{p.since ? ago(p.since, now) : 'Not recorded'}</dd>
             </dl>
           </section>
-          <Suspense fallback={null}><SeatCard seat={p.seat} /></Suspense>
         </div>
       </div>
+      {/* Full width under the two columns: in the 300px rail it ran about 2700px tall beside an empty page. */}
+      <Suspense fallback={null}><SeatCard seat={p.seat} /></Suspense>
     </div>
   )
 }

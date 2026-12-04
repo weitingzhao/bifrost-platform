@@ -187,3 +187,7 @@
 .live-around-pct b{color:var(--foreground);font-size:14px;margin-right:4px}
 .live-around-counts{margin:0;font-size:12px;color:var(--muted-foreground)}
 .live-around-list{margin:0;padding:4px 12px 8px 28px;font-size:12.5px;line-height:1.5;display:flex;flex-direction:column;gap:4px;list-style:disc}
+/* The seat card spans the page under the two columns; its sections flow into as many 300px columns as fit. */
+.crew-desk>.live-seat-card{display:block;column-width:300px;column-gap:14px}
+.crew-desk>.live-seat-card>*{break-inside:avoid;margin-bottom:10px}
+.live-seat-card>h3,.live-seat-card>p.crew-none:last-child{column-span:all}
