@@ -17,6 +17,10 @@ type View struct {
 	// session (R5:5.5-12 §3.1), set by the list (Handler.project).
 	Binding    *Binding `json:"binding,omitempty"`
 	ServerNote string   `json:"server_note,omitempty"`
+	// Account is the billing account the seat roster names for the
+	// session (charters/seats.yaml, account), set by the list
+	// (Handler.project); "" lists as "unmeasured".
+	Account string `json:"-"`
 }
 
 // sessionSuperseded requires another session of the same vendor to have
@@ -117,6 +121,9 @@ func (v View) MarshalJSON() ([]byte, error) {
 		TokenKind        string      `json:"token_kind,omitempty"`
 		Model            string      `json:"model,omitempty"`
 		HarnessVersion   string      `json:"harness_version,omitempty"`
+		Usage            any         `json:"usage"`
+		Account          string      `json:"account"`
+		Limits           any         `json:"limits"`
 	}{
 		Thread: t.Thread, Vendor: t.Vendor, Host: t.Host, Work: t.Work, Title: t.Title,
 		Event: event, Tool: t.Tool, ToolTimeoutS: t.ToolTimeoutS, Reason: reason,
@@ -125,6 +132,10 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Binding: v.Binding, ClientBind: t.ClientBind, ServerNote: v.ServerNote, FirstSeenAt: firstSeen, Compactions: t.Compactions,
 		Session: session, Epoch: epoch, HostIDSource: t.HostIDSource, TokenKind: t.TokenKind,
 		Model: t.Model, HarnessVersion: t.HarnessVersion,
+		Usage: usageView(t.Usage), Account: v.Account, Limits: limitsView(t.Usage),
+	}
+	if out.Account == "" {
+		out.Account = unmeasured
 	}
 	return json.Marshal(out)
 }

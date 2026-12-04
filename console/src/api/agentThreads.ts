@@ -78,7 +78,24 @@ export type AgentThread = {
   host_id_source?: 'file' | 'env' | 'hostname'
   /** The kind of token that sent the beats, written by the server. */
   token_kind?: string
+  /**
+   * Used tokens as the session's client read them from its own records at
+   * its last turn end (LANE-COMPUTE); 'unmeasured' when it sent none. Never
+   * estimated.
+   */
+  usage?: AgentThreadUsage | Unmeasured
+  /** The billing account the seat roster names for the session. */
+  account?: string
+  /** The account's limit readings; Codex reports a used percent, Claude none. */
+  limits?: AgentThreadLimits | Unmeasured
 }
+
+export type Unmeasured = 'unmeasured'
+export type TokenCount = number | Unmeasured
+export type AgentThreadUsageWindow = { input: TokenCount; cache_read: TokenCount; cache_write: TokenCount; output: TokenCount }
+export type AgentThreadUsage = { at: string; w5h: AgentThreadUsageWindow | Unmeasured; w7d: AgentThreadUsageWindow | Unmeasured }
+export type AgentThreadLimitWindow = { used_percent: number | Unmeasured; resets_at: string; limit: Unmeasured; remaining: Unmeasured }
+export type AgentThreadLimits = { at: string; w5h: AgentThreadLimitWindow | Unmeasured; w7d: AgentThreadLimitWindow | Unmeasured }
 
 /**
  * The fields R5:5.5-12 §3.3 adds to a row: read from P-c1, written from P-c2.
@@ -87,6 +104,7 @@ export type AgentThread = {
  */
 export const AGENT_THREAD_SESSION_FIELDS = [
   'binding', 'client_bind', 'server_note', 'first_seen_at', 'compactions', 'session', 'epoch', 'host_id_source', 'token_kind',
+  'usage', 'account', 'limits',
 ] as const satisfies readonly (keyof AgentThread)[]
 
 export type AgentVendorReport = {

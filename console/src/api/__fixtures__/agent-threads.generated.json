@@ -22,7 +22,10 @@
       },
       "first_seen_at": "2026-10-26T21:57:00Z",
       "session": "f3a1c2d4-0000-0000-0000-000000000000",
-      "token_kind": "reporter"
+      "token_kind": "reporter",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "a3f0c2d4-1111-2222-3333-444455556666",
@@ -45,7 +48,10 @@
       "first_seen_at": "2026-10-26T21:56:00Z",
       "session": "a3f0c2d4-1111-2222-3333-444455556666",
       "epoch": 1,
-      "token_kind": "reporter"
+      "token_kind": "reporter",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "6c7d8e9f-1111-2222-3333-444455556666",
@@ -74,7 +80,10 @@
       "session": "6c7d8e9f-1111-2222-3333-444455556666",
       "epoch": 1,
       "host_id_source": "file",
-      "token_kind": "collector"
+      "token_kind": "collector",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "5a6b7c8d-1111-2222-3333-444455556666",
@@ -102,7 +111,10 @@
       "session": "5a6b7c8d-1111-2222-3333-444455556666",
       "epoch": 1,
       "host_id_source": "env",
-      "token_kind": "collector"
+      "token_kind": "collector",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "9e5f0a1c-1111-2222-3333-444455556666",
@@ -128,7 +140,10 @@
       "session": "9e5f0a1c-1111-2222-3333-444455556666",
       "epoch": 1,
       "host_id_source": "file",
-      "token_kind": "collector"
+      "token_kind": "collector",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "7c1d9e3b-1111-2222-3333-444455556666",
@@ -154,7 +169,10 @@
       "session": "7c1d9e3b-1111-2222-3333-444455556666",
       "epoch": 2,
       "host_id_source": "file",
-      "token_kind": "collector"
+      "token_kind": "collector",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     },
     {
       "thread": "0b8e2f4a-1111-2222-3333-444455556666",
@@ -185,7 +203,10 @@
       "session": "0b8e2f4a-1111-2222-3333-444455556666",
       "epoch": 1,
       "host_id_source": "file",
-      "token_kind": "collector"
+      "token_kind": "collector",
+      "usage": "unmeasured",
+      "account": "unmeasured",
+      "limits": "unmeasured"
     }
   ],
   "hosts": [

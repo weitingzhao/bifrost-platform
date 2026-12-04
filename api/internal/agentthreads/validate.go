@@ -45,6 +45,9 @@ func (b *Beat) Validate() error {
 	if b.HarnessVersion = strings.TrimSpace(b.HarnessVersion); !versionRe.MatchString(b.HarnessVersion) {
 		b.HarnessVersion = ""
 	}
+	if !b.Usage.valid() {
+		b.Usage = nil
+	}
 	b.Session = strings.TrimSpace(b.Session)
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
 	b.normalizeHooks()

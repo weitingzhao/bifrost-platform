@@ -30,6 +30,28 @@ type Handler struct {
 	// works is the runtime's external work, read for each session's binding
 	// (R5:5.5-12 §3.1); without UseWorks every session's binding is unknown.
 	works workCache
+	// accounts names each session's billing account from the seat roster;
+	// without UseAccounts every account is unmeasured.
+	accounts AccountsFunc
+}
+
+// AccountsFunc returns the seat roster's billing account by session as the
+// roster writes sessions: a Claude sidebar id (local_...) or a Codex
+// session id.
+type AccountsFunc func() map[string]string
+
+// UseAccounts wires the seat roster's accounts into the list.
+func (h *Handler) UseAccounts(read AccountsFunc) { h.accounts = read }
+
+// accountOf is the roster's account for a session: by its sidebar thread,
+// then its own id.
+func accountOf(accounts map[string]string, t Thread) string {
+	for _, k := range []string{t.Sidebar, t.Thread, t.Session} {
+		if a := accounts[k]; k != "" && a != "" {
+			return a
+		}
+	}
+	return ""
 }
 
 // UseWorks wires the runtime's external work into the list and the session
@@ -191,6 +213,10 @@ func (f filters) keep(t Thread) bool {
 // project lists st's rows that f keeps, each with its session's binding.
 func (h *Handler) project(r *http.Request, cfg Config, st State, f filters, now time.Time) []View {
 	w := h.works.get(r.Context(), now)
+	var accounts map[string]string
+	if h.accounts != nil {
+		accounts = h.accounts()
+	}
 	views := cfg.Views(st, now)
 	out := make([]View, 0, len(views))
 	for _, v := range views {
@@ -199,6 +225,7 @@ func (h *Handler) project(r *http.Request, cfg Config, st State, f filters, now 
 		}
 		b, note := w.bind(v.Thread)
 		v.Binding, v.ServerNote = &b, note
+		v.Account = accountOf(accounts, v.Thread)
 		out = append(out, v)
 	}
 	return out
