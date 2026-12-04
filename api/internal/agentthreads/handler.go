@@ -170,6 +170,8 @@ func (h *Handler) HandleBeat(w http.ResponseWriter, r *http.Request) {
 	body := map[string]any{"ok": true}
 	if dec.Ignored {
 		body["ignored"] = true
+	} else {
+		countSkill(b)
 	}
 	if dec.Key != "" {
 		body["thread_key"] = dec.Key
@@ -417,12 +419,13 @@ type hookSetView struct {
 	Host       string    `json:"host"`
 	Vendor     string    `json:"vendor"`
 	Hooks      []string  `json:"hooks"`
+	Skills     []string  `json:"skills"`
 	ReportedAt time.Time `json:"reported_at"`
 	Stale      bool      `json:"stale"`
 }
 
-// HandleHooks is GET /api/v1/agent/hosts/hooks (viewer): the hooks each host and vendor last reported with
-// a session_start beat, names only (no paths, commands or settings). Whether a hook is trusted or live is not
+// HandleHooks is GET /api/v1/agent/hosts/hooks (viewer): the hooks and skills each host and vendor last reported with
+// a session_start beat (skills null when that client does not report them), names only (no paths, commands or settings). Whether a hook is trusted or live is not
 // the platform's to judge; a client may append it to a name (codex-stop:untrusted).
 func (h *Handler) HandleHooks(w http.ResponseWriter, r *http.Request) {
 	st, err := h.rec.State()
@@ -433,7 +436,7 @@ func (h *Handler) HandleHooks(w http.ResponseWriter, r *http.Request) {
 	now := h.now().UTC()
 	out := make([]hookSetView, 0, len(st.HookSets))
 	for _, s := range st.HookSets {
-		out = append(out, hookSetView{Host: s.Host, Vendor: s.Vendor, Hooks: s.Hooks, ReportedAt: s.ReportedAt, Stale: now.Sub(s.ReportedAt) > hookSetStaleAfter})
+		out = append(out, hookSetView{Host: s.Host, Vendor: s.Vendor, Hooks: s.Hooks, Skills: s.Skills, ReportedAt: s.ReportedAt, Stale: now.Sub(s.ReportedAt) > hookSetStaleAfter})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Host != out[j].Host {
@@ -441,5 +444,5 @@ func (h *Handler) HandleHooks(w http.ResponseWriter, r *http.Request) {
 		}
 		return out[i].Vendor < out[j].Vendor
 	})
-	writeJSON(w, http.StatusOK, map[string]any{"generated_at": now, "hosts": out, "dropped": st.HooksDropped})
+	writeJSON(w, http.StatusOK, map[string]any{"generated_at": now, "hosts": out, "dropped": st.HooksDropped, "skills_dropped": st.SkillsDropped})
 }

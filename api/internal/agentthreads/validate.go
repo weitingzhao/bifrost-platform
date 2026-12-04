@@ -51,6 +51,7 @@ func (b *Beat) Validate() error {
 	b.Session = strings.TrimSpace(b.Session)
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
 	b.normalizeHooks()
+	b.normalizeSkills()
 	if err := b.validateIdentity(); err != nil {
 		return err
 	}
@@ -168,6 +169,7 @@ func knownVendor(name string) bool {
 const (
 	maxHooks    = 32
 	maxHookName = 64
+	maxSkills   = 48
 )
 
 var hookRe = regexp.MustCompile(`^[a-z0-9._:-]+$`)
@@ -199,4 +201,31 @@ func (b *Beat) normalizeHooks() {
 	}
 	sort.Strings(out)
 	b.Hooks = out
+}
+
+// normalizeSkills checks the skill names as normalizeHooks checks hooks, with room for 48: a list that breaks
+// a limit is dropped and counted, the beat is still taken.
+func (b *Beat) normalizeSkills() {
+	if b.Skills == nil {
+		return
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, h := range b.Skills {
+		h = strings.TrimSpace(h)
+		if len(h) == 0 || len(h) > maxHookName || !hookRe.MatchString(h) {
+			b.Skills, b.skillsDropped = nil, true
+			return
+		}
+		if !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	if len(out) > maxSkills {
+		b.Skills, b.skillsDropped = nil, true
+		return
+	}
+	sort.Strings(out)
+	b.Skills = out
 }

@@ -204,7 +204,12 @@ type Beat struct {
 	// that does not pass is dropped and counted, never a refused beat.
 	Hooks        []string `json:"hooks,omitempty"`
 	hooksDropped bool
-	Reason       string `json:"reason,omitempty"`
+	// Skills names the skills this harness has on this host (the folders under
+	// its skills directories), sent with the session_start beat beside Hooks and
+	// checked the same way. nil is not reported; an empty list is none.
+	Skills        []string `json:"skills,omitempty"`
+	skillsDropped bool
+	Reason        string `json:"reason,omitempty"`
 	// Sidebar is the desktop thread id, when the client sends one. Empty for
 	// an old client. It is not listed.
 	Sidebar        string `json:"sidebar,omitempty"`
@@ -411,8 +416,9 @@ type State struct {
 	// host/vendor. It outlives the threads that reported it; a set not renewed
 	// in 30 days reads as stale and is not deleted. HooksDropped counts lists
 	// that did not pass validation.
-	HookSets     map[string]HookSet `json:"hook_sets,omitempty"`
-	HooksDropped int                `json:"hooks_dropped,omitempty"`
+	HookSets      map[string]HookSet `json:"hook_sets,omitempty"`
+	HooksDropped  int                `json:"hooks_dropped,omitempty"`
+	SkillsDropped int                `json:"skills_dropped,omitempty"`
 }
 
 // HookSet is one host and vendor's latest reported hooks.
@@ -422,6 +428,8 @@ type HookSet struct {
 	Hooks      []string  `json:"hooks"`
 	ReportedAt time.Time `json:"reported_at"`
 	Thread     string    `json:"thread"`
+	// Skills: null until a beat reported them (an older client), [] for none.
+	Skills []string `json:"skills"`
 }
 
 // Key is the map key of a thread: vendor and thread id.
@@ -451,23 +459,39 @@ func (st *State) Apply(b Beat, at time.Time) bool {
 	return ok
 }
 
-// applyHooks keeps the hook list of a stored session_start beat for its host and vendor.
+// applyHooks keeps the hook and skill lists of a stored session_start beat for its host and vendor. A list
+// the beat did not carry (or that failed its check) leaves the host's last one; reported_at moves only with
+// the hooks, so a set whose hooks stopped coming still reads stale.
 func (st *State) applyHooks(b Beat, at time.Time) {
 	if b.hooksDropped {
 		st.HooksDropped++
-		return
 	}
-	if b.Hooks == nil {
+	if b.skillsDropped {
+		st.SkillsDropped++
+	}
+	if b.Hooks == nil && b.Skills == nil {
 		return
 	}
 	if st.HookSets == nil {
 		st.HookSets = map[string]HookSet{}
 	}
 	k := b.Host + "/" + b.Vendor
-	if prev, seen := st.HookSets[k]; seen && at.Before(prev.ReportedAt) {
+	prev, seen := st.HookSets[k]
+	if seen && at.Before(prev.ReportedAt) {
 		return
 	}
-	st.HookSets[k] = HookSet{Host: b.Host, Vendor: b.Vendor, Hooks: append([]string{}, b.Hooks...), ReportedAt: at, Thread: b.Thread}
+	next := prev
+	next.Host, next.Vendor, next.Thread = b.Host, b.Vendor, b.Thread
+	if b.Hooks != nil {
+		next.Hooks, next.ReportedAt = append([]string{}, b.Hooks...), at
+	}
+	if b.Skills != nil {
+		next.Skills = append([]string{}, b.Skills...)
+	}
+	if !seen && b.Hooks == nil {
+		next.Hooks, next.ReportedAt = []string{}, at
+	}
+	st.HookSets[k] = next
 }
 
 func (st *State) apply(b Beat, at time.Time) bool {

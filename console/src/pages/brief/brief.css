@@ -1,0 +1,20 @@
+/* #brief: one column, readable beside a conversation (~420px) and on a phone; tables stay dense. */
+.brief {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  color: var(--foreground);
+}
+.brief-head h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
+.brief-sub, .brief-note, .brief-source, .brief-empty { color: var(--muted-foreground); font-size: 13px; margin: 0; }
+.brief-note { margin-top: 6px; }
+.brief-head { margin-bottom: 16px; }
+.brief-block { margin: 0 0 20px; }
+.brief-block h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--foreground); }
+.brief-source { font-size: 12px; margin-top: 4px; }
+.brief-empty { padding: 8px 0; }
+.brief [data-tone='muted'] { color: var(--muted-foreground); }
+.brief [data-tone='down'] { color: color-mix(in srgb, var(--color-lamp-red) 60%, var(--foreground)); }
+.brief [data-tone='up'] { color: color-mix(in srgb, var(--color-lamp-green) 60%, var(--foreground)); }
+/* A failed step can be a long Go test name: it folds anywhere rather than run under the next column. */
+.brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: anywhere; }

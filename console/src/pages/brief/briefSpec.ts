@@ -1,0 +1,71 @@
+/*
+ * The brief's recipe, read from the address (#brief?b=…&pipeline=…&days=…). An agent answers a question about its
+ * line by handing over this address; the page reads every number from the system when it opens. The address chooses
+ * blocks and a scope only: it carries no number and no text, and anything else in it is ignored (counted, never
+ * echoed back, so an address cannot make the page say something).
+ */
+
+/** The blocks there are, in the order the page shows them when the address does not say. */
+export const BLOCKS = ['services', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
+export type BlockId = (typeof BLOCKS)[number]
+
+export const BRIEF_HASH = 'brief'
+export const DEFAULT_DAYS = 7
+export const MAX_DAYS = 31
+const PIPELINE = /^[a-z0-9][a-z0-9-]{0,39}$/
+const KEYS = new Set(['b', 'pipeline', 'days'])
+
+export type BriefSpec = {
+  blocks: BlockId[]
+  /** One CI pipeline by its short name (platform, infra, frontend…), or every pipeline. */
+  pipeline: string | null
+  days: number
+  /** How many parts of the address were not understood (an unknown block, parameter or value). */
+  ignored: number
+}
+
+/** Whether a location hash opens the brief (#brief or #brief?…). */
+export function isBriefHash(hash: string): boolean {
+  const h = hash.replace(/^#/, '')
+  return h === BRIEF_HASH || h.startsWith(`${BRIEF_HASH}?`)
+}
+
+export function parseBriefHash(hash: string): BriefSpec {
+  const h = hash.replace(/^#/, '')
+  const q = new URLSearchParams(h.includes('?') ? h.slice(h.indexOf('?') + 1) : '')
+  let ignored = 0
+  for (const k of new Set(q.keys())) if (!KEYS.has(k)) ignored++
+  const blocks: BlockId[] = []
+  const raw = q.get('b')
+  if (raw == null || raw.trim() === '') blocks.push(...BLOCKS)
+  else
+    for (const part of raw.split(',')) {
+      const id = part.trim()
+      if ((BLOCKS as readonly string[]).includes(id)) {
+        if (!blocks.includes(id as BlockId)) blocks.push(id as BlockId)
+      } else if (id !== '') ignored++
+    }
+  let pipeline: string | null = null
+  const p = q.get('pipeline')
+  if (p != null && p !== '') {
+    if (PIPELINE.test(p)) pipeline = p
+    else ignored++
+  }
+  let days = DEFAULT_DAYS
+  const d = q.get('days')
+  if (d != null && d !== '') {
+    const n = /^\d{1,2}$/.test(d) ? Number(d) : NaN
+    if (n >= 1 && n <= MAX_DAYS) days = n
+    else ignored++
+  }
+  return { blocks, pipeline, days, ignored }
+}
+
+/** The address for a recipe (what the skill teaches an agent to write). */
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'>): string {
+  const q = new URLSearchParams()
+  q.set('b', spec.blocks.join(','))
+  if (spec.pipeline) q.set('pipeline', spec.pipeline)
+  if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
+  return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',')}`
+}

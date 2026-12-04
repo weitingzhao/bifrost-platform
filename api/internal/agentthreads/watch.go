@@ -475,6 +475,7 @@ func WriteMetrics(b *strings.Builder) {
 	b.WriteString("# TYPE bifrost_agent_thread_registrations_refused_total counter\n")
 	fmt.Fprintf(b, "bifrost_agent_thread_registrations_refused_total{kind=%q} %d\n", "thread", refusedThreads)
 	fmt.Fprintf(b, "bifrost_agent_thread_registrations_refused_total{kind=%q} %d\n", "host", refusedHosts)
+	writeSkillCalls(b)
 }
 
 func writePushCounter(b *strings.Builder, name string, counts map[string]int64) {
