@@ -1,0 +1,43 @@
+import { Briefcase, Globe, User, Wrench, type LucideIcon } from 'lucide-react'
+import { modelName, MODEL_VENDOR_LABEL, type AgentRing } from '@bifrost/ui'
+import type { Person } from '@/pages/shell/crew/crewModel'
+import type { FrameTone } from '@bifrost/ui'
+import { modelTier, type ModelTier } from './modelTier'
+
+/**
+ * What a Crew row draws of a person (AgentTile and SignalBars, bifrost-ui 0.103): the domain's hue, the role's icon,
+ * the state ring from the live turn, the model's rung. Nothing here is measured: the tile's fill (token use) is left
+ * out until the platform reads it, so the tile is a flat tint.
+ */
+
+/** A domain's hue on the OKLCH wheel, the same for a domain wherever it is drawn; no domain is neutral. */
+export function domainHue(domainId: string | null | undefined): number | undefined {
+  const d = (domainId ?? '').trim()
+  if (!d || d === 'none') return undefined
+  let h = 0
+  for (const c of d) h = (h * 31 + c.codePointAt(0)!) >>> 0
+  // The golden angle spreads neighbouring ids apart on the wheel.
+  return Math.round((h * 137.508) % 360)
+}
+
+/** The role: the Owner a person, a department lead a briefcase, one brought in for a job a wrench, outside a globe. */
+export function roleIcon(p: Pick<Person, 'kind' | 'standing' | 'harness'>): LucideIcon {
+  if ((p.harness ?? '').toLowerCase() === 'human') return User
+  if (p.kind === 'outside') return Globe
+  if (p.standing === 'task' || p.kind === 'temporary') return Wrench
+  return Briefcase
+}
+
+const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok' }
+export const ringOf = (tone: FrameTone | undefined): AgentRing => (tone && RING[tone]) || 'none'
+
+export type Face = { hue?: number; icon: LucideIcon; unknown: boolean; label: string; tier: ModelTier | null }
+
+/** The face of a person: a human has no model; an agent whose model was never reported is drawn unknown. */
+export function faceOf(p: Person): Face {
+  const human = (p.harness ?? '').toLowerCase() === 'human'
+  const model = p.live?.model ?? ''
+  const tier = human ? null : modelTier(model)
+  const label = human ? p.name : model ? `${p.name} · ${modelName(model)}${tier ? ` (${MODEL_VENDOR_LABEL[tier.vendor]})` : ''}` : `${p.name} · model not known`
+  return { hue: domainHue(p.domainId), icon: roleIcon(p), unknown: !human && !model, label, tier }
+}

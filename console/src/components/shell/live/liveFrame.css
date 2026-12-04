@@ -107,7 +107,6 @@
 .live-crew-by{margin:0 0 6px}
 /* Crew rows: the ⋯ at the end of a row opens pin and groups (shown on hover, always on touch). */
 .live-crew-row{position:relative}
-.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:26px;top:calc(50% - 16px)}
 .live-crew-more{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:26px;height:26px;border-radius:13px;border:0;background:var(--frame-raised, color-mix(in srgb,var(--foreground) 10%,transparent));color:var(--foreground);opacity:0;cursor:pointer}
 .live-crew-more svg{width:15px;height:15px}
 .live-crew-row:hover .live-crew-more,.live-crew-more:focus-visible,.live-crew-more[data-state='open']{opacity:1}

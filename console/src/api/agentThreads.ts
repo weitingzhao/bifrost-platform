@@ -84,6 +84,8 @@ export type AgentThread = {
    * estimated.
    */
   usage?: AgentThreadUsage | Unmeasured
+  /** The model the session last reported (GET /agent/threads model; absent when never reported). */
+  model?: string
   /** The billing account the seat roster names for the session. */
   account?: string
   /** The account's limit readings; Codex reports a used percent, Claude none. */

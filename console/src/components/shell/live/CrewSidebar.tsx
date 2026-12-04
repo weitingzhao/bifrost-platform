@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import { faceOf, ringOf } from './crewFace'
 import {
-  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FrameSection, LiveRow, ModelMark,
+  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, AgentTile, FrameSection, LiveRow, SignalBars,
   Popover, PopoverContent, PopoverTrigger, RoundButton, SegmentControl, type FrameTone,
 } from '@bifrost/ui'
 import { MoreHorizontal } from 'lucide-react'
@@ -58,7 +59,6 @@ export const toneWords = (p: Person): string => {
 /** Which harness a person runs on, from the roster or the beats: Claude, Codex, or a local model (OpenCode on the 4090). */
 export const harnessOf = (p: Person): string => (p.harness || p.live?.vendor || '').toLowerCase()
 
-const initials = (name: string) => name.split(/[\s/·-]+/).filter(Boolean).slice(0, 2).map(w => [...w][0]?.toUpperCase() ?? '').join('') || '?'
 
 /** One line of what the person is on: its own report, else the job on the ledger, else why its state is not known. */
 export function doingOf(p: Person): string | undefined {
@@ -140,9 +140,10 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
     [view.archived.includes(p.seat) ? 'Restore' : 'Archive', () => edit(v => toggleArchived(v, p.seat))],
   ]
   const moved = p.seat in view.moved
+  const face = faceOf(p)
   return (
     <div
-      className="live-crew-row" data-over={over || undefined} data-moved={moved || undefined}
+      className="live-crew-row" data-frame="row-box" data-over={over || undefined} data-moved={moved || undefined}
       title={moved ? 'Moved by you in this browser; the roster has it elsewhere' : undefined}
       style={indent && d > 0 ? { marginInlineStart: Math.min(d, 3) * 14 } : undefined}
       draggable onDragStart={e => { e.dataTransfer.setData(SEAT_DRAG, p.seat); e.dataTransfer.effectAllowed = 'move' }}
@@ -150,11 +151,12 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
       onDragLeave={dropUnder ? () => setOver(false) : undefined}
       onDrop={dropUnder ? e => { const s2 = draggedSeat(e); setOver(false); if (s2 && s2 !== p.seat) { e.preventDefault(); e.stopPropagation(); edit(v => moveUnder(v, people, s2, p.seat)) } } : undefined}
     >
-      {harnessOf(p) && harnessOf(p) !== 'human' ? <ModelMark vendor={harnessOf(p)} size={14} badge decorative className="live-crew-mark" /> : null}
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <LiveRow
-            title={p.name} sub={moved ? `Moved here by you, this browser only · ${doingOf(p)}` : doingOf(p)} face={initials(p.name)} tone={toneOfPerson(p)}
+            title={p.name} sub={moved ? `Moved here by you, this browser only · ${doingOf(p)}` : doingOf(p)}
+            avatar={<AgentTile hue={face.hue} icon={face.icon} ring={ringOf(toneOfPerson(p))} unknown={face.unknown} label={face.label} />}
+            meter={face.tier ? <SignalBars rung={face.tier.rung} of={face.tier.of} label={face.label} /> : undefined}
             trailing={p.asksWaiting.length || undefined} trailingTone={p.asksWaiting.length ? 'warn' : undefined}
             aria-description={`${toneWords(p)}${p.asksWaiting.length ? ` · ${p.asksWaiting.length} asks waiting for this person` : ''}`}
                         selected={who === p.seat}
