@@ -235,6 +235,8 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
       <input type="search" className="live-crew-find" aria-label="Search people and work" placeholder="Search people and work" value={find} onChange={e => setFind(e.target.value)} />
       <SegmentControl className="live-crew-by" ariaLabel="List by" value={view.by} onChange={by => edit(v => setBy(v, by as CrewBy))}
         options={[{ value: 'domain', label: 'Domain' }, { value: 'lead', label: 'Lead' }]} />
+      {/* The search and the view switch stay put; the list below them scrolls on its own. */}
+      <div className="live-crew-list" data-glide-box>
       <div className="live-crew-tools">
         <button type="button" onClick={() => setAskFor({ kind: 'name', title: 'Name the new group', done: name => edit(v => newGroup(v, name)) })}>+ New group</button>
         <button type="button" onClick={() => edit(v => ({ ...v, shut: Object.fromEntries(keys.map(k => [k, !allShut])) }))}>{allShut ? 'Expand all' : 'Collapse all'}</button>
@@ -270,6 +272,7 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
       </>, undefined, seat => edit(v => (v.archived.includes(seat) ? v : toggleArchived(v, seat)))) : null}
       {needle && depts.length === 0 ? <p className="live-empty">Nobody matches.</p> : null}
       {crew.lettersUnread ? <p className="live-empty">Letters not read: who asked you is not known.</p> : null}
+      </div>
     </nav>
     <AskSheet ask={askFor} people={all} onClose={() => setAskFor(null)} />
     </CrewAsk.Provider>
