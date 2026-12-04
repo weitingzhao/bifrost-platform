@@ -92,6 +92,12 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
 
 const MENU = { plan: '#work?section=plan', work: '#work?section=delivery', now: '#command', laws: '#command?section=laws', audit: '#command?section=audit' }
 
+/** A section of the right rail that folds and unfolds on its title. */
+function AroundSection({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+  return <FrameSection title={title} open={open} onOpenChange={setOpen}>{children}</FrameSection>
+}
+
 /** The right rail on Crew: from the chosen person, one step along the web to what touches them. */
 export function CrewAround({ hash, onClose }: { hash: string; onClose: () => void }) {
   const crew = useCrew()
@@ -108,20 +114,20 @@ export function CrewAround({ hash, onClose }: { hash: string; onClose: () => voi
       side="right" width={300} className="live-around" aria-label={`Around ${p.name}`}
       header={<><b className="live-around-title">{p.name}</b><RoundButton label="Close" onClick={onClose}><X aria-hidden /></RoundButton></>}
     >
-      <FrameSection title="On it now" open onOpenChange={() => undefined}>
+      <AroundSection title="On it now">
         {row('report', 'Its own report', p.status ? `${p.status.doing} · ${p.status.percent}%` : 'Not reported', crewHref(p.seat), toneOfPerson(p))}
         {row('job', 'Job on the ledger', p.doing?.title ?? 'None', p.doing ? MENU.plan : undefined)}
-      </FrameSection>
-      <FrameSection title="Letters" open onOpenChange={() => undefined}>
+      </AroundSection>
+      <AroundSection title="Letters">
         {row('out', 'Asks waiting for an answer', `${asksOut} sent by this person`, crewHref(p.seat))}
         {row('in', 'Asks not answered yet', `${asksIn} sent to this person`, crewHref(p.seat))}
-      </FrameSection>
-      <FrameSection title="Along the web" open onOpenChange={() => undefined}>
+      </AroundSection>
+      <AroundSection title="Along the web">
         {row('cards', 'Cards waiting on you', waits ? `${waits.cards} cards, ${waits.questions} questions · Now` : 'Not measured · Now', MENU.now)}
         {row('commits', 'Recent commits and releases', 'Not measured · Work', MENU.work)}
         {row('laws', 'Laws that stopped this person', 'Not measured · Laws', MENU.laws)}
         {row('findings', 'Findings about this person', 'Not measured · Audit', MENU.audit)}
-      </FrameSection>
+      </AroundSection>
     </FrameSidebar>
   )
 }

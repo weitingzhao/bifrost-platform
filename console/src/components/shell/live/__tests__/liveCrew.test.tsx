@@ -55,4 +55,23 @@ describe('LiveFrame on Crew', () => {
     fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search people and work' }), { target: { value: 'zzz' } })
     expect(within(nav).getByText('Nobody matches.')).toBeTruthy()
   })
+  // Design line's STG review of 4a8044349: a bare #crew lit no view, and after closing the right rail the same
+  // person could not be opened again.
+  it('lights People on a bare #crew', async () => {
+    window.history.replaceState(null, '', '/#crew')
+    mount()
+    const seg = await screen.findByRole('group', { name: 'Crew views' })
+    const people = within(seg).getByRole('button', { name: 'People' })
+    expect(people.getAttribute('aria-pressed') ?? people.getAttribute('aria-checked')).toBe('true')
+  })
+  it('opens the same person again after the right rail was closed', async () => {
+    window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
+    mount()
+    const nav = await screen.findByRole('navigation', { name: 'Crew' })
+    const rail = await screen.findByLabelText(/^Around /)
+    fireEvent.click(within(rail).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByLabelText(/^Around /)).toBeNull()
+    fireEvent.click(within(nav).getAllByRole('button').find(b => b.textContent?.includes('Console'))!)
+    expect(await screen.findByLabelText(/^Around /)).toBeTruthy()
+  })
 })

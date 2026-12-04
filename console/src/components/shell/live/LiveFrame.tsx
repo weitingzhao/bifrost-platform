@@ -64,6 +64,8 @@ function useMedia(q: string): boolean {
   return on
 }
 const useWide = () => useMedia('(min-width: 768px)')
+// Crew's right rail docks only where the page keeps room beside two rails; narrower it floats over the page.
+const useRoomy = () => useMedia('(min-width: 1200px)')
 /** Room for pages side by side: below it the panes beside are kept but not shown, and none is offered. */
 export const SPLIT_MIN_PX = 1200
 const useRoomToSplit = () => useMedia(`(min-width: ${SPLIT_MIN_PX}px)`)
@@ -440,6 +442,7 @@ function BesidePaneSlot({ href, index, shares, edit, main }: { href: string; ind
 export function LiveFrame({ status, children }: { status: LiveFrameStatus; children: ReactNode }) {
   const hash = useHash()
   const wide = useWide()
+  const roomy = useRoomy()
   // The gliding hover mark for every menu marked data-glide-box (@bifrost/ui/frame).
   useGlide()
   const room = useRoomToSplit()
@@ -461,10 +464,12 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const asks = waits.filter(t => t.kind !== 'alert').length
   const firing = waits.length - asks
   // Crew's ways of looking at the people sit in the page head, not in the sidebar (anchor design, LANE-UIDESIGN).
+  const crewViews = place.menu.tabs.filter(t => CREW_VIEWS.has(t.label)).map(t => ({ value: t.href, label: t.label }))
+  // A bare #crew is People, the first view.
   const views = scope === 'crew' ? (
     <SegmentControl
-      className="live-views-seg" ariaLabel="Crew views" value={place.tab?.href ?? ''} onChange={go}
-      options={place.menu.tabs.filter(t => CREW_VIEWS.has(t.label)).map(t => ({ value: t.href, label: t.label }))}
+      className="live-views-seg" ariaLabel="Crew views" onChange={go} options={crewViews}
+      value={crewViews.some(o => o.value === place.tab?.href) ? place.tab!.href : crewViews[0]?.value ?? ''}
     />
   ) : null
   const [aroundFor, setAroundFor] = useState<string | null>(null)
@@ -538,7 +543,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
           </main>
         ) : (
           <FramePane title={title} leading={<RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>}>
-            <div className="live-large"><h1>{title}</h1></div>
+            <div className="live-large"><h1>{title}</h1>{views}</div>
             {children}
           </FramePane>
         )}
@@ -582,7 +587,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
         <ScopeSwitch button={scopeButton(() => undefined)} scope={scope} hash={hash} items={inbox.items} />
         <RoundButton label="Hide sidebar (⌘\)" onClick={() => edit(l => setSide(l, { open: false }))}><PanelLeft aria-hidden /></RoundButton>
       </>}
-      onSearch={() => go('#loop-search')} searchHint="⌘K"
+      onSearch={scope === 'crew' ? undefined : () => go('#loop-search')} searchHint="⌘K"
       footer={<>
         {account}
         <StatusMenu status={status} />
@@ -590,8 +595,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       </>}
     >
       {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
-      {current()}
-      {scope === 'crew' ? <CrewSidebar hash={hash} /> : <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />}
+      {scope === 'crew' ? null : current()}
+      {scope === 'crew' ? <CrewSidebar hash={hash} onOpen={() => setAroundFor(null)} /> : <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />}
       {notes ? <p className="live-empty">{notes}</p> : null}
     </FrameSidebar>
   ) : null
@@ -628,9 +633,10 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       ) : null}
     </div>
   )
-  const around = scope === 'crew' && whoFromHash(hash) && aroundFor !== whoFromHash(hash)
+  const aroundRail = scope === 'crew' && whoFromHash(hash) && aroundFor !== whoFromHash(hash)
     ? <CrewAround hash={hash} onClose={() => setAroundFor(whoFromHash(hash))} />
     : null
+  const around = aroundRail && !roomy ? <div className="live-around-float">{aroundRail}</div> : aroundRail
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
       {side.at === 'left' ? <>{sidebar}{gutter}{pane}{around}</> : <>{around}{pane}{gutter}{sidebar}</>}
