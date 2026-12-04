@@ -109,3 +109,45 @@ func TestManifestsServedBySessionAsTheOverviewNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-04, station's letter (services-reach: is a session reading a stale skill, how far do the shared
+// checkouts lag main): skill_versions and checkouts ride with the lists and are kept on the manifest; a map that
+// breaks its check is dropped and counted, the beat still taken. Control: a later beat without them keeps them.
+func TestManifestKeepsSkillVersionsAndCheckouts(t *testing.T) {
+	var st State
+	b := hookBeat(t, SessionStart, 1, []string{"seat-card"})
+	b.SkillVersions = map[string]string{"progress-blocks": "v6 12-04"}
+	b.Checkouts = map[string]string{"bifrost-platform": "9731b46e2ea6", "bifrost-trade-infra": "87150fc7aaaa"}
+	if err := b.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	st.Apply(b, t0)
+	b2 := hookBeat(t, TurnStart, 2, []string{"seat-card"})
+	b2.SkillVersions = map[string]string{"progress-blocks": "version six"}
+	b2.Checkouts = map[string]string{"bifrost-platform": "9731b46e2ea6ZZ"}
+	if err := b2.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if b2.SkillVersions != nil || b2.Checkouts != nil {
+		t.Fatalf("bad maps dropped: %+v %+v", b2.SkillVersions, b2.Checkouts)
+	}
+	st.Apply(b2, t0.Add(time.Minute))
+	m := st.Threads[Key("codex", "h1")].Manifest
+	if m.SkillVersions["progress-blocks"] != "v6 12-04" || m.Checkouts["bifrost-trade-infra"] != "87150fc7aaaa" || m.CheckoutsAt == nil || !m.CheckoutsAt.Equal(t0) {
+		t.Fatalf("kept from the first beat: %+v", m)
+	}
+	if st.VersionsDropped != 1 || st.CheckoutsDropped != 1 {
+		t.Fatalf("drops counted: %d %d", st.VersionsDropped, st.CheckoutsDropped)
+	}
+	raw, _ := json.Marshal(sessionManifestView{Session: "s", Harness: "codex", Manifest: *m})
+	if !strings.Contains(string(raw), `"skill_versions":{"progress-blocks":"v6 12-04"}`) || !strings.Contains(string(raw), `"checkouts_at"`) {
+		t.Fatalf("served: %s", raw)
+	}
+	many := map[string]string{}
+	for i := 0; i < 17; i++ {
+		many[strings.Repeat("a", i+1)] = "0123456789ab"
+	}
+	if out, dropped := normalizeMap(many, maxCheckouts, checkoutRe); out != nil || !dropped {
+		t.Fatal("over 16 checkouts dropped")
+	}
+}

@@ -20,6 +20,12 @@ type Manifest struct {
 	// FirstSeen is keyed "hook:<name>" or "skill:<name>". A name that left the
 	// list keeps its entry, so a name that comes back keeps its first sighting.
 	FirstSeen map[string]time.Time `json:"first_seen,omitempty"`
+	// SkillVersions is each skill's version mark as last reported ("v6 12-04";
+	// skills without a mark are absent); Checkouts each workspace checkout's
+	// 12-hex HEAD, read at CheckoutsAt. Absent until a beat carried them.
+	SkillVersions map[string]string `json:"skill_versions,omitempty"`
+	Checkouts     map[string]string `json:"checkouts,omitempty"`
+	CheckoutsAt   *time.Time        `json:"checkouts_at,omitempty"`
 }
 
 // maxFirstSeen bounds FirstSeen (32 hooks and 48 skills per list, room for
@@ -30,7 +36,7 @@ const maxFirstSeen = 160
 // applyManifest folds the lists a stored beat carried into the thread row. A
 // list the beat did not carry (nil, or dropped by its check) leaves the last one.
 func (t *Thread) applyManifest(b Beat, at time.Time) {
-	if b.Hooks == nil && b.Skills == nil {
+	if b.Hooks == nil && b.Skills == nil && b.SkillVersions == nil && b.Checkouts == nil {
 		return
 	}
 	m := t.Manifest
@@ -55,6 +61,14 @@ func (t *Thread) applyManifest(b Beat, at time.Time) {
 				m.FirstSeen["skill:"+s] = at
 			}
 		}
+	}
+	if b.SkillVersions != nil {
+		m.SkillVersions = b.SkillVersions
+	}
+	if b.Checkouts != nil {
+		m.Checkouts = b.Checkouts
+		ts := at
+		m.CheckoutsAt = &ts
 	}
 	m.ReportedAt = at
 	m.trim()

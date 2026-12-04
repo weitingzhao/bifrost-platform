@@ -209,6 +209,14 @@ type Beat struct {
 	// checked the same way. nil is not reported; an empty list is none.
 	Skills        []string `json:"skills,omitempty"`
 	skillsDropped bool
+	// SkillVersions maps a skill to the version mark its description carries
+	// ("v6 12-04"), and Checkouts a workspace checkout to its 12-hex HEAD; both
+	// ride with the lists. A map that breaks a limit is dropped and counted,
+	// never a refused beat.
+	SkillVersions    map[string]string `json:"skill_versions,omitempty"`
+	versionsDropped  bool
+	Checkouts        map[string]string `json:"checkouts,omitempty"`
+	checkoutsDropped bool
 	Reason        string `json:"reason,omitempty"`
 	// Sidebar is the desktop thread id, when the client sends one. Empty for
 	// an old client. It is not listed.
@@ -422,6 +430,9 @@ type State struct {
 	HookSets      map[string]HookSet `json:"hook_sets,omitempty"`
 	HooksDropped  int                `json:"hooks_dropped,omitempty"`
 	SkillsDropped int                `json:"skills_dropped,omitempty"`
+	// VersionsDropped and CheckoutsDropped count skill_versions and checkouts maps dropped by their check.
+	VersionsDropped  int `json:"skill_versions_dropped,omitempty"`
+	CheckoutsDropped int `json:"checkouts_dropped,omitempty"`
 }
 
 // HookSet is one host and vendor's latest reported hooks.
@@ -471,6 +482,12 @@ func (st *State) applyHooks(b Beat, at time.Time) {
 	}
 	if b.skillsDropped {
 		st.SkillsDropped++
+	}
+	if b.versionsDropped {
+		st.VersionsDropped++
+	}
+	if b.checkoutsDropped {
+		st.CheckoutsDropped++
 	}
 	if b.Hooks == nil && b.Skills == nil {
 		return

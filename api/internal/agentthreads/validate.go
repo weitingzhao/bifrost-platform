@@ -52,6 +52,8 @@ func (b *Beat) Validate() error {
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)
 	b.normalizeHooks()
 	b.normalizeSkills()
+	b.SkillVersions, b.versionsDropped = normalizeMap(b.SkillVersions, maxSkills, versionMarkRe)
+	b.Checkouts, b.checkoutsDropped = normalizeMap(b.Checkouts, maxCheckouts, checkoutRe)
 	if err := b.validateIdentity(); err != nil {
 		return err
 	}
@@ -173,6 +175,34 @@ const (
 )
 
 var hookRe = regexp.MustCompile(`^[a-z0-9._:-]+$`)
+
+const maxCheckouts = 16
+
+var (
+	versionMarkRe = regexp.MustCompile(`^v\d{1,3} \d{1,2}-\d{1,2}$`)
+	checkoutRe    = regexp.MustCompile(`^[0-9a-f]{12}$`)
+)
+
+// normalizeMap checks a name-to-value map: names as hook names, values by
+// valueRe, at most limit entries. A map that breaks a check is dropped whole
+// (nil, true); nil stays nil.
+func normalizeMap(m map[string]string, limit int, valueRe *regexp.Regexp) (map[string]string, bool) {
+	if m == nil {
+		return nil, false
+	}
+	if len(m) > limit {
+		return nil, true
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if len(k) == 0 || len(k) > maxHookName || !hookRe.MatchString(k) || !valueRe.MatchString(v) {
+			return nil, true
+		}
+		out[k] = v
+	}
+	return out, false
+}
 
 // normalizeHooks dedupes and sorts the hook names; a list that breaks the
 // limits (more than 32 names, a name over 64 characters or outside
