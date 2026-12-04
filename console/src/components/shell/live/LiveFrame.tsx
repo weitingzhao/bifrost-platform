@@ -5,7 +5,7 @@ import {
 } from '@bifrost/ui'
 import {
   Activity, ArrowLeftRight, ChevronDown, Plus, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft, PanelRight,
-  GripVertical, Search, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon,
+  GripVertical, Search, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { StatusList, useGlide, type StatusRow } from '@bifrost/ui/frame'
 import { statusOfWord } from '@bifrost/ui/city/world'
@@ -26,7 +26,7 @@ import {
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
   addSection, archive, closeTab, editSection, editTree, followTab, mergeTab, popOut, moveSection, moveTab, newTab, removeSection, resetStack, setAround, setShortcuts, setSide, stackOf, treeOf,
-  AROUND_MAX, AROUND_MIN, DEFAULT_LAYOUT, SIDE_MAX, SIDE_MIN, TABS_MAX, togglePin,
+  AROUND_MAX, AROUND_MIN, SIDE_MAX, SIDE_MIN, TABS_MAX, togglePin,
 } from '@/lib/shell/inbox/viewerLayout'
 import { MAIN, boxesOf, closeLeaf, leafOf, leaves, mainOf, makeMain, moveLeaf, nearestEdge, setLeafHref, setShare, single, splitLeaf, type Box, type Cut, type Edge, type Leaf } from '@/lib/shell/inbox/splitTree'
 
@@ -270,23 +270,6 @@ function BellMenu({ items, now, onOpen }: { items: InboxItem[]; now: number; onO
         {waits.length ? waits.map(t => (
           <button key={t.id} type="button" data-glide onClick={() => { if (t.href) { go(t.href); onOpen?.() } }}><span>{t.title}</span><small>{ago(t.at, now)}</small></button>
         )) : <p className="live-empty">Nothing waits on you</p>}
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** Where the sidebar sits, whether it shows, and starting over. */
-function LayoutMenu({ layout, edit, split }: { layout: ReturnType<typeof useViewerLayout>[0]; edit: Edit; split: boolean }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild><RoundButton label="Layout"><SlidersHorizontal aria-hidden /></RoundButton></PopoverTrigger>
-      <PopoverContent align="end" data-glide-box className="live-menu">
-        <button type="button" data-glide aria-pressed={layout.side.at === 'left'} onClick={() => edit(l => setSide(l, { at: 'left' }))}>Sidebar on the left</button>
-        <button type="button" data-glide aria-pressed={layout.side.at === 'right'} onClick={() => edit(l => setSide(l, { at: 'right' }))}>Sidebar on the right</button>
-        <button type="button" data-glide onClick={() => edit(l => setSide(l, { open: !l.side.open }))}>{layout.side.open ? 'Hide sidebar (⌘\\)' : 'Show sidebar (⌘\\)'}</button>
-        <hr />
-        {split ? <><button type="button" data-glide onClick={() => edit(l => editTree(l, () => single()))}>Close the other pages in this tab</button><hr /></> : null}
-        <button type="button" data-glide onClick={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))}>Reset layout</button>
       </PopoverContent>
     </Popover>
   )
@@ -767,7 +750,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     )
   }
 
-  const side = layout.side
+  // The sidebar is always on the left (a right-hand sidebar was a choice nobody needed); one kept as right reads as left.
+  const side = { ...layout.side, at: 'left' as const }
   // The + at the end of the tabs: a page already open shows its tab, any other opens in a new one.
   const openPage = (h: string) => {
     const at = layout.tabs.indexOf(h)
@@ -815,7 +799,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     <div className="live-chrome">
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
       <Tabs layout={layout} edit={edit} hash={hash} picker={picker} onPart={setFocus} />
-      <div className="live-chrome-controls"><ViewsMenu />{railButton}<LayoutMenu layout={layout} edit={edit} split={split} /></div>
+      <div className="live-chrome-controls"><ViewsMenu />{railButton}</div>
     </div>
   )
   const mainPane = (

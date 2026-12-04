@@ -55,10 +55,12 @@ describe('LiveFrame', () => {
   it('keeps the tabs and the page-wide buttons out of every part\'s frame', async () => {
     mount()
     const tabs = await screen.findByRole('tablist', { name: 'Open pages' })
-    const layoutButton = screen.getByRole('button', { name: 'Layout' })
+    const views = screen.getByRole('button', { name: 'View: Console' })
     expect(tabs.closest('[data-frame="pane"]')).toBeNull()
-    expect(layoutButton.closest('[data-frame="pane"]')).toBeNull()
-    expect(tabs.closest('.live-chrome')).toBe(layoutButton.closest('.live-chrome'))
+    expect(views.closest('[data-frame="pane"]')).toBeNull()
+    expect(tabs.closest('.live-chrome')).toBe(views.closest('.live-chrome'))
+    // LANE-UIDESIGN frame review 2026-12-03: the Layout menu (sidebar side, reset) went; the row has no such button.
+    expect(screen.queryByRole('button', { name: 'Layout' })).toBeNull()
   })
   it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()
@@ -144,7 +146,7 @@ describe('LiveFrame against the settled shell', () => {
     const pane = await screen.findByRole('region', { name: 'Overview' })
     expect(within(pane).getByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy()
     expect(await within(pane).findByText('1 thing waits on you')).toBeTruthy()
-    expect(within(document.querySelector<HTMLElement>('.live-chrome')!).getByRole('button', { name: 'Layout' })).toBeTruthy()
+    expect(within(document.querySelector<HTMLElement>('.live-chrome')!).getByRole('button', { name: 'View: Console' })).toBeTruthy()
     expect(document.querySelector('.live-current')?.textContent).toContain('Overview')
     expect(screen.getByRole('button', { name: /^Status: STG · All up/ })).toBeTruthy()
     expect(await screen.findByRole('button', { name: /^Inbox, 1 waiting/ })).toBeTruthy()
