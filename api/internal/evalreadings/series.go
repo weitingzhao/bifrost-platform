@@ -21,6 +21,8 @@ func Series(ctx context.Context, db eventlog.DB, lk Lookups, win Window, keep fu
 	for d := win.From.In(Zone); d.Before(win.To); d = d.AddDate(0, 0, 1) {
 		days = append(days, ClosedWindow(d.AddDate(0, 0, 1), 1))
 	}
+	// One memo for every day: each event type is read once for the series.
+	ctx = withLedgerMemo(ctx, newLedgerMemo(win))
 	out := make([][]Reading, len(days))
 	errs := make([]error, len(days))
 	slots := make(chan struct{}, seriesWorkers)

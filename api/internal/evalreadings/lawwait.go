@@ -107,13 +107,14 @@ func lawReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]R
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	memo := memoOf(ctx, w)
 	src := ledgerSource{
-		latestByKey: func(typ, key string, since time.Time) ([]eventlog.Row, error) {
+		latestByKey: memo.latestByKey(func(typ, key string, since time.Time) ([]eventlog.Row, error) {
 			return eventlog.LatestByKey(ctx, tx, typ, key, since)
-		},
-		ofType: func(typ string, from, to time.Time) ([]eventlog.Row, error) {
+		}),
+		ofType: memo.ofType(func(typ string, from, to time.Time) ([]eventlog.Row, error) {
 			return eventlog.OfType(ctx, tx, typ, from, to)
-		},
+		}),
 		ctx: ctx, mapStatus: lk.MapStatus,
 	}
 	if lk.Tasks != nil {
