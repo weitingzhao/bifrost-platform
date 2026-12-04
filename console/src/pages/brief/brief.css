@@ -64,7 +64,9 @@
 .brief [data-block='ci-highlights'] th:first-child, .brief [data-block='ci-highlights'] td:first-child { width: 52%; }
 .brief [data-block='ci-highlights'] td:first-child span { overflow-wrap: break-word; }
 /* view=trend: one bar per day across the cell; view=share: the row's part as a bar behind its percentage. */
-.brief-trend { display: block; width: 100%; }
+.brief-trend { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.brief-trend:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.brief-trend-values { display: block; margin-top: 2px; font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
 .brief-bars { display: block; width: 100%; height: 24px; }
 .brief-bar { fill: var(--foreground); opacity: 0.55; }
 .brief-bar-gap { fill: var(--muted-foreground); opacity: 0.6; }

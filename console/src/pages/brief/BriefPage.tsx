@@ -73,10 +73,22 @@ function Breakable({ text }: { text: string }) {
   return <>{parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}<wbr /></span> : <span key={i}>{p}</span>))}</>
 }
 
+/** A row's bars, one per day. A tap (or Enter) shows the day-by-day values under them: a phone has no hover for the cell's
+ *  title (design walk 2026-12-04). Closed, the values stay in the text for a screen reader. */
+function TrendCell({ cell, bars }: { cell: Cell; bars: (number | null)[] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <button type="button" className="brief-trend" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <Bars values={bars} top={cell.barsTop} few={cell.barsFew} />
+      <span className={open ? 'brief-trend-values' : 'brief-visually-hidden'}>{cell.text}</span>
+    </button>
+  )
+}
+
 function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
   const text = (block === 'ci-failures' && index === 1) || (block === 'ci-highlights' && index === 0) ? stepText(cell.text) : cell.text
   // The values stay in the text for a screen reader and the agent's face; the bars are for the eye.
-  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} top={cell.barsTop} few={cell.barsFew} /><span className="brief-visually-hidden">{cell.text}</span></span>
+  if (cell.bars) return <TrendCell cell={cell} bars={cell.bars} />
   if (cell.share != null)
     return <span className="brief-share"><span className="brief-share-bar" style={{ width: `${Math.round(cell.share * 100)}%` }} /><span className="brief-share-text">{cell.text}</span></span>
   return (
