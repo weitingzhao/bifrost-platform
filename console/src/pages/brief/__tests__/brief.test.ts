@@ -581,6 +581,7 @@ describe('agent notes', () => {
   const list = async () => ({ artifacts: [
     { artifact_id: `sha256:${sha}`, artifact_kind: 'brief', media_type: NOTE_MEDIA, created_by_actor_id: 'thread:local_fe87c412', created_at: '2026-12-04T20:50:00Z' },
     { artifact_id: `sha256:${'cd'.repeat(32)}`, artifact_kind: 'brief', media_type: NOTE_MEDIA, created_by_actor_id: 'seat:x', created_at: '2026-12-04T20:00:00Z' },
+    { artifact_id: `sha256:${'ef'.repeat(32)}`, artifact_kind: 'brief', media_type: 'text/x-brief-note', created_by_actor_id: 'seat:y', created_at: '2026-12-04T21:46:00Z' },
   ] })
   const text = async (p: string) => (p.endsWith(sha) ? { media_type: NOTE_MEDIA, text: noteBody('CI failed on Tuesday because the cache node was down.') } : { media_type: NOTE_MEDIA, text: '{"kind":"task-brief","text":"a task brief"}' })
 
@@ -595,6 +596,10 @@ describe('agent notes', () => {
     expect(n).toEqual({ id: 'ab12cd34ef56', text: 'CI failed on Tuesday because the cache node was down.', by: 'thread:local_fe87c412', at: '2026-12-04T20:50:00Z' })
     expect(other).toEqual({ id: 'cdcdcdcdcdcd', missing: 'this id is not a brief note' })
     expect(none).toEqual({ id: '000000000000', missing: 'no note with this id stored in the last 90 days' })
+    // 2026-12-04, PROD: a session whose MCP started before notes were JSON stored a plain-text note; the page says how to
+    // get it shown.
+    const [legacy] = await readNotes(['efefefefefef'], list, text, Date.parse('2026-12-05T00:00:00Z'))
+    expect(legacy).toEqual({ id: 'efefefefefef', missing: 'stored as plain text by an older put_brief_note, which this page cannot read; reconnect the MCP and put the note again' })
   })
   it('counts system blocks and notes at the top, and keeps the note in the text face', async () => {
     const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56')

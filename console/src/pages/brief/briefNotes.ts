@@ -11,6 +11,9 @@
 /** A note's media type, and the body's kind that marks it as a brief note; another brief artifact is not shown as one. */
 export const NOTE_MEDIA = 'application/json'
 export const NOTE_KIND = 'brief-note'
+/** The media type put_brief_note used before notes were JSON; such a note cannot pass the engine. */
+export const LEGACY_NOTE_MEDIA = 'text/x-brief-note'
+export const LEGACY_NOTE = 'stored as plain text by an older put_brief_note, which this page cannot read; reconnect the MCP and put the note again'
 
 /** The stored body of a note: what put_brief_note writes and readNotes checks. */
 export function noteBody(text: string): string {
@@ -71,6 +74,10 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
     if (listFailed) return { id, missing: `notes not read: ${listFailed}` }
     const m = found.get(id)
     if (!m) return { id, missing: `no note with this id stored in the last ${NOTE_DAYS} days` }
+    // A note an older put_brief_note stored as plain text: the engine forwards only JSON, so the page cannot read it;
+    // say how to get it shown rather than "not a note" (UI chief of staff on PROD, 2026-12-04: an MCP process started
+    // before the change stored one).
+    if (m.media_type?.startsWith(LEGACY_NOTE_MEDIA)) return { id, missing: LEGACY_NOTE }
     if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
     try {
       const t = await text(`${BASE}/${m.artifact_id}`)
