@@ -646,7 +646,7 @@ function blockOf(id: ServiceBlockId, c: Ctx): Block {
     case 'services-outcomes': return outcomesBlock(c)
     case 'services-users': return usersBlock(c)
     case 'services-current': return currentBlock(c)
-    case 'services-reach': return reachBlock(c.src.reach, c.src.mcpOverview)
+    case 'services-reach': return reachBlock(c.src.reach, c.src.mcpOverview, c.src.sessionManifests)
     case 'services-lines': return linesBlock(c)
     case 'services-gaps': return gapsBlock()
   }

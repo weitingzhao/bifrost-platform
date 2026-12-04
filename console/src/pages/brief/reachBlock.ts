@@ -1,4 +1,4 @@
-import { type Block, type Cell, type McpOverview, type Read, muted, notMeasured } from './briefCells'
+import { type Block, type Cell, type McpOverview, type Read, type SessionManifest, muted, notMeasured } from './briefCells'
 
 /*
  * services-reach: what landed on main and has not reached where it goes, one row per place that is behind, with how
@@ -81,14 +81,15 @@ const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', 
 
 // Records that do not exist yet for the other kinds of "not reached".
 export const REACH_MISSING = {
-  sharedCheckout: 'no record of the shared checkouts\' heads: nothing on this machine reports what /Desktop/stocks/<repo> has checked out',
+  sharedCheckout: 'no session has reported its checkouts yet (the heartbeat sends them at session start and when they change)',
   mcpSince: 'no record of when a session\'s MCP server fell behind',
-  skillText: 'sessions report which skills they have, not the version mark of the text they loaded',
+  skillText: 'no session has reported its skills\' version marks yet (the heartbeat sends them at session start and when they change)',
+  mainMark: 'main\'s own version mark is not served; behind means a lower mark than the highest any session reported',
 } as const
 
 type Row = { cells: Cell[]; wait: number | null; order: number }
 
-export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOverview> | undefined): Block {
+export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOverview> | undefined, sessions?: Read<SessionManifest[]>): Block {
   const base = {
     id: 'services-reach' as const, title: 'Has what landed on main reached where it goes', columns: ['What', 'Where', 'Behind', 'Waiting'],
     source: 'what each environment runs (GET /api/v1/delivery/released) · the commits main has that PROD lacks, with when each entered main (GET /api/v1/delivery/unreleased) · MCP overview (GET /api/v1/mcp/overview)',
@@ -130,7 +131,12 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
       }
     }
   }
-  rows.push({ cells: [{ text: 'Commits on main' }, { text: 'shared checkouts' }, notMeasured(REACH_MISSING.sharedCheckout), notMeasured(REACH_MISSING.sharedCheckout)], wait: null, order: 4 })
+  const ss = sessions?.ok ? sessions.data : null
+  const ck = checkoutRows(ss, reach?.ok ? reach.data.unreleased : null)
+  if (ck.rows.length === 0) rows.push({ cells: [{ text: 'Commits on main' }, { text: 'shared checkouts' }, ss ? notMeasured(REACH_MISSING.sharedCheckout) : muted('not read', sessions && !sessions.ok ? sessions.reason : 'not read'), muted('–')], wait: null, order: 4 })
+  rows.push(...ck.rows)
+  reached += ck.reached
+  places += ck.places
   const s = overview?.ok ? overview.data.sessions : undefined
   if (!overview?.ok) rows.push({ cells: [{ text: 'MCP server code' }, { text: 'sessions' }, muted('not read', overview?.reason ?? 'not read'), muted('–')], wait: null, order: 4 })
   else if (!s) rows.push({ cells: [{ text: 'MCP server code' }, { text: 'sessions' }, notMeasured('the overview names no sessions'), muted('–')], wait: null, order: 4 })
@@ -138,7 +144,9 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
     const total = (s.current ?? 0) + (s.behind ?? 0) + (s.unknown ?? 0)
     rows.push({ cells: [{ text: 'MCP server code' }, { text: 'sessions', title: 'per session: the services-current block' }, (s.behind ?? 0) > 0 ? { text: `${s.behind} of ${total}`, tone: 'down', title: `${s.unknown ?? 0} unknown` } : muted(`0 of ${total}`), notMeasured(REACH_MISSING.mcpSince)], wait: null, order: (s.behind ?? 0) > 0 ? 1 : 4 })
   }
-  rows.push({ cells: [{ text: 'Skill text' }, { text: 'sessions' }, notMeasured(REACH_MISSING.skillText), notMeasured(REACH_MISSING.skillText)], wait: null, order: 4 })
+  const sk = skillRows(ss)
+  if (sk.length === 0) rows.push({ cells: [{ text: 'Skill text' }, { text: 'sessions' }, ss ? notMeasured(REACH_MISSING.skillText) : muted('not read'), muted('–')], wait: null, order: 4 })
+  rows.push(...sk)
   rows.sort((a, b) => a.order - b.order || (b.wait ?? -1) - (a.wait ?? -1))
   const behind = rows.filter(r => r.order === 1)
   const longest = behind.find(r => r.wait != null)
@@ -156,4 +164,70 @@ export function reachBlock(reach: Read<Reach> | undefined, overview: Read<McpOve
       'Behind: commits on main the place does not run. Waiting: since the oldest of them entered main (its landing, else its commit date).',
     ],
   }
+}
+
+/** Each host's shared checkouts against main: the newest report per host, a repository at a time, counted on main's
+ *  list of commits PROD lacks (the same list the environments are counted on). A repository no environment runs is
+ *  not on that list and is left out. */
+function checkoutRows(ss: SessionManifest[] | null, lists: Record<string, Read<Unreleased>> | null): { rows: Row[]; reached: number; places: number } {
+  const out: Row[] = []
+  let reached = 0
+  let places = 0
+  if (!ss || !lists) return { rows: out, reached, places }
+  const newest = new Map<string, SessionManifest>()
+  for (const s of ss) {
+    if (!s.checkouts || !s.checkouts_at) continue
+    const host = s.host || '?'
+    const had = newest.get(host)
+    if (!had || (had.checkouts_at ?? '') < s.checkouts_at) newest.set(host, s)
+  }
+  for (const [host, s] of [...newest].sort()) {
+    for (const [repo, head] of Object.entries(s.checkouts ?? {}).sort()) {
+      const u = lists[repo]
+      if (!u?.ok || u.data.reason || !u.data.main) continue
+      places++
+      const where = { text: `shared checkout · ${host}`, title: `${repo} at ${head} · reported ${CT_TIME.format(new Date(s.checkouts_at as string))} CT by ${s.session}` }
+      const full = (u.data.commits ?? []).find(c => c.commit.startsWith(head))?.commit ?? (u.data.main.startsWith(head) ? u.data.main : u.data.prod?.commit.startsWith(head) ? u.data.prod.commit : null)
+      const b = full ? behindOf(full, u.data) : null
+      if (!b) { out.push({ cells: [{ text: repo }, where, notMeasured(`its HEAD ${head} is not on the list of main's commits PROD lacks (older, or not on main)`), muted('–')], wait: null, order: 3 }); continue }
+      if (b.behind === 0) { reached++; continue }
+      const o = b.oldest
+      const wait = o?.entered_main_at ? o.waiting_seconds : null
+      out.push({
+        cells: [{ text: repo }, where, { text: `${b.behind}${b.atLeast ? '+' : ''}`, tone: 'down', title: `commits on main this checkout does not have (main ${u.data.main.slice(0, 9)})` },
+          wait != null && o ? { text: waitText(wait), title: `oldest: ${o.commit.slice(0, 9)} ${o.title ?? ''}`.trim(), sub: `since ${CT_TIME.format(new Date(o.entered_main_at as string))}` } : notMeasured('the oldest commit it lacks has no time it entered main')],
+        wait, order: 1,
+      })
+    }
+  }
+  return { rows: out, reached, places }
+}
+
+const markNumber = (m: string) => Number(/^v(\d+)/.exec(m)?.[1] ?? NaN)
+
+/** Each skill whose sessions report more than one version mark: how many sessions hold a lower mark than the highest
+ *  reported. One row for all when every session reports the same marks. */
+function skillRows(ss: SessionManifest[] | null): Row[] {
+  if (!ss) return []
+  const marks = new Map<string, Map<string, string[]>>()
+  for (const s of ss) for (const [skill, mark] of Object.entries(s.skill_versions ?? {})) {
+    const m = marks.get(skill) ?? new Map<string, string[]>()
+    m.set(mark, [...(m.get(mark) ?? []), s.session])
+    marks.set(skill, m)
+  }
+  if (marks.size === 0) return []
+  const rows: Row[] = []
+  for (const [skill, m] of [...marks].sort()) {
+    if (m.size < 2) continue
+    const top = Math.max(...[...m.keys()].map(markNumber).filter(n => !Number.isNaN(n)))
+    const behind = [...m].filter(([k]) => markNumber(k) < top)
+    const n = [...m.values()].reduce((a, v) => a + v.length, 0)
+    const k = behind.reduce((a, [, v]) => a + v.length, 0)
+    rows.push({ cells: [{ text: `Skill text · ${skill}` }, { text: 'sessions' }, { text: `${k} of ${n}`, tone: 'down', title: [...m].map(([mark, v]) => `${mark}: ${v.length}`).join(' · ') }, notMeasured(REACH_MISSING.mainMark)], wait: null, order: 1 })
+  }
+  if (rows.length === 0) {
+    const n = new Set(ss.filter(s => s.skill_versions && Object.keys(s.skill_versions).length).map(s => s.session)).size
+    rows.push({ cells: [{ text: 'Skill text' }, { text: 'sessions' }, muted(`0 of ${n}`, `every reporting session holds the same mark of each of ${marks.size} skills`), muted('–')], wait: null, order: 4 })
+  }
+  return rows
 }

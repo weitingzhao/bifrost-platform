@@ -140,7 +140,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(l.goal ? [`Goal (the line's own words): ${l.goal}`] : []),
       ...(standards.length ? [`Standards, read by the system: ${standards.join(' · ')}`] : []),
       `${NO_COMMIT}: ${count('unknown')} of ${open.length} open items have a Work key that no commit in the lineage's recent window names (the window's length is not served on this read): not started yet, or commits the lineage missed.${noKey ? ` Not measured: ${noKey} have no Work key at all.` : ''}`,
-      ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the lineage line.`] : []),
+      ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
       'Waits on the Owner: what the item waits on names the Owner or a card (the line\'s own words of what it waits on).',
       `Since: when the item was first written, and its version when it was rewritten; when it last changed is not served.${lastWrite ? ` Newest item: ${agoText(lastWrite, now)} old.` : ''}`,
       'Commits of this line with Work unassigned: not measured — no read counts a line\'s commits by their Work trailer.',

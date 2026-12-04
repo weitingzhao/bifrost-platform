@@ -698,7 +698,7 @@ describe('services-reach', () => {
       ] },
       unreleased: { 'bifrost-platform': { ok: true as const, data: list } },
     } }
-    const b = reachBlock(reach, { ok: true, data: { sessions: { current: 3, behind: 1, unknown: 0 } } })
+    const b = reachBlock(reach, { ok: true, data: { sessions: { current: 3, behind: 1, unknown: 0 } } }, { ok: true, data: [] })
     const text = b.rows.map(r => r.map(c => c.text).join(' | '))
     expect(text[0]).toBe('bifrost-platform | platform-prod | 3 | 2h')
     expect(text[1]).toBe('bifrost-platform | platform-stg | 1 | 10m')
@@ -706,6 +706,17 @@ describe('services-reach', () => {
     expect(text.some(t => t.startsWith('Commits on main | shared checkouts | not measured'))).toBe(true)
     expect(text.some(t => t.startsWith('Skill text | sessions | not measured'))).toBe(true)
     expect(b.lead).toContain('waiting longest: bifrost-platform on platform-prod, 2h')
+  })
+  // 2026-12-04: a Skill fix sat on main ~40 min before the shared checkout had it, and a line answered from the old text.
+  it('counts a host\'s shared checkout and the skill marks sessions hold', () => {
+    const reach = { ok: true as const, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true as const, data: list } } } }
+    const sessions = { ok: true as const, data: [
+      { session: 'a', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c2' }, checkouts_at: '2026-12-04T23:00:00Z', skill_versions: { 'progress-blocks': 'v6 12-04' } },
+      { session: 'b', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'c3' }, checkouts_at: '2026-12-04T22:00:00Z', skill_versions: { 'progress-blocks': 'v7 12-04' } },
+    ] }
+    const text = reachBlock(reach, undefined, sessions).rows.map(r => r.map(c => c.text).join(' | '))
+    expect(text).toContain('bifrost-platform | shared checkout · mac | 1 | 10m')
+    expect(text).toContain('Skill text · progress-blocks | sessions | 1 of 2 | not measured')
   })
 })
 

@@ -39,7 +39,11 @@ export type HarnessManifest = { hooks?: string[] | null; skills?: string[] | nul
 export type ServicesManifest = { commit?: string; at?: string; first_scan?: string; claude?: HarnessManifest; codex?: HarnessManifest }
 /** One session's last lists with each name's first sighting (GET /api/v1/agent/sessions/manifests), session named
  *  as the MCP overview names it. */
-export type SessionManifest = { session: string; thread?: string; sidebar?: string; harness: string; hooks?: string[] | null; skills?: string[] | null; reported_at?: string; first_seen?: Record<string, string> }
+export type SessionManifest = {
+  session: string; thread?: string; sidebar?: string; harness: string; host?: string; hooks?: string[] | null; skills?: string[] | null; reported_at?: string; first_seen?: Record<string, string>
+  /** Each loaded skill's version mark ("v7 12-04") and each workspace checkout's 12-hex HEAD, as the heartbeat last sent them. */
+  skill_versions?: Record<string, string>; checkouts?: Record<string, string>; checkouts_at?: string
+}
 
 /** One source's answer, or why there is none. */
 export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
