@@ -55,6 +55,7 @@ var routeExpect = map[string]string{
 	"POST plan/{id}/signoff": expectWrites,
 	"POST external-work":     expectWrites, "POST external-work/{id}/events": expectWrites,
 	"POST owner-said":            expectWrites,
+	"POST said-stream":           expectAnswers, // kept in memory, no event (saidstream)
 	"POST owner-issues":          expectWrites,
 	"POST memories":              expectWrites,
 	"PUT ledger/entry":           expectWrites,
@@ -189,6 +190,9 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	// An owner_said message, posted by the session hook.
 	ok("POST owner-said", "operator", "POST", "owner-said", map[string]any{"messages": []any{map[string]any{"message_id": "11111111-1111-4111-8111-111111111111",
 		"transcript": "7274b722-9792-4ba2-bd5c-2dd8aff76cb5", "said_at": "2026-11-25T13:00:00Z", "text": "a sample message"}}})
+	// A session's lines for the live stream (2026-12-03, I26): answered, nothing recorded.
+	ok("POST said-stream", "operator", "POST", "said-stream", map[string]any{"lines": []any{map[string]any{"transcript": "7274b722-9792-4ba2-bd5c-2dd8aff76cb5",
+		"id": "r1", "at": "2026-12-03T19:00:00Z", "role": "assistant", "kind": "text", "text": "a sample line"}}})
 	// Where the Owner's complaints go (2026-11-25).
 	ok("POST owner-issues", "operator", "POST", "owner-issues", map[string]any{"issues": []any{ownerIssueFuzz("ISSUE-1")}})
 	// The memory store (LAW-18 六).
@@ -529,6 +533,9 @@ func (f *stateFuzz) template(t *testing.T, rt fuzzRoute, caller, path string) ma
 	case rt.pattern == "memories":
 		return map[string]any{"memories": []any{map[string]any{"domain": f.pick([]string{"coordination", "plan", ""}), "layer": f.pick([]string{"domain", "between", "team"}),
 			"title": "fuzz " + key, "text": "fuzz"}}}
+	case rt.pattern == "said-stream":
+		return map[string]any{"lines": []any{map[string]any{"transcript": f.pick([]string{"7274b722-9792-4ba2-bd5c-2dd8aff76cb5", "x"}),
+			"id": "r" + key[len(key)-1:], "at": "2026-12-03T19:00:00Z", "role": f.pick([]string{"assistant", "system"}), "kind": "text", "text": "fuzz"}}}
 	case rt.pattern == "owner-said":
 		return map[string]any{"messages": []any{map[string]any{"message_id": "22222222-2222-4222-8222-22222222222" + key[len(key)-1:],
 			"transcript": "7274b722-9792-4ba2-bd5c-2dd8aff76cb5", "said_at": "2026-11-25T13:00:00Z", "text": "fuzz"}}}

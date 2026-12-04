@@ -142,6 +142,9 @@ func init() {
 	exempt("what the Owner says (his choice of automatic collection): the session hook posts the Owner's own messages from a transcript with a reporter token; each is recorded once as owner_said, information for the legislation and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-said",
 	)
+	exempt("the live session stream (ledger 8-2-comm-desk/I26): a machine's session hook posts each session's new transcript lines, redacted on the machine, with a reporter token; kept in platform-api's memory only, the last lines of each session, read by the Owner; grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/said-stream",
+	)
 	exempt("the memory store (LAW-18 一、六): an agent writes its domain's lessons and judgements, each a new memory_written version only when it changes; information for the agents that read it, which grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/memories",
 	)

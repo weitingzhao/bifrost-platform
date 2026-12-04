@@ -115,6 +115,8 @@ var abilities = []struct {
 	{"measure", []actuation.Role{actuation.RoleAdmin}},
 	{"signoff", []actuation.Role{actuation.RoleAdmin}},
 	{"assess", []actuation.Role{actuation.RoleAdmin}},
+	// transcripts reads what the sessions say (the live session stream): the Owner's.
+	{"transcripts", []actuation.Role{actuation.RoleAdmin}},
 }
 
 func may(name string) []actuation.Role {
@@ -207,6 +209,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			return a.CommitReach
 		}}
 	records := recordsapi.Routes{Host: host{a}}
+	// The live session stream lives in this process's memory only (saidstream).
+	said := coordassembly.NewSaidStream()
 	r.Route("/agentrt", func(r chi.Router) {
 		r.With(read, cfg).Get("/whoami", a.whoami)
 		r.With(read, cfg).Get("/ledger/lines", ledgers.HandleLines)
@@ -244,6 +248,11 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		// What the Owner says, posted by the session hook (2026-11-25); read by the legislation and audit lines.
 		r.With(external, cfg).Post("/owner-said", laws.HandlePostOwnerSaid)
 		r.With(read, cfg).Get("/owner-said", laws.HandleGetOwnerSaid)
+		// What each session says as it says it (ledger 8-2-comm-desk/I26): a reporter's token posts, like /owner-said;
+		// only the Owner reads. No database: these answer while the runtime's database is down.
+		r.With(external).Post("/said-stream", said.HandlePost)
+		r.With(gate("transcripts")).Get("/said-stream", said.HandleGet)
+		r.With(gate("transcripts")).Get("/said-stream/sessions", said.HandleSessions)
 		// Where the Owner's complaints, pains and needs go (2026-11-25): the legislation line records issues; every reader reads.
 		// external, like /owner-said: a reporter's token writes them too (information, versioned, each version names its writer).
 		r.With(external, cfg).Post("/owner-issues", laws.HandlePostOwnerIssues)

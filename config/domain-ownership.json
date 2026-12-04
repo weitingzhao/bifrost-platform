@@ -660,7 +660,7 @@
       "tier": 1,
       "source": "domains/8-2-comm-desk/charter.md",
       "contracts": {
-        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/threadinbox"],
+        "public_packages": ["api/internal/coordination/assembly", "api/internal/agentrt/coord", "api/internal/agentrt/coordapi", "api/internal/agentrt/windownotice", "api/internal/evalreadings", "api/internal/evalreadings/checkup", "api/internal/saidstream", "api/internal/threadinbox"],
         "measured_at": "d8dc802c",
         "request_response": [
           {"method": "POST", "path": "/api/v1/agentrt/controls", "handler": "api/internal/agentrt/coordapi.HandleSetControl", "consumers": ["console", "mcp"]},
@@ -679,6 +679,9 @@
           {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/bus/problems", "handler": "api/internal/server.handleBusProblems", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/evaluation", "handler": "api/internal/coordination/assembly.EvalHandler", "consumers": ["console", "mcp"]},
+          {"method": "POST", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandlePost", "consumers": ["hook"]},
+          {"method": "GET", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandleGet", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/agentrt/said-stream/sessions", "handler": "api/internal/saidstream.Store.HandleSessions", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/readings/checkup-coverage", "handler": "api/internal/evalreadings/checkup.API.HandleRecord", "consumers": ["agent-scripts"]},
           {"method": "POST", "path": "/api/v1/readings/law-scan", "handler": "api/internal/evalreadings/checkup.API.HandleLawScan", "consumers": ["agent-scripts"]}
         ],
@@ -1329,6 +1332,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-19 (LAW-10, business-alignment lane): the coordination's HTTP handlers under /agentrt, moved out of agentrtapi unchanged (messages.go, seats.go and the controls of controls.go): POST and GET /agentrt/messages, GET /messages/thread, POST /messages/ack, GET /seats, GET and POST /controls, DELETE /controls/{id}, with the same paths, bodies, answers and error texts. agentrtapi still mounts them behind the same abilities (stop, lift, propose, read) and lends them identity, the strict body reader, the answers and the error mapping through the Host interface the package declares; the stop-control calls (coord.RequestControl, coord.LiftControl) are as they were. A package apart from coord: in coord, six names coord exports (SendMessage, Unread, Thread, AckMessages, Message, RequestControl) would be used by no other package's production code, only by other packages' tests (codeguard exportedForOtherTests). Imports coordination (coord) and foundation (actor, eventlog, bus/readerseen) only."
+    },
+    "api/internal/saidstream": {
+      "domains": [
+        "coordination"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-03 (ledger 8-2-comm-desk/I26, LANE-COMMSTREAM): the live session stream. A machine's hook posts each session's new transcript lines, redacted on the machine; the last 2000 lines of each of at most 300 sessions are kept in platform-api's memory only, no table and no disk. Read by the Owner (admin) on Ops. Imports the standard library only."
     },
     "api/internal/threadinbox": {
       "domains": [

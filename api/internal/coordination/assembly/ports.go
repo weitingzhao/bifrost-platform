@@ -10,6 +10,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/windownotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/evalreadings/checkup"
+	"github.com/weitingzhao/bifrost-platform/api/internal/saidstream"
 	"github.com/weitingzhao/bifrost-platform/api/internal/threadinbox"
 )
 
@@ -78,3 +79,8 @@ type InboxScan = threadinbox.Scan
 type InboxSender = threadinbox.Sender
 
 var InboxText = threadinbox.Text
+
+// From saidstream.
+type SaidStream = saidstream.Store
+
+var NewSaidStream = saidstream.New
