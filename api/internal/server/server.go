@@ -298,6 +298,7 @@ func New(cfg *config.Config) (*Server, error) {
 	// open rule approval per rule and agentd deployment per host.
 	srv.approvals.SetOpenKey(approvalrules.OpenKey)
 	srv.approvals.SetPowerOffTarget(computeassembly.NodesPowerOffTarget)
+	ownerassembly.ActionsSetPowerOffTarget(computeassembly.NodesPowerOffTarget)
 	// Host cards are claimed only with a ticket owner-exec makes with this key
 	// (approvals/ticket.go); unset, none is ever accepted and the feature is off.
 	if key := os.Getenv("APPROVAL_TICKET_KEY"); key != "" {

@@ -135,3 +135,7 @@ var (
 	ApprovalsRedact         = approvals.Redact
 	ApprovalsSetInboxPorts  = approvals.SetInboxPorts
 )
+
+// ActionsSetPowerOffTarget tells the action catalog which node is the
+// on-demand compute node, so poweroff_compute_node of it is tier B.
+var ActionsSetPowerOffTarget = actions.SetPowerOffTarget

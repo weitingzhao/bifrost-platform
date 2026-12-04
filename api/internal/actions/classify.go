@@ -32,6 +32,36 @@ func lookupDaemon(ctx context.Context, namespace string) (int32, bool) {
 	return fn(ctx, namespace)
 }
 
+// powerOffTarget says which node is the on-demand compute node: only
+// DaemonSets run on it, poweroff checks it is idle first and wake_compute_node
+// (tier B) brings it back, so powering it off is undone within the hour.
+var (
+	powerOffMu     sync.RWMutex
+	powerOffTarget func(name string) bool
+)
+
+// SetPowerOffTarget installs the on-demand compute node test used to classify
+// poweroff_compute_node.
+func SetPowerOffTarget(fn func(name string) bool) {
+	powerOffMu.Lock()
+	powerOffTarget = fn
+	powerOffMu.Unlock()
+}
+
+// classifyPowerOff: the on-demand compute node is B (LAW-6 二: outside the
+// list and undone within the hour; LAW-15 一's hardware is a machine joining
+// or leaving, which this is not). Every other node, and any node while the
+// test is not installed, stays D.
+func classifyPowerOff(_ context.Context, params map[string]any) Tier {
+	powerOffMu.RLock()
+	fn := powerOffTarget
+	powerOffMu.RUnlock()
+	if fn != nil && fn(str(params["name"])) {
+		return TierB
+	}
+	return TierD
+}
+
 // ScaleTier classifies scale_deployment.
 // Daemon scale-up is X (D10). Scale-down and every other Deployment are C.
 // When the current replica count is unknown and the request is above zero,

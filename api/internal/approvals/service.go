@@ -259,6 +259,11 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 	tier := act.TierOf(ctx, norm)
 	switch tier {
 	case actions.TierB:
+		// The Owner's Shut down on Command confirms in place (a card he
+		// approves inline); agents call the B action directly.
+		if in.InlineGPUShutdown {
+			break
+		}
 		return failFields(400, map[string]any{
 			"error":  "call directly",
 			"action": act.ID,

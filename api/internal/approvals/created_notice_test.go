@@ -4,11 +4,13 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 )
 
@@ -184,5 +186,30 @@ func TestAFailedFirstNoticeIsTriedAgainSpaced(t *testing.T) {
 	ds := deliveriesOf(t, a, d.Approval.ID)
 	if len(ds) != 2 || ds[1].Result != "accepted" {
 		t.Fatalf("a retry after the relay recovered: %+v", ds)
+	}
+}
+
+// Origin 2026-12-04: poweroff of the on-demand compute node became tier B.
+// Agents then call it directly, but the Owner's Shut down on Command still
+// confirms in place, so only the inline card survives the B refusal.
+func TestInlineGPUShutdownStillCreatesWhenTheNodeIsTierB(t *testing.T) {
+	relay(t)
+	svc, _, _ := twoPods(t)
+	target := func(name string) bool { return name == "gpu-server" }
+	svc.SetPowerOffTarget(target)
+	actions.SetPowerOffTarget(target)
+	t.Cleanup(func() { actions.SetPowerOffTarget(nil) })
+	create := func(inline bool) (int, string) {
+		body := `{"inline_gpu_shutdown":` + strconv.FormatBool(inline) + `,"action":"poweroff_compute_node","reason":"Confirm shutdown","params":{"name":"gpu-server"}}`
+		req := httptest.NewRequest(http.MethodPost, "/approvals", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		svc.HandleCreate(w, req.WithContext(actuation.WithPrincipal(req.Context(), actuation.Principal{Role: actuation.RoleAdmin})))
+		return w.Code, w.Body.String()
+	}
+	if code, body := create(false); code != http.StatusBadRequest || !strings.Contains(body, "call directly") {
+		t.Fatalf("an agent's card for a B poweroff = %d %s, want 400 call directly", code, body)
+	}
+	if code, body := create(true); code != http.StatusCreated {
+		t.Fatalf("the Owner's inline confirmation = %d %s, want 201", code, body)
 	}
 }

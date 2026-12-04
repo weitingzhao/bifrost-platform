@@ -385,10 +385,11 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.poweroff_compute_node law: LAW-6 guards: powering a machine off revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30 basis: wall_blocks blocks_as: action:poweroff_compute_node
+		// wall: action.poweroff_compute_node law: LAW-6 guards: powering off a machine that is not the on-demand compute node revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-12-04 basis: wall_blocks blocks_as: action:poweroff_compute_node
 		ID: "poweroff_compute_node", Tier: TierD, Domain: "foundation",
 		Hardware:    true,
-		Description: "Drain a compute node and power it off. Tier D.",
+		Classify:    classifyPowerOff,
+		Description: "Drain a compute node and power it off. Tier B for the on-demand compute node (gpu-server: DaemonSets only, idle check first, wake_compute_node undoes it); tier D for any other node.",
 		Method:      "POST", Pattern: "/api/v1/cluster/nodes/{name}/poweroff",
 		Params: []Param{{Name: "name", Type: "string", Required: true, In: "path"}},
 	},
