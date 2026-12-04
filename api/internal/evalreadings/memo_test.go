@@ -197,3 +197,32 @@ func TestLedgerMemoPlanOnce(t *testing.T) {
 		t.Fatalf("stepsBefore(at 60) = %+v", cut)
 	}
 }
+
+// TestLedgerMemoTranscriptsOnce: with the plan read fixed, a 14-day series
+// on STG ran out of time reading the transcript threads once per day
+// (2026-12-04). Through the memo they are read once; a failed read is not
+// kept.
+func TestLedgerMemoTranscriptsOnce(t *testing.T) {
+	m := newLedgerMemo(ClosedWindow(time.Date(2026, 12, 4, 0, 0, 0, 0, Zone), 14))
+	reads, fail := 0, true
+	tr := m.transcripts(func() (map[string]string, error) {
+		reads++
+		if fail {
+			fail = false
+			return nil, fmt.Errorf("deadline")
+		}
+		return map[string]string{"t1": "thread:a"}, nil
+	})
+	if _, err := tr(); err == nil {
+		t.Fatal("first read should fail")
+	}
+	for d := 0; d < 14; d++ {
+		got, err := tr()
+		if err != nil || got["t1"] != "thread:a" {
+			t.Fatalf("day %d: %v %v", d, got, err)
+		}
+	}
+	if reads != 2 {
+		t.Fatalf("reads = %d, want 2 (one failed, one kept)", reads)
+	}
+}

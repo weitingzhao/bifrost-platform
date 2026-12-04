@@ -24,6 +24,14 @@ type ledgerMemo struct {
 	of     map[string]*memoSlot
 	latest map[[2]string]*memoSlot
 	plan   planSlot
+	trans  transcriptSlot
+}
+
+// transcriptSlot is the transcript-to-thread map read once.
+type transcriptSlot struct {
+	mu      sync.Mutex
+	ok      bool
+	threads map[string]string
 }
 
 // planSlot is the plan tree read once, up to its to: the steps created
@@ -181,6 +189,28 @@ func (m *ledgerMemo) planSteps(read func(to time.Time) ([]planStep, error)) func
 			s.ok, s.to, s.steps = true, q, steps
 		}
 		return stepsBefore(s.steps, to), nil
+	}
+}
+
+// transcripts answers TranscriptThreads from the memo: it reads every
+// owner_said fact that names a transcript, and a series read it once per
+// day; a 14-day series on STG ran out of time on it. A failed read is not
+// kept, so the next caller reads again.
+func (m *ledgerMemo) transcripts(read func() (map[string]string, error)) func() (map[string]string, error) {
+	return func() (map[string]string, error) {
+		s := &m.trans
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.ok {
+			start := time.Now()
+			threads, err := read()
+			slowRead("owner_said", "transcript", time.Time{}, time.Time{}, len(threads), start, err)
+			if err != nil {
+				return nil, err
+			}
+			s.ok, s.threads = true, threads
+		}
+		return s.threads, nil
 	}
 }
 

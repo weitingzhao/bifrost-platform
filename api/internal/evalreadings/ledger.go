@@ -39,9 +39,9 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) })
 	}
-	src.transcripts = func() (map[string]string, error) {
+	src.transcripts = memo.transcripts(func() (map[string]string, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) })
-	}
+	})
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	if lk.Tasks != nil {
