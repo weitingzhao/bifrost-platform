@@ -1,6 +1,6 @@
 import {
   type Block, type BriefSources, type Cell, type Evaluation, type HookSet, type Reading,
-  NOT_READ_HERE_WHY, muted, notMeasured, notReadHere, rowsOf, sumOf, valueText,
+  NOT_READ_HERE_WHY, muted, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
 
@@ -11,12 +11,12 @@ import type { BlockId, BriefSpec } from './briefSpec'
  * records still owed.
  */
 
-export const SERVICE_BLOCKS = ['services', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-current', 'services-gaps'] as const
+export const SERVICE_BLOCKS = ['services', 'services-current', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-lines', 'services-gaps'] as const
 export type ServiceBlockId = (typeof SERVICE_BLOCKS)[number]
 
 export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   services: ['mcp_tool_calls', 'agent_actions', 'agent_actions_by_action', 'skill_calls', 'guard_blocks'],
-  'services-tools': ['mcp_tool_calls', 'mcp_tool_failure_ratio', 'mcp_tool_last_called'],
+  'services-tools': ['mcp_tool_calls', 'mcp_tool_failure_ratio', 'mcp_tool_last_called', 'mcp_tool_response_bytes', 'mcp_tool_duration_p50'],
   'services-skills': ['skill_calls'],
   'services-hooks': [],
   'services-guard': ['guard_blocks'],
@@ -24,6 +24,7 @@ export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
   'services-actions': ['agent_actions_by_action'],
   'services-outcomes': ['agent_actions'],
   'services-users': ['mcp_tool_calls'],
+  'services-lines': ['mcp_line_calls', 'mcp_line_response_bytes', 'mcp_line_duration_seconds'],
   'services-current': [],
   'services-gaps': [],
 }
@@ -39,14 +40,15 @@ const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_bl
 // Records that do not exist yet: what each missing one would answer. Stated once here; the blocks cite them.
 export const MISSING = {
   lastCall: 'mcp_tool_last_called is not served on this platform yet',
-  answerSize: 'no record of each answer\'s size, which is what an agent pays to read it',
-  callTime: 'no record of how long each MCP call takes',
-  line: 'MCP calls record the harness, not the seat or line that called',
+  answerSize: 'mcp_tool_response_bytes is not served on this platform yet',
+  callTime: 'mcp_tool_duration_p50 is not served on this platform yet',
+  line: 'mcp_line_calls is not served on this platform yet',
   perAction: 'agent_actions_by_action is not served on this platform yet',
   hookRuns: 'no record of each hook run: hosts report which hooks are set, and hooks send events only when they act',
   rightRefusal: 'no record says whether a refusal was right',
   notFound: 'find_capability does not record a search that found nothing',
-  skillsCurrent: 'hosts report their skill and hook lists, but no reading compares them with main\'s',
+  skillsCurrent: 'hosts report their skill and hook lists only when a session starts, by host not by session, with no fingerprint to set against main\'s',
+  arrival: 'no record of when a session first had a service, to set against when it landed on main',
   sessionLine: 'the engine serves no seat roster read, so a session is not named by its line',
   askedStation: 'letters to the station (roster:11-station) are not counted by any reading',
 } as const
@@ -90,6 +92,23 @@ function beforeOf(now: number, both: Map<string, number> | null, key: string): C
   return { text: String(Math.max(0, Math.round((both.get(key) ?? 0) - now))) }
 }
 
+/** Bytes as people read them. */
+export function bytesText(n: number): string {
+  if (n < 1024) return `${Math.round(n)} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`
+  return `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+/** Seconds, short: 0.12s, 4.5s, 2m 3s. */
+export function shortSeconds(v: number): string {
+  return v < 10 ? `${(Math.round(v * 100) / 100).toString()}s` : secondsText(v)
+}
+
+/** Per label value, the measured value of one reading (rows not measured are left out). */
+function valueBy(rs: Reading[] | null, label: string): Map<string, number> {
+  return new Map((rs ?? []).filter(r => r.value != null && r.labels?.[label]).map(r => [r.labels![label], r.value!]))
+}
+
 const num = (n: number): Cell => (n === 0 ? muted('0') : { text: String(Math.round(n)) })
 
 function liveSets(c: Ctx): HookSet[] | Cell {
@@ -119,6 +138,17 @@ export function byRule(rs: Reading[]): Map<string, number> {
       if (mm) m.set(mm[1], (m.get(mm[1]) ?? 0) + Number(mm[2]))
     }
   return m
+}
+
+/** Whether the services have reached the sessions: the MCP overview's count, and what is not measured for the rest. */
+function reachedLine(c: Ctx): string | undefined {
+  const o = c.src.mcpOverview
+  if (!o) return undefined
+  if (!o.ok) return `Reached: not read (${o.reason})`
+  const s = o.data.sessions
+  if (!s) return 'Reached: not measured'
+  const n = (s.current ?? 0) + (s.behind ?? 0) + (s.unknown ?? 0)
+  return `Reached: MCP current in ${s.current ?? 0} of ${n} sessions${s.behind ? `, ${s.behind} behind` : ''}${s.unknown ? `, ${s.unknown} unknown` : ''} · skills and hooks not measured`
 }
 
 function overview(c: Ctx): Block {
@@ -159,14 +189,15 @@ function overview(c: Ctx): Block {
     notHere(c, 'agent_actions_by_action') ? notReadHere() : byAction ? inUse(byAction, 'action', 'actions asked for at least once in the window') : notMeasured(MISSING.perAction),
     ...usesAndBefore('agent_actions', 'records, whatever the outcome')])
 
+  const reached = reachedLine(c)
   return {
-    id: 'services', title: 'Services for agents', columns: cols, rows: out,
+    id: 'services', title: 'Services for agents', columns: cols, rows: out, ...(reached ? { lead: reached } : {}),
     source: 'Uses: MCP calls, skill runs, boundary refusals, action records · before: two windows less this one · each kind has its own block',
   }
 }
 
 function tools(c: Ctx): Block {
-  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · before: two windows less this one · under each name: who called it, what it is for' }
+  const base = { id: 'services-tools' as const, title: 'MCP tools, most used first', columns: ['Tool', 'Calls', 'Before', 'Failed'], source: 'MCP tool catalog · mcp_tool_calls (by tool and harness) and mcp_tool_failure_ratio · before: two windows less this one · under each name: last call, median time, bytes read, who called it, what it is for' }
   const rs = rows(c, 'mcp_tool_calls')
   const catalog = c.src.mcpTools?.ok ? c.src.mcpTools.data.tools : null
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
@@ -181,7 +212,12 @@ function tools(c: Ctx): Block {
     byHarness.set(r.labels.tool, m)
   }
   const lastRows = served(c, 'mcp_tool_last_called')
-  const last = new Map((lastRows ?? []).filter(r => r.value != null && r.labels?.tool).map(r => [r.labels!.tool, r.value!]))
+  const last = valueBy(lastRows, 'tool')
+  const sizeRows = served(c, 'mcp_tool_response_bytes')
+  const size = valueBy(sizeRows, 'tool')
+  const timeRows = served(c, 'mcp_tool_duration_p50')
+  const time = valueBy(timeRows, 'tool')
+  const measuredIn = (rs: Reading[] | null) => rs != null && rs.some(r => r.value != null)
   const desc = new Map((catalog ?? []).map(t => [t.name, t.description]))
   const names = new Set([...(catalog ?? []).map(t => t.name), ...calls.keys()])
   const order = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0) || a.localeCompare(b))
@@ -191,7 +227,14 @@ function tools(c: Ctx): Block {
     const by = [...(byHarness.get(n) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).map(([h]) => h).join(', ')
     // Under the name: when it was last called and by whom, then what it is for.
     const at = last.get(n)
-    const sub = [at != null ? `last ${CT_TIME.format(new Date(at * 1000))}` : '', by, gist(desc.get(n))].filter(Boolean).join(' · ')
+    const sz = size.get(n)
+    const tm = time.get(n)
+    const sub = [
+      at != null ? `last ${CT_TIME.format(new Date(at * 1000))}` : '',
+      tm != null ? `${shortSeconds(tm)} median` : '',
+      sz != null ? `${bytesText(sz)} read` : '',
+      by, gist(desc.get(n)),
+    ].filter(Boolean).join(' · ')
     return [
       { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n) } : {}) },
       num(k), beforeOf(k, both, n),
@@ -201,8 +244,8 @@ function tools(c: Ctx): Block {
   const notes = [
     `${unused} of ${names.size} tools were not called in the window; they are listed last.`,
     lastRows ? 'Last call: to the minute, Chicago time (mcp_tool_last_called).' : `Last call: ${NOT_MEASURED_TEXT} — ${MISSING.lastCall}.`,
-    `Size of each answer: ${NOT_MEASURED_TEXT} — ${MISSING.answerSize}.`,
-    `Time per call: ${NOT_MEASURED_TEXT} — ${MISSING.callTime}.`,
+    measuredIn(sizeRows) ? '"read": every answer\'s bytes in the window together, what agents paid to read that tool (mcp_tool_response_bytes).' : `Bytes read: ${NOT_MEASURED_TEXT} — ${sizeRows?.find(r => r.note)?.note ?? MISSING.answerSize}.`,
+    measuredIn(timeRows) ? '"median": half the calls took less (mcp_tool_duration_p50); a long-poll tool has none.' : `Time per call: ${NOT_MEASURED_TEXT} — ${timeRows?.find(r => r.note)?.note ?? MISSING.callTime}.`,
   ]
   if (!catalog) notes.unshift(`Catalog not read (${failed(c.src.mcpTools) ?? 'not read'}): only called tools are listed.`)
   if (c.spec.domain) notes.unshift('Tools carry no domain in the catalog; every tool is listed.')
@@ -339,7 +382,7 @@ function usersBlock(c: Ctx): Block {
   for (const r of rs) if (r.value && r.labels?.tool) tools.set(r.labels.harness ?? '?', (tools.get(r.labels.harness ?? '?') ?? new Set()).add(r.labels.tool))
   const names = new Set([...calls.keys(), ...(both?.keys() ?? [])])
   const out = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0)).map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), beforeOf(calls.get(h) ?? 0, both, h)])
-  return { ...base, rows: out, notes: [`Which lines: ${NOT_MEASURED_TEXT} — ${MISSING.line}.`], ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
+  return { ...base, rows: out, notes: ['By line: the services-lines block.'], ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -351,7 +394,7 @@ export function shortSession(id: string): string {
 }
 
 function currentBlock(c: Ctx): Block {
-  const base = { id: 'services-current' as const, title: 'Is each session\'s MCP current', columns: ['Session', 'Harness', 'Behind', 'Calls'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main' }
+  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Session', 'Harness', 'Behind', 'Calls'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main' }
   const o = c.src.mcpOverview
   if (!o?.ok) return { ...base, rows: [], empty: `not read: ${failed(o) ?? 'not read'}` }
   const s = o.data.sessions
@@ -366,14 +409,31 @@ function currentBlock(c: Ctx): Block {
   const since = s.since ? CT_TIME.format(new Date(s.since)) : null
   return {
     ...base, rows,
-    lead: `${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}`,
+    lead: `MCP: ${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}`,
     notes: [
       ...(s.rule ? [`${s.rule[0].toUpperCase()}${s.rule.slice(1)}.`] : []),
-      `Skills and hooks current: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`,
+      `Skills and hooks per session: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`,
+      `How long a new service took to reach each line: ${NOT_MEASURED_TEXT} — ${MISSING.arrival}.`,
       `Which line: ${NOT_MEASURED_TEXT} — ${MISSING.sessionLine}.`,
     ],
     ...(rows.length ? {} : { empty: 'no session has called since the platform started' }),
   }
+}
+
+function linesBlock(c: Ctx): Block {
+  const base = { id: 'services-lines' as const, title: 'MCP use by line', columns: ['Line', 'Calls', 'Read', 'Median'], source: 'mcp_line_calls, mcp_line_response_bytes, mcp_line_duration_seconds by domain (the roster\'s), unknown when a session sits no seat' }
+  const calls = served(c, 'mcp_line_calls')
+  if (!calls) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${MISSING.line}` }
+  if (!calls.some(r => r.value != null)) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${calls.find(r => r.note)?.note ?? 'no value'}` }
+  const n = valueBy(calls, 'domain')
+  const bytes = valueBy(served(c, 'mcp_line_response_bytes'), 'domain')
+  const secs = valueBy(served(c, 'mcp_line_duration_seconds'), 'domain')
+  const rows = [...n.entries()].sort((a, b) => b[1] - a[1]).map(([d, k]) => [
+    d === 'unknown' ? muted('unknown', 'a session that sits no seat') : { text: d }, num(k),
+    bytes.has(d) ? { text: bytesText(bytes.get(d)!) } : notMeasured('mcp_line_response_bytes has no value for it'),
+    secs.has(d) ? { text: shortSeconds(secs.get(d)!) } : notMeasured('mcp_line_duration_seconds has no value for it'),
+  ])
+  return { ...base, rows, ...(rows.length ? {} : { empty: 'no MCP call in the window' }) }
 }
 
 function gapsBlock(): Block {
@@ -400,6 +460,7 @@ export function serviceBlock(id: ServiceBlockId, spec: BriefSpec, src: BriefSour
     case 'services-outcomes': return outcomesBlock(c)
     case 'services-users': return usersBlock(c)
     case 'services-current': return currentBlock(c)
+    case 'services-lines': return linesBlock(c)
     case 'services-gaps': return gapsBlock()
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
-import { MISSING, byRule, gist, shortSession } from '../servicesBlocks'
+import { MISSING, byRule, bytesText, gist, shortSession } from '../servicesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -237,8 +237,8 @@ describe('services blocks', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-skills'), { ...src, hooks })
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([['progress-blocks', '2', '0', '1'], ['phase-execution', '0', '0', '2']])
   })
-  // 2026-12-04, services direction, sixth question (is every line on the current set): the MCP overview says how far
-  // each session's server is behind main; skills and hooks have no such reading yet.
+  // 2026-12-04, services direction, sixth question, put first by the Owner (have the services reached every line):
+  // the MCP overview says how far each session's server is behind main; skills and hooks have no such reading yet.
   it('is each session current: behind first, from the MCP overview', () => {
     const mcpOverview = { ok: true as const, data: { sessions: { rule: 'commits behind main', since: '2026-12-04T19:08:37Z', current: 2, behind: 1, unknown: 0, items: [
       { session: 'local_3361afbd-43fb-4539-a934-406b9a00b09f', harness: 'claude', behind: 0, calls: 1 },
@@ -252,7 +252,11 @@ describe('services blocks', () => {
       ['local_3361afbd', 'claude', '0', '1'],
     ])
     expect(b.rows[0][2].tone).toBe('down')
-    expect(b.lead).toMatch(/^2 current, 1 behind, 0 unknown · calls since /)
+    expect(b.lead).toMatch(/^MCP: 2 current, 1 behind, 0 unknown · calls since /)
+    expect(b.title).toBe('Have the services reached every line')
+    expect(b.notes?.join(' ')).toContain(MISSING.arrival)
+    const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { ...src, mcpOverview })
+    expect(svc.lead).toBe('Reached: MCP current in 2 of 3 sessions, 1 behind · skills and hooks not measured')
     expect(b.notes?.join(' ')).toContain(MISSING.skillsCurrent)
     expect(shortSession('local_abcdef0123')).toBe('local_abcdef01')
   })
@@ -278,6 +282,26 @@ describe('services blocks', () => {
     const [old] = buildBlocks(parseBriefHash('#brief?b=services-actions'), { ...src, actions })
     expect(old.columns).toEqual(['Action', 'Tier', 'Domain'])
     expect(old.notes?.[0]).toContain(MISSING.perAction)
+  })
+  // 2026-12-04, metrics line (53394b1a8, 3a98817c6): bytes read and median time per tool, and MCP use by line. Bytes
+  // are the window's total as the reading gives it; the page divides nothing.
+  it('cost per tool and use by line, once served; the reading\'s own reason until then', () => {
+    const withCost: Evaluation = { readings: [...now.readings!,
+      { name: 'mcp_tool_response_bytes', labels: { tool: 'send_message' }, value: 52000, unit: 'bytes' },
+      { name: 'mcp_tool_duration_p50', labels: { tool: 'send_message' }, value: 0.12, unit: 'seconds' },
+      { name: 'mcp_line_calls', labels: { domain: 'verification' }, value: 40, unit: 'count' },
+      { name: 'mcp_line_calls', labels: { domain: 'unknown' }, value: 3, unit: 'count' },
+      { name: 'mcp_line_response_bytes', labels: { domain: 'verification' }, value: 3_500_000, unit: 'bytes' },
+      { name: 'mcp_line_duration_seconds', labels: { domain: 'verification' }, value: 0.4, unit: 'seconds' },
+    ] }
+    const [tl, lines] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-lines'), { ...src, evaluation: { ok: true as const, data: withCost } })
+    expect(tl.rows[0][0].sub).toMatch(/^0\.12s median · 51 KB read · claude, codex · /)
+    expect(lines.rows.map(r => r.map(c => c.text))).toEqual([['verification', '40', '3.3 MB', '0.4s'], ['unknown', '3', 'not measured', 'not measured']])
+    const pending: Evaluation = { readings: [...now.readings!, { name: 'mcp_tool_response_bytes', value: null, unit: 'bytes', status: 'unmeasured', note: 'mcp_tool_response_bytes_total is not exported yet' }] }
+    const [tl2, lines2] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-lines'), { ...src, evaluation: { ok: true as const, data: pending } })
+    expect(tl2.notes?.join(' ')).toContain('mcp_tool_response_bytes_total is not exported yet')
+    expect(lines2.empty).toBe(`not measured: ${MISSING.line}`)
+    expect(bytesText(900)).toBe('900 B')
   })
   it('gaps name the record that is missing', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-gaps'), src)

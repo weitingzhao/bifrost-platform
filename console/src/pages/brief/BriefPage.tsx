@@ -118,7 +118,7 @@ export function BriefPage() {
   const wantsHosts = needs(b, 'services', 'services-skills', 'services-hooks')
   const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsTools, staleTime: 300_000 })
   const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsActions, staleTime: 60_000 })
-  const wantsOverview = needs(b, 'services-current')
+  const wantsOverview = needs(b, 'services', 'services-current')
   const overview = useQuery({ queryKey: ['brief', 'mcp-overview'], queryFn: ({ signal }) => fetchMcpOverview(signal), enabled: wantsOverview, staleTime: 60_000 })
   const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsHosts, staleTime: 60_000 })
   // Which platform this is: STG keeps none of PROD's action record, guard ledger or heartbeats.
