@@ -20,10 +20,10 @@ describe('ReleaseReport', () => {
     const { ReleaseReport } = await import('../ReleaseReport')
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReleaseReport /></QueryClientProvider>)
     expect((await screen.findAllByText('not read', undefined, { timeout: 4000 })).length).toBe(6)
-    // 2026-12-04: series=day answers 7 days in time on STG, so the day card is back on 7 days; a failed series says so.
+    // 2026-12-04: series=day answers 14 days in time on STG and PROD, so the day card reads two weeks; a failed series says so.
     expect(await screen.findByText(/The day series could not be read/, undefined, { timeout: 4000 })).toBeTruthy()
     const urls = vi.mocked(authedFetch).mock.calls.map(c => String(c[1]))
-    expect(urls.some(u => u.includes('series=day') && u.includes('days=7'))).toBe(true)
+    expect(urls.some(u => u.includes('series=day') && u.includes('days=14'))).toBe(true)
     // STG 9bccad318 review (2026-12-04): Landing still said "not measured" and CI by pipeline kept a bare header.
     for (const name of ['CI by pipeline', 'Landing']) {
       const card = screen.getByRole('region', { name })

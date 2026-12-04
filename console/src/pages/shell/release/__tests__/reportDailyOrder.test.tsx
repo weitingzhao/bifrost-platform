@@ -21,7 +21,7 @@ describe('ReleaseReport', () => {
     const asked = () => vi.mocked(authedFetch).mock.calls.map(c => String(c[1]))
     await waitFor(() => expect(asked().some(u => u.includes('readings/evaluation') && !u.includes('series=day'))).toBe(true))
     expect(asked().some(u => u.includes('series=day'))).toBe(false)
-    expect(screen.getByText('Reading the week first, then 7 days…')).toBeTruthy()
+    expect(screen.getByText('Reading the week first, then 14 days…')).toBeTruthy()
     settleWeek(new Response(JSON.stringify({ window: { days: 7 }, readings: [] })))
     await waitFor(() => expect(asked().some(u => u.includes('series=day'))).toBe(true))
   })
