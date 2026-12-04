@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -36,7 +37,10 @@ type NotedCount struct {
 }
 
 var (
-	notedSessionRE = regexp.MustCompile(`^local_[0-9a-f-]{8,64}$`)
+	// notedSessionRE: a Claude session is local_<id>; a Codex session has no
+	// local_ id and is its rollout's session id, a lowercase UUID (the key
+	// the heartbeat and owner_said use for Codex threads). TD-608.
+	notedSessionRE = regexp.MustCompile(`^(local_[0-9a-f-]{8,64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
 	notedTurnRE    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,80}$`)
 	notedLexiconRE = regexp.MustCompile(`^v[0-9]{1,4}$`)
 )
@@ -55,7 +59,9 @@ func RecordNotedCounts(ctx context.Context, db eventlog.DB, w actor.Writer, coun
 	for i, c := range counts {
 		switch {
 		case !notedSessionRE.MatchString(c.Session):
-			return 0, eventlog.Invalid("session is local_<id>")
+			return 0, eventlog.Invalid("session is local_<id>, or a Codex session's lowercase UUID")
+		case c.Harness == "claude" && !strings.HasPrefix(c.Session, "local_"):
+			return 0, eventlog.Invalid("%s: a claude session is local_<id>", c.Session)
 		case !notedTurnRE.MatchString(c.Turn):
 			return 0, eventlog.Invalid("%s: turn is an id (letters, digits, _ -, at most 80)", c.Session)
 		case c.Said < 0 || c.Unwritten < 0 || c.Unwritten > c.Said:

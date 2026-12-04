@@ -23,6 +23,9 @@ func TestMemoryNotedCountsPG(t *testing.T) {
 		{Session: "848519f3", Turn: "t1", Said: 1, Lexicon: "v1", Harness: "claude"},
 		{Session: "local_0123abcd", Turn: "t1", Said: 1, Lexicon: "1", Harness: "claude"},
 		{Session: "local_0123abcd", Turn: "t 1", Said: 1, Lexicon: "v1", Harness: "claude"},
+		// 2026-12-03 TD-608: a UUID session is a Codex one; claude keeps local_<id>.
+		{Session: "0a5e0000-1203-4000-8000-000000000003", Turn: "t1", Said: 1, Lexicon: "v1", Harness: "claude"},
+		{Session: "0A5E0000-1203-4000-8000-000000000003", Turn: "t1", Said: 1, Lexicon: "v1", Harness: "codex"},
 	}
 	for _, c := range bad {
 		if _, err := coord.RecordNotedCounts(ctx, pool, station, []coord.NotedCount{c}); !errors.Is(err, eventlog.ErrInvalid) {
@@ -53,5 +56,12 @@ func TestMemoryNotedCountsPG(t *testing.T) {
 	}
 	if r.Noted.ZeroWeeks != 1 || r.Noted.Said != 3 || r.Noted.Unwritten != 1 {
 		t.Fatalf("sums: %+v", r.Noted)
+	}
+	// 2026-12-03 TD-608: a Codex session reports under its rollout UUID.
+	codex := []coord.NotedCount{{Session: "0a5e0000-1203-4000-8000-000000000003", Turn: "t1", Said: 1, Lexicon: "v1", Harness: "codex", At: thisWeek}}
+	n, err = coord.RecordNotedCounts(ctx, pool, station, codex)
+	ok2(t, err)
+	if n != 1 {
+		t.Fatalf("a codex turn recorded %d, want 1", n)
 	}
 }

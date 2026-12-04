@@ -64,7 +64,7 @@ func init() {
 				"status": eventlog.OneOf("active", "retired"), "clause": eventlog.Shaped("a clause of the register of laws", memoryClauseRE),
 				"kind": eventlog.OneOf(MemoryKindInterpretation, MemoryKindPrecedent)},
 			"memory_local_counted": {"host": eventlog.Shaped("a host name", memoryHostRE), "harness": eventlog.Shaped("a harness name", memoryHarnessRE)},
-			"memory_noted_counted": {"session": eventlog.Shaped("local_<id>", notedSessionRE), "turn": eventlog.Shaped("a turn id", notedTurnRE),
+			"memory_noted_counted": {"session": eventlog.Shaped("local_<id> or a Codex session UUID", notedSessionRE), "turn": eventlog.Shaped("a turn id", notedTurnRE),
 				"lexicon": eventlog.Shaped("a word list version", notedLexiconRE), "harness": eventlog.Shaped("a harness name", memoryHarnessRE)},
 			"memory_read": {"id": memID, "day": eventlog.Shaped("a UTC date", regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`))},
 			"control_set": {"scope": eventlog.OneOf(scopes...), "kind": eventlog.OneOf("stop", "pause", "drain")},
