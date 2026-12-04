@@ -33,9 +33,9 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.letters = func(from, to time.Time) ([]letterRow, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]letterRow, error) { return readLetters(ctx, tx, from, to) })
 	}
-	src.plan = func(to time.Time) ([]planStep, error) {
+	src.plan = memo.planSteps(func(to time.Time) ([]planStep, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]planStep, error) { return readPlan(ctx, tx, to) })
-	}
+	})
 	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) })
 	}

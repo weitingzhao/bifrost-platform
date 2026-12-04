@@ -23,6 +23,16 @@ type ledgerMemo struct {
 	mu     sync.Mutex
 	of     map[string]*memoSlot
 	latest map[[2]string]*memoSlot
+	plan   planSlot
+}
+
+// planSlot is the plan tree read once, up to its to: the steps created
+// before it and their state changes before it.
+type planSlot struct {
+	mu    sync.Mutex
+	ok    bool
+	to    time.Time
+	steps []planStep
 }
 
 // memoSlot is one type's read: rows of [from, to) for ofType; for
@@ -148,6 +158,50 @@ func (m *ledgerMemo) latestByKey(read func(typ, key string, since time.Time) ([]
 		}
 		return out, nil
 	}
+}
+
+// planSteps answers readPlan(to) from the memo. The plan tree used to be
+// read whole once per day of a series; a 14-day series on STG ran out of
+// time on it. The first read goes to the span's end and each day keeps the
+// steps created before its to and the changes before its to, which is what
+// a read up to that to returns.
+func (m *ledgerMemo) planSteps(read func(to time.Time) ([]planStep, error)) func(time.Time) ([]planStep, error) {
+	return func(to time.Time) ([]planStep, error) {
+		s := &m.plan
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.ok || to.After(s.to) {
+			q := maxTime(to, m.span.To)
+			start := time.Now()
+			steps, err := read(q)
+			slowRead("plan", "", time.Time{}, q, len(steps), start, err)
+			if err != nil {
+				return nil, err
+			}
+			s.ok, s.to, s.steps = true, q, steps
+		}
+		return stepsBefore(s.steps, to), nil
+	}
+}
+
+// stepsBefore is steps as a read up to to returns them: created before to,
+// with only their changes before to.
+func stepsBefore(steps []planStep, to time.Time) []planStep {
+	out := make([]planStep, 0, len(steps))
+	for _, st := range steps {
+		if !st.Created.Before(to) {
+			continue
+		}
+		c := st
+		c.Changes = nil
+		for _, ch := range st.Changes {
+			if ch.At.Before(to) {
+				c.Changes = append(c.Changes, ch)
+			}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // slowReadAfter is how long a ledger read may take before it is logged.

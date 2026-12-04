@@ -161,3 +161,39 @@ func TestLedgerMemoRanges(t *testing.T) {
 		}
 	}
 }
+
+// TestLedgerMemoPlanOnce: a 14-day series on STG ran out of time reading
+// the plan tree whole once per day (2026-12-04). Through the memo the tree
+// is read once and each day gets what a read up to its end returns.
+func TestLedgerMemoPlanOnce(t *testing.T) {
+	base := time.Date(2026, 11, 20, 6, 0, 0, 0, time.UTC)
+	at := func(h int) time.Time { return base.Add(time.Duration(h) * time.Hour) }
+	all := []planStep{
+		{ID: "R1:a", Created: at(1), Changes: []planChange{{To: "active", At: at(30)}, {To: "done", At: at(200)}}},
+		{ID: "R1:b", Created: at(50), Changes: []planChange{{To: "done", At: at(60)}}},
+		{ID: "R2:c", Created: at(300), Changes: []planChange{{To: "active", At: at(301)}}},
+	}
+	direct := func(to time.Time) []planStep { return stepsBefore(all, to) }
+	reads := 0
+	win := ClosedWindow(base.AddDate(0, 0, 14).In(Zone), 14)
+	m := newLedgerMemo(win)
+	plan := m.planSteps(func(to time.Time) ([]planStep, error) { reads++; return direct(to), nil })
+	for d := 1; d <= 14; d++ {
+		to := base.AddDate(0, 0, d)
+		got, err := plan(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, direct(to)) {
+			t.Fatalf("day %d: got %+v, want %+v", d, got, direct(to))
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("plan read %d times, want 1", reads)
+	}
+	// stepsBefore itself: a step created at the cut is out, a change at the cut is out.
+	cut := stepsBefore(all, at(60))
+	if len(cut) != 2 || len(cut[0].Changes) != 1 || len(cut[1].Changes) != 0 {
+		t.Fatalf("stepsBefore(at 60) = %+v", cut)
+	}
+}
