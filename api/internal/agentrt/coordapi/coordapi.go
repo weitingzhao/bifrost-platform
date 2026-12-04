@@ -58,10 +58,6 @@ type Routes struct {
 	Roster func() coord.Roster
 }
 
-// listLimit is the most controls GET /controls answers, as every list of
-// the agent runtime's routes.
-const listLimit = 500
-
 type controlBody struct {
 	IdempotencyKey string `json:"idempotency_key"`
 	Scope          string `json:"scope"`
@@ -101,15 +97,4 @@ func (rt Routes) HandleLiftControl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rt.Host.JSON(w, http.StatusOK, out)
-}
-
-// HandleListControls is GET /controls: the controls in force, or with all=1
-// every control, newest first, at most listLimit.
-func (rt Routes) HandleListControls(w http.ResponseWriter, r *http.Request) {
-	all := r.URL.Query().Get("all") == "1"
-	rt.Host.Document(w, r, `SELECT jsonb_build_object(
-	    'controls', COALESCE(jsonb_agg(to_jsonb(c) - 'n' ORDER BY c.n) FILTER (WHERE c.n <= $2), '[]'::jsonb),
-	    'truncated', COALESCE(max(c.n) > $2, false))
-	  FROM (SELECT x.*, row_number() OVER (ORDER BY x.set_at DESC, x.control_id) AS n FROM agentrt.control x
-	    WHERE $1 OR x.cleared_at IS NULL ORDER BY x.set_at DESC, x.control_id LIMIT $2 + 1) c`, all, listLimit)
 }
