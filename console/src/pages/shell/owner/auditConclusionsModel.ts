@@ -92,7 +92,8 @@ export function splitStandard(title: string, measure?: string): { label: string;
   return {
     label: m ? m[1] : '',
     standard: (m ? head.slice(m[0].length) : head).trim(),
-    method: (at >= 0 ? rest.slice(0, at) : rest).trim(),
+    // The punctuation that led into 现状： / 现在： is not part of the method (STG 4b846d3a5 review: a trailing ；).
+    method: (at >= 0 ? rest.slice(0, at).replace(/[\s；;，,、]+$/u, '') : rest).trim(),
     now: at >= 0 ? rest.slice(at + 3).trim() : '',
   }
 }

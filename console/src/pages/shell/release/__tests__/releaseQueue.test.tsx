@@ -39,14 +39,14 @@ describe('ready queue view', () => {
   })
 })
 
-const reads = vi.hoisted(() => ({ queue: [] as QueueRepo[] }))
+const reads = vi.hoisted(() => ({ queue: [] as QueueRepo[], fail: false }))
 vi.mock('@/api/client', async original => ({
   ...await original<object>(),
   authedFetch: vi.fn(async () => { throw new Error('release readings: HTTP 502') }),
 }))
 vi.mock('../releaseReportReads', () => ({
   fetchRunning: vi.fn(async () => []),
-  fetchQueue: vi.fn(async () => reads.queue),
+  fetchQueue: vi.fn(async () => { if (reads.fail) throw new Error('ready queue: HTTP 503'); return reads.queue }),
   fetchUnreleased: vi.fn(async () => ({})),
 }))
 
@@ -63,7 +63,22 @@ describe('Waiting to land', () => {
     expect(await within(card).findByText('Not read: platform — the branches were not read: context deadline exceeded')).toBeTruthy()
     expect(within(card).getByText('Not read: trade-infra — main was not read: context deadline exceeded')).toBeTruthy()
     expect(within(card).queryByText(/every ready\/ branch is on main/)).toBeNull()
-    expect(within(card).getByText('Nothing waiting in the repositories read.')).toBeTruthy()
+    // STG 4b846d3a5 review (2026-12-04): with every repository unread there are no "repositories read" to speak of.
+    expect(within(card).queryByText(/Nothing waiting/)).toBeNull()
+  })
+  it('says nothing waits in the repositories read when only some were read', async () => {
+    reads.queue = [coldRead[0], { repo: 'bifrost-trade-infra', waiting: [], on_main: [] }]
+    const card = await waitingCard()
+    expect(await within(card).findByText('Nothing waiting in the repositories read.')).toBeTruthy()
+  })
+  // STG 4b846d3a5 review (2026-12-04): a failed queue read said only "Not read."; it carries why.
+  it('says why when the whole queue read fails', async () => {
+    reads.fail = true
+    try {
+      const card = await waitingCard()
+      // The queue read retries once before it fails.
+      expect(await within(card).findByText('Not read: ready queue: HTTP 503', undefined, { timeout: 4000 })).toBeTruthy()
+    } finally { reads.fail = false }
   })
   it('says nothing waiting only when every repository was read and none waits', async () => {
     reads.queue = [{ repo: 'bifrost-platform', waiting: [], on_main: [] }]

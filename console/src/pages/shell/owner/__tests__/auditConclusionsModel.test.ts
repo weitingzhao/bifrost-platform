@@ -86,6 +86,8 @@ describe('audit conclusions', () => {
     const [own, stepped] = standardsOf([l])
     expect(own).toMatchObject({ standard: 'standard one', method: 'count the cards per week。', now: 'no reader yet' })
     expect(splitStandard('s2：x', 'how。现在：there')).toMatchObject({ method: 'how。', now: 'there' })
+    // STG 4b846d3a5 review (2026-12-04): the ； that led into 现状： stayed at the method's end.
+    expect(splitStandard('s3：x', 'count per week；现状：none yet')).toMatchObject({ method: 'count per week', now: 'none yet' })
     expect(stepped).toMatchObject({ method: 'how 2。', now: 'lacks reader 2' })
   })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {

@@ -78,7 +78,7 @@ export function ReleaseReport() {
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Section title="Waiting to land" source="GET /api/v1/delivery/ready-queue (ready/ branches of each landing repository)">
-        {queue.isError ? <p role="alert" className="m-0 text-sm">Not read.</p> : !queue.data ? <p className={`m-0 ${MUTED}`}>Reading…</p>
+        {queue.isError ? <p role="alert" className="m-0 break-words text-sm">{`Not read: ${queue.error instanceof Error ? queue.error.message : 'request failed'}`}</p> : !queue.data ? <p className={`m-0 ${MUTED}`}>Reading…</p>
           : (() => {
             const v = queueView(queue.data)
             const item = ({ repo, x }: { repo: string; x: Queued }) => <li key={`${repo}-${x.branch}`} className="border-t border-[var(--table-rule)] py-1.5 first:border-t-0">
@@ -88,8 +88,10 @@ export function ReleaseReport() {
             return <>
               {/* A repository read with only a reason is not read, never "nothing waiting" (STG 3009b7ab9 review). */}
               {v.unread.map(u => <p key={u.repo} role="alert" className="m-0 break-words text-sm">{`Not read: ${u.repo.replace(/^bifrost-/, '')} — ${u.reason}`}</p>)}
+              {/* With no repository read there is nothing to say of the ones read (STG 4b846d3a5 review). */}
               {v.waiting.length === 0
-                ? <p className={`m-0 ${MUTED}`}>{v.unread.length > 0 ? 'Nothing waiting in the repositories read.' : v.stopped.length > 0 ? 'Nothing waiting to land.' : 'Nothing waiting: every ready/ branch is on main.'}</p>
+                ? v.unread.length >= queue.data.length ? null
+                  : <p className={`m-0 ${MUTED}`}>{v.unread.length > 0 ? 'Nothing waiting in the repositories read.' : v.stopped.length > 0 ? 'Nothing waiting to land.' : 'Nothing waiting: every ready/ branch is on main.'}</p>
                 : <>
                   <p className={`m-0 ${MUTED}`}>{queueHeadline(v)}</p>
                   <ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(0, 8).map(item)}</ul>
