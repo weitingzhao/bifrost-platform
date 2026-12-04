@@ -23,3 +23,16 @@
 .brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: break-word; }
 /* The step is the widest column; runs and before need only a few digits. */
 .brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 52%; }
+/* Services: a name with what it is for under it; the text a size up from the dense default so a phone reads it. */
+.brief td, .brief th { font-size: 14px; }
+.brief th { font-size: 12px; }
+.brief-cell-sub { display: block; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); white-space: normal; margin-top: 1px; }
+.brief [data-block='services-tools'] td:first-child, .brief [data-block='services-actions'] td:first-child, .brief [data-block='services-can'] td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.brief [data-block='services-tools'] th:first-child, .brief [data-block='services-tools'] td:first-child { width: 50%; }
+/* A failure ratio not measured folds onto two lines rather than widen the table past a phone. */
+.brief [data-block='services-tools'] td:nth-child(4) { white-space: normal; }
+/* Actions: the id and what it does take the room; how and owner are one short word. */
+.brief [data-block='services-can'] th:first-child, .brief [data-block='services-can'] td:first-child,
+.brief [data-block='services-actions'] th:first-child, .brief [data-block='services-actions'] td:first-child { width: 62%; }
+.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { white-space: normal; overflow-wrap: anywhere; }
+.brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }

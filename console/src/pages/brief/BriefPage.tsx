@@ -6,8 +6,9 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { fetchBriefEvaluation, fetchHookSets } from '@/api/briefReads'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
-import { type Block, type BriefSources, type Read, READINGS_FOR, buildBlocks, knownPipeline, readingNames } from './briefModel'
-import { type BriefSpec, MAX_DAYS, parseBriefHash } from './briefSpec'
+import { fetchPlatformIdentity } from '@/api/platformIdentity'
+import { type Block, type BriefSources, type Cell, type Read, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type BlockId, type BriefSpec, MAX_DAYS, parseBriefHash } from './briefSpec'
 import './brief.css'
 
 /*
@@ -54,25 +55,46 @@ function stepText(text: string) {
   return parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}/<wbr /></span> : <span key={i}>{p}</span>))
 }
 
+function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
+  const text = block === 'ci-failures' && index === 1 ? stepText(cell.text) : cell.text
+  return (
+    <>
+      <span data-tone={cell.tone}>{text}</span>
+      {cell.sub ? <span className="brief-cell-sub">{cell.sub}</span> : null}
+    </>
+  )
+}
+
+/** Which columns are text, not numbers: names and descriptions fold, numbers sit right. */
+function colOf(block: BlockId, i: number): 'entity' | 'num' | 'text' | 'wrap' {
+  if (i === 0) return 'entity'
+  if (block === 'ci-failures' && i === 1) return 'wrap'
+  if (((block === 'services-actions' || block === 'services-can') && i >= 1) || block === 'services-gaps') return 'text'
+  return 'num'
+}
+
+const needs = (blocks: readonly BlockId[], ...ids: BlockId[]) => ids.some(id => blocks.includes(id))
+
 function BlockView({ block }: { block: Block }) {
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id}>
       <h2 id={`brief-${block.id}`}>{block.title}</h2>
+      {block.lead ? <p className="brief-lead">{block.lead}</p> : null}
       {block.rows.length === 0 ? (
         <p className="brief-empty">{block.empty}</p>
       ) : (
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
           <DenseTableHeader>
             <DenseTableHeadRow>
-              {block.columns.map((c, i) => <DenseTableHead key={c} col={i === 0 ? 'entity' : i === 1 && block.id === 'ci-failures' ? 'wrap' : 'num'}>{c}</DenseTableHead>)}
+              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i)}>{c}</DenseTableHead>)}
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
             {block.rows.map((row, r) => (
               <DenseTableRow key={r}>
                 {row.map((cell, i) => (
-                  <DenseTableCell key={i} col={i === 0 ? 'entity' : i === 1 && block.id === 'ci-failures' ? 'wrap' : 'num'} {...(cell.title ? { title: cell.title } : {})}>
-                    <span data-tone={cell.tone}>{block.id === 'ci-failures' && i === 1 ? stepText(cell.text) : cell.text}</span>
+                  <DenseTableCell key={i} col={colOf(block.id, i)} {...(cell.title ? { title: cell.title } : {})}>
+                    <CellText block={block.id} index={i} cell={cell} />
                   </DenseTableCell>
                 ))}
               </DenseTableRow>
@@ -89,24 +111,37 @@ function BlockView({ block }: { block: Block }) {
 export function BriefPage() {
   const spec = useSpec()
   const names = readingNames(spec.blocks)
-  const wantsServices = spec.blocks.includes('services')
+  const b = spec.blocks
   const ev = useQuery({ queryKey: ['brief', 'evaluation', spec.days, names.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, names, signal), enabled: names.length > 0, staleTime: 60_000 })
-  const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsServices, staleTime: 300_000 })
-  const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsServices, staleTime: 60_000 })
-  const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsServices, staleTime: 60_000 })
+  const wantsTools = needs(b, 'services', 'services-tools')
+  const wantsActions = needs(b, 'services', 'services-actions', 'services-can')
+  const wantsHosts = needs(b, 'services', 'services-skills', 'services-hooks')
+  const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsTools, staleTime: 300_000 })
+  const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsActions, staleTime: 60_000 })
+  const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsHosts, staleTime: 60_000 })
+  // Which platform this is: STG keeps none of PROD's action record, guard ledger or heartbeats.
+  const identity = useQuery({ queryKey: ['platform', 'identity'], queryFn: ({ signal }) => fetchPlatformIdentity(signal), staleTime: 300_000, retry: 1 })
   // The services' window before: both windows together, less this one (the readout's span is 31 days at most).
   const twoDays = spec.days * 2
+  const twoNames = twoWindowNames(b)
   const two = useQuery({
-    queryKey: ['brief', 'evaluation-two', twoDays],
-    queryFn: ({ signal }) => fetchBriefEvaluation(twoDays, READINGS_FOR.services, signal, false),
-    enabled: wantsServices && twoDays <= MAX_DAYS,
+    queryKey: ['brief', 'evaluation-two', twoDays, twoNames.join(',')],
+    queryFn: ({ signal }) => fetchBriefEvaluation(twoDays, twoNames, signal, false),
+    enabled: twoNames.length > 0 && twoDays <= MAX_DAYS,
     staleTime: 60_000,
   })
 
-  const evaluation = readOf(ev)
-  const waiting = evaluation === undefined || (wantsServices && (mcp.isPending || actions.isPending || hooks.isPending || (twoDays <= MAX_DAYS && two.isPending)))
+  const evaluation: Read<NonNullable<typeof ev.data>> | undefined = names.length === 0 ? { ok: true, data: { readings: [] } } : readOf(ev)
+  const pending = (on: boolean, q: { isPending: boolean }) => on && q.isPending
+  const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks)
+    || pending(twoNames.length > 0 && twoDays <= MAX_DAYS, two) || identity.isPending
+  const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
-    ? { evaluation, mcpTools: readOf(mcp), actions: readOf(actions), hooks: readOf(hooks), servicesTwoWindows: readOf(two) }
+    ? {
+        evaluation, servicesTwoWindows: readOf(two),
+        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}),
+        prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
+      }
     : null
   const denied = [ev, mcp, actions, hooks].some(q => q.isError && /\b40[13]\b|denied|token|sign/i.test(String(q.error)))
 

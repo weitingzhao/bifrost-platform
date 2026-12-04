@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
+import { MISSING, byRule, gist } from '../servicesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', days: 1, ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, ignored: 0 })
   })
   it('opens every block for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...BLOCKS])
@@ -61,6 +62,15 @@ describe('brief blocks', () => {
     expect(queue.rows).toEqual([])
     expect(fails.rows.map(r => r[1].text)).toEqual(['test-console', 'test-api'])
   })
+  // 2026-12-04, CI line trying the pilot: to judge it had to scan every row; one line says what got worse, and a
+  // run's reason reads as people say it.
+  it('leads a CI block with what got worse, and names a timeout plainly', () => {
+    const [runs, time, , fails] = buildBlocks(parseBriefHash('#brief?b=ci-runs,ci-duration,ci-queue,ci-failures'), { evaluation: { ok: true, data: ev } })
+    expect(runs.lead).toBe('Worse than before: platform −2.4, infra −5.7')
+    expect(time.lead).toBe('Worse than before: platform +1m 21s')
+    expect(fails.lead).toBeUndefined()
+    expect(fails.rows.find(r => r[0].text === 'infra')?.[1].text).toBe('timed out')
+  })
   it('says too few and not measured instead of a number', () => {
     const [queue] = buildBlocks(parseBriefHash('#brief?b=ci-queue'), { evaluation: { ok: true, data: ev } })
     expect(queue.rows[0][1].text).toBe('too few (1)')
@@ -77,13 +87,18 @@ describe('brief blocks', () => {
         { host: 'c', vendor: 'claude', hooks: ['old'], skills: ['gone'], stale: true },
       ] } },
     })
+    expect(svc.columns).toEqual(['Service', 'Listed', 'In use', 'Uses', 'Before'])
     expect(svc.rows.map(r => r.map(c => c.text))).toEqual([
-      ['MCP tools', '145', '20 calls', '–'],
-      ['Platform actions', '51', '312 records', '–'],
-      ['Skills', '1', 'not measured', '–'],
-      ['Hooks', '2', '20 blocked', '–'],
+      ['MCP tools', '145', '2', '20', '–'],
+      ['Skills', '1', 'not measured', 'not measured', '–'],
+      ['Hooks', '2', 'not measured', '20', '–'],
+      ['Platform actions', '51', 'not measured', '312', '–'],
     ])
-    expect(svc.notes).toEqual(['Skills: bifrost_agent_skill_calls_total is not exported yet'])
+    expect(svc.notes).toEqual([
+      'Skills: bifrost_agent_skill_calls_total is not exported yet',
+      `Hooks: ${MISSING.hookRuns}`,
+      `Platform actions: ${MISSING.perAction}`,
+    ])
   })
   // STG review 2026-12-04 (Design, 55f84e455): Used had no window before; the two-window reading less this one
   // gives it exactly, including rows only the window before had (compare drops those).
@@ -96,7 +111,7 @@ describe('brief blocks', () => {
       { name: 'guard_blocks', value: 25, unit: 'count' },
     ] }
     const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: true, data: ev }, servicesTwoWindows: { ok: true, data: two } })
-    expect(svc.rows.map(r => r[3].text)).toEqual(['17', '88', '–', '5'])
+    expect(svc.rows.map(r => r[4].text)).toEqual(['17', '–', '5', '88'])
   })
   // STG review 2026-12-04 (Design, 55f84e455): pipeline=<any text> showed in the header. Only a name the readings
   // carry is shown; anything else is "unknown pipeline", and an empty block does not claim no run finished.
@@ -112,11 +127,124 @@ describe('brief blocks', () => {
     expect(runs.rows).toEqual([])
     expect(runs.empty).toContain('HTTP 401')
     const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: false, reason: 'HTTP 401' }, hooks: { ok: false, reason: 'HTTP 401' } })
-    expect(svc.rows[2][1].text).toBe('not measured')
+    expect(svc.rows[1][1].text).toBe('not measured')
   })
   it('formats time and change', () => {
     expect(secondsText(34)).toBe('34s')
     expect(secondsText(120)).toBe('2m')
     expect(deltaText({ name: 'x', value: 1, unit: 'ratio', delta: 0.011 }, false)).toEqual({ text: '+1.1', tone: 'up', title: 'percentage points' })
+  })
+})
+
+// 2026-12-04, services direction (UI chief of staff, after the Owner saw the STG pilot): every service listed with
+// its use, its users and its cost; what is not recorded names the missing record; STG says not read here, never 0.
+describe('services blocks', () => {
+  const tools = { ok: true as const, data: { tools: [
+    { name: 'send_message', description: 'Agent runtime: send a message to another actor. More text.' },
+    { name: 'get_ledger', description: 'Read a ledger.' },
+    { name: 'drain_node', description: 'Drain a node.' },
+    { name: 'cordon_node', description: 'Cordon a node.' },
+  ], implemented_count: 4 } }
+  const now: Evaluation = { readings: [
+    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'claude', status: '2xx' }, value: 15, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'codex', status: '2xx' }, value: 3, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'codex', status: '2xx' }, value: 2, unit: 'count' },
+    { name: 'mcp_tool_failure_ratio', labels: { tool: 'send_message' }, value: 0.05, unit: 'ratio', samples: 18 },
+    { name: 'mcp_tool_failure_ratio', labels: { tool: 'get_ledger' }, value: null, unit: 'ratio', status: 'too_few', samples: 2 },
+    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 300, unit: 'count' },
+    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'failed' }, value: 12, unit: 'count' },
+    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'refused' }, value: 4, unit: 'count' },
+    { name: 'guard_blocks', labels: { by_rule: 'approval 6, owner 13, shared-worktree 1' }, value: 20, unit: 'count' },
+    { name: 'skill_calls', labels: { skill: 'progress-blocks', vendor: 'claude' }, value: 2, unit: 'count' },
+  ] }
+  const two: Evaluation = { readings: [
+    { name: 'mcp_tool_calls', labels: { tool: 'send_message', harness: 'claude', status: '2xx' }, value: 25, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'codex', status: '2xx' }, value: 2, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'drain_node', harness: 'claude', status: '2xx' }, value: 5, unit: 'count' },
+    { name: 'agent_actions', labels: { law: 'action catalog: tier B', outcome: 'done' }, value: 500, unit: 'count' },
+    { name: 'guard_blocks', labels: { by_rule: 'approval 8, owner 13' }, value: 21, unit: 'count' },
+  ] }
+  const src = { evaluation: { ok: true as const, data: now }, servicesTwoWindows: { ok: true as const, data: two }, mcpTools: tools, prodRecords: true }
+
+  it('lists every tool, most used first and the unused last, with the window before and who called', () => {
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-tools'), src)
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
+      ['send_message', '18', '7', '5.0%'],
+      ['get_ledger', '2', '0', 'too few (2)'],
+      ['cordon_node', '0', '0', '–'],
+      ['drain_node', '0', '5', '–'],
+    ])
+    expect(b.rows[0][0].sub).toBe('claude, codex · Agent runtime: send a message to another actor')
+    expect(b.rows[2][0].sub).toBe('Cordon a node')
+    expect(b.notes?.[0]).toBe('2 of 4 tools were not called in the window; they are listed last.')
+    expect(b.notes?.join(' ')).toContain(MISSING.answerSize)
+  })
+  it('on STG the PROD-only records say not read here, never 0; MCP calls still read', () => {
+    const stg = { ...src, prodRecords: false, hooks: { ok: true as const, data: { hosts: [] } } }
+    const [svc, guard, out, hooks] = buildBlocks(parseBriefHash('#brief?b=services,services-guard,services-outcomes,services-hooks'), stg)
+    expect(svc.rows.map(r => r[3].text)).toEqual(['20', '2', 'not read here', 'not read here'])
+    expect(svc.rows[2][1].text).toBe('not read here')
+    expect(guard.empty).toMatch(/^not read here/)
+    expect(out.empty).toMatch(/^not read here/)
+    expect(hooks.empty).toMatch(/^not read here/)
+  })
+  it('refusals by rule, with the window before', () => {
+    expect(byRule(now.readings!.filter(r => r.name === 'guard_blocks'))).toEqual(new Map([['approval', 6], ['owner', 13], ['shared-worktree', 1]]))
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-guard'), src)
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['owner', '13', '0'], ['approval', '6', '2'], ['shared-worktree', '1', '0']])
+  })
+  it('action outcomes by law; per action is not measured', () => {
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-outcomes'), src)
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['tier B', '300', '12', '4', '184']])
+    expect(b.rows[0][2].tone).toBe('down')
+  })
+  it('actions narrow to a domain the catalog has, and ignore one it does not', () => {
+    const actions = { ok: true as const, data: [
+      { id: 'delete_pod', tier: 'B', domain: 'cluster', description: 'Delete a pod. Recreated by its owner.' },
+      { id: 'start_pipeline_run', tier: 'C', domain: 'delivery', description: 'Start a run.' },
+    ] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-actions&domain=cluster'), { ...src, actions })
+    expect(b.rows.map(r => r[0].text)).toEqual(['delete_pod'])
+    expect(b.title).toBe('Platform actions · cluster')
+    const [all] = buildBlocks(parseBriefHash('#brief?b=services-actions&domain=no-such'), { ...src, actions })
+    expect(all.rows).toHaveLength(2)
+    expect(all.title).toBe('Platform actions')
+  })
+  // 2026-12-04, CI line trying the pilot: counts alone do not tell a line what it may do; by its domain, which actions
+  // run at once, which become cards, and whose they are.
+  it('what a line can do: direct first, its own domain first, others by owner', () => {
+    const actions = { ok: true as const, data: [
+      { id: 'start_pipeline_run', tier: 'C', domain: 'delivery', description: 'Start a run.' },
+      { id: 'delete_pod', tier: 'B', domain: 'cluster', description: 'Delete a pod.' },
+      { id: 'rollout_restart_deployment', tier: 'B', domain: 'delivery', description: 'Restart.' },
+      { id: 'agentrt_rule_approve', tier: 'D', domain: 'approvals', description: 'Approve.' },
+    ] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-can&domain=delivery'), { ...src, actions })
+    expect(b.title).toBe('What delivery can do')
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
+      ['rollout_restart_deployment', 'direct', 'yours'],
+      ['delete_pod', 'direct', 'cluster'],
+      ['start_pipeline_run', 'card', 'yours'],
+      ['agentrt_rule_approve', 'Owner card', 'approvals'],
+    ])
+    expect(b.notes?.[0]).toMatch(/^2 of 4 actions run at once/)
+  })
+  it('skills: reported and run, by host count', () => {
+    const hooks = { ok: true as const, data: { hosts: [
+      { host: 'a', vendor: 'claude', skills: ['progress-blocks', 'phase-execution'] },
+      { host: 'b', vendor: 'codex', skills: ['phase-execution'] },
+    ] } }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-skills'), { ...src, hooks })
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['progress-blocks', '2', '0', '1'], ['phase-execution', '0', '0', '2']])
+  })
+  it('gaps name the record that is missing', () => {
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-gaps'), src)
+    expect(b.rows.every(r => r[1].text === 'not measured')).toBe(true)
+    expect(b.notes).toContain(`Searched for a capability, found none: ${MISSING.notFound}`)
+  })
+  it('a gist is the first sentence, kept short', () => {
+    expect(gist('Read a ledger. Then more.')).toBe('Read a ledger')
+    expect(gist(undefined)).toBeUndefined()
+    expect(gist('x'.repeat(200))?.length).toBeLessThanOrEqual(70)
   })
 })

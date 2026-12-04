@@ -5,20 +5,26 @@
  * echoed back, so an address cannot make the page say something).
  */
 
+import { SERVICE_BLOCKS } from './servicesBlocks'
+
+export const CI_BLOCKS = ['ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
+export type CiBlockId = (typeof CI_BLOCKS)[number]
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = ['services', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS] as const
 export type BlockId = (typeof BLOCKS)[number]
 
 export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
 export const MAX_DAYS = 31
-const PIPELINE = /^[a-z0-9][a-z0-9-]{0,39}$/
-const KEYS = new Set(['b', 'pipeline', 'days'])
+const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
+const KEYS = new Set(['b', 'pipeline', 'domain', 'days'])
 
 export type BriefSpec = {
   blocks: BlockId[]
   /** One CI pipeline by its short name (platform, infra, frontend…), or every pipeline. */
   pipeline: string | null
+  /** One domain by its id (the action catalog's domains), or every domain. */
+  domain: string | null
   days: number
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
@@ -45,12 +51,15 @@ export function parseBriefHash(hash: string): BriefSpec {
         if (!blocks.includes(id as BlockId)) blocks.push(id as BlockId)
       } else if (id !== '') ignored++
     }
-  let pipeline: string | null = null
-  const p = q.get('pipeline')
-  if (p != null && p !== '') {
-    if (PIPELINE.test(p)) pipeline = p
-    else ignored++
+  const named = (key: string): string | null => {
+    const v = q.get(key)
+    if (v == null || v === '') return null
+    if (NAME.test(v)) return v
+    ignored++
+    return null
   }
+  const pipeline = named('pipeline')
+  const domain = named('domain')
   let days = DEFAULT_DAYS
   const d = q.get('days')
   if (d != null && d !== '') {
@@ -58,14 +67,15 @@ export function parseBriefHash(hash: string): BriefSpec {
     if (n >= 1 && n <= MAX_DAYS) days = n
     else ignored++
   }
-  return { blocks, pipeline, days, ignored }
+  return { blocks, pipeline, domain, days, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'>): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null }): string {
   const q = new URLSearchParams()
   q.set('b', spec.blocks.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
+  if (spec.domain) q.set('domain', spec.domain)
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',')}`
 }

@@ -1,0 +1,114 @@
+import type { BlockId } from './briefSpec'
+
+/*
+ * What a brief block is made of, and how a reading becomes a cell. Every number is a reading's own value or a count
+ * of a list the platform served; the page adds nothing up that it could get wrong except plain sums of one reading's
+ * rows and counts of distinct names, and says which. A reading the readout has no value for says "not measured"
+ * (LAW-8); a record this platform does not keep says "not read here", never 0.
+ */
+
+export type Reading = {
+  name: string
+  labels?: Record<string, string>
+  value: number | null
+  unit?: string
+  status?: string
+  samples?: number
+  note?: string
+  prev?: number | null
+  prev_status?: string
+  delta?: number | null
+  definition?: { code?: string; version?: string }
+}
+export type Window = { from: string; to: string; days: number; zone?: string }
+export type Evaluation = { window?: Window; previous_window?: Window; readings?: Reading[] }
+export type HookSet = { host: string; vendor: string; hooks?: string[] | null; skills?: string[] | null; stale?: boolean }
+export type HookSets = { hosts?: HookSet[] }
+export type McpToolEntry = { name: string; description: string; implemented?: boolean }
+export type ActionEntry = { id: string; tier: string; domain?: string; description: string }
+
+/** One source's answer, or why there is none. */
+export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
+
+export type BriefSources = {
+  evaluation: Read<Evaluation>
+  /** The services' readings over this window and the one before together (days × 2, no compare): the window
+   *  before is that less this window, exact for these counts. Absent when the span is past the readout's 31 days. */
+  servicesTwoWindows?: Read<Evaluation>
+  mcpTools?: Read<{ tools: McpToolEntry[]; implemented_count: number }>
+  actions?: Read<ActionEntry[]>
+  hooks?: Read<HookSets>
+  /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
+   *  where those blocks say "not read here"; null while /health is not read. */
+  prodRecords?: boolean | null
+}
+
+export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string }
+export type Block = {
+  id: BlockId
+  title: string
+  columns: string[]
+  rows: Cell[][]
+  /** Why the block has no rows, when it has none. */
+  empty?: string
+  /** One line above the table: what got worse than the window before, so a reader can judge without reading every row. */
+  lead?: string
+  /** Where the numbers come from, one short line. */
+  source: string
+  /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
+  notes?: string[]
+}
+
+export const NOT_MEASURED = 'not measured'
+export const NOT_READ_HERE = 'not read here'
+export const NOT_READ_HERE_WHY = 'this platform keeps no PROD records of it; open the address on ops.bifrost.lan'
+
+export function secondsText(s: number): string {
+  const v = Math.round(Math.abs(s))
+  const m = Math.floor(v / 60)
+  const r = v % 60
+  return m === 0 ? `${r}s` : r === 0 ? `${m}m` : `${m}m ${r}s`
+}
+
+export const pct = (r: number) => `${(Math.round(r * 1000) / 10).toFixed(1)}%`
+
+/** The reading's own value as text; null value says why (not measured, too few). */
+export function valueText(r: Reading | undefined): Cell {
+  if (!r) return { text: NOT_MEASURED, tone: 'muted' }
+  if (r.value == null) {
+    if (r.status === 'too_few') return { text: `too few (${r.samples ?? 0})`, tone: 'muted', title: r.note }
+    return { text: NOT_MEASURED, tone: 'muted', title: r.note }
+  }
+  if (r.unit === 'seconds') return { text: secondsText(r.value) }
+  if (r.unit === 'ratio') return { text: pct(r.value) }
+  return { text: String(Math.round(r.value)) }
+}
+
+/** The window before, as the readout set it beside the reading (compare=1). */
+export function prevText(r: Reading | undefined): Cell {
+  if (!r || r.prev_status === 'absent' || r.prev_status === undefined) return { text: '–', tone: 'muted', title: 'no row in the window before' }
+  if (r.prev == null) return { text: r.prev_status === 'too_few' ? 'too few' : NOT_MEASURED, tone: 'muted' }
+  return valueText({ ...r, value: r.prev, status: 'ok' })
+}
+
+/** The change from the window before; for times and failures up is worse, for success up is better. */
+export function deltaText(r: Reading | undefined, worseWhenUp: boolean): Cell {
+  if (!r || r.delta == null || r.value == null) return { text: '–', tone: 'muted' }
+  const d = r.delta
+  if (d === 0) return { text: 'same', tone: 'muted' }
+  const sign = d > 0 ? '+' : '−'
+  const text = r.unit === 'seconds' ? `${sign}${secondsText(d)}` : r.unit === 'ratio' ? `${sign}${(Math.round(Math.abs(d) * 1000) / 10).toFixed(1)}` : `${sign}${Math.abs(Math.round(d))}`
+  return { text, tone: (d > 0) === worseWhenUp ? 'down' : 'up', ...(r.unit === 'ratio' ? { title: 'percentage points' } : {}) }
+}
+
+export const rowsOf = (ev: Evaluation, name: string) => (ev.readings ?? []).filter(r => r.name === name)
+
+/** The sum of a reading's measured rows; null when none is measured. */
+export const sumOf = (rows: Reading[]): number | null => {
+  const measured = rows.filter(r => r.value != null)
+  return measured.length === 0 ? null : measured.reduce((s, r) => s + (r.value ?? 0), 0)
+}
+
+export const muted = (text: string, title?: string): Cell => ({ text, tone: 'muted', ...(title ? { title } : {}) })
+export const notMeasured = (why?: string): Cell => muted(NOT_MEASURED, why)
+export const notReadHere = (): Cell => muted(NOT_READ_HERE, NOT_READ_HERE_WHY)
