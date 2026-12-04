@@ -269,9 +269,10 @@ func TestReadyQueueReasonsNameNoAddress(t *testing.T) {
 
 // 2026-12-04, STG 3009b7ab9: Gitea took more than a request's 14 s for the
 // queue, cold and warm. With a cache a request answers the last read, a
-// read younger than readyFresh without asking Gitea; an older one starts one
-// read in the background and answers it when it ends within readyWait, else
-// the old read; the first read not ended in time answers 503, and the next
+// read younger than readyFresh without asking Gitea; an older one is
+// answered at once and starts one read in the background, which the next
+// request gets (2026-12-04, PROD f55e77a0: a request waited 20 s for it);
+// the first read not ended within readyWait answers 503, and the next
 // request gets it. Control: without a cache every request reads.
 func TestReadyQueueCacheAnswersTheLastRead(t *testing.T) {
 	defer func(w time.Duration) { readyWait = w }(readyWait)
@@ -324,9 +325,18 @@ func TestReadyQueueCacheAnswersTheLastRead(t *testing.T) {
 	if code, out = call(); code != 200 || out["as_of"] != "2026-12-04T09:00:00Z" || count() != n {
 		t.Errorf("fresh: %d %v, %d reads after %d", code, out, count(), n)
 	}
-	// Older: a new read, waited for.
+	// Older: the old read at once, a new read behind it for the next request.
 	advance(readyFresh)
-	if code, out = call(); code != 200 || out["as_of"] == "2026-12-04T09:00:00Z" || count() == n {
+	if code, out = call(); code != 200 || out["as_of"] != "2026-12-04T09:00:00Z" {
+		t.Errorf("stale answered at once: %d %v", code, out)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	code, out = call()
+	for out["as_of"] == "2026-12-04T09:00:00Z" && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		code, out = call()
+	}
+	if code != 200 || out["as_of"] == "2026-12-04T09:00:00Z" || count() == n {
 		t.Errorf("renewed: %d %v", code, out)
 	}
 
@@ -340,8 +350,8 @@ func TestReadyQueueCacheAnswersTheLastRead(t *testing.T) {
 	}
 }
 
-// A kept read older than readyFresh is still answered when the new read
-// does not end within readyWait.
+// A kept read older than readyFresh is answered at once while the new read
+// is under way, one read at a time.
 func TestReadyQueueCacheAnswersAnOldReadWhileGiteaIsSlow(t *testing.T) {
 	defer func(w time.Duration) { readyWait = w }(readyWait)
 	readyWait = 50 * time.Millisecond

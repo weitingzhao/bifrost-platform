@@ -136,10 +136,11 @@ func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// answer is the kept read of repo when it is younger than readyFresh;
-// otherwise it starts a read in the background (one per repo= value at a
-// time) and waits for it up to reachTimeout, then answers the kept read
-// however old. false when there is none yet.
+// answer is the kept read of repo. One older than readyFresh starts a read
+// in the background (one per repo= value at a time) and is answered at
+// once, its as_of saying how old it is; the next request gets the new one.
+// With none kept yet it waits for the read up to readyWait. false when
+// there is none yet.
 func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string) (map[string]any, bool) {
 	now := rt.Now
 	if now == nil {
@@ -171,6 +172,10 @@ func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string
 			c.kept[repo] = readyKept{out: out, at: now()}
 			delete(c.reading, repo)
 		})
+	}
+	if have {
+		c.mu.Unlock()
+		return k.out, true
 	}
 	c.mu.Unlock()
 	wait := time.NewTimer(readyWait)
@@ -438,9 +443,11 @@ func sortReady(b []deliveryview.ReadyBranch) {
 
 var errNotWired = errors.New("not wired")
 
-// readyWait is how long a request waits for a read of the queue under way
-// (ReadyCache.answer); a variable so a test need not wait reachTimeout.
-var readyWait = reachTimeout
+// readyWait is how long a request with no kept read waits for the first
+// read under way (ReadyCache.answer); a variable so a test need not wait.
+// 2026-12-04, PROD f55e77a0: the first read after a restart waited 20 s
+// (reachTimeout) and ended in a 503 all the same, the read taking longer.
+var readyWait = 5 * time.Second
 
 // anAddress is a URL in an error's text.
 var anAddress = regexp.MustCompile(`"?https?://[^\s"]+"?`)
