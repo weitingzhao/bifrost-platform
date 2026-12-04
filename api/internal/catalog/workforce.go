@@ -56,7 +56,9 @@ type WorkforceInputs struct {
 	// Signs are the given threads' signs, read in one go; a thread left out
 	// has none recorded.
 	Signs func(ctx context.Context, threads []string) (map[string]ThreadSigns, error)
-	Doing func(ctx context.Context, line string) (*Doing, error)
+	// Doing is the live seats' doing, read in one go; a seat left out or
+	// mapped to nil has none.
+	Doing func(ctx context.Context, lines []string) (map[string]*Doing, error)
 	// Edges are the uses between domains as the metrics line computes them
 	// (section two of the contract), passed through as they come.
 	Edges func(ctx context.Context) (json.RawMessage, time.Time, error)
@@ -205,20 +207,11 @@ const workforceBuildTimeout = 2 * time.Minute
 // NewWorkforceRoute serves the workforce read from memory. An answer younger
 // than workforceTTL is served as is; an older one is served at once while one
 // rebuild runs in the background, so a page waits for a build only when
-// there has never been one (read_at says how old an answer is).
+// there has never been one since the process started (read_at says how old
+// an answer is). Nothing builds before the first request: a build at start
+// would share the database with whatever else starts.
 func NewWorkforceRoute(s *Scanner, in WorkforceInputs) WorkforceRoute {
 	return WorkforceRoute{Scanner: s, In: in, cache: &workforceCache{}}
-}
-
-// Warm starts the first build now, so the first page after a start does not
-// wait for it.
-func (rt WorkforceRoute) Warm() {
-	if rt.cache == nil {
-		return
-	}
-	rt.cache.mu.Lock()
-	defer rt.cache.mu.Unlock()
-	rt.startBuildLocked()
 }
 
 // startBuildLocked starts one build unless one runs; cache.mu is held.
@@ -345,6 +338,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		signsOf  map[string]ThreadSigns
 		signsErr error
 		doingOf  map[string]*Doing
+		doingErr error
 		edges    edgesRead
 	)
 	if in.Doing != nil {
@@ -352,7 +346,13 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		go func() {
 			defer wg.Done()
 			defer safego.Recover("catalog.workforce.doing")
-			doingOf = doingAll(ctx, in.Doing, doc.Seats)
+			var lines []string
+			for _, st := range doc.Seats {
+				if st.Ended == "" {
+					lines = append(lines, st.Seat)
+				}
+			}
+			doingOf, doingErr = in.Doing(ctx, lines)
 		}()
 	}
 	if in.Edges != nil {
@@ -381,6 +381,9 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		}()
 	}
 	wg.Wait()
+	if doingErr != nil {
+		out.Notes = append(out.Notes, "the ledgers were not read: doing is null: "+doingErr.Error())
+	}
 	if signsErr != nil {
 		out.Notes = append(out.Notes, "the threads' signs were not read: "+signsErr.Error())
 	}
@@ -520,36 +523,6 @@ type edgesRead struct {
 	raw json.RawMessage
 	at  time.Time
 	err error
-}
-
-// doingAt bounds how many seats' ledgers are read at the same time.
-const doingAt = 4
-
-// doingAll reads each live seat's doing, doingAt at a time; a seat whose
-// read fails has none.
-func doingAll(ctx context.Context, doing func(context.Context, string) (*Doing, error), seats []Seat) map[string]*Doing {
-	out := map[string]*Doing{}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, doingAt)
-	for _, st := range seats {
-		if st.Ended != "" {
-			continue
-		}
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(seat string) {
-			defer func() { <-sem; wg.Done() }()
-			defer safego.Recover("catalog.workforce.doing")
-			if d, err := doing(ctx, seat); err == nil && d != nil {
-				mu.Lock()
-				out[seat] = d
-				mu.Unlock()
-			}
-		}(st.Seat)
-	}
-	wg.Wait()
-	return out
 }
 
 // compactEdges says once what every reading of the edges repeats: the

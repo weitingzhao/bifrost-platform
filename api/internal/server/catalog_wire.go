@@ -394,16 +394,22 @@ func (s *Server) mountCatalog(r chi.Router) {
 			out[th] = sg
 		}
 		return out, nil
-	}, Doing: func(ctx context.Context, line string) (*catalog.Doing, error) {
+	}, Doing: func(ctx context.Context, lines []string) (map[string]*catalog.Doing, error) {
 		if s.agentRuntime == nil || s.agentRuntime.api == nil {
 			return nil, nil
 		}
 		a := s.agentRuntime.api
-		d, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.Doing(ctx, line)
-		if err != nil || d == nil {
+		ds, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.Doings(ctx, lines)
+		if err != nil {
 			return nil, err
 		}
-		return &catalog.Doing{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt}, nil
+		out := make(map[string]*catalog.Doing, len(ds))
+		for line, d := range ds {
+			if d != nil {
+				out[line] = &catalog.Doing{ID: d.ID, Title: d.Title, UpdatedAt: d.UpdatedAt}
+			}
+		}
+		return out, nil
 	}}
 	// Section two, the uses between domains, is the metrics line's
 	// domain_edge_* readings over the last ended days; a letter's end is
@@ -432,11 +438,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return out, nil
 	}
-	workforceRoute := catalog.NewWorkforceRoute(s.catalogScanner(), workforce)
-	if s.agentRuntime != nil && s.agentRuntime.api != nil && s.agentRuntime.api.DB != nil {
-		workforceRoute.Warm()
-	}
-	viewer.Method(http.MethodGet, "/catalog/workforce", workforceRoute)
+	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -76,36 +77,51 @@ func TestWorkforceServesTheOldAnswerWhileItRebuilds(t *testing.T) {
 	}
 }
 
-// Origin: 2026-12-04, same incident: the seats' doing was read one seat at a
-// time. The seats are read side by side, at most doingAt at once, and a seat
-// whose read fails has none.
-func TestDoingAllReadsSeatsSideBySide(t *testing.T) {
-	seats := []Seat{{Seat: "a"}, {Seat: "b"}, {Seat: "c"}, {Seat: "d"}, {Seat: "gone", Ended: "2026-12-01"}, {Seat: "e"}}
-	var cur, peak atomic.Int32
-	gate := make(chan struct{})
-	go func() { time.Sleep(50 * time.Millisecond); close(gate) }()
-	got := doingAll(context.Background(), func(_ context.Context, seat string) (*Doing, error) {
-		if seat == "gone" {
-			t.Errorf("an ended seat is not read")
-		}
-		n := cur.Add(1)
-		for {
-			p := peak.Load()
-			if n <= p || peak.CompareAndSwap(p, n) {
-				break
-			}
-		}
-		<-gate
-		cur.Add(-1)
-		if seat == "e" {
-			return nil, context.DeadlineExceeded
-		}
-		return &Doing{ID: seat}, nil
-	}, seats)
-	if p := peak.Load(); p < 2 || p > doingAt {
-		t.Errorf("peak concurrency %d, want 2..%d", p, doingAt)
+// Origin: 2026-12-04, same incident: each seat's doing read the whole
+// ledger, one seat after another. The live seats' doing is asked once, in
+// one batch, ended seats left out; a failed read leaves doing null with a
+// note. Control: a seat the batch maps reads its doing.
+func TestWorkforceAsksTheLedgersOnceForAllSeats(t *testing.T) {
+	now := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return now }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: a, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}
+  - {id: b, charter: b.md, domain_id: foundation, kind: owner, harness: claude, session: local_b}
+temporary:
+  - {id: gone, domain_id: foundation, kind: temporary, harness: codex, started: 2026-12-01, ended: 2026-12-01}
+`), true, nil
+	}}
+	s.keepSeats("infra", tree)
+	var calls atomic.Int32
+	var asked []string
+	got := s.Workforce(context.Background(), WorkforceInputs{Doing: func(_ context.Context, lines []string) (map[string]*Doing, error) {
+		calls.Add(1)
+		asked = lines
+		return map[string]*Doing{"a": {ID: "I1"}, "b": nil}, nil
+	}})
+	if calls.Load() != 1 || len(asked) != 2 || asked[0] != "a" || asked[1] != "b" {
+		t.Fatalf("one batch of the live seats: calls=%d asked=%v", calls.Load(), asked)
 	}
-	if len(got) != 4 || got["a"].ID != "a" || got["e"] != nil {
-		t.Errorf("doing %+v", got)
+	byseat := map[string]Member{}
+	for _, d := range got.Domains {
+		for _, m := range d.Members {
+			byseat[m.Seat] = m
+		}
+	}
+	if byseat["a"].Doing == nil || byseat["a"].Doing.ID != "I1" || byseat["b"].Doing != nil {
+		t.Errorf("doing a=%+v b=%+v", byseat["a"].Doing, byseat["b"].Doing)
+	}
+	failed := s.Workforce(context.Background(), WorkforceInputs{Doing: func(context.Context, []string) (map[string]*Doing, error) {
+		return nil, context.DeadlineExceeded
+	}})
+	noted := false
+	for _, n := range failed.Notes {
+		noted = noted || strings.HasPrefix(n, "the ledgers were not read")
+	}
+	if !noted {
+		t.Errorf("a failed ledger read is noted: %v", failed.Notes)
 	}
 }
