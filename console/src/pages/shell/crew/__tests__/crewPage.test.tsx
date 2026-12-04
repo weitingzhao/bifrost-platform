@@ -48,6 +48,13 @@ describe('CrewPage', () => {
     expect(await screen.findByRole('region', { name: /^Around / })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Seat card' })).toBeTruthy()
   })
+  // 2026-12-04: per-session token usage reached GET /api/v1/agent/threads; a person with no live session says so.
+  it('has a Tokens used card that says why it is empty', async () => {
+    window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
+    mount()
+    const card = await screen.findByRole('region', { name: 'Tokens used' })
+    expect(card.textContent).toContain('No live session')
+  })
   // STG design review 2026-12-03: letters answered HTTP 422 and Everyone still said no letters between people; a read
   // that failed says not read, never none.
   it('says letters not read, not none, when the letters read fails', async () => {

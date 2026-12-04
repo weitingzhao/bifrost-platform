@@ -1,3 +1,4 @@
+import { usageOf } from './usageModel'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { LetterRow } from '@bifrost/ui/communication'
 import { ModelTag } from '@bifrost/ui'
@@ -314,6 +315,21 @@ function Saying({ p, now }: { p: Person; now: number }) {
   )
 }
 
+/** Tokens the person's session used, its client's own count at its last turn end (GET /api/v1/agent/threads usage). */
+function Tokens({ p, now }: { p: Person; now: number }) {
+  const u = usageOf(p.live)
+  return <section className="crew-card crew-tokens" aria-label="Tokens used">
+    <h3>Tokens used{u.state === 'read' ? <time className="crew-said-at" dateTime={u.at} title={u.at}>{ago(u.at, now)}</time> : null}</h3>
+    {u.state === 'none' ? <p className="crew-none">{u.why}</p> : <>
+      {u.rows.map(r => <div key={r.window} className="crew-tok">
+        <span>{r.window}</span>
+        {r.measured ? <dl>{r.cells.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="crew-none">Not measured</p>}
+      </div>)}
+      <p className="crew-foot">{u.limit}{u.account ? ` · account ${u.account}` : ' · account not on the roster'}</p>
+    </>}
+  </section>
+}
+
 function Desk({ p, ledgerUnread = false, people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: boolean; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
   const [filter, setFilter] = useState<Filter>('inbox')
   const counts = boxCounts(p, letters, book)
@@ -401,6 +417,7 @@ function Desk({ p, ledgerUnread = false, people, letters, book, now, choose, bac
               <div><span>Brought in</span>{kids.length ? kids.map(k => <button key={k.seat} type="button" onClick={() => choose(k.seat)}><Avatar p={k} size="s" />{k.name}</button>) : <b>No one</b>}</div>
             </div>
           </section>
+          <Tokens p={p} now={now} />
           <section className="crew-card">
             <h3>Charter and job</h3>
             <dl className="crew-dl">

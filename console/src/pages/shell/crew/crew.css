@@ -195,3 +195,7 @@
 .crew-chips .crew-badge{height:auto;max-width:100%;min-width:0;flex-wrap:wrap;row-gap:2px;border-radius:12px}
 .crew-chips .crew-badge>*{overflow-wrap:anywhere}
 .crew-src-notes{margin:6px 0 10px;padding-left:18px;font-size:12px;line-height:1.5;color:var(--muted-foreground)}
+.crew-tok{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-top:1px solid var(--crew-rule)}.crew-tok:first-of-type{border-top:0}
+.crew-tok>span{font-size:12px;color:var(--muted-foreground)}
+.crew-tok dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+.crew-tok dl div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.crew-tok dt{color:var(--muted-foreground)}.crew-tok dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
