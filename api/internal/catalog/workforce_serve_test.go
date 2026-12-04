@@ -316,3 +316,52 @@ func TestWorkforcePartialAnswerRebuildsOnItsOwn(t *testing.T) {
 		})
 	}
 }
+
+// Origin: 2026-12-04, read on PROD after dedaa27fa: the vacant seat
+// 2-lineage (no session) read source_unreadable on all three sources and
+// kept every answer partial, so the answer never lived past ten seconds.
+// A seat with no thread has nothing to read: no_signal, and the answer stays
+// whole. Control: a seat with a thread whose signs were not read still makes
+// the answer partial.
+func TestWorkforceSeatWithNoThreadIsNoSignalNotPartial(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		seatB   string
+		reason  string
+		partial bool
+	}{
+		{"vacant seat", "  - {id: b, charter: b.md, domain_id: foundation, kind: owner, harness: claude}\n", "no_signal", false},
+		{"control: thread not read", "  - {id: b, charter: b.md, domain_id: foundation, kind: owner, harness: claude, session: local_b}\n", "source_unreadable", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Scanner{Kept: memKept{}, Now: time.Now}
+			ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+			_ = s.kept().Write(keptIndex, ix)
+			s.keepSeats("infra", Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+				return []byte("seats:\n  - {id: a, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}\n" + tc.seatB), true, nil
+			}})
+			in := WorkforceInputs{Signs: func(_ context.Context, threads []string) (map[string]ThreadSigns, error) {
+				// Only local_a is read; any other thread is missing from the answer.
+				return map[string]ThreadSigns{"thread:local_a": {BeatsRead: true, MailRead: true, CommitsRead: true}}, nil
+			}}
+			out := s.Workforce(context.Background(), in)
+			var b *Member
+			for _, d := range out.Domains {
+				for i := range d.Members {
+					if d.Members[i].Seat == "b" {
+						b = &d.Members[i]
+					}
+				}
+			}
+			if b == nil {
+				t.Fatal("seat b not listed")
+			}
+			if b.Awake.Value != "unknown" || b.Awake.Reason == nil || *b.Awake.Reason != tc.reason {
+				t.Errorf("awake=%+v, want unknown/%s", b.Awake, tc.reason)
+			}
+			if out.partial != tc.partial {
+				t.Errorf("partial=%v, want %v", out.partial, tc.partial)
+			}
+		})
+	}
+}

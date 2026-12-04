@@ -346,6 +346,17 @@ func (rt WorkforceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // awakeOf judges a thread's signs at now.
+// signsOfMember is a member's lent signs. A seat with no thread has no
+// source to read, so it reads as every source read and nothing there
+// (no_signal): it must not read as source_unreadable, nor keep the whole
+// answer partial and rebuilding.
+func signsOfMember(thread string, signsOf map[string]ThreadSigns) ThreadSigns {
+	if thread == "" {
+		return ThreadSigns{BeatsRead: true, MailRead: true, CommitsRead: true}
+	}
+	return signsOf[thread]
+}
+
 func awakeOf(s ThreadSigns, now time.Time) Awake {
 	a := Awake{Value: "unknown", ThreadSigns: s, At: now.UTC()}
 	var last *time.Time
@@ -539,9 +550,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			since := st.Started
 			m.Since = &since
 		}
-		var signs ThreadSigns
+		signs := signsOfMember(m.Thread, signsOf)
 		if sg, ok := signsOf[m.Thread]; ok {
-			signs = sg
 			if !sg.BeatsRead && !beatsNoted {
 				out.Notes, beatsNoted = append(out.Notes, "heartbeats are not read: awake is judged from mail reads and commits"), true
 			}
@@ -585,10 +595,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	}
 	for _, sd := range sides {
 		m := sd.m
-		var signs ThreadSigns
-		if sg, ok := signsOf[m.Thread]; ok {
-			signs = sg
-		}
+		signs := signsOfMember(m.Thread, signsOf)
 		m.Awake = awakeOf(signs, now)
 		if in.Signs != nil && !(signs.BeatsRead && signs.MailRead && signs.CommitsRead) {
 			out.partial = true
