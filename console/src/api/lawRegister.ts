@@ -8,7 +8,10 @@ import { engineServes, type EngineLive } from '@/api/engineLive'
  * how many of its standards are reached, missed and unmeasured, and the steps those are judged on. Read-only.
  */
 export type LawStep = {
-  plan_node_id: string
+  /** The plan step; absent when the step is one of the law's own standards (standard_id). */
+  plan_node_id?: string
+  /** The standard's id when the step is one of the law's own standards, graded by law_standard conclusions (lawstore lawstandards.go). */
+  standard_id?: string
   title: string
   /** 达到, 部分, 没达到, 没核; empty when not judged. */
   grade?: string
@@ -22,7 +25,11 @@ export type LawStep = {
   attribution?: { category: string; cause?: string; destination?: string; version?: string; by?: string; at?: string }
 }
 
-export type LawCounts = { reached: number; missed: number; unmeasured: number }
+/** A step's id: its plan step, else its standard's id. */
+export const stepId = (s: LawStep): string => s.plan_node_id || s.standard_id || s.title
+
+/** legacy: how many of reached and missed rest on a legacy grade, judged on an older text (absent from an older platform). */
+export type LawCounts = { reached: number; missed: number; unmeasured: number; legacy?: number }
 
 export type RegisterLaw = {
   law: string

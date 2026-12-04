@@ -393,6 +393,23 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// Who the audit is, for the owner_signoff atom (planstore/auditdone.go):
 		// the seated threads whose domains include the audit, from the map's
 		// last kept read of the roster.
+		// A law's own standards are graded by the same audit conclusions
+		// (lawstore/lawstandards.go), subject law_standard, in one read.
+		lawstore.SetStandardGrades(func(ctx context.Context, db eventlog.DB, names []string) (map[string]lawstore.StandardGrade, error) {
+			got, err := ownerassembly.PlanLawStandardGrades(ctx, db, names)
+			if err != nil {
+				return nil, err
+			}
+			out := make(map[string]lawstore.StandardGrade, len(got))
+			for k, g := range got {
+				sg := lawstore.StandardGrade{Grade: g.Grade, By: g.By, At: g.At, Ref: g.Ref}
+				if a := g.Attribution; a != nil {
+					sg.Attribution = &lawstore.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version, By: a.By, At: a.At}
+				}
+				out[k] = sg
+			}
+			return out, nil
+		})
 		ownerassembly.PlanSetAuditors(func() []string {
 			var out []string
 			for _, st := range s.catalogScanner().Seats().Seats {

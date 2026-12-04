@@ -1,5 +1,5 @@
 import type { Block, Cell, Word } from '@bifrost/ui/city/cards'
-import type { RegisterLaw } from '@/api/lawRegister'
+import { stepId, type RegisterLaw } from '@/api/lawRegister'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 
 /*
@@ -106,7 +106,7 @@ export function lawDetail(law: RegisterLaw | undefined): Block[] | null {
       head: [{ label: 'Step' }, { label: 'Title' }, { label: 'Grade' }],
       rows: law.steps.map(s => {
         const tone = gradeTone(s.grade)
-        return { key: s.plan_node_id, cells: [s.plan_node_id, s.title, { text: GRADE_WORD[tone], tone, title: s.grade || 'no verdict yet' }], href: planNodeHref(s.plan_node_id) }
+        return { key: stepId(s), cells: [stepId(s), s.title, { text: GRADE_WORD[tone], tone, title: s.grade || 'no verdict yet' }], ...(s.plan_node_id ? { href: planNodeHref(s.plan_node_id) } : {}) }
       }),
     })
   }

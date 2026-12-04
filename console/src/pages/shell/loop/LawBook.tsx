@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { engineQueryKey } from '@/api/engine'
-import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, type RegisterLaw } from '@/api/lawRegister'
+import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
 import { filterGroups, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
@@ -92,6 +92,12 @@ function Meta({ law, level }: { law: RegisterLaw; level: LawLevelGroup | undefin
   </dl>
 }
 
+/** A legacy grade's tag: judged on an older text of the standard, with its date and, for a note-line grade, its version. */
+function gradeAge(s: LawStep): string {
+  const day = s.grade_at ? s.grade_at.slice(0, 10) : ''
+  return ['older text', day, s.version ? `v${s.version}` : ''].filter(Boolean).join(' · ')
+}
+
 function Standards({ law }: { law: RegisterLaw }) {
   const c = law.counts
   if (!c) return <p className="m-0 text-sm text-muted-foreground">No standards counted yet: no approved card has given this law a plan item.</p>
@@ -100,11 +106,13 @@ function Standards({ law }: { law: RegisterLaw }) {
       <span style={{ color: GRADE_COLOR.ok }}>{c.reached} reached</span>
       <span style={{ color: c.missed ? GRADE_COLOR.warn : undefined }}>{c.missed} missed</span>
       <span className="text-muted-foreground">{c.unmeasured} unmeasured</span>
+      {!!c.legacy && <span className="text-muted-foreground">{c.legacy} of these graded on an older text</span>}
     </p>
     {law.steps && law.steps.length > 0 && <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {law.steps.map(s => <li key={s.plan_node_id}><a href={planNodeHref(s.plan_node_id)} className="flex min-h-10 items-baseline gap-2 text-sm text-foreground no-underline hover:underline">
-        <span className="font-mono text-xs text-muted-foreground">{s.plan_node_id}</span><span className="min-w-0 flex-1">{s.title}</span>
-        <span className="text-xs" style={{ color: GRADE_COLOR[gradeTone(s.grade)] }}>{s.grade || 'not judged'}</span></a></li>)}
+      {law.steps.map(s => <li key={stepId(s)}><a href={s.plan_node_id ? planNodeHref(s.plan_node_id) : undefined} className="flex min-h-10 items-baseline gap-2 text-sm text-foreground no-underline hover:underline">
+        <span className="font-mono text-xs text-muted-foreground">{stepId(s)}</span><span className="min-w-0 flex-1">{s.title}</span>
+        <span className="text-xs" style={{ color: GRADE_COLOR[gradeTone(s.grade)] }}>{s.grade || 'not judged'}</span>
+        {s.grade_from === 'legacy' && <span className="text-xs text-muted-foreground">{gradeAge(s)}</span>}</a></li>)}
     </ul>}
   </div>
 }

@@ -42,10 +42,13 @@ var ErrPlansUnbound = errors.New("lawstore: the plan read of the laws view is no
 // LawStep is one standard of a law as its plan step and latest judgement
 // stand.
 type LawStep struct {
-	Node    string `json:"plan_node_id"`
-	Title   string `json:"title"`
-	Grade   string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
-	Version string `json:"version,omitempty"`
+	Node string `json:"plan_node_id,omitempty"`
+	// Standard is the standard's id when the step is one of the law's own
+	// standards (lawstandards.go) rather than a plan step.
+	Standard string `json:"standard_id,omitempty"`
+	Title    string `json:"title"`
+	Grade    string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
+	Version  string `json:"version,omitempty"`
 	// Who graded the step and when, so a page signs the grade: from the audit's
 	// verify conclusion (grade_ref is its artifact id) or the legacy note.
 	GradeFrom string    `json:"grade_from,omitempty"` // verify or legacy
@@ -72,6 +75,9 @@ type LawCounts struct {
 	Reached    int `json:"reached"`
 	Missed     int `json:"missed"`
 	Unmeasured int `json:"unmeasured"`
+	// Legacy is how many of the reached and missed rest on a legacy grade
+	// (LawStep.GradeFrom), judged on an older text of the standard.
+	Legacy int `json:"legacy"`
 }
 
 // LawView is a law as the register holds it, with the plan item of its
@@ -116,12 +122,16 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 	var index storedIndex
 	var indexAt time.Time
 	var indexed bool
+	var records []eventlog.Row
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		var err error
 		if laws, err = currentLaws(ctx, tx); err != nil {
 			return err
 		}
-		index, indexAt, indexed, err = lastIndex(ctx, tx)
+		if index, indexAt, indexed, err = lastIndex(ctx, tx); err != nil {
+			return err
+		}
+		records, err = eventlog.OfType(ctx, tx, "law_recorded", time.Time{}, eventlog.Now(ctx).Add(time.Minute))
 		return err
 	}); err != nil {
 		return nil, err
@@ -144,20 +154,45 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 		}
 		out = append(out, v)
 	}
-	if len(ids) == 0 {
-		return out, nil
+	plan := map[string]LawPlan{}
+	if len(ids) > 0 {
+		var err error
+		if plan, err = plans(ctx, db, ids); err != nil {
+			return nil, err
+		}
 	}
-	plan, err := plans(ctx, db, ids)
+	// The laws whose standards are not plan steps are graded by name, in
+	// one read for the view.
+	ownSteps := func(i int) bool {
+		p, ok := plan[out[i].ApprovalID]
+		return out[i].ApprovalID == "" || !ok || p.Item == "" || len(p.Steps) == 0
+	}
+	var names []string
+	for i := range out {
+		if ownSteps(i) {
+			names = append(names, standardKeys(out[i].Law)...)
+		}
+	}
+	grades, err := readStandardGrades(ctx, db, names)
 	if err != nil {
 		return nil, err
 	}
+	since := standardsSince(records)
 	for i := range out {
 		p, ok := plan[out[i].ApprovalID]
-		if out[i].ApprovalID == "" || !ok || p.Item == "" {
-			continue
+		steps := p.Steps
+		if ownSteps(i) {
+			own := standardSteps(out[i].Law, grades, since)
+			if len(own) == 0 {
+				if ok && p.Item != "" {
+					out[i].Item, out[i].Counts = p.Item, &LawCounts{}
+				}
+				continue
+			}
+			steps = own
 		}
 		out[i].Item, out[i].Counts = p.Item, &LawCounts{}
-		for _, st := range p.Steps {
+		for _, st := range steps {
 			switch st.Grade {
 			case "达到":
 				out[i].Counts.Reached++
@@ -165,6 +200,9 @@ func LawsView(ctx context.Context, db eventlog.DB, plans LawPlansOf) ([]LawView,
 				out[i].Counts.Missed++
 			default:
 				out[i].Counts.Unmeasured++
+			}
+			if st.GradeFrom == GradeSourceLegacy && (st.Grade == "达到" || st.Grade == "部分" || st.Grade == "没达到") {
+				out[i].Counts.Legacy++
 			}
 			out[i].Steps = append(out[i].Steps, st)
 		}

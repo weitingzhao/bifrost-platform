@@ -1,5 +1,5 @@
 import type { Block, Cell } from '@bifrost/ui/city/cards'
-import type { LawStep, RegisterLaw } from '@/api/lawRegister'
+import { stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
 import { gradeTone, lawHref, planNodeHref } from './lawRegisterModel'
 import { engineServes, type EngineLive } from '@/api/engineLive'
 
@@ -131,11 +131,11 @@ export const gradedDay = (iso: string): string => { const t = Date.parse(iso); r
 /** The current steps of every law that has some, the law's own plan item only (an older item, such as R6:6.10, is folded away). */
 export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
   return laws.flatMap(l => (l.steps ?? [])
-    .filter(s => !l.plan_item || s.plan_node_id.startsWith(l.plan_item + '-'))
+    .filter(s => !l.plan_item || !s.plan_node_id || s.plan_node_id.startsWith(l.plan_item + '-'))
     .map(s => {
       const structured = attributionFromStep(s)
       return {
-        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', step: s.plan_node_id,
+        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', step: stepId(s),
         ...splitStandard(s.title), grade: s.grade ?? '', result: resultOf(s.grade),
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
