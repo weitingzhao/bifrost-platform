@@ -108,7 +108,6 @@ func (s *Service) Metrics(ctx context.Context, topLimit int) MetricsResponse {
 	resp := MetricsResponse{
 		ClusterID:              base.ClusterID,
 		Reachability:           probe.ReachOK,
-		Detail:                 "metrics API reachable",
 		MetricsServerAvailable: true,
 		MetricsServerDetail:    "ok",
 		TopPods:                []PodMetricView{},

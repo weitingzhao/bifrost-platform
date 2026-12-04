@@ -562,19 +562,15 @@ func socketPlatformGatewayAggregateDeep(m map[string]any, lamp string, component
 	switch {
 	case total > 0 && liveCount == total:
 		reach = probe.ReachOK
-		if detail == "" || detail == string(reach) {
-			detail = "Platform IB Gateway healthy @ redis-ib"
-		}
 	case liveCount > 0:
 		reach = probe.ReachDegraded
-		if detail == "" || detail == string(reach) {
-			detail = fmt.Sprintf("%d/%d components live · check TWS slots", liveCount, total)
-		}
 	default:
 		reach = probe.ReachFail
-		if detail == "" || detail == string(reach) {
-			detail = "Platform IB Gateway unreachable @ redis-ib"
-		}
+	}
+	// ISSUE-120: the summary sentence is written by the engine from the
+	// structured fields; only a reported title or component detail passes through.
+	if detail == string(reach) {
+		detail = ""
 	}
 
 	return SocketComponentDeep{
