@@ -7,7 +7,7 @@
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
 
-export const CI_BLOCKS = ['ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
+export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
 /** The blocks there are, in the order the page shows them when the address does not say. */
 export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS] as const

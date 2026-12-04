@@ -59,3 +59,6 @@
 .brief [data-block='services-actions'] table:has(th:nth-child(4)) th:nth-child(4) { width: 15%; }
 /* A domain or owner is one word: it shows whole rather than end in an ellipsis. */
 .brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { text-overflow: clip; overflow: visible; }
+/* What stands out: the place (a pipeline and a step, what got worse under it) takes the room; the numbers need a few characters. */
+.brief [data-block='ci-highlights'] th:first-child, .brief [data-block='ci-highlights'] td:first-child { width: 52%; }
+.brief [data-block='ci-highlights'] td:first-child span { overflow-wrap: break-word; }

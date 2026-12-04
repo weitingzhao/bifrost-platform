@@ -429,3 +429,34 @@ describe('no session has called yet', () => {
     expect(cur.empty).toBe('no session has called since the platform started')
   })
 })
+
+// 2026-12-04, UI chief-of-staff line: "is anything wrong with CI" had only each block's one "Worse than before" line;
+// the highlights block lines the worst moves up across the CI blocks, most first, and never invents a threshold.
+describe('what stands out in CI', () => {
+  const ev: Evaluation = { readings: [
+    { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.8, prev: 0.9, prev_status: 'ok', delta: -0.1, unit: 'ratio', samples: 40 },
+    { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-infra' }, value: 0.95, prev: 0.9, prev_status: 'ok', delta: 0.05, unit: 'ratio', samples: 30 },
+    { name: 'ci_run_p50_seconds', labels: { pipeline: 'bifrost-ci-platform' }, value: 600, prev: 300, prev_status: 'ok', delta: 300, unit: 'seconds' },
+    { name: 'ci_queue_p50_seconds', labels: { run_prefix: 'ci-infra' }, value: null, status: 'too_few', samples: 2, prev: 10, prev_status: 'ok', unit: 'seconds' },
+    { name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'test-console' }, value: 12, prev: 8, prev_status: 'ok', unit: 'count' },
+    { name: 'ci_failures', labels: { pipeline: 'bifrost-ci-infra', failed_task: 'check' }, value: 3, prev_status: 'absent', unit: 'count' },
+  ] }
+  it('lists what got worse, the most first, with new failures said as new', () => {
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: ev } })
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
+      ['infra · check', '3', '0', 'new'],
+      ['platform', '10m', '5m', '+100%'],
+      ['platform · test-console', '12', '8', '+50%'],
+      ['platform', '80.0%', '90.0%', '+11%'],
+    ])
+    expect(b.rows.map(r => r[0].sub)).toEqual(['Failures', 'Run time', 'Failures', 'Success'])
+    expect(b.notes?.join(' ')).toContain('Thresholds: not measured')
+    expect(b.lead).toBeUndefined()
+  })
+  it('says nothing got worse, or not measured when nothing has the window before', () => {
+    const better: Evaluation = { readings: [ev.readings![1]] }
+    expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: better } })[0].empty).toBe('nothing got worse than the window before')
+    const fresh: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.8, prev_status: 'absent', unit: 'ratio' }] }
+    expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: fresh } })[0].empty).toBe('not measured: no CI reading has the window before to compare with')
+  })
+})

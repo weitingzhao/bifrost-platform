@@ -43,7 +43,7 @@ function stepText(text: string) {
 }
 
 function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
-  const text = block === 'ci-failures' && index === 1 ? stepText(cell.text) : cell.text
+  const text = (block === 'ci-failures' && index === 1) || (block === 'ci-highlights' && index === 0) ? stepText(cell.text) : cell.text
   return (
     <>
       <span data-tone={cell.tone}>{text}</span>

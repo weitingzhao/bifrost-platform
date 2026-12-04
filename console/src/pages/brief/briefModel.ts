@@ -1,4 +1,4 @@
-import { type Block, type BriefSources, type Evaluation, NOT_MEASURED, NOT_READ_HERE, deltaText, prevText, rowsOf, valueText } from './briefCells'
+import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, muted, prevText, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
 
@@ -15,6 +15,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
   'ci-failures': ['ci_failures'],
+  'ci-highlights': ['ci_success_ratio', 'ci_run_p50_seconds', 'ci_queue_p50_seconds', 'ci_failures'],
 }
 
 /** The reading names a recipe needs, in one read. */
@@ -53,6 +54,7 @@ export function stepName(label: string | undefined): string {
 function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec): Block {
   const src = 'evaluation readings, the window before beside each'
   const none = (what: string) => (spec.pipeline ? 'no reading for this pipeline in the window' : what)
+  if (id === 'ci-highlights') return highlightsBlock(ev, spec)
   if (id === 'ci-runs') {
     const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
     return {
@@ -83,6 +85,55 @@ function ciBlock(id: CiBlockId, ev: Evaluation, spec: BriefSpec): Block {
     rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: stepName(r.labels?.failed_task), ...(r.labels?.failed_task?.startsWith('reason:') ? { title: r.labels.failed_task } : {}) }, valueText(r), prevText(r)]),
     ...(rs.length ? {} : { empty: none('no failed CI run in the window') }),
   }
+}
+
+export const HIGHLIGHT_ROWS = 6
+
+/**
+ * "Is anything wrong with CI": the rows of the other CI blocks that got worse than the window before, the most first.
+ * How much worse is relative to the window before, so a success ratio, a time and a count line up: success lost over
+ * success before, time added over time before, failures added over failures before (at least one, so a step that did
+ * not fail before counts its runs and says "new"). Rows too few to judge are left out; the blocks below keep them.
+ */
+function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
+  const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Worse'], source: 'evaluation readings (the four CI blocks below), each against the window before' }
+  type Pick = { what: string; where: string; r: Reading; score: number; fresh: boolean }
+  const picks: Pick[] = []
+  let compared = 0
+  const take = (what: string, name: string, label: 'pipeline' | 'run_prefix', worse: (r: Reading) => number | null) => {
+    for (const r of rowsOf(ev, name)) {
+      if (!inScope(r.labels?.[label], spec) || r.value == null || r.prev == null) continue
+      compared++
+      const w = worse(r)
+      if (w != null && w > 0) picks.push({ what, where: shortPipeline(r.labels?.[label]), r, score: w / Math.max(Math.abs(r.prev), Number.EPSILON), fresh: false })
+    }
+  }
+  take('Success', 'ci_success_ratio', 'pipeline', r => r.prev! - r.value!)
+  take('Run time', 'ci_run_p50_seconds', 'pipeline', r => r.value! - r.prev!)
+  take('Queue wait', 'ci_queue_p50_seconds', 'run_prefix', r => r.value! - r.prev!)
+  for (const r of rowsOf(ev, 'ci_failures')) {
+    if (!inScope(r.labels?.pipeline, spec) || r.value == null) continue
+    const fresh = r.prev_status === 'absent'
+    if (!fresh && r.prev == null) continue
+    compared++
+    const before = fresh ? 0 : r.prev!
+    if (r.value > before) picks.push({ what: 'Failures', where: `${shortPipeline(r.labels?.pipeline)} · ${stepName(r.labels?.failed_task)}`, r, score: (r.value - before) / Math.max(before, 1), fresh })
+  }
+  const top = picks.sort((a, b) => b.score - a.score).slice(0, HIGHLIGHT_ROWS)
+  const rows = top.map(p => [
+    { text: p.where, sub: p.what }, valueText(p.r),
+    p.fresh ? muted('0', 'no failure of this step in the window before') : valueText({ ...p.r, value: p.r.prev ?? null, status: 'ok' }),
+    p.fresh ? { text: 'new', tone: 'down' as const } : { text: `+${Math.round(p.score * 100)}%`, tone: 'down' as const },
+  ])
+  const notes = [
+    ...(picks.length > top.length ? [`${picks.length - top.length} more got worse; the blocks below list every row.`] : []),
+    'Worse: against the window before (success lost, time or failures added, over what it was); under each place, what got worse.',
+    `Thresholds: ${NOT_MEASURED} — the evaluation readout carries no threshold for the CI readings, so a row is picked only for getting worse.`,
+  ]
+  const empty = compared === 0
+    ? (spec.pipeline ? 'no reading for this pipeline has the window before' : `${NOT_MEASURED}: no CI reading has the window before to compare with`)
+    : 'nothing got worse than the window before'
+  return { ...base, rows, notes, ...(rows.length ? {} : { empty }) }
 }
 
 /** The short name of the chosen pipeline as the readings name it, or null when no reading has it (never the address's text). */
@@ -121,7 +172,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
     return { ...b, rows: [], empty: `readings not read: ${src.evaluation.reason}` }
   }
   const b = ciBlock(id, src.evaluation.data, spec)
-  const lead = id === 'ci-failures' ? undefined : worseLead(b.rows)
+  const lead = id === 'ci-failures' || id === 'ci-highlights' ? undefined : worseLead(b.rows)
   return lead ? { ...b, lead } : b
 }
 
