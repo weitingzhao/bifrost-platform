@@ -8,7 +8,11 @@
 #   UNIT_SHARD_INDEX, UNIT_SHARD_TOTAL  this run's part of the tests (test only;
 #                                       default 0 of 1: all of them)
 #   UNIT_CACHE                          a directory kept between runs, if any:
-#                                       npm's package cache goes under it
+#                                       npm's package cache goes under it,
+#                                       and the installed trees (below)
+#   UNIT_SRC                            the checkout's root (a shared tree
+#                                       mirrors it); UNIT_NODE_SHARED_TREE=0
+#                                       installs without a shared tree
 #   UNIT_RESULT_DIR                     where the results go (default /unit/result)
 #   UNIT_NODE_TEST_WORKERS              vitest workers (default 2)
 #
@@ -83,15 +87,112 @@ node -e '
     for (const v of Object.values(deps || {}))
       if (typeof v === "string" && v.startsWith("file:")) console.log(v.slice(5));
 ' | sort -u > "$result/.beside" || exit 1
-while IFS= read -r dir; do
-  [ -n "$dir" ] || continue
-  [ -f "$here/$dir/package.json" ] || { echo "unit-node: $dir, a dependency of this package, is not beside it"; rm -f "$result/.beside"; exit 1; }
-  echo "==> unit-node: npm ci in $dir"
-  (cd "$here/$dir" && install) || { echo "unit-node: installing $dir failed"; rm -f "$result/.beside"; exit 1; }
-done < "$result/.beside"
-rm -f "$result/.beside"
-echo "==> unit-node: npm ci"
-install || { echo "unit-node: installing this package failed"; exit 1; }
+cp "$result/.beside" "$result/.beside.keep"
+# One installed tree per lockfile, shared over UNIT_CACHE (I15): the first
+# task of a lockfile installs as below and stores what it installed; the next
+# ones link to it and install nothing. Round 4 of the experiment on PROD's
+# unit runs, 2026-12-04: the console's install went from 52-56 s to 1 s and
+# its tests ran green (12 tasks, plan 33a8ea86a31ca171). node_modules stays a
+# local directory of links, so vite's cache (.vite) is written on the node.
+# The key is the lockfile and every file of each package beside (without its
+# node_modules, dist, .git): a change in either is a new tree.
+# UNIT_NODE_SHARED_TREE=0 turns it off; it needs UNIT_CACHE and UNIT_SRC
+# (the checkout's root, which the tree mirrors).
+trees_kept=8
+shared_key() {
+  [ -f package-lock.json ] && command -v sha256sum >/dev/null 2>&1 || return 1
+  {
+    sha256sum package-lock.json
+    while IFS= read -r dir; do
+      [ -n "$dir" ] || continue
+      (cd "$here/$dir" && find . -path ./node_modules -prune -o -path ./dist -prune -o -path ./.git -prune -o -type f -print | LC_ALL=C sort | xargs sha256sum) || exit 1
+    done < "$result/.beside.keep"
+  } | sha256sum | cut -c1-24
+}
+shared_use() {
+  tree="$1"
+  rm -rf node_modules && mkdir node_modules || return 1
+  for e in "$tree/$rel/node_modules"/* "$tree/$rel/node_modules"/.bin; do
+    [ -e "$e" ] || continue
+    ln -s "$e" "node_modules/$(basename "$e")" || return 1
+  done
+  # What the install of a package beside made (dist, node_modules) is read
+  # from that package's own directory too (the console's CSS imports
+  # ../../bifrost-ui/dist): it is linked there as well. Round 3 missed it and
+  # typecheck, build and 29-42 test files a part failed.
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    b="$(cd "$here/$dir" && pwd -P)"; brel="${b#"$base"/}"
+    for made in dist node_modules; do
+      [ -e "$tree/$brel/$made" ] || continue
+      rm -rf "$here/$dir/$made" && ln -s "$tree/$brel/$made" "$here/$dir/$made" || return 1
+    done
+  done < "$result/.beside.keep"
+}
+# copy <from dir> <to dir>: tar, not cp -a, because the cache is NFS with root
+# squashed (no chown; round 1) and the copy runs on GNU and BSD alike.
+copy() { (cd "$1" && tar cf - --exclude=./.git .) | (mkdir -p "$2" && cd "$2" && tar xf - --no-same-owner); }
+shared_store() {
+  tree="$1"
+  tmp="$tree.tmp.$$"
+  rm -rf "$tmp" && mkdir -p "$tmp/$rel" || return 1
+  copy node_modules "$tmp/$rel/node_modules" || { rm -rf "$tmp"; return 1; }
+  rm -rf "$tmp/$rel/node_modules/.vite" "$tmp/$rel/node_modules/.cache"
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    b="$(cd "$here/$dir" && pwd -P)"; brel="${b#"$base"/}"
+    copy "$here/$dir" "$tmp/$brel" || { rm -rf "$tmp"; return 1; }
+  done < "$result/.beside.keep"
+  touch "$tmp/.done"
+  # The tree another task stored first stays and this copy goes. mv onto a
+  # directory that is there puts the copy inside it (round 2: tasks of one
+  # plan store at once), so such a copy is removed too.
+  [ -e "$tree" ] && { rm -rf "$tmp"; return 1; }
+  mv "$tmp" "$tree" 2>/dev/null || { rm -rf "$tmp"; return 1; }
+  if [ -e "$tree/$(basename "$tmp")" ]; then rm -rf "$tree/$(basename "$tmp")"; return 1; fi
+  # The newest trees_kept trees stay (LAW-12): a hit touches its tree, so the
+  # ones no lockfile in use names go first.
+  ls -1dt "$UNIT_CACHE/node-trees"/*/ 2>/dev/null | tail -n +$((trees_kept + 1)) | while IFS= read -r old; do rm -rf "$old"; done
+}
+tree=""
+if [ -n "${UNIT_CACHE:-}" ] && [ "${UNIT_NODE_SHARED_TREE:-1}" = 1 ] && [ -n "${UNIT_SRC:-}" ]; then
+  base="$(cd "$UNIT_SRC" && pwd -P)"; real="$(pwd -P)"; rel="${real#"$base"/}"
+  if [ "$rel" != "$real" ] && key="$(shared_key)" && [ "${#key}" = 24 ]; then
+    tree="$UNIT_CACHE/node-trees/$key"
+  fi
+fi
+linked=""
+if [ -n "$tree" ] && [ -f "$tree/.done" ]; then
+  shared_use "$tree" && linked=1
+fi
+if [ -n "$linked" ]; then
+  touch "$tree" 2>/dev/null
+  rm -rf "$tree"/*.tmp.* 2>/dev/null
+  rm -f "$result/.beside"
+  echo "unit-node: shared tree $tree"
+else
+  # Links half made by shared_use go before installing, or npm would write
+  # through them into the shared tree.
+  [ -d node_modules ] && find node_modules -maxdepth 1 -type l -exec rm -f {} + 2>/dev/null
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    for made in dist node_modules; do [ -L "$here/$dir/$made" ] && rm -f "$here/$dir/$made"; done
+  done < "$result/.beside.keep"
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    [ -f "$here/$dir/package.json" ] || { echo "unit-node: $dir, a dependency of this package, is not beside it"; rm -f "$result/.beside" "$result/.beside.keep"; exit 1; }
+    echo "==> unit-node: npm ci in $dir"
+    (cd "$here/$dir" && install) || { echo "unit-node: installing $dir failed"; rm -f "$result/.beside" "$result/.beside.keep"; exit 1; }
+  done < "$result/.beside"
+  rm -f "$result/.beside"
+  echo "==> unit-node: npm ci"
+  install || { echo "unit-node: installing this package failed"; rm -f "$result/.beside.keep"; exit 1; }
+  if [ -n "$tree" ]; then
+    mkdir -p "$UNIT_CACHE/node-trees" 2>/dev/null
+    if shared_store "$tree"; then echo "unit-node: shared tree stored $tree"; else echo "unit-node: shared tree not stored"; fi
+  fi
+fi
+rm -f "$result/.beside.keep"
 echo "unit-node: install $(( $(date +%s) - started ))s"
 
 started="$(date +%s)"

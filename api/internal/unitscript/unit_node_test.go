@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The node script with npm and vitest stood in for: what it writes for each
@@ -16,6 +17,18 @@ import (
 // tests in has none and the test is skipped there (it runs on a developer's
 // machine; the real runs are the unit tasks themselves).
 func runNode(t *testing.T, task string, env ...string) outcome {
+	t.Helper()
+	return runNodeRun(t, task, env...).outcome
+}
+
+// nodeRun is one run of the script: its results, its output, the npm and npx
+// calls it made and the checkout it ran in ({src} in env is that checkout).
+type nodeRun struct {
+	outcome
+	out, calls, src string
+}
+
+func runNodeRun(t *testing.T, task string, env ...string) nodeRun {
 	t.Helper()
 	if _, err := exec.LookPath("node"); err != nil {
 		t.Skip("node is not installed")
@@ -31,7 +44,9 @@ func runNode(t *testing.T, task string, env ...string) outcome {
 		}
 	}
 	write(filepath.Join(dir, "pkg", "package.json"), `{"name":"p","dependencies":{"beside":"file:../beside","left-pad":"1.0.0"}}`, 0o644)
+	write(filepath.Join(dir, "pkg", "package-lock.json"), `{"lockfileVersion":3}`, 0o644)
 	write(filepath.Join(dir, "beside", "package.json"), `{"name":"beside"}`, 0o644)
+	write(filepath.Join(dir, "beside", "dist", "ui.css"), "", 0o644)
 	write(filepath.Join(dir, "pkg", "src", "a.test.ts"), "", 0o644)
 	write(filepath.Join(dir, "pkg", "src", "b.test.tsx"), "", 0o644)
 	write(filepath.Join(dir, "pkg", "node_modules", "x", "c.test.ts"), "", 0o644)
@@ -50,6 +65,10 @@ exit "${FAKE_VITEST_EXIT:-0}"
 	log := filepath.Join(result, "calls.log")
 	cmd := exec.Command(script(t, "unit-console-"+task))
 	cmd.Dir = filepath.Join(dir, "pkg")
+	env = append([]string(nil), env...)
+	for i, e := range env {
+		env[i] = strings.ReplaceAll(e, "{src}", dir)
+	}
 	cmd.Env = append(os.Environ(), append([]string{"UNIT_RESULT_DIR=" + result, "PATH=" + bin + ":" + os.Getenv("PATH"), "FAKE_LOG=" + log, "UNIT_CACHE="}, env...)...)
 	out, err := cmd.CombinedOutput()
 	o := outcome{}
@@ -83,7 +102,7 @@ exit "${FAKE_VITEST_EXIT:-0}"
 	if !strings.Contains(string(out), "unit-node: install ") && o.exit == 0 {
 		t.Errorf("the output does not say how long the install took:\n%s", out)
 	}
-	return o
+	return nodeRun{outcome: o, out: string(out), calls: string(calls), src: dir}
 }
 
 func TestUnitNodeResults(t *testing.T) {
@@ -127,5 +146,69 @@ func TestUnitNodeResults(t *testing.T) {
 	b := runNode(t, "test", "FAKE_VITEST_REPORT="+pass)
 	if strings.Fields(a.tests)[1] != strings.Fields(b.tests)[1] {
 		t.Error("two parts of one package report different lists")
+	}
+}
+
+// I15, 2026-12-04: one installed tree per lockfile, shared over UNIT_CACHE.
+// Round 3 of the experiment linked only node_modules and the console could not
+// read ../../bifrost-ui/dist (typecheck, build and test files failed), hence
+// the dist link checked here.
+func TestUnitNodeSharedTree(t *testing.T) {
+	const pass = `{"numTotalTests":1,"numPassedTests":1,"numFailedTests":0,"testResults":[]}`
+	cache := t.TempDir()
+	env := []string{"FAKE_VITEST_REPORT=" + pass, "UNIT_CACHE=" + cache, "UNIT_SRC={src}"}
+	installs := func(r nodeRun) int { return strings.Count(r.calls, "npm ci ") }
+
+	first := runNodeRun(t, "test", env...)
+	if first.exit != 0 || installs(first) == 0 || !strings.Contains(first.out, "unit-node: shared tree stored ") {
+		t.Fatalf("the first task installs and stores the tree: exit %d, %d installs\n%s", first.exit, installs(first), first.out)
+	}
+	second := runNodeRun(t, "test", env...)
+	if second.exit != 0 || installs(second) != 0 || !strings.Contains(second.out, "unit-node: shared tree "+cache) {
+		t.Fatalf("the next task links to the tree and installs nothing: exit %d, %d installs\n%s", second.exit, installs(second), second.out)
+	}
+	for _, p := range []string{"pkg/node_modules/x", "beside/dist"} {
+		if fi, err := os.Lstat(filepath.Join(second.src, p)); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("%s is not linked to the shared tree: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(second.src, "beside", "dist", "ui.css")); err != nil {
+		t.Errorf("what the package beside built is not readable through the link: %v", err)
+	}
+	if second.tests != first.tests {
+		t.Errorf("the tests differ with the shared tree: %q, %q", second.tests, first.tests)
+	}
+	off := runNodeRun(t, "test", append(env, "UNIT_NODE_SHARED_TREE=0")...)
+	if installs(off) == 0 || strings.Contains(off.out, "shared tree") {
+		t.Errorf("UNIT_NODE_SHARED_TREE=0 installs without the tree:\n%s", off.out)
+	}
+
+	// Only the newest trees stay: with the stored one gone, the next task
+	// stores it again beside nine older ones.
+	trees := filepath.Join(cache, "node-trees")
+	if err := os.RemoveAll(trees); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 9; i++ {
+		old := filepath.Join(trees, "old"+string(rune('a'+i)))
+		if err := os.MkdirAll(old, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		past := time.Now().Add(-time.Duration(i+1) * time.Hour)
+		if err := os.Chtimes(old, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runNodeRun(t, "test", env...)
+	left, _ := os.ReadDir(trees)
+	if len(left) != 8 {
+		var names []string
+		for _, e := range left {
+			names = append(names, e.Name())
+		}
+		t.Errorf("%d trees kept, want 8: %v", len(left), names)
+	}
+	if _, err := os.Stat(filepath.Join(trees, "olda")); err != nil {
+		t.Errorf("the newest old tree went: %v", err)
 	}
 }
