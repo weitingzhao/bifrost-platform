@@ -127,6 +127,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, actorShares...)
 	out = append(out, s.lawLandingReadings(w)...)
+	out = append(out, s.serverBypassReadings(w)...)
 	laneRuns := runs
 	if since := w.To.Add(-laneLookBack); since.Before(w.From) {
 		if laneRuns, err = s.latestByKey("pipeline_seen", "uid", since); err != nil {
