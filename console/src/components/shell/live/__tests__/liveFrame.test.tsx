@@ -44,17 +44,28 @@ describe('LiveFrame', () => {
   it('hides the sidebar and offers it back', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))
-    const pane = screen.getByRole('region', { name: /Overview|Loop/ })
-    expect(within(pane).getByRole('button', { name: /Show sidebar/ })).toBeTruthy()
+    const row = document.querySelector<HTMLElement>('.live-chrome')!
+    expect(within(row).getByRole('button', { name: /Show sidebar/ })).toBeTruthy()
   })
   // LANE-UIDESIGN 2026-12-03: with the sidebar folded the pane kept only Show sidebar, so the other menus were out of
-  // reach. Since the tabs review (2026-12-03) the tabs and their + sit in the pane's own bar, so they stay.
-  it('keeps the tabs and their + in the pane with the sidebar folded', async () => {
+  // reach. Since the tabs review (2026-12-03) the tabs and their + sit in the row above the page area (outside every
+  // part's frame since the frame review, 2026-12-03), so they stay.
+  // LANE-UIDESIGN frame review 2026-12-03: the tabs and the page-wide buttons sat inside the main part's frame, next to
+  // its scrollbar, and read as part of the page; they now sit in the row above every frame.
+  it('keeps the tabs and the page-wide buttons out of every part\'s frame', async () => {
+    mount()
+    const tabs = await screen.findByRole('tablist', { name: 'Open pages' })
+    const layoutButton = screen.getByRole('button', { name: 'Layout' })
+    expect(tabs.closest('[data-frame="pane"]')).toBeNull()
+    expect(layoutButton.closest('[data-frame="pane"]')).toBeNull()
+    expect(tabs.closest('.live-chrome')).toBe(layoutButton.closest('.live-chrome'))
+  })
+  it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))
-    const pane = screen.getByRole('region', { name: /Overview|Loop/ })
-    expect(within(pane).getByRole('tablist', { name: 'Open pages' })).toBeTruthy()
-    fireEvent.click(within(pane).getByRole('button', { name: 'Open a page in a new tab' }))
+    const row = document.querySelector<HTMLElement>('.live-chrome')!
+    expect(within(row).getByRole('tablist', { name: 'Open pages' })).toBeTruthy()
+    fireEvent.click(within(row).getByRole('button', { name: 'Open a page in a new tab' }))
     expect(await screen.findByText('Take part')).toBeTruthy()
   })
 })
@@ -133,7 +144,7 @@ describe('LiveFrame against the settled shell', () => {
     const pane = await screen.findByRole('region', { name: 'Overview' })
     expect(within(pane).getByRole('heading', { level: 1, name: 'Overview' })).toBeTruthy()
     expect(await within(pane).findByText('1 thing waits on you')).toBeTruthy()
-    expect(within(pane).getByRole('button', { name: 'Layout' })).toBeTruthy()
+    expect(within(document.querySelector<HTMLElement>('.live-chrome')!).getByRole('button', { name: 'Layout' })).toBeTruthy()
     expect(document.querySelector('.live-current')?.textContent).toContain('Overview')
     expect(screen.getByRole('button', { name: /^Status: STG · All up/ })).toBeTruthy()
     expect(await screen.findByRole('button', { name: /^Inbox, 1 waiting/ })).toBeTruthy()

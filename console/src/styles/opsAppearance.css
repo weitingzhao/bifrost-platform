@@ -130,3 +130,6 @@ html[data-ops-theme] {
   --control-radius: 12px;
 }
 html[data-ops-theme] body { background: var(--ops-canvas); background-attachment: fixed; }
+/* A page drawn inside another part of the live frame (?pane=1): no canvas of its own, so the part's frame shows
+   through and every part of a split reads as one surface. */
+html[data-ops-theme] body:has([data-live-pane]) { background: transparent; }

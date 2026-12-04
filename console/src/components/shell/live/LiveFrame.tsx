@@ -809,16 +809,19 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     ? <RoundButton label="Show this person's web" onClick={() => setFloatFor(railFor)}><PanelRight aria-hidden /></RoundButton>
     : null
   const split = tree.k === 'cut'
+  // The tabs and the page-wide buttons sit in a row of their own above the page area, outside every part's frame,
+  // as a browser's do: the frames hold pages only, and cutting the area never moves the tabs.
+  const chrome = (
+    <div className="live-chrome">
+      {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
+      <Tabs layout={layout} edit={edit} hash={hash} picker={picker} onPart={setFocus} />
+      <div className="live-chrome-controls"><ViewsMenu />{railButton}<LayoutMenu layout={layout} edit={edit} split={split} /></div>
+    </div>
+  )
   const mainPane = (
     <FramePane
-      // Framed whether the area is cut or not, so the tabs and the page sit at the same place either way.
-      title={title} split focused={split && !aside}
-      leading={<>
-        {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
-        {/* The tabs live in the pane's own top bar, beside its buttons: no row of their own. */}
-        <Tabs layout={layout} edit={edit} hash={hash} picker={picker} onPart={setFocus} />
-      </>}
-      controls={<><ViewsMenu />{railButton}<LayoutMenu layout={layout} edit={edit} split={split} /></>}
+      // Framed whether the area is cut or not, so the page sits at the same place either way.
+      title={title} split focused={split && !aside} className="live-main"
     >
       {/* The tab names the menu and page; the heading names the page. */}
       <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p></header>
@@ -841,6 +844,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     } else if (h && h !== hash) edit(l => editTree(l, t => splitLeaf(t, n.id, edge, h)))
   }
   const pane = (
+    <div className="live-stage">
+    {chrome}
     <div ref={area} className="live-panes" data-split={split ? '' : undefined} data-dragging={dragging ? '' : undefined}>
       {ordered.map(({ leaf: n, x, y, w, h }) => (
         <div
@@ -862,6 +867,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {cuts.map(({ cut, x, y, w, h }) => (
         <CutGutter key={cut.id} cut={cut} box={{ x, y, w, h }} area={area} onShare={v => edit(l => editTree(l, t => setShare(t, cut.id, v)))} />
       ))}
+    </div>
     </div>
   )
   const who = mainScope === 'crew' ? whoFromHash(hash) : null

@@ -154,12 +154,19 @@
 .live-views-bar { position: sticky; top: 0; z-index: 3; margin: -6px 0 12px; padding: 6px 0; background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .live-views-bar .live-views-seg { margin: 0; }
 .live-views-bar { overflow-x: auto; scrollbar-width: none; }
-/* Tabs in the pane's top bar: they take the bar's free width; the scrolled-away title is not repeated beside them. */
-[data-frame='pane'] > [data-frame-part='toolbar'] > .live-tabs { flex: 1; min-width: 0; padding: 0; }
-[data-frame='pane']:has(> [data-frame-part='toolbar'] > .live-tabs) > [data-frame-part='toolbar'] > [data-frame-part='label'] { display: none; }
-/* Tabs in the pane's top bar: they take the bar's free width; the scrolled-away title is not repeated beside them. */
-[data-frame='pane'] > [data-frame-part='toolbar'] > .live-tabs { flex: 1; min-width: 0; padding: 0; }
-[data-frame='pane']:has(> [data-frame-part='toolbar'] > .live-tabs) > [data-frame-part='toolbar'] > [data-frame-part='label'] { display: none; }
+/* The row above the page area: the tabs take its free width, the page-wide buttons sit at its end. Outside every
+   part's frame, so the frames hold pages only and the row stays put whether the area is cut or not. */
+.live-stage { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.live-chrome { display: flex; align-items: center; gap: 8px; height: 46px; padding: 6px 8px 0 6px; flex: none; }
+.live-chrome > .live-tabs { flex: 1; min-width: 0; padding: 0; }
+.live-chrome-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+/* Each part's frame: no top bar above the main page now, so its page starts near the top; the scrollbar keeps off
+   the rounded corners. */
+.live-frame .live-main[data-frame='pane'] { margin: 0; }
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] { display: none; }
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding-top: 22px; margin: 14px 4px 14px 0; padding-bottom: 18px; }
+.live-frame .live-beside[data-frame='pane'] { margin: 0; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: 54px 4px 14px 0; }
 /* The current menu's pages at the top of the switcher. */
 .live-switch-here { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
 .live-switch-here button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer; }
