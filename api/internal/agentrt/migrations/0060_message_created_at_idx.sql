@@ -1,0 +1,13 @@
+-- agentrt 0060: letters read by time find their window through an index
+-- (coordination). Only adds an index; no row is read for change, changed or
+-- deleted.
+--
+-- agentrt.message had one index, message_unacked_idx (to_actor_id,
+-- created_at) WHERE acked_at IS NULL, so a read of every letter in a time
+-- window scanned the whole table: the evaluation readings' series=day over
+-- 14 days timed out on STG (12-04). Range reads on created_at use this one.
+-- Not CONCURRENTLY: migrate.apply runs each file in a transaction; the build
+-- holds writes to the table for its length, bounded by migrate.apply (lock
+-- 2s, statement 30s), and a timeout rolls the file back.
+-- Way back: DROP INDEX agentrt.message_created_at_idx.
+CREATE INDEX message_created_at_idx ON agentrt.message (created_at);
