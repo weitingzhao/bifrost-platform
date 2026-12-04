@@ -131,3 +131,12 @@ it('takes a live read with no answer as a down engine and never reads the platfo
   expect(platform).not.toHaveBeenCalled()
   expect(wire.read.mock.calls.map(c => String(c[0]).split('?')[0])).toEqual([...Array(4).fill('/engine/v1/live'), '/engine/v1/infra'])
 })
+
+// 2026-12-04 PROD, needs-owner: the engine's questions read passes the viewer's X-Bifrost-Session on to the platform,
+// and the brief sent none, so the platform answered 400 "X-Bifrost-Session is required". A caller's headers ride along.
+it('sends the headers a caller gives with the engine read', async () => {
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['questions'] } })
+  wire.read.mockResolvedValue(json(envelope({ questions: [] })))
+  await readThroughEngine('agents', 'questions', { status: 'open' }, vi.fn(), undefined, { 'X-Bifrost-Session': 'owner-console' })
+  expect(new Headers((wire.read.mock.calls[0][1] as RequestInit).headers).get('X-Bifrost-Session')).toBe('owner-console')
+})

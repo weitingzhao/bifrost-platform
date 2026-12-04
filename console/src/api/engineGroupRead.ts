@@ -44,12 +44,12 @@ export function useLoadEngineLive(): void {
 }
 
 /** The engine's answer for `group`/`read`, or null when the engine does not serve it (read the platform then). */
-async function engineAnswer<T>(group: string, read: string, params: Record<string, string | undefined>, signal?: AbortSignal) {
+async function engineAnswer<T>(group: string, read: string, params: Record<string, string | undefined>, signal?: AbortSignal, headers?: Record<string, string>) {
   const route = `/engine/v1/${group}`
   if (!engineServes(await engineLiveNow(), route, read)) return null
   const query: Record<string, string> = { read }
   for (const [k, v] of Object.entries(params)) if (v !== undefined) query[k] = v
-  const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}) })
+  const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}), ...(headers ? { headers } : {}) })
   if (!a.reached) throw new Error(`${read} (engine): ${engineUnreachableText(a)}`)
   return a
 }
@@ -64,8 +64,9 @@ export async function readThroughEngine<T>(
   params: Record<string, string | undefined>,
   platformRead: () => Promise<T>,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
 ): Promise<T> {
-  const a = await engineAnswer<T>(group, read, params, signal)
+  const a = await engineAnswer<T>(group, read, params, signal, headers)
   if (a === null) return platformRead()
   if (a.data == null) throw new Error(`${read} (engine): ${evidenceText(a.evidence)}`)
   return a.data

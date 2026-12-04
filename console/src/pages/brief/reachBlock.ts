@@ -189,7 +189,21 @@ function checkoutRows(ss: SessionManifest[] | null, lists: Record<string, Read<U
       const where = { text: `shared checkout · ${host}`, title: `${repo} at ${head} · reported ${CT_TIME.format(new Date(s.checkouts_at as string))} CT by ${s.session}` }
       const full = (u.data.commits ?? []).find(c => c.commit.startsWith(head))?.commit ?? (u.data.main.startsWith(head) ? u.data.main : u.data.prod?.commit.startsWith(head) ? u.data.prod.commit : null)
       const b = full ? behindOf(full, u.data) : null
-      if (!b) { out.push({ cells: [{ text: repo }, where, notMeasured(`its HEAD ${head} is not on the list of main's commits PROD lacks (older, or not on main)`), muted('–')], wait: null, order: 3 }); continue }
+      if (!b) {
+        // Not on the list of what PROD lacks, nor PROD or main: older than PROD (it lacks PROD's commit and all after
+        // it, so at least that many), or a commit that is not on main. 12-04 PROD: these read "not measured" though
+        // the checkout was plainly behind.
+        const p = u.data.prod ? behindOf(u.data.prod.commit, u.data) : null
+        if (!p) { out.push({ cells: [{ text: repo }, where, notMeasured(`its HEAD ${head} is not on the list of main's commits PROD lacks, and PROD's commit is not read`), muted('–')], wait: null, order: 3 }); continue }
+        const o = p.oldest
+        const wait = o?.entered_main_at ? o.waiting_seconds : null
+        out.push({
+          cells: [{ text: repo }, where, { text: `${p.behind + 1}+`, sub: 'older than PROD, or not on main', tone: 'down', title: `its HEAD ${head} is not among the commits main has after PROD's ${u.data.prod!.commit.slice(0, 9)}: it lacks PROD's commit and the ${p.behind} after it, and whatever came before` },
+            wait != null && o ? { text: `${waitText(wait)}+`, title: `at least as long as PROD's oldest missing commit: ${o.commit.slice(0, 9)} ${o.title ?? ''}`.trim(), sub: `since ${CT_TIME.format(new Date(o.entered_main_at as string))} or earlier` } : notMeasured('the oldest commit it lacks has no time it entered main')],
+          wait, order: 1,
+        })
+        continue
+      }
       if (b.behind === 0) { reached++; continue }
       const o = b.oldest
       const wait = o?.entered_main_at ? o.waiting_seconds : null

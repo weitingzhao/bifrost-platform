@@ -80,13 +80,16 @@ function isEnvelope(x: unknown): x is EngineEnvelope<unknown> {
  * Read `/engine/v1/<path>` as the viewer. The engine answering at all is `reached` (each read inside says how it went,
  * in its evidence); a network failure, a gateway error, or an answer that is not an engine envelope is not.
  */
-export async function readEngine<T>(path: string, opts: { query?: Record<string, string>; signal?: AbortSignal } = {}): Promise<EngineAnswer<T>> {
+export async function readEngine<T>(path: string, opts: { query?: Record<string, string>; signal?: AbortSignal; headers?: Record<string, string> } = {}): Promise<EngineAnswer<T>> {
   if (!path.startsWith(ENGINE_PREFIX)) throw new Error(`not an engine read: ${path}`)
   const url = path + (opts.query && Object.keys(opts.query).length > 0 ? '?' + new URLSearchParams(opts.query).toString() : '')
   const unreachable = (reason: string, status: number | null): EngineAnswer<T> => ({ reached: false, reason, status, lastReachedAt })
   let r: Response
   try {
-    r = await serverFetch(url, { headers: authHeaders(), ...(opts.signal ? { signal: opts.signal } : {}) })
+    const headers = authHeaders()
+    // A read the engine passes a header on with (questions: X-Bifrost-Session) takes it from the viewer's request.
+    for (const [k, v] of Object.entries(opts.headers ?? {})) headers.set(k, v)
+    r = await serverFetch(url, { headers, ...(opts.signal ? { signal: opts.signal } : {}) })
   } catch (e) {
     if (opts.signal?.aborted) throw e
     return unreachable(e instanceof Error ? e.message : String(e), null)

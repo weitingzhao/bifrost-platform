@@ -720,6 +720,14 @@ describe('services-reach', () => {
     expect(text).toContain('bifrost-platform | shared checkout · mac | 1 | 10m')
     expect(text).toContain('Skill text · progress-blocks | sessions | 1 of 2 | not measured')
   })
+  // 2026-12-04 PROD: three shared checkouts older than PROD read "not measured" though they were plainly behind.
+  it('counts a checkout older than PROD as behind by at least PROD\'s lack and one', () => {
+    const reach = { ok: true as const, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true as const, data: list } } } }
+    const sessions = { ok: true as const, data: [{ session: 'a', harness: 'claude', host: 'mac', checkouts: { 'bifrost-platform': 'old9' }, checkouts_at: '2026-12-04T23:00:00Z' }] }
+    const row = reachBlock(reach, undefined, sessions).rows.find(r => r[1].text === 'shared checkout · mac')!
+    expect(row.map(c => c.text).join(' | ')).toBe('bifrost-platform | shared checkout · mac | 4+ | 2h+')
+    expect(row[2].sub).toBe('older than PROD, or not on main')
+  })
 })
 
 // 2026-12-04 (step 2): a session was only an id; the roster's seats name it by its line, and each block says which

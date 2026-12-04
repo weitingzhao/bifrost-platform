@@ -128,10 +128,12 @@ export async function fetchOwnerRequests(signal?: AbortSignal): Promise<OwnerReq
 
 /** Questions waiting for the Owner's answer (needs-owner), through the engine's questions read, else the platform's. */
 export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQuestion[]> {
+  // Every question route requires X-Bifrost-Session; the Console sends the fixed label the Questions page sends.
+  const session = { 'X-Bifrost-Session': 'owner-console' }
   return questionsOf(await readThroughEngine<unknown>('agents', 'questions', { status: 'open' }, async () => {
-    const r = await authedFetch('questions', QUESTIONS_PATH, signal ? { signal } : {})
+    const r = await authedFetch('questions', QUESTIONS_PATH, { headers: session, ...(signal ? { signal } : {}) })
     return r.json() as Promise<unknown>
-  }, signal))
+  }, signal, session))
 }
 
 /** The map's workforce (line-alive), through the engine's catalog read, else the platform's. */
