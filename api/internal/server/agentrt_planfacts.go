@@ -6,7 +6,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/mainhistory"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
-	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
 func (s *Server) agentRuntimePlanSources() ownerassembly.PlanSources {
@@ -29,12 +29,12 @@ func (s *Server) agentRuntimePlanSources() ownerassembly.PlanSources {
 // 2026-11-20). The commits are copied field by field; the rules are
 // landinggit's, unchanged.
 func planHistoryRules() lineageassembly.HistoryRules {
-	r := verificationports.MainHistoryRules()
+	r := verificationassembly.PortsMainHistoryRules()
 	return lineageassembly.HistoryRules{
 		Evaluate: func(task, result, message string, commits []lineageassembly.HistoryCommit, complete bool) (mainhistory.MainHistory, error) {
-			in := make([]verificationports.HistoryCommit, len(commits))
+			in := make([]verificationassembly.PortsHistoryCommit, len(commits))
 			for i, c := range commits {
-				in[i] = verificationports.HistoryCommit{SHA: c.SHA, Message: c.Message, Parents: c.Parents}
+				in[i] = verificationassembly.PortsHistoryCommit{SHA: c.SHA, Message: c.Message, Parents: c.Parents}
 			}
 			return r.Evaluate(task, result, message, in, complete)
 		},

@@ -6,7 +6,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
-	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
 // agentrt_rule_approve lives in package ruleapprove; this file hands it the
@@ -15,8 +15,8 @@ import (
 // RuleApproveAction is the action's catalog id.
 const RuleApproveAction = approvalrules.RuleApproveAction
 
-func storeRuleApproval(r approvalrules.RuleApproval) verificationports.RuleApproval {
-	return verificationports.RuleApproval{RuleID: r.RuleID, Version: r.Version, TextArtifactID: r.TextArtifactID, ID: r.ID}
+func storeRuleApproval(r approvalrules.RuleApproval) verificationassembly.PortsRuleApproval {
+	return verificationassembly.PortsRuleApproval{RuleID: r.RuleID, Version: r.Version, TextArtifactID: r.TextArtifactID, ID: r.ID}
 }
 
 func (s *Server) ruleApproveRuntime() approvalrules.RuleApproveRuntime {
@@ -29,7 +29,7 @@ func (s *Server) ruleApproveRuntime() approvalrules.RuleApproveRuntime {
 			return rt.env, true
 		},
 		Check: func(ctx context.Context, r approvalrules.RuleApproval) ([]approvalrules.RuleChange, error) {
-			changes, err := verificationports.RuleApprovalChanges(ctx, s.agentRuntime.api.DB, storeRuleApproval(r))
+			changes, err := verificationassembly.PortsRuleApprovalChanges(ctx, s.agentRuntime.api.DB, storeRuleApproval(r))
 			if err != nil {
 				return nil, err
 			}
@@ -44,7 +44,7 @@ func (s *Server) ruleApproveRuntime() approvalrules.RuleApproveRuntime {
 			return rec.ID, err
 		},
 		Approve: func(ctx context.Context, r approvalrules.RuleApproval) (any, error) {
-			return verificationports.ApproveRuleVersion(ctx, s.agentRuntime.api.DB, actor.Writer{Actor: "owner"}, storeRuleApproval(r))
+			return verificationassembly.PortsApproveRuleVersion(ctx, s.agentRuntime.api.DB, actor.Writer{Actor: "owner"}, storeRuleApproval(r))
 		},
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/evidenceread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitexec"
 	"github.com/weitingzhao/bifrost-platform/api/internal/unitwatch"
+	"github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
 // From fullci.
@@ -133,3 +134,16 @@ var UnitWatchMainEvidenceSource = unitwatch.MainEvidenceSource
 var UnitWatchOnMainMoved = unitwatch.OnMainMoved
 
 type UnitWatchWatch = unitwatch.Watch
+
+// From verification/ports: the rule versions, boundaries, landing history
+// rules and catalog packages server passes across.
+var PortsApproveRuleVersion = ports.ApproveRuleVersion
+type PortsBoundaries = ports.Boundaries
+var PortsCatalogPackages = ports.CatalogPackages
+var PortsDeliveryBoundaries = ports.DeliveryBoundaries
+type PortsHistoryCommit = ports.HistoryCommit
+var PortsMainHistoryRules = ports.MainHistoryRules
+type PortsRuleApproval = ports.RuleApproval
+var PortsRuleApprovalChanges = ports.RuleApprovalChanges
+type PortsRuleVersion = ports.RuleVersion
+var PortsUnsigned = ports.Unsigned

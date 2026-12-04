@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
-	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
 // Who uses each package, for the map (2026-11-21, Foundation's ask): the
@@ -31,7 +31,7 @@ func (s *Server) catalogUses(ctx context.Context, repo string) (catalog.Uses, bo
 	catalogUsesCache.Lock()
 	defer catalogUsesCache.Unlock()
 	if catalogUsesCache.repo != repo || catalogUsesCache.commit != g.Commit {
-		pkgs, err := verificationports.CatalogPackages(ctx, s.unitTreesOf(), repo, g.Commit)
+		pkgs, err := verificationassembly.PortsCatalogPackages(ctx, s.unitTreesOf(), repo, g.Commit)
 		if err != nil {
 			return catalog.Uses{Commit: g.Commit}, false, err
 		}

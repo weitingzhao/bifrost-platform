@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
 // GET /delivery is the delivery domain's (agentrt/deliveryapi, 2026-11-19);
@@ -16,7 +16,7 @@ import (
 
 // boundaryRuleFrom projects one rule pair for the boundaries view; the
 // caller has already selected the versions (no authority is established here).
-func boundaryRuleFrom(id string, current, latest *verificationports.RuleVersion, now time.Time, b verificationports.Boundaries) deliveryassembly.ViewBoundaryRule {
+func boundaryRuleFrom(id string, current, latest *verificationassembly.PortsRuleVersion, now time.Time, b verificationassembly.PortsBoundaries) deliveryassembly.ViewBoundaryRule {
 	var c, l *deliveryassembly.ViewBoundaryVersion
 	if current != nil {
 		c = &deliveryassembly.ViewBoundaryVersion{Document: current.Doc(), Version: current.Version, Effective: current.Effective, Expires: current.Expires}
@@ -35,7 +35,7 @@ func boundaryRuleFrom(id string, current, latest *verificationports.RuleVersion,
 // registry, the landing waits and the release gate's cap. It calls the same
 // CurrentRule parser as the consumers.
 var boundarySource = func() deliveryassembly.ViewBoundarySource {
-	b := verificationports.DeliveryBoundaries()
+	b := verificationassembly.PortsDeliveryBoundaries()
 	keys := []deliveryassembly.ViewTuningKey{}
 	for _, k := range b.Tuning {
 		keys = append(keys, deliveryassembly.ViewTuningKey{Name: k.Name, Default: k.Default, Min: k.Min, Ceiling: k.Ceiling, Unit: k.Unit, ReadBy: k.ReadBy})

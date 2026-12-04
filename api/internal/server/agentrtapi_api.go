@@ -38,7 +38,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
-	verificationports "github.com/weitingzhao/bifrost-platform/api/internal/verification/ports"
 )
 
 // agentrtAPI serves the routes. A nil DB means the platform has no agentrt
@@ -348,7 +347,7 @@ func (a *agentrtAPI) fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "identity_mismatch", err.Error())
 	case errors.Is(err, eventlog.ErrInvalid):
 		writeError(w, http.StatusUnprocessableEntity, "invalid", err.Error())
-	case verificationports.Unsigned(err):
+	case verificationassembly.PortsUnsigned(err):
 		writeError(w, http.StatusForbidden, "unsigned", err.Error())
 	case errors.Is(err, ownerassembly.ErrPlanAsk):
 		writeError(w, http.StatusServiceUnavailable, "owner_unreachable", err.Error())
