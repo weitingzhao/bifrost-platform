@@ -61,7 +61,7 @@ export const unmeasured = (r: Readout | undefined): Reading[] =>
 export type QueueView = {
   unread: { repo: string; reason: string }[]
   waiting: { repo: string; x: Queued }[]
-  /** Refused or CI red, nothing under way: they wait for a new push, not for a landing. */
+  /** Refused, CI red or idle, nothing under way: they wait for a new push, not for a landing. */
   stopped: { repo: string; x: Queued }[]
   /** Branches whose head main is known not to have; the rest of waiting are unknown (main was not read for them). */
   notOnMain: number
@@ -78,7 +78,7 @@ export function queueView(repos: readonly QueueRepo[]): QueueView {
   const waiting = repos.flatMap(q => q.waiting.map(x => ({ repo: q.repo, x }))).sort((a, b) => (b.x.pushed_at ?? '').localeCompare(a.x.pushed_at ?? ''))
   const mainUnread = waiting.filter(w => (w.x.reason ?? '').includes(MAIN_UNREAD)).length
   const counts = waiting.reduce((m, a) => m.set(a.x.state, (m.get(a.x.state) ?? 0) + 1), new Map<string, number>())
-  // Refused or CI red with nothing under way: a new push moves them, so they are not waiting (STG 4b846d3a5).
+  // Refused, CI red, or idle past 4 h with nothing under way: only a new push moves them, so they are not waiting (STG 4b846d3a5, 29042cf37).
   const stopped = repos.flatMap(q => (q.stopped ?? []).map(x => ({ repo: q.repo, x }))).sort((a, b) => (b.x.pushed_at ?? '').localeCompare(a.x.pushed_at ?? ''))
   return { unread, waiting, stopped, notOnMain: waiting.length - mainUnread, mainUnread, byState: [...counts] }
 }

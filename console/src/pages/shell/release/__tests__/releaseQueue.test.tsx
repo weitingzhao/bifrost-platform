@@ -91,7 +91,7 @@ describe('Waiting to land', () => {
     reads.queue = [{ repo: 'bifrost-platform', waiting: [], on_main: [], stopped: [{ branch: 'ready/old', head: 'o1', state: 'refused' }] }]
     const card = await waitingCard()
     expect(await within(card).findByText('Nothing waiting to land.')).toBeTruthy()
-    expect(within(card).getByText('1 stopped: refused or CI red, a new push moves them')).toBeTruthy()
+    expect(within(card).getByText('1 stopped: refused, CI red or idle; only a new push moves them')).toBeTruthy()
     expect(within(card).queryByText(/every ready\/ branch is on main/)).toBeNull()
   })
 })

@@ -101,9 +101,8 @@ type ReadyRepo struct {
 	Main       string                     `json:"main,omitempty"`
 	Waiting    []deliveryview.ReadyBranch `json:"waiting"`
 	OnMain     []deliveryview.ReadyBranch `json:"on_main"`
-	// Stopped are the branches whose newest landing was refused or whose
-	// newest CI run failed, with nothing under way: nothing lands them
-	// until a new push, so they are not waiting. 2026-12-04, STG 4b846d3a5:
+	// Stopped are the branches nothing lands until a new push (stopped()):
+	// refused, CI red, or idle past readyIdle; so they are not waiting. 2026-12-04, STG 4b846d3a5:
 	// 46 of the 55 "waiting" were refused long ago, listed as waiting.
 	Stopped []deliveryview.ReadyBranch `json:"stopped"`
 	// NotRead counts the ready/ branches over the bound, or past the end of
@@ -259,6 +258,10 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 
 	runs, runsReason := rt.readRuns(ctx, heads)
 	live, liveReason := rt.readLive(ctx, repos)
+	now := rt.Now
+	if now == nil {
+		now = time.Now
+	}
 	for i := range repos {
 		for _, in := range ins[i] {
 			in.RunsRead, in.RunsReason = runs != nil, runsReason
@@ -270,7 +273,7 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 			switch {
 			case b.OnMain:
 				out[i].OnMain = append(out[i].OnMain, b)
-			case b.State == deliveryview.ReadyRefused || b.State == deliveryview.ReadyCIRed:
+			case stopped(b, now()):
 				out[i].Stopped = append(out[i].Stopped, b)
 			default:
 				out[i].Waiting = append(out[i].Waiting, b)
@@ -281,6 +284,31 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 		sortReady(out[i].Stopped)
 	}
 	return out
+}
+
+// readyIdle is how long after its push a branch with a green CI run or no
+// run at all, and nothing under way, is stopped: a landing run waits at
+// most 3 h for its turn and works 50 min (pipeline-land.yaml), so past
+// this no run of it is left to land it. 2026-12-04, STG 29042cf37: five
+// green branches of days ago, their landings long gone, read as waiting.
+const readyIdle = 4 * time.Hour
+
+// stopped says whether nothing lands b until a new push: its newest landing
+// was refused or its newest CI failed; or its CI is green or it has no run,
+// nothing is under way, and it was pushed (committed, when no push time was
+// read) more than readyIdle ago.
+func stopped(b deliveryview.ReadyBranch, now time.Time) bool {
+	switch b.State {
+	case deliveryview.ReadyRefused, deliveryview.ReadyCIRed:
+		return true
+	case deliveryview.ReadyCIGreen, deliveryview.ReadyNoRun:
+		at := b.PushedAt
+		if at.IsZero() {
+			at = b.CommittedAt
+		}
+		return !at.IsZero() && now.Sub(at) > readyIdle
+	}
+	return false
 }
 
 // readRepo reads one repository from Gitea: main's head, its ready/

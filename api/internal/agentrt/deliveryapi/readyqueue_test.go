@@ -362,3 +362,40 @@ func TestReadyQueueCacheAnswersAnOldReadWhileGiteaIsSlow(t *testing.T) {
 		t.Errorf("one read at a time: %d under way", len(c.reading))
 	}
 }
+
+// 2026-12-04, STG 29042cf37: five branches with a green CI run of days ago,
+// their landing runs long gone (kept 3 days), read as waiting. A branch with
+// a green CI or no run, nothing under way, pushed more than readyIdle ago is
+// stopped. Controls: the same branch pushed an hour ago waits; one landing
+// or with CI under way waits however old; no push or commit time waits.
+func TestReadyQueueIdleBranchesAreStopped(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	b := func(state string, pushed, committed time.Duration) deliveryview.ReadyBranch {
+		x := deliveryview.ReadyBranch{State: state}
+		if pushed > 0 {
+			x.PushedAt = now.Add(-pushed)
+		}
+		if committed > 0 {
+			x.CommittedAt = now.Add(-committed)
+		}
+		return x
+	}
+	for _, c := range []struct {
+		name string
+		in   deliveryview.ReadyBranch
+		want bool
+	}{
+		{"green, pushed two days ago", b(deliveryview.ReadyCIGreen, 48*time.Hour, 0), true},
+		{"no run, committed two days ago", b(deliveryview.ReadyNoRun, 0, 48*time.Hour), true},
+		{"refused, an hour ago", b(deliveryview.ReadyRefused, time.Hour, 0), true},
+		{"ci red", b(deliveryview.ReadyCIRed, 0, 0), true},
+		{"green, pushed an hour ago", b(deliveryview.ReadyCIGreen, time.Hour, 0), false},
+		{"landing, two days old", b("landing", 48*time.Hour, 0), false},
+		{"ci running, two days old", b("ci_running", 48*time.Hour, 0), false},
+		{"green, no time read", b(deliveryview.ReadyCIGreen, 0, 0), false},
+	} {
+		if got := stopped(c.in, now); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}

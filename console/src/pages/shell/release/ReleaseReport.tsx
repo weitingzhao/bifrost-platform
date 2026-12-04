@@ -97,7 +97,7 @@ export function ReleaseReport() {
                   <ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(0, 8).map(item)}</ul>
                   {v.waiting.length > 8 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.waiting.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(8).map(item)}</ul></details>}
                 </>}
-              {v.stopped.length > 0 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.stopped.length} stopped: refused or CI red, a new push moves them`}</summary><ul className="m-0 list-none p-0 text-sm">{v.stopped.map(item)}</ul></details>}
+              {v.stopped.length > 0 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.stopped.length} stopped: refused, CI red or idle; only a new push moves them`}</summary><ul className="m-0 list-none p-0 text-sm">{v.stopped.map(item)}</ul></details>}
             </>
           })()}
       </Section>
