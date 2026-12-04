@@ -215,6 +215,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/whoami", a.whoami)
 		r.With(read, cfg).Get("/ledger/lines", ledgers.HandleLines)
 		r.With(read, cfg).Get("/ledger/lines/{line}", ledgers.HandleLine)
+		r.With(read, cfg).Get("/ledger/north-star", ledgers.HandleNorthStar)
 		r.With(read, cfg).Get("/ledger/entry", ledgers.HandleEntry)
 		r.With(propose, cfg).Put("/ledger/entry", ledgers.HandlePut)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)

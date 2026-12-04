@@ -779,6 +779,7 @@
           {"method": "POST", "path": "/api/v1/notify/webpush/test", "handler": "api/internal/notice.WebPushProxy", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/lines", "handler": "api/internal/ledger.Routes.HandleLines", "consumers": ["console", "mcp"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/lines/{line}", "handler": "api/internal/ledger.Routes.HandleLine", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/ledger/north-star", "handler": "api/internal/ledger.Routes.HandleNorthStar", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandleEntry", "consumers": ["console", "mcp"]},
           {"method": "PUT", "path": "/api/v1/agentrt/ledger/entry", "handler": "api/internal/ledger.Routes.HandlePut", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/actions/{id}/classify", "handler": "api/internal/actions.HandleClassify", "consumers": ["console"]},

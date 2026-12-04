@@ -1,0 +1,11 @@
+{
+  "statement": "You set the goals; the crew keeps turning them into real results, with less of your attention and less cost each time.",
+  "ideal": "The Owner sets goals, rules and risk bounds and keeps the irreversible calls; within that, the crew understands the need, plans, picks who does it, delivers, checks the result in use, and lets the record shape the next assignment. Models, tools and providers can change; knowledge, responsibility and results keep adding up.",
+  "rungs": [
+    {"id": "R1", "title": "See clearly", "accumulates": "Delivery, rework, human and management cost are reliably recorded.", "breakthrough": "Evidence can say whether a kind of work is worth it and which way of doing it pays better.", "items": []},
+    {"id": "R2", "title": "Deliver", "accumulates": "Real small tasks repeatedly run from need to acceptance and feedback in use.", "breakthrough": "One goal within the grants becomes a usable result without the Owner chasing, relaying or carrying anything along the way.", "items": []},
+    {"id": "R3", "title": "Assign well", "accumulates": "Qualifications, on-the-job records and quota pools feed back into assignment.", "breakthrough": "Who does a kind of task shifts with records and resources, quality holds, and human or end-to-end cost falls.", "items": []},
+    {"id": "R4", "title": "Run several products", "accumulates": "Product goals, budgets and queues are coordinated; exceptions are bounded.", "breakthrough": "Several products move on, work within the grants keeps running while the Owner is offline, and exceptions are plain to see.", "items": []},
+    {"id": "R5", "title": "Grow stronger", "accumulates": "Delivery experience, memory and replacement drills keep accumulating.", "breakthrough": "A model or member can be swapped and the work still holds; the same spend buys better results, and the overhead does not eat the gain.", "items": []}
+  ]
+}

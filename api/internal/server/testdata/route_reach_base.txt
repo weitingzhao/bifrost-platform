@@ -195,6 +195,7 @@ viewer	POST /api/v1/agentrt/rules/{rule_id}/tighten
 viewer	GET /api/v1/agentrt/ledger/entry
 viewer	GET /api/v1/agentrt/ledger/lines
 viewer	GET /api/v1/agentrt/ledger/lines/{line}
+viewer	GET /api/v1/agentrt/ledger/north-star
 viewer	GET /api/v1/readings/record-rows
 reporter	GET /api/v1/actions
 reporter	GET /api/v1/actuation/manifests/plans/{id}
@@ -326,6 +327,7 @@ reporter	PUT /api/v1/lineage/transcript-title
 reporter	GET /api/v1/agentrt/ledger/entry
 reporter	GET /api/v1/agentrt/ledger/lines
 reporter	GET /api/v1/agentrt/ledger/lines/{line}
+reporter	GET /api/v1/agentrt/ledger/north-star
 reporter	GET /api/v1/readings/record-rows
 operator	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
 operator	DELETE /api/v1/delivery/release-window
@@ -498,6 +500,7 @@ operator	PUT /api/v1/release-policy/candidate
 operator	GET /api/v1/agentrt/ledger/entry
 operator	GET /api/v1/agentrt/ledger/lines
 operator	GET /api/v1/agentrt/ledger/lines/{line}
+operator	GET /api/v1/agentrt/ledger/north-star
 operator	PUT /api/v1/agentrt/ledger/entry
 operator	GET /api/v1/readings/record-rows
 admin	DELETE /api/v1/agentrt/controls/{id}
@@ -685,6 +688,7 @@ admin	PUT /api/v1/release-policy/candidate
 admin	GET /api/v1/agentrt/ledger/entry
 admin	GET /api/v1/agentrt/ledger/lines
 admin	GET /api/v1/agentrt/ledger/lines/{line}
+admin	GET /api/v1/agentrt/ledger/north-star
 admin	PUT /api/v1/agentrt/ledger/entry
 admin	GET /api/v1/readings/record-rows
 trade-satellite	DELETE /api/v1/cluster/workloads/pods/{namespace}/{name}
@@ -858,6 +862,7 @@ trade-satellite	PUT /api/v1/release-policy/candidate
 trade-satellite	GET /api/v1/agentrt/ledger/entry
 trade-satellite	GET /api/v1/agentrt/ledger/lines
 trade-satellite	GET /api/v1/agentrt/ledger/lines/{line}
+trade-satellite	GET /api/v1/agentrt/ledger/north-star
 trade-satellite	PUT /api/v1/agentrt/ledger/entry
 trade-satellite	GET /api/v1/readings/record-rows
 agentd:h1	GET /api/v1/actions
@@ -963,6 +968,7 @@ agentd:h1	PUT /api/v1/agentrt/artifacts/{id}
 agentd:h1	GET /api/v1/agentrt/ledger/entry
 agentd:h1	GET /api/v1/agentrt/ledger/lines
 agentd:h1	GET /api/v1/agentrt/ledger/lines/{line}
+agentd:h1	GET /api/v1/agentrt/ledger/north-star
 executor	GET /api/v1/actions
 executor	GET /api/v1/actuation/manifests/plans/{id}
 executor	GET /api/v1/agent/bridge
