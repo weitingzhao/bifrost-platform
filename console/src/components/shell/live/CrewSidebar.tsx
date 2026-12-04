@@ -128,7 +128,7 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <LiveRow
-            title={p.name} sub={doingOf(p)} face={initials(p.name)} tone={toneOfPerson(p)}
+            title={p.name} sub={moved ? `Moved here by you, this browser only · ${doingOf(p)}` : doingOf(p)} face={initials(p.name)} tone={toneOfPerson(p)}
             trailing={p.asksWaiting.length || undefined} trailingTone={p.asksWaiting.length ? 'warn' : undefined}
             aria-description={`${toneWords(p)}${p.asksWaiting.length ? ` · ${p.asksWaiting.length} asks waiting for this person` : ''}`}
                         selected={who === p.seat}
@@ -224,7 +224,8 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
         <p className="live-dept-count">
           {all.some(p => p.reports_to !== undefined) ? 'From the roster. ' : 'Who reports to whom is not on the roster yet: who brought whom in stands in. '}
           Drag a line onto another to put it under it; drop it here to put it at the top.
-          {Object.keys(view.moved).length ? <> {Object.keys(view.moved).length} moved by you <button type="button" className="live-crew-link" onClick={() => edit(v => ({ ...v, moved: {} }))}>Undo all</button></> : null}
+          {/* A move is this browser's arrangement only: say so, and how to go back to the roster's (LAW-8 二). */}
+          {Object.keys(view.moved).length ? <> {Object.keys(view.moved).length} moved by you, kept in this browser only; the roster is unchanged. <button type="button" className="live-crew-link" onClick={() => edit(v => ({ ...v, moved: {} }))}>Back to the roster</button></> : null}
         </p>
         {leadTree(everyone, view.moved).map(([p, d]) => row(p, true, d))}
       </>, undefined, seat => edit(v => moveUnder(v, all, seat, null))) : null}

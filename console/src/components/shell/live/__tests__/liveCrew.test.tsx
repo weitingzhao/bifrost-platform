@@ -72,6 +72,16 @@ describe('LiveFrame on Crew', () => {
     const strip = await screen.findByRole('tablist', { name: 'Open pages' })
     expect(within(strip).getByRole('tab', { selected: true }).textContent).toBe('Crew')
   })
+  // Review note 2026-12-03 (arrow 10, LAW-8 二): a line moved by drag is this browser's arrangement only; the page says
+  // so on the row and in the note, and goes back to the roster's in one click.
+  it('says a move is kept in this browser only and goes back to the roster in one click', async () => {
+    localStorage.setItem('bifrost-crew-view', JSON.stringify({ by: 'lead', moved: { '1-plan': '8-ui' } }))
+    mount()
+    expect(await screen.findByText(/kept in this browser only; the roster is unchanged/)).toBeTruthy()
+    expect(screen.getAllByText(/Moved here by you, this browser only/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the roster' }))
+    expect(screen.queryByText(/kept in this browser only/)).toBeNull()
+  })
   it('opens the same person again after the right rail was closed', async () => {
     window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
     mount()
