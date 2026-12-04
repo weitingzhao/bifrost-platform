@@ -7,3 +7,18 @@
 - file: api/internal/server/release_policy_wire.go
   wall: assembly.tier-b-release
   basis: six-class:CORE-1.4
+# The release policy's own writes (api/internal/releasepolicy, trust-anchored):
+# installing, staging and unfreezing take the Owner's signature, the trust root
+# itself; a freeze nobody could lift stops every release with no way back.
+- file: api/internal/releasepolicy/write.go
+  wall: releasepolicy.install
+  basis: six-class:CORE-1.5
+- file: api/internal/releasepolicy/write.go
+  wall: releasepolicy.stage
+  basis: six-class:CORE-1.5
+- file: api/internal/releasepolicy/write.go
+  wall: releasepolicy.unfreeze
+  basis: six-class:CORE-1.5
+- file: api/internal/releasepolicy/write.go
+  wall: releasepolicy.freeze
+  basis: irreversible
