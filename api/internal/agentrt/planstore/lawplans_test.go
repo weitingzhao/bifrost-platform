@@ -38,7 +38,20 @@ func TestLawPlansReadsALawsItemAndItsConclusions(t *testing.T) {
 	if p.Steps[0].Grade != "" {
 		t.Fatalf("a step nobody judged has grade %q", p.Steps[0].Grade)
 	}
-	thread := actor.Writer{Actor: "thread:night", Token: "fixture-operator-1"}
+	// Origin: 2026-12-04, audit m_01M8ZW85FVWSK3TYAC7C94D1XK: any thread
+	// with propose could grade a step by a note. Another thread's
+	// conclusion stays a note and grades nothing; the audit's grades.
+	planstore.SetAuditors(func() []string { return []string{"local_audit"} })
+	t.Cleanup(func() { planstore.SetAuditors(nil) })
+	other := actor.Writer{Actor: "thread:night", Token: "fixture-operator-1"}
+	_, err = planstore.PostPlanNote(ctx, w.rt, other, "k-law-s1-other", p.Steps[0].Node, "结论 s1：达到｜标准版本 appr_00000000000000c1")
+	ok(t, err)
+	plans, err = planstore.LawPlans(ctx, w.rt, []string{"appr_00000000000000c1"})
+	ok(t, err)
+	if g := plans["appr_00000000000000c1"].Steps[0].Grade; g != "" {
+		t.Fatalf("a non-audit thread's conclusion graded the step %q", g)
+	}
+	thread := actor.Writer{Actor: "thread:local_audit", Token: "fixture-operator-1"}
 	_, err = planstore.PostPlanNote(ctx, w.rt, thread, "k-law-s1", p.Steps[0].Node, "结论 s1：达到｜标准版本 appr_00000000000000c1")
 	ok(t, err)
 	plans, err = planstore.LawPlans(ctx, w.rt, []string{"appr_00000000000000c1"})

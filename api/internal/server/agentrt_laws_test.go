@@ -216,6 +216,8 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 		t.Fatalf("law before any conclusion = %+v", law)
 	}
 	audit := actor.Writer{Actor: "thread:audit", Token: "fixture-operator-1"}
+	planstore.SetAuditors(func() []string { return []string{"thread:audit"} })
+	t.Cleanup(func() { planstore.SetAuditors(nil) })
 	post := func(key, step, text string) {
 		if _, err := planstore.PostPlanNote(ctx, w.rt, audit, key, step, text); err != nil {
 			t.Fatal(err)

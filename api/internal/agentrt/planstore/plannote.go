@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -91,8 +92,9 @@ func PostPlanNote(ctx context.Context, db eventlog.DB, w actor.Writer, key, node
 			return nil, err
 		}
 		// A conclusion on a standard's step is also recorded as a judgement
-		// the register reads by step (lawsview.go).
-		if kind == "step" {
+		// the register reads by step (lawsview.go), only when the audit
+		// wrote it: anyone else's stays a note and grades nothing.
+		if kind == "step" && slices.Contains(auditors(), w.Actor) {
 			if err = recordJudgement(ctx, tx, root, nodeID, ev.EventID, text); err != nil {
 				return nil, err
 			}
