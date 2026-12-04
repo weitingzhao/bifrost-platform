@@ -776,9 +776,16 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
             {notes ? <p className="live-empty">{notes}</p> : null}
           </main>
         ) : (
-          <FramePane title={title} leading={<RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>}>
-            <div className="live-large"><h1>{title}</h1></div>
-            {views ? <div className="live-views-bar">{views}</div> : null}
+          // One row at the top: Back, then the menu's pages (the chosen one names the page, so no large title repeats
+          // it); a menu of one page shows its name in the row instead. The heading stays for screen readers.
+          <FramePane
+            title={title} className="live-phone-page" data-views={views ? '' : undefined}
+            leading={<>
+              <RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>
+              {views ? <div className="live-phone-views">{views}</div> : null}
+            </>}
+          >
+            <h1 className="sr-only">{title}</h1>
             {children}
           </FramePane>
         )}

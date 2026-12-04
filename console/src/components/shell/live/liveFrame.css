@@ -245,8 +245,15 @@
 .live-tab:has(.live-tab-part[data-other]):hover, .live-tab:has(.live-tab-part[data-other]):focus-visible { max-width: 640px; }
 .live-tab-part:first-child { flex: 0 1 auto; min-width: 3.5em; }
 .live-tab-part:first-child b { overflow: hidden; text-overflow: ellipsis; }
-/* Phone: the menu's pages scroll with the page (pages keep their own sticky bars; two would stack). */
-.live-frame[data-live='phone'] .live-views-bar { position: static; margin: 0 0 12px; padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Phone page head: one row, Back then the menu's pages swiping sideways; a menu of one page shows its name there.
+   The page wrapper's own side padding goes: the pane already keeps the page off the screen's edges. */
+.live-frame .live-phone-page > [data-frame-part='toolbar'] { justify-content: flex-start; padding-right: 10px; }
+.live-frame .live-phone-page > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; font-size: 17px; }
+.live-frame .live-phone-page[data-views] > [data-frame-part='toolbar'] > [data-frame-part='label'] { display: none; }
+.live-phone-views { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
+.live-phone-views::-webkit-scrollbar { display: none; }
+.live-phone-views .live-views-seg { margin: 0; width: max-content; }
+.live-frame[data-live='phone'] .live-phone-page .ops-page-content { padding: 4px 0 24px; }
 /* Phone Go to: the tabs kept open, one swipeable row above the menus. */
 /* 16px so iOS does not zoom the page when the field takes focus; 44px for a thumb. */
 .live-sheet .live-pick-search { height: 44px; margin: 0 0 12px; }
