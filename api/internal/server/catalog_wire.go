@@ -325,6 +325,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/status", catalog.StatusRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/users", catalog.UsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner()})
+	viewer.Method(http.MethodGet, "/catalog/services-manifest", catalog.ServicesManifestRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seat", catalog.SeatRoute{Scanner: s.catalogScanner()})
 	// The workforce read is lent each thread's signs from the
 	// platform's own records: its mailbox (last letter read, unread, the oldest

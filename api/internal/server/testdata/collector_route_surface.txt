@@ -267,6 +267,7 @@ deny	GET /api/v1/catalog/domain
 deny	GET /api/v1/catalog/users
 deny	GET /api/v1/catalog/seat
 deny	GET /api/v1/catalog/seats
+deny	GET /api/v1/catalog/services-manifest
 deny	GET /api/v1/catalog/workforce
 deny	GET /api/v1/catalog/repo-users
 deny	GET /api/v1/catalog/universe

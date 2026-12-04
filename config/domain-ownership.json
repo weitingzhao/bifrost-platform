@@ -106,6 +106,7 @@
           {"method": "GET", "path": "/api/v1/catalog/domain", "handler": "api/internal/catalog.DomainRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/users", "handler": "api/internal/catalog.UsersRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/seats", "handler": "api/internal/catalog.SeatsRoute.ServeHTTP", "consumers": ["mcp", "engine"]},
+          {"method": "GET", "path": "/api/v1/catalog/services-manifest", "handler": "api/internal/catalog.ServicesManifestRoute.ServeHTTP", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/catalog/seat", "handler": "api/internal/catalog.SeatRoute.ServeHTTP", "consumers": ["mcp", "station"]},
           {"method": "GET", "path": "/api/v1/catalog/workforce", "handler": "api/internal/catalog.WorkforceRoute.ServeHTTP", "consumers": ["mcp"]},
           {"method": "GET", "path": "/api/v1/catalog/repo-users", "handler": "api/internal/catalog.RepoUsersRoute.ServeHTTP", "consumers": ["mcp"]},
