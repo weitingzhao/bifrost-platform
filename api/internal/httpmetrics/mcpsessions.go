@@ -1,6 +1,7 @@
 package httpmetrics
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"sort"
@@ -124,3 +125,40 @@ func (s *mcpSessions) list() []MCPSession {
 
 // MCPSessions lists the sessions seen in the last day, the most recent first.
 func (m *Metrics) MCPSessions() []MCPSession { return m.sessions.list() }
+
+// writeSessions exports the session table so a reading can sum a fixed window
+// the same way twice (the table itself lives in memory for a day):
+//
+//	mcp_session_calls_total{session,harness}            counter
+//	mcp_session_response_bytes_total{session,harness}   counter
+//	mcp_session_duration_seconds_total{session,harness} counter
+//
+// session is the X-Bifrost-Session claim, checked against mcpSessionRE; the
+// table keeps at most mcpSessionsKept, so the label set stays bounded. A session
+// dropped after a day, or a platform restart, ends or resets its series, which
+// increase() reads as it reads any counter reset. Seat and domain are joined by
+// the reader from the roster, not here.
+func (s *mcpSessions) write(b *strings.Builder) {
+	items := s.list()
+	sort.Slice(items, func(i, j int) bool { return items[i].Session < items[j].Session })
+	fams := [...]struct{ name, help string }{
+		{"mcp_session_calls_total", "Platform requests from an MCP session, by session and harness."},
+		{"mcp_session_response_bytes_total", "Response body bytes the platform wrote to an MCP session, by session and harness."},
+		{"mcp_session_duration_seconds_total", "Platform time spent on an MCP session's requests, long polls included, by session and harness."},
+	}
+	for f, fam := range fams {
+		fmt.Fprintf(b, "# HELP %s %s\n# TYPE %s counter\n", fam.name, fam.help, fam.name)
+		for _, it := range items {
+			var v string
+			switch f {
+			case 0:
+				v = strconv.FormatUint(it.Calls, 10)
+			case 1:
+				v = strconv.FormatUint(it.Bytes, 10)
+			default:
+				v = strconv.FormatFloat(it.Seconds, 'g', -1, 64)
+			}
+			fmt.Fprintf(b, "%s{session=%q,harness=%q} %s\n", fam.name, it.Session, it.Harness, v)
+		}
+	}
+}

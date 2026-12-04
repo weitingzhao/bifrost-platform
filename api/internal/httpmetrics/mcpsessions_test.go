@@ -2,6 +2,7 @@ package httpmetrics
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,5 +66,32 @@ func TestMCPSessionsBounded(t *testing.T) {
 	}
 	if n := len(s.list()); n != mcpSessionsKept {
 		t.Fatalf("kept %d, want %d", n, mcpSessionsKept)
+	}
+}
+
+// Evaluation line 2026-12-04: the per-session table lived only in memory, so a reading could not give the
+// same number for the same window twice; the counters let it sum a window with increase().
+func TestSessionSeriesExported(t *testing.T) {
+	m := New()
+	m.SetMCPTools([]string{"get_ledger"})
+	call(t, toolServer(m), "/api/v1/x", map[string]string{toolHeader: "get_ledger", harnessHeader: "claude", sessionHeader: "local_abc", mcpCodeHeader: "abcdef1"})
+	out := rendered(m)
+	for _, want := range []string{
+		`mcp_session_calls_total{session="local_abc",harness="claude"} 1`,
+		`mcp_session_response_bytes_total{session="local_abc",harness="claude"} 0`,
+		`mcp_session_duration_seconds_total{session="local_abc",harness="claude"} `,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s in\n%s", want, out)
+		}
+	}
+}
+
+// Positive control: a session claim that fails mcpSessionRE adds no series.
+func TestSessionSeriesRejectsBadSession(t *testing.T) {
+	m := New()
+	call(t, toolServer(m), "/api/v1/x", map[string]string{sessionHeader: "bad\"label", mcpCodeHeader: "abcdef1"})
+	if out := rendered(m); strings.Contains(out, "mcp_session_calls_total{") {
+		t.Fatalf("an invalid session must not be exported:\n%s", out)
 	}
 }

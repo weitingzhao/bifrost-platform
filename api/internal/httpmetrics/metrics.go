@@ -244,4 +244,5 @@ func (m *Metrics) Write(b *strings.Builder) {
 			k.handler, k.method, cum)
 	}
 	m.writeTools(b)
+	m.sessions.write(b)
 }
