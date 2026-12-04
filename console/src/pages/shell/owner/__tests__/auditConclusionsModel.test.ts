@@ -27,6 +27,19 @@ describe('audit conclusions', () => {
     expect(plain.graded).toBeUndefined()
     expect(cell(plain, 1)).toMatchObject({ text: 'missed' })
   })
+  // STG 2a0df3630 review (2026-12-04): a law's own standard (no plan node) was shown as "Plan step LAW-x.Sn", linked to a
+  // plan node that does not exist, and its Numbers stayed "…" waiting for step events that cannot come.
+  it('says a law standard has no plan step, links nowhere, and does not wait for step events', () => {
+    const l = law('9', ['达到'])
+    l.steps![0] = { standard_id: 'LAW-9/s1', title: l.steps![0].title, grade: '达到', grade_from: 'verify', grade_at: '2026-12-04T15:00:00Z' }
+    const [r] = standardsOf([l])
+    expect(r.planNode).toBe('')
+    expect(cell(r, 2)).toMatchObject({ text: '—' })
+    expect(cell(r, 4)).toMatchObject({ text: 'no plan step' })
+    const ev = auditDetail(r)!.find(b => 'head' in b && b.head?.[0]?.label === 'Evidence') as { rows: { key: string; cells: unknown[]; href?: string }[] }
+    expect(ev.rows.find(x => x.key === 'step')).toEqual({ key: 'step', cells: ['Standard LAW-9/s1: no plan step'] })
+    expect(JSON.stringify(auditDetail(r))).not.toContain('not read yet')
+  })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
   })

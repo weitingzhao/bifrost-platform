@@ -51,6 +51,8 @@ export type StandardRow = {
   lawText: string
   planItem: string
   step: string
+  /** The plan step it is graded on; empty for a law's own standard (graded by the audit's verify, no plan node to read). */
+  planNode: string
   label: string
   standard: string
   method: string
@@ -136,7 +138,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
     .map(s => {
       const structured = attributionFromStep(s)
       return {
-        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', step: stepId(s),
+        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', step: stepId(s), planNode: s.plan_node_id ?? '',
         ...splitStandard(s.title), grade: s.grade ?? '', result: resultOf(s.grade),
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
@@ -210,7 +212,10 @@ export const lawName = (r: Pick<StandardRow, 'law' | 'lawCode'>): string => r.la
 
 const short = (t: string, n = 18) => (t.length > n ? t.slice(0, n) + '…' : t)
 
+const NO_STEP = 'a standard of the law with no plan step: its grade is the audit’s verify, there are no step events to read'
+
 function numbersCell(r: StandardRow): Cell {
+  if (!r.planNode) return { text: '—', title: NO_STEP }
   if (r.reading === undefined) return { text: '…', title: 'Reading this step’s events' }
   if (r.reading === null) return { text: '—', title: 'No verdict posted on this step' }
   if (!r.reading.found) return { text: 'not found', tone: 'unknown', title: `Note ${r.reading.noteEventId} is not among the step’s last 50 events` }
@@ -222,7 +227,7 @@ function numbersCell(r: StandardRow): Cell {
 export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind: 'table' }> {
   return {
     kind: 'table',
-    head: [{ label: 'Law · standard' }, { label: 'Result' }, { label: 'Numbers' }, { label: 'Cause' }, { label: 'Plan step' }],
+    head: [{ label: 'Law · standard' }, { label: 'Result' }, { label: 'Numbers' }, { label: 'Cause' }, { label: 'Step' }],
     rows: ordered(rows).map(r => ({
       key: r.step,
       // The first cell opens the row (the Ledger opens a row by its first cell); the law leads it, so rows read grouped.
@@ -233,7 +238,7 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
         { text: r.graded ? `${r.result} · ${gradedDay(r.graded.at)}` : r.result, tone: TONE[r.result], title: r.grade ? `${r.grade}${r.graded ? ` · ${r.graded.by ? `by ${r.graded.by} ` : ''}on ${gradedDay(r.graded.at)}` : ''}${r.card ? ' · standard version ' + r.card : ''}` : 'no verdict yet' },
         numbersCell(r),
         causeCell(r),
-        r.step,
+        r.planNode ? r.step : { text: 'no plan step', tone: 'unknown', title: NO_STEP },
       ],
     })),
   }
@@ -242,7 +247,7 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
 /** The next fillers' list: every unmeasured standard and what it still lacks, as its plan step says. */
 export function unmeasuredList(rows: readonly StandardRow[]): { key: string; what: string; lacks: string; href: string }[] {
   return ordered(rows).filter(r => r.result === 'unmeasured').map(r => ({
-    key: r.step, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || 'not written on the step', href: planNodeHref(r.step),
+    key: r.step, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || 'not written on the step', href: r.planNode ? planNodeHref(r.planNode) : lawHref(r.law),
   }))
 }
 
@@ -259,7 +264,7 @@ export function refsOf(text: string): string[] {
 /** A row opened: the conclusion and the cause apart, then the evidence and where to go. */
 export function auditDetail(r: StandardRow | undefined, extra?: { label: string; text: string }): Block[] | null {
   if (!r) return null
-  const reading = r.reading === undefined ? 'not read yet' : r.reading === null ? 'no verdict posted on this step' : r.reading.found ? r.reading.text : `note ${r.reading.noteEventId} is not among the step’s last 50 events`
+  const reading = !r.planNode ? NO_STEP : r.reading === undefined ? 'not read yet' : r.reading === null ? 'no verdict posted on this step' : r.reading.found ? r.reading.text : `note ${r.reading.noteEventId} is not among the step’s last 50 events`
   const a = r.attribution
   const conclusion: [string, string][] = [
     ['Result', `${r.result}${r.grade ? ' (' + r.grade + ')' : ''}`],
@@ -282,7 +287,7 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
     table('Conclusion', conclusion),
     table('Cause', cause),
     { kind: 'table', head: [{ label: 'Evidence' }], rows: [
-      { key: 'step', cells: [`Plan step ${r.step}`], href: planNodeHref(r.step) },
+      r.planNode ? { key: 'step', cells: [`Plan step ${r.planNode}`], href: planNodeHref(r.planNode) } : { key: 'step', cells: [`Standard ${r.step}: no plan step`] },
       ...(r.reading ? [{ key: 'judged', cells: [`Verdict event ${r.reading.judgedEventId} · reading note ${r.reading.noteEventId}`] }] : []),
       ...refs.map(x => ({ key: 'ref:' + x, cells: [x] })),
       ...(r.planItem ? [{ key: 'item', cells: [`Plan item ${r.planItem}`], href: planNodeHref(r.planItem) }] : []),

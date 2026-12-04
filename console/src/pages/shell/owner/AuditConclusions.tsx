@@ -72,7 +72,8 @@ export function AuditConclusions() {
       queryFn: ({ signal }: { signal: AbortSignal }) => stepEvents(viaEngine, r.step, signal),
       staleTime: 60_000,
       retry: false,
-      enabled: ready,
+      // A law's own standard has no plan node: there are no step events to ask for (STG 2a0df3630 review).
+      enabled: ready && r.planNode !== '',
     })),
   })
   const rows = useMemo(() => base.map((r, i) => withEvents(r, steps[i]?.data)), [base, steps])
