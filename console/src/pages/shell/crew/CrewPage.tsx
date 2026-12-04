@@ -89,12 +89,18 @@ export function CrewPage() {
   if (!wf.data) return <p className="crew-loading">Reading the crew…</p>
 
   // A read that failed leads the page; what the platform does not measure yet sits with the sources at the foot.
+  // A failed read is never shown as zero or tucked away (LAW-8 二): the workforce read's own "not read" notes lead too.
+  const failedNote = (n: string) => /not read|could not/i.test(n)
+  const wfNotes = wf.data.notes ?? []
+  const ledgerUnread = wfNotes.some(n => /ledger/i.test(n) && failedNote(n))
   const readErrors = [
+    awakeUnread(people),
+    ...wfNotes.filter(failedNote),
     letters.isError ? `Letters could not be read: ${letters.error instanceof Error ? letters.error.message : String(letters.error)}` : null,
     threads.isError ? 'Agent turns could not be read.' : null,
     statuses.isError ? 'Line reports could not be read.' : null,
   ].filter(Boolean) as string[]
-  const readNotes = [awakeUnread(people), ...(wf.data.notes ?? [])].filter(Boolean) as string[]
+  const readNotes = wfNotes.filter(n => !failedNote(n))
 
   return (
     <div className="crew" data-desk={desk ? 'on' : 'off'} data-listed={listed ? 'frame' : undefined} data-testid="crew-page">
@@ -102,7 +108,7 @@ export function CrewPage() {
       <div className="crew-main">
         {readErrors.length > 0 && <div role="status" className="crew-note">{readErrors.map(n => <p key={n}>{n}</p>)}</div>}
         {person
-          ? <Desk key={person.seat} p={person} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
+          ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
         <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} notes={readNotes} />
       </div>
@@ -136,7 +142,7 @@ export function CrewRoster({ depts, who, choose, letters, unread = false, book }
           <section key={d.id} className="crew-dept" data-hub={d.id === 'station' ? 'on' : undefined}>
             <button type="button" className="crew-dh" aria-expanded={open} onClick={() => setClosed(c => { const n = new Set(c); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n })}>
               <span aria-hidden="true">{open ? '▾' : '▸'}</span><b>{d.name}</b>{d.id === 'station' && <em>Coordinates</em>}
-              <span className="crew-dn">{d.people.length ? `${d.awake}/${d.people.length}` : 'No one'}</span>
+              <span className="crew-dn">{d.people.length ? `${d.people.every(p => p.awake.value === 'unknown') ? '?' : d.awake}/${d.people.length}` : 'No one'}</span>
             </button>
             {open && shown.map(p => {
               const n = links.get(p.seat)
@@ -308,7 +314,7 @@ function Saying({ p, now }: { p: Person; now: number }) {
   )
 }
 
-function Desk({ p, people, letters, book, now, choose, back }: { p: Person; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
+function Desk({ p, ledgerUnread = false, people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: boolean; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
   const [filter, setFilter] = useState<Filter>('inbox')
   const counts = boxCounts(p, letters, book)
   const [withSeat, setWithSeat] = useState<string | null>(null)
@@ -354,7 +360,7 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
       ) : (
         <section className="crew-mission empty" aria-label="Working on">
           <span>Working on</span>
-          <b>{p.doing ? p.doing.title : p.job ?? 'Nothing open on its ledger.'}</b>
+          <b>{p.doing ? p.doing.title : p.job ?? (ledgerUnread ? 'Ledger not read: open work unknown.' : 'Nothing open on its ledger.')}</b>
           <small>{p.doing ? `${p.doing.id} · updated ${ago(p.doing.updated_at, now)} · from its ledger` : p.job ? 'The job it was brought in for' : 'Its ledger has no open item, and it has sent no status.'}</small>
         </section>
       )}
@@ -434,12 +440,14 @@ function Everyone({ people, letters, unread = false, book, now, choose, back, re
   const top = pairs[0]?.n ?? 1
   const waits = letters.filter(openAsk).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   const awake = people.filter(p => p.awake.value === 'awake').length
+  const notKnown = people.filter(p => p.awake.value === 'unknown').length
+  const awakeText = notKnown && notKnown === people.length ? 'awake not known' : notKnown ? `${awake} awake · ${notKnown} not known` : `${awake} awake`
   return (
     <div className="crew-desk">
       <button type="button" className="crew-back" onClick={back}>‹ Crew</button>
       <header className="crew-head">
         <span className="crew-av l all" aria-hidden="true"><b>◎</b></span>
-        <div className="crew-hid"><h2>Everyone</h2><p className="crew-meta">{people.length} people · {awake} awake · {unread ? 'letters not read' : `${letters.length} letters in 7 days`} · read {ago(readAt, now)}</p></div>
+        <div className="crew-hid"><h2>Everyone</h2><p className="crew-meta">{people.length} people · {awakeText} · {unread ? 'letters not read' : `${letters.length} letters in 7 days`} · read {ago(readAt, now)}</p></div>
       </header>
       <div className="crew-cols">
         <section className="crew-card">

@@ -65,6 +65,16 @@ describe('CrewPage', () => {
     expect(await screen.findByText('First note.')).toBeTruthy()
     expect(screen.getByText('Second note.')).toBeTruthy()
   })
+  // Design review of STG 671b373e (2026-12-03): a failed ledger read sat folded at the foot as "not measured".
+  it('leads with a read note that says something was not read', async () => {
+    const miss = 'the ledgers were not read within 5s: doing is null'
+    vi.mocked(fetchWorkforce).mockResolvedValueOnce({ ...WF, notes: [miss, 'Tokens are not measured yet.'] } as typeof WF)
+    mount()
+    const top = (await screen.findByText(miss)).closest('.crew-note')!
+    expect(top.parentElement!.classList.contains('crew-main')).toBe(true)
+    expect(top.textContent).toContain(miss)
+    expect(top.textContent).not.toContain('Tokens are not measured yet.')
+  })
 })
 
 // LANE-UIDESIGN 2026-12-03: in the live frame the page kept its own seat list beside the frame's sidebar, a second sidebar; the frame's list is the only one.
