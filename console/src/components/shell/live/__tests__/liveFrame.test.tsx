@@ -90,6 +90,20 @@ describe('LiveFrame', () => {
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Undo/ }))
     expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab').length).toBe(before)
   })
+  // Design review of STG 6f688a1ff (2026-12-03): a second Reset within the toast made Undo stop at the first reset.
+  it('undoes two quick resets back to the layout before the first', async () => {
+    localStorage.setItem('bifrost.shell.layout.v1:viewer-a', JSON.stringify({ tabs: ['#command', '#work?section=ci'], tab: 0 }))
+    mount()
+    const strip = await screen.findByRole('tablist', { name: 'Open pages' })
+    const before = within(strip).getAllByRole('tab').length
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole('button', { name: 'View: Console' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Reset layout' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Reset layout' })).toBeNull())
+    }
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Undo/ }))
+    expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab').length).toBe(before)
+  })
   it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))

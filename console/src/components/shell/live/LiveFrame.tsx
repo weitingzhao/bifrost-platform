@@ -124,8 +124,9 @@ function Switcher({ scope, hash, items, onPick, withViews = true, goTo = go, cat
  * screen they sit with the frame's own controls at the top right, not under a menu. */
 /** The views, seldom changed: one button naming the current one (Console); the four open from it. */
 function ViewsMenu({ onReset }: { onReset?: () => void }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild><button type="button" className="live-views-btn" aria-label="View: Console">Console<ChevronDown aria-hidden /></button></PopoverTrigger>
       <PopoverContent align="end" data-glide-box className="live-menu live-views-menu">
         <div role="group" aria-label="Views">
@@ -134,7 +135,7 @@ function ViewsMenu({ onReset }: { onReset?: () => void }) {
           ))}
         </div>
         {/* Back to the first layout: one tab, no cuts, the sidebar as it starts; pins, archive and shortcuts stay. */}
-        {onReset ? <><hr /><button type="button" data-glide onClick={onReset}>Reset layout</button></> : null}
+        {onReset ? <><hr /><button type="button" data-glide onClick={() => { setOpen(false); onReset() }}>Reset layout</button></> : null}
       </PopoverContent>
     </Popover>
   )
@@ -643,6 +644,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const inbox = useInbox()
   const [layout, edit] = useViewerLayout()
   // Reset layout clears tabs, splits and the sidebar at once: it asks nothing and offers the way back instead.
+  // A second reset while the toast is up keeps the layout from before the first, so Undo still goes all the way back.
   const [resetFrom, setResetFrom] = useState<typeof layout | null>(null)
   // The shown tab follows the address (a link followed, back and forward).
   useEffect(() => { edit(l => followTab(l, hash)) }, [hash, edit])
@@ -863,7 +865,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
       <Tabs layout={layout} edit={edit} hash={hash} onPart={setFocus} />
       {picker}
-      <div className="live-chrome-controls"><ViewsMenu onReset={() => { setResetFrom(layout); edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts })) }} /></div>
+      <div className="live-chrome-controls"><ViewsMenu onReset={() => { setResetFrom(prev => prev ?? layout); edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts })) }} /></div>
     </div>
   )
   const mainPane = (

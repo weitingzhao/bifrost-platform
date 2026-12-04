@@ -191,6 +191,7 @@
 .live-views-btn:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
 .live-views-btn svg { width: 14px; height: 14px; color: var(--muted-foreground); }
 @media (pointer: coarse) { .live-views-btn { height: 40px; } }
+@media (pointer: coarse) { .live-views-menu > button { min-height: 44px; } }
 .live-views-menu a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
 
 /* Tabs always on, + at their end; each tab carries its menu's icon, a landing page in bold (LANE-UIDESIGN). */
