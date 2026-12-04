@@ -85,3 +85,5 @@ var InboxText = threadinbox.Text
 type SaidStream = saidstream.Store
 
 var NewSaidStream = saidstream.New
+
+var SaidStreamWriteMetrics = saidstream.WriteMetrics

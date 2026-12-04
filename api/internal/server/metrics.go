@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
+	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
@@ -50,6 +51,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	gatecluster.WriteMetrics(&b)
 	deliveryassembly.DeliveryWriteBusReaderMetrics(&b)
 	readerseen.WriteMetrics(&b)
+	coordassembly.SaidStreamWriteMetrics(&b)
 	kubemetrics.Write(&b)
 	s.httpMetrics.Write(&b)
 	httpmetrics.WriteRuntime(&b)

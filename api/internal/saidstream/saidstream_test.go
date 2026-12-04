@@ -152,3 +152,23 @@ func TestKeepsTheRedactedMark(t *testing.T) {
 		t.Fatalf("marks: %+v", got)
 	}
 }
+
+// Origin: 2026-12-04, ledger 8-2-comm-desk/I28: whether a Codex session's
+// lines reached PROD could not be checked without the admin role; the
+// counter answers it without the text. A re-sent line is not counted twice.
+func TestCountsKeptLinesByHarness(t *testing.T) {
+	read := func() string { var b strings.Builder; WriteMetrics(&b); return b.String() }
+	claude0, codex0 := keptClaude.Load(), keptCodex.Load()
+	s := New()
+	cx := In{Transcript: "01a24020-4be6-7572-95a6-99a230e0ad09", Harness: "codex", ID: "x", At: "2026-12-04T09:00:00Z", Role: "user", Kind: "text", Text: "hi"}
+	if _, err := s.Add([]In{line("a", "one"), cx, cx}); err != nil {
+		t.Fatal(err)
+	}
+	if keptClaude.Load()-claude0 != 1 || keptCodex.Load()-codex0 != 1 {
+		t.Fatalf("kept counts: claude +%d codex +%d", keptClaude.Load()-claude0, keptCodex.Load()-codex0)
+	}
+	want := fmt.Sprintf("bifrost_said_stream_lines_kept_total{harness=\"codex\"} %d\n", keptCodex.Load())
+	if !strings.Contains(read(), want) {
+		t.Fatalf("exposition lacks %q:\n%s", want, read())
+	}
+}

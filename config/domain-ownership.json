@@ -1207,6 +1207,7 @@
           {"name": "api/internal/coordination/assembly.InboxSender", "users": ["api/internal/server"], "why": "the inbox scan's entrance: server reads a recipient's letters and their senders for the problem and conclusion paths through it"},
           {"name": "api/internal/coordination/assembly.InboxText", "users": ["api/internal/server"], "why": "the inbox scan's entrance: server reads a recipient's letters and their senders for the problem and conclusion paths through it"},
           {"name": "api/internal/coordination/assembly.NewSaidStream", "users": ["api/internal/server"], "why": "the live session stream's store: server mounts the said-stream routes on it"},
+          {"name": "api/internal/coordination/assembly.SaidStreamWriteMetrics", "users": ["api/internal/server"], "why": "the said-stream's per-harness kept-lines counter: server appends it to /metrics"},
           {"name": "api/internal/coordination/assembly.WindowNoticePost", "users": ["api/internal/server"], "why": "the release window's notices: server posts queue and turn notices to the mailbox through it"}
         ],
         "request_response": [

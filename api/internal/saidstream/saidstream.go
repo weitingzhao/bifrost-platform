@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -193,6 +194,7 @@ func (s *Store) Add(lines []In) (int, error) {
 		ss.ids[in.ID] = true
 		ss.Updated = now
 		kept++
+		countKept(ss.Harness)
 	}
 	if kept > 0 {
 		close(s.changed)
@@ -371,4 +373,27 @@ func (s *Store) HandleGet(w http.ResponseWriter, r *http.Request) {
 // HandleSessions answers every session's latest line.
 func (s *Store) HandleSessions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"sessions": s.Sessions(), "max_sessions": MaxSessions, "persisted": false})
+}
+
+// Lines kept since this process started, by harness. The counter carries no
+// text, so anyone who reads /metrics can see whether a harness's hook reaches
+// the store while the lines themselves stay behind the admin route (ledger
+// 8-2-comm-desk/I28: a Codex session's lines could not be checked without
+// the admin role).
+var keptClaude, keptCodex atomic.Int64
+
+func countKept(harness string) {
+	if harness == "codex" {
+		keptCodex.Add(1)
+		return
+	}
+	keptClaude.Add(1)
+}
+
+// WriteMetrics appends the said-stream series to a /metrics body.
+func WriteMetrics(b *strings.Builder) {
+	b.WriteString("# HELP bifrost_said_stream_lines_kept_total Session lines the said-stream store kept since platform-api started, by harness\n")
+	b.WriteString("# TYPE bifrost_said_stream_lines_kept_total counter\n")
+	b.WriteString("bifrost_said_stream_lines_kept_total{harness=\"claude\"} " + strconv.FormatInt(keptClaude.Load(), 10) + "\n")
+	b.WriteString("bifrost_said_stream_lines_kept_total{harness=\"codex\"} " + strconv.FormatInt(keptCodex.Load(), 10) + "\n")
 }
