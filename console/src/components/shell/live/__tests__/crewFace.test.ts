@@ -16,6 +16,9 @@ describe('crew face', () => {
     expect(domainHue('compute')).not.toBe(domainHue('audit'))
     expect(domainHue('compute')! >= 0 && domainHue('compute')! < 360).toBe(true)
     expect(domainHue('')).toBeUndefined()
+    // 2026-12-04, design review on STG 03a0ddc3e: the No domain group (outside) took hue 95, a yellow near warn.
+    expect(domainHue('outside')).toBeUndefined()
+    expect(domainHues(['outside', 'plan']).has('outside')).toBe(false)
     // 2026-12-04, design review of 93464cfd3: a hashed hue in the red or amber band read as a fail or warn tint.
     for (const id of ['plan', 'audit', 'compute', 'delivery', 'console', 'coordination', 'legislation', 'memory', 'research', 'trade', 'x', 'yy', 'zzz'])
       expect(domainHue(id)! >= HUE_FLOOR && domainHue(id)! < 360).toBe(true)

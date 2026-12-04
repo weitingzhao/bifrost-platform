@@ -15,9 +15,12 @@ import { modelTier, type ModelTier } from './modelTier'
  * HUE_FLOOR (red and amber) are left out: next to the state ring a red or amber tint reads as fail or warn.
  */
 export const HUE_FLOOR = 95
+
+/** No domain: the empty id, none, and outside (the No domain group) take no hue, so they draw a neutral tile. */
+const NEUTRAL = new Set(['', 'none', 'outside'])
 export function domainHue(domainId: string | null | undefined): number | undefined {
   const d = (domainId ?? '').trim()
-  if (!d || d === 'none') return undefined
+  if (NEUTRAL.has(d)) return undefined
   let h = 0
   for (const c of d) h = (h * 31 + c.codePointAt(0)!) >>> 0
   // The golden angle spreads neighbouring ids apart on the wheel.
@@ -43,7 +46,7 @@ export function domainHues(ids: readonly string[]): Map<string, number> {
   const out = new Map<string, number>()
   for (const id of ids) {
     const d = id.trim()
-    if (!d || d === 'none' || out.has(d)) continue
+    if (NEUTRAL.has(d) || out.has(d)) continue
     out.set(d, HUE_FLOOR + Math.floor((out.size * GOLDEN_STEP) % (360 - HUE_FLOOR)))
   }
   return out

@@ -27,6 +27,10 @@ describe('audit conclusions', () => {
     expect(plain.graded).toBeUndefined()
     expect(cell(plain, 1)).toMatchObject({ text: 'missed' })
   })
+  // 2026-12-04, design review on STG 03a0ddc3e: a measure written "…｜现在：…" left a trailing ｜ on the method.
+  it('drops a trailing bar from the method before where it stands', () => {
+    expect(splitStandard('s1：标准', '数一周的卡｜现在：差两张')).toMatchObject({ method: '数一周的卡', now: '差两张' })
+  })
   // Audit sha256:bdcb5532 (2026-12-04): LAW-6 s17's method said "现在：没量" beside the system grade 达到; a grade wins.
   it('takes where a graded standard stands from its grade and keeps the written status as a note', () => {
     const l = law('6', ['达到', '没核'])
