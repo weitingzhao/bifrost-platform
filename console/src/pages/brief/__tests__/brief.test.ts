@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
-import { NOTE_MEDIA, readNotes } from '../briefNotes'
+import { NOTE_MEDIA, noteBody, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -533,13 +533,15 @@ describe('views', () => {
 // 2026-12-04, UI chief-of-staff line: what the blocks cannot answer was said in the conversation, so the Owner read two
 // places. An agent's note sits on the page between blocks by its id only (never its text in the address), shows who
 // stored it and when from the platform's record, and says its numbers are the agent's own; the page top counts both.
+// 2026-12-04, STG: a plain-text note did not reach the page (the UI engine forwards only JSON answers), so a note is a
+// JSON body of kind brief-note, and a JSON brief artifact of another kind is not shown as one.
 describe('agent notes', () => {
   const sha = 'ab12cd34ef56' + '0'.repeat(52)
   const list = async () => ({ artifacts: [
     { artifact_id: `sha256:${sha}`, artifact_kind: 'brief', media_type: NOTE_MEDIA, created_by_actor_id: 'thread:local_fe87c412', created_at: '2026-12-04T20:50:00Z' },
-    { artifact_id: `sha256:${'cd'.repeat(32)}`, artifact_kind: 'brief', media_type: 'text/markdown', created_by_actor_id: 'seat:x', created_at: '2026-12-04T20:00:00Z' },
+    { artifact_id: `sha256:${'cd'.repeat(32)}`, artifact_kind: 'brief', media_type: NOTE_MEDIA, created_by_actor_id: 'seat:x', created_at: '2026-12-04T20:00:00Z' },
   ] })
-  const text = async (p: string) => (p.endsWith(sha) ? { media_type: NOTE_MEDIA, text: 'CI failed on Tuesday because the cache node was down.' } : { media_type: 'text/markdown', text: 'a task brief' })
+  const text = async (p: string) => (p.endsWith(sha) ? { media_type: NOTE_MEDIA, text: noteBody('CI failed on Tuesday because the cache node was down.') } : { media_type: NOTE_MEDIA, text: '{"kind":"task-brief","text":"a task brief"}' })
 
   it('places a note where the address puts it and writes it back the same', () => {
     const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56,ci-runs')

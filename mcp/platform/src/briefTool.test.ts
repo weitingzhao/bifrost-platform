@@ -49,7 +49,7 @@ test('put_brief_note stores the text and answers the address token', async () =>
   const { putBriefNote, NOTE_MEDIA } = await import('./briefTool.js')
   const put: { kind: string; content: string; media_type: string }[] = []
   const out = (await putBriefNote('  The cache node was down on Tuesday.  ', async i => { put.push(i); return { ok: true } })) as { note: string; b_token: string }
-  assert.deepEqual(put, [{ kind: 'brief', content: 'The cache node was down on Tuesday.', media_type: NOTE_MEDIA }])
+  assert.deepEqual(put, [{ kind: 'brief', content: JSON.stringify({ kind: 'brief-note', text: 'The cache node was down on Tuesday.' }), media_type: NOTE_MEDIA }])
   assert.match(out.note, /^[0-9a-f]{12}$/)
   assert.equal(out.b_token, `note-${out.note}`)
   assert.deepEqual(await putBriefNote('   ', async () => ({})), { error: 'empty note: put no note when there is nothing to say' })

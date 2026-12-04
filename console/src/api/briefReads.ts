@@ -41,13 +41,15 @@ export async function fetchArtifactList(path: string, signal?: AbortSignal): Pro
   }, signal)
 }
 
-/** One artifact's body as text, with its media type (a brief note is checked by it). */
+/** One artifact's body as text, with its media type (a brief note is a JSON body, checked by briefNotes.noteText).
+ *  The engine forwards a JSON answer parsed, so it is written back to text here. */
 export async function fetchArtifactText(path: string, signal?: AbortSignal): Promise<{ media_type: string; text: string }> {
-  const id = path.split('/').pop() ?? ''
-  return readThroughEngine<{ media_type: string; text: string }>('agents', 'artifact', { id }, async () => {
+  const artifact = decodeURIComponent(path.split('/').pop() ?? '')
+  const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact }, async () => {
     const r = await authedFetch('note', path, signal ? { signal } : {})
-    return { media_type: r.headers.get('Content-Type') ?? '', text: await r.text() }
+    return r.json() as Promise<unknown>
   }, signal)
+  return { media_type: 'application/json', text: JSON.stringify(body) }
 }
 
 export async function fetchHookSets(signal?: AbortSignal): Promise<HookSets> {

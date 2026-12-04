@@ -1,14 +1,31 @@
 /*
  * An agent's note on the brief page (note-<id> in the address's b list): the words an agent wrote where the blocks
  * cannot answer, beside the blocks, never mistaken for them. The address carries only the note's id, never its text,
- * so an address cannot make the page say something; the text is an agent runtime artifact (kind brief, media type
- * NOTE_MEDIA) the agent stored with put_brief_note. An artifact is addressed by its sha256 and never changes: a changed
+ * so an address cannot make the page say something; the text is an agent runtime artifact (kind brief, a JSON body
+ * {"kind": NOTE_KIND, "text": ...}) the agent stored with put_brief_note. JSON, not plain text: the UI engine forwards
+ * only JSON answers, and the page reads through it (ZONE-2). An artifact is addressed by its sha256 and never changes: a changed
  * note is a new id, and an old address still shows the old words. Who stored it and when are the platform's record
  * (created_by_actor_id, created_at), not the note's say. Numbers in a note are the agent's own statement (LAW-8).
  */
 
-/** The media type that marks an artifact as a brief note; another brief artifact is not shown as one. */
-export const NOTE_MEDIA = 'text/x-brief-note'
+/** A note's media type, and the body's kind that marks it as a brief note; another brief artifact is not shown as one. */
+export const NOTE_MEDIA = 'application/json'
+export const NOTE_KIND = 'brief-note'
+
+/** The stored body of a note: what put_brief_note writes and readNotes checks. */
+export function noteBody(text: string): string {
+  return JSON.stringify({ kind: NOTE_KIND, text })
+}
+
+/** The note's words from a stored body, or null when the body is not a brief note. */
+export function noteText(body: string): string | null {
+  try {
+    const o = JSON.parse(body) as { kind?: unknown; text?: unknown }
+    return o && o.kind === NOTE_KIND && typeof o.text === 'string' ? o.text : null
+  } catch {
+    return null
+  }
+}
 /** How long a note is shown: the page reads notes stored in the last NOTE_DAYS days (LAW-12; the artifacts themselves
  *  are kept by the agent runtime's own rules). */
 export const NOTE_DAYS = 90
@@ -57,8 +74,9 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
     if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
     try {
       const t = await text(`${BASE}/${m.artifact_id}`)
-      if (!t.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
-      return { id, text: t.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
+      const words = noteText(t.text)
+      if (words === null) return { id, missing: 'this id is not a brief note' }
+      return { id, text: words.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
     } catch (e) {
       return { id, missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
     }

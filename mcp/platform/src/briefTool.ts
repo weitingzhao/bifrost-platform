@@ -46,8 +46,10 @@ export async function briefText(
   return `${text}\n\npage: ${address}`
 }
 
-/** The note media type and limits, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts). */
-export const NOTE_MEDIA = 'text/x-brief-note'
+/** The note's media type, body and limit, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts):
+ *  a JSON body, because the UI engine forwards only JSON answers. */
+export const NOTE_MEDIA = 'application/json'
+export const noteBody = (text: string): string => JSON.stringify({ kind: 'brief-note', text })
 export const NOTE_MAX = 4000
 
 export const PUT_BRIEF_NOTE_DESCRIPTION =
@@ -58,8 +60,9 @@ export async function putBriefNote(text: string, put: (input: { kind: string; co
   const t = text.trim()
   if (t === '') return { error: 'empty note: put no note when there is nothing to say' }
   if (t.length > NOTE_MAX) return { error: `note is ${t.length} characters; at most ${NOTE_MAX}` }
-  const stored = await put({ kind: 'brief', content: t, media_type: NOTE_MEDIA })
+  const content = noteBody(t)
+  const stored = await put({ kind: 'brief', content, media_type: NOTE_MEDIA })
   const { createHash } = await import('node:crypto')
-  const id = createHash('sha256').update(t, 'utf8').digest('hex').slice(0, 12)
+  const id = createHash('sha256').update(content, 'utf8').digest('hex').slice(0, 12)
   return { note: id, b_token: `note-${id}`, stored, how: 'Add b_token to the #brief address\'s b list where the note should stand.' }
 }
