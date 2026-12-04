@@ -107,7 +107,7 @@
 .live-crew-by{margin:0 0 6px}
 /* Crew rows: the ⋯ at the end of a row opens pin and groups (shown on hover, always on touch). */
 .live-crew-row{position:relative}
-.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:26px;top:22px}
+.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:26px;top:calc(50% + 3px)}
 .live-crew-more{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:26px;height:26px;border-radius:13px;border:0;background:var(--frame-raised, color-mix(in srgb,var(--foreground) 10%,transparent));color:var(--foreground);opacity:0;cursor:pointer}
 .live-crew-more svg{width:15px;height:15px}
 .live-crew-row:hover .live-crew-more,.live-crew-more:focus-visible,.live-crew-more[data-state='open']{opacity:1}
@@ -153,13 +153,20 @@
 /* Each part's frame: no top bar above the main page now, so its page starts near the top; the scrollbar keeps off
    the rounded corners. */
 .live-frame .live-main[data-frame='pane'] { margin: 0; }
-.live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] { display: none; }
 /* One head for every part (sidebar, main, beside): a 46px row, the title at 15px/650, content 16px in from the edge. */
 .live-frame { --live-head: 46px; --live-inset: 16px; --ops-gutter: var(--live-inset); }
-.live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding: 0 0 18px; margin: 0 4px 14px 0; }
-.live-frame .live-main .live-title { flex-direction: row; align-items: baseline; gap: 10px; min-height: var(--live-head); margin: 0; padding: 13px var(--live-inset) 0; }
-.live-frame .live-main .live-title h1 { font-size: 15px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
-.live-frame .live-main .live-title p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+/* The main part's head stays put while its page scrolls, the same window bar as a beside part's: the toolbar names
+   the page, and the body scrolls below it. The page's own h1 stays for readers; its line opens the page. */
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] { height: var(--live-head); padding: 0 8px 0 var(--live-inset); align-items: center; }
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; padding: 0; font-weight: 650; }
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding: 0 0 18px; margin: var(--live-head) 4px 14px 0; }
+.live-frame .live-main .live-title { margin: 0; padding: 0 var(--live-inset); }
+.live-frame .live-main .live-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.live-frame .live-main .live-title p { font-size: 12.5px; }
+/* Sidebar rows breathe like the page's rows: one-line rows 36px, two-line rows 44px, 2px apart. */
+.live-frame [data-frame='sidebar'] .live-crew-row > [data-frame='row'] { min-height: 36px; }
+.live-frame [data-frame='sidebar'] .live-crew-row > [data-frame='row']:has(small, [data-frame-part='sub']) { min-height: 44px; }
+.live-frame [data-frame='sidebar'] .live-crew-row + .live-crew-row { margin-top: 2px; }
 .live-frame .live-beside[data-frame='pane'] { margin: 0; }
 .live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] { height: var(--live-head); padding: 0 8px 0 12px; align-items: center; }
 .live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { font-weight: 650; }
