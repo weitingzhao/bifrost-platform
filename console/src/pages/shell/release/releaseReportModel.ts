@@ -4,6 +4,8 @@
  * runs (GET /api/v1/delivery/released). Nothing here is computed beyond picking rows and formatting; a reading the
  * readout marks unmeasured or too few shows its own note.
  */
+import type { QueueRepo, Queued } from './releaseReportReads'
+
 export const REPORT_READINGS = [
   'ci_success_ratio', 'ci_run_p50_seconds', 'ci_failures', 'ci_queue_p50_seconds', 'wall_blocks',
   'land_run_p50_seconds', 'land_outcomes', 'land_reruns',
@@ -54,3 +56,32 @@ export function ciPipelines(r: Readout | undefined): { pipeline: string; success
 /** The readings the readout could not give, with its own reason. */
 export const unmeasured = (r: Readout | undefined): Reading[] =>
   (r?.readings ?? []).filter(x => x.value == null && (x.status === 'unmeasured' || x.status === 'too_few'))
+
+/** The ready queue as the report shows it: the repositories not read (each with its reason), and the waiting branches. */
+export type QueueView = {
+  unread: { repo: string; reason: string }[]
+  waiting: { repo: string; x: Queued }[]
+  /** Branches whose head main is known not to have; the rest of waiting are unknown (main was not read for them). */
+  notOnMain: number
+  mainUnread: number
+  byState: [string, number][]
+}
+
+// A branch's reason names this when whether main has its head was not read (deliveryview.FoldReadyBranch).
+const MAIN_UNREAD = 'whether main has the change was not read'
+
+export function queueView(repos: readonly QueueRepo[]): QueueView {
+  const unread = repos.filter(q => q.reason).map(q => ({ repo: q.repo, reason: q.reason as string }))
+  // Newest pushed first.
+  const waiting = repos.flatMap(q => q.waiting.map(x => ({ repo: q.repo, x }))).sort((a, b) => (b.x.pushed_at ?? '').localeCompare(a.x.pushed_at ?? ''))
+  const mainUnread = waiting.filter(w => (w.x.reason ?? '').includes(MAIN_UNREAD)).length
+  const counts = waiting.reduce((m, a) => m.set(a.x.state, (m.get(a.x.state) ?? 0) + 1), new Map<string, number>())
+  return { unread, waiting, notOnMain: waiting.length - mainUnread, mainUnread, byState: [...counts] }
+}
+
+/** The queue's headline: known not on main apart from not known, by state. */
+export function queueHeadline(v: QueueView): string {
+  const parts = [v.notOnMain ? `${v.notOnMain} not on main` : '', v.mainUnread ? `${v.mainUnread} not known whether on main` : ''].filter(Boolean)
+  return `${parts.join(' · ')}: ${v.byState.map(([k, n]) => `${k} ${n}`).join(' · ')}`
+}
+

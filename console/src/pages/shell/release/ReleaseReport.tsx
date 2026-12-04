@@ -3,7 +3,7 @@ import { authedFetch } from '@/api/client'
 import { fetchQueue, fetchRunning, fetchUnreleased, type Queued } from './releaseReportReads'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { CiDaily } from './CiDaily'
-import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
+import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, queueHeadline, queueView, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
 
 async function fetchReadout(signal: AbortSignal): Promise<Readout> {
   const q = new URLSearchParams({ days: String(REPORT_DAYS), compare: '1', name: REPORT_READINGS.join(',') })
@@ -79,18 +79,22 @@ export function ReleaseReport() {
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Section title="Waiting to land" source="GET /api/v1/delivery/ready-queue (ready/ branches of each landing repository)">
         {queue.isError ? <p role="alert" className="m-0 text-sm">Not read.</p> : !queue.data ? <p className={`m-0 ${MUTED}`}>Reading…</p>
-          : queue.data.every(q => q.waiting.length === 0) ? <p className={`m-0 ${MUTED}`}>Nothing waiting: every ready/ branch is on main.</p>
           : (() => {
-            // Newest pushed first; the first eight shown, the rest folded.
-            const all = queue.data.flatMap(q => q.waiting.map(x => ({ repo: q.repo, x }))).sort((a, b) => (b.x.pushed_at ?? '').localeCompare(a.x.pushed_at ?? ''))
+            const v = queueView(queue.data)
             const item = ({ repo, x }: { repo: string; x: Queued }) => <li key={`${repo}-${x.branch}`} className="border-t border-[var(--table-rule)] py-1.5 first:border-t-0">
               <span className="font-semibold">{x.state}</span><span className={MUTED}>{` · ${repo.replace(/^bifrost-/, '')} · ${x.branch}${x.pushed_at ? ` · pushed ${day(x.pushed_at)}` : ''}`}</span>
               {x.title ? <p className="m-0 text-xs">{x.title}</p> : null}{x.reason ? <p className={`m-0 ${MUTED}`}>{x.reason}</p> : null}
             </li>
             return <>
-              <p className={`m-0 ${MUTED}`}>{`${all.length} branches not on main: ${Object.entries(all.reduce((m, a) => ({ ...m, [a.x.state]: (m[a.x.state] ?? 0) + 1 }), {} as Record<string, number>)).map(([k, v]) => `${k} ${v}`).join(' · ')}`}</p>
-              <ul className="m-0 list-none p-0 text-sm">{all.slice(0, 8).map(item)}</ul>
-              {all.length > 8 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${all.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{all.slice(8).map(item)}</ul></details>}
+              {/* A repository read with only a reason is not read, never "nothing waiting" (STG 3009b7ab9 review). */}
+              {v.unread.map(u => <p key={u.repo} role="alert" className="m-0 break-words text-sm">{`Not read: ${u.repo.replace(/^bifrost-/, '')} — ${u.reason}`}</p>)}
+              {v.waiting.length === 0
+                ? <p className={`m-0 ${MUTED}`}>{v.unread.length === 0 ? 'Nothing waiting: every ready/ branch is on main.' : 'Nothing waiting in the repositories read.'}</p>
+                : <>
+                  <p className={`m-0 ${MUTED}`}>{queueHeadline(v)}</p>
+                  <ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(0, 8).map(item)}</ul>
+                  {v.waiting.length > 8 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.waiting.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(8).map(item)}</ul></details>}
+                </>}
             </>
           })()}
       </Section>
