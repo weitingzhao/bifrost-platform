@@ -58,6 +58,24 @@ type Ctx = { ev: Evaluation | null; two: Evaluation | null; src: BriefSources; s
 const failed = (r: { ok: boolean; reason?: string } | undefined) => (r == null ? 'not read' : r.ok ? undefined : r.reason)
 const notHere = (c: Ctx, name: string) => c.src.prodRecords === false && PROD_ONLY.has(name)
 
+/** The window-before rows of a reading, mapped; null when that read has no measured row (past the readout's reach,
+ *  e.g. older than Prometheus keeps), so the cell says "–" and the block says why, never 0. */
+function mapTwo<T>(c: Ctx, name: string, f: (rs: Reading[]) => T): T | null {
+  const rs = c.two ? rowsOf(c.two, name) : []
+  return rs.some(r => r.value != null) ? f(rs) : null
+}
+
+/** Why the window before is not measured for a block's readings, once per block. */
+function twoNote(c: Ctx, id: ServiceBlockId): string | undefined {
+  if (!c.two) return undefined
+  for (const name of SERVICE_READINGS[id].filter(n => TWO_WINDOW_READINGS.includes(n))) {
+    if (notHere(c, name)) continue
+    const rs = rowsOf(c.two, name)
+    if (rs.length > 0 && !rs.some(r => r.value != null)) return `Before: not measured — ${rs[0].note ?? 'no record of the window before'}`
+  }
+  return undefined
+}
+
 /** A reading's rows, or why the block cannot have them. */
 function rows(c: Ctx, name: string): Reading[] | Cell {
   if (notHere(c, name)) return notReadHere()
@@ -202,7 +220,7 @@ function tools(c: Ctx): Block {
   const catalog = c.src.mcpTools?.ok ? c.src.mcpTools.data.tools : null
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
   const calls = sumBy(rs, 'tool')
-  const both = c.two ? sumBy(rowsOf(c.two, 'mcp_tool_calls'), 'tool') : null
+  const both = mapTwo(c, 'mcp_tool_calls', rs => sumBy(rs, 'tool'))
   const fail = new Map((c.ev ? rowsOf(c.ev, 'mcp_tool_failure_ratio') : []).map(r => [r.labels?.tool ?? '?', r]))
   const byHarness = new Map<string, Map<string, number>>()
   for (const r of rs) {
@@ -260,7 +278,7 @@ function skillsBlock(c: Ctx): Block {
   const rs = rows(c, 'skill_calls')
   const runs = Array.isArray(rs) ? sumBy(rs, 'skill') : null
   const measured = Array.isArray(rs) && rs.some(r => r.value != null)
-  const both = c.two ? sumBy(rowsOf(c.two, 'skill_calls'), 'skill') : null
+  const both = mapTwo(c, 'skill_calls', rs => sumBy(rs, 'skill'))
   const names = new Set([...(rep instanceof Map ? rep.keys() : []), ...(runs ? [...runs.keys()].filter(k => k !== '?') : [])])
   const order = [...names].sort((a, b) => (runs?.get(b) ?? 0) - (runs?.get(a) ?? 0) || a.localeCompare(b))
   const out = order.map(n => {
@@ -293,7 +311,7 @@ function guardBlock(c: Ctx): Block {
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: rs.text === 'not read here' ? `not read here: ${rs.title}` : `refusals not read: ${rs.title ?? rs.text}` }
   if (rs.length > 0 && rs.every(r => r.value == null)) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: ${rs[0]?.note ?? 'no value'}` }
   const now = byRule(rs)
-  const both = c.two ? byRule(rowsOf(c.two, 'guard_blocks')) : null
+  const both = mapTwo(c, 'guard_blocks', rs => byRule(rs))
   const names = new Set([...now.keys(), ...(both?.keys() ?? [])])
   const out = [...names].sort((a, b) => (now.get(b) ?? 0) - (now.get(a) ?? 0) || a.localeCompare(b)).map(n => [{ text: n }, num(now.get(n) ?? 0), beforeOf(now.get(n) ?? 0, both, n)])
   return { ...base, rows: out, notes: [`Refused rightly or wrongly: ${NOT_MEASURED_TEXT} — ${MISSING.rightRefusal}.`], ...(out.length ? {} : { empty: 'no refusal in either window' }) }
@@ -362,7 +380,7 @@ function outcomesBlock(c: Ctx): Block {
   const measured = rs.filter(r => r.value != null && r.labels?.law)
   if (measured.length === 0) return { ...base, rows: [], empty: rs.some(r => r.value === 0) ? 'no action record in the window' : `${NOT_MEASURED_TEXT}: ${rs[0]?.note ?? 'no value'}` }
   const laws = [...new Set(measured.map(r => r.labels!.law))].sort()
-  const both = c.two ? sumBy(rowsOf(c.two, 'agent_actions'), 'law') : null
+  const both = mapTwo(c, 'agent_actions', rs => sumBy(rs, 'law'))
   const of = (law: string, outcome: string) => measured.filter(r => r.labels!.law === law && r.labels!.outcome === outcome).reduce((s, r) => s + (r.value ?? 0), 0)
   const out = laws.map(l => {
     const total = measured.filter(r => r.labels!.law === l).reduce((s, r) => s + (r.value ?? 0), 0)
@@ -377,7 +395,7 @@ function usersBlock(c: Ctx): Block {
   const rs = rows(c, 'mcp_tool_calls')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
   const calls = sumBy(rs, 'harness')
-  const both = c.two ? sumBy(rowsOf(c.two, 'mcp_tool_calls'), 'harness') : null
+  const both = mapTwo(c, 'mcp_tool_calls', rs => sumBy(rs, 'harness'))
   const tools = new Map<string, Set<string>>()
   for (const r of rs) if (r.value && r.labels?.tool) tools.set(r.labels.harness ?? '?', (tools.get(r.labels.harness ?? '?') ?? new Set()).add(r.labels.tool))
   const names = new Set([...calls.keys(), ...(both?.keys() ?? [])])
@@ -449,6 +467,12 @@ function gapsBlock(): Block {
 
 export function serviceBlock(id: ServiceBlockId, spec: BriefSpec, src: BriefSources): Block {
   const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, two: src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null, src, spec }
+  const b = blockOf(id, c)
+  const why = b.columns.includes('Before') ? twoNote(c, id) : undefined
+  return why ? { ...b, notes: [...(b.notes ?? []), why] } : b
+}
+
+function blockOf(id: ServiceBlockId, c: Ctx): Block {
   switch (id) {
     case 'services': return overview(c)
     case 'services-tools': return tools(c)

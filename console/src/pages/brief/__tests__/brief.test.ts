@@ -235,7 +235,7 @@ describe('services blocks', () => {
       { host: 'b', vendor: 'codex', skills: ['phase-execution'] },
     ] } }
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-skills'), { ...src, hooks })
-    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['progress-blocks', '2', '0', '1'], ['phase-execution', '0', '0', '2']])
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([['progress-blocks', '2', '–', '1'], ['phase-execution', '0', '–', '2']])
   })
   // 2026-12-04, services direction, sixth question, put first by the Owner (have the services reached every line):
   // the MCP overview says how far each session's server is behind main; skills and hooks have no such reading yet.
@@ -353,5 +353,21 @@ describe('brief text from the platform', () => {
     expect([...new Set(asked)].sort()).toEqual(['/api/v1/mcp/tools', '/api/v1/readings/evaluation', '/health'])
     expect(text).toMatch(/^Brief · Read Dec 4, 13:00 CT/)
     expect(text).toContain('MCP tools: HTTP 503')
+  })
+})
+
+// 2026-12-04, STG: the services' window before (days × 2) reached past what Prometheus keeps; the readout answered
+// one unmeasured row and every tool's Before read 0. It must read "–" with the reason, never 0.
+describe('window before not measured', () => {
+  it('says – and why instead of 0', () => {
+    const now: Evaluation = { readings: [{ name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude', status: 'ok' }, value: 12, status: 'ok' }] }
+    const two: Evaluation = { readings: [{ name: 'mcp_tool_calls', value: null, status: 'unmeasured', note: 'Prometheus keeps 10 days' }] }
+    const [tools, users] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-users'), {
+      evaluation: { ok: true, data: now }, servicesTwoWindows: { ok: true, data: two },
+      mcpTools: { ok: true, data: { tools: [{ name: 'get_laws', description: 'Laws.' }], implemented_count: 1 } },
+    })
+    expect(tools.rows[0][2].text).toBe('–')
+    expect(users.rows[0][3].text).toBe('–')
+    expect(tools.notes).toContain('Before: not measured — Prometheus keeps 10 days')
   })
 })
