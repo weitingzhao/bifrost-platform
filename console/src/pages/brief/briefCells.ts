@@ -64,6 +64,18 @@ export type BriefSources = {
   prodRecords?: boolean | null
   /** What each environment runs and the commits main has that it lacks (services-reach). */
   reach?: Read<Reach>
+  /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
+  seats?: Read<SeatEntry[]>
+}
+
+export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }
+
+/** The seats out of a seats answer, the platform's ({seats}) or the engine's ({data: {seats}}). */
+export function seatsOf(body: unknown): SeatEntry[] {
+  const o = body as { seats?: unknown; data?: { seats?: unknown } } | null
+  const list = Array.isArray(o?.seats) ? o.seats : Array.isArray(o?.data?.seats) ? o.data.seats : null
+  if (!list) throw new Error('seats: unexpected answer')
+  return list.filter((s): s is SeatEntry => s != null && typeof (s as SeatEntry).seat === 'string')
 }
 
 export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** Days the readout judged too few to give a value (a row with too_few), drawn apart from a day with no record. */ barsFew?: boolean[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }

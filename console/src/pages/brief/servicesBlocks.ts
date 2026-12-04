@@ -1,5 +1,5 @@
 import {
-  type Block, type BriefSources, type Cell, type Evaluation, type HarnessManifest, type HookSet, type Reading, type SessionManifest,
+  type Block, type BriefSources, type Cell, type Evaluation, type HarnessManifest, type HookSet, type Reading, type SeatEntry, type SessionManifest,
   NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
@@ -526,15 +526,16 @@ export function shortSession(id: string): string {
 }
 
 function currentBlock(c: Ctx): Block {
-  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Session', 'Harness', 'Behind', 'Calls', 'Lacks'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main · lacks: each session\'s reported hooks and skills (GET /api/v1/agent/sessions/manifests) against main\'s (GET /api/v1/catalog/services-manifest)' }
+  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Line or session', 'Harness', 'Behind', 'Calls', 'Lacks'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main · lacks: each session\'s reported hooks and skills (GET /api/v1/agent/sessions/manifests) against main\'s (GET /api/v1/catalog/services-manifest)' }
   const o = c.src.mcpOverview
   if (!o?.ok) return { ...base, rows: [], empty: `not read: ${failed(o) ?? 'not read'}` }
   const s = o.data.sessions
   if (!s) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: the overview names no sessions` }
   const l = listsOf(c)
   const items = (s.items ?? []).slice().sort((a, b) => (b.behind ?? -1) - (a.behind ?? -1) || (b.calls ?? 0) - (a.calls ?? 0))
+  const seatOf = seatIndex(c)
   const rows = items.map(i => [
-    { text: shortSession(i.session), title: `${i.session}${i.last_seen ? ` · last seen ${CT_TIME.format(new Date(i.last_seen))} CT` : ''}` },
+    { text: seatOf?.get(i.session)?.title ?? shortSession(i.session), title: `${i.session}${seatOf?.get(i.session) ? ` · seat ${seatOf.get(i.session)!.seat}` : ''}${i.last_seen ? ` · last seen ${CT_TIME.format(new Date(i.last_seen))} CT` : ''}` },
     i.harness ? { text: i.harness } : muted('–'),
     i.behind == null ? muted('unknown', 'its checkout\'s main is not known') : i.behind > 0 ? { text: String(i.behind), tone: 'down' as const, title: 'commits to mcp/platform/src it does not have' } : muted('0'),
     num(i.calls ?? 0),
@@ -550,10 +551,23 @@ function currentBlock(c: Ctx): Block {
       ...(s.rule ? [`${s.rule[0].toUpperCase()}${s.rule.slice(1)}.`] : []),
       listsNote(c, reached),
       arrivalNote(l, arrival),
-      `Which line: ${NOT_MEASURED_TEXT} — ${MISSING.sessionLine}.`,
+      lineNote(c, items.map(i => i.session), seatOf),
     ],
     ...(rows.length ? {} : { empty: 'no session has called since the platform started' }),
   }
+}
+
+/** Each seat's session, without the thread: prefix (the roster writes thread:local_… and thread:<codex id>). */
+function seatIndex(c: Ctx): Map<string, SeatEntry> | null {
+  const s = c.src.seats
+  if (!s?.ok) return null
+  return new Map(s.data.filter(e => e.thread).map(e => [e.thread!.replace(/^thread:/, ''), e]))
+}
+
+function lineNote(c: Ctx, sessions: string[], seatOf: Map<string, SeatEntry> | null): string {
+  if (!seatOf) return `Which line: ${c.src.seats && !c.src.seats.ok ? `not read (${c.src.seats.reason})` : `${NOT_MEASURED_TEXT} — ${MISSING.sessionLine}`}.`
+  const named = sessions.filter(s => seatOf.has(s)).length
+  return `Which line: ${named} of ${sessions.length} sessions sit a seat in the roster and show its line; the rest sit none and show their session.`
 }
 
 function lacksCell(l: Lists | null, session: string, harness: string | undefined): Cell {

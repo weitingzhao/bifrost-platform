@@ -175,7 +175,19 @@ function withNotes(b: Block): Block {
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
 export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
-  return spec.blocks.map(id => drawn(withNotes(buildBlock(id, spec, src)), spec, src))
+  return spec.blocks.map(id => drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src))
+}
+
+/** The definition version of each reading a block shows, after its source ("definitions: ci_failures v3"), so a reader
+ *  can tell when a number changed because its rule did (step 2, 2026-12-04). Only the readings the readout answered. */
+export function withDefinitions(b: Block, src: BriefSources): Block {
+  if (!src.evaluation.ok) return b
+  const seen = new Map<string, string>()
+  for (const r of src.evaluation.data.readings ?? [])
+    if (READINGS_FOR[b.id].includes(r.name) && r.definition?.version && !seen.has(r.name)) seen.set(r.name, r.definition.version)
+  if (seen.size === 0) return b
+  const defs = `definitions: ${[...seen].map(([n, v]) => `${n} v${v}`).join(', ')}`
+  return { ...b, source: `${b.source} · ${defs}` }
 }
 
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {

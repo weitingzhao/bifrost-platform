@@ -2,6 +2,7 @@ import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
+import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
 /*
@@ -93,6 +94,15 @@ export async function fetchSessionManifests(signal?: AbortSignal): Promise<Sessi
 export async function fetchReach(signal?: AbortSignal): Promise<Reach> {
   return readReach((read, params, path) => readThroughEngine<unknown>('delivery', read, params, async () => {
     const r = await authedFetch('delivery', path, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
+}
+
+/** The roster's seats with the thread each sits (services-current names a session by its line), through the engine's
+ *  catalog read, else the platform's answer. */
+export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
+  return seatsOf(await readThroughEngine<unknown>('catalog', 'seats', {}, async () => {
+    const r = await authedFetch('seats', '/api/v1/catalog/seats', signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }

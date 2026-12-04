@@ -707,3 +707,23 @@ describe('services-reach', () => {
     expect(b.lead).toContain('waiting longest: bifrost-platform on platform-prod, 2h')
   })
 })
+
+// 2026-12-04 (step 2): a session was only an id; the roster's seats name it by its line, and each block says which
+// definition version its readings were computed with, so a rule change is not read as the system changing.
+describe('lines and definitions', () => {
+  it('names a session by the seat that sits it, else keeps its id', () => {
+    const src = {
+      evaluation: { ok: true as const, data: { readings: [] } },
+      mcpOverview: { ok: true as const, data: { sessions: { current: 2, behind: 0, unknown: 0, items: [{ session: 'local_fe87c412-aaaa', harness: 'claude', behind: 0, calls: 3 }, { session: 'local_12345678-bbbb', harness: 'claude', behind: 0, calls: 1 }] } } },
+      seats: { ok: true as const, data: [{ seat: '10-cockpit', title: 'UI 游戏化', thread: 'thread:local_fe87c412-aaaa' }] },
+    }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-current'), src as never)
+    expect(b.rows.map(r => r[0].text)).toEqual(['UI 游戏化', 'local_12345678'])
+    expect(b.notes?.join(' ')).toContain('1 of 2 sessions sit a seat')
+  })
+  it('adds each reading\'s definition version to the block\'s source', () => {
+    const ev = { readings: [{ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'check' }, value: 3, unit: 'count', definition: { version: '3' } }] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-failures'), { evaluation: { ok: true, data: ev } } as never)
+    expect(b.source).toMatch(/definitions: ci_failures v3$/)
+  })
+})
