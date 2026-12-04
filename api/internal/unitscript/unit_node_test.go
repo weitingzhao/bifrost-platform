@@ -25,7 +25,7 @@ func runNode(t *testing.T, task string, env ...string) outcome {
 // calls it made and the checkout it ran in ({src} in env is that checkout).
 type nodeRun struct {
 	outcome
-	out, calls, src string
+	out, calls, src, install string
 }
 
 func runNodeRun(t *testing.T, task string, env ...string) nodeRun {
@@ -85,6 +85,7 @@ exit "${FAKE_VITEST_EXIT:-0}"
 		return string(b)
 	}
 	o.tests, o.failedTests, o.failClass = read("tests"), read("failed-tests"), read("fail-class")
+	install, _ := os.ReadFile(filepath.Join(result, "install"))
 	calls, _ := os.ReadFile(log)
 	// The package beside is installed before this one, each in its directory (a second try
 	// in the same directory is one install).
@@ -102,7 +103,7 @@ exit "${FAKE_VITEST_EXIT:-0}"
 	if !strings.Contains(string(out), "unit-node: install ") && o.exit == 0 {
 		t.Errorf("the output does not say how long the install took:\n%s", out)
 	}
-	return nodeRun{outcome: o, out: string(out), calls: string(calls), src: dir}
+	return nodeRun{outcome: o, out: string(out), calls: string(calls), src: dir, install: string(install)}
 }
 
 func TestUnitNodeResults(t *testing.T) {
@@ -181,6 +182,13 @@ func TestUnitNodeSharedTree(t *testing.T) {
 	off := runNodeRun(t, "test", append(env, "UNIT_NODE_SHARED_TREE=0")...)
 	if installs(off) == 0 || strings.Contains(off.out, "shared tree") {
 		t.Errorf("UNIT_NODE_SHARED_TREE=0 installs without the tree:\n%s", off.out)
+	}
+	// I23 (2026-12-04): each install says how it went in the result install,
+	// "<seconds> <hit|miss|off> <errno or ->", read by unitexec.Receive.
+	for want, r := range map[string]nodeRun{"miss": first, "hit": second, "off": off} {
+		if f := strings.Fields(r.install); len(f) != 3 || f[1] != want || f[2] != "-" || strings.Trim(f[0], "0123456789") != "" {
+			t.Errorf("the %s install's result: %q", want, r.install)
+		}
 	}
 
 	// Only the newest trees stay: with the stored one gone, the next task

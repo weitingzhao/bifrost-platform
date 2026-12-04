@@ -162,6 +162,18 @@ func Receive(tr TaskRun) (row evidence.UnitRun, done bool, err error) {
 			row.TestsExpected, row.TestsRan, row.TestsSkipped, row.TestsListSHA = &expected, &ran, &skipped, &tests[1]
 		}
 	}
+	// install: "<seconds> <hit|miss|off> <errno or ->" (I23); anything else
+	// records nothing.
+	if f := strings.Fields(results["install"]); len(f) == 3 && (f[1] == "hit" || f[1] == "miss" || f[1] == "off") {
+		if secs, convErr := strconv.Atoi(f[0]); convErr == nil && secs >= 0 {
+			tree := f[1]
+			row.InstallSeconds, row.InstallTree = &secs, &tree
+			if f[2] != "-" && len(f[2]) <= 16 {
+				errno := f[2]
+				row.InstallErrno = &errno
+			}
+		}
+	}
 	if list := results["failed-tests"]; list != "" {
 		for _, name := range strings.Split(list, ",") {
 			if name == "…" {

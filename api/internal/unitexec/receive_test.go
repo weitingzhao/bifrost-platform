@@ -138,6 +138,25 @@ func TestReceiveTakesOnlyTheRunsOwnWord(t *testing.T) {
 	if row, _, _ := Receive(cutList); len(row.FailedTests) != 2 || !row.FailedTestsCut {
 		t.Errorf("a cut list: %v cut %v", row.FailedTests, row.FailedTestsCut)
 	}
+	// I23 (2026-12-04): the metrics line asked for every install's seconds,
+	// tree and errno; a malformed word records nothing rather than a guess.
+	withInstall := func(v string) evidence.UnitRun {
+		row, _, _ := Receive(edit("pass", func(tr *TaskRun) {
+			tr.Status.Results = append(tr.Status.Results, NameValue{Name: "install", Value: v})
+		}))
+		return row
+	}
+	if row := withInstall("1 hit -"); row.InstallSeconds == nil || *row.InstallSeconds != 1 || *row.InstallTree != "hit" || row.InstallErrno != nil {
+		t.Errorf("a hit: %v %v %v", row.InstallSeconds, row.InstallTree, row.InstallErrno)
+	}
+	if row := withInstall("54 miss -28"); row.InstallSeconds == nil || *row.InstallSeconds != 54 || *row.InstallTree != "miss" || row.InstallErrno == nil || *row.InstallErrno != "-28" {
+		t.Errorf("a miss with errno: %v %v %v", row.InstallSeconds, row.InstallTree, row.InstallErrno)
+	}
+	for _, bad := range []string{"", "1 hit", "x hit -", "-1 hit -", "1 warm -", "1 hit - extra"} {
+		if row := withInstall(bad); row.InstallSeconds != nil || row.InstallTree != nil || row.InstallErrno != nil {
+			t.Errorf("install %q was recorded", bad)
+		}
+	}
 	running := edit("pass", func(tr *TaskRun) { tr.Status.Conditions[0].Status = "Unknown" })
 	if _, done, err := Receive(running); done || err != nil {
 		t.Errorf("a run still going: done %v, %v", done, err)

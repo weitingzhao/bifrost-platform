@@ -26,6 +26,7 @@
 # scripts beside it, since a unit's command is a path in its own checkout.
 #
 # Results, one file each:
+#   install       "<seconds> <hit|miss|off> <errno or ->": how the install went
 #   tests         test only: "<tests of this part> <sha256 of the sorted list
 #                 of all test files> <ran> <skipped>"
 #   failed-tests  what failed, comma separated, at most 1500 bytes (cut at a
@@ -75,6 +76,16 @@ install() {
     echo "unit-node: npm ci in $(pwd) failed with the shared cache; once more with a private one"
     npm_config_cache="$(mktemp -d)" npm ci --prefer-offline
   }
+}
+
+# The install's record (I23), also when it fails: seconds, whether a shared
+# tree was linked (hit), installed and offered to the cache (miss) or not used
+# (off), and the first errno npm logged ("-" when none), e.g. -116 for a stale
+# NFS handle.
+record_install() {
+  how=off; [ -n "${tree:-}" ] && how=miss; [ -n "${linked:-}" ] && how=hit
+  errno="$(grep -rhoE 'errno -?[0-9]+' "$npm_config_logs_dir" 2>/dev/null | head -n 1 | cut -d' ' -f2)"
+  echo "$(( $(date +%s) - started )) $how ${errno:--}" > "$result/install"
 }
 
 # Install: the packages beside this one that it depends on, then this one.
@@ -154,7 +165,7 @@ shared_store() {
   # ones no lockfile in use names go first.
   ls -1dt "$UNIT_CACHE/node-trees"/*/ 2>/dev/null | tail -n +$((trees_kept + 1)) | while IFS= read -r old; do rm -rf "$old"; done
 }
-tree=""
+tree=""; linked=""
 if [ -n "${UNIT_CACHE:-}" ] && [ "${UNIT_NODE_SHARED_TREE:-1}" = 1 ] && [ -n "${UNIT_SRC:-}" ]; then
   base="$(cd "$UNIT_SRC" && pwd -P)"; real="$(pwd -P)"; rel="${real#"$base"/}"
   if [ "$rel" != "$real" ] && key="$(shared_key)" && [ "${#key}" = 24 ]; then
@@ -182,17 +193,18 @@ else
     [ -n "$dir" ] || continue
     [ -f "$here/$dir/package.json" ] || { echo "unit-node: $dir, a dependency of this package, is not beside it"; rm -f "$result/.beside" "$result/.beside.keep"; exit 1; }
     echo "==> unit-node: npm ci in $dir"
-    (cd "$here/$dir" && install) || { echo "unit-node: installing $dir failed"; rm -f "$result/.beside" "$result/.beside.keep"; exit 1; }
+    (cd "$here/$dir" && install) || { record_install; echo "unit-node: installing $dir failed"; rm -f "$result/.beside" "$result/.beside.keep"; exit 1; }
   done < "$result/.beside"
   rm -f "$result/.beside"
   echo "==> unit-node: npm ci"
-  install || { echo "unit-node: installing this package failed"; rm -f "$result/.beside.keep"; exit 1; }
+  install || { record_install; echo "unit-node: installing this package failed"; rm -f "$result/.beside.keep"; exit 1; }
   if [ -n "$tree" ]; then
     mkdir -p "$UNIT_CACHE/node-trees" 2>/dev/null
     if shared_store "$tree"; then echo "unit-node: shared tree stored $tree"; else echo "unit-node: shared tree not stored"; fi
   fi
 fi
 rm -f "$result/.beside.keep"
+record_install
 echo "unit-node: install $(( $(date +%s) - started ))s"
 
 started="$(date +%s)"

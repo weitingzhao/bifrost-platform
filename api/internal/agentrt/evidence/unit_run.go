@@ -45,6 +45,11 @@ type UnitRun struct {
 	TestsRan       *int
 	TestsSkipped   *int
 	TestsListSHA   *string
+	// InstallSeconds, InstallTree (hit, miss or off) and InstallErrno: how
+	// the task installed its dependencies (I23); nil when it did not say.
+	InstallSeconds *int
+	InstallTree    *string
+	InstallErrno   *string
 	QueuedSeconds  *int
 	FetchSeconds   *int
 	RunSeconds     *int
@@ -66,12 +71,14 @@ func RecordUnitRun(ctx context.Context, db eventlog.DB, r UnitRun) (bool, error)
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO agentrt.unit_run (plan, repo, unit, task, input_key, commit_sha, shard_index, shard_total, attempt,
 		    class, reason, message, exit_code, failed_tests, failed_tests_cut, tests_expected, tests_ran, tests_skipped, tests_list_sha,
-		    queued_seconds, fetch_seconds, run_seconds, node, run_name, run_uid, started_at, completed_at)
-		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
+		    queued_seconds, fetch_seconds, run_seconds, node, run_name, run_uid, started_at, completed_at,
+		    install_seconds, install_tree, install_errno)
+		  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
 		  ON CONFLICT (run_uid) DO NOTHING`,
 			r.Plan, r.Repo, r.Unit, r.Task, r.InputKey, r.CommitSHA, r.ShardIndex, r.ShardTotal, r.Attempt,
 			r.Class, r.Reason, r.Message, r.ExitCode, failed, r.FailedTestsCut, r.TestsExpected, r.TestsRan, r.TestsSkipped, r.TestsListSHA,
-			r.QueuedSeconds, r.FetchSeconds, r.RunSeconds, r.Node, r.RunName, r.RunUID, r.StartedAt, r.CompletedAt)
+			r.QueuedSeconds, r.FetchSeconds, r.RunSeconds, r.Node, r.RunName, r.RunUID, r.StartedAt, r.CompletedAt,
+			r.InstallSeconds, r.InstallTree, r.InstallErrno)
 		wrote = err == nil && tag.RowsAffected() == 1
 		return err
 	})
@@ -85,7 +92,8 @@ func UnitRunsByKey(ctx context.Context, db eventlog.DB, repo, unit, task, key st
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT plan, repo, unit, task, input_key, commit_sha, shard_index, shard_total, attempt, class, reason, message,
 		    exit_code, failed_tests, failed_tests_cut, tests_expected, tests_ran, tests_skipped, tests_list_sha,
-		    queued_seconds, fetch_seconds, run_seconds, node, run_name, run_uid, started_at, completed_at
+		    queued_seconds, fetch_seconds, run_seconds, node, run_name, run_uid, started_at, completed_at,
+		    install_seconds, install_tree, install_errno
 		  FROM agentrt.unit_run WHERE repo = $1 AND unit = $2 AND task = $3 AND input_key = $4 ORDER BY unit_run_id LIMIT $5`,
 			repo, unit, task, key, limit)
 		if err != nil {
@@ -96,7 +104,8 @@ func UnitRunsByKey(ctx context.Context, db eventlog.DB, repo, unit, task, key st
 			var r UnitRun
 			if err = rows.Scan(&r.Plan, &r.Repo, &r.Unit, &r.Task, &r.InputKey, &r.CommitSHA, &r.ShardIndex, &r.ShardTotal, &r.Attempt, &r.Class, &r.Reason, &r.Message,
 				&r.ExitCode, &r.FailedTests, &r.FailedTestsCut, &r.TestsExpected, &r.TestsRan, &r.TestsSkipped, &r.TestsListSHA,
-				&r.QueuedSeconds, &r.FetchSeconds, &r.RunSeconds, &r.Node, &r.RunName, &r.RunUID, &r.StartedAt, &r.CompletedAt); err != nil {
+				&r.QueuedSeconds, &r.FetchSeconds, &r.RunSeconds, &r.Node, &r.RunName, &r.RunUID, &r.StartedAt, &r.CompletedAt,
+				&r.InstallSeconds, &r.InstallTree, &r.InstallErrno); err != nil {
 				return err
 			}
 			out = append(out, r)
