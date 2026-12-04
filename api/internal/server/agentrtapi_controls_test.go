@@ -222,9 +222,10 @@ func TestStopAgainAfterLift(t *testing.T) {
 	if second["control_id"] == first["control_id"] {
 		t.Fatalf("a new stop answered with the old: %v", second)
 	}
-	_, inForce := call(t, s, "viewer", "GET", "controls", nil)
-	if list := inForce["controls"].([]any); len(list) != 1 || list[0].(map[string]any)["control_id"] != second["control_id"] {
-		t.Fatalf("in force: %v", inForce)
+	// The controls in force are read where the console reads them, progress.
+	_, progress := call(t, s, "viewer", "GET", "progress", nil)
+	if list, _ := progress["controls"].([]any); len(list) != 1 || list[0].(map[string]any)["control_id"] != second["control_id"] {
+		t.Fatalf("in force: %v", progress["controls"])
 	}
 }
 
