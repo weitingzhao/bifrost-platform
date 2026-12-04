@@ -380,7 +380,7 @@ it('draws the verdict and the pipeline, and opens the run in flight from its lit
   expect(within(verdict).getByRole('heading', { level: 1 })).not.toHaveTextContent('release window')
   expect(verdict).toHaveTextContent('One change is in CI, at test-api. Of the last 4 runs 3 are green, 1 red.')
   // 2026-12-02 PROD phone check item 9: the cause's face says what is releasing; the holder opens under it.
-  const windowCause = within(verdict).getByText('The release window is held: platform is releasing.')
+  const windowCause = within(verdict).getByText('The release window is held: platform is releasing · held by agent-8-comm.')
   expect(windowCause.tagName).toBe('SUMMARY')
   expect(windowCause.closest('details')).toHaveTextContent('held by agent-8-comm for bifrost-platform')
   expect(verdict.textContent!.split('The release window is held').length - 1).toBe(1)

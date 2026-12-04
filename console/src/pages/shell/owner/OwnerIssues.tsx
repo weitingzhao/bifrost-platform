@@ -74,6 +74,7 @@ export function OwnerIssues() {
               <span>{i.detail}</span>
               {i.gap ? <span className="text-muted-foreground">{`Gap: ${i.gap}`}</span> : null}
               <span className="text-muted-foreground">{`Who acts: ${i.to ?? '—'} · status ${i.status} · after the law: ${cameBack(i)}`}</span>
+              <span className="text-muted-foreground">{`v${i.version} by ${i.by} on ${day(i.at)}`}</span>
             </div>
           </details>
         </li>)}
@@ -97,7 +98,7 @@ export function OwnerIssues() {
                         {(i.quotes ?? []).map((qt, k) => <q key={k} className="block text-muted-foreground">{qt}</q>)}
                         <span>{i.detail}</span>
                         {i.gap ? <span className="text-muted-foreground">{`Gap: ${i.gap}`}</span> : null}
-                        <span className="text-muted-foreground">{`${i.kinds.join(', ')} · first ${day(i.first_at)} · ${i.evidence.length} messages · v${i.version} by ${i.by}`}</span>
+                        <span className="text-muted-foreground">{`${i.kinds.join(', ')} · first ${day(i.first_at)} · ${i.evidence.length} messages · v${i.version} by ${i.by} on ${day(i.at)}`}</span>
                       </div>
                     </details>
                   </td>
@@ -106,7 +107,7 @@ export function OwnerIssues() {
                   <td className="p-1">{ISSUE_ACTIONS.find(([k]) => k === i.action)?.[1] ?? i.action}</td>
                   <td className="p-1">{i.to ?? '—'}</td>
                   <td className="p-1">{i.laws?.length ? i.laws.join(', ') : '—'}</td>
-                  <td className="p-1">{i.status}</td>
+                  <td className="p-1">{i.status}<span className="block text-xs text-muted-foreground">{`v${i.version} by ${i.by} · ${day(i.at)}`}</span></td>
                   <td className="p-1">{cameBack(i)}</td>
                 </tr>
               ))}

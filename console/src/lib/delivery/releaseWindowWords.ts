@@ -1,6 +1,6 @@
 /**
  * A held release window in plain words, for a page's headline: what is releasing and how long the window has left.
- * The holder (a run name or a process id) is not what a reader asks first; pages put it in the expanded part.
+ * The holder (a run name or a process id) signs the headline at its end; pages give the rest of it in the expanded part.
  */
 export type HeldWindow = { who: string; what?: string | null; expires_at?: string | null }
 
@@ -23,8 +23,17 @@ export function windowLeft(expiresAt: string | null | undefined, now: number): s
   return min < 60 ? `window ${min} min left` : `window ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''} left`
 }
 
-/** `platform is releasing, window 4 min left`. */
+/**
+ * Who holds the window, short enough for a headline: a delivery run is named as such (its run id is the detail), a
+ * person or an agent by name.
+ */
+export function holderName(who: string): string {
+  const w = who.trim()
+  return /^bifrost-deliver-/.test(w) ? 'its delivery run' : w
+}
+
+/** `platform is releasing, window 4 min left · held by agent-8-comm`: a claim on the page carries who made it. */
 export function heldWords(w: HeldWindow, now: number): string {
   const left = windowLeft(w.expires_at, now)
-  return `${heldSubject(w)} is releasing${left ? `, ${left}` : ''}`
+  return `${heldSubject(w)} is releasing${left ? `, ${left}` : ''}${holderName(w.who) ? ` · held by ${holderName(w.who)}` : ''}`
 }

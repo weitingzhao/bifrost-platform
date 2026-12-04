@@ -4,7 +4,8 @@ import { heldSubject, heldWords, windowLeft } from '../releaseWindowWords'
 const NOW = Date.parse('2026-12-02T20:00:00Z')
 
 // Origin: 2026-12-02 PROD phone check item 9 — CI and Releases led with the holder's run name
-// (bifrost-deliver-platform-1796257025); the headline says what is releasing and the time left instead.
+// (bifrost-deliver-platform-1796257025); the headline says what is releasing and the time left instead. Audit verdict
+// b57d257c (2026-12-04): the headline is signed at its end; a delivery run by kind, so its run id stays out.
 describe('releaseWindowWords', () => {
   it('names the repositories without the bifrost- prefix, and reads the run name only when what is empty', () => {
     expect(heldSubject({ who: 'agent-8', what: 'bifrost-platform' })).toBe('platform')
@@ -19,6 +20,6 @@ describe('releaseWindowWords', () => {
     expect(windowLeft(new Date(NOW - 1).toISOString(), NOW)).toBe('window past its expiry')
     expect(windowLeft(null, NOW)).toBe('')
     expect(heldWords({ who: 'bifrost-deliver-platform-1796257025', expires_at: new Date(NOW + 4 * 60_000).toISOString() }, NOW))
-      .toBe('platform is releasing, window 4 min left')
+      .toBe('platform is releasing, window 4 min left · held by its delivery run')
   })
 })

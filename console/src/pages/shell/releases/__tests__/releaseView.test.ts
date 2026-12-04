@@ -297,8 +297,9 @@ describe('releaseWindowView', () => {
       now,
     })
     expect(view.state).toBe('held')
-    // 2026-12-02 PROD phone check item 9: the text says what is releasing and the time left; the holder is detail.
-    expect(view.text).toBe('platform is releasing, window 4 min left')
+    // 2026-12-02 PROD phone check item 9: the text says what is releasing and the time left; audit verdict b57d257c
+    // (2026-12-04): the claim is signed at its end, a delivery run by kind, its run id left to the detail.
+    expect(view.text).toBe('platform is releasing, window 4 min left · held by ada@host')
     expect(view.detail).toBe('held by ada@host · bifrost-platform · prod · held 12m · release 0.9')
   })
 })
