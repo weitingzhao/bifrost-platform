@@ -45,6 +45,9 @@ type shared struct {
 	mu      sync.Mutex
 	gen     uint64
 	answers map[string]afterResult
+	// missed, when set (tests only), runs between a cache miss and the
+	// shared read, where another flight may finish.
+	missed func()
 }
 
 func (s *shared) cached(gen uint64, key string) (afterResult, bool) {
@@ -85,8 +88,19 @@ func (g *Gate) after(ctx context.Context, cursor relay.Cursor, limit int, types 
 		if a, ok := g.shared.cached(gen, key); ok {
 			return a.rows, a.next, nil
 		}
+		if g.shared.missed != nil {
+			g.shared.missed()
+		}
 	}
 	ch := g.shared.flight.DoChan(strconv.FormatUint(gen, 10)+"|"+key, func() (any, error) {
+		// Look again: between the miss above and DoChan another flight for
+		// this key may have finished and left, keeping its answer; without
+		// this look the late waiter read the ledger again.
+		if cache {
+			if a, ok := g.shared.cached(gen, key); ok {
+				return a, nil
+			}
+		}
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
 		defer cancel()
 		rows, next, err := g.Ledger.After(rctx, cursor, limit, types)

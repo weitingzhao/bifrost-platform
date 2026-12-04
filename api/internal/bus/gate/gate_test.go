@@ -311,3 +311,34 @@ func TestIdleWaitersCostNoReadsAndTheFollowerWakesThem(t *testing.T) {
 		t.Fatalf("without NATS the follower did not wake the waiter: after %s, %+v", took, a)
 	}
 }
+
+// 2026-12-04 ci-full-55f84e455987: 8 ledger reads for 20 waiters woken by one
+// event. A waiter missed the kept answer, and before it joined the shared
+// read that read finished and left, so it started a read of its own. The
+// hook holds the waiter in that gap while another read finishes; the late
+// waiter must take the kept answer. Positive control: without the second
+// look inside the flight this counts 2 reads.
+func TestLateWaiterTakesTheAnswerKeptInTheGap(t *testing.T) {
+	l := &fakeLedger{horizon: 50}
+	g := newGate(t, l)
+	g.shared.following.Store(true)
+	g.Wake.Notify()
+	cursor := relay.Cursor{TxID: 50}
+	types := []string{"git.main.advanced"}
+	held := false
+	g.shared.missed = func() {
+		if held {
+			return
+		}
+		held = true
+		if _, _, err := g.after(context.Background(), cursor, 10, types); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, _, err := g.after(context.Background(), cursor, 10, types); err != nil {
+		t.Fatal(err)
+	}
+	if c := l.count(); c != 1 {
+		t.Fatalf("%d ledger reads for one wake; want 1", c)
+	}
+}
