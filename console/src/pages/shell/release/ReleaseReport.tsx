@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 import { fetchQueue, fetchRunning, fetchUnreleased, type Queued } from './releaseReportReads'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { CiDaily } from './CiDaily'
 import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
 
 async function fetchReadout(signal: AbortSignal): Promise<Readout> {
@@ -52,6 +53,8 @@ export function ReleaseReport() {
       Every number is the platform's evaluation readout{r?.definition_version != null ? ` (definitions v${r.definition_version})` : ''} or its delivery read; none is computed here.
     </p>
     {readError && <p role="alert" className="m-0 text-sm">{`The readout could not be read: ${readError}. Unknown.`}</p>}
+
+    <CiDaily />
 
     <Section title="This week" source="GET /api/v1/readings/evaluation">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
