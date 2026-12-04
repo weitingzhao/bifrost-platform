@@ -112,6 +112,14 @@ type Roster struct {
 	// Addresses are the threads mail to roster:<seat id or name> goes to
 	// (a seat no one sits goes to its liaison's thread, as the map gives it).
 	Addresses map[string]string
+	// ReportsTo is each seat's superior seat id (owner at the top), by seat
+	// id, as the map's workforce computes it; mail to team:<seat> and up
+	// follows it (Recipients).
+	ReportsTo map[string]string
+	// SeatIDs names each seat id for its id and its name.
+	SeatIDs map[string]string
+	// ThreadSeats are the seat ids each thread sits, by actor id.
+	ThreadSeats map[string][]string
 }
 
 func (r Roster) domainsOf(actorID string) []string { return r.Seats[actorID] }

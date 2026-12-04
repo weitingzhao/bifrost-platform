@@ -26,6 +26,7 @@ var CoordReadLetters = coord.ReadLetters
 var CoordReadRecipientMail = coord.ReadRecipientMail
 
 type CoordRoster = coord.Roster
+type CoordReportingLines = coord.ReportingLines
 
 const CoordSeatMailType = coord.SeatMailType
 

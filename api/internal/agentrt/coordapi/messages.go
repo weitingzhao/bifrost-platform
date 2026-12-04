@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 )
@@ -31,6 +32,10 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	who, err := rt.Host.Writer(r)
 	if err != nil {
 		rt.Host.Fail(w, err)
+		return
+	}
+	if coord.Fans(b.To) {
+		rt.sendFanned(w, r, who, b)
 		return
 	}
 	to := b.To
@@ -61,6 +66,43 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 		if rm, err := coord.ReadRecipientMail(r.Context(), rt.Host.DB(), to, id, time.Now()); err == nil {
 			out["recipient"] = rm
 		}
+	}
+	rt.Host.JSON(w, http.StatusOK, out)
+}
+
+// sendFanned sends one letter to each actor team:<seat> or up resolves to
+// (coord.Roster.Recipients), in order; it stops at the first that is
+// refused and answers what was sent before it.
+func (rt Routes) sendFanned(w http.ResponseWriter, r *http.Request, who actor.Writer, b messageBody) {
+	ro := coord.Roster{}
+	if rt.Roster != nil {
+		ro = rt.Roster()
+	}
+	to, err := ro.Recipients(b.To, who.Actor)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	ids := []string{}
+	for _, one := range to {
+		id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, one, b.Kind, []byte(b.Body), b.Matter)
+		if err != nil {
+			if len(ids) == 0 {
+				rt.Host.Fail(w, err)
+				return
+			}
+			rt.Host.JSON(w, http.StatusOK, map[string]any{"message_ids": ids, "from": who.Actor, "to": to[:len(ids)], "resolved_from": b.To,
+				"not_sent": to[len(ids):], "error": err.Error()})
+			return
+		}
+		ids = append(ids, id)
+	}
+	out := map[string]any{"message_ids": ids, "from": who.Actor, "to": to, "resolved_from": b.To}
+	if len(ids) == 1 {
+		out["message_id"] = ids[0]
+	}
+	if coord.Leaks([]byte(b.Body)) {
+		out["secret_note"] = "this letter looks like it holds a secret (a key, token or password); Ops shows letters masked, but the stored text keeps it: do not write secrets into letters"
 	}
 	rt.Host.JSON(w, http.StatusOK, out)
 }

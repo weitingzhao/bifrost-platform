@@ -1,6 +1,7 @@
 package coord
 
 import (
+	"sort"
 	"strings"
 
 	writer "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
@@ -28,3 +29,95 @@ func (r Roster) ResolveAddress(to string) (string, error) {
 	}
 	return thread, nil
 }
+
+// TeamPrefix addresses the seats that report to a seat: team:<seat id or
+// name> goes to each of its direct reports' threads, one letter each.
+const TeamPrefix = "team:"
+
+// UpAddress goes to the seat the sender's seat reports to.
+const UpAddress = "up"
+
+// Fans says the address is one the platform resolves through the roster.
+func Fans(to string) bool {
+	return strings.HasPrefix(to, TeamPrefix) || to == UpAddress
+}
+
+// Recipients gives the actors a letter from the sender addressed to goes
+// to: team:<seat> its direct reports' threads (the sender left out), up
+// the thread of the seat the sender's seat reports to (the Owner when it
+// reports to owner), roster:<seat> as ResolveAddress, any other address
+// itself. An address that resolves to nobody is refused with why.
+func (r Roster) Recipients(to, from string) ([]string, error) {
+	switch {
+	case strings.HasPrefix(to, TeamPrefix):
+		if len(r.ReportsTo) == 0 {
+			return nil, eventlog.Invalid("%s: the reporting lines are not read yet; address roster:<seat>", to)
+		}
+		name := strings.TrimSpace(strings.TrimPrefix(to, TeamPrefix))
+		id := r.SeatIDs[name]
+		if id == "" {
+			return nil, eventlog.Invalid("%s: no seat with that id or name", to)
+		}
+		var reports []string
+		for seat, up := range r.ReportsTo {
+			if up == id {
+				reports = append(reports, seat)
+			}
+		}
+		sort.Strings(reports)
+		out := r.threadsOf(reports, from)
+		if len(out) == 0 {
+			return nil, eventlog.Invalid("%s: no seat that reports to %s has a thread to write to", to, id)
+		}
+		return out, nil
+	case to == UpAddress:
+		seats := r.ThreadSeats[from]
+		if len(seats) == 0 {
+			return nil, eventlog.Invalid("up: %s sits no seat, so it reports to nobody", from)
+		}
+		var ups []string
+		for _, s := range seats {
+			if up := r.ReportsTo[s]; up != "" {
+				ups = append(ups, up)
+			}
+		}
+		sort.Strings(ups)
+		var out []string
+		seen := map[string]bool{}
+		for _, up := range ups {
+			if up == "owner" && !seen["owner"] {
+				seen["owner"] = true
+				out = append(out, "owner")
+			}
+		}
+		out = append(out, r.threadsOf(ups, from)...)
+		if len(out) == 0 {
+			return nil, eventlog.Invalid("up: the seats %s sits (%s) report to no seat with a thread", from, strings.Join(seats, ", "))
+		}
+		return out, nil
+	case strings.HasPrefix(to, RosterPrefix):
+		one, err := r.ResolveAddress(to)
+		if err != nil {
+			return nil, err
+		}
+		return []string{one}, nil
+	}
+	return []string{to}, nil
+}
+
+// threadsOf are the seats' threads, each once, the sender's own left out.
+func (r Roster) threadsOf(seats []string, from string) []string {
+	var out []string
+	seen := map[string]bool{from: true}
+	for _, s := range seats {
+		th := r.Addresses[s]
+		if th == "" || seen[th] || writer.KindOf(th) == "" {
+			continue
+		}
+		seen[th] = true
+		out = append(out, th)
+	}
+	return out
+}
+
+func sortStrings(s []string) { sort.Strings(s) }

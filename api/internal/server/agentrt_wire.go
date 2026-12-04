@@ -105,9 +105,23 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	// The memory store's view of the roster (LAW-18 六): the ownership
 	// table's domains and each seated thread's domains, from the map's last
 	// kept read; a seat that ended seats no one.
+	// The reporting lines mail to team:<seat> and up follows: the map's
+	// workforce reports_to, read from the roster alone (nothing lent).
+	lines := &coordassembly.CoordReportingLines{Read: func(ctx context.Context) map[string]string {
+		out := map[string]string{}
+		for _, d := range s.catalogScanner().Workforce(ctx, catalog.WorkforceInputs{}).Domains {
+			for _, m := range d.Members {
+				if m.ReportsTo != "" {
+					out[m.Seat] = m.ReportsTo
+				}
+			}
+		}
+		return out
+	}}
 	rt.api.Roster = func() coordassembly.CoordRoster {
 		doc := s.catalogScanner().Seats()
-		ro := coordassembly.CoordRoster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{}}
+		ro := coordassembly.CoordRoster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{},
+			SeatIDs: map[string]string{}, ThreadSeats: map[string][]string{}, ReportsTo: lines.Get()}
 		for id := range doc.Domains {
 			ro.Domains[id] = true
 		}
@@ -116,7 +130,14 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				ro.Seats[st.Thread] = append(append(ro.Seats[st.Thread], st.Domain), st.AlsoDomains...)
 			}
 			// Mail to roster:<seat>: the thread the map gives it (a liaison's when no one sits it).
+			if st.Ended == "" {
+				ro.SeatIDs[st.Seat] = st.Seat
+				if st.Name != "" {
+					ro.SeatIDs[st.Name] = st.Seat
+				}
+			}
 			if st.Thread != "" && st.Ended == "" {
+				ro.ThreadSeats[st.Thread] = append(ro.ThreadSeats[st.Thread], st.Seat)
 				ro.Addresses[st.Seat] = st.Thread
 				if st.Name != "" {
 					ro.Addresses[st.Name] = st.Thread

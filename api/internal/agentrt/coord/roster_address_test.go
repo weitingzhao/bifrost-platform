@@ -2,6 +2,7 @@ package coord_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
@@ -32,5 +33,40 @@ func TestRosterAddressResolvesSeatsAndLiaisons(t *testing.T) {
 	}
 	if _, err := (coord.Roster{}).ResolveAddress("roster:station"); !errors.Is(err, eventlog.ErrInvalid) {
 		t.Fatalf("an unread roster resolved: %v", err)
+	}
+}
+
+// Origin: 2026-12-03, ledger 8-2-comm-desk/I27: mail follows the reporting
+// lines. team:<seat> goes to each direct report's thread once, the sender
+// left out; up goes to the sender's superior, the Owner at the top; an
+// address that resolves to nobody is refused, and roster: and a plain
+// address resolve as before (the controls).
+func TestTeamAndUpFollowTheReportingLines(t *testing.T) {
+	ro := coord.Roster{
+		Addresses:   map[string]string{"8-0-lead": "thread:local_lead", "lead": "thread:local_lead", "8-2-comm-desk": "thread:local_comm", "8-3-ci": "thread:local_ci", "8-4-idle": ""},
+		SeatIDs:     map[string]string{"8-0-lead": "8-0-lead", "lead": "8-0-lead", "8-2-comm-desk": "8-2-comm-desk", "8-3-ci": "8-3-ci", "8-4-idle": "8-4-idle"},
+		ReportsTo:   map[string]string{"8-0-lead": "owner", "8-2-comm-desk": "8-0-lead", "8-3-ci": "8-0-lead", "8-4-idle": "8-0-lead"},
+		ThreadSeats: map[string][]string{"thread:local_lead": {"8-0-lead"}, "thread:local_comm": {"8-2-comm-desk"}},
+	}
+	check := func(to, from string, want ...string) {
+		t.Helper()
+		got, err := ro.Recipients(to, from)
+		if err != nil || strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("%s from %s: %v %v, want %v", to, from, got, err, want)
+		}
+	}
+	check("team:lead", "owner", "thread:local_comm", "thread:local_ci")
+	check("team:8-0-lead", "thread:local_comm", "thread:local_ci")
+	check("up", "thread:local_comm", "thread:local_lead")
+	check("up", "thread:local_lead", "owner")
+	check("roster:8-3-ci", "owner", "thread:local_ci")
+	check("thread:local_x", "owner", "thread:local_x")
+	for _, c := range [][2]string{{"team:8-3-ci", "owner"}, {"team:nobody", "owner"}, {"up", "thread:local_stranger"}} {
+		if _, err := ro.Recipients(c[0], c[1]); !errors.Is(err, eventlog.ErrInvalid) {
+			t.Fatalf("%s from %s: %v, want invalid", c[0], c[1], err)
+		}
+	}
+	if _, err := (coord.Roster{}).Recipients("team:lead", "owner"); !errors.Is(err, eventlog.ErrInvalid) {
+		t.Fatalf("unread reporting lines resolved: %v", err)
 	}
 }

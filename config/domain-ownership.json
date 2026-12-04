@@ -680,6 +680,7 @@
           {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/bus/problems", "handler": "api/internal/server.handleBusProblems", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/readings/evaluation", "handler": "api/internal/coordination/assembly.EvalHandler", "consumers": ["console", "mcp"]},
+          {"method": "GET", "path": "/api/v1/agentrt/team", "handler": "api/internal/agentrt/coordapi.Routes.HandleTeam", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandlePost", "consumers": ["hook"]},
           {"method": "GET", "path": "/api/v1/agentrt/said-stream", "handler": "api/internal/saidstream.Store.HandleGet", "consumers": ["console"]},
           {"method": "GET", "path": "/api/v1/agentrt/said-stream/sessions", "handler": "api/internal/saidstream.Store.HandleSessions", "consumers": ["console"]},
