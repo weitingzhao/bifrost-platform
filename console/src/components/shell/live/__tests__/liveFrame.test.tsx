@@ -76,6 +76,20 @@ describe('LiveFrame', () => {
       expect(await screen.findByRole('button', { name: 'Reset layout' })).toBeTruthy()
     } finally { Element.prototype.scrollIntoView = real }
   })
+  // Design line's STG review of 9e208926c (2026-12-03): Reset layout cleared tabs, splits and the sidebar with no way
+  // back; it now offers Undo, which brings the layout back as it was.
+  it('offers Undo after Reset layout and brings the tabs back', async () => {
+    localStorage.setItem('bifrost.shell.layout.v1:viewer-a', JSON.stringify({ tabs: ['#command', '#work?section=ci'], tab: 0 }))
+    mount()
+    const strip = await screen.findByRole('tablist', { name: 'Open pages' })
+    const before = within(strip).getAllByRole('tab').length
+    expect(before).toBeGreaterThan(1)
+    fireEvent.click(screen.getByRole('button', { name: 'View: Console' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset layout' }))
+    expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab').length).toBeLessThan(before)
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Undo/ }))
+    expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab').length).toBe(before)
+  })
   it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))

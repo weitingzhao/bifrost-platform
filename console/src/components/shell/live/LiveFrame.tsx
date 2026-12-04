@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FramePane, FrameSection, FrameSidebar, LiveRow, PhoneDock, Popover, PopoverContent, PopoverTrigger,
-  RoundButton, ScopeButton, SegmentControl, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
+  RoundButton, ScopeButton, SegmentControl, ShortcutEditor, ShortcutGrid, UndoToast, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
 import {
   Activity, ArrowLeftRight, ChevronDown, Plus, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
@@ -642,6 +642,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const place = loopPlaceOf(hash)
   const inbox = useInbox()
   const [layout, edit] = useViewerLayout()
+  // Reset layout clears tabs, splits and the sidebar at once: it asks nothing and offers the way back instead.
+  const [resetFrom, setResetFrom] = useState<typeof layout | null>(null)
   // The shown tab follows the address (a link followed, back and forward).
   useEffect(() => { edit(l => followTab(l, hash)) }, [hash, edit])
   // The tab's page area, cut as the viewer cut it (wide enough screens only), and the part being worked in. The sidebar
@@ -861,7 +863,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
       <Tabs layout={layout} edit={edit} hash={hash} onPart={setFocus} />
       {picker}
-      <div className="live-chrome-controls"><ViewsMenu onReset={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))} /></div>
+      <div className="live-chrome-controls"><ViewsMenu onReset={() => { setResetFrom(layout); edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts })) }} /></div>
     </div>
   )
   const mainPane = (
@@ -919,6 +921,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
       {side.at === 'left' ? <>{sidebar}{gutter}{pane}</> : <>{pane}{gutter}{sidebar}</>}
+      <UndoToast open={resetFrom != null} message="Layout reset" onAction={() => { const prev = resetFrom; if (prev) edit(() => prev) }} onClose={() => setResetFrom(null)} />
     </div>
   )
 }
