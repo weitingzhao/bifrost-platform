@@ -543,7 +543,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
           </main>
         ) : (
           <FramePane title={title} leading={<RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>}>
-            <div className="live-large"><h1>{title}</h1>{views}</div>
+            <div className="live-large"><h1>{title}</h1></div>
+            {views}
             {children}
           </FramePane>
         )}
@@ -585,6 +586,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       side={side.at} width={side.width}
       header={<>
         <ScopeSwitch button={scopeButton(() => undefined)} scope={scope} hash={hash} items={inbox.items} />
+        {/* Crew's sidebar search finds people; the global search keeps a round button here. */}
+        {scope === 'crew' ? <RoundButton label="Search" onClick={() => go('#loop-search')}><Search aria-hidden /></RoundButton> : null}
         <RoundButton label="Hide sidebar (⌘\)" onClick={() => edit(l => setSide(l, { open: false }))}><PanelLeft aria-hidden /></RoundButton>
       </>}
       onSearch={scope === 'crew' ? undefined : () => go('#loop-search')} searchHint="⌘K"
