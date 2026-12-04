@@ -21,7 +21,7 @@ func TestMCPSessionsKeepEachSessionsLast(t *testing.T) {
 		if behind != "" {
 			r.Header.Set(mcpBehindHeader, behind)
 		}
-		s.record(r)
+		s.record(r, 0, 0)
 	}
 	req("local_a", "aaaaaaa", "2", "claude")
 	now = now.Add(time.Minute)
@@ -61,7 +61,7 @@ func TestMCPSessionsBounded(t *testing.T) {
 		r := httptest.NewRequest("GET", "/x", nil)
 		r.Header.Set(sessionHeader, "s"+time.Duration(i).String())
 		r.Header.Set(mcpCodeHeader, "abcdef1")
-		s.record(r)
+		s.record(r, 0, 0)
 	}
 	if n := len(s.list()); n != mcpSessionsKept {
 		t.Fatalf("kept %d, want %d", n, mcpSessionsKept)

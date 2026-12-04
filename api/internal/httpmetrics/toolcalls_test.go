@@ -79,3 +79,40 @@ func TestToolCallsInvalidHarnessIsOther(t *testing.T) {
 		t.Fatalf("an invalid harness must count as other:\n%s", out)
 	}
 }
+
+// UI line request 2026-12-04 (#brief services block): calls were counted but not their size or time, so
+// "what does a tool cost the agent that reads it" read not measured.
+func TestToolCostBytesAndDurationByTool(t *testing.T) {
+	m := New()
+	m.SetMCPTools([]string{"get_ledger"})
+	r := chi.NewRouter()
+	r.Use(m.Middleware(r))
+	r.Get("/api/v1/big", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, 1234)) })
+	h := map[string]string{toolHeader: "get_ledger", harnessHeader: "claude", sessionHeader: "local_abc", mcpCodeHeader: "abcdef1"}
+	call(t, r, "/api/v1/big", h)
+	call(t, r, "/api/v1/big", h)
+	out := rendered(m)
+	for _, want := range []string{
+		`mcp_tool_response_bytes_total{tool="get_ledger"} 2468`,
+		`mcp_tool_duration_seconds_count{tool="get_ledger"} 2`,
+		`mcp_tool_duration_seconds_bucket{tool="get_ledger",le="+Inf"} 2`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s in\n%s", want, out)
+		}
+	}
+	s := m.MCPSessions()
+	if len(s) != 1 || s[0].Bytes != 2468 || s[0].Calls != 2 {
+		t.Fatalf("session bytes: %+v", s)
+	}
+}
+
+// Positive control for the test above: a request without the tool header adds no cost series.
+func TestToolCostNotRecordedWithoutHeader(t *testing.T) {
+	m := New()
+	m.SetMCPTools([]string{"get_ledger"})
+	call(t, toolServer(m), "/api/v1/x", nil)
+	if out := rendered(m); strings.Contains(out, "mcp_tool_response_bytes_total{") || strings.Contains(out, "mcp_tool_duration_seconds_count{") {
+		t.Fatalf("no tool header, no cost series:\n%s", out)
+	}
+}

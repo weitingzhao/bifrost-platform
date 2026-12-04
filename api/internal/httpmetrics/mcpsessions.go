@@ -42,6 +42,10 @@ type MCPSession struct {
 	Behind   *int      `json:"behind"`
 	LastSeen time.Time `json:"last_seen"`
 	Calls    uint64    `json:"calls"`
+	// Bytes and Seconds add up the platform's answers to this session since it was first seen
+	// (or since the platform restarted): body bytes written, and time spent, long polls included.
+	Bytes   uint64  `json:"bytes"`
+	Seconds float64 `json:"seconds"`
 }
 
 type mcpSessions struct {
@@ -50,7 +54,7 @@ type mcpSessions struct {
 	now  func() time.Time
 }
 
-func (s *mcpSessions) record(r *http.Request) {
+func (s *mcpSessions) record(r *http.Request, bytes int, d time.Duration) {
 	code := strings.TrimSpace(r.Header.Get(mcpCodeHeader))
 	session := strings.TrimSpace(r.Header.Get(sessionHeader))
 	if !mcpCodeRE.MatchString(code) || !mcpSessionRE.MatchString(session) {
@@ -83,6 +87,10 @@ func (s *mcpSessions) record(r *http.Request) {
 	}
 	e.Harness, e.Code, e.Behind, e.LastSeen = harness, code, behind, now().UTC()
 	e.Calls++
+	if bytes > 0 {
+		e.Bytes += uint64(bytes)
+	}
+	e.Seconds += d.Seconds()
 }
 
 func (s *mcpSessions) dropOldest() {
