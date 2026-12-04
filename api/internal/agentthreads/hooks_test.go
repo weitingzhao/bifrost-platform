@@ -53,12 +53,17 @@ func TestHooksOverLimitOrBadNameDroppedBeatKept(t *testing.T) {
 	}
 }
 
-func TestHooksIgnoredOutsideSessionStartAndOptional(t *testing.T) {
+// 2026-12-04: thread-heartbeat (infra 0a2c7463) re-sends the lists on a turn_start when they changed, so a
+// long-lived session reports a new hook; a turn_start's lists are kept like a session_start's.
+func TestHooksKeptFromTurnStartAndOptional(t *testing.T) {
 	var st State
-	st.Apply(hookBeat(t, TurnStart, 1, []string{"seat-card"}), t0)
-	st.Apply(hookBeat(t, SessionStart, 2, nil), t0)
+	st.Apply(hookBeat(t, SessionStart, 1, nil), t0)
 	if len(st.HookSets) != 0 || st.HooksDropped != 0 {
-		t.Fatalf("only a session_start with hooks is kept; an old client sends none: %+v", st.HookSets)
+		t.Fatalf("an old client sends no list and nothing is kept: %+v", st.HookSets)
+	}
+	st.Apply(hookBeat(t, TurnStart, 2, []string{"seat-card"}), t0)
+	if strings.Join(st.HookSets["mini-01/codex"].Hooks, ",") != "seat-card" {
+		t.Fatalf("a turn_start's list is kept: %+v", st.HookSets)
 	}
 }
 

@@ -124,6 +124,7 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Usage            any         `json:"usage"`
 		Account          string      `json:"account"`
 		Limits           any         `json:"limits"`
+		Manifest         *Manifest   `json:"manifest,omitempty"`
 	}{
 		Thread: t.Thread, Vendor: t.Vendor, Host: t.Host, Work: t.Work, Title: t.Title,
 		Event: event, Tool: t.Tool, ToolTimeoutS: t.ToolTimeoutS, Reason: reason,
@@ -133,6 +134,7 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Session: session, Epoch: epoch, HostIDSource: t.HostIDSource, TokenKind: t.TokenKind,
 		Model: t.Model, HarnessVersion: t.HarnessVersion,
 		Usage: usageView(t.Usage), Account: v.Account, Limits: limitsView(t.Usage),
+		Manifest: t.Manifest,
 	}
 	if out.Account == "" {
 		out.Account = unmeasured

@@ -318,6 +318,9 @@ type Thread struct {
 	// Usage is the session's used tokens as last sent; listed, with
 	// "unmeasured" for a session that never sent them.
 	Usage *Usage `json:"usage,omitempty"`
+	// Manifest is the hooks and skills this session last reported, with each
+	// name's first sighting; listed (manifest.go).
+	Manifest *Manifest `json:"manifest,omitempty"`
 	// OpenedTurn is set once this session has sent turn_start. It is not listed.
 	OpenedTurn bool `json:"opened_turn,omitempty"`
 	// OpenedTurnAt is the last actual turn_start, independent of later events.
@@ -453,7 +456,7 @@ func foreignThread(t Thread, seen bool, b Beat) bool {
 // beat was stored.
 func (st *State) Apply(b Beat, at time.Time) bool {
 	ok := st.apply(b, at)
-	if ok && b.Event == SessionStart {
+	if ok && (b.Event == SessionStart || b.Event == TurnStart) {
 		st.applyHooks(b, at)
 	}
 	return ok
@@ -607,6 +610,7 @@ func (st *State) apply(b Beat, at time.Time) bool {
 	if b.Usage != nil {
 		t.Usage = b.Usage
 	}
+	t.applyManifest(b, at)
 	if b.Event == TurnStart {
 		t.OpenedTurn = true
 		t.OpenedTurnAt = at

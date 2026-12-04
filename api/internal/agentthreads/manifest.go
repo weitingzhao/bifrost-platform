@@ -1,0 +1,89 @@
+package agentthreads
+
+import (
+	"sort"
+	"time"
+)
+
+// Manifest is the hooks and skills one session last reported (names only),
+// with the time each name was first seen in this session. The brief compares
+// the lists with what main should give each harness, and first seen with when
+// a name landed on main, to say whether a service has reached each line and how
+// long it took (services-current). Lists come with session_start and, from
+// thread-heartbeat at infra 0a2c7463 on, with any turn_start where they changed.
+type Manifest struct {
+	// Hooks and Skills: null until a beat carried that list, [] for none.
+	Hooks      []string  `json:"hooks"`
+	Skills     []string  `json:"skills"`
+	ReportedAt time.Time `json:"reported_at"`
+	// FirstSeen is keyed "hook:<name>" or "skill:<name>". A name that left the
+	// list keeps its entry, so a name that comes back keeps its first sighting.
+	FirstSeen map[string]time.Time `json:"first_seen,omitempty"`
+}
+
+// maxFirstSeen bounds FirstSeen (32 hooks and 48 skills per list, room for
+// names that came and went); past it the oldest sightings of names no longer
+// listed go first.
+const maxFirstSeen = 160
+
+// applyManifest folds the lists a stored beat carried into the thread row. A
+// list the beat did not carry (nil, or dropped by its check) leaves the last one.
+func (t *Thread) applyManifest(b Beat, at time.Time) {
+	if b.Hooks == nil && b.Skills == nil {
+		return
+	}
+	m := t.Manifest
+	if m == nil {
+		m = &Manifest{}
+	}
+	if m.FirstSeen == nil {
+		m.FirstSeen = map[string]time.Time{}
+	}
+	if b.Hooks != nil {
+		m.Hooks = append([]string{}, b.Hooks...)
+		for _, h := range b.Hooks {
+			if _, ok := m.FirstSeen["hook:"+h]; !ok {
+				m.FirstSeen["hook:"+h] = at
+			}
+		}
+	}
+	if b.Skills != nil {
+		m.Skills = append([]string{}, b.Skills...)
+		for _, s := range b.Skills {
+			if _, ok := m.FirstSeen["skill:"+s]; !ok {
+				m.FirstSeen["skill:"+s] = at
+			}
+		}
+	}
+	m.ReportedAt = at
+	m.trim()
+	t.Manifest = m
+}
+
+// trim drops the oldest sightings of names no longer listed until FirstSeen
+// fits maxFirstSeen; names still listed are never dropped.
+func (m *Manifest) trim() {
+	if len(m.FirstSeen) <= maxFirstSeen {
+		return
+	}
+	listed := map[string]bool{}
+	for _, h := range m.Hooks {
+		listed["hook:"+h] = true
+	}
+	for _, s := range m.Skills {
+		listed["skill:"+s] = true
+	}
+	gone := make([]string, 0, len(m.FirstSeen))
+	for k := range m.FirstSeen {
+		if !listed[k] {
+			gone = append(gone, k)
+		}
+	}
+	sort.Slice(gone, func(i, j int) bool { return m.FirstSeen[gone[i]].Before(m.FirstSeen[gone[j]]) })
+	for _, k := range gone {
+		if len(m.FirstSeen) <= maxFirstSeen {
+			return
+		}
+		delete(m.FirstSeen, k)
+	}
+}

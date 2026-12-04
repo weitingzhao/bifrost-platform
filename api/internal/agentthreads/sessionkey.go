@@ -76,6 +76,7 @@ func (st *State) applySide(k string, t Thread, seen bool, b Beat, at time.Time, 
 	if b.Usage != nil {
 		t.Usage = b.Usage
 	}
+	t.applyManifest(b, at)
 	if b.Event == PreCompact {
 		t.Compactions++
 		t.MetaAt = at
