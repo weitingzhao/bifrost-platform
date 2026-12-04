@@ -10,14 +10,18 @@ import { modelTier, type ModelTier } from './modelTier'
  * out until the platform reads it, so the tile is a flat tint.
  */
 
-/** A domain's hue on the OKLCH wheel, the same for a domain wherever it is drawn; no domain is neutral. */
+/**
+ * A domain's hue on the OKLCH wheel, the same for a domain wherever it is drawn; no domain is neutral. Hues below
+ * HUE_FLOOR (red and amber) are left out: next to the state ring a red or amber tint reads as fail or warn.
+ */
+export const HUE_FLOOR = 95
 export function domainHue(domainId: string | null | undefined): number | undefined {
   const d = (domainId ?? '').trim()
   if (!d || d === 'none') return undefined
   let h = 0
   for (const c of d) h = (h * 31 + c.codePointAt(0)!) >>> 0
   // The golden angle spreads neighbouring ids apart on the wheel.
-  return Math.round((h * 137.508) % 360)
+  return HUE_FLOOR + Math.floor((h * 137.508) % (360 - HUE_FLOOR))
 }
 
 /** The role: the Owner a person, a department lead a briefcase, one brought in for a job a wrench, outside a globe. */
