@@ -64,6 +64,9 @@ type DailyPoint struct {
 	Landing *DailyLanding `json:"landing,omitempty"`
 	// Payload is the day's payload package counts (payload.go).
 	Payload *DailyPayload `json:"payload,omitempty"`
+	// ServerBypass is the day's server imports around the domains' entries
+	// (serverbypass.go), when the uses were read.
+	ServerBypass *DailyServerBypass `json:"server_bypass,omitempty"`
 }
 
 // DailyLanding is one day's clause counts.
@@ -163,6 +166,7 @@ func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time,
 		}
 	}
 	p.Payload = s.dailyPayload(days, date)
+	p.ServerBypass = s.dailyServerBypass(ctx, in)
 	if c != nil {
 		unknown := 0
 		for _, n := range c.Unknown {
