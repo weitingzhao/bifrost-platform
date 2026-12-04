@@ -74,24 +74,16 @@ var lawPlans lawstore.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids
 		lp := lawstore.LawPlan{Item: p.Item}
 		for _, s := range p.Steps {
 			st := lawstore.LawStep{Node: s.Node, Title: s.Title, Grade: s.Grade, Version: s.Version,
-				GradeFrom: s.GradeFrom, GradeBy: s.GradeBy, GradeAt: timeOrNil(s.GradeAt), GradeRef: s.GradeRef}
+				GradeFrom: s.GradeFrom, GradeBy: s.GradeBy, GradeAt: s.GradeAt, GradeRef: s.GradeRef}
 			if a := s.Attribution; a != nil {
 				st.Attribution = &lawstore.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version,
-					By: a.By, At: timeOrNil(a.At)}
+					By: a.By, At: a.At}
 			}
 			lp.Steps = append(lp.Steps, st)
 		}
 		out[id] = lp
 	}
 	return out, nil
-}
-
-// timeOrNil leaves an unset time out of the JSON rather than writing year 1.
-func timeOrNil(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
 }
 
 // wireAgentRuntime connects the agent runtime (design v5 §5.2) when

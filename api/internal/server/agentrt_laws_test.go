@@ -256,14 +256,14 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 	}
 	// Audit verdict b57d257c (2026-12-04): the Laws page showed grades with no author or date; GET /laws signs each
 	// (a note's attribution carries its time only: its writer sits in the event table, eventlog's).
-	if s := law.Steps[0]; s.GradeFrom != planstore.GradeFromVerify || s.GradeBy != "thread:audit" || s.GradeAt == nil || s.GradeRef == "" {
+	if s := law.Steps[0]; s.GradeFrom != "verify" || s.GradeBy != "thread:audit" || s.GradeAt.IsZero() || s.GradeRef == "" {
 		t.Fatalf("s1 grade not signed: %+v", s)
 	}
-	if s := law.Steps[3]; s.GradeFrom != "" || s.GradeAt != nil {
+	if s := law.Steps[3]; s.GradeFrom != "" || !s.GradeAt.IsZero() {
 		t.Fatalf("an ungraded step carries a signature: %+v", s)
 	}
 	// The attributions, as data (2026-11-24, the audit line's page).
-	if a := law.Steps[3].Attribution; a == nil || a.Category != "工具" || a.Cause != "none" || a.Destination != "修" || a.At == nil {
+	if a := law.Steps[3].Attribution; a == nil || a.Category != "工具" || a.Cause != "none" || a.Destination != "修" || a.At.IsZero() {
 		t.Fatalf("s4 attribution = %+v", a)
 	}
 	if a := law.Steps[0].Attribution; a == nil || a.Category != "法" || a.Cause != "标准按层分，领域没有层" || a.Version != id {
