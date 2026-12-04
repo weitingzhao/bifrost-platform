@@ -14,16 +14,42 @@ type Read<T> = { data: T | undefined; error: string | null }
 
 const unknown = (name: string, href: string, why: string): DataTile => ({ name, tone: 'unknown', state: 'Unknown', figure: '—', detail: why, href })
 
-/** `session`: undefined while it is read, null when the plugin could not say. */
-export function marketTile(status: Read<{ last_run_at?: string | null }[]>, session: string | null | undefined): DataTile {
+type FeedRow = { dimension?: string; last_run_at?: string | null; due_at?: string | null; late?: boolean | null }
+
+/** A due time as the viewer's clock shows it (HH:MM); `timeZone` only for tests. */
+const dueClock = (iso: string, timeZone?: string): string =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
+
+/**
+ * `session`: undefined while it is read, null when the plugin could not say.
+ * A feed with nothing for the session is split by the plugin's own deadline (TD-590): past due is Late (fail); not
+ * due yet is a boundary that names when it is due; a feed outside the contract (no due_at) stays a warning, since
+ * the two cannot be told apart for it.
+ */
+export function marketTile(status: Read<FeedRow[]>, session: string | null | undefined, timeZone?: string): DataTile {
   if (status.error != null) return unknown('Market data', '#data?section=market-data', status.error)
   if (status.data == null || session === undefined) return { name: 'Market data', tone: 'muted', state: 'Loading', figure: '…', detail: '', href: '#data?section=market-data' }
   // No session from the plugin: there is no second definition of "today" to fall back on (review 221 A5).
   if (session === null) return unknown('Market data', '#data?section=market-data', 'The market-data plugin did not say which session to check')
   const today = freshnessToday(status.data, undefined, session)
-  const tone: Tone = today.kind === 'ok' ? 'ok' : today.kind === 'unknown' ? 'unknown' : 'warn'
-  const state = today.kind === 'ok' ? 'OK' : today.kind === 'unknown' ? 'Unknown' : today.kind === 'scheduled' ? 'Partly in' : 'Missing'
-  return { name: 'Market data', tone, state, figure: today.text, detail: `feeds that ran for session ${session}`, href: '#data?section=market-data' }
+  const detail = `feeds that ran for session ${session}`
+  const href = '#data?section=market-data'
+  if (today.kind === 'ok' || today.kind === 'unknown') {
+    return { name: 'Market data', tone: today.kind, state: today.kind === 'ok' ? 'OK' : 'Unknown', figure: today.text, detail, href }
+  }
+  const missing = status.data.filter(i => (i.last_run_at?.trim().slice(0, 10) ?? '') < session)
+  const name = (i: FeedRow) => i.dimension || 'a feed'
+  const late = missing.filter(i => i.late === true)
+  if (late.length) {
+    return { name: 'Market data', tone: 'fail', state: 'Late', figure: today.text, detail: `late: ${late.map(name).join(', ')} · ${detail}`, href }
+  }
+  const notDue = missing.filter(i => i.late === false && i.due_at)
+  if (notDue.length === missing.length && notDue.length) {
+    const next = notDue.map(i => i.due_at!).sort()[0]
+    return { name: 'Market data', tone: 'info', state: 'Not due yet', figure: today.text, detail: `due ${dueClock(next, timeZone)} · ${detail}`, href }
+  }
+  const state = today.kind === 'scheduled' ? 'Partly in' : 'Missing'
+  return { name: 'Market data', tone: 'warn', state, figure: today.text, detail, href }
 }
 
 export type ProbeReach = 'ok' | 'degraded' | 'fail' | 'unknown'

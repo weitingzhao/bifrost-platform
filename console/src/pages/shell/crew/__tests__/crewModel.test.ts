@@ -22,6 +22,43 @@ describe('crewOf', () => {
     const wf = { ...WF, domains: [...WF.domains, { ...WF.domains[0], domain: 'outside', name: null }] }
     expect(crewOf(wf, [], [], []).find(d => d.id === 'outside')?.name).toBe('No domain')
   })
+  // Owner walk 2026-12-03: Crew named people by seat id while the sidebar names them by session title; nothing matched.
+  it('names a person by its session title, and tells apart seats one thread sits', () => {
+    const [ops, plan] = WF.domains
+    const wf = {
+      ...WF,
+      domains: [
+        { ...ops, members: [{ ...ops.members[0], thread_title: 'Plan desk', title: 'ui' }, { ...ops.members[1], thread_title: undefined }] },
+        { ...plan, members: plan.members.map(m => ({ ...m, thread_title: 'Plan desk' })) },
+      ],
+    }
+    const names = crewOf(wf, [], [], []).flatMap(d => d.people.map(p => p.name))
+    expect(names).toEqual(['Plan desk · Legislation', 'Plan desk · ui', 'Helper'])
+  })
+  it('takes the roster display name over the session title', () => {
+    const [ops, plan] = WF.domains
+    const wf = { ...WF, domains: [ops, { ...plan, members: plan.members.map(m => ({ ...m, thread_title: 'Plan desk', display_name: '0 Legislation 立法', display_from: 'roster' })) }] }
+    expect(crewOf(wf, [], [], [])[0].people[0].name).toBe('0 Legislation 立法')
+  })
+})
+
+// Owner walk 2026-12-03: no dot ever said working; the workforce's thread:local_… never matched the beats' bare id.
+describe('live turn', () => {
+  it('joins a person to its beats with or without the thread: prefix, newest row first', () => {
+    const t = (thread: string, status: string, at: string) => ({ thread, status, at }) as never
+    const ps = crewOf(WF, [], [t('local_ui', 'idle', '2026-12-03T16:00:00Z'), t('local_ui', 'in_turn', '2026-12-03T17:00:00Z')], []).flatMap(d => d.people)
+    expect(ps.find(p => p.seat === '8-ui')!.live?.status).toBe('in_turn')
+  })
+  it('joins by the sessions the map lists, before any title', () => {
+    const wf = { ...WF, domains: WF.domains.map(d => ({ ...d, members: d.members.map(m => (m.seat === '8-ui' ? { ...m, thread_title: 'Console', sessions: [{ vendor: 'claude', thread: 'tx-1' }] } : m)) })) }
+    const beats = [{ thread: 'tx-1', title: 'Other', status: 'waiting_owner', at: '2026-12-03T17:00:00Z' }, { thread: 'tx-2', title: 'Console', status: 'in_turn', at: '2026-12-03T17:00:00Z' }] as never[]
+    expect(crewOf(wf, [], beats, []).flatMap(d => d.people).find(p => p.seat === '8-ui')!.live?.status).toBe('waiting_owner')
+  })
+  it('joins by the session title when the ids differ (desktop id against transcript id)', () => {
+    const wf = { ...WF, domains: WF.domains.map(d => ({ ...d, members: d.members.map(m => (m.seat === '8-ui' ? { ...m, thread_title: 'Console' } : m)) })) }
+    const ps = crewOf(wf, [], [{ thread: 'e4f9-transcript', title: 'Console', status: 'in_turn', at: '2026-12-03T17:00:00Z' } as never], []).flatMap(d => d.people)
+    expect(ps.find(p => p.seat === '8-ui')!.live?.status).toBe('in_turn')
+  })
 })
 
 describe('letters and partners', () => {

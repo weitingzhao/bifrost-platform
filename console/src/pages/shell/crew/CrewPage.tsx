@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { LetterRow } from '@bifrost/ui/communication'
+import { ModelTag } from '@bifrost/ui'
+import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
 import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
+import { askToSignIn } from '@/lib/shell/signIn'
+import type { Workforce } from '@/api/workforce'
 import { liveFrameOn, paneFrameOn } from '@/lib/shell/loopFrame'
 import { ago } from '@/pages/shell/progress/attemptActionWords'
 import {
@@ -8,6 +12,8 @@ import {
   type Dept, type Person,
 } from './crewModel'
 import { useCrew } from './useCrew'
+import { useSaid } from './useSaid'
+import { chatBlocks, markdown, toolsSummary, type ChatBlock, type Inline } from './saidChat'
 import './crew.css'
 
 /*
@@ -26,8 +32,9 @@ const LIVE: Record<string, [string, string]> = {
   in_turn: ['ok', 'Working'], waiting_owner: ['warn', 'Waiting on you'], idle: ['mute', 'Idle'], silent: ['mute', 'Silent'],
   host_lost: ['warn', 'Host lost'], superseded: ['mute', 'Superseded'],
 }
-type Filter = 'all' | 'people' | 'system' | 'waiting'
-const FILTERS: [Filter, string][] = [['all', 'All'], ['people', 'People'], ['system', 'System'], ['waiting', 'Waiting']]
+/** The mailbox by box: got from people, sent, asks open either way, notices from the platform. */
+type Filter = 'inbox' | 'sent' | 'waiting' | 'system'
+const FILTERS: [Filter, string][] = [['inbox', 'Inbox'], ['sent', 'Sent'], ['waiting', 'Waiting'], ['system', 'System']]
 
 export function whoFromHash(hash = window.location.hash): string | null {
   const q = hash.split('?')[1] ?? ''
@@ -70,6 +77,9 @@ export function CrewPage() {
   const choose = (seat: string) => { setWho(seat); setDesk(true); writeWho(seat === EVERYONE ? null : seat) }
   const person = who === EVERYONE ? null : people.find(p => p.seat === who) ?? null
 
+  if (wf.isError && isSignedOutError(wf.error)) return (
+    <div className="crew-error" data-signed-out="on"><b>Sign in to see the crew.</b> <span>Who is on which line, and their letters, are read with your viewer token.</span> <button type="button" onClick={askToSignIn}>Sign in</button></div>
+  )
   if (wf.isError) return <p role="alert" className="crew-error">The crew could not be read: {wf.error instanceof Error ? wf.error.message : String(wf.error)}</p>
   if (!wf.data) return <p className="crew-loading">Reading the crew…</p>
 
@@ -89,6 +99,7 @@ export function CrewPage() {
         {person
           ? <Desk key={person.seat} p={person} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
           : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
+        <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} />
       </div>
     </div>
   )
@@ -142,16 +153,43 @@ export function CrewRoster({ depts, who, choose, letters, unread = false, book }
 
 /* ---------- right: one person's desk ---------- */
 
+const EMPTY: Record<Filter, string> = {
+  inbox: 'No letters from people in the last 7 days.', sent: 'Sent no letters in the last 7 days.',
+  waiting: 'No asks open either way.', system: 'No platform notices in the last 7 days.',
+}
+
+/** Which box a letter is in, for this person: system notices only in System; an open ask in Waiting as well. */
+export function inBox(f: Filter, l: LetterRow, mine: Set<string>, book: Map<string, Person>): boolean {
+  const out = mine.has(l.from)
+  const sys = isSystem(out ? l.to : l.from, book)
+  if (f === 'system') return sys
+  if (f === 'waiting') return openAsk(l)
+  if (sys) return false
+  return f === 'sent' ? out : !out
+}
+
+/** Read state as the mailbox keeps it: read_at is when the addressee acknowledged the letter. */
+export function readWords(l: LetterRow, out: boolean, now: number): string {
+  if (l.read_at) return out ? `Read by them ${ago(l.read_at, now)}` : `Read ${ago(l.read_at, now)}`
+  return out ? 'Not read by them yet' : `Unread · ${ago(l.at, now)}`
+}
+
+/** Counts for the box buttons: [all, unread] for this person. */
+function boxCounts(p: Person, letters: LetterRow[], book: Map<string, Person>): Record<Filter, [number, number]> {
+  const mine = new Set([p.seat, p.thread, ...p.addresses].filter(Boolean) as string[])
+  const rows = lettersOf(p, letters)
+  const c = (f: Filter): [number, number] => { const r = rows.filter(l => inBox(f, l, mine, book)); return [r.length, r.filter(l => !l.read_at).length] }
+  return { inbox: c('inbox'), sent: c('sent'), waiting: c('waiting'), system: c('system') }
+}
+
 function Thread({ p, letters, book, now, choose, filter, withSeat }: { p: Person; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; filter: Filter; withSeat: string | null }) {
   const box = useRef<HTMLDivElement>(null)
   const mine = new Set([p.seat, p.thread, ...p.addresses].filter(Boolean) as string[])
   let rows = lettersOf(p, letters)
   if (withSeat) rows = rows.filter(l => (book.get(mine.has(l.from) ? l.to : l.from)?.seat ?? '') === withSeat)
-  if (filter === 'people') rows = rows.filter(l => !isSystem(mine.has(l.from) ? l.to : l.from, book))
-  if (filter === 'system') rows = rows.filter(l => isSystem(mine.has(l.from) ? l.to : l.from, book))
-  if (filter === 'waiting') rows = rows.filter(openAsk)
+  rows = rows.filter(l => inBox(filter, l, mine, book))
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [rows.length, filter, withSeat])
-  if (rows.length === 0) return <p className="crew-none">No letters here in the last 7 days.</p>
+  if (rows.length === 0) return <p className="crew-none">{EMPTY[filter]}</p>
   return (
     <div className="crew-thread" ref={box}>
       {rows.map(l => {
@@ -171,6 +209,7 @@ function Thread({ p, letters, book, now, choose, filter, withSeat }: { p: Person
                 <time dateTime={l.at} title={l.at}>{ago(l.at, now)}</time>
               </header>
               <p>{l.summary || l.text}</p>
+              <span className="crew-rd" data-unread={l.read_at ? undefined : 'on'}>{readWords(l, out, now)}</span>
               {openAsk(l) && <span className="crew-w">{out ? 'No answer yet' : 'Waiting for an answer'} · {ago(l.at, now)}</span>}
               {isAsk(l) && l.answered_at && <span className="crew-ok">Answered {ago(l.answered_at, now)}</span>}
             </div>
@@ -181,8 +220,92 @@ function Thread({ p, letters, book, now, choose, filter, withSeat }: { p: Person
   )
 }
 
+/** The model and harness version the heartbeat reports at session and turn start (station, infra 6ddf38b3); absent until the platform keeps them. */
+export const liveModel = (p: Person): { model?: string; harness_version?: string } => (p.live as { model?: string; harness_version?: string } | null) ?? {}
+
+const HARNESS: Record<string, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', human: 'Person' }
+
+/** The person's badge: harness, model and where it runs. A model the beats do not carry is said as not reported. */
+function Badge({ p }: { p: Person }) {
+  const h = (p.harness || p.live?.vendor || '').toLowerCase()
+  const { model, harness_version: version } = liveModel(p)
+  return (
+    <span className="crew-badge" data-harness={h || undefined} title={[HARNESS[h] ?? h, model, p.live?.host ?? p.account].filter(Boolean).join(' · ')}>
+      {h && h !== 'human' ? <ModelTag vendor={model ? undefined : h} model={model} size={14} /> : null}
+      <b>{HARNESS[h] ?? (h || 'Harness not known')}{version ? ` ${version}` : ''}</b>
+      {model ? null : <span>Model not reported</span>}
+      {p.live?.host || p.account ? <span>{p.live?.host ?? p.account}</span> : null}
+    </span>
+  )
+}
+
+/** The session a person's stream is under: the beats' transcript id, else the desktop thread id. */
+export const saidSession = (p: Person): string | null => p.live?.session || p.live?.thread || (p.thread ? p.thread.replace(/^thread:/, '') : null)
+
+function Md({ text }: { text: string }) {
+  const parts = (xs: Inline[]) => xs.map((x, i) => (x.t === 'b' ? <strong key={i}>{x.s}</strong> : x.t === 'code' ? <code key={i}>{x.s}</code> : <span key={i}>{x.s}</span>))
+  return (
+    <>
+      {markdown(text).map((b, i) => (b.t === 'pre' ? <pre key={i}>{b.s}</pre>
+        : b.t === 'p' ? <p key={i}>{parts(b.parts)}</p>
+        : b.t === 'ul' ? <ul key={i}>{b.items.map((it, j) => <li key={j}>{parts(it)}</li>)}</ul>
+        : <ol key={i}>{b.items.map((it, j) => <li key={j}>{parts(it)}</li>)}</ol>))}
+    </>
+  )
+}
+
+const Masked = ({ on }: { on: boolean }) => (on ? <span className="crew-said-red" title="Something that looked like a secret was masked before it left the machine">Masked</span> : null)
+
+/** One run of tool calls, folded like the harness's chat: what was done in words; open it for each call and what came back. */
+function Tools({ b }: { b: Extract<ChatBlock, { kind: 'tools' }> }) {
+  const masked = b.steps.some(s => s.redacted)
+  return (
+    <details className="crew-said-tools">
+      <summary><span>{toolsSummary(b.steps)}</span><Masked on={masked} /></summary>
+      <ol>
+        {b.steps.map((s, i) => (
+          <li key={i}>
+            <div><b>{toolsSummary([s])}</b>{s.input ? <code>{s.input}</code> : null}</div>
+            {s.result ? <pre>{s.result}</pre> : null}
+          </li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+/** What the person's session is saying now, from the transcript stream (admin only, kept in memory), laid out like its chat. */
+function Saying({ p, now }: { p: Person; now: number }) {
+  const said = useSaid(saidSession(p))
+  const blocks = useMemo(() => chatBlocks(said.lines), [said.lines])
+  const box = useRef<HTMLDivElement>(null)
+  // Follow new lines only while the reader is at the bottom; scrolled up to read, the view stays put.
+  const atEnd = useRef(true)
+  useEffect(() => { if (box.current && atEnd.current) box.current.scrollTop = box.current.scrollHeight }, [said.lines.length])
+  const onScroll = () => { const b = box.current; if (b) atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 24 }
+  const last = said.lines[said.lines.length - 1]
+  return (
+    <section className="crew-card crew-said" aria-label="Saying now">
+      <h3>Saying now {said.demo ? <span className="crew-said-demo" title="Made-up lines, the same for everyone: not this person's session">Demo · not this person</span> : said.live ? <span className="crew-said-live">live</span> : null}{last ? <time className="crew-said-at" dateTime={last.at} title={last.at}>{ago(last.at, now)}</time> : null}</h3>
+      {said.gap === 'forbidden' ? <p className="crew-none">Only an admin can read what agents say: a session can carry secrets.</p>
+        : said.gap === 'not_heard' ? <p className="crew-none">Nothing heard from this session since the platform last started. It shows here when the session next writes.</p>
+        : said.gap === 'error' ? <p className="crew-none">The stream could not be read: {said.message}</p>
+        : blocks.length === 0 ? <p className="crew-none">{p.thread || p.live ? 'Listening…' : 'No session to listen to.'}</p>
+        : (
+          <div className="crew-said-chat" ref={box} onScroll={onScroll}>
+            {blocks.map(b => (b.kind === 'tools' ? <Tools key={b.key} b={b} />
+              : b.kind === 'typed' ? <div key={b.key} className="crew-said-typed" title={b.at}><Md text={b.text} /><Masked on={b.redacted} /></div>
+              : <div key={b.key} className="crew-said-prose"><Md text={b.text} /><Masked on={b.redacted} /></div>))}
+          </div>
+        )}
+      <p className="crew-foot">From the session's own transcript, masked before it left the machine. Kept in memory only: a platform restart starts it again from then.</p>
+    </section>
+  )
+}
+
 function Desk({ p, people, letters, book, now, choose, back }: { p: Person; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>('inbox')
+  const counts = boxCounts(p, letters, book)
   const [withSeat, setWithSeat] = useState<string | null>(null)
   const pr = partners(p, letters, book)
   const lead = p.invited_by ? people.find(x => x.seat === p.invited_by) : undefined
@@ -202,9 +325,10 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
           <p className="crew-chips">
             {live ? <span data-tone={live[0]} className="crew-live">{live[1]}{p.live!.status === 'in_turn' && p.live!.in_turn_seconds > 59 ? ` · ${Math.round(p.live!.in_turn_seconds / 60)} min` : ''}</span> : <span data-tone={aw}>{awWord}</span>}
             {p.live?.tool && <span className="crew-tool">{p.live.tool}</span>}
+            <Badge p={p} />
             {p.waits_owner && (p.waits_owner.cards + p.waits_owner.questions) > 0 && <span data-tone="warn">Waits on you · {p.waits_owner.cards + p.waits_owner.questions}</span>}
           </p>
-          <p className="crew-meta">{KIND[p.kind] ?? p.kind}{p.domainId === 'outside' ? '' : ` of ${p.domainName}`}{p.account ? ` · ${p.account}` : ''} · <span className="mono">{p.seat}</span> · last sign {p.lastSign ? ago(p.lastSign, now) : 'never recorded'}{p.awake.unread ? ` · ${p.awake.unread} unread` : ''}</p>
+          <p className="crew-meta">{p.display_from && p.display_from !== 'roster' ? <span className="crew-unreg" title="The roster has no display name for this seat yet">Name not on the roster · </span> : null}{p.standing === 'task' ? 'Task' : KIND[p.kind] ?? p.kind}{p.domainId === 'outside' ? '' : ` of ${p.domainName}`}{p.account ? ` · ${p.account}` : ''} · <span className="mono">{p.seat}</span> · last sign {p.lastSign ? ago(p.lastSign, now) : 'never recorded'}{p.awake.unread ? ` · ${p.awake.unread} unread` : ''}</p>
         </div>
       </header>
 
@@ -223,14 +347,20 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
           </ol>
         </section>
       ) : (
-        <section className="crew-mission empty"><b>{p.doing ? p.doing.title : 'No status reported.'}</b> <small>{p.job ?? (p.doing ? `${p.doing.id} · ${ago(p.doing.updated_at, now)}` : 'This line has not sent a status to the board.')}</small></section>
+        <section className="crew-mission empty" aria-label="Working on">
+          <span>Working on</span>
+          <b>{p.doing ? p.doing.title : p.job ?? 'Nothing open on its ledger.'}</b>
+          <small>{p.doing ? `${p.doing.id} · updated ${ago(p.doing.updated_at, now)} · from its ledger` : p.job ? 'The job it was brought in for' : 'Its ledger has no open item, and it has sent no status.'}</small>
+        </section>
       )}
 
       <div className="crew-cols">
+        <Saying p={p} now={now} />
         <section className="crew-card crew-convo">
-          <h3>Letters · 7 days</h3>
-          <div className="crew-fbar" role="group" aria-label="Show">
-            {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label}</button>)}
+          <h3>Mailbox · 7 days</h3>
+          <p className="crew-sub">Letters the lines send each other through the platform mailbox, not their chat.</p>
+          <div className="crew-fbar" role="group" aria-label="Box">
+            {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <small>{counts[k][0]}{k !== 'sent' && counts[k][1] ? ` · ${counts[k][1]} unread` : ''}</small></button>)}
             {withSeat && <button type="button" className="crew-with" onClick={() => setWithSeat(null)}>With {book.get(withSeat)?.name ?? withSeat} ✕</button>}
           </div>
           <Thread p={p} letters={letters} book={book} now={now} choose={choose} filter={filter} withSeat={withSeat} />
@@ -254,6 +384,8 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
             )}
             <p className="crew-foot">Tap a person to see only the letters between the two.</p>
             <div className="crew-org">
+              {p.reports_to !== undefined || p.reports_to_from ? <div><span>Reports to</span>{(() => { const r = p.reports_to ? people.find(x => x.seat === p.reports_to) : undefined
+                return r ? <button type="button" onClick={() => choose(r.seat)}><Avatar p={r} size="s" />{r.name}{p.reports_to_from && p.reports_to_from !== 'roster' ? <small> · from {p.reports_to_from === 'works_for' ? 'works for' : 'who opened it'}</small> : null}</button> : <b>{p.reports_to ?? 'No one (top)'}</b> })()}</div> : null}
               <div><span>Brought in by</span>{lead ? <button type="button" onClick={() => choose(lead.seat)}><Avatar p={lead} size="s" />{lead.name}</button> : <b>{p.invited_by ?? 'Owner'}</b>}</div>
               <div><span>Brought in</span>{kids.length ? kids.map(k => <button key={k.seat} type="button" onClick={() => choose(k.seat)}><Avatar p={k} size="s" />{k.name}</button>) : <b>No one</b>}</div>
             </div>
@@ -339,5 +471,25 @@ function Everyone({ people, letters, unread = false, book, now, choose, back, re
         </div>
       </div>
     </div>
+  )
+}
+
+/* ---------- where it comes from ---------- */
+
+/** Every number on the page from its source, and what is not collected (LAW-8): said once, under the desk. */
+function Sources({ wf, now, lettersRead }: { wf: Workforce; now: number; lettersRead: boolean }) {
+  const r = wf.roster
+  return (
+    <details className="crew-src">
+      <summary>Where this comes from · read {ago(wf.read_at, now)}</summary>
+      <dl className="crew-dl">
+        <dt>People and departments</dt><dd>{r ? <>The roster <span className="mono">{r.path}</span> in {r.repo} at <span className="mono">{r.commit.slice(0, 8)}</span></> : 'The roster (source not given)'}</dd>
+        <dt>Names</dt><dd>The session title each thread reports in its heartbeat; else the roster's seat name</dd>
+        <dt>Awake</dt><dd>The newest of heartbeat, mail read and commit within {wf.rule.awake_within_minutes || '–'} minutes</dd>
+        <dt>Working on</dt><dd>The open item on each line's ledger</dd>
+        <dt>Mailbox</dt><dd>{lettersRead ? 'The platform mailbox, last 7 days; read is when the addressee acknowledged' : 'The platform mailbox: not read this time'}</dd>
+        <dt>Not collected</dt><dd>The sessions' own chat: only the Owner's words are kept</dd>
+      </dl>
+    </details>
   )
 }

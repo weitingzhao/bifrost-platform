@@ -1,10 +1,11 @@
 import { DOCK_MAX, type Shortcuts } from '@bifrost/ui'
 import { SOURCES, defaultStack, type Scope, type Section, type SourceId } from './inboxModel'
+import { MAIN, detach, leafOf, parseTree, single, splitLeaf, type Edge, type SplitNode } from './splitTree'
 
 /*
  * What the shell keeps for each viewer (LANE-UIDESIGN shell v5): pins, archived items, each scope's stack of
- * sections, the phone dock's shortcuts and the quick panel, the sidebar (width, side, open) and the panes beside each
- * other. Keyed by the signed-in principal so two people on one browser do not share a layout.
+ * sections, the phone dock's shortcuts and the quick panel, the sidebar (width, side, open), the tabs and each
+ * tab's cuts of its page area. Keyed by the signed-in principal so two people on one browser do not share a layout.
  * Kept in this browser for now: the same viewer on another device starts from the defaults (a store on the platform
  * that follows the viewer is the next step; until then a reset loses nothing that matters).
  */
@@ -15,7 +16,6 @@ export const layoutKey = (principal: string | null | undefined): string => `${KE
 
 /** A shortcut: a page (`view:<href>`), a live item (`id:<item id>`), or one of the shell's own (inbox, search, status). */
 export type Shortcut = string
-export type Pane = { href: string } | { id: string }
 
 export type ViewerLayout = {
   pins: string[]
@@ -24,20 +24,26 @@ export type ViewerLayout = {
   /** The phone's shortcuts: up to DOCK_MAX in the dock, the rest behind + (edited with editShortcuts). */
   shortcuts: Shortcuts
   side: { width: number; at: 'left' | 'right'; open: boolean }
-  /** Pages open beside the main one, left to right (at most PANES_MAX - 1). */
-  panes: Pane[]
-  shares: number[]
+  /** The right rail's width (Crew's web around a person). */
+  around: { width: number }
+  /** The main pane's tabs, each an address; `tab` is the one shown (the address follows it). */
+  tabs: string[]
+  tab: number
+  /** Each tab's cuts, by the tabs' order: null is the main page alone (splitTree). */
+  trees: (SplitNode | null)[]
 }
 
 export const SIDE_MIN = 220
 export const SIDE_MAX = 480
-export const PANES_MAX = 3
+export const AROUND_MIN = 260
+export const AROUND_MAX = 600
+export const TABS_MAX = 12
 
 export const DEFAULT_LAYOUT: ViewerLayout = {
   pins: [], archived: [], stacks: {},
   shortcuts: { dock: ['inbox', 'search', 'view:#work?section=ci'], behind: [] },
   side: { width: 300, at: 'left', open: true },
-  panes: [], shares: [2, 1, 1],
+  around: { width: 320 }, tabs: [], tab: 0, trees: [],
 }
 
 const strings = (v: unknown, max = 500): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '').slice(0, max) : [])
@@ -54,14 +60,6 @@ function sectionOf(v: unknown): Section | null {
     mode: o.mode === 'all' ? 'all' : 'active',
     shut: o.shut === true,
   }
-}
-
-function paneOf(v: unknown): Pane | null {
-  if (!v || typeof v !== 'object') return null
-  const o = v as Record<string, unknown>
-  if (typeof o.id === 'string' && o.id) return { id: o.id }
-  if (typeof o.href === 'string' && o.href.startsWith('#')) return { href: o.href }
-  return null
 }
 
 function shortcutsOf(v: unknown): Shortcuts {
@@ -87,16 +85,24 @@ export function parseLayout(raw: string | null): ViewerLayout {
     }
   }
   const side = (o.side && typeof o.side === 'object' ? o.side : {}) as Record<string, unknown>
-  const shares = Array.isArray(o.shares) ? o.shares.slice(0, PANES_MAX).map(n => clamp(n, 0.2, 5, 1)) : DEFAULT_LAYOUT.shares
   return {
     pins: strings(o.pins),
     archived: strings(o.archived, 2000),
     stacks,
     shortcuts: shortcutsOf(o.shortcuts),
     side: { width: clamp(side.width, SIDE_MIN, SIDE_MAX, DEFAULT_LAYOUT.side.width), at: side.at === 'right' ? 'right' : 'left', open: side.open !== false },
-    panes: Array.isArray(o.panes) ? o.panes.map(paneOf).filter((p): p is Pane => p != null).slice(0, PANES_MAX - 1) : [],
-    shares: shares.length === PANES_MAX ? shares : [...DEFAULT_LAYOUT.shares],
+    around: { width: clamp((o.around as Record<string, unknown> | undefined)?.width, AROUND_MIN, AROUND_MAX, DEFAULT_LAYOUT.around.width) },
+    ...tabsOf(o.tabs, o.tab, o.trees),
   }
+}
+
+function tabsOf(v: unknown, at: unknown, trees: unknown): { tabs: string[]; tab: number; trees: (SplitNode | null)[] } {
+  // Dropping a bad tab drops its tree with it, so the two stay in step.
+  const raw = Array.isArray(v) ? v.slice(0, TABS_MAX) : []
+  const kept = raw.map((t, i) => ({ t, i })).filter((x): x is { t: string; i: number } => typeof x.t === 'string' && x.t.startsWith('#'))
+  const ts = Array.isArray(trees) ? trees : []
+  const tabs = kept.map(x => x.t)
+  return { tabs, tab: tabs.length ? clamp(at, 0, tabs.length - 1, 0) : 0, trees: kept.map(x => parseTree(ts[x.i])) }
 }
 
 export function loadLayout(store: Pick<Storage, 'getItem'> | undefined, principal: string | null | undefined): ViewerLayout {
@@ -137,20 +143,73 @@ export const unarchive = (l: ViewerLayout, id: string): ViewerLayout => ({ ...l,
 export const setShortcuts = (l: ViewerLayout, shortcuts: Shortcuts): ViewerLayout => ({ ...l, shortcuts })
 export const setSide = (l: ViewerLayout, o: Partial<ViewerLayout['side']>): ViewerLayout => ({ ...l, side: { ...l.side, ...o, width: clamp(o.width ?? l.side.width, SIDE_MIN, SIDE_MAX, l.side.width) } })
 
-/* Panes beside the main one (wide screens). The main pane is the address; these are the others, left to right. */
-const paneHref = (p: Pane): string | null => ('href' in p ? p.href : null)
-/** Open a page beside the main one; already open, nothing changes; full, the last one makes way. */
-export function openBeside(l: ViewerLayout, href: string, main: string): ViewerLayout {
-  if (!href.startsWith('#') || href === main || l.panes.some(p => paneHref(p) === href)) return l
-  const room = PANES_MAX - 1
-  return { ...l, panes: [...(l.panes.length < room ? l.panes : l.panes.slice(0, room - 1)), { href }] }
+/* The shown tab's cuts (wide screens): the main page is the address, every other leaf a page of its own. */
+export const treeOf = (l: ViewerLayout): SplitNode => l.trees[l.tab] ?? single()
+/** Change the shown tab's cuts; a tree back to the main alone is kept as null. */
+export function editTree(l: ViewerLayout, f: (t: SplitNode) => SplitNode): ViewerLayout {
+  if (!l.tabs.length) return l
+  const next = f(treeOf(l))
+  const trees = l.tabs.map((_, i) => l.trees[i] ?? null)
+  trees[l.tab] = next.k === 'leaf' ? null : next
+  return { ...l, trees }
 }
-export const closePane = (l: ViewerLayout, i: number): ViewerLayout => ({ ...l, panes: l.panes.filter((_, j) => j !== i) })
-/** The pane at `i` becomes the main one (the caller moves the address there); the old main takes its place. */
-export function swapPane(l: ViewerLayout, i: number, main: string): ViewerLayout {
-  if (!l.panes[i]) return l
-  return { ...l, panes: l.panes.map((p, j) => (j === i ? { href: main } : p)) }
+
+/** A tab dragged into the shown tab's page area: its page cuts the part it was dropped on, and the tab closes, so one
+ * page is never both a tab and a part of another. The shown tab itself, or a page already in this tab, changes nothing. */
+export function mergeTab(l: ViewerLayout, from: number, leafId: string, edge: Edge): ViewerLayout {
+  if (from === l.tab || from < 0 || from >= l.tabs.length) return l
+  const t = treeOf(l)
+  const next = splitLeaf(t, leafId, edge, l.tabs[from])
+  if (next === t) return l
+  const cut = editTree(l, () => next)
+  return { ...cut, tabs: cut.tabs.filter((_, i) => i !== from), trees: cut.trees.filter((_, i) => i !== from), tab: from < l.tab ? l.tab - 1 : l.tab }
 }
-/** The panes' widths as shares (main first), each kept between a fifth and five times the others'. */
-export const setShares = (l: ViewerLayout, shares: number[]): ViewerLayout =>
-  ({ ...l, shares: Array.from({ length: PANES_MAX }, (_, i) => clamp(shares[i] ?? l.shares[i], 0.2, 5, 1)) })
+
+/** A part of the shown tab dragged onto the tab strip: it leaves the cut and opens as its own tab, after the shown one
+ * (the caller moves the address there). The main page stays: its tab is already its own. */
+export function popOut(l: ViewerLayout, leafId: string): ViewerLayout {
+  const leaf = leafOf(treeOf(l), leafId)
+  if (!leaf || leaf.href === MAIN || l.tabs.length >= TABS_MAX) return l
+  const out = editTree(l, t => detach(t, leafId).rest ?? single())
+  const at = out.tab + 1
+  return { ...out, tabs: [...out.tabs.slice(0, at), leaf.href, ...out.tabs.slice(at)], trees: [...out.trees.slice(0, at), null, ...out.trees.slice(at)], tab: at }
+}
+
+export const setAround = (l: ViewerLayout, width: number): ViewerLayout => ({ ...l, around: { width: clamp(width, AROUND_MIN, AROUND_MAX, l.around.width) } })
+
+/* Tabs on the main pane. The address is the shown tab: moving within a tab changes that tab, as in a browser. */
+
+/** The address moved: the shown tab follows it, or the tab already holding that address is shown. */
+export function followTab(l: ViewerLayout, hash: string): ViewerLayout {
+  if (l.tabs.length === 0) return { ...l, tabs: [hash], tab: 0, trees: [null] }
+  if (l.tabs[l.tab] === hash) return l
+  const at = l.tabs.indexOf(hash)
+  if (at >= 0) return { ...l, tab: at }
+  return { ...l, tabs: l.tabs.map((t, i) => (i === l.tab ? hash : t)) }
+}
+
+/** A new tab right after the shown one, shown at once (the caller moves the address there); full, nothing changes. */
+export function newTab(l: ViewerLayout, href: string): ViewerLayout {
+  if (l.tabs.length >= TABS_MAX) return l
+  const tabs = l.tabs.length ? l.tabs : [href]
+  const at = l.tabs.length ? l.tab + 1 : 0
+  const trees = l.tabs.map((_, i) => l.trees[i] ?? null)
+  return { ...l, tabs: l.tabs.length ? [...tabs.slice(0, at), href, ...tabs.slice(at)] : tabs, tab: at, trees: l.tabs.length ? [...trees.slice(0, at), null, ...trees.slice(at)] : [null] }
+}
+
+/** Close a tab; the one shown after is its right neighbour, else its left (the caller moves the address there). */
+export function closeTab(l: ViewerLayout, i: number): ViewerLayout {
+  if (i < 0 || i >= l.tabs.length || l.tabs.length === 1) return l
+  const tabs = l.tabs.filter((_, j) => j !== i)
+  const tab = i < l.tab ? l.tab - 1 : i === l.tab ? Math.min(i, tabs.length - 1) : l.tab
+  return { ...l, tabs, tab, trees: l.tabs.map((_, j) => l.trees[j] ?? null).filter((_, j) => j !== i) }
+}
+
+/** Move a tab to another place in the strip, keeping the same one shown. */
+export function moveTab(l: ViewerLayout, from: number, to: number): ViewerLayout {
+  if (from === to || from < 0 || from >= l.tabs.length) return l
+  const order = l.tabs.map((_, i) => i)
+  const [t] = order.splice(from, 1)
+  order.splice(Math.max(0, Math.min(order.length, to)), 0, t)
+  return { ...l, tabs: order.map(i => l.tabs[i]), tab: order.indexOf(l.tab), trees: order.map(i => l.trees[i] ?? null) }
+}

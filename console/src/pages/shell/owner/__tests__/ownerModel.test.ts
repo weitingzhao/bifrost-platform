@@ -216,6 +216,19 @@ describe('data tiles', () => {
     const tile = marketTile({ data: [{ last_run_at: '2026-10-16T21:00:00Z' }, { last_run_at: '2026-10-15T21:00:00Z' }], error: null }, '2026-10-16')
     expect(tile).toMatchObject({ figure: '1/2 for session', state: 'Partly in', tone: 'warn' })
   })
+  // TD-590 (market-data 0b463a60): Missing could not tell "due and not there" from "not due yet"; the plugin now sends
+  // each feed's due_at and late, and the tile splits them: late is fail, not due yet names the due time, no contract warns.
+  it('splits feeds with nothing for the session by the plugin deadline: late, not due yet, or outside the contract', () => {
+    const ran = { dimension: 'bars', last_run_at: '2026-10-16T21:00:00Z', due_at: '2026-10-16T23:00:00Z', late: false }
+    const late = marketTile({ data: [ran, { dimension: 'oi', last_run_at: '2026-10-15T21:00:00Z', due_at: '2026-10-16T22:00:00Z', late: true }], error: null }, '2026-10-16')
+    expect(late).toMatchObject({ tone: 'fail', state: 'Late', figure: '1/2 for session' })
+    expect(late.detail).toContain('late: oi')
+    const notDue = marketTile({ data: [ran, { dimension: 'oi', last_run_at: '2026-10-15T21:00:00Z', due_at: '2026-10-17T01:30:00Z', late: false }], error: null }, '2026-10-16', 'America/Chicago')
+    expect(notDue).toMatchObject({ tone: 'info', state: 'Not due yet' })
+    expect(notDue.detail).toContain('due 20:30')
+    const noContract = marketTile({ data: [ran, { dimension: 'x', last_run_at: '2026-10-15T21:00:00Z', due_at: null, late: null }], error: null }, '2026-10-16')
+    expect(noContract).toMatchObject({ tone: 'warn', state: 'Partly in' })
+  })
   it('names the degraded plugin first', () => {
     const tile = pluginsTile([{ name: 'IB', reach: 'degraded', loading: false }, { name: 'Massive', reach: 'ok', loading: false }, { name: 'IB Flex', reach: 'ok', loading: false }])
     expect(tile).toMatchObject({ figure: 'IB degraded', state: 'Degraded', detail: 'Massive ok · IB Flex ok' })

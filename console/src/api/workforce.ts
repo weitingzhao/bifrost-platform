@@ -25,6 +25,20 @@ export type WorkforceMember = {
   harness?: string
   account?: string
   thread?: string
+  /** The session title its thread last reported in a heartbeat (the desktop sidebar's name); absent when never reported. */
+  thread_title?: string
+  /** The name to show, chosen by the map: roster display name, else thread title, else roster name, else seat id. */
+  display_name?: string
+  /** Where display_name came from; anything but roster means the roster has no display name for it yet. */
+  display_from?: 'roster' | 'thread' | 'name' | 'seat' | string
+  /** department: a standing seat; task: brought in for a job, under invited_by. */
+  standing?: 'department' | 'task' | string
+  /** The harness sessions this thread's beats came from, newest first: vendor and thread as /agent/threads writes them. */
+  sessions?: { vendor: string; thread: string; last_beat?: string }[]
+  /** Whom this seat reports to (one lead each); absent at the top or where the map dropped a loop. */
+  reports_to?: string
+  /** Where reports_to came from: the roster, else works_for, else the thread that opened a side session. */
+  reports_to_from?: 'roster' | 'works_for' | 'opener' | string
   via?: string
   addresses: string[]
   awake: WorkforceAwake
@@ -63,6 +77,8 @@ export type Workforce = {
   rule: { awake_within_minutes: number; say: string }
   domains: WorkforceDomain[]
   workstations: WorkforceStation[]
+  /** Where the people come from: the roster file in a repository, at a commit, read at a time. */
+  roster?: { repo: string; commit: string; path: string; at: string }
   notes?: string[]
 }
 
@@ -72,5 +88,5 @@ export async function fetchWorkforce(signal?: AbortSignal): Promise<Workforce> {
   const r = await viewerRead('Workforce', '/api/v1/catalog/workforce', signal)
   const body = (await r.json()) as Partial<Workforce>
   if (!Array.isArray(body.domains)) throw new Error('workforce: the answer has no domains')
-  return { version: body.version ?? 0, read_at: body.read_at ?? '', rule: body.rule ?? { awake_within_minutes: 0, say: '' }, domains: body.domains, workstations: body.workstations ?? [], notes: body.notes ?? [] }
+  return { version: body.version ?? 0, read_at: body.read_at ?? '', rule: body.rule ?? { awake_within_minutes: 0, say: '' }, domains: body.domains, workstations: body.workstations ?? [], ...(body.roster ? { roster: body.roster } : {}), notes: body.notes ?? [] }
 }

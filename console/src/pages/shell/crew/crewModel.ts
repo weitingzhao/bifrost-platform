@@ -60,8 +60,34 @@ function ordered(xs: WorkforceMember[]): [WorkforceMember, number][] {
   return out
 }
 
+/*
+ * A person is called by the roster's display name when the map gives one (display_from roster); else by the session
+ * title its thread reports (what the sidebar shows), else the roster's seat name, else the seat id. One thread can sit several seats (a coordinator also on duty, a liaison holding a placeholder):
+ * those keep the seat's own name after the title so the rows tell apart.
+ */
+function namer(wf: Workforce): (m: WorkforceMember) => string {
+  const seats = new Map<string, Set<string>>()
+  for (const d of wf.domains) for (const m of d.members) if (m.thread_title) seats.set(m.thread_title, (seats.get(m.thread_title) ?? new Set()).add(m.seat))
+  return m => {
+    if (m.display_name && m.display_from === 'roster') return m.display_name
+    const own = m.title || m.seat
+    if (!m.thread_title) return own
+    return (seats.get(m.thread_title)?.size ?? 0) > 1 && own !== m.thread_title ? `${m.thread_title} · ${own}` : m.thread_title
+  }
+}
+
 export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread[], statuses: SeatStatus[]): Dept[] {
-  const byThread = new Map(threads.map(t => [t.thread, t]))
+  const nameOf = namer(wf)
+  // The workforce names a thread by the desktop's id (thread:local_…), the beats by the vendor's transcript id; both
+  // carry the session title the beats report, so a person is joined by id when they agree, else by that title. A
+  // thread can have several rows (epochs): the newest heard wins.
+  const bare = (t: string) => t.replace(/^thread:/, '')
+  const byThread = new Map<string, AgentThread>()
+  const keep = (k: string | undefined, t: AgentThread) => { if (!k) return; const had = byThread.get(k); if (!had || Date.parse(t.at) > Date.parse(had.at)) byThread.set(k, t) }
+  for (const t of threads) { keep(bare(t.thread), t); keep(t.title ? `title:${t.title}` : undefined, t) }
+  const bySession = (m: WorkforceMember) => (m.sessions ?? []).map(x => byThread.get(x.thread)).find(Boolean)
+  // The map's sessions list is the join; the thread id and then the title stand in where it is not given yet.
+  const liveOf = (m: WorkforceMember) => bySession(m) || (m.thread && byThread.get(bare(m.thread))) || (!m.sessions && m.thread_title && byThread.get(`title:${m.thread_title}`)) || null
   const bySeat = new Map(statuses.map(s => [s.seat, s]))
   return wf.domains
     .filter(d => d.members.length > 0 || d.domain !== 'owner')
@@ -74,9 +100,9 @@ export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread
           ...m,
           domainId: d.domain,
           domainName: deptName(d),
-          name: m.title || m.seat,
+          name: nameOf(m),
           depth,
-          live: (m.thread && byThread.get(m.thread)) || null,
+          live: liveOf(m),
           status: bySeat.get(m.seat) ?? null,
           asksWaiting: letters.filter(l => mine.has(l.to) && openAsk(l)),
           asksOut: letters.filter(l => mine.has(l.from) && openAsk(l)),

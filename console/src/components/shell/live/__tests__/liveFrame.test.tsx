@@ -16,7 +16,7 @@ vi.mock('@/hooks/usePlatformAuth', () => ({ usePlatformAuth: () => ({ caps: { au
 vi.mock('@/domains/foundation/bus/liveRefresh', () => ({ useLiveInterval: (ms: number) => ms }))
 
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
-import { LiveFrame, isHomeAddress, paneTitle } from '../LiveFrame'
+import { LiveFrame, findPages, isHomeAddress, paneTitle, tabTitle } from '../LiveFrame'
 
 const mount = () => render(
   <QueryClientProvider client={new QueryClient()}>
@@ -31,7 +31,7 @@ describe('LiveFrame', () => {
     expect(await screen.findByText('Deploy platform to PROD')).toBeTruthy()
     expect(await screen.findByText('8-ui')).toBeTruthy()
     expect(screen.getByText('Page body')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Now/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: /^Now/ })).toBeTruthy()
   })
   it('folds a section and keeps that for the viewer', async () => {
     mount()
@@ -47,14 +47,15 @@ describe('LiveFrame', () => {
     const pane = screen.getByRole('region', { name: /Overview|Loop/ })
     expect(within(pane).getByRole('button', { name: /Show sidebar/ })).toBeTruthy()
   })
-  // LANE-UIDESIGN 2026-12-03: with the sidebar folded the pane kept only Show sidebar, so the other views and menus
-  // were out of reach; the settled prototype keeps the scope button beside it.
-  it('keeps the scope button and its switcher at the top left with the sidebar folded', async () => {
+  // LANE-UIDESIGN 2026-12-03: with the sidebar folded the pane kept only Show sidebar, so the other menus were out of
+  // reach. Since the tabs review (2026-12-03) the tabs and their + sit in the pane's own bar, so they stay.
+  it('keeps the tabs and their + in the pane with the sidebar folded', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))
     const pane = screen.getByRole('region', { name: /Overview|Loop/ })
-    fireEvent.click(within(pane).getByRole('button', { name: /^Now/ }))
-    expect(await screen.findByText('City')).toBeTruthy()
+    expect(within(pane).getByRole('tablist', { name: 'Open pages' })).toBeTruthy()
+    fireEvent.click(within(pane).getByRole('button', { name: 'Open a page in a new tab' }))
+    expect(await screen.findByText('Take part')).toBeTruthy()
   })
 })
 
@@ -69,15 +70,34 @@ describe('LiveFrame panes', () => {
     const row = (await screen.findByText('Deploy platform to PROD')).closest('button')!
     fireEvent.contextMenu(row)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Open beside' }))
-    const frame = await screen.findByTitle('Card')
+    const frame = await waitFor(() => document.querySelector<HTMLIFrameElement>('iframe[title="Card"]')!)
     expect(frame.getAttribute('src')).toBe(`/?pane=1${CARD_HREF}`)
     expect(screen.getByRole('region', { name: 'Card' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Make this the main page' }))
     expect(window.location.hash).toBe(CARD_HREF)
     const kept = Object.keys(localStorage).find(k => k.endsWith(':viewer-a'))!
-    expect(JSON.parse(localStorage.getItem(kept)!).panes).toEqual([{ href: '#command' }])
+    // The card became the main page; the old main took its place (split review 2026-12-03: one tree per tab).
+    const tree = JSON.parse(localStorage.getItem(kept)!).trees[0]
+    expect([tree.a.href, tree.b.href]).toEqual(['#command', '@main'])
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.queryByTitle('Overview')).toBeNull()
+    expect(document.querySelector('iframe[title="Overview"]')).toBeNull()
+  })
+  // Split review 2026-12-03: a tab has one sidebar; it shows the menu of the part the viewer works in, and a row chosen
+  // there opens in that part, not in the main page.
+  it('points the sidebar at the focused part and opens its rows there', async () => {
+    mount()
+    fireEvent.contextMenu((await screen.findByText('Deploy platform to PROD')).closest('button')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Open below' }))
+    const card = await screen.findByRole('region', { name: 'Card' })
+    const kept = () => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith(':viewer-a'))!)!).trees[0]
+    expect(kept().dir).toBe('column')
+    expect(document.querySelector('.live-current')?.textContent).toContain('Overview')
+    fireEvent.pointerDown(card)
+    await waitFor(() => expect(document.querySelector('.live-current')?.textContent).toContain('Card'))
+    fireEvent.click(screen.getByText('Deploy platform to PROD'))
+    // The row opened in the focused part; the main page stayed where it was.
+    expect(window.location.hash).toBe('#command')
+    expect(kept().b.href).toBe(CARD_HREF)
   })
   it('pins from the row menu', async () => {
     mount()
@@ -119,11 +139,17 @@ describe('LiveFrame against the settled shell', () => {
     expect(await screen.findByRole('button', { name: /^Inbox, 1 waiting/ })).toBeTruthy()
     expect(screen.queryByText('Nothing here now')).toBeNull()
   })
-  it('opens the switcher with the four views, the menus in their groups, and Map under Now', async () => {
+  // Tabs review 2026-12-03: the + is a plain catalog: every menu, the current one too, and nothing marked current.
+  it('opens the + as a catalog of every menu in its groups, Map under Now, nothing marked current', async () => {
     mount()
-    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Open a page in a new tab' }))
     const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
-    expect(within(within(nav).getByRole('group', { name: 'Views' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Console', 'City', 'Signals', 'Agents'])
+    // 2026-12-03 Crew review: the four views are a level above the menus; they sit at the pane's top right, not in the catalog.
+    expect(within(nav).queryByRole('group', { name: 'Views' })).toBeNull()
+    expect(nav.querySelector('[aria-current]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'View: Console' }))
+    const views = await screen.findByRole('group', { name: 'Views' })
+    expect(within(views).getAllByRole('link').map(a => a.querySelector('b')?.textContent)).toEqual(['Console', 'City', 'Signals', 'Agents'])
     expect(within(nav).getByText('Take part')).toBeTruthy()
     expect(within(nav).getByText('Watch')).toBeTruthy()
     expect(within(nav).getByRole('button', { name: 'Map' })).toBeTruthy()
@@ -132,26 +158,74 @@ describe('LiveFrame against the settled shell', () => {
   // this shell, so the switcher and its Escape-back were gone. The views go only on a click.
   it('does not go to a view a mouse rests on', async () => {
     mount()
-    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
-    const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
-    const views = within(nav).getByRole('group', { name: 'Views' })
+    fireEvent.click(await screen.findByRole('button', { name: 'View: Console' }))
+    const views = await screen.findByRole('group', { name: 'Views' })
     // STG review 2026-12-03 of ea78228ca: with data-rest gone the views had no hover mark; they glide like the menus.
-    expect(views.hasAttribute('data-glide-box')).toBe(true)
+    expect(views.closest('[data-glide-box]')).toBeTruthy()
     for (const a of within(views).getAllByRole('link')) { expect(a.hasAttribute('data-rest')).toBe(false); expect(a.hasAttribute('data-glide')).toBe(true) }
   })
-  // LANE-UIDESIGN 2026-12-03 (switcher hover handover, bifrost-ui 0.95.0): a mouse resting on a page in the
-  // switcher goes there with the switcher still up; Escape goes back to where it was opened.
-  it('goes to a page a mouse rests on and keeps the switcher up; Escape goes back', async () => {
+  // Tabs review 2026-12-03: choosing in the + moves nothing until a click; the click opens the page in a new tab, and
+  // a page already open shows its tab instead of a second one.
+  it('opens a page from the + in a new tab only on a click, and shows a tab already open', async () => {
     mount()
-    fireEvent.click((await screen.findAllByRole('button', { name: /Now/ }))[0])
+    const plus = await screen.findByRole('button', { name: 'Open a page in a new tab' })
+    fireEvent.click(plus)
     const nav = await screen.findByRole('navigation', { name: 'Menus and pages' })
     const map = within(nav).getByRole('button', { name: 'Map' })
-    expect(map.getAttribute('data-frame')).toBe('switch-page')
     fireEvent.pointerMove(map, { pointerType: 'mouse' })
+    expect(window.location.hash).toBe('#command')
+    fireEvent.click(map)
     await waitFor(() => expect(window.location.hash).toBe(map.getAttribute('data-rest')))
-    expect(screen.getByRole('navigation', { name: 'Menus and pages' })).toBeTruthy()
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    const strip = screen.getByRole('tablist', { name: 'Open pages' })
+    expect(within(strip).getAllByRole('tab')).toHaveLength(2)
+    fireEvent.click(plus)
+    fireEvent.click((await screen.findByRole('navigation', { name: 'Menus and pages' })).querySelector<HTMLElement>('[data-frame="switch-page"][data-rest="#command"]')!)
     await waitFor(() => expect(window.location.hash).toBe('#command'))
+    expect(within(strip).getAllByRole('tab')).toHaveLength(2)
+  })
+  // Tabs review 2026-12-03: the + lists every menu's pages; typing narrows them to one list, Enter opens the first.
+  it('finds pages by words in the + and opens the first on Enter', async () => {
+    expect(findPages('')).toEqual([])
+    expect(findPages('map').map(x => x.href)).toContain('#loop-map')
+    expect(findPages('zzz')).toEqual([])
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open a page in a new tab' }))
+    const box = await screen.findByRole('searchbox', { name: 'Find a page' })
+    fireEvent.change(box, { target: { value: 'map' } })
+    expect(within(screen.getByRole('listbox', { name: 'Pages found' })).getAllByRole('option').length).toBeGreaterThan(0)
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() => expect(window.location.hash).toBe(findPages('map')[0].href))
+    expect(within(screen.getByRole('tablist', { name: 'Open pages' })).getAllByRole('tab')).toHaveLength(2)
+  })
+  // Split review 2026-12-03: Crew and Activity cut into one tab still showed as two tabs, and choosing the other tab
+  // made the cut page vanish. A tab dropped into a cut moves there; the tab shows each page it holds and focuses the one chosen.
+  it('moves a tab dragged onto an edge of the page into a cut and closes that tab', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open a page in a new tab' }))
+    fireEvent.click(within(await screen.findByRole('navigation', { name: 'Menus and pages' })).getByRole('button', { name: 'Map' }))
+    const strip = screen.getByRole('tablist', { name: 'Open pages' })
+    await waitFor(() => expect(within(strip).getAllByRole('tab')).toHaveLength(2))
+    const store: Record<string, string> = {}
+    const dataTransfer = { setData: (k: string, v: string) => { store[k] = v }, getData: (k: string) => store[k] ?? '', get types() { return Object.keys(store) }, effectAllowed: '', dropEffect: '' }
+    const overview = within(strip).getAllByRole('tab')[0]
+    fireEvent.dragStart(overview, { dataTransfer })
+    // The whole part takes the drop; the side nearest the pointer is cut (jsdom has no sizes: the left edge).
+    const left = await waitFor(() => { const el = document.querySelector<HTMLElement>('.live-edges'); expect(el).toBeTruthy(); return el! })
+    fireEvent.dragOver(left, { dataTransfer })
+    fireEvent.drop(left, { dataTransfer })
+    // The main pane is drawn again inside the cut: read the strip afresh.
+    const after = () => screen.getByRole('tablist', { name: 'Open pages' })
+    await waitFor(() => expect(within(after()).getAllByRole('tab')).toHaveLength(1))
+    // The tab shows the moved page as a part of it (icon, name unfolding on hover); choosing it focuses that part.
+    const part = within(after()).getByTitle('Overview')
+    fireEvent.click(part)
+    await waitFor(() => expect(document.querySelector('.live-current')?.textContent).toContain('Overview'))
+    expect(screen.getByRole('region', { name: 'Overview' })).toBeTruthy()
+  })
+  it('names a menu landing tab by the menu and any other page by its own name, each with its menu (icon)', () => {
+    expect(tabTitle('#command')).toEqual({ menu: 'loop', landing: true, page: 'Now' })
+    expect(tabTitle('#work?section=ci')).toMatchObject({ landing: false, page: 'CI' })
+    expect(tabTitle(CARD_HREF)).toEqual({ landing: false, page: 'Card' })
   })
 })
 

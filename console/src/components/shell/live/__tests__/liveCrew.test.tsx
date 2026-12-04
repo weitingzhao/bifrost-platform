@@ -38,7 +38,7 @@ describe('LiveFrame on Crew', () => {
     expect(within(nav).getByRole('button', { name: /Everyone/ })).toBeTruthy()
     expect(within(nav).getByText('Ops')).toBeTruthy()
     const consoleRow = within(nav).getAllByRole('button').find(b => b.textContent?.includes('Console'))!
-    expect(consoleRow.getAttribute('aria-description')).toBe('1 asks waiting for this person')
+    expect(consoleRow.getAttribute('aria-description')).toBe('Awake · 1 asks waiting for this person')
     fireEvent.click(consoleRow)
     expect(window.location.hash).toBe('#crew?section=people&who=8-ui')
   })
@@ -50,7 +50,8 @@ describe('LiveFrame on Crew', () => {
     const nav = await screen.findByRole('navigation', { name: 'Crew' })
     expect(within(nav).queryByText('Needs you')).toBeNull()
     expect(within(nav).queryByText('Done')).toBeNull()
-    expect(screen.getByRole('group', { name: 'Crew views' })).toBeTruthy()
+    // 2026-12-03 Crew review: the row of pages took a line of its own; they open from the scope button instead.
+    expect(screen.queryByRole('group', { name: 'Crew pages' })).toBeNull()
     expect(await screen.findByLabelText(/^Around /)).toBeTruthy()
     fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search people and work' }), { target: { value: 'zzz' } })
     expect(within(nav).getByText('Nobody matches.')).toBeTruthy()
@@ -64,12 +65,12 @@ describe('LiveFrame on Crew', () => {
     fireEvent.keyDown(window, { key: 'k', metaKey: true })
     expect(window.location.hash).toBe('#loop-search')
   })
-  it('lights People on a bare #crew', async () => {
+  it('names the tab Crew on a bare #crew', async () => {
     window.history.replaceState(null, '', '/#crew')
     mount()
-    const seg = await screen.findByRole('group', { name: 'Crew views' })
-    const people = within(seg).getByRole('button', { name: 'People' })
-    expect(people.getAttribute('aria-pressed') ?? people.getAttribute('aria-checked')).toBe('true')
+    // Tabs review 2026-12-03: the tab names where the viewer is; People is Crew's landing page, so the tab reads Crew.
+    const strip = await screen.findByRole('tablist', { name: 'Open pages' })
+    expect(within(strip).getByRole('tab', { selected: true }).textContent).toBe('Crew')
   })
   it('opens the same person again after the right rail was closed', async () => {
     window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')

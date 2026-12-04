@@ -85,14 +85,9 @@
 .live-panes { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 /* The main page lays out by the window's width, so it keeps room for that; a beside page is its own window and
    lays out by its pane, so the beside panes take the squeeze. */
-.live-panes > [data-frame='pane'] { flex: 1; min-width: 0; }
-.live-panes > [data-frame='pane'][data-split]:first-child { min-width: min(640px, 60%); }
-.live-pane-gutter { width: 6px; }
 .live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; }
 .live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: 54px 0 0; overflow: hidden; display: flex; }
 .live-beside-page { flex: 1; width: 100%; height: 100%; border: 0; background: transparent; }
-.live-drop { position: absolute; inset: 8px 8px 8px 50%; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: 14px; font-weight: 600; color: var(--primary); }
-.live-drop[data-over] { background: color-mix(in srgb, var(--primary) 16%, transparent); }
 .live-panes[data-dragging] iframe { pointer-events: none; }
 /* Crew's org list inside the sidebar: the list's own rows, without the card it has on the Crew page. */
 .live-crew { display: block; }
@@ -112,3 +107,131 @@
 /* On a phone the views scroll sideways when they do not fit. */
 [data-live='phone'] .live-views-seg { margin: 0 0 12px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 [data-live='phone'] .live-views-seg > * { flex: none; }
+/* Crew sidebar: how to list people, under the search. */
+.live-crew-by{margin:0 0 6px}
+/* Crew rows: the ⋯ at the end of a row opens pin and groups (shown on hover, always on touch). */
+.live-crew-row{position:relative}
+.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:23px;top:17px}
+.live-crew-more{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:26px;height:26px;border-radius:13px;border:0;background:var(--frame-raised, color-mix(in srgb,var(--foreground) 10%,transparent));color:var(--foreground);opacity:0;cursor:pointer}
+.live-crew-more svg{width:15px;height:15px}
+.live-crew-row:hover .live-crew-more,.live-crew-more:focus-visible,.live-crew-more[data-state='open']{opacity:1}
+.live-crew-pin{position:absolute;top:2px;inset-inline-end:2px;width:6px;height:6px;border-radius:3px;background:var(--frame-accent)}
+.live-crew-row:has(.live-crew-pin) .live-crew-more{opacity:.55}
+.live-crew-tools{display:flex;gap:6px;margin:0 0 6px}
+.live-crew-tools button{flex:1;min-height:28px;border-radius:14px;border:0;background:color-mix(in srgb,var(--foreground) 8%,transparent);color:var(--foreground);font-size:12px;font-weight:600;cursor:pointer}
+.live-crew-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 2px 6px;font-size:11px;color:var(--muted-foreground)}
+.live-crew-legend span{display:inline-block;width:7px;height:7px;border-radius:4px;margin-inline-end:-4px}
+.live-crew-legend span[data-tone='run']{background:var(--frame-accent)}
+.live-crew-legend span[data-tone='warn']{background:var(--frame-dot-warn)}
+.live-crew-legend span[data-tone='fail']{background:var(--frame-dot-fail)}
+.live-crew-legend span[data-tone='ok']{background:var(--frame-dot-ok)}
+@media (pointer:coarse){.live-crew-more{opacity:1;width:36px;height:36px;border-radius:18px}.live-crew-tools button{min-height:44px;border-radius:22px}}
+.live-around-plan{padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px}
+.live-around-goal{margin:0;font-size:13px;line-height:1.45}
+.live-around-bar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--foreground) 10%,transparent);overflow:hidden}
+.live-around-bar i{display:block;height:100%;border-radius:inherit;background:var(--frame-tone-ok,var(--color-lamp-green))}
+.live-around-pct{margin:0;font-size:12px;color:var(--muted-foreground)}
+.live-around-pct b{color:var(--foreground);font-size:14px;margin-right:4px}
+.live-around-counts{margin:0;font-size:11.5px;color:var(--muted-foreground)}
+.live-around-list{margin:0;padding:4px 12px 8px 28px;font-size:12.5px;line-height:1.5;display:flex;flex-direction:column;gap:4px;list-style:disc}
+.live-crew-row[data-over]{outline:2px dashed var(--frame-tone-run,var(--crew-accent,currentColor));outline-offset:-2px;border-radius:10px}
+.live-crew-row[data-moved] [data-frame="face"]{box-shadow:0 0 0 1.5px var(--color-lamp-yellow)}
+.live-crew-row[draggable="true"]{cursor:grab}
+.live-crew-link{background:none;border:0;padding:0;color:var(--foreground);text-decoration:underline;cursor:pointer;font:inherit}
+/* Panes one above the other: the gutters lie flat. */
+/* The main pane's tabs. */
+.live-tabs { display: flex; align-items: center; gap: 2px; padding: 0 0 6px; overflow-x: auto; scrollbar-width: none; }
+.live-tab { display: inline-flex; align-items: center; gap: 4px; max-width: 200px; height: 30px; padding: 0 6px 0 12px; border-radius: 9px; font-size: 12.5px; color: var(--muted-foreground); cursor: pointer; white-space: nowrap; flex: none; }
+.live-tab span { overflow: hidden; text-overflow: ellipsis; }
+.live-tab:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); }
+.live-tab[aria-selected='true'] { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); font-weight: 600; }
+.live-tab button, .live-tab-new { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; padding: 0; }
+.live-tab button svg, .live-tab-new svg { width: 13px; height: 13px; }
+.live-tab button:hover, .live-tab-new:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.live-tab-new { color: var(--muted-foreground); flex: none; }
+@media (pointer: coarse) { .live-tab { height: 40px; } .live-tab button, .live-tab-new { width: 36px; height: 36px; } }
+/* A menu's views stay at the top of the page as it scrolls: switching is one tap from anywhere on it. */
+.live-views-bar { position: sticky; top: 0; z-index: 3; margin: -6px 0 12px; padding: 6px 0; background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.live-views-bar .live-views-seg { margin: 0; }
+.live-views-bar { overflow-x: auto; scrollbar-width: none; }
+/* Tabs in the pane's top bar: they take the bar's free width; the scrolled-away title is not repeated beside them. */
+[data-frame='pane'] > [data-frame-part='toolbar'] > .live-tabs { flex: 1; min-width: 0; padding: 0; }
+[data-frame='pane']:has(> [data-frame-part='toolbar'] > .live-tabs) > [data-frame-part='toolbar'] > [data-frame-part='label'] { display: none; }
+/* Tabs in the pane's top bar: they take the bar's free width; the scrolled-away title is not repeated beside them. */
+[data-frame='pane'] > [data-frame-part='toolbar'] > .live-tabs { flex: 1; min-width: 0; padding: 0; }
+[data-frame='pane']:has(> [data-frame-part='toolbar'] > .live-tabs) > [data-frame-part='toolbar'] > [data-frame-part='label'] { display: none; }
+/* The current menu's pages at the top of the switcher. */
+.live-switch-here { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
+.live-switch-here button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer; }
+.live-switch-here button[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 16%, transparent); font-weight: 600; }
+@media (pointer: coarse) { .live-switch-here button { min-height: 40px; } }
+/* The four views at the pane's top right, beside the frame's controls. */
+.live-views.live-views-top { margin: 0 4px 0 0; flex: none; }
+.live-views.live-views-top a { display: grid; place-items: center; width: 30px; height: 26px; padding: 0; }
+.live-views.live-views-top svg { width: 15px; height: 15px; }
+@media (pointer: coarse) { .live-views.live-views-top a { width: 40px; height: 40px; } }
+.live-views-menu [role='group'] { display: flex; flex-direction: column; }
+.live-views-menu a { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; color: var(--foreground); text-decoration: none; }
+.live-views-menu a small { font-size: 11.5px; color: var(--muted-foreground); }
+.live-views-btn { display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.live-views-btn:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+.live-views-btn svg { width: 14px; height: 14px; color: var(--muted-foreground); }
+@media (pointer: coarse) { .live-views-btn { height: 40px; } }
+.live-views-menu a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+
+/* Tabs always on, + at their end; each tab carries its menu's icon, a landing page in bold (LANE-UIDESIGN). */
+.live-tab span { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
+.live-tab span { align-items: center; }
+.live-tab span svg { width: 14px; height: 14px; flex: none; opacity: 0.8; }
+.live-tab span b { font-weight: 450; overflow: hidden; text-overflow: ellipsis; }
+.live-tab span[data-landing] b { font-weight: 700; }
+.live-side-scope { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin: 0 0 0 6px; font-size: 15px; font-weight: 650; }
+
+/* One tab's page area, cut as a tree (LANE-UIDESIGN): every part is drawn at the top level in its box, so cutting and
+ * moving never reload a page; the dividers sit over the lines between boxes. */
+.live-panes > .live-leaf { flex: 1; }
+.live-leaf { position: relative; display: flex; min-width: 0; min-height: 0; }
+.live-leaf > [data-frame='pane'] { flex: 1; min-width: 0; min-height: 0; }
+.live-panes[data-split] > .live-leaf { position: absolute; box-sizing: border-box; padding: 3px; }
+.live-panes[data-split] > .live-cut-gutter { position: absolute; z-index: 4; cursor: col-resize; }
+.live-panes[data-split] > .live-cut-gutter[data-dir='column'] { cursor: row-resize; }
+.live-part-grip { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted-foreground); cursor: grab; padding: 0; flex: none; }
+.live-part-grip:hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
+.live-part-grip:active { cursor: grabbing; }
+.live-part-grip svg { width: 15px; height: 15px; }
+@media (pointer: coarse) { .live-part-grip { width: 40px; height: 40px; } }
+/* Dragging a page: the whole part takes the drop; the side nearest the pointer is cut, its half shown first. */
+.live-edges { position: absolute; inset: 0; z-index: 5; }
+.live-edge-preview { position: absolute; inset: 8px; display: none; place-items: center; border: 2px dashed color-mix(in srgb, var(--primary) 55%, transparent); border-radius: 20px; background: color-mix(in srgb, var(--primary) 12%, transparent); font-size: 14px; font-weight: 600; color: var(--primary); pointer-events: none; transition: inset 120ms ease; }
+.live-edges[data-over] .live-edge-preview { display: grid; }
+.live-edges[data-over='left'] .live-edge-preview { right: 50%; }
+.live-edges[data-over='right'] .live-edge-preview { left: 50%; }
+.live-edges[data-over='top'] .live-edge-preview { bottom: 50%; }
+.live-edges[data-over='bottom'] .live-edge-preview { top: 50%; }
+/* The tab strip catching a part: it becomes a tab of its own. */
+.live-tabs[data-catching] { border-radius: 10px; outline: 2px dashed color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 1px; background: color-mix(in srgb, var(--primary) 8%, transparent); }
+@media (prefers-reduced-motion: reduce) { .live-edge-preview { transition: none; } }
+
+/* The + picker's search: typing narrows every menu's pages to one list. */
+.live-pick-search { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 0 12px; padding: 0 12px; border-radius: 12px; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.live-pick-search svg { width: 15px; height: 15px; color: var(--muted-foreground); flex: none; }
+.live-pick-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--foreground); font: inherit; font-size: 14px; }
+.live-pick-found { display: flex; flex-direction: column; gap: 2px; min-width: 320px; max-height: 60vh; overflow-y: auto; }
+.live-pick-found button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--foreground); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.live-pick-found button svg { width: 15px; height: 15px; opacity: 0.8; flex: none; }
+.live-pick-found button b { font-weight: 450; }
+.live-pick-found button[data-landing] b { font-weight: 700; }
+.live-pick-found button small { margin-left: auto; color: var(--muted-foreground); font-size: 12px; }
+.live-pick-found button:first-child { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+@media (pointer: coarse) { .live-pick-search { height: 44px; } .live-pick-found button { min-height: 44px; } }
+
+/* A tab holding several pages reads like any tab: one icon, then the pages' names in a row, same type and weight. */
+.live-tab-part { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.live-tab-part[data-other] { flex: 0 1 auto; }
+.live-tab-part[data-other] i { font-style: normal; color: var(--muted-foreground); opacity: 0.7; }
+.live-tab-part[data-other] b { overflow: hidden; text-overflow: ellipsis; }
+.live-tab:hover .live-tab-part:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.live-tab:has(.live-tab-part[data-other]) { max-width: 280px; }
+.live-tab:has(.live-tab-part[data-other]):hover, .live-tab:has(.live-tab-part[data-other]):focus-visible { max-width: 640px; }
+.live-tab-part:first-child { flex: 0 1 auto; min-width: 3.5em; }
+.live-tab-part:first-child b { overflow: hidden; text-overflow: ellipsis; }

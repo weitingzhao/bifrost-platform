@@ -391,6 +391,10 @@ export type MarketStatusFreshnessItem = {
   last_run_at?: string | null
   status?: string
   rows_written?: number
+  /** When this session's run is due (UTC ISO): session close plus the dimension's contract deadline; null outside the contract (TD-590). */
+  due_at?: string | null
+  /** Past due_at with no run since the close; null outside the contract (TD-590). */
+  late?: boolean | null
 }
 
 export type MarketStatusResponse = {
