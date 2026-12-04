@@ -587,6 +587,9 @@ echo '  wrote env.operator-plane.sh (port=${OPERATOR_PLANE_PORT} autopilot=${OPE
   run_remote "launchctl bootout gui/\$(id -u)/com.bifrost.operator-plane 2>/dev/null || true"
   run_scp "${PLATFORM_LOCAL}/api/bin/operator-plane" "${REMOTE}:${REMOTE_DIR}/operator-plane"
   run_remote "chmod +x ${REMOTE_DIR}/operator-plane"
+  # Public half of the operator-plane build key (results.public_key of
+  # bifrost-build-operator-plane); the updater verifies each pulled binary against it.
+  run_scp "${DEPLOY_DIR}/build.pub" "${REMOTE}:${REMOTE_DIR}/config/build.pub"
   run_scp "${DEPLOY_DIR}/com.bifrost.operator-plane.plist" "${REMOTE}:~/Library/LaunchAgents/"
   run_remote "launchctl bootstrap gui/\$(id -u) ~/Library/LaunchAgents/com.bifrost.operator-plane.plist"
 
