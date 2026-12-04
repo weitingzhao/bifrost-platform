@@ -2,6 +2,8 @@ package planstore
 
 import (
 	"context"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -24,17 +26,42 @@ const (
 
 // LawPlanStep is one standard's step and the latest judgement on it, as
 // written: how the grades count is the register's to say.
+//
+// The grade is the newest audit verify conclusion (audit.conclusion/v1 by a
+// thread seated in the audit) about the step (subject plan_step, id the step)
+// or about its standard (subject law_standard, id <law>/<standard id>, the
+// law as the item's title names it); GradeFrom is "verify", GradeRef the
+// conclusion's artifact. With none, the step's legacy plan_step_judged
+// record (written from audit notes up to 2026-12-02) is read, GradeFrom
+// "legacy", Version the standard version that note named, GradeBy the
+// note's writer. GradeAt is when either was stored.
 type LawPlanStep struct {
 	Node        string
 	Title       string
 	Grade       string // as judged (达到, 部分, 没达到, 没核); empty when not judged
 	Version     string
+	GradeFrom   string // verify, legacy, or empty when not judged
+	GradeBy     string
+	GradeAt     time.Time
+	GradeRef    string
 	Attribution *LawStepAttribution
 }
 
-// LawStepAttribution is the latest attribution on a step.
+// The sources a step's grade comes from.
+const (
+	GradeFromVerify = "verify"
+	GradeFromLegacy = "legacy"
+	// LawStandardSubject is the audit's subject kind for a conclusion on
+	// one law's standard: id <law>/<standard id>, e.g. LAW-6/s2.
+	LawStandardSubject = "law_standard"
+)
+
+// LawStepAttribution is the latest attribution on a step, with its writer
+// (the note's) and when it was recorded.
 type LawStepAttribution struct {
 	Category, Cause, Destination, Version string
+	By                                    string
+	At                                    time.Time
 }
 
 // LawPlan is the plan item an approved law card made, and its live steps in
@@ -58,22 +85,42 @@ func LawPlans(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[st
 			return err
 		}
 		str := func(b map[string]any, k string) string { v, _ := b[k].(string); return v }
-		grade := map[string][2]string{}
+		writer := func(b map[string]any) (string, error) {
+			n, ok := b["note_event_id"].(float64)
+			if !ok {
+				return "", nil
+			}
+			var by string
+			err := tx.QueryRow(ctx, `SELECT actor_id FROM agentrt.event WHERE event_id = $1`, int64(n)).Scan(&by)
+			if err == pgx.ErrNoRows {
+				return "", nil
+			}
+			return by, err
+		}
+		legacy := map[string]LawPlanStep{}
 		for _, r := range judged {
-			grade[str(r.Body, "step")] = [2]string{str(r.Body, "grade"), str(r.Body, "version")}
+			by, err := writer(r.Body)
+			if err != nil {
+				return err
+			}
+			legacy[str(r.Body, "step")] = LawPlanStep{Grade: str(r.Body, "grade"), Version: str(r.Body, "version"), GradeFrom: GradeFromLegacy, GradeBy: by, GradeAt: r.At}
 		}
 		attribution := map[string]*LawStepAttribution{}
 		for _, r := range attributed {
+			by, err := writer(r.Body)
+			if err != nil {
+				return err
+			}
 			attribution[str(r.Body, "step")] = &LawStepAttribution{Category: str(r.Body, "category"), Cause: str(r.Body, "cause"),
-				Destination: str(r.Body, "destination"), Version: str(r.Body, "version")}
+				Destination: str(r.Body, "destination"), Version: str(r.Body, "version"), By: by, At: r.At}
 		}
 		for _, id := range approvalIDs {
 			if id == "" {
 				continue
 			}
-			var item string
-			err := tx.QueryRow(ctx, `SELECT plan_node_id FROM agentrt.plan_node WHERE node_kind = 'item' AND strpos(title, $1) > 0
-			  ORDER BY created_at DESC LIMIT 1`, id).Scan(&item)
+			var item, title string
+			err := tx.QueryRow(ctx, `SELECT plan_node_id, title FROM agentrt.plan_node WHERE node_kind = 'item' AND strpos(title, $1) > 0
+			  ORDER BY created_at DESC LIMIT 1`, id).Scan(&item, &title)
 			if err == pgx.ErrNoRows {
 				continue
 			}
@@ -92,9 +139,6 @@ func LawPlans(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[st
 					rows.Close()
 					return err
 				}
-				if g, ok := grade[st.Node]; ok {
-					st.Grade, st.Version = g[0], g[1]
-				}
 				st.Attribution = attribution[st.Node]
 				p.Steps = append(p.Steps, st)
 			}
@@ -102,9 +146,53 @@ func LawPlans(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[st
 			if err := rows.Err(); err != nil {
 				return err
 			}
+			law := lawOfTitle(title)
+			for i := range p.Steps {
+				st := &p.Steps[i]
+				c, ok, err := newestConclusion(ctx, tx, AuditSubjectKind, st.Node)
+				if err != nil {
+					return err
+				}
+				if sid := standardOfTitle(st.Title); law != "" && sid != "" {
+					cs, oks, err := newestConclusion(ctx, tx, LawStandardSubject, law+"/"+sid)
+					if err != nil {
+						return err
+					}
+					if oks && (!ok || cs.At.After(c.At)) {
+						c, ok = cs, true
+					}
+				}
+				switch g, old := legacy[st.Node]; {
+				case ok:
+					st.Grade, st.GradeFrom, st.GradeBy, st.GradeAt, st.GradeRef = c.Verdict, GradeFromVerify, c.By, c.At, c.Artifact
+				case old:
+					st.Grade, st.Version, st.GradeFrom, st.GradeBy, st.GradeAt = g.Grade, g.Version, g.GradeFrom, g.GradeBy, g.GradeAt
+				}
+			}
 			out[id] = p
 		}
 		return nil
 	})
 	return out, err
+}
+
+// lawOfTitle is the law a law item's title names first (LawTitle: 「LAW-6
+// 修改（…）」), "" for a new law not yet numbered or a batch item.
+func lawOfTitle(title string) string {
+	if m := lawName.FindStringSubmatch(title); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+var lawName = regexp.MustCompile(`^((?:LAW|CORE|ZONE|DAO)-[0-9]+)\s`)
+
+// standardOfTitle is a law step's standard id, the part of its title before
+// 「：」 (LawStepTitle).
+func standardOfTitle(title string) string {
+	id, _, ok := strings.Cut(title, "：")
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(id)
 }

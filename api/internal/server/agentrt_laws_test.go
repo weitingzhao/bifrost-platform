@@ -2,14 +2,17 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/agentrttest"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
@@ -185,10 +188,10 @@ func TestLawsStepRepealedLawLeavesThePlan(t *testing.T) {
 // 2026-11-24, closed loop standard 2 (the Owner reads on a page how many
 // standards of a law are reached, missed and unmeasured; the audit line's
 // fold: 部分 and 没达到 are missed, 没核 and no conclusion unmeasured). An
-// approved add becomes a law with an item; the audit line's conclusion notes
-// on its steps (planstore stepjudgement.go) are counted by their latest line
-// in the register's view (lawstore.LawsView); a later line replaces an
-// earlier one; a note that is not a conclusion counts for nothing.
+// approved add becomes a law with an item; the audit's verify conclusions on
+// its steps are counted by the latest in the register's view
+// (lawstore.LawsView); a later one replaces an earlier one; a note's
+// 「结论」 line counts for nothing (2026-12-04).
 func TestLawsViewCountsConclusions(t *testing.T) {
 	t.Parallel()
 	w := newLawsWorld(t)
@@ -223,19 +226,32 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	post("a1", law.Steps[0].Node, "结论 s1：没达到｜标准版本 "+id+"｜读数：x @2026-11-24T02:10Z")
-	post("a2", law.Steps[0].Node, "结论 s1：达到｜标准版本 "+id+"｜读数：y @2026-11-24T05:00Z")
-	post("a3", law.Steps[1].Node, "结论 s2：没核｜标准版本 "+id)
-	post("a3b", law.Steps[1].Node, "结论 s2（更正，替换 02:10Z 那条）：部分｜标准版本 "+id)
-	post("a3c", law.Steps[1].Node, "结论 s2（补读数，结论不变：部分）｜标准版本 "+id)
-	post("a4", law.Steps[2].Node, "结论 s3：没核｜标准版本 "+id)
+	// Since 2026-12-02 the audit concludes by verify artifacts; a note's
+	// 「结论」 line grades nothing (audit m_01M8ZW9EP9RF576Y4G3615D9B8).
+	conclude := func(step, verdict string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"schema": planstore.AuditSchema, "subject": map[string]any{"kind": planstore.AuditSubjectKind, "id": step}, "verdict": verdict})
+		if err := eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+			_, err := artifact.PutArtifact(ctx, tx, audit.Actor, "verify", "application/json", body)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5 * time.Millisecond) // created_at orders the conclusions
+	}
+	post("a0", law.Steps[2].Node, "结论 s3：达到｜标准版本 "+id)
+	conclude(law.Steps[0].Node, "没达到")
+	conclude(law.Steps[0].Node, "达到")
+	conclude(law.Steps[1].Node, "没核")
+	conclude(law.Steps[1].Node, "部分")
+	conclude(law.Steps[2].Node, "没核")
 	post("a5", law.Steps[3].Node, "归因 s4：类别 工具｜原因 none｜去向 修")
 	post("a6", law.Steps[0].Node, "归因 s1（更正，替换上一条）：类别 法｜原因：标准按层分，领域没有层｜去向 改标准开新票｜标准版本 "+id)
 	law = lawOf()
 	if c := law.Counts; c.Reached != 1 || c.Missed != 1 || c.Unmeasured != 2 {
 		t.Fatalf("counts = %+v; want 1 reached, 1 missed, 2 unmeasured", c)
 	}
-	if law.Steps[0].Grade != "达到" || law.Steps[0].Version != id || law.Steps[3].Grade != "" {
+	if law.Steps[0].Grade != "达到" || law.Steps[3].Grade != "" {
 		t.Fatalf("steps = %+v", law.Steps)
 	}
 	// The attributions, as data (2026-11-24, the audit line's page).

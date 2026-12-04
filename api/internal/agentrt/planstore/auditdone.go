@@ -102,6 +102,7 @@ type Conclusion struct {
 	Verdict  string
 	At       time.Time
 	Artifact string
+	By       string // the audit thread that stored it
 }
 
 // NewestConclusion answers the newest audit.conclusion/v1 about the subject
@@ -135,7 +136,7 @@ func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []s
 	if len(who) == 0 {
 		return Conclusion{}, false, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT a.artifact_id, a.created_at, b.body FROM agentrt.artifact a JOIN agentrt.artifact_blob b USING (artifact_id)
+	rows, err := tx.Query(ctx, `SELECT a.artifact_id, a.created_at, a.created_by_actor_id, b.body FROM agentrt.artifact a JOIN agentrt.artifact_blob b USING (artifact_id)
 	  WHERE a.artifact_kind = 'verify' AND a.created_by_actor_id = ANY($1)
 	    AND position(convert_to($2, 'UTF8') IN b.body) > 0 AND position(convert_to($3, 'UTF8') IN b.body) > 0
 	  ORDER BY a.created_at DESC, a.artifact_id DESC LIMIT $4`, who, AuditSchema, id, auditCandidates)
@@ -146,7 +147,7 @@ func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []s
 	for rows.Next() {
 		var c Conclusion
 		var body []byte
-		if err := rows.Scan(&c.Artifact, &c.At, &body); err != nil {
+		if err := rows.Scan(&c.Artifact, &c.At, &c.By, &body); err != nil {
 			return Conclusion{}, false, err
 		}
 		var doc auditConclusion

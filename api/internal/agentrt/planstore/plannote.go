@@ -91,11 +91,11 @@ func PostPlanNote(ctx context.Context, db eventlog.DB, w actor.Writer, key, node
 		if err = alertClaim(ctx, tx, eventlog.Event{Stream: PlanStream(root), PlanNode: nodeID}, ev.EventID, "plan_note", "", []byte(text)); err != nil {
 			return nil, err
 		}
-		// A conclusion on a standard's step is also recorded as a judgement
-		// the register reads by step (lawsview.go), only when the audit
-		// wrote it: anyone else's stays a note and grades nothing.
+		// An attribution on a standard's step is also recorded for the
+		// register (lawsview.go), only when the audit wrote it: anyone
+		// else's stays a note. A grade is never read from a note.
 		if kind == "step" && slices.Contains(auditors(), w.Actor) {
-			if err = recordJudgement(ctx, tx, root, nodeID, ev.EventID, text); err != nil {
+			if err = recordAttribution(ctx, tx, root, nodeID, ev.EventID, text); err != nil {
 				return nil, err
 			}
 		}

@@ -10,33 +10,13 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
-// A conclusion or an attribution on a standard's step, recorded with the
-// audit line's note (plannote.go) on the plan's stream, so the latest of each
-// step is read by key through LawPlans, which the register's view of laws
-// calls by injection from the assembly. Writing on the plan's stream stays
-// with the plan.
+// An attribution on a standard's step, recorded with the audit line's note
+// (plannote.go) on the plan's stream, so the latest of each step is read by
+// key through LawPlans. A step's grade is the audit's verify conclusion
+// (lawplans.go); the plan_step_judged records a note made before 2026-12-02
+// are read only as the legacy fallback, and no note writes one any more.
 
-// A correction may sit between the standard and its grade:
-// 「结论 s2（更正，替换 02:10Z 那条）：达到」.
-var judgementLine = regexp.MustCompile(`^\s*结论\s*(s[0-9A-Za-z_-]+)\s*(?:（[^）]*）|\([^)]*\))?\s*[:：]\s*(达到|部分|没达到|没核)`)
 var versionRef = regexp.MustCompile(`标准版本\s*(appr_[0-9a-f]{16})`)
-
-func recordJudgement(ctx context.Context, tx pgx.Tx, root, step string, note int64, text string) error {
-	if err := recordAttribution(ctx, tx, root, step, note, text); err != nil {
-		return err
-	}
-	m := judgementLine.FindStringSubmatch(text)
-	if m == nil {
-		return nil
-	}
-	body := map[string]any{"step": step, "standard": m[1], "grade": m[2], "note_event_id": note}
-	if v := versionRef.FindStringSubmatch(text); v != nil {
-		body["version"] = v[1]
-	}
-	_, err := appendPlan(ctx, tx, eventlog.Event{Stream: PlanStream(root), Type: "plan_step_judged", Actor: "controller", PlanNode: step,
-		Cause: note, Body: body})
-	return err
-}
 
 // An attribution on a step (the audit line, 2026-11-24, for its page: the
 // category must be read as data, not parsed from text by the page):

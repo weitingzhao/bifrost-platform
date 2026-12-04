@@ -1,11 +1,14 @@
 package planstore_test
 
 import (
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
@@ -38,25 +41,78 @@ func TestLawPlansReadsALawsItemAndItsConclusions(t *testing.T) {
 	if p.Steps[0].Grade != "" {
 		t.Fatalf("a step nobody judged has grade %q", p.Steps[0].Grade)
 	}
-	// Origin: 2026-12-04, audit m_01M8ZW85FVWSK3TYAC7C94D1XK: any thread
-	// with propose could grade a step by a note. Another thread's
-	// conclusion stays a note and grades nothing; the audit's grades.
+	// Origin: 2026-12-04, audit m_01M8ZW85FVWSK3TYAC7C94D1XK and
+	// m_01M8ZW9EP9RF576Y4G3615D9B8: a step's grade is the audit's newest
+	// verify conclusion, with who and when; a note's 「结论」 line or another
+	// thread's verify grades nothing; with no verify the legacy record from
+	// a note before 12-02 is read and marked legacy.
 	planstore.SetAuditors(func() []string { return []string{"local_audit"} })
 	t.Cleanup(func() { planstore.SetAuditors(nil) })
-	other := actor.Writer{Actor: "thread:night", Token: "fixture-operator-1"}
-	_, err = planstore.PostPlanNote(ctx, w.rt, other, "k-law-s1-other", p.Steps[0].Node, "结论 s1：达到｜标准版本 appr_00000000000000c1")
-	ok(t, err)
-	plans, err = planstore.LawPlans(ctx, w.rt, []string{"appr_00000000000000c1"})
-	ok(t, err)
-	if g := plans["appr_00000000000000c1"].Steps[0].Grade; g != "" {
-		t.Fatalf("a non-audit thread's conclusion graded the step %q", g)
+	conclude := func(by, kind, id, verdict string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"schema": planstore.AuditSchema, "subject": map[string]any{"kind": kind, "id": id}, "verdict": verdict})
+		ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+			_, err := artifact.PutArtifact(ctx, tx, by, "verify", "application/json", body)
+			return err
+		}))
+		time.Sleep(5 * time.Millisecond) // created_at orders the conclusions
 	}
-	thread := actor.Writer{Actor: "thread:local_audit", Token: "fixture-operator-1"}
-	_, err = planstore.PostPlanNote(ctx, w.rt, thread, "k-law-s1", p.Steps[0].Node, "结论 s1：达到｜标准版本 appr_00000000000000c1")
+	audit := actor.Writer{Actor: "thread:local_audit", Token: "fixture-operator-1"}
+	_, err = planstore.PostPlanNote(ctx, w.rt, audit, "k-law-s1", p.Steps[0].Node, "结论 s1：达到｜标准版本 appr_00000000000000c1")
 	ok(t, err)
-	plans, err = planstore.LawPlans(ctx, w.rt, []string{"appr_00000000000000c1"})
+	night := actor.Writer{Actor: "thread:night", Token: "fixture-operator-1"}
+	_, err = planstore.PostPlanNote(ctx, w.rt, night, "k-law-s1-night", p.Steps[1].Node, "a note")
 	ok(t, err)
-	if got := plans["appr_00000000000000c1"].Steps[0]; got.Grade != "达到" || got.Version != "appr_00000000000000c1" {
-		t.Fatalf("judged step = %+v", got)
+	conclude("thread:night", planstore.AuditSubjectKind, p.Steps[0].Node, "达到")
+	read := func(id string) planstore.LawPlan {
+		t.Helper()
+		plans, err := planstore.LawPlans(ctx, w.rt, []string{id})
+		ok(t, err)
+		return plans[id]
+	}
+	if g := read("appr_00000000000000c1").Steps[0]; g.Grade != "" || g.GradeFrom != "" {
+		t.Fatalf("a note or a non-audit verify graded the step: %+v", g)
+	}
+	conclude("thread:local_audit", planstore.AuditSubjectKind, p.Steps[0].Node, "部分")
+	got := read("appr_00000000000000c1").Steps[0]
+	if got.Grade != "部分" || got.GradeFrom != planstore.GradeFromVerify || got.GradeBy != "thread:local_audit" || got.GradeAt.IsZero() || got.GradeRef == "" {
+		t.Fatalf("verified step = %+v", got)
+	}
+
+	// The legacy fallback: a plan_step_judged a note recorded before 12-02.
+	var note int64
+	var stream string
+	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT event_id, event_stream_id FROM agentrt.event WHERE event_type = 'note' AND plan_node_id = $1`, p.Steps[0].Node).Scan(&note, &stream)
+	}))
+	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: stream, Type: planstore.TypeStepJudged, Actor: "controller",
+			PlanNode: p.Steps[1].Node, Cause: note, Body: map[string]any{"step": p.Steps[1].Node, "standard": "s2", "grade": "达到", "version": "appr_00000000000000c1", "note_event_id": note}})
+		return err
+	}))
+	if g := read("appr_00000000000000c1").Steps[1]; g.Grade != "达到" || g.GradeFrom != planstore.GradeFromLegacy || g.Version != "appr_00000000000000c1" || g.GradeBy != "thread:local_audit" {
+		t.Fatalf("legacy step = %+v", g)
+	}
+
+	// A law with a number: the audit's law_standard conclusion grades its
+	// standard's step when it is the newest.
+	numbered := planstore.LawItem{ApprovalID: "appr_00000000000000c2", Number: 402, Op: "amend", Law: "LAW-9", Text: "a law", Enforced: true,
+		Standards: []planstore.LawStandard{{ID: "s1", Standard: "first", Measure: "count"}}}
+	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "card:appr_00000000000000c2", Type: "approval.card.executed", Actor: "controller",
+			Body: map[string]any{"id": "appr_00000000000000c2", "card": "#402", "subject": "#402", "key": "#402", "number": 402, "action": "law_amend",
+				"status": "executed", "ref": "/api/v1/approvals/appr_00000000000000c2", "change": "executed"}})
+		return err
+	}))
+	_, err = planstore.RecordLaws(ctx, w.rt, []planstore.LawItem{numbered})
+	ok(t, err)
+	np := read("appr_00000000000000c2")
+	if len(np.Steps) != 1 {
+		t.Fatalf("numbered law plan = %+v", np)
+	}
+	conclude("thread:local_audit", planstore.AuditSubjectKind, np.Steps[0].Node, "没达到")
+	conclude("thread:local_audit", planstore.LawStandardSubject, "LAW-9/s1", "达到")
+	if g := read("appr_00000000000000c2").Steps[0]; g.Grade != "达到" || g.GradeFrom != planstore.GradeFromVerify {
+		t.Fatalf("law_standard conclusion not read: %+v", g)
 	}
 }
