@@ -2,6 +2,7 @@ package evalreadings
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -66,5 +67,44 @@ func TestMCPToolReadingsNotExportedVersusNoCalls(t *testing.T) {
 	rs = mcpToolReadings(context.Background(), noCalls, w)
 	if rs[0].Value == nil || *rs[0].Value != 0 || rs[0].Status != StatusOK {
 		t.Fatalf("exported with no call is a measured 0: %+v", rs[0])
+	}
+}
+
+// 2026-12-04, the services block's cost columns: bytes and p50 time per tool. Until platform-api exports
+// the series they read not exported, not 0; a long-poll tool's +Inf p50 is left out.
+func TestMCPCostReadings(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	prom := func(_ context.Context, expr string) ([]Sample, error) {
+		switch {
+		case strings.Contains(expr, "response_bytes_total") && !strings.HasPrefix(expr, "absent("):
+			return []Sample{{Labels: map[string]string{"tool": "get_ledger"}, Value: 52000}}, nil
+		case strings.HasPrefix(expr, "histogram_quantile("):
+			return []Sample{{Labels: map[string]string{"tool": "send_message"}, Value: 0.12}, {Labels: map[string]string{"tool": "wait_for_messages"}, Value: math.Inf(1)}}, nil
+		}
+		return nil, nil
+	}
+	got := map[string]Reading{}
+	for _, r := range mcpCost(context.Background(), prom, w, 86400) {
+		got[r.Name+"|"+r.Labels["tool"]] = r
+	}
+	if r := got["mcp_tool_response_bytes|get_ledger"]; r.Value == nil || *r.Value != 52000 || r.Unit != "bytes" {
+		t.Fatalf("bytes: %+v", got)
+	}
+	if r := got["mcp_tool_duration_p50|send_message"]; r.Value == nil || *r.Value != 0.12 {
+		t.Fatalf("p50: %+v", got)
+	}
+	if _, ok := got["mcp_tool_duration_p50|wait_for_messages"]; ok {
+		t.Fatalf("+Inf p50 must be left out: %+v", got)
+	}
+	notExported := func(_ context.Context, expr string) ([]Sample, error) {
+		if strings.HasPrefix(expr, "absent(") {
+			return []Sample{{Value: 1}}, nil
+		}
+		return nil, nil
+	}
+	for _, r := range mcpCost(context.Background(), notExported, w, 86400) {
+		if r.Value != nil || !strings.Contains(r.Note, "not exported yet") {
+			t.Fatalf("not exported must be unmeasured: %+v", r)
+		}
 	}
 }
