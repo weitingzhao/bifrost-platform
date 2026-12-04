@@ -32,6 +32,8 @@ import (
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 	// wall_refused is declared by agentrt/wallrefusal (2026-12-02, migration 0059).
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
+	// capability_missed is declared by agentrt/capmiss (2026-12-04, migration 0061).
+	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/capmiss"
 )
 
 // The vocabulary a reader may filter by is the database's, not only the
