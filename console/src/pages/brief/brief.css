@@ -21,8 +21,8 @@
 .dark .brief [data-tone='up'] { color: color-mix(in srgb, var(--color-lamp-green) 60%, var(--foreground)); }
 /* A failed step can be a long Go test name: it folds after a "/" (stepText), inside a word only when one part is wider than the column. */
 .brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: break-word; }
-/* The step is the widest column; runs and before need only a few digits. */
-.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 52%; }
+/* The step is the widest column; runs and before need only a few digits, but "BEFORE" needs its width (390px: cut to "BEFOI" at 52%). */
+.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 46%; }
 /* Services: a name with what it is for under it; the text a size up from the dense default so a phone reads it. */
 .brief td, .brief th { font-size: 14px; }
 .brief th { font-size: 12px; }
@@ -51,3 +51,11 @@
 .brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 28%; }
 /* "PIPELINE" is wider than the pipeline names under it: its column holds the heading (390px, the heading touched the step's). */
 .brief [data-block='ci-failures'] th:first-child, .brief [data-block='ci-failures'] td:first-child { width: 26%; }
+/* With a Uses column the action's id gives up room: at 50% the domain was cut to "delive…" (390px, design review 2026-12-04). */
+.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:first-child,
+.brief [data-block='services-actions'] table:has(th:nth-child(4)) td:first-child { width: 38%; }
+/* The tier is one letter and uses a few digits; the rest goes to the domain ("coordination" whole). */
+.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:nth-child(2) { width: 12%; }
+.brief [data-block='services-actions'] table:has(th:nth-child(4)) th:nth-child(4) { width: 15%; }
+/* A domain or owner is one word: it shows whole rather than end in an ellipsis. */
+.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { text-overflow: clip; overflow: visible; }
