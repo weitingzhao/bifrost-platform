@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,5 +225,17 @@ func TestLedgerMemoTranscriptsOnce(t *testing.T) {
 	}
 	if reads != 2 {
 		t.Fatalf("reads = %d, want 2 (one failed, one kept)", reads)
+	}
+}
+
+// TestStepTimerMarks: a weekly readout on STG took 8 to 12 s with no ledger
+// read over 2 s (2026-12-04); the step timer names the slow steps.
+func TestStepTimerMarks(t *testing.T) {
+	st := newStepTimer(Window{})
+	st.last = st.last.Add(-time.Second)
+	st.mark("slow")
+	st.mark("fast")
+	if len(st.steps) != 1 || !strings.HasPrefix(st.steps[0], "slow=") {
+		t.Fatalf("steps = %v", st.steps)
 	}
 }

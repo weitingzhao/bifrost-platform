@@ -106,12 +106,16 @@ type ledgerSource struct {
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	var out []Reading
+	t := newStepTimer(w)
+	defer t.done()
 	runs, err := s.latestByKey("pipeline_seen", "uid", w.From)
 	if err != nil {
 		return nil, fmt.Errorf("pipeline_seen: %w", err)
 	}
 	out = append(out, ciReadings(runs, w)...)
+	t.mark("ciReadings")
 	out = append(out, ciFailureReadings(runs, s.tasks, w)...)
+	t.mark("ciFailureReadings")
 	judged, err := s.ofType("prod_release_judged", w.From, farFuture)
 	if err != nil {
 		return nil, fmt.Errorf("prod_release_judged: %w", err)
@@ -121,40 +125,54 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		ctx = context.Background()
 	}
 	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+	t.mark("wallBlockReadings")
 	out = append(out, prodWaitReadings(judged, w)...)
+	t.mark("prodWaitReadings")
 	blocked := wallBlocks(runs, judged, s.tasks, w)
 	out = append(out, deliveryReading(runs, w))
+	t.mark("deliveryReading")
 	out = append(out, landReadings(runs, w)...)
+	t.mark("landReadings")
 	out = append(out, s.lineCIReadings(ctx, runs, w)...)
+	t.mark("lineCIReadings")
 	lines, err := s.lineOwnerReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, lines...)
+	t.mark("lines")
 	daily, err := s.lineOwnerDailyCardReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, daily...)
+	t.mark("daily")
 	ownerThread, err := s.ownerThreadReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, ownerThread...)
+	t.mark("ownerThread")
 	reviews, err := s.reviewAgeReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, reviews...)
+	t.mark("reviews")
 	out = append(out, lineRollbackReading(w))
+	t.mark("lineRollbackReading")
 	out = lineUnknownShares(out, w)
+	t.mark("lineUnknownShares")
 	actorShares, err := s.lineActorShares(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, actorShares...)
+	t.mark("actorShares")
 	out = append(out, s.lawLandingReadings(w)...)
+	t.mark("lawLandingReadings")
 	out = append(out, s.serverBypassReadings(w)...)
+	t.mark("serverBypassReadings")
 	laneRuns := runs
 	if since := w.To.Add(-laneLookBack); since.Before(w.From) {
 		if laneRuns, err = s.latestByKey("pipeline_seen", "uid", since); err != nil {
@@ -162,67 +180,82 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		}
 	}
 	out = append(out, s.laneReadings(ctx, laneRuns, w)...)
+	t.mark("laneReadings")
 	out = append(out, s.fixReadings(ctx, runs, w)...)
+	t.mark("fixReadings")
 	plan, err := s.planReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, plan...)
+	t.mark("plan")
 	owner, err := s.ownerReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, owner...)
+	t.mark("owner")
 	blocks, err := s.guardBlockReading(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, blocks)
+	t.mark("blocks")
 	lineBlocks, err := s.lineGuardBlockReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, lineBlocks...)
+	t.mark("lineBlocks")
 	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, refused...)
+	t.mark("refused")
 	waits, err := s.lawWaitReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, waits...)
+	t.mark("waits")
 	out = append(out, s.outOfDomainReadings(w)...)
+	t.mark("outOfDomainReadings")
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, checkups)
+	t.mark("checkups")
 	scans, err := s.lawScanReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, scans...)
+	t.mark("scans")
 	asks, err := s.askWaitReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, asks...)
+	t.mark("asks")
 	edges, err := s.edgeReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, edges...)
+	t.mark("edges")
 	ui, err := s.uiStableReadings(w)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, ui...)
+	t.mark("ui")
 	deploys, err := s.deployReadings(w)
 	if err != nil {
 		return nil, err
 	}
+	t.mark("deploys")
 	return append(out, deploys...), nil
 }
 
