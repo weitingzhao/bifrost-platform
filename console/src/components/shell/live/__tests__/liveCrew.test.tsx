@@ -83,6 +83,16 @@ describe('LiveFrame on Crew', () => {
   })
   // Design line's STG review of 204d7245a (2026-12-03, item 5): Move under… and naming a group used the system's prompt
   // box, unlike the rest of the page; they ask in the list's own sheet, and the line is picked, not typed.
+  // 2026-12-04, design review of the Crew faces: a touch screen had no way to the model's full name (long press opens
+  // the row menu and the tile only has a title), so the ⋯ menu's head says it.
+  it('heads a person\'s ⋯ menu with who and which model', async () => {
+    mount()
+    const more = (await screen.findAllByRole('button', { name: /^Options for / }))[0]
+    const name = more.getAttribute('aria-label')!.replace(/^Options for /, '')
+    fireEvent.click(more)
+    const head = await screen.findByText(t => t.startsWith(`${name} · `) || t === name, { selector: '.live-menu-head' })
+    expect(head.textContent).toMatch(/model not known|\(/)
+  })
   it('asks Move under… in its own sheet, picking the line from a list', async () => {
     localStorage.setItem('bifrost-crew-view', JSON.stringify({ by: 'lead' }))
     mount()

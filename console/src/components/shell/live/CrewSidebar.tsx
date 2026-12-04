@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { domainHues, faceOf, ringOf } from './crewFace'
 import {
-  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, AgentTile, FrameSection, LiveRow, SignalBars,
+  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger, AgentTile, FrameSection, LiveRow, SignalBars,
   Popover, PopoverContent, PopoverTrigger, RoundButton, SegmentControl, type FrameTone,
 } from '@bifrost/ui'
 import { MoreHorizontal } from 'lucide-react'
@@ -164,6 +164,8 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
           />
         </ContextMenuTrigger>
         <ContextMenuContent>
+          {/* A touch screen has no hover: the menu's head says the model in full (the tile's title says it on hover). */}
+          <ContextMenuLabel className="live-menu-head">{face.label}</ContextMenuLabel>
           {acts.map(([label, run], i) => <ContextMenuItem key={label} onSelect={run}>{i === 1 ? <><ContextMenuSeparator />{label}</> : label}</ContextMenuItem>)}
         </ContextMenuContent>
       </ContextMenu>
@@ -172,6 +174,7 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
           <button type="button" className="live-crew-more" aria-label={`Options for ${p.name}`}><MoreHorizontal aria-hidden />{pinned ? <i className="live-crew-pin" aria-hidden /> : null}</button>
         </PopoverTrigger>
         <PopoverContent align="end" data-glide-box className="live-menu">
+          <p className="live-menu-head">{face.label}</p>
           {acts.map(([label, run]) => <button key={label} type="button" data-glide onClick={run}>{label}</button>)}
         </PopoverContent>
       </Popover>
