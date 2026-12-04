@@ -33,6 +33,12 @@ const workforceTTL = time.Minute
 // answer heals on the next request, not a minute later.
 const workforcePartialTTL = 10 * time.Second
 
+// workforcePartialRetries is how many rebuilds a partial answer schedules on
+// its own, workforcePartialTTL apart, so a page polling once a minute finds
+// the full answer at its next poll; a source down for good stops after them
+// and is retried by requests.
+const workforcePartialRetries = 6
+
 // ThreadSigns are a thread's last signs in the platform's records; nil is
 // not recorded. BeatsRead is false when the heartbeats were not read at
 // all, so no heartbeat is "not read", not "never beat".
@@ -241,6 +247,8 @@ type workforceCache struct {
 	at       time.Time
 	doc      Workforce
 	partial  bool
+	retries  int           // rebuilds scheduled since the last full answer
+	retry    time.Duration // the gap before a scheduled rebuild; workforcePartialTTL when 0
 	have     bool
 	building chan struct{} // closed when the build in flight ends; nil when none runs
 }
@@ -280,6 +288,20 @@ func (rt WorkforceRoute) startBuildLocked() chan struct{} {
 		doc := rt.Scanner.Workforce(ctx, rt.In)
 		c.mu.Lock()
 		c.at, c.doc, c.have, c.partial = at, doc, true, doc.partial
+		if !doc.partial {
+			c.retries = 0
+		} else if c.retries < workforcePartialRetries {
+			c.retries++
+			gap := c.retry
+			if gap <= 0 {
+				gap = workforcePartialTTL
+			}
+			time.AfterFunc(gap, func() {
+				c.mu.Lock()
+				rt.startBuildLocked()
+				c.mu.Unlock()
+			})
+		}
 		c.mu.Unlock()
 	}()
 	return done

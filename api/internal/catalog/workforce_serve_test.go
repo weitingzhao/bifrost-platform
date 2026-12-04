@@ -275,3 +275,44 @@ func TestWorkforceRebuildsAPartialAnswerSooner(t *testing.T) {
 		})
 	}
 }
+
+// Origin: 2026-12-04, measured on STG after 210bc5649: the partial answer
+// healed only at the page's next poll (a minute), since only a request
+// rebuilt it. A partial answer now schedules its own rebuilds, a bounded
+// number of them. Control: a full answer schedules none.
+func TestWorkforcePartialAnswerRebuildsOnItsOwn(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		read bool
+		want int32
+	}{{"partial", false, 1 + workforcePartialRetries}, {"control: every source read", true, 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Scanner{Kept: memKept{}, Now: time.Now}
+			ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+			_ = s.kept().Write(keptIndex, ix)
+			s.keepSeats("infra", Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+				return []byte("seats:\n  - {id: a, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}\n"), true, nil
+			}})
+			var builds atomic.Int32
+			in := WorkforceInputs{Signs: func(_ context.Context, threads []string) (map[string]ThreadSigns, error) {
+				builds.Add(1)
+				out := map[string]ThreadSigns{}
+				for _, th := range threads {
+					out[th] = ThreadSigns{BeatsRead: tc.read, MailRead: tc.read, CommitsRead: tc.read}
+				}
+				return out, nil
+			}}
+			rt := NewWorkforceRoute(s, in)
+			rt.cache.retry = 5 * time.Millisecond
+			rt.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/catalog/workforce", nil))
+			deadline := time.Now().Add(2 * time.Second)
+			for builds.Load() < tc.want && time.Now().Before(deadline) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			time.Sleep(60 * time.Millisecond)
+			if got := builds.Load(); got != tc.want {
+				t.Errorf("builds=%d, want %d", got, tc.want)
+			}
+		})
+	}
+}
