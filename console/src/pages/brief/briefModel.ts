@@ -100,6 +100,9 @@ export const HIGHLIGHT_ROWS = 6
 /** Failures added are weighed against at least this many before, so a step that failed once does not top the list. */
 const FAILURE_FLOOR = 10
 
+/** The longest second line of a cell the text face keeps beside its value. */
+const SUB_IN_TEXT = 24
+
 function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
   const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Worse'], source: 'evaluation readings (the four CI blocks below), each against the window before' }
   type Pick = { what: string; where: string; r: Reading; score: number; fresh: boolean; added?: number }
@@ -201,7 +204,10 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
     if (b.rows.length === 0) out.push(b.empty ?? 'no rows')
     else {
       out.push(b.columns.join(' | '))
-      for (const row of b.rows.slice(0, maxRows)) out.push(row.map(c => c.text).join(' | '))
+      // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
+      // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
+      for (const row of b.rows.slice(0, maxRows))
+        out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
       if (b.rows.length > maxRows) {
         const n = b.rows.length - maxRows
         out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)

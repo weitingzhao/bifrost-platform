@@ -47,12 +47,14 @@ function stepText(text: string) {
 function Bars({ values, top: shared, few }: { values: (number | null)[]; top?: number | undefined; few?: boolean[] | undefined }) {
   const top = shared ?? Math.max(0, ...values.map(v => v ?? 0))
   const w = 100 / Math.max(values.length, 1)
-  const h = (v: number) => (top > 0 ? Math.max(1, (v / top) * 24) : 1)
+  // A value above zero stands at least 3 of 24 high, so on a shared scale one failure is still a bar and not the flat
+  // line of a day with no record (STG 2026-12-04).
+  const h = (v: number) => (top > 0 && v > 0 ? Math.max(3, (v / top) * 24) : 1)
   return (
     <svg className="brief-bars" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
       {values.map((v, i) =>
         v == null && few?.[i] ? <rect key={i} x={i * w + w * 0.25} y={17} width={w * 0.5} height={6.5} className="brief-bar-few" vectorEffect="non-scaling-stroke" />
-        : v == null ? <rect key={i} x={i * w + w * 0.3} y={22.5} width={w * 0.4} height={1.5} className="brief-bar-gap" />
+        : v == null ? <rect key={i} x={i * w + w * 0.3} y={23} width={w * 0.4} height={1} className="brief-bar-gap" />
           : <rect key={i} x={i * w + w * 0.15} y={24 - h(v)} width={w * 0.7} height={h(v)} className="brief-bar" />,
       )}
     </svg>
