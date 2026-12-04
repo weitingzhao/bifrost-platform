@@ -21,6 +21,7 @@ type APIHost = deliveryapi.Host
 
 var APILandingReposFromCluster = deliveryapi.LandingReposFromCluster
 
+type APIReadyCache = deliveryapi.ReadyCache
 type APIReadyQueueRoute = deliveryapi.ReadyQueueRoute
 type APIRoutes = deliveryapi.Routes
 

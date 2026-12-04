@@ -93,8 +93,9 @@ func (s *Server) mountDelivery(r chi.Router) {
 				}
 				return s.clusterDynamic()
 			}, func() string { return s.delivery.PipelinesNamespace() }, time.Now),
-			Get:  queueGet,
-			Runs: ledgerRuns,
+			Get:   queueGet,
+			Runs:  ledgerRuns,
+			Cache: &deliveryassembly.APIReadyCache{},
 			Live: func(ctx context.Context, pipeline string) ([]deliveryassembly.ViewLiveRun, error) {
 				w := s.headWorldOf()
 				if w == nil {

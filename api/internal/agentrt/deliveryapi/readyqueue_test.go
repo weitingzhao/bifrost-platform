@@ -227,7 +227,7 @@ func TestReadyQueueReadsBranchesSideBySide(t *testing.T) {
 		heads = commits
 		return nil, nil
 	}}
-	out := rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}})
+	out := rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}, readyGiteaShare)
 	if len(out) != 1 || len(out[0].OnMain) != 20 || most < 2 || most > readyParallel {
 		t.Fatalf("on main %d, at most %d at once: %+v", len(out[0].OnMain), most, out[0])
 	}
@@ -236,7 +236,7 @@ func TestReadyQueueReadsBranchesSideBySide(t *testing.T) {
 	}
 	most = 0
 	gitea["p/branches?limit=50&page=1"] = "[" + branches[0] + "]"
-	if out = rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}); len(out[0].OnMain) != 1 || most != 1 {
+	if out = rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}, readyGiteaShare); len(out[0].OnMain) != 1 || most != 1 {
 		t.Errorf("one branch: %d at once, %+v", most, out[0])
 	}
 }
@@ -259,8 +259,104 @@ func TestReadyQueueReasonsNameNoAddress(t *testing.T) {
 		t.Errorf("no address: %q", got)
 	}
 	get := func(context.Context, string, int64) ([]byte, error) { return nil, err }
-	out := ReadyQueueRoute{Get: get}.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}})
+	out := ReadyQueueRoute{Get: get}.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}, readyGiteaShare)
 	if strings.Contains(out[0].Reason, "gitea-http") || !strings.Contains(out[0].Reason, "main was not read: context deadline exceeded") {
 		t.Errorf("reason %q", out[0].Reason)
+	}
+}
+
+// 2026-12-04, STG 3009b7ab9: Gitea took more than a request's 14 s for the
+// queue, cold and warm. With a cache a request answers the last read, a
+// read younger than readyFresh without asking Gitea; an older one starts one
+// read in the background and answers it when it ends within readyWait, else
+// the old read; the first read not ended in time answers 503, and the next
+// request gets it. Control: without a cache every request reads.
+func TestReadyQueueCacheAnswersTheLastRead(t *testing.T) {
+	defer func(w time.Duration) { readyWait = w }(readyWait)
+	readyWait = 100 * time.Millisecond
+	var mu sync.Mutex
+	clock := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	gate, reads := make(chan struct{}), 0
+	get := func(_ context.Context, path string, _ int64) ([]byte, error) {
+		<-gate
+		mu.Lock()
+		reads++
+		mu.Unlock()
+		if path == "p/branches/main" {
+			return []byte(`{"commit":{"id":"M"}}`), nil
+		}
+		return []byte(`[]`), nil
+	}
+	rt := ReadyQueueRoute{Get: get, Cache: &ReadyCache{},
+		Repos: func(context.Context) ([]deliveryview.LandingRepo, error) {
+			return []deliveryview.LandingRepo{{Name: "p"}}, nil
+		},
+		Now: func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }}
+	call := func() (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		rt.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/delivery/ready-queue", nil))
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	advance := func(d time.Duration) { mu.Lock(); clock = clock.Add(d); mu.Unlock() }
+	count := func() int { mu.Lock(); defer mu.Unlock(); return reads }
+
+	// The first read does not end in time: 503; once it ends, it is answered.
+	if code, out := call(); code != 503 || !strings.Contains(fmt.Sprint(out["error"]), "first time") {
+		t.Fatalf("cold: %d %v", code, out)
+	}
+	close(gate)
+	deadline := time.Now().Add(2 * time.Second)
+	code, out := call()
+	for code != 200 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		code, out = call()
+	}
+	if code != 200 || out["as_of"] != "2026-12-04T09:00:00Z" {
+		t.Fatalf("after the first read: %d %v", code, out)
+	}
+	// Younger than readyFresh: answered without asking Gitea.
+	n := count()
+	advance(readyFresh / 2)
+	if code, out = call(); code != 200 || out["as_of"] != "2026-12-04T09:00:00Z" || count() != n {
+		t.Errorf("fresh: %d %v, %d reads after %d", code, out, count(), n)
+	}
+	// Older: a new read, waited for.
+	advance(readyFresh)
+	if code, out = call(); code != 200 || out["as_of"] == "2026-12-04T09:00:00Z" || count() == n {
+		t.Errorf("renewed: %d %v", code, out)
+	}
+
+	// Control: no cache, every request reads.
+	rt.Cache = nil
+	n = count()
+	call()
+	call()
+	if count() < n+2 {
+		t.Errorf("no cache: %d reads after %d", count(), n)
+	}
+}
+
+// A kept read older than readyFresh is still answered when the new read
+// does not end within readyWait.
+func TestReadyQueueCacheAnswersAnOldReadWhileGiteaIsSlow(t *testing.T) {
+	defer func(w time.Duration) { readyWait = w }(readyWait)
+	readyWait = 50 * time.Millisecond
+	at := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	gate := make(chan struct{})
+	defer close(gate)
+	c := &ReadyCache{kept: map[string]readyKept{"": {out: map[string]any{"as_of": "old"}, at: at}}}
+	rt := ReadyQueueRoute{Cache: c, Now: func() time.Time { return at.Add(time.Hour) },
+		Repos: func(context.Context) ([]deliveryview.LandingRepo, error) {
+			return []deliveryview.LandingRepo{{Name: "p"}}, nil
+		},
+		Get: func(context.Context, string, int64) ([]byte, error) { <-gate; return nil, errors.New("late") }}
+	out, ok := c.answer(context.Background(), rt, "")
+	if !ok || out["as_of"] != "old" {
+		t.Errorf("slow Gitea: %v %v", ok, out)
+	}
+	if _, again := c.answer(context.Background(), rt, ""); !again || len(c.reading) != 1 {
+		t.Errorf("one read at a time: %d under way", len(c.reading))
 	}
 }

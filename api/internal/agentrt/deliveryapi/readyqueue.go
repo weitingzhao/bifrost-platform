@@ -38,6 +38,27 @@ type ReadyQueueRoute struct {
 	Live func(ctx context.Context, pipeline string) ([]deliveryview.LiveRun, error)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// Cache, when set, keeps the last read of the queue: a request answers
+	// it and a read in the background, with readyRefreshBudget, renews it
+	// (ReadyCache). nil reads on each request within reachTimeout.
+	Cache *ReadyCache
+}
+
+// ReadyCache keeps the last read of the queue per repo= value; its zero
+// value is ready to use. 2026-12-04, STG 3009b7ab9: Gitea answered the
+// branch lists and commit lists of a cold read in more than the 14 s a
+// request leaves them, warm or cold, and every commit list is read again
+// whenever main moves; so a request no longer waits on Gitea for more than
+// reachTimeout, and the queue it answers says when it was read (as_of).
+type ReadyCache struct {
+	mu      sync.Mutex
+	kept    map[string]readyKept
+	reading map[string]chan struct{}
+}
+
+type readyKept struct {
+	out map[string]any
+	at  time.Time
 }
 
 // The bounds of one read of the queue, beside reachTimeout: each Gitea read
@@ -55,13 +76,21 @@ const (
 	readyMainPages = 4
 	// readyParallel is the most Gitea reads of one repository's branches
 	// under way at once; the repositories are read side by side.
-	readyParallel = 8
+	readyParallel = 4
 	// readyGiteaShare is the part of reachTimeout the Gitea reads may take,
 	// so the recorded runs and the runs under way are still read after them.
 	// 2026-12-04, STG 375649ee9: the first read after a restart read the
 	// branches one after another, used all 20 s, and every branch then said
 	// "the finished runs were not read: context deadline exceeded".
 	readyGiteaShare = 14 * time.Second
+	// readyRefreshBudget bounds a read of the queue in the background
+	// (ReadyCache), and readyRefreshGitea its Gitea reads.
+	readyRefreshBudget = 90 * time.Second
+	readyRefreshGitea  = 75 * time.Second
+	// readyFresh is how old a kept read is answered without starting a new
+	// one; an older one starts a read, and is answered when that read does
+	// not end within reachTimeout.
+	readyFresh = 30 * time.Second
 )
 
 // ReadyRepo is one repository of the queue.
@@ -88,12 +117,78 @@ func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the Gitea reader is not connected"})
 		return
 	}
+	if rt.Cache == nil {
+		ctx, cancel := context.WithTimeout(r.Context(), reachTimeout)
+		defer cancel()
+		writeJSON(w, http.StatusOK, rt.read(ctx, repo, readyGiteaShare))
+		return
+	}
+	out, ok := rt.Cache.answer(r.Context(), rt, repo)
+	if !ok {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "the queue is being read for the first time since the platform started; ask again in a minute"})
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// answer is the kept read of repo when it is younger than readyFresh;
+// otherwise it starts a read in the background (one per repo= value at a
+// time) and waits for it up to reachTimeout, then answers the kept read
+// however old. false when there is none yet.
+func (c *ReadyCache) answer(ctx context.Context, rt ReadyQueueRoute, repo string) (map[string]any, bool) {
 	now := rt.Now
 	if now == nil {
 		now = time.Now
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), reachTimeout)
-	defer cancel()
+	c.mu.Lock()
+	k, have := c.kept[repo]
+	if have && now().Sub(k.at) < readyFresh {
+		c.mu.Unlock()
+		return k.out, true
+	}
+	done, under := c.reading[repo]
+	if !under {
+		if c.reading == nil {
+			c.reading = map[string]chan struct{}{}
+		}
+		done = make(chan struct{})
+		c.reading[repo] = done
+		safego.Go("deliveryapi.readyCache", func() {
+			defer close(done)
+			rctx, cancel := context.WithTimeout(context.Background(), readyRefreshBudget)
+			defer cancel()
+			out := rt.read(rctx, repo, readyRefreshGitea)
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.kept == nil {
+				c.kept = map[string]readyKept{}
+			}
+			c.kept[repo] = readyKept{out: out, at: now()}
+			delete(c.reading, repo)
+		})
+	}
+	c.mu.Unlock()
+	wait := time.NewTimer(readyWait)
+	defer wait.Stop()
+	select {
+	case <-done:
+	case <-wait.C:
+	case <-ctx.Done():
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	k, have = c.kept[repo]
+	return k.out, have
+}
+
+// read is one read of the queue: the repositories that land (repo, when
+// not "", keeps that one), each one's branches, with giteaBudget for the
+// Gitea reads; as_of is when the read ended.
+func (rt ReadyQueueRoute) read(ctx context.Context, repo string, giteaBudget time.Duration) map[string]any {
+	now := rt.Now
+	if now == nil {
+		now = time.Now
+	}
 	out := map[string]any{"landing_repos": deliveryview.LandingVar + " of the " + deliveryview.LandPipeline + " Pipeline"}
 
 	var repos []deliveryview.LandingRepo
@@ -122,23 +217,22 @@ func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out["repos"] = []ReadyRepo{{Repo: repo, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{},
 				Reason: repo + " is not in " + deliveryview.LandingVar + ": it does not land through ready/"}}
 			out["as_of"] = now().UTC().Truncate(time.Second).Format(time.RFC3339)
-			writeJSON(w, http.StatusOK, out)
-			return
+			return out
 		}
 	}
-	out["repos"] = rt.readQueue(ctx, repos)
+	out["repos"] = rt.readQueue(ctx, repos, giteaBudget)
 	out["as_of"] = now().UTC().Truncate(time.Second).Format(time.RFC3339)
-	writeJSON(w, http.StatusOK, out)
+	return out
 }
 
 // readQueue reads the queue of each repository: Gitea first (branches, what
 // main has; the repositories side by side, at most readyParallel branches of
-// one at once, within readyGiteaShare), then the recorded runs of every head
+// one at once, within giteaBudget), then the recorded runs of every head
 // in one read, then the runs under way of each pipeline once.
-func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.LandingRepo) []ReadyRepo {
+func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.LandingRepo, giteaBudget time.Duration) []ReadyRepo {
 	out := make([]ReadyRepo, len(repos))
 	ins := make([][]deliveryview.ReadyIn, len(repos))
-	gctx, cancel := context.WithTimeout(ctx, readyGiteaShare)
+	gctx, cancel := context.WithTimeout(ctx, giteaBudget)
 	defer cancel()
 	var wg sync.WaitGroup
 	for i, l := range repos {
@@ -305,6 +399,10 @@ func sortReady(b []deliveryview.ReadyBranch) {
 }
 
 var errNotWired = errors.New("not wired")
+
+// readyWait is how long a request waits for a read of the queue under way
+// (ReadyCache.answer); a variable so a test need not wait reachTimeout.
+var readyWait = reachTimeout
 
 // anAddress is a URL in an error's text.
 var anAddress = regexp.MustCompile(`"?https?://[^\s"]+"?`)
