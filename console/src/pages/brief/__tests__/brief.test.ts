@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
-import { MISSING, byRule, bytesText, gist, shortSession } from '../servicesBlocks'
+import { MISSING, byRule, bytesText, changedLead, gist, shortSession } from '../servicesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -369,5 +369,17 @@ describe('window before not measured', () => {
     expect(tools.rows[0][2].text).toBe('–')
     expect(users.rows[0][3].text).toBe('–')
     expect(tools.notes).toContain('Before: not measured — Prometheus keeps 10 days')
+  })
+})
+
+// 2026-12-04, UI chief-of-staff line: better and worse are marked by the block itself (biggest change first), so a
+// routine answer needs no agent to read the rows and write it again.
+describe('services blocks mark what changed most', () => {
+  it('names the three biggest moves against the window before, and nothing when it is not measured', () => {
+    const now = new Map([['a', 50], ['b', 3], ['c', 10], ['d', 7]])
+    const both = new Map([['a', 60], ['b', 13], ['c', 30], ['d', 14], ['e', 4]])
+    expect(changedLead(now, both)).toBe('Changed most: a +40, c −10, b −7')
+    expect(changedLead(now, null)).toBeUndefined()
+    expect(changedLead(new Map([['a', 5]]), new Map([['a', 10]]))).toBeUndefined()
   })
 })

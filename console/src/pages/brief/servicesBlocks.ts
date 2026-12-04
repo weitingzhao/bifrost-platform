@@ -76,6 +76,22 @@ function twoNote(c: Ctx, id: ServiceBlockId): string | undefined {
   return undefined
 }
 
+/** The rows that changed most against the window before, biggest first (at most three): the block marks better and
+ *  worse itself, so a reader needs no row-by-row read. Nothing when the window before is not measured. */
+export function changedLead(now: ReadonlyMap<string, number>, both: ReadonlyMap<string, number> | null): string | undefined {
+  if (both == null) return undefined
+  const keys = new Set([...now.keys(), ...both.keys()])
+  const moves = [...keys]
+    .map(k => {
+      const n = now.get(k) ?? 0
+      return [k, n - Math.max(0, (both.get(k) ?? 0) - n)] as const
+    })
+    .filter(([, d]) => Math.round(d) !== 0)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]))
+    .slice(0, 3)
+  return moves.length ? `Changed most: ${moves.map(([k, d]) => `${k} ${d > 0 ? '+' : '−'}${Math.abs(Math.round(d))}`).join(', ')}` : undefined
+}
+
 /** A reading's rows, or why the block cannot have them. */
 function rows(c: Ctx, name: string): Reading[] | Cell {
   if (notHere(c, name)) return notReadHere()
@@ -267,7 +283,8 @@ function tools(c: Ctx): Block {
   ]
   if (!catalog) notes.unshift(`Catalog not read (${failed(c.src.mcpTools) ?? 'not read'}): only called tools are listed.`)
   if (c.spec.domain) notes.unshift('Tools carry no domain in the catalog; every tool is listed.')
-  return { ...base, rows: out, notes, ...(out.length ? {} : { empty: 'no tool in the catalog and none called' }) }
+  const lead = changedLead(calls, both)
+  return { ...base, rows: out, notes, ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no tool in the catalog and none called' }) }
 }
 
 const NOT_MEASURED_TEXT = 'not measured'
@@ -290,9 +307,10 @@ function skillsBlock(c: Ctx): Block {
       rep instanceof Map ? (rep.has(n) ? { text: String(rep.get(n)) } : muted('0', 'no host reports it now')) : rep,
     ] as Cell[]
   })
+  const lead = runs && measured ? changedLead(new Map([...runs].filter(([k]) => k !== '?')), both) : undefined
   return {
-    ...base, rows: out,
-    notes: ['Runs are counted from the hosts\' heartbeats since 2026-12-04; a window before that reads 0.'],
+    ...base, rows: out, ...(lead ? { lead } : {}),
+    notes: ['Runs are counted from the hosts\' heartbeats since 2026-12-04.'],
     ...(out.length ? {} : { empty: rep instanceof Map ? 'no skill reported or run' : `skills not read: ${rep.title ?? rep.text}` }),
   }
 }
@@ -400,7 +418,8 @@ function usersBlock(c: Ctx): Block {
   for (const r of rs) if (r.value && r.labels?.tool) tools.set(r.labels.harness ?? '?', (tools.get(r.labels.harness ?? '?') ?? new Set()).add(r.labels.tool))
   const names = new Set([...calls.keys(), ...(both?.keys() ?? [])])
   const out = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0)).map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), beforeOf(calls.get(h) ?? 0, both, h)])
-  return { ...base, rows: out, notes: ['By line: the services-lines block.'], ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
+  const lead = changedLead(calls, both)
+  return { ...base, rows: out, notes: ['By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
