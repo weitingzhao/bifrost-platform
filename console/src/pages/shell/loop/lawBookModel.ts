@@ -1,5 +1,6 @@
 import type { LawStep, RegisterLaw } from '@/api/lawRegister'
 import { shortActor } from '@/lib/delivery/releaseWindowWords'
+import { gradedDay } from '@/pages/shell/owner/auditConclusionsModel'
 
 /*
  * Laws · In force as a book: a contents of the laws by level, and one law read at a time with
@@ -68,6 +69,6 @@ export function filterGroups(groups: readonly LawLevelGroup[], scope: string | n
 
 /** A signed grade's tag: who graded it and on which day, as the platform records it (grade_by, grade_at); empty when unsigned. */
 export function gradeSign(s: Pick<LawStep, 'grade_by' | 'grade_at'>): string {
-  const day = s.grade_at ? s.grade_at.slice(0, 10) : ''
+  const day = s.grade_at ? gradedDay(s.grade_at) : ''
   return [s.grade_by ? `by ${shortActor(s.grade_by)}` : '', day].filter(Boolean).join(' · ')
 }

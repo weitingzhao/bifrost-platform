@@ -4,6 +4,7 @@ import { engineQueryKey } from '@/api/engine'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
+import { gradedDay } from '@/pages/shell/owner/auditConclusionsModel'
 import { filterGroups, gradeSign, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useEngineLive } from '@/api/engineLive'
@@ -94,7 +95,7 @@ function Meta({ law, level }: { law: RegisterLaw; level: LawLevelGroup | undefin
 
 /** A legacy grade's tag: judged on an older text of the standard, with its date and, for a note-line grade, its version. */
 function gradeAge(s: LawStep): string {
-  const day = s.grade_at ? s.grade_at.slice(0, 10) : ''
+  const day = s.grade_at ? gradedDay(s.grade_at) : ''
   return ['older text', day, s.version ? `v${s.version}` : ''].filter(Boolean).join(' · ')
 }
 

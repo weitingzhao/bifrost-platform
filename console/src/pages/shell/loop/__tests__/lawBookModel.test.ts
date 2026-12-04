@@ -29,8 +29,9 @@ describe('law book', () => {
 
   // Audit re-judge of b57d257c on PROD 479a9b550 (2026-12-04): a verify grade on the Laws page showed no grader or date.
   it('signs a grade with its short grader and day, and says nothing when the platform signed none', () => {
-    expect(gradeSign({ grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' })).toBe('by local_dd4f492f · 2026-12-04')
-    expect(gradeSign({ grade_at: '2026-12-04T15:00:00Z' })).toBe('2026-12-04')
+    expect(gradeSign({ grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' })).toBe('by local_dd4f492f · Dec 4')
+    // Audit pre-read of 42209f99: the day is Chicago's, so a grade recorded on a Chicago evening is not the next day.
+    expect(gradeSign({ grade_at: '2026-12-05T03:00:00Z' })).toBe('Dec 4')
     expect(gradeSign({})).toBe('')
   })
 })
