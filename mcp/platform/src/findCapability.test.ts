@@ -2,7 +2,7 @@
 // server had no "which tool for this" answer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findCapability } from './findCapability.js'
+import { findCapability, isMiss, reportMiss } from './findCapability.js'
 import { recordTool } from './toolRegistry.js'
 
 test('finds a registered tool by English words and a directory row by Chinese words', () => {
@@ -18,4 +18,19 @@ test('finds a registered tool by English words and a directory row by Chinese wo
 test('says so when nothing matches', () => {
   const r = findCapability('zzzz-none', '') as { note?: string }
   assert.ok(r.note)
+})
+
+// 2026-12-04 (#brief services-gaps): a search that found nothing left no record, so nobody knew which rows were
+// missing; a miss is posted once, a hit is not, and a slow or failing platform never holds or breaks the answer.
+test('a miss is reported with its query; a hit is not; a failing or slow post gives false without throwing', async () => {
+  recordTool('send_message', 'Send a letter to a thread or seat.')
+  const miss = findCapability('zzzz-none', '')
+  assert.ok(isMiss(miss))
+  assert.ok(!isMiss(findCapability('send letter', '')))
+  const sent: { path: string; body: { query: string } }[] = []
+  assert.equal(await reportMiss('借算力', async (path, body) => { sent.push({ path, body: body as { query: string } }) }), true)
+  assert.equal(sent[0].path, '/api/v1/agentrt/capability-misses')
+  assert.equal(sent[0].body.query, '借算力')
+  assert.equal(await reportMiss('x', async () => { throw new Error('down') }), false)
+  assert.equal(await reportMiss('x', () => new Promise(() => {}), 20), false)
 })

@@ -32,6 +32,7 @@ types:
   - {type: attempt_submitted, domain: compute}
   - {type: budget_charged, domain: compute}
   - {type: candidate_status_changed, domain: compute}
+  - {type: capability_missed, domain: station, note: "a find_capability search that matched no tool and no directory row; capmiss (migration 0061)"}
   - {type: capability_scored, domain: compute}
   - {type: ci_red_classified, domain: verification}
   - {type: ci_reused, domain: verification}

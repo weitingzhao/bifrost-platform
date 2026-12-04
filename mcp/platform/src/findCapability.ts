@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url'
  * rows in infra (agent-config/CAPABILITIES.md, Chinese task names), so a search in either language finds it.
  */
 import { registeredTools } from './toolRegistry.js'
+import { platformPost } from './platformClient.js'
+import { bifrostSessionId } from './sessionId.js'
+import { harnessOf } from './toolContext.js'
 
 export const FIND_CAPABILITY_DESCRIPTION =
   'Find the tool for a task: words in English or Chinese (e.g. "send letter", "发信", "drain node", "建卡"). Returns this server\'s matching tools (name, first sentence, where its tier comes from) and matching rows of the capability directory (who owns the task, how to do it). The order of common flows (start, send and hand over, land and release, record) is in bifrost-trade-infra/docs/AGENT_FLOWS.md.'
@@ -65,4 +68,25 @@ export function findCapability(query: string, capabilitiesText?: string): unknow
     flows: 'bifrost-trade-infra/docs/AGENT_FLOWS.md',
     note: tools.length || rows.length ? undefined : 'nothing matched: try other words, or ask Station (roster:11-station)',
   }
+}
+
+/** Whether a findCapability answer matched nothing (no tool, no directory row). */
+export function isMiss(answer: unknown): answer is { query: string; tools: unknown[]; directory_rows: unknown[] } {
+  const a = answer as { query?: unknown; tools?: unknown[]; directory_rows?: unknown[] }
+  return typeof a?.query === 'string' && Array.isArray(a.tools) && a.tools.length === 0 && Array.isArray(a.directory_rows) && a.directory_rows.length === 0
+}
+
+/**
+ * Records a search that found nothing (capability_missed, read by the #brief services-gaps block), so station can add
+ * the missing directory row. Waits at most waitMs and never throws: the answer goes back to the agent either way.
+ */
+export async function reportMiss(
+  query: string,
+  post: (path: string, body: unknown) => Promise<unknown> = platformPost,
+  waitMs = 2000,
+): Promise<boolean> {
+  const sent = post('/api/v1/agentrt/capability-misses', { query: query.slice(0, 200), harness: harnessOf(), session: bifrostSessionId() })
+    .then(() => true, () => false)
+  const late = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), waitMs).unref())
+  return Promise.race([sent, late])
 }

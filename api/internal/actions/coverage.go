@@ -142,6 +142,9 @@ func init() {
 	exempt("what the Owner says (his choice of automatic collection): the session hook posts the Owner's own messages from a transcript with a reporter token; each is recorded once as owner_said, information for the legislation and audit lines that grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/owner-said",
 	)
+	exempt("a find_capability search that found nothing (station, #brief services-gaps): the platform MCP server posts the words with the harness and session; each is recorded once as capability_missed, information for station's capability directory that grants nothing and starts nothing; not a cluster write",
+		"POST /api/v1/agentrt/capability-misses",
+	)
 	exempt("the live session stream (ledger 8-2-comm-desk/I26): a machine's session hook posts each session's new transcript lines, redacted on the machine, with a reporter token; kept in platform-api's memory only, the last lines of each session, read by the Owner; grants nothing and starts nothing; not a cluster write",
 		"POST /api/v1/agentrt/said-stream",
 	)

@@ -57,6 +57,9 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/agentrt/said-stream/sessions": {"admin"},
 	// 2026-12-03 (ledger 8-2-comm-desk/I27): a seat's reports' last status and hand-over, summaries only; every reader reads.
 	"GET /api/v1/agentrt/team": {"viewer", "reporter", "operator", "admin", "trade-satellite", "agentd:h1"},
+	// 2026-12-04 (#brief services-gaps): the platform MCP server posts a
+	// find_capability search that found nothing with the session's token.
+	"POST /api/v1/agentrt/capability-misses": {"reporter", "operator", "admin", "trade-satellite"},
 	// 2026-11-25 (ISSUE-104, collected automatically): the
 	// session hook posts with a reporter token; every reader reads.
 	"POST /api/v1/agentrt/owner-said": {"reporter", "operator", "admin", "trade-satellite"},

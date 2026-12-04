@@ -63,7 +63,7 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESC
 
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { serverInstructions } from './serverInstructions.js'
-import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js'
+import { FIND_CAPABILITY_DESCRIPTION, findCapability, isMiss, reportMiss } from './findCapability.js'
 import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
@@ -128,7 +128,11 @@ reg('platform_mcp_health', 'MCP server health + version', {}, async () =>
   { level: 'read', role: 'viewer', phase: 'P5' },
 )
 
-reg('find_capability', FIND_CAPABILITY_DESCRIPTION, { query: z.string() }, async ({ query }) => jsonResult(findCapability(query)))
+reg('find_capability', FIND_CAPABILITY_DESCRIPTION, { query: z.string() }, async ({ query }) => {
+  const answer = findCapability(query)
+  if (isMiss(answer)) await reportMiss(answer.query)
+  return jsonResult(answer)
+})
 
 reg('get_connectivity_matrix', 'Environment connectivity matrix', {}, async () =>
   jsonResult(await platformGet('/api/v1/matrix')),
