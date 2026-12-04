@@ -811,7 +811,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const split = tree.k === 'cut'
   const mainPane = (
     <FramePane
-      title={title} split={split} focused={split && !aside}
+      // Framed whether the area is cut or not, so the tabs and the page sit at the same place either way.
+      title={title} split focused={split && !aside}
       leading={<>
         {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
         {/* The tabs live in the pane's own top bar, beside its buttons: no row of their own. */}

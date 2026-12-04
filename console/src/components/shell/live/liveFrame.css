@@ -192,7 +192,8 @@
 .live-panes > .live-leaf { flex: 1; }
 .live-leaf { position: relative; display: flex; min-width: 0; min-height: 0; }
 .live-leaf > [data-frame='pane'] { flex: 1; min-width: 0; min-height: 0; }
-.live-panes[data-split] > .live-leaf { position: absolute; box-sizing: border-box; padding: 3px; }
+.live-panes > .live-leaf { box-sizing: border-box; padding: 3px; }
+.live-panes[data-split] > .live-leaf { position: absolute; }
 .live-panes[data-split] > .live-cut-gutter { position: absolute; z-index: 4; cursor: col-resize; }
 .live-panes[data-split] > .live-cut-gutter[data-dir='column'] { cursor: row-resize; }
 .live-part-grip { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted-foreground); cursor: grab; padding: 0; flex: none; }
