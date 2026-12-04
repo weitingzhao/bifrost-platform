@@ -30,12 +30,12 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
+	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
@@ -61,23 +61,23 @@ type agentRuntime struct {
 	fullCI atomic.Pointer[verificationassembly.FullCIFullCI]
 }
 
-// lawPlans binds the register's plan read (lawstore.LawPlansOf) to the
+// lawPlans binds the register's plan read (lawassembly.LawPlansOf) to the
 // plan's published read (ownerassembly.PlanLawPlans): since the plan tree is the
 // approvals line's (2026-11-30, LAW-10), legislation names the port and the
 // assembly fills it, so neither domain imports the other.
-var lawPlans lawstore.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawstore.LawPlan, error) {
+var lawPlans lawassembly.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawassembly.LawPlan, error) {
 	got, err := ownerassembly.PlanLawPlans(ctx, db, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]lawstore.LawPlan, len(got))
+	out := make(map[string]lawassembly.LawPlan, len(got))
 	for id, p := range got {
-		lp := lawstore.LawPlan{Item: p.Item}
+		lp := lawassembly.LawPlan{Item: p.Item}
 		for _, s := range p.Steps {
-			st := lawstore.LawStep{Node: s.Node, Title: s.Title, Grade: s.Grade, Version: s.Version,
+			st := lawassembly.LawStep{Node: s.Node, Title: s.Title, Grade: s.Grade, Version: s.Version,
 				GradeFrom: s.GradeFrom, GradeBy: s.GradeBy, GradeAt: s.GradeAt, GradeRef: s.GradeRef}
 			if a := s.Attribution; a != nil {
-				st.Attribution = &lawstore.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version,
+				st.Attribution = &lawassembly.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version,
 					By: a.By, At: a.At}
 			}
 			lp.Steps = append(lp.Steps, st)
@@ -387,7 +387,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	s.wireThreadInbox(late)
 	if s.approvals != nil {
 		s.approvals.OwnerAsleep = func(ctx context.Context) (bool, time.Time) {
-			p, err := lawstore.OwnerPresenceSince(ctx, late, time.Now().Add(-48*time.Hour))
+			p, err := lawassembly.OwnerPresenceSince(ctx, late, time.Now().Add(-48*time.Hour))
 			if err != nil || !p.Asleep || p.Since == nil {
 				return false, time.Time{}
 			}
@@ -451,16 +451,16 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		// last kept read of the roster.
 		// A law's own standards are graded by the same audit conclusions
 		// (lawstore/lawstandards.go), subject law_standard, in one read.
-		lawstore.SetStandardGrades(func(ctx context.Context, db eventlog.DB, names []string) (map[string]lawstore.StandardGrade, error) {
+		lawassembly.SetStandardGrades(func(ctx context.Context, db eventlog.DB, names []string) (map[string]lawassembly.StandardGrade, error) {
 			got, err := ownerassembly.PlanLawStandardGrades(ctx, db, names)
 			if err != nil {
 				return nil, err
 			}
-			out := make(map[string]lawstore.StandardGrade, len(got))
+			out := make(map[string]lawassembly.StandardGrade, len(got))
 			for k, g := range got {
-				sg := lawstore.StandardGrade{Grade: g.Grade, By: g.By, At: g.At, Ref: g.Ref}
+				sg := lawassembly.StandardGrade{Grade: g.Grade, By: g.By, At: g.At, Ref: g.Ref}
 				if a := g.Attribution; a != nil {
-					sg.Attribution = &lawstore.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version, By: a.By, At: a.At}
+					sg.Attribution = &lawassembly.StepAttribution{Category: a.Category, Cause: a.Cause, Destination: a.Destination, Version: a.Version, By: a.By, At: a.At}
 				}
 				out[k] = sg
 			}
@@ -484,11 +484,11 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return
 		}
 		src := s.agentRuntimeSources()
-		// The letters to a law's citers (lawstore.NotifyCiters): each thread
+		// The letters to a law's citers (lawassembly.NotifyCiters): each thread
 		// that sits a domain as its own, as the map last read the roster, by
 		// coordination's message path from the controller, never registering or
 		// reviving a recipient (as windownotice does).
-		src.Register.Notify = lawstore.CitersNotify{
+		src.Register.Notify = lawassembly.CitersNotify{
 			Owners: func(domain string) []string {
 				if rt.api.Roster == nil {
 					return nil
@@ -551,12 +551,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 // own sources are the plan's deployment read and the external records'
 // (wireExternalRecords).
 //
-// The laws step is the law register's pass (lawstore.Loop.Register:
+// The laws step is the law register's pass (lawassembly.Loop.Register:
 // OWNER_LAW.md, the purge of repealed laws, the cards into the register),
 // then the plan's items of the same cards (planloop.Loop.Laws). Both halves
 // take the cards of one read, so the plan never records a card the register
 // was not offered first, and the plan reads of the register only what
-// lawstore.CardsInRegister says of each card; a table read that could not be
+// lawassembly.CardsInRegister says of each card; a table read that could not be
 // transcribed holds the plan's half back too, as it held every card back
 // before the two halves were split (2026-11-30).
 func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unacked func(context.Context) ([]questionbridge.AnsweredCard, error)) verificationassembly.ControllerLent {
@@ -567,13 +567,13 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 		slog.Info("agentrt controller", "detail", fmt.Sprintf(format, args...))
 	}}
 	p := &planloop.Loop{DB: db, Sources: plans}
-	reg := &lawstore.Loop{DB: db, Table: src.Register.Table}
+	reg := &lawassembly.Loop{DB: db, Table: src.Register.Table}
 	var (
-		cards []lawstore.LawCard
+		cards []lawassembly.LawCard
 		read  bool
 	)
 	if src.Register.Cards != nil {
-		reg.Cards = func(ctx context.Context) ([]lawstore.LawCard, bool) {
+		reg.Cards = func(ctx context.Context) ([]lawassembly.LawCard, bool) {
 			cards, read = src.Register.Cards(ctx)
 			return cards, read
 		}
@@ -582,19 +582,19 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 			if !read {
 				return nil, false
 			}
-			held, err := lawstore.CardsInRegister(ctx, db, cards)
+			held, err := lawassembly.CardsInRegister(ctx, db, cards)
 			if err != nil {
 				return nil, false
 			}
 			items := make([]ownerassembly.PlanLawItem, 0, len(cards))
 			for i, c := range cards {
 				it := ownerassembly.PlanLawItem{ApprovalID: c.ApprovalID, Number: c.Number, Op: c.Op, Text: c.After,
-					Enforced: c.Frame == nil || c.Frame.Enforce == lawstore.EnforceOn, RepealedVersions: held[i].Earlier}
+					Enforced: c.Frame == nil || c.Frame.Enforce == lawassembly.EnforceOn, RepealedVersions: held[i].Earlier}
 				if it.Text == "" {
 					it.Text = c.Before
 				}
 				if held[i].Law != "" {
-					it.Law = lawstore.LawName(held[i].Law)
+					it.Law = lawassembly.LawName(held[i].Law)
 				}
 				it.Batch = len(c.Adds) + len(c.Amends)
 				for _, rp := range c.Repeals {
@@ -617,11 +617,11 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 		{Name: "laws", Run: func(ctx context.Context) error {
 			cards, read = nil, false
 			_, err := reg.Register(ctx)
-			if errors.Is(err, lawstore.ErrRegisterBehind) {
+			if errors.Is(err, lawassembly.ErrRegisterBehind) {
 				return err
 			}
 			_, perr := p.Laws(ctx)
-			_, nerr := lawstore.NotifyCiters(ctx, db, src.Register.Notify, time.Now())
+			_, nerr := lawassembly.NotifyCiters(ctx, db, src.Register.Notify, time.Now())
 			return errors.Join(err, perr, nerr)
 		}},
 	}
@@ -671,7 +671,7 @@ func (s *Server) agentRuntimeSources() agentrtSources {
 	src := agentRuntimeSources(ap, s.questionRuntime.Question(), ci, rel)
 	src.Ack = s.questionRuntime.Ack()
 	src.Plan = s.agentRuntimePlanSources()
-	// The law register's seed (lawstore.TranscribeLaws): OWNER_LAW.md as
+	// The law register's seed (lawassembly.TranscribeLaws): OWNER_LAW.md as
 	// infra's main holds it on Gitea, read with the delivery service's
 	// read-only credential, and the commit it was read at.
 	if s.delivery != nil {

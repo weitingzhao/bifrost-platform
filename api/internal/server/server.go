@@ -31,7 +31,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
@@ -39,6 +38,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
+	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
@@ -321,11 +321,13 @@ func New(cfg *config.Config) (*Server, error) {
 		}
 		return nil, errors.New("the agent runtime database is not wired")
 	}
-	lawLookup := lawstore.DBLawLookup(lawDB)
+	lawLookup := lawassembly.DBLawLookup(lawDB)
 	ownerassembly.ActionsSetLawCard(&ownerassembly.ActionsLawCard{
-		Check:   func(ctx context.Context, p map[string]any) error { return lawstore.CheckLawCard(ctx, lawLookup, p) },
-		Summary: func(ctx context.Context, p map[string]any) string { return lawstore.LawCardSummary(ctx, lawLookup, p) },
-		Read:    func(p map[string]any) (any, error) { return lawstore.ReadLawAmend(p) },
+		Check: func(ctx context.Context, p map[string]any) error { return lawassembly.CheckLawCard(ctx, lawLookup, p) },
+		Summary: func(ctx context.Context, p map[string]any) string {
+			return lawassembly.LawCardSummary(ctx, lawLookup, p)
+		},
+		Read: func(p map[string]any) (any, error) { return lawassembly.ReadLawAmend(p) },
 	})
 	srv.wireQuestions(dataDir, role.RunsWorkers())
 	srv.wireReleasePolicy(releasesSvc, dataDir, role.RunsWorkers())

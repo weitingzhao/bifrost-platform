@@ -1,12 +1,12 @@
 package server
 
 import (
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -23,15 +23,15 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/cataloglanding"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/catalogusers"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
+	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile/k8sstate"
 )
 
@@ -570,7 +570,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late, lawPlans)
+			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late, lawPlans)
 			if err != nil {
 				return nil, false
 			}
@@ -590,7 +590,7 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
 				return nil, false
 			}
-			laws, err := lawstore.LawsView(ctx, s.agentRuntime.late, lawPlans)
+			laws, err := lawassembly.LawsView(ctx, s.agentRuntime.late, lawPlans)
 			if err != nil {
 				return nil, false
 			}

@@ -8,9 +8,9 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
+	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
@@ -63,11 +63,11 @@ type agentrtSources struct {
 // executed law_amend cards and OWNER_LAW.md as main holds it. A nil one
 // reads nothing.
 type lawSources struct {
-	Cards func(context.Context) ([]lawstore.LawCard, bool)
+	Cards func(context.Context) ([]lawassembly.LawCard, bool)
 	Table func(context.Context) (md, source string, ok bool)
 	// Notify is who sits each domain and how a letter is posted, for the
 	// letters to the places citing a law that was recorded (LAW-20 三).
-	Notify lawstore.CitersNotify
+	Notify lawassembly.CitersNotify
 }
 
 // The readers agentRuntimeSources takes; a nil one reads nothing.
@@ -96,25 +96,25 @@ func agentRuntimeSources(ap approvalReader, question func(context.Context, strin
 	if ap != nil {
 		src.Approval = approvalfacts.ByNumber(ap.Lookup)
 		// The executed law_amend cards the store holds, their params read by
-		// legislation's reader (lawstore.ReadLawAmend); a card that does not
+		// legislation's reader (lawassembly.ReadLawAmend); a card that does not
 		// read is skipped, since the store refused it at creation. Both
 		// halves of the controller's laws step take them: the register, and
 		// the plan as items.
-		src.Register.Cards = func(context.Context) ([]lawstore.LawCard, bool) {
+		src.Register.Cards = func(context.Context) ([]lawassembly.LawCard, bool) {
 			all, err := ap.Observations()
 			if err != nil {
 				return nil, false
 			}
-			var out []lawstore.LawCard
+			var out []lawassembly.LawCard
 			for _, a := range all {
 				if a.Action != ownerassembly.ActionsLawAmendAction || a.Status != ownerassembly.ApprovalsStatusExecuted {
 					continue
 				}
-				la, err := lawstore.ReadLawAmend(a.Params)
+				la, err := lawassembly.ReadLawAmend(a.Params)
 				if err != nil {
 					continue
 				}
-				c := lawstore.LawCard{ApprovalID: a.ID, Number: a.Number, Op: la.Op, Law: la.Law, After: la.After, Before: la.Before}
+				c := lawassembly.LawCard{ApprovalID: a.ID, Number: a.Number, Op: la.Op, Law: la.Law, After: la.After, Before: la.Before}
 				if !a.DecidedAt.IsZero() {
 					c.DecidedOn = a.DecidedAt.UTC().Format("2006-01-02")
 				}

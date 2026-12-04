@@ -18,10 +18,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
-	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"net/url"
@@ -35,10 +35,10 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/capmiss"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
+	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 )
 
 // agentrtAPI serves the routes. A nil DB means the platform has no agentrt
@@ -143,7 +143,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
 	plan := planapi.Routes{Host: host{a}, WorkSpans: lineageassembly.WorkSpans, RecorderLogs: recorderLogs{}}
-	laws := lawapi.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
+	laws := lawassembly.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
 		if a == nil || a.Roster == nil {
 			return false, false
 		}
