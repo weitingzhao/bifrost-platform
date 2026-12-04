@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -54,9 +55,7 @@ func TestReadyQueueRoute(t *testing.T) {
 		commitsQuery("p", "D", "M"): "[]",
 		"q/branches/main":           `{"commit":{"id":"N"}}`,
 	}
-	gets := 0
 	get := func(_ context.Context, path string, _ int64) ([]byte, error) {
-		gets++
 		b, ok := gitea[path]
 		if !ok {
 			return nil, errors.New("gitea: " + path + ": HTTP 404")
@@ -188,5 +187,80 @@ func TestReadyQueueMainHasBounds(t *testing.T) {
 	_, _, read, reason = rt.mainHas(context.Background(), "r", "Z", "M")
 	if read || !strings.Contains(reason, "more commits main lacks") {
 		t.Errorf("branch past the bound: %v %q", read, reason)
+	}
+}
+
+// 2026-12-04, STG 375649ee9: the first read after a restart read every
+// branch one after another and used the whole 20 s. The branches of one
+// repository are now read side by side, at most readyParallel at once, and
+// keep Gitea's order. Control: a single branch is read once, alone.
+func TestReadyQueueReadsBranchesSideBySide(t *testing.T) {
+	var branches []string
+	gitea := map[string]string{"p/branches/main": `{"commit":{"id":"M"}}`}
+	for i := 0; i < 20; i++ {
+		sha := fmt.Sprintf("H%02d", i)
+		branches = append(branches, fmt.Sprintf(`{"name":"ready/b%02d","commit":{"id":"%s","message":"m"}}`, i, sha))
+		gitea[commitsQuery("p", sha, "M")] = "[]"
+	}
+	gitea["p/branches?limit=50&page=1"] = "[" + strings.Join(branches, ",") + "]"
+	var mu sync.Mutex
+	now, most := 0, 0
+	get := func(_ context.Context, path string, _ int64) ([]byte, error) {
+		mu.Lock()
+		now++
+		if now > most {
+			most = now
+		}
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		mu.Lock()
+		now--
+		mu.Unlock()
+		b, ok := gitea[path]
+		if !ok {
+			return nil, errors.New("gitea: " + path + ": HTTP 404")
+		}
+		return []byte(b), nil
+	}
+	var heads []string
+	rt := ReadyQueueRoute{Get: get, Runs: func(_ context.Context, commits []string) ([]deliveryview.Run, error) {
+		heads = commits
+		return nil, nil
+	}}
+	out := rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}})
+	if len(out) != 1 || len(out[0].OnMain) != 20 || most < 2 || most > readyParallel {
+		t.Fatalf("on main %d, at most %d at once: %+v", len(out[0].OnMain), most, out[0])
+	}
+	if heads[0] != "H00" || heads[19] != "H19" {
+		t.Errorf("heads out of Gitea's order: %v", heads)
+	}
+	most = 0
+	gitea["p/branches?limit=50&page=1"] = "[" + branches[0] + "]"
+	if out = rt.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}); len(out[0].OnMain) != 1 || most != 1 {
+		t.Errorf("one branch: %d at once, %+v", most, out[0])
+	}
+}
+
+// 2026-12-04, STG 375649ee9: a reason showed the whole in-cluster Gitea URL,
+// the text of Go's *url.Error. A reason says what went wrong, not where.
+// Control: an error without an address keeps its words.
+func TestReadyQueueReasonsNameNoAddress(t *testing.T) {
+	err := &url.Error{Op: "Get", URL: "http://gitea-http.cicd.svc:3000/api/v1/repos/bifrost/p/branches", Err: context.DeadlineExceeded}
+	if got := reasonOf(err); got != "context deadline exceeded" {
+		t.Errorf("url.Error: %q", got)
+	}
+	if got := reasonOf(fmt.Errorf("read: %w", err)); strings.Contains(got, "http") || !strings.Contains(got, "deadline") {
+		t.Errorf("wrapped: %q", got)
+	}
+	if got := reasonOf(errors.New(`Get "http://10.0.0.1:3000/x": refused`)); strings.Contains(got, "http") || !strings.Contains(got, "refused") {
+		t.Errorf("text: %q", got)
+	}
+	if got := reasonOf(errors.New("gitea: p/branches/main: HTTP 404")); got != "gitea: p/branches/main: HTTP 404" {
+		t.Errorf("no address: %q", got)
+	}
+	get := func(context.Context, string, int64) ([]byte, error) { return nil, err }
+	out := ReadyQueueRoute{Get: get}.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}})
+	if strings.Contains(out[0].Reason, "gitea-http") || !strings.Contains(out[0].Reason, "main was not read: context deadline exceeded") {
+		t.Errorf("reason %q", out[0].Reason)
 	}
 }

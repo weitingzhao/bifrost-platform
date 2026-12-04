@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/deliveryview"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // ReadyQueueRoute is GET /api/v1/delivery/ready-queue?repo=…: for each
@@ -49,6 +53,15 @@ const (
 	// readyMainPages bounds the commits main gained since a branch was cut,
 	// whose Change-Ids say whether main has the branch's change.
 	readyMainPages = 4
+	// readyParallel is the most Gitea reads of one repository's branches
+	// under way at once; the repositories are read side by side.
+	readyParallel = 8
+	// readyGiteaShare is the part of reachTimeout the Gitea reads may take,
+	// so the recorded runs and the runs under way are still read after them.
+	// 2026-12-04, STG 375649ee9: the first read after a restart read the
+	// branches one after another, used all 20 s, and every branch then said
+	// "the finished runs were not read: context deadline exceeded".
+	readyGiteaShare = 14 * time.Second
 )
 
 // ReadyRepo is one repository of the queue.
@@ -91,7 +104,7 @@ func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		repos, err = rt.Repos(ctx)
 	}
 	if err != nil {
-		out["landing_repos_reason"] = "the repositories that land were not read: " + err.Error()
+		out["landing_repos_reason"] = "the repositories that land were not read: " + reasonOf(err)
 		repos = nil
 		if repo != "" {
 			repos = []deliveryview.LandingRepo{{Name: repo}}
@@ -119,37 +132,28 @@ func (rt ReadyQueueRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // readQueue reads the queue of each repository: Gitea first (branches, what
-// main has), then the recorded runs of every head in one read, then the runs
-// under way of each pipeline once.
+// main has; the repositories side by side, at most readyParallel branches of
+// one at once, within readyGiteaShare), then the recorded runs of every head
+// in one read, then the runs under way of each pipeline once.
 func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.LandingRepo) []ReadyRepo {
 	out := make([]ReadyRepo, len(repos))
 	ins := make([][]deliveryview.ReadyIn, len(repos))
-	var heads []string
+	gctx, cancel := context.WithTimeout(ctx, readyGiteaShare)
+	defer cancel()
+	var wg sync.WaitGroup
 	for i, l := range repos {
-		out[i] = ReadyRepo{Repo: l.Name, CIPipeline: l.CIPipeline, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}}
-		main, err := deliveryview.ReadBranchHead(ctx, rt.Get, l.Name, "main")
-		if err != nil {
-			out[i].Reason = "main was not read: " + err.Error()
-			continue
-		}
-		out[i].Main = main
-		branches, complete, err := deliveryview.ReadBranches(ctx, rt.Get, l.Name, deliveryview.ReadyPrefix, readyBranchPages)
-		if err != nil {
-			out[i].Reason = "the branches were not read: " + err.Error()
-			continue
-		}
-		if !complete {
-			out[i].Reason = "more branches than the pages read: the list may be short"
-		}
-		if len(branches) > readyMaxBranches {
-			out[i].NotRead = len(branches) - readyMaxBranches
-			branches = branches[:readyMaxBranches]
-		}
-		for _, b := range branches {
-			in := deliveryview.ReadyIn{Branch: b, CIPipeline: l.CIPipeline}
-			in.Ahead, in.MainSince, in.AheadRead, in.MainReason = rt.mainHas(ctx, l.Name, b.Head.SHA, main)
-			ins[i] = append(ins[i], in)
-			heads = append(heads, b.Head.SHA)
+		wg.Add(1)
+		go func(i int, l deliveryview.LandingRepo) {
+			defer wg.Done()
+			defer safego.Recover("deliveryapi.readyQueue")
+			out[i], ins[i] = rt.readRepo(gctx, l)
+		}(i, l)
+	}
+	wg.Wait()
+	var heads []string
+	for i := range repos {
+		for _, in := range ins[i] {
+			heads = append(heads, in.Branch.Head.SHA)
 		}
 	}
 
@@ -175,6 +179,47 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 	return out
 }
 
+// readRepo reads one repository from Gitea: main's head, its ready/
+// branches, and for each branch whether main has its change, at most
+// readyParallel branches at once; the branches keep Gitea's order.
+func (rt ReadyQueueRoute) readRepo(ctx context.Context, l deliveryview.LandingRepo) (ReadyRepo, []deliveryview.ReadyIn) {
+	out := ReadyRepo{Repo: l.Name, CIPipeline: l.CIPipeline, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}}
+	main, err := deliveryview.ReadBranchHead(ctx, rt.Get, l.Name, "main")
+	if err != nil {
+		out.Reason = "main was not read: " + reasonOf(err)
+		return out, nil
+	}
+	out.Main = main
+	branches, complete, err := deliveryview.ReadBranches(ctx, rt.Get, l.Name, deliveryview.ReadyPrefix, readyBranchPages)
+	if err != nil {
+		out.Reason = "the branches were not read: " + reasonOf(err)
+		return out, nil
+	}
+	if !complete {
+		out.Reason = "more branches than the pages read: the list may be short"
+	}
+	if len(branches) > readyMaxBranches {
+		out.NotRead = len(branches) - readyMaxBranches
+		branches = branches[:readyMaxBranches]
+	}
+	ins := make([]deliveryview.ReadyIn, len(branches))
+	slots := make(chan struct{}, readyParallel)
+	var wg sync.WaitGroup
+	for j, b := range branches {
+		wg.Add(1)
+		slots <- struct{}{}
+		go func(j int, b deliveryview.GiteaBranch) {
+			defer func() { <-slots; wg.Done() }()
+			defer safego.Recover("deliveryapi.readRepo")
+			in := deliveryview.ReadyIn{Branch: b, CIPipeline: l.CIPipeline}
+			in.Ahead, in.MainSince, in.AheadRead, in.MainReason = rt.mainHas(ctx, l.Name, b.Head.SHA, main)
+			ins[j] = in
+		}(j, b)
+	}
+	wg.Wait()
+	return out, ins
+}
+
 // mainHas reads the commits head has that main lacks and, when there are
 // some, the commits main gained since head was cut. A list cut short by its
 // bound reads as not read, unless what was read already answers.
@@ -182,7 +227,7 @@ func (rt ReadyQueueRoute) mainHas(ctx context.Context, repo, head, main string) 
 	ahead, complete, err := deliveryview.CommitsNotIn(ctx, rt.Get, repo, head, main, readyAheadPages)
 	switch {
 	case err != nil:
-		return nil, nil, false, err.Error()
+		return nil, nil, false, reasonOf(err)
 	case !complete:
 		return nil, nil, false, "the branch has more commits main lacks than the pages read"
 	case len(ahead) == 0:
@@ -190,7 +235,7 @@ func (rt ReadyQueueRoute) mainHas(ctx context.Context, repo, head, main string) 
 	}
 	since, complete, err = deliveryview.CommitsNotIn(ctx, rt.Get, repo, main, head, readyMainPages)
 	if err != nil {
-		return nil, nil, false, err.Error()
+		return nil, nil, false, reasonOf(err)
 	}
 	if on, _ := deliveryview.OnMainOf(ahead, since); !on && !complete {
 		return nil, nil, false, "main gained more commits since the branch was cut than the pages read"
@@ -210,7 +255,7 @@ func (rt ReadyQueueRoute) readRuns(ctx context.Context, heads []string) (map[str
 	}
 	runs, err := rt.Runs(ctx, heads)
 	if err != nil {
-		return nil, err.Error()
+		return nil, reasonOf(err)
 	}
 	for _, r := range runs {
 		out[r.Revision] = append(out[r.Revision], r)
@@ -237,7 +282,7 @@ func (rt ReadyQueueRoute) readLive(ctx context.Context, repos []deliveryview.Lan
 	for _, p := range pipelines {
 		runs, err := rt.Live(ctx, p)
 		if err != nil {
-			return nil, "the runs of " + p + " were not read: " + err.Error()
+			return nil, "the runs of " + p + " were not read: " + reasonOf(err)
 		}
 		out = append(out, runs...)
 	}
@@ -260,6 +305,20 @@ func sortReady(b []deliveryview.ReadyBranch) {
 }
 
 var errNotWired = errors.New("not wired")
+
+// anAddress is a URL in an error's text.
+var anAddress = regexp.MustCompile(`"?https?://[^\s"]+"?`)
+
+// reasonOf is an error's text for a reason a reader sees: what went wrong,
+// without the address it was read from (a *url.Error names the whole
+// in-cluster URL: 2026-12-04, STG 375649ee9, a reason showed Gitea's).
+func reasonOf(err error) string {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err
+	}
+	return strings.TrimSpace(anAddress.ReplaceAllString(err.Error(), "<address>"))
+}
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
