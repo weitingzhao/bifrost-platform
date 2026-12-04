@@ -8,9 +8,9 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
-// seriesWorkers is how many days of a series are computed at once; each holds
-// one read-only ledger transaction.
-const seriesWorkers = 4
+// seriesWorkers is how many days of a series are computed at once; with the
+// ledger memo only the first days read the ledger, and STG's pool has two connections.
+const seriesWorkers = 2
 
 // Series computes each day of win on its own (a one-day ClosedWindow ending
 // at that day's end) from the event ledger only, keeps what keep keeps and

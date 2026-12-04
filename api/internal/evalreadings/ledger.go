@@ -18,25 +18,30 @@ import (
 
 func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) ([]Reading, error) {
 	ctx = withSessionDeadline(ctx, time.Now().Add(sessionReadBudget))
-	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
 	memo := memoOf(ctx, w)
 	src := ledgerSource{
 		latestByKey: memo.latestByKey(func(typ, key string, since time.Time) ([]eventlog.Row, error) {
-			return eventlog.LatestByKey(ctx, tx, typ, key, since)
+			return readTx(ctx, db, func(tx pgx.Tx) ([]eventlog.Row, error) { return eventlog.LatestByKey(ctx, tx, typ, key, since) })
 		}),
 		ofType: memo.ofType(func(typ string, from, to time.Time) ([]eventlog.Row, error) {
-			return eventlog.OfType(ctx, tx, typ, from, to)
+			return readTx(ctx, db, func(tx pgx.Tx) ([]eventlog.Row, error) { return eventlog.OfType(ctx, tx, typ, from, to) })
 		}),
 	}
-	src.asks = func(from, to time.Time) ([]askRow, error) { return readAsks(ctx, tx, from, to) }
-	src.letters = func(from, to time.Time) ([]letterRow, error) { return readLetters(ctx, tx, from, to) }
-	src.plan = func(to time.Time) ([]planStep, error) { return readPlan(ctx, tx, to) }
-	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) }
-	src.transcripts = func() (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) }
+	src.asks = func(from, to time.Time) ([]askRow, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]askRow, error) { return readAsks(ctx, tx, from, to) })
+	}
+	src.letters = func(from, to time.Time) ([]letterRow, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]letterRow, error) { return readLetters(ctx, tx, from, to) })
+	}
+	src.plan = func(to time.Time) ([]planStep, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]planStep, error) { return readPlan(ctx, tx, to) })
+	}
+	src.ownerAsks = func(from, to time.Time) ([]ownerAsk, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]ownerAsk, error) { return readOwnerAsks(ctx, tx, from, to) })
+	}
+	src.transcripts = func() (map[string]string, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) (map[string]string, error) { return eventlog.TranscriptThreads(ctx, tx) })
+	}
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
 	if lk.Tasks != nil {
@@ -44,6 +49,22 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 		src.tasks = labelledTasks(ctx, lk.Tasks, claimedTests(m))
 	}
 	return src.readings(w)
+}
+
+// readTx runs one read in its own read-only transaction and gives the
+// connection back when it returns. A readout used to hold one transaction
+// for its whole computation, Gitea reads included; STG's pool has two
+// connections (runtimedb.maxConns), so two readouts at once held both idle
+// in transaction and the rest of the platform there waited on the pool.
+// The windows read are closed, so reads need no shared snapshot.
+func readTx[T any](ctx context.Context, db eventlog.DB, read func(pgx.Tx) (T, error)) (T, error) {
+	var zero T
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return zero, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	return read(tx)
 }
 
 // ledgerSource is what the readings ask of the ledger; tests give it rows.
