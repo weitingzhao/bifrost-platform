@@ -26,7 +26,16 @@ describe('ready queue view', () => {
     expect([v.notOnMain, v.mainUnread]).toEqual([1, 2])
     expect(queueHeadline(v)).toBe('1 not on main · 2 not known whether on main: ci_green 2 · no_run 1')
     // Control: every repository read and empty is nothing waiting.
-    expect(queueView([{ repo: 'bifrost-platform', waiting: [], on_main: [] }])).toMatchObject({ unread: [], waiting: [] })
+    expect(queueView([{ repo: 'bifrost-platform', waiting: [], on_main: [] }])).toMatchObject({ unread: [], waiting: [], stopped: [] })
+  })
+  // STG 4b846d3a5 (2026-12-04): 46 of 55 "waiting" were refused long ago; the queue now lists them apart as stopped,
+  // and the card still shows them, folded, not dropped. Control: a branch in waiting stays waiting.
+  it('lists stopped branches apart from waiting', () => {
+    const v = queueView([{ repo: 'bifrost-platform', on_main: [],
+      waiting: [{ branch: 'ready/w', head: 'w1', state: 'ci_running' }],
+      stopped: [{ branch: 'ready/old', head: 'o1', state: 'refused', pushed_at: '2026-11-30T09:00:00Z' }, { branch: 'ready/red', head: 'r1', state: 'ci_red', pushed_at: '2026-12-01T09:00:00Z' }] }])
+    expect(v.waiting.map(w => w.x.branch)).toEqual(['ready/w'])
+    expect(v.stopped.map(w => w.x.branch)).toEqual(['ready/red', 'ready/old'])
   })
 })
 
@@ -61,5 +70,13 @@ describe('Waiting to land', () => {
     const card = await waitingCard()
     expect(await within(card).findByText('Nothing waiting: every ready/ branch is on main.')).toBeTruthy()
     expect(within(card).queryByText(/^Not read:/)).toBeNull()
+  })
+  // STG 4b846d3a5: stopped branches are not on main, so "every ready/ branch is on main" would be false; they show folded.
+  it('shows stopped branches folded and does not call them on main', async () => {
+    reads.queue = [{ repo: 'bifrost-platform', waiting: [], on_main: [], stopped: [{ branch: 'ready/old', head: 'o1', state: 'refused' }] }]
+    const card = await waitingCard()
+    expect(await within(card).findByText('Nothing waiting to land.')).toBeTruthy()
+    expect(within(card).getByText('1 stopped: refused or CI red, a new push moves them')).toBeTruthy()
+    expect(within(card).queryByText(/every ready\/ branch is on main/)).toBeNull()
   })
 })

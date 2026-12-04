@@ -21,7 +21,8 @@ import (
 // repository the landing pipeline lands (its LANDING_REPOS), the ready/
 // branches there now and where each is (deliveryview.FoldReadyBranch); the
 // ones whose change main already has are listed apart (on_main), since the
-// landing pipeline removes them. repo, when given, keeps that repository.
+// landing pipeline removes them, and so are the refused and CI-red ones
+// (stopped), which wait for a new push. repo, when given, keeps that repository.
 // Read-only; viewer and above.
 type ReadyQueueRoute struct {
 	// Repos reads the repositories the landing pipeline lands; nil means
@@ -100,6 +101,11 @@ type ReadyRepo struct {
 	Main       string                     `json:"main,omitempty"`
 	Waiting    []deliveryview.ReadyBranch `json:"waiting"`
 	OnMain     []deliveryview.ReadyBranch `json:"on_main"`
+	// Stopped are the branches whose newest landing was refused or whose
+	// newest CI run failed, with nothing under way: nothing lands them
+	// until a new push, so they are not waiting. 2026-12-04, STG 4b846d3a5:
+	// 46 of the 55 "waiting" were refused long ago, listed as waiting.
+	Stopped []deliveryview.ReadyBranch `json:"stopped"`
 	// NotRead counts the ready/ branches over the bound, or past the end of
 	// the branch pages read.
 	NotRead int `json:"not_read,omitempty"`
@@ -214,7 +220,7 @@ func (rt ReadyQueueRoute) read(ctx context.Context, repo string, giteaBudget tim
 		}
 		repos = kept
 		if !found {
-			out["repos"] = []ReadyRepo{{Repo: repo, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{},
+			out["repos"] = []ReadyRepo{{Repo: repo, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}, Stopped: []deliveryview.ReadyBranch{},
 				Reason: repo + " is not in " + deliveryview.LandingVar + ": it does not land through ready/"}}
 			out["as_of"] = now().UTC().Truncate(time.Second).Format(time.RFC3339)
 			return out
@@ -261,14 +267,18 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 			}
 			in.LiveRead, in.LiveReason, in.Live = live != nil, liveReason, live
 			b := deliveryview.FoldReadyBranch(in)
-			if b.OnMain {
+			switch {
+			case b.OnMain:
 				out[i].OnMain = append(out[i].OnMain, b)
-			} else {
+			case b.State == deliveryview.ReadyRefused || b.State == deliveryview.ReadyCIRed:
+				out[i].Stopped = append(out[i].Stopped, b)
+			default:
 				out[i].Waiting = append(out[i].Waiting, b)
 			}
 		}
 		sortReady(out[i].Waiting)
 		sortReady(out[i].OnMain)
+		sortReady(out[i].Stopped)
 	}
 	return out
 }
@@ -277,7 +287,7 @@ func (rt ReadyQueueRoute) readQueue(ctx context.Context, repos []deliveryview.La
 // branches, and for each branch whether main has its change, at most
 // readyParallel branches at once; the branches keep Gitea's order.
 func (rt ReadyQueueRoute) readRepo(ctx context.Context, l deliveryview.LandingRepo) (ReadyRepo, []deliveryview.ReadyIn) {
-	out := ReadyRepo{Repo: l.Name, CIPipeline: l.CIPipeline, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}}
+	out := ReadyRepo{Repo: l.Name, CIPipeline: l.CIPipeline, Waiting: []deliveryview.ReadyBranch{}, OnMain: []deliveryview.ReadyBranch{}, Stopped: []deliveryview.ReadyBranch{}}
 	main, err := deliveryview.ReadBranchHead(ctx, rt.Get, l.Name, "main")
 	if err != nil {
 		out.Reason = "main was not read: " + reasonOf(err)

@@ -98,12 +98,14 @@ func TestReadyQueueRoute(t *testing.T) {
 		t.Fatalf("%d %v", code, out)
 	}
 	p := repos[0].(map[string]any)
-	waiting, onMain := p["waiting"].([]any), p["on_main"].([]any)
-	if p["main"] != "M" || len(waiting) != 2 || len(onMain) != 2 {
+	waiting, onMain, stopped := p["waiting"].([]any), p["on_main"].([]any), p["stopped"].([]any)
+	if p["main"] != "M" || len(waiting) != 1 || len(onMain) != 2 || len(stopped) != 1 {
 		t.Fatalf("p %v", p)
 	}
-	// Waiting, oldest push first: c (CI green, pushed 4h ago), then b (refused, 3h ago), though Gitea lists b first.
-	c, b := waiting[0].(map[string]any), waiting[1].(map[string]any)
+	// Waiting: c (CI green). Stopped: b, refused with nothing under way: no
+	// run lands it until a new push (2026-12-04, STG 4b846d3a5: 46 of 55
+	// "waiting" were refused long ago). Control: c, green, still waits.
+	c, b := waiting[0].(map[string]any), stopped[0].(map[string]any)
 	if b["branch"] != "ready/b" || b["state"] != "refused" || b["refusal_id"] != "behind-main" || b["refusal"] != "refused: behind" || b["pushed_at"] != "2026-12-01T09:00:00Z" {
 		t.Errorf("b %v", b)
 	}

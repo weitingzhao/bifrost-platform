@@ -6,7 +6,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 export type Running = { deliverable: string; environment?: string; commits?: Record<string, string>; run?: string; since?: string; reason?: string }
 
 export type Queued = { branch: string; head: string; title?: string; pushed_at?: string; state: string; reason?: string }
-export type QueueRepo = { repo: string; waiting: Queued[]; on_main: Queued[]; reason?: string }
+export type QueueRepo = { repo: string; waiting: Queued[]; on_main: Queued[]; stopped?: Queued[]; reason?: string }
 export type Unreleased = { repo: string; count?: number; complete?: boolean; oldest?: { commit: string; title?: string; waiting_seconds?: number }; reason?: string }
 
 // The three delivery reads go through the engine where it serves delivery/<read>; the platform directly where none runs.
