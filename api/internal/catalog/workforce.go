@@ -27,6 +27,12 @@ const AwakeWithin = 30 * time.Minute
 // and a page polls.
 const workforceTTL = time.Minute
 
+// workforcePartialTTL is how long an answer missing a lent input (a source
+// of the signs, the ledgers or the edges not read, as after a start while
+// the lineage builds cold) is served before a request rebuilds it: such an
+// answer heals on the next request, not a minute later.
+const workforcePartialTTL = 10 * time.Second
+
 // ThreadSigns are a thread's last signs in the platform's records; nil is
 // not recorded. BeatsRead is false when the heartbeats were not read at
 // all, so no heartbeat is "not read", not "never beat".
@@ -213,6 +219,8 @@ type Workforce struct {
 	Edges       json.RawMessage `json:"edges"`
 	EdgesReadAt *time.Time      `json:"edges_read_at"`
 	Notes       []string        `json:"notes"`
+	// partial: a lent input was not read; the cache rebuilds it sooner.
+	partial bool
 }
 
 // WorkforceRule is how awake is judged.
@@ -232,6 +240,7 @@ type workforceCache struct {
 	mu       sync.Mutex
 	at       time.Time
 	doc      Workforce
+	partial  bool
 	have     bool
 	building chan struct{} // closed when the build in flight ends; nil when none runs
 }
@@ -270,7 +279,7 @@ func (rt WorkforceRoute) startBuildLocked() chan struct{} {
 		at := rt.Scanner.now()
 		doc := rt.Scanner.Workforce(ctx, rt.In)
 		c.mu.Lock()
-		c.at, c.doc, c.have = at, doc, true
+		c.at, c.doc, c.have, c.partial = at, doc, true, doc.partial
 		c.mu.Unlock()
 	}()
 	return done
@@ -286,7 +295,11 @@ func (rt WorkforceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	if c.have {
 		doc := c.doc
-		if now.Sub(c.at) >= workforceTTL || c.at.After(now) {
+		ttl := workforceTTL
+		if c.partial {
+			ttl = workforcePartialTTL
+		}
+		if now.Sub(c.at) >= ttl || c.at.After(now) {
 			rt.startBuildLocked()
 		}
 		c.mu.Unlock()
@@ -470,6 +483,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	if signsErr != nil {
 		out.Notes = append(out.Notes, "the threads' signs were not read: "+signsErr.Error())
 	}
+	out.partial = doingLate || doingErr != nil || edgesLate || signsErr != nil
 	byDomain := map[string]*DomainWorkforce{}
 	domainOf := func(id, name string) *DomainWorkforce {
 		if d, ok := byDomain[id]; ok {
@@ -511,6 +525,9 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			}
 		}
 		m.Awake = awakeOf(signs, now)
+		if in.Signs != nil && !(signs.BeatsRead && signs.MailRead && signs.CommitsRead) {
+			out.partial = true
+		}
 		m.Doing = doingOf[st.Seat]
 		m.ThreadTitle = titles[strings.TrimPrefix(m.Thread, "thread:")]
 		m.DisplayName, m.DisplayFrom = displayOf(st.Title, m.ThreadTitle, st.Name, st.Seat)
@@ -551,6 +568,9 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			signs = sg
 		}
 		m.Awake = awakeOf(signs, now)
+		if in.Signs != nil && !(signs.BeatsRead && signs.MailRead && signs.CommitsRead) {
+			out.partial = true
+		}
 		if t := titles[m.Seat]; t != "" {
 			m.ThreadTitle = t
 		} else {

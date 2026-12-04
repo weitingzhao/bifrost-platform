@@ -217,3 +217,61 @@ func TestReportsToFollowsTheRosterThenWorksForThenOpener(t *testing.T) {
 		t.Errorf("notes %v", out.Notes)
 	}
 }
+
+// Origin: 2026-12-04, after an STG start the Crew page read "whether 19
+// people are awake could not be read" for up to a minute: the first build ran
+// while the lineage built cold and the mailbox was not connected, and that
+// answer was kept for the full minute. An answer with a source not read is
+// rebuilt by the next request past workforcePartialTTL.
+// Control: an answer with every source read is kept for the full minute.
+func TestWorkforceRebuildsAPartialAnswerSooner(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		read    bool
+		rebuild bool
+	}{{"partial", false, true}, {"control: every source read", true, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			now := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+			clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+			s := &Scanner{Kept: memKept{}, Now: clock}
+			ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+			_ = s.kept().Write(keptIndex, ix)
+			s.keepSeats("infra", Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+				return []byte("seats:\n  - {id: a, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}\n"), true, nil
+			}})
+			var builds atomic.Int32
+			in := WorkforceInputs{Signs: func(_ context.Context, threads []string) (map[string]ThreadSigns, error) {
+				builds.Add(1)
+				out := map[string]ThreadSigns{}
+				for _, th := range threads {
+					out[th] = ThreadSigns{BeatsRead: tc.read, MailRead: tc.read, CommitsRead: tc.read}
+				}
+				return out, nil
+			}}
+			rt := NewWorkforceRoute(s, in)
+			get := func() {
+				w := httptest.NewRecorder()
+				rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/workforce", nil))
+			}
+			get()
+			if builds.Load() != 1 {
+				t.Fatalf("the first request builds once, builds=%d", builds.Load())
+			}
+			mu.Lock()
+			now = now.Add(workforcePartialTTL + time.Second)
+			mu.Unlock()
+			get()
+			deadline := time.Now().Add(2 * time.Second)
+			for tc.rebuild && builds.Load() < 2 && time.Now().Before(deadline) {
+				time.Sleep(5 * time.Millisecond)
+			}
+			if !tc.rebuild {
+				time.Sleep(50 * time.Millisecond)
+			}
+			if got := builds.Load() == 2; got != tc.rebuild {
+				t.Errorf("rebuilt=%v, want %v", got, tc.rebuild)
+			}
+		})
+	}
+}
