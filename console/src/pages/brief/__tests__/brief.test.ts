@@ -395,6 +395,7 @@ describe('a window the readout cannot reach', () => {
     expect(tools.rows.map(r => r.map(c => c.text))).toEqual([['2 tools', 'not measured', '–', '–']])
     expect(tools.notes).toContain('Calls: not measured — Prometheus keeps 10 days.')
     expect(tools.notes?.join(' ')).not.toMatch(/not called/)
+    expect(tools.notes?.filter(n => n.includes('Prometheus'))).toHaveLength(1)
     expect(users.empty).toBe('calls not measured: Prometheus keeps 10 days')
   })
 })

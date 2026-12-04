@@ -260,7 +260,8 @@ function tools(c: Ctx): Block {
   const measuredNow = rs.some(r => r.value != null)
   if (!measuredNow) {
     const why = rs.find(r => r.note)?.note ?? 'no record of the window'
-    const row: Cell[] = [{ text: `${names.size} tools`, sub: order.join(', ') }, notMeasured(why), muted('–'), muted('–')]
+    // The reason is the block's one note; a title on the cell would repeat it as a second note.
+    const row: Cell[] = [{ text: `${names.size} tools`, sub: order.join(', ') }, muted(NOT_MEASURED_TEXT), muted('–'), muted('–')]
     return { ...base, rows: names.size ? [row] : [], notes: [`Calls: ${NOT_MEASURED_TEXT} — ${why}.`], ...(names.size ? {} : { empty: `calls not measured: ${why}` }) }
   }
   const called = order.filter(n => (calls.get(n) ?? 0) > 0)
