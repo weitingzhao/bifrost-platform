@@ -86,7 +86,7 @@
 /* The main page lays out by the window's width, so it keeps room for that; a beside page is its own window and
    lays out by its pane, so the beside panes take the squeeze. */
 .live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; }
-.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: 54px 0 0; overflow: hidden; display: flex; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { overflow: hidden; display: flex; }
 .live-beside-page { flex: 1; width: 100%; height: 100%; border: 0; background: transparent; }
 .live-panes[data-dragging] iframe { pointer-events: none; }
 /* Crew's org list inside the sidebar: the list's own rows, without the card it has on the Crew page. */
@@ -154,9 +154,16 @@
    the rounded corners. */
 .live-frame .live-main[data-frame='pane'] { margin: 0; }
 .live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] { display: none; }
-.live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding-top: 22px; margin: 14px 4px 14px 0; padding-bottom: 18px; }
+/* One head for every part (sidebar, main, beside): a 46px row, the title at 15px/650, content 16px in from the edge. */
+.live-frame { --live-head: 46px; --live-inset: 16px; --ops-gutter: var(--live-inset); }
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding: 0 0 18px; margin: 0 4px 14px 0; }
+.live-frame .live-main .live-title { flex-direction: row; align-items: baseline; gap: 10px; min-height: var(--live-head); margin: 0; padding: 13px var(--live-inset) 0; }
+.live-frame .live-main .live-title h1 { font-size: 15px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+.live-frame .live-main .live-title p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .live-frame .live-beside[data-frame='pane'] { margin: 0; }
-.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: 54px 4px 14px 0; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] { height: var(--live-head); padding: 0 8px 0 12px; align-items: center; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { font-weight: 650; }
+.live-frame .live-beside[data-frame='pane'] > [data-frame-part='body'] { padding: var(--live-head) 4px 14px 0; }
 /* The current menu's pages at the top of the switcher. */
 .live-switch-here { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); }
 .live-switch-here button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); font: inherit; font-size: 13px; cursor: pointer; }
