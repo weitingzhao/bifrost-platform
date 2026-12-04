@@ -534,3 +534,16 @@ describe('agent notes', () => {
     expect(t.indexOf('What stands out in CI')).toBeLessThan(t.indexOf("Agent's note · thread"))
   })
 })
+
+// 2026-12-04, STG: the per-day series answered ci_queue_p50_seconds unmeasured on every day (it is a Prometheus reading;
+// the series reads the event ledger only). The trend view keeps the table and says so, never bars of 0.
+describe('a reading the per-day series does not have', () => {
+  it('says the series reads the event ledger only', () => {
+    const ev: Evaluation = { readings: [{ name: 'ci_queue_p50_seconds', labels: { run_prefix: 'ci-platform' }, value: 18, unit: 'seconds' }] }
+    const series: Evaluation = { readings: [{ name: 'ci_queue_p50_seconds', value: null, status: 'unmeasured', note: 'Prometheus is not reachable from this platform', window: { from: '2026-12-03T06:00:00Z', to: '2026-12-04T06:00:00Z' } }] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-queue&view=trend'), { evaluation: { ok: true, data: ev }, series: { ok: true, data: series } })
+    expect(b.noView).toBe('trend')
+    expect(b.notes?.[0]).toBe('view=trend: per day not measured: the per-day series reads the event ledger only and has no value of ci_queue_p50_seconds (its note: Prometheus is not reachable from this platform); the table is shown.')
+    expect(b.rows[0][1].text).toBe('18s')
+  })
+})

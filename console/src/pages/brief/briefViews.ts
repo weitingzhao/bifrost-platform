@@ -67,7 +67,11 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   if (!series.ok) return keep(b, 'trend', `per day ${NOT_MEASURED}: ${series.reason}`)
   const rs = rowsOf(series.data, src.name)
   const days = [...new Set(rs.map(r => r.window?.from).filter((d): d is string => !!d))].sort()
-  if (days.length === 0 || !rs.some(r => r.value != null)) return keep(b, 'trend', `per day ${NOT_MEASURED}: ${rs.find(r => r.note)?.note ?? `no per-day reading of ${src.name}`}`)
+  // The per-day series reads the event ledger only: a reading kept elsewhere (Prometheus) answers unmeasured every day,
+  // whatever its own note says, so the block says that first (STG 2026-12-04: ci_queue_p50_seconds, "Prometheus is not
+  // reachable from this platform" on every day).
+  if (days.length === 0 || !rs.some(r => r.value != null))
+    return keep(b, 'trend', `per day ${NOT_MEASURED}: the per-day series reads the event ledger only and has no value of ${src.name}${rs.find(r => r.note) ? ` (its note: ${rs.find(r => r.note)!.note})` : ''}`)
   const at = new Map(days.map((d, i) => [d, i]))
   const byRow = new Map<string, (Reading | undefined)[]>()
   for (const r of rs) {
@@ -89,7 +93,7 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   })
   return {
     ...b, columns: [b.columns[0], 'By day', 'Last'], rows, lead: undefined,
-    notes: [`By day: ${CT_DAY.format(new Date(days[0]))} to ${CT_DAY.format(new Date(days[days.length - 1]))} (Chicago), oldest first; a gap (–) is a day with no reading. Last: the latest day that has one.`],
+    notes: [`By day: ${CT_DAY.format(new Date(days[0]))} to ${CT_DAY.format(new Date(days[days.length - 1]))} (Chicago), oldest first; a gap (–) is a day with no value (no record, or too few to judge). Last: the latest day that has one.`],
   }
 }
 
