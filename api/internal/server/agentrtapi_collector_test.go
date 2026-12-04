@@ -443,3 +443,22 @@ func TestCollectorRegistrationNamesNoForeignContent(t *testing.T) {
 		t.Fatalf("the shared registration is %s's", got)
 	}
 }
+
+// NotedCountsFromAHook: 2026-12-04, TD-608. The session hooks post noted
+// counts with a reporter's token and no X-Bifrost-Session; the handler took
+// the thread writer and answered 422 to every hook post since 12-01, so the
+// LAW-18 s2 reading never had a row. Recorded as the controller now, for a
+// Claude session and a Codex one alike.
+func TestNotedCountsFromAHook(t *testing.T) {
+	t.Parallel()
+	pool, _ := world(t)
+	s := server(t, pool)
+	counts := map[string]any{"counts": []any{
+		map[string]any{"session": "local_0123abcd", "turn": "t1", "said": 1, "unwritten": 0, "lexicon": "v1", "harness": "claude"},
+		map[string]any{"session": "01a23fef-460e-7bd2-b240-e5c56edf753d", "turn": "t1", "said": 1, "unwritten": 1, "lexicon": "v1", "harness": "codex"},
+	}}
+	code, out := call(t, s, "reporter", "POST", "memories/noted-counts", counts)
+	if code != http.StatusOK || out["recorded"] != float64(2) {
+		t.Fatalf("a hook's post without a session header: %d %v", code, out)
+	}
+}

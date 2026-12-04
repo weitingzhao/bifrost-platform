@@ -1,6 +1,7 @@
 package coordapi
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"net/http"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
@@ -104,17 +105,18 @@ type notedCountsBody struct {
 // hook reports, per turn, how often the reply said it noted something and how
 // many of those the turn wrote into no home (LAW-18 s2). A turn is kept once.
 // Answers {recorded} (the new ones).
+//
+// Recorded as the controller, like /owner-said: the hook is the platform's
+// collector posting with a reporter's token and no X-Bifrost-Session, not a
+// thread speaking; the session is in each count. Writing as the thread would
+// bind the thread to the reporter token (TD-370). Until 12-04 this took the
+// thread writer and refused every hook post with 422 (TD-608).
 func (rt Routes) HandleNotedCounts(w http.ResponseWriter, r *http.Request) {
 	var b notedCountsBody
 	if !rt.Host.Decode(w, r, &b) {
 		return
 	}
-	who, err := rt.Host.Writer(r)
-	if err != nil {
-		rt.Host.Fail(w, err)
-		return
-	}
-	n, err := coord.RecordNotedCounts(r.Context(), rt.Host.DB(), who, b.Counts)
+	n, err := coord.RecordNotedCounts(r.Context(), rt.Host.DB(), actor.Writer{Actor: "controller"}, b.Counts)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
