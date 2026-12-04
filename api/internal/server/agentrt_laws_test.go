@@ -230,7 +230,7 @@ func TestLawsViewCountsConclusions(t *testing.T) {
 	// 「结论」 line grades nothing (audit m_01M8ZW9EP9RF576Y4G3615D9B8).
 	conclude := func(step, verdict string) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]any{"schema": planstore.AuditSchema, "subject": map[string]any{"kind": planstore.AuditSubjectKind, "id": step}, "verdict": verdict})
+		body, _ := json.Marshal(map[string]any{"schema": "audit.conclusion/v1", "subject": map[string]any{"kind": "plan_step", "id": step}, "verdict": verdict})
 		if err := eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
 			_, err := artifact.PutArtifact(ctx, tx, audit.Actor, "verify", "application/json", body)
 			return err

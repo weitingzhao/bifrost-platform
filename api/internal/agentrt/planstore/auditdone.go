@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -78,6 +79,15 @@ type auditConclusion struct {
 		Kind string `json:"kind"`
 		ID   string `json:"id"`
 	} `json:"subject"`
+	Attribution *ConclusionAttribution `json:"attribution"`
+}
+
+// ConclusionAttribution is a conclusion's attribution as the audit writes
+// it: the category (法, Agent, 工具, 没核), where it goes, and why.
+type ConclusionAttribution struct {
+	Cause string `json:"cause"`
+	To    string `json:"to"`
+	Note  string `json:"note"`
 }
 
 // auditVerdict is the verdict of the newest audit conclusion about the
@@ -103,6 +113,8 @@ type Conclusion struct {
 	At       time.Time
 	Artifact string
 	By       string // the audit thread that stored it
+	// Attribution is the conclusion's own, nil when it has none.
+	Attribution *ConclusionAttribution
 }
 
 // NewestConclusion answers the newest audit.conclusion/v1 about the subject
@@ -131,7 +143,9 @@ func newestConclusion(ctx context.Context, tx pgx.Tx, kind, id string) (Conclusi
 }
 
 // newestConclusionBy reads the candidates by bytes first, so a body that is
-// not JSON or not UTF-8 is skipped, never an error.
+// not JSON or not UTF-8 is skipped, never an error. The id is matched with
+// its quotes, so LAW-1/s1 is not crowded out of the candidates by LAW-1/s10
+// (audit, 2026-12-04).
 func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []string) (Conclusion, bool, error) {
 	if len(who) == 0 {
 		return Conclusion{}, false, nil
@@ -139,7 +153,7 @@ func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []s
 	rows, err := tx.Query(ctx, `SELECT a.artifact_id, a.created_at, a.created_by_actor_id, b.body FROM agentrt.artifact a JOIN agentrt.artifact_blob b USING (artifact_id)
 	  WHERE a.artifact_kind = 'verify' AND a.created_by_actor_id = ANY($1)
 	    AND position(convert_to($2, 'UTF8') IN b.body) > 0 AND position(convert_to($3, 'UTF8') IN b.body) > 0
-	  ORDER BY a.created_at DESC, a.artifact_id DESC LIMIT $4`, who, AuditSchema, id, auditCandidates)
+	  ORDER BY a.created_at DESC, a.artifact_id DESC LIMIT $4`, who, AuditSchema, strconv.Quote(id), auditCandidates)
 	if err != nil {
 		return Conclusion{}, false, err
 	}
@@ -155,7 +169,7 @@ func newestConclusionBy(ctx context.Context, tx pgx.Tx, kind, id string, who []s
 			continue
 		}
 		if doc.Schema == AuditSchema && doc.Subject.Kind == kind && doc.Subject.ID == id {
-			c.Verdict = doc.Verdict
+			c.Verdict, c.Attribution = doc.Verdict, doc.Attribution
 			return c, true, nil
 		}
 	}

@@ -33,8 +33,8 @@ const (
 // law as the item's title names it); GradeFrom is "verify", GradeRef the
 // conclusion's artifact. With none, the step's legacy plan_step_judged
 // record (written from audit notes up to 2026-12-02) is read, GradeFrom
-// "legacy", Version the standard version that note named, GradeBy the
-// note's writer. GradeAt is when either was stored.
+// "legacy", Version the standard version that note named, GradeBy empty (all
+// were the audit's). GradeAt is when either was stored.
 type LawPlanStep struct {
 	Node        string
 	Title       string
@@ -56,8 +56,9 @@ const (
 	LawStandardSubject = "law_standard"
 )
 
-// LawStepAttribution is the latest attribution on a step, with its writer
-// (the note's) and when it was recorded.
+// LawStepAttribution is the latest attribution on a step and when it was
+// recorded; By is the audit thread when it came with a verify conclusion,
+// empty when from a note.
 type LawStepAttribution struct {
 	Category, Cause, Destination, Version string
 	By                                    string
@@ -85,34 +86,14 @@ func LawPlans(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[st
 			return err
 		}
 		str := func(b map[string]any, k string) string { v, _ := b[k].(string); return v }
-		writer := func(b map[string]any) (string, error) {
-			n, ok := b["note_event_id"].(float64)
-			if !ok {
-				return "", nil
-			}
-			var by string
-			err := tx.QueryRow(ctx, `SELECT actor_id FROM agentrt.event WHERE event_id = $1`, int64(n)).Scan(&by)
-			if err == pgx.ErrNoRows {
-				return "", nil
-			}
-			return by, err
-		}
 		legacy := map[string]LawPlanStep{}
 		for _, r := range judged {
-			by, err := writer(r.Body)
-			if err != nil {
-				return err
-			}
-			legacy[str(r.Body, "step")] = LawPlanStep{Grade: str(r.Body, "grade"), Version: str(r.Body, "version"), GradeFrom: GradeFromLegacy, GradeBy: by, GradeAt: r.At}
+			legacy[str(r.Body, "step")] = LawPlanStep{Grade: str(r.Body, "grade"), Version: str(r.Body, "version"), GradeFrom: GradeFromLegacy, GradeAt: r.At}
 		}
 		attribution := map[string]*LawStepAttribution{}
 		for _, r := range attributed {
-			by, err := writer(r.Body)
-			if err != nil {
-				return err
-			}
 			attribution[str(r.Body, "step")] = &LawStepAttribution{Category: str(r.Body, "category"), Cause: str(r.Body, "cause"),
-				Destination: str(r.Body, "destination"), Version: str(r.Body, "version"), By: by, At: r.At}
+				Destination: str(r.Body, "destination"), Version: str(r.Body, "version"), At: r.At}
 		}
 		for _, id := range approvalIDs {
 			if id == "" {
@@ -165,6 +146,9 @@ func LawPlans(ctx context.Context, db eventlog.DB, approvalIDs []string) (map[st
 				switch g, old := legacy[st.Node]; {
 				case ok:
 					st.Grade, st.GradeFrom, st.GradeBy, st.GradeAt, st.GradeRef = c.Verdict, GradeFromVerify, c.By, c.At, c.Artifact
+					if a := attributionOf(c); a != nil && (st.Attribution == nil || a.At.After(st.Attribution.At)) {
+						st.Attribution = a
+					}
 				case old:
 					st.Grade, st.Version, st.GradeFrom, st.GradeBy, st.GradeAt = g.Grade, g.Version, g.GradeFrom, g.GradeBy, g.GradeAt
 				}
@@ -195,4 +179,49 @@ func standardOfTitle(title string) string {
 		return ""
 	}
 	return strings.TrimSpace(id)
+}
+
+// attributionOf is a verify conclusion's attribution as a step's, nil when
+// it carries none.
+func attributionOf(c Conclusion) *LawStepAttribution {
+	a := c.Attribution
+	if a == nil || a.Cause == "" && a.To == "" && a.Note == "" {
+		return nil
+	}
+	return &LawStepAttribution{Category: a.Cause, Cause: a.Note, Destination: a.To, By: c.By, At: c.At}
+}
+
+// StandardGrade is the audit's newest verify conclusion on one law's
+// standard (subject law_standard), with its attribution.
+type StandardGrade struct {
+	Grade       string
+	By          string
+	At          time.Time
+	Ref         string
+	Attribution *LawStepAttribution
+}
+
+// LawStandardGrades reads, in one transaction, the newest audit verify
+// conclusion on each standard named <law>/<standard id> (LAW-6/s2), keyed by
+// that name; a standard with none is absent. It needs no plan item: the
+// register names a law's standards itself (audit, 2026-12-04: no law in
+// force had a plan item).
+func LawStandardGrades(ctx context.Context, db eventlog.DB, standards []string) (map[string]StandardGrade, error) {
+	out := map[string]StandardGrade{}
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		for _, id := range standards {
+			if id == "" {
+				continue
+			}
+			c, ok, err := newestConclusion(ctx, tx, LawStandardSubject, id)
+			if err != nil {
+				return err
+			}
+			if ok {
+				out[id] = StandardGrade{Grade: c.Verdict, By: c.By, At: c.At, Ref: c.Artifact, Attribution: attributionOf(c)}
+			}
+		}
+		return nil
+	})
+	return out, err
 }

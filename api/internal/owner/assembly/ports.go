@@ -53,6 +53,7 @@ type (
 
 var (
 	PlanLawPlans           = planstore.LawPlans
+	PlanLawStandardGrades  = planstore.LawStandardGrades
 	PlanNewestConclusion   = planstore.NewestConclusion
 	PlanNewestConclusionBy = planstore.NewestConclusionBy
 	PlanSetAuditors        = planstore.SetAuditors
