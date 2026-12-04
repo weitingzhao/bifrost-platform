@@ -26,3 +26,27 @@ func TestSeatAccountsByRosterSession(t *testing.T) {
 		}
 	}
 }
+
+// Audit 2026-12-04: Codex runs started from a Claude thread inherit its sidebar id
+// and read the Claude account (7 sessions read claude@macpro).
+func TestAccountOfSkipsAnotherHarnessAccount(t *testing.T) {
+	accounts := map[string]string{
+		"local_claude": "claude@macpro",
+		"codex-seat":   "codex@macpro",
+	}
+	cases := []struct {
+		name string
+		t    Thread
+		want string
+	}{
+		{"claude under its sidebar", Thread{Vendor: "claude", Thread: "s1", Sidebar: "local_claude"}, "claude@macpro"},
+		{"codex under a claude sidebar", Thread{Vendor: "codex", Thread: "c1", Sidebar: "local_claude"}, ""},
+		{"codex seat by its own id", Thread{Vendor: "codex", Thread: "codex-seat", Sidebar: "local_claude"}, "codex@macpro"},
+		{"own id before sidebar", Thread{Vendor: "codex", Session: "codex-seat", Sidebar: "local_claude"}, "codex@macpro"},
+	}
+	for _, c := range cases {
+		if got := accountOf(accounts, c.t); got != c.want {
+			t.Errorf("%s: accountOf = %q, want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -75,13 +75,21 @@ func AccountsBySession(rows []SeatRow) map[string]string {
 	return out
 }
 
-// accountOf is the roster's account for a session: by its sidebar thread,
-// then its own id.
+// accountOf is the roster's account for a session: by its own id, then its
+// sidebar thread. An account is "<harness>@<host>"; one whose harness is not
+// the session's vendor is not this session's, so a Codex run started from a
+// Claude thread (it inherits the thread's sidebar id) is not billed to the
+// Claude account (audit 2026-12-04: 7 Codex sessions read claude@macpro).
 func accountOf(accounts map[string]string, t Thread) string {
-	for _, k := range []string{t.Sidebar, t.Thread, t.Session} {
-		if a := accounts[k]; k != "" && a != "" {
-			return a
+	for _, k := range []string{t.Thread, t.Session, t.Sidebar} {
+		a := accounts[k]
+		if k == "" || a == "" {
+			continue
 		}
+		if h, _, ok := strings.Cut(a, "@"); ok && t.Vendor != "" && h != t.Vendor {
+			continue
+		}
+		return a
 	}
 	return ""
 }
