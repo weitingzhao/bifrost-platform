@@ -49,8 +49,10 @@ export function domainHues(ids: readonly string[]): Map<string, number> {
   return out
 }
 
-// unknown: the state was not read (a dashed grey ring), apart from asleep, which has none.
-const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok', unknown: 'unknown' }
+// unknown: the state was not read (a dashed grey ring, bifrost-ui 0.104.0), apart from asleep, which has none. Typed
+// through string so the Console still builds against a pinned ui older than 0.104.0, where the ring is simply unstyled.
+const UNKNOWN_RING = 'unknown' as string as AgentRing
+const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok', unknown: UNKNOWN_RING }
 export const ringOf = (tone: FrameTone | undefined): AgentRing => (tone && RING[tone]) || 'none'
 
 export type Face = { hue?: number; icon: LucideIcon; unknown: boolean; label: string; tier: ModelTier | null }
