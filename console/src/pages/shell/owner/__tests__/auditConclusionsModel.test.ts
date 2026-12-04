@@ -15,6 +15,17 @@ const note = (id: number, text: string): PlanEvent => ({ event_id: id, event_typ
 const cell = (r: ReturnType<typeof standardsOf>[number], i: number) => auditTable([r]).rows[0].cells[i]
 
 describe('audit conclusions', () => {
+  // Audit verdict b57d257c (2026-12-04): a grade showed with no author or date; GET /laws now signs it and the row says so.
+  it('signs a grade with who gave it and the day, and says when the platform did not', () => {
+    const l = law('9', ['达到', '没达到'])
+    l.steps![0] = { ...l.steps![0], grade_from: 'verify', grade_by: 'thread:audit', grade_at: '2026-12-04T15:00:00Z' }
+    const [signed, plain] = standardsOf([l])
+    expect(signed.graded).toEqual({ from: 'verify', by: 'thread:audit', at: '2026-12-04T15:00:00Z' })
+    expect(cell(signed, 1)).toMatchObject({ text: 'reached · Dec 4' })
+    expect(auditDetail(signed)?.flatMap(b => ('rows' in b ? b.rows ?? [] : []) as unknown[]).some(x => JSON.stringify(x).includes('thread:audit on Dec 4 (audit verify)'))).toBe(true)
+    expect(plain.graded).toBeUndefined()
+    expect(cell(plain, 1)).toMatchObject({ text: 'missed' })
+  })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
   })

@@ -13,8 +13,13 @@ export type LawStep = {
   /** 达到, 部分, 没达到, 没核; empty when not judged. */
   grade?: string
   version?: string
+  /** Who graded the step and when (GET /laws, platform 2026-12-04): from the audit's verify conclusion or the legacy note. */
+  grade_from?: 'verify' | 'legacy' | string
+  grade_by?: string
+  grade_at?: string
+  grade_ref?: string
   /** The audit line's latest attribution on the step (plan_step_attributed, platform 2026-11-24; only added): 法, Agent, 工具 or 没核. */
-  attribution?: { category: string; cause?: string; destination?: string; version?: string }
+  attribution?: { category: string; cause?: string; destination?: string; version?: string; by?: string; at?: string }
 }
 
 export type LawCounts = { reached: number; missed: number; unmeasured: number }

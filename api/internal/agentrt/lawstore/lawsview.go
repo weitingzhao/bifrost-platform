@@ -46,6 +46,12 @@ type LawStep struct {
 	Title   string `json:"title"`
 	Grade   string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
 	Version string `json:"version,omitempty"`
+	// Who graded the step and when, so a page signs the grade: from the audit's
+	// verify conclusion (grade_ref is its artifact id) or the legacy note.
+	GradeFrom string     `json:"grade_from,omitempty"` // verify or legacy
+	GradeBy   string     `json:"grade_by,omitempty"`
+	GradeAt   *time.Time `json:"grade_at,omitempty"`
+	GradeRef  string     `json:"grade_ref,omitempty"`
 	// The latest attribution on the step, if any: 法, Agent, 工具 or 没核,
 	// with its cause, its destination and the version it was made under.
 	Attribution *StepAttribution `json:"attribution,omitempty"`
@@ -53,10 +59,12 @@ type LawStep struct {
 
 // StepAttribution is the audit line's latest attribution on a step.
 type StepAttribution struct {
-	Category    string `json:"category"`
-	Cause       string `json:"cause,omitempty"`
-	Destination string `json:"destination,omitempty"`
-	Version     string `json:"version,omitempty"`
+	Category    string     `json:"category"`
+	Cause       string     `json:"cause,omitempty"`
+	Destination string     `json:"destination,omitempty"`
+	Version     string     `json:"version,omitempty"`
+	By          string     `json:"by,omitempty"`
+	At          *time.Time `json:"at,omitempty"`
 }
 
 // LawCounts are the three numbers of a law's standards.

@@ -55,6 +55,8 @@ export type StandardRow = {
   method: string
   now: string
   grade: string
+  /** Who graded it and when, as GET /laws signs the grade; absent on an older platform. */
+  graded?: { from: string; by: string; at: string }
   result: Result
   card?: string
   /** The law's said_on (GET /laws): from when a reading of it counts. */
@@ -123,6 +125,9 @@ function attributionFromStep(s: LawStep): Attribution | null {
   return { category: CATEGORY[a.category] ?? 'unreadable', reason: a.cause ?? '', to: a.destination ?? '', ...(a.version ? { version: a.version } : {}), from: 'event', ...(CATEGORY[a.category] ? {} : { raw: a.category }) }
 }
 
+/** A grade's day as a reader says it: Dec 4. */
+export const gradedDay = (iso: string): string => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }) : iso }
+
 /** The current steps of every law that has some, the law's own plan item only (an older item, such as R6:6.10, is folded away). */
 export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
   return laws.flatMap(l => (l.steps ?? [])
@@ -135,6 +140,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
         ...(s.version ? { card: s.version } : {}),
+        ...(s.grade && s.grade_at ? { graded: { from: s.grade_from ?? '', by: s.grade_by ?? '', at: s.grade_at } } : {}),
         ...(l.said_on ? { saidOn: l.said_on } : {}),
         ...((l as RegisterLaw & { code?: string }).code ? { lawCode: (l as RegisterLaw & { code?: string }).code } : {}),
       }
@@ -223,7 +229,7 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
       cells: [
         // Short, so the result stays in view on a phone (390 check, 2026-11-24); the whole standard is in the title and the detail.
         { text: `${lawName(r)} ${r.label ? r.label + ' · ' : '· '}${short(r.standard)}`, title: `${lawName(r)}: ${r.standard}` },
-        { text: r.result, tone: TONE[r.result], title: r.grade ? `${r.grade}${r.card ? ' · standard version ' + r.card : ''}` : 'no verdict yet' },
+        { text: r.graded ? `${r.result} · ${gradedDay(r.graded.at)}` : r.result, tone: TONE[r.result], title: r.grade ? `${r.grade}${r.graded ? ` · ${r.graded.by ? `by ${r.graded.by} ` : ''}on ${gradedDay(r.graded.at)}` : ''}${r.card ? ' · standard version ' + r.card : ''}` : 'no verdict yet' },
         numbersCell(r),
         causeCell(r),
         r.step,
@@ -256,6 +262,7 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
   const a = r.attribution
   const conclusion: [string, string][] = [
     ['Result', `${r.result}${r.grade ? ' (' + r.grade + ')' : ''}`],
+    ['Graded', r.graded ? `${r.graded.by || 'writer not recorded'} on ${gradedDay(r.graded.at)}${r.graded.from === 'legacy' ? ' (an older plan-step record)' : r.graded.from === 'verify' ? ' (audit verify)' : ''}` : 'not signed by the platform'],
     ['Standard', r.standard],
     ['Standard version', r.card ?? 'not recorded'],
     ['How it is measured', r.method || 'not written'],
