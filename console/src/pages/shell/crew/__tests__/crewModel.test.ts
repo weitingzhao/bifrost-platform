@@ -17,6 +17,11 @@ describe('crewOf', () => {
     expect(ui.asksWaiting.map(x => x.message_id)).toEqual(['a'])
     expect(people.find(p => p.seat === '1-plan')!.asksOut).toHaveLength(1)
   })
+  // STG walk 2026-12-03 of 4a8044349: seats with no domain came as "outside" with no name, and the sidebar showed the raw id.
+  it('names the no-domain group in words', () => {
+    const wf = { ...WF, domains: [...WF.domains, { ...WF.domains[0], domain: 'outside', name: null }] }
+    expect(crewOf(wf, [], [], []).find(d => d.id === 'outside')?.name).toBe('No domain')
+  })
 })
 
 describe('letters and partners', () => {

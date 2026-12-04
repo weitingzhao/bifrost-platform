@@ -80,7 +80,7 @@
 .live-home-head h1 { font-size: 32px; }
 .live-home-me { display: inline-flex; align-items: center; gap: 6px; }
 .live-frame[data-live='phone'] [data-frame='pane'] > [data-frame-part='body'] { padding: 56px 14px calc(96px + env(safe-area-inset-bottom)); }
-@media (pointer: coarse) { .live-more, .live-add, .live-menu button, .live-menu a, .live-menu-row { min-height: 44px; } .live-env { height: 44px; border-radius: 22px; } [data-frame='sidebar'] .live-me { height: 40px; border-radius: 20px; } .live-env:not(:has(span)) { width: 44px; } }
+@media (pointer: coarse) { .live-more, .live-add, .live-menu button, .live-menu a, .live-menu-row { min-height: 44px; } .live-env { height: 44px; border-radius: 22px; } [data-frame='sidebar'] .live-me, .live-home-me .live-me { height: 40px; border-radius: 20px; } .live-env:not(:has(span)) { width: 44px; } }
 /* Panes side by side: the main page and up to two beside it, each a share of the width. */
 .live-panes { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 /* The main page lays out by the window's width, so it keeps room for that; a beside page is its own window and

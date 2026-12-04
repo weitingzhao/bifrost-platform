@@ -41,6 +41,9 @@ export function addressBook(people: Person[]): Map<string, Person> {
   return book
 }
 
+/** The workforce read puts seats with no domain of their own in "outside", with no name. */
+const deptName = (d: { domain: string; name?: string | null }) => d.name || (d.domain === 'outside' ? 'No domain' : d.domain)
+
 /** Lead first, then the people it brought in under it, depth by depth; someone brought in from outside is a lead. */
 function ordered(xs: WorkforceMember[]): [WorkforceMember, number][] {
   const out: [WorkforceMember, number][] = []
@@ -70,7 +73,7 @@ export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread
         return {
           ...m,
           domainId: d.domain,
-          domainName: d.name ?? d.domain,
+          domainName: deptName(d),
           name: m.title || m.seat,
           depth,
           live: (m.thread && byThread.get(m.thread)) || null,
@@ -80,7 +83,7 @@ export function crewOf(wf: Workforce, letters: LetterRow[], threads: AgentThread
           lastSign: latest(m.awake.last_beat, m.awake.last_read, m.awake.last_commit),
         }
       })
-      return { id: d.domain, name: d.name ?? d.domain, people, awake: people.filter(p => p.awake.value === 'awake').length }
+      return { id: d.domain, name: deptName(d), people, awake: people.filter(p => p.awake.value === 'awake').length }
     })
 }
 
