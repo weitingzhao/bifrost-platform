@@ -204,7 +204,7 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
             {p.live?.tool && <span className="crew-tool">{p.live.tool}</span>}
             {p.waits_owner && (p.waits_owner.cards + p.waits_owner.questions) > 0 && <span data-tone="warn">Waits on you · {p.waits_owner.cards + p.waits_owner.questions}</span>}
           </p>
-          <p className="crew-meta">{KIND[p.kind] ?? p.kind} of {p.domainName}{p.account ? ` · ${p.account}` : ''} · <span className="mono">{p.seat}</span> · last sign {p.lastSign ? ago(p.lastSign, now) : 'never recorded'}{p.awake.unread ? ` · ${p.awake.unread} unread` : ''}</p>
+          <p className="crew-meta">{KIND[p.kind] ?? p.kind}{p.domainId === 'outside' ? '' : ` of ${p.domainName}`}{p.account ? ` · ${p.account}` : ''} · <span className="mono">{p.seat}</span> · last sign {p.lastSign ? ago(p.lastSign, now) : 'never recorded'}{p.awake.unread ? ` · ${p.awake.unread} unread` : ''}</p>
         </div>
       </header>
 
