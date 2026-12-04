@@ -24,7 +24,8 @@ export function briefAddress(args: { b?: string; pipeline?: string; domain?: str
 
 type Spec = { blocks: string[] }
 type SpecModule = { parseBriefHash(hash: string): Spec }
-type TextModule = { briefTextFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number): Promise<string> }
+type GetText = (path: string) => Promise<{ media_type: string; text: string }>
+type TextModule = { briefTextFromPlatform(spec: Spec, get: (path: string) => Promise<unknown>, now?: number, getText?: GetText): Promise<string> }
 
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
 export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import.meta.url)
@@ -33,6 +34,7 @@ export async function briefText(
   args: { b?: string; pipeline?: string; domain?: string; days?: number; view?: string },
   get: (path: string) => Promise<unknown>,
   now?: number,
+  getText?: GetText,
 ): Promise<string> {
   // A computed specifier, so the type-checker does not follow it into the Console's sources.
   const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
@@ -40,6 +42,24 @@ export async function briefText(
   const { parseBriefHash } = (await import(specUrl)) as SpecModule
   const { briefTextFromPlatform } = (await import(textUrl)) as TextModule
   const address = briefAddress(args)
-  const text = await briefTextFromPlatform(parseBriefHash(address), get, now)
+  const text = await briefTextFromPlatform(parseBriefHash(address), get, now, getText)
   return `${text}\n\npage: ${address}`
+}
+
+/** The note media type and limits, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts). */
+export const NOTE_MEDIA = 'text/x-brief-note'
+export const NOTE_MAX = 4000
+
+export const PUT_BRIEF_NOTE_DESCRIPTION =
+  'Put your words on a person\'s #brief page beside the system\'s blocks, for what the blocks cannot answer (a cause, what you did, advice); the conversation then needs only one line pointing at the page. Stores the text (at most 4000 characters, plain text, shown as text) as an agent runtime artifact of kind brief and answers its note id (twelve hex digits) and the token to put in the address\'s b list where the note should stand, e.g. #brief?b=ci-highlights,note-<id>,ci-runs. The page shows it framed apart, with who stored it and when (the platform\'s record) and that numbers in it are your statement, not a reading (LAW-8). The text is never in the address. A note never changes: put the changed text again for a new id; the old address keeps the old words. The page shows notes stored in the last 90 days. Nothing to say: put no note. No block for what was asked: still record brief:no-block with the note id (progress-blocks skill).'
+
+/** Stores a note; answers its id and the address token. */
+export async function putBriefNote(text: string, put: (input: { kind: string; content: string; media_type: string }) => Promise<unknown>): Promise<unknown> {
+  const t = text.trim()
+  if (t === '') return { error: 'empty note: put no note when there is nothing to say' }
+  if (t.length > NOTE_MAX) return { error: `note is ${t.length} characters; at most ${NOTE_MAX}` }
+  const stored = await put({ kind: 'brief', content: t, media_type: NOTE_MEDIA })
+  const { createHash } = await import('node:crypto')
+  const id = createHash('sha256').update(t, 'utf8').digest('hex').slice(0, 12)
+  return { note: id, b_token: `note-${id}`, stored, how: 'Add b_token to the #brief address\'s b list where the note should stand.' }
 }

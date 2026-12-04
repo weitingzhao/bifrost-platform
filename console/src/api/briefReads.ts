@@ -31,6 +31,25 @@ export async function fetchBriefSeries(days: number, names: readonly string[], s
   return body as Evaluation
 }
 
+/** The agent runtime's artifact list (metadata only) at a path the notes reader builds, through the engine where it
+ *  serves it, else the platform's answer. */
+export async function fetchArtifactList(path: string, signal?: AbortSignal): Promise<unknown> {
+  const params = Object.fromEntries(new URLSearchParams(path.split('?')[1] ?? ''))
+  return readThroughEngine<unknown>('agents', 'artifacts', params, async () => {
+    const r = await authedFetch('notes', path, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal)
+}
+
+/** One artifact's body as text, with its media type (a brief note is checked by it). */
+export async function fetchArtifactText(path: string, signal?: AbortSignal): Promise<{ media_type: string; text: string }> {
+  const id = path.split('/').pop() ?? ''
+  return readThroughEngine<{ media_type: string; text: string }>('agents', 'artifact', { id }, async () => {
+    const r = await authedFetch('note', path, signal ? { signal } : {})
+    return { media_type: r.headers.get('Content-Type') ?? '', text: await r.text() }
+  }, signal)
+}
+
 export async function fetchHookSets(signal?: AbortSignal): Promise<HookSets> {
   const body = await readThroughEngine<unknown>('agents', 'agent-hooks', {}, async () => {
     const r = await authedFetch('host hooks', '/api/v1/agent/hosts/hooks', signal ? { signal } : {})

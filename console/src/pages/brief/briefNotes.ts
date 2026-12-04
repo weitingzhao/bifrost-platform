@@ -1,0 +1,78 @@
+/*
+ * An agent's note on the brief page (note-<id> in the address's b list): the words an agent wrote where the blocks
+ * cannot answer, beside the blocks, never mistaken for them. The address carries only the note's id, never its text,
+ * so an address cannot make the page say something; the text is an agent runtime artifact (kind brief, media type
+ * NOTE_MEDIA) the agent stored with put_brief_note. An artifact is addressed by its sha256 and never changes: a changed
+ * note is a new id, and an old address still shows the old words. Who stored it and when are the platform's record
+ * (created_by_actor_id, created_at), not the note's say. Numbers in a note are the agent's own statement (LAW-8).
+ */
+
+/** The media type that marks an artifact as a brief note; another brief artifact is not shown as one. */
+export const NOTE_MEDIA = 'text/x-brief-note'
+/** How long a note is shown: the page reads notes stored in the last NOTE_DAYS days (LAW-12; the artifacts themselves
+ *  are kept by the agent runtime's own rules). */
+export const NOTE_DAYS = 90
+/** The longest note put_brief_note takes, in characters: a few paragraphs, not a report. */
+export const NOTE_MAX = 4000
+/** The note id in an address: the first twelve hex digits of the artifact's sha256. */
+export const NOTE_ID = /^[0-9a-f]{12}$/
+/** How many pages of the artifact list are read to find the notes (100 each, newest first). */
+export const NOTE_PAGES = 5
+
+export type NoteMeta = { artifact_id: string; artifact_kind?: string; media_type?: string; created_by_actor_id?: string; created_at?: string }
+export type BriefNote = { id: string; text: string; by: string; at: string } | { id: string; missing: string }
+
+type ListGet = (path: string) => Promise<unknown>
+type TextGet = (path: string) => Promise<{ media_type: string; text: string }>
+
+const BASE = '/api/v1/agentrt/artifacts'
+
+/** The notes an address names, in its order: each with its words, author and time, or why it is not shown. */
+export async function readNotes(ids: readonly string[], list: ListGet, text: TextGet, now = Date.now()): Promise<BriefNote[]> {
+  if (ids.length === 0) return []
+  const since = new Date(now - NOTE_DAYS * 86_400_000).toISOString()
+  const found = new Map<string, NoteMeta>()
+  let before = ''
+  let listFailed: string | null = null
+  for (let page = 0; page < NOTE_PAGES && found.size < ids.length; page++) {
+    let body: unknown
+    try {
+      body = await list(`${BASE}?${new URLSearchParams({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })}`)
+    } catch (e) {
+      listFailed = e instanceof Error ? e.message : String(e)
+      break
+    }
+    const o = (body ?? {}) as { artifacts?: NoteMeta[]; next?: string }
+    for (const a of o.artifacts ?? []) {
+      const short = a.artifact_id?.replace(/^sha256:/, '').slice(0, 12)
+      if (short && ids.includes(short) && !found.has(short)) found.set(short, a)
+    }
+    if (!o.next) break
+    before = o.next
+  }
+  return Promise.all(ids.map(async (id): Promise<BriefNote> => {
+    if (listFailed) return { id, missing: `notes not read: ${listFailed}` }
+    const m = found.get(id)
+    if (!m) return { id, missing: `no note with this id stored in the last ${NOTE_DAYS} days` }
+    if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
+    try {
+      const t = await text(`${BASE}/${m.artifact_id}`)
+      if (!t.media_type.startsWith(NOTE_MEDIA)) return { id, missing: 'this id is not a brief note' }
+      return { id, text: t.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
+    } catch (e) {
+      return { id, missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
+    }
+  }))
+}
+
+const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** The line over a note: whose words and when (Chicago time). */
+export function noteByline(n: BriefNote): string {
+  if ('missing' in n) return `Agent's note ${n.id} · not shown: ${n.missing}`
+  // A session id as people tell them apart (local_ and its first eight hex), the whole id stays in the record.
+  const by = n.by.replace(/(local_[0-9a-f]{8})[0-9a-f-]*/, '$1')
+  return `Agent's note · ${by}${n.at ? ` · ${CT.format(new Date(n.at))} CT` : ''}`
+}
+
+export const NOTE_CAVEAT = "An agent's words: any number in it is the agent's own statement, not a reading."

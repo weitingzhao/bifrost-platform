@@ -4,12 +4,13 @@ import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
-import { fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
+import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
+import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
 import { type BlockId, type BriefSpec, parseBriefHash } from './briefSpec'
-import { briefPlan, briefText, headLine } from './briefText'
+import { type PageItem, briefPlan, briefText, contentsLine, headLine, itemTitle, pageItems } from './briefText'
 import './brief.css'
 
 /*
@@ -82,6 +83,43 @@ function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | '
 }
 
 
+/** What the page holds: the count, then each block's title, a jump to it (the hash is the recipe, so a jump scrolls
+ *  rather than changing it). */
+function Contents({ items }: { items: PageItem[] }) {
+  const line = contentsLine(items)
+  const lead = line.slice(0, line.indexOf(':') + 1)
+  return (
+    <nav className="brief-contents" aria-label="Blocks on this page" data-testid="brief-contents">
+      <span>{lead}</span>{' '}
+      {items.map((it, k) => {
+        const target = 'note' in it ? `brief-note-${it.note.id}` : `brief-${it.id}`
+        return (
+          <span key={target}>
+            {k > 0 ? ' · ' : ''}
+            <button type="button" className="brief-jump" {...('note' in it ? { 'data-note': '' } : {})} onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{itemTitle(it)}</button>
+          </span>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** An agent's words, set apart from the system's blocks: its own frame, who wrote it and when, and that its numbers
+ *  are the agent's say. The text is shown as text, never as markup. */
+function NoteView({ note }: { note: BriefNote }) {
+  return (
+    <section className="brief-note-block" id={`brief-note-${note.id}`} data-testid="brief-note" aria-label={`Agent's note ${note.id}`}>
+      <p className="brief-note-by">{noteByline(note)}</p>
+      {'missing' in note ? null : (
+        <>
+          <p className="brief-note-text">{note.text}</p>
+          <p className="brief-note-caveat">{NOTE_CAVEAT}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 function BlockView({ block }: { block: Block }) {
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})}>
@@ -122,6 +160,8 @@ export function BriefPage() {
   const ev = useQuery({ queryKey: ['brief', 'evaluation', spec.days, names.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, names, signal), enabled: names.length > 0, staleTime: 60_000 })
   const { tools: wantsTools, actions: wantsActions, hooks: wantsHosts, overview: wantsOverview } = plan
   const wantsSeries = plan.series.length > 0
+  const noteIds = spec.notes.map(n => n.id)
+  const notes = useQuery({ queryKey: ['brief', 'notes', noteIds.join(',')], queryFn: ({ signal }) => readNotes(noteIds, p => fetchArtifactList(p, signal), p => fetchArtifactText(p, signal)), enabled: noteIds.length > 0, staleTime: 300_000, retry: false })
   const series = useQuery({ queryKey: ['brief', 'series', spec.days, plan.series.join(',')], queryFn: ({ signal }) => fetchBriefSeries(spec.days, plan.series, signal), enabled: wantsSeries, staleTime: 60_000, retry: false })
   const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsTools, staleTime: 300_000 })
   const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsActions, staleTime: 60_000 })
@@ -140,7 +180,7 @@ export function BriefPage() {
   const evaluation: Read<NonNullable<typeof ev.data>> | undefined = names.length === 0 ? { ok: true, data: { readings: [] } } : readOf(ev)
   const pending = (on: boolean, q: { isPending: boolean }) => on && q.isPending
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview)
-    || pending(twoDays != null, two) || pending(wantsSeries, series) || identity.isPending
+    || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
   const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
     ? {
@@ -153,11 +193,13 @@ export function BriefPage() {
 
   const sub = headLine(spec, ev.data, ev.dataUpdatedAt || undefined)
   const blocks = waiting || !sources ? null : buildBlocks(spec, sources)
+  const noteList: BriefNote[] = notes.data ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
+  const items = blocks ? pageItems(spec, blocks, noteList) : null
 
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        {blocks ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, blocks, sub, denied)}</pre> : <pre className="brief-text">reading the system…</pre>}
+        {blocks ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, blocks, sub, denied, noteList)}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
 
@@ -168,8 +210,9 @@ export function BriefPage() {
         <p className="brief-sub">{sub}</p>
         {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
         {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
+        {items ? <Contents items={items} /> : null}
       </header>
-      {blocks ? blocks.map(b => <BlockView key={b.id} block={b} />) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} /> : <BlockView key={`${i.id}-${k}`} block={i} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )
 }

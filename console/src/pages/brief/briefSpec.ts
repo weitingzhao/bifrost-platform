@@ -33,6 +33,8 @@ export type BriefSpec = {
   as: 'page' | 'text'
   /** How the blocks are drawn (VIEWS); a block that cannot be drawn so keeps its table and says so. */
   view: BriefView
+  /** Agents' notes (note-<id> in b), each with how many blocks come before it. */
+  notes: { id: string; at: number }[]
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -49,12 +51,16 @@ export function parseBriefHash(hash: string): BriefSpec {
   let ignored = 0
   for (const k of new Set(q.keys())) if (!KEYS.has(k)) ignored++
   const blocks: BlockId[] = []
+  const notes: BriefSpec['notes'] = []
   const raw = q.get('b')
   if (raw == null || raw.trim() === '') blocks.push(...BLOCKS)
   else
     for (const part of raw.split(',')) {
       const id = part.trim()
-      if ((BLOCKS as readonly string[]).includes(id)) {
+      const note = /^note-([0-9a-f]{12})$/.exec(id)
+      if (note) {
+        if (!notes.some(n => n.id === note[1])) notes.push({ id: note[1], at: blocks.length })
+      } else if ((BLOCKS as readonly string[]).includes(id)) {
         if (!blocks.includes(id as BlockId)) blocks.push(id as BlockId)
       } else if (id !== '') ignored++
     }
@@ -84,13 +90,19 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, days, as, view, ignored }
+  return { blocks, pipeline, domain, days, as, view, notes, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as']; view?: BriefView }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
   const q = new URLSearchParams()
-  q.set('b', spec.blocks.join(','))
+  const items: string[] = []
+  spec.blocks.forEach((b, i) => {
+    for (const n of spec.notes ?? []) if (n.at === i) items.push(`note-${n.id}`)
+    items.push(b)
+  })
+  for (const n of spec.notes ?? []) if (n.at >= spec.blocks.length) items.push(`note-${n.id}`)
+  q.set('b', items.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))

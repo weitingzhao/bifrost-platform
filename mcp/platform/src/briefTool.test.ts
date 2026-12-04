@@ -42,3 +42,16 @@ test('a source that fails says why, never 0', async () => {
   const text = await briefText({ b: 'services-tools' }, p => (p === '/api/v1/mcp/tools' ? Promise.reject(new Error('HTTP 503')) : fakeGet(p)))
   assert.match(text, /MCP tools: HTTP 503/)
 })
+
+// 2026-12-04, UI chief-of-staff line: an agent's words go onto the brief page as a note by id; the tool stores the text
+// as a brief artifact with the note media type and answers the id the address takes, and refuses an empty or long one.
+test('put_brief_note stores the text and answers the address token', async () => {
+  const { putBriefNote, NOTE_MEDIA } = await import('./briefTool.js')
+  const put: { kind: string; content: string; media_type: string }[] = []
+  const out = (await putBriefNote('  The cache node was down on Tuesday.  ', async i => { put.push(i); return { ok: true } })) as { note: string; b_token: string }
+  assert.deepEqual(put, [{ kind: 'brief', content: 'The cache node was down on Tuesday.', media_type: NOTE_MEDIA }])
+  assert.match(out.note, /^[0-9a-f]{12}$/)
+  assert.equal(out.b_token, `note-${out.note}`)
+  assert.deepEqual(await putBriefNote('   ', async () => ({})), { error: 'empty note: put no note when there is nothing to say' })
+  assert.match(String(((await putBriefNote('x'.repeat(4001), async () => ({}))) as { error: string }).error), /at most 4000/)
+})

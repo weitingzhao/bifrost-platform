@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, byRule, bytesText, changedLead, gist, shortSession } from '../servicesBlocks'
+import { NOTE_MEDIA, readNotes } from '../briefNotes'
+import { briefText, contentsLine, pageItems } from '../briefText'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', view: 'table', ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', view: 'table', notes: [], ignored: 0 })
   })
   it('opens every block for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...BLOCKS])
@@ -494,5 +496,41 @@ describe('views', () => {
     expect(refused.noView).toBe('trend')
     expect(refused.notes?.[0]).toBe('view=trend: per day not measured: evaluation takes no parameter series; the table is shown.')
     expect(refused.rows[0][0].text).toBe('platform')
+  })
+})
+
+// 2026-12-04, UI chief-of-staff line: what the blocks cannot answer was said in the conversation, so the Owner read two
+// places. An agent's note sits on the page between blocks by its id only (never its text in the address), shows who
+// stored it and when from the platform's record, and says its numbers are the agent's own; the page top counts both.
+describe('agent notes', () => {
+  const sha = 'ab12cd34ef56' + '0'.repeat(52)
+  const list = async () => ({ artifacts: [
+    { artifact_id: `sha256:${sha}`, artifact_kind: 'brief', media_type: NOTE_MEDIA, created_by_actor_id: 'thread:local_fe87c412', created_at: '2026-12-04T20:50:00Z' },
+    { artifact_id: `sha256:${'cd'.repeat(32)}`, artifact_kind: 'brief', media_type: 'text/markdown', created_by_actor_id: 'seat:x', created_at: '2026-12-04T20:00:00Z' },
+  ] })
+  const text = async (p: string) => (p.endsWith(sha) ? { media_type: NOTE_MEDIA, text: 'CI failed on Tuesday because the cache node was down.' } : { media_type: 'text/markdown', text: 'a task brief' })
+
+  it('places a note where the address puts it and writes it back the same', () => {
+    const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56,ci-runs')
+    expect(s.blocks).toEqual(['ci-highlights', 'ci-runs'])
+    expect(s.notes).toEqual([{ id: 'ab12cd34ef56', at: 1 }])
+    expect(briefHash(s)).toBe('#brief?b=ci-highlights,note-ab12cd34ef56,ci-runs')
+  })
+  it('reads the words, author and time, and refuses an id that is not a brief note', async () => {
+    const [n, other, none] = await readNotes(['ab12cd34ef56', 'cdcdcdcdcdcd', '000000000000'], list, text, Date.parse('2026-12-05T00:00:00Z'))
+    expect(n).toEqual({ id: 'ab12cd34ef56', text: 'CI failed on Tuesday because the cache node was down.', by: 'thread:local_fe87c412', at: '2026-12-04T20:50:00Z' })
+    expect(other).toEqual({ id: 'cdcdcdcdcdcd', missing: 'this id is not a brief note' })
+    expect(none).toEqual({ id: '000000000000', missing: 'no note with this id stored in the last 90 days' })
+  })
+  it('counts system blocks and notes at the top, and keeps the note in the text face', async () => {
+    const s = parseBriefHash('#brief?b=ci-highlights,note-ab12cd34ef56')
+    const notes = await readNotes(['ab12cd34ef56'], list, text)
+    const blocks = buildBlocks(s, { evaluation: { ok: true, data: { readings: [] } } })
+    expect(contentsLine(pageItems(s, blocks, notes))).toBe("2 blocks (1 from the system, 1 agent's note): What stands out in CI · Agent's note ab12cd34ef56")
+    const t = briefText(s, blocks, 'head', false, notes)
+    expect(t).toContain("## Agent's note · thread:local_fe87c412")
+    expect(t).toContain('CI failed on Tuesday')
+    expect(t).toContain('not a reading')
+    expect(t.indexOf('What stands out in CI')).toBeLessThan(t.indexOf("Agent's note · thread"))
   })
 })

@@ -1,6 +1,7 @@
 import { type Block, type BriefSources, type Evaluation, type Read, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import { seriesNames } from './briefViews'
+import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -59,10 +60,47 @@ export function headLine(spec: BriefSpec, ev: Evaluation | undefined, readAt: nu
   return (readAt ? `Read ${CT.format(new Date(readAt))} CT · ` : '') + windowLine(spec, ev?.window?.from, ev?.window?.to) + pipeline
 }
 
+/** What the page holds, said once at the top: how many blocks, each by title, and how many are the system's numbers
+ *  and how many an agent's words. */
+export function contentsLine(items: PageItem[]): string {
+  const notes = items.filter(i => 'note' in i).length
+  const system = items.length - notes
+  const parts = [`${system} from the system`, ...(notes ? [`${notes} agent's note${notes === 1 ? '' : 's'}`] : [])]
+  return `${items.length} block${items.length === 1 ? '' : 's'} (${parts.join(', ')}): ${items.map(itemTitle).join(' · ')}`
+}
+
+/** A page's blocks and agents' notes in the address's order. */
+export type PageItem = Block | { note: BriefNote }
+export const itemTitle = (i: PageItem) => ('note' in i ? `Agent's note ${i.note.id}` : i.title)
+
+export function pageItems(spec: BriefSpec, blocks: Block[], notes: BriefNote[] = []): PageItem[] {
+  const out: PageItem[] = []
+  const at = (k: number) => spec.notes.forEach((n, j) => { if (n.at === k && notes[j]) out.push({ note: notes[j] }) })
+  blocks.forEach((b, k) => { at(k); out.push(b) })
+  spec.notes.forEach((n, j) => { if (n.at >= blocks.length && notes[j]) out.push({ note: notes[j] }) })
+  return out
+}
+
+/** A note in the text face: its byline, its words, the caveat. */
+function noteText(n: BriefNote): string {
+  return 'missing' in n ? `## ${noteByline(n)}` : `## ${noteByline(n)}\n${n.text}\n(${NOTE_CAVEAT})`
+}
+
 /** The text face's first line, then the blocks. */
-export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied = false): string {
+export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied = false, notes: BriefNote[] = []): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
-  return briefDigest(`Brief · ${head}${extra}`, blocks)
+  const items = pageItems(spec, blocks, notes)
+  const top = `Brief · ${head}${extra}\n${contentsLine(items)}`
+  if (notes.length === 0) return briefDigest(top, blocks)
+  // Each run of blocks as the digest draws it, a note between runs as its own section.
+  const out = [top]
+  let run: Block[] = []
+  const flush = () => { if (run.length) out.push(briefDigest('', run).replace(/^\n/, '')); run = [] }
+  for (const i of items) {
+    if ('note' in i) { flush(); out.push('', noteText(i.note)) } else run.push(i)
+  }
+  flush()
+  return out.join('\n')
 }
 
 /** A platform GET (the MCP server's own client, with its token): the answer's body, or a throw. */
@@ -131,7 +169,13 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 }
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
-export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now()): Promise<string> {
-  const { sources, evaluation } = await readBriefSources(spec, get)
-  return briefText(spec, buildBlocks(spec, sources), headLine(spec, evaluation, now))
+export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
+  const [{ sources, evaluation }, notes] = await Promise.all([
+    readBriefSources(spec, get),
+    getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
+  ])
+  return briefText(spec, buildBlocks(spec, sources), headLine(spec, evaluation, now), false, notes)
 }
+
+/** A platform GET of a body that is not JSON: its media type and text. */
+export type PlatformGetText = (path: string) => Promise<{ media_type: string; text: string }>

@@ -74,3 +74,12 @@
 .brief [data-view] th:first-child, .brief [data-view] td:first-child { width: 36%; }
 .brief [data-view] th:nth-child(2), .brief [data-view] td:nth-child(2) { width: 44%; }
 .brief [data-view] td:first-child { white-space: normal; overflow-wrap: anywhere; }
+/* The page's contents under the title: each block's title is a jump to it. */
+.brief-contents { font-size: 13px; color: var(--muted-foreground); margin: 6px 0 0; line-height: 1.6; }
+.brief-jump { background: none; border: 0; padding: 0; font: inherit; color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--foreground) 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
+.brief-jump[data-note] { font-style: italic; }
+/* An agent's note: its own frame (dashed edge, tinted ground, italic byline) so it never reads as one of the system's blocks. */
+.brief-note-block { margin: 0 0 20px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--color-lamp-yellow) 55%, var(--border, var(--muted-foreground))); border-radius: 6px; background: color-mix(in srgb, var(--color-lamp-yellow) 7%, transparent); }
+.brief-note-by { margin: 0 0 6px; font-size: 12px; font-style: italic; color: var(--muted-foreground); }
+.brief-note-text { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); }
+.brief-note-caveat { margin: 6px 0 0; font-size: 12px; color: var(--muted-foreground); }

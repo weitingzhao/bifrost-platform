@@ -10,7 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
-import { jsonResult, platformDelete, platformGet, platformPost } from './platformClient.js'
+import { jsonResult, platformDelete, platformGet, platformGetText, platformPost } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -67,7 +67,7 @@ import { FIND_CAPABILITY_DESCRIPTION, findCapability, isMiss, reportMiss } from 
 import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
-import { GET_BRIEF_DESCRIPTION, briefText } from './briefTool.js'
+import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, briefText, putBriefNote } from './briefTool.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -898,8 +898,15 @@ reg(
     days: z.number().int().min(1).max(31).optional().describe('Default 7'),
     view: z.enum(['table', 'trend', 'share']).optional().describe('How blocks are drawn: table (default), trend (per day), share (parts of the whole)'),
   },
-  async ({ b, pipeline, domain, days, view }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view }, platformGet) }] }),
+  async ({ b, pipeline, domain, days, view }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view }, platformGet, undefined, platformGetText) }] }),
   { level: 'read', role: 'viewer', phase: 'Agent' },
+)
+
+reg(
+  'put_brief_note',
+  PUT_BRIEF_NOTE_DESCRIPTION,
+  { text: z.string().min(1).max(4000).describe('The note, plain text') },
+  async ({ text }) => jsonResult(await putBriefNote(text, putArtifact)),
 )
 
 reg(
