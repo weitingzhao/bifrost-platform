@@ -141,6 +141,7 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		}
 	}
 	out = append(out, s.laneReadings(ctx, laneRuns, w)...)
+	out = append(out, s.fixReadings(ctx, runs, w)...)
 	plan, err := s.planReadings(w)
 	if err != nil {
 		return nil, err

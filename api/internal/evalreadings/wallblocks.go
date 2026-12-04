@@ -45,10 +45,15 @@ var sessionTrailer = regexp.MustCompile(`(?m)^Claude-Session:\s*(local_[A-Za-z0-
 // LANE-…), comma-separated, or "unassigned".
 var workTrailer = regexp.MustCompile(`(?m)^Work:\s*(\S.*?)\s*$`)
 
+// fixesTrailer is the Fixes trailer: the Change-Id of a released commit this
+// commit fixes, one per line; values in any other form are not read.
+var fixesTrailer = regexp.MustCompile(`(?m)^Fixes:\s*(I[0-9a-f]{40})\s*$`)
+
 // commitTrailers are what the readout reads from a commit's message.
 type commitTrailers struct {
 	Session string   // seatUnknown when the message names none
 	Work    []string // nil when the message has no Work trailer
+	Fixes   []string // the Change-Ids a Fixes trailer names; nil when none
 }
 
 func parseTrailers(msg string) commitTrailers {
@@ -62,6 +67,9 @@ func parseTrailers(msg string) commitTrailers {
 				t.Work = append(t.Work, id)
 			}
 		}
+	}
+	for _, m := range fixesTrailer.FindAllStringSubmatch(msg, -1) {
+		t.Fixes = append(t.Fixes, m[1])
 	}
 	return t
 }
