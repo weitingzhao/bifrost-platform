@@ -46,9 +46,12 @@ type LawStep struct {
 	// Standard is the standard's id when the step is one of the law's own
 	// standards (lawstandards.go) rather than a plan step.
 	Standard string `json:"standard_id,omitempty"`
-	Title    string `json:"title"`
-	Grade    string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
-	Version  string `json:"version,omitempty"`
+	// Measure is how a law's own standard is measured, in full (titles
+	// clip); empty for plan steps, whose title carries it.
+	Measure string `json:"measure,omitempty"`
+	Title   string `json:"title"`
+	Grade   string `json:"grade,omitempty"` // 达到, 部分, 没达到, 没核; empty when not judged
+	Version string `json:"version,omitempty"`
 	// Who graded the step and when, so a page signs the grade: from the audit's
 	// verify conclusion (grade_ref is its artifact id) or the legacy note.
 	GradeFrom string    `json:"grade_from,omitempty"` // verify or legacy

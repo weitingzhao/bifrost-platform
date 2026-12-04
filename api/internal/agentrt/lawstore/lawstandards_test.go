@@ -3,6 +3,7 @@ package lawstore
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestStandardStepsGradeTheLawsOwnStandards(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("steps = %+v, want 2", steps)
 	}
-	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批｜量法：x" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Node != "" || s.Attribution == nil {
+	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批" || s.Measure != "x" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Node != "" || s.Attribution == nil {
 		t.Fatalf("step 0 = %+v", s)
 	}
 	if s := steps[1]; s.Grade != "" || s.GradeFrom != "" {
@@ -89,17 +90,19 @@ func TestStandardStepsMarkAConclusionOlderThanTheWording(t *testing.T) {
 	}
 }
 
-// Audit finding sha256:186e6e42 (2026-12-04): the steps' titles carried only
-// id and standard, so the audit page said "How it is measured: not written"
-// for all 183 register standards that do have a measure. The no-measure case
-// is the control: it must still read as not written.
-func TestStandardStepTitleCarriesTheMeasure(t *testing.T) {
+// Audit finding sha256:186e6e42 (2026-12-04): the steps carried only id and
+// standard, so the audit page said "How it is measured: not written" for all
+// 183 register standards that do have a measure; the audit's pre-read of the
+// first fix found 23 measures over 200 characters, so it goes out whole in
+// its own field. The no-measure standard is the control.
+func TestStandardStepsCarryTheWholeMeasure(t *testing.T) {
+	long := strings.Repeat("量", 376)
 	l := Law{Code: "LAW-1", Standards: []any{
-		map[string]any{"id": "s1", "standard": "法源唯一", "measure": "名录与批准记录对账"},
+		map[string]any{"id": "s1", "standard": "法源唯一", "measure": long},
 		map[string]any{"id": "s2", "standard": "没写量法"},
 	}}
 	steps := standardSteps(l, nil, nil)
-	if len(steps) != 2 || steps[0].Title != "s1：法源唯一｜量法：名录与批准记录对账" || steps[1].Title != "s2：没写量法" {
-		t.Fatalf("titles = %+v", steps)
+	if len(steps) != 2 || steps[0].Measure != long || steps[0].Title != "s1：法源唯一" || steps[1].Measure != "" {
+		t.Fatalf("steps = %+v", steps)
 	}
 }
