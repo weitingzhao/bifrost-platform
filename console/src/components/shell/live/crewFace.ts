@@ -32,16 +32,33 @@ export function roleIcon(p: Pick<Person, 'kind' | 'standing' | 'harness'>): Luci
   return Briefcase
 }
 
+/**
+ * The hues of the domains in their order (the workforce's domain order): the golden ratio steps by position, so
+ * neighbouring domains sit far apart; a hash alone bunches ids into one band. A domain not listed falls back to
+ * domainHue.
+ */
+// The golden angle's share of the open band (1 - 1/φ), so the steps spread evenly over 95–360 rather than 0–360.
+const GOLDEN_STEP = (360 - HUE_FLOOR) * 0.381966
+export function domainHues(ids: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const id of ids) {
+    const d = id.trim()
+    if (!d || d === 'none' || out.has(d)) continue
+    out.set(d, HUE_FLOOR + Math.floor((out.size * GOLDEN_STEP) % (360 - HUE_FLOOR)))
+  }
+  return out
+}
+
 const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok' }
 export const ringOf = (tone: FrameTone | undefined): AgentRing => (tone && RING[tone]) || 'none'
 
 export type Face = { hue?: number; icon: LucideIcon; unknown: boolean; label: string; tier: ModelTier | null }
 
 /** The face of a person: a human has no model; an agent whose model was never reported is drawn unknown. */
-export function faceOf(p: Person): Face {
+export function faceOf(p: Person, hues?: ReadonlyMap<string, number>): Face {
   const human = (p.harness ?? '').toLowerCase() === 'human'
   const model = p.live?.model ?? ''
   const tier = human ? null : modelTier(model)
   const label = human ? p.name : model ? `${p.name} · ${modelName(model)}${tier ? ` (${MODEL_VENDOR_LABEL[tier.vendor]})` : ''}` : `${p.name} · model not known`
-  return { hue: domainHue(p.domainId), icon: roleIcon(p), unknown: !human && !model, label, tier }
+  return { hue: hues?.get(p.domainId) ?? domainHue(p.domainId), icon: roleIcon(p), unknown: !human && !model, label, tier }
 }

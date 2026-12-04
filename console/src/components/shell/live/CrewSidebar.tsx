@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { faceOf, ringOf } from './crewFace'
+import { domainHues, faceOf, ringOf } from './crewFace'
 import {
   BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, AgentTile, FrameSection, LiveRow, SignalBars,
   Popover, PopoverContent, PopoverTrigger, RoundButton, SegmentControl, type FrameTone,
@@ -125,7 +125,7 @@ function AskSheet({ ask, people, onClose }: { ask: Ask | null; people: Person[];
   )
 }
 
-function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnder }: { p: Person; who: string; indent: boolean; onOpen?: () => void; view: CrewView; edit: EditView; depth?: number; people: Person[]; dropUnder: boolean }) {
+function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnder, hues }: { p: Person; who: string; indent: boolean; onOpen?: () => void; view: CrewView; edit: EditView; depth?: number; people: Person[]; dropUnder: boolean; hues: ReadonlyMap<string, number> }) {
   const nav = useContext(SideNav)
   const ask = useContext(CrewAsk)
   const [over, setOver] = useState(false)
@@ -140,7 +140,7 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
     [view.archived.includes(p.seat) ? 'Restore' : 'Archive', () => edit(v => toggleArchived(v, p.seat))],
   ]
   const moved = p.seat in view.moved
-  const face = faceOf(p)
+  const face = faceOf(p, hues)
   return (
     <div
       className="live-crew-row" data-frame="row-box" data-over={over || undefined} data-moved={moved || undefined}
@@ -205,6 +205,8 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
   const needle = find.trim().toLowerCase()
   const hit = (p: Person) => !needle || [p.name, p.seat, doingOf(p) ?? '', p.domainName].some(x => x.toLowerCase().includes(needle))
   const shown = (p: Person) => hit(p) && !view.archived.includes(p.seat)
+  // Every domain's hue from its place in the whole order, so a search or a filter does not repaint the tiles.
+  const hues = domainHues(crew.depts.filter(d => d.id !== 'owner').map(d => d.id))
   const depts = crew.depts.filter(d => d.id !== 'owner')
     .map(d => ({ ...d, people: d.people.filter(shown) })).filter(d => d.people.length > 0)
     .sort((a, b) => Number(b.awake > 0) - Number(a.awake > 0))
@@ -221,7 +223,7 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
   )
   const bySeat = new Map(crew.people.map(p => [p.seat, p]))
   const all = crew.depts.filter(d => d.id !== 'owner').flatMap(d => d.people)
-  const row = (p: Person, indent: boolean, depth?: number) => <PersonRow key={p.seat} p={p} who={who} indent={indent} depth={depth} onOpen={onOpen} view={view} edit={edit} people={all} dropUnder={view.by === 'lead'} />
+  const row = (p: Person, indent: boolean, depth?: number) => <PersonRow key={p.seat} p={p} who={who} indent={indent} depth={depth} onOpen={onOpen} view={view} edit={edit} people={all} dropUnder={view.by === 'lead'} hues={hues} />
   const everyone = all.filter(shown)
   const listed = (seats: string[]) => seats.map(s => bySeat.get(s)).filter((p): p is Person => !!p && shown(p))
   const archived = [...new Map(all.filter(p => view.archived.includes(p.seat) && hit(p)).map(p => [p.seat, p])).values()]

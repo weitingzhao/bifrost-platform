@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Briefcase, User, Wrench } from 'lucide-react'
-import { HUE_FLOOR, domainHue, faceOf, ringOf, roleIcon } from '../crewFace'
+import { HUE_FLOOR, domainHue, domainHues, faceOf, ringOf, roleIcon } from '../crewFace'
 import type { Person } from '@/pages/shell/crew/crewModel'
 
 // Design delivered AgentTile and SignalBars (bifrost-ui 3c23fc23, 0.103.0) on the Console line's spec of 2026-12-03:
@@ -36,3 +36,17 @@ describe('crew face', () => {
     expect(faceOf(person({ harness: 'human', name: 'Owner' }))).toMatchObject({ unknown: false, tier: null, label: 'Owner' })
   })
 })
+
+// 2026-12-04, design review on STG b59855866: hashed hues bunched in 120–155, so four domains read as one colour.
+it('domain hues by order stay apart and out of red and amber', () => {
+  const ids = ['owner-x', 'foundation', 'legislation', 'lineage', 'ci', 'plan', 'audit', 'delivery', 'console', 'compute', 'memory', 'research']
+  const hues = domainHues(['', 'none', ...ids, 'plan'])
+  expect([...hues.keys()]).toEqual(ids)
+  const hs = [...hues.values()]
+  for (const h of hs) expect(h >= HUE_FLOOR && h < 360).toBe(true)
+  const sorted = [...hs].sort((a, b) => a - b)
+  const gaps = sorted.slice(1).map((h, i) => h - sorted[i])
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(12)
+  for (let i = 1; i < hs.length; i++) expect(Math.abs(hs[i] - hs[i - 1])).toBeGreaterThanOrEqual(30)
+})
+
