@@ -445,7 +445,9 @@ func aggregateArgoStatus(
 	if appCount == 0 {
 		return "installed", probe.ReachOK, fmt.Sprintf("%s ready; %s", server.Name, appsDetail)
 	}
-	return "installed", probe.ReachOK, fmt.Sprintf("%s ready; %s", server.Name, appsDetail)
+	// Healthy: the engine writes the sentence from server.name and the apps
+	// (ISSUE-120), so detail stays empty.
+	return "installed", probe.ReachOK, ""
 }
 
 func (s *Service) SyncApplication(ctx context.Context, name string) (kubeapi.ActuationResponse, error) {
