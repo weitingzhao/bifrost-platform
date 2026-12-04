@@ -59,7 +59,7 @@ func TestOwnerThreadMessages(t *testing.T) {
 	if r := got[lineUnknown]; *r.Value != 1 || !strings.Contains(r.Note, "1 name no thread") || !strings.Contains(r.Note, "codex 1") {
 		t.Fatalf("unknown: %+v", r)
 	}
-	if len(got) != 2 {
+	if len(got) != 2 || got["plan"].Definition.Code != "api/internal/evalreadings/ownersaid.go" {
 		t.Fatalf("domains: %+v", got)
 	}
 

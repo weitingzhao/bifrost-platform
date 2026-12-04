@@ -26,6 +26,7 @@ func (s ledgerSource) ownerThreadReadings(w Window) ([]Reading, error) {
 	const name = "owner_thread_messages"
 	d := lineDef("owner_said facts (the Stop hook records each message the Owner types into a thread once, by message_id)",
 		"messages whose said_at is in the window, one per message_id, by the roster domain of the message's thread (the transcript's thread from owner_said when the message names none); facts are read up to 48h after the window's end, so a message posted later than that is not counted")
+	d.Code = "api/internal/evalreadings/ownersaid.go"
 	if w.From.Before(ownerSaidSince) {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "owner_said is recorded from " + ownerSaidSince.Format(time.RFC3339) + "; this window starts earlier"}, false)}, nil
