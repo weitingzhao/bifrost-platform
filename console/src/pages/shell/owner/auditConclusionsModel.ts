@@ -50,6 +50,8 @@ export type StandardRow = {
   law: string
   lawText: string
   planItem: string
+  /** The row's own key: a standard id repeats across laws (s16 in LAW-6 and LAW-17), so the law leads it. */
+  key: string
   step: string
   /** The plan step it is graded on; empty for a law's own standard (graded by the audit's verify, no plan node to read). */
   planNode: string
@@ -138,7 +140,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
     .map(s => {
       const structured = attributionFromStep(s)
       return {
-        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', step: stepId(s), planNode: s.plan_node_id ?? '',
+        law: l.law, lawText: l.text, planItem: l.plan_item ?? '', key: `${l.law}:${stepId(s)}`, step: stepId(s), planNode: s.plan_node_id ?? '',
         ...splitStandard(s.title), grade: s.grade ?? '', result: resultOf(s.grade),
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
@@ -229,9 +231,9 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
     kind: 'table',
     head: [{ label: 'Law · standard' }, { label: 'Result' }, { label: 'Numbers' }, { label: 'Cause' }, { label: 'Step' }],
     rows: ordered(rows).map(r => ({
-      key: r.step,
+      key: r.key,
       // The first cell opens the row (the Ledger opens a row by its first cell); the law leads it, so rows read grouped.
-      open: r.step,
+      open: r.key,
       cells: [
         // Short, so the result stays in view on a phone (390 check, 2026-11-24); the whole standard is in the title and the detail.
         { text: `${lawName(r)} ${r.label ? r.label + ' · ' : '· '}${short(r.standard)}`, title: `${lawName(r)}: ${r.standard}` },
@@ -247,7 +249,7 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
 /** The next fillers' list: every unmeasured standard and what it still lacks, as its plan step says. */
 export function unmeasuredList(rows: readonly StandardRow[]): { key: string; what: string; lacks: string; href: string }[] {
   return ordered(rows).filter(r => r.result === 'unmeasured').map(r => ({
-    key: r.step, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || 'not written on the step', href: r.planNode ? planNodeHref(r.planNode) : lawHref(r.law),
+    key: r.key, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || 'not written on the step', href: r.planNode ? planNodeHref(r.planNode) : lawHref(r.law),
   }))
 }
 

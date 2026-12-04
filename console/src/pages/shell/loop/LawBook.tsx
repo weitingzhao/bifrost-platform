@@ -4,7 +4,7 @@ import { engineQueryKey } from '@/api/engine'
 import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
-import { filterGroups, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
+import { filterGroups, gradeSign, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useEngineLive } from '@/api/engineLive'
 
@@ -113,7 +113,8 @@ function Standards({ law }: { law: RegisterLaw }) {
         {/* 390 px: a legacy grade's age squeezed the title to 55 px (STG 2a0df3630 review); the title wraps the extras under it. */}
         <span className="font-mono text-xs text-muted-foreground">{stepId(s)}</span><span className="min-w-0 flex-[1_1_10rem]">{s.title}</span>
         <span className="text-xs" style={{ color: GRADE_COLOR[gradeTone(s.grade)] }}>{s.grade || 'not judged'}</span>
-        {s.grade_from === 'legacy' && <span className="text-xs text-muted-foreground">{gradeAge(s)}</span>}</a></li>)}
+        {s.grade_from === 'legacy' ? <span className="text-xs text-muted-foreground">{gradeAge(s)}</span>
+          : gradeSign(s) && <span className="text-xs text-muted-foreground">{gradeSign(s)}</span>}</a></li>)}
     </ul>}
   </div>
 }

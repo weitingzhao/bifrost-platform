@@ -1,4 +1,5 @@
-import type { RegisterLaw } from '@/api/lawRegister'
+import type { LawStep, RegisterLaw } from '@/api/lawRegister'
+import { shortActor } from '@/lib/delivery/releaseWindowWords'
 
 /*
  * Laws · In force as a book: a contents of the laws by level, and one law read at a time with
@@ -63,4 +64,10 @@ export function presentValues(laws: readonly RegisterLaw[], of: (l: RegisterLaw)
 /** The groups with only the laws that match the picked scope and topic. */
 export function filterGroups(groups: readonly LawLevelGroup[], scope: string | null, subject: string | null, executor: string | null = null): LawLevelGroup[] {
   return groups.map(g => ({ ...g, laws: g.laws.filter(l => (!scope || lawScope(l) === scope) && (!subject || lawSubject(l) === subject) && (!executor || lawExecutor(l) === executor)) })).filter(g => g.laws.length > 0)
+}
+
+/** A signed grade's tag: who graded it and on which day, as the platform records it (grade_by, grade_at); empty when unsigned. */
+export function gradeSign(s: Pick<LawStep, 'grade_by' | 'grade_at'>): string {
+  const day = s.grade_at ? s.grade_at.slice(0, 10) : ''
+  return [s.grade_by ? `by ${shortActor(s.grade_by)}` : '', day].filter(Boolean).join(' · ')
 }

@@ -40,6 +40,19 @@ describe('audit conclusions', () => {
     expect(ev.rows.find(x => x.key === 'step')).toEqual({ key: 'step', cells: ['Standard LAW-9/s1: no plan step'] })
     expect(JSON.stringify(auditDetail(r))).not.toContain('not read yet')
   })
+  // Audit re-judge of b57d257c on PROD 479a9b550 (2026-12-04): rows were keyed by the bare standard id, 169 of 183 shared
+  // one, so opening LAW-6 s16 showed LAW-17 s16. The law leads the key.
+  it('keys each row by its law and standard, so the same standard id in two laws opens its own row', () => {
+    const six = law('6', ['达到']), seventeen = law('17', ['没核'])
+    six.steps![0] = { standard_id: 's16', title: six.steps![0].title, grade: '达到' }
+    seventeen.steps![0] = { standard_id: 's16', title: seventeen.steps![0].title, grade: '没核' }
+    const rows = standardsOf([six, seventeen])
+    expect(rows.map(r => r.key).sort()).toEqual(['17:s16', '6:s16'])
+    const t = auditTable(rows)
+    expect(new Set(t.rows.map(r => r.key)).size).toBe(2)
+    expect(t.rows.find(r => r.key === '6:s16')?.cells[1]).toMatchObject({ text: 'reached' })
+    expect(unmeasuredList(rows).map(u => u.key)).toEqual(['17:s16'])
+  })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
   })
@@ -96,8 +109,8 @@ describe('audit conclusions', () => {
     expect(cell(r, 3)).toEqual(expect.objectContaining({ text: 'unknown', title: expect.stringContaining('not read') }))
     expect(cell(withEvents(r, []), 3)).toEqual(expect.objectContaining({ text: 'not attributed' }))
     expect(cell(standardsOf([law('11', ['达到'])])[0], 3)).toBe('—')
-    // The row opens by its first cell.
-    expect(auditTable([r]).rows[0].open).toBe('R6:6.11-1')
+    // The row opens by its first cell, keyed by law and step.
+    expect(auditTable([r]).rows[0].open).toBe('11:R6:6.11-1')
   })
 
   it('lists what each unmeasured standard still lacks, and nothing for the measured ones', () => {

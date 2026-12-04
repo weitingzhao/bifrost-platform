@@ -88,7 +88,7 @@ export function AuditConclusions() {
     ? { label: 'Cards to the Owner (not law cards, not the six classes)', text: readings.isError ? `not read: ${readings.error instanceof Error ? readings.error.message : ''}` : approvalsReading(r, readings.data) }
     : undefined
   const lacks = useMemo(() => unmeasuredList(rows), [rows])
-  const byStep = useMemo(() => new Map(rows.map(r => [r.step, r])), [rows])
+  const byStep = useMemo(() => new Map(rows.map(r => [r.key, r])), [rows])
   const table = useMemo(() => auditTable(rows), [rows])
   const picked = useHashParam('step') ?? ''
   const unread = q.isError

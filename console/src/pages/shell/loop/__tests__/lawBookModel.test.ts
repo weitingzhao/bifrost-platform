@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RegisterLaw } from '@/api/lawRegister'
-import { lawClauses, lawTitle, lawsByLevel } from '../lawBookModel'
+import { gradeSign, lawClauses, lawTitle, lawsByLevel } from '../lawBookModel'
 
 // Design log 2026-12-01: a law was shown as one unbroken block of text; it reads as a title and its clauses.
 
@@ -25,5 +25,12 @@ describe('law book', () => {
     const law = (law: string, level?: number): RegisterLaw => ({ law, version: 1, op: 'add', text: 't', status: '', source: '', at: '', state: '现行', ...(level != null ? { frame: { level } } : {}) })
     const groups = lawsByLevel([law('1', 2), law('2', 0), law('3')], [{ level: 0, name: '道', meaning: '' }, { level: 1, name: '根本法', meaning: '' }, { level: 2, name: '基本法', meaning: '' }])
     expect(groups.map(g => [g.level, g.laws.map(l => l.law)])).toEqual([[0, ['2']], [2, ['1']], [null, ['3']]])
+  })
+
+  // Audit re-judge of b57d257c on PROD 479a9b550 (2026-12-04): a verify grade on the Laws page showed no grader or date.
+  it('signs a grade with its short grader and day, and says nothing when the platform signed none', () => {
+    expect(gradeSign({ grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' })).toBe('by local_dd4f492f · 2026-12-04')
+    expect(gradeSign({ grade_at: '2026-12-04T15:00:00Z' })).toBe('2026-12-04')
+    expect(gradeSign({})).toBe('')
   })
 })
