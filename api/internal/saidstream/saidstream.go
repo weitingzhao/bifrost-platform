@@ -64,6 +64,8 @@ type Line struct {
 	Role string    `json:"role"`
 	Kind string    `json:"kind"`
 	Text string    `json:"text"`
+	// Redacted says the machine replaced a secret-shaped part before posting.
+	Redacted bool `json:"redacted"`
 }
 
 // Session is one session's identity and its latest line.
@@ -109,6 +111,7 @@ type In struct {
 	Role       string `json:"role"`
 	Kind       string `json:"kind"`
 	Text       string `json:"text"`
+	Redacted   bool   `json:"redacted,omitempty"`
 }
 
 func (in In) check() error {
@@ -181,7 +184,7 @@ func (s *Store) Add(lines []In) (int, error) {
 		}
 		at, _ := time.Parse(time.RFC3339Nano, in.At)
 		s.seq++
-		ln := Line{Seq: s.seq, ID: in.ID, At: at.UTC(), Role: in.Role, Kind: in.Kind, Text: cut(in.Text)}
+		ln := Line{Seq: s.seq, ID: in.ID, At: at.UTC(), Role: in.Role, Kind: in.Kind, Text: cut(in.Text), Redacted: in.Redacted}
 		if len(ss.ring) >= PerSession {
 			delete(ss.ids, ss.ring[0].ID)
 			ss.ring = append(ss.ring[:0], ss.ring[1:]...)

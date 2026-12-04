@@ -140,3 +140,15 @@ func TestRoutes(t *testing.T) {
 		t.Fatalf("sessions: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// 2026-12-03 (I26): the Console marks a line the machine redacted; the flag is kept as posted.
+func TestKeepsTheRedactedMark(t *testing.T) {
+	s := New()
+	in := line("a", "password=[redacted]")
+	in.Redacted = true
+	s.Add([]In{in, line("b", "plain")})
+	_, got, _ := s.After(context.Background(), tr, 0, 10, 0)
+	if !got[0].Redacted || got[1].Redacted {
+		t.Fatalf("marks: %+v", got)
+	}
+}
