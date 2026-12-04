@@ -2,7 +2,9 @@ package agentthreads
 
 import (
 	"context"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -168,5 +170,41 @@ func TestSessionsNameEachKeysHarnessSessionsNewestFirst(t *testing.T) {
 	a := got["local_a"]
 	if len(got) != 2 || len(a) != 2 || a[0].Thread != "t2" || a[1].Thread != "t1" || a[0].Vendor != "claude" || len(got["c1"]) != 1 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// Origin: 2026-12-04, the workshop's letter: the heartbeat hook sends model
+// and harness_version on session_start and turn_start, and Crew's badges
+// show them from the thread list. They are kept across beats that leave
+// them out and listed as sent; a value that does not fit is dropped, never
+// a refused beat. Control: a well-formed model is kept.
+func TestModelAndHarnessVersionAreKeptAndListed(t *testing.T) {
+	for _, c := range []struct{ in, want string }{{"claude-opus-5-5", "claude-opus-5-5"}, {"has space", ""}, {"", ""}} {
+		b := Beat{Thread: "t1", Vendor: "claude", Host: "macpro", Event: TurnStart, TurnID: "u1", Seq: 1, Model: c.in, HarnessVersion: c.in}
+		if err := b.Validate(); err != nil {
+			t.Fatalf("%q: %v", c.in, err)
+		}
+		if b.Model != c.want || b.HarnessVersion != c.want {
+			t.Fatalf("%q: got %q %q", c.in, b.Model, b.HarnessVersion)
+		}
+	}
+	rec := NewRecorder(NewStore(""), DefaultConfig())
+	h := NewHandler(rec, DefaultConfig(), nil, nil)
+	for _, b := range []Beat{
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: TurnStart, TurnID: "t1", Seq: 1, Model: "claude-opus-5-5", HarnessVersion: "2.1.334"},
+		{Thread: "s1", Vendor: "claude", Host: "mbp", Event: BeforeTool, Tool: "Bash", TurnID: "t1", Seq: 2},
+	} {
+		if err := b.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		rec.Record(b)
+	}
+	if err := rec.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.HandleList(w, httptest.NewRequest("GET", "/api/v1/agent/threads", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"model":"claude-opus-5-5"`) || !strings.Contains(w.Body.String(), `"harness_version":"2.1.334"`) {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
 	}
 }

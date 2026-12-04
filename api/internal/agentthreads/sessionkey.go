@@ -67,6 +67,12 @@ func (st *State) applySide(k string, t Thread, seen bool, b Beat, at time.Time, 
 	if b.SpawnedFrom != "" {
 		t.SpawnedFrom = b.SpawnedFrom
 	}
+	if b.Model != "" {
+		t.Model = b.Model
+	}
+	if b.HarnessVersion != "" {
+		t.HarnessVersion = b.HarnessVersion
+	}
 	if b.Event == PreCompact {
 		t.Compactions++
 		t.MetaAt = at

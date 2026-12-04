@@ -115,6 +115,8 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Epoch            int         `json:"epoch,omitempty"`
 		HostIDSource     string      `json:"host_id_source,omitempty"`
 		TokenKind        string      `json:"token_kind,omitempty"`
+		Model            string      `json:"model,omitempty"`
+		HarnessVersion   string      `json:"harness_version,omitempty"`
 	}{
 		Thread: t.Thread, Vendor: t.Vendor, Host: t.Host, Work: t.Work, Title: t.Title,
 		Event: event, Tool: t.Tool, ToolTimeoutS: t.ToolTimeoutS, Reason: reason,
@@ -122,6 +124,7 @@ func (v View) MarshalJSON() ([]byte, error) {
 		Status: v.Status, QuietSeconds: v.QuietSeconds, InTurnSeconds: v.InTurnSeconds, ThresholdSeconds: v.ThresholdSeconds,
 		Binding: v.Binding, ClientBind: t.ClientBind, ServerNote: v.ServerNote, FirstSeenAt: firstSeen, Compactions: t.Compactions,
 		Session: session, Epoch: epoch, HostIDSource: t.HostIDSource, TokenKind: t.TokenKind,
+		Model: t.Model, HarnessVersion: t.HarnessVersion,
 	}
 	return json.Marshal(out)
 }

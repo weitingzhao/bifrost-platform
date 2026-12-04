@@ -11,14 +11,16 @@ import (
 )
 
 var (
-	idRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	vendRe  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
-	hostRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-	workRe  = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[0-9A-Za-z-]{1,24}$`)
-	toolRe  = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,96}$`)
-	turnRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	keyRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	maxText = 160
+	idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	// versionRe is a model name or a harness version: claude-opus-5-5, 2.1.334.
+	versionRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,79}$`)
+	vendRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+	hostRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	workRe    = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[0-9A-Za-z-]{1,24}$`)
+	toolRe    = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,96}$`)
+	turnRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	keyRe     = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	maxText   = 160
 )
 
 // Validate checks a beat before it is stored.
@@ -36,6 +38,12 @@ func (b *Beat) Validate() error {
 	b.Sidebar = strings.TrimSpace(b.Sidebar)
 	if b.SpawnedFrom = strings.TrimSpace(b.SpawnedFrom); !idRe.MatchString(b.SpawnedFrom) || b.SpawnedFrom == b.Sidebar {
 		b.SpawnedFrom = ""
+	}
+	if b.Model = strings.TrimSpace(b.Model); !versionRe.MatchString(b.Model) {
+		b.Model = ""
+	}
+	if b.HarnessVersion = strings.TrimSpace(b.HarnessVersion); !versionRe.MatchString(b.HarnessVersion) {
+		b.HarnessVersion = ""
 	}
 	b.Session = strings.TrimSpace(b.Session)
 	b.HostIDSource = strings.TrimSpace(b.HostIDSource)

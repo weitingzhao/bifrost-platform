@@ -213,6 +213,12 @@ type Beat struct {
 	// session's opener), when the client sends one. A value that fails the
 	// thread-id rule is dropped, never a refused beat.
 	SpawnedFrom string `json:"spawned_from,omitempty"`
+	// Model and HarnessVersion are the model the session runs and its
+	// harness's version, when the client sends them (session_start,
+	// turn_start). A value that fails versionRe is dropped, never a refused
+	// beat.
+	Model          string `json:"model,omitempty"`
+	HarnessVersion string `json:"harness_version,omitempty"`
 	// Session is the vendor's raw session id and Epoch the client's count of
 	// that session's lives (R5:5.5-12 §3.1): with the host and vendor, the
 	// key a session is bound by. An old client sends neither; its key is its
@@ -296,6 +302,10 @@ type Thread struct {
 	// SpawnedFrom is the desktop thread that started this session's sidebar
 	// thread, as last sent. It is not listed; Spawned reads it.
 	SpawnedFrom string `json:"spawned_from,omitempty"`
+	// Model and HarnessVersion are the session's model and harness version
+	// as last sent; listed.
+	Model          string `json:"model,omitempty"`
+	HarnessVersion string `json:"harness_version,omitempty"`
 	// OpenedTurn is set once this session has sent turn_start. It is not listed.
 	OpenedTurn bool `json:"opened_turn,omitempty"`
 	// OpenedTurnAt is the last actual turn_start, independent of later events.
@@ -556,6 +566,12 @@ func (st *State) apply(b Beat, at time.Time) bool {
 	}
 	if b.SpawnedFrom != "" {
 		t.SpawnedFrom = b.SpawnedFrom
+	}
+	if b.Model != "" {
+		t.Model = b.Model
+	}
+	if b.HarnessVersion != "" {
+		t.HarnessVersion = b.HarnessVersion
 	}
 	if b.Event == TurnStart {
 		t.OpenedTurn = true
