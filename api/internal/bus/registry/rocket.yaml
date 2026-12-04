@@ -984,7 +984,7 @@ channels:
       # answered for 4 hours (coord.AskOverdueAfter), or two seats waiting on
       # each other (at once), was only on the Bus page's panel. Said once per
       # ask by coord.FlagOverdueAsks; the subscription table wakes the
-      # coordinator, whose job is chasing.
+      # coordinator, whose job is chasing, and the asker (on_behalf_of).
       consumers: [console]
       exports: []
       replaces: []
@@ -997,6 +997,7 @@ channels:
         - {name: subject, kind: str}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^(overdue|cycle)$'}
+        - {name: on_behalf_of, kind: str, optional: true, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
   seat.task.overdue:
     address: ev.rocket.{env}.seat.task.overdue
     x-bifrost:

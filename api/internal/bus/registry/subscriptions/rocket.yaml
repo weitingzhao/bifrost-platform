@@ -100,6 +100,15 @@ subscriptions:
     to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
     guarantee: durable
     by: dispatcher
+  # The asker is woken too: it owns whether to ask again or write to the
+  # seat's roster address; the coordinator's wake alone left asks past 4
+  # hours unanswered (ask_open_over_4h, LANE-COMMASK).
+  - id: ask-overdue-to-asker
+    on: [seat.ask.overdue]
+    deliver: wake
+    to: requester
+    guarantee: durable
+    by: dispatcher
   # A task letter past its need_by (expired or overdue) wakes the line that
   # sent it, which owns what to do next (LANE-COMMTASK).
   - id: task-overdue-to-sender

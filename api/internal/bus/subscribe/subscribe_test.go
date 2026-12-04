@@ -522,3 +522,36 @@ func TestEveryAlertRowHasADeliverer(t *testing.T) {
 		t.Error("the pain row is not dispatched")
 	}
 }
+
+// Origin: 2026-12-03, ask_open_over_4h read 4 for 12-02; seat.ask.overdue
+// woke only the coordinator and the askers never learned their asks sat
+// unanswered. The asker (on_behalf_of) is woken by its own row; an ask by a
+// non-address (the owner) wakes nobody there.
+func TestOverdueAskWakesTheAsker(t *testing.T) {
+	subs, err := registry.LoadSubscriptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var row registry.Subscription
+	for _, r := range subs["rocket"].Rows {
+		if r.ID == "ask-overdue-to-asker" {
+			row = r
+		}
+	}
+	if row.ID == "" {
+		t.Fatal("no ask-overdue-to-asker row")
+	}
+	ev := Event{ID: "ev-2", Type: "seat.ask.overdue", Subject: "m_01M8ST47ZE5930PMYPY8Y2JX2W", Ref: "/api/v1/bus/observe", Change: "overdue", OnBehalfOf: "thread:local_fe87c412-5d3d-4247-a3b4-be7cd3cf8561"}
+	var to string
+	send := func(_ context.Context, _ string, t, _ string, _ int64) error { to = t; return nil }
+	out, err := Deliver(context.Background(), row, ev, nil, nil, send, nil, "")
+	if err != nil || out != Delivered || to != ev.OnBehalfOf {
+		t.Fatalf("out=%s to=%q err=%v, want the asker woken", out, to, err)
+	}
+	to = ""
+	owner := ev
+	owner.OnBehalfOf = "owner"
+	if out, _ := Deliver(context.Background(), row, owner, nil, nil, send, nil, ""); out == Delivered || to != "" {
+		t.Fatalf("an ask by the owner woke %q (%s)", to, out)
+	}
+}

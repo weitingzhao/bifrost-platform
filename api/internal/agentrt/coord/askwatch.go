@@ -91,10 +91,12 @@ func Overdue(asks []OpenAsk, now time.Time, after time.Duration) []OverdueAsk {
 	return out
 }
 
-// AskOverdueBody is the event body of an overdue ask.
+// AskOverdueBody is the event body of an overdue ask. on_behalf_of is the
+// asker, so a subscription row with to: requester wakes the seat that asked
+// (it owns whether to ask again or write to the seat's roster address).
 func AskOverdueBody(a OverdueAsk) map[string]any {
 	return map[string]any{"message_id": a.ID, "asker": a.From, "asked": a.To, "asked_at": a.At.UTC().Format(time.RFC3339),
-		"reason": a.Reason, "subject": a.ID, "ref": "/api/v1/bus/observe", "change": a.Reason}
+		"reason": a.Reason, "subject": a.ID, "ref": "/api/v1/bus/observe", "change": a.Reason, "on_behalf_of": a.From}
 }
 
 // FlagOverdueAsks writes seat.ask.overdue once for each ask Overdue picks

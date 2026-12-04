@@ -38,6 +38,11 @@ func TestAnOpenAskIsOverdueAfterFourHoursOrInACycle(t *testing.T) {
 	if err := eventlog.CheckBody(coord.AskOverdueType, coord.AskOverdueBody(ok)); err != nil {
 		t.Fatalf("a real overdue ask refused by the register: %v", err)
 	}
+	// 2026-12-03: the body names the asker as on_behalf_of, which the
+	// ask-overdue-to-asker row wakes.
+	if b := coord.AskOverdueBody(ok); b["on_behalf_of"] != "thread:local_a" {
+		t.Fatalf("on_behalf_of = %v, want the asker", b["on_behalf_of"])
+	}
 }
 
 // Same origin: the watch says each overdue ask once, however often it reads,
