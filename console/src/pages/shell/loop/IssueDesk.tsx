@@ -1,4 +1,5 @@
 import type { OwnerIssue } from '@/api/ownerIssues'
+import { shortActor } from '@/lib/delivery/releaseWindowWords'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { ISSUE_ACTIONS, useOwnerIssues } from '@/pages/shell/owner/OwnerIssues'
@@ -48,7 +49,7 @@ function Ticket({ i }: { i: OwnerIssue }) {
         {(i.quotes ?? []).length > 0 && <div className="flex flex-col gap-1">{(i.quotes ?? []).map((qt, k) => <q key={k} className="block text-muted-foreground">{qt}</q>)}</div>}
         {i.detail && <p className="m-0">{i.detail}</p>}
         {i.gap && <p className="m-0 text-muted-foreground">Gap: {i.gap}</p>}
-        <p className="m-0 text-xs text-muted-foreground">{`First said ${day(i.first_at)} · ${i.evidence.length} messages · ${i.kinds.join(', ')} · v${i.version} by ${i.by}`}</p>
+        <p className="m-0 text-xs text-muted-foreground">{`First said ${day(i.first_at)} · ${i.evidence.length} messages · ${i.kinds.join(', ')} · v${i.version} by ${shortActor(i.by)}${i.at ? ` on ${day(i.at)}` : ''}`}</p>
       </div>
     </details>
   </li>

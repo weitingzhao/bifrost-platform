@@ -105,7 +105,9 @@ export function ReleaseReport() {
     </div>
 
     <Section title="CI by pipeline" source="ci_success_ratio, ci_run_p50_seconds, ci_failures (label pipeline, failed_task)">
-      <div className="overflow-x-auto" role="region" aria-label="CI by pipeline" tabIndex={0}>
+      {!r ? <p className={`m-0 ${MUTED}`}>{readout.isError ? 'Not read.' : 'Reading…'}</p>
+        : ciPipelines(r).length === 0 ? <p className={`m-0 ${MUTED}`}>No CI run recorded in the window.</p>
+        : <div className="overflow-x-auto" role="region" aria-label="CI by pipeline" tabIndex={0}>
         <table className="w-full text-xs tabular-nums [&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2 [&_th]:py-1.5 [&_td]:align-top">
           <thead><tr className="text-left text-muted-foreground"><th className="font-normal">Pipeline</th><th className="font-normal">Success</th><th className="font-normal">Median run</th><th className="font-normal">Failed tasks</th></tr></thead>
           <tbody>{ciPipelines(r).map(p => <tr key={p.pipeline} className="border-t border-[var(--table-rule)]">
@@ -115,17 +117,17 @@ export function ReleaseReport() {
             <td>{p.failures.length ? p.failures.map(([t, n]) => `${t} ${n}`).join(' · ') : '—'}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}
     </Section>
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <Section title="Landing" source="land_run_p50_seconds (label repo), land_outcomes, land_reruns">
-        <ul className="m-0 list-none p-0 text-sm">
+        {!r ? <p className={`m-0 ${MUTED}`}>{readout.isError ? 'Not read.' : 'Reading…'}</p> : <ul className="m-0 list-none p-0 text-sm">
           {rowsOf(r, 'land_run_p50_seconds').map(x => <li key={x.labels?.repo}>{`${x.labels?.repo ?? '?'}: median ${shown(x)}`}</li>)}
           <li>{`Outcomes: ${landed.map(([k, v]) => `${k} ${v}`).join(' · ') || 'not measured'}`}</li>
           <li>{`CI reruns at landing: ${sumBy(rowsOf(r, 'land_reruns'), 'rerun').map(([k, v]) => `${k} ${v}`).join(' · ') || 'not measured'}`}</li>
           {rowsOf(r, 'ci_queue_p50_seconds').length > 0 && <li>{`Queue before a run starts, median: ${rowsOf(r, 'ci_queue_p50_seconds').map(x => `${x.labels?.run_prefix ?? '?'} ${x.value == null ? 'too few' : byUnit(x.value, x.unit)}`).join(' · ')}`}</li>}
-        </ul>
+        </ul>}
       </Section>
       <Section title="Walls hit" source="wall_blocks (label wall, kind, seat)">
         {walls.length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'None recorded' : readout.isError ? 'Not read.' : 'Reading…'}</p>

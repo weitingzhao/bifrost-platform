@@ -24,12 +24,18 @@ export function windowLeft(expiresAt: string | null | undefined, now: number): s
 }
 
 /**
- * Who holds the window, short enough for a headline: a delivery run is named as such (its run id is the detail), a
- * person or an agent by name.
+ * Who holds the window, short enough for a headline on a phone: a delivery run is named as such (its run id is the
+ * detail); a session or seat address loses its `thread:` / `roster:` / `seat:` prefix and a session id keeps its first
+ * eight hex digits (`local_fe87c412`), the form the sidebar shows. Pages give the whole holder in the expanded part.
  */
 export function holderName(who: string): string {
   const w = who.trim()
-  return /^bifrost-deliver-/.test(w) ? 'its delivery run' : w
+  return /^bifrost-deliver-/.test(w) ? 'its delivery run' : shortActor(w)
+}
+
+/** An actor address short enough for one line: no `thread:` / `roster:` / `seat:` prefix, a session id to 8 hex digits. */
+export function shortActor(who: string): string {
+  return who.trim().replace(/^(?:thread|roster|seat):/, '').replace(/([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, '$1')
 }
 
 /** `platform is releasing, window 4 min left · held by agent-8-comm`: a claim on the page carries who made it. */

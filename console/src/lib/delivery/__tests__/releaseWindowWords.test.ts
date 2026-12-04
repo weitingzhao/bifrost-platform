@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heldSubject, heldWords, windowLeft } from '../releaseWindowWords'
+import { heldSubject, heldWords, holderName, windowLeft } from '../releaseWindowWords'
 
 const NOW = Date.parse('2026-12-02T20:00:00Z')
 
@@ -21,5 +21,13 @@ describe('releaseWindowWords', () => {
     expect(windowLeft(null, NOW)).toBe('')
     expect(heldWords({ who: 'bifrost-deliver-platform-1796257025', expires_at: new Date(NOW + 4 * 60_000).toISOString() }, NOW))
       .toBe('platform is releasing, window 4 min left · held by its delivery run')
+  })
+
+  // STG 9bccad318 review (2026-12-04): a session holder printed its whole id and took two lines at 390 px.
+  it('shortens a session holder to its prefix-free short id; a plain name stays', () => {
+    expect(holderName('thread:local_fe87c412-5d3d-4247-a3b4-be7cd3cf8561')).toBe('local_fe87c412')
+    expect(holderName('local_fe87c412-5d3d-4247-a3b4-be7cd3cf8561')).toBe('local_fe87c412')
+    expect(holderName('roster:8-comm')).toBe('8-comm')
+    expect(holderName('agent-8-comm')).toBe('agent-8-comm')
   })
 })

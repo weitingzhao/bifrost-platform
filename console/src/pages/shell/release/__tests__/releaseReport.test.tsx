@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 
@@ -22,5 +22,12 @@ describe('ReleaseReport', () => {
     expect((await screen.findAllByText('not read', undefined, { timeout: 4000 })).length).toBe(6)
     const urls = vi.mocked(authedFetch).mock.calls.map(c => String(c[1]))
     expect(urls.some(u => u.includes('series=day'))).toBe(false)
+    // STG 9bccad318 review (2026-12-04): Landing still said "not measured" and CI by pipeline kept a bare header.
+    for (const name of ['CI by pipeline', 'Landing']) {
+      const card = screen.getByRole('region', { name })
+      expect(within(card).getByText('Not read.')).toBeTruthy()
+      expect(within(card).queryByText(/not measured/)).toBeNull()
+      expect(within(card).queryByRole('table')).toBeNull()
+    }
   })
 })
