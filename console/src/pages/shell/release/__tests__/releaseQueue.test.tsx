@@ -92,6 +92,8 @@ describe('Waiting to land', () => {
     const card = await waitingCard()
     expect(await within(card).findByText('Nothing waiting to land.')).toBeTruthy()
     expect(within(card).getByText('1 stopped: refused, CI red or idle; only a new push moves them')).toBeTruthy()
+    // STG 29042cf37 review (2026-12-04): the fold's row was 16px high at 1440; it is at least 40.
+    expect(within(card).getByText('1 stopped: refused, CI red or idle; only a new push moves them').className).toContain('min-h-10')
     expect(within(card).queryByText(/every ready\/ branch is on main/)).toBeNull()
   })
 })

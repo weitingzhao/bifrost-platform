@@ -11,8 +11,10 @@ export type Unreleased = { repo: string; count?: number; complete?: boolean; old
 
 // The three delivery reads go through the engine where it serves delivery/<read>; the platform directly where none runs.
 export async function fetchQueue(signal: AbortSignal): Promise<QueueRepo[]> {
-  const b = await readThroughEngine<{ repos?: QueueRepo[] }>('delivery', 'ready-queue', {},
+  const b = await readThroughEngine<{ repos?: QueueRepo[]; landing_repos_reason?: string }>('delivery', 'ready-queue', {},
     async () => (await authedFetch('ready queue', '/api/v1/delivery/ready-queue', { signal })).json(), signal)
+  // The repositories that land were not read: the queue is not read, never empty (STG 29042cf37 review).
+  if (!b.repos?.length && b.landing_repos_reason) throw new Error(b.landing_repos_reason)
   return b.repos ?? []
 }
 export async function fetchUnreleased(repo: string, signal: AbortSignal): Promise<Unreleased> {

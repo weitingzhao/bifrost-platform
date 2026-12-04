@@ -95,14 +95,14 @@ export function ReleaseReport() {
                 : <>
                   <p className={`m-0 ${MUTED}`}>{queueHeadline(v)}</p>
                   <ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(0, 8).map(item)}</ul>
-                  {v.waiting.length > 8 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.waiting.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(8).map(item)}</ul></details>}
+                  {v.waiting.length > 8 && <details className="text-xs"><summary className="min-h-10 cursor-pointer py-3 leading-4 text-muted-foreground">{`${v.waiting.length - 8} older`}</summary><ul className="m-0 list-none p-0 text-sm">{v.waiting.slice(8).map(item)}</ul></details>}
                 </>}
-              {v.stopped.length > 0 && <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">{`${v.stopped.length} stopped: refused, CI red or idle; only a new push moves them`}</summary><ul className="m-0 list-none p-0 text-sm">{v.stopped.map(item)}</ul></details>}
+              {v.stopped.length > 0 && <details className="text-xs"><summary className="min-h-10 cursor-pointer py-3 leading-4 text-muted-foreground">{`${v.stopped.length} stopped: refused, CI red or idle; only a new push moves them`}</summary><ul className="m-0 list-none p-0 text-sm">{v.stopped.map(item)}</ul></details>}
             </>
           })()}
       </Section>
       <Section title="On main, not yet on PROD" source="GET /api/v1/delivery/unreleased?repo= (per landing repository)">
-        {repos.length === 0 ? <p className={`m-0 ${MUTED}`}>{queue.data ? 'No landing repository named.' : 'Reading…'}</p>
+        {repos.length === 0 ? <p className={`m-0 ${MUTED}`}>{queue.isError ? 'Not read: the landing repositories come with the ready queue.' : queue.data ? 'No landing repository named.' : 'Reading…'}</p>
           : <ul className="m-0 list-none p-0 text-sm">{repos.map((repo, k) => { const u = unreleased[k]?.data; return <li key={repo} className="border-t border-[var(--table-rule)] py-1.5 first:border-t-0">
             <span className="font-semibold">{repo.replace(/^bifrost-/, '')}</span>{' '}
             {unreleased[k]?.isError ? <span className={MUTED}>not read</span> : !u ? <span className={MUTED}>…</span>
@@ -141,7 +141,7 @@ export function ReleaseReport() {
         {walls.length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'None recorded' : readout.isError ? 'Not read.' : 'Reading…'}</p>
           : <>
             <ul className="m-0 grid list-none grid-cols-1 gap-x-4 p-0 text-sm sm:grid-cols-2">{walls.slice(0, 8).map(([k, v]) => <li key={k} className="flex justify-between gap-2"><span className="min-w-0 truncate">{k}</span><span className="tabular-nums">{v}</span></li>)}</ul>
-            {walls.length > 8 && <details className="mt-1 text-xs"><summary className="cursor-pointer text-muted-foreground">{`${walls.length - 8} more`}</summary>
+            {walls.length > 8 && <details className="mt-1 text-xs"><summary className="min-h-10 cursor-pointer py-3 leading-4 text-muted-foreground">{`${walls.length - 8} more`}</summary>
               <ul className="m-0 list-none p-0">{walls.slice(8).map(([k, v]) => <li key={k}>{`${k}: ${v}`}</li>)}</ul></details>}
           </>}
       </Section>
