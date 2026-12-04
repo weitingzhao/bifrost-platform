@@ -6,6 +6,7 @@ import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../brie
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
+import { needsOwnerBlock } from '../ownerBlocks'
 import { linePlanBlock } from '../lineBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -780,5 +781,32 @@ describe('line-plan', () => {
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
     expect(parseBriefHash('#brief').blocks).not.toContain('line-plan')
+  })
+})
+
+// 2026-12-04 (step 2, needs-owner): "anything waiting for me" was answered from the live frame's Needs you count with
+// no list; the block lists the requests awaiting a decision and the open questions, oldest first, by the line that asked.
+describe('needs-owner', () => {
+  const now = Date.parse('2026-12-04T23:00:00Z')
+  const seats = { ok: true as const, data: [{ seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci' }] }
+  const req = (n: number, extra: Record<string, unknown> = {}) => ({ id: `r${n}`, number: n, action: 'apply_manifest', tier: 'C', env: 'prod', summary: `card ${n}`, status: 'pending', requester: 'agent', requester_thread: 'thread:local_ci', created_at: '2026-12-04T20:00:00Z', expires_at: '2026-12-05T20:00:00Z', ...extra })
+  const requests = { ok: true as const, data: [req(1), req(2, { drill: true }), req(3, { expires_at: '2026-12-04T22:00:00Z' }), req(4, { requester_thread: 'thread:local_other', created_at: '2026-12-04T18:00:00Z' })] }
+  const questions = { ok: true as const, data: [{ id: 'q1', number: 7, status: 'open', requester: 'agent', requester_thread: 'thread:local_ci', title: 'Which one?', created_at: '2026-12-04T22:30:00Z', expires_at: '2026-12-04T23:20:00Z' }] }
+  it('lists what awaits a decision or an answer, oldest first, leaving drills and expired requests out', () => {
+    const b = needsOwnerBlock({ requests, questions }, seats, null, now)
+    expect(b.rows.map(r => `${r[0].text} (${r[0].sub}) | ${r[1].text} | ${r[3].text}`)).toEqual(['card 4 (request #4 · prod) | local_other | 21h left', 'card 1 (request #1 · prod) | 3-4-verify-release-ci | 21h left', 'Which one? (question #7) | 3-4-verify-release-ci | 20m left'])
+    expect(b.lead).toBe('2 requests awaiting your decision · 1 question waiting for your answer · oldest waiting 5h')
+    expect(b.notes?.join(' ')).toContain('1 of 3 rows came from a session that sits no seat')
+    expect(b.rows[0][0].title).toBe('apply_manifest · tier C')
+    expect(briefDigest('head', [b])).toContain('card 4 (request #4 · prod) | local_other')
+  })
+  it('keeps one line with line=, and says what was not read instead of none', () => {
+    const one = needsOwnerBlock({ requests, questions }, seats, '3-4-verify-release-ci', now)
+    expect(one.rows).toHaveLength(2)
+    const none = needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: false, reason: 'HTTP 502' } }, seats, null, now)
+    expect(none.empty).toBe('nothing in what was read; questions: not read (HTTP 502)')
+    expect(none.lead).toBe('0 requests awaiting your decision · questions not read')
+    expect(needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: true, data: [] } }, seats, null, now).empty).toBe('nothing waits on the Owner')
+    expect(parseBriefHash('#brief').blocks).not.toContain('needs-owner')
   })
 })

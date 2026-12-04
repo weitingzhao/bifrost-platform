@@ -1,5 +1,6 @@
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
+import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { BlockId } from './briefSpec'
 
 /*
@@ -73,6 +74,10 @@ export type BriefSources = {
   seats?: Read<SeatEntry[]>
   /** One line's ledger (line-plan; line= in the address). */
   ledger?: Read<LedgerLine>
+  /** Requests awaiting the Owner's decision (needs-owner). */
+  ownerRequests?: Read<OwnerRequest[]>
+  /** Questions waiting for the Owner's answer (needs-owner). */
+  ownerQuestions?: Read<OwnerQuestion[]>
 }
 
 export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }

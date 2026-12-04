@@ -103,3 +103,13 @@
   .brief [data-block='line-plan'] th:nth-child(1), .brief [data-block='line-plan'] td:nth-child(1) { width: 34%; }
   .brief [data-block='line-plan'] th:nth-child(2), .brief [data-block='line-plan'] td:nth-child(2) { width: 22%; }
 }
+
+/* needs-owner: what is asked reads first and wraps; who asked is a seat id; the times stay on one line. */
+.brief [data-block='needs-owner'] th:nth-child(1), .brief [data-block='needs-owner'] td:nth-child(1) { width: 44%; }
+.brief [data-block='needs-owner'] th:nth-child(2), .brief [data-block='needs-owner'] td:nth-child(2) { width: 22%; }
+.brief [data-block='needs-owner'] td:nth-child(-n+2) { white-space: normal; overflow-wrap: anywhere; }
+.brief [data-block='needs-owner'] td:nth-child(n+3), .brief [data-block='needs-owner'] td:nth-child(n+3) .brief-cell-sub { white-space: nowrap; }
+@media (max-width: 640px) {
+  .brief [data-block='needs-owner'] th:nth-child(1), .brief [data-block='needs-owner'] td:nth-child(1) { width: 40%; }
+  .brief [data-block='needs-owner'] td:nth-child(n+3), .brief [data-block='needs-owner'] td:nth-child(n+3) .brief-cell-sub { white-space: normal; text-overflow: clip; overflow: visible; }
+}

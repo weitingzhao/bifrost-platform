@@ -1,0 +1,137 @@
+import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
+import { agoText } from './lineBlocks'
+
+/*
+ * needs-owner: what waits on the Owner now, all lines or one (line=<seat id>). Two lists, read as the shell's Needs
+ * you reads them: the requests awaiting his decision (pending and not expired, drills left out: a drill is never
+ * approved) and the open questions waiting for his answer. Which line asked comes from the requester's thread against
+ * the roster's seats; a requester that sits no seat shows its session. The block only lists: it opens no decision
+ * control and links nothing that decides.
+ */
+
+/** The fields of one request this block reads (GET /api/v1/approvals?status=pending). */
+export type OwnerRequest = {
+  id: string
+  number?: number
+  action: string
+  tier?: string
+  env?: string
+  summary?: string
+  status: string
+  requester: string
+  requester_thread?: string
+  owner_class?: string
+  track?: string
+  drill?: boolean
+  created_at: string
+  expires_at: string
+}
+
+/** The fields of one question this block reads (GET /api/v1/questions?status=open). */
+export type OwnerQuestion = {
+  id: string
+  number: number
+  status: string
+  requester: string
+  requester_thread?: string
+  owner_duty?: string
+  title: string
+  urgency?: string
+  created_at: string
+  expires_at: string
+}
+
+export type OwnerAsksRead = { requests?: Read<OwnerRequest[]>; questions?: Read<OwnerQuestion[]> }
+
+export const REQUESTS_PATH = '/api/v1/approvals?status=pending'
+export const QUESTIONS_PATH = '/api/v1/questions?status=open'
+
+const listOf = (body: unknown, key: string): unknown[] => {
+  const o = body as Record<string, unknown> | null
+  const inner = o && typeof o === 'object' ? (o[key] ?? (o.data as Record<string, unknown> | undefined)?.[key]) : undefined
+  if (!Array.isArray(inner)) throw new Error(`${key}: unexpected answer`)
+  return inner
+}
+
+/** The requests out of the platform's answer ({approvals}) or the engine's ({data: {approvals}}). */
+export const requestsOf = (body: unknown) => listOf(body, 'approvals') as OwnerRequest[]
+/** The questions out of the platform's answer ({questions}) or the engine's ({data: {questions}}). */
+export const questionsOf = (body: unknown) => listOf(body, 'questions') as OwnerQuestion[]
+
+/** A request that still waits for his decision, as Needs you counts one: pending, not expired, not a drill. */
+export function awaitsDecision(r: OwnerRequest, now: number): boolean {
+  if (r.status !== 'pending' || r.drill) return false
+  const end = Date.parse(r.expires_at)
+  return !Number.isFinite(end) || end > now
+}
+
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const clip = (t: string, n = 90) => { const c = [...t]; return c.length > n ? `${c.slice(0, n - 1).join('')}…` : t }
+const session = (thread: string | undefined) => (thread ?? '').replace(/^thread:/, '')
+
+function untilCell(at: string, now: number): Cell {
+  const end = Date.parse(at)
+  if (!Number.isFinite(end)) return muted('no expiry')
+  const left = end - now
+  return { text: left < 3_600_000 ? `${Math.max(0, Math.round(left / 60_000))}m left` : `${agoText(new Date(now - left).toISOString(), now)} left`, sub: `${CT_TIME.format(new Date(end))}`, ...(left < 3_600_000 ? { tone: 'down' as const } : {}) }
+}
+
+export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | undefined, line: string | null, now = Date.now()): Block {
+  const base = {
+    id: 'needs-owner' as const,
+    title: line ? `What waits on the Owner from ${line}` : 'What waits on the Owner',
+    columns: ['What', 'Asked by', 'Waiting', 'Until'],
+    source: `requests awaiting a decision (GET ${REQUESTS_PATH}: pending, not expired, drills left out) and open questions (GET ${QUESTIONS_PATH}); who asked from the requester's thread against the roster (GET /api/v1/catalog/seats)`,
+  }
+  const seatOf = seats?.ok ? new Map(seats.data.filter(e => e.thread).map(e => [session(e.thread), e])) : null
+  const lineOf = (thread: string | undefined) => seatOf?.get(session(thread))
+  const mine = (thread: string | undefined) => !line || lineOf(thread)?.seat === line
+  const notRead: string[] = []
+  if (!asks.requests) notRead.push('requests: not read')
+  else if (!asks.requests.ok) notRead.push(`requests: not read (${asks.requests.reason})`)
+  if (!asks.questions) notRead.push('questions: not read')
+  else if (!asks.questions.ok) notRead.push(`questions: not read (${asks.questions.reason})`)
+  const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r.requester_thread)) : []
+  const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q.requester_thread)) : []
+  const who = (thread: string | undefined, requester: string): Cell => {
+    const s = lineOf(thread)
+    return s ? { text: s.seat, ...(s.title ? { sub: s.title } : {}), title: thread ?? requester } : { text: session(thread) || requester, title: `${requester}: sits no seat in the roster` }
+  }
+  type Row = { cells: Cell[]; at: string }
+  const rows: Row[] = [
+    ...requests.map(r => ({
+      at: r.created_at,
+      cells: [
+        { text: clip(r.summary || r.action), sub: `request #${r.number ?? '?'}${r.env ? ` · ${r.env}` : ''}`, title: [r.action, r.tier ? `tier ${r.tier}` : '', r.owner_class ? `class ${r.owner_class}` : '', r.track === 'law' ? 'a change of law' : ''].filter(Boolean).join(' · ') || 'awaits your decision' },
+        who(r.requester_thread, r.requester),
+        { text: agoText(r.created_at, now), sub: `${CT_TIME.format(new Date(r.created_at))}` },
+        untilCell(r.expires_at, now),
+      ],
+    })),
+    ...questions.map(q => ({
+      at: q.created_at,
+      cells: [
+        { text: clip(q.title), sub: `question #${q.number}`, title: [q.owner_duty ? `duty: ${q.owner_duty}` : '', q.urgency ? `urgency: ${q.urgency}` : ''].filter(Boolean).join(' · ') || 'waits for your answer' },
+        who(q.requester_thread, q.requester),
+        { text: agoText(q.created_at, now), sub: `${CT_TIME.format(new Date(q.created_at))}` },
+        untilCell(q.expires_at, now),
+      ],
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at))
+  const oldest = rows[0]
+  const lead = notRead.length === 2 ? undefined
+    : `${asks.requests?.ok ? `${requests.length} request${requests.length === 1 ? '' : 's'} awaiting your decision` : 'requests not read'} · ${asks.questions?.ok ? `${questions.length} question${questions.length === 1 ? '' : 's'} waiting for your answer` : 'questions not read'}${oldest ? ` · oldest waiting ${agoText(oldest.at, now)}` : ''}`
+  const unseated = [...requests.map(r => r.requester_thread), ...questions.map(q => q.requester_thread)].filter(t => !lineOf(t)).length
+  return {
+    ...base, rows: rows.map(r => r.cells), ...(lead ? { lead } : {}),
+    ...(rows.length ? {} : { empty: notRead.length === 2 ? notRead.join(' · ') : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : line ? `nothing from ${line} waits on the Owner` : 'nothing waits on the Owner' }),
+    notes: [
+      'Rows: oldest first; what is asked in the requester\'s own words, its number under it. A request counts while pending and not expired; a drill is left out (it is never approved). A question counts while open.',
+      ...(line ? [`Only what ${line}'s session asked: the requester's thread is the seat's thread in the roster.${seatOf ? '' : ' The roster was not read, so no row can be tied to the line.'}`] : []),
+      seatOf ? (unseated ? `Asked by: ${unseated} of ${rows.length} rows came from a session that sits no seat; they show the session.` : 'Asked by: the seat whose session asked.') : `Asked by: the roster ${seats && !seats.ok ? `was not read (${seats.reason})` : 'was not read'}; rows show the session.`,
+      ...(notRead.length && rows.length ? [`Not read: ${notRead.join(' · ')}; what is shown is not all.`] : []),
+      'Times: Chicago time. Waiting is since the request or question was made; Until is when it expires (red under an hour).',
+      'To decide, open Approvals or Questions in the Console; this block opens neither.',
+    ],
+  }
+}

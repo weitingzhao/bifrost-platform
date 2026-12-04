@@ -7,7 +7,7 @@ import { type Block, type Cell, type Read, muted, notMeasured } from './briefCel
  * and what the line itself wrote about it is never shown as a fact.
  */
 
-export const LINE_BLOCKS = ['line-plan'] as const
+export const LINE_BLOCKS = ['line-plan', 'needs-owner'] as const
 export type LineBlockId = (typeof LINE_BLOCKS)[number]
 
 export type LedgerEntry = {
