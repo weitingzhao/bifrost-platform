@@ -22,10 +22,22 @@ vi.mock('@/api/approvals', () => ({
     return new Response(JSON.stringify(path.endsWith('/lines') ? LINES : LINE))
   },
 }))
+// The north star (ISSUE-126) is read with authedFetch; a platform without the read answers 404.
+const star = vi.hoisted(() => ({ status: 404 }))
+const STAR = vi.hoisted(() => ({ statement: 'You set the goals', ideal: 'i', next: 'R1', computed_at: '2026-12-04T06:40:00Z', rungs: [
+  { id: 'R1', title: 'See clearly', accumulates: 'a', breakthrough: 'b', items: [], state: { status: 'unknown', status_reason: 'unmeasured: no audit conclusion and no ledger item linked', evidence: [] }, rollup: { items_done: 0, items_open: 0 }, linked: [] },
+] }))
+vi.mock('@/api/client', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  authedFetch: async (prefix: string, _path: string, _init: RequestInit, parse: (p: string, r: Response, t: string) => Promise<Error>) => {
+    if (star.status !== 200) throw await parse(prefix, new Response('{}', { status: star.status }), '')
+    return new Response(JSON.stringify(STAR))
+  },
+}))
 import { OwnerLedgers } from '../OwnerLedgers'
 import { engineLiveFor } from '@/test/engineLive'
 
-afterEach(() => { cleanup(); direct.length = 0; env.fail = false; window.location.hash = '' })
+afterEach(() => { cleanup(); direct.length = 0; env.fail = false; star.status = 404; window.location.hash = '' })
 const show = () => render(<QueryClientProvider client={new QueryClient()}><OwnerLedgers /></QueryClientProvider>)
 
 it('lists each line with its computed counts, read from the platform', async () => {
@@ -48,4 +60,27 @@ it('says why the read failed instead of an empty ledger', async () => {
   show()
   expect(await screen.findByText(/The ledgers could not be read: Ledgers: HTTP 403/)).toBeTruthy()
   expect(screen.queryByText('No line has written its ledger yet')).toBeNull()
+})
+
+// ISSUE-126 (2026-12-04): the north star above the lines, from GET /agentrt/ledger/north-star.
+it('draws the north star above the lines, the next rung marked', async () => {
+  star.status = 200
+  show()
+  expect(await screen.findByText('Next · R1 See clearly')).toBeTruthy()
+  expect(screen.getByText('North star')).toBeTruthy()
+})
+
+// Control for the case above: a platform without the read (404) draws no north star and no error.
+it('control: a 404 from an older platform draws no north star and says no error', async () => {
+  show()
+  expect(await screen.findByText('Daily cards to the Owner: 0')).toBeTruthy()
+  await waitFor(() => expect(screen.queryByText('North star')).toBeNull())
+  expect(screen.queryByText(/north star could not be read/)).toBeNull()
+})
+
+// And a real failure (500) is said in its place.
+it('a failed north-star read says why', async () => {
+  star.status = 500
+  show()
+  expect(await screen.findByText(/The north star could not be read: .*HTTP 500/)).toBeTruthy()
 })
