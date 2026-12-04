@@ -164,6 +164,9 @@ type ItemView struct {
 	Refs      []string  `json:"refs"`
 	Version   int       `json:"version"`
 	Since     time.Time `json:"since"`
+	// ChangedAt is when the item's newest version was written (Since is its
+	// first), so a page can show how long it has gone without an update.
+	ChangedAt time.Time `json:"changed_at"`
 	Wait      *Wait     `json:"wait,omitempty"`
 	HandedTo  *Handed   `json:"handed_to,omitempty"`
 	Revisit   string    `json:"revisit,omitempty"`
@@ -283,13 +286,16 @@ type LineDetail struct {
 	Items []ItemView `json:"items"`
 	Done  DoneView   `json:"done"`
 	// Rollup sums all the line's items, done ones included.
-	Rollup     Rollup     `json:"rollup"`
-	Decided    []ItemView `json:"decided"`
-	HandedOut  []ItemView `json:"handed_out"`
-	HandedIn   []ItemView `json:"handed_in"`
-	Refs       []RefView  `json:"refs"`
-	Liveness   Liveness   `json:"liveness"`
-	ComputedAt time.Time  `json:"computed_at"`
+	Rollup    Rollup     `json:"rollup"`
+	Decided   []ItemView `json:"decided"`
+	HandedOut []ItemView `json:"handed_out"`
+	HandedIn  []ItemView `json:"handed_in"`
+	Refs      []RefView  `json:"refs"`
+	Liveness  Liveness   `json:"liveness"`
+	// WindowDays is how far back the commits an item's state counts reach;
+	// an item with a Work id and no commit in it reads unmeasured.
+	WindowDays int       `json:"window_days"`
+	ComputedAt time.Time `json:"computed_at"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -372,7 +378,7 @@ func (rt Routes) liveness(ctx context.Context, line string, latest map[string]Ve
 }
 
 func (rt Routes) detail(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) LineDetail {
-	d := LineDetail{ID: line, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
+	d := LineDetail{ID: line, WindowDays: rt.Evidence.WindowDays, Goals: []ItemView{}, Standards: []StandardView{}, Items: []ItemView{}, Done: DoneView{Recent: []ItemView{}},
 		Decided: []ItemView{}, HandedOut: []ItemView{}, HandedIn: []ItemView{}, Refs: []RefView{}, ComputedAt: time.Now().UTC()}
 	ids := make([]string, 0)
 	for id, v := range latest {
@@ -398,7 +404,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	for _, id := range ids {
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
-			WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), Wait: v.Wait, HandedTo: v.HandedTo,
+			WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
@@ -591,7 +597,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		out = append(out, lv)
 	}
 	sum.finish()
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window})
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays})
 }
 
 // HandleLine is GET /ledger/lines/{line}.

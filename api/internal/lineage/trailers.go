@@ -71,14 +71,18 @@ func parseMessage(msg string) (subject string, t trailers) {
 }
 
 // workItem is one item a Work trailer names: a ledger id (TD-391, W-31,
-// LANE-C); "unassigned" names none.
-var workItem = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}-[0-9A-Z]{1,8}$`)
+// LANE-C, LANE-CI-WALLS, d5-ledger-percent); "unassigned" names none. A
+// ledger item matches a commit by the exact string, so any one-token id is
+// kept (2026-12-04: the narrower LETTERS-SEGMENT form dropped 266 of 565
+// named commits on platform main in seven days, and their items read
+// unmeasured).
+var workItem = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // workItems is the items of a Work trailer's value, in order, each once.
 func workItems(val string) []string {
 	out := []string{}
 	for _, w := range strings.Split(val, ",") {
-		if w = strings.TrimSpace(w); workItem.MatchString(w) && !slices.Contains(out, w) {
+		if w = strings.TrimSpace(w); workItem.MatchString(w) && !strings.EqualFold(w, "unassigned") && !slices.Contains(out, w) {
 			out = append(out, w)
 		}
 	}

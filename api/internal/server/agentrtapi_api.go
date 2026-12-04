@@ -175,7 +175,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		}
 		return a.LedgerSeats(actorID)
 	}}
-	ledgers.Evidence = ownerassembly.LedgerEvidence{Window: "the lineage's last 90 days",
+	ledgers.Evidence = ownerassembly.LedgerEvidence{Window: "the lineage's last 90 days", WindowDays: 90,
 		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
 			if a == nil || a.LedgerEvidence.Commits == nil {
 				return nil, nil

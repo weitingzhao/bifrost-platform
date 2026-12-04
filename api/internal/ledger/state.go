@@ -51,8 +51,9 @@ type Evidence struct {
 	// Audit is the newest audit conclusion about an item, ok false when none.
 	Audit func(ctx context.Context, item string) (Verdict, bool, error)
 	// Window says how far back Commits reaches, for the reason of an item
-	// with no commit.
-	Window string
+	// with no commit; WindowDays is the same reach in days.
+	Window     string
+	WindowDays int
 	// Reading is the number a standard's reading names, ok false when the
 	// platform cannot give it now.
 	Reading func(ctx context.Context, r ReadingRef) (float64, bool, error)
@@ -227,7 +228,7 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		if len(e.Work) == 0 {
 			st.Reason = "unmeasured: the item names no Work id"
 		} else {
-			st.Reason = fmt.Sprintf("unmeasured: no commit names %v in the lineage's window (%s)", e.Work, "recent days")
+			st.Reason = fmt.Sprintf("unmeasured: no commit names %v in the lineage's window (window_days)", e.Work)
 		}
 		return st
 	}
