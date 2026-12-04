@@ -18,7 +18,10 @@ func TestAgentActionsByLawAcrossPages(t *testing.T) {
 	base := w.To.Add(-time.Hour)
 	var all []actionrecord.Record
 	for i := 0; i < 1500; i++ {
-		r := actionrecord.Record{ID: int64(2000 - i), At: base.Add(-time.Duration(i/2) * time.Second), Law: "action catalog: tier B", Outcome: "done", RegretState: "undeclared"}
+		r := actionrecord.Record{ID: int64(2000 - i), At: base.Add(-time.Duration(i/2) * time.Second), Action: "delete_pod", Law: "action catalog: tier B", Outcome: "done", RegretState: "undeclared"}
+		if i%2 == 1 {
+			r.Action = "start_pipeline_run"
+		}
 		if i%3 == 0 {
 			r.Law = "signed release policy"
 		}
@@ -56,6 +59,16 @@ func TestAgentActionsByLawAcrossPages(t *testing.T) {
 	}
 	if r := byKey["agent_actions|action catalog: tier B|done"]; *r.Value != 999 {
 		t.Fatalf("tier B done: %+v", r)
+	}
+	// 2026-12-04, the UI line's services block: how often each action ran, which the law split hides.
+	byAction := map[string]float64{}
+	for _, r := range rs {
+		if r.Name == "agent_actions_by_action" {
+			byAction[r.Labels["action"]+"|"+r.Labels["outcome"]] = *r.Value
+		}
+	}
+	if byAction["delete_pod|done"] != 750 || byAction["start_pipeline_run|done"] != 749 || byAction["start_pipeline_run|failed"] != 1 {
+		t.Fatalf("by action: %v", byAction)
 	}
 	// i%10==0 and i%3==0 → i%30==0: 50 of the 500 signed records.
 	if r := byKey["action_rollback_declared_ratio|signed release policy|"]; *r.Value != 0.1 || r.Samples != 500 {

@@ -53,7 +53,8 @@ func windowActions(ctx context.Context, list actionLister, w Window) (recs []act
 	return recs, true, nil
 }
 
-// agentActionReadings: agent_actions per law and outcome (count), and
+// agentActionReadings: agent_actions per law and outcome (count),
+// agent_actions_by_action per catalog action and outcome (count), and
 // action_rollback_declared_ratio per law (records whose regret_state is
 // declared or ready, over all records of that law).
 func agentActionReadings(ctx context.Context, list actionLister, w Window) []Reading {
@@ -73,12 +74,15 @@ func agentActionReadings(ctx context.Context, list actionLister, w Window) []Rea
 			finish(Reading{Name: "action_rollback_declared_ratio", Unit: "ratio", Window: w, Definition: dr, Note: note}, false),
 		}
 	}
+	da := def("agentrt.action_record (actionrecord.List)", "records in the window, by catalog action and outcome")
 	type key struct{ law, outcome string }
 	counts := map[key]int{}
+	byAction := map[key]int{}
 	total := map[string]int{}
 	declared := map[string]int{}
 	for _, r := range recs {
 		counts[key{r.Law, r.Outcome}]++
+		byAction[key{r.Action, r.Outcome}]++
 		total[r.Law]++
 		if r.RegretState == actionrecord.RegretDeclared || r.RegretState == actionrecord.RegretReady {
 			declared[r.Law]++
@@ -97,6 +101,19 @@ func agentActionReadings(ctx context.Context, list actionLister, w Window) []Rea
 	})
 	for _, k := range keys {
 		out = append(out, finish(Reading{Name: "agent_actions", Labels: map[string]string{"law": k.law, "outcome": k.outcome}, Value: count(counts[k]), Unit: "count", Samples: counts[k], Window: w, Definition: dc}, false))
+	}
+	akeys := make([]key, 0, len(byAction))
+	for k := range byAction {
+		akeys = append(akeys, k)
+	}
+	sort.Slice(akeys, func(i, j int) bool {
+		if akeys[i].law != akeys[j].law {
+			return akeys[i].law < akeys[j].law
+		}
+		return akeys[i].outcome < akeys[j].outcome
+	})
+	for _, k := range akeys {
+		out = append(out, finish(Reading{Name: "agent_actions_by_action", Labels: map[string]string{"action": k.law, "outcome": k.outcome}, Value: count(byAction[k]), Unit: "count", Samples: byAction[k], Window: w, Definition: da}, false))
 	}
 	laws := make([]string, 0, len(total))
 	for l := range total {

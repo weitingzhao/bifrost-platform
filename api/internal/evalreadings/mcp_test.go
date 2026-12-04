@@ -14,6 +14,9 @@ func TestMCPToolReadings(t *testing.T) {
 	var asked []string
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		asked = append(asked, expr)
+		if strings.Contains(expr, "timestamp(") {
+			return []Sample{{Labels: map[string]string{"tool": "send_message"}, Value: float64(w.To.Unix() - 600)}}, nil
+		}
 		return []Sample{
 			{Labels: map[string]string{"tool": "send_message", "harness": "claude", "status": "2xx"}, Value: 18},
 			{Labels: map[string]string{"tool": "send_message", "harness": "codex", "status": "5xx"}, Value: 2},
@@ -34,6 +37,12 @@ func TestMCPToolReadings(t *testing.T) {
 	}
 	if r := byKey["mcp_tool_failure_ratio|drain_node||"]; r.Status != StatusTooFew {
 		t.Fatalf("one call is too few for a ratio: %+v", r)
+	}
+	if r := byKey["mcp_tool_last_called|send_message||"]; r.Value == nil || *r.Value != float64(w.To.Unix()-600) || r.Unit != "unix_seconds" {
+		t.Fatalf("last called: %+v", r)
+	}
+	if !strings.Contains(asked[1], "[2m]) > 0))["+itoa(int64(w.To.Sub(w.From).Seconds()))+"s:1m] @ "+itoa(w.To.Unix())) {
+		t.Fatalf("last-called query: %s", asked[1])
 	}
 	if !strings.Contains(asked[0], "@ "+itoa(w.To.Unix())) || !strings.Contains(asked[0], `namespace="bifrost-platform-prod"`) {
 		t.Fatalf("query: %s", asked[0])

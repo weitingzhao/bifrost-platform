@@ -19,6 +19,9 @@ const MCPDefinitionVersion = "1"
 //
 //	mcp_tool_calls{tool,harness,status}: round(increase over the window); a tool not called is not listed.
 //	mcp_tool_failure_ratio{tool}: 5xx / (2xx + 5xx); too_few below RatioMinSamples.
+//	mcp_tool_last_called{tool}: the last minute in the window in which the tool's counter rose, as unix
+//	seconds; a tool not called in the window is not listed. A counter's first sample after a pod start
+//	shows no rise, so a call that is the first of its series since the restart is not seen.
 //
 // Before the counter is exported the readings are unmeasured, not 0; once it is exported and nothing
 // was called they are a measured 0 (absent() tells the two apart).
@@ -89,6 +92,7 @@ func mcpToolReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		den := ok[t] + bad[t]
 		out = append(out, finish(Reading{Name: ratioName, Labels: map[string]string{"tool": t}, Value: ratio(bad[t], den), Unit: "ratio", Samples: den, MinSamples: RatioMinSamples, Window: w, Definition: d}, false))
 	}
+	out = append(out, mcpLastCalled(ctx, prom, w, sel, span)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {
 			return out[i].Name < out[j].Name
@@ -102,5 +106,27 @@ func mcpToolReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		}
 		return a["status"] < b["status"]
 	})
+	return out
+}
+
+// mcpLastCalled reads mcp_tool_last_called (see mcpToolReadings), to the minute.
+func mcpLastCalled(ctx context.Context, prom Prom, w Window, sel string, span int) []Reading {
+	const name = "mcp_tool_last_called"
+	d := def("Prometheus mcp_tool_calls_total of platform-api (api/internal/httpmetrics), namespace bifrost-platform-prod",
+		"max over the window, at 1m steps, of timestamp(increase(mcp_tool_calls_total[2m]) > 0), by tool")
+	d.Version, d.Code = MCPDefinitionVersion, "api/internal/evalreadings/mcp.go"
+	vals, err := prom(ctx, fmt.Sprintf(`max by (tool) (max_over_time((timestamp(increase(%s[2m]) > 0))[%ds:1m] @ %d))`, sel, span, w.To.Unix()))
+	if err != nil {
+		return []Reading{finish(Reading{Name: name, Unit: "unix_seconds", Window: w, Definition: d, Note: "Prometheus query failed: " + err.Error()}, false)}
+	}
+	var out []Reading
+	for _, s := range vals {
+		tool := s.Labels["tool"]
+		if tool == "" || s.Value <= 0 {
+			continue
+		}
+		v := s.Value
+		out = append(out, Reading{Name: name, Labels: map[string]string{"tool": tool}, Value: &v, Unit: "unix_seconds", Samples: 1, Window: w, Definition: d, Status: StatusOK, Provenance: "system"})
+	}
 	return out
 }
