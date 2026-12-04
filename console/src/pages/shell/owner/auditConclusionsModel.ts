@@ -82,10 +82,13 @@ export function resultOf(grade: string | undefined): Result {
 }
 
 /** "s1：<standard>｜量法：<how it is measured>…现在：<where it stands>"; another shape is kept whole as the standard. */
-export function splitStandard(title: string): { label: string; standard: string; method: string; now: string } {
-  const [head, rest = ''] = title.split('｜量法：')
+export function splitStandard(title: string, measure?: string): { label: string; standard: string; method: string; now: string } {
+  const [head, fromTitle = ''] = title.split('｜量法：')
   const m = /^(s\d+)[：:]\s*/.exec(head)
-  const at = rest.lastIndexOf('现在：')
+  // A law's own standard carries its measure apart (GET /laws steps[].measure); a plan step's is in the title.
+  const rest = measure || fromTitle
+  // Where it stands is written after 现在： or 现状： (both are used in the register).
+  const at = Math.max(rest.lastIndexOf('现在：'), rest.lastIndexOf('现状：'))
   return {
     label: m ? m[1] : '',
     standard: (m ? head.slice(m[0].length) : head).trim(),
@@ -141,7 +144,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
       const structured = attributionFromStep(s)
       return {
         law: l.law, lawText: l.text, planItem: l.plan_item ?? '', key: `${l.law}:${stepId(s)}`, step: stepId(s), planNode: s.plan_node_id ?? '',
-        ...splitStandard(s.title), ...(s.measure ? { method: s.measure } : {}), grade: s.grade ?? '', result: resultOf(s.grade),
+        ...splitStandard(s.title, s.measure), grade: s.grade ?? '', result: resultOf(s.grade),
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
         ...(s.version ? { card: s.version } : {}),

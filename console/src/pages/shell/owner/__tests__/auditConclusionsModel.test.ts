@@ -78,6 +78,16 @@ describe('audit conclusions', () => {
     expect(unmeasuredList([own])[0].lacks).toContain('no plan step')
     expect(stepped.method).toBe('how 2。')
   })
+  // Legislation bbbe5156 (2026-12-04): the register writes where a law standard stands after 现状： (123) or 现在： (24)
+  // inside its measure; both are split off. Control: a plan step's title split.
+  it('splits where a law standard stands out of its measure, after 现状： or 现在：', () => {
+    const l = law('9', ['没核', '没核'])
+    l.steps![0] = { standard_id: 's1', title: 's1：standard one', measure: 'count the cards per week。现状：no reader yet', grade: '没核' }
+    const [own, stepped] = standardsOf([l])
+    expect(own).toMatchObject({ standard: 'standard one', method: 'count the cards per week。', now: 'no reader yet' })
+    expect(splitStandard('s2：x', 'how。现在：there')).toMatchObject({ method: 'how。', now: 'there' })
+    expect(stepped).toMatchObject({ method: 'how 2。', now: 'lacks reader 2' })
+  })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
   })
