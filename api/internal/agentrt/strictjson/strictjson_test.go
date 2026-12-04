@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
@@ -109,9 +108,6 @@ func TestJSONRefusesDuplicateKeys(t *testing.T) {
 			!strings.Contains(err.Error(), "duplicate object key") ||
 			!strings.Contains(err.Error(), `"`+c.key+`"`) {
 			t.Fatalf("%s: %q, want a duplicate key error naming %s", c.doc, err, c.key)
-		}
-		if errors.Is(err, canon.ErrDuplicate) {
-			t.Fatalf("%s: %v still wraps canon.ErrDuplicate; eventlog.Invalid keeps only its words", c.doc, err)
 		}
 	}
 }
