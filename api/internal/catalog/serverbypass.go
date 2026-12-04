@@ -8,12 +8,13 @@ import (
 
 // The server's way around the domains' entries (TD-604):
 // the production imports of the server package (internal/server) that are
-// neither the base domain's nor a domain's entry package (*/assembly), by
-// the imported package's domain. The end is 0. Kept in the day's point;
+// neither the base domain's, the server's own domain's, nor a domain's entry
+// package (*/assembly), by the imported package's domain. Rule 2 leaves out
+// the server's own domain: an import inside it crosses into no other domain. The end is 0. Kept in the day's point;
 // reported only, no check reads it.
 
 // ServerBypassRule is the rule the count is taken by.
-const ServerBypassRule = 1
+const ServerBypassRule = 2
 
 // serverPackageSuffix names the server package by its directory's end.
 const serverPackageSuffix = "/internal/server"
@@ -53,7 +54,7 @@ func serverBypass(u Uses) *DailyServerBypass {
 		if d == "" {
 			d = "unknown"
 		}
-		if d == u.Base {
+		if d == u.Base || d == server.Domain {
 			continue
 		}
 		b.Total++
