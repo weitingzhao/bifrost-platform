@@ -1,6 +1,7 @@
 import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
-import type { Evaluation, HookSets } from '@/pages/brief/briefModel'
+import { serverFetch } from '@/api/serverContact'
+import type { Evaluation, HookSets, McpOverview } from '@/pages/brief/briefModel'
 
 /*
  * The brief's reads (#brief): the evaluation readout with the window before beside it, and the hosts' reported hooks
@@ -25,4 +26,14 @@ export async function fetchHookSets(signal?: AbortSignal): Promise<HookSets> {
   }, signal)
   if (body == null || typeof body !== 'object' || !Array.isArray((body as HookSets).hosts)) throw new Error('host hooks: unexpected answer')
   return body as HookSets
+}
+
+export async function fetchMcpOverview(signal?: AbortSignal): Promise<McpOverview> {
+  const body = await readThroughEngine<unknown>('infra', 'mcp.overview', {}, async () => {
+    const r = await serverFetch('/api/v1/mcp/overview', signal ? { signal } : {})
+    if (!r.ok) throw new Error(`MCP overview: HTTP ${r.status}`)
+    return r.json() as Promise<unknown>
+  }, signal)
+  if (body == null || typeof body !== 'object') throw new Error('MCP overview: unexpected answer')
+  return body as McpOverview
 }

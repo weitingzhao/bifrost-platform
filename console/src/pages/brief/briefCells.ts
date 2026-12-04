@@ -25,6 +25,8 @@ export type Evaluation = { window?: Window; previous_window?: Window; readings?:
 export type HookSet = { host: string; vendor: string; hooks?: string[] | null; skills?: string[] | null; stale?: boolean }
 export type HookSets = { hosts?: HookSet[] }
 export type McpToolEntry = { name: string; description: string; implemented?: boolean }
+export type McpSession = { session: string; harness?: string; code?: string; behind?: number | null; last_seen?: string; calls?: number }
+export type McpOverview = { sessions?: { rule?: string; since?: string; current?: number; behind?: number; unknown?: number; items?: McpSession[] } }
 export type ActionEntry = { id: string; tier: string; domain?: string; description: string }
 
 /** One source's answer, or why there is none. */
@@ -38,6 +40,8 @@ export type BriefSources = {
   mcpTools?: Read<{ tools: McpToolEntry[]; implemented_count: number }>
   actions?: Read<ActionEntry[]>
   hooks?: Read<HookSets>
+  /** The MCP servers' sessions: which code each runs and how far behind main (GET /api/v1/mcp/overview). */
+  mcpOverview?: Read<McpOverview>
   /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
    *  where those blocks say "not read here"; null while /health is not read. */
   prodRecords?: boolean | null

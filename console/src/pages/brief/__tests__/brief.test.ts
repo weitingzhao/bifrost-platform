@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
-import { MISSING, byRule, gist } from '../servicesBlocks'
+import { MISSING, byRule, gist, shortSession } from '../servicesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -236,6 +236,48 @@ describe('services blocks', () => {
     ] } }
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-skills'), { ...src, hooks })
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([['progress-blocks', '2', '0', '1'], ['phase-execution', '0', '0', '2']])
+  })
+  // 2026-12-04, services direction, sixth question (is every line on the current set): the MCP overview says how far
+  // each session's server is behind main; skills and hooks have no such reading yet.
+  it('is each session current: behind first, from the MCP overview', () => {
+    const mcpOverview = { ok: true as const, data: { sessions: { rule: 'commits behind main', since: '2026-12-04T19:08:37Z', current: 2, behind: 1, unknown: 0, items: [
+      { session: 'local_3361afbd-43fb-4539-a934-406b9a00b09f', harness: 'claude', behind: 0, calls: 1 },
+      { session: '01a23a90-502f-7fe2-a000-4fc583e4a913', harness: 'codex', behind: 3, calls: 5 },
+      { session: 'local_c00f7b95-4c6d-4324-a833-cc9b6f389b9a', harness: 'claude', behind: 0, calls: 9 },
+    ] } } }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-current'), { ...src, mcpOverview })
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
+      ['01a23a90', 'codex', '3', '5'],
+      ['local_c00f7b95', 'claude', '0', '9'],
+      ['local_3361afbd', 'claude', '0', '1'],
+    ])
+    expect(b.rows[0][2].tone).toBe('down')
+    expect(b.lead).toMatch(/^2 current, 1 behind, 0 unknown · calls since /)
+    expect(b.notes?.join(' ')).toContain(MISSING.skillsCurrent)
+    expect(shortSession('local_abcdef0123')).toBe('local_abcdef01')
+  })
+  // 2026-12-04, metrics line served agent_actions_by_action and mcp_tool_last_called (f603469be): uses per action
+  // and each tool's last call light up where they are served, and stay not measured where they are not.
+  it('uses per action and last call light up once served', () => {
+    const actions = { ok: true as const, data: [
+      { id: 'delete_pod', tier: 'B', domain: 'cluster', description: 'Delete a pod.' },
+      { id: 'start_pipeline_run', tier: 'C', domain: 'delivery', description: 'Start a run.' },
+    ] }
+    const withNew: Evaluation = { readings: [...now.readings!,
+      { name: 'agent_actions_by_action', labels: { action: 'start_pipeline_run', outcome: 'done' }, value: 7, unit: 'count' },
+      { name: 'agent_actions_by_action', labels: { action: 'start_pipeline_run', outcome: 'failed' }, value: 1, unit: 'count' },
+      { name: 'mcp_tool_last_called', labels: { tool: 'send_message' }, value: Date.parse('2026-12-04T19:05:00Z') / 1000, unit: 'unix_seconds' },
+    ] }
+    const lit = { ...src, actions, evaluation: { ok: true as const, data: withNew } }
+    const [svc, acts, tl] = buildBlocks(parseBriefHash('#brief?b=services,services-actions,services-tools'), lit)
+    expect(svc.rows[3][2].text).toBe('1')
+    expect(acts.columns).toEqual(['Action', 'Tier', 'Domain', 'Uses'])
+    expect(acts.rows.map(r => [r[0].text, r[3].text])).toEqual([['start_pipeline_run', '8'], ['delete_pod', '0']])
+    expect(acts.rows[0][3].title).toBe('1 failed')
+    expect(tl.rows[0][0].sub).toMatch(/^last Dec 4, 13:05 · claude, codex · /)
+    const [old] = buildBlocks(parseBriefHash('#brief?b=services-actions'), { ...src, actions })
+    expect(old.columns).toEqual(['Action', 'Tier', 'Domain'])
+    expect(old.notes?.[0]).toContain(MISSING.perAction)
   })
   it('gaps name the record that is missing', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-gaps'), src)

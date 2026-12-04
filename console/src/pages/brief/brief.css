@@ -36,3 +36,5 @@
 .brief [data-block='services-actions'] th:first-child, .brief [data-block='services-actions'] td:first-child { width: 62%; }
 .brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { white-space: normal; overflow-wrap: anywhere; }
 .brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }
+/* Sessions: the id needs its room before the harness. */
+.brief [data-block='services-current'] th:first-child, .brief [data-block='services-current'] td:first-child { width: 44%; }

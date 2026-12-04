@@ -1,6 +1,6 @@
 import {
   type Block, type BriefSources, type Cell, type Evaluation, type HookSet, type Reading,
-  muted, notMeasured, notReadHere, rowsOf, sumOf, valueText,
+  NOT_READ_HERE_WHY, muted, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
 
@@ -11,19 +11,20 @@ import type { BlockId, BriefSpec } from './briefSpec'
  * records still owed.
  */
 
-export const SERVICE_BLOCKS = ['services', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-gaps'] as const
+export const SERVICE_BLOCKS = ['services', 'services-tools', 'services-skills', 'services-hooks', 'services-guard', 'services-can', 'services-actions', 'services-outcomes', 'services-users', 'services-current', 'services-gaps'] as const
 export type ServiceBlockId = (typeof SERVICE_BLOCKS)[number]
 
 export const SERVICE_READINGS: Record<ServiceBlockId, string[]> = {
-  services: ['mcp_tool_calls', 'agent_actions', 'skill_calls', 'guard_blocks'],
-  'services-tools': ['mcp_tool_calls', 'mcp_tool_failure_ratio'],
+  services: ['mcp_tool_calls', 'agent_actions', 'agent_actions_by_action', 'skill_calls', 'guard_blocks'],
+  'services-tools': ['mcp_tool_calls', 'mcp_tool_failure_ratio', 'mcp_tool_last_called'],
   'services-skills': ['skill_calls'],
   'services-hooks': [],
   'services-guard': ['guard_blocks'],
   'services-can': [],
-  'services-actions': [],
+  'services-actions': ['agent_actions_by_action'],
   'services-outcomes': ['agent_actions'],
   'services-users': ['mcp_tool_calls'],
+  'services-current': [],
   'services-gaps': [],
 }
 
@@ -33,18 +34,20 @@ export const TWO_WINDOW_READINGS = ['mcp_tool_calls', 'agent_actions', 'skill_ca
 export const isServiceBlock = (id: BlockId): id is ServiceBlockId => (SERVICE_BLOCKS as readonly string[]).includes(id)
 
 /** Records this platform does not keep unless it is PROD. */
-const PROD_ONLY = new Set(['agent_actions', 'guard_blocks'])
+const PROD_ONLY = new Set(['agent_actions', 'agent_actions_by_action', 'guard_blocks'])
 
 // Records that do not exist yet: what each missing one would answer. Stated once here; the blocks cite them.
 export const MISSING = {
-  lastCall: 'no reading keeps each tool\'s last call (mcp_tool_calls is a counter)',
+  lastCall: 'mcp_tool_last_called is not served on this platform yet',
   answerSize: 'no record of each answer\'s size, which is what an agent pays to read it',
   callTime: 'no record of how long each MCP call takes',
   line: 'MCP calls record the harness, not the seat or line that called',
-  perAction: 'agent_actions counts records by law and outcome, not by action',
-  hookRuns: 'hosts report which hooks are set, not each run',
+  perAction: 'agent_actions_by_action is not served on this platform yet',
+  hookRuns: 'no record of each hook run: hosts report which hooks are set, and hooks send events only when they act',
   rightRefusal: 'no record says whether a refusal was right',
   notFound: 'find_capability does not record a search that found nothing',
+  skillsCurrent: 'hosts report their skill and hook lists, but no reading compares them with main\'s',
+  sessionLine: 'the engine serves no seat roster read, so a session is not named by its line',
   askedStation: 'letters to the station (roster:11-station) are not counted by any reading',
 } as const
 
@@ -58,6 +61,13 @@ function rows(c: Ctx, name: string): Reading[] | Cell {
   if (notHere(c, name)) return notReadHere()
   if (!c.ev) return notMeasured(failed(c.src.evaluation))
   return rowsOf(c.ev, name)
+}
+
+/** A reading's rows when the readout serves it at all (an unknown name comes back with no row), else null. */
+function served(c: Ctx, name: string): Reading[] | null {
+  if (!c.ev || notHere(c, name)) return null
+  const rs = rowsOf(c.ev, name)
+  return rs.length ? rs : null
 }
 
 /** The first sentence of a description, short enough for a second line. */
@@ -144,7 +154,10 @@ function overview(c: Ctx): Block {
   out.push([{ text: 'Hooks' }, hooks instanceof Map ? { text: String(hooks.size), title: 'distinct names the hosts report' } : hooks,
     notMeasured(MISSING.hookRuns), ...usesAndBefore('guard_blocks', 'refusals by the boundary hook')])
 
-  out.push([{ text: 'Platform actions' }, listed(c.src.actions), notMeasured(MISSING.perAction), ...usesAndBefore('agent_actions', 'records, whatever the outcome')])
+  const byAction = served(c, 'agent_actions_by_action')
+  out.push([{ text: 'Platform actions' }, listed(c.src.actions),
+    notHere(c, 'agent_actions_by_action') ? notReadHere() : byAction ? inUse(byAction, 'action', 'actions asked for at least once in the window') : notMeasured(MISSING.perAction),
+    ...usesAndBefore('agent_actions', 'records, whatever the outcome')])
 
   return {
     id: 'services', title: 'Services for agents', columns: cols, rows: out,
@@ -167,6 +180,8 @@ function tools(c: Ctx): Block {
     m.set(r.labels.harness ?? '?', (m.get(r.labels.harness ?? '?') ?? 0) + r.value)
     byHarness.set(r.labels.tool, m)
   }
+  const lastRows = served(c, 'mcp_tool_last_called')
+  const last = new Map((lastRows ?? []).filter(r => r.value != null && r.labels?.tool).map(r => [r.labels!.tool, r.value!]))
   const desc = new Map((catalog ?? []).map(t => [t.name, t.description]))
   const names = new Set([...(catalog ?? []).map(t => t.name), ...calls.keys()])
   const order = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0) || a.localeCompare(b))
@@ -174,8 +189,9 @@ function tools(c: Ctx): Block {
   const out = order.map(n => {
     const k = calls.get(n) ?? 0
     const by = [...(byHarness.get(n) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).map(([h]) => h).join(', ')
-    // Under the name: who called it, then what it is for.
-    const sub = [by, gist(desc.get(n))].filter(Boolean).join(' · ')
+    // Under the name: when it was last called and by whom, then what it is for.
+    const at = last.get(n)
+    const sub = [at != null ? `last ${CT_TIME.format(new Date(at * 1000))}` : '', by, gist(desc.get(n))].filter(Boolean).join(' · ')
     return [
       { text: n, ...(sub ? { sub } : {}), ...(desc.get(n) ? { title: desc.get(n) } : {}) },
       num(k), beforeOf(k, both, n),
@@ -184,7 +200,7 @@ function tools(c: Ctx): Block {
   })
   const notes = [
     `${unused} of ${names.size} tools were not called in the window; they are listed last.`,
-    `Last call: ${NOT_MEASURED_TEXT} — ${MISSING.lastCall}.`,
+    lastRows ? 'Last call: to the minute, Chicago time (mcp_tool_last_called).' : `Last call: ${NOT_MEASURED_TEXT} — ${MISSING.lastCall}.`,
     `Size of each answer: ${NOT_MEASURED_TEXT} — ${MISSING.answerSize}.`,
     `Time per call: ${NOT_MEASURED_TEXT} — ${MISSING.callTime}.`,
   ]
@@ -247,13 +263,24 @@ function actionsBlock(c: Ctx): Block {
   const domains = new Set(all.map(a => a.domain).filter((d): d is string => !!d))
   const known = c.spec.domain != null && domains.has(c.spec.domain)
   const list = (known ? all.filter(a => a.domain === c.spec.domain) : all).slice().sort((a, b) => (a.domain ?? '').localeCompare(b.domain ?? '') || a.id.localeCompare(b.id))
-  const out = list.map(a => {
+  const byAction = served(c, 'agent_actions_by_action')
+  const uses = byAction ? sumBy(byAction, 'action') : null
+  const failedBy = byAction ? sumBy(byAction.filter(r => r.labels?.outcome === 'failed'), 'action') : null
+  const ordered = uses ? list.slice().sort((a, b) => (uses.get(b.id) ?? 0) - (uses.get(a.id) ?? 0)) : list
+  const out = ordered.map(a => {
     const g = gist(a.description)
-    return [{ text: a.id, ...(g ? { sub: g } : {}), title: a.description }, { text: a.tier }, a.domain ? { text: a.domain } : muted('–')]
+    const row: Cell[] = [{ text: a.id, ...(g ? { sub: g } : {}), title: a.description }, { text: a.tier }, a.domain ? { text: a.domain } : muted('–')]
+    if (uses) {
+      const f = failedBy?.get(a.id) ?? 0
+      row.push({ ...num(uses.get(a.id) ?? 0), ...(f ? { title: `${f} failed` } : {}) })
+    }
+    return row
   })
-  const notes = [`Uses per action: ${NOT_MEASURED_TEXT} — ${MISSING.perAction}; outcomes by tier are their own block.`]
+  const notes = [uses
+    ? 'Uses: records in the window, whatever the outcome (agent_actions_by_action); most used first.'
+    : notHere(c, 'agent_actions_by_action') ? `Uses per action: not read here — ${NOT_READ_HERE_WHY}.` : `Uses per action: ${NOT_MEASURED_TEXT} — ${MISSING.perAction}.`]
   if (c.spec.domain && !known) notes.unshift('No action belongs to the domain the address names; every action is listed.')
-  return { ...base, title: known ? `Platform actions · ${c.spec.domain}` : base.title, rows: out, notes, ...(out.length ? {} : { empty: 'the catalog lists no action' }) }
+  return { ...base, ...(uses ? { columns: [...base.columns, 'Uses'] } : {}), title: known ? `Platform actions · ${c.spec.domain}` : base.title, rows: out, notes, ...(out.length ? {} : { empty: 'the catalog lists no action' }) }
 }
 
 /** How an action is done at its catalog tier: B runs at once, C becomes a card, D a card only the Owner approves. */
@@ -315,6 +342,40 @@ function usersBlock(c: Ctx): Block {
   return { ...base, rows: out, notes: [`Which lines: ${NOT_MEASURED_TEXT} — ${MISSING.line}.`], ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** A session id as people can tell them apart: local_ and the first eight hex, or a harness id's first eight. */
+export function shortSession(id: string): string {
+  const m = /^(local_)?([0-9a-f]{8})/.exec(id)
+  return m ? `${m[1] ?? ''}${m[2]}` : id.slice(0, 14)
+}
+
+function currentBlock(c: Ctx): Block {
+  const base = { id: 'services-current' as const, title: 'Is each session\'s MCP current', columns: ['Session', 'Harness', 'Behind', 'Calls'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main' }
+  const o = c.src.mcpOverview
+  if (!o?.ok) return { ...base, rows: [], empty: `not read: ${failed(o) ?? 'not read'}` }
+  const s = o.data.sessions
+  if (!s) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: the overview names no sessions` }
+  const items = (s.items ?? []).slice().sort((a, b) => (b.behind ?? -1) - (a.behind ?? -1) || (b.calls ?? 0) - (a.calls ?? 0))
+  const rows = items.map(i => [
+    { text: shortSession(i.session), title: `${i.session}${i.last_seen ? ` · last seen ${CT_TIME.format(new Date(i.last_seen))} CT` : ''}` },
+    i.harness ? { text: i.harness } : muted('–'),
+    i.behind == null ? muted('unknown', 'its checkout\'s main is not known') : i.behind > 0 ? { text: String(i.behind), tone: 'down' as const, title: 'commits to mcp/platform/src it does not have' } : muted('0'),
+    num(i.calls ?? 0),
+  ])
+  const since = s.since ? CT_TIME.format(new Date(s.since)) : null
+  return {
+    ...base, rows,
+    lead: `${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}`,
+    notes: [
+      ...(s.rule ? [`${s.rule[0].toUpperCase()}${s.rule.slice(1)}.`] : []),
+      `Skills and hooks current: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`,
+      `Which line: ${NOT_MEASURED_TEXT} — ${MISSING.sessionLine}.`,
+    ],
+    ...(rows.length ? {} : { empty: 'no session has called since the platform started' }),
+  }
+}
+
 function gapsBlock(): Block {
   return {
     id: 'services-gaps', title: 'What agents wanted and did not find', columns: ['Signal', 'Count'],
@@ -338,6 +399,7 @@ export function serviceBlock(id: ServiceBlockId, spec: BriefSpec, src: BriefSour
     case 'services-actions': return actionsBlock(c)
     case 'services-outcomes': return outcomesBlock(c)
     case 'services-users': return usersBlock(c)
+    case 'services-current': return currentBlock(c)
     case 'services-gaps': return gapsBlock()
   }
 }
