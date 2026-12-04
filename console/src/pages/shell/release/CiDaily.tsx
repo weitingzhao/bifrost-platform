@@ -102,8 +102,8 @@ export function CiDaily() {
         <h3 className="m-0 text-sm font-semibold">{d ? dayLabel(d) : 'Day by day'}</h3>
         {d && k > 0 ? <span className={MUTED}>{`against ${dayLabel(days[k - 1])} · Chicago day`}</span> : null}
         <span className="ml-auto inline-flex gap-1">
-          <button type="button" aria-label="Day before" disabled={k <= 0} onClick={() => setDay(days[k - 1])} className="grid size-9 place-items-center rounded-lg border border-[var(--card-border)] bg-transparent text-foreground disabled:opacity-40"><ChevronLeft className="size-4" aria-hidden /></button>
-          <button type="button" aria-label="Day after" disabled={k < 0 || k >= days.length - 1} onClick={() => setDay(days[k + 1])} className="grid size-9 place-items-center rounded-lg border border-[var(--card-border)] bg-transparent text-foreground disabled:opacity-40"><ChevronRight className="size-4" aria-hidden /></button>
+          <button type="button" aria-label="Day before" disabled={k <= 0} onClick={() => setDay(days[k - 1])} className="grid size-11 place-items-center rounded-lg border border-[var(--card-border)] bg-transparent text-foreground disabled:opacity-40"><ChevronLeft className="size-4" aria-hidden /></button>
+          <button type="button" aria-label="Day after" disabled={k < 0 || k >= days.length - 1} onClick={() => setDay(days[k + 1])} className="grid size-11 place-items-center rounded-lg border border-[var(--card-border)] bg-transparent text-foreground disabled:opacity-40"><ChevronRight className="size-4" aria-hidden /></button>
         </span>
       </div>
 

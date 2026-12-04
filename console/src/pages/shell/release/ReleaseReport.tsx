@@ -2,7 +2,6 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 import { fetchQueue, fetchRunning, fetchUnreleased, type Queued } from './releaseReportReads'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
-import { CiDaily } from './CiDaily'
 import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
 
 async function fetchReadout(signal: AbortSignal): Promise<Readout> {
@@ -14,10 +13,10 @@ const CARD = 'min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--ca
 const MUTED = 'text-xs text-muted-foreground'
 const day = (iso?: string) => (iso ? iso.slice(0, 16).replace('T', ' ') : '')
 
-function Tile({ label, x, rows, loading }: { label: string; x?: Reading; rows?: string; loading: boolean }) {
+function Tile({ label, x, rows, loading, failed = false }: { label: string; x?: Reading; rows?: string; loading: boolean; failed?: boolean }) {
   const prev = before(x)
   return <div className="flex min-h-16 flex-col justify-center rounded-lg border border-[var(--card-border)] px-3 py-2" title={x?.note || undefined}>
-    <span className="text-lg font-semibold tabular-nums">{loading ? '…' : rows ?? shown(x)}</span>
+    <span className="text-lg font-semibold tabular-nums">{failed ? 'not read' : loading ? '…' : rows ?? shown(x)}</span>
     <span className={MUTED}>{label}{prev ? ` · was ${prev}` : ''}</span>
     {!loading && x?.value != null && x.note ? <span className={`${MUTED} line-clamp-2`}>{x.note}</span> : null}
   </div>
@@ -54,16 +53,15 @@ export function ReleaseReport() {
     </p>
     {readError && <p role="alert" className="m-0 text-sm">{`The readout could not be read: ${readError}. Unknown.`}</p>}
 
-    <CiDaily />
-
+    {/* The day-by-day card (CiDaily) is off until the readout's series=day answers in time: it 502s on STG and PROD. */}
     <Section title="This week" source="GET /api/v1/readings/evaluation">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <Tile loading={!r} label="Delivery success" x={one(r, 'delivery_success_ratio')} />
-        <Tile loading={!r} label="PROD deploys" rows={r ? String(deploys) : '…'} />
-        <Tile loading={!r} label="Main → PROD, median" x={one(r, 'main_to_prod_p50_seconds')} />
-        <Tile loading={!r} label="Landed" rows={r ? String(landed.find(([k]) => k === 'landed')?.[1] ?? 0) : '…'} />
-        <Tile loading={!r} label="Walls hit" rows={r ? String(walls.reduce((n, [, v]) => n + v, 0)) : '…'} />
-        <Tile loading={!r} label="Fixes after a release" x={one(r, 'post_release_fixes')} />
+        <Tile failed={readout.isError} loading={!r} label="Delivery success" x={one(r, 'delivery_success_ratio')} />
+        <Tile failed={readout.isError} loading={!r} label="PROD deploys" rows={r ? String(deploys) : undefined} />
+        <Tile failed={readout.isError} loading={!r} label="Main → PROD, median" x={one(r, 'main_to_prod_p50_seconds')} />
+        <Tile failed={readout.isError} loading={!r} label="Landed" rows={r ? String(landed.find(([k]) => k === 'landed')?.[1] ?? 0) : undefined} />
+        <Tile failed={readout.isError} loading={!r} label="Walls hit" rows={r ? String(walls.reduce((n, [, v]) => n + v, 0)) : undefined} />
+        <Tile failed={readout.isError} loading={!r} label="Fixes after a release" x={one(r, 'post_release_fixes')} />
       </div>
     </Section>
 
@@ -130,7 +128,7 @@ export function ReleaseReport() {
         </ul>
       </Section>
       <Section title="Walls hit" source="wall_blocks (label wall, kind, seat)">
-        {walls.length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'None recorded' : 'Reading…'}</p>
+        {walls.length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'None recorded' : readout.isError ? 'Not read.' : 'Reading…'}</p>
           : <>
             <ul className="m-0 grid list-none grid-cols-1 gap-x-4 p-0 text-sm sm:grid-cols-2">{walls.slice(0, 8).map(([k, v]) => <li key={k} className="flex justify-between gap-2"><span className="min-w-0 truncate">{k}</span><span className="tabular-nums">{v}</span></li>)}</ul>
             {walls.length > 8 && <details className="mt-1 text-xs"><summary className="cursor-pointer text-muted-foreground">{`${walls.length - 8} more`}</summary>
@@ -140,7 +138,7 @@ export function ReleaseReport() {
     </div>
 
     <Section title="Not measured" source="the readout's own status and note">
-      {unmeasured(r).length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'Every reading above has a value.' : 'Reading…'}</p>
+      {unmeasured(r).length === 0 ? <p className={`m-0 ${MUTED}`}>{r ? 'Every reading above has a value.' : readout.isError ? 'Not read.' : 'Reading…'}</p>
         : <ul className="m-0 list-none p-0 text-xs">{unmeasured(r).map((x, k) => <li key={k}>{`${x.name}${x.labels && Object.keys(x.labels).length ? ` (${Object.values(x.labels).join(', ')})` : ''}: ${x.status === 'too_few' ? 'too few samples' : x.note || 'unmeasured'}`}</li>)}</ul>}
     </Section>
 

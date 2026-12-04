@@ -1,0 +1,26 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { authedFetch } from '@/api/client'
+
+// Design review of STG 363b0605e (2026-12-04): the readout 502'd and "This week" kept showing "…"; and the day series
+// (series=day) took the readout down with it, so the page does not ask for it while the day card is off.
+vi.mock('@/api/client', async original => ({
+  ...await original<object>(),
+  authedFetch: vi.fn(async () => { throw new Error('release readings: HTTP 502') }),
+}))
+vi.mock('../releaseReportReads', () => ({
+  fetchRunning: vi.fn(async () => []),
+  fetchQueue: vi.fn(async () => []),
+  fetchUnreleased: vi.fn(async () => ({})),
+}))
+
+describe('ReleaseReport', () => {
+  it('says the week was not read when the readout fails, and never asks for the day series', async () => {
+    const { ReleaseReport } = await import('../ReleaseReport')
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReleaseReport /></QueryClientProvider>)
+    expect((await screen.findAllByText('not read', undefined, { timeout: 4000 })).length).toBe(6)
+    const urls = vi.mocked(authedFetch).mock.calls.map(c => String(c[1]))
+    expect(urls.some(u => u.includes('series=day'))).toBe(false)
+  })
+})
