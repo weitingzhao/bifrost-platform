@@ -446,6 +446,22 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return s.agentThreads.Titles(ctx)
 	}
+	workforce.Sessions = func(ctx context.Context) (map[string][]catalog.SessionRef, error) {
+		if s.agentThreads == nil {
+			return nil, errors.New("the thread list is not wired")
+		}
+		got, err := s.agentThreads.Sessions(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[string][]catalog.SessionRef, len(got))
+		for k, ss := range got {
+			for _, x := range ss {
+				out[k] = append(out[k], catalog.SessionRef{Vendor: x.Vendor, Thread: x.Thread, LastBeat: x.LastBeat.UTC()})
+			}
+		}
+		return out, nil
+	}
 	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})

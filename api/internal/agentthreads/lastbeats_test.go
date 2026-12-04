@@ -141,3 +141,32 @@ func TestTitlesKeepTheNewestTitledBeat(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// Origin: 2026-12-04, UI line's letter: Crew could join the workforce with
+// the thread list only by title, which breaks on a rename or a duplicate;
+// the list does not show the sidebar. Sessions keys each session like
+// LastBeats and names its harness sessions, newest beat first. Control: a
+// codex session with no sidebar is keyed by its own thread.
+func TestSessionsNameEachKeysHarnessSessionsNewestFirst(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "s.json"))
+	at := time.Date(2026, 12, 4, 2, 0, 0, 0, time.UTC)
+	if err := store.Update(func(st *State) error {
+		st.Threads = map[string]Thread{
+			"claude/t1": {Thread: "t1", Vendor: "claude", Sidebar: "local_a", At: at},
+			"claude/t2": {Thread: "t2", Vendor: "claude", Sidebar: "local_a", At: at.Add(time.Minute)},
+			"codex/c1":  {Thread: "c1", Vendor: "codex", At: at},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(NewRecorder(store, DefaultConfig()), DefaultConfig(), nil, nil)
+	got, err := h.Sessions(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := got["local_a"]
+	if len(got) != 2 || len(a) != 2 || a[0].Thread != "t2" || a[1].Thread != "t1" || a[0].Vendor != "claude" || len(got["c1"]) != 1 {
+		t.Fatalf("%+v", got)
+	}
+}

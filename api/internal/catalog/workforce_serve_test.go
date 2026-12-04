@@ -102,6 +102,8 @@ temporary:
 		calls.Add(1)
 		asked = lines
 		return map[string]*Doing{"a": {ID: "I1"}, "b": nil}, nil
+	}, Sessions: func(context.Context) (map[string][]SessionRef, error) {
+		return map[string][]SessionRef{"local_a": {{Vendor: "claude", Thread: "e4f9"}}}, nil
 	}, Titles: func(context.Context) (map[string]string, error) {
 		return map[string]string{"local_a": "1 Foundation", "c9": "codex job"}, nil
 	}})
@@ -121,6 +123,11 @@ temporary:
 	// heartbeat title; one whose thread reported none has none.
 	if byseat["a"].ThreadTitle != "1 Foundation" || byseat["b"].ThreadTitle != "" {
 		t.Errorf("thread_title a=%q b=%q", byseat["a"].ThreadTitle, byseat["b"].ThreadTitle)
+	}
+	// Origin: 2026-12-04, UI line's letter: a member names its harness
+	// sessions, so a page joins it with the thread list without titles.
+	if ss := byseat["a"].Sessions; len(ss) != 1 || ss[0].Thread != "e4f9" || byseat["b"].Sessions != nil {
+		t.Errorf("sessions a=%+v b=%+v", ss, byseat["b"].Sessions)
 	}
 	// Origin: 2026-12-04, UI line's letter: a page names a member by the
 	// roster's display name first, the thread's title next, then the roster's
@@ -158,7 +165,9 @@ func TestWorkforceDoesNotWaitForALateInput(t *testing.T) {
 	start := time.Now()
 	got := s.Workforce(context.Background(), WorkforceInputs{
 		Doing: func(context.Context, []string) (map[string]*Doing, error) { <-release; return nil, nil },
-		Edges: func(context.Context) (json.RawMessage, time.Time, error) { return json.RawMessage(`{"readings":[]}`), time.Now(), nil },
+		Edges: func(context.Context) (json.RawMessage, time.Time, error) {
+			return json.RawMessage(`{"readings":[]}`), time.Now(), nil
+		},
 	})
 	if d := time.Since(start); d > 2*time.Second {
 		t.Fatalf("the answer waited %s for a late input", d)

@@ -61,6 +61,45 @@ func (h *Handler) Titles(_ context.Context) (map[string]string, error) {
 	return out, nil
 }
 
+// Session is one harness session as the thread list keys it.
+type Session struct {
+	Vendor   string
+	Thread   string
+	LastBeat time.Time
+}
+
+// Sessions is each session key's harness sessions, keyed like LastBeats (the
+// desktop sidebar thread when the beat carried one, else the beat's own
+// thread), newest beat first. For a reading in the same process (the map's
+// workforce read names a seat's sessions, so a page can join it with the
+// thread list, which does not list the sidebar). Read-only.
+func (h *Handler) Sessions(_ context.Context) (map[string][]Session, error) {
+	st, err := h.rec.State()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]Session{}
+	for _, t := range st.Threads {
+		k := t.Sidebar
+		if k == "" {
+			k = t.Thread
+		}
+		if k == "" || t.Thread == "" {
+			continue
+		}
+		out[k] = append(out[k], Session{Vendor: t.Vendor, Thread: t.Thread, LastBeat: t.At})
+	}
+	for _, ss := range out {
+		sort.Slice(ss, func(i, j int) bool {
+			if !ss[i].LastBeat.Equal(ss[j].LastBeat) {
+				return ss[i].LastBeat.After(ss[j].LastBeat)
+			}
+			return ss[i].Vendor+"/"+ss[i].Thread < ss[j].Vendor+"/"+ss[j].Thread
+		})
+	}
+	return out, nil
+}
+
 // Spawned is one desktop thread another one started (a side session).
 type Spawned struct {
 	// Sidebar is the thread (local_…), SpawnedFrom the thread that started it.

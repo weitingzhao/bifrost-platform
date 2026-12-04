@@ -65,6 +65,9 @@ type WorkforceInputs struct {
 	// Titles are the sessions' titles as their heartbeats reported them, by
 	// bare session (local_… or a codex session id).
 	Titles func(ctx context.Context) (map[string]string, error)
+	// Sessions are each session key's harness sessions, newest first, by bare
+	// session (local_… or a codex session id).
+	Sessions func(ctx context.Context) (map[string][]SessionRef, error)
 	// Sides are the side sessions: desktop threads another thread started,
 	// as their heartbeats name the opener, heard within SidesWithin.
 	Sides func(ctx context.Context) ([]SideSession, error)
@@ -106,6 +109,13 @@ type WaitsOwner struct {
 	OldestAt  *time.Time `json:"oldest_at"`
 }
 
+// SessionRef is one harness session as the thread list names it.
+type SessionRef struct {
+	Vendor   string    `json:"vendor"`
+	Thread   string    `json:"thread"`
+	LastBeat time.Time `json:"last_beat"`
+}
+
 // Member is one seat as the workforce read shows it.
 type Member struct {
 	Seat  string `json:"seat"`
@@ -117,7 +127,10 @@ type Member struct {
 	// name, else its thread's title, else the roster's name, else the seat
 	// id. DisplayFrom says which: roster, thread, name or seat.
 	DisplayName string `json:"display_name"`
-	DisplayFrom string `json:"display_from"`
+	// Sessions are the harness sessions the member's thread beat from, newest
+	// first, as the thread list names them (vendor, thread); absent when none.
+	Sessions    []SessionRef `json:"sessions,omitempty"`
+	DisplayFrom string       `json:"display_from"`
 	// Standing is department for a standing seat (owner, contract, outside)
 	// and task for one that ends when its job is done (temporary, side),
 	// which hangs under invited_by.
@@ -349,14 +362,16 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	// The lent inputs are read side by side: the page waits for the slowest,
 	// not for their sum.
 	var (
-		wg        sync.WaitGroup
-		signsOf   map[string]ThreadSigns
-		signsErr  error
-		doingOf   map[string]*Doing
-		doingErr  error
-		titles    map[string]string
-		titlesErr error
-		edges     edgesRead
+		wg          sync.WaitGroup
+		signsOf     map[string]ThreadSigns
+		signsErr    error
+		doingOf     map[string]*Doing
+		doingErr    error
+		titles      map[string]string
+		titlesErr   error
+		sessions    map[string][]SessionRef
+		sessionsErr error
+		edges       edgesRead
 	)
 	// The ledgers and the edges are each waited for at most inputWait: they
 	// may wait on a cold build of another domain (the ledger's evidence reads
@@ -393,6 +408,14 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			edges = r
 		}()
 	}
+	if in.Sessions != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer safego.Recover("catalog.workforce.sessions")
+			sessions, sessionsErr = in.Sessions(ctx)
+		}()
+	}
 	if in.Titles != nil {
 		wg.Add(1)
 		go func() {
@@ -423,6 +446,11 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		out.Notes = append(out.Notes, "the threads' titles are not lent: thread_title is absent")
 	} else if titlesErr != nil {
 		out.Notes = append(out.Notes, "the threads' titles were not read: "+titlesErr.Error())
+	}
+	if in.Sessions == nil {
+		out.Notes = append(out.Notes, "the threads' sessions are not lent: sessions is absent")
+	} else if sessionsErr != nil {
+		out.Notes = append(out.Notes, "the threads' sessions were not read: "+sessionsErr.Error())
 	}
 	if doingLate {
 		out.Notes = append(out.Notes, fmt.Sprintf("the ledgers were not read within %s: doing is null until the next rebuild", s.inputWait()))
@@ -479,6 +507,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		m.Doing = doingOf[st.Seat]
 		m.ThreadTitle = titles[strings.TrimPrefix(m.Thread, "thread:")]
 		m.DisplayName, m.DisplayFrom = displayOf(st.Title, m.ThreadTitle, st.Name, st.Seat)
+		m.Sessions = sessions[strings.TrimPrefix(m.Thread, "thread:")]
 		m.Standing = standingOf(m.Kind)
 		// A temporary seat with no domain of its own works in the domain of
 		// the seat it works for; a seat with neither is in the outside bucket.
@@ -521,6 +550,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			m.ThreadTitle = m.Title
 		}
 		m.DisplayName, m.DisplayFrom = displayOf("", m.ThreadTitle, "", m.Seat)
+		m.Sessions = sessions[m.Seat]
 		m.Standing = standingOf(m.Kind)
 		d := domainOf(sd.dom, doc.Domains[sd.dom])
 		d.Members = append(d.Members, m)
