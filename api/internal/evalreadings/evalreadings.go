@@ -211,6 +211,7 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 		defer close(promDone)
 		t := time.Now()
 		promOut = promGroups(ctx, prom, w)
+		promOut = append(promOut, mcpLineReadings(ctx, prom, memoDomains(lk.DomainOf), w)...)
 		if st := statsOf(ctx); st != nil {
 			st.prom.Store(int64(time.Since(t)))
 		}
