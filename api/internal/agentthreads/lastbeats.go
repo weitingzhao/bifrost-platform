@@ -33,6 +33,34 @@ func (h *Handler) LastBeats(_ context.Context) (map[string]time.Time, error) {
 	return out, nil
 }
 
+// Titles is each session's title as its newest titled beat sent it, keyed
+// like LastBeats (the desktop sidebar thread when the beat carried one, else
+// the beat's own thread); a session that never sent a title is left out. For
+// a reading in the same process (the map's workforce read shows a seat's
+// thread by the title its desktop sidebar shows). Read-only.
+func (h *Handler) Titles(_ context.Context) (map[string]string, error) {
+	st, err := h.rec.State()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	at := map[string]time.Time{}
+	for _, t := range st.Threads {
+		k := t.Sidebar
+		if k == "" {
+			k = t.Thread
+		}
+		if k == "" || t.Title == "" {
+			continue
+		}
+		if cur, ok := at[k]; ok && !t.At.After(cur) {
+			continue
+		}
+		out[k], at[k] = t.Title, t.At
+	}
+	return out, nil
+}
+
 // Spawned is one desktop thread another one started (a side session).
 type Spawned struct {
 	// Sidebar is the thread (local_…), SpawnedFrom the thread that started it.

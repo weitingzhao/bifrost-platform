@@ -438,6 +438,14 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return out, nil
 	}
+	// The threads' titles are the thread list's, as the heartbeats reported
+	// them.
+	workforce.Titles = func(ctx context.Context) (map[string]string, error) {
+		if s.agentThreads == nil {
+			return nil, errors.New("the thread list is not wired")
+		}
+		return s.agentThreads.Titles(ctx)
+	}
 	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})

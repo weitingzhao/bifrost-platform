@@ -241,7 +241,8 @@
       "contracts": {
         "go_surface": [
           {"name": "api/internal/agentthreads.Handler.LastBeats", "users": ["api/internal/server"], "why": "each session's last heartbeat, keyed as the roster names it, for the map's workforce read"},
-          {"name": "api/internal/agentthreads.Handler.Spawned", "users": ["api/internal/server"], "why": "the desktop threads another thread started, as their beats name the opener, for the map's workforce read to list a seat's side sessions"}
+          {"name": "api/internal/agentthreads.Handler.Spawned", "users": ["api/internal/server"], "why": "the desktop threads another thread started, as their beats name the opener, for the map's workforce read to list a seat's side sessions"},
+          {"name": "api/internal/agentthreads.Handler.Titles", "users": ["api/internal/server"], "why": "each session's title as its heartbeats reported it, for the map's workforce read to show a seat's thread by its desktop sidebar title"}
         ],
         "public_packages": [
           "api/internal/lineage/assembly",

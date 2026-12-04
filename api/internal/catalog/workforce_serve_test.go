@@ -101,6 +101,8 @@ temporary:
 		calls.Add(1)
 		asked = lines
 		return map[string]*Doing{"a": {ID: "I1"}, "b": nil}, nil
+	}, Titles: func(context.Context) (map[string]string, error) {
+		return map[string]string{"local_a": "1 Foundation"}, nil
 	}})
 	if calls.Load() != 1 || len(asked) != 2 || asked[0] != "a" || asked[1] != "b" {
 		t.Fatalf("one batch of the live seats: calls=%d asked=%v", calls.Load(), asked)
@@ -113,6 +115,11 @@ temporary:
 	}
 	if byseat["a"].Doing == nil || byseat["a"].Doing.ID != "I1" || byseat["b"].Doing != nil {
 		t.Errorf("doing a=%+v b=%+v", byseat["a"].Doing, byseat["b"].Doing)
+	}
+	// Origin: 2026-12-04, UI line's letter: a seat carries its thread's
+	// heartbeat title; one whose thread reported none has none.
+	if byseat["a"].ThreadTitle != "1 Foundation" || byseat["b"].ThreadTitle != "" {
+		t.Errorf("thread_title a=%q b=%q", byseat["a"].ThreadTitle, byseat["b"].ThreadTitle)
 	}
 	failed := s.Workforce(context.Background(), WorkforceInputs{Doing: func(context.Context, []string) (map[string]*Doing, error) {
 		return nil, context.DeadlineExceeded

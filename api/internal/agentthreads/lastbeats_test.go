@@ -110,3 +110,34 @@ func TestPostedSpawnedFromIsKeptAcrossBeats(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// Origin: 2026-12-04, UI line's letter: the Owner knows a seat by the title
+// its desktop sidebar shows, and the workforce named seats only by id.
+// Titles keys each session like LastBeats and keeps the title of its newest
+// titled beat; a newer beat with no title keeps the older title, and a
+// session that never sent one is left out. Control: local_a keeps "1 Foundation"
+// over the older "old".
+func TestTitlesKeepTheNewestTitledBeat(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "s.json"))
+	at := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+	if err := store.Update(func(st *State) error {
+		st.Threads = map[string]Thread{
+			"claude/t1": {Thread: "t1", Vendor: "claude", Sidebar: "local_a", Title: "old", At: at},
+			"claude/t2": {Thread: "t2", Vendor: "claude", Sidebar: "local_a", Title: "1 Foundation", At: at.Add(time.Minute)},
+			"claude/t3": {Thread: "t3", Vendor: "claude", Sidebar: "local_a", At: at.Add(2 * time.Minute)},
+			"codex/c1":  {Thread: "c1", Vendor: "codex", Title: "plan", At: at},
+			"claude/t4": {Thread: "t4", Vendor: "claude", Sidebar: "local_b", At: at},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(NewRecorder(store, DefaultConfig()), DefaultConfig(), nil, nil)
+	got, err := h.Titles(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["local_a"] != "1 Foundation" || got["c1"] != "plan" {
+		t.Fatalf("%v", got)
+	}
+}
