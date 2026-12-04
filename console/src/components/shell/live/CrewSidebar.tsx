@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FrameSection, FrameSidebar, LiveRow, ModelMark, ModelTag,
+  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FrameSection, FrameSidebar, LiveRow, ModelMark, ModelTag,
   Popover, PopoverContent, PopoverTrigger, RoundButton, SegmentControl, type FrameTone,
 } from '@bifrost/ui'
 import { MoreHorizontal, X } from 'lucide-react'
@@ -88,28 +88,54 @@ const SEAT_DRAG = 'application/x-bifrost-seat'
 const draggedSeat = (e: React.DragEvent) => e.dataTransfer.getData(SEAT_DRAG) || null
 const carriesSeat = (e: React.DragEvent) => e.dataTransfer.types.includes(SEAT_DRAG)
 
-/** Find a line by what the viewer typed: its seat id, or a name that contains it. */
-function findLine(people: Person[], typed: string): Person | undefined {
-  const t = typed.trim().toLowerCase()
-  return t ? people.find(x => x.seat.toLowerCase() === t) ?? people.find(x => x.name.toLowerCase().includes(t)) : undefined
+/** What the Crew list asks the viewer in its own sheet (the system's prompt box looked like no other part of it):
+ * a name for a group, or the line to put someone under, picked from the list rather than typed. */
+type Ask =
+  | { kind: 'name'; title: string; value?: string; done: (name: string) => void }
+  | { kind: 'lead'; who: Person; done: (lead: Person | null) => void }
+const CrewAsk = createContext<(a: Ask) => void>(() => {})
+
+function AskSheet({ ask, people, onClose }: { ask: Ask | null; people: Person[]; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [shown, setShown] = useState<Ask | null>(null)
+  // A new question starts from its own value.
+  if (ask !== shown) { setShown(ask); setText(ask?.kind === 'name' ? ask.value ?? '' : '') }
+  const t = text.trim().toLowerCase()
+  const lines = ask?.kind === 'lead'
+    ? [...new Map(people.filter(x => x.seat !== ask.who.seat && (!t || x.name.toLowerCase().includes(t) || x.seat.toLowerCase().includes(t))).map(x => [x.seat, x])).values()]
+    : []
+  return (
+    <BottomSheet open={ask != null} onOpenChange={o => { if (!o) onClose() }} title={ask?.kind === 'lead' ? `Move ${ask.who.name} under…` : ask?.title ?? ''}>
+      {ask?.kind === 'name' ? (
+        <form className="live-ask" onSubmit={e => { e.preventDefault(); if (text.trim()) { ask.done(text.trim()); onClose() } }}>
+          <input autoFocus className="live-ask-input" aria-label={ask.title} value={text} onChange={e => setText(e.target.value)} />
+          <button type="submit" className="live-ask-go" disabled={!text.trim()}>Done</button>
+        </form>
+      ) : ask?.kind === 'lead' ? (
+        <div className="live-ask">
+          <input type="search" className="live-ask-input" aria-label="Find a line" placeholder="Find a line" value={text} onChange={e => setText(e.target.value)} />
+          <div className="live-ask-list" role="listbox" aria-label="Lines">
+            {t ? null : <button type="button" role="option" aria-selected={false} onClick={() => { ask.done(null); onClose() }}><b>To the top</b><small>Under nobody</small></button>}
+            {lines.map(x => <button key={x.seat} type="button" role="option" aria-selected={false} onClick={() => { ask.done(x); onClose() }}><b>{x.name}</b><small>{x.seat}</small></button>)}
+            {t && lines.length === 0 ? <p className="live-empty">No line matches “{text.trim()}”.</p> : null}
+          </div>
+        </div>
+      ) : null}
+    </BottomSheet>
+  )
 }
 
 function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnder }: { p: Person; who: string; indent: boolean; onOpen?: () => void; view: CrewView; edit: EditView; depth?: number; people: Person[]; dropUnder: boolean }) {
   const nav = useContext(SideNav)
+  const ask = useContext(CrewAsk)
   const [over, setOver] = useState(false)
   const d = depth ?? p.depth
   const pinned = view.pinned.includes(p.seat)
   const acts: [string, () => void][] = [
     [pinned ? 'Unpin' : 'Pin to top', () => edit(v => togglePinned(v, p.seat))],
     ...view.groups.map((g): [string, () => void] => [g.seats.includes(p.seat) ? `Remove from ${g.name}` : `Add to ${g.name}`, () => edit(v => toggleInGroup(v, g.id, p.seat))]),
-    [`New group with ${p.name}…`, () => { const name = window.prompt('Name the new group'); if (name) edit(v => newGroup(v, name, p.seat)) }],
-    ['Move under…', () => {
-      const t = window.prompt(`Move ${p.name} under which line? Type its name or seat (empty: to the top)`)
-      if (t == null) return
-      const lead = t.trim() ? findLine(people, t) : null
-      if (lead === undefined) { window.alert(`No line matches "${t}".`); return }
-      edit(v => setBy(moveUnder(v, people, p.seat, lead?.seat ?? null), 'lead'))
-    }],
+    [`New group with ${p.name}…`, () => ask({ kind: 'name', title: 'Name the new group', done: name => edit(v => newGroup(v, name, p.seat)) })],
+    ['Move under…', () => ask({ kind: 'lead', who: p, done: lead => edit(v => setBy(moveUnder(v, people, p.seat, lead?.seat ?? null), 'lead')) })],
     ...(p.seat in view.moved ? [['Back to where the roster puts it', () => edit(v => resetMove(v, p.seat))] as [string, () => void]] : []),
     [view.archived.includes(p.seat) ? 'Restore' : 'Archive', () => edit(v => toggleArchived(v, p.seat))],
   ]
@@ -124,7 +150,7 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
       onDragLeave={dropUnder ? () => setOver(false) : undefined}
       onDrop={dropUnder ? e => { const s2 = draggedSeat(e); setOver(false); if (s2 && s2 !== p.seat) { e.preventDefault(); e.stopPropagation(); edit(v => moveUnder(v, people, s2, p.seat)) } } : undefined}
     >
-      {harnessOf(p) && harnessOf(p) !== 'human' ? <ModelMark vendor={harnessOf(p)} size={12} badge decorative className="live-crew-mark" /> : null}
+      {harnessOf(p) && harnessOf(p) !== 'human' ? <ModelMark vendor={harnessOf(p)} size={14} badge decorative className="live-crew-mark" /> : null}
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <LiveRow
@@ -153,11 +179,12 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
 
 /** An own group's ⋯: rename or delete it (the people in it stay where the roster puts them). */
 function GroupMenu({ id, name, edit }: { id: string; name: string; edit: EditView }) {
+  const ask = useContext(CrewAsk)
   return (
     <Popover>
       <PopoverTrigger asChild><RoundButton label={`${name} options`}><MoreHorizontal aria-hidden /></RoundButton></PopoverTrigger>
       <PopoverContent align="end" data-glide-box className="live-menu">
-        <button type="button" data-glide onClick={() => { const n = window.prompt('Rename the group', name); if (n) edit(v => renameGroup(v, id, n)) }}>Rename</button>
+        <button type="button" data-glide onClick={() => ask({ kind: 'name', title: 'Rename the group', value: name, done: n => edit(v => renameGroup(v, id, n)) })}>Rename</button>
         <button type="button" data-glide onClick={() => edit(v => removeGroup(v, id))}>Delete group</button>
       </PopoverContent>
     </Popover>
@@ -170,6 +197,7 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
   const who = whoFromHash(hash) ?? EVERYONE
   const [view, edit] = useCrewView()
   const [find, setFind] = useState('')
+  const [askFor, setAskFor] = useState<Ask | null>(null)
   if (crew.wf.isError) return <p className="live-empty">{isSignedOutError(crew.wf.error) ? 'Sign in to see the crew.' : 'The crew could not be read.'}</p>
   if (!crew.wf.data) return <p className="live-empty">Reading…</p>
   const needle = find.trim().toLowerCase()
@@ -202,12 +230,13 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
   ]
   const allShut = keys.length > 0 && keys.every(k => view.shut[k] ?? (k.startsWith('dept:') && depts.find(d => `dept:${d.id}` === k)?.awake === 0))
   return (
+    <CrewAsk.Provider value={setAskFor}>
     <nav aria-label="Crew" className="live-crew-nav">
       <input type="search" className="live-crew-find" aria-label="Search people and work" placeholder="Search people and work" value={find} onChange={e => setFind(e.target.value)} />
       <SegmentControl className="live-crew-by" ariaLabel="List by" value={view.by} onChange={by => edit(v => setBy(v, by as CrewBy))}
         options={[{ value: 'domain', label: 'Domain' }, { value: 'lead', label: 'Lead' }]} />
       <div className="live-crew-tools">
-        <button type="button" onClick={() => { const name = window.prompt('Name the new group'); if (name) edit(v => newGroup(v, name)) }}>+ New group</button>
+        <button type="button" onClick={() => setAskFor({ kind: 'name', title: 'Name the new group', done: name => edit(v => newGroup(v, name)) })}>+ New group</button>
         <button type="button" onClick={() => edit(v => ({ ...v, shut: Object.fromEntries(keys.map(k => [k, !allShut])) }))}>{allShut ? 'Expand all' : 'Collapse all'}</button>
       </div>
       <p className="live-crew-legend" aria-label="What the dots mean"><span data-tone="run" />Working <span data-tone="warn" />Waiting on you <span data-tone="fail" />Host lost <span data-tone="ok" />Awake</p>
@@ -242,6 +271,8 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
       {needle && depts.length === 0 ? <p className="live-empty">Nobody matches.</p> : null}
       {crew.lettersUnread ? <p className="live-empty">Letters not read: who asked you is not known.</p> : null}
     </nav>
+    <AskSheet ask={askFor} people={all} onClose={() => setAskFor(null)} />
+    </CrewAsk.Provider>
   )
 }
 

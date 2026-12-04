@@ -82,6 +82,19 @@ describe('LiveFrame on Crew', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to the roster' }))
     expect(screen.queryByText(/kept in this browser only/)).toBeNull()
   })
+  // Design line's STG review of 204d7245a (2026-12-03, item 5): Move under… and naming a group used the system's prompt
+  // box, unlike the rest of the page; they ask in the list's own sheet, and the line is picked, not typed.
+  it('asks Move under… in its own sheet, picking the line from a list', async () => {
+    localStorage.setItem('bifrost-crew-view', JSON.stringify({ by: 'lead' }))
+    mount()
+    const more = (await screen.findAllByRole('button', { name: /^Options for / }))[0]
+    fireEvent.click(more)
+    fireEvent.click(await screen.findByRole('button', { name: 'Move under…' }))
+    const lines = await screen.findByRole('listbox', { name: 'Lines' })
+    const pick = within(lines).getAllByRole('option').find(o => !/To the top/.test(o.textContent ?? ''))!
+    fireEvent.click(pick)
+    expect(await screen.findByText(/1 moved by you, kept in this browser only/)).toBeTruthy()
+  })
   it('opens the same person again after the right rail was closed', async () => {
     window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
     mount()

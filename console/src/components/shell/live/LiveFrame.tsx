@@ -91,7 +91,7 @@ function Switcher({ scope, hash, items, onPick, withViews = true, goTo = go, cat
     return (
       <div key={m.id} className="live-switch-col" data-frame="switch-col">
         <button type="button" className="live-switch-menu" data-frame="switch-menu" data-rest={m.tabs[0]?.href ?? '#command'} aria-current={!catalog && m.id === scope ? 'true' : undefined} onClick={() => { goTo(m.tabs[0]?.href ?? '#command'); onPick(true) }}>
-          {m.id === NOW && Icon ? <Icon aria-hidden /> : null}<b>{scopeName(m.id)}</b>{n ? <span className="live-n">{n}</span> : null}
+          {/* Every menu's mark, the same as on its tabs. */}{Icon ? <Icon aria-hidden /> : null}<b>{scopeName(m.id)}</b>{n ? <span className="live-n">{n}</span> : null}
         </button>
         <div className="live-switch-pages" data-frame="switch-pages">
           {m.tabs.map(t => <button key={t.href} type="button" data-frame="switch-page" data-rest={t.href} aria-current={!catalog && t.href === hash ? 'page' : undefined} onClick={() => { goTo(t.href); onPick(false) }}>{t.label}</button>)}
@@ -162,6 +162,56 @@ export function findPages(q: string): { menu: string; page: string; href: string
     .map(({ words: _w, ...x }) => x)
 }
 
+/** Every menu's pages narrowed to the words typed: the + of the tabs and the phone's Go to list the same. */
+function FoundPages({ q, onPick }: { q: string; onPick: (href: string) => void }) {
+  const found = findPages(q)
+  return (
+    <div className="live-pick-found" role="listbox" aria-label="Pages found" data-glide-box>
+      {found.length ? found.map(x => {
+        const Icon = MENU_ICON[x.menu]
+        return (
+          <button key={x.href} type="button" role="option" aria-selected={false} data-glide data-landing={x.landing ? '' : undefined} onClick={() => onPick(x.href)}>
+            {Icon ? <Icon aria-hidden /> : null}<b>{x.page}</b>{x.landing ? null : <small>{scopeName(x.menu)}</small>}
+          </button>
+        )
+      }) : <p className="live-empty">No page matches “{q.trim()}”.</p>}
+    </div>
+  )
+}
+
+/** The phone's Go to: a field to find any page, the tabs the viewer keeps open (on any screen), then every menu.
+ * No autofocus: the keyboard would cover the list the viewer came to scroll. */
+function PhoneGoTo({ scope, hash, items, tabs, onPick }: { scope: Scope; hash: string; items: InboxItem[]; tabs: string[]; onPick: (home: boolean) => void }) {
+  const [q, setQ] = useState('')
+  const open = (href: string) => { go(href); onPick(false) }
+  const found = findPages(q)
+  return (
+    <div className="live-sheet">
+      <label className="live-pick-search">
+        <Search aria-hidden />
+        <input
+          type="search" placeholder="Find a page" aria-label="Find a page" value={q} onChange={e => setQ(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); open(found[0].href) } }}
+        />
+      </label>
+      {q.trim() ? <FoundPages q={q} onPick={open} /> : (
+        <>
+          {tabs.length > 1 ? (
+            <div className="live-open-tabs" role="group" aria-label="Open tabs">
+              {tabs.map(h => {
+                const t = tabTitle(h)
+                const Icon = t.menu ? MENU_ICON[t.menu] : undefined
+                return <button key={h} type="button" aria-current={h === hash ? 'page' : undefined} onClick={() => open(h)}>{Icon ? <Icon aria-hidden /> : null}<span>{t.page}</span></button>
+              })}
+            </div>
+          ) : null}
+          <Switcher scope={scope} hash={hash} items={items} onPick={onPick} />
+        </>
+      )}
+    </div>
+  )
+}
+
 function PagePicker({ scope, hash, items, onPage }: { scope: Scope; hash: string; items: InboxItem[]; onPage: (href: string) => void }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -181,16 +231,7 @@ function PagePicker({ scope, hash, items, onPage }: { scope: Scope; hash: string
           />
         </label>
         {q.trim() ? (
-          <div className="live-pick-found" role="listbox" aria-label="Pages found" data-glide-box>
-            {found.length ? found.map(x => {
-              const Icon = MENU_ICON[x.menu]
-              return (
-                <button key={x.href} type="button" role="option" aria-selected={false} data-glide data-landing={x.landing ? '' : undefined} onClick={() => pick(x.href)}>
-                  {Icon ? <Icon aria-hidden /> : null}<b>{x.page}</b>{x.landing ? null : <small>{scopeName(x.menu)}</small>}
-                </button>
-              )
-            }) : <p className="live-empty">No page matches “{q.trim()}”.</p>}
-          </div>
+          <FoundPages q={q} onPick={pick} />
         ) : (
           <Switcher catalog scope={scope} hash={hash} items={items} onPick={() => setOpen(false)} withViews={false} goTo={onPage} />
         )}
@@ -523,7 +564,7 @@ function EdgeDrop({ onDrop }: { onDrop: (edge: Edge, data: DataTransfer) => void
 
 /** The main pane's tabs, as in a browser: each is one page, the shown one holds the address; + at the end opens
  * another page in a new tab. Always shown, so the strip itself says where the viewer is. */
-function Tabs({ layout, edit, hash, picker, onPart }: { layout: ReturnType<typeof useViewerLayout>[0]; edit: Edit; hash: string; picker: ReactNode; onPart: (leafId: string | null) => void }) {
+function Tabs({ layout, edit, hash, onPart }: { layout: ReturnType<typeof useViewerLayout>[0]; edit: Edit; hash: string; onPart: (leafId: string | null) => void }) {
   const [drag, setDrag] = useState<number | null>(null)
   const [catching, setCatching] = useState(false)
   const spring = useRef<number | undefined>(undefined)
@@ -586,7 +627,6 @@ function Tabs({ layout, edit, hash, picker, onPart }: { layout: ReturnType<typeo
           {tabs.length > 1 ? <button type="button" aria-label={`Close ${paneTitle(t)}`} onClick={e => { e.stopPropagation(); close(i) }}><X aria-hidden /></button> : null}
         </div>
       ))}
-      {picker}
     </div>
   )
 }
@@ -667,6 +707,29 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     return () => window.removeEventListener('keydown', on)
   }, [edit])
 
+  // On a phone the dock tucks to its smallest while the viewer reads down a page and comes back on the way up or near
+  // the top, as the system's own bars do; a tap on the tucked dock works as on the full one.
+  const phoneRef = useRef<HTMLDivElement>(null)
+  const [tucked, setTucked] = useState(false)
+  useEffect(() => {
+    const el = phoneRef.current
+    if (wide || !el) return
+    // Distance run in one direction, so a smooth scroll's many small steps count as one move.
+    const last = new WeakMap<EventTarget, number>()
+    let run = 0
+    const on = (e: Event) => {
+      const t = e.target
+      if (!(t instanceof Element) || t.closest('[role="dialog"]')) return
+      const y = t.scrollTop, d = y - (last.get(t) ?? y)
+      last.set(t, y)
+      run = d > 0 === run > 0 ? run + d : d
+      if (y < 40 || run < -24) setTucked(false)
+      else if (run > 24 && y > 80) setTucked(true)
+    }
+    el.addEventListener('scroll', on, true)
+    return () => el.removeEventListener('scroll', on, true)
+  }, [wide, home])
+  useEffect(() => { setTucked(false) }, [hash, home])
   const scopeButton = (onClick: () => void) => (
     <ScopeButton label={scopeName(scope)} count={waits.length || undefined} countTone={waits.some(t => t.tone === 'fail') ? 'fail' : 'warn'} onClick={onClick} />
   )
@@ -700,7 +763,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     const behind = [...fixed, ...layout.shortcuts.behind.filter(k => !fixed.includes(k))]
     const pageKeys = LOOP_MENU.flatMap(m => m.tabs.map(t => `view:${t.href}`))
     return (
-      <div className="live-frame" data-live="phone" data-home={home ? '' : undefined}>
+      <div ref={phoneRef} className="live-frame" data-live="phone" data-home={home ? '' : undefined}>
         {home ? (
           <main className="live-home" data-frame="sidebar-sheet">
             <header className="live-large live-home-head">
@@ -715,22 +778,20 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
         ) : (
           <FramePane title={title} leading={<RoundButton label={`Back to ${scopeName(scope)}`} onClick={() => setHome(true)}><ChevronLeft aria-hidden /></RoundButton>}>
             <div className="live-large"><h1>{title}</h1></div>
-            {views}
+            {views ? <div className="live-views-bar">{views}</div> : null}
             {children}
           </FramePane>
         )}
-        {home ? (
-          <PhoneDock
-            scope={scopeButton(() => setSheet(s => (s === 'switch' ? null : 'switch')))}
-            items={layout.shortcuts.dock.map(shortcut)}
-            onMore={() => setSheet(s => (s === 'quick' ? null : 'quick'))}
-            moreOpen={sheet === 'quick'}
-          />
-        ) : null}
+        {/* The one way around on a phone, on the list and on a page alike: the menu (Go to), the viewer's shortcuts, +. */}
+        <PhoneDock
+          scope={scopeButton(() => setSheet(s => (s === 'switch' ? null : 'switch')))}
+          items={layout.shortcuts.dock.map(shortcut)}
+          onMore={() => setSheet(s => (s === 'quick' ? null : 'quick'))}
+          moreOpen={sheet === 'quick'}
+          collapsed={tucked && sheet == null}
+        />
         <BottomSheet open={sheet === 'switch'} onOpenChange={o => setSheet(o ? 'switch' : null)} title="Go to" label="Menus and pages" flush>
-          <div className="live-sheet">
-            <Switcher scope={scope} hash={hash} items={inbox.items} onPick={h => { setSheet(null); setHome(h) }} />
-          </div>
+          <PhoneGoTo scope={scope} hash={hash} items={inbox.items} tabs={layout.tabs} onPick={h => { setSheet(null); setHome(h) }} />
         </BottomSheet>
         <BottomSheet open={sheet === 'quick'} onOpenChange={o => setSheet(o ? 'quick' : null)} title="Shortcuts" label="Shortcuts">
           <ShortcutGrid items={behind.map(shortcut)} footer={<button type="button" className="live-more" onClick={() => setSheet('edit')}>Edit shortcuts</button>} />
@@ -798,7 +859,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const chrome = (
     <div className="live-chrome">
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
-      <Tabs layout={layout} edit={edit} hash={hash} picker={picker} onPart={setFocus} />
+      <Tabs layout={layout} edit={edit} hash={hash} onPart={setFocus} />
+      {picker}
       <div className="live-chrome-controls"><ViewsMenu />{railButton}</div>
     </div>
   )

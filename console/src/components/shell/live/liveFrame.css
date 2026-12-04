@@ -111,7 +111,7 @@
 .live-crew-by{margin:0 0 6px}
 /* Crew rows: the ⋯ at the end of a row opens pin and groups (shown on hover, always on touch). */
 .live-crew-row{position:relative}
-.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:23px;top:17px}
+.live-crew-mark{position:absolute;z-index:1;pointer-events:none;left:26px;top:22px}
 .live-crew-more{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:26px;height:26px;border-radius:13px;border:0;background:var(--frame-raised, color-mix(in srgb,var(--foreground) 10%,transparent));color:var(--foreground);opacity:0;cursor:pointer}
 .live-crew-more svg{width:15px;height:15px}
 .live-crew-row:hover .live-crew-more,.live-crew-more:focus-visible,.live-crew-more[data-state='open']{opacity:1}
@@ -125,7 +125,7 @@
 .live-crew-legend span[data-tone='warn']{background:var(--frame-dot-warn)}
 .live-crew-legend span[data-tone='fail']{background:var(--frame-dot-fail)}
 .live-crew-legend span[data-tone='ok']{background:var(--frame-dot-ok)}
-@media (pointer:coarse){.live-crew-more{opacity:1;width:36px;height:36px;border-radius:18px}.live-crew-tools button{min-height:44px;border-radius:22px}}
+@media (pointer:coarse){.live-crew-more{opacity:1;width:40px;height:40px;border-radius:20px}.live-crew-tools button{min-height:44px;border-radius:22px}}
 .live-around-plan{padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px}
 .live-around-goal{margin:0;font-size:13px;line-height:1.45}
 .live-around-bar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--foreground) 10%,transparent);overflow:hidden}
@@ -149,7 +149,7 @@
 .live-tab button svg, .live-tab-new svg { width: 13px; height: 13px; }
 .live-tab button:hover, .live-tab-new:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
 .live-tab-new { color: var(--muted-foreground); flex: none; }
-@media (pointer: coarse) { .live-tab { height: 40px; } .live-tab button, .live-tab-new { width: 36px; height: 36px; } }
+@media (pointer: coarse) { .live-tab { height: 40px; } .live-tab button, .live-tab-new { width: 40px; height: 40px; } }
 /* A menu's views stay at the top of the page as it scrolls: switching is one tap from anywhere on it. */
 .live-views-bar { position: sticky; top: 0; z-index: 3; margin: -6px 0 12px; padding: 6px 0; background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .live-views-bar .live-views-seg { margin: 0; }
@@ -158,8 +158,10 @@
    part's frame, so the frames hold pages only and the row stays put whether the area is cut or not. */
 .live-stage { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .live-chrome { display: flex; align-items: center; gap: 8px; height: 46px; padding: 6px 8px 0 6px; flex: none; }
-.live-chrome > .live-tabs { flex: 1; min-width: 0; padding: 0; }
-.live-chrome-controls { display: flex; align-items: center; gap: 8px; flex: none; }
+.live-chrome > .live-tabs { flex: 0 1 auto; min-width: 0; padding: 0; }
+/* The + sits outside the tabs' scroller, right after it: in reach however many tabs scroll beside it. */
+.live-chrome > .live-tab-new { flex: none; }
+.live-chrome-controls { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 /* Each part's frame: no top bar above the main page now, so its page starts near the top; the scrollbar keeps off
    the rounded corners. */
 .live-frame .live-main[data-frame='pane'] { margin: 0; }
@@ -243,3 +245,33 @@
 .live-tab:has(.live-tab-part[data-other]):hover, .live-tab:has(.live-tab-part[data-other]):focus-visible { max-width: 640px; }
 .live-tab-part:first-child { flex: 0 1 auto; min-width: 3.5em; }
 .live-tab-part:first-child b { overflow: hidden; text-overflow: ellipsis; }
+/* Phone: the menu's pages scroll with the page (pages keep their own sticky bars; two would stack). */
+.live-frame[data-live='phone'] .live-views-bar { position: static; margin: 0 0 12px; padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* Phone Go to: the tabs kept open, one swipeable row above the menus. */
+/* 16px so iOS does not zoom the page when the field takes focus; 44px for a thumb. */
+.live-sheet .live-pick-search { height: 44px; margin: 0 0 12px; }
+.live-sheet .live-pick-search input { font-size: 16px; }
+.live-open-tabs { display: flex; gap: 6px; margin: 0 -2px 14px; padding: 0 2px 2px; overflow-x: auto; scrollbar-width: none; }
+.live-open-tabs button { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 200px; height: 36px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; font-size: 14px; cursor: pointer; }
+.live-open-tabs button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-open-tabs button svg { width: 15px; height: 15px; flex: none; color: var(--muted-foreground); }
+.live-open-tabs button[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 14%, transparent); font-weight: 600; }
+/* The dock tucks and comes back with a short ease, not a jump. */
+.live-frame[data-live='phone'] [data-frame='dock'] > * { transition: height 220ms ease, width 220ms ease, opacity 180ms ease; }
+/* Touch: every control at least 40px. */
+@media (pointer: coarse) {
+  .live-crew-by [role='radio'], .live-crew-by button { min-height: 40px; }
+  .live-frame [data-frame='sidebar'] > [data-frame-part='head'] button[data-frame='round'] { width: 40px; height: 40px; }
+}
+/* Phone: no text under 12px. */
+.live-frame[data-live='phone'] :is(.live-switch-grp h4, .live-dept-count, .live-crew-legend, .live-around-counts, .live-n),
+.live-frame[data-live='phone'] :is(.crew-dh, .crew-rt small, .crew-badge, .crew-link, .crew-pn small, .crew-said-live, .crew-said-red, .crew-said-demo, .crew-rd, .crew-steps small, .crew-goal small, .crew-fbar button small) { font-size: 12px; }
+/* The Crew list's own questions: a name, or the line to put someone under. */
+.live-ask { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 8px; }
+.live-ask-input { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; outline: 0; background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; font-size: 16px; }
+.live-ask-go { align-self: flex-end; min-width: 96px; height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-weight: 600; cursor: pointer; }
+.live-ask-go:disabled { opacity: 0.45; cursor: default; }
+.live-ask-list { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; }
+.live-ask-list button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--foreground); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.live-ask-list button:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.live-ask-list small { color: var(--muted-foreground); font-size: 12px; }

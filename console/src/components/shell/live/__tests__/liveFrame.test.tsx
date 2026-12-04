@@ -258,6 +258,20 @@ describe('LiveFrame on a phone', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to Now' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Now' })).toBeTruthy()
   })
+  // LANE-UIDESIGN phone review 2026-12-03: on a page the dock went away and another menu was only reachable by going
+  // Back first; the dock now stays on a page, and its Go to finds any page and lists the tabs kept open.
+  it('keeps the dock on a page, and its Go to finds pages and lists the open tabs', async () => {
+    localStorage.setItem('bifrost.shell.layout.v1:viewer-a', JSON.stringify({ tabs: ['#command', '#work?section=ci'], tab: 0 }))
+    mount()
+    fireEvent.click(await screen.findByText('Deploy platform to PROD'))
+    expect(await screen.findByText('Page body')).toBeTruthy()
+    const dock = screen.getByRole('navigation', { name: 'Main' })
+    fireEvent.click(within(dock).getAllByRole('button')[0])
+    const sheet = await screen.findByRole('dialog')
+    expect(within(within(sheet).getByRole('group', { name: 'Open tabs' })).getByRole('button', { name: /CI/ })).toBeTruthy()
+    fireEvent.change(within(sheet).getByRole('searchbox', { name: 'Find a page' }), { target: { value: 'ledg' } })
+    expect(within(within(sheet).getByRole('listbox', { name: 'Pages found' })).getByRole('option', { name: /Ledgers/ })).toBeTruthy()
+  })
   it('treats only the home addresses as the list', () => {
     expect(isHomeAddress('#command')).toBe(true)
     expect(isHomeAddress('#crew?section=people')).toBe(false)
