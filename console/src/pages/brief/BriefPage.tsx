@@ -44,14 +44,15 @@ function stepText(text: string) {
 }
 
 /** One bar per day, scaled to the row's largest; a day with no reading is a dash on the baseline. */
-function Bars({ values, top: shared }: { values: (number | null)[]; top?: number | undefined }) {
+function Bars({ values, top: shared, few }: { values: (number | null)[]; top?: number | undefined; few?: boolean[] | undefined }) {
   const top = shared ?? Math.max(0, ...values.map(v => v ?? 0))
   const w = 100 / Math.max(values.length, 1)
   const h = (v: number) => (top > 0 ? Math.max(1, (v / top) * 24) : 1)
   return (
     <svg className="brief-bars" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
       {values.map((v, i) =>
-        v == null ? <rect key={i} x={i * w + w * 0.3} y={22.5} width={w * 0.4} height={1.5} className="brief-bar-gap" />
+        v == null && few?.[i] ? <rect key={i} x={i * w + w * 0.25} y={17} width={w * 0.5} height={6.5} className="brief-bar-few" vectorEffect="non-scaling-stroke" />
+        : v == null ? <rect key={i} x={i * w + w * 0.3} y={22.5} width={w * 0.4} height={1.5} className="brief-bar-gap" />
           : <rect key={i} x={i * w + w * 0.15} y={24 - h(v)} width={w * 0.7} height={h(v)} className="brief-bar" />,
       )}
     </svg>
@@ -68,7 +69,7 @@ function Breakable({ text }: { text: string }) {
 function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
   const text = (block === 'ci-failures' && index === 1) || (block === 'ci-highlights' && index === 0) ? stepText(cell.text) : cell.text
   // The values stay in the text for a screen reader and the agent's face; the bars are for the eye.
-  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} top={cell.barsTop} /><span className="brief-visually-hidden">{cell.text}</span></span>
+  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} top={cell.barsTop} few={cell.barsFew} /><span className="brief-visually-hidden">{cell.text}</span></span>
   if (cell.share != null)
     return <span className="brief-share"><span className="brief-share-bar" style={{ width: `${Math.round(cell.share * 100)}%` }} /><span className="brief-share-text">{cell.text}</span></span>
   return (

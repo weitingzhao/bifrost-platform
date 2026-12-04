@@ -97,10 +97,17 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   const lines = [...byRow].filter(([, line]) => line.some(r => r?.value != null))
   const total = (line: (Reading | undefined)[]) => line.reduce((a, r) => a + (r?.value ?? 0), 0)
   if (counts) lines.sort((x, y) => total(y[1]) - total(x[1]))
+  const least = rs.find(r => r.status === 'too_few' && r.min_samples != null)?.min_samples
+  const gaps = least != null
+    ? `– is a day with no record; few is a day with too few to judge (under ${least})`
+    : 'a gap (–) is a day with no record'
   const top = counts ? Math.max(0, ...lines.flatMap(([, line]) => line.map(r => r?.value ?? 0))) : undefined
   const rows: Cell[][] = lines.map(([name, line]) => {
     const values = line.map(r => r?.value ?? null)
-    const bars: Cell = { text: line.map(r => (r?.value == null ? '–' : valueText(r).text)).join(' '), bars: values, title: `${first} to ${end}, oldest first`, ...(top != null ? { barsTop: top } : {}) }
+    // A day the readout judged too few (a row, too_few) is not a day with no record (no row): drawn and written apart
+    // (UI chief of staff, 2026-12-04: Nov 27–29 read as missing records; they were days with almost no runs).
+    const few = line.map(r => r?.status === 'too_few')
+    const bars: Cell = { text: line.map((r, i) => (few[i] ? 'few' : r?.value == null ? '–' : valueText(r).text)).join(' '), bars: values, title: `${first} to ${end}, oldest first`, ...(top != null ? { barsTop: top } : {}), ...(few.some(Boolean) ? { barsFew: few } : {}) }
     if (counts) {
       const r = line[last]
       return [{ text: name }, bars, r?.value != null ? valueText(r) : muted('–', `none recorded on ${end}`)]
@@ -112,8 +119,8 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   return {
     ...b, columns: [src.head ?? b.columns[0], 'By day', counts ? end : 'Last'], rows, lead: undefined, axis: `${first} – ${end}`,
     notes: [counts
-      ? `By day: ${first} to ${end} (Chicago), oldest first, one scale for the whole block; a gap (–) is a day with none recorded. ${end}: the window's last day. Rows: most first.`
-      : `By day: ${first} to ${end} (Chicago), oldest first, each row on its own scale; a gap (–) is a day with no value (no record, or too few to judge). Last: the latest day that has one, dated when it is not ${end}.`],
+      ? `By day: ${first} to ${end} (Chicago), oldest first, one scale for the whole block; ${gaps}. ${end}: the window's last day. Rows: most first.`
+      : `By day: ${first} to ${end} (Chicago), oldest first, each row on its own scale; ${gaps}. Last: the latest day that has one, dated when it is not ${end}.`],
   }
 }
 

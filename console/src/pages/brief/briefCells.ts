@@ -14,6 +14,7 @@ export type Reading = {
   unit?: string
   status?: string
   samples?: number
+  min_samples?: number
   note?: string
   prev?: number | null
   prev_status?: string
@@ -62,7 +63,7 @@ export type BriefSources = {
   prodRecords?: boolean | null
 }
 
-export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
+export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** Days the readout judged too few to give a value (a row with too_few), drawn apart from a day with no record. */ barsFew?: boolean[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
 export type Block = {
   id: BlockId
   title: string

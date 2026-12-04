@@ -552,6 +552,18 @@ describe('views', () => {
     expect(runs.rows[0][1].barsTop).toBeUndefined()
     expect([runs.rows[0][2].text, runs.rows[0][2].sub]).toEqual(['80.0%', 'Dec 3'])
   })
+  // 2026-12-04, UI chief of staff: Nov 27–29 drew as – for every pipeline and read as missing records; the readout had a
+  // too_few row (one run a day) for one pipeline and no row for the rest. The two are written and drawn apart.
+  it('tells a day too few to judge from a day with no record', () => {
+    const d = (from: string, v: number | null, status = 'ok') => ({ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: v, unit: 'ratio', status, samples: v == null ? 1 : 300, min_samples: 5, window: { from, to: from } })
+    const evr: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.95, unit: 'ratio' }] }
+    const series: Evaluation = { readings: [d('2026-12-01T06:00:00Z', null, 'too_few'), d('2026-12-03T06:00:00Z', 0.95)] }
+    const days = { name: 'ci_success_ratio', value: null, unit: 'ratio', window: { from: '2026-12-02T06:00:00Z', to: '2026-12-02T06:00:00Z' } }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-runs&view=trend&days=3'), { evaluation: { ok: true, data: evr }, series: { ok: true, data: { readings: [...series.readings!, days] } } })
+    expect(b.rows[0][1].text).toBe('few – 95.0%')
+    expect(b.rows[0][1].barsFew).toEqual([true, false, false])
+    expect(b.notes?.[0]).toContain('– is a day with no record; few is a day with too few to judge (under 5)')
+  })
 })
 
 // 2026-12-04, UI chief-of-staff line: what the blocks cannot answer was said in the conversation, so the Owner read two
