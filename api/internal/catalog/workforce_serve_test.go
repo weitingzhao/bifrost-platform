@@ -88,10 +88,11 @@ func TestWorkforceAsksTheLedgersOnceForAllSeats(t *testing.T) {
 	_ = s.kept().Write(keptIndex, ix)
 	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
 		return []byte(`seats:
-  - {id: a, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}
+  - {id: a, name: map, title: "Foundation / 地图", charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_a}
   - {id: b, charter: b.md, domain_id: foundation, kind: owner, harness: claude, session: local_b}
 temporary:
   - {id: gone, domain_id: foundation, kind: temporary, harness: codex, started: 2026-12-01, ended: 2026-12-01}
+  - {id: job, domain_id: foundation, kind: temporary, harness: codex, session: c9, invited_by: a, started: 2026-12-04}
 `), true, nil
 	}}
 	s.keepSeats("infra", tree)
@@ -102,9 +103,9 @@ temporary:
 		asked = lines
 		return map[string]*Doing{"a": {ID: "I1"}, "b": nil}, nil
 	}, Titles: func(context.Context) (map[string]string, error) {
-		return map[string]string{"local_a": "1 Foundation"}, nil
+		return map[string]string{"local_a": "1 Foundation", "c9": "codex job"}, nil
 	}})
-	if calls.Load() != 1 || len(asked) != 2 || asked[0] != "a" || asked[1] != "b" {
+	if calls.Load() != 1 || len(asked) != 3 || asked[0] != "a" || asked[1] != "b" || asked[2] != "job" {
 		t.Fatalf("one batch of the live seats: calls=%d asked=%v", calls.Load(), asked)
 	}
 	byseat := map[string]Member{}
@@ -120,6 +121,17 @@ temporary:
 	// heartbeat title; one whose thread reported none has none.
 	if byseat["a"].ThreadTitle != "1 Foundation" || byseat["b"].ThreadTitle != "" {
 		t.Errorf("thread_title a=%q b=%q", byseat["a"].ThreadTitle, byseat["b"].ThreadTitle)
+	}
+	// Origin: 2026-12-04, UI line's letter: a page names a member by the
+	// roster's display name first, the thread's title next, then the roster's
+	// name and the seat id, and tells a standing seat from a task. Control:
+	// b, with no title anywhere, reads its seat id.
+	for _, c := range []struct{ seat, name, from, standing string }{
+		{"a", "Foundation / 地图", "roster", "department"}, {"b", "b", "seat", "department"}, {"job", "codex job", "thread", "task"}} {
+		m := byseat[c.seat]
+		if m.DisplayName != c.name || m.DisplayFrom != c.from || m.Standing != c.standing {
+			t.Errorf("%s: display %q from %q standing %q", c.seat, m.DisplayName, m.DisplayFrom, m.Standing)
+		}
 	}
 	failed := s.Workforce(context.Background(), WorkforceInputs{Doing: func(context.Context, []string) (map[string]*Doing, error) {
 		return nil, context.DeadlineExceeded

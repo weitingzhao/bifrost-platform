@@ -113,11 +113,20 @@ type Member struct {
 	// ThreadTitle is the title the seat's thread last reported in its
 	// heartbeats (the desktop sidebar's title); absent when none was reported.
 	ThreadTitle string `json:"thread_title,omitempty"`
-	Kind        string `json:"kind"`
-	Harness     string `json:"harness,omitempty"`
-	Account     string `json:"account,omitempty"`
-	Thread      string `json:"thread,omitempty"`
-	Via         string `json:"via,omitempty"`
+	// DisplayName is what a page names the member by: the roster's display
+	// name, else its thread's title, else the roster's name, else the seat
+	// id. DisplayFrom says which: roster, thread, name or seat.
+	DisplayName string `json:"display_name"`
+	DisplayFrom string `json:"display_from"`
+	// Standing is department for a standing seat (owner, contract, outside)
+	// and task for one that ends when its job is done (temporary, side),
+	// which hangs under invited_by.
+	Standing string `json:"standing"`
+	Kind     string `json:"kind"`
+	Harness  string `json:"harness,omitempty"`
+	Account  string `json:"account,omitempty"`
+	Thread   string `json:"thread,omitempty"`
+	Via      string `json:"via,omitempty"`
 	// Addresses are how mail names this seat in from and to: its thread,
 	// roster:<seat> and the seat's name.
 	Addresses []string `json:"addresses"`
@@ -451,6 +460,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		m.Awake = awakeOf(signs, now)
 		m.Doing = doingOf[st.Seat]
 		m.ThreadTitle = titles[strings.TrimPrefix(m.Thread, "thread:")]
+		m.DisplayName, m.DisplayFrom = displayOf(st.Title, m.ThreadTitle, st.Name, st.Seat)
+		m.Standing = standingOf(m.Kind)
 		// A temporary seat with no domain of its own works in the domain of
 		// the seat it works for; a seat with neither is in the outside bucket.
 		dom := st.Domain
@@ -491,6 +502,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		} else {
 			m.ThreadTitle = m.Title
 		}
+		m.DisplayName, m.DisplayFrom = displayOf("", m.ThreadTitle, "", m.Seat)
+		m.Standing = standingOf(m.Kind)
 		d := domainOf(sd.dom, doc.Domains[sd.dom])
 		d.Members = append(d.Members, m)
 		d.Headcount[orUnknown(m.Harness)]++
@@ -795,4 +808,28 @@ func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc,
 	}
 	out.Notes = append(out.Notes, fmt.Sprintf("side sessions: threads a seat's thread started, directly or through other side sessions, as their heartbeats name the opener, heard in the last %d days; %d listed, %d reach no seat", int(SidesWithin/(24*time.Hour)), len(placed), unplaced))
 	return placed
+}
+
+// displayOf picks the name a page shows: the roster's display name, the
+// thread's title, the roster's name, the seat id, the first one written.
+func displayOf(roster, thread, name, seat string) (string, string) {
+	switch {
+	case strings.TrimSpace(roster) != "":
+		return strings.TrimSpace(roster), "roster"
+	case strings.TrimSpace(thread) != "":
+		return strings.TrimSpace(thread), "thread"
+	case strings.TrimSpace(name) != "":
+		return strings.TrimSpace(name), "name"
+	}
+	return seat, "seat"
+}
+
+// standingOf is department for a standing kind of seat and task for one that
+// ends with its job.
+func standingOf(kind string) string {
+	switch kind {
+	case "temporary", "side":
+		return "task"
+	}
+	return "department"
 }

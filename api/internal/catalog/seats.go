@@ -20,8 +20,10 @@ import (
 
 // Seat is one row of the roster as served.
 type Seat struct {
-	Seat   string `json:"seat"`
-	Name   string `json:"name,omitempty"`
+	Seat string `json:"seat"`
+	Name string `json:"name,omitempty"`
+	// Title is the roster's display name for the seat, when it writes one.
+	Title  string `json:"title,omitempty"`
 	Thread string `json:"thread,omitempty"`
 	// Via is "liaison" when no session sits the seat and Thread is the
 	// liaison's thread, which receives its mail; Liaison is that thread as
@@ -162,7 +164,7 @@ func (s *Scanner) seatsDoc() SeatsDoc {
 		}
 	}
 	for _, r := range append(append([]seatRow{}, k.Rows...), k.Outside...) {
-		x := Seat{Seat: r.ID, Name: r.Name, Thread: thread(r.Session), Liaison: thread(r.Liaison), AlsoDomains: r.AlsoDomainIDs, Kind: r.Kind,
+		x := Seat{Seat: r.ID, Name: r.Name, Title: r.Title, Thread: thread(r.Session), Liaison: thread(r.Liaison), AlsoDomains: r.AlsoDomainIDs, Kind: r.Kind,
 			Harness: r.Harness, Mailbox: r.Mailbox, Charter: r.Charter, Started: r.Started, Ended: r.Ended,
 			Account: r.Account, RunKey: r.RunKey, InvitedBy: r.InvitedBy, Note: r.Note}
 		if r.DomainID != nil {

@@ -215,7 +215,10 @@ type seatRow struct {
 	// Who sits it (GET /catalog/seats): the
 	// thread (session), its harness and whether its mailbox is registered;
 	// a temporary visit's start and end as the roster writes them.
-	Name    string `json:"name,omitempty" yaml:"name"`
+	Name string `json:"name,omitempty" yaml:"name"`
+	// Title is the seat's display name, in any language; the threads that sit
+	// it are titled after it.
+	Title   string `json:"title,omitempty" yaml:"title"`
 	Session string `json:"session,omitempty" yaml:"session"`
 	// Liaison is the thread that receives a seat's mail while no session
 	// sits it (a placeholder seat another line builds for).
