@@ -128,7 +128,7 @@ func standardSteps(l Law, grades map[string]StandardGrade, since map[[2]string]t
 	sts := standardsOf(l.Standards)
 	out := make([]LawStep, 0, len(sts))
 	for _, s := range sts {
-		st := LawStep{Standard: s.ID, Title: s.ID + "：" + s.Text}
+		st := LawStep{Standard: s.ID, Title: standardTitle(s)}
 		if g, ok := grades[standardKey(l.Code, s.ID)]; ok {
 			st.Grade, st.GradeFrom, st.GradeBy, st.GradeAt, st.GradeRef, st.Attribution = g.Grade, GradeSourceVerify, g.By, g.At, g.Ref, g.Attribution
 			// A conclusion from before the standard's current wording was
@@ -141,4 +141,15 @@ func standardSteps(l Law, grades map[string]StandardGrade, since map[[2]string]t
 		out = append(out, st)
 	}
 	return out
+}
+
+// standardTitle is a standard's step title in the plan's LawStepTitle shape
+// (「sN：standard｜量法：measure」), the shape the Console splits; a standard
+// with no measure leaves the 量法 part out so the page says it is not written.
+func standardTitle(s lawStandard) string {
+	t := s.ID + "：" + clip(s.Text, 200)
+	if s.Measure != "" {
+		t += "｜量法：" + clip(s.Measure, 200)
+	}
+	return t
 }

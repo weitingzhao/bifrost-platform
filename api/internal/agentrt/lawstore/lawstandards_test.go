@@ -27,7 +27,7 @@ func TestStandardStepsGradeTheLawsOwnStandards(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("steps = %+v, want 2", steps)
 	}
-	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Node != "" || s.Attribution == nil {
+	if s := steps[0]; s.Standard != "s1" || s.Title != "s1：能撤就不批｜量法：x" || s.Grade != "达到" || s.GradeFrom != GradeSourceVerify || s.GradeRef != "art_1" || !s.GradeAt.Equal(at) || s.Node != "" || s.Attribution == nil {
 		t.Fatalf("step 0 = %+v", s)
 	}
 	if s := steps[1]; s.Grade != "" || s.GradeFrom != "" {
@@ -86,5 +86,20 @@ func TestStandardStepsMarkAConclusionOlderThanTheWording(t *testing.T) {
 	since = standardsSince([]eventlog.Row{rec(1, "add", "b"), {Stream: LawStream("7"), At: day(2), Body: map[string]any{}}, rec(3, "amend", "b")})
 	if got := since[[2]string{LawStream("7"), "s1"}]; !got.Equal(day(3)) {
 		t.Fatalf("since after a drop = %v, want day 3", got)
+	}
+}
+
+// Audit finding sha256:186e6e42 (2026-12-04): the steps' titles carried only
+// id and standard, so the audit page said "How it is measured: not written"
+// for all 183 register standards that do have a measure. The no-measure case
+// is the control: it must still read as not written.
+func TestStandardStepTitleCarriesTheMeasure(t *testing.T) {
+	l := Law{Code: "LAW-1", Standards: []any{
+		map[string]any{"id": "s1", "standard": "法源唯一", "measure": "名录与批准记录对账"},
+		map[string]any{"id": "s2", "standard": "没写量法"},
+	}}
+	steps := standardSteps(l, nil, nil)
+	if len(steps) != 2 || steps[0].Title != "s1：法源唯一｜量法：名录与批准记录对账" || steps[1].Title != "s2：没写量法" {
+		t.Fatalf("titles = %+v", steps)
 	}
 }
