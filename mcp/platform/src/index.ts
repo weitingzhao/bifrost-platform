@@ -67,6 +67,7 @@ import { FIND_CAPABILITY_DESCRIPTION, findCapability } from './findCapability.js
 import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
+import { GET_BRIEF_DESCRIPTION, briefText } from './briefTool.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -881,6 +882,19 @@ reg(
     const qs = q.toString()
     return jsonResult(await platformGet('/api/v1/readings/evaluation' + (qs ? '?' + qs : '')))
   },
+)
+
+reg(
+  'get_brief',
+  GET_BRIEF_DESCRIPTION,
+  {
+    b: z.string().regex(/^[a-z0-9-]{1,40}(,[a-z0-9-]{1,40}){0,19}$/).optional().describe('Blocks, comma-separated; default all'),
+    pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
+    domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),
+    days: z.number().int().min(1).max(31).optional().describe('Default 7'),
+  },
+  async ({ b, pipeline, domain, days }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days }, platformGet) }] }),
+  { level: 'read', role: 'viewer', phase: 'Agent' },
 )
 
 reg(

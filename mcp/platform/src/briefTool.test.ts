@@ -1,0 +1,44 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { briefAddress, briefText } from './briefTool.js'
+
+// 2026-12-04, get_brief imports the Console's brief modules when called: a Console change that stops them resolving
+// or assembling must turn this red, not every session's MCP start (foundation's condition for the import).
+
+const answers: Record<string, unknown> = {
+  '/health': { namespace: 'bifrost-platform-stg' },
+  '/api/v1/mcp/tools': { tools: [{ name: 'get_brief', description: 'The brief as text.', implemented: true }, { name: 'get_laws', description: 'Laws.', implemented: true }], implemented_count: 2 },
+}
+function fakeGet(path: string): Promise<unknown> {
+  if (path.startsWith('/api/v1/readings/evaluation')) {
+    const q = new URLSearchParams(path.slice(path.indexOf('?') + 1))
+    const names = (q.get('name') ?? '').split(',')
+    const readings = [
+      { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.9, unit: 'ratio', status: 'ok', samples: 40, prev: 0.95, prev_status: 'ok', delta: -0.05 },
+      { name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude', status: 'ok' }, value: 12, status: 'ok', samples: 12 },
+    ].filter(r => names.includes(r.name))
+    return Promise.resolve({ window: { from: '2026-11-27T06:00:00Z', to: '2026-12-04T06:00:00Z', days: 7 }, readings })
+  }
+  if (path in answers) return Promise.resolve(answers[path])
+  return Promise.reject(new Error(`HTTP 404 ${path}`))
+}
+
+test('get_brief writes the address the page reads', () => {
+  assert.equal(briefAddress({ b: 'ci-runs,services-tools', days: 1 }), '#brief?b=ci-runs,services-tools&days=1')
+  assert.equal(briefAddress({}), '#brief')
+})
+
+test('get_brief assembles the Console blocks as text from platform reads', async () => {
+  const text = await briefText({ b: 'ci-runs,services-tools' }, fakeGet, Date.parse('2026-12-04T19:00:00Z'))
+  const lines = text.split('\n')
+  assert.match(lines[0], /^Brief · Read Dec 4, 13:00 CT · the last 7 whole days/)
+  assert.ok(lines.some(l => l.startsWith('## ')), 'has block titles')
+  assert.ok(lines.some(l => l.includes('90.0%')), 'carries the reading as the page shows it')
+  assert.ok(lines.some(l => l.startsWith('get_laws | 12')), 'a tool row with its calls')
+  assert.equal(lines.at(-1), 'page: #brief?b=ci-runs,services-tools')
+})
+
+test('a source that fails says why, never 0', async () => {
+  const text = await briefText({ b: 'services-tools' }, p => (p === '/api/v1/mcp/tools' ? Promise.reject(new Error('HTTP 503')) : fakeGet(p)))
+  assert.match(text, /MCP tools: HTTP 503/)
+})

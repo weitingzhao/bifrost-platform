@@ -336,3 +336,22 @@ describe('brief text face', () => {
     expect(lines.filter(l => l.startsWith('## '))).toHaveLength(2)
   })
 })
+
+// 2026-12-04, get_brief (platform MCP) runs briefText.ts as is: a console change that breaks this assembly breaks the
+// tool, so the console's own tests run it too.
+describe('brief text from the platform', () => {
+  it('reads the sources the blocks need and says why a read failed', async () => {
+    const { briefPlan, briefTextFromPlatform } = await import('../briefText')
+    expect(briefPlan(parseBriefHash('#brief?b=ci-runs'))).toMatchObject({ names: ['ci_success_ratio'], tools: false, actions: false, hooks: false, overview: false, twoDays: null })
+    const asked: string[] = []
+    const text = await briefTextFromPlatform(parseBriefHash('#brief?b=ci-runs,services-tools'), p => {
+      asked.push(p.split('?')[0])
+      if (p.startsWith('/api/v1/readings/evaluation')) return Promise.resolve(ev)
+      if (p === '/health') return Promise.resolve({ namespace: 'bifrost-platform-prod' })
+      return Promise.reject(new Error('HTTP 503'))
+    }, Date.parse('2026-12-04T19:00:00Z'))
+    expect([...new Set(asked)].sort()).toEqual(['/api/v1/mcp/tools', '/api/v1/readings/evaluation', '/health'])
+    expect(text).toMatch(/^Brief · Read Dec 4, 13:00 CT/)
+    expect(text).toContain('MCP tools: HTTP 503')
+  })
+})
