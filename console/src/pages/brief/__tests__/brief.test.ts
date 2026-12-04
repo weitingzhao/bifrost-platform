@@ -4,6 +4,7 @@ import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, noteBody, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
+import { newerBuild, reloadIfNewer } from '../briefReload'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -624,5 +625,29 @@ describe('a reading the per-day series does not have', () => {
     expect(b.noView).toBe('trend')
     expect(b.notes?.[0]).toBe('view=trend: per day not measured: the per-day series reads the event ledger only, and this reading is not in it; the table is shown.')
     expect(b.rows[0][1].text).toBe('18s')
+  })
+})
+
+// 2026-12-04, UI chief of staff on PROD: a tab opened before a deploy kept the old page script when only the # changed,
+// and drew a new-format note as "not a brief note". A brief address reloads such a tab at once, once per newer build,
+// and only when the newer build's script loads.
+describe('a brief address in a tab on an older build', () => {
+  const doc = (src: string) => ({ querySelectorAll: () => [{ getAttribute: () => src }] }) as unknown as Document
+  const html = (src: string) => `<html><script type="module" crossorigin src="${src}"></script></html>`
+  const fetcher = (server: string, scriptOk = true) => (async (url: string) =>
+    url === '/index.html' ? new Response(html(server)) : new Response('', { status: scriptOk ? 200 : 404 })) as unknown as typeof fetch
+  const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } } }
+
+  it('reloads once when a newer build is live and loads', async () => {
+    const storage = store()
+    let reloads = 0
+    const reload = () => { reloads++ }
+    expect(await reloadIfNewer({ fetcher: fetcher('/assets/index-new.js'), doc: doc('/assets/index-old.js'), storage, reload })).toBe(true)
+    expect(await reloadIfNewer({ fetcher: fetcher('/assets/index-new.js'), doc: doc('/assets/index-old.js'), storage, reload })).toBe(false)
+    expect(reloads).toBe(1)
+  })
+  it('keeps the page when the build is the same or the newer script does not load yet', async () => {
+    expect(await newerBuild(fetcher('/assets/index-a.js'), doc('/assets/index-a.js'))).toBeNull()
+    expect(await newerBuild(fetcher('/assets/index-new.js', false), doc('/assets/index-old.js'))).toBeNull()
   })
 })

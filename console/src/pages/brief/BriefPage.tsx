@@ -6,6 +6,7 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
+import { reloadIfNewer } from './briefReload'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
@@ -28,7 +29,11 @@ function readOf<T>(q: { data?: T; error: unknown; isError: boolean }): Read<T> |
 function useSpec(): BriefSpec {
   const [spec, setSpec] = useState(() => parseBriefHash(window.location.hash))
   useEffect(() => {
-    const on = () => setSpec(parseBriefHash(window.location.hash))
+    const on = () => {
+      setSpec(parseBriefHash(window.location.hash))
+      void reloadIfNewer()
+    }
+    void reloadIfNewer()
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
