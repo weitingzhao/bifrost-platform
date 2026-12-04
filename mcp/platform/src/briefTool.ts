@@ -8,14 +8,18 @@
  */
 
 export const GET_BRIEF_DESCRIPTION =
-  'For your own work when you need the numbers (did your change help, debugging, deciding the next step) or for a "why" the blocks cannot answer; to answer a person\'s routine question, do not read this first: give them the page address and stop. The Console brief (#brief) as compact text, read now from the platform (read-only): the window said once, then per block its title, the line of what got worse than the window before, its columns once, its rows as "a | b | c" (the first 12, then how many are left), why a cell is not measured, and its source. The same blocks and numbers as the page at ops.bifrost.lan/#brief?b=<b>&..., built by the same code. Name only the blocks you need in b; never pull raw readings instead. b is a comma list of blocks (default: all): services, services-current (has each session the current MCP code), services-reach (what landed on main and has not reached STG, PROD or the sessions: how many commits, how long), services-tools, services-skills, services-hooks, services-guard, services-can (what a domain may do itself, what needs a card), services-actions, services-outcomes, services-users, services-lines, services-gaps, line-plan (one line\'s ledger items with the state the platform computes from their Work trailers: needs line=<seat id>, words=1 adds the line\'s own text per item), needs-owner (requests awaiting the Owner\'s decision and questions waiting for his answer, oldest first, by the line that asked: all lines, or one with line=<seat id>), line-alive (is each line working: awake or asleep with its last heartbeat, mail read and commit, unread mail, the item it is doing; all lines, or one with line=<seat id>), ci-highlights (what got worse most across the CI blocks: "is anything wrong with CI"), ci-runs, ci-duration, ci-queue, ci-failures. pipeline scopes the CI blocks (platform, infra, frontend...), domain scopes services-can and services-actions, days is the window (1 to 31, default 7). view draws the blocks another way: trend (one value per day, oldest first, from the per-day series of the readout: event-ledger readings only) or share (the part of the whole of each row, counts only); a block that cannot be drawn so keeps its table and its first note says view=<view>: why. "not measured" means no record (the note says which record is missing); "not read here" means this platform keeps no PROD record of it. For a person, write only what you already know (causes, what you did, advice), or nothing.'
+  'For your own work when you need the numbers (did your change help, debugging, deciding the next step) or for a "why" the blocks cannot answer; to answer a person\'s routine question, do not read this first: give them the page address and stop. The Console brief (#brief) as compact text, read now from the platform (read-only): the window said once, then per block its title, the line of what got worse than the window before, its columns once, its rows as "a | b | c" (the first 12, then how many are left), why a cell is not measured, and its source. The same blocks and numbers as the page, built by the same code; the last line, page:, is that page\'s whole address (https, this platform\'s own console): give a person that line as it is, never build one. Name only the blocks you need in b; never pull raw readings instead. b is a comma list of blocks (default: all): services, services-current (has each session the current MCP code), services-reach (what landed on main and has not reached STG, PROD or the sessions: how many commits, how long), services-tools, services-skills, services-hooks, services-guard, services-can (what a domain may do itself, what needs a card), services-actions, services-outcomes, services-users, services-lines, services-gaps, line-plan (one line\'s ledger items with the state the platform computes from their Work trailers: needs line=<seat id>, words=1 adds the line\'s own text per item), needs-owner (requests awaiting the Owner\'s decision and questions waiting for his answer, oldest first, by the line that asked: all lines, or one with line=<seat id>), line-alive (is each line working: awake or asleep with its last heartbeat, mail read and commit, unread mail, the item it is doing; all lines, or one with line=<seat id>), ci-highlights (what got worse most across the CI blocks: "is anything wrong with CI"), ci-runs, ci-duration, ci-queue, ci-failures. pipeline scopes the CI blocks (platform, infra, frontend...), domain scopes services-can and services-actions, days is the window (1 to 31, default 7). view draws the blocks another way: trend (one value per day, oldest first, from the per-day series of the readout: event-ledger readings only) or share (the part of the whole of each row, counts only); a block that cannot be drawn so keeps its table and its first note says view=<view>: why. "not measured" means no record (the note says which record is missing); "not read here" means this platform keeps no PROD record of it. For a person, write only what you already know (causes, what you did, advice), or nothing.'
 
 /** The address the arguments make (the page reads the same address); unknown parts are counted by the recipe parser. */
-export function briefAddress(args: { b?: string; pipeline?: string; domain?: string; days?: number; view?: string }): string {
+export type BriefArgs = { b?: string; pipeline?: string; domain?: string; days?: number; view?: string; line?: string; words?: boolean }
+
+export function briefAddress(args: BriefArgs): string {
   const q = new URLSearchParams()
   if (args.b) q.set('b', args.b)
   if (args.pipeline) q.set('pipeline', args.pipeline)
   if (args.domain) q.set('domain', args.domain)
+  if (args.line) q.set('line', args.line)
+  if (args.words) q.set('words', '1')
   if (args.days !== undefined) q.set('days', String(args.days))
   if (args.view && args.view !== 'table') q.set('view', args.view)
   const s = q.toString().replace(/%2C/g, ',')
@@ -30,8 +34,26 @@ type TextModule = { briefTextFromPlatform(spec: Spec, get: (path: string) => Pro
 /** Where the Console's brief modules are, from this file (mcp/platform/src → console/src/pages/brief). */
 export const BRIEF_MODULES = new URL('../../../console/src/pages/brief/', import.meta.url)
 
+/**
+ * The page's whole address, so an agent that never read the Skill does not build one (12-04: a Codex session wrote
+ * http://ops.bifrost.lan/… by hand). PLATFORM_CONSOLE_URL when this server's config sets it; else from /health:
+ * PROD's console is https://<console_host>; console_host on STG names PROD's console too (where approvals live), and
+ * STG's own is stg.<console_host> (k8s/overlays/platform-stg/ops-ingressroute.yaml). Unknown: the bare address.
+ */
+export function briefPageUrl(address: string, health: unknown, env: NodeJS.ProcessEnv = process.env): string {
+  const set = env.PLATFORM_CONSOLE_URL?.trim().replace(/\/$/, '')
+  if (set) return `${set}/${address}`
+  const h = (health ?? {}) as { namespace?: unknown; console_host?: unknown }
+  const host = typeof h.console_host === 'string' && h.console_host ? h.console_host : null
+  const ns = typeof h.namespace === 'string' ? h.namespace : ''
+  if (!host) return address
+  if (ns === 'bifrost-platform-prod') return `https://${host}/${address}`
+  if (ns === 'bifrost-platform-stg') return `https://stg.${host}/${address}`
+  return address
+}
+
 export async function briefText(
-  args: { b?: string; pipeline?: string; domain?: string; days?: number; view?: string },
+  args: BriefArgs,
   get: (path: string) => Promise<unknown>,
   now?: number,
   getText?: GetText,
@@ -42,8 +64,8 @@ export async function briefText(
   const { parseBriefHash } = (await import(specUrl)) as SpecModule
   const { briefTextFromPlatform } = (await import(textUrl)) as TextModule
   const address = briefAddress(args)
-  const text = await briefTextFromPlatform(parseBriefHash(address), get, now, getText)
-  return `${text}\n\npage: ${address}`
+  const [text, health] = await Promise.all([briefTextFromPlatform(parseBriefHash(address), get, now, getText), get('/health').catch(() => null)])
+  return `${text}\n\npage: ${briefPageUrl(address, health)}`
 }
 
 /** The note's media type, body and limit, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts):

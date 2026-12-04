@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { briefAddress, briefText } from './briefTool.js'
+import { briefAddress, briefPageUrl, briefText } from './briefTool.js'
 
 // 2026-12-04, get_brief imports the Console's brief modules when called: a Console change that stops them resolving
 // or assembling must turn this red, not every session's MCP start (foundation's condition for the import).
@@ -26,6 +26,17 @@ function fakeGet(path: string): Promise<unknown> {
 test('get_brief writes the address the page reads', () => {
   assert.equal(briefAddress({ b: 'ci-runs,services-tools', days: 1 }), '#brief?b=ci-runs,services-tools&days=1')
   assert.equal(briefAddress({}), '#brief')
+  assert.equal(briefAddress({ b: 'line-plan', line: '3-4-verify-release-ci', words: true }), '#brief?b=line-plan&line=3-4-verify-release-ci&words=1')
+})
+
+// 2026-12-04, UI chief-of-staff line: a Codex session that had not read the Skill wrote http://ops.bifrost.lan/… by
+// hand, since no tool answered the whole address; the page line now carries it, the platform's own console on STG.
+test('get_brief answers the page as a whole https address', () => {
+  const none = {}
+  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-prod', console_host: 'ops.bifrost.lan' }, none), 'https://ops.bifrost.lan/#brief?b=ci-runs')
+  assert.equal(briefPageUrl('#brief?b=ci-runs', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, none), 'https://stg.ops.bifrost.lan/#brief?b=ci-runs')
+  assert.equal(briefPageUrl('#brief', { namespace: 'bifrost-platform-stg', console_host: 'ops.bifrost.lan' }, { PLATFORM_CONSOLE_URL: 'https://x.lan/' }), 'https://x.lan/#brief')
+  assert.equal(briefPageUrl('#brief', null, none), '#brief')
 })
 
 test('get_brief assembles the Console blocks as text from platform reads', async () => {
