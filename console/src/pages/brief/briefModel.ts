@@ -140,6 +140,7 @@ function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
   const notes = [
     ...(picks.length > top.length ? [`${picks.length - top.length} more got worse; the blocks below list every row.`] : []),
     'Worse: against the window before (success lost or time added, over what it was; failures added, with the percentage under it); under each place, what got worse.',
+    `Order: success and time by how much worse over what it was; failures by failures added over what it was, counted as at least ${FAILURE_FLOOR}, so a step that failed once before does not top the list.`,
     `Thresholds: ${NOT_MEASURED} — the evaluation readout carries no threshold for the CI readings, so a row is picked only for getting worse.`,
   ]
   const empty = compared === 0

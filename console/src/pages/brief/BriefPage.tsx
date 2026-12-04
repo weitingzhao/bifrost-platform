@@ -61,10 +61,10 @@ function Bars({ values, top: shared, few }: { values: (number | null)[]; top?: n
   )
 }
 
-/** Text that may break after _ - / . at a narrow width instead of in the middle of a word (STG walk 2026-12-04:
+/** Text that may break after _ - / . or between camelCase words at a narrow width instead of in the middle of a word (STG walk 2026-12-04:
  *  release_window_hol/d, PipelineRunTimeou/t). <wbr> is not copied with the text. */
 function Breakable({ text }: { text: string }) {
-  const parts = text.split(/(?<=[_\-/.])/)
+  const parts = text.split(/(?<=[_\-/.])|(?<=[a-z])(?=[A-Z])/)
   return <>{parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}<wbr /></span> : <span key={i}>{p}</span>))}</>
 }
 

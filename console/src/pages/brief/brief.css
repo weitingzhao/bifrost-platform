@@ -22,7 +22,8 @@
 /* A failed step can be a long Go test name: it folds after a "/" (stepText), inside a word only when one part is wider than the column. */
 .brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: break-word; }
 /* The step is the widest column; runs and before need only a few digits, but "BEFORE" needs its width (390px: cut to "BEFOI" at 52%). */
-.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 46%; }
+/* 43%: at 390 the Before header ran 1px past its cell at 46% (STG walk 2026-12-04); the step column gives the room. */
+.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 43%; }
 /* Services: a name with what it is for under it; the text a size up from the dense default so a phone reads it. */
 .brief td, .brief th { font-size: 14px; }
 .brief th { font-size: 12px; }

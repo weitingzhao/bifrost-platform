@@ -119,7 +119,7 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   return {
     ...b, columns: [src.head ?? b.columns[0], 'By day', counts ? end : 'Last'], rows, lead: undefined, axis: `${first} – ${end}`,
     notes: [counts
-      ? `By day: ${first} to ${end} (Chicago), oldest first, one scale for the whole block; ${gaps}. ${end}: the window's last day. Rows: most first.`
+      ? `By day: ${first} to ${end} (Chicago), oldest first, one scale for the whole block; ${gaps}. ${end}: the window's last day. Rows: the most in the window first.`
       : `By day: ${first} to ${end} (Chicago), oldest first, each row on its own scale; ${gaps}. Last: the latest day that has one, dated when it is not ${end}.`],
   }
 }

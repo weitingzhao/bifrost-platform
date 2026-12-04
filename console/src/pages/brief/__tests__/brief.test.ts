@@ -493,6 +493,8 @@ describe('what stands out in CI', () => {
     const f = (step: string, prev: number, value: number) => ({ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: step }, value, prev, unit: 'count' })
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: { readings: [f('lint', 1, 12), f('check', 15, 79)] } } })
     expect(b.rows.map(r => [r[0].text, r[3].text, r[3].sub])).toEqual([['platform · check', '+64', '+427%'], ['platform · lint', '+11', '+1100%']])
+    // The page says how it ranks (Design re-walk 2026-12-04: +55% sat between +11 and +5 with no word why).
+    expect(b.notes?.join(' ')).toContain('Order: success and time by how much worse')
     // The text face keeps the short second lines (STG 2026-12-04: the digest showed +64 without its percentage).
     expect(briefText(parseBriefHash('#brief?b=ci-highlights'), [b], 'head')).toContain('platform · check (Failures) | 79 | 15 | +64 (+427%)')
   })
