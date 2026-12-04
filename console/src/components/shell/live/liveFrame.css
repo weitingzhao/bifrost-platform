@@ -37,12 +37,12 @@
 .live-sheet { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px 24px; }
 /* Phone: each menu a card of its pages, two to a row, rows 44 high. */
 .live-sheet .live-views { display: flex; width: 100%; }
-.live-sheet .live-views a { flex: 1; min-height: 34px; display: grid; place-items: center; }
+.live-sheet .live-views a { flex: 1; min-height: 44px; display: grid; place-items: center; }
 .live-sheet .live-switch, .live-sheet .live-switch-g { display: block; }
 .live-sheet .live-switch > .live-switch-col { padding-top: 0; }
 .live-sheet .live-switch-grp h4 { padding: 10px 8px 2px; }
 .live-sheet .live-switch-col { width: auto; padding: 3px 0; }
-.live-sheet .live-switch-menu { width: auto; height: 34px; font-size: 15px; font-weight: 600; }
+.live-sheet .live-switch-menu { width: auto; height: 44px; font-size: 15px; font-weight: 600; }
 .live-sheet .live-switch-pages { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
 .live-sheet .live-switch-pages button { min-height: 44px; padding: 0 14px; border-radius: 0; font-size: 14.5px; color: var(--foreground); box-shadow: 0 -0.5px 0 color-mix(in srgb, var(--foreground) 10%, transparent); }
 /* The sidebar's foot: who you are, how the system is, what waits. */
@@ -233,6 +233,8 @@
 .live-pick-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--foreground); font: inherit; font-size: 14px; }
 .live-pick-found { display: flex; flex-direction: column; gap: 2px; min-width: 320px; max-height: 60vh; overflow-y: auto; }
 .live-pick-found button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--foreground); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+/* Touch: rows reach the 44px hit size; a mouse keeps the denser 34. */
+@media (pointer: coarse) { .live-pick-found button { min-height: 44px; } }
 .live-pick-found button svg { width: 15px; height: 15px; opacity: 0.8; flex: none; }
 .live-pick-found button b { font-weight: 450; }
 .live-pick-found button[data-landing] b { font-weight: 700; }
