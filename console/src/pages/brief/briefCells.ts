@@ -1,6 +1,7 @@
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
+import type { AliveMap } from './aliveBlocks'
 import type { BlockId } from './briefSpec'
 
 /*
@@ -78,6 +79,8 @@ export type BriefSources = {
   ownerRequests?: Read<OwnerRequest[]>
   /** Questions waiting for the Owner's answer (needs-owner). */
   ownerQuestions?: Read<OwnerQuestion[]>
+  /** The map's workforce: each seat's signs of work (line-alive). */
+  workforce?: Read<AliveMap>
 }
 
 export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }

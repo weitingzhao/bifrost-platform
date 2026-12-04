@@ -4,6 +4,7 @@ import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } f
 import { drawn } from './briefViews'
 import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
+import { lineAliveBlock } from './aliveBlocks'
 
 export * from './briefCells'
 
@@ -16,6 +17,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
   'line-plan': [],
   'needs-owner': [],
+  'line-alive': [],
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
@@ -197,6 +199,7 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (id === 'line-plan') return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words)
+  if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
   if (!src.evaluation.ok) {
     const b = ciBlock(id, {}, spec)
@@ -226,7 +229,7 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
       // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
       // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
       for (const row of b.rows.slice(0, maxRows))
-        out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
+        out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
       if (b.rows.length > maxRows) {
         const n = b.rows.length - maxRows
         out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)

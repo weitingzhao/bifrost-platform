@@ -113,3 +113,12 @@
   .brief [data-block='needs-owner'] th:nth-child(1), .brief [data-block='needs-owner'] td:nth-child(1) { width: 40%; }
   .brief [data-block='needs-owner'] td:nth-child(n+3), .brief [data-block='needs-owner'] td:nth-child(n+3) .brief-cell-sub { white-space: normal; text-overflow: clip; overflow: visible; }
 }
+
+/* line-alive: the state reads with its signs under it; the item it is doing reads in words and wraps. */
+.brief [data-block='line-alive'] th:nth-child(1), .brief [data-block='line-alive'] td:nth-child(1) { width: 22%; }
+.brief [data-block='line-alive'] th:nth-child(2), .brief [data-block='line-alive'] td:nth-child(2) { width: 24%; }
+.brief [data-block='line-alive'] td:nth-child(1), .brief [data-block='line-alive'] td:nth-child(2), .brief [data-block='line-alive'] td:nth-child(4) { white-space: normal; overflow-wrap: break-word; }
+@media (max-width: 640px) {
+  .brief [data-block='line-alive'] th:nth-child(1), .brief [data-block='line-alive'] td:nth-child(1) { width: 26%; }
+  .brief [data-block='line-alive'] th:nth-child(2), .brief [data-block='line-alive'] td:nth-child(2) { width: 26%; }
+}

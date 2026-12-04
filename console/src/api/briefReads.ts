@@ -4,6 +4,7 @@ import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
 import { type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -129,6 +130,14 @@ export async function fetchOwnerRequests(signal?: AbortSignal): Promise<OwnerReq
 export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQuestion[]> {
   return questionsOf(await readThroughEngine<unknown>('agents', 'questions', { status: 'open' }, async () => {
     const r = await authedFetch('questions', QUESTIONS_PATH, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
+}
+
+/** The map's workforce (line-alive), through the engine's catalog read, else the platform's. */
+export async function fetchAliveMap(signal?: AbortSignal): Promise<AliveMap> {
+  return aliveMapOf(await readThroughEngine<unknown>('catalog', 'workforce', {}, async () => {
+    const r = await authedFetch('workforce', WORKFORCE_PATH, signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }

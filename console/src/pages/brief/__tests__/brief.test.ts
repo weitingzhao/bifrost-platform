@@ -7,6 +7,7 @@ import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { needsOwnerBlock } from '../ownerBlocks'
+import { lineAliveBlock } from '../aliveBlocks'
 import { linePlanBlock } from '../lineBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -808,5 +809,32 @@ describe('needs-owner', () => {
     expect(none.lead).toBe('0 requests awaiting your decision · questions not read')
     expect(needsOwnerBlock({ requests: { ok: true, data: [] }, questions: { ok: true, data: [] } }, seats, null, now).empty).toBe('nothing waits on the Owner')
     expect(parseBriefHash('#brief').blocks).not.toContain('needs-owner')
+  })
+})
+
+// 2026-12-04 (step 2, line-alive): "is it stuck" had no page; the map already computes each seat's signs (heartbeat,
+// mail read, commit, unread mail, the item it is doing), so the block lists them per line and adds no rule of its own.
+describe('line-alive', () => {
+  const now = Date.parse('2026-12-04T23:40:00Z')
+  const m = (seat: string, kind: string, awake: Record<string, unknown>, doing: Record<string, unknown> | null = null) => ({ seat, kind, display_name: seat.toUpperCase(), awake, doing })
+  const map = { read_at: '2026-12-04T23:39:00Z', rule: { awake_within_minutes: 30 }, domains: [
+    { domain: 'a', members: [m('ci', 'owner', { value: 'awake', last_beat: '2026-12-04T23:30:00Z', last_read: '2026-12-04T23:00:00Z', last_commit: null, unread: 0 }, { id: 'ci/I23', title: 'Raw record per install', updated_at: '2026-12-04T23:00:00Z' })] },
+    { domain: 'b', members: [m('compute', 'owner', { value: 'awake', last_beat: '2026-12-04T23:20:00Z', unread: 4, oldest_unread_at: '2026-12-04T21:00:00Z' }), m('lineage', 'owner', { value: 'unknown', reason: 'no_signal', unread: null }), m('audit', 'owner', { value: 'asleep', last_commit: '2026-12-04T10:00:00Z', unread: 0 }), m('local_x', 'side', { value: 'awake', unread: 0 }), m('ci', 'owner', { value: 'awake' })] },
+  ] }
+  it('lists each line once, unread mail first, then unknown, asleep, awake, with its signs', () => {
+    const b = lineAliveBlock({ ok: true, data: map }, null, now)
+    expect(b.rows.map(r => `${r[0].text} | ${r[1].text} | ${r[2].text}`)).toEqual(['compute | awake · 20m | 4 unread', 'lineage | unknown | not read', 'audit | asleep · 13h | 0', 'ci | awake · 10m | 0'])
+    expect(b.rows[0][2].sub).toBe('oldest 2h')
+    expect(b.rows[3][1].sub).toBe('beat 10m · read 40m · commit –')
+    expect(b.rows[3][3].text).toBe('Raw record per install')
+    expect(b.lead).toBe('2 awake · 1 asleep · 1 unknown · 1 with unread mail')
+    expect(b.notes?.join(' ')).toContain('within 30 minutes')
+    expect(b.notes?.join(' ')).toContain('1 side sessions and temporary seats left out')
+  })
+  it('names one seat with line=, a side session too, and says when the map was not read', () => {
+    expect(lineAliveBlock({ ok: true, data: map }, 'local_x', now).rows).toHaveLength(1)
+    expect(lineAliveBlock({ ok: true, data: map }, 'nope', now).empty).toBe('nope is not a seat in the roster')
+    expect(lineAliveBlock({ ok: false, reason: 'HTTP 502' }, null, now).empty).toBe('workforce not read: HTTP 502')
+    expect(parseBriefHash('#brief').blocks).not.toContain('line-alive')
   })
 })
