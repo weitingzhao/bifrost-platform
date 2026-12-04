@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { asCaller, codexThreadOf, currentCaller } from './sessionId.js'
 import { recordTool } from './toolRegistry.js'
 
 /**
@@ -16,8 +17,9 @@ export function toolScope<T>(name: string, fn: () => T): T {
   return scope.run(name, fn)
 }
 
-/** claude, codex or other (the platform counts only these three), from the keys bifrostSessionId reads. */
+/** claude, codex or other (the platform counts only these three), from the caller and keys bifrostSessionId reads. */
 export function harnessOf(env: NodeJS.ProcessEnv = process.env): string {
+  if (currentCaller()) return 'codex'
   if (env.CODEX_THREAD_ID?.trim()) return 'codex'
   const host = env.CLAUDE_CODE_HOST_SESSION_ID?.trim() ?? ''
   if (host.startsWith('codex-')) return 'codex'
@@ -35,7 +37,7 @@ export function inFlight(): { running: number; lastDone: number } {
 
 type Registrar = { tool: (...a: unknown[]) => unknown; registerTool: (...a: unknown[]) => unknown }
 
-/** Wrap a server's tool and registerTool so each handler (the last argument) runs inside its tool's scope. */
+/** Wrap a server's tool and registerTool so each handler (the last argument) runs inside its tool's scope, as its Codex caller when _meta names one. */
 export function scopeToolHandlers(server: unknown): void {
   const s = server as Registrar
   for (const method of ['tool', 'registerTool'] as const) {
@@ -57,7 +59,10 @@ export function scopeToolHandlers(server: unknown): void {
           running++
           let out: unknown
           try {
-            out = toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h))
+            // The SDK passes the request extra (with _meta) as the handler's last argument.
+            const extra = h[h.length - 1] as { _meta?: unknown } | undefined
+            const thread = codexThreadOf(extra?._meta)
+            out = asCaller(thread, () => toolScope(name, () => (handler as (...x: unknown[]) => unknown)(...h)))
           } catch (err) {
             done()
             throw err
