@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // Who works in which domain and at which workstation: the roster the scan
@@ -20,8 +22,9 @@ import (
 // AwakeWithin is how recent a thread's last sign must be to read awake.
 const AwakeWithin = 30 * time.Minute
 
-// workforceTTL is how long one answer is served from memory: the signs are
-// read from the database per thread, and a page polls.
+// workforceTTL is how long one answer is served from memory without a
+// rebuild: the signs and the ledgers are read from the database per thread,
+// and a page polls.
 const workforceTTL = time.Minute
 
 // ThreadSigns are a thread's last signs in the platform's records; nil is
@@ -189,30 +192,92 @@ type WorkforceRoute struct {
 }
 
 type workforceCache struct {
-	mu  sync.Mutex
-	at  time.Time
-	doc Workforce
+	mu       sync.Mutex
+	at       time.Time
+	doc      Workforce
+	have     bool
+	building chan struct{} // closed when the build in flight ends; nil when none runs
 }
 
-// NewWorkforceRoute serves the workforce read, answered from memory for a
-// minute.
+// workforceBuildTimeout bounds one build, which runs apart from any request.
+const workforceBuildTimeout = 2 * time.Minute
+
+// NewWorkforceRoute serves the workforce read from memory. An answer younger
+// than workforceTTL is served as is; an older one is served at once while one
+// rebuild runs in the background, so a page waits for a build only when
+// there has never been one (read_at says how old an answer is).
 func NewWorkforceRoute(s *Scanner, in WorkforceInputs) WorkforceRoute {
 	return WorkforceRoute{Scanner: s, In: in, cache: &workforceCache{}}
 }
 
-func (rt WorkforceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	now := rt.Scanner.now()
-	if rt.cache != nil {
-		rt.cache.mu.Lock()
-		defer rt.cache.mu.Unlock()
-		if !rt.cache.at.IsZero() && now.Sub(rt.cache.at) < workforceTTL && !rt.cache.at.After(now) {
-			writeJSON(w, http.StatusOK, rt.cache.doc)
-			return
-		}
+// Warm starts the first build now, so the first page after a start does not
+// wait for it.
+func (rt WorkforceRoute) Warm() {
+	if rt.cache == nil {
+		return
 	}
-	doc := rt.Scanner.Workforce(r.Context(), rt.In)
-	if rt.cache != nil {
-		rt.cache.at, rt.cache.doc = now, doc
+	rt.cache.mu.Lock()
+	defer rt.cache.mu.Unlock()
+	rt.startBuildLocked()
+}
+
+// startBuildLocked starts one build unless one runs; cache.mu is held.
+func (rt WorkforceRoute) startBuildLocked() chan struct{} {
+	c := rt.cache
+	if c.building != nil {
+		return c.building
+	}
+	done := make(chan struct{})
+	c.building = done
+	go func() {
+		defer safego.Recover("catalog.workforce.build")
+		defer func() {
+			c.mu.Lock()
+			c.building = nil
+			c.mu.Unlock()
+			close(done)
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), workforceBuildTimeout)
+		defer cancel()
+		at := rt.Scanner.now()
+		doc := rt.Scanner.Workforce(ctx, rt.In)
+		c.mu.Lock()
+		c.at, c.doc, c.have = at, doc, true
+		c.mu.Unlock()
+	}()
+	return done
+}
+
+func (rt WorkforceRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if rt.cache == nil {
+		writeJSON(w, http.StatusOK, rt.Scanner.Workforce(r.Context(), rt.In))
+		return
+	}
+	now := rt.Scanner.now()
+	c := rt.cache
+	c.mu.Lock()
+	if c.have {
+		doc := c.doc
+		if now.Sub(c.at) >= workforceTTL || c.at.After(now) {
+			rt.startBuildLocked()
+		}
+		c.mu.Unlock()
+		writeJSON(w, http.StatusOK, doc)
+		return
+	}
+	done := rt.startBuildLocked()
+	c.mu.Unlock()
+	select {
+	case <-done:
+	case <-r.Context().Done():
+		return
+	}
+	c.mu.Lock()
+	doc, have := c.doc, c.have
+	c.mu.Unlock()
+	if !have {
+		http.Error(w, "the workforce read is not built yet", http.StatusServiceUnavailable)
+		return
 	}
 	writeJSON(w, http.StatusOK, doc)
 }
@@ -273,8 +338,33 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	beatsNoted := false
 	extra := s.rosterExtras()
 	sides := s.sidesOf(ctx, in, doc, extra, &out)
-	var signsOf map[string]ThreadSigns
+	// The lent inputs are read side by side: the page waits for the slowest,
+	// not for their sum.
+	var (
+		wg       sync.WaitGroup
+		signsOf  map[string]ThreadSigns
+		signsErr error
+		doingOf  map[string]*Doing
+		edges    edgesRead
+	)
+	if in.Doing != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer safego.Recover("catalog.workforce.doing")
+			doingOf = doingAll(ctx, in.Doing, doc.Seats)
+		}()
+	}
+	if in.Edges != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer safego.Recover("catalog.workforce.edges")
+			edges.raw, edges.at, edges.err = in.Edges(ctx)
+		}()
+	}
 	if in.Signs != nil {
+		wg.Add(1)
 		var threads []string
 		for _, st := range doc.Seats {
 			if st.Ended == "" && st.Thread != "" {
@@ -284,10 +374,15 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		for _, sd := range sides {
 			threads = append(threads, sd.m.Thread)
 		}
-		var err error
-		if signsOf, err = in.Signs(ctx, threads); err != nil {
-			out.Notes = append(out.Notes, "the threads' signs were not read: "+err.Error())
-		}
+		go func() {
+			defer wg.Done()
+			defer safego.Recover("catalog.workforce.signs")
+			signsOf, signsErr = in.Signs(ctx, threads)
+		}()
+	}
+	wg.Wait()
+	if signsErr != nil {
+		out.Notes = append(out.Notes, "the threads' signs were not read: "+signsErr.Error())
 	}
 	byDomain := map[string]*DomainWorkforce{}
 	domainOf := func(id, name string) *DomainWorkforce {
@@ -330,9 +425,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 			}
 		}
 		m.Awake = awakeOf(signs, now)
-		if in.Doing != nil {
-			m.Doing, _ = in.Doing(ctx, st.Seat)
-		}
+		m.Doing = doingOf[st.Seat]
 		// A temporary seat with no domain of its own works in the domain of
 		// the seat it works for; a seat with neither is in the outside bucket.
 		dom := st.Domain
@@ -411,15 +504,51 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	}
 	if in.Edges == nil {
 		out.Notes = append(out.Notes, "the edges between domains are not lent yet (the metrics line computes them): edges is null")
-	} else if raw, at, err := in.Edges(ctx); err == nil && raw != nil {
-		out.Edges = compactEdges(raw)
-		if !at.IsZero() {
-			at := at.UTC()
+	} else if edges.err == nil && edges.raw != nil {
+		out.Edges = compactEdges(edges.raw)
+		if !edges.at.IsZero() {
+			at := edges.at.UTC()
 			out.EdgesReadAt = &at
 		}
-	} else if err != nil {
-		out.Notes = append(out.Notes, "the edges were not read: "+err.Error())
+	} else if edges.err != nil {
+		out.Notes = append(out.Notes, "the edges were not read: "+edges.err.Error())
 	}
+	return out
+}
+
+type edgesRead struct {
+	raw json.RawMessage
+	at  time.Time
+	err error
+}
+
+// doingAt bounds how many seats' ledgers are read at the same time.
+const doingAt = 4
+
+// doingAll reads each live seat's doing, doingAt at a time; a seat whose
+// read fails has none.
+func doingAll(ctx context.Context, doing func(context.Context, string) (*Doing, error), seats []Seat) map[string]*Doing {
+	out := map[string]*Doing{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, doingAt)
+	for _, st := range seats {
+		if st.Ended != "" {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(seat string) {
+			defer func() { <-sem; wg.Done() }()
+			defer safego.Recover("catalog.workforce.doing")
+			if d, err := doing(ctx, seat); err == nil && d != nil {
+				mu.Lock()
+				out[seat] = d
+				mu.Unlock()
+			}
+		}(st.Seat)
+	}
+	wg.Wait()
 	return out
 }
 

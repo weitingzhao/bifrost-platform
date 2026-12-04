@@ -23,6 +23,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/lawstore"
@@ -329,16 +331,38 @@ func (s *Server) mountCatalog(r chi.Router) {
 	// unread), the lineage's commits of the last 14 days by session and the
 	// thread list's last heartbeat by session; and each seat's newest open
 	// ledger item.
-	workforce := catalog.WorkforceInputs{Signs: func(ctx context.Context, threads []string) (map[string]catalog.ThreadSigns, error) {
-		out := map[string]catalog.ThreadSigns{}
-		lastCommit := map[string]time.Time{}
-		if s.lineage != nil {
-			for _, c := range s.lineage.Commits(14) {
-				if c.Session != "" && c.At.After(lastCommit[c.Session]) {
-					lastCommit[c.Session] = c.At
+	// commitsWithin is each session's last commit of the last 14 days, and
+	// whether the commits were read within wait. A cold lineage build reads
+	// every repository (about 14 s); past the wait the build goes on and fills
+	// the lineage's cache for the next read, and this one reads commits as not
+	// read.
+	commitsWithin := func(ctx context.Context, wait time.Duration) (map[string]time.Time, bool) {
+		last := map[string]time.Time{}
+		if s.lineage == nil {
+			return last, false
+		}
+		got := make(chan []lineageassembly.Commit, 1)
+		go func() {
+			defer safego.Recover("catalog.workforce.commits")
+			got <- s.lineage.Commits(14)
+		}()
+		select {
+		case cs := <-got:
+			for _, c := range cs {
+				if c.Session != "" && c.At.After(last[c.Session]) {
+					last[c.Session] = c.At
 				}
 			}
+			return last, true
+		case <-time.After(wait):
+			return last, false
+		case <-ctx.Done():
+			return last, false
 		}
+	}
+	workforce := catalog.WorkforceInputs{Signs: func(ctx context.Context, threads []string) (map[string]catalog.ThreadSigns, error) {
+		out := map[string]catalog.ThreadSigns{}
+		lastCommit, commitsRead := commitsWithin(ctx, 3*time.Second)
 		var rt *agentRuntime
 		if s.agentRuntime != nil && s.agentRuntime.api != nil && s.agentRuntime.api.DB != nil {
 			rt = s.agentRuntime
@@ -352,7 +376,7 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		now := time.Now()
 		for _, th := range threads {
-			sg := catalog.ThreadSigns{BeatsRead: beatsRead, CommitsRead: s.lineage != nil}
+			sg := catalog.ThreadSigns{BeatsRead: beatsRead, CommitsRead: commitsRead}
 			if at, ok := beats[strings.TrimPrefix(th, "thread:")]; ok {
 				sg.LastBeat = &at
 			}
@@ -408,7 +432,11 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return out, nil
 	}
-	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
+	workforceRoute := catalog.NewWorkforceRoute(s.catalogScanner(), workforce)
+	if s.agentRuntime != nil && s.agentRuntime.api != nil && s.agentRuntime.api.DB != nil {
+		workforceRoute.Warm()
+	}
+	viewer.Method(http.MethodGet, "/catalog/workforce", workforceRoute)
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})
