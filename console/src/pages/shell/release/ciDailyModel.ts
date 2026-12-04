@@ -3,7 +3,8 @@
  * one reading per name and labels per closed day in America/Chicago, from the event ledger. Nothing is computed here:
  * a day shows the platform's value, the day before is the series' previous point, and a missing point stays missing.
  */
-export const DAILY_DAYS = 14
+/** Seven days: the readout answers series=day for 7 in time on STG (2026-12-04); 14 still runs past its timeout. */
+export const DAILY_DAYS = 7
 export const DAILY_READINGS = [
   'ci_success_ratio', 'ci_run_p50_seconds', 'ci_failures',
   'land_run_p50_seconds', 'land_outcomes', 'main_to_prod_p50_seconds', 'prod_deploys',

@@ -16,12 +16,14 @@ vi.mock('../releaseReportReads', () => ({
 }))
 
 describe('ReleaseReport', () => {
-  it('says the week was not read when the readout fails, and never asks for the day series', async () => {
+  it('says the week and the day series were not read when the readout fails', async () => {
     const { ReleaseReport } = await import('../ReleaseReport')
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ReleaseReport /></QueryClientProvider>)
     expect((await screen.findAllByText('not read', undefined, { timeout: 4000 })).length).toBe(6)
+    // 2026-12-04: series=day answers 7 days in time on STG, so the day card is back on 7 days; a failed series says so.
+    expect(await screen.findByText(/The day series could not be read/, undefined, { timeout: 4000 })).toBeTruthy()
     const urls = vi.mocked(authedFetch).mock.calls.map(c => String(c[1]))
-    expect(urls.some(u => u.includes('series=day'))).toBe(false)
+    expect(urls.some(u => u.includes('series=day') && u.includes('days=7'))).toBe(true)
     // STG 9bccad318 review (2026-12-04): Landing still said "not measured" and CI by pipeline kept a bare header.
     for (const name of ['CI by pipeline', 'Landing']) {
       const card = screen.getByRole('region', { name })
