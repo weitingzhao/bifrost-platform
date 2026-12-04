@@ -477,14 +477,22 @@ describe('what stands out in CI', () => {
   it('lists what got worse, the most first, with new failures said as new', () => {
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: ev } })
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
-      ['infra · check', '3', '0', 'new'],
       ['platform', '10m', '5m', '+100%'],
-      ['platform · test-console', '12', '8', '+50%'],
+      ['platform · test-console', '12', '8', '+4'],
+      ['infra · check', '3', '0', '+3'],
       ['platform', '80.0%', '90.0%', '+11%'],
     ])
-    expect(b.rows.map(r => r[0].sub)).toEqual(['Failures', 'Run time', 'Failures', 'Success'])
+    expect(b.rows.map(r => r[0].sub)).toEqual(['Run time', 'Failures', 'Failures', 'Success'])
+    expect(b.rows.map(r => r[3].sub)).toEqual([undefined, '+50%', 'new', undefined])
     expect(b.notes?.join(' ')).toContain('Thresholds: not measured')
     expect(b.lead).toBeUndefined()
+  })
+  // 2026-12-04, STG walk: ranked by percentage, a step going 1→12 (+1100%) sat over one going 15→79; failures added
+  // are weighed against at least ten before.
+  it('ranks many more failures over a jump from one', () => {
+    const f = (step: string, prev: number, value: number) => ({ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: step }, value, prev, unit: 'count' })
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: { readings: [f('lint', 1, 12), f('check', 15, 79)] } } })
+    expect(b.rows.map(r => [r[0].text, r[3].text, r[3].sub])).toEqual([['platform · check', '+64', '+427%'], ['platform · lint', '+11', '+1100%']])
   })
   it('says nothing got worse, or not measured when nothing has the window before', () => {
     const better: Evaluation = { readings: [ev.readings![1]] }
@@ -520,13 +528,29 @@ describe('views', () => {
     const evf: Evaluation = { readings: [{ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'check' }, value: 5, unit: 'count' }] }
     const series: Evaluation = { readings: [day('2026-12-02T06:00:00Z', 2), day('2026-12-03T06:00:00Z', null), day('2026-12-04T06:00:00Z', 3)] }
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=trend&days=3'), { evaluation: { ok: true, data: evf }, series: { ok: true, data: series } })
-    expect(b.columns).toEqual(['Pipeline', 'By day', 'Last'])
+    expect(b.columns).toEqual(['Where', 'By day', 'Dec 4'])
     expect(b.rows[0].map(c => c.text)).toEqual(['platform · check', '2 – 3', '3'])
     expect(b.rows[0][1].bars).toEqual([2, null, 3])
     const [refused] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=trend'), { evaluation: { ok: true, data: evf }, series: { ok: false, reason: 'evaluation takes no parameter series' } })
     expect(refused.noView).toBe('trend')
     expect(refused.notes?.[0]).toBe('view=trend: per day not measured: evaluation takes no parameter series; the table is shown.')
     expect(refused.rows[0][0].text).toBe('platform')
+  })
+  // 2026-12-04, STG walk: each row on its own scale drew one failure as tall as 38, and Last showed Dec 1's value as if
+  // it were the last day's. Counts share one scale, are read on the window's last day and list the most first; a ratio
+  // keeps its own scale and dates a latest value that is not the last day's.
+  it('draws counts on one scale, read on the last day, most first; dates an older latest ratio', () => {
+    const f = (step: string, from: string, v: number) => ({ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-frontend', failed_task: step }, value: v, unit: 'count', window: { from, to: from } })
+    const evf: Evaluation = { readings: [f('lint-build', '2026-12-02T06:00:00Z', 1)] }
+    const series: Evaluation = { readings: [f('lint-build', '2026-12-02T06:00:00Z', 1), f('check', '2026-12-02T06:00:00Z', 38), f('check', '2026-12-04T06:00:00Z', 5)] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=trend&days=3'), { evaluation: { ok: true, data: evf }, series: { ok: true, data: series } })
+    expect(b.rows.map(r => [r[0].text, r[1].barsTop, r[2].text])).toEqual([['frontend · check', 38, '5'], ['frontend · lint-build', 38, '–']])
+    const r = (from: string, v: number) => ({ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-infra' }, value: v, unit: 'ratio', window: { from, to: from } })
+    const evr: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-infra' }, value: 0.9, unit: 'ratio' }] }
+    const [runs] = buildBlocks(parseBriefHash('#brief?b=ci-runs&view=trend&days=3'), { evaluation: { ok: true, data: evr }, series: { ok: true, data: { readings: [r('2026-12-02T06:00:00Z', 0.9), r('2026-12-03T06:00:00Z', 0.8), { name: 'ci_success_ratio', value: null, unit: 'ratio', window: { from: '2026-12-04T06:00:00Z', to: '2026-12-04T06:00:00Z' } }] } } })
+    expect(runs.columns[2]).toBe('Last')
+    expect(runs.rows[0][1].barsTop).toBeUndefined()
+    expect([runs.rows[0][2].text, runs.rows[0][2].sub]).toEqual(['80.0%', 'Dec 3'])
   })
 })
 
@@ -576,7 +600,7 @@ describe('a reading the per-day series does not have', () => {
     const series: Evaluation = { readings: [{ name: 'ci_queue_p50_seconds', value: null, status: 'unmeasured', note: 'Prometheus is not reachable from this platform', window: { from: '2026-12-03T06:00:00Z', to: '2026-12-04T06:00:00Z' } }] }
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-queue&view=trend'), { evaluation: { ok: true, data: ev }, series: { ok: true, data: series } })
     expect(b.noView).toBe('trend')
-    expect(b.notes?.[0]).toBe('view=trend: per day not measured: the per-day series reads the event ledger only and has no value of ci_queue_p50_seconds (its note: Prometheus is not reachable from this platform); the table is shown.')
+    expect(b.notes?.[0]).toBe('view=trend: per day not measured: the per-day series reads the event ledger only, and this reading is not in it; the table is shown.')
     expect(b.rows[0][1].text).toBe('18s')
   })
 })

@@ -44,8 +44,8 @@ function stepText(text: string) {
 }
 
 /** One bar per day, scaled to the row's largest; a day with no reading is a dash on the baseline. */
-function Bars({ values }: { values: (number | null)[] }) {
-  const top = Math.max(0, ...values.map(v => v ?? 0))
+function Bars({ values, top: shared }: { values: (number | null)[]; top?: number | undefined }) {
+  const top = shared ?? Math.max(0, ...values.map(v => v ?? 0))
   const w = 100 / Math.max(values.length, 1)
   const h = (v: number) => (top > 0 ? Math.max(1, (v / top) * 24) : 1)
   return (
@@ -58,15 +58,22 @@ function Bars({ values }: { values: (number | null)[] }) {
   )
 }
 
+/** Text that may break after _ - / . at a narrow width instead of in the middle of a word (STG walk 2026-12-04:
+ *  release_window_hol/d, PipelineRunTimeou/t). <wbr> is not copied with the text. */
+function Breakable({ text }: { text: string }) {
+  const parts = text.split(/(?<=[_\-/.])/)
+  return <>{parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}<wbr /></span> : <span key={i}>{p}</span>))}</>
+}
+
 function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
   const text = (block === 'ci-failures' && index === 1) || (block === 'ci-highlights' && index === 0) ? stepText(cell.text) : cell.text
   // The values stay in the text for a screen reader and the agent's face; the bars are for the eye.
-  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} /><span className="brief-visually-hidden">{cell.text}</span></span>
+  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} top={cell.barsTop} /><span className="brief-visually-hidden">{cell.text}</span></span>
   if (cell.share != null)
     return <span className="brief-share"><span className="brief-share-bar" style={{ width: `${Math.round(cell.share * 100)}%` }} /><span className="brief-share-text">{cell.text}</span></span>
   return (
     <>
-      <span data-tone={cell.tone}>{text}</span>
+      <span data-tone={cell.tone}>{typeof text === 'string' ? <Breakable text={text} /> : text}</span>
       {cell.sub ? <span className="brief-cell-sub">{cell.sub}</span> : null}
     </>
   )
@@ -125,13 +132,15 @@ function BlockView({ block }: { block: Block }) {
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})}>
       <h2 id={`brief-${block.id}`}>{block.title}</h2>
       {block.lead ? <p className="brief-lead">{block.lead}</p> : null}
+      {/* Why the asked view is not drawn, before the table it falls back to (STG walk 2026-12-04). */}
+      {block.noView && block.notes?.[0] ? <p className="brief-source brief-view-note">{block.notes[0]}</p> : null}
       {block.rows.length === 0 ? (
         <p className="brief-empty">{block.empty}</p>
       ) : (
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
           <DenseTableHeader>
             <DenseTableHeadRow>
-              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i, c)}>{c}</DenseTableHead>)}
+              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i, c)}>{c}{i === 1 && block.axis ? <span className="brief-cell-sub brief-axis">{block.axis}</span> : null}</DenseTableHead>)}
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
@@ -147,7 +156,7 @@ function BlockView({ block }: { block: Block }) {
           </DenseTableBody>
         </DenseDataTable>
       )}
-      {block.notes?.map(n => <p key={n} className="brief-source">{n}</p>)}
+      {(block.noView ? block.notes?.slice(1) : block.notes)?.map(n => <p key={n} className="brief-source">{n}</p>)}
       <p className="brief-source">{block.source}</p>
     </section>
   )

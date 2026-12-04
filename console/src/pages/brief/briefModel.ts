@@ -93,12 +93,16 @@ export const HIGHLIGHT_ROWS = 6
 /**
  * "Is anything wrong with CI": the rows of the other CI blocks that got worse than the window before, the most first.
  * How much worse is relative to the window before, so a success ratio, a time and a count line up: success lost over
- * success before, time added over time before, failures added over failures before (at least one, so a step that did
- * not fail before counts its runs and says "new"). Rows too few to judge are left out; the blocks below keep them.
+ * success before, time added over time before, failures added over failures before (at least FAILURE_FLOOR, so a
+ * step that failed once does not top the list; one that did not fail before says "new"). A failure row shows the count
+ * added with the percentage under it. Rows too few to judge are left out; the blocks below keep them.
  */
+/** Failures added are weighed against at least this many before, so a step that failed once does not top the list. */
+const FAILURE_FLOOR = 10
+
 function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
   const base = { id: 'ci-highlights' as const, title: 'What stands out in CI', columns: ['Where', 'Now', 'Before', 'Worse'], source: 'evaluation readings (the four CI blocks below), each against the window before' }
-  type Pick = { what: string; where: string; r: Reading; score: number; fresh: boolean }
+  type Pick = { what: string; where: string; r: Reading; score: number; fresh: boolean; added?: number }
   const picks: Pick[] = []
   let compared = 0
   const take = (what: string, name: string, label: 'pipeline' | 'run_prefix', worse: (r: Reading) => number | null) => {
@@ -118,17 +122,21 @@ function highlightsBlock(ev: Evaluation, spec: BriefSpec): Block {
     if (!fresh && r.prev == null) continue
     compared++
     const before = fresh ? 0 : r.prev!
-    if (r.value > before) picks.push({ what: 'Failures', where: `${shortPipeline(r.labels?.pipeline)} · ${stepName(r.labels?.failed_task)}`, r, score: (r.value - before) / Math.max(before, 1), fresh })
+    // Ranked by failures added over a floor of FAILURE_FLOOR, so 1→12 does not rank over 15→79 (STG walk 2026-12-04); the
+    // percentage stays under the count.
+    if (r.value > before) picks.push({ what: 'Failures', where: `${shortPipeline(r.labels?.pipeline)} · ${stepName(r.labels?.failed_task)}`, r, score: (r.value - before) / Math.max(before, FAILURE_FLOOR), fresh, added: r.value - before })
   }
   const top = picks.sort((a, b) => b.score - a.score).slice(0, HIGHLIGHT_ROWS)
   const rows = top.map(p => [
     { text: p.where, sub: p.what }, valueText(p.r),
     p.fresh ? muted('0', 'no failure of this step in the window before') : valueText({ ...p.r, value: p.r.prev ?? null, status: 'ok' }),
-    p.fresh ? { text: 'new', tone: 'down' as const } : { text: `+${Math.round(p.score * 100)}%`, tone: 'down' as const },
+    p.added != null
+      ? { text: `+${Math.round(p.added)}`, tone: 'down' as const, sub: p.fresh || !p.r.prev ? 'new' : `+${Math.round((p.added / p.r.prev) * 100)}%` }
+      : { text: `+${Math.round(p.score * 100)}%`, tone: 'down' as const },
   ])
   const notes = [
     ...(picks.length > top.length ? [`${picks.length - top.length} more got worse; the blocks below list every row.`] : []),
-    'Worse: against the window before (success lost, time or failures added, over what it was); under each place, what got worse.',
+    'Worse: against the window before (success lost or time added, over what it was; failures added, with the percentage under it); under each place, what got worse.',
     `Thresholds: ${NOT_MEASURED} — the evaluation readout carries no threshold for the CI readings, so a row is picked only for getting worse.`,
   ]
   const empty = compared === 0

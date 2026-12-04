@@ -62,7 +62,7 @@ export type BriefSources = {
   prodRecords?: boolean | null
 }
 
-export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
+export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The top of the bars' scale when the whole block shares one (counts); unset: the row's own largest. */ barsTop?: number; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
 export type Block = {
   id: BlockId
   title: string
@@ -79,6 +79,8 @@ export type Block = {
   /** The view the address asked for that this block cannot be drawn in: it keeps its table (an agent records a
    *  missing view, brief:no-view). */
   noView?: 'trend' | 'share'
+  /** The trend view's first and last day (Chicago), shown under its By day header. */
+  axis?: string
 }
 
 export const NOT_MEASURED = 'not measured'
