@@ -1,6 +1,7 @@
 package agentthreads
 
 import (
+	"net/http"
 	"sort"
 	"time"
 )
@@ -86,4 +87,51 @@ func (m *Manifest) trim() {
 		}
 		delete(m.FirstSeen, k)
 	}
+}
+
+// sessionManifestView is one row of GET /api/v1/agent/sessions/manifests.
+type sessionManifestView struct {
+	// Session is named as the MCP overview names it: the desktop thread
+	// (local_...) for a Claude session that sends one, else the harness's own id.
+	Session string `json:"session"`
+	Harness string `json:"harness"`
+	Host    string `json:"host"`
+	Manifest
+}
+
+func manifestSession(t Thread) string {
+	if t.Vendor == "claude" && t.Sidebar != "" {
+		return t.Sidebar
+	}
+	return t.Thread
+}
+
+// HandleManifests is GET /api/v1/agent/sessions/manifests (viewer): each
+// session's last hook and skill lists with each name's first sighting, names
+// only, for the brief's services-current; sessions that never sent a list are
+// left out. When two rows name the same session the later report wins.
+func (h *Handler) HandleManifests(w http.ResponseWriter, r *http.Request) {
+	st, err := h.rec.State()
+	if err != nil {
+		h.unavailable(w, r, err)
+		return
+	}
+	by := map[string]sessionManifestView{}
+	for _, t := range st.Threads {
+		if t.Manifest == nil {
+			continue
+		}
+		v := sessionManifestView{Session: manifestSession(t), Harness: t.Vendor, Host: t.Host, Manifest: *t.Manifest}
+		k := v.Harness + "/" + v.Session
+		if prev, ok := by[k]; ok && !prev.ReportedAt.Before(v.ReportedAt) {
+			continue
+		}
+		by[k] = v
+	}
+	out := make([]sessionManifestView, 0, len(by))
+	for _, v := range by {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ReportedAt.After(out[j].ReportedAt) })
+	writeJSON(w, http.StatusOK, map[string]any{"generated_at": h.now().UTC(), "sessions": out})
 }

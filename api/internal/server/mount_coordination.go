@@ -25,6 +25,7 @@ func (s *Server) mountCoordination(r chi.Router) {
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/agent/threads", s.agentThreads.HandleList)
 	// The hooks each host and vendor last reported (Station page): names only.
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/agent/hosts/hooks", s.agentThreads.HandleHooks)
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/agent/sessions/manifests", s.agentThreads.HandleManifests)
 	// The evaluation readout (LAW-8, the metrics line): each number from kept
 	// records over a closed window, with its definition version, window,
 	// sample count and source. Read-only; viewer and above.

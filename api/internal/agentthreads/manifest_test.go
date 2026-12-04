@@ -2,6 +2,8 @@ package agentthreads
 
 import (
 	"encoding/json"
+	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -62,5 +64,42 @@ func TestManifestListed(t *testing.T) {
 	raw, err := json.Marshal(st.Threads[Key("codex", "h1")].Manifest)
 	if err != nil || !strings.Contains(string(raw), `"first_seen":{"hook:seat-card"`) {
 		t.Fatalf("listed with first_seen: %s %v", raw, err)
+	}
+}
+
+// The brief joins these rows to the MCP overview by session: a Claude session by its desktop thread, a Codex one by
+// its own id. Control: a session that never sent a list is left out.
+func TestManifestsServedBySessionAsTheOverviewNamesIt(t *testing.T) {
+	r := newRig(t, filepath.Join(t.TempDir(), "state.json"))
+	b := hookBeat(t, SessionStart, 1, []string{"seat-card"})
+	r.rec.Record(b)
+	c := Beat{Thread: "c1", Vendor: "claude", Host: "mbp", Event: SessionStart, Reason: "startup", TurnID: "t", Seq: 1, Sidebar: "local_abc", Skills: []string{"phase-execution"}}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r.rec.Record(c)
+	quiet := Beat{Thread: "q1", Vendor: "claude", Host: "mbp", Event: TurnStart, TurnID: "t", Seq: 1}
+	if err := quiet.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r.rec.Record(quiet)
+	if err := r.rec.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(r.rec, DefaultConfig(), nil, nil)
+	w := httptest.NewRecorder()
+	h.HandleManifests(w, httptest.NewRequest("GET", "/api/v1/agent/sessions/manifests", nil))
+	var out struct {
+		Sessions []sessionManifestView `json:"sessions"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out.Sessions) != 2 {
+		t.Fatalf("two sessions sent lists: %s", w.Body.String())
+	}
+	got := map[string]string{}
+	for _, s := range out.Sessions {
+		got[s.Session] = s.Harness
+	}
+	if got["local_abc"] != "claude" || got["h1"] != "codex" {
+		t.Fatalf("claude by its desktop thread, codex by its own id: %v", got)
 	}
 }

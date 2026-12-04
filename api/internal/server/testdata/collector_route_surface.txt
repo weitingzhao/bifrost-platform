@@ -13,6 +13,7 @@ deny	GET /api/v1/agent/governance/trust-matrix
 allow	POST /api/v1/agent/hosts/heartbeat
 deny	GET /api/v1/agent/launchd
 deny	GET /api/v1/agent/hosts/hooks
+deny	GET /api/v1/agent/sessions/manifests
 allow	GET /api/v1/agent/threads
 allow	POST /api/v1/agent/threads/heartbeat
 deny	GET /api/v1/agentrt/artifacts
