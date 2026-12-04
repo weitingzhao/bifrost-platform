@@ -21,6 +21,7 @@
     "find_by_task",
     "find_capability",
     "get_agent_bridge",
+    "get_agent_threads",
     "get_approval_readings",
     "get_artifact",
     "get_audit_log",
@@ -452,6 +453,20 @@
    "role": "viewer",
    "phase": "Agent",
    "params": [],
+   "consequence_note": false
+  },
+  {
+   "name": "get_agent_threads",
+   "description": "The harness sessions the platform hears heartbeats from (read-only; GET /api/v1/agent/threads, the list the Console reads). Returns {generated_at, silent_after_seconds, tool_grace_seconds, host_lost_after_seconds, threads: [{thread, vendor, host, work?, title?, event, tool?, reason?, at, turn_started_at, status, quiet_seconds, in_turn_seconds, threshold_seconds, binding?, server_note?, first_seen_at?, compactions?, session, epoch?, model?, harness_version?}], hosts: [{host, at, age_seconds, status, vendors}], threads_refused, last_thread_refusal?}, newest first. thread is the harness's own session id and vendor its harness (get_workforce sessions name rows by these two); title the desktop sidebar's title; model and harness_version as the session last reported them (kept until a newer value; absent when never reported; a session reports them at its next session or turn start). sidebar narrows to one desktop thread (local_..., the id the mailbox uses after thread:), session to one session key; both 1-128 of [A-Za-z0-9._:-].",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "session",
+    "sidebar"
+   ],
    "consequence_note": false
   },
   {

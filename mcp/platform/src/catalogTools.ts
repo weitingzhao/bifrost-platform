@@ -58,6 +58,17 @@ export const GET_PACKAGE_USERS_DESCRIPTION =
 export const FIND_BY_TASK_DESCRIPTION =
   'Which domain to go to for something you want done, and what to use there (read-only; from what each domain wrote about itself in the ownership table, LAW-10, as the platform\'s workers kept it). Give a few words of the task (e.g. "why is my commit red"); every word must appear in a task, its note, what it uses or its domain\'s about. Returns {version, task, matches: [{domain, task, use, note?}], domains_without_tasks}. domains_without_tasks are the domains that have written no tasks yet: no match there means not written, not "they do not do it".'
 
+export const agentThreadsPath = (sidebar?: string, session?: string): string => {
+  const q = new URLSearchParams()
+  if (sidebar) q.set('sidebar', sidebar)
+  if (session) q.set('session', session)
+  const qs = q.toString()
+  return '/api/v1/agent/threads' + (qs ? '?' + qs : '')
+}
+
+export const GET_AGENT_THREADS_DESCRIPTION =
+  'The harness sessions the platform hears heartbeats from (read-only; GET /api/v1/agent/threads, the list the Console reads). Returns {generated_at, silent_after_seconds, tool_grace_seconds, host_lost_after_seconds, threads: [{thread, vendor, host, work?, title?, event, tool?, reason?, at, turn_started_at, status, quiet_seconds, in_turn_seconds, threshold_seconds, binding?, server_note?, first_seen_at?, compactions?, session, epoch?, model?, harness_version?}], hosts: [{host, at, age_seconds, status, vendors}], threads_refused, last_thread_refusal?}, newest first. thread is the harness\'s own session id and vendor its harness (get_workforce sessions name rows by these two); title the desktop sidebar\'s title; model and harness_version as the session last reported them (kept until a newer value; absent when never reported; a session reports them at its next session or turn start). sidebar narrows to one desktop thread (local_..., the id the mailbox uses after thread:), session to one session key; both 1-128 of [A-Za-z0-9._:-].'
+
 export const WORKFORCE_PATH = '/api/v1/catalog/workforce'
 
 export const GET_WORKFORCE_DESCRIPTION =

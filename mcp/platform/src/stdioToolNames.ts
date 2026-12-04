@@ -68,6 +68,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'get_seats',
   'get_seat_card',
   'get_workforce',
+  'get_agent_threads',
   'get_catalog_repositories',
   'get_repo_users',
   'wait_for_event',
