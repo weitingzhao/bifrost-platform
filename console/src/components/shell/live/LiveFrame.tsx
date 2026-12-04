@@ -4,7 +4,7 @@ import {
   RoundButton, ScopeButton, SegmentControl, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
 import {
-  Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
+  Activity, ArrowLeftRight, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft, PanelRight,
   Search, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { StatusList, useGlide, useHoverMenu, type StatusRow } from '@bifrost/ui/frame'
@@ -473,6 +473,8 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     />
   ) : null
   const [aroundFor, setAroundFor] = useState<string | null>(null)
+  // Below 1200px the rail would cover the page, so it opens only when asked for, for that person.
+  const [floatFor, setFloatFor] = useState<string | null>(null)
   const subtitle = place.tab?.href === '#command'
     ? [asks === 1 ? '1 thing waits on you' : asks ? `${asks} things wait on you` : 'Nothing waits on you', firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'} firing` : null].filter(Boolean).join(' · ')
     : place.menu.question
@@ -488,6 +490,12 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     document.addEventListener('dragend', off)
     document.addEventListener('drop', off)
     return () => { document.removeEventListener('dragstart', on); document.removeEventListener('dragend', off); document.removeEventListener('drop', off) }
+  }, [])
+  // ⌘K opens the search, as the sidebar's search row hints.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); go('#loop-search') } }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
   }, [])
   // ⌘\ shows or hides the sidebar.
   useEffect(() => {
@@ -537,7 +545,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
               <span className="live-home-me"><StatusMenu status={status} compact />{account}</span>
             </header>
             {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
-            {current(() => setHome(false))}
+            {scope === 'crew' ? null : current(() => setHome(false))}
             {scope === 'crew' ? <CrewSidebar hash={hash} onOpen={() => setHome(false)} /> : <Sections filled={filled} scope={scope} hash={hash} now={now} pins={layout.pins} edit={edit} onOpen={() => setHome(false)} />}
             {notes ? <p className="live-empty">{notes}</p> : null}
           </main>
@@ -605,6 +613,10 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   ) : null
   const gutter = side.open ? <Gutter width={side.width} side={side.at} onWidth={w => edit(l => setSide(l, { width: w }))} onFold={() => edit(l => setSide(l, { open: false }))} /> : null
   const besides = room ? layout.panes.flatMap(p => ('href' in p ? [p.href] : [])) : []
+  const railFor = scope === 'crew' && !roomy ? whoFromHash(hash) : null
+  const railButton = railFor && floatFor !== railFor
+    ? <RoundButton label="Show this person's web" onClick={() => setFloatFor(railFor)}><PanelRight aria-hidden /></RoundButton>
+    : null
   const split = besides.length > 0
   const shares = layout.shares
   const pane = (
@@ -616,7 +628,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
           {/* With the sidebar folded the scope button stays at the top left, so every view and menu is still one tap away. */}
           <ScopeSwitch button={scopeButton(() => undefined)} scope={scope} hash={hash} items={inbox.items} />
         </>}
-        controls={<LayoutMenu layout={layout} edit={edit} />}
+        controls={<>{railButton}<LayoutMenu layout={layout} edit={edit} /></>}
       >
         <header className="live-large live-title"><h1>{title}</h1><p>{subtitle}</p>{views}</header>
         {children}
@@ -636,10 +648,10 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       ) : null}
     </div>
   )
-  const aroundRail = scope === 'crew' && whoFromHash(hash) && aroundFor !== whoFromHash(hash)
-    ? <CrewAround hash={hash} onClose={() => setAroundFor(whoFromHash(hash))} />
-    : null
-  const around = aroundRail && !roomy ? <div className="live-around-float">{aroundRail}</div> : aroundRail
+  const who = scope === 'crew' ? whoFromHash(hash) : null
+  const around = !who ? null
+    : roomy ? (aroundFor !== who ? <CrewAround hash={hash} onClose={() => setAroundFor(who)} /> : null)
+    : floatFor === who ? <div className="live-around-float"><CrewAround hash={hash} onClose={() => setFloatFor(null)} /></div> : null
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
       {side.at === 'left' ? <>{sidebar}{gutter}{pane}{around}</> : <>{around}{pane}{gutter}{sidebar}</>}

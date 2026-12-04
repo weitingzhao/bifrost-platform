@@ -57,6 +57,13 @@ describe('LiveFrame on Crew', () => {
   })
   // Design line's STG review of 4a8044349: a bare #crew lit no view, and after closing the right rail the same
   // person could not be opened again.
+  // Design line's STG re-check of ff7dcd416: the sidebar hinted ⌘K but nothing listened for it.
+  it('opens the search on ⌘K', async () => {
+    mount()
+    await screen.findByRole('navigation', { name: 'Crew' })
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    expect(window.location.hash).toBe('#loop-search')
+  })
   it('lights People on a bare #crew', async () => {
     window.history.replaceState(null, '', '/#crew')
     mount()
