@@ -366,7 +366,7 @@ describe('window before not measured', () => {
       mcpTools: { ok: true, data: { tools: [{ name: 'get_laws', description: 'Laws.' }], implemented_count: 1 } },
     })
     expect(tools.rows[0][2].text).toBe('–')
-    expect(users.rows[0][3].text).toBe('–')
+    expect(users.rows[0][4].text).toBe('–')
     expect(tools.notes).toContain('Before: not measured — Prometheus keeps 10 days')
   })
 })
@@ -397,5 +397,21 @@ describe('a window the readout cannot reach', () => {
     expect(tools.notes?.join(' ')).not.toMatch(/not called/)
     expect(tools.notes?.filter(n => n.includes('Prometheus'))).toHaveLength(1)
     expect(users.empty).toBe('calls not measured: Prometheus keeps 10 days')
+  })
+})
+
+// 2026-12-04, UI chief-of-staff line: the week's split between Claude and Codex was only known by word of mouth; the
+// harness block now leads with each harness's share of MCP calls so the imbalance is read from the system.
+describe('who calls the MCP tools', () => {
+  it('leads with each harness\'s share of calls and gives it a column', () => {
+    const ev: Evaluation = { readings: [
+      { name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude', status: 'ok' }, value: 97, status: 'ok' },
+      { name: 'mcp_tool_calls', labels: { tool: 'get_plan', harness: 'codex', status: 'ok' }, value: 3, status: 'ok' },
+    ] }
+    const [users] = buildBlocks(parseBriefHash('#brief?b=services-users'), { evaluation: { ok: true, data: ev } })
+    expect(users.columns).toEqual(['Harness', 'Tools', 'Calls', 'Share', 'Before'])
+    expect(users.rows.map(r => [r[0].text, r[3].text])).toEqual([['claude', '97.0%'], ['codex', '3.0%']])
+    expect(users.lead).toMatch(/^Share of calls: claude 97\.0%, codex 3\.0%/)
+    expect(users.notes).toContain('Share counts MCP tool calls, not tokens or time.')
   })
 })

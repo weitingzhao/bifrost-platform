@@ -1,6 +1,6 @@
 import {
   type Block, type BriefSources, type Cell, type Evaluation, type HookSet, type Reading,
-  NOT_READ_HERE_WHY, muted, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
+  NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
 
@@ -425,7 +425,7 @@ function outcomesBlock(c: Ctx): Block {
 }
 
 function usersBlock(c: Ctx): Block {
-  const base = { id: 'services-users' as const, title: 'Who calls the MCP tools', columns: ['Harness', 'Tools used', 'Calls', 'Before'], source: 'mcp_tool_calls by harness · before: two windows less this one' }
+  const base = { id: 'services-users' as const, title: 'Who calls the MCP tools', columns: ['Harness', 'Tools', 'Calls', 'Share', 'Before'], source: 'mcp_tool_calls by harness · share: of all MCP tool calls in the window · before: two windows less this one' }
   const rs = rows(c, 'mcp_tool_calls')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
   if (rs.length > 0 && !rs.some(r => r.value != null)) return { ...base, rows: [], empty: `calls not measured: ${rs.find(r => r.note)?.note ?? 'no record of the window'}` }
@@ -434,9 +434,14 @@ function usersBlock(c: Ctx): Block {
   const tools = new Map<string, Set<string>>()
   for (const r of rs) if (r.value && r.labels?.tool) tools.set(r.labels.harness ?? '?', (tools.get(r.labels.harness ?? '?') ?? new Set()).add(r.labels.tool))
   const names = new Set([...calls.keys(), ...(both?.keys() ?? [])])
-  const out = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0)).map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), beforeOf(calls.get(h) ?? 0, both, h)])
-  const lead = changedLead(calls, both)
-  return { ...base, rows: out, notes: ['By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
+  const total = [...calls.values()].reduce((a, b) => a + b, 0)
+  const shareOf = (h: string) => (total > 0 ? pct((calls.get(h) ?? 0) / total) : '–')
+  const order = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0))
+  const out = order.map(h => [{ text: h }, num(tools.get(h)?.size ?? 0), num(calls.get(h) ?? 0), { text: shareOf(h) }, beforeOf(calls.get(h) ?? 0, both, h)])
+  // The split between harnesses leads, so an imbalance shows without reading the rows; then what moved.
+  const split = total > 0 ? `Share of calls: ${order.filter(h => (calls.get(h) ?? 0) > 0).map(h => `${h} ${shareOf(h)}`).join(', ')}` : undefined
+  const lead = [split, changedLead(calls, both)].filter(Boolean).join(' · ') || undefined
+  return { ...base, rows: out, notes: ['Share counts MCP tool calls, not tokens or time.', 'By line: the services-lines block.'], ...(lead ? { lead } : {}), ...(out.length ? {} : { empty: 'no MCP call in either window' }) }
 }
 
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
