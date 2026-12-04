@@ -271,6 +271,12 @@ export function refsOf(text: string): string[] {
   return [...out]
 }
 
+/** Where a graded standard stands: its grade, who signed it and when; undefined while it is unmeasured. */
+export function gradedNow(r: Pick<StandardRow, 'result' | 'grade' | 'graded'>): string | undefined {
+  if (r.result === 'unmeasured' || !r.grade) return undefined
+  return `${r.result} (${r.grade})${r.graded ? ` · ${r.graded.by ? `by ${r.graded.by} ` : ''}on ${gradedDay(r.graded.at)}` : ''}`
+}
+
 /** A row opened: the conclusion and the cause apart, then the evidence and where to go. */
 export function auditDetail(r: StandardRow | undefined, extra?: { label: string; text: string }): Block[] | null {
   if (!r) return null
@@ -282,7 +288,10 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
     ['Standard', r.standard],
     ['Standard version', r.card ?? 'not recorded'],
     ['How it is measured', r.method || 'not written'],
-    ['Where it stands', r.now || (r.planNode ? 'not written' : NO_STEP_NOW)],
+    // A reached or missed grade is where it stands; a status hand-written into the method can be older than the grade.
+    ...(gradedNow(r)
+      ? [['Where it stands', gradedNow(r)!] as [string, string], ...(r.now ? [['Written in the method', r.now] as [string, string]] : [])]
+      : [['Where it stands', r.now || (r.planNode ? 'not written' : NO_STEP_NOW)] as [string, string]]),
     ['Reading', reading],
     ['Numbers', r.reading?.found ? SOURCE_WORD[r.reading.source] : '—'],
     ...(extra ? [[extra.label, extra.text] as [string, string]] : []),

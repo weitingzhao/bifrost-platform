@@ -3,7 +3,7 @@
 // day: LAW-11 (then law 83; R6:6.11, seven standards) and its step R6:6.11-4 graded 没达到 with note 195123.
 import { describe, expect, it } from 'vitest'
 import type { RegisterLaw } from '@/api/lawRegister'
-import { CAUSE_NO_STEP, CAUSE_UNREAD, attributionOf, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, ordered, periodOf, readingOf, startOf, readsApprovals, refsOf, resultOf, splitStandard, standardsOf, unmeasuredList, withEvents, type PlanEvent } from '../auditConclusionsModel'
+import { CAUSE_NO_STEP, CAUSE_UNREAD, attributionOf, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, gradedNow, ordered, periodOf, readingOf, startOf, readsApprovals, refsOf, resultOf, splitStandard, standardsOf, unmeasuredList, withEvents, type PlanEvent } from '../auditConclusionsModel'
 
 const law = (n: string, grades: string[], counts = { reached: 0, missed: 0, unmeasured: 0 }): RegisterLaw => ({
   law: n, version: 2, op: 'amend', text: 'Law ' + n, status: '已批', source: 'card', at: '2026-11-24T00:00:00Z', plan_item: 'R6:6.' + n, counts,
@@ -26,6 +26,20 @@ describe('audit conclusions', () => {
     expect(auditDetail(signed)?.flatMap(b => ('rows' in b ? b.rows ?? [] : []) as unknown[]).some(x => JSON.stringify(x).includes('local_dd4f492f on Dec 4 (audit verify)'))).toBe(true)
     expect(plain.graded).toBeUndefined()
     expect(cell(plain, 1)).toMatchObject({ text: 'missed' })
+  })
+  // Audit sha256:bdcb5532 (2026-12-04): LAW-6 s17's method said "现在：没量" beside the system grade 达到; a grade wins.
+  it('takes where a graded standard stands from its grade and keeps the written status as a note', () => {
+    const l = law('6', ['达到', '没核'])
+    l.steps![0] = { ...l.steps![0], measure: '数一周的卡｜现在：没量', grade_from: 'verify', grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' }
+    l.steps![1] = { ...l.steps![1], measure: '数一周的卡｜现在：差两张' }
+    const [graded, unchecked] = standardsOf([l])
+    expect(gradedNow(graded)).toBe('reached (达到) · by local_dd4f492f on Dec 4')
+    const rows = (r: typeof graded) => (auditDetail(r)![0] as { rows: { cells: [string, string] }[] }).rows.map(x => x.cells)
+    const g = Object.fromEntries(rows(graded))
+    expect(g['Where it stands']).toBe('reached (达到) · by local_dd4f492f on Dec 4')
+    expect(g['Written in the method']).toBe('没量')
+    expect(gradedNow(unchecked)).toBeUndefined()
+    expect(Object.fromEntries(rows(unchecked))['Where it stands']).toBe('差两张')
   })
   // STG 2a0df3630 review (2026-12-04): a law's own standard (no plan node) was shown as "Plan step LAW-x.Sn", linked to a
   // plan node that does not exist, and its Numbers stayed "…" waiting for step events that cannot come.
