@@ -765,6 +765,18 @@ describe('line-plan', () => {
     expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
     expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
   })
+  // 2026-12-04: the ledger's line served changed_at per item and window_days per line after the line-plan review
+  // asked for them; until then both read "not served", and they still do on a ledger that leaves them out.
+  it('shows when an item last changed and the window the lineage looks in, once the ledger serves them', () => {
+    const served = { ...ledger, window_days: 90, items: ledger.items.map(e => e.id === 'x/I1' ? { ...e, changed_at: '2026-12-04T19:00:00Z', version: 2 } : e) }
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: served }, Date.parse('2026-12-04T23:00:00Z'))
+    expect(b.rows.find(r => r[0].text === 'pending one')?.[3].sub).toBe('Dec 2 · v2 · changed 4h ago')
+    expect(b.notes?.join(' ')).toContain("no commit in the lineage's last 90 days names")
+    expect(b.notes?.join(' ')).toContain('changed: when its newest version was written. Newest write: 4h ago.')
+    const old = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, Date.parse('2026-12-04T23:00:00Z'))
+    expect(old.notes?.join(' ')).toContain("window's length is not served")
+    expect(old.notes?.join(' ')).toContain('when it last changed is not served')
+  })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
     expect(parseBriefHash('#brief').blocks).not.toContain('line-plan')

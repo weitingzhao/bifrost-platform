@@ -17,6 +17,8 @@ export type LedgerEntry = {
   text?: string
   work?: string[]
   since?: string
+  /** When the item's newest version was written (since is the first write). */
+  changed_at?: string
   version?: number
   status?: string
   status_reason?: string
@@ -37,6 +39,8 @@ export type LedgerLine = {
   done?: { count?: number; recent?: LedgerEntry[] }
   decided?: LedgerEntry[]
   rollup?: { items_done?: number; items_open?: number; items_unknown?: number; percent_done?: number; rule?: string }
+  /** How many days back the lineage looks for commits naming a Work key. */
+  window_days?: number
   computed_at?: string
 }
 
@@ -108,7 +112,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     { text: e.title, sub: short(e.id), ...(e.text ? { title: `the line's own words: ${e.text}` } : {}) },
     e.work && e.work.length ? { text: e.work.join(', ') } : noKeyCell,
     e.work && e.work.length ? stateCell(e) : noKeyCell,
-    e.since ? { text: agoText(e.since, now), sub: `${CT_DAY.format(new Date(e.since))}${e.version && e.version > 1 ? ` · v${e.version}` : ''}` } : muted('–'),
+    e.since ? { text: agoText(e.since, now), sub: `${CT_DAY.format(new Date(e.since))}${e.version && e.version > 1 ? ` · v${e.version}` : ''}${e.changed_at && e.changed_at !== e.since ? ` · changed ${agoText(e.changed_at, now)} ago` : ''}` } : muted('–'),
   ])
   for (const d of l.decided ?? []) rows.push([{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('–'), muted('decided', 'weighed and not done: the line\'s own words'), d.since ? { text: agoText(d.since, now), sub: CT_DAY.format(new Date(d.since)) } : muted('–')])
   const r = l.rollup ?? {}
@@ -128,7 +132,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
   const split = [...byKey].filter(([, es]) => es.some(e => e.status === 'unknown') && es.some(e => e.status !== 'unknown')).map(([k, es]) => `${k} (${es.map(e => short(e.id)).join(', ')})`)
-  const lastWrite = [...open, ...done, ...(l.decided ?? [])].map(e => e.since ?? '').sort().at(-1)
+  const all = [...open, ...done, ...(l.decided ?? [])]
+  const hasChanged = all.some(e => e.changed_at)
+  const lastWrite = all.map(e => e.changed_at ?? e.since ?? '').sort().at(-1)
+  const inWindow = l.window_days ? `in the lineage's last ${l.window_days} days` : "in the lineage's recent window (the window's length is not served on this read)"
   const standards = (l.standards ?? []).map(s => {
     const v = s.reading
     return `${short(s.id)} ${s.title}: ${v?.reason ?? 'no reading'}${v?.status ? ` (${v.status})` : ''}`
@@ -139,10 +146,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     notes: [
       ...(l.goal ? [`Goal (the line's own words): ${l.goal}`] : []),
       ...(standards.length ? [`Standards, read by the system: ${standards.join(' · ')}`] : []),
-      `${NO_COMMIT}: ${count('unknown')} of ${open.length} open items have a Work key that no commit in the lineage's recent window names (the window's length is not served on this read): not started yet, or commits the lineage missed.${noKey ? ` Not measured: ${noKey} have no Work key at all.` : ''}`,
+      `${NO_COMMIT}: ${count('unknown')} of ${open.length} open items have a Work key that no commit ${inWindow} names: not started yet, or commits the lineage missed.${noKey ? ` Not measured: ${noKey} have no Work key at all.` : ''}`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
       'Waits on the Owner: what the item waits on names the Owner or a card (the line\'s own words of what it waits on).',
-      `Since: when the item was first written, and its version when it was rewritten; when it last changed is not served.${lastWrite ? ` Newest item: ${agoText(lastWrite, now)} old.` : ''}`,
+      `Since: when the item was first written, and its version when it was rewritten; ${hasChanged ? 'changed: when its newest version was written' : 'when it last changed is not served'}.${lastWrite ? ` Newest write: ${agoText(lastWrite, now)} ago.` : ''}`,
       'Commits of this line with Work unassigned: not measured — no read counts a line\'s commits by their Work trailer.',
       `Rows: overdue and waiting first, then in progress, ${NO_COMMIT}, done (the ${done.length} most recent of ${l.done?.count ?? done.length}), then decisions.${words ? '' : ' The line\'s own words under each item: add words=1.'}`,
       ...(r.rule ? [`Done share: ${r.rule}.`] : []),
