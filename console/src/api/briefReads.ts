@@ -3,6 +3,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
+import { type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
 /*
@@ -103,6 +104,14 @@ export async function fetchReach(signal?: AbortSignal): Promise<Reach> {
 export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
   return seatsOf(await readThroughEngine<unknown>('catalog', 'seats', {}, async () => {
     const r = await authedFetch('seats', '/api/v1/catalog/seats', signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
+}
+
+/** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
+export async function fetchLedger(line: string, signal?: AbortSignal): Promise<LedgerLine> {
+  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', { line }, async () => {
+    const r = await authedFetch('ledger', ledgerPath(line), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }

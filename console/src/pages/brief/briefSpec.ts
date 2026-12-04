@@ -6,18 +6,21 @@
  */
 
 import { SERVICE_BLOCKS } from './servicesBlocks'
+import { LINE_BLOCKS } from './lineBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS] as const
+/** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
+export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
 
 export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
 export const MAX_DAYS = 31
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'days', 'as', 'view'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'words', 'days', 'as', 'view'])
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
 export type BriefView = (typeof VIEWS)[number]
@@ -28,6 +31,10 @@ export type BriefSpec = {
   pipeline: string | null
   /** One domain by its id (the action catalog's domains), or every domain. */
   domain: string | null
+  /** One line by its seat id (3-4-verify-release-ci), for the line blocks. */
+  line: string | null
+  /** words=1: the line blocks carry the line's own words (an item's text) under the table, marked as its own. */
+  words: boolean
   days: number
   /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */
   as: 'page' | 'text'
@@ -53,7 +60,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   const blocks: BlockId[] = []
   const notes: BriefSpec['notes'] = []
   const raw = q.get('b')
-  if (raw == null || raw.trim() === '') blocks.push(...BLOCKS)
+  if (raw == null || raw.trim() === '') blocks.push(...DEFAULT_BLOCKS)
   else
     for (const part of raw.split(',')) {
       const id = part.trim()
@@ -73,6 +80,11 @@ export function parseBriefHash(hash: string): BriefSpec {
   }
   const pipeline = named('pipeline')
   const domain = named('domain')
+  const line = named('line')
+  let words = false
+  const w = q.get('words')
+  if (w === '1') words = true
+  else if (w != null && w !== '' && w !== '0') ignored++
   let days = DEFAULT_DAYS
   const d = q.get('days')
   if (d != null && d !== '') {
@@ -90,11 +102,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, days, as, view, notes, ignored }
+  return { blocks, pipeline, domain, line, words, days, as, view, notes, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   spec.blocks.forEach((b, i) => {
@@ -105,6 +117,8 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   q.set('b', items.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
+  if (spec.line) q.set('line', spec.line)
+  if (spec.words) q.set('words', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.as === 'text') q.set('as', 'text')

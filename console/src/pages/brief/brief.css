@@ -92,3 +92,14 @@
 .brief-note-window { margin: 0 0 4px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--foreground); }
 .brief-note-text { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); }
 .brief-note-caveat { margin: 6px 0 0; font-size: 12px; color: var(--muted-foreground); }
+/* line-plan: the item reads first; what it waits on is words, not a number; Work keys break at their hyphens. */
+.brief [data-block='line-plan'] th:nth-child(1), .brief [data-block='line-plan'] td:nth-child(1) { width: 38%; }
+.brief [data-block='line-plan'] th:nth-child(2), .brief [data-block='line-plan'] td:nth-child(2) { width: 20%; }
+.brief [data-block='line-plan'] th:nth-child(3), .brief [data-block='line-plan'] td:nth-child(3) { width: 30%; }
+.brief [data-block='line-plan'] td:nth-child(-n+3) { white-space: normal; overflow-wrap: break-word; }
+.brief [data-block='line-plan'] td:nth-child(2) { text-overflow: clip; overflow-wrap: anywhere; }
+.brief [data-block='line-plan'] td:nth-child(4) { white-space: nowrap; }
+@media (max-width: 640px) {
+  .brief [data-block='line-plan'] th:nth-child(1), .brief [data-block='line-plan'] td:nth-child(1) { width: 34%; }
+  .brief [data-block='line-plan'] th:nth-child(2), .brief [data-block='line-plan'] td:nth-child(2) { width: 22%; }
+}

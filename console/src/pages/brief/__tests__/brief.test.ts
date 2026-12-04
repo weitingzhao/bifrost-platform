@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
-import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
+import { DEFAULT_BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
+import { linePlanBlock } from '../lineBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', view: 'table', notes: [], ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, line: null, words: false, days: 1, as: 'page', view: 'table', notes: [], ignored: 0 })
   })
-  it('opens every block for a bare #brief', () => {
-    expect(parseBriefHash('#brief').blocks).toEqual([...BLOCKS])
+  it('opens every block but the line blocks for a bare #brief', () => {
+    expect(parseBriefHash('#brief').blocks).toEqual([...DEFAULT_BLOCKS])
     expect(isBriefHash('#brief')).toBe(true)
     expect(isBriefHash('#brief?b=services')).toBe(true)
     expect(isBriefHash('#briefing')).toBe(false)
@@ -725,5 +726,36 @@ describe('lines and definitions', () => {
     const ev = { readings: [{ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'check' }, value: 3, unit: 'count', definition: { version: '3' } }] }
     const [b] = buildBlocks(parseBriefHash('#brief?b=ci-failures'), { evaluation: { ok: true, data: ev } } as never)
     expect(b.source).toMatch(/definitions: ci_failures v3$/)
+  })
+})
+
+// 2026-12-04 (step 2, line-plan): most of the questions about progress were asked against a line's plan; the block
+// reads the line's ledger, shows the platform's computed state and marks the line's own words, never as a fact.
+describe('line-plan', () => {
+  const ledger = {
+    id: '3-4-verify-release-ci', goal: 'Fast to PROD',
+    items: [
+      { id: 'x/I1', kind: 'item', title: 'pending one', work: ['LANE-A'], since: '2026-12-02T22:00:00Z', status: 'pending', status_reason: '1 of 2 commits on PROD or applied', progress: { done: 1, total: 2, unit: 'commits_on_prod' } },
+      { id: 'x/I2', kind: 'item', title: 'unknown one', work: ['LANE-B'], since: '2026-12-03T22:00:00Z', status: 'unknown', status_reason: 'unmeasured' },
+      { id: 'x/I6', kind: 'item', title: 'owner wait', work: ['LANE-B'], since: '2026-12-03T01:00:00Z', status: 'boundary', status_reason: 'waits', waiting_on: 'card #865 (Secret), then the first run' },
+      { id: 'x/I3', kind: 'item', title: 'late one', work: ['LANE-C'], since: '2026-12-03T00:00:00Z', status: 'warn', status_reason: 'waited past', until: '2026-12-04T02:00:00Z' },
+      { id: 'x/I4', kind: 'item', title: 'no key', work: [], since: '2026-12-03T00:00:00Z', status: 'unknown', status_reason: 'no work' },
+      { id: 'x/N1', kind: 'note', title: 'a note', work: [] },
+    ],
+    done: { count: 1, recent: [{ id: 'x/I5', kind: 'item', title: 'done one', work: ['LANE-D'], since: '2026-12-02T00:00:00Z', status: 'ok' }] },
+    decided: [{ id: 'x/D1', kind: 'decided', title: 'not doing it', since: '2026-12-02T00:00:00Z' }],
+    rollup: { items_done: 1, items_open: 2, items_unknown: 2, percent_done: 33.3 },
+  }
+  it('orders by what needs a look, marks a missing key as not measured, and needs a line', () => {
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, Date.parse('2026-12-04T23:00:00Z'))
+    expect(b.rows.map(r => `${r[0].text} | ${r[2].text}`)).toEqual(['late one | overdue', 'owner wait | waits on the Owner: card #865 (Secret), then the first run', 'pending one | 1 of 2 on PROD', 'unknown one | no commit found', 'no key | not measured', 'done one | done', 'not doing it | decided'])
+    expect(b.lead).toBe('1 overdue · 1 waiting · 1 in progress · 1 no commit found · 1 not measured · 1 done · 1 of the waiting on the Owner · 33.3% done (1 of 3 with evidence)')
+    expect(b.notes?.join(' ')).toContain('1 of 5 open items have a Work key that no commit')
+    expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
+    expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
+  })
+  it('takes line= from the address and leaves the line blocks out of the default page', () => {
+    expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
+    expect(parseBriefHash('#brief').blocks).not.toContain('line-plan')
   })
 })

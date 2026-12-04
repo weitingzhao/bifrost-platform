@@ -2,6 +2,7 @@ import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASU
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
 import { drawn } from './briefViews'
+import { linePlanBlock } from './lineBlocks'
 
 export * from './briefCells'
 
@@ -12,6 +13,7 @@ export * from './briefCells'
 
 export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
+  'line-plan': [],
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
@@ -192,6 +194,7 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
 
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
+  if (id === 'line-plan') return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words)
   if (!src.evaluation.ok) {
     const b = ciBlock(id, {}, spec)
     return { ...b, rows: [], empty: `readings not read: ${src.evaluation.reason}` }

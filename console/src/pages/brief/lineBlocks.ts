@@ -1,0 +1,152 @@
+import { type Block, type Cell, type Read, muted, notMeasured } from './briefCells'
+
+/*
+ * One line's blocks (line=<seat id>). line-plan: the line's ledger items, each with the state the platform computes
+ * from the commits whose Work trailer names the item and from the audit's conclusions. Titles, texts and decisions
+ * are the line's own words and are marked so; an item with no Work key has no evidence, so its state is not measured,
+ * and what the line itself wrote about it is never shown as a fact.
+ */
+
+export const LINE_BLOCKS = ['line-plan'] as const
+export type LineBlockId = (typeof LINE_BLOCKS)[number]
+
+export type LedgerEntry = {
+  id: string
+  kind?: string
+  title: string
+  text?: string
+  work?: string[]
+  since?: string
+  version?: number
+  status?: string
+  status_reason?: string
+  until?: string
+  waiting_on?: string
+  wait?: { what?: string; since?: string; escalate_to?: string }
+  progress?: { done: number; total: number; unit: string } | null
+}
+
+export type LedgerStandard = { id: string; title: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
+
+/** GET /api/v1/agentrt/ledger/lines/{line}: one line's goal, standards, items, done items and decisions. */
+export type LedgerLine = {
+  id: string
+  goal?: string
+  standards?: LedgerStandard[]
+  items?: LedgerEntry[]
+  done?: { count?: number; recent?: LedgerEntry[] }
+  decided?: LedgerEntry[]
+  rollup?: { items_done?: number; items_open?: number; items_unknown?: number; percent_done?: number; rule?: string }
+  computed_at?: string
+}
+
+export const ledgerPath = (line: string) => `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}`
+
+export function ledgerOf(body: unknown): LedgerLine {
+  const o = body as LedgerLine | null
+  if (o == null || typeof o !== 'object' || typeof o.id !== 'string') throw new Error('ledger: unexpected answer')
+  return o
+}
+
+const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+
+/** How long ago, said short: minutes, hours, then days. */
+export function agoText(at: string, now: number): string {
+  const m = Math.max(0, Math.floor((now - new Date(at).getTime()) / 60_000))
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  return h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`
+}
+
+// The order states are listed in: what needs a look first.
+const ORDER: Record<string, number> = { fail: 0, warn: 1, boundary: 2, pending: 3, unknown: 4, ok: 5, info: 6 }
+
+/** What a waiting item waits on, as the line wrote it (the ledger's waiting_on, else its wait). */
+const waitWhat = (e: LedgerEntry) => e.waiting_on ?? e.wait?.what
+/** Whether the line wrote that it waits on the Owner: it names the Owner or a card (cards are the Owner's to approve). */
+export const waitsOnOwner = (e: LedgerEntry) => /\bowner\b|card #?\d+/i.test(waitWhat(e) ?? '')
+
+const clip = (t: string, n = 72) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
+
+/** The state as a cell: the platform's word, its reason on hover. A Work key no commit in the window names is "no
+ *  commit found", not "not measured": that is kept for what cannot be read at all. */
+function stateCell(e: LedgerEntry): Cell {
+  const why = e.status_reason ?? ''
+  const p = e.progress && e.progress.total > 0 ? `${e.progress.done} of ${e.progress.total} on PROD` : null
+  switch (e.status) {
+    case 'ok': return { text: 'done', tone: 'up', ...(why ? { title: why } : {}) }
+    case 'fail': return { text: 'failed', tone: 'down', ...(why ? { title: why } : {}) }
+    case 'warn': return { text: 'overdue', tone: 'down', title: why, ...(e.until ? { sub: `past ${CT_DAY.format(new Date(e.until))}` } : {}) }
+    case 'boundary': {
+      const what = waitWhat(e)
+      const until = e.until ? `until ${CT_DAY.format(new Date(e.until))}` : 'until: not served'
+      return { text: what ? `${waitsOnOwner(e) ? 'waits on the Owner' : 'waits'}: ${clip(what)}` : 'waits: on what is not served', title: why, sub: until, ...(waitsOnOwner(e) ? { tone: 'down' as const } : {}) }
+    }
+    case 'pending': return { text: p ?? 'in progress', title: why }
+    case 'unknown': return muted(NO_COMMIT)
+    default: return muted(e.status ?? '–', why || undefined)
+  }
+}
+
+export const NO_COMMIT = 'no commit found'
+
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false): Block {
+  const base = {
+    id: 'line-plan' as const, title: line ? `What ${line} planned, and how far it got` : 'What a line planned, and how far it got', columns: ['Item', 'Work', 'State', 'Since'],
+    source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): items, Work keys and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions`,
+  }
+  if (!line) return { ...base, rows: [], empty: 'name a line: line=<seat id>, e.g. line=3-4-verify-release-ci' }
+  if (!read) return { ...base, rows: [], empty: 'not read' }
+  if (!read.ok) return { ...base, rows: [], empty: `ledger not read: ${read.reason}` }
+  const l = read.data
+  const open = (l.items ?? []).filter(e => e.kind !== 'note')
+  const done = l.done?.recent ?? []
+  const items = [...open, ...done].sort((a, b) => (ORDER[a.status ?? ''] ?? 9) - (ORDER[b.status ?? ''] ?? 9) || (b.since ?? '').localeCompare(a.since ?? ''))
+  const short = (id: string) => id.slice(id.lastIndexOf('/') + 1)
+  const noKeyCell = notMeasured('no Work key: no commit can be tied to it')
+  const rows: Cell[][] = items.map(e => [
+    { text: e.title, sub: short(e.id), ...(e.text ? { title: `the line's own words: ${e.text}` } : {}) },
+    e.work && e.work.length ? { text: e.work.join(', ') } : noKeyCell,
+    e.work && e.work.length ? stateCell(e) : noKeyCell,
+    e.since ? { text: agoText(e.since, now), sub: `${CT_DAY.format(new Date(e.since))}${e.version && e.version > 1 ? ` · v${e.version}` : ''}` } : muted('–'),
+  ])
+  for (const d of l.decided ?? []) rows.push([{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('–'), muted('decided', 'weighed and not done: the line\'s own words'), d.since ? { text: agoText(d.since, now), sub: CT_DAY.format(new Date(d.since)) } : muted('–')])
+  const r = l.rollup ?? {}
+  const keyed = open.filter(e => e.work?.length)
+  const count = (st: string) => keyed.filter(e => e.status === st).length
+  const noKey = open.length - keyed.length
+  const doneN = r.items_done ?? done.length
+  const evidenced = doneN + (r.items_open ?? 0)
+  const parts = [
+    count('fail') ? `${count('fail')} failed` : '',
+    `${count('warn')} overdue`, `${count('boundary')} waiting`, `${count('pending')} in progress`, `${count('unknown')} ${NO_COMMIT}`,
+    noKey ? `${noKey} not measured` : '', `${doneN} done`,
+  ].filter(Boolean)
+  const owner = keyed.filter(e => e.status === 'boundary' && waitsOnOwner(e))
+  const lead = `${parts.join(' · ')}${owner.length ? ` · ${owner.length} of the waiting on the Owner` : ''}${evidenced > 0 ? ` · ${Math.round((doneN / evidenced) * 1000) / 10}% done (${doneN} of ${evidenced} with evidence)` : ''}`
+  // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
+  const byKey = new Map<string, LedgerEntry[]>()
+  for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
+  const split = [...byKey].filter(([, es]) => es.some(e => e.status === 'unknown') && es.some(e => e.status !== 'unknown')).map(([k, es]) => `${k} (${es.map(e => short(e.id)).join(', ')})`)
+  const lastWrite = [...open, ...done, ...(l.decided ?? [])].map(e => e.since ?? '').sort().at(-1)
+  const standards = (l.standards ?? []).map(s => {
+    const v = s.reading
+    return `${short(s.id)} ${s.title}: ${v?.reason ?? 'no reading'}${v?.status ? ` (${v.status})` : ''}`
+  })
+  const said = words ? [...items, ...(l.decided ?? [])].filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
+  return {
+    ...base, rows, lead,
+    notes: [
+      ...(l.goal ? [`Goal (the line's own words): ${l.goal}`] : []),
+      ...(standards.length ? [`Standards, read by the system: ${standards.join(' · ')}`] : []),
+      `${NO_COMMIT}: ${count('unknown')} of ${open.length} open items have a Work key that no commit in the lineage's recent window names (the window's length is not served on this read): not started yet, or commits the lineage missed.${noKey ? ` Not measured: ${noKey} have no Work key at all.` : ''}`,
+      ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the lineage line.`] : []),
+      'Waits on the Owner: what the item waits on names the Owner or a card (the line\'s own words of what it waits on).',
+      `Since: when the item was first written, and its version when it was rewritten; when it last changed is not served.${lastWrite ? ` Newest item: ${agoText(lastWrite, now)} old.` : ''}`,
+      'Commits of this line with Work unassigned: not measured — no read counts a line\'s commits by their Work trailer.',
+      `Rows: overdue and waiting first, then in progress, ${NO_COMMIT}, done (the ${done.length} most recent of ${l.done?.count ?? done.length}), then decisions.${words ? '' : ' The line\'s own words under each item: add words=1.'}`,
+      ...(r.rule ? [`Done share: ${r.rule}.`] : []),
+      ...said,
+    ],
+  }
+}

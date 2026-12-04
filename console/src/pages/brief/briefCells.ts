@@ -1,3 +1,4 @@
+import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { BlockId } from './briefSpec'
 
@@ -66,6 +67,8 @@ export type BriefSources = {
   reach?: Read<Reach>
   /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
   seats?: Read<SeatEntry[]>
+  /** One line's ledger (line-plan; line= in the address). */
+  ledger?: Read<LedgerLine>
 }
 
 export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }
