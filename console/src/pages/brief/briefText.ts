@@ -1,5 +1,6 @@
 import { type Block, type BriefSources, type Evaluation, type Read, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
+import { seriesNames } from './briefViews'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -22,6 +23,8 @@ export type BriefPlan = {
   actions: boolean
   hooks: boolean
   overview: boolean
+  /** The readings to read per day (view=trend), else none. */
+  series: string[]
 }
 
 export function briefPlan(spec: BriefSpec): BriefPlan {
@@ -36,6 +39,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
     overview: needs(b, 'services', 'services-current'),
+    series: spec.view === 'trend' ? seriesNames(b) : [],
   }
 }
 
@@ -90,7 +94,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, health] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, health, series] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -108,6 +112,9 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.hooks ? readOne('host hooks', () => get('/api/v1/agent/hosts/hooks'), b => (isObj(b) && Array.isArray(b.hosts) ? b : fail('host hooks'))) : Promise.resolve(undefined),
     plan.overview ? readOne('MCP overview', () => get('/api/v1/mcp/overview'), b => (isObj(b) ? b : fail('MCP overview'))) : Promise.resolve(undefined),
     readOne('health', () => get('/health'), b => (isObj(b) && typeof b.namespace === 'string' ? b.namespace : null)),
+    plan.series.length === 0
+      ? Promise.resolve(undefined)
+      : readOne('per-day readings', () => get(`/api/v1/readings/evaluation?${new URLSearchParams({ series: 'day', days: String(spec.days), name: plan.series.join(',') })}`), evaluationOf),
   ])
   const ns = health.ok ? health.data : null
   const sources: BriefSources = {
@@ -117,6 +124,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(actions ? { actions } : {}),
     ...(hooks ? { hooks } : {}),
     ...(overview ? { mcpOverview: overview } : {}),
+    ...(series ? { series } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
   }
   return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }

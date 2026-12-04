@@ -17,7 +17,10 @@ export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
 export const MAX_DAYS = 31
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'days', 'as'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'days', 'as', 'view'])
+/** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
+export const VIEWS = ['table', 'trend', 'share'] as const
+export type BriefView = (typeof VIEWS)[number]
 
 export type BriefSpec = {
   blocks: BlockId[]
@@ -28,6 +31,8 @@ export type BriefSpec = {
   days: number
   /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */
   as: 'page' | 'text'
+  /** How the blocks are drawn (VIEWS); a block that cannot be drawn so keeps its table and says so. */
+  view: BriefView
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -73,16 +78,23 @@ export function parseBriefHash(hash: string): BriefSpec {
   const a = q.get('as')
   if (a === 'text') as = 'text'
   else if (a != null && a !== '' && a !== 'page') ignored++
-  return { blocks, pipeline, domain, days, as, ignored }
+  let view: BriefView = 'table'
+  const v = q.get('view')
+  if (v != null && v !== '') {
+    if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
+    else ignored++
+  }
+  return { blocks, pipeline, domain, days, as, view, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as'] }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as']; view?: BriefView }): string {
   const q = new URLSearchParams()
   q.set('b', spec.blocks.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
+  if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.as === 'text') q.set('as', 'text')
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',')}`
 }

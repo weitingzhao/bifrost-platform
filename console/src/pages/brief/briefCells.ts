@@ -19,6 +19,8 @@ export type Reading = {
   prev_status?: string
   delta?: number | null
   definition?: { code?: string; version?: string }
+  /** The reading's own window (a per-day series gives each day its own). */
+  window?: { from: string; to: string; days?: number }
 }
 export type Window = { from: string; to: string; days: number; zone?: string }
 export type Evaluation = { window?: Window; previous_window?: Window; readings?: Reading[] }
@@ -42,12 +44,14 @@ export type BriefSources = {
   hooks?: Read<HookSets>
   /** The MCP servers' sessions: which code each runs and how far behind main (GET /api/v1/mcp/overview). */
   mcpOverview?: Read<McpOverview>
+  /** One reading per day for the trend view (evaluation readout, series=day); absent unless the view is trend. */
+  series?: Read<Evaluation>
   /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
    *  where those blocks say "not read here"; null while /health is not read. */
   prodRecords?: boolean | null
 }
 
-export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number }
+export type Cell = { text: string; title?: string; tone?: 'up' | 'down' | 'muted'; /** A second, smaller line (what a service is for). */ sub?: string; /** Columns this cell covers; the row then has fewer cells. */ span?: number; /** One value per day, oldest first (null: no reading that day); the trend view draws them as bars. */ bars?: (number | null)[]; /** The row's part of the whole, 0 to 1; the share view draws it as a bar. */ share?: number }
 export type Block = {
   id: BlockId
   title: string
@@ -61,6 +65,9 @@ export type Block = {
   source: string
   /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
   notes?: string[]
+  /** The view the address asked for that this block cannot be drawn in: it keeps its table (an agent records a
+   *  missing view, brief:no-view). */
+  noView?: 'trend' | 'share'
 }
 
 export const NOT_MEASURED = 'not measured'

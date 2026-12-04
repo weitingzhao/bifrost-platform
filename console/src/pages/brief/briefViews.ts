@@ -1,0 +1,103 @@
+import { type Block, type BriefSources, type Cell, type Evaluation, type Reading, NOT_MEASURED, muted, pct, rowsOf, valueText } from './briefCells'
+import type { BlockId, BriefSpec } from './briefSpec'
+
+/*
+ * The brief's other ways to draw a block (view=trend, view=share), the same for every block that can take them: a
+ * block is a reading by name, one row per name. The numbers are the readings' own; a share is a row over the rows'
+ * sum (a count only), a trend is the readout's per-day series (series=day) as it answered.
+ */
+
+/** The reading a block is drawn from in the other views, and the name of each row. */
+type Source = { name: string; row: (r: Reading) => string }
+
+const pipeline = (r: Reading) => (r.labels?.pipeline ?? '?').replace(/^bifrost-/, '').replace(/^ci-/, '')
+const by = (label: string) => (r: Reading) => r.labels?.[label] ?? '?'
+
+export const VIEW_SOURCE: Partial<Record<BlockId, Source>> = {
+  'ci-runs': { name: 'ci_success_ratio', row: pipeline },
+  'ci-duration': { name: 'ci_run_p50_seconds', row: pipeline },
+  'ci-queue': { name: 'ci_queue_p50_seconds', row: r => (r.labels?.run_prefix ?? '?').replace(/^bifrost-/, '').replace(/^ci-/, '') },
+  'ci-failures': { name: 'ci_failures', row: r => `${pipeline(r)} · ${(r.labels?.failed_task ?? '?').replace(/^reason:/, '')}` },
+  'services-tools': { name: 'mcp_tool_calls', row: by('tool') },
+  'services-users': { name: 'mcp_tool_calls', row: by('harness') },
+  'services-actions': { name: 'agent_actions_by_action', row: by('action') },
+}
+
+/** The reading names the trend view reads per day for these blocks. */
+export function seriesNames(blocks: readonly BlockId[]): string[] {
+  const out: string[] = []
+  for (const b of blocks) {
+    const n = VIEW_SOURCE[b]?.name
+    if (n && !out.includes(n)) out.push(n)
+  }
+  return out
+}
+
+const SHARE_ROWS = 12
+const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+
+function keep(b: Block, view: 'trend' | 'share', why: string): Block {
+  return { ...b, noView: view, notes: [`view=${view}: ${why}; the table is shown.`, ...(b.notes ?? [])] }
+}
+
+function sumByRow(rs: Reading[], src: Source): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const r of rs) if (r.value != null && r.labels) m.set(src.row(r), (m.get(src.row(r)) ?? 0) + r.value)
+  return m
+}
+
+function shareView(b: Block, src: Source, ev: Evaluation): Block {
+  const rs = rowsOf(ev, src.name)
+  if (rs.length > 0 && rs.every(r => r.unit !== 'count')) return keep(b, 'share', 'its rows are not counts, so they are not parts of one whole')
+  const m = sumByRow(rs, src)
+  const total = [...m.values()].reduce((a, v) => a + v, 0)
+  if (total <= 0) return keep(b, 'share', rs.some(r => r.value != null) ? 'nothing was counted in the window' : `${NOT_MEASURED}: ${rs.find(r => r.note)?.note ?? 'no reading in the window'}`)
+  const sorted = [...m].sort((x, y) => y[1] - x[1])
+  const rows: Cell[][] = sorted.slice(0, SHARE_ROWS).map(([name, v]) => [{ text: name }, { text: pct(v / total), share: v / total }, { text: String(Math.round(v)) }])
+  const rest = sorted.slice(SHARE_ROWS)
+  if (rest.length) {
+    const v = rest.reduce((a, [, n]) => a + n, 0)
+    rows.push([{ text: `${rest.length} more`, sub: rest.map(([n]) => n).join(', ') }, { text: pct(v / total), share: v / total }, { text: String(Math.round(v)) }])
+  }
+  return { ...b, columns: [b.columns[0], 'Share', 'Count'], rows, lead: undefined, notes: [`Share: each row's part of ${Math.round(total)} (${src.name}) in the window.`] }
+}
+
+function trendView(b: Block, src: Source, series: BriefSources['series']): Block {
+  if (!series) return keep(b, 'trend', `per day ${NOT_MEASURED}: the per-day readings were not read`)
+  if (!series.ok) return keep(b, 'trend', `per day ${NOT_MEASURED}: ${series.reason}`)
+  const rs = rowsOf(series.data, src.name)
+  const days = [...new Set(rs.map(r => r.window?.from).filter((d): d is string => !!d))].sort()
+  if (days.length === 0 || !rs.some(r => r.value != null)) return keep(b, 'trend', `per day ${NOT_MEASURED}: ${rs.find(r => r.note)?.note ?? `no per-day reading of ${src.name}`}`)
+  const at = new Map(days.map((d, i) => [d, i]))
+  const byRow = new Map<string, (Reading | undefined)[]>()
+  for (const r of rs) {
+    const i = r.window?.from ? at.get(r.window.from) : undefined
+    // A row without labels is the readout's "nothing that day", not a name of its own.
+    if (i == null || !r.labels) continue
+    const name = src.row(r)
+    const line = byRow.get(name) ?? Array<Reading | undefined>(days.length).fill(undefined)
+    line[i] = r
+    byRow.set(name, line)
+  }
+  const rows: Cell[][] = [...byRow].filter(([, line]) => line.some(r => r?.value != null)).map(([name, line]) => {
+    const last = [...line].reverse().find(r => r?.value != null)
+    return [
+      { text: name },
+      { text: line.map(r => (r?.value == null ? '–' : valueText(r).text)).join(' '), bars: line.map(r => r?.value ?? null), title: `${CT_DAY.format(new Date(days[0]))} to ${CT_DAY.format(new Date(days[days.length - 1]))}, oldest first` },
+      last ? valueText(last) : muted('–'),
+    ]
+  })
+  return {
+    ...b, columns: [b.columns[0], 'By day', 'Last'], rows, lead: undefined,
+    notes: [`By day: ${CT_DAY.format(new Date(days[0]))} to ${CT_DAY.format(new Date(days[days.length - 1]))} (Chicago), oldest first; a gap (–) is a day with no reading. Last: the latest day that has one.`],
+  }
+}
+
+/** The block drawn as the address asks; a block that cannot be keeps its table and says why. */
+export function drawn(b: Block, spec: BriefSpec, src: BriefSources): Block {
+  if (spec.view === 'table' || b.rows.length === 0) return b
+  const s = VIEW_SOURCE[b.id]
+  if (!s) return keep(b, spec.view, `this block is not one reading by name, so it has no ${spec.view} view`)
+  if (spec.view === 'share') return src.evaluation.ok ? shareView(b, s, src.evaluation.data) : b
+  return trendView(b, s, src.series)
+}

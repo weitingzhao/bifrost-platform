@@ -896,8 +896,9 @@ reg(
     pipeline: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One CI pipeline by short name'),
     domain: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).optional().describe('One domain id'),
     days: z.number().int().min(1).max(31).optional().describe('Default 7'),
+    view: z.enum(['table', 'trend', 'share']).optional().describe('How blocks are drawn: table (default), trend (per day), share (parts of the whole)'),
   },
-  async ({ b, pipeline, domain, days }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days }, platformGet) }] }),
+  async ({ b, pipeline, domain, days, view }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view }, platformGet) }] }),
   { level: 'read', role: 'viewer', phase: 'Agent' },
 )
 

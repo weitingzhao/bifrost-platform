@@ -8,7 +8,7 @@ import { MISSING, byRule, bytesText, changedLead, gist, shortSession } from '../
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', view: 'table', ignored: 0 })
   })
   it('opens every block for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...BLOCKS])
@@ -458,5 +458,41 @@ describe('what stands out in CI', () => {
     expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: better } })[0].empty).toBe('nothing got worse than the window before')
     const fresh: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.8, prev_status: 'absent', unit: 'ratio' }] }
     expect(buildBlocks(parseBriefHash('#brief?b=ci-highlights'), { evaluation: { ok: true, data: fresh } })[0].empty).toBe('not measured: no CI reading has the window before to compare with')
+  })
+})
+
+// 2026-12-04, UI chief-of-staff line: a question asked as "show me the trend" or "which takes the most" had only the
+// table; a block can be drawn as bars per day (view=trend) or parts of the whole (view=share), the same for any block
+// that is one reading by name. A view a block cannot take keeps the table and says so (an agent records brief:no-view).
+describe('views', () => {
+  it('reads view from the address and counts an unknown one', () => {
+    expect(parseBriefHash('#brief?b=ci-failures&view=trend').view).toBe('trend')
+    expect(parseBriefHash('#brief?b=ci-failures&view=pie')).toMatchObject({ view: 'table', ignored: 1 })
+    expect(briefHash({ blocks: ['ci-failures'], pipeline: null, days: 7, view: 'share' })).toBe('#brief?b=ci-failures&view=share')
+  })
+  const ev: Evaluation = { readings: [
+    { name: 'mcp_tool_calls', labels: { tool: 'get_laws', harness: 'claude' }, value: 75, unit: 'count' },
+    { name: 'mcp_tool_calls', labels: { tool: 'get_plan', harness: 'codex' }, value: 25, unit: 'count' },
+    { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.9, unit: 'ratio', samples: 40 },
+  ] }
+  it('draws a count as each row\'s share, and keeps the table for a ratio', () => {
+    const [users, runs] = buildBlocks(parseBriefHash('#brief?b=services-users,ci-runs&view=share'), { evaluation: { ok: true, data: ev } })
+    expect(users.columns).toEqual(['Harness', 'Share', 'Count'])
+    expect(users.rows.map(r => [r[0].text, r[1].text, r[1].share])).toEqual([['claude', '75.0%', 0.75], ['codex', '25.0%', 0.25]])
+    expect(runs.noView).toBe('share')
+    expect(runs.notes?.[0]).toMatch(/^view=share: its rows are not counts/)
+  })
+  it('draws one bar per day from the per-day series, and says why when it was not read', () => {
+    const day = (from: string, v: number | null) => ({ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'check' }, value: v, unit: 'count', window: { from, to: from } })
+    const evf: Evaluation = { readings: [{ name: 'ci_failures', labels: { pipeline: 'bifrost-ci-platform', failed_task: 'check' }, value: 5, unit: 'count' }] }
+    const series: Evaluation = { readings: [day('2026-12-02T06:00:00Z', 2), day('2026-12-03T06:00:00Z', null), day('2026-12-04T06:00:00Z', 3)] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=trend&days=3'), { evaluation: { ok: true, data: evf }, series: { ok: true, data: series } })
+    expect(b.columns).toEqual(['Pipeline', 'By day', 'Last'])
+    expect(b.rows[0].map(c => c.text)).toEqual(['platform · check', '2 – 3', '3'])
+    expect(b.rows[0][1].bars).toEqual([2, null, 3])
+    const [refused] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=trend'), { evaluation: { ok: true, data: evf }, series: { ok: false, reason: 'evaluation takes no parameter series' } })
+    expect(refused.noView).toBe('trend')
+    expect(refused.notes?.[0]).toBe('view=trend: per day not measured: evaluation takes no parameter series; the table is shown.')
+    expect(refused.rows[0][0].text).toBe('platform')
   })
 })

@@ -19,6 +19,18 @@ export async function fetchBriefEvaluation(days: number, names: readonly string[
   return body as Evaluation
 }
 
+/** One reading per day (series=day) for the trend view, through the engine like the rest; a read the engine does not
+ *  take yet fails with the engine's own reason, which the block then says. */
+export async function fetchBriefSeries(days: number, names: readonly string[], signal?: AbortSignal): Promise<Evaluation> {
+  const params: Record<string, string> = { series: 'day', days: String(days), name: names.join(',') }
+  const body = await readThroughEngine<unknown>('bus', 'evaluation', params, async () => {
+    const r = await authedFetch('per-day readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal)
+  if (body == null || typeof body !== 'object' || !Array.isArray((body as Evaluation).readings)) throw new Error('per-day readings: unexpected answer')
+  return body as Evaluation
+}
+
 export async function fetchHookSets(signal?: AbortSignal): Promise<HookSets> {
   const body = await readThroughEngine<unknown>('agents', 'agent-hooks', {}, async () => {
     const r = await authedFetch('host hooks', '/api/v1/agent/hosts/hooks', signal ? { signal } : {})

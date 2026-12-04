@@ -4,7 +4,7 @@ import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
-import { fetchBriefEvaluation, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
+import { fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
@@ -42,8 +42,27 @@ function stepText(text: string) {
   return parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}/<wbr /></span> : <span key={i}>{p}</span>))
 }
 
+/** One bar per day, scaled to the row's largest; a day with no reading is a dash on the baseline. */
+function Bars({ values }: { values: (number | null)[] }) {
+  const top = Math.max(0, ...values.map(v => v ?? 0))
+  const w = 100 / Math.max(values.length, 1)
+  const h = (v: number) => (top > 0 ? Math.max(1, (v / top) * 24) : 1)
+  return (
+    <svg className="brief-bars" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+      {values.map((v, i) =>
+        v == null ? <rect key={i} x={i * w + w * 0.3} y={22.5} width={w * 0.4} height={1.5} className="brief-bar-gap" />
+          : <rect key={i} x={i * w + w * 0.15} y={24 - h(v)} width={w * 0.7} height={h(v)} className="brief-bar" />,
+      )}
+    </svg>
+  )
+}
+
 function CellText({ block, index, cell }: { block: BlockId; index: number; cell: Cell }) {
   const text = (block === 'ci-failures' && index === 1) || (block === 'ci-highlights' && index === 0) ? stepText(cell.text) : cell.text
+  // The values stay in the text for a screen reader and the agent's face; the bars are for the eye.
+  if (cell.bars) return <span className="brief-trend"><Bars values={cell.bars} /><span className="brief-visually-hidden">{cell.text}</span></span>
+  if (cell.share != null)
+    return <span className="brief-share"><span className="brief-share-bar" style={{ width: `${Math.round(cell.share * 100)}%` }} /><span className="brief-share-text">{cell.text}</span></span>
   return (
     <>
       <span data-tone={cell.tone}>{text}</span>
@@ -53,8 +72,10 @@ function CellText({ block, index, cell }: { block: BlockId; index: number; cell:
 }
 
 /** Which columns are text, not numbers: names and descriptions fold, numbers sit right. */
-function colOf(block: BlockId, i: number): 'entity' | 'num' | 'text' | 'wrap' {
+function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | 'text' | 'wrap' {
   if (i === 0) return 'entity'
+  // The other views' drawn columns (bars, a share bar) take the room the way text does.
+  if (column === 'By day' || column === 'Share') return 'text'
   if (block === 'ci-failures' && i === 1) return 'wrap'
   if ((block === 'services-actions' && (i === 1 || i === 2)) || (block === 'services-can' && i >= 1) || block === 'services-gaps' || (block === 'services-current' && i === 1)) return 'text'
   return 'num'
@@ -63,7 +84,7 @@ function colOf(block: BlockId, i: number): 'entity' | 'num' | 'text' | 'wrap' {
 
 function BlockView({ block }: { block: Block }) {
   return (
-    <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id}>
+    <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})}>
       <h2 id={`brief-${block.id}`}>{block.title}</h2>
       {block.lead ? <p className="brief-lead">{block.lead}</p> : null}
       {block.rows.length === 0 ? (
@@ -72,14 +93,14 @@ function BlockView({ block }: { block: Block }) {
         <DenseDataTable standard scrollX={false} stickyHeader={false}>
           <DenseTableHeader>
             <DenseTableHeadRow>
-              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i)}>{c}</DenseTableHead>)}
+              {block.columns.map((c, i) => <DenseTableHead key={c} col={colOf(block.id, i, c)}>{c}</DenseTableHead>)}
             </DenseTableHeadRow>
           </DenseTableHeader>
           <DenseTableBody>
             {block.rows.map((row, r) => (
               <DenseTableRow key={r}>
                 {row.map((cell, i) => (
-                  <DenseTableCell key={i} col={colOf(block.id, i)} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
+                  <DenseTableCell key={i} col={colOf(block.id, i, block.columns[i])} {...(cell.title ? { title: cell.title } : {})} {...(cell.span ? { colSpan: cell.span } : {})}>
                     <CellText block={block.id} index={i} cell={cell} />
                   </DenseTableCell>
                 ))}
@@ -100,6 +121,8 @@ export function BriefPage() {
   const { names, twoNames, twoDays } = plan
   const ev = useQuery({ queryKey: ['brief', 'evaluation', spec.days, names.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, names, signal), enabled: names.length > 0, staleTime: 60_000 })
   const { tools: wantsTools, actions: wantsActions, hooks: wantsHosts, overview: wantsOverview } = plan
+  const wantsSeries = plan.series.length > 0
+  const series = useQuery({ queryKey: ['brief', 'series', spec.days, plan.series.join(',')], queryFn: ({ signal }) => fetchBriefSeries(spec.days, plan.series, signal), enabled: wantsSeries, staleTime: 60_000, retry: false })
   const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsTools, staleTime: 300_000 })
   const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsActions, staleTime: 60_000 })
   const overview = useQuery({ queryKey: ['brief', 'mcp-overview'], queryFn: ({ signal }) => fetchMcpOverview(signal), enabled: wantsOverview, staleTime: 60_000 })
@@ -117,12 +140,12 @@ export function BriefPage() {
   const evaluation: Read<NonNullable<typeof ev.data>> | undefined = names.length === 0 ? { ok: true, data: { readings: [] } } : readOf(ev)
   const pending = (on: boolean, q: { isPending: boolean }) => on && q.isPending
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview)
-    || pending(twoDays != null, two) || identity.isPending
+    || pending(twoDays != null, two) || pending(wantsSeries, series) || identity.isPending
   const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
     ? {
         evaluation, servicesTwoWindows: readOf(two),
-        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview) } : {}),
+        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
     : null

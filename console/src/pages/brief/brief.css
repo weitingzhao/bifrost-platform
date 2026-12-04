@@ -62,3 +62,15 @@
 /* What stands out: the place (a pipeline and a step, what got worse under it) takes the room; the numbers need a few characters. */
 .brief [data-block='ci-highlights'] th:first-child, .brief [data-block='ci-highlights'] td:first-child { width: 52%; }
 .brief [data-block='ci-highlights'] td:first-child span { overflow-wrap: break-word; }
+/* view=trend: one bar per day across the cell; view=share: the row's part as a bar behind its percentage. */
+.brief-trend { display: block; width: 100%; }
+.brief-bars { display: block; width: 100%; height: 24px; }
+.brief-bar { fill: var(--foreground); opacity: 0.55; }
+.brief-bar-gap { fill: var(--muted-foreground); }
+.brief-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.brief-share { position: relative; display: block; min-width: 64px; }
+.brief-share-bar { position: absolute; inset-block: 2px; inset-inline-start: 0; background: color-mix(in srgb, var(--foreground) 16%, transparent); border-radius: 2px; }
+.brief-share-text { position: relative; padding-inline-start: 4px; }
+.brief [data-view] th:first-child, .brief [data-view] td:first-child { width: 36%; }
+.brief [data-view] th:nth-child(2), .brief [data-view] td:nth-child(2) { width: 44%; }
+.brief [data-view] td:first-child { white-space: normal; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, muted, prevText, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
+import { drawn } from './briefViews'
 
 export * from './briefCells'
 
@@ -162,7 +163,7 @@ function withNotes(b: Block): Block {
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
 export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
-  return spec.blocks.map(id => withNotes(buildBlock(id, spec, src)))
+  return spec.blocks.map(id => drawn(withNotes(buildBlock(id, spec, src)), spec, src))
 }
 
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
