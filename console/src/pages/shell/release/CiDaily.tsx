@@ -93,7 +93,9 @@ export function CiDaily({ start = true }: { start?: boolean }) {
   const outcomes = linesOf(s, 'land_outcomes', days)
   const landed = outcomes.find(l => l.labels.outcome === 'landed') ?? oneLine(undefined, 'land_outcomes', days)
   const failures = failuresOn(s, days, d)
-  const pipelines = [...new Set([...success, ...runs].map(l => l.labels.pipeline ?? '?'))].sort((a, b) => {
+  // A pipeline with no value on any day of the window has nothing to show: it is not listed.
+  const hasValue = (l: { points: { value: number | null }[] }) => l.points.some(p => p.value != null)
+  const pipelines = [...new Set([...success, ...runs].filter(hasValue).map(l => l.labels.pipeline ?? '?'))].sort((a, b) => {
     // The day's weakest pipeline first; one with no value that day last.
     const va = at(success.find(l => l.labels.pipeline === a), d)?.value
     const vb = at(success.find(l => l.labels.pipeline === b), d)?.value

@@ -194,13 +194,15 @@ export function auditWord(laws: readonly RegisterLaw[] | null): 'ok' | 'warn' | 
 
 export const CAUSE_UNREAD = 'Cause not read yet: this step’s events are not read'
 export const CAUSE_NONE = 'The audit has not attributed this missed standard yet'
+/** A law's own standard has no plan step to read notes from: its cause is only GET /laws' structured attribution. */
+export const CAUSE_NO_STEP = 'No plan step to read a cause from, and GET /laws carries no attribution for this standard'
 const CAUSE_WORD: Record<Attribution['category'], string> = { law: 'law', agent: 'agent', tool: 'tool', unchecked: 'not checked', unreadable: 'unknown' }
 const SOURCE_WORD: Record<Reading['source'], string> = { archived: 'kept by the system', 'ad hoc': 'read once', mixed: 'some read once', unsaid: 'not said' }
 
 function causeCell(r: StandardRow): Cell {
   if (r.result !== 'missed') return '—'
   const a = r.attribution
-  if (a === undefined) return { text: 'unknown', tone: 'unknown', title: CAUSE_UNREAD }
+  if (a === undefined) return { text: 'unknown', tone: 'unknown', title: r.planNode ? CAUSE_UNREAD : CAUSE_NO_STEP }
   if (a === null) return { text: 'not attributed', tone: 'unknown', title: CAUSE_NONE }
   const word = CAUSE_WORD[a.category]
   return { text: word, ...(a.category === 'unchecked' || a.category === 'unreadable' ? { tone: 'unknown' as const } : {}), title: [a.reason, a.to ? '→ ' + a.to : '', a.raw ? `(not readable: ${a.raw})` : ''].filter(Boolean).join(' ') }
@@ -280,7 +282,7 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
     ...(extra ? [[extra.label, extra.text] as [string, string]] : []),
   ]
   const cause: [string, string][] = r.result !== 'missed' ? [['Cause', 'only a missed standard has one']]
-    : a === undefined ? [['Cause', CAUSE_UNREAD]]
+    : a === undefined ? [['Cause', r.planNode ? CAUSE_UNREAD : CAUSE_NO_STEP]]
       : a === null ? [['Cause', CAUSE_NONE]]
         : [['Category', CAUSE_WORD[a.category]], ['Reason', a.reason || 'not written'], ['Goes to', a.to || 'not written'], ['Read from', a.from === 'event' ? 'plan_step_attributed (GET /laws)' : `note ${a.noteEventId ?? ''} (text)`], ...(a.raw ? [['As written', a.raw] as [string, string]] : [])]
   const refs = r.reading?.found ? refsOf(r.reading.text) : []

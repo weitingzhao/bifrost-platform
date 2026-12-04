@@ -20,6 +20,8 @@ const S: DaySeries = { definition_version: '1', readings: [
   { name: 'main_to_prod_p50_seconds', value: null, unit: 'seconds', status: 'too_few', window: w('2026-11-30') },
   { name: 'main_to_prod_p50_seconds', value: 983.094, unit: 'seconds', status: 'ok', window: w('2026-12-02') },
   { name: 'prod_deploys', labels: { 'bifrost-platform': '39' }, value: 39, unit: 'count', status: 'ok', window: w('2026-12-02') },
+  { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-cache-ab' }, value: null, unit: 'ratio', status: 'too_few', window: w('2026-12-01') },
+  { name: 'ci_run_p50_seconds', labels: { pipeline: 'bifrost-ci-cache-ab' }, value: null, unit: 'seconds', status: 'too_few', window: w('2026-12-02') },
 ] }
 
 describe('ciDailyModel', () => {
@@ -64,6 +66,10 @@ describe('CiDaily', () => {
     expect(within(table).getAllByRole('listitem')[0].textContent).toContain('platform')
     expect(within(table).getAllByRole('listitem')[0].textContent).toContain('was 94.3%')
     expect(screen.getByText('test-console')).toBeTruthy()
+    // STG 77dde52b4 review (2026-12-04): at 14 days cache-ab and cache-trim showed rows of — only; a pipeline with no
+    // value on any day is not listed. Control: frontend has a value on one day and stays.
+    expect(within(table).queryByText('cache-ab')).toBeNull()
+    expect(within(table).getByText('frontend')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Day before' }))
     expect(screen.getByRole('heading', { name: 'Tue, Dec 1' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Day after' }).hasAttribute('disabled')).toBe(false)

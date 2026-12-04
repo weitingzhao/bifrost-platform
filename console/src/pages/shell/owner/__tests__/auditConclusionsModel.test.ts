@@ -3,7 +3,7 @@
 // day: LAW-11 (then law 83; R6:6.11, seven standards) and its step R6:6.11-4 graded 没达到 with note 195123.
 import { describe, expect, it } from 'vitest'
 import type { RegisterLaw } from '@/api/lawRegister'
-import { attributionOf, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, ordered, periodOf, readingOf, startOf, readsApprovals, refsOf, resultOf, splitStandard, standardsOf, unmeasuredList, withEvents, type PlanEvent } from '../auditConclusionsModel'
+import { CAUSE_NO_STEP, CAUSE_UNREAD, attributionOf, auditDetail, auditTable, auditVerdict, auditWord, approvalsReading, ordered, periodOf, readingOf, startOf, readsApprovals, refsOf, resultOf, splitStandard, standardsOf, unmeasuredList, withEvents, type PlanEvent } from '../auditConclusionsModel'
 
 const law = (n: string, grades: string[], counts = { reached: 0, missed: 0, unmeasured: 0 }): RegisterLaw => ({
   law: n, version: 2, op: 'amend', text: 'Law ' + n, status: '已批', source: 'card', at: '2026-11-24T00:00:00Z', plan_item: 'R6:6.' + n, counts,
@@ -52,6 +52,17 @@ describe('audit conclusions', () => {
     expect(new Set(t.rows.map(r => r.key)).size).toBe(2)
     expect(t.rows.find(r => r.key === '6:s16')?.cells[1]).toMatchObject({ text: 'reached' })
     expect(unmeasuredList(rows).map(u => u.key)).toEqual(['17:s16'])
+  })
+  // STG 77dde52b4 review (2026-12-04): a missed law standard (no plan step) said its step's events were not read yet;
+  // there are none to read, so it says there is no plan step. Control: a plan step's row still says not read yet.
+  it('says a missed law standard has no plan step to read a cause from', () => {
+    const l = law('9', ['没达到', '没达到'])
+    l.steps![0] = { standard_id: 's1', title: l.steps![0].title, grade: '没达到' }
+    const [own, stepped] = standardsOf([l])
+    expect(cell(own, 3)).toMatchObject({ text: 'unknown', title: CAUSE_NO_STEP })
+    expect(JSON.stringify(auditDetail(own))).toContain(CAUSE_NO_STEP)
+    expect(JSON.stringify(auditDetail(own))).not.toContain(CAUSE_UNREAD)
+    expect(cell(stepped, 3)).toMatchObject({ title: CAUSE_UNREAD })
   })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
