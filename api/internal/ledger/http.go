@@ -362,9 +362,33 @@ func (rt Routes) Doing(ctx context.Context, line string) (*Doing, error) {
 	return rt.doing(ctx, line, latest, all, commits), nil
 }
 
+// Doings is Doing for each of lines from one read of the ledger, the lines'
+// pages computed side by side (details). A line with no open item maps to
+// nil. For a page of many lines (the workforce), where Doing per line would
+// read the whole ledger once per line.
+func (rt Routes) Doings(ctx context.Context, lines []string) (map[string]*Doing, error) {
+	latest, all, commits, err := rt.load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return rt.doings(ctx, lines, latest, all, commits), nil
+}
+
+func (rt Routes) doings(ctx context.Context, lines []string, latest map[string]Version, all map[string][]Version, commits []Commit) map[string]*Doing {
+	out := make(map[string]*Doing, len(lines))
+	for i, d := range rt.details(ctx, lines, latest, all, commits) {
+		out[lines[i]] = doingOf(d, latest)
+	}
+	return out
+}
+
 func (rt Routes) doing(ctx context.Context, line string, latest map[string]Version, all map[string][]Version, commits []Commit) *Doing {
+	return doingOf(rt.detail(ctx, line, latest, all, commits), latest)
+}
+
+func doingOf(d LineDetail, latest map[string]Version) *Doing {
 	var out *Doing
-	for _, it := range rt.detail(ctx, line, latest, all, commits).Items {
+	for _, it := range d.Items {
 		v, ok := latest[it.ID]
 		if !ok || it.Kind != KindItem {
 			continue

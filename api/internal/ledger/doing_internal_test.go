@@ -30,4 +30,10 @@ func TestDoingIsTheNewestOpenItem(t *testing.T) {
 	if rt.doing(context.Background(), "11-station", latest, all, nil) != nil {
 		t.Fatal("a line with no entries has no doing")
 	}
+	// 2026-12-04: the workforce page called Doing once per seat, a whole
+	// ledger read each; Doings answers all seats from one read, the same.
+	many := rt.doings(context.Background(), []string{"5-approvals", "11-station"}, latest, all, nil)
+	if len(many) != 2 || many["5-approvals"] == nil || many["5-approvals"].ID != newer.ID || many["11-station"] != nil {
+		t.Fatalf("doings = %+v, want 5-approvals at %s and 11-station nil", many, newer.ID)
+	}
 }
