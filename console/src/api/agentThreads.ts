@@ -104,7 +104,6 @@ export type AgentThreadLimits = { at: string; w5h: AgentThreadLimitWindow | Unme
  */
 export const AGENT_THREAD_SESSION_FIELDS = [
   'binding', 'client_bind', 'server_note', 'first_seen_at', 'compactions', 'session', 'epoch', 'host_id_source', 'token_kind',
-  'usage', 'account', 'limits',
 ] as const satisfies readonly (keyof AgentThread)[]
 
 export type AgentVendorReport = {

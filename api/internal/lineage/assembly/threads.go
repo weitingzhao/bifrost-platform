@@ -18,6 +18,12 @@ type Threads = agentthreads.Handler
 // Auditor records an action of the thread list.
 type Auditor = agentthreads.Auditor
 
+// SeatRow and AccountsBySession give the wiring the seat roster's billing
+// account by session (LANE-COMPUTE).
+type SeatRow = agentthreads.SeatRow
+
+var AccountsBySession = agentthreads.AccountsBySession
+
 // ThreadsLent is what the thread list borrows from the platform.
 type ThreadsLent struct {
 	DataDir string

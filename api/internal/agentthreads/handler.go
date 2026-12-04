@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
@@ -42,6 +43,37 @@ type AccountsFunc func() map[string]string
 
 // UseAccounts wires the seat roster's accounts into the list.
 func (h *Handler) UseAccounts(read AccountsFunc) { h.accounts = read }
+
+// SeatRow is one seat roster row as AccountsBySession reads it: the thread
+// it names, its billing account, and whether the seat is reached only
+// through its liaison.
+type SeatRow struct {
+	Thread  string
+	Account string
+	Liaison bool
+}
+
+// AccountsBySession is the roster's account by session (charters/seats.yaml,
+// account). A liaison seat names no session of its own; a session two rows
+// give different accounts is left out, since the roster does not say which.
+func AccountsBySession(rows []SeatRow) map[string]string {
+	out := map[string]string{}
+	split := map[string]bool{}
+	for _, r := range rows {
+		session := strings.TrimPrefix(r.Thread, "thread:")
+		if r.Account == "" || r.Liaison || session == "" || session == r.Thread {
+			continue
+		}
+		if a, ok := out[session]; ok && a != r.Account {
+			split[session] = true
+		}
+		out[session] = r.Account
+	}
+	for session := range split {
+		delete(out, session)
+	}
+	return out
+}
 
 // accountOf is the roster's account for a session: by its sidebar thread,
 // then its own id.
