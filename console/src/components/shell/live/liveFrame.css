@@ -159,6 +159,9 @@
    the page, and the body scrolls below it. The page's own h1 stays for readers; its line opens the page. */
 .live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] { height: var(--live-head); padding: 0 8px 0 var(--live-inset); align-items: center; }
 .live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar'] > [data-frame-part='label'] { opacity: 1; padding: 0; font-weight: 650; }
+/* The body scrolls below the bar, not under it, so the pane's scroll-edge veil has nothing to cover: without it the
+   bar looks the same scrolled or not, as a beside part's does. */
+.live-frame .live-main[data-frame='pane'] > [data-frame-part='toolbar']::before { content: none; }
 .live-frame .live-main[data-frame='pane'] > [data-frame-part='body'] { padding: 0 0 18px; margin: var(--live-head) 4px 14px 0; }
 .live-frame .live-main .live-title { margin: 0; padding: 0 var(--live-inset); }
 .live-frame .live-main .live-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
