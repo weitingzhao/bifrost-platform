@@ -7,7 +7,7 @@ import { fetchActionCatalog } from '@/api/actions'
 import { fetchBriefEvaluation, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
-import { type Block, type BriefSources, type Cell, type Read, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type Block, type BriefSources, type Cell, type Read, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS, parseBriefHash } from './briefSpec'
 import './brief.css'
 
@@ -147,23 +147,28 @@ export function BriefPage() {
     : null
   const denied = [ev, mcp, actions, hooks].some(q => q.isError && /\b40[13]\b|denied|token|sign/i.test(String(q.error)))
 
+  const sub =
+    (ev.dataUpdatedAt ? `Read ${CT.format(new Date(ev.dataUpdatedAt))} CT · ` : '') +
+    windowLine(spec, ev.data?.window?.from, ev.data?.window?.to) +
+    (spec.pipeline ? pipelineLine(knownPipeline(ev.data, spec.pipeline)) : '')
+  const blocks = waiting || !sources ? null : buildBlocks(spec, sources)
+
+  if (spec.as === 'text')
+    return (
+      <main className="brief" data-testid="brief">
+        {blocks ? <pre className="brief-text" data-testid="brief-text">{briefDigest(`Brief · ${sub}${spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : ''}${denied ? ' · some reads refused: sign in on the Console' : ''}`, blocks)}</pre> : <pre className="brief-text">reading the system…</pre>}
+      </main>
+    )
+
   return (
     <main className="brief" data-testid="brief">
       <header className="brief-head">
         <h1>Brief</h1>
-        <p className="brief-sub">
-          {ev.dataUpdatedAt ? `Read ${CT.format(new Date(ev.dataUpdatedAt))} CT · ` : ''}
-          {windowLine(spec, ev.data?.window?.from, ev.data?.window?.to)}
-          {spec.pipeline ? pipelineLine(knownPipeline(ev.data, spec.pipeline)) : ''}
-        </p>
+        <p className="brief-sub">{sub}</p>
         {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
         {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
       </header>
-      {waiting || !sources ? (
-        <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />
-      ) : (
-        buildBlocks(spec, sources).map(b => <BlockView key={b.id} block={b} />)
-      )}
+      {blocks ? blocks.map(b => <BlockView key={b.id} block={b} />) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )
 }

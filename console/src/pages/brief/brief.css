@@ -38,3 +38,5 @@
 .brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }
 /* Sessions: the id needs its room before the harness. */
 .brief [data-block='services-current'] th:first-child, .brief [data-block='services-current'] td:first-child { width: 44%; }
+
+.brief-text { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; margin: 0; }

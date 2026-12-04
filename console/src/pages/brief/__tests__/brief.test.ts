@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
+import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, byRule, bytesText, gist, shortSession } from '../servicesBlocks'
 
@@ -8,7 +8,7 @@ import { MISSING, byRule, bytesText, gist, shortSession } from '../servicesBlock
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, days: 1, as: 'page', ignored: 0 })
   })
   it('opens every block for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...BLOCKS])
@@ -312,5 +312,27 @@ describe('services blocks', () => {
     expect(gist('Read a ledger. Then more.')).toBe('Read a ledger')
     expect(gist(undefined)).toBeUndefined()
     expect(gist('x'.repeat(200))?.length).toBeLessThanOrEqual(70)
+  })
+})
+
+// 2026-12-04, UI chief-of-staff line: an agent judged from the human page or the raw readings (~150k characters);
+// it gets the same blocks as compact text instead, so both faces carry the same numbers.
+describe('brief text face', () => {
+  it('reads as=text and writes it back; any other face is left out', () => {
+    expect(parseBriefHash('#brief?b=ci-runs&as=text').as).toBe('text')
+    expect(parseBriefHash('#brief?b=ci-runs&as=html')).toMatchObject({ as: 'page', ignored: 1 })
+    expect(briefHash({ blocks: ['ci-runs'], pipeline: null, days: 7, as: 'text' })).toBe('#brief?b=ci-runs&as=text')
+  })
+  it('carries the page blocks own cells, the window once, and caps long tables', () => {
+    const blocks = buildBlocks(parseBriefHash('#brief?b=ci-runs,ci-duration'), { evaluation: { ok: true, data: ev } })
+    const text = briefDigest('Brief · the last 7 whole days', blocks, 1)
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('Brief · the last 7 whole days')
+    expect(text.match(/last 7 whole days/g)).toHaveLength(1)
+    expect(lines).toContain(blocks[0].columns.join(' | '))
+    expect(lines).toContain(blocks[0].rows[0].map(c => c.text).join(' | '))
+    expect(lines).toContain(blocks[0].lead)
+    if (blocks[0].rows.length > 1) expect(lines.some(l => /^\+\d+ more rows? \(open the page for all\)$/.test(l))).toBe(true)
+    expect(lines.filter(l => l.startsWith('## '))).toHaveLength(2)
   })
 })

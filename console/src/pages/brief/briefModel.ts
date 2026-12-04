@@ -123,3 +123,31 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   const lead = id === 'ci-failures' ? undefined : worseLead(b.rows)
   return lead ? { ...b, lead } : b
 }
+
+export const DIGEST_ROWS = 12
+
+/**
+ * The agent's face of the same blocks: compact text with the window said once at the top, each block's lead, its
+ * columns once and its rows as "a | b | c" (the first DIGEST_ROWS in the block's own order, then how many are left),
+ * then its notes. It is built from the very Block values the page draws, so both faces carry the same numbers; it
+ * leaves out only what is there for a person's eye (hover text and the smaller second line).
+ */
+export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS): string {
+  const out = [head]
+  for (const b of blocks) {
+    out.push('', `## ${b.title}`)
+    if (b.lead) out.push(b.lead)
+    if (b.rows.length === 0) out.push(b.empty ?? 'no rows')
+    else {
+      out.push(b.columns.join(' | '))
+      for (const row of b.rows.slice(0, maxRows)) out.push(row.map(c => c.text).join(' | '))
+      if (b.rows.length > maxRows) {
+        const n = b.rows.length - maxRows
+        out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
+      }
+    }
+    for (const n of b.notes ?? []) out.push(`note: ${n}`)
+    out.push(`source: ${b.source}`)
+  }
+  return out.join('\n')
+}

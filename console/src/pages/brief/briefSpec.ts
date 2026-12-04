@@ -17,7 +17,7 @@ export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
 export const MAX_DAYS = 31
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'days'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'days', 'as'])
 
 export type BriefSpec = {
   blocks: BlockId[]
@@ -26,6 +26,8 @@ export type BriefSpec = {
   /** One domain by its id (the action catalog's domains), or every domain. */
   domain: string | null
   days: number
+  /** The face: the page for people, or 'text', the same blocks as compact text for an agent to judge from. */
+  as: 'page' | 'text'
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -67,15 +69,20 @@ export function parseBriefHash(hash: string): BriefSpec {
     if (n >= 1 && n <= MAX_DAYS) days = n
     else ignored++
   }
-  return { blocks, pipeline, domain, days, ignored }
+  let as: BriefSpec['as'] = 'page'
+  const a = q.get('as')
+  if (a === 'text') as = 'text'
+  else if (a != null && a !== '' && a !== 'page') ignored++
+  return { blocks, pipeline, domain, days, as, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; as?: BriefSpec['as'] }): string {
   const q = new URLSearchParams()
   q.set('b', spec.blocks.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
+  if (spec.as === 'text') q.set('as', 'text')
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',')}`
 }
