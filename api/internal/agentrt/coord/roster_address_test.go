@@ -1,6 +1,7 @@
 package coord_test
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -68,5 +69,20 @@ func TestTeamAndUpFollowTheReportingLines(t *testing.T) {
 	}
 	if _, err := (coord.Roster{}).Recipients("team:lead", "owner"); !errors.Is(err, eventlog.ErrInvalid) {
 		t.Fatalf("unread reporting lines resolved: %v", err)
+	}
+}
+
+// 2026-12-04, ledger 8-2-comm-desk/I27: a receiver of a team: letter could
+// not tell it from one to itself; the envelope now names the address.
+func TestWithVia(t *testing.T) {
+	env := []byte(`{"v":1,"type":"note","summary":"s","text":"t"}`)
+	var got map[string]any
+	if err := json.Unmarshal(coord.WithVia(env, "team:8-2-comm-desk"), &got); err != nil || got["via"] != "team:8-2-comm-desk" || got["text"] != "t" || got["summary"] != "s" {
+		t.Fatalf("an envelope: %v %v", got, err)
+	}
+	for _, body := range []string{`plain text`, `{"v":2,"type":"note","summary":"s"}`, `{"v":1,"summary":"s"}`, `[1]`} {
+		if out := coord.WithVia([]byte(body), "up"); string(out) != body {
+			t.Fatalf("%s changed to %s", body, out)
+		}
 	}
 }

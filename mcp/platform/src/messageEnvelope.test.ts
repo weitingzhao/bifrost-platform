@@ -114,6 +114,10 @@ describe('summaries', () => {
     assert.equal(present(plainNote, 'auto').summary, 'first line')
     assert.equal(present(status, 'full').text, 'long detail '.repeat(100))
     assert.equal(present(handover, 'summary').body_omitted, true)
+    // 2026-12-04, ledger 8-2-comm-desk/I27: a fanned letter names the team: or up address it came through.
+    const fanned = { ...status, body: JSON.stringify({ ...JSON.parse(status.body), via: 'team:8-2-comm-desk' }) }
+    assert.equal(present(fanned, 'summary').via, 'team:8-2-comm-desk')
+    assert.equal(present(status, 'summary').via, undefined)
   })
 
   it('a left-out body is read with read_message before ack, not after', async () => {

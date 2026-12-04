@@ -71,8 +71,9 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // sendFanned sends one letter to each actor team:<seat> or up resolves to
-// (coord.Roster.Recipients), in order; it stops at the first that is
-// refused and answers what was sent before it.
+// (coord.Roster.Recipients), in order, an envelope marked via the address
+// (coord.WithVia); it stops at the first that is refused and answers what
+// was sent before it.
 func (rt Routes) sendFanned(w http.ResponseWriter, r *http.Request, who actor.Writer, b messageBody) {
 	ro := coord.Roster{}
 	if rt.Roster != nil {
@@ -84,8 +85,9 @@ func (rt Routes) sendFanned(w http.ResponseWriter, r *http.Request, who actor.Wr
 		return
 	}
 	ids := []string{}
+	body := coord.WithVia([]byte(b.Body), b.To)
 	for _, one := range to {
-		id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, one, b.Kind, []byte(b.Body), b.Matter)
+		id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, one, b.Kind, body, b.Matter)
 		if err != nil {
 			if len(ids) == 0 {
 				rt.Host.Fail(w, err)

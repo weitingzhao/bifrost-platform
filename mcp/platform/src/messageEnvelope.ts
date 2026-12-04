@@ -92,6 +92,8 @@ export interface Envelope {
   refs?: string[]
   about?: string[]
   reply_to?: string
+  /** The team:<seat> or up address the platform fanned this letter out from; set by the platform, not the sender. */
+  via?: string
   text?: string
   deliver?: DeliverParts
   task?: TaskSpec
@@ -222,6 +224,7 @@ export function present(m: InboxMessage, detail: Detail): Record<string, unknown
     if (env.refs) head.refs = env.refs
     if (env.about) head.about = env.about
     if (env.reply_to) head.reply_to = env.reply_to
+    if (env.via) head.via = env.via
     // A task's links are short and read at every detail; its work order is read whole, like a delivery.
     if (env.task_id) head.task_id = env.task_id
     if (env.verdict) head.verdict = env.verdict

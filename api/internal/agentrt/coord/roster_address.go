@@ -1,6 +1,7 @@
 package coord
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 
@@ -40,6 +41,28 @@ const UpAddress = "up"
 // Fans says the address is one the platform resolves through the roster.
 func Fans(to string) bool {
 	return strings.HasPrefix(to, TeamPrefix) || to == UpAddress
+}
+
+// WithVia marks a fanned letter with the address it was sent to (via:
+// team:<seat> or up), so each receiver can tell a letter to its team from
+// one to itself. Only a v1 envelope (a JSON object with v 1, type and
+// summary, as the MCP send_message writes) carries it; any other body is
+// given back unchanged.
+func WithVia(body []byte, via string) []byte {
+	var env map[string]json.RawMessage
+	if json.Unmarshal(body, &env) != nil || string(env["v"]) != "1" || env["type"] == nil || env["summary"] == nil {
+		return body
+	}
+	v, err := json.Marshal(via)
+	if err != nil {
+		return body
+	}
+	env["via"] = v
+	out, err := json.Marshal(env)
+	if err != nil {
+		return body
+	}
+	return out
 }
 
 // Recipients gives the actors a letter from the sender addressed to goes
