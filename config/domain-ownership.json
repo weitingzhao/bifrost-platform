@@ -210,6 +210,28 @@
       "tier": 3,
       "source": "domains/1-plan/charter.md",
       "contracts": {
+        "go_surface": [
+          {"name": "api/internal/agentrt/lawapi.Routes", "users": ["api/internal/server"], "why": "the law domain's HTTP entrance: server mounts the laws, owner-said and owner-issues routes through it"},
+          {"name": "api/internal/agentrt/lawstore.CardsInRegister", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.CheckLawCard", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.CitersNotify", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.DBLawLookup", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.EnforceOn", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.ErrRegisterBehind", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawCard", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawCardSummary", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawName", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawPlan", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawPlansOf", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawStep", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.LawsView", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.Loop", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.NotifyCiters", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.OwnerPresenceSince", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.ReadLawAmend", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.StepAttribution", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"},
+          {"name": "api/internal/agentrt/lawstore.TranscribeLaws", "users": ["api/internal/server"], "why": "the law register's entrance: server wires the register loop, law cards for the plan tree, citer notices and the laws view through it"}
+        ],
         "public_packages": ["api/internal/agentrt/lawapi", "api/internal/agentrt/lawstore"],
         "measured_at": "d8dc802c",
         "request_response": [
