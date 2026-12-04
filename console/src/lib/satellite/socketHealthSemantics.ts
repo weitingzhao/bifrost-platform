@@ -243,53 +243,23 @@ function classifyTradingDaemon(
   }
 }
 
-/** Classify platform IB gateway aggregate (Rocket socket bus). */
+/**
+ * The platform IB gateway aggregate (Rocket socket bus), as the engine says it: its reachability and its sentence
+ * (satellite.bus-deep's buses[].monitor.socket.platform_ib_gateway, engine 6ae8ec75). The page judges and words
+ * nothing here (ZONE-2); a component not read is unknown, said so.
+ */
 function classifyPlatformIbGateway(
   component: SatelliteBusSocketComponent | undefined,
 ): SocketHealthRow {
-  const raw = component?.raw
-  const lamp = rawStr(raw, 'lamp') || component?.lamp || ''
-  const title = rawStr(raw, 'title')
-  const connected = rawBool(raw, 'connected')
-
-  const components = raw?.components
-  let componentsOk = 0
-  let componentsTotal = 0
-  if (components != null && typeof components === 'object') {
-    for (const block of Object.values(components as Record<string, unknown>)) {
-      if (block == null || typeof block !== 'object') continue
-      componentsTotal += 1
-      const b = block as Record<string, unknown>
-      if (b.connected === true || b.service_alive === true) componentsOk += 1
-    }
-  }
-
-  let reach: Reachability = component?.reachability ?? 'unknown'
-  let reachLabel = String(reach)
-  let detail = title || component?.detail || 'data/ib-gateway @ redis-ib'
-
-  if (lamp === 'green' || (componentsTotal > 0 && componentsOk === componentsTotal)) {
-    reach = 'ok'
-    reachLabel = 'ok'
-    detail = 'Platform IB Gateway healthy @ redis-ib'
-  } else if (componentsOk > 0 && (lamp === 'yellow' || connected === false)) {
-    reach = 'degraded'
-    reachLabel = 'partial'
-    detail = title || `${componentsOk}/${componentsTotal} components live · check TWS slots`
-  } else if (componentsOk === 0 && componentsTotal > 0) {
-    reach = 'fail'
-    reachLabel = 'fail'
-    detail = title || 'Platform IB Gateway unreachable @ redis-ib'
-  }
-
+  const reach: Reachability = component?.reachability ?? 'unknown'
   return {
     id: 'platform_ib_gateway',
     label: 'Platform IB Gateway',
     layer: 'rocket',
     required: 'required',
     reach,
-    reachLabel,
-    detail,
+    reachLabel: String(reach),
+    detail: component?.detail || (component == null ? 'not read' : '–'),
   }
 }
 
