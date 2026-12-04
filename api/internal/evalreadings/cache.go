@@ -50,7 +50,7 @@ func newResultCache(now func() time.Time) *resultCache {
 // readings answers win's readings from the cache or computes them once.
 // The list returned is the caller's own copy.
 func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win Window) ([]Reading, error) {
-	key := strconv.FormatInt(win.From.Unix(), 10) + "-" + strconv.FormatInt(win.To.Unix(), 10)
+	key := strconv.FormatInt(win.From.Unix(), 10) + "-" + strconv.FormatInt(win.To.Unix(), 10) + "/" + skippedSteps(ctx)
 	c.mu.Lock()
 	if e, ok := c.m[key]; ok && c.now().Before(e.until) {
 		c.mu.Unlock()

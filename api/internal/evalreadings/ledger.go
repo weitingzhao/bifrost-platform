@@ -124,7 +124,9 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+	if runsStep(ctx, "wall_blocks") {
+		out = append(out, wallBlockReadings(ctx, runs, judged, s.tasks, s.read, w)...)
+	}
 	t.mark("wallBlockReadings")
 	out = append(out, prodWaitReadings(judged, w)...)
 	t.mark("prodWaitReadings")
@@ -133,7 +135,9 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("deliveryReading")
 	out = append(out, landReadings(runs, w)...)
 	t.mark("landReadings")
-	out = append(out, s.lineCIReadings(ctx, runs, w)...)
+	if runsStep(ctx, "line_ci") {
+		out = append(out, s.lineCIReadings(ctx, runs, w)...)
+	}
 	t.mark("lineCIReadings")
 	lines, err := s.lineOwnerReadings(w)
 	if err != nil {
@@ -173,15 +177,19 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("lawLandingReadings")
 	out = append(out, s.serverBypassReadings(w)...)
 	t.mark("serverBypassReadings")
-	laneRuns := runs
-	if since := w.To.Add(-laneLookBack); since.Before(w.From) {
-		if laneRuns, err = s.latestByKey("pipeline_seen", "uid", since); err != nil {
-			return nil, fmt.Errorf("pipeline_seen: %w", err)
+	if runsStep(ctx, "lane") {
+		laneRuns := runs
+		if since := w.To.Add(-laneLookBack); since.Before(w.From) {
+			if laneRuns, err = s.latestByKey("pipeline_seen", "uid", since); err != nil {
+				return nil, fmt.Errorf("pipeline_seen: %w", err)
+			}
 		}
+		out = append(out, s.laneReadings(ctx, laneRuns, w)...)
 	}
-	out = append(out, s.laneReadings(ctx, laneRuns, w)...)
 	t.mark("laneReadings")
-	out = append(out, s.fixReadings(ctx, runs, w)...)
+	if runsStep(ctx, "fixes") {
+		out = append(out, s.fixReadings(ctx, runs, w)...)
+	}
 	t.mark("fixReadings")
 	plan, err := s.planReadings(w)
 	if err != nil {
@@ -219,7 +227,9 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, waits...)
 	t.mark("waits")
-	out = append(out, s.outOfDomainReadings(w)...)
+	if runsStep(ctx, "out_of_domain") {
+		out = append(out, s.outOfDomainReadings(w)...)
+	}
 	t.mark("outOfDomainReadings")
 	checkups, err := s.checkupCoverageReading(w)
 	if err != nil {

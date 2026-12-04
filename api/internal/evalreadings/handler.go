@@ -75,7 +75,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "series=day needs name (comma-separated) and does not take compare"})
 				return
 			}
-			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(withWanted(r.Context(), names), 30*time.Second)
 			defer cancel()
 			var d eventlog.DB
 			if db != nil {
@@ -119,7 +119,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			})
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(withWanted(r.Context(), names), 15*time.Second)
 		defer cancel()
 		var d eventlog.DB
 		if db != nil {
