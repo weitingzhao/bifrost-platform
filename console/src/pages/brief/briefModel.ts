@@ -29,6 +29,9 @@ export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
 
 export type BriefSources = {
   evaluation: Read<Evaluation>
+  /** The services' readings over this window and the one before together (days × 2, no compare): the window
+   *  before is that less this window, exact for these counts. Absent when the span is past the readout's 31 days. */
+  servicesTwoWindows?: Read<Evaluation>
   mcpTools?: Read<{ tools: unknown[]; implemented_count: number }>
   actions?: Read<unknown[]>
   hooks?: Read<HookSets>
@@ -44,6 +47,8 @@ export type Block = {
   empty?: string
   /** Where the numbers come from, one short line. */
   source: string
+  /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
+  notes?: string[]
 }
 
 export const NOT_MEASURED = 'not measured'
@@ -123,17 +128,27 @@ function usedCell(rows: Reading[], what: string): Cell {
   return { text: `${Math.round(total)} ${what}` }
 }
 
+/** The window before, from the two-window reading less this one; '–' when it is not read. */
+function beforeCell(now: Reading[], both: Reading[] | null): Cell {
+  const a = sumOf(now)
+  const b = both ? sumOf(both) : null
+  if (a == null || b == null) return { text: '–', tone: 'muted' }
+  return { text: String(Math.max(0, Math.round(b - a))) }
+}
+
 function servicesBlock(src: BriefSources): Block {
   const ev = src.evaluation.ok ? src.evaluation.data : null
+  const two = src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null
   const failed = (r: Read<unknown> | undefined) => (r == null ? 'not read' : r.ok ? null : r.reason)
   const used = (name: string, what: string): Cell => (ev ? usedCell(rowsOf(ev, name), what) : { text: NOT_MEASURED, tone: 'muted', title: failed(src.evaluation) ?? undefined })
+  const before = (name: string): Cell => beforeCell(ev ? rowsOf(ev, name) : [], two ? rowsOf(two, name) : null)
   const rows: Cell[][] = []
   // MCP tools: the platform server's catalog.
-  if (src.mcpTools?.ok) rows.push([{ text: 'MCP tools' }, { text: String(src.mcpTools.data.tools.length), title: `${src.mcpTools.data.implemented_count} implemented` }, used('mcp_tool_calls', 'calls')])
-  else rows.push([{ text: 'MCP tools' }, { text: NOT_MEASURED, tone: 'muted', title: failed(src.mcpTools) ?? undefined }, used('mcp_tool_calls', 'calls')])
-  // Platform actions: the action catalog; records of actions run.
-  if (src.actions?.ok) rows.push([{ text: 'Platform actions' }, { text: String(src.actions.data.length) }, used('agent_actions', 'runs')])
-  else rows.push([{ text: 'Platform actions' }, { text: NOT_MEASURED, tone: 'muted', title: failed(src.actions) ?? undefined }, used('agent_actions', 'runs')])
+  if (src.mcpTools?.ok) rows.push([{ text: 'MCP tools' }, { text: String(src.mcpTools.data.tools.length), title: `${src.mcpTools.data.implemented_count} implemented` }, used('mcp_tool_calls', 'calls'), before('mcp_tool_calls')])
+  else rows.push([{ text: 'MCP tools' }, { text: NOT_MEASURED, tone: 'muted', title: failed(src.mcpTools) ?? undefined }, used('mcp_tool_calls', 'calls'), before('mcp_tool_calls')])
+  // Platform actions: the action catalog; records of actions asked for, whatever their outcome.
+  if (src.actions?.ok) rows.push([{ text: 'Platform actions' }, { text: String(src.actions.data.length) }, used('agent_actions', 'records'), before('agent_actions')])
+  else rows.push([{ text: 'Platform actions' }, { text: NOT_MEASURED, tone: 'muted', title: failed(src.actions) ?? undefined }, used('agent_actions', 'records'), before('agent_actions')])
   // Skills and hooks: distinct names the hosts' heartbeats reported (sets not stale).
   const sets = src.hooks?.ok ? (src.hooks.data.hosts ?? []).filter(h => !h.stale) : null
   const distinct = (pick: (h: NonNullable<HookSets['hosts']>[number]) => string[] | null | undefined): Cell => {
@@ -143,20 +158,21 @@ function servicesBlock(src: BriefSources): Block {
     const names = new Set(reported.flatMap(h => pick(h) ?? []))
     return { text: String(names.size), title: `distinct names over ${reported.length} host and harness pair${reported.length === 1 ? '' : 's'}` }
   }
-  rows.push([{ text: 'Skills' }, distinct(h => h.skills), used('skill_calls', 'runs')])
+  rows.push([{ text: 'Skills' }, distinct(h => h.skills), used('skill_calls', 'runs'), before('skill_calls')])
   const blocks = ev ? sumOf(rowsOf(ev, 'guard_blocks')) : null
-  rows.push([{ text: 'Hooks' }, distinct(h => h.hooks), blocks == null ? { text: NOT_MEASURED, tone: 'muted' } : { text: `${Math.round(blocks)} blocked`, title: 'runs are not counted; blocks by the boundary hook are' }])
-  return { id: 'services', title: 'Services for agents', columns: ['Service', 'How many', 'Used'], rows, source: 'catalogs: MCP tools, actions, host heartbeats · use: evaluation readings' }
+  rows.push([{ text: 'Hooks' }, distinct(h => h.hooks), blocks == null ? { text: NOT_MEASURED, tone: 'muted' } : { text: `${Math.round(blocks)} blocked`, title: 'runs are not counted; blocks by the boundary hook are' }, before('guard_blocks')])
+  return { id: 'services', title: 'Services for agents', columns: ['Service', 'How many', 'Used', 'Before'], rows, source: 'catalogs: MCP tools, actions, host heartbeats · use: evaluation readings; before: two windows less this one' }
 }
 
 function ciBlock(id: Exclude<BlockId, 'services'>, ev: Evaluation, spec: BriefSpec): Block {
   const src = 'evaluation readings, the window before beside each'
+  const none = (what: string) => (spec.pipeline ? 'no reading for this pipeline in the window' : what)
   if (id === 'ci-runs') {
     const rs = rowsOf(ev, 'ci_success_ratio').filter(r => inScope(r.labels?.pipeline, spec))
     return {
-      id, title: 'CI runs and success', columns: ['Pipeline', 'Runs', 'Success', 'Before', 'Change, pts'], source: src,
+      id, title: 'CI runs and success', columns: ['Pipeline', 'Runs', 'Success', 'Before', 'Change'], source: src,
       rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: String(r.samples ?? 0) }, valueText(r), prevText(r), deltaText(r, false)]),
-      ...(rs.length ? {} : { empty: 'no CI run finished in the window' }),
+      ...(rs.length ? {} : { empty: none('no CI run finished in the window') }),
     }
   }
   if (id === 'ci-duration') {
@@ -164,7 +180,7 @@ function ciBlock(id: Exclude<BlockId, 'services'>, ev: Evaluation, spec: BriefSp
     return {
       id, title: 'CI run time (median)', columns: ['Pipeline', 'Median', 'Before', 'Change'], source: src,
       rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, valueText(r), prevText(r), deltaText(r, true)]),
-      ...(rs.length ? {} : { empty: 'no CI run finished in the window' }),
+      ...(rs.length ? {} : { empty: none('no CI run finished in the window') }),
     }
   }
   if (id === 'ci-queue') {
@@ -172,25 +188,47 @@ function ciBlock(id: Exclude<BlockId, 'services'>, ev: Evaluation, spec: BriefSp
     return {
       id, title: 'CI queue before start (median)', columns: ['Runs', 'Median wait', 'Before', 'Change'], source: src,
       rows: rs.map(r => [{ text: shortPipeline(r.labels?.run_prefix) }, valueText(r), prevText(r), deltaText(r, true)]),
-      ...(rs.length ? {} : { empty: 'no queue reading in the window' }),
+      ...(rs.length ? {} : { empty: none('no queue reading in the window') }),
     }
   }
   const rs = rowsOf(ev, 'ci_failures').filter(r => inScope(r.labels?.pipeline, spec)).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
   return {
     id, title: 'Where CI fails', columns: ['Pipeline', 'Failed step', 'Runs', 'Before'], source: src,
     rows: rs.map(r => [{ text: shortPipeline(r.labels?.pipeline) }, { text: (r.labels?.failed_task ?? '?').replace(/^reason:/, '') }, valueText(r), prevText(r)]),
-    ...(rs.length ? {} : { empty: 'no failed CI run in the window' }),
+    ...(rs.length ? {} : { empty: none('no failed CI run in the window') }),
   }
+}
+
+/** The short name of the chosen pipeline as the readings name it, or null when no reading has it (never the address's text). */
+export function knownPipeline(ev: Evaluation | undefined, pipeline: string | null): string | null {
+  if (!ev || pipeline == null) return null
+  for (const r of ev.readings ?? []) {
+    for (const l of [r.labels?.pipeline, r.labels?.run_prefix]) if (l && shortPipeline(l) === pipeline) return shortPipeline(l)
+  }
+  return null
+}
+
+function withNotes(b: Block): Block {
+  const notes: string[] = []
+  for (const row of b.rows)
+    for (const c of row)
+      if (c.title && (c.text === NOT_MEASURED || c.text.startsWith('too few'))) {
+        const line = `${row[0].text}: ${c.title}`
+        if (!notes.includes(line)) notes.push(line)
+      }
+  return notes.length ? { ...b, notes } : b
 }
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
 export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
-  return spec.blocks.map(id => {
-    if (id === 'services') return servicesBlock(src)
-    if (!src.evaluation.ok) {
-      const b = ciBlock(id, {}, spec)
-      return { ...b, rows: [], empty: `readings not read: ${src.evaluation.reason}` }
-    }
-    return ciBlock(id, src.evaluation.data, spec)
-  })
+  return spec.blocks.map(id => withNotes(buildBlock(id, spec, src)))
+}
+
+function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
+  if (id === 'services') return servicesBlock(src)
+  if (!src.evaluation.ok) {
+    const b = ciBlock(id, {}, spec)
+    return { ...b, rows: [], empty: `readings not read: ${src.evaluation.reason}` }
+  }
+  return ciBlock(id, src.evaluation.data, spec)
 }

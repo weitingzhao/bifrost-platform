@@ -7,8 +7,9 @@ import type { Evaluation, HookSets } from '@/pages/brief/briefModel'
  * and skills. Both through the engine where it serves them (bus · evaluation, agents · agent-hooks), the platform's
  * answer unchanged; the catalogs of MCP tools and actions are their own pages' reads (governanceMcp, actions).
  */
-export async function fetchBriefEvaluation(days: number, names: readonly string[], signal?: AbortSignal): Promise<Evaluation> {
-  const params = { days: String(days), name: names.join(','), compare: '1' }
+export async function fetchBriefEvaluation(days: number, names: readonly string[], signal?: AbortSignal, compare = true): Promise<Evaluation> {
+  const params: Record<string, string> = { days: String(days), name: names.join(',') }
+  if (compare) params.compare = '1'
   const body = await readThroughEngine<unknown>('bus', 'evaluation', params, async () => {
     const r = await authedFetch('evaluation readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})
     return r.json() as Promise<unknown>

@@ -14,7 +14,12 @@
 .brief-source { font-size: 12px; margin-top: 4px; }
 .brief-empty { padding: 8px 0; }
 .brief [data-tone='muted'] { color: var(--muted-foreground); }
-.brief [data-tone='down'] { color: color-mix(in srgb, var(--color-lamp-red) 60%, var(--foreground)); }
-.brief [data-tone='up'] { color: color-mix(in srgb, var(--color-lamp-green) 60%, var(--foreground)); }
-/* A failed step can be a long Go test name: it folds anywhere rather than run under the next column. */
-.brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: anywhere; }
+.brief [data-tone='down'] { color: var(--color-lamp-red); }
+.brief [data-tone='up'] { color: var(--color-lamp-green); }
+/* Dark: the lamp eased toward the text so it reads on the dark ground; light uses the lamp as is (a mix there goes near black). */
+.dark .brief [data-tone='down'] { color: color-mix(in srgb, var(--color-lamp-red) 60%, var(--foreground)); }
+.dark .brief [data-tone='up'] { color: color-mix(in srgb, var(--color-lamp-green) 60%, var(--foreground)); }
+/* A failed step can be a long Go test name: it folds after a "/" (stepText), inside a word only when one part is wider than the column. */
+.brief [data-block='ci-failures'] td:nth-child(2) span { overflow-wrap: break-word; }
+/* The step is the widest column; runs and before need only a few digits. */
+.brief [data-block='ci-failures'] th:nth-child(2), .brief [data-block='ci-failures'] td:nth-child(2) { width: 52%; }

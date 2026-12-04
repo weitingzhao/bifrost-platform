@@ -6,8 +6,8 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { fetchBriefEvaluation, fetchHookSets } from '@/api/briefReads'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
-import { type Block, type BriefSources, type Read, buildBlocks, readingNames } from './briefModel'
-import { type BriefSpec, parseBriefHash } from './briefSpec'
+import { type Block, type BriefSources, type Read, READINGS_FOR, buildBlocks, knownPipeline, readingNames } from './briefModel'
+import { type BriefSpec, MAX_DAYS, parseBriefHash } from './briefSpec'
 import './brief.css'
 
 /*
@@ -43,6 +43,17 @@ function windowLine(spec: BriefSpec, from?: string, to?: string): string {
   return `${span}${dates}, beside the ${spec.days === 1 ? 'day' : `${spec.days} days`} before`
 }
 
+/** The chosen pipeline as the readings name it; an address naming none the readings know shows no text of its own. */
+function pipelineLine(known: string | null): string {
+  return known ? ` · pipeline ${known}` : ' · unknown pipeline'
+}
+
+/** A failed step may be a long Go test name: it may fold after each "/" before it folds anywhere else. */
+function stepText(text: string) {
+  const parts = text.split('/')
+  return parts.map((p, i) => (i < parts.length - 1 ? <span key={i}>{p}/<wbr /></span> : <span key={i}>{p}</span>))
+}
+
 function BlockView({ block }: { block: Block }) {
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id}>
@@ -61,7 +72,7 @@ function BlockView({ block }: { block: Block }) {
               <DenseTableRow key={r}>
                 {row.map((cell, i) => (
                   <DenseTableCell key={i} col={i === 0 ? 'entity' : i === 1 && block.id === 'ci-failures' ? 'wrap' : 'num'} {...(cell.title ? { title: cell.title } : {})}>
-                    <span data-tone={cell.tone}>{cell.text}</span>
+                    <span data-tone={cell.tone}>{block.id === 'ci-failures' && i === 1 ? stepText(cell.text) : cell.text}</span>
                   </DenseTableCell>
                 ))}
               </DenseTableRow>
@@ -69,6 +80,7 @@ function BlockView({ block }: { block: Block }) {
           </DenseTableBody>
         </DenseDataTable>
       )}
+      {block.notes?.map(n => <p key={n} className="brief-source">{n}</p>)}
       <p className="brief-source">{block.source}</p>
     </section>
   )
@@ -82,11 +94,19 @@ export function BriefPage() {
   const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsServices, staleTime: 300_000 })
   const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsServices, staleTime: 60_000 })
   const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsServices, staleTime: 60_000 })
+  // The services' window before: both windows together, less this one (the readout's span is 31 days at most).
+  const twoDays = spec.days * 2
+  const two = useQuery({
+    queryKey: ['brief', 'evaluation-two', twoDays],
+    queryFn: ({ signal }) => fetchBriefEvaluation(twoDays, READINGS_FOR.services, signal, false),
+    enabled: wantsServices && twoDays <= MAX_DAYS,
+    staleTime: 60_000,
+  })
 
   const evaluation = readOf(ev)
-  const waiting = evaluation === undefined || (wantsServices && (mcp.isPending || actions.isPending || hooks.isPending))
+  const waiting = evaluation === undefined || (wantsServices && (mcp.isPending || actions.isPending || hooks.isPending || (twoDays <= MAX_DAYS && two.isPending)))
   const sources: BriefSources | null = evaluation
-    ? { evaluation, mcpTools: readOf(mcp), actions: readOf(actions), hooks: readOf(hooks) }
+    ? { evaluation, mcpTools: readOf(mcp), actions: readOf(actions), hooks: readOf(hooks), servicesTwoWindows: readOf(two) }
     : null
   const denied = [ev, mcp, actions, hooks].some(q => q.isError && /\b40[13]\b|denied|token|sign/i.test(String(q.error)))
 
@@ -97,7 +117,7 @@ export function BriefPage() {
         <p className="brief-sub">
           {ev.dataUpdatedAt ? `Read ${CT.format(new Date(ev.dataUpdatedAt))} CT · ` : ''}
           {windowLine(spec, ev.data?.window?.from, ev.data?.window?.to)}
-          {spec.pipeline ? ` · pipeline ${spec.pipeline}` : ''}
+          {spec.pipeline ? pipelineLine(knownPipeline(ev.data, spec.pipeline)) : ''}
         </p>
         {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
         {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}

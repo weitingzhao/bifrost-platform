@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildBlocks, deltaText, readingNames, secondsText, type Evaluation } from '../briefModel'
+import { buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -78,11 +78,34 @@ describe('brief blocks', () => {
       ] } },
     })
     expect(svc.rows.map(r => r.map(c => c.text))).toEqual([
-      ['MCP tools', '145', '20 calls'],
-      ['Platform actions', '51', '312 runs'],
-      ['Skills', '1', 'not measured'],
-      ['Hooks', '2', '20 blocked'],
+      ['MCP tools', '145', '20 calls', '–'],
+      ['Platform actions', '51', '312 records', '–'],
+      ['Skills', '1', 'not measured', '–'],
+      ['Hooks', '2', '20 blocked', '–'],
     ])
+    expect(svc.notes).toEqual(['Skills: bifrost_agent_skill_calls_total is not exported yet'])
+  })
+  // STG review 2026-12-04 (Design, 55f84e455): Used had no window before; the two-window reading less this one
+  // gives it exactly, including rows only the window before had (compare drops those).
+  it('services: the window before is the two-window count less this one', () => {
+    const two: Evaluation = { readings: [
+      { name: 'mcp_tool_calls', labels: { tool: 'send_message' }, value: 30, unit: 'count' },
+      { name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' },
+      { name: 'mcp_tool_calls', labels: { tool: 'drain_node' }, value: 5, unit: 'count' },
+      { name: 'agent_actions', labels: { law: 'x', outcome: 'done' }, value: 400, unit: 'count' },
+      { name: 'guard_blocks', value: 25, unit: 'count' },
+    ] }
+    const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { evaluation: { ok: true, data: ev }, servicesTwoWindows: { ok: true, data: two } })
+    expect(svc.rows.map(r => r[3].text)).toEqual(['17', '88', '–', '5'])
+  })
+  // STG review 2026-12-04 (Design, 55f84e455): pipeline=<any text> showed in the header. Only a name the readings
+  // carry is shown; anything else is "unknown pipeline", and an empty block does not claim no run finished.
+  it('a pipeline the readings do not name is unknown, never echoed', () => {
+    expect(knownPipeline(ev, 'platform')).toBe('platform')
+    expect(knownPipeline(ev, 'all-green-ship-it-now')).toBeNull()
+    const [runs] = buildBlocks(parseBriefHash('#brief?b=ci-runs&pipeline=all-green-ship-it-now'), { evaluation: { ok: true, data: ev } })
+    expect(runs.empty).toBe('no reading for this pipeline in the window')
+    expect(runs.columns.at(-1)).toBe('Change')
   })
   it('a failed read is the block reason, not an empty table', () => {
     const [runs] = buildBlocks(parseBriefHash('#brief?b=ci-runs'), { evaluation: { ok: false, reason: 'HTTP 401' } })
