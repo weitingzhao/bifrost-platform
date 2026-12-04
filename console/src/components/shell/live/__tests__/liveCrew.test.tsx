@@ -93,6 +93,18 @@ describe('LiveFrame on Crew', () => {
     const head = await screen.findByText(t => t.startsWith(`${name} · `) || t === name, { selector: '.live-menu-head' })
     expect(head.textContent).toMatch(/model not known|\(/)
   })
+  // 2026-12-04, design review of 567ba42ef: the row menu's separator sat inside its second item, so at 375 that item
+  // was indented out of line; the separator is its own entry between the items.
+  it('keeps the row menu\'s separator out of its items', async () => {
+    mount()
+    const more = (await screen.findAllByRole('button', { name: /^Options for / }))[0]
+    const row = more.closest('[data-frame="row-box"]')!.querySelector('button, [role="button"]') as HTMLElement
+    fireEvent.contextMenu(row)
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.length).toBeGreaterThan(1)
+    for (const it of items) expect(it.querySelector('[role="separator"]')).toBeNull()
+    expect(screen.getAllByRole('separator').length).toBeGreaterThan(0)
+  })
   it('asks Move under… in its own sheet, picking the line from a list', async () => {
     localStorage.setItem('bifrost-crew-view', JSON.stringify({ by: 'lead' }))
     mount()

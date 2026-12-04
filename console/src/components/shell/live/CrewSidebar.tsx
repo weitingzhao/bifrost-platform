@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { Fragment, createContext, useContext, useState, type ReactNode } from 'react'
 import { domainHues, faceOf, ringOf } from './crewFace'
 import {
   BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger, AgentTile, FrameSection, LiveRow, SignalBars,
@@ -166,7 +166,7 @@ function PersonRow({ p, who, indent, onOpen, view, edit, depth, people, dropUnde
         <ContextMenuContent>
           {/* A touch screen has no hover: the menu's head says the model in full (the tile's title says it on hover). */}
           <ContextMenuLabel className="live-menu-head">{face.label}</ContextMenuLabel>
-          {acts.map(([label, run], i) => <ContextMenuItem key={label} onSelect={run}>{i === 1 ? <><ContextMenuSeparator />{label}</> : label}</ContextMenuItem>)}
+          {acts.map(([label, run], i) => <Fragment key={label}>{i === 1 ? <ContextMenuSeparator /> : null}<ContextMenuItem onSelect={run}>{label}</ContextMenuItem></Fragment>)}
         </ContextMenuContent>
       </ContextMenu>
       <Popover>
