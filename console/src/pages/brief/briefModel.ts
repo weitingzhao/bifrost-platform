@@ -99,7 +99,8 @@ function withNotes(b: Block): Block {
   const why = new Map<string, string[]>()
   for (const row of b.rows)
     for (const c of row)
-      if (c.title && (c.text === NOT_MEASURED || c.text === NOT_READ_HERE || c.text.startsWith('too few'))) {
+      // A CI "–" says why only on hover; a phone has no hover, so its reason is a note too (design review 2026-12-04).
+      if (c.title && (c.text === NOT_MEASURED || c.text === NOT_READ_HERE || c.text.startsWith('too few') || (c.text === '–' && b.id.startsWith('ci-')))) {
         const names = why.get(c.title) ?? []
         if (!names.includes(row[0].text)) names.push(row[0].text)
         why.set(c.title, names)

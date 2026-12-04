@@ -255,8 +255,18 @@ function tools(c: Ctx): Block {
   const desc = new Map((catalog ?? []).map(t => [t.name, t.description]))
   const names = new Set([...(catalog ?? []).map(t => t.name), ...calls.keys()])
   const order = [...names].sort((a, b) => (calls.get(b) ?? 0) - (calls.get(a) ?? 0) || a.localeCompare(b))
-  const unused = order.filter(n => (calls.get(n) ?? 0) === 0).length
-  const out = order.map(n => {
+  // A window the readout cannot reach (older than Prometheus keeps) answers rows with no value: that is not
+  // measured, never "nobody called it" (design review 2026-12-04, days=31).
+  const measuredNow = rs.some(r => r.value != null)
+  if (!measuredNow) {
+    const why = rs.find(r => r.note)?.note ?? 'no record of the window'
+    const row: Cell[] = [{ text: `${names.size} tools`, sub: order.join(', ') }, notMeasured(why), muted('–'), muted('–')]
+    return { ...base, rows: names.size ? [row] : [], notes: [`Calls: ${NOT_MEASURED_TEXT} — ${why}.`], ...(names.size ? {} : { empty: `calls not measured: ${why}` }) }
+  }
+  const called = order.filter(n => (calls.get(n) ?? 0) > 0)
+  const idle = order.filter(n => (calls.get(n) ?? 0) === 0)
+  const unused = idle.length
+  const out = called.map(n => {
     const k = calls.get(n) ?? 0
     const by = [...(byHarness.get(n) ?? new Map<string, number>()).entries()].sort((a, b) => b[1] - a[1]).map(([h]) => h).join(', ')
     // Under the name: when it was last called and by whom, then what it is for.
@@ -275,8 +285,13 @@ function tools(c: Ctx): Block {
       k === 0 ? muted('–') : valueText(fail.get(n)),
     ] as Cell[]
   })
+  // The tools nobody called fold into one row that still names every one of them (all listed, not one row each).
+  if (idle.length) {
+    const before = both ? idle.reduce((t, n) => t + Math.max(0, both.get(n) ?? 0), 0) : null
+    out.push([{ text: `${idle.length} not called`, sub: idle.join(', ') }, muted('0'), before == null ? muted('–') : before === 0 ? muted('0') : { text: String(Math.round(before)) }, muted('–')])
+  }
   const notes = [
-    `${unused} of ${names.size} tools were not called in the window; they are listed last.`,
+    `${unused} of ${names.size} tools were not called in the window: the last row names them.`,
     lastRows ? 'Last call: to the minute, Chicago time (mcp_tool_last_called).' : `Last call: ${NOT_MEASURED_TEXT} — ${MISSING.lastCall}.`,
     measuredIn(sizeRows) ? '"read": every answer\'s bytes in the window together, what agents paid to read that tool (mcp_tool_response_bytes).' : `Bytes read: ${NOT_MEASURED_TEXT} — ${sizeRows?.find(r => r.note)?.note ?? MISSING.answerSize}.`,
     measuredIn(timeRows) ? '"median": half the calls took less (mcp_tool_duration_p50); a long-poll tool has none.' : `Time per call: ${NOT_MEASURED_TEXT} — ${timeRows?.find(r => r.note)?.note ?? MISSING.callTime}.`,
@@ -412,6 +427,7 @@ function usersBlock(c: Ctx): Block {
   const base = { id: 'services-users' as const, title: 'Who calls the MCP tools', columns: ['Harness', 'Tools used', 'Calls', 'Before'], source: 'mcp_tool_calls by harness · before: two windows less this one' }
   const rs = rows(c, 'mcp_tool_calls')
   if (!Array.isArray(rs)) return { ...base, rows: [], empty: `calls not read: ${rs.title ?? rs.text}` }
+  if (rs.length > 0 && !rs.some(r => r.value != null)) return { ...base, rows: [], empty: `calls not measured: ${rs.find(r => r.note)?.note ?? 'no record of the window'}` }
   const calls = sumBy(rs, 'harness')
   const both = mapTwo(c, 'mcp_tool_calls', rs => sumBy(rs, 'harness'))
   const tools = new Map<string, Set<string>>()

@@ -171,12 +171,11 @@ describe('services blocks', () => {
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
       ['send_message', '18', '7', '5.0%'],
       ['get_ledger', '2', '0', 'too few (2)'],
-      ['cordon_node', '0', '0', '–'],
-      ['drain_node', '0', '5', '–'],
+      ['2 not called', '0', '5', '–'],
     ])
     expect(b.rows[0][0].sub).toBe('claude, codex · Agent runtime: send a message to another actor')
-    expect(b.rows[2][0].sub).toBe('Cordon a node')
-    expect(b.notes?.[0]).toBe('2 of 4 tools were not called in the window; they are listed last.')
+    expect(b.rows[2][0].sub).toBe('cordon_node, drain_node')
+    expect(b.notes?.[0]).toBe('2 of 4 tools were not called in the window: the last row names them.')
     expect(b.notes?.join(' ')).toContain(MISSING.answerSize)
   })
   it('on STG the PROD-only records say not read here, never 0; MCP calls still read', () => {
@@ -381,5 +380,21 @@ describe('services blocks mark what changed most', () => {
     expect(changedLead(now, both)).toBe('Changed most: a +40, c −10, b −7')
     expect(changedLead(now, null)).toBeUndefined()
     expect(changedLead(new Map([['a', 5]]), new Map([['a', 10]]))).toBeUndefined()
+  })
+})
+
+// 2026-12-04, design review on STG (days=31, past what Prometheus keeps): 146 tools read "Calls 0" and "146 of 146
+// tools were not called", the harness block "no MCP call in either window". Not read is not measured, never none.
+describe('a window the readout cannot reach', () => {
+  it('says not measured with the reason in the tools and harness blocks', () => {
+    const ev: Evaluation = { readings: [{ name: 'mcp_tool_calls', value: null, status: 'unmeasured', note: 'Prometheus keeps 10 days' }] }
+    const [tools, users] = buildBlocks(parseBriefHash('#brief?b=services-tools,services-users&days=31'), {
+      evaluation: { ok: true, data: ev },
+      mcpTools: { ok: true, data: { tools: [{ name: 'get_laws', description: 'Laws.' }, { name: 'get_plan', description: 'Plan.' }], implemented_count: 2 } },
+    })
+    expect(tools.rows.map(r => r.map(c => c.text))).toEqual([['2 tools', 'not measured', '–', '–']])
+    expect(tools.notes).toContain('Calls: not measured — Prometheus keeps 10 days.')
+    expect(tools.notes?.join(' ')).not.toMatch(/not called/)
+    expect(users.empty).toBe('calls not measured: Prometheus keeps 10 days')
   })
 })

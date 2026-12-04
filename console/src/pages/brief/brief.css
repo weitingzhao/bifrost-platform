@@ -33,10 +33,21 @@
 .brief [data-block='services-tools'] td:nth-child(4) { white-space: normal; }
 /* Actions: the id and what it does take the room; how and owner are one short word. */
 .brief [data-block='services-can'] th:first-child, .brief [data-block='services-can'] td:first-child,
-.brief [data-block='services-actions'] th:first-child, .brief [data-block='services-actions'] td:first-child { width: 62%; }
-.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { white-space: normal; overflow-wrap: anywhere; }
+.brief [data-block='services-actions'] th:first-child, .brief [data-block='services-actions'] td:first-child { width: 50%; }
+/* Only the id may fold inside a word; a domain or owner folds at a space or not at all (approva|ls on a phone). */
+.brief [data-block='services-can'] td, .brief [data-block='services-actions'] td { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
+.brief [data-block='services-can'] td:first-child, .brief [data-block='services-actions'] td:first-child { overflow-wrap: anywhere; word-break: normal; }
 .brief-lead { font-size: 13px; margin: 0 0 6px; color: var(--foreground); }
 /* Sessions: the id needs its room before the harness. */
 .brief [data-block='services-current'] th:first-child, .brief [data-block='services-current'] td:first-child { width: 44%; }
 
 .brief-text { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; margin: 0; }
+
+/* A phone: every brief cell and heading may fold at a space, so a narrow column grows down rather than over its
+   neighbour (design review 2026-12-04, 390px: "not read here" over "not measured", a signal over its count). */
+.brief td, .brief th { white-space: normal; overflow-wrap: normal; }
+.brief th { padding-inline-end: 8px; }
+.brief [data-block='services-gaps'] th:first-child, .brief [data-block='services-gaps'] td:first-child { width: 70%; }
+.brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 28%; }
+/* "PIPELINE" is wider than the pipeline names under it: its column holds the heading (390px, the heading touched the step's). */
+.brief [data-block='ci-failures'] th:first-child, .brief [data-block='ci-failures'] td:first-child { width: 26%; }
