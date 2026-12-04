@@ -144,3 +144,33 @@ temporary:
 		t.Errorf("a failed ledger read is noted: %v", failed.Notes)
 	}
 }
+
+// Origin: 2026-12-04, the first workforce read after the platform PROD
+// release of 6d174d50 took 29 s: the ledgers' doing waited on the lineage's
+// cold build through the ledger's evidence. The ledgers and the edges are
+// waited for at most InputWait; a late one reads null with a note and the
+// rest of the answer is not held. Control: an input that answers in time is
+// kept.
+func TestWorkforceDoesNotWaitForALateInput(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: time.Now, InputWait: 50 * time.Millisecond}
+	release := make(chan struct{})
+	defer close(release)
+	start := time.Now()
+	got := s.Workforce(context.Background(), WorkforceInputs{
+		Doing: func(context.Context, []string) (map[string]*Doing, error) { <-release; return nil, nil },
+		Edges: func(context.Context) (json.RawMessage, time.Time, error) { return json.RawMessage(`{"readings":[]}`), time.Now(), nil },
+	})
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("the answer waited %s for a late input", d)
+	}
+	noted := false
+	for _, n := range got.Notes {
+		noted = noted || strings.HasPrefix(n, "the ledgers were not read within")
+	}
+	if !noted {
+		t.Errorf("a late ledger read is noted: %v", got.Notes)
+	}
+	if got.Edges == nil || got.EdgesReadAt == nil {
+		t.Errorf("control: edges in time are kept: %s", got.Edges)
+	}
+}

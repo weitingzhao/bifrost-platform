@@ -358,18 +358,25 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		titlesErr error
 		edges     edgesRead
 	)
+	// The ledgers and the edges are each waited for at most inputWait: they
+	// may wait on a cold build of another domain (the ledger's evidence reads
+	// the lineage's commits, about 30 s after a start); past it this answer
+	// says so and the next rebuild reads them.
+	doingLate, edgesLate := false, false
 	if in.Doing != nil {
 		wg.Add(1)
+		var lines []string
+		for _, st := range doc.Seats {
+			if st.Ended == "" {
+				lines = append(lines, st.Seat)
+			}
+		}
 		go func() {
 			defer wg.Done()
 			defer safego.Recover("catalog.workforce.doing")
-			var lines []string
-			for _, st := range doc.Seats {
-				if st.Ended == "" {
-					lines = append(lines, st.Seat)
-				}
-			}
-			doingOf, doingErr = in.Doing(ctx, lines)
+			doingOf, doingErr, doingLate = within(ctx, s.inputWait(), func(ctx context.Context) (map[string]*Doing, error) {
+				return in.Doing(ctx, lines)
+			})
 		}()
 	}
 	if in.Edges != nil {
@@ -377,7 +384,13 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		go func() {
 			defer wg.Done()
 			defer safego.Recover("catalog.workforce.edges")
-			edges.raw, edges.at, edges.err = in.Edges(ctx)
+			var r edgesRead
+			r, _, edgesLate = within(ctx, s.inputWait(), func(ctx context.Context) (edgesRead, error) {
+				var x edgesRead
+				x.raw, x.at, x.err = in.Edges(ctx)
+				return x, nil
+			})
+			edges = r
 		}()
 	}
 	if in.Titles != nil {
@@ -411,8 +424,13 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	} else if titlesErr != nil {
 		out.Notes = append(out.Notes, "the threads' titles were not read: "+titlesErr.Error())
 	}
-	if doingErr != nil {
+	if doingLate {
+		out.Notes = append(out.Notes, fmt.Sprintf("the ledgers were not read within %s: doing is null until the next rebuild", s.inputWait()))
+	} else if doingErr != nil {
 		out.Notes = append(out.Notes, "the ledgers were not read: doing is null: "+doingErr.Error())
+	}
+	if edgesLate {
+		out.Notes = append(out.Notes, fmt.Sprintf("the edges were not read within %s: edges is null until the next rebuild", s.inputWait()))
 	}
 	if signsErr != nil {
 		out.Notes = append(out.Notes, "the threads' signs were not read: "+signsErr.Error())
@@ -832,4 +850,39 @@ func standingOf(kind string) string {
 		return "task"
 	}
 	return "department"
+}
+
+// inputWait is how long one build waits for a lent input that may wait on
+// another domain's cold build.
+const inputWait = 5 * time.Second
+
+func (s *Scanner) inputWait() time.Duration {
+	if s.InputWait > 0 {
+		return s.InputWait
+	}
+	return inputWait
+}
+
+// within runs f and waits for it at most d (or until ctx ends); late says
+// it did not answer in time, and its answer, when it comes, is dropped.
+func within[T any](ctx context.Context, d time.Duration, f func(context.Context) (T, error)) (v T, err error, late bool) {
+	type answer struct {
+		v   T
+		err error
+	}
+	got := make(chan answer, 1)
+	go func() {
+		defer safego.Recover("catalog.workforce.within")
+		x, e := f(ctx)
+		got <- answer{x, e}
+	}()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case a := <-got:
+		return a.v, a.err, false
+	case <-t.C:
+	case <-ctx.Done():
+	}
+	return v, nil, true
 }

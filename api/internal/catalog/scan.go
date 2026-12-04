@@ -148,6 +148,9 @@ type Scanner struct {
 	Source Source
 	Kept   Kept // nil: StateKept
 	Now    func() time.Time
+	// InputWait bounds how long the workforce read waits for an input that
+	// may wait on another domain's cold build; zero is inputWait.
+	InputWait time.Duration
 	// AfterRound runs after each round of Run (the status, kept from what
 	// the round scanned).
 	AfterRound func(context.Context)
