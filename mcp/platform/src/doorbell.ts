@@ -164,6 +164,15 @@ export async function ring(opts: { minutes: number; register: boolean; ringWaiti
   }
 }
 
+/**
+ * Printed first by every run, where a session reads its doorbell's output: how
+ * to stop only this session's doorbell. Every session's doorbell has the same
+ * command line, so a pkill or kill by that line stops every session's
+ * (2026-12-03: twice, about 13 doorbells the second time).
+ */
+export const STOP_LINE =
+  "doorbell: to stop only this session's doorbell, TaskStop its task or run the same command with --stop in place of --minutes; never pkill or kill by its command line, which every session's doorbell shares"
+
 function flag(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`)
   return i >= 0 ? argv[i + 1] : undefined
@@ -181,6 +190,7 @@ export async function main(argv: string[]): Promise<number> {
     if (claimOwn(own, d)) console.error('doorbell: replaced this session\'s earlier doorbell')
     process.on('exit', () => releaseOwn(own, d))
   }
+  console.log(STOP_LINE)
   const minutes = Number(flag(argv, 'minutes') ?? '60')
   if (!(minutes > 0)) throw new Error('--minutes is a positive number')
   if (!process.env.PLATFORM_API_URL) {

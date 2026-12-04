@@ -159,3 +159,12 @@ test('without --ring-waiting the same backlog does not ring (control for the tes
   const f = fake([{ messages: [{ message_id: 'm_old', from: 'thread:x', kind: 'ask', body: 'hi' }] }])
   assert.equal(await ring({ minutes: 0.05, register: false }, f.io), 2)
 })
+
+// Origin: 2026-12-03, a session stopped its own doorbell with pkill on the command line and stopped about 13
+// sessions' doorbells; the --stop line was in AGENT_FLOWS.md, which nobody reads at that moment.
+test('the stop line names --stop and TaskStop and warns against pkill by command line', async () => {
+  const { STOP_LINE } = await import('./doorbell.js')
+  assert.match(STOP_LINE, /--stop/)
+  assert.match(STOP_LINE, /TaskStop/)
+  assert.match(STOP_LINE, /never pkill/)
+})
