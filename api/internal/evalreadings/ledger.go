@@ -114,6 +114,11 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 		return nil, err
 	}
 	out = append(out, daily...)
+	ownerThread, err := s.ownerThreadReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, ownerThread...)
 	reviews, err := s.reviewAgeReadings(w)
 	if err != nil {
 		return nil, err
