@@ -21,6 +21,8 @@ export type LawStep = {
   grade_by?: string
   grade_at?: string
   grade_ref?: string
+  /** How a law's own standard is measured, as its card wrote it (absent from an older platform, and on plan steps). */
+  measure?: string
   /** The audit line's latest attribution on the step (plan_step_attributed, platform 2026-11-24; only added): 法, Agent, 工具 or 没核. */
   attribution?: { category: string; cause?: string; destination?: string; version?: string; by?: string; at?: string }
 }

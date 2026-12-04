@@ -141,7 +141,7 @@ export function standardsOf(laws: readonly RegisterLaw[]): StandardRow[] {
       const structured = attributionFromStep(s)
       return {
         law: l.law, lawText: l.text, planItem: l.plan_item ?? '', key: `${l.law}:${stepId(s)}`, step: stepId(s), planNode: s.plan_node_id ?? '',
-        ...splitStandard(s.title), grade: s.grade ?? '', result: resultOf(s.grade),
+        ...splitStandard(s.title), ...(s.measure ? { method: s.measure } : {}), grade: s.grade ?? '', result: resultOf(s.grade),
         // A structured attribution is read with the register; otherwise the step's notes are read (undefined until they are).
         attribution: structured ?? undefined,
         ...(s.version ? { card: s.version } : {}),
@@ -216,6 +216,8 @@ export const lawName = (r: Pick<StandardRow, 'law' | 'lawCode'>): string => r.la
 
 const short = (t: string, n = 18) => (t.length > n ? t.slice(0, n) + '…' : t)
 
+/** A law's own standard has no plan step, so no "现在" line: where it stands is its grade. */
+const NO_STEP_NOW = 'no plan step writes it: the audit’s verify grade is where it stands'
 const NO_STEP = 'a standard of the law with no plan step: its grade is the audit’s verify, there are no step events to read'
 
 function numbersCell(r: StandardRow): Cell {
@@ -251,7 +253,7 @@ export function auditTable(rows: readonly StandardRow[]): Extract<Block, { kind:
 /** The next fillers' list: every unmeasured standard and what it still lacks, as its plan step says. */
 export function unmeasuredList(rows: readonly StandardRow[]): { key: string; what: string; lacks: string; href: string }[] {
   return ordered(rows).filter(r => r.result === 'unmeasured').map(r => ({
-    key: r.key, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || 'not written on the step', href: r.planNode ? planNodeHref(r.planNode) : lawHref(r.law),
+    key: r.key, what: `${lawName(r)} ${r.label || r.step}`, lacks: r.now || (r.planNode ? 'not written on the step' : NO_STEP_NOW), href: r.planNode ? planNodeHref(r.planNode) : lawHref(r.law),
   }))
 }
 
@@ -276,7 +278,7 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
     ['Standard', r.standard],
     ['Standard version', r.card ?? 'not recorded'],
     ['How it is measured', r.method || 'not written'],
-    ['Where it stands', r.now || 'not written'],
+    ['Where it stands', r.now || (r.planNode ? 'not written' : NO_STEP_NOW)],
     ['Reading', reading],
     ['Numbers', r.reading?.found ? SOURCE_WORD[r.reading.source] : '—'],
     ...(extra ? [[extra.label, extra.text] as [string, string]] : []),

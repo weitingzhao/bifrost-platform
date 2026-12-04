@@ -64,6 +64,20 @@ describe('audit conclusions', () => {
     expect(JSON.stringify(auditDetail(own))).not.toContain(CAUSE_UNREAD)
     expect(cell(stepped, 3)).toMatchObject({ title: CAUSE_UNREAD })
   })
+  // Audit re-judge on PROD 77dde52b4 (2026-12-04): all 183 law standards have a measure, but the page read it only from
+  // the title and showed "not written". The step's measure is read when the platform gives it; the title split stays
+  // the fallback (control: a plan step's measure from its title).
+  it('reads a law standard’s measure from GET /laws and says where it stands without a plan step', () => {
+    const l = law('9', ['没核', '没核'])
+    l.steps![0] = { standard_id: 's1', title: 's1：standard one', measure: 'count the cards per week', grade: '没核' }
+    const [own, stepped] = standardsOf([l])
+    expect(own.method).toBe('count the cards per week')
+    const facts = JSON.stringify(auditDetail(own))
+    expect(facts).toContain('count the cards per week')
+    expect(facts).not.toContain('"not written"')
+    expect(unmeasuredList([own])[0].lacks).toContain('no plan step')
+    expect(stepped.method).toBe('how 2。')
+  })
   it('folds the four grades into reached, missed and unmeasured (部分 is not reached)', () => {
     expect(['达到', '部分', '没达到', '没核', '', undefined].map(resultOf)).toEqual(['reached', 'missed', 'missed', 'unmeasured', 'unmeasured', 'unmeasured'])
   })
