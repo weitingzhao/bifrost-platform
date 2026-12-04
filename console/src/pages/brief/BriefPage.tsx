@@ -4,7 +4,7 @@ import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
-import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview } from '@/api/briefReads'
+import { fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchMcpOverview, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { type BriefNote, NOTE_CAVEAT, noteByline, readNotes } from './briefNotes'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
@@ -166,6 +166,8 @@ export function BriefPage() {
   const mcp = useQuery({ queryKey: ['brief', 'mcp-tools'], queryFn: ({ signal }) => fetchMcpDirectory(signal), enabled: wantsTools, staleTime: 300_000 })
   const actions = useQuery({ queryKey: ['actions', 'catalog'], queryFn: fetchActionCatalog, enabled: wantsActions, staleTime: 60_000 })
   const overview = useQuery({ queryKey: ['brief', 'mcp-overview'], queryFn: ({ signal }) => fetchMcpOverview(signal), enabled: wantsOverview, staleTime: 60_000 })
+  const mainLists = useQuery({ queryKey: ['brief', 'services-manifest'], queryFn: ({ signal }) => fetchServicesManifest(signal), enabled: wantsOverview, staleTime: 60_000, retry: 1 })
+  const sessionLists = useQuery({ queryKey: ['brief', 'session-manifests'], queryFn: ({ signal }) => fetchSessionManifests(signal), enabled: wantsOverview, staleTime: 60_000 })
   const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsHosts, staleTime: 60_000 })
   // Which platform this is: STG keeps none of PROD's action record, guard ledger or heartbeats.
   const identity = useQuery({ queryKey: ['platform', 'identity'], queryFn: ({ signal }) => fetchPlatformIdentity(signal), staleTime: 300_000, retry: 1 })
@@ -179,13 +181,13 @@ export function BriefPage() {
 
   const evaluation: Read<NonNullable<typeof ev.data>> | undefined = names.length === 0 ? { ok: true, data: { readings: [] } } : readOf(ev)
   const pending = (on: boolean, q: { isPending: boolean }) => on && q.isPending
-  const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview)
+  const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview) || pending(wantsOverview, mainLists) || pending(wantsOverview, sessionLists)
     || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
   const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
     ? {
         evaluation, servicesTwoWindows: readOf(two),
-        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}),
+        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists), sessionManifests: readOf(sessionLists) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
     : null

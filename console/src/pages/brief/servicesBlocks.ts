@@ -1,5 +1,5 @@
 import {
-  type Block, type BriefSources, type Cell, type Evaluation, type HookSet, type Reading,
+  type Block, type BriefSources, type Cell, type Evaluation, type HarnessManifest, type HookSet, type Reading, type SessionManifest,
   NOT_READ_HERE_WHY, muted, pct, secondsText, notMeasured, notReadHere, rowsOf, sumOf, valueText,
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
@@ -47,8 +47,8 @@ export const MISSING = {
   hookRuns: 'no record of each hook run: hosts report which hooks are set, and hooks send events only when they act',
   rightRefusal: 'no record says whether a refusal was right',
   notFound: 'find_capability does not record a search that found nothing',
-  skillsCurrent: 'hosts report their skill and hook lists only when a session starts, by host not by session, with no fingerprint to set against main\'s',
-  arrival: 'no record of when a session first had a service, to set against when it landed on main',
+  skillsCurrent: 'no session has reported its skill and hook lists yet (thread-heartbeat sends them at session start)',
+  mainLists: 'the platform has not scanned main\'s hook and skill lists yet (GET /api/v1/catalog/services-manifest)',
   sessionLine: 'the engine serves no seat roster read, so a session is not named by its line',
   askedStation: 'letters to the station (roster:11-station) are not counted by any reading',
 } as const
@@ -182,9 +182,75 @@ function reachedLine(c: Ctx): string | undefined {
   const s = o.data.sessions
   if (!s) return 'Reached: not measured'
   const n = (s.current ?? 0) + (s.behind ?? 0) + (s.unknown ?? 0)
+  const lists = listsReached(c)
+  const listsText = lists ? `skills and hooks: main's in ${lists.full} of ${lists.reported} sessions` : 'skills and hooks not measured'
   // Right after a deploy no session has called yet: "current in 0 of 0" read as a broken count.
-  if (n === 0) return 'Reached: no session has called the MCP since the platform started · skills and hooks not measured'
-  return `Reached: MCP current in ${s.current ?? 0} of ${n} sessions${s.behind ? `, ${s.behind} behind` : ''}${s.unknown ? `, ${s.unknown} unknown` : ''} · skills and hooks not measured`
+  if (n === 0) return `Reached: no session has called the MCP since the platform started · ${listsText}`
+  return `Reached: MCP current in ${s.current ?? 0} of ${n} sessions${s.behind ? `, ${s.behind} behind` : ''}${s.unknown ? `, ${s.unknown} unknown` : ''} · ${listsText}`
+}
+
+/** The lists main gives a harness, as "hook:<name>" and "skill:<name>" keys. */
+function mainKeys(h: HarnessManifest | undefined): string[] {
+  if (!h) return []
+  return [...(h.hooks ?? []).map(n => `hook:${n}`), ...(h.skills ?? []).map(n => `skill:${n}`)]
+}
+
+/** What main gives the session's harness that the session's last lists do not have; null when either side is not
+ *  known (no list from the session, no scan of main, a harness main keeps no lists for). A list the session never
+ *  sent (null) is not counted against it. */
+export function lacksOf(main: Record<string, HarnessManifest | undefined> | null, m: SessionManifest | undefined): string[] | null {
+  if (!main || !m) return null
+  const h = main[m.harness.toLowerCase()]
+  if (!h) return null
+  const have = new Set([...(m.hooks ?? []).map(n => `hook:${n}`), ...(m.skills ?? []).map(n => `skill:${n}`)])
+  return mainKeys(h).filter(k => (k.startsWith('hook:') ? m.hooks != null : m.skills != null) && !have.has(k))
+}
+
+type Lists = { main: Record<string, HarnessManifest | undefined>; first: string | undefined; bySession: Map<string, SessionManifest> }
+
+function listsOf(c: Ctx): Lists | null {
+  const sm = c.src.servicesManifest, ss = c.src.sessionManifests
+  if (!sm?.ok || !ss?.ok) return null
+  const bySession = new Map<string, SessionManifest>()
+  for (const m of ss.data) bySession.set(`${m.harness.toLowerCase()}/${m.session}`, m)
+  return { main: { claude: sm.data.claude, codex: sm.data.codex }, first: sm.data.first_scan, bySession }
+}
+
+function listsReached(c: Ctx): { full: number; reported: number } | null {
+  const l = listsOf(c)
+  if (!l) return null
+  let full = 0, reported = 0
+  for (const m of l.bySession.values()) {
+    const lacks = lacksOf(l.main, m)
+    if (lacks == null) continue
+    reported++
+    if (lacks.length === 0) full++
+  }
+  return reported ? { full, reported } : null
+}
+
+/** How long names that landed on main after the platform first scanned it took to show up in each session that has
+ *  them: median and count of (session, name) pairs, a session that had it before main's sighting counting 0. Names
+ *  main had at the first scan are left out: when they landed is not known. */
+export function arrivalOf(main: Record<string, HarnessManifest | undefined>, first: string | undefined, sessions: Iterable<SessionManifest>): { median: number; pairs: number; names: number } | null {
+  const firstAt = first ? Date.parse(first) : NaN
+  const delays: number[] = []
+  const names = new Set<string>()
+  for (const m of sessions) {
+    const h = main[m.harness.toLowerCase()]
+    if (!h?.since) continue
+    for (const [k, at] of Object.entries(h.since)) {
+      const landed = Date.parse(at)
+      if (!(landed > firstAt)) continue
+      names.add(k)
+      const seen = m.first_seen?.[k]
+      if (seen) delays.push(Math.max(0, (Date.parse(seen) - landed) / 1000))
+    }
+  }
+  if (delays.length === 0) return names.size ? { median: NaN, pairs: 0, names: names.size } : null
+  delays.sort((a, b) => a - b)
+  const mid = delays.length >> 1
+  return { median: delays.length % 2 ? delays[mid] : (delays[mid - 1] + delays[mid]) / 2, pairs: delays.length, names: names.size }
 }
 
 function overview(c: Ctx): Block {
@@ -457,30 +523,64 @@ export function shortSession(id: string): string {
 }
 
 function currentBlock(c: Ctx): Block {
-  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Session', 'Harness', 'Behind', 'Calls'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main' }
+  const base = { id: 'services-current' as const, title: 'Have the services reached every line', columns: ['Session', 'Harness', 'Behind', 'Calls', 'Lacks'], source: 'MCP overview (GET /api/v1/mcp/overview): each session\'s server code against main · lacks: each session\'s reported hooks and skills (GET /api/v1/agent/sessions/manifests) against main\'s (GET /api/v1/catalog/services-manifest)' }
   const o = c.src.mcpOverview
   if (!o?.ok) return { ...base, rows: [], empty: `not read: ${failed(o) ?? 'not read'}` }
   const s = o.data.sessions
   if (!s) return { ...base, rows: [], empty: `${NOT_MEASURED_TEXT}: the overview names no sessions` }
+  const l = listsOf(c)
   const items = (s.items ?? []).slice().sort((a, b) => (b.behind ?? -1) - (a.behind ?? -1) || (b.calls ?? 0) - (a.calls ?? 0))
   const rows = items.map(i => [
     { text: shortSession(i.session), title: `${i.session}${i.last_seen ? ` · last seen ${CT_TIME.format(new Date(i.last_seen))} CT` : ''}` },
     i.harness ? { text: i.harness } : muted('–'),
     i.behind == null ? muted('unknown', 'its checkout\'s main is not known') : i.behind > 0 ? { text: String(i.behind), tone: 'down' as const, title: 'commits to mcp/platform/src it does not have' } : muted('0'),
     num(i.calls ?? 0),
+    lacksCell(l, i.session, i.harness),
   ])
   const since = s.since ? CT_TIME.format(new Date(s.since)) : null
+  const reached = listsReached(c)
+  const arrival = l ? arrivalOf(l.main, l.first, l.bySession.values()) : null
   return {
     ...base, rows,
     ...(rows.length ? { lead: `MCP: ${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}` } : {}),
     notes: [
       ...(s.rule ? [`${s.rule[0].toUpperCase()}${s.rule.slice(1)}.`] : []),
-      `Skills and hooks per session: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`,
-      `How long a new service took to reach each line: ${NOT_MEASURED_TEXT} — ${MISSING.arrival}.`,
+      listsNote(c, reached),
+      arrivalNote(l, arrival),
       `Which line: ${NOT_MEASURED_TEXT} — ${MISSING.sessionLine}.`,
     ],
     ...(rows.length ? {} : { empty: 'no session has called since the platform started' }),
   }
+}
+
+function lacksCell(l: Lists | null, session: string, harness: string | undefined): Cell {
+  if (!l) return muted('–', 'lists not read')
+  const m = l.bySession.get(`${(harness ?? '').toLowerCase()}/${session}`)
+  if (!m) return muted('–', 'this session has sent no list yet')
+  const lacks = lacksOf(l.main, m)
+  if (lacks == null) return muted('–', `main keeps no lists for ${m.harness}`)
+  const at = m.reported_at ? ` · reported ${CT_TIME.format(new Date(m.reported_at))} CT` : ''
+  if (lacks.length === 0) return muted('0', `has every hook and skill main gives ${m.harness}${at}`)
+  return { text: String(lacks.length), tone: 'down', title: `lacks ${lacks.join(', ')}${at}` }
+}
+
+function listsNote(c: Ctx, reached: { full: number; reported: number } | null): string {
+  const sm = c.src.servicesManifest, ss = c.src.sessionManifests
+  if (sm && !sm.ok) return `Skills and hooks per session: ${NOT_MEASURED_TEXT} — ${/not_scanned|404/.test(sm.reason) ? MISSING.mainLists : `main's lists not read (${sm.reason})`}.`
+  if (ss && !ss.ok) return `Skills and hooks per session: not read (${ss.reason}).`
+  if (!sm || !ss) return 'Skills and hooks per session: not read.'
+  if (!reached) return `Skills and hooks per session: ${NOT_MEASURED_TEXT} — ${MISSING.skillsCurrent}.`
+  const at = sm.data.commit ? ` at ${sm.data.commit.slice(0, 8)}` : ''
+  return `Skills and hooks per session: ${reached.full} of ${reached.reported} reporting sessions have every one main${at} gives their harness; Lacks names the rest.`
+}
+
+function arrivalNote(l: Lists | null, a: ReturnType<typeof arrivalOf>): string {
+  const head = 'How long a new hook or skill took to reach each session'
+  if (!l) return `${head}: not read.`
+  const since = l.first ? ` since ${CT_TIME.format(new Date(l.first))} CT` : ''
+  if (!a) return `${head}: nothing to time yet — no hook or skill has landed on main${since}.`
+  if (a.pairs === 0) return `${head}: ${a.names} landed on main${since}; no session has reported one yet.`
+  return `${head}: median ${secondsText(a.median)} over ${a.pairs} session sightings of ${a.names} landed on main${since} (within one scan, 10 min).`
 }
 
 function linesBlock(c: Ctx): Block {

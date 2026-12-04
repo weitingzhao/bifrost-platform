@@ -1,7 +1,7 @@
 import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
-import type { Evaluation, HookSets, McpOverview } from '@/pages/brief/briefModel'
+import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
 /*
  * The brief's reads (#brief): the evaluation readout with the window before beside it, and the hosts' reported hooks
@@ -67,4 +67,20 @@ export async function fetchMcpOverview(signal?: AbortSignal): Promise<McpOvervie
   }, signal)
   if (body == null || typeof body !== 'object') throw new Error('MCP overview: unexpected answer')
   return body as McpOverview
+}
+
+/** main's hook and skill lists per harness with first sightings (the catalog scan's, read-only). */
+export async function fetchServicesManifest(signal?: AbortSignal): Promise<ServicesManifest> {
+  const r = await authedFetch('services manifest', '/api/v1/catalog/services-manifest', signal ? { signal } : {})
+  const body = (await r.json()) as unknown
+  if (body == null || typeof body !== 'object') throw new Error('services manifest: unexpected answer')
+  return body as ServicesManifest
+}
+
+/** Each session's reported hook and skill lists with first sightings (agent threads, read-only). */
+export async function fetchSessionManifests(signal?: AbortSignal): Promise<SessionManifest[]> {
+  const r = await authedFetch('session manifests', '/api/v1/agent/sessions/manifests', signal ? { signal } : {})
+  const body = (await r.json()) as { sessions?: unknown }
+  if (body == null || !Array.isArray(body.sessions)) throw new Error('session manifests: unexpected answer')
+  return body.sessions as SessionManifest[]
 }

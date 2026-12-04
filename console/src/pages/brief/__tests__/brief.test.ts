@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
 import { BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
-import { MISSING, byRule, bytesText, changedLead, gist, shortSession } from '../servicesBlocks'
+import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
 
@@ -249,18 +249,49 @@ describe('services blocks', () => {
     ] } } }
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-current'), { ...src, mcpOverview })
     expect(b.rows.map(r => r.map(c => c.text))).toEqual([
-      ['01a23a90', 'codex', '3', '5'],
-      ['local_c00f7b95', 'claude', '0', '9'],
-      ['local_3361afbd', 'claude', '0', '1'],
+      ['01a23a90', 'codex', '3', '5', '–'],
+      ['local_c00f7b95', 'claude', '0', '9', '–'],
+      ['local_3361afbd', 'claude', '0', '1', '–'],
     ])
     expect(b.rows[0][2].tone).toBe('down')
     expect(b.lead).toMatch(/^MCP: 2 current, 1 behind, 0 unknown · calls since /)
     expect(b.title).toBe('Have the services reached every line')
-    expect(b.notes?.join(' ')).toContain(MISSING.arrival)
     const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { ...src, mcpOverview })
     expect(svc.lead).toBe('Reached: MCP current in 2 of 3 sessions, 1 behind · skills and hooks not measured')
-    expect(b.notes?.join(' ')).toContain(MISSING.skillsCurrent)
+    expect(b.notes?.join(' ')).toContain('Skills and hooks per session: not read')
     expect(shortSession('local_abcdef0123')).toBe('local_abcdef01')
+  })
+  // 2026-12-04, lineage task (coordinator m_01M91B0YNR3Q1MDT58JBCSFZ4W): sessions report their hook and skill lists
+  // and main's are scanned, so the two cells that said not measured name what each session lacks and how long a
+  // name that landed on main took to reach the sessions.
+  it('names what each session lacks against main and how long new names took to arrive', () => {
+    const mcpOverview = { ok: true as const, data: { sessions: { current: 2, behind: 0, unknown: 0, items: [
+      { session: 'local_aaaaaaaa-0000', harness: 'claude', behind: 0, calls: 3 },
+      { session: 'local_bbbbbbbb-0000', harness: 'claude', behind: 0, calls: 2 },
+      { session: 'cccccccc-codex', harness: 'codex', behind: 0, calls: 1 },
+    ] } } }
+    const first = '2026-12-04T10:00:00Z'
+    const servicesManifest = { ok: true as const, data: { commit: 'abcdef0123', first_scan: first,
+      claude: { hooks: ['preflight', 'thread-heartbeat'], skills: ['brief', 'new-skill'], since: { 'hook:preflight': first, 'hook:thread-heartbeat': first, 'skill:brief': first, 'skill:new-skill': '2026-12-04T12:00:00Z' } },
+      codex: { hooks: ['codex-stop'], skills: null, since: { 'hook:codex-stop': first } } } }
+    const sessionManifests = { ok: true as const, data: [
+      { session: 'local_aaaaaaaa-0000', harness: 'claude', hooks: ['preflight', 'thread-heartbeat'], skills: ['brief', 'new-skill'], first_seen: { 'skill:new-skill': '2026-12-04T12:30:00Z' } },
+      { session: 'local_bbbbbbbb-0000', harness: 'claude', hooks: ['preflight'], skills: ['brief'] },
+    ] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-current'), { ...src, mcpOverview, servicesManifest, sessionManifests })
+    expect(b.rows.map(r => r[4].text)).toEqual(['0', '2', '–'])
+    expect(b.rows[1][4].title).toMatch(/^lacks hook:thread-heartbeat, skill:new-skill/)
+    expect(b.rows[2][4].title).toBe('this session has sent no list yet')
+    const notes = b.notes?.join(' ') ?? ''
+    expect(notes).toContain('1 of 2 reporting sessions have every one main at abcdef01 gives their harness')
+    expect(notes).toMatch(/median 30m? .*over 1 session sightings of 1 landed on main/)
+    expect(b.notes?.filter(n => /^(Skills and hooks|How long)/.test(n)).join(' ')).not.toContain('not measured')
+    const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { ...src, mcpOverview, servicesManifest, sessionManifests })
+    expect(svc.lead).toBe("Reached: MCP current in 2 of 2 sessions · skills and hooks: main's in 1 of 2 sessions")
+    // A session that never sent its skills list is not counted as lacking them.
+    expect(lacksOf({ claude: servicesManifest.data.claude }, { session: 's', harness: 'claude', hooks: ['preflight', 'thread-heartbeat'], skills: null })).toEqual([])
+    // Names main had at the first scan are not timed: when they landed is not known.
+    expect(arrivalOf({ claude: { since: { 'hook:x': first } } }, first, [{ session: 's', harness: 'claude', first_seen: { 'hook:x': first } }])).toBeNull()
   })
   // 2026-12-04, metrics line served agent_actions_by_action and mcp_tool_last_called (f603469be): uses per action
   // and each tool's last call light up where they are served, and stay not measured where they are not.

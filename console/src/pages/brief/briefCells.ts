@@ -30,6 +30,13 @@ export type McpToolEntry = { name: string; description: string; implemented?: bo
 export type McpSession = { session: string; harness?: string; code?: string; behind?: number | null; last_seen?: string; calls?: number }
 export type McpOverview = { sessions?: { rule?: string; since?: string; current?: number; behind?: number; unknown?: number; items?: McpSession[] } }
 export type ActionEntry = { id: string; tier: string; domain?: string; description: string }
+/** One harness's lists on main, as the scan kept them (GET /api/v1/catalog/services-manifest); since is when the
+ *  scan first saw each name ("hook:<name>", "skill:<name>"). skills null where the repository keeps none (Codex). */
+export type HarnessManifest = { hooks?: string[] | null; skills?: string[] | null; digest?: string; since?: Record<string, string> }
+export type ServicesManifest = { commit?: string; at?: string; first_scan?: string; claude?: HarnessManifest; codex?: HarnessManifest }
+/** One session's last lists with each name's first sighting (GET /api/v1/agent/sessions/manifests), session named
+ *  as the MCP overview names it. */
+export type SessionManifest = { session: string; harness: string; hooks?: string[] | null; skills?: string[] | null; reported_at?: string; first_seen?: Record<string, string> }
 
 /** One source's answer, or why there is none. */
 export type Read<T> = { ok: true; data: T } | { ok: false; reason: string }
@@ -46,6 +53,10 @@ export type BriefSources = {
   mcpOverview?: Read<McpOverview>
   /** One reading per day for the trend view (evaluation readout, series=day); absent unless the view is trend. */
   series?: Read<Evaluation>
+  /** main's hook and skill lists per harness, with when each landed (services-current). */
+  servicesManifest?: Read<ServicesManifest>
+  /** each session's reported lists with first sightings (services-current). */
+  sessionManifests?: Read<SessionManifest[]>
   /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
    *  where those blocks say "not read here"; null while /health is not read. */
   prodRecords?: boolean | null
