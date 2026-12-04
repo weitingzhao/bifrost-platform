@@ -42,7 +42,7 @@ func mcpToolReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		}
 	}
 	if prom == nil {
-		return both("Prometheus is not reachable from this platform")
+		return both(notePromUnreachable)
 	}
 	if outsideRetention(w) {
 		return both("Prometheus keeps 10 days")

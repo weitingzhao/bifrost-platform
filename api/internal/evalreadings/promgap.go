@@ -22,7 +22,7 @@ func promGapReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	d := def("Prometheus up of its own job (kube-prometheus-stack-prometheus), sampled every 30 s over the window",
 		"(window / 30 s - steps with a sample) x 30 s, in minutes; gaps under 5 minutes are not seen")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}

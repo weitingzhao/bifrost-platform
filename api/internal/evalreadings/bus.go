@@ -36,7 +36,7 @@ func busEventReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		"increase over the window, by environment and event type, rounded; at least 1 when the type's last publish falls in the window; drill:* types left out")
 	d.Version = BusEventsDefinitionVersion
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
@@ -118,7 +118,7 @@ func busOutageReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	d := def("Prometheus kube-state-metrics kube_statefulset_status_replicas_ready, data/nats",
 		"minutes in the window (1-minute steps) with no ready NATS replica")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Unit: "minutes", Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Unit: "minutes", Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "minutes", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}

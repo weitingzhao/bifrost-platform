@@ -15,7 +15,7 @@ func catalogDomainReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	d := def("Prometheus http_requests_total of platform-api (api/internal/httpmetrics), handler /api/v1/catalog/domain, namespace bifrost-platform-prod",
 		"increase over the window, every method and status, rounded")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}

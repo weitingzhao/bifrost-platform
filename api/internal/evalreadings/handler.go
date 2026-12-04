@@ -81,7 +81,11 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			if db != nil {
 				d = db()
 			}
-			list, err := Series(ctx, d, lk, win, keep)
+			var pr Prom
+			if prom != nil {
+				pr = prom()
+			}
+			list, err := Series(ctx, d, pr, lk, win, keep)
 			if err != nil {
 				writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 				return
@@ -91,7 +95,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 				"series":             "day",
 				"definition_version": DefinitionVersion,
 				"readings":           list,
-				"note":               "LAW-8: numbers come only from the system. One reading per day; each carries its own day's window. A series reads the event ledger only: readings from Prometheus are not in it.",
+				"note":               "LAW-8: numbers come only from the system. One reading per day; each carries its own day's window. A series reads the event ledger; of the Prometheus readings only ci_queue_p50_seconds is read per day, the others are unmeasured in it.",
 			})
 			return
 		}

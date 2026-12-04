@@ -122,6 +122,9 @@ type Sample struct {
 	Value  float64
 }
 
+// notePromUnreachable is the note of a Prometheus reading computed without Prometheus.
+const notePromUnreachable = "Prometheus is not reachable from this platform"
+
 // Prom runs an instant PromQL query. nil means Prometheus is not reachable
 // from this platform; the Prometheus readings are then unmeasured.
 type Prom func(ctx context.Context, expr string) ([]Sample, error)
@@ -283,7 +286,7 @@ func promReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	d := def("Prometheus recording rule bifrost_metrics:coverage_ratio (k8s/monitoring/bifrost-metrics-coverage-rules.yaml)",
 		"avg_over_time of the 5-minute record over the window, by scope")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
@@ -350,7 +353,7 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 		"median over the window's runs of (the longest pod creation-to-start wait of the run), by run prefix")
 	d.Version = QueueDefinitionVersion
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, true)}
+		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: notePromUnreachable}, true)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, true)}

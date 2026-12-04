@@ -70,3 +70,10 @@ func skippedSteps(ctx context.Context) string {
 	}
 	return strings.Join(skip, ",")
 }
+
+// wants says whether the request under ctx asked for the reading named name;
+// a request that names none asks for all.
+func wants(ctx context.Context, name string) bool {
+	names, _ := ctx.Value(wantedKey{}).(map[string]bool)
+	return len(names) == 0 || names[name]
+}

@@ -21,7 +21,7 @@ func coverageByNamespaceReadings(ctx context.Context, prom Prom, w Window) []Rea
 	d := def("Prometheus recording rules bifrost_metrics:workload_info and bifrost_metrics:workload_scraped (k8s/monitoring/bifrost-metrics-coverage-rules.yaml)",
 		"at the window's end: workloads with a scrape target of their own / running workloads, by namespace; a target that is down still counts as covered")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}

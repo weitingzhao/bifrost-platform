@@ -36,7 +36,7 @@ func mcpLineReadings(ctx context.Context, prom Prom, domainOf DomainOf, w Window
 			return finish(Reading{Name: x.name, Unit: x.unit, Window: w, Definition: d, Note: note}, false)
 		}
 		if prom == nil {
-			out = append(out, none("Prometheus is not reachable from this platform"))
+			out = append(out, none(notePromUnreachable))
 			continue
 		}
 		if outsideRetention(w) {

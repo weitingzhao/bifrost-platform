@@ -23,7 +23,7 @@ func alertActivationReadings(ctx context.Context, prom Prom, w Window) []Reading
 	d := def("Prometheus ALERTS_FOR_STATE (every rule Prometheus evaluates)",
 		"per alertname and severity: sum over alert series of (changes of the activation time over the window + 1); drill alerts left out")
 	if prom == nil {
-		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus is not reachable from this platform"}, false)}
+		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: notePromUnreachable}, false)}
 	}
 	if outsideRetention(w) {
 		return []Reading{finish(Reading{Name: name, Unit: "count", Window: w, Definition: d, Note: "Prometheus keeps 10 days"}, false)}
