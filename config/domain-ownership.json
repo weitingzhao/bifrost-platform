@@ -676,6 +676,8 @@
           {"method": "GET", "path": "/api/v1/agentrt/letters", "handler": "api/internal/agentrt/coordapi.HandleLetters", "consumers": ["engine", "console"]},
           {"method": "GET", "path": "/api/v1/agentrt/tasks", "handler": "api/internal/agentrt/coordapi.HandleTasks", "consumers": ["mcp", "agent-scripts", "console"]},
           {"method": "GET", "path": "/api/v1/agentrt/seats", "handler": "api/internal/agentrt/coordapi.HandleSeatStatuses", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/bus/problems", "handler": "api/internal/server.handleBusProblems", "consumers": ["console"]},
+          {"method": "GET", "path": "/api/v1/readings/evaluation", "handler": "api/internal/coordination/assembly.EvalHandler", "consumers": ["console", "mcp"]},
           {"method": "POST", "path": "/api/v1/readings/checkup-coverage", "handler": "api/internal/evalreadings/checkup.API.HandleRecord", "consumers": ["agent-scripts"]},
           {"method": "POST", "path": "/api/v1/readings/law-scan", "handler": "api/internal/evalreadings/checkup.API.HandleLawScan", "consumers": ["agent-scripts"]}
         ],
