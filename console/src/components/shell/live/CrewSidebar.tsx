@@ -1,16 +1,16 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import {
-  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FrameSection, FrameSidebar, LiveRow, ModelMark, ModelTag,
+  BottomSheet, ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger, FrameSection, LiveRow, ModelMark,
   Popover, PopoverContent, PopoverTrigger, RoundButton, SegmentControl, type FrameTone,
 } from '@bifrost/ui'
-import { MoreHorizontal, X } from 'lucide-react'
+import { MoreHorizontal } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
 import { fetchLedgerLines, ledgerOf, ledgerText } from '@/api/ledgerLines'
 import { fetchSeatCard, fetchTeam, ledgerPercent, lightTone } from '@/api/seatCard'
 import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
 import { ago } from '@/pages/shell/progress/attemptActionWords'
-import { EVERYONE, liveModel, saidSession, whoFromHash } from '@/pages/shell/crew/CrewPage'
+import { EVERYONE, saidSession, whoFromHash } from '@/pages/shell/crew/CrewPage'
 import type { Dept, Person } from '@/pages/shell/crew/crewModel'
 import { useCrew } from '@/pages/shell/crew/useCrew'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
@@ -278,7 +278,7 @@ export function CrewSidebar({ hash, onOpen }: { hash: string; onOpen?: () => voi
 
 const MENU = { plan: '#work?section=plan', work: '#work?section=delivery', now: '#command', laws: '#command?section=laws', audit: '#command?section=audit' }
 
-/** A section of the right rail that folds and unfolds on its title. */
+/** A section of the seat card that folds and unfolds on its title. */
 function AroundSection({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
   return <FrameSection title={title} open={open} onOpenChange={setOpen}>{children}</FrameSection>
@@ -297,14 +297,14 @@ async function fetchSeatBlocks(seat: string, signal?: AbortSignal): Promise<{ n:
 
 /** A list from the identity card, one row each; said plainly when the card does not carry it. */
 function CardList({ items, empty }: { items: string[] | undefined; empty: string }) {
-  if (!items?.length) return <p className="live-empty">{empty}</p>
+  if (!items?.length) return <p className="crew-none">{empty}</p>
   return <ul className="live-around-list">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
 }
 
 /** The right rail on Crew: the chosen line's plan and how far it is, its domain and lights, its card, and what touches it. */
-export function CrewAround({ hash, onClose, width = 320 }: { hash: string; onClose: () => void; width?: number }) {
+export function SeatCard({ seat }: { seat: string }) {
   const crew = useCrew()
-  const who = whoFromHash(hash)
+  const who = seat
   const p = who ? crew.people.find(x => x.seat === who) : undefined
   const card = useQuery({ queryKey: ['catalog', 'seat', who], queryFn: ({ signal }) => fetchSeatCard(who!, signal), enabled: !!who, staleTime: 60_000, retry: false })
   const ledger = useQuery({ queryKey: ['ledger', 'lines'], queryFn: fetchLedgerLines, staleTime: 60_000, retry: false })
@@ -321,15 +321,12 @@ export function CrewAround({ hash, onClose, width = 320 }: { hash: string; onClo
   const st = dom?.status
   const asksOut = p.asksOut.length, asksIn = p.asksWaiting.length
   const waits = p.waits_owner
-  const harness = harnessOf(p)
   return (
-    <FrameSidebar
-      side="right" width={width} className="live-around" aria-label={`Around ${p.name}`}
-      header={<><b className="live-around-title">{p.name}</b>{harness && harness !== 'human' ? <ModelTag vendor={liveModel(p).model ? undefined : harness} model={liveModel(p).model} size={14} /> : null}<RoundButton label="Close" onClick={onClose}><X aria-hidden /></RoundButton></>}
-    >
+    <section className="crew-card live-seat-card" aria-label={`Around ${p.name}`}>
+      <h3>Seat card</h3>
       <AroundSection title="Plan">
-        {ledger.isLoading ? <p className="live-empty">Reading the ledger…</p>
-          : !line ? <p className="live-empty">{ledger.isError ? 'The ledgers could not be read.' : 'No ledger for this line yet.'}</p>
+        {ledger.isLoading ? <p className="crew-none">Reading the ledger…</p>
+          : !line ? <p className="crew-none">{ledger.isError ? 'The ledgers could not be read.' : 'No ledger for this line yet.'}</p>
           : (
             <div className="live-around-plan">
               <p className="live-around-goal">{line.goal || 'No goal written'}</p>
@@ -351,8 +348,8 @@ export function CrewAround({ hash, onClose, width = 320 }: { hash: string; onClo
         </AroundSection>
       ) : null}
       <AroundSection title="Domain">
-        {card.isLoading ? <p className="live-empty">Reading the map…</p>
-          : !dom ? <p className="live-empty">{card.isError ? 'The seat card could not be read.' : 'This seat sits no domain (a temporary visit).'}</p>
+        {card.isLoading ? <p className="crew-none">Reading the map…</p>
+          : !dom ? <p className="crew-none">{card.isError ? 'The seat card could not be read.' : 'This seat sits no domain (a temporary visit).'}</p>
           : <>
               {row('dom', st?.name ?? card.data?.seat.domain_name ?? dom.id, `${card.data?.seat.kind ?? ''}${card.data?.seat.kind ? ' · ' : ''}overall ${st?.overall ?? 'not known'}`, '#city', lightTone(st?.overall))}
               {(['alive', 'interfaces', 'boundary', 'fresh'] as const).map(k => st?.[k] ? row(k, k[0].toUpperCase() + k.slice(1), st[k]!.why, undefined, lightTone(st[k]!.value)) : null)}
@@ -376,7 +373,7 @@ export function CrewAround({ hash, onClose, width = 320 }: { hash: string; onClo
         {row('in', 'Asks not answered yet', `${asksIn} sent to this person`, crewHref(p.seat))}
         {row('cards', 'Cards waiting on you', waits ? `${waits.cards} cards, ${waits.questions} questions` : 'Not measured', MENU.now)}
       </AroundSection>
-      {card.data ? <p className="live-empty">From the map at {new Date(card.data.as_of).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT and the line ledgers; nothing here is typed by hand.</p> : null}
-    </FrameSidebar>
+      {card.data ? <p className="crew-none">From the map at {new Date(card.data.as_of).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT and the line ledgers; nothing here is typed by hand.</p> : null}
+    </section>
   )
 }

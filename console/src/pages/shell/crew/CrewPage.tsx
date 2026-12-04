@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { LetterRow } from '@bifrost/ui/communication'
 import { ModelTag } from '@bifrost/ui'
 import { isSignedOutError } from '@/components/layout/consoleLayoutV0Model'
@@ -15,6 +15,11 @@ import { useCrew } from './useCrew'
 import { useSaid } from './useSaid'
 import { chatBlocks, markdown, toolsSummary, type ChatBlock, type Inline } from './saidChat'
 import './crew.css'
+
+// The seat card (plan, domain lights, what the card says it owns and keeps, reviews, letters) sits in the person's own
+// page, beside or under the desk as the page's width allows; it was a rail of its own that opened over the page.
+// Loaded lazily: the Crew list module imports this page.
+const SeatCard = lazy(() => import('@/components/shell/live/CrewSidebar').then(m => ({ default: m.SeatCard })))
 
 /*
  * Crew as one page (LANE-UIDESIGN): the org on the left like a list of sessions (domains, each lead with the people
@@ -398,6 +403,7 @@ function Desk({ p, people, letters, book, now, choose, back }: { p: Person; peop
               <dt>Since</dt><dd>{p.since ? ago(p.since, now) : 'Not recorded'}</dd>
             </dl>
           </section>
+          <Suspense fallback={null}><SeatCard seat={p.seat} /></Suspense>
         </div>
       </div>
     </div>

@@ -62,6 +62,20 @@ describe('LiveFrame', () => {
     // LANE-UIDESIGN frame review 2026-12-03: the Layout menu (sidebar side, reset) went; the row has no such button.
     expect(screen.queryByRole('button', { name: 'Layout' })).toBeNull()
   })
+  // Design line's STG re-check of f615932d0 (2026-12-03): the shown tab did not scroll into the strip's view, and
+  // Reset layout went with the Layout menu; the strip scrolls to it, and the views menu keeps Reset layout.
+  it('scrolls the shown tab into view and keeps Reset layout in the views menu', async () => {
+    const seen: Element[] = []
+    const real = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this) }
+    try {
+      mount()
+      const tabs = await screen.findByRole('tablist', { name: 'Open pages' })
+      expect(seen.some(e => tabs.contains(e) && e.getAttribute('aria-selected') === 'true')).toBe(true)
+      fireEvent.click(screen.getByRole('button', { name: 'View: Console' }))
+      expect(await screen.findByRole('button', { name: 'Reset layout' })).toBeTruthy()
+    } finally { Element.prototype.scrollIntoView = real }
+  })
   it('keeps the tabs and their + above the page with the sidebar folded', async () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: /Hide sidebar/ }))

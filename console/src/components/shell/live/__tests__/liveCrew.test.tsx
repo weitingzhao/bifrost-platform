@@ -43,8 +43,8 @@ describe('LiveFrame on Crew', () => {
     expect(window.location.hash).toBe('#crew?section=people&who=8-ui')
   })
   // LANE-UIDESIGN anchor design 2026-12-03: Crew's anchor is the department; the generic stack (Needs you, Pages,
-  // Done) is gone from Crew's sidebar, its views sit in the page head, and the chosen person's web is on the right.
-  it('keeps no generic sections, puts the views in the page head and opens the chosen person\'s web on the right', async () => {
+  // Done) is gone from Crew's sidebar and its views sit in the page head.
+  it('keeps no generic sections and puts the views in the page head', async () => {
     window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
     mount()
     const nav = await screen.findByRole('navigation', { name: 'Crew' })
@@ -52,7 +52,6 @@ describe('LiveFrame on Crew', () => {
     expect(within(nav).queryByText('Done')).toBeNull()
     // 2026-12-03 Crew review: the row of pages took a line of its own; they open from the scope button instead.
     expect(screen.queryByRole('group', { name: 'Crew pages' })).toBeNull()
-    expect(await screen.findByLabelText(/^Around /)).toBeTruthy()
     fireEvent.change(within(nav).getByRole('searchbox', { name: 'Search people and work' }), { target: { value: 'zzz' } })
     expect(within(nav).getByText('Nobody matches.')).toBeTruthy()
   })
@@ -95,14 +94,14 @@ describe('LiveFrame on Crew', () => {
     fireEvent.click(pick)
     expect(await screen.findByText(/1 moved by you, kept in this browser only/)).toBeTruthy()
   })
-  it('opens the same person again after the right rail was closed', async () => {
+  // LANE-UIDESIGN Crew review 2026-12-03: with pages side by side and in tabs, a rail of its own opening over the page
+  // whenever a person was chosen was a third way to see more; its content moved into the person's page (Seat card).
+  it('opens no rail of its own beside the page when a person is chosen', async () => {
     window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
     mount()
-    const nav = await screen.findByRole('navigation', { name: 'Crew' })
-    const rail = await screen.findByLabelText(/^Around /)
-    fireEvent.click(within(rail).getByRole('button', { name: 'Close' }))
+    await screen.findByRole('navigation', { name: 'Crew' })
     expect(screen.queryByLabelText(/^Around /)).toBeNull()
-    fireEvent.click(within(nav).getAllByRole('button').find(b => b.textContent?.includes('Console'))!)
-    expect(await screen.findByLabelText(/^Around /)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: "Show this person's web" })).toBeNull()
   })
+
 })

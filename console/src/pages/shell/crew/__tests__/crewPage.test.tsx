@@ -40,6 +40,14 @@ describe('CrewPage', () => {
     expect(screen.getByText('Debounce the refresh?')).toBeTruthy()
     expect(window.location.hash).toContain('who=8-ui')
   })
+  // LANE-UIDESIGN Crew review 2026-12-03: the seat card was a rail of the frame that opened over the page; it is part
+  // of the person's own page now, so it shows in a part beside, in another tab and on a phone alike.
+  it('carries the seat card in the person\'s page', async () => {
+    window.history.replaceState(null, '', '/#crew?section=people&who=8-ui')
+    mount()
+    expect(await screen.findByRole('region', { name: /^Around / })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Seat card' })).toBeTruthy()
+  })
   // STG design review 2026-12-03: letters answered HTTP 422 and Everyone still said no letters between people; a read
   // that failed says not read, never none.
   it('says letters not read, not none, when the letters read fails', async () => {

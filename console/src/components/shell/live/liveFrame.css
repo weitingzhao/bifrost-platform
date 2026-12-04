@@ -95,15 +95,11 @@
 /* Crew (anchor design): departments in the sidebar, the chosen person's web on the right, views in the page head. */
 .live-dept-count { margin: -2px 10px 4px; font-size: 11.5px; color: var(--muted-foreground); }
 .live-views-seg { margin-top: 10px; }
-.live-around { flex: none; margin: 8px 8px 8px 0; }
-.live-around-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .live-crew-find { width: calc(100% - 8px); margin: 2px 4px 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 7%, transparent); font: inherit; font-size: 12.5px; color: var(--foreground); }
 .live-crew-find:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 1px; }
 @media (pointer: coarse) { .live-crew-find { height: 40px; font-size: 16px; } }
 
 /* Crew's right rail below 1200px: it floats over the page instead of taking a third column. */
-.live-around-float { position: fixed; top: 8px; right: 8px; bottom: 8px; z-index: 40; display: flex; }
-.live-around-float > [data-frame='sidebar'] { margin: 0; box-shadow: 0 18px 48px color-mix(in srgb, var(--foreground) 22%, transparent); }
 /* On a phone the views scroll sideways when they do not fit. */
 [data-live='phone'] .live-views-seg { margin: 0 0 12px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 [data-live='phone'] .live-views-seg > * { flex: none; }
@@ -126,14 +122,6 @@
 .live-crew-legend span[data-tone='fail']{background:var(--frame-dot-fail)}
 .live-crew-legend span[data-tone='ok']{background:var(--frame-dot-ok)}
 @media (pointer:coarse){.live-crew-more{opacity:1;width:40px;height:40px;border-radius:20px}.live-crew-tools button{min-height:44px;border-radius:22px}}
-.live-around-plan{padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px}
-.live-around-goal{margin:0;font-size:13px;line-height:1.45}
-.live-around-bar{height:6px;border-radius:99px;background:color-mix(in srgb,var(--foreground) 10%,transparent);overflow:hidden}
-.live-around-bar i{display:block;height:100%;border-radius:inherit;background:var(--frame-tone-ok,var(--color-lamp-green))}
-.live-around-pct{margin:0;font-size:12px;color:var(--muted-foreground)}
-.live-around-pct b{color:var(--foreground);font-size:14px;margin-right:4px}
-.live-around-counts{margin:0;font-size:11.5px;color:var(--muted-foreground)}
-.live-around-list{margin:0;padding:4px 12px 8px 28px;font-size:12.5px;line-height:1.5;display:flex;flex-direction:column;gap:4px;list-style:disc}
 .live-crew-row[data-over]{outline:2px dashed var(--frame-tone-run,var(--crew-accent,currentColor));outline-offset:-2px;border-radius:10px}
 .live-crew-row[data-moved] [data-frame="face"]{outline:1.5px dashed color-mix(in srgb,var(--foreground) 45%,transparent);outline-offset:1px}
 .live-crew-row[draggable="true"]{cursor:grab}
@@ -270,9 +258,24 @@
   .live-crew-by [role='radio'], .live-crew-by button { min-height: 40px; }
   .live-frame [data-frame='sidebar'] > [data-frame-part='head'] button[data-frame='round'] { width: 40px; height: 40px; }
 }
-/* Phone: no text under 12px. */
-.live-frame[data-live='phone'] :is(.live-switch-grp h4, .live-dept-count, .live-crew-legend, .live-around-counts, .live-n),
-.live-frame[data-live='phone'] :is(.crew-dh, .crew-rt small, .crew-badge, .crew-link, .crew-pn small, .crew-said-live, .crew-said-red, .crew-said-demo, .crew-rd, .crew-steps small, .crew-goal small, .crew-fbar button small) { font-size: 12px; }
+/* Phone: no text under 12px, in the frame and in its sheets (drawn outside the frame). */
+@media (max-width: 767px) {
+  :is(.live-switch-grp h4, .live-dept-count, .live-crew-legend, .live-around-counts, .live-n),
+  :is(.crew-dh, .crew-rt small, .crew-badge, .crew-link, .crew-pn small, .crew-said-live, .crew-said-red, .crew-said-demo, .crew-rd, .crew-steps small, .crew-goal small, .crew-fbar button small),
+  :is(.crew-card h3, .crew-t, .crew-goal > span, .crew-steps span, .crew-org span),
+  [data-frame='dock'] [data-frame-part='slots'] small { font-size: 12px; }
+}
+/* Phone touch: every control at least 40px, the tucked dock's menu and the page's Back included. */
+@media (max-width: 767px) {
+  .live-phone-views [data-slot='segment-control'] > button { min-height: 40px; }
+  .live-open-tabs button { height: 40px; }
+  .live-frame .live-phone-page > [data-frame-part='toolbar'] > button[data-frame='round'] { width: 40px; height: 40px; }
+  .live-frame [data-frame='dock'][data-collapsed] > [data-frame-part='where'] { height: 48px; }
+  .live-frame [data-frame='dock'][data-collapsed] > [data-frame-part='where'] [data-frame='scope'] { height: 40px; }
+  .live-frame [data-frame='dock'][data-collapsed] > button[data-frame='round'] { width: 48px; height: 48px; }
+}
+/* A Crew row keeps room at its end for its ⋯, so a long second line does not run under it. */
+.live-crew-row > [data-frame='row'], .live-crew-row [data-state] > [data-frame='row'] { padding-right: 44px; }
 /* The Crew list's own questions: a name, or the line to put someone under. */
 .live-ask { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 8px; }
 .live-ask-input { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; outline: 0; background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; font-size: 16px; }

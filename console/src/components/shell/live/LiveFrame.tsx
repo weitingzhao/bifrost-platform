@@ -4,7 +4,7 @@ import {
   RoundButton, ScopeButton, SegmentControl, ShortcutEditor, ShortcutGrid, type FrameTone, type ShortcutItem,
 } from '@bifrost/ui'
 import {
-  Activity, ArrowLeftRight, ChevronDown, Plus, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft, PanelRight,
+  Activity, ArrowLeftRight, ChevronDown, Plus, ArrowUpFromLine, Bell, BookOpen, ChevronLeft, Gauge, Infinity as InfinityIcon, ListChecks, MoreHorizontal, Package, PanelLeft,
   GripVertical, Search, ShieldCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { StatusList, useGlide, type StatusRow } from '@bifrost/ui/frame'
@@ -14,8 +14,7 @@ import { LIGHTS_ONLY, useDomainStatusObservation } from '@/domains/foundation/ob
 import { domainConsoleHref } from '@/domains/owner/city/gen2/content/domainPlaces'
 import { UserMenu } from '@/components/UserMenu'
 import { useConsoleAppearance, type Appearance } from '@/lib/shell/useConsoleAppearance'
-import { whoFromHash } from '@/pages/shell/crew/CrewPage'
-import { CrewAround, CrewSidebar, SideNav } from './CrewSidebar'
+import { CrewSidebar, SideNav } from './CrewSidebar'
 import '@bifrost/ui/styles/frame'
 import './liveFrame.css'
 import { LOOP_MENU, WORLD_VIEWS, loopPlaceOf, paneSrc, type LoopMenu } from '@/lib/shell/loopFrame'
@@ -25,8 +24,8 @@ import {
 } from '@/lib/shell/inbox/inboxModel'
 import { useInbox, useViewerLayout } from '@/lib/shell/inbox/useInbox'
 import {
-  addSection, archive, closeTab, editSection, editTree, followTab, mergeTab, popOut, moveSection, moveTab, newTab, removeSection, resetStack, setAround, setShortcuts, setSide, stackOf, treeOf,
-  AROUND_MAX, AROUND_MIN, SIDE_MAX, SIDE_MIN, TABS_MAX, togglePin,
+  addSection, archive, closeTab, editSection, editTree, followTab, mergeTab, popOut, moveSection, moveTab, newTab, removeSection, resetStack, setShortcuts, setSide, stackOf, treeOf,
+  DEFAULT_LAYOUT, SIDE_MAX, SIDE_MIN, TABS_MAX, togglePin,
 } from '@/lib/shell/inbox/viewerLayout'
 import { MAIN, boxesOf, closeLeaf, leafOf, leaves, mainOf, makeMain, moveLeaf, nearestEdge, setLeafHref, setShare, single, splitLeaf, type Box, type Cut, type Edge, type Leaf } from '@/lib/shell/inbox/splitTree'
 
@@ -64,8 +63,6 @@ function useMedia(q: string): boolean {
   return on
 }
 const useWide = () => useMedia('(min-width: 768px)')
-// Crew's right rail docks only where the page keeps room beside two rails; narrower it floats over the page.
-const useRoomy = () => useMedia('(min-width: 1200px)')
 /** Room for pages side by side: below it the panes beside are kept but not shown, and none is offered. */
 export const SPLIT_MIN_PX = 1200
 const useRoomToSplit = () => useMedia(`(min-width: ${SPLIT_MIN_PX}px)`)
@@ -126,7 +123,7 @@ function Switcher({ scope, hash, items, onPick, withViews = true, goTo = go, cat
 /** The four ways to see the whole system (Console, City, Signals, Agents): a level above the menus, so on a wide
  * screen they sit with the frame's own controls at the top right, not under a menu. */
 /** The views, seldom changed: one button naming the current one (Console); the four open from it. */
-function ViewsMenu() {
+function ViewsMenu({ onReset }: { onReset?: () => void }) {
   return (
     <Popover>
       <PopoverTrigger asChild><button type="button" className="live-views-btn" aria-label="View: Console">Console<ChevronDown aria-hidden /></button></PopoverTrigger>
@@ -136,6 +133,8 @@ function ViewsMenu() {
             <a key={v.id} href={v.href} data-glide aria-current={v.id === 'console' ? 'page' : undefined}><b>{v.label}</b><small>{v.note}</small></a>
           ))}
         </div>
+        {/* Back to the first layout: one tab, no cuts, the sidebar as it starts; pins, archive and shortcuts stay. */}
+        {onReset ? <><hr /><button type="button" data-glide onClick={onReset}>Reset layout</button></> : null}
       </PopoverContent>
     </Popover>
   )
@@ -569,6 +568,9 @@ function Tabs({ layout, edit, hash, onPart }: { layout: ReturnType<typeof useVie
   const [catching, setCatching] = useState(false)
   const spring = useRef<number | undefined>(undefined)
   const tabs = layout.tabs.length ? layout.tabs : [hash]
+  // The shown tab scrolls into the strip's view whenever it changes, however many tabs sit before it.
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => { strip.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [layout.tab, tabs.length])
   // A tab cut into several pages reads like any tab, its pages' names in a row ("Lines · Activity · Skills"), so a tab
   // looks the same cut or not; a long row ends in an ellipsis and unfolds on resting; choosing a name focuses that part.
   const others = (i: number) => { const t = layout.trees[i]; return t ? leaves(t).filter(x => x.href !== MAIN) : [] }
@@ -580,7 +582,7 @@ function Tabs({ layout, edit, hash, onPart }: { layout: ReturnType<typeof useVie
   }
   return (
     <div
-      className="live-tabs" role="tablist" aria-label="Open pages" data-catching={catching ? '' : undefined}
+      ref={strip} className="live-tabs" role="tablist" aria-label="Open pages" data-catching={catching ? '' : undefined}
       // A part dragged onto the strip leaves its cut and becomes a tab of its own.
       onDragOver={e => { if (e.dataTransfer.types.includes(PART_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setCatching(true) } }}
       onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setCatching(false) }}
@@ -634,7 +636,6 @@ function Tabs({ layout, edit, hash, onPart }: { layout: ReturnType<typeof useVie
 export function LiveFrame({ status, children }: { status: LiveFrameStatus; children: ReactNode }) {
   const hash = useHash()
   const wide = useWide()
-  const roomy = useRoomy()
   // The gliding hover mark for every menu marked data-glide-box (@bifrost/ui/frame).
   useGlide()
   const room = useRoomToSplit()
@@ -651,7 +652,6 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
   const aside = focusedLeaf && focusedLeaf.href !== MAIN ? focusedLeaf : null
   const sideHash = aside?.href ?? hash
   const scope = loopPlaceOf(sideHash).menu.id
-  const mainScope = place.menu.id
   const now = inbox.readAt || Date.now()
   const pinned = useMemo(() => new Set(layout.pins), [layout.pins])
   const archived = useMemo(() => new Set(layout.archived), [layout.archived])
@@ -675,9 +675,6 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       value={crewViews.some(o => o.value === place.tab?.href) ? place.tab!.href : crewViews[0]?.value ?? ''}
     />
   ) : null
-  const [aroundFor, setAroundFor] = useState<string | null>(null)
-  // Below 1200px the rail would cover the page, so it opens only when asked for, for that person.
-  const [floatFor, setFloatFor] = useState<string | null>(null)
   const subtitle = place.tab?.href === '#command'
     ? [asks === 1 ? '1 thing waits on you' : asks ? `${asks} things wait on you` : 'Nothing waits on you', firing ? `${firing} ${firing === 1 ? 'alert' : 'alerts'} firing` : null].filter(Boolean).join(' · ')
     : place.menu.question
@@ -850,16 +847,12 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {elsewhere > 0 ? <p className="live-elsewhere">+{elsewhere} elsewhere</p> : null}
       <SideNav.Provider value={nav}>
         {scope === 'crew' ? null : current()}
-        {scope === 'crew' ? <CrewSidebar hash={sideHash} onOpen={() => setAroundFor(null)} /> : <Sections filled={filled} scope={scope} hash={sideHash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />}
+        {scope === 'crew' ? <CrewSidebar hash={sideHash} /> : <Sections filled={filled} scope={scope} hash={sideHash} now={now} pins={layout.pins} edit={edit} beside={room ? open : undefined} />}
       </SideNav.Provider>
       {notes ? <p className="live-empty">{notes}</p> : null}
     </FrameSidebar>
   ) : null
   const gutter = side.open ? <Gutter width={side.width} side={side.at} onWidth={w => edit(l => setSide(l, { width: w }))} onFold={() => edit(l => setSide(l, { open: false }))} /> : null
-  const railFor = mainScope === 'crew' && !roomy ? whoFromHash(hash) : null
-  const railButton = railFor && floatFor !== railFor
-    ? <RoundButton label="Show this person's web" onClick={() => setFloatFor(railFor)}><PanelRight aria-hidden /></RoundButton>
-    : null
   const split = tree.k === 'cut'
   // The tabs and the page-wide buttons sit in a row of their own above the page area, outside every part's frame,
   // as a browser's do: the frames hold pages only, and cutting the area never moves the tabs.
@@ -868,7 +861,7 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
       {side.open ? null : <RoundButton label="Show sidebar (⌘\)" badge={waits.length || undefined} onClick={() => edit(l => setSide(l, { open: true }))}><PanelLeft aria-hidden /></RoundButton>}
       <Tabs layout={layout} edit={edit} hash={hash} onPart={setFocus} />
       {picker}
-      <div className="live-chrome-controls"><ViewsMenu />{railButton}</div>
+      <div className="live-chrome-controls"><ViewsMenu onReset={() => edit(l => ({ ...DEFAULT_LAYOUT, pins: l.pins, archived: l.archived, shortcuts: l.shortcuts }))} /></div>
     </div>
   )
   const mainPane = (
@@ -923,17 +916,9 @@ export function LiveFrame({ status, children }: { status: LiveFrameStatus; child
     </div>
     </div>
   )
-  const who = mainScope === 'crew' ? whoFromHash(hash) : null
-  const aroundGutter = who && roomy && aroundFor !== who
-    ? <Gutter side={side.at === 'left' ? 'right' : 'left'} width={layout.around.width} min={AROUND_MIN} max={AROUND_MAX} label="Resize the web around this person"
-        onWidth={w => edit(l => setAround(l, w))} onFold={() => setAroundFor(who)} />
-    : null
-  const around = !who ? null
-    : roomy ? (aroundFor !== who ? <CrewAround hash={hash} width={layout.around.width} onClose={() => setAroundFor(who)} /> : null)
-    : floatFor === who ? <div className="live-around-float"><CrewAround hash={hash} onClose={() => setFloatFor(null)} /></div> : null
   return (
     <div className="live-frame" data-live="wide" data-side={side.at}>
-      {side.at === 'left' ? <>{sidebar}{gutter}{pane}{aroundGutter}{around}</> : <>{around}{aroundGutter}{pane}{gutter}{sidebar}</>}
+      {side.at === 'left' ? <>{sidebar}{gutter}{pane}</> : <>{pane}{gutter}{sidebar}</>}
     </div>
   )
 }
