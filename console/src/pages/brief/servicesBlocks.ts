@@ -206,21 +206,22 @@ export function lacksOf(main: Record<string, HarnessManifest | undefined> | null
   return mainKeys(h).filter(k => (k.startsWith('hook:') ? m.hooks != null : m.skills != null) && !have.has(k))
 }
 
-type Lists = { main: Record<string, HarnessManifest | undefined>; first: string | undefined; bySession: Map<string, SessionManifest> }
+type Lists = { main: Record<string, HarnessManifest | undefined>; first: string | undefined; all: SessionManifest[]; bySession: Map<string, SessionManifest> }
 
 function listsOf(c: Ctx): Lists | null {
   const sm = c.src.servicesManifest, ss = c.src.sessionManifests
   if (!sm?.ok || !ss?.ok) return null
   const bySession = new Map<string, SessionManifest>()
-  for (const m of ss.data) bySession.set(`${m.harness.toLowerCase()}/${m.session}`, m)
-  return { main: { claude: sm.data.claude, codex: sm.data.codex }, first: sm.data.first_scan, bySession }
+  // Keyed by every id the session goes by: the overview names a Codex session by its own id or its desktop thread.
+  for (const m of ss.data) for (const id of new Set([m.session, m.thread, m.sidebar])) if (id) bySession.set(`${m.harness.toLowerCase()}/${id}`, m)
+  return { main: { claude: sm.data.claude, codex: sm.data.codex }, first: sm.data.first_scan, all: ss.data, bySession }
 }
 
 function listsReached(c: Ctx): { full: number; reported: number } | null {
   const l = listsOf(c)
   if (!l) return null
   let full = 0, reported = 0
-  for (const m of l.bySession.values()) {
+  for (const m of l.all) {
     const lacks = lacksOf(l.main, m)
     if (lacks == null) continue
     reported++
@@ -539,7 +540,7 @@ function currentBlock(c: Ctx): Block {
   ])
   const since = s.since ? CT_TIME.format(new Date(s.since)) : null
   const reached = listsReached(c)
-  const arrival = l ? arrivalOf(l.main, l.first, l.bySession.values()) : null
+  const arrival = l ? arrivalOf(l.main, l.first, l.all) : null
   return {
     ...base, rows,
     ...(rows.length ? { lead: `MCP: ${s.current ?? 0} current, ${s.behind ?? 0} behind, ${s.unknown ?? 0} unknown${since ? ` · calls since ${since} CT` : ''}` } : {}),

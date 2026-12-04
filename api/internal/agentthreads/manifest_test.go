@@ -102,4 +102,10 @@ func TestManifestsServedBySessionAsTheOverviewNamesIt(t *testing.T) {
 	if got["local_abc"] != "claude" || got["h1"] != "codex" {
 		t.Fatalf("claude by its desktop thread, codex by its own id: %v", got)
 	}
+	// 2026-12-04, PROD: the overview named a Codex session by its desktop thread, so rows carry both ids.
+	for _, s := range out.Sessions {
+		if s.Session == "local_abc" && (s.Thread != "c1" || s.Sidebar != "local_abc") {
+			t.Fatalf("both ids served: %+v", s)
+		}
+	}
 }

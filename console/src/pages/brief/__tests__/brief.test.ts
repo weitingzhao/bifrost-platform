@@ -277,17 +277,18 @@ describe('services blocks', () => {
     const sessionManifests = { ok: true as const, data: [
       { session: 'local_aaaaaaaa-0000', harness: 'claude', hooks: ['preflight', 'thread-heartbeat'], skills: ['brief', 'new-skill'], first_seen: { 'skill:new-skill': '2026-12-04T12:30:00Z' } },
       { session: 'local_bbbbbbbb-0000', harness: 'claude', hooks: ['preflight'], skills: ['brief'] },
+      // A Codex session the manifests name by its own id and the overview by its desktop thread: matched, counted once.
+      { session: 'codex-own-id', thread: 'codex-own-id', sidebar: 'cccccccc-codex', harness: 'codex', hooks: ['codex-stop'] },
     ] }
     const [b] = buildBlocks(parseBriefHash('#brief?b=services-current'), { ...src, mcpOverview, servicesManifest, sessionManifests })
-    expect(b.rows.map(r => r[4].text)).toEqual(['0', '2', '–'])
+    expect(b.rows.map(r => r[4].text)).toEqual(['0', '2', '0'])
     expect(b.rows[1][4].title).toMatch(/^lacks hook:thread-heartbeat, skill:new-skill/)
-    expect(b.rows[2][4].title).toBe('this session has sent no list yet')
     const notes = b.notes?.join(' ') ?? ''
-    expect(notes).toContain('1 of 2 reporting sessions have every one main at abcdef01 gives their harness')
+    expect(notes).toContain('2 of 3 reporting sessions have every one main at abcdef01 gives their harness')
     expect(notes).toMatch(/median 30m? .*over 1 session sightings of 1 landed on main/)
     expect(b.notes?.filter(n => /^(Skills and hooks|How long)/.test(n)).join(' ')).not.toContain('not measured')
     const [svc] = buildBlocks(parseBriefHash('#brief?b=services'), { ...src, mcpOverview, servicesManifest, sessionManifests })
-    expect(svc.lead).toBe("Reached: MCP current in 2 of 2 sessions · skills and hooks: main's in 1 of 2 sessions")
+    expect(svc.lead).toBe("Reached: MCP current in 2 of 2 sessions · skills and hooks: main's in 2 of 3 sessions")
     // A session that never sent its skills list is not counted as lacking them.
     expect(lacksOf({ claude: servicesManifest.data.claude }, { session: 's', harness: 'claude', hooks: ['preflight', 'thread-heartbeat'], skills: null })).toEqual([])
     // Names main had at the first scan are not timed: when they landed is not known.

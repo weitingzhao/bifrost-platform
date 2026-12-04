@@ -94,6 +94,11 @@ type sessionManifestView struct {
 	// Session is named as the MCP overview names it: the desktop thread
 	// (local_...) for a Claude session that sends one, else the harness's own id.
 	Session string `json:"session"`
+	// Thread and Sidebar are both ids the session goes by (the harness's own
+	// and the desktop thread's); the MCP overview names a Codex session by
+	// either, so a reader matches on any of the three.
+	Thread  string `json:"thread"`
+	Sidebar string `json:"sidebar,omitempty"`
 	Harness string `json:"harness"`
 	Host    string `json:"host"`
 	Manifest
@@ -121,7 +126,7 @@ func (h *Handler) HandleManifests(w http.ResponseWriter, r *http.Request) {
 		if t.Manifest == nil {
 			continue
 		}
-		v := sessionManifestView{Session: manifestSession(t), Harness: t.Vendor, Host: t.Host, Manifest: *t.Manifest}
+		v := sessionManifestView{Session: manifestSession(t), Thread: t.Thread, Sidebar: t.Sidebar, Harness: t.Vendor, Host: t.Host, Manifest: *t.Manifest}
 		k := v.Harness + "/" + v.Session
 		if prev, ok := by[k]; ok && !prev.ReportedAt.Before(v.ReportedAt) {
 			continue
