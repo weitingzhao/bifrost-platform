@@ -49,7 +49,8 @@ export function domainHues(ids: readonly string[]): Map<string, number> {
   return out
 }
 
-const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok' }
+// unknown: the state was not read (a dashed grey ring), apart from asleep, which has none.
+const RING: Partial<Record<FrameTone, AgentRing>> = { run: 'run', warn: 'warn', fail: 'fail', ok: 'ok', unknown: 'unknown' }
 export const ringOf = (tone: FrameTone | undefined): AgentRing => (tone && RING[tone]) || 'none'
 
 export type Face = { hue?: number; icon: LucideIcon; unknown: boolean; label: string; tier: ModelTier | null }

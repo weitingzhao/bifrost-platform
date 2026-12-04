@@ -24,7 +24,8 @@ describe('crew face', () => {
     expect(roleIcon({ kind: 'owner', standing: 'department', harness: 'claude' })).toBe(Briefcase)
     expect(roleIcon({ kind: 'temporary', harness: 'codex' })).toBe(Wrench)
     expect(roleIcon({ kind: 'owner', harness: 'human' })).toBe(User)
-    expect([ringOf('run'), ringOf('warn'), ringOf('unknown'), ringOf(undefined)]).toEqual(['run', 'warn', 'none', 'none'])
+    // 2026-12-04, design review on PROD b59855866: a state not read drew no ring, the same as asleep (ui 0.104.0 ring).
+    expect([ringOf('run'), ringOf('warn'), ringOf('unknown'), ringOf(undefined)]).toEqual(['run', 'warn', 'unknown', 'none'])
     const silent = faceOf(person({ harness: 'claude' }))
     expect(silent).toMatchObject({ unknown: true, tier: null, label: 'Compute · model not known' })
   })
