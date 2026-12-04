@@ -109,8 +109,9 @@ function Standards({ law }: { law: RegisterLaw }) {
       {!!c.legacy && <span className="text-muted-foreground">{c.legacy} of these graded on an older text</span>}
     </p>
     {law.steps && law.steps.length > 0 && <ul className="m-0 flex list-none flex-col gap-1 p-0">
-      {law.steps.map(s => <li key={stepId(s)}><a href={s.plan_node_id ? planNodeHref(s.plan_node_id) : undefined} className="flex min-h-10 items-baseline gap-2 text-sm text-foreground no-underline hover:underline">
-        <span className="font-mono text-xs text-muted-foreground">{stepId(s)}</span><span className="min-w-0 flex-1">{s.title}</span>
+      {law.steps.map(s => <li key={stepId(s)}><a href={s.plan_node_id ? planNodeHref(s.plan_node_id) : undefined} className="flex min-h-10 flex-wrap items-baseline gap-x-2 text-sm text-foreground no-underline hover:underline">
+        {/* 390 px: a legacy grade's age squeezed the title to 55 px (STG 2a0df3630 review); the title wraps the extras under it. */}
+        <span className="font-mono text-xs text-muted-foreground">{stepId(s)}</span><span className="min-w-0 flex-[1_1_10rem]">{s.title}</span>
         <span className="text-xs" style={{ color: GRADE_COLOR[gradeTone(s.grade)] }}>{s.grade || 'not judged'}</span>
         {s.grade_from === 'legacy' && <span className="text-xs text-muted-foreground">{gradeAge(s)}</span>}</a></li>)}
     </ul>}

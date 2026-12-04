@@ -54,7 +54,7 @@ export function ReleaseReport() {
     </p>
     {readError && <p role="alert" className="m-0 text-sm">{`The readout could not be read: ${readError}. Unknown.`}</p>}
 
-    <CiDaily />
+    <CiDaily start={!readout.isLoading} />
     <Section title="This week" source="GET /api/v1/readings/evaluation">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         <Tile failed={readout.isError} loading={!r} label="Delivery success" x={one(r, 'delivery_success_ratio')} />

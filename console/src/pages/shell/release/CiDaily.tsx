@@ -57,7 +57,7 @@ function Tile({ label, line, day, unit }: { label: string; line: Line; day: stri
   )
 }
 
-/** A pipeline's one measure: the day's value over the day before, its two weeks beside. */
+/** A pipeline's one measure: the day's value over the day before, its days beside. */
 function Measure({ label, line, day, unit, name }: { label: string; line?: Line; day: string; unit: string; name: string }) {
   const p = at(line, day)
   const was = dayBefore(line, day)
@@ -72,9 +72,13 @@ function Measure({ label, line, day, unit, name }: { label: string; line?: Line;
   )
 }
 
-/** Work → Report, top: one day of CI and landing, stepped day by day, each number beside the day before and its two weeks. */
-export function CiDaily() {
-  const q = useQuery({ queryKey: ['release-report', 'daily'], queryFn: ({ signal }) => fetchDaily(signal), staleTime: 600_000, retry: 1 })
+/**
+ * Work → Report, top: one day of CI and landing, stepped day by day, each number beside the day before and its days.
+ * start: the page holds the day series back until the week's readout has settled, since both read the same event
+ * ledger and, asked together on a cold read, the week ran past its timeout (STG 2a0df3630 review, 2026-12-04).
+ */
+export function CiDaily({ start = true }: { start?: boolean }) {
+  const q = useQuery({ queryKey: ['release-report', 'daily'], queryFn: ({ signal }) => fetchDaily(signal), staleTime: 600_000, retry: 1, enabled: start })
   const days = daysOf(q.data)
   const last = days[days.length - 1] ?? ''
   const [day, setDay] = useState('')
@@ -108,7 +112,7 @@ export function CiDaily() {
       </div>
 
       {q.isError ? <p role="alert" className="m-0 text-sm">{`The day series could not be read: ${q.error instanceof Error ? q.error.message : 'request failed'}. Unknown.`}</p>
-        : !s ? <p className={`m-0 ${MUTED}`}>Reading two weeks of days…</p>
+        : !s ? <p className={`m-0 ${MUTED}`}>{start ? `Reading ${DAILY_DAYS} days…` : `Reading the week first, then ${DAILY_DAYS} days…`}</p>
         : days.length === 0 ? <p className={`m-0 ${MUTED}`}>The readout has no days yet: unmeasured.</p>
         : <>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
