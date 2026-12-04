@@ -220,3 +220,23 @@ func TestLineActorShares(t *testing.T) {
 		t.Fatalf("actions %+v %v", a, *a.Value)
 	}
 }
+
+// Origin: 2026-12-04, STG series=day ran out of time on the owner asks read
+// (a subquery per ask over an unindexed table); the reply is now paired in
+// Go: the first letter from the Owner to the asker after the ask.
+func TestPairOwnerReplies(t *testing.T) {
+	t0 := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	asks := []ownerAsk{{From: "thread:a", At: t0}, {From: "thread:a", At: t0.Add(2 * time.Hour)}, {From: "thread:b", At: t0}}
+	pairOwnerReplies(asks, map[string][]time.Time{
+		"thread:a": {t0.Add(3 * time.Hour), t0.Add(-time.Hour), t0.Add(time.Hour)},
+	})
+	if asks[0].Replied == nil || !asks[0].Replied.Equal(t0.Add(time.Hour)) {
+		t.Fatalf("first ask: %+v", asks[0])
+	}
+	if asks[1].Replied == nil || !asks[1].Replied.Equal(t0.Add(3*time.Hour)) {
+		t.Fatalf("second ask: %+v", asks[1])
+	}
+	if asks[2].Replied != nil {
+		t.Fatalf("no letter back: %+v", asks[2])
+	}
+}

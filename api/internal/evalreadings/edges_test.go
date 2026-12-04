@@ -77,3 +77,25 @@ func TestEdgeReadings(t *testing.T) {
 		}
 	}
 }
+
+// Origin: 2026-12-04, STG series=day ran out of time on the letters reads (a
+// subquery per ask over an unindexed table); replies are paired in Go: the
+// earliest letter from the ask's recipient back to its sender after it.
+func TestPairReplies(t *testing.T) {
+	t0 := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	ls := []letterRow{
+		{From: "a", To: "b", Kind: "ask", At: t0},
+		{From: "b", To: "a", Kind: "note", At: t0.Add(-time.Minute)},
+		{From: "b", To: "a", Kind: "answer", At: t0.Add(2 * time.Minute)},
+		{From: "b", To: "a", Kind: "note", At: t0.Add(time.Minute)},
+		{From: "a", To: "c", Kind: "ask", At: t0},
+		{From: "a", To: "b", Kind: "note", At: t0.Add(time.Hour)},
+	}
+	pairReplies(ls)
+	if ls[0].Replied == nil || !ls[0].Replied.Equal(t0.Add(time.Minute)) {
+		t.Fatalf("ask to b: %+v", ls[0])
+	}
+	if ls[4].Replied != nil || ls[1].Replied != nil || ls[5].Replied != nil {
+		t.Fatalf("no reply or not an ask: %+v", ls)
+	}
+}

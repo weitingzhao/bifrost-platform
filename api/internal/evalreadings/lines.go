@@ -73,26 +73,62 @@ type ownerAsk struct {
 }
 
 // readOwnerAsks reads the asks to the Owner sent in [from, to) and, for
-// each, the Owner's first letter back to its sender before to.
+// each, the Owner's first letter back to its sender before to. Two plain
+// range reads paired here: agentrt.message has no index for these columns,
+// and the per-ask subquery it replaced scanned the table once per ask (STG
+// series=day ran out of time on it).
 func readOwnerAsks(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]ownerAsk, error) {
-	rows, err := tx.Query(ctx, `SELECT m.from_actor_id, m.created_at,
-	    (SELECT min(r.created_at) FROM agentrt.message r WHERE r.from_actor_id = 'owner' AND r.to_actor_id = m.from_actor_id
-	       AND r.created_at > m.created_at AND r.created_at < $2)
-	  FROM agentrt.message m
-	  WHERE m.message_kind = 'ask' AND m.to_actor_id = 'owner' AND m.created_at >= $1 AND m.created_at < $2`, from, to)
+	rows, err := tx.Query(ctx, `SELECT from_actor_id, created_at FROM agentrt.message
+	  WHERE message_kind = 'ask' AND to_actor_id = 'owner' AND created_at >= $1 AND created_at < $2`, from, to)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []ownerAsk
 	for rows.Next() {
 		var a ownerAsk
-		if err := rows.Scan(&a.From, &a.At, &a.Replied); err != nil {
+		if err := rows.Scan(&a.From, &a.At); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return out, err
+	}
+	replies, err := tx.Query(ctx, `SELECT to_actor_id, created_at FROM agentrt.message
+	  WHERE from_actor_id = 'owner' AND created_at >= $1 AND created_at < $2`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer replies.Close()
+	back := map[string][]time.Time{}
+	for replies.Next() {
+		var who string
+		var at time.Time
+		if err := replies.Scan(&who, &at); err != nil {
+			return nil, err
+		}
+		back[who] = append(back[who], at)
+	}
+	if err := replies.Err(); err != nil {
+		return nil, err
+	}
+	pairOwnerReplies(out, back)
+	return out, nil
+}
+
+// pairOwnerReplies sets each ask's Replied to the Owner's first letter to its
+// sender after the ask (back holds his letters by recipient, any order).
+func pairOwnerReplies(asks []ownerAsk, back map[string][]time.Time) {
+	for i := range asks {
+		for _, at := range back[asks[i].From] {
+			if at.After(asks[i].At) && (asks[i].Replied == nil || at.Before(*asks[i].Replied)) {
+				t := at
+				asks[i].Replied = &t
+			}
+		}
+	}
 }
 
 // lineCIReadings: line_ci_success_ratio, landing runs (bifrost-land) that

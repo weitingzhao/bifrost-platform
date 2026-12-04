@@ -26,25 +26,17 @@ const askLookBack = 7 * 24 * time.Hour
 // the status board are not conversation. Same judgement as the Bus page's
 // "waiting for an answer" panel and coord's ask watch (coord.openAsks).
 func readAsks(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]askRow, error) {
-	rows, err := tx.Query(ctx, `SELECT m.created_at,
-	    (SELECT min(r.created_at) FROM agentrt.message r WHERE r.from_actor_id = m.to_actor_id AND r.to_actor_id = m.from_actor_id
-	       AND r.created_at > m.created_at AND r.created_at < $2)
-	  FROM agentrt.message m
-	  WHERE m.message_kind = 'ask' AND m.created_at >= $1 AND m.created_at < $2
-	    AND m.to_actor_id <> $3 AND m.from_actor_id <> $3`, from, to, coord.StatusBoard)
+	all, err := windowLetters(ctx, tx, from, to)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []askRow
-	for rows.Next() {
-		var a askRow
-		if err := rows.Scan(&a.At, &a.Replied); err != nil {
-			return nil, err
+	for _, l := range all {
+		if l.Kind == "ask" && l.To != coord.StatusBoard && l.From != coord.StatusBoard {
+			out = append(out, askRow{At: l.At, Replied: l.Replied})
 		}
-		out = append(out, a)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // askWaitReadings: how long an ask between seats waits for its answer.

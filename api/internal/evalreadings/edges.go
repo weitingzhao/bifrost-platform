@@ -32,13 +32,28 @@ type letterRow struct {
 // letter's message_posted event, read through the event log, carries the
 // envelope's type and work-order mark (withTypes).
 func readLetters(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]letterRow, error) {
-	rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.message_kind, m.created_at,
-	    CASE WHEN m.message_kind = 'ask' THEN (SELECT min(r.created_at) FROM agentrt.message r
-	       WHERE r.from_actor_id = m.to_actor_id AND r.to_actor_id = m.from_actor_id
-	       AND r.created_at > m.created_at AND r.created_at < $2) END
-	  FROM agentrt.message m
-	  WHERE m.created_at >= $1 AND m.created_at < $2
-	    AND m.to_actor_id <> $3`, from, to, coord.StatusBoard)
+	all, err := windowLetters(ctx, tx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]letterRow, 0, len(all))
+	for _, l := range all {
+		if l.To != coord.StatusBoard {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+// windowLetters reads every letter sent in [from, to) in one range read and
+// sets each ask's Replied to the first letter from its recipient back to its
+// sender after it (and before to). agentrt.message has no index for a reply
+// lookup, and the per-ask subquery this replaced scanned the table once per
+// ask (STG series=day ran out of time on it). A reply to an ask sent in the
+// window is itself in the window, so the window's letters are enough.
+func windowLetters(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]letterRow, error) {
+	rows, err := tx.Query(ctx, `SELECT message_id, from_actor_id, to_actor_id, message_kind, created_at
+	  FROM agentrt.message WHERE created_at >= $1 AND created_at < $2`, from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -46,12 +61,37 @@ func readLetters(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]letterRo
 	var out []letterRow
 	for rows.Next() {
 		var l letterRow
-		if err := rows.Scan(&l.ID, &l.From, &l.To, &l.Kind, &l.At, &l.Replied); err != nil {
+		if err := rows.Scan(&l.ID, &l.From, &l.To, &l.Kind, &l.At); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	pairReplies(out)
+	return out, nil
+}
+
+// pairReplies sets each ask's Replied to the earliest letter from its
+// recipient to its sender sent after it.
+func pairReplies(ls []letterRow) {
+	by := map[[2]string][]time.Time{}
+	for _, l := range ls {
+		k := [2]string{l.From, l.To}
+		by[k] = append(by[k], l.At)
+	}
+	for i := range ls {
+		if ls[i].Kind != "ask" {
+			continue
+		}
+		for _, at := range by[[2]string{ls[i].To, ls[i].From}] {
+			if at.After(ls[i].At) && (ls[i].Replied == nil || at.Before(*ls[i].Replied)) {
+				t := at
+				ls[i].Replied = &t
+			}
+		}
+	}
 }
 
 // edgeSide is one end of an edge: the roster domain of a thread, "owner" for
