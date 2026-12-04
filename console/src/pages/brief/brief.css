@@ -48,7 +48,7 @@
 .brief td, .brief th { white-space: normal; overflow-wrap: normal; }
 .brief th { padding-inline-end: 8px; }
 .brief [data-block='services-gaps'] th:first-child, .brief [data-block='services-gaps'] td:first-child { width: 70%; }
-.brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 28%; }
+.brief [data-block='services'] th:first-child, .brief [data-block='services'] td:first-child { width: 25%; }
 /* "PIPELINE" is wider than the pipeline names under it: its column holds the heading (390px, the heading touched the step's). */
 .brief [data-block='ci-failures'] th:first-child, .brief [data-block='ci-failures'] td:first-child { width: 26%; }
 /* With a Uses column the action's id gives up room: at 50% the domain was cut to "delive…" (390px, design review 2026-12-04). */
