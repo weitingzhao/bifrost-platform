@@ -122,7 +122,21 @@ type State struct {
 	// Until is when a wait runs out (its since plus max_minutes), for a page
 	// to show in its own time zone.
 	Until *time.Time `json:"until,omitempty"`
+	// Progress is how many of the item's commits are live, nil when it
+	// names none the lineage keeps (unmeasured).
+	Progress *Progress `json:"progress"`
 }
+
+// Progress counts an item's commits: Done of Total are on PROD or applied
+// by apply_manifest (unit commits_on_prod covers both).
+type Progress struct {
+	Done  int    `json:"done"`
+	Total int    `json:"total"`
+	Unit  string `json:"unit"`
+}
+
+// UnitCommitsOnProd is the unit of an item's Progress.
+const UnitCommitsOnProd = "commits_on_prod"
 
 // Audit verdicts as the audit writes them (audit.conclusion/v1).
 const (
@@ -170,6 +184,15 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
+	live := 0
+	for _, c := range mine {
+		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
+			live++
+		}
+	}
+	if len(mine) > 0 {
+		st.Progress = &Progress{Done: live, Total: len(mine), Unit: UnitCommitsOnProd}
+	}
 	if audited {
 		st.Evidence = append([]EvidenceRef{{Kind: "audit", Ref: v.Ref, At: v.At, Note: v.Verdict}}, st.Evidence...)
 		switch v.Verdict {
@@ -207,12 +230,6 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			st.Reason = fmt.Sprintf("unmeasured: no commit names %v in the lineage's window (%s)", e.Work, "recent days")
 		}
 		return st
-	}
-	live := 0
-	for _, c := range mine {
-		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
-			live++
-		}
 	}
 	if live < len(mine) {
 		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits on PROD or applied", live, len(mine))

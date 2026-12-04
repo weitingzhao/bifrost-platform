@@ -48,6 +48,8 @@ type LineView struct {
 	LastEvidenceAt *time.Time     `json:"last_evidence_at"`
 	LastWriteAt    time.Time      `json:"last_write_at"`
 	Liveness       Liveness       `json:"liveness"`
+	// Rollup is the line page's rollup.
+	Rollup Rollup `json:"rollup"`
 	// Headline is the one thing on the line most worth a look, or nil when
 	// nothing is open but ok, info and done.
 	Headline *Headline `json:"headline,omitempty"`
@@ -166,7 +168,63 @@ type ItemView struct {
 	Revisit   string    `json:"revisit,omitempty"`
 	// Line is the line an item handed in comes from.
 	Line string `json:"line,omitempty"`
+	// Rollup sums the items under a goal (through their parents); goals
+	// only.
+	Rollup *Rollup `json:"rollup,omitempty"`
 	State
+}
+
+// Rollup sums a set of a line's items (kind item, not decided, dropped or
+// handed out), all computed from their states: ItemsDone are ok, ItemsUnknown
+// are unmeasured and kept out of ItemsOpen, ItemsOpen are the rest. The
+// commits are the sum of the items' Progress.
+type Rollup struct {
+	ItemsDone    int            `json:"items_done"`
+	ItemsOpen    int            `json:"items_open"`
+	ItemsUnknown int            `json:"items_unknown"`
+	ByState      map[string]int `json:"by_state"`
+	CommitsDone  int            `json:"commits_done"`
+	CommitsTotal int            `json:"commits_total"`
+}
+
+func newRollup() *Rollup {
+	return &Rollup{ByState: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateBoundary: 0}}
+}
+
+func (r *Rollup) add(iv ItemView) {
+	r.ByState[iv.Status]++
+	switch iv.Status {
+	case StateOK:
+		r.ItemsDone++
+	case StateUnknown:
+		r.ItemsUnknown++
+	default:
+		r.ItemsOpen++
+	}
+	if p := iv.Progress; p != nil {
+		r.CommitsDone += p.Done
+		r.CommitsTotal += p.Total
+	}
+}
+
+// goalOf is the goal of the line an entry sits under, following parents
+// (bounded, so a cycle ends), or "" when none.
+func goalOf(id, line string, latest map[string]Version) string {
+	for range 32 {
+		v, ok := latest[id]
+		if !ok || v.Parent == "" {
+			return ""
+		}
+		p, ok := latest[v.Parent]
+		if !ok || p.Line != line {
+			return ""
+		}
+		if p.Kind == KindGoal {
+			return p.ID
+		}
+		id = p.ID
+	}
+	return ""
 }
 
 // DoneView is how many of a line's items are done, and the latest few.
@@ -191,8 +249,10 @@ type LineDetail struct {
 	Goal      string         `json:"goal"`
 	Standards []StandardView `json:"standards"`
 	// Items are the open items (and notes); done ones are folded into Done.
-	Items      []ItemView `json:"items"`
-	Done       DoneView   `json:"done"`
+	Items []ItemView `json:"items"`
+	Done  DoneView   `json:"done"`
+	// Rollup sums all the line's items, done ones included.
+	Rollup     Rollup     `json:"rollup"`
 	Decided    []ItemView `json:"decided"`
 	HandedOut  []ItemView `json:"handed_out"`
 	HandedIn   []ItemView `json:"handed_in"`
@@ -291,6 +351,19 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
 	var done []ItemView
+	total, byGoal := newRollup(), map[string]*Rollup{}
+	tally := func(iv ItemView) {
+		if iv.Kind != KindItem {
+			return
+		}
+		total.add(iv)
+		if g := goalOf(iv.ID, line, latest); g != "" {
+			if byGoal[g] == nil {
+				byGoal[g] = newRollup()
+			}
+			byGoal[g].add(iv)
+		}
+	}
 	for _, id := range ids {
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
@@ -323,8 +396,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			d.HandedOut = append(d.HandedOut, iv)
 		case iv.Status == StateOK:
 			done = append(done, iv)
+			tally(iv)
 		default:
 			d.Items = append(d.Items, iv)
+			tally(iv)
 		}
 		for _, s := range v.Standards {
 			seen, now := versionAt(all[s], v.At), latest[s].Version
@@ -339,6 +414,14 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		done = done[:recentDone]
 	}
 	d.Done.Recent = append(d.Done.Recent, done...)
+	d.Rollup = *total
+	for i, g := range d.Goals {
+		r := byGoal[g.ID]
+		if r == nil {
+			r = newRollup()
+		}
+		d.Goals[i].Rollup = r
+	}
 	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
 }
@@ -446,7 +529,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	out := []LineView{}
 	for i, line := range names {
 		d := details[i]
-		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d),
+		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup,
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
 		for _, it := range d.Items {
 			lv.Counts[it.Status]++
