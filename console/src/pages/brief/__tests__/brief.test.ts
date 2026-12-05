@@ -825,6 +825,26 @@ describe('line-plan', () => {
     expect(p.needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['card #865 (Secret), then the first run | card #865: executed | false', 'card #870 | pending on the platform | true', 'question #41 | open on the platform | true'])
     expect(p.tiles.waiting).toBe(2)
   })
+  // 2026-12-04, UI chief-of-staff line: the ledger took a request field (approval:<n> / question:<n>) and reads an
+  // item waiting only while that card or question is open; line-plan's waiting on you now counts the same as needs-owner.
+  it('counts an item with a request as on the Owner only while the ledger reads it open', () => {
+    const withReq = (status: string, request: string) => ({ ...ledger, items: [{ id: 'x/R1', kind: 'item', title: 'asks', work: ['LANE-R'], since: '2026-12-04T20:00:00Z', status, status_reason: `waits on ${request} (pending)`, request }] })
+    const asks = {
+      requests: { ok: true as const, data: [{ id: 'b', number: 870, action: 'apply_manifest', summary: 'Apply', status: 'pending', requester: 'agent', requester_thread: 'thread:local_ci', created_at: '2026-12-04T20:00:00Z', expires_at: '2026-12-06T00:00:00Z' }] },
+      questions: { ok: true as const, data: [{ id: 'q', number: 41, status: 'open', requester: 'agent', requester_thread: 'thread:local_ci', title: 'Keep 14 days?', created_at: '2026-12-04T22:00:00Z', expires_at: '2026-12-06T00:00:00Z' }] },
+    }
+    const card = { ok: true as const, data: [{ id: 'b', number: 870, action: 'apply_manifest', status: 'pending', requester: 'agent', requester_thread: 'thread:local_ci', created_at: '2026-12-04T20:00:00Z', expires_at: '2026-12-06T00:00:00Z' }] }
+    const open = planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'approval:870') }, at, false, card, 'local_ci', asks))
+    expect(open.needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['approval:870 | card #870: pending | true', 'question #41 | open on the platform | true'])
+    expect(open.tiles.waiting).toBe(2)
+    expect(open.inProgress[0]).toMatchObject({ state: 'waiting', blocked: 'the Owner: approval:870', red: true })
+    const q = planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'question:41') }, at, false, card, 'local_ci', asks))
+    expect(q.needsYou.map(a => `${a.ref} | ${a.state}`)).toEqual(['question:41 | question #41: open', 'card #870 | pending on the platform'])
+    const decided = planOf(linePlanBlock('l', { ok: true, data: withReq('pending', 'approval:870') }, at, false, card, 'local_ci', { questions: { ok: true, data: [] }, requests: { ok: true, data: [] } }))
+    expect(decided.needsYou).toEqual([])
+    expect(decided.tiles.waiting).toBe(0)
+    expect(planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'approval:870') }, at)).inProgress[0].blockedSub).toBe('card #870: open on the platform (the ledger)')
+  })
   it('folds failed into in progress from the rollup, and shows each day the ledger serves', () => {
     const withBy = { ...ledger, rollup: { ...ledger.rollup, by_state: { ok: 1, pending: 1, fail: 1, boundary: 1, warn: 1, unknown: 1 }, commits_done: 157, commits_total: 388 }, daily: [{ day: '2026-12-03', commits_reached_prod: 4, items_done: 1, entries_written: 2 }, { day: '2026-12-04' }] }
     const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: withBy }, at)

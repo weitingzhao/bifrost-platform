@@ -28,6 +28,9 @@ export type LedgerEntry = {
   status_reason?: string
   until?: string
   waiting_on?: string
+  /** The card or question the item waits on (approval:<n> or question:<n>); the ledger reads it waiting while that
+   *  is open on the platform, and no longer once it is decided or expires. */
+  request?: string
   wait?: { what?: string; since?: string; escalate_to?: string }
   progress?: { done: number; total: number; unit: string } | null
 }
@@ -72,8 +75,15 @@ export function agoText(at: string, now: number): string {
 
 /** What a waiting item waits on, as the line wrote it (the ledger's waiting_on, else its wait). */
 const waitWhat = (e: LedgerEntry) => e.waiting_on ?? e.wait?.what
-/** Whether the line wrote that it waits on the Owner: it names the Owner or a card (cards are the Owner's to approve). */
-export const waitsOnOwner = (e: LedgerEntry) => /\bowner\b|card #?\d+/i.test(waitWhat(e) ?? '')
+/** The card or question an item names in its request field. */
+export const requestOf = (e: LedgerEntry): { kind: 'approval' | 'question'; number: number } | null => {
+  const m = /^(approval|question):(\d+)$/.exec(e.request ?? '')
+  return m ? { kind: m[1] as 'approval' | 'question', number: Number(m[2]) } : null
+}
+/** Whether an item waits on the Owner. With a request, the ledger decides: it waits while that card or question is
+ *  open (status boundary), as Needs you counts it. Without one, the line's words: they name the Owner or a card. */
+export const waitsOnOwner = (e: LedgerEntry) =>
+  requestOf(e) ? e.status === 'boundary' : /\bowner\b|card #?\d+/i.test(waitWhat(e) ?? '')
 
 const clip = (t: string, n = 72) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
@@ -86,7 +96,9 @@ export type CardState = { number: number; text: string; pending: boolean } | { n
 
 export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefined, seatSession: string | null, now: number): CardState | null {
   const what = waitWhat(e) ?? ''
-  const n = /card #?(\d+)/i.exec(what)?.[1]
+  const req = requestOf(e)
+  if (req?.kind === 'question') return null
+  const n = req ? String(req.number) : /card #?(\d+)/i.exec(what)?.[1]
   if (!n) return waitsOnOwner(e) ? { number: null, text: 'no card number written', pending: false } : null
   const number = Number(n)
   if (!cards) return { number, text: `card #${number}: not read`, pending: false }
@@ -149,18 +161,29 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   }
   // A card an item waits on, as the platform has it; red while it is on the Owner (pending) or cannot be read.
   const cardOf = (e: LedgerEntry) => (e.status === 'boundary' ? cardStateOf(e, cards, seatSession, now) : null)
+  // Red while it waits on the Owner: an item with a request reads the ledger (boundary = still open); one without
+  // reads the card the line named, red while pending or not read.
+  const ownerRedOf = (e: LedgerEntry, card: CardState | null) =>
+    e.status === 'boundary' && waitsOnOwner(e) && (requestOf(e) != null || !card || card.pending || /not read/.test(card.text))
+  const subOf = (e: LedgerEntry, card: CardState | null) => {
+    const req = requestOf(e)
+    if (!req) return card?.text ?? null
+    if (req.kind === 'approval') return card && !/not read|not among/.test(card.text) ? card.text : `card #${req.number}: open on the platform (the ledger)`
+    const q = asks.questions?.ok ? asks.questions.data.find(x => x.number === req.number) : undefined
+    return q ? `question #${req.number}: ${q.status}` : `question #${req.number}: open on the platform (the ledger)`
+  }
   const planItem = (e: LedgerEntry): PlanItem => {
     const st = stateWord(e)
     const c = changedOf(e)
-    const what = e.status === 'boundary' ? waitWhat(e) : undefined
+    const what = e.status === 'boundary' ? waitWhat(e) ?? e.request : undefined
     const card = cardOf(e)
-    const ownerRed = e.status === 'boundary' && waitsOnOwner(e) && (!card || card.pending || /not read/.test(card.text))
+    const ownerRed = ownerRedOf(e, card)
     const overdue = e.status === 'warn'
     const blocked = what ? `${waitsOnOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'on what is not served' : null
     return {
       id: short(e.id), title: e.title, work: e.work ?? [], state: st.word, stateWhy: st.why,
       progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null,
-      where: e.text ?? null, blocked, blockedSub: card?.text ?? null,
+      where: e.text ?? null, blocked, blockedSub: subOf(e, card),
       red: ownerRed || overdue || e.status === 'fail',
       due: e.until ? day(e.until) : null, overdue,
       changed: c?.text ?? null, changedTitle: c?.title || null,
@@ -175,13 +198,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const mine = (a: { requester?: string; requester_thread?: string }) => seatSession != null && askerSession(a) === seatSession
   const ownerItems = started.filter(e => e.status === 'boundary' && waitsOnOwner(e))
   const named = new Set(ownerItems.map(e => cardOf(e)?.number).filter((n): n is number => n != null))
+  const namedQuestions = new Set(ownerItems.map(requestOf).filter(r => r?.kind === 'question').map(r => r!.number))
   const needsYou: PlanAsk[] = ownerItems.map(e => {
     const card = cardOf(e)
     const at = e.wait?.since ?? e.since
-    return { what: e.title, ref: clip(waitWhat(e) ?? '', 90), state: card?.text ?? 'no card number written', waited: at ? agoText(at, now) : null, red: !card || card.pending || /not read/.test(card.text) }
+    return { what: e.title, ref: clip(waitWhat(e) ?? e.request ?? '', 90), state: subOf(e, card) ?? 'no card number written', waited: at ? agoText(at, now) : null, red: ownerRedOf(e, card) }
   })
   const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r) && !(r.number != null && named.has(r.number))) : []
-  const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q)) : []
+  const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q) && !namedQuestions.has(q.number)) : []
   for (const r of requests) needsYou.push({ what: r.summary ?? r.action, ref: `card #${r.number ?? '?'}`, state: 'pending on the platform', waited: r.created_at ? agoText(r.created_at, now) : null, red: true })
   for (const q of questions) needsYou.push({ what: q.title, ref: `question #${q.number}`, state: 'open on the platform', waited: agoText(q.created_at, now), red: true })
   const asksRead = asks.requests?.ok === true && asks.questions?.ok === true
@@ -239,7 +263,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       `Goal (the line's own words): ${l.goal ?? 'none written'}`,
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
-      `Waiting on you: items the line wrote wait on the Owner or a card, with the card still pending or unread on the platform (${CARDS_PATH}), and the cards and questions the line's session has open.${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
+      `Waiting on you: items whose request (approval:<n> or question:<n>) the ledger reads still open; items without one that the line wrote wait on the Owner or a card, with the card still pending or unread on the platform (${CARDS_PATH}); and the cards and questions the line's session has open.${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
       `Measured by: of the ${open.length} open items, ${measured.reading} are tied to a standard (its reading says whether it landed), ${measured.commits} have commits found for their Work key (PROD says it), ${measured.word} rest on the line's word (no standard, and no Work key or none any commit names yet). Counted from the ledger's fields; the ledger's own reading of this is asked of its line (approvals).`,
       `Debt: ${DEBT_NOT_MEASURED}.`,
