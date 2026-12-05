@@ -81,6 +81,29 @@ export type PlanGoal = { id: string; title: string; items: number; href: string 
 export const PLAN_SECTIONS = ['goal', 'tiles', 'needs-you', 'in-progress', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
+/** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
+ *  a second one, and how it is measured (shown behind the tile's i, never in the body). value "–" with the sub saying
+ *  what is not read or not measured. */
+export type PlanMeasureId = 'scope' | 'done' | 'time' | 'flow' | 'deps' | 'owner' | 'trust' | 'cost'
+export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub: string; tone?: 'down'; note: string }
+
+/** A goal as the plan's next layer (§六): its share of the plan's items, its own bar and landed commits, how many of
+ *  its open items are stuck (waiting, overdue, failed) and how many wait on the Owner. The row of items under no goal
+ *  has id "no goal" and no address. */
+export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number }
+
+/** What the plan depends on and what depends on it (§六 3), from the ledger's own fields. */
+export type PlanDeps = {
+  /** Open items whose wait names another item or goal of this line. */
+  within: { item: string; on: string }[]
+  /** Open items that wait on another line's seat, or that other lines' items deliver. */
+  outward: { item: string; on: string }[]
+  /** Other lines' items handed to this line. */
+  inward: { item: string; from: string }[]
+  /** The goal above the plan, or why none. */
+  up: string
+}
+
 export type LinePlanView = {
   kind: 'line'
   /** null or absent keeps every section; an empty list keeps none. */
@@ -118,6 +141,15 @@ export type LinePlanView = {
   decisions: { title: string; when: string | null }[]
   /** Each day's moves as the ledger serves them (days empty when it serves none), and what they count or why not. */
   changed: { days: PlanDay[]; note: string }
+  /** The eight measures, in the layout's order. */
+  measures: PlanMeasure[]
+  /** The goals with their share and progress, on the whole-line page of a line with goals; empty otherwise. */
+  goalRows: PlanGoalRow[]
+  /** How the whole plan's done share is made of its goals' ("6 of 18 = G1 1 of 8 + G2 5 of 10"), or null. */
+  composition: string | null
+  deps: PlanDeps
+  /** The line's items handed to other lines (the ledger's handed_out). */
+  handedItems: { id: string; title: string; to: string; at: string | null }[]
 }
 
 export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; waiting: number | null; overdue: number; lastWrite: string | null; href: string }

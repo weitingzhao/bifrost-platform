@@ -221,3 +221,78 @@
   .plan-row [data-empty] { display: none; }
   .plan-row-changed { grid-column: 2; grid-row: 2; align-self: start; }
 }
+
+/* The plan page (plan-page layout 2026-12-04 §二): one grid placed per width. Desktop ≥1200: twelve columns, the items
+   on the left eight, Needs you, the line's note and the rest on the right four. 768–1199: one column, the right side
+   above the items with Needs you and the note side by side. Under 768: Needs you right after the big numbers. */
+.brief[data-wide] { max-width: 1440px; }
+.brief-method { margin-top: 10px; }
+.brief-method summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
+.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'top' 'goals' 'measures' 'side' 'main' 'foot'; }
+.plan-page > .plan-head { grid-area: head; margin: 0; }
+.plan-top { grid-area: top; display: grid; gap: 6px 28px; grid-template-columns: minmax(0, 1fr); }
+.plan-top .plan-hero { margin: 4px 0 6px; }
+.plan-goalrows { grid-area: goals; }
+.plan-page > .plan-measures { grid-area: measures; }
+.plan-side { grid-area: side; display: grid; gap: 14px 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
+.plan-rest { grid-column: 1 / -1; }
+.plan-main { grid-area: main; min-width: 0; }
+.plan-foot { grid-area: foot; }
+.plan-page .plan-section { margin-top: 0; }
+.plan-page .plan-section + .plan-section, .plan-rest > * + *, .plan-main > * + * { margin-top: 16px; }
+@media (min-width: 1200px) {
+  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'top top' 'goals goals' 'measures measures' 'main side' 'foot foot'; }
+  .plan-top { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); align-items: end; }
+  .plan-side { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .plan-page { grid-template-areas: 'head' 'top' 'needs' 'goals' 'measures' 'main' 'note' 'rest' 'foot'; }
+  .plan-side { display: contents; }
+  .plan-needs { grid-area: needs; }
+  .plan-note { grid-area: note; }
+  .plan-rest { grid-area: rest; }
+  /* Items: each row a small card, the first three of a group until "n more" (layout §二). */
+  .plan-rows:not([data-all]) .plan-row:not(.plan-row-head):nth-child(n + 5) { display: none; }
+  .plan-row:not(.plan-row-head) { border: 1px solid color-mix(in srgb, var(--muted-foreground) 18%, transparent); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+}
+@media (min-width: 768px) { .plan-more-rows.plan-more-rows { display: none; } .plan-line-note .plan-more-rows { display: inline-block; } }
+.plan-needs, .plan-note { min-width: 0; }
+.plan-more-rows { margin-top: 4px; font-size: 12px; color: var(--color-info); background: none; border: 0; padding: 6px 0; cursor: pointer; min-height: 32px; }
+/* The eight measures: 4×2 from 768 up, 2×4 on a phone; a main number, a label with its i, a second number. */
+.plan-measures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.plan-m { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--muted-foreground) 20%, transparent); min-width: 0; }
+.plan-m-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
+.plan-m-num { font-size: 28px; line-height: 1.05; font-weight: 700; font-variant-numeric: tabular-nums; }
+.plan-m-sub { font-size: 12px; line-height: 1.35; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.plan-m[data-tone='down'] { border-color: color-mix(in srgb, var(--color-lamp-red) 55%, transparent); }
+.plan-m[data-tone='down'] .plan-m-num { color: var(--color-lamp-red); }
+.plan-i { position: relative; }
+.plan-i summary { list-style: none; width: 20px; height: 20px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-style: italic; cursor: pointer; border: 1px solid color-mix(in srgb, var(--muted-foreground) 35%, transparent); }
+.plan-i summary::-webkit-details-marker { display: none; }
+.plan-i summary::after { content: ''; position: absolute; inset: -12px; }
+.plan-i[open] p { position: absolute; right: 0; top: 24px; z-index: 5; width: min(280px, 70vw); margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; color: var(--foreground); background: var(--popover, var(--background)); border: 1px solid color-mix(in srgb, var(--muted-foreground) 30%, transparent); box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--foreground) 45%, transparent); }
+@media (max-width: 767px) { .plan-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .plan-m-num { font-size: 24px; } }
+/* Goals of the plan: one row each (share, bar, done and landed, stuck, on you); a card each on a phone. */
+.plan-goalrows ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.plan-gr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) auto; gap: 4px 16px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--muted-foreground) 20%, transparent); color: inherit; text-decoration: none; }
+a.plan-gr:hover { border-color: var(--color-info); }
+.plan-gr-head { display: flex; gap: 8px; align-items: baseline; min-width: 0; font-size: 13px; }
+.plan-gr-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-gr-share { position: relative; display: block; height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--muted-foreground) 10%, transparent); overflow: hidden; }
+.plan-gr-share span { display: block; height: 100%; background: color-mix(in srgb, var(--color-info) 30%, transparent); }
+.plan-gr-share em { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 6px; font-size: 11px; font-style: normal; }
+.plan-gr-nums { display: flex; gap: 12px; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.plan-gr-nums b { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.plan-gr-nums [data-tone='down'] b { color: var(--color-lamp-red); }
+.plan-composition { margin: 6px 0 0; }
+@media (max-width: 1199px) { .plan-gr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .plan-gr-head { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .plan-gr { grid-template-columns: minmax(0, 1fr); } .plan-gr-title { white-space: normal; } .plan-gr-nums { flex-wrap: wrap; } }
+/* The line's note: three lines until opened. */
+.plan-line-note:not([data-open]) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* The week in the header: small. */
+.plan-spark .plan-day-bar { height: 26px; }
+.plan-spark .plan-aside { font-size: 11px; }
+/* The goal switch: a row of chips, the current one filled; 32px tall, 44 of reach on touch. */
+.plan-goals a { position: relative; min-height: 32px; display: inline-flex; align-items: center; padding: 4px 12px; }
+.plan-goals a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 12%, transparent); font-weight: 600; }
+@media (pointer: coarse) { .plan-goals a::after { content: ''; position: absolute; inset: -6px -2px; } }

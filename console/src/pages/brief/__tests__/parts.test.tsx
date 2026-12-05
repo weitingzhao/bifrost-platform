@@ -113,7 +113,8 @@ describe('line-plan sections and notes', () => {
     }
     const all = compose(',note-abc123def456@handed-out', [note])
     const aside = dom(all.block).querySelector('[data-plan-section="handed-out"]')?.nextElementSibling
-    expect(aside?.nextElementSibling?.getAttribute('data-plan-section')).toBe('debt')
+    // Plan-page layout 2026-12-05: on the whole page Depends on follows Handed out in the right column.
+    expect(aside?.nextElementSibling?.getAttribute('data-plan-section')).toBe('deps')
     expect(all.text.indexOf('— Done')).toBeLessThan(all.text.indexOf('— Handed out'))
     expect(all.text.indexOf(note.text)).toBeLessThan(all.text.indexOf('— Debt'))
   })
@@ -121,7 +122,8 @@ describe('line-plan sections and notes', () => {
   it('keeps all sections by default, plain notes between blocks, and hides notes with omitted sections', () => {
     const all = compose(',note-abc123def456', [note])
     expect(all.block.sections?.map(s => s.id)).toEqual([...PLAN_SECTIONS])
-    expect(dom(all.block).querySelector('[data-plan-section="tiles"] .plan-stuck')?.textContent).toContain('Last 24h:')
+    // Plan-page layout 2026-12-05: the Last 24h line heads the items column, not the numbers.
+    expect(dom(all.block).querySelector('.plan-main .plan-stuck')?.textContent).toContain('Last 24h:')
     expect(all.text).toContain('Last 24h:')
     const blocks = buildBlocks(all.spec, source)
     expect(pageItems(all.spec, blocks, [note])[1]).toEqual({ note })

@@ -170,8 +170,16 @@ function BlockView({ block, days }: { block: Block; days: number }) {
           </DenseTableBody>
         </DenseDataTable>
       )}
-      {(block.noView ? block.notes?.slice(1) : block.notes)?.map(n => <p key={n} className="brief-source">{n}</p>)}
-      <p className="brief-source">{block.source}</p>
+      {block.plan ? (
+        // A plan's method notes sit behind one fold under the drawing, not in the body (plan-page layout §三).
+        <details className="brief-method"><summary>How it is measured · sources</summary>
+          {block.notes?.map(n => <p key={n} className="brief-source">{n}</p>)}
+          <p className="brief-source">{block.source}</p>
+        </details>
+      ) : <>
+        {(block.noView ? block.notes?.slice(1) : block.notes)?.map(n => <p key={n} className="brief-source">{n}</p>)}
+        <p className="brief-source">{block.source}</p>
+      </>}
     </section>
   )
 }
@@ -247,8 +255,10 @@ export function BriefPage() {
       </main>
     )
 
+  // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
+  const wide = blocks?.some(b => b.plan) ?? false
   return (
-    <main className="brief" data-testid="brief">
+    <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
       <header className="brief-head">
         <h1>Brief</h1>
         <p className="brief-sub">{sub}</p>

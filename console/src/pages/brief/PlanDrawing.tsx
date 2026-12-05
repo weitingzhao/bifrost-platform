@@ -1,10 +1,10 @@
 import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
 import { landedPercent } from './planView'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
-import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanItem, PlanView } from './planView'
+import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 
 /*
  * The plan blocks drawn for a person, in the progress-page standard's sections (v1, 2026-12-04): the same sections in
@@ -41,7 +41,7 @@ function Tile({ label, value, of, tone }: { label: string; value: string; of?: s
   )
 }
 
-function Section({ name, count, children, id }: { id?: PlanSectionId; name: string; count?: string | number; children: React.ReactNode }) {
+function Section({ name, count, children, id }: { id?: PlanSectionId | 'deps'; name: string; count?: string | number; children: React.ReactNode }) {
   return (
     <section className="plan-section" data-plan-section={id}>
       <h3>{name}{count != null ? <span className="plan-group-n"> {count}</span> : null}</h3>
@@ -107,13 +107,88 @@ function Row({ it }: { it: PlanItem }) {
   )
 }
 
+/** A group of rows. On a phone only the first three show, with "n more" to open the rest (layout §二). */
 function Rows({ items }: { items: PlanItem[] }) {
+  const [all, setAll] = useState(false)
   if (!items.length) return <None />
+  const more = items.length - PHONE_FIRST
   return (
-    <ul className="plan-rows">
-      <li className="plan-row plan-row-head" aria-hidden><span>Item</span><span>Progress</span><span>Blocked on</span><span>Due</span><span>Changed</span></li>
-      {items.map(it => <Row key={it.id + it.title} it={it} />)}
-    </ul>
+    <>
+      <ul className="plan-rows" {...(all ? { 'data-all': '' } : {})}>
+        <li className="plan-row plan-row-head" aria-hidden><span>Item</span><span>Progress</span><span>Blocked on</span><span>Due</span><span>Changed</span></li>
+        {items.map(it => <Row key={it.id + it.title} it={it} />)}
+      </ul>
+      {more > 0 && !all ? <button type="button" className="plan-more-rows" onClick={() => setAll(true)}>{more} more</button> : null}
+    </>
+  )
+}
+
+const PHONE_FIRST = 3
+
+/** One measure: the main number, the second one, and how it is measured behind the i. */
+function Measure({ m }: { m: PlanMeasure }) {
+  return (
+    <div className="plan-m" data-measure={m.id} {...(m.tone ? { 'data-tone': m.tone } : {})}>
+      <span className="plan-m-label">{m.label}
+        <details className="plan-i"><summary aria-label={`How ${m.label} is measured`}>i</summary><p>{m.note}</p></details>
+      </span>
+      <span className="plan-m-num">{m.value}</span>
+      <span className="plan-m-sub">{m.sub}</span>
+    </div>
+  )
+}
+
+/** The goals as the plan's next layer: each one's share of the plan (a bar as wide as its share), its own bar, done
+ *  and landed shares, stuck and on-the-Owner counts; a row opens that goal. */
+function GoalRows({ rows, composition }: { rows: PlanGoalRow[]; composition: string | null }) {
+  return (
+    <section className="plan-goalrows" data-plan-section="goals" aria-label="Goals of the plan">
+      <ul>
+        {rows.map(g => {
+          const body = <>
+            <span className="plan-gr-head"><b>{g.id}</b><span className="plan-gr-title">{g.title}</span></span>
+            <span className="plan-gr-share" title={`${g.items} items · ${Math.round(g.share * 100)}% of the plan`}><span style={{ width: `${Math.max(2, g.share * 100)}%` }} /><em>{g.items} items · {Math.round(g.share * 100)}%</em></span>
+            <Bar bar={g.bar} compact />
+            <span className="plan-gr-nums">
+              <span><b>{g.bar.percent == null ? '–' : `${g.bar.percent}%`}</b> done</span>
+              <span><b>{g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–'}</b> landed</span>
+              <span {...(g.stuck ? { 'data-tone': 'down' } : {})}><b>{g.stuck}</b> stuck</span>
+              <span {...(g.onOwner ? { 'data-tone': 'down' } : {})}><b>{g.onOwner}</b> on you</span>
+            </span>
+          </>
+          return <li key={g.id}>{g.href ? <a href={g.href} className="plan-gr">{body}</a> : <div className="plan-gr">{body}</div>}</li>
+        })}
+      </ul>
+      {composition ? <p className="plan-aside plan-composition">Done, made of its goals: {composition}</p> : null}
+    </section>
+  )
+}
+
+/** What the plan depends on and what depends on it, from the ledger's fields; none said as none. */
+function Deps({ d }: { d: PlanDeps }) {
+  const list = (xs: { item: string; on?: string; from?: string }[], arrow: string) => xs.length
+    ? <ul className="plan-asks">{xs.map(x => <li key={x.item + (x.on ?? x.from)}><span className="plan-item-title">{x.item}</span><span className="plan-aside">{arrow} {x.on ?? x.from}</span></li>)}</ul>
+    : <None />
+  return (
+    <Section id="deps" name="Depends on" count={d.within.length + d.outward.length + d.inward.length || undefined}>
+      <h4 className="plan-sub">Within the line</h4>{list(d.within, 'blocked by')}
+      <h4 className="plan-sub">On other lines</h4>{list(d.outward, 'on')}
+      <h4 className="plan-sub">Handed to this line</h4>{list(d.inward, 'from')}
+      <p className="plan-aside">Above this plan: {d.up}</p>
+    </Section>
+  )
+}
+
+/** The line's note: framed, signed and dated, three lines until opened. */
+function LineNote({ note }: { note: Exclude<LinePlanView['lineNote'], null> }) {
+  const [open, setOpen] = useState(false)
+  if ('missing' in note) return <None text={`Line's note: none (${note.missing})`} />
+  return (
+    <aside className="plan-line-note" aria-label="Line's note" title={note.caveat} {...(open ? { 'data-open': '' } : {})}>
+      <span className="plan-aside">{note.byline}{note.stale ? <span data-tone="down"> · older than the line's last change</span> : null}</span>
+      <p>{note.text}</p>
+      <button type="button" className="plan-more-rows" onClick={() => setOpen(o => !o)}>{open ? 'Show less' : 'Show all'}</button>
+    </aside>
   )
 }
 
@@ -131,9 +206,15 @@ function Asks({ asks }: { asks: PlanAsk[] }) {
   )
 }
 
-function Handoffs({ value }: { value: HandedOut }) {
+function Handoffs({ value, items = [] }: { value: HandedOut; items?: LinePlanView['handedItems'] }) {
+  const n = (value.count ?? 0) + items.length
   return (
-    <Section id="handed-out" name="Handed out" count={value.count ?? undefined}>
+    <Section id="handed-out" name="Handed out" count={n || undefined}>
+      {items.length ? <>
+        <h4 className="plan-sub">Items handed to other lines <span className="plan-aside">· the ledger</span></h4>
+        <ul className="plan-asks plan-handoffs">{items.map(h => <li key={h.id}><span className="plan-item-title">{h.title}</span><span className="plan-aside">{h.id} · to {h.to}{h.at ? ` · ${h.at}` : ''}</span></li>)}</ul>
+        <h4 className="plan-sub">Task letters</h4>
+      </> : null}
       <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent.` : ''}</p>
       {value.caveat ? <p className="plan-aside">{value.caveat}</p> : null}
       {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
@@ -158,49 +239,23 @@ function Handoffs({ value }: { value: HandedOut }) {
 function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['sections']; days: number }) {
   const t = v.tiles
   const ns = v.notStarted.noCommit.length + v.notStarted.noKey.length
-  const content: Record<PlanSectionId, React.ReactNode> = {
-    'goal': <>
-      <div className="plan-goal" data-plan-section="goal">
-        <span className="plan-goal-tag">{v.goalShown ? `Goal ${v.goalShown.id}` : 'Goal'} · the line's own words</span>
-        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
-        {v.goals.length > 1 || v.goalShown ? (
-          <nav className="plan-goals" aria-label="Goals">
-            {v.goalShown ? <a href={v.goalShown.all}>All goals</a> : null}
-            {v.goals.map(g => (
-              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={g.title}><b>{g.id}</b> {g.title} <span className="plan-aside">· {g.items}</span></a>
-            ))}
-          </nav>
-        ) : null}
+  const heroes = <>
+    <div className="plan-heroes">
+      <div className="plan-hero" title="Items done, by the ledger's rule (items-v2): an item counts only when all of it is done">
+        <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
+        <span className="plan-hero-label">items done <span className="plan-aside">· {v.bar.percentOf}</span></span>
       </div>
-    </>,
-    'tiles': <div data-plan-section="tiles">
-      <div className="plan-heroes">
-        <div className="plan-hero" title="Items done, by the ledger's rule (items-v2): an item counts only when all of it is done">
-          <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
-          <span className="plan-hero-label">items done <span className="plan-aside">· {v.bar.percentOf}</span></span>
+      {v.bar.commits ? (
+        <div className="plan-hero plan-hero-second" data-testid="plan-landed" title="Work landed: of every commit the items' Work keys name, how many have reached PROD (or were applied), done items or not">
+          <span className="plan-hero-num">{landedPercent(v.bar.commits)}%</span>
+          <span className="plan-hero-label">work landed <span className="plan-aside">· {v.bar.commits.done} of {v.bar.commits.total} commits on PROD</span></span>
         </div>
-        {v.bar.commits ? (
-          <div className="plan-hero plan-hero-second" data-testid="plan-landed" title="Work landed: of every commit the items' Work keys name, how many have reached PROD (or were applied), done items or not">
-            <span className="plan-hero-num">{landedPercent(v.bar.commits)}%</span>
-            <span className="plan-hero-label">work landed <span className="plan-aside">· {v.bar.commits.done} of {v.bar.commits.total} commits on PROD</span></span>
-          </div>
-        ) : null}
-      </div>
-      <Bar bar={v.bar} />
-      <div className="plan-tiles">
-        <Tile label="Scope" value={String(t.scope)} of="items" />
-        <Tile label="In progress" value={String(t.inProgress)} {...(t.overdue ? { of: `${t.overdue} overdue`, tone: 'down' as const } : {})} />
-        <Tile label="Waiting" value={String(t.waiting)} {...(t.waitingOnYou ? { of: `${t.waitingOnYou} on you`, tone: 'down' as const } : t.waitingOnYou == null ? { of: 'on you: not read' } : {})} />
-        <Tile label="Not started" value={String(t.notStarted)} />
-      </div>
-      {v.stuck ? <p className="plan-aside plan-stuck">{v.stuck}</p> : null}
-      {v.lineNote && !('missing' in v.lineNote) ? (
-        <aside className="plan-line-note" aria-label="Line's note" title={v.lineNote.caveat}>
-          <span className="plan-aside">{v.lineNote.byline}{v.lineNote.stale ? <span data-tone="down"> · older than the line's last change</span> : null}</span>
-          <p>{v.lineNote.text}</p>
-        </aside>
       ) : null}
-      <details className="plan-more">
+    </div>
+    <Bar bar={v.bar} />
+  </>
+  const method = <div className="plan-method" data-plan-section="method">
+      <details className="plan-more plan-method-more">
         <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
         {v.standards.length ? (
           <ul className="plan-standards">
@@ -212,7 +267,24 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
           Measured by the system <b>{v.measured.reading + v.measured.commits + v.measured.items}</b> of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · other lines' items {v.measured.items} · the line's own word {v.measured.self} · nothing {v.measured.none}</span>
         </p>
       </details>
-    </div>,
+  </div>
+  const content: Record<PlanSectionId, React.ReactNode> = {
+    'goal': <>
+      <div className="plan-goal" data-plan-section="goal">
+        <span className="plan-goal-tag">{v.goalShown ? `Goal ${v.goalShown.id}` : 'Goal'} · the line's own words</span>
+        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
+        {v.goals.length > 1 || v.goalShown ? (
+          // The goal switch in the page head: All, then each goal by its id, its title on hover (layout §六 1).
+          <nav className="plan-goals" aria-label="Goals">
+            <a href={v.goalShown ? v.goalShown.all : `#brief?b=line-plan&line=${encodeURIComponent(v.line)}`} {...(v.goalShown ? {} : { 'aria-current': 'page' as const })}>All</a>
+            {v.goals.map(g => (
+              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={`${g.title} · ${g.items} items`}><b>{g.id}</b></a>
+            ))}
+          </nav>
+        ) : null}
+      </div>
+    </>,
+    'tiles': <div data-plan-section="tiles">{heroes}<div className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</div></div>,
     'needs-you': <>
       <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
       {v.noCard.length ? <Section name="Says it waits on the Owner, no card" count={v.noCard.length}><Asks asks={v.noCard} /></Section> : null}
@@ -233,7 +305,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}
       </Section>
     </>,
-    'handed-out': <Handoffs value={v.handedOut} />,
+    'handed-out': <Handoffs value={v.handedOut} items={v.handedItems} />,
     'debt': <>
       <Section id="debt" name="Debt"><None text="not measured (why below)" /></Section>
     </>,
@@ -246,15 +318,45 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       <Section id="changed" name="What changed"><Days changed={v.changed} /></Section>
     </>,
   }
-  return (
+  const head = <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+  const notesOf = (id: PlanSectionId) => sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)
+  // An address that names sections (part=) gets those alone, in the standard's order.
+  if (v.part != null) return (
     <div className="plan">
-      <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
-      {PLAN_SECTIONS.filter(id => v.part == null || v.part.includes(id)).map(id => (
-        <Fragment key={id}>
-          {content[id]}
-          {sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)}
-        </Fragment>
-      ))}
+      {head}
+      {PLAN_SECTIONS.filter(id => v.part!.includes(id)).map(id => <Fragment key={id}>{content[id]}{id === 'tiles' ? method : null}{notesOf(id)}</Fragment>)}
+    </div>
+  )
+  // The whole page (plan-page layout §二): goal, big numbers and the week on top; the goals; the eight measures; then
+  // the items beside what needs the Owner, the line's note and the rest. The grid places them per width (brief.css).
+  return (
+    <div className="plan plan-page">
+      {head}
+      <header className="plan-top">
+        {content.goal}
+        <div className="plan-top-nums">{heroes}</div>
+        <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} /> : <None text="days not measured (why below)" />}</div>
+      </header>
+      {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} /> : null}
+      <div className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</div>
+      <div className="plan-side">
+        <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>
+        <div className="plan-note"><Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section></div>
+        <div className="plan-rest">
+          {content['handed-out']}{notesOf('handed-out')}
+          <Deps d={v.deps} />
+          {content.decisions}{notesOf('decisions')}
+          {content.debt}{notesOf('debt')}
+        </div>
+      </div>
+      <div className="plan-main">
+        {v.stuck ? <p className="plan-aside plan-stuck">{v.stuck}</p> : null}
+        {notesOf('goal')}{notesOf('tiles')}
+        {content['in-progress']}{notesOf('in-progress')}
+        {content['not-started']}{notesOf('not-started')}
+        {content.done}{notesOf('done')}
+      </div>
+      <footer className="plan-foot">{method}{notesOf('changed')}</footer>
     </div>
   )
 }
