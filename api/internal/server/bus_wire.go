@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
@@ -297,7 +298,10 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	}
 	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {
-		commitMessage = s.delivery.PolicyFacts().CommitMessage
+		// Messages of commits on main come 50 a request from main's history
+		// (evalreadings.PagedMessages), the rest one at a time.
+		history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
+		commitMessage = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get))
 	}
 	// The notice reads the same Lookups as GET /readings/evaluation, so a
 	// window's line_* and law_landing_* readings are the same in both (TD-608).

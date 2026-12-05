@@ -1,7 +1,9 @@
 package server
 
 import (
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	"net/http"
 	"strings"
 	"time"
 
@@ -33,7 +35,10 @@ func (s *Server) mountCoordination(r chi.Router) {
 	var commitMessage coordassembly.EvalCommitMessage
 	var commitFiles coordassembly.EvalCommitFiles
 	if s.delivery != nil {
-		commitMessage = s.delivery.PolicyFacts().CommitMessage
+		// Messages of commits on main come 50 a request from main's history
+		// (evalreadings.PagedMessages), the rest one at a time.
+		history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
+		commitMessage = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get))
 		commitFiles = s.delivery.PolicyFacts().CommitFiles
 	}
 	// The line_* readings name a session's domain from the seat roster the

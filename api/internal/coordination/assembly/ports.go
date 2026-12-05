@@ -72,6 +72,9 @@ type EvalAgentCommits = evalreadings.AgentCommits
 type EvalCommitFiles = evalreadings.CommitFiles
 type EvalCommitMessage = evalreadings.CommitMessage
 
+var EvalPagedMessages = evalreadings.PagedMessages
+var EvalGiteaPages = evalreadings.GiteaPages
+
 var EvalHandler = evalreadings.Handler
 var EvalLatest = evalreadings.Latest
 var EvalMemoPathOwner = evalreadings.MemoPathOwner
