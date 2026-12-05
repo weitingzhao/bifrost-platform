@@ -37,13 +37,12 @@ export type PlanRounds = {
   /** What each round handed to the next, between card i and i+1 ("6 →"); null: nothing counted. */
   links: (string | null)[]
   picked: string
-  /** The picked round when it is not the one going on: its items by how they left it. */
-  pickedView: { id: string; title: string; state: string; groups: RoundGroup[]; back: string } | null
+  /** The picked round, past or going on, drawn the same way: Done in this round, then Open in this round (where an
+   *  item went or came from on its row). Null when the candidates are picked. */
+  pickedView: { id: string; title: string; state: string; groups: RoundGroup[] } | null
   /** The current round's items by stage (the main number's source), when there is a current round. */
   stages: PlanStages | null
   candidates: { id: string; title: string; status: string | null; added: string | null }[]
-  /** Said once in words: which round is shown and why. */
-  shown: string
 }
 
 const short = (id: string) => id.slice(id.lastIndexOf('/') + 1)
@@ -53,15 +52,6 @@ const ct = (at: string) => CT.format(new Date(at))
 const hours = (from: string, to: number) => {
   const h = (to - Date.parse(from)) / 3_600_000
   return h < 48 ? `${Math.round(h * 10) / 10} h` : `${Math.round(h / 24)} d`
-}
-const OUTCOME_NAME: Record<string, (r: string, to?: string) => string> = {
-  done: r => `Done in ${r}`,
-  carried: r => `Left open · went on from ${r}`,
-  dropped: r => `Dropped in ${r}`,
-  open: r => `Still open when ${r} closed`,
-  left: r => `Taken out of ${r}`,
-  in_round: r => `In ${r} now`,
-  '': r => `In ${r} now`,
 }
 
 /**
@@ -114,7 +104,6 @@ export function roundsOf(
   const cands = (candidates ?? []).map(c => ({ id: short(c.id), title: c.title, status: c.status ?? null, added: c.added_at ?? null }))
   const scheduled = rs.filter(r => r.state === 'scheduled')
   const inRound = (id: string) => entries.filter(e => e.round === id)
-  const staysIn = (id: string) => entries.flatMap(e => (e.rounds ?? []).filter(s => s.round === id).map(s => ({ e, s })))
   let roundStages: PlanStages | null = null
 
   const cards: RoundCardView[] = rs.map(r => {
@@ -180,19 +169,36 @@ export function roundsOf(
   const want = pickedParam && cards.some(c => c.id === pickedParam) ? pickedParam : null
   const picked = want ?? (current ? short(current.id) : short(rs[rs.length - 1].id))
   const pr = rs.find(r => short(r.id) === picked)
-  const pickedView = pr && pr !== current ? {
-    id: picked, title: pr.title, state: pr.state, back: hrefOf(null),
-    groups: [...[...groupBy(staysIn(pr.id), x => x.s.outcome ?? '')].map(([k, xs]) => ({
-      key: k || 'in_round', name: (OUTCOME_NAME[k] ?? (r => `${k} in ${r}`))(picked),
-      items: (xs ?? []).map(({ e, s }) => ({ id: short(e.id), title: e.title, status: e.status ?? null,
-        note: s.outcome === 'carried' && s.to ? `→ ${short(s.to)}` : s.outcome === 'dropped' ? `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}` : null })),
-    })).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)), ...unread(pr, entries, picked)],
-  } : null
-  const shown = want ? (pr === current ? `Showing ${picked}, the round going on; the page below counts its items.` : pr ? `Showing ${picked}; the page below counts its items${pr.state === 'past' ? ' as of now, not as it closed' : ''}.` : 'Showing the candidates for the next round; the page below counts them.')
-      : current ? `Showing ${picked}, the round going on (started ${current.started ? ct(current.started) : '–'} CT); the page below counts its items.`
-        : `No round going on; showing ${picked}, the latest; the page below counts its items as of now.`
-  return { cards, links, picked, pickedView, stages: roundStages, candidates: cands, shown }
+  const pickedView = pr ? { id: picked, title: pr.title, state: pr.state, groups: bodyOf(pr, entries, picked, rs) } : null
+  return { cards, links, picked, pickedView, stages: roundStages, candidates: cands }
 }
+/**
+ * One round's body, the same for a past round and the round going on (two groups, in this order, both always drawn):
+ * Done in this round, and Open in this round with where each went (→ R2, dropped, taken out) or came from (from R1).
+ * Done: the item left the round done, or is done and still in it.
+ */
+function bodyOf(r: LedgerRound, entries: readonly Entry[], picked: string, rs: readonly LedgerRound[]): RoundGroup[] {
+  const ended = new Map(rs.map(x => [x.id, x.ended]))
+  const members = entries.flatMap(e => {
+    const s = (e.rounds ?? []).find(x => x.round === r.id)
+    return s || e.round === r.id ? [{ e, s }] : []
+  })
+  const isDone = ({ e, s }: { e: Entry; s?: LedgerRoundStay }) => s?.outcome === 'done' || ((!s?.outcome || s.outcome === 'in_round') && e.status === 'ok')
+  const noteOf = ({ e, s }: { e: Entry; s?: LedgerRoundStay }): string | null => {
+    if (s?.outcome === 'carried' && s.to) return `→ ${short(s.to)}`
+    if (s?.outcome === 'dropped') return `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}`
+    if (s?.outcome === 'left') return 'taken out'
+    if (s?.outcome === 'open') return `still open when ${picked} closed`
+    return fromRoundOf(e, ended)?.text ?? null
+  }
+  const row = (m: { e: Entry; s?: LedgerRoundStay }) => ({ id: short(m.e.id), title: m.e.title, status: m.e.status ?? null, note: noteOf(m) })
+  return [
+    { key: 'done', name: 'Done in this round', items: members.filter(isDone).map(row) },
+    { key: 'open', name: 'Open in this round', items: members.filter(m => !isDone(m)).map(row) },
+    ...unread(r, entries, picked),
+  ]
+}
+
 /**
  * The round's items the page's read of the ledger does not hold: the line read serves only its newest done items,
  * so most of an older round's done items are not in it. The card's counts are the ledger's own (outcomes); this
@@ -211,10 +217,5 @@ function unread(r: LedgerRound, entries: readonly Entry[], picked: string): Roun
     key: 'unread', name: `Not in this read${what ? ` (${what} in ${picked})` : ''}: the line's read serves only its newest done items`,
     items: missing.map(id => ({ id: short(id), title: short(id), status: null, note: 'title not in this read' })),
   }]
-}
-function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
-  const m = new Map<string, T[]>()
-  for (const x of xs) m.set(key(x), [...(m.get(key(x)) ?? []), x])
-  return m
 }
 const ORDER = ['done', 'carried', 'dropped', 'open', 'left', 'in_round']

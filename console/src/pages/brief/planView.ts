@@ -91,7 +91,7 @@ export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
 export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standardsMet: number; standards: number }
 
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
-export type PlanGoal = { id: string; title: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
+export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
 export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
@@ -133,6 +133,7 @@ export type LinePlanView = {
   goals: PlanGoal[]
   goalShown: { id: string; all: string } | null
   /** What the page counts, said in words ("G2 · R2, the round going on · 11 items"); null on a line with no rounds. */
+  /** The one line that says what the page counts ("Showing G2 › R2 · the round going on · 12 items"). */
   scope?: { label: string } | null
   /** The address's round= (R1, all, next), kept on every link the page makes; null: the default round. */
   round?: string | null

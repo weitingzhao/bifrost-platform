@@ -28,7 +28,10 @@ describe('roundsOf', () => {
     const r = roundsOf(rounds, [{ id: `${L}/I1`, title: 'I1' }], entries, L, null, href, items => stages(items.length), now)!
     expect(r.cards.map(c => [c.id, c.when])).toEqual([['R1', 'past'], ['R2', 'now'], ['next', 'next']])
     expect(r.picked).toBe('R2')
-    expect(r.pickedView).toBeNull()
+    // Task m_01M93SWBZF, 2026-12-05 PROD 13:10 CT: R1 showed Done in R1 / Left open lists and R2 showed none; every
+    // round now has the same two lists in the same order.
+    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Done in this round', []], ['Open in this round', ['I12', 'I13', 'I21']]])
+    expect(r.pickedView?.groups[1].items[0].note).toBe('from R1')
     expect(r.links).toEqual(['6 →', null])
     expect(r.cards[0]).toMatchObject({ main: { value: '5 of 11', label: 'done when it closed' }, lines: ['5 done · 6 carried to R2'] })
     // R2's three items: two fully on PROD of three, every item in the denominator; the done share stays a small line.
@@ -38,12 +41,11 @@ describe('roundsOf', () => {
     expect(r.cards[1].lines.some(l => l.startsWith('Done 13%'))).toBe(true)
     expect(r.cards[2]).toMatchObject({ title: 'not scheduled', main: { value: '1', label: 'candidate' } })
   })
-  it('round=R1 shows R1 with its items by how they left it, and a way back', () => {
+  it('round=R1 shows R1 with the same two lists, where each open item went on its row', () => {
     const r = roundsOf(rounds, [], entries, L, 'R1', href, items => stages(items.length), now)!
     expect(r.picked).toBe('R1')
-    expect(r.pickedView?.groups.map(g => [g.key, g.items.map(i => i.id)])).toEqual([['done', ['I9']], ['carried', ['I12', 'I13']]])
+    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Done in this round', ['I9']], ['Open in this round', ['I12', 'I13']]])
     expect(r.pickedView?.groups[1].items[0].note).toBe('→ R2')
-    expect(r.pickedView?.back).toBe(href(null))
   })
   // LANE-FACE2-ROUNDS, 2026-12-05 PROD check of 1702ec87: R1's card said 5 done, its list showed 1, because the line's
   // read serves only its 5 newest done items. The rest are named by id with their outcome counts so the list adds up.
@@ -59,7 +61,7 @@ describe('roundsOf', () => {
   it('a round whose items are all in the read has no unread group', () => {
     const r1 = { ...rounds[1], items: [`${L}/I9`, `${L}/I12`, `${L}/I13`] }
     const r = roundsOf([rounds[0], r1], [], entries, L, 'R1', href, items => stages(items.length), now)!
-    expect(r.pickedView!.groups.map(g => g.key)).toEqual(['done', 'carried'])
+    expect(r.pickedView!.groups.map(g => g.key)).toEqual(['done', 'open'])
   })
   // LANE-FACE2-ROUNDS review, 2026-12-05: R2 on PROD read "100% of its items at PROD (3 of 3)" while it held 10 items:
   // the ones releasing nothing or with no commit were out of the share, so the round read as finished.

@@ -221,6 +221,13 @@ export const NO_COMMIT = 'no commit yet'
 export type MeasuredBy = 'reading' | 'commits' | 'items' | 'self' | 'none'
 /** What says an item landed: the ledger's measured_by. A ledger that serves none (before 12-04's) is read from the
  *  item's fields the same way: a cited standard, else a Work key or commits, else its own measure text, else none. */
+/** A goal's short name: its title up to the first colon (the ledger's goals read "name：what it means"), else its first
+ *  24 characters. */
+export const shortNameOf = (title: string): string => {
+  const head = title.split(/[：:]/)[0].trim()
+  return head.length && head.length <= 24 ? head : `${title.slice(0, 24).trim()}…`
+}
+
 export const measureOf = (e: LedgerEntry): MeasuredBy =>
   e.measured_by ?? (e.standards?.length ? 'reading' : e.delivered_by?.length ? 'items' : e.work?.length || e.commits?.length ? 'commits' : e.measure?.trim() ? 'self' : 'none')
 
@@ -283,7 +290,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
     return `${short(last.id)} ${last.state}`
   }
-  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}) }))
+  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, short: shortNameOf(g.title), items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}) }))
   const changedOf = (e: LedgerEntry) => {
     const at = e.changed_at ?? e.since
     if (!at) return null
@@ -425,13 +432,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
   // What the page counts, in words, on every view of a line with rounds.
   const nItems = open.length + doneTotal
-  const G = goalId ? `${short(goalId)} · ` : 'All goals · '
-  const scopeView = !allRounds.length ? null : {
-    label: scope?.kind === 'round'
-      ? `${G}${scope.id}${scope.state === 'current' ? ', the round going on' : scope.state === 'past' ? ', past: counted as of now, not as it closed' : ''} · ${nItems} items`
-      : scope?.kind === 'next' ? `${G}the candidates for the next round · ${nItems} items`
-        : `${G}${goalId ? 'not run in rounds' : 'the whole line'} · ${nItems} items`,
-  }
+  // The one place the page says what it counts: goal › round, then how and how many.
+  const where = [goalId ? short(goalId) : 'Whole line', scope?.kind === 'round' ? scope.id : scope?.kind === 'next' ? 'Next' : null].filter(Boolean).join(' › ')
+  const how = scope?.kind === 'round' ? (scope.state === 'current' ? 'the round going on' : scope.state === 'past' ? 'past: counted as of now, not as it closed' : scope.state)
+    : scope?.kind === 'next' ? 'the candidates for the next round' : goalId && allRounds.length ? 'not run in rounds' : null
+  const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items` }
   const tiles = {
     scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: count('warn'),
     waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
@@ -618,10 +623,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const inWindow = l.window_days ? `in the lineage's last ${l.window_days} days` : "in the lineage's recent window (its length is not served on this read)"
   const said = (entries: LedgerEntry[]) => words ? entries.filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   const sectionNotes: Record<PlanSectionId, string[]> = {
-    'rounds': rounds ? [`Rounds: ${rounds.shown} From the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
+    'rounds': rounds ? [`Rounds of ${goalId ? short(goalId) : 'the goals together'}, from the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
     'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
     'goal': [
-      ...(scopeView ? [`Counting: ${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); All is the whole line, each goal with the round it is in now.`] : []),
+      ...(allRounds.length ? [`${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); Whole line is every goal together, each with the round it is in now.`] : []),
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
       ...(goalRows.length ? [`Goals of the plan: ${goalRows.map(g => `${g.id} ${Math.round(g.share * 100)}% of the items (${g.items}) · ${g.bar.percent == null ? 'done –' : `${g.bar.percent}% done (${g.bar.percentOf})`}${g.bar.commits ? ` · ${landedPercent(g.bar.commits)}% work landed` : ''} · ${g.stuck} stuck · ${g.onOwner} on you`).join(' | ')}. The whole: ${composition}.`] : []),
@@ -686,7 +691,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
 }
 
 /** The rounds as text-face rows: one per round (its state, main number, dates, what it handed on), then the picked
- *  round's items by how they left it when it is not the round going on. */
+ *  round's items: done in it, then open in it with where each went or came from. */
 function roundRows(r: PlanRounds): Cell[][] {
   const out: Cell[][] = [[{ text: `— Rounds (${r.cards.length} · showing ${r.picked})`, span: 5 }]]
   r.cards.forEach((c, i) => {

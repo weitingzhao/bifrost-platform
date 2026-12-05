@@ -202,7 +202,6 @@
 .plan-note-h { font-weight: 650; margin-top: 10px !important; }
 .plan-note-h:first-child { margin-top: 0 !important; }
 .plan-rounds { grid-area: rounds; min-width: 0; }
-.plan-rounds-shown { margin: 8px 0 0; }
 .plan-round-items { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .plan-round-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .plan-round-items code { font-size: 12px; color: var(--muted-foreground); }
@@ -393,3 +392,24 @@
 .plan-push-compose { margin-top: 8px; }
 .plan-push-sent { font-size: 12px; margin: 4px 0 0; }
 .plan-happening li { animation: none; }
+/* The page's frame (LANE-PLAN-STRUCTURE): goal on top; its rounds inside it, indented on a rule that hangs from the goal;
+   the one line saying what the page counts; then the picked round's two lists. One card, so what holds what reads as
+   nesting. The goal switch wraps rather than scroll at 390. */
+.plan-page > .plan-frame { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px 18px; display: grid; gap: 10px; }
+.plan-frame-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.plan-page .plan-frame-goals { display: flex; flex-wrap: wrap; border-radius: 14px; max-width: 100%; }
+.plan-page .plan-frame-goals a { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-goal-short { font-weight: 400; opacity: 0.8; }
+.plan-frame-goal .plan-goal-text { margin-top: 8px; }
+.plan-frame-whole { margin: 8px 0 0; }
+.plan-frame-sub { margin-left: 10px; padding-left: 14px; border-left: 2px solid color-mix(in srgb, var(--muted-foreground) 30%, transparent); display: grid; gap: 10px; min-width: 0; }
+.plan-frame-rounds { min-width: 0; }
+.plan-frame-rounds .plan-none { margin: 4px 0 0; }
+.plan-aim { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted-foreground); }
+.plan-frame-scope { margin: 0; font-size: 13px; font-weight: 600; }
+.plan-part .plan-frame-scope { margin: 0 0 8px; }
+.plan-round-body .plan-sub:first-child { margin-top: 0; }
+@media (max-width: 767px) {
+  .plan-page > .plan-frame { padding: 11px 14px; }
+  .plan-frame-sub { margin-left: 4px; padding-left: 10px; }
+}

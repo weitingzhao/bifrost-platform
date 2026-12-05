@@ -367,32 +367,79 @@ function Push({ v }: { v: LinePlanView }) {
   )
 }
 
-/** When each item's commits reached main, STG and PROD, on one clock. */
-/** The line's rounds on one track; under it, a round that is not the one going on with its items by how they left it. */
-function Rounds({ r }: { r: PlanRounds }) {
+/*
+ * The page's frame (LANE-PLAN-STRUCTURE, task m_01M93SWBZF): four layers, always all four, always in this order, and
+ * what is higher holds what is lower. 1 Goal: Whole line and every goal, the same set whatever is picked; the picked
+ * goal's words beside it. 2 Its rounds, inside it. 3 One line saying what the page counts. 4 The picked round's body,
+ * the same two lists for every round. A control changes only what is under it.
+ */
+const lineHref = (line: string) => `#brief?b=line-plan&line=${encodeURIComponent(line)}`
+
+/** Layer 1: the goal switch and the picked goal's words (Whole line: how many goals and where each stands). */
+function GoalLayer({ v }: { v: LinePlanView }) {
+  const picked = v.goalShown?.id ?? null
   return (
-    <div data-plan-section="rounds">
-      <RoundTrack
-        label="Rounds"
-        picked={r.picked}
-        links={r.links}
-        rounds={r.cards.map(c => ({
-          key: c.id, when: c.when, tag: c.tag, name: c.title, href: c.href,
-          ...(c.dates ? { dates: c.dates } : {}),
-          ...(c.main ? { main: c.main } : {}),
-          ...(c.bar.length ? { bar: c.bar } : {}),
-          lines: c.lines, step: { label: c.step.label, ...(c.step.sub ? { sub: c.step.sub } : {}) },
-        }))}
-      />
-      <p className="plan-aside plan-rounds-shown">{r.shown}{r.pickedView ? <> <a href={r.pickedView.back}>Back to the round going on</a></> : null}</p>
-      {r.pickedView ? r.pickedView.groups.map(g => (
+    <div className="plan-frame-goal" data-plan-section="goal">
+      <span className="plan-frame-label">Goal</span>
+      <nav className="plan-goals plan-frame-goals" aria-label="Goals">
+        <a href={lineHref(v.line)} {...(picked ? {} : { 'aria-current': 'page' as const })}><b>Whole line</b></a>
+        {v.goals.map(g => (
+          <a key={g.id} href={g.href} {...(picked === g.id ? { 'aria-current': 'page' as const } : {})} title={`${g.title} · ${g.items} items${g.round ? ` · ${g.round}` : ''}`}>
+            <b>{g.id}</b> <span className="plan-goal-short">{g.short}</span>
+          </a>
+        ))}
+      </nav>
+      {picked ? <p className="plan-goal-text" title={v.goal ?? undefined}>{v.goal ?? 'no words written for this goal'}</p> : (
+        <p className="plan-aside plan-frame-whole">
+          {v.goals.length ? `${v.goals.length} goal${v.goals.length > 1 ? 's' : ''}: ${v.goals.map(g => `${g.id}${g.round ? ` · ${g.round}` : ''}`).join('; ')}` : 'no goal written in the ledger'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Layer 2: the picked goal's rounds on one track, each card with what the round aims at; else why there are none. */
+function RoundLayer({ v }: { v: LinePlanView }) {
+  const r = v.rounds
+  const picked = v.goalShown?.id ?? null
+  const lineRuns = v.goals.some(g => g.round != null)
+  return (
+    <div className="plan-frame-rounds" data-plan-section="rounds">
+      <span className="plan-frame-label">{picked ? `Rounds of ${picked}` : 'Rounds'}</span>
+      {r ? (
+        <RoundTrack
+          label={picked ? `Rounds of ${picked}` : 'Rounds over several goals'}
+          picked={r.picked}
+          links={r.links}
+          rounds={r.cards.map(c => ({
+            key: c.id, when: c.when, tag: c.tag, href: c.href,
+            name: c.id === 'next' ? c.title : <><small className="plan-aim">This round aims at</small> {c.title}</>,
+            ...(c.dates ? { dates: c.dates } : {}),
+            ...(c.main ? { main: c.main } : {}),
+            ...(c.bar.length ? { bar: c.bar } : {}),
+            lines: c.lines, step: { label: c.step.label, ...(c.step.sub ? { sub: c.step.sub } : {}) },
+          }))}
+        />
+      ) : <p className="plan-none">{picked ? `${picked} is not run in rounds` : lineRuns ? 'pick a goal to see its rounds' : 'this line is not run in rounds'}</p>}
+    </div>
+  )
+}
+
+/** Layer 4's head: the picked round's items, the same two lists for a past round and the round going on. */
+function RoundBody({ r }: { r: PlanRounds }) {
+  if (!r.pickedView) return null
+  return (
+    <div className="plan-round-body">
+      {r.pickedView.groups.map(g => (
         <Fragment key={g.key}>
           <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length}</span></h4>
-          <ul className="plan-round-items">
-            {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}</li>)}
-          </ul>
+          {g.items.length ? (
+            <ul className="plan-round-items">
+              {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}</li>)}
+            </ul>
+          ) : <None />}
         </Fragment>
-      )) : null}
+      ))}
     </div>
   )
 }
@@ -556,22 +603,8 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       </details>
   </div>
   const content: Record<PlanSectionId, React.ReactNode> = {
-    'goal': <>
-      <div className="plan-goal" data-plan-section="goal">
-        <span className="plan-goal-tag">{v.goalShown ? `Goal ${v.goalShown.id}` : 'Goal'} · the line's own words</span>
-        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
-        {v.goals.length > 1 || v.goalShown ? (
-          // The goal switch in the page head: All, then each goal by its id, its title on hover (layout §六 1).
-          <nav className="plan-goals" aria-label="Goals">
-            <a href={v.goalShown ? v.goalShown.all : `#brief?b=line-plan&line=${encodeURIComponent(v.line)}`} {...(v.goalShown ? {} : { 'aria-current': 'page' as const })}>All</a>
-            {v.goals.map(g => (
-              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={`${g.title} · ${g.items} items${g.round ? ` · ${g.round}` : ''}`}><b>{g.id}</b>{g.round ? <span className="plan-goal-n"> · {g.round}</span> : null}</a>
-            ))}
-          </nav>
-        ) : null}
-      </div>
-    </>,
-    'rounds': v.rounds ? <Rounds r={v.rounds} /> : null,
+    'goal': <GoalLayer v={v} />,
+    'rounds': <><RoundLayer v={v} />{v.rounds ? <RoundBody r={v.rounds} /> : null}</>,
     'now': <NowPart v={v} />,
     'happening': <Happening v={v} />,
     'idle': <Idle v={v} />,
@@ -625,7 +658,8 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       <Section id="changed" name="What changed"><Days changed={v.changed} /></Section>
     </>,
   }
-  const head = <p className="plan-head plan-aside">{v.line}{v.scope ? <> · <b className="plan-scope">Counting: {v.scope.label}</b></> : v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+  const scopeLine = v.scope ? <p className="plan-frame-scope" data-plan-scope="">{v.scope.label}</p> : null
+  const head = <p className="plan-head plan-aside">{v.line} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
   const notesOf = (id: PlanSectionId) => sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)
   const whole = `#brief?b=line-plan&line=${encodeURIComponent(v.line)}${v.round ? `&round=${encodeURIComponent(v.round)}` : ''}${v.goalShown ? `&goal=${encodeURIComponent(v.goalShown.id)}` : ''}`
   // An address that names sections (part=) gets those alone, in the standard's order, each its own card. One section
@@ -639,9 +673,9 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         <div className="plan plan-part">
           {one ? (
             <SectionPage topic={`Plan · ${v.line}${v.goalShown ? ` · ${v.goalShown.id}` : ''}`} title={SECTION_INFO[one].name} goal={SECTION_INFO[one].answers} wholeHref={whole}>
-              {head}{drawn}
+              {head}{scopeLine}{drawn}
             </SectionPage>
-          ) : <>{head}{drawn}</>}
+          ) : <>{head}{scopeLine}{drawn}</>}
         </div>
       </Frame.Provider>
     )
@@ -652,14 +686,20 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     <Frame.Provider value={{ base: whole, card: false, alone: false }}>
     <div className="plan plan-page">
       {head}
-      {v.rounds ? <div className="plan-rounds">{content.rounds}{notesOf('rounds')}</div> : null}
+      <section className="plan-rounds plan-frame" aria-label="Goal, its rounds, and what the page counts">
+        <GoalLayer v={v} />
+        <div className="plan-frame-sub">
+          <RoundLayer v={v} />{notesOf('rounds')}
+          {scopeLine}
+          {v.rounds ? <RoundBody r={v.rounds} /> : null}
+        </div>
+      </section>
       <aside className="plan-note" aria-label="Now and the line's note">{content.now}{notesOf('now')}{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</aside>
       <header className="plan-top">
-        {content.goal}
         <div className="plan-top-nums">{heroes}</div>
         <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} compact /> : <None text="days not measured (why below)" />}</div>
       </header>
-      {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} selected={v.goalShown?.id ?? null} /> : null}
+      {v.goalRows.length && !v.goalShown ? <GoalRows rows={v.goalRows} composition={v.composition} selected={null} /> : null}
       <MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid>
       <div className="plan-delivery">
         <div className="plan-stages">{content.stages}{notesOf('stages')}</div>

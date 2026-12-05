@@ -1,0 +1,74 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { PlanDrawing } from '../PlanDrawing'
+import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
+
+// Task m_01M93SWBZF and letter m_01M93SZAE4, 2026-12-05 PROD 13:10–13:20 CT: on 10-cockpit's plan page the rounds sat
+// above the goals, the goal options changed with the pick (All / G1 / G2, then All / G2), All showed G1's words as the
+// goal, the goals had ids only, the round's sentence stood beside the goal's as a second "goal", and R1 had lists R2
+// did not. The frame is four layers in a fixed order whatever is picked: goal (the same options every time), its rounds
+// inside it, one line saying what is counted, the round's two lists.
+const L = '10-cockpit'
+const R1 = `${L}/R1`, R2 = `${L}/R2`
+const at = Date.parse('2026-12-05T19:00:00Z')
+const item = (id: string, parent: string, over: Partial<LedgerEntry> = {}): LedgerEntry =>
+  ({ id: `${L}/${id}`, kind: 'item', title: `item ${id}`, parent: `${L}/${parent}`, since: '2026-12-05T05:00:00Z', work: [`LANE-${id}`], status: 'pending', ...over })
+const stay = (round: string, outcome: string, to?: string) => ({ round, joined_at: '2026-12-05T01:00:00Z', outcome, ...(to ? { to } : {}) })
+const ledger = {
+  id: L,
+  goals: [{ id: `${L}/G1`, kind: 'goal', title: 'Ops 上的画面真实、好看：看得出系统顺不顺' }, { id: `${L}/G2`, kind: 'goal', title: '计划这一圈落地：问任何一条线计划做了多少' }],
+  items: [item('I1', 'G1'), item('I12', 'G2', { round: R2, rounds: [stay(R1, 'carried', R2), stay(R2, 'in_round')] })],
+  done: { all: [], recent: [item('I8', 'G2', { status: 'ok', rounds: [stay(R1, 'done')] })], count: 1 },
+  rounds: [
+    { id: R1, title: 'round one aim', state: 'past', parent: `${L}/G2`, goals: [`${L}/G2`], started: '2026-12-05T00:58:00Z', ended: '2026-12-05T09:28:00Z', items: [`${L}/I8`, `${L}/I12`], outcomes: { done: 1, carried: 1 }, carried_to: { [R2]: 1 } },
+    { id: R2, title: 'round two aim', state: 'current', parent: `${L}/G2`, goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`], outcomes: { in_round: 1 } },
+  ],
+  candidates: [],
+} as unknown as LedgerLine
+const page = (goal: string | null, round: string | null, data: LedgerLine = ledger) => {
+  const b = linePlanBlock(L, { ok: true, data }, at, false, undefined, null, {}, goal, {}, undefined, null, round)
+  if (b.plan?.kind !== 'line') throw new Error('no line plan')
+  return renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
+}
+const options = (html: string) => [...html.matchAll(/<nav class="plan-goals plan-frame-goals"[^>]*>([\s\S]*?)<\/nav>/g)].map(m => m[1].replace(/ aria-current="page"/g, ''))
+const order = (html: string) => ['plan-frame-goal', 'plan-frame-rounds', 'plan-frame-scope'].map(c => html.indexOf(`class="${c}`))
+
+describe('the plan page frame', () => {
+  const steps = [[null, null], ['G1', null], ['G2', null], ['G2', 'R1'], ['G2', 'R2'], [null, null]] as const
+  it('keeps the goal options and the four layers the same through Whole line, G1, G2, R1, R2, Whole line', () => {
+    const pages = steps.map(([g, r]) => page(g, r))
+    const first = options(pages[0])
+    expect(first).toHaveLength(1)
+    for (const html of pages) {
+      expect(options(html)).toEqual(first)
+      const o = order(html)
+      expect(o.every(i => i > 0)).toBe(true)
+      expect([...o].sort((a, b) => a - b)).toEqual(o)
+    }
+    expect(first[0]).toContain('Whole line')
+    expect(first[0]).toContain('计划这一圈落地')
+  })
+  it('shows no goal\'s words on Whole line, and the rounds only inside their goal', () => {
+    const whole = page(null, null)
+    expect(whole).not.toContain('plan-goal-text')
+    expect(whole).toContain('pick a goal to see its rounds')
+    expect(whole).toContain('Showing Whole line')
+    expect(page('G1', null)).toContain('G1 is not run in rounds')
+    const g2 = page('G2', null)
+    expect(g2).toContain('计划这一圈落地：问任何一条线计划做了多少')
+    expect(g2).toContain('This round aims at')
+    expect(g2).toContain('Showing G2 › R2')
+  })
+  it('draws the same two lists for a past round and the round going on', () => {
+    const lists = (html: string) => [...html.matchAll(/<h4 class="plan-sub">(Done in this round|Open in this round)/g)].map(m => m[1])
+    expect(lists(page('G2', 'R1'))).toEqual(['Done in this round', 'Open in this round'])
+    expect(lists(page('G2', 'R2'))).toEqual(['Done in this round', 'Open in this round'])
+  })
+  // Its control: a line with no rounds has the same frame, with the rounds layer saying so.
+  it('gives a line with no rounds the same frame', () => {
+    const html = page(null, null, { ...ledger, rounds: undefined } as LedgerLine)
+    expect(order(html).every(i => i > 0)).toBe(true)
+    expect(html).toContain('this line is not run in rounds')
+  })
+})

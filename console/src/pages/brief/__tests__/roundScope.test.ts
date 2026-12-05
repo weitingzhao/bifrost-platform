@@ -45,21 +45,21 @@ describe('goal, then round', () => {
     expect(p.rounds).toBeNull()
     expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'not run in rounds'], ['G2', 4, 'R2 now']])
     expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'not run in rounds'], ['G2', 'R2 now']])
-    expect(p.scope?.label).toBe('All goals · the whole line · 6 items')
+    expect(p.scope?.label).toBe('Showing Whole line · 6 items')
   })
   it('a goal run in rounds counts its round going on by default; G1 is not in it', () => {
     const p = plan(null, 'G2')
     expect(p.tiles.scope).toBe(2)
     expect(p.rounds?.picked).toBe('R2')
     expect(p.inProgress.map(i => i.id).sort()).toEqual(['I12', 'I21'])
-    expect(p.scope?.label).toBe('G2 · R2, the round going on · 2 items')
+    expect(p.scope?.label).toBe('Showing G2 › R2 · the round going on · 2 items')
   })
   it('a past round counts its own items, carried ones included, as of now; round= alone names its goal', () => {
     const p = plan('R1')
     expect(p.goalShown?.id).toBe('G2')
     expect(p.tiles.scope).toBe(3)
     expect(p.done.items.map(i => i.id)).toEqual(['I8', 'I9'])
-    expect(p.scope?.label).toBe('G2 · R1, past: counted as of now, not as it closed · 3 items')
+    expect(p.scope?.label).toBe('Showing G2 › R1 · past: counted as of now, not as it closed · 3 items')
     expect(p.rounds?.cards[0].href).toContain('&goal=G2&round=R1')
   })
   // PROD 2026-12-05 12:36 CT: R1 read Done 100% beside "5 of 11 done when it closed": the past round took the ledger's
@@ -74,14 +74,14 @@ describe('goal, then round', () => {
     const p = plan(null, 'G1')
     expect(p.rounds).toBeNull()
     expect(p.tiles.scope).toBe(2)
-    expect(p.scope?.label).toBe('G1 · not run in rounds · 2 items')
+    expect(p.scope?.label).toBe('Showing G1 · not run in rounds · 2 items')
   })
-  // Its control: a line that writes no round counts the whole line, with no scope said, as before.
+  // Its control: a line that writes no round counts the whole line as before; the frame says so in the same words.
   it('a line with no rounds is as before', () => {
     const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: undefined } }, at)
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     expect(b.plan.tiles.scope).toBe(6)
-    expect(b.plan.scope).toBeNull()
+    expect(b.plan.scope?.label).toBe('Showing Whole line · 6 items')
     expect(b.plan.goals.map(g => [g.id, g.round])).toEqual([['G1', undefined], ['G2', undefined]])
   })
 })
