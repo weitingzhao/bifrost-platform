@@ -213,7 +213,10 @@ func TestTechDebtAgesWalkEachCommitOnceInTimeOrder(t *testing.T) {
 			return []DebtCommit{{SHA: "c2", At: t0.Add(2 * time.Hour)}, {SHA: "c1", At: t0.Add(time.Hour)},
 				{SHA: "c2", At: t0.Add(2 * time.Hour)}, {SHA: "c1", At: t0.Add(time.Hour)}}, nil
 		},
-		Diff: func(_ context.Context, _, sha string) ([]byte, error) { read = append(read, sha); return diffs[sha], nil },
+		Diff: func(_ context.Context, _, sha string) ([]byte, error) {
+			read = append(read, sha)
+			return diffs[sha], nil
+		},
 	}}
 	s.keepTechDebtAges(context.Background(), "infra", file, Tree{Commit: "c2"})
 	ages, head, ok := s.TechDebtAges()
