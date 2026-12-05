@@ -23,6 +23,7 @@ import (
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
+	stationassembly "github.com/weitingzhao/bifrost-platform/api/internal/station/assembly"
 	"net/http"
 	"net/url"
 	"time"
@@ -33,7 +34,6 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/capmiss"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
@@ -264,7 +264,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(external, cfg).Post("/owner-said", laws.HandlePostOwnerSaid)
 		r.With(read, cfg).Get("/owner-said", laws.HandleGetOwnerSaid)
 		// A find_capability search that found nothing, posted by the platform MCP server (station's directory; #brief services-gaps).
-		r.With(external, cfg).Post("/capability-misses", capmiss.Routes{Host: host{a}}.HandlePost)
+		r.With(external, cfg).Post("/capability-misses", stationassembly.CapMissRoutes{Host: host{a}}.HandlePost)
 		// What each session says as it says it (ledger 8-2-comm-desk/I26): a reporter's token posts, like /owner-said;
 		// only the Owner reads. No database: these answer while the runtime's database is down.
 		r.With(external).Post("/said-stream", said.HandlePost)

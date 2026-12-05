@@ -1268,9 +1268,9 @@
       "self": "bifrost-trade-infra:scripts/agent-host/admission.yaml",
       "contracts": {
         "go_surface": [
-          {"name": "api/internal/agentrt/capmiss.Routes", "users": ["api/internal/server"], "why": "station's HTTP entrance: server mounts POST /agentrt/capability-misses through it"}
+          {"name": "api/internal/station/assembly.CapMissRoutes", "users": ["api/internal/server"], "why": "station's entrance: server mounts POST /agentrt/capability-misses through it"}
         ],
-        "public_packages": ["api/internal/agentrt/capmiss"],
+        "public_packages": ["api/internal/agentrt/capmiss", "api/internal/station/assembly"],
         "request_response": [
           {"method": "POST", "path": "/api/v1/agentrt/capability-misses", "handler": "api/internal/agentrt/capmiss.HandlePost", "consumers": ["mcp"]}
         ],
@@ -1545,6 +1545,13 @@
       ],
       "status": "assigned",
       "basis": "2026-11-19 (LAW-10, business-alignment lane): the agent runtime's record routes, moved out of agentrtapi unchanged (putArtifact of api.go, reads.go, artifacts.go, events.go): PUT /agentrt/artifacts/{id}, GET /agentrt/artifacts, /artifacts/{id} and GET /agentrt/events, with the same SQL, answers, status codes, refusal records and log line. Foundation's because what they serve is the artifact store (agentrt/artifact) and the event ledger (agentrt/eventlog), both foundation, with the shared visibility rules (an Agent host reads no exam artifact or record, no role reads issue: or intake: streams here). Not lineage's: of lineage they use only two checks, a reporter's external work description and a collector's record ownership error, which agentrtapi binds through the Host interface the package declares (ExternalDescription, NotOwnRecord) with identity, the answers and the error mapping. Imports foundation (actuation, actor, artifact, eventlog) only."
+    },
+    "api/internal/station/assembly": {
+      "domains": [
+        "station"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-05 (TD-604): the station domain's entry for the server; aliases capmiss.Routes, the POST /agentrt/capability-misses route the server mounts. Imports station only."
     },
     "api/internal/agentrt/capmiss": {
       "domains": [
