@@ -2,22 +2,21 @@ package server
 
 import (
 	"context"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"os"
 	"time"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
-	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 )
 
 // wireExternalRecords supplies bounded, read-only lists for durable backfill.
 func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources) {
 	src.Questions = s.questionRuntime.Observations()
 	if s.approvals != nil {
-		src.Approvals = approvalfacts.Backfill(s.approvals.Observations)
+		src.Approvals = ownerassembly.ApprovalFactsBackfill(s.approvals.Observations)
 	}
 	src.UnitRuns = s.unitRunsSource()
 	src.UnitsDaily = s.unitsDailySource()

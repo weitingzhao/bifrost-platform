@@ -3,9 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
-	"github.com/weitingzhao/bifrost-platform/api/internal/assessmentview"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
 
 // What the runtime's assessments read from the platform (TD-391,
@@ -23,8 +21,8 @@ func (s *Server) assessmentReader(kind string) func(context.Context, string) map
 		if s.agentRuntime == nil || s.agentRuntime.api.DB == nil {
 			return map[string]any{"error": "assessment runtime is unavailable"}
 		}
-		return assessmentview.Read(ctx, func(ctx context.Context) (json.RawMessage, error) {
-			return assessmentreadings.ReadAssessment(ctx, s.agentRuntime.api.DB, kind, id)
+		return ownerassembly.AssessmentViewRead(ctx, func(ctx context.Context) (json.RawMessage, error) {
+			return ownerassembly.ReadAssessment(ctx, s.agentRuntime.api.DB, kind, id)
 		})
 	}
 }

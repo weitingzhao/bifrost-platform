@@ -3,12 +3,12 @@ package server
 import (
 	"context"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 )
 
 // The shadow of "the platform releases PROD in batches": the judgement is in
@@ -55,7 +55,7 @@ func (s *Server) prodShadowReads() deliveryassembly.HeadProdReads {
 			if err != nil {
 				return nil, err
 			}
-			return approvalreadings.OpenReleaseCards(items, prodShadowAsksAbout, pipeline), nil
+			return ownerassembly.OpenReleaseCards(items, prodShadowAsksAbout, pipeline), nil
 		}
 	}
 	return reads

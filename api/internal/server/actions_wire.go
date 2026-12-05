@@ -23,7 +23,6 @@ import (
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/probe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
 
 // executorContextKey is unexported. An HTTP request cannot construct it, and
@@ -275,7 +274,7 @@ func (s *Server) bindActionExecutors() {
 	})
 	if s.work != nil {
 		svc := s.work.Svc
-		svc.ObserveApply = func(ctx context.Context, summary workactions.Summary) {
+		svc.ObserveApply = func(ctx context.Context, summary ownerassembly.WorkSummary) {
 			if t := traceFrom(ctx); t != nil {
 				t.Object = map[string]any{"request": t.Object, "plan_summary": summary}
 			}

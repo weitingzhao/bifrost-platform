@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/runtimedb"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
@@ -27,12 +26,8 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
@@ -411,7 +406,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if s.approvals == nil {
 				return 0, false, nil
 			}
-			return ownerassembly.LedgerApprovalsReading(s.approvals.Observations, planpace.BriefZone)(ctx, r)
+			return ownerassembly.LedgerApprovalsReading(s.approvals.Observations, ownerassembly.PlanBriefZone)(ctx, r)
 		},
 		Audit: func(ctx context.Context, item string) (ownerassembly.LedgerVerdict, bool, error) {
 			db := rt.api.DB
@@ -469,7 +464,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 	}
 	if s.approvals != nil {
-		s.approvals.Assessment = s.assessmentReader(assessmentreadings.AssessApproval)
+		s.approvals.Assessment = s.assessmentReader(ownerassembly.AssessApproval)
 	}
 	s.wireQuestionAssessments()
 	dsn := strings.TrimSpace(os.Getenv("AGENTRT_DSN"))
@@ -530,9 +525,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		// The approval cards and the questions as rows beside their ConfigMaps (TD-602).
 		if s.questionRuntime != nil {
-			approvalrecords.Bind(pool, s.approvals, s.questionRuntime.Svc)
+			ownerassembly.ApprovalRecordsBind(pool, s.approvals, s.questionRuntime.Svc)
 		} else {
-			approvalrecords.Bind(pool, s.approvals, nil)
+			ownerassembly.ApprovalRecordsBind(pool, s.approvals, nil)
 		}
 		s.startBus(ctx, pool, env, role)
 		// The reading atom's sources, in both roles: the API checks a proposed
@@ -659,14 +654,14 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 // lawassembly.CardsInRegister says of each card; a table read that could not be
 // transcribed holds the plan's half back too, as it held every card back
 // before the two halves were split (2026-11-30).
-func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unacked func(context.Context) ([]questionbridge.AnsweredCard, error)) verificationassembly.ControllerLent {
-	plans := src.Sources
+func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unacked func(context.Context) ([]ownerassembly.QuestionAnsweredCard, error)) verificationassembly.ControllerLent {
+	plans := src.PlanLoopSources
 	c := verificationassembly.ControllerLent{DB: db, Sources: verificationassembly.ControllerSources{Deployed: plans.Deployed}, Env: env, Logf: func(format string, args ...any) {
 		slog.Warn("agentrt controller", "detail", fmt.Sprintf(format, args...))
 	}, Infof: func(format string, args ...any) {
 		slog.Info("agentrt controller", "detail", fmt.Sprintf(format, args...))
 	}}
-	p := &planloop.Loop{DB: db, Sources: plans}
+	p := &ownerassembly.PlanLoop{DB: db, Sources: plans}
 	reg := &lawassembly.Loop{DB: db, Table: src.Register.Table}
 	var (
 		cards []lawassembly.LawCard
@@ -708,7 +703,7 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 			return items, true
 		}
 	}
-	a := &questionbridge.Acker{DB: db, Unacked: unacked, Ack: plans.Ack, Logf: c.Logf, Infof: c.Infof}
+	a := &ownerassembly.QuestionAcker{DB: db, Unacked: unacked, Ack: plans.Ack, Logf: c.Logf, Infof: c.Infof}
 	c.Steps = []verificationassembly.Pass{
 		{Name: "facts", Run: passOf(p.Facts)},
 		{Name: "plan decisions", Run: passOf(p.PlanDecisions)},
@@ -725,7 +720,7 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 			return errors.Join(err, perr, nerr)
 		}},
 	}
-	c.Loops = []verificationassembly.Pass{{Name: "agentrt-plan-observations", Every: planloop.PlanObserveEvery, Run: passOf(p.PlanObservations)}}
+	c.Loops = []verificationassembly.Pass{{Name: "agentrt-plan-observations", Every: ownerassembly.PlanObserveEvery, Run: passOf(p.PlanObservations)}}
 	return c
 }
 
@@ -739,7 +734,7 @@ func (s *Server) lendController(l *verificationassembly.ControllerLent) {
 		ci := s.landingCI()
 		l.CI = &ci
 	}
-	l.FullCIZone = planpace.BriefZone
+	l.FullCIZone = ownerassembly.PlanBriefZone
 }
 
 // passOf is a pass that counts what it did as a step or loop of the

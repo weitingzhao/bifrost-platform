@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/auditstore"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	computeassembly "github.com/weitingzhao/bifrost-platform/api/internal/compute/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
@@ -29,15 +28,12 @@ import (
 	"k8s.io/client-go/kubernetes"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentgovernance"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrules"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"github.com/weitingzhao/bifrost-platform/api/internal/catalog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/checklist"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
-	"github.com/weitingzhao/bifrost-platform/api/internal/instruments"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/network"
@@ -50,7 +46,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/telemetry"
 	tenantassembly "github.com/weitingzhao/bifrost-platform/api/internal/tenant/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
-	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
 
 type Server struct {
@@ -92,14 +87,14 @@ type Server struct {
 	// catalogHealth is the cluster scan's last replicas (map[string]catalog.Health).
 	catalogHealth atomic.Value
 	// instruments answers /governance/instruments (governance_instruments.go).
-	instruments     *instruments.Service
+	instruments     *ownerassembly.InstrumentsService
 	instrumentsOnce sync.Once
 	checklist       *checklist.Handler
 	opsagent        *opsagent.Handler
-	agentgovernance *agentgovernance.Handler
+	agentgovernance *ownerassembly.GovernanceHandler
 	lineage         *lineageassembly.Handler
 	releases        *deliveryassembly.ReleasesHandler
-	work            *workactions.Handler
+	work            *ownerassembly.WorkActionsHandler
 	// The out-of-band operator plane (L-1). It is one deployable: cmd/operator-plane
 	// serves exactly these routes beside the operator plane, where a bad
 	// platform-api release cannot reach it. plane is nil when OPERATOR_PLANE_URL
@@ -123,7 +118,7 @@ type Server struct {
 	approvalsCancel context.CancelFunc
 	// questionRuntime is the Owner-question record; the type lives in
 	// agentrt/questionbridge.
-	questionRuntime *questionbridge.Runtime
+	questionRuntime *ownerassembly.QuestionRuntime
 	releasePolicy   *deliveryassembly.PolicyEngine
 	agentThreads    *lineageassembly.Threads
 	agentRuntime    *agentRuntime
@@ -212,7 +207,7 @@ func New(cfg *config.Config) (*Server, error) {
 		plane:           plane,
 		planeURL:        planeURL,
 		mountPlane:      mountPlane,
-		agentgovernance: agentgovernance.NewHandler(),
+		agentgovernance: ownerassembly.NewGovernanceHandler(),
 		selfhealth:      computeassembly.SelfHealthNewHandler(cfg, selfHealthArgoApps(deliveryA)),
 		network:         network.NewHandler(audit),
 		ibgateway:       ibgatewayH,
@@ -284,7 +279,7 @@ func New(cfg *config.Config) (*Server, error) {
 		core, _, err := clusterH.Service().KubernetesClient()
 		return core, err
 	})
-	srv.agentgovernance.UseTrustOverrideStore(agentgovernance.NewYAMLTrustOverrideStoreWithFallback(
+	srv.agentgovernance.UseTrustOverrideStore(ownerassembly.GovernanceTrustOverrideStoreWithFallback(
 		filepath.Join(cfg.ConfigDir(), "trust-overrides.yaml"),
 		config.BundledFile("trust-overrides.yaml"),
 	))
@@ -299,7 +294,7 @@ func New(cfg *config.Config) (*Server, error) {
 	srv.approvals.SetCreateCheck(srv.approvalCreateCheck)
 	// One open landing grant request per operation (review 694 R-02), one
 	// open rule approval per rule and agentd deployment per host.
-	srv.approvals.SetOpenKey(approvalrules.OpenKey)
+	srv.approvals.SetOpenKey(ownerassembly.RuleOpenKey)
 	srv.approvals.SetPowerOffTarget(computeassembly.NodesPowerOffTarget)
 	ownerassembly.ActionsSetPowerOffTarget(computeassembly.NodesPowerOffTarget)
 	// Host cards are claimed only with a ticket owner-exec makes with this key
@@ -384,7 +379,7 @@ func (s *Server) Router() http.Handler {
 	})
 	// A request for an action the signed policy covers is run, not answered
 	// "call directly" (approvalrules.CoveredRequestRuns).
-	r.Use(approvalrules.CoveredRequestRuns(r, readAndRestore))
+	r.Use(ownerassembly.RuleCoveredRequestRuns(r, readAndRestore))
 
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://127.0.0.1:5180", "http://localhost:5180"},

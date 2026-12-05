@@ -15,7 +15,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
 
 const releasePolicyCheckInterval = time.Hour
@@ -84,13 +83,13 @@ func (s *Server) wireReleasePolicy(releasesSvc *deliveryassembly.ReleasesService
 		CI:         facts,
 		Window:     facts,
 		Deployed:   recordDeployed{svc: releasesSvc},
-		Plans: policyPlans{summarize: func(ctx context.Context, planID string) (workactions.Summary, error) {
+		Plans: policyPlans{summarize: func(ctx context.Context, planID string) (ownerassembly.WorkSummary, error) {
 			if s.work == nil || s.work.Svc == nil {
-				return workactions.Summary{}, errors.New("the manifest actions are not wired")
+				return ownerassembly.WorkSummary{}, errors.New("the manifest actions are not wired")
 			}
 			return s.work.Svc.Summarize(ctx, planID)
 		}},
-		Live: policyLive{managers: func(ctx context.Context, namespace, kind, name string) ([]workactions.ManagedBy, bool, error) {
+		Live: policyLive{managers: func(ctx context.Context, namespace, kind, name string) ([]ownerassembly.WorkManagedBy, bool, error) {
 			if s.work == nil || s.work.Svc == nil {
 				return nil, false, errors.New("the manifest actions are not wired")
 			}

@@ -5,10 +5,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/assessmentreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/questionbridge"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 )
@@ -44,14 +41,14 @@ func (s *Server) mountQuestions(r chi.Router) {
 
 func (s *Server) wireQuestionAssessments() {
 	if s.questionRuntime != nil && s.questionRuntime.Svc != nil {
-		s.questionRuntime.Svc.Assessment = s.assessmentReader(assessmentreadings.AssessCard)
+		s.questionRuntime.Svc.Assessment = s.assessmentReader(ownerassembly.AssessCard)
 	}
 }
 
 // announceQuestionsOnBus hands the questions' transitions to the bus.
 func (s *Server) announceQuestionsOnBus() {
 	if s.questionRuntime != nil && s.questionRuntime.Svc != nil {
-		s.questionRuntime.Svc.Announce = questionbridge.Announcer(func() eventlog.DB { return s.bus.db() })
+		s.questionRuntime.Svc.Announce = ownerassembly.QuestionAnnouncer(func() eventlog.DB { return s.bus.db() })
 		if s.refusals != nil {
 			s.questionRuntime.Svc.Refused = func(wall, actor string, status int) {
 				if actor == "" || strings.ContainsAny(actor, " \t\n") {

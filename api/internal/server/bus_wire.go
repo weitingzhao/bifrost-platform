@@ -1,20 +1,20 @@
 package server
 
 import (
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"context"
 	"errors"
 	"fmt"
-	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"github.com/weitingzhao/bifrost-platform/api/internal/opsagent"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"log/slog"
 	"net/http"
 	"os"
@@ -30,15 +30,14 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planpace"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/dailynotice"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/drill"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gate"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/gatecluster"
 	bushook "github.com/weitingzhao/bifrost-platform/api/internal/bus/hook"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/mailwake"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/ownerq"
-	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/registry"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/relay"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/states"
@@ -295,7 +294,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		}
 		return ""
 	}
-	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: planpace.BriefZone,
+	dailynotice.StartOnProd(ctx, os.Getenv, dailynotice.Sources{DB: s.bus.db, Zone: ownerassembly.PlanBriefZone,
 		Readout: coordassembly.EvalHandler(s.bus.db, s.evalProm, coordassembly.EvalLookups{Tasks: s.evalFailedTasks, Read: commitMessage,
 			DomainOf: domainOf, MapStatus: s.catalogScanner().KeptStatus}, nil),
 		Status: s.catalogScanner().KeptStatus,

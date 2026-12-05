@@ -2,16 +2,13 @@ package server
 
 import (
 	"context"
-	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
-	"net/http"
-	"time"
-
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/approvalfacts"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planloop"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/seenfacts"
+	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
+	"net/http"
+	"time"
 )
 
 // What the agent runtime reads of the platform's stores lives in the
@@ -55,7 +52,7 @@ func (s *Server) agentRuntimeMains() mainHead {
 // agentrtSources are the plan loop's sources and the law register's
 // (Register), which the controller's laws step reads (agentRuntimeController).
 type agentrtSources struct {
-	planloop.Sources
+	ownerassembly.PlanLoopSources
 	Register lawSources
 }
 
@@ -87,14 +84,14 @@ type (
 // ok=false: the plan loop records nothing for it, a fact seen before stays
 // seen, and gates_passed on the deployment is unknown.
 func agentRuntimeSources(ap approvalReader, question func(context.Context, string) (seenfacts.Question, bool), ci deliveryassembly.DeliveryCIReader, rel currentDeployment) agentrtSources {
-	src := agentrtSources{Sources: planloop.Sources{
+	src := agentrtSources{PlanLoopSources: ownerassembly.PlanLoopSources{
 		Approval: func(context.Context, int64) (seenfacts.ApprovalFact, bool) { return seenfacts.ApprovalFact{}, false },
 		Question: func(context.Context, string) (seenfacts.Question, bool) { return seenfacts.Question{}, false },
 		CI:       func(context.Context, string, string) (string, string, bool) { return "", "", false },
 		Deployed: func(context.Context, string) (string, map[string]any, bool) { return "", nil, false },
 	}}
 	if ap != nil {
-		src.Approval = approvalfacts.ByNumber(ap.Lookup)
+		src.Approval = ownerassembly.ApprovalFactsByNumber(ap.Lookup)
 		// The executed law_amend cards the store holds, their params read by
 		// legislation's reader (lawassembly.ReadLawAmend); a card that does not
 		// read is skipped, since the store refused it at creation. Both

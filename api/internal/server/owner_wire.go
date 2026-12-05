@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalrecords"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	"strings"
 	"time"
@@ -12,9 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
-	"github.com/weitingzhao/bifrost-platform/api/internal/actuationpolicy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/cluster"
 	"github.com/weitingzhao/bifrost-platform/api/internal/config"
 	"github.com/weitingzhao/bifrost-platform/api/internal/notice"
@@ -33,7 +30,7 @@ func (s *Server) mountOwner(r chi.Router) {
 	}, ownerassembly.Handlers{
 		Governance:       s.agentgovernance,
 		ApprovalReadings: s.handleApprovalReadings,
-		Waits: approvalreadings.WaitsRoute{
+		Waits: ownerassembly.ApprovalWaitsRoute{
 			Approvals: func() ([]ownerassembly.ApprovalsApproval, error) {
 				if s.approvals == nil {
 					return nil, nil
@@ -43,7 +40,7 @@ func (s *Server) mountOwner(r chi.Router) {
 			Questions: s.questionRuntime.RetainedQuestions,
 			// Each seat's latest status, in the window the seats page reads,
 			// as plain data: the coordination desk's record stays its own.
-			Seats: func() ([]approvalreadings.SeatWait, error) {
+			Seats: func() ([]ownerassembly.ApprovalSeatWait, error) {
 				db := s.recordDB()
 				if db == nil {
 					return nil, nil
@@ -55,14 +52,14 @@ func (s *Server) mountOwner(r chi.Router) {
 					return nil, err
 				}
 				seen := map[string]bool{}
-				var out []approvalreadings.SeatWait
+				var out []ownerassembly.ApprovalSeatWait
 				for _, r := range recs { // newest first: a seat's first is its latest
 					if seen[r.Seat] || r.Problem != "" {
 						seen[r.Seat] = true
 						continue
 					}
 					seen[r.Seat] = true
-					sw := approvalreadings.SeatWait{Seat: r.Seat, WaitingOn: r.WaitingOn}
+					sw := ownerassembly.ApprovalSeatWait{Seat: r.Seat, WaitingOn: r.WaitingOn}
 					if r.Wait != nil {
 						sw.HasWait, sw.What, sw.Since, sw.MaxMinutes, sw.EscalateTo = true, r.Wait.What, r.Wait.Since, r.Wait.MaxMinutes, r.Wait.EscalateTo
 					}
@@ -73,21 +70,21 @@ func (s *Server) mountOwner(r chi.Router) {
 		}.ServeHTTP,
 		// The cards as the event ledger last saw them, and the seat each
 		// requester sits as from the roster the map keeps.
-		RecordRows: approvalrecords.CompareRoute{DB: s.recordDB,
+		RecordRows: ownerassembly.ApprovalRecordsCompareRoute{DB: s.recordDB,
 			Approvals: func() (map[string]string, error) {
 				if s.approvals == nil {
 					return map[string]string{}, nil
 				}
-				return approvalrecords.ApprovalStatuses(s.approvals.Observations)()
+				return ownerassembly.ApprovalRecordsApprovalStatuses(s.approvals.Observations)()
 			},
 			Questions: func() (map[string]string, error) {
 				if s.questionRuntime == nil || s.questionRuntime.Svc == nil {
 					return map[string]string{}, nil
 				}
-				return approvalrecords.QuestionStatuses(s.questionRuntime.Svc.Observations)()
+				return ownerassembly.ApprovalRecordsQuestionStatuses(s.questionRuntime.Svc.Observations)()
 			}}.ServeHTTP,
-		WallBlocks: approvalreadings.BlocksRoute{
-			Facts: func(since time.Time) ([]approvalreadings.BlockFact, error) {
+		WallBlocks: ownerassembly.ApprovalBlocksRoute{
+			Facts: func(since time.Time) ([]ownerassembly.ApprovalBlockFact, error) {
 				db := s.recordDB()
 				if db == nil {
 					return nil, fmt.Errorf("no event ledger")
@@ -103,9 +100,9 @@ func (s *Server) mountOwner(r chi.Router) {
 				if err != nil {
 					return nil, err
 				}
-				out := make([]approvalreadings.BlockFact, 0, len(rows))
+				out := make([]ownerassembly.ApprovalBlockFact, 0, len(rows))
 				for _, r := range rows {
-					if f, ok := approvalreadings.FactOfBody(r.Body); ok {
+					if f, ok := ownerassembly.ApprovalBlockFactOfBody(r.Body); ok {
 						out = append(out, f)
 					}
 				}
@@ -173,7 +170,7 @@ func (srv *Server) wireWorkActions(cfg *config.Config, clusterH *cluster.Handler
 // through delivery.MirrorPolicy. A nil policy stays a nil interface, so
 // delivery still refuses every sync with its own words rather than calling
 // the policy's method on a nil pointer.
-func (srv *Server) deliveryMirrorPolicy(p *actuationpolicy.Policy) {
+func (srv *Server) deliveryMirrorPolicy(p *ownerassembly.ActuationPolicy) {
 	if p == nil {
 		srv.delivery.SetPolicy(nil)
 		return

@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
-	"github.com/weitingzhao/bifrost-platform/api/internal/approvalreadings"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/readerseen"
 	"github.com/weitingzhao/bifrost-platform/api/internal/kubemetrics"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -69,7 +69,7 @@ func (s *Server) headWorldOf() *deliveryassembly.HeadLive {
 			if err != nil {
 				return "", err
 			}
-			return approvalreadings.ApprovedReleaseWaiting(items, time.Now()), nil
+			return ownerassembly.ApprovedReleaseWaiting(items, time.Now()), nil
 		},
 	})
 }

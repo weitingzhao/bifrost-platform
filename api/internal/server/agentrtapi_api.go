@@ -36,7 +36,6 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planapi"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/recordsapi"
 	lawassembly "github.com/weitingzhao/bifrost-platform/api/internal/law/assembly"
 )
@@ -144,7 +143,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 	// The handlers are in their domains' packages (2026-11-19, OWNER_LAW
 	// #28); their routes and abilities are here with every other, and so are
 	// the bindings of one domain's port to another's code.
-	plan := planapi.Routes{Host: host{a}, WorkSpans: lineageassembly.WorkSpans, RecorderLogs: recorderLogs{}}
+	plan := ownerassembly.PlanAPIRoutes{Host: host{a}, WorkSpans: lineageassembly.WorkSpans, RecorderLogs: recorderLogs{}}
 	laws := lawassembly.Routes{Host: host{a}, Plans: lawPlans, SitsIn: func(actor, domain string) (bool, bool) {
 		if a == nil || a.Roster == nil {
 			return false, false

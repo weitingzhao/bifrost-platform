@@ -3,9 +3,9 @@ package server
 import (
 	"context"
 	"errors"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/releasepolicy"
-	"github.com/weitingzhao/bifrost-platform/api/internal/workactions"
 )
 
 // What the release policy's apply section reads (LAW-6): the plan
@@ -16,7 +16,7 @@ import (
 // policyPlans reads a plan through the service that will apply it, so the
 // policy judges the objects Apply would write.
 type policyPlans struct {
-	summarize func(ctx context.Context, planID string) (workactions.Summary, error)
+	summarize func(ctx context.Context, planID string) (ownerassembly.WorkSummary, error)
 }
 
 func (p policyPlans) ApplyPlan(ctx context.Context, planID string) (releasepolicy.ApplyPlan, error) {
@@ -40,7 +40,7 @@ func (p policyPlans) ApplyPlan(ctx context.Context, planID string) (releasepolic
 // policyLive reads an object's field managers through the service that
 // knows which kinds the applier writes.
 type policyLive struct {
-	managers func(ctx context.Context, namespace, kind, name string) ([]workactions.ManagedBy, bool, error)
+	managers func(ctx context.Context, namespace, kind, name string) ([]ownerassembly.WorkManagedBy, bool, error)
 }
 
 func (p policyLive) Managers(ctx context.Context, namespace, kind, name string) ([]releasepolicy.FieldManager, bool, error) {
