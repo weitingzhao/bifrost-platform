@@ -472,7 +472,7 @@ func TestReadyQueueOnMainByContent(t *testing.T) {
 	if len(out) != 1 || len(out[0].OnMain) != 1 || len(out[0].Waiting) != 3 {
 		t.Fatalf("%+v", out)
 	}
-	if e := out[0].OnMain[0]; e.Branch != "ready/e" || e.OnMainBy != "content" || e.State != deliveryview.ReadyOnMain || !e.MainRead {
+	if e := out[0].OnMain[0]; e.Branch != "ready/e" || e.OnMainBy != "content" || e.State != "on_main" || !e.MainRead {
 		t.Errorf("e %+v", e)
 	}
 	for _, b := range out[0].Waiting {
