@@ -111,6 +111,16 @@ apply:
     - group: monitoring.coreos.com
       resource: scrapeconfigs
       kind: ScrapeConfig
+    # TD-618: the monitoring stack's own Prometheus and Alertmanager, so their
+    # resources, scheduling and retention change by plan/apply. Admission
+    # (bifrost-applier-monitoring-cr) keeps them in monitoring and on their
+    # own service accounts: the operator, not the applier, creates their pods.
+    - group: monitoring.coreos.com
+      resource: prometheuses
+      kind: Prometheus
+    - group: monitoring.coreos.com
+      resource: alertmanagers
+      kind: Alertmanager
   # In the delivery namespace only Tekton definition objects are allowed.
   cicd_resources:
     - group: tekton.dev
