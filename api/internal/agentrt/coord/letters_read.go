@@ -11,6 +11,7 @@ package coord
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,12 @@ type LetterFilter struct {
 	// Kind keeps one kind (ask, answer, help, handover, note) or envelope type.
 	Kind  string
 	Limit int
+	// Unanswered keeps the asks no letter came back for, read in the
+	// database: an ask (kind ask) with no later letter from its receiver to
+	// its sender, the rule seat.ask.overdue uses.
+	Unanswered bool
+	// About keeps the letters whose envelope's about names this id.
+	About string
 }
 
 // Letter is one letter as the Ops page shows it.
@@ -73,6 +80,12 @@ func ReadAllLetters(ctx context.Context, db eventlog.DB, f LetterFilter, now tim
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 200
 	}
+	// kind and about are read from the body, after the database: read
+	// more than the limit then, and keep the newest limit that pass.
+	rows := f.Limit
+	if f.Kind != "" || f.About != "" {
+		rows = filteredLetterRows
+	}
 	var out []Letter
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		out = nil
@@ -82,7 +95,9 @@ func ReadAllLetters(ctx context.Context, db eventlog.DB, f LetterFilter, now tim
 		      WHERE r.from_actor_id = m.to_actor_id AND r.to_actor_id = m.from_actor_id AND r.created_at > m.created_at) END
 		  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
 		  WHERE m.created_at >= $1 AND m.to_actor_id <> $2 AND ($3 = '' OR m.from_actor_id = $3 OR m.to_actor_id = $3)
-		  ORDER BY m.created_at DESC, m.message_id DESC LIMIT $4) x ORDER BY 6, 1`, f.Since, StatusBoard, f.Actor, f.Limit)
+		    AND (NOT $5 OR (m.message_kind = 'ask' AND m.from_actor_id <> $2 AND NOT EXISTS (SELECT 1 FROM agentrt.message r
+		      WHERE r.from_actor_id = m.to_actor_id AND r.to_actor_id = m.from_actor_id AND r.created_at > m.created_at)))
+		  ORDER BY m.created_at DESC, m.message_id DESC LIMIT $4) x ORDER BY 6, 1`, f.Since, StatusBoard, f.Actor, rows, f.Unanswered)
 		if err != nil {
 			return err
 		}
@@ -97,6 +112,9 @@ func ReadAllLetters(ctx context.Context, db eventlog.DB, f LetterFilter, now tim
 			if f.Kind != "" && l.Kind != f.Kind && l.Type != f.Kind {
 				continue
 			}
+			if f.About != "" && !slices.Contains(l.About, f.About) {
+				continue
+			}
 			out = append(out, l)
 		}
 		return rows.Err()
@@ -104,9 +122,16 @@ func ReadAllLetters(ctx context.Context, db eventlog.DB, f LetterFilter, now tim
 	if err != nil {
 		return nil, err
 	}
+	if len(out) > f.Limit {
+		out = out[len(out)-f.Limit:]
+	}
 	linkAnswers(out, now)
 	return out, nil
 }
+
+// filteredLetterRows is how many letters a read filtered by kind or about
+// takes from the database before filtering: a week holds about 6,500.
+const filteredLetterRows = 10000
 
 // linkAnswers takes a reply_to answer when it came sooner, and sets the
 // asks' waits.

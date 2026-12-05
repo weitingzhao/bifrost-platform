@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/artifact"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
@@ -71,5 +73,53 @@ func TestReadAllLettersMasksAndLinksAnswersPG(t *testing.T) {
 	}
 	if _, err := coord.ReadAllLetters(ctx, pool, coord.LetterFilter{Since: time.Now().Add(-8 * 24 * time.Hour)}, time.Now()); err == nil {
 		t.Fatal("a read past a week was taken")
+	}
+}
+
+// Origin: 2026-12-05, the plan page (10-cockpit/I24) rereads the asks nobody
+// answered every 60 seconds and had to pull a week of letters to find them.
+// unanswered keeps, before the limit, the asks with no letter back from their
+// receiver to their sender; about keeps the letters naming an id. Controls:
+// an answered ask, a note, and an ask about another id are left out.
+func TestUnansweredAsksAndAboutAreReadInTheDatabasePG(t *testing.T) {
+	t.Parallel()
+	_, pool, a := conclusionDB(t)
+	_, _, err := artifact.UploadArtifact(ctx, pool, actor.Writer{Actor: "thread:local_peer", Token: "fixture"}, "message", "text/plain", []byte("register the peer"))
+	ok2(t, err)
+	var open, answered string
+	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		var err error
+		if open, err = coord.PostMessage(ctx, tx, a.Actor, "owner", "ask", []byte(`{"v":1,"type":"ask","summary":"open","about":["10-cockpit/I24"]}`)); err != nil {
+			return err
+		}
+		if _, err = coord.PostMessage(ctx, tx, a.Actor, "owner", "ask", []byte(`{"v":1,"type":"ask","summary":"elsewhere","about":["x/I1"]}`)); err != nil {
+			return err
+		}
+		if _, err = coord.PostMessage(ctx, tx, a.Actor, "owner", "note", []byte(`{"v":1,"type":"note","summary":"fyi","about":["10-cockpit/I24"]}`)); err != nil {
+			return err
+		}
+		answered, err = coord.PostMessage(ctx, tx, a.Actor, "thread:local_peer", "ask", []byte(`{"v":1,"type":"ask","summary":"asked a peer"}`))
+		return err
+	}))
+	// The answer comes later: in its own transaction (created_at is the
+	// transaction's time).
+	ok2(t, eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		_, err := coord.PostMessage(ctx, tx, "thread:local_peer", a.Actor, "answer", []byte(`{"v":1,"type":"note","summary":"here"}`))
+		return err
+	}))
+	ls, err := coord.ReadAllLetters(ctx, pool, coord.LetterFilter{Unanswered: true, About: "10-cockpit/I24", Limit: 1}, time.Now())
+	ok2(t, err)
+	if len(ls) != 1 || ls[0].ID != open || ls[0].AnsweredAt != nil {
+		t.Fatalf("unanswered about 10-cockpit/I24: %+v", ls)
+	}
+	all, err := coord.ReadAllLetters(ctx, pool, coord.LetterFilter{Unanswered: true}, time.Now())
+	ok2(t, err)
+	if len(all) != 2 {
+		t.Fatalf("two open asks: %+v", all)
+	}
+	for _, l := range all {
+		if l.ID == answered || l.Kind != "ask" {
+			t.Fatalf("an answered ask or a non-ask kept: %+v", l)
+		}
 	}
 }

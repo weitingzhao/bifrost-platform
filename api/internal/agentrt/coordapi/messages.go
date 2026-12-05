@@ -216,7 +216,7 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	q := r.URL.Query()
-	f := coord.LetterFilter{Actor: q.Get("with"), Kind: q.Get("kind")}
+	f := coord.LetterFilter{Actor: q.Get("with"), Kind: q.Get("kind"), Unanswered: q.Get("unanswered") == "1", About: q.Get("about")}
 	if s := q.Get("since"); s != "" {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {
@@ -243,7 +243,7 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 		letters = []coord.Letter{}
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"letters": letters, "read_at": now.UTC().Format(time.RFC3339),
-		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught. waited_seconds is for asks (kind ask, or type ask or decide): to answered_at, or, unanswered, to this answer's read_at, not to the letter's read_at"})
+		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught. unanswered=1 keeps the asks (kind ask) no letter came back for from their receiver to their sender, filtered before limit; about=<id> keeps letters whose about names the id. waited_seconds is for asks (kind ask, or type ask or decide): to answered_at, or, unanswered, to this answer's read_at, not to the letter's read_at"})
 }
 
 // wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too basis: wall_blocks
