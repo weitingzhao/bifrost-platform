@@ -15,8 +15,9 @@ import type { LedgerEntry } from './lineBlocks'
 /** Two days of commits, so the last 24 hours are whole whatever the hour. The read is cached on the platform for up
  *  to five minutes: a commit can take that long to show; a task letter's read or delivery shows at the next refresh. */
 export const LINEAGE_PATH = '/api/v1/lineage?days=2'
-/** A sign of the item itself this recent reads as moving. */
-export const MOVING_MINUTES = 10
+/** A sign of the item itself this recent reads as moving: someone is doing it. Agents commit, read and deliver in
+ *  bursts; half an hour without one is the first point the page calls it not moving. */
+export const MOVING_MINUTES = 30
 export const RECENT_HOURS = 24
 /** The page asks again this often while it is open. */
 export const LIVE_REFRESH_MS = 30_000
@@ -45,8 +46,16 @@ export type ActivityState = 'moving' | 'awake' | 'asleep' | 'none'
 export type ItemActivity = { state: ActivityState; who: string | null; what: string; ago: string | null; at: string | null; title: string }
 
 export type RecentKind = 'commit' | 'main' | 'stg' | 'prod' | 'sent' | 'read' | 'delivered' | 'verdict' | 'ledger'
-/** One thing that happened, in words the system puts together from the record. */
-export type RecentRow = { at: string; ago: string; who: string; item: string; text: string; kind: RecentKind }
+/** One thing that happened, in words the system puts together from the record; a release of several commits is one
+ *  row, its commits in `more`. */
+export type RecentRow = { at: string; ago: string; who: string; item: string; text: string; kind: RecentKind; more?: string[] }
+
+/** Where an in-progress item stands right now, by the records alone: someone doing it, waiting on something the
+ *  records name (a release, another line's delivery, an acceptance, the Owner or what the ledger says it waits on),
+ *  or not moving. */
+export type FlowKind = 'doing' | 'waiting' | 'idle'
+export type ItemFlow = { kind: FlowKind; what: string; ago: string | null; title: string }
+export const FLOW_WORD: Record<FlowKind, string> = { doing: 'doing', waiting: 'waiting', idle: 'not moving' }
 
 export type LiveRead = { lineage?: Read<Lineage>; workforce?: Read<AliveMap> }
 
@@ -140,6 +149,32 @@ export function activityOf(e: LedgerEntry, live: LiveRead, tasks: readonly Hande
   return { state, who, what: `${newest.what}${why}`, ago: ago(newest.at, now), at: newest.at, title }
 }
 
+/**
+ * The item's flow. Doing: its activity is moving. Waiting, first match: what the ledger says it waits on (a boundary
+ * item; the Owner's cards are in Needs you), a delivery not yet judged, a task letter another session has not
+ * delivered, its commits waiting on a release (`release`, from the delivery reads). Otherwise not moving, for as long
+ * as its newest sign is old; an item no record ties to a session says that the match is missing, not that nobody is
+ * on it.
+ */
+export function flowOf(e: LedgerEntry, act: ItemActivity | null, release: { text: string; waitedSeconds: number | null } | null, tasks: readonly HandedTask[], self: string | null, live: LiveRead, now: number): ItemFlow {
+  if (act?.state === 'moving') return { kind: 'doing', what: [act.who, act.what].filter(Boolean).join(' · '), ago: act.ago, title: act.title }
+  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
+  const since = (at: string | null | undefined) => (at && Number.isFinite(ms(at)) ? ago(at, now) : null)
+  if (e.status === 'boundary') {
+    const what = e.wait?.what ?? e.waiting_on ?? null
+    return { kind: 'waiting', what: what ? `waits on ${clip(what, 90)}` : 'waits; on what is not written in the ledger', ago: since(e.wait?.since ?? e.since), title: what ?? 'the ledger marks it waiting and names nothing' }
+  }
+  const mine = tasksOfItem(e, tasks)
+  const judged = mine.filter(t => t.delivered_at && !t.verdict).sort((a, b) => ms(b.delivered_at!) - ms(a.delivered_at!))[0]
+  if (judged) return { kind: 'waiting', what: `waits on acceptance: ${nameOf(people, judged.to)} delivered, ${nameOf(people, judged.from)} has not judged`, ago: since(judged.delivered_at), title: `${judged.task_id}: ${judged.summary}` }
+  const out = mine.filter(t => (t.state === 'queued' || t.state === 'claimed') && (self == null || bare(t.to) !== bare(self))).sort((a, b) => ms(b.at) - ms(a.at))[0]
+  if (out) return { kind: 'waiting', what: `waits on ${nameOf(people, out.to)} to deliver (${out.state === 'queued' ? 'unread' : 'read'})`, ago: since(out.at), title: `${out.task_id}: ${out.summary}` }
+  // The stage text already says how long it has waited; ago is not said twice.
+  if (release) return { kind: 'waiting', what: `waits on release: ${release.text}`, ago: null, title: release.text }
+  if (act?.at) return { kind: 'idle', what: `no sign for ${act.ago}${act.who ? ` · last ${act.who}` : ''}`, ago: act.ago, title: act.title }
+  return { kind: 'idle', what: act?.what.replace(/^not measured: /, '') ?? 'no record of this item read', ago: null, title: 'No commit, task letter or delivery ties a session to this item: a missing match, not proof that nobody is on it.' }
+}
+
 /** A receiver's own state for a task letter it was handed: awake or asleep and its newest sign, from the map. */
 export function peerOf(to: string, live: LiveRead, now: number): string | null {
   if (!live.workforce?.ok) return null
@@ -156,8 +191,8 @@ export function peerOf(to: string, live: LiveRead, now: number): string | null {
 export function recentOf(items: readonly LedgerEntry[], live: LiveRead, tasks: readonly HandedTask[], line: string, now: number, limit = 40): { rows: RecentRow[]; reason: string | null } {
   const since = now - RECENT_HOURS * 3_600_000
   const rows: RecentRow[] = []
-  const add = (at: string | null | undefined, who: string | null, item: string, text: string, kind: RecentKind) => {
-    if (at && ms(at) >= since && ms(at) <= now + 60_000) rows.push({ at, ago: ago(at, now), who: who ?? '–', item, text, kind })
+  const add = (at: string | null | undefined, who: string | null, item: string, text: string, kind: RecentKind, more?: string[]) => {
+    if (at && ms(at) >= since && ms(at) <= now + 60_000) rows.push({ at, ago: ago(at, now), who: who ?? '–', item, text, kind, ...(more ? { more } : {}) })
   }
   const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
   const titleOf = new Map<string, string>()
@@ -166,12 +201,24 @@ export function recentOf(items: readonly LedgerEntry[], live: LiveRead, tasks: r
   if (live.lineage?.ok) {
     const byWork = commitsByWork(live.lineage.data)
     const seen = new Set<string>()
+    // A release run carries several commits: one row per run and environment.
+    const runs = new Map<string, { env: string; at: string; who: string; subjects: string[]; items: Set<string> }>()
     for (const [k, title] of titleOf) for (const c of byWork.get(k) ?? []) {
       if (seen.has(c.sha)) continue
       seen.add(c.sha)
       const subj = c.subject ? clip(c.subject, 90) : c.sha.slice(0, 9)
       add(c.at, nameOf(people, c.session), title, `${c.landed ? 'commit on main' : 'commit, not on main yet'}: ${subj} (${c.repo.replace(/^bifrost-/, '')})`, c.landed ? 'main' : 'commit')
-      for (const r of c.reached ?? []) if (r.env === 'stg' || r.env === 'prod') add(r.at, r.run ? r.run.replace(/-\d+$/, '') : 'release', title, `reached ${r.env.toUpperCase()}: ${subj}`, r.env)
+      for (const r of c.reached ?? []) if (r.env === 'stg' || r.env === 'prod') {
+        const key = `${r.env}|${r.run ?? r.at.slice(0, 16)}`
+        const run = runs.get(key)
+        if (run) { run.subjects.push(subj); run.items.add(title); if (ms(r.at) > ms(run.at)) run.at = r.at }
+        else runs.set(key, { env: r.env, at: r.at, who: r.run ? r.run.replace(/-\d+$/, '') : 'release', subjects: [subj], items: new Set([title]) })
+      }
+    }
+    for (const r of runs.values()) {
+      const n = r.subjects.length
+      const item = r.items.size === 1 ? [...r.items][0] : `${r.items.size} items`
+      add(r.at, r.who, item, n === 1 ? `reached ${r.env.toUpperCase()}: ${r.subjects[0]}` : `${n} commits reached ${r.env.toUpperCase()}: ${r.subjects[0]} and ${n - 1} more`, r.env as RecentKind, n > 1 ? r.subjects : undefined)
     }
   } else reasons.push(live.lineage ? `commits not read (${live.lineage.reason})` : 'commits not read')
   const tied = (t: HandedTask) => { const w = taskWork(t); return (w && titleOf.get(w)) || 'not tied to an item' }

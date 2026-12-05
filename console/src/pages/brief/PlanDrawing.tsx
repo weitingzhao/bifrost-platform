@@ -2,7 +2,7 @@ import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
 import { Activity, AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
-import { RECENT_HOURS } from './liveActivity'
+import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
@@ -92,17 +92,36 @@ function Row({ it }: { it: PlanItem }) {
     <PlanRow
       state={it.overdue ? 'overdue' : ITEM_STATE[it.state] ?? 'idle'}
       name={it.title}
-      {...(it.stage ? { chips: <PlanChip tone={it.stage.late ? 'warn' : 'quiet'}>{it.stage.text}</PlanChip> } : {})}
+      {...(it.stage ? { chips: <PlanChip tone={it.stage.late ? 'warn' : 'quiet'} {...(it.stage.title ? { title: it.stage.title } : {})}>{it.stage.text}</PlanChip> } : {})}
       id={it.work.length ? it.work.join(', ') : it.id}
       progress={it.progress ? { done: it.progress.done, total: it.progress.total } : null}
       stuck={it.blocked ?? undefined}
       due={it.due ? (it.overdue ? `overdue · ${it.due}` : it.due) : undefined}
       overdue={it.overdue}
       changed={it.changed ? <span {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed}</span> : '–'}
-      {...(it.activity ? { activity: <Activity state={it.activity.state} what={it.activity.what} title={it.activity.title} {...(it.activity.who ? { who: it.activity.who } : {})} {...(it.activity.ago ? { ago: it.activity.ago } : {})} /> } : {})}
+      {...(it.activity ? { activity: <ItemActivityLine it={it} /> } : {})}
       {...(detail.length ? { detail: <>{detail}</> } : {})}
     />
   )
+}
+
+/** The line under an in-progress row: the doer and, by the flow, what it is doing, what it waits on and how long, or
+ *  how long nothing moved. */
+function ItemActivityLine({ it }: { it: PlanItem }) {
+  const a = it.activity!, f = it.flow
+  const what = f ? `${f.what}${f.kind === 'waiting' && f.ago ? ` · ${f.ago}` : ''}` : a.what
+  const ago = f && f.kind !== 'doing' ? null : a.ago
+  return <Activity state={a.state} what={f && f.kind === 'doing' ? a.what : what} title={f?.title ?? a.title} {...(a.who ? { who: a.who } : {})} {...(ago ? { ago } : {})} />
+}
+
+/** In progress split by the flow (doing, waiting, not moving), each its own group with its count. */
+function FlowGroups({ items }: { items: PlanItem[] }) {
+  if (!items.length) return <None />
+  if (!items.some(i => i.flow)) return <Rows items={items} />
+  return <>{(['doing', 'waiting', 'idle'] as const).map(k => {
+    const these = items.filter(i => i.flow?.kind === k)
+    return these.length ? <Fragment key={k}><h4 className="plan-sub" data-flow={k}>{FLOW_WORD[k][0].toUpperCase() + FLOW_WORD[k].slice(1)} <span className="plan-group-n">{these.length}</span></h4><Rows items={these} /></Fragment> : null
+  })}</>
 }
 
 /** A group of rows. On a phone only the first three show, with "n more" to open the rest (layout §二). */
@@ -247,7 +266,7 @@ function Recent({ value }: { value: LinePlanView['recent'] }) {
             <li key={`${r.at}-${r.kind}-${i}`} data-kind={r.kind}>
               <time dateTime={r.at} title={r.at}>{r.ago} ago</time>
               <b title={r.who}>{r.who}</b>
-              <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.text}</span>
+              <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.more ? <details className="plan-recent-more"><summary>{r.text}</summary><ul>{r.more.map((m, j) => <li key={j}>{m}</li>)}</ul></details> : r.text}</span>
             </li>
           ))}
         </ul>
@@ -312,7 +331,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       {v.noCard.length ? <Section name="Says it waits on the Owner, no card" count={v.noCard.length}><Asks asks={v.noCard} /></Section> : null}
     </>,
     'in-progress': <>
-      <Section id="in-progress" name="In progress" count={v.inProgress.length ? `${v.inProgressParts.inProgress} in progress · ${v.inProgressParts.waiting} waiting` : undefined}><Rows items={v.inProgress} /></Section>
+      <Section id="in-progress" name="In progress" count={!v.inProgress.length ? undefined : v.inProgressParts.flow ? `${v.inProgressParts.flow.doing} doing · ${v.inProgressParts.flow.waiting} waiting · ${v.inProgressParts.flow.idle} not moving` : `${v.inProgressParts.inProgress} in progress · ${v.inProgressParts.waiting} waiting`}><FlowGroups items={v.inProgress} /></Section>
     </>,
     'not-started': <>
       <Section id="not-started" name="Not started" count={ns || undefined}>

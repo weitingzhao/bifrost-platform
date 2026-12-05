@@ -4,7 +4,7 @@ import { type Block, type Cell, type Read, type SessionManifest, muted } from '.
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
-import { type LiveRead, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, peerOf, recentOf } from './liveActivity'
+import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf } from './liveActivity'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText, landedPercent } from './planView'
 
@@ -30,7 +30,7 @@ export type ReleaseRead = {
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
 const stageLine = (s: ReturnType<typeof itemStage>): PlanItem['stage'] =>
-  s == null ? null : 'unknown' in s ? { text: `not placed: ${s.unknown}`, late: false } : { text: s.text, late: s.late }
+  s == null ? null : 'unknown' in s ? { text: 'not placed', late: false, title: `not placed: ${s.unknown}` } : { text: s.text, late: s.late }
 
 export type LedgerEntry = {
   id: string
@@ -259,6 +259,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const liveAsked = release.lineage != null
   const planItem = (e: LedgerEntry, live = false): PlanItem => {
     const st = stateWord(e)
+    const stage = e.status === 'ok' ? null : stageOfItem(e)
+    const activity = live && liveAsked ? activityOf(e, release, lineTasks, now) : null
     const c = changedOf(e)
     const what = e.status === 'boundary' ? waitWhat(e) ?? e.request : undefined
     const card = cardOf(e)
@@ -273,8 +275,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       due: e.until ? day(e.until) : null, overdue,
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
-      stage: stageLine(e.status === 'ok' ? null : stageOfItem(e)),
-      activity: live && liveAsked ? activityOf(e, release, lineTasks, now) : null,
+      stage: stageLine(stage),
+      activity,
+      flow: activity ? flowOf(e, activity, stage && 'stage' in stage ? { text: stage.text, waitedSeconds: stage.waitedSeconds } : null, lineTasks, seatSession, release, now) : null,
     }
   }
   // Items on the Owner sit in Needs you, items that say so with no card in their own section; In progress has the rest.
@@ -310,8 +313,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   for (const q of questions) needsYou.push({ what: q.title, ref: `question #${q.number}`, state: 'open on the platform', waited: agoText(q.created_at, now), red: true })
   const asksRead = asks.requests?.ok === true && asks.questions?.ok === true
   const waitingOnYou = needsYou.length
-  const inProgressParts = { inProgress: inProgress.filter(i => i.state !== 'waiting').length, waiting: inProgress.filter(i => i.state === 'waiting').length }
-  const partsText = `${inProgressParts.inProgress} in progress · ${inProgressParts.waiting} waiting`
+  // With the live reads, In progress is split by what the records say now (doing, waiting on something named, not
+  // moving); without them, by the ledger's state words.
+  const flowCount = (k: FlowKind) => inProgress.filter(i => i.flow?.kind === k).length
+  const flow = liveAsked ? { doing: flowCount('doing'), waiting: flowCount('waiting'), idle: flowCount('idle') } : null
+  const inProgressParts = { inProgress: inProgress.filter(i => i.state !== 'waiting').length, waiting: inProgress.filter(i => i.state === 'waiting').length, flow }
+  const partsText = flow ? `${flow.doing} doing · ${flow.waiting} waiting · ${flow.idle} not moving` : `${inProgressParts.inProgress} in progress · ${inProgressParts.waiting} waiting`
   // The line's own words on top: its newest note, stale once the ledger changed after it was written.
   const newestChange = [...(l.items ?? []), ...(l.done?.recent ?? [])].map(e => e.changed_at ?? e.since ?? '').sort().at(-1) || null
   const lineNote = release.note == null ? null
@@ -356,7 +363,17 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     it.changed ? { text: it.changed, ...(it.changedTitle ? { title: it.changedTitle } : {}) } : muted('–'),
   ]
   // The text face's activity line: one row under the item, the same words as the drawing.
-  const activityRow = (it: PlanItem): Cell[][] => it.activity ? [[{ text: `  ${it.activity.state === 'none' ? '' : `${it.activity.state} · `}${it.activity.who ? `${it.activity.who} · ` : ''}${it.activity.what}${it.activity.ago ? ` · ${it.activity.ago} ago` : ''}`, span: 5, title: it.activity.title, ...(it.activity.state === 'moving' ? { tone: 'up' as const } : it.activity.state === 'none' ? { tone: 'muted' as const } : {}) }]] : []
+  const activityRow = (it: PlanItem): Cell[][] => {
+    const a = it.activity, f = it.flow
+    if (!a || !f) return []
+    const doer = f.kind !== 'doing' && a.who && (a.state === 'awake' || a.state === 'asleep') ? ` · ${a.who} ${a.state}` : ''
+    return [[{ text: `  ${FLOW_WORD[f.kind]} · ${f.what}${f.kind === 'waiting' && f.ago ? ` · ${f.ago}` : f.kind === 'doing' && f.ago ? ` · ${f.ago} ago` : ''}${doer}`, span: 5, title: f.title, ...(f.kind === 'doing' ? { tone: 'up' as const } : f.kind === 'idle' ? { tone: 'down' as const } : {}) }]]
+  }
+  const flowGroups = (items: PlanItem[]): Cell[][] => !flow ? items.flatMap(it => [itemRow(it), ...activityRow(it)])
+    : (['doing', 'waiting', 'idle'] as const).flatMap(k => {
+      const these = items.filter(i => i.flow?.kind === k)
+      return these.length ? [head(`In progress · ${FLOW_WORD[k]}`, these.length), ...these.flatMap(it => [itemRow(it), ...activityRow(it)])] : []
+    })
   const sectionRows: Partial<Record<PlanSectionId, Cell[][]>> = {
     tiles: [
       ...(lineNote && !('missing' in lineNote) ? [[{ text: `${lineNote.byline}${lineNote.stale ? ' · older than the line\'s last change' : ''}: ${lineNote.text}`, span: 5, title: lineNote.caveat }]] : []),
@@ -367,10 +384,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...needsYou.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state, ...(a.red ? { tone: 'down' as const } : {}) }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')]),
       ...(noCard.length ? [head('Says it waits on the Owner, no card', noCard.length), ...noCard.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')])] : []),
     ],
-    'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...inProgress.flatMap(it => [itemRow(it), ...activityRow(it)])],
+    'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...flowGroups(inProgress)],
     'recent': [head('Recent', recent.rows.length ? `${recent.rows.length} in the last ${RECENT_HOURS}h` : recent.reason ?? 'none'),
       ...(recent.rows.length && recent.reason ? [[{ text: recent.reason, span: 5 }]] : []),
-      ...recent.rows.map(r => [{ text: r.text, sub: r.item }, { text: r.who }, muted(r.kind), muted('–'), { text: `${r.ago} ago`, title: r.at }])],
+      ...recent.rows.map(r => [{ text: r.text, sub: r.item, ...(r.more ? { title: r.more.join('\n') } : {}) }, { text: r.who }, muted(r.kind), muted('–'), { text: `${r.ago} ago`, title: r.at }])],
     'not-started': [head('Not started', notStartedItems.length || 'none'),
       ...(noCommitItems.length ? [head(`Not started · ${NO_COMMIT}`, noCommitItems.length), ...noCommitItems.map(itemRow)] : []),
       ...(noKeyItems.length ? [head('Not started · no Work key', noKeyItems.length), ...noKeyItems.map(itemRow)] : []),
@@ -458,8 +475,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       note: `Done: ${bar.percentOf}, by the ledger's rule${r.rule ? ` (${r.rule})` : ''}. Work landed: of the commits the items' Work keys name, those on PROD or applied, done items or not.` },
     { id: 'time', label: 'Overdue', value: String(tiles.overdue), ...(tiles.overdue ? { tone: 'down' as const } : {}), sub: `${withDue} of ${open.length} open have a due date · burndown not measured`,
       note: 'Overdue: open items past their due date (the ledger\'s warn). Expected against actual and a burndown: not measured — the ledger keeps no history of due dates.' },
-    { id: 'flow', label: 'Waiting to land', value: waitingToLand == null ? '–' : String(waitingToLand), sub: stuck ? `ready ${stuck.ready} · main ${stuck.main}${stuck.checkout ? ` · checkout ${stuck.checkout}` : ''} · STG ${stuck.stg} · moved today ${stuck.moved}` : 'delivery not read',
-      note: 'In-progress items whose furthest-behind commit waits: on a ready branch, on main and not on STG, behind in a host\'s shared checkout, or on STG and not on PROD (the delivery reads). Moved: written, changed or with a commit in the last 24 hours.' },
+    flow
+      ? { id: 'flow', label: 'Not moving', value: String(flow.idle), ...(flow.idle ? { tone: 'down' as const } : {}), sub: `${flow.doing} doing · ${flow.waiting} waiting · of ${inProgress.length} in progress${stuck ? ` · to land: ready ${stuck.ready} · main ${stuck.main}${stuck.checkout ? ` · checkout ${stuck.checkout}` : ''} · STG ${stuck.stg}` : ''}`,
+        note: `In progress, by what the records say now. Doing: a commit, a task letter read or a delivery of the item in the last ${MOVING_MINUTES} minutes. Waiting: on what the ledger names, a delivery not yet judged, a task letter another session has not delivered, or its commits waiting on a release (ready, main, a shared checkout, STG). Not moving: none of these; an item no record ties to a session counts here and says so (a missing match, not proof nobody is on it).` }
+      : { id: 'flow', label: 'Waiting to land', value: waitingToLand == null ? '–' : String(waitingToLand), sub: stuck ? `ready ${stuck.ready} · main ${stuck.main}${stuck.checkout ? ` · checkout ${stuck.checkout}` : ''} · STG ${stuck.stg} · moved today ${stuck.moved}` : 'delivery not read',
+        note: 'In-progress items whose furthest-behind commit waits: on a ready branch, on main and not on STG, behind in a host\'s shared checkout, or on STG and not on PROD (the delivery reads). Moved: written, changed or with a commit in the last 24 hours.' },
     { id: 'deps', label: 'Dependencies', value: String(new Set(deps.outward.map(x => x.item)).size), sub: `rely on others · ${deps.inward.length} rely on us · ${deps.within.length} blocked within · ${sentOpen} handed out open`,
       note: 'Rely on others: the line\'s items whose wait names another line\'s seat, that other lines\' items deliver, or that were handed to another line. Rely on us: other lines\' items handed to this line. Blocked within: items waiting on another item or goal of this line. Handed out open: task letters sent and not yet delivered.' },
     { id: 'owner', label: 'Needs you', value: tiles.waitingOnYou == null ? '–' : String(tiles.waitingOnYou), ...(tiles.waitingOnYou ? { tone: 'down' as const } : {}), sub: tiles.waitingOnYou == null ? 'cards and questions not read' : `${noCard.length} say they wait on you, no card`,
@@ -503,7 +523,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'in-progress': [
       ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). A commit no release carries (the ledger reads a bifrost-trade-infra commit of governance files only: agent-config/, scripts/, docs/) is placed by each host's shared checkout instead (GET /api/v1/agent/sessions/manifests), never on STG or PROD; one whose files were not read is not placed. Moved: an item written, changed or with a commit in the last 24h.`] : []),
       ...said(started.filter(e => !ownerItems.includes(e) && !noCardItems.includes(e))),
-      ...(liveAsked ? [`Activity under each item: who is on it (the session of its newest commit whose Work trailer names its key, else the receiver of its open task letter) and its newest sign. Moving: a commit, a delivery or a read of its task letter in the last ${MOVING_MINUTES} minutes; otherwise awake or asleep as the map has the doer (GET /api/v1/catalog/workforce). An item with no commit in the last two days and no task letter says not measured, and which record is missing. The page asks again every ${LIVE_REFRESH_MS / 1000} seconds while open.`] : []),
+      ...(liveAsked ? [`Activity under each item: who is on it (the session of its newest commit whose Work trailer names its key, else the receiver of its open task letter) and its newest sign. Doing: a commit, a delivery or a read of its task letter in the last ${MOVING_MINUTES} minutes. Waiting: on what the ledger names, a delivery not yet judged, a task letter another session has not delivered, or its commits waiting on a release. Not moving: none of these, for as long as its newest sign is old; the doer's awake or asleep is the map's (GET /api/v1/catalog/workforce). An item with no commit in the last two days and no task letter says not measured, and which record is missing. The page asks again every ${LIVE_REFRESH_MS / 1000} seconds while open.`] : []),
       `Changed: when the item's newest version was written, else its first write.${lastWrite ? ` The ledger was last written for this line ${agoText(lastWrite, now)} ago.` : ''}${words ? '' : ' Where each item stands, in the line\'s own words: add words=1.'}`,
     ],
     'recent': [`Recent: the last ${RECENT_HOURS} hours on the line, newest first, said by the system from the records: commits whose Work trailer names one of its items, with the session that stamped them, and when they reached STG and PROD (GET /api/v1/lineage, cached on the platform up to five minutes); its task letters and its sub-lines' sent, read, delivered and judged (GET /api/v1/agentrt/tasks); ledger items written. Summaries and titles are their writers' words. What a delivery says it did not verify: not measured — the task read does not serve a delivery's unverified part.`],

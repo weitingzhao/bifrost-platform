@@ -898,7 +898,7 @@ describe('line-plan', () => {
     expect(p.needsYou).toEqual([])
     expect(p.noCard.map(a => `${a.ref} | ${a.red}`)).toEqual(['the Owner to say which | false'])
     expect(p.inProgress.map(i => i.title)).toEqual(['ran'])
-    expect(p.inProgressParts).toEqual({ inProgress: 0, waiting: 1 })
+    expect(p.inProgressParts).toEqual({ inProgress: 0, waiting: 1, flow: null })
     expect(b.lead).toContain('(on you 0)')
   })
   // 2026-12-04 PROD, the cockpit line's G2: the top line read "3 of 8 items with evidence" beside 25%, which is 3 of 12;

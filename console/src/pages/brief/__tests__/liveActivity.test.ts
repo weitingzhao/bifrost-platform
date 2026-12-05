@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AliveMap } from '../aliveBlocks'
 import type { HandedTask } from '../handedOut'
 import type { LedgerEntry } from '../lineBlocks'
-import { type Lineage, type LiveRead, activityOf, peerOf, recentOf } from '../liveActivity'
+import { type Lineage, type LiveRead, activityOf, flowOf, peerOf, recentOf } from '../liveActivity'
 
 const now = Date.parse('2026-12-05T10:00:00Z')
 const minAgo = (m: number) => new Date(now - m * 60_000).toISOString()
@@ -71,5 +71,49 @@ describe('Recent', () => {
     const { rows, reason } = recentOf([item], { lineage: { ok: false, reason: 'HTTP 502' } }, [task({ at: minAgo(25 * 60) })], '10-cockpit', now)
     expect(rows).toEqual([])
     expect(reason).toBe('commits not read (HTTP 502)')
+  })
+})
+
+// LANE-FACE2-LIVE (1), 2026-12-05: In progress read the same for an item someone works on, one waiting on a release
+// and one nobody touched; the plan page said in progress while the line had stopped.
+describe('flow of an in-progress item', () => {
+  const quiet = live({ threads: [] })
+  const flow = (e: LedgerEntry, l: LiveRead, tasks: HandedTask[] = [], release: { text: string; waitedSeconds: number | null } | null = null) =>
+    flowOf(e, activityOf(e, l, tasks, now), release, tasks, 'thread:local_chief', l, now)
+
+  it('is doing when a sign of the item is under half an hour old', () => {
+    expect(flow(item, live(lineage(minAgo(20)))).kind).toBe('doing')
+  })
+
+  it('waits on a release, another line\'s delivery, an acceptance or what the ledger names, saying what and how long', () => {
+    expect(flow(item, live(lineage(minAgo(300))), [], { text: 'on STG, not on PROD · 1 commit · waiting 2d', waitedSeconds: 2 * 86400 })).toMatchObject({ kind: 'waiting', what: 'waits on release: on STG, not on PROD · 1 commit · waiting 2d', ago: null })
+    expect(flow(item, quiet, [task()])).toMatchObject({ kind: 'waiting', what: 'waits on ui-design to deliver (unread)', ago: '2h' })
+    expect(flow(item, quiet, [task({ state: 'delivered', delivered_at: minAgo(45) })]).what).toBe('waits on acceptance: ui-design delivered, local_chief has not judged')
+    expect(flow({ ...item, status: 'boundary', wait: { what: 'roster:0-2-catalog to serve the map', since: minAgo(180) } } as LedgerEntry, quiet)).toMatchObject({ kind: 'waiting', what: 'waits on roster:0-2-catalog to serve the map', ago: '3h' })
+  })
+
+  it('is not moving otherwise, saying for how long, or that no record ties a session to it', () => {
+    expect(flow(item, live(lineage(minAgo(300))))).toMatchObject({ kind: 'idle', what: 'no sign for 5h · last ui-design' })
+    const none = flow(item, quiet)
+    expect(none.kind).toBe('idle')
+    expect(none.title).toMatch(/missing match, not proof/)
+  })
+
+  it('does not wait on a letter the line itself received', () => {
+    expect(flow(item, quiet, [task({ from: 'thread:local_x', to: 'thread:local_chief' })]).kind).toBe('idle')
+  })
+})
+
+// LANE-FACE2-LIVE, 2026-12-05: one release wrote a "reached PROD" row per commit, six rows for one run.
+describe('Recent groups a release run', () => {
+  it('says one run once, its commits behind it', () => {
+    const two: Lineage = { threads: [{ session: 'local_doer', repos: [{ repo: 'bifrost-platform', commits: [
+      { repo: 'bifrost-platform', sha: 'a1', subject: 'first', at: minAgo(30), session: 'local_doer', work: ['LANE-FACE2-LIVE'], landed: true, reached: [{ env: 'prod', at: minAgo(5), run: 'bifrost-deliver-platform-prod-9' }] },
+      { repo: 'bifrost-platform', sha: 'b2', subject: 'second', at: minAgo(20), session: 'local_doer', work: ['LANE-FACE2-LIVE'], landed: true, reached: [{ env: 'prod', at: minAgo(5), run: 'bifrost-deliver-platform-prod-9' }] },
+    ] }] }] }
+    const prod = recentOf([item], live(two), [], '10-cockpit', now).rows.filter(r => r.kind === 'prod')
+    expect(prod).toHaveLength(1)
+    expect(prod[0]).toMatchObject({ who: 'bifrost-deliver-platform-prod', item: 'Live plan page', more: ['first', 'second'] })
+    expect(prod[0].text).toBe('2 commits reached PROD: first and 1 more')
   })
 })

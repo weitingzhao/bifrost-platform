@@ -334,3 +334,7 @@
 .ci-head h1 { margin: 0; }
 .ci-head .ci-days { margin-left: auto; }
 .ci-quiet { color: var(--muted-foreground); }
+.plan-sub[data-flow='idle'] { color: var(--color-lamp-red); }
+.plan-sub[data-flow='doing'] { color: var(--color-lamp-green); }
+.plan-recent-more summary { cursor: pointer; }
+.plan-recent-more ul { margin: 4px 0 0; padding-left: 16px; color: var(--muted-foreground); font-size: 12px; }

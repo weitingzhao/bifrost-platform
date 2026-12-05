@@ -6,7 +6,7 @@
  */
 
 import type { HandedOut } from './handedOut'
-import type { ItemActivity, RecentRow } from './liveActivity'
+import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -54,10 +54,12 @@ export type PlanItem = {
   /** What says this item landed (the ledger's measured_by): a standard's reading, its commits reaching PROD, only the
    *  line's own word, or nothing. */
   /** Where its commits wait (ready / main / STG) and for how long, from the delivery reads; late past a day. */
-  stage: { text: string; late: boolean } | null
+  stage: { text: string; late: boolean; title?: string } | null
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
   /** Who is on it and when it last moved (started items only); null for the rest. */
   activity: ItemActivity | null
+  /** Doing, waiting on something named, or not moving: what the records say now (started items, live reads only). */
+  flow: ItemFlow | null
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
@@ -130,7 +132,7 @@ export type LinePlanView = {
   noCard: PlanAsk[]
   /** Started items not in Needs you or noCard, and how many of them are in progress (overdue, failed) and waiting. */
   inProgress: PlanItem[]
-  inProgressParts: { inProgress: number; waiting: number }
+  inProgressParts: { inProgress: number; waiting: number; flow: { doing: number; waiting: number; idle: number } | null }
   /** One line on top: what moved in the last day and what of the open work waits on landing or release, by stage; null when the delivery reads were not asked. */
   stuck: string | null
   /** The line's newest note on top (its byline, words, stale once the ledger changed after it), why none, or null when not read. */
