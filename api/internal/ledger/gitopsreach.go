@@ -35,8 +35,10 @@ import (
 const (
 	reachInfraRepo  = "bifrost-trade-infra"
 	reachEngineRepo = "bifrost-engine"
-	// reachReadsPerPass bounds the Gitea reads one background pass makes.
-	reachReadsPerPass = 60
+	// reachReadsPerPass bounds the Gitea reads one background pass makes
+	// (passes are 30 s apart; 事故 2026-12-05, Gitea overloaded by the
+	// ledger's commit reads).
+	reachReadsPerPass = 20
 )
 
 var enginePinSubject = regexp.MustCompile(`^platform-prod: ui-engine ([0-9a-f]{7,40})\b`)

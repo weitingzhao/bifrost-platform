@@ -65,7 +65,18 @@ type agentRuntime struct {
 type stepRead struct {
 	done chan struct{}
 	err  error
+	at   time.Time
 }
+
+// A failed release-step read is kept this long before the commit is read
+// again, and at most releaseStepInFlight reads run at once. 事故 2026-12-05:
+// every ledger read restarted every failed read, about 5000 Gitea
+// single-commit reads a minute from STG and PROD, Gitea timed out and the
+// lineage lost its release records.
+const (
+	releaseStepRetry    = 3 * time.Minute
+	releaseStepInFlight = 4
+)
 
 // errLineageBuilding is what the ledger reads while the commit lineage has
 // no build yet (a new process): its items read commits not read yet.
@@ -222,7 +233,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}
-	var releaseSteps, releaseStepReads sync.Map
+	var releaseSteps, releaseStepReads, releaseStepFailed sync.Map
+	releaseStepSlots := make(chan struct{}, releaseStepInFlight)
 	var reach *ownerassembly.LedgerGitopsReach
 	if argo := s.deliveryA.ArgoApps(); s.delivery != nil && argo != nil {
 		apps := func(ctx context.Context) []ownerassembly.LedgerSyncedApp {
@@ -286,7 +298,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		},
 		// Whether a commit takes effect by a release, from the paths it
 		// changes (Gitea's single-commit read). A commit's paths never change,
-		// so a settled answer is kept; a failed read is asked again.
+		// so a settled answer is kept; a failed read is asked again after
+		// releaseStepRetry, and at most releaseStepInFlight run at once.
 		ReleaseStep: func(ctx context.Context, repo, sha string) (string, error) {
 			if s.delivery == nil {
 				return "", errors.New("delivery is not wired")
@@ -294,6 +307,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			key := repo + "@" + sha
 			if v, ok := releaseSteps.Load(key); ok {
 				return v.(string), nil
+			}
+			if v, ok := releaseStepFailed.Load(key); ok {
+				if f := v.(*stepRead); time.Since(f.at) < releaseStepRetry {
+					return "", f.err
+				}
+				releaseStepFailed.Delete(key)
 			}
 			// The read goes on without the page (its own bound) and fills
 			// the cache; the page waits only as long as its context allows
@@ -307,8 +326,21 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				safego.Go("ledger-release-step", func() {
 					defer releaseStepReads.Delete(key)
 					defer close(f.done)
+					defer func() {
+						if f.err != nil {
+							f.at = time.Now()
+							releaseStepFailed.Store(key, f)
+						}
+					}()
 					rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 					defer cancel()
+					select {
+					case releaseStepSlots <- struct{}{}:
+						defer func() { <-releaseStepSlots }()
+					case <-rctx.Done():
+						f.err = rctx.Err()
+						return
+					}
 					files, truncated, found, err := s.delivery.PolicyFacts().CommitFiles(rctx, repo, sha)
 					switch {
 					case err != nil:
