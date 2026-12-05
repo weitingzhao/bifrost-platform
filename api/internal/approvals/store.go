@@ -39,6 +39,8 @@ type store struct {
 	// gen counts the writes this process stored; a shared list answer built
 	// before one is not reused (list_cache.go).
 	gen atomic.Uint64
+	// table, once set, is where the cards are read and written (rows.go).
+	table atomic.Pointer[tableState]
 }
 
 func (s *store) generation() uint64 { return s.gen.Load() }
@@ -52,6 +54,14 @@ func (s *store) read() (file, error) {
 }
 
 func (s *store) readContext(ctx context.Context) (file, error) {
+	if t := s.table.Load(); t != nil {
+		return s.readRows(ctx, t)
+	}
+	return s.readConfigMap(ctx)
+}
+
+// readConfigMap reads the ConfigMap document whatever the store reads from.
+func (s *store) readConfigMap(ctx context.Context) (file, error) {
 	if s.path == "" {
 		return file{}, nil
 	}
@@ -210,6 +220,9 @@ var errNoChange = errors.New("no change")
 // document when the ConfigMap write conflicts (two platform-api pods during a
 // rollout), so a counter bump or a status transition decided in mutate holds.
 func (s *store) update(mutate func(doc *file) error) error {
+	if t := s.table.Load(); t != nil {
+		return s.updateRows(t, mutate)
+	}
 	if s.path == "" {
 		var doc file
 		err := mutate(&doc)

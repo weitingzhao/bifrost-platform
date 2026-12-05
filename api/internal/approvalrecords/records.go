@@ -53,69 +53,86 @@ var (
 func Write(ctx context.Context, db eventlog.DB, k Kind, rows []Row) (int, error) {
 	written := 0
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-		written = 0
-		for _, r := range rows {
-			if r.ID == "" || len(r.Doc) == 0 {
-				return fmt.Errorf("approvalrecords: a row needs an id and a doc")
-			}
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, k.lock+r.ID); err != nil {
-				return err
-			}
-			var version int
-			var same bool
-			err := tx.QueryRow(ctx, `SELECT version, doc = $2::jsonb FROM `+k.table+` WHERE `+k.idColumn+` = $1
-			  ORDER BY version DESC LIMIT 1`, r.ID, string(r.Doc)).Scan(&version, &same)
-			switch {
-			case errors.Is(err, pgx.ErrNoRows):
-				version = 0
-			case err != nil:
-				return err
-			case same:
-				continue
-			}
-			if k.table == Approvals.table {
-				_, err = tx.Exec(ctx, k.insert, r.ID, version+1, r.Number, r.Action, r.Status, r.Requester, r.CreatedAt, string(r.Doc))
-			} else {
-				_, err = tx.Exec(ctx, k.insert, r.ID, version+1, r.Status, r.CreatedAt, string(r.Doc))
-			}
-			if err != nil {
-				return err
-			}
-			written++
-		}
-		return nil
+		var err error
+		written, err = writeTx(ctx, tx, k, rows)
+		return err
 	})
+	return written, notMigrated(err)
+}
+
+// writeTx is Write inside the caller's transaction.
+func writeTx(ctx context.Context, tx pgx.Tx, k Kind, rows []Row) (int, error) {
+	written := 0
+	for _, r := range rows {
+		if r.ID == "" || len(r.Doc) == 0 {
+			return 0, fmt.Errorf("approvalrecords: a row needs an id and a doc")
+		}
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, k.lock+r.ID); err != nil {
+			return 0, err
+		}
+		var version int
+		var same bool
+		err := tx.QueryRow(ctx, `SELECT version, doc = $2::jsonb FROM `+k.table+` WHERE `+k.idColumn+` = $1
+		  ORDER BY version DESC LIMIT 1`, r.ID, string(r.Doc)).Scan(&version, &same)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			version = 0
+		case err != nil:
+			return 0, err
+		case same:
+			continue
+		}
+		if k.table == Approvals.table {
+			_, err = tx.Exec(ctx, k.insert, r.ID, version+1, r.Number, r.Action, r.Status, r.Requester, r.CreatedAt, string(r.Doc))
+		} else {
+			_, err = tx.Exec(ctx, k.insert, r.ID, version+1, r.Status, r.CreatedAt, string(r.Doc))
+		}
+		if err != nil {
+			return 0, err
+		}
+		written++
+	}
+	return written, nil
+}
+
+func notMigrated(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "42P01" {
-		return 0, ErrNotMigrated
+		return ErrNotMigrated
 	}
-	return written, err
+	return err
 }
 
 // Newest answers each record's newest row: id -> (status, doc).
 func Newest(ctx context.Context, db eventlog.DB, k Kind) (map[string]Row, error) {
-	out := map[string]Row{}
+	var out map[string]Row
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT DISTINCT ON (`+k.idColumn+`) `+k.idColumn+`, status, doc::text FROM `+k.table+`
-		  ORDER BY `+k.idColumn+`, version DESC`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var r Row
-			var doc string
-			if err := rows.Scan(&r.ID, &r.Status, &doc); err != nil {
-				return err
-			}
-			r.Doc = json.RawMessage(doc)
-			out[r.ID] = r
-		}
-		return rows.Err()
+		var err error
+		out, err = newestTx(ctx, tx, k)
+		return err
 	})
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "42P01" {
-		return nil, ErrNotMigrated
+	if err != nil {
+		return nil, notMigrated(err)
 	}
-	return out, err
+	return out, nil
+}
+
+func newestTx(ctx context.Context, tx pgx.Tx, k Kind) (map[string]Row, error) {
+	out := map[string]Row{}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (`+k.idColumn+`) `+k.idColumn+`, status, doc::text FROM `+k.table+`
+	  ORDER BY `+k.idColumn+`, version DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r Row
+		var doc string
+		if err := rows.Scan(&r.ID, &r.Status, &doc); err != nil {
+			return nil, err
+		}
+		r.Doc = json.RawMessage(doc)
+		out[r.ID] = r
+	}
+	return out, rows.Err()
 }

@@ -3,6 +3,8 @@ package approvalrecords
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
+	"os"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
@@ -11,10 +13,20 @@ import (
 
 // Bind writes the approval cards and the questions to the Owner as rows
 // beside their ConfigMaps, once the agent runtime's database is connected.
-// A nil service is left alone.
+// With APPROVAL_STORE=table the cards are read and written in the table and
+// the ConfigMap is their copy (unset it to go back: the copy is current). A
+// nil service is left alone.
 func Bind(db eventlog.DB, cards *approvals.Service, qs *questions.Service) {
 	if db == nil {
 		return
+	}
+	if cards != nil && os.Getenv("APPROVAL_STORE") == "table" {
+		if err := cards.SetRows(CardTable{DB: db}); err != nil {
+			slog.Error("approvals: the cards stay in the ConfigMap; the table could not take them", "err", err)
+		} else {
+			slog.Info("approvals: the cards are read and written in agentrt.approval_record")
+			cards = nil
+		}
 	}
 	if cards != nil {
 		cards.SetMirror(func(ctx context.Context, list []approvals.Approval, docs []json.RawMessage) error {
