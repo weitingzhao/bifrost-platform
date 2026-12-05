@@ -8,6 +8,7 @@ import (
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvals"
+	"github.com/weitingzhao/bifrost-platform/api/internal/questions"
 )
 
 // storeLock is held for the whole of one store write, so two processes (the
@@ -59,4 +60,48 @@ func docsOf(newest map[string]Row) []json.RawMessage {
 		out = append(out, r.Doc)
 	}
 	return out
+}
+
+// questionStoreLock is storeLock for the questions.
+const questionStoreLock = "question_record:store"
+
+// QuestionTable is the questions store's table (questions.Rows).
+type QuestionTable struct{ DB eventlog.DB }
+
+// Load answers the newest document of every question.
+func (t QuestionTable) Load(ctx context.Context) ([]json.RawMessage, error) {
+	newest, err := Newest(ctx, t.DB, Questions)
+	if err != nil {
+		return nil, err
+	}
+	return docsOf(newest), nil
+}
+
+// Update runs fn on the newest questions under the store lock and writes the
+// questions it answers as their next rows, in one transaction.
+func (t QuestionTable) Update(ctx context.Context, fn func([]json.RawMessage) ([]questions.Question, []json.RawMessage, error)) error {
+	err := eventlog.InTx(ctx, t.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, questionStoreLock); err != nil {
+			return err
+		}
+		newest, err := newestTx(ctx, tx, Questions)
+		if err != nil {
+			return err
+		}
+		list, docs, err := fn(docsOf(newest))
+		if err != nil {
+			return err
+		}
+		_, err = writeTx(ctx, tx, Questions, questionRows(list, docs))
+		return err
+	})
+	return notMigrated(err)
+}
+
+func questionRows(list []questions.Question, docs []json.RawMessage) []Row {
+	rows := make([]Row, len(list))
+	for i, q := range list {
+		rows[i] = Row{ID: q.ID, Status: q.Status, CreatedAt: q.CreatedAt, Doc: docs[i]}
+	}
+	return rows
 }

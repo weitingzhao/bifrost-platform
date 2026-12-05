@@ -14,8 +14,9 @@ import (
 // Bind writes the approval cards and the questions to the Owner as rows
 // beside their ConfigMaps, once the agent runtime's database is connected.
 // With APPROVAL_STORE=table the cards are read and written in the table and
-// the ConfigMap is their copy (unset it to go back: the copy is current). A
-// nil service is left alone.
+// the ConfigMap is their copy (unset it to go back: the copy is current);
+// QUESTION_STORE=table does the same for the questions. A nil service is left
+// alone.
 func Bind(db eventlog.DB, cards *approvals.Service, qs *questions.Service) {
 	if db == nil {
 		return
@@ -39,13 +40,17 @@ func Bind(db eventlog.DB, cards *approvals.Service, qs *questions.Service) {
 			return err
 		})
 	}
+	if qs != nil && os.Getenv("QUESTION_STORE") == "table" {
+		if err := qs.SetRows(QuestionTable{DB: db}); err != nil {
+			slog.Error("questions: the questions stay in the ConfigMap; the table could not take them", "err", err)
+		} else {
+			slog.Info("questions: the questions are read and written in agentrt.question_record")
+			qs = nil
+		}
+	}
 	if qs != nil {
 		qs.SetMirror(func(ctx context.Context, list []questions.Question, docs []json.RawMessage) error {
-			rows := make([]Row, len(list))
-			for i, q := range list {
-				rows[i] = Row{ID: q.ID, Status: q.Status, CreatedAt: q.CreatedAt, Doc: docs[i]}
-			}
-			_, err := Write(ctx, db, Questions, rows)
+			_, err := Write(ctx, db, Questions, questionRows(list, docs))
 			return err
 		})
 	}

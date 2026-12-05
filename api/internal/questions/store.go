@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/statefile"
@@ -27,6 +28,9 @@ type document struct {
 }
 
 type store struct {
+	// table, once SetRows ran, is where the questions are read and written;
+	// the ConfigMap at path is then their copy (rows.go).
+	table        atomic.Pointer[tableState]
 	mirror       Mirror
 	path         string
 	docLimit     int
@@ -97,7 +101,8 @@ func (s *store) update(mutate func(*document) error) error {
 		pruned = before - len(doc.Questions)
 		return raw, nil
 	}
-	if s.path == "" {
+	t := s.table.Load()
+	if t == nil && s.path == "" {
 		var doc document
 		raw, err := marshalJSON(&doc)
 		if err != nil {
@@ -109,7 +114,12 @@ func (s *store) update(mutate func(*document) error) error {
 		}
 		return err
 	}
-	err := statefile.Update(s.path, run)
+	var err error
+	if t != nil {
+		err = s.updateRows(t, run)
+	} else {
+		err = statefile.Update(s.path, run)
+	}
 	if errors.Is(err, errNoChange) {
 		return nil
 	}
@@ -226,6 +236,14 @@ func (s *store) readBytes() ([]byte, error) {
 }
 
 func (s *store) readBytesContext(ctx context.Context) ([]byte, error) {
+	if t := s.table.Load(); t != nil {
+		return s.readRows(ctx, t)
+	}
+	return s.readConfigMap(ctx)
+}
+
+// readConfigMap reads the ConfigMap document, whichever store is the record.
+func (s *store) readConfigMap(ctx context.Context) ([]byte, error) {
 	if s.path == "" {
 		return nil, nil
 	}
