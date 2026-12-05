@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { briefAddress, briefPageUrl, briefText } from './briefTool.js'
+import { briefAddress, briefPageUrl, briefText, briefView } from './briefTool.js'
 
 // 2026-12-04, get_brief imports the Console's brief modules when called: a Console change that stops them resolving
 // or assembling must turn this red, not every session's MCP start (foundation's condition for the import).
@@ -106,4 +106,15 @@ test('put_brief_note stores a line that the Console can read, and refuses invali
   assert.equal(stored.length, 2)
   for (const line of ['ab', 'x'.repeat(64)]) await putBriefNote('A note.', put, undefined, line)
   assert.equal(stored.length, 4)
+})
+
+// 2026-12-05, UI chief of staff: how often agents read each block (8-3-metrics/I18). A get_brief call names its read
+// once, on its /health read, with the blocks it asked for; the rest of its reads carry no view header.
+test('get_brief names its read once, with its blocks', async () => {
+  const viewed: [string, string][] = []
+  const plain: string[] = []
+  await briefText({ b: 'ci-runs,services-tools' }, async p => { plain.push(p); return fakeGet(p) }, Date.parse('2026-12-04T19:00:00Z'), undefined, async (p, v) => { viewed.push([p, v]); return fakeGet(p) })
+  assert.deepEqual(viewed, [['/health', 'page=brief; format=text; blocks=ci-runs,services-tools']])
+  assert.ok(plain.length > 0, 'the other reads go without the header')
+  assert.equal(briefView(['line-plan', 'line-plan', 'Bad']), 'page=brief; format=text; blocks=line-plan')
 })

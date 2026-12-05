@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchReleaseWindow } from '@/domains/delivery/api/delivery'
 import { useQuery } from '@tanstack/react-query'
+import { serverFetch } from '@/api/serverContact'
 import {
   DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
 } from '@bifrost/ui'
@@ -14,7 +15,7 @@ import { readLineTasks } from './handedOut'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
-import { type BlockId, type BriefSpec, parseBriefHash } from './briefSpec'
+import { type BlockId, type BriefSpec, briefViewHeader, parseBriefHash } from './briefSpec'
 import { type PageItem, briefPlan, briefText, contentsLine, headLine, itemTitle, pageItems } from './briefText'
 import './brief.css'
 
@@ -178,6 +179,12 @@ function BlockView({ block, days }: { block: Block; days: number }) {
 export function BriefPage() {
   const spec = useSpec()
   const plan = briefPlan(spec)
+  // One read per opening says the brief was viewed, on which face and with which blocks (brief-use). A failure costs
+  // the page nothing.
+  const view = briefViewHeader(spec)
+  useEffect(() => {
+    serverFetch('/health', { cache: 'no-store', headers: { 'X-Bifrost-View': view } }, { observe: false }).catch(() => undefined)
+  }, [view])
   const { names, twoNames, twoDays } = plan
   const ev = useQuery({ queryKey: ['brief', 'evaluation', spec.days, names.join(',')], queryFn: ({ signal }) => fetchBriefEvaluation(spec.days, names, signal), enabled: names.length > 0, staleTime: 60_000 })
   const { tools: wantsTools, actions: wantsActions, hooks: wantsHosts, overview: wantsOverview } = plan

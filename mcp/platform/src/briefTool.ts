@@ -59,6 +59,7 @@ export async function briefText(
   get: (path: string) => Promise<unknown>,
   now?: number,
   getText?: GetText,
+  getViewed?: (path: string, view: string) => Promise<unknown>,
 ): Promise<string> {
   // A computed specifier, so the type-checker does not follow it into the Console's sources.
   const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
@@ -66,8 +67,17 @@ export async function briefText(
   const { parseBriefHash } = (await import(specUrl)) as SpecModule
   const { briefTextFromPlatform } = (await import(textUrl)) as TextModule
   const address = briefAddress(args)
-  const [text, health] = await Promise.all([briefTextFromPlatform(parseBriefHash(address), get, now, getText), get('/health').catch(() => null)])
-  return `${text}\n\npage: ${briefPageUrl(address, health)}`
+  const spec = parseBriefHash(address)
+  // The one read that says this call viewed the brief as text, and which blocks (brief-use).
+  const health = (getViewed ? getViewed('/health', briefView(spec.blocks)) : get('/health')).catch(() => null)
+  const [text, h] = await Promise.all([briefTextFromPlatform(spec, get, now, getText), health])
+  return `${text}\n\npage: ${briefPageUrl(address, h)}`
+}
+
+/** The X-Bifrost-View header of one get_brief call: the brief, as text, with the blocks it asked for (at most 20). */
+export function briefView(blocks: readonly string[]): string {
+  const names = [...new Set(blocks)].filter(b => /^[a-z][a-z0-9-]{0,39}$/.test(b)).slice(0, 20)
+  return `page=brief; format=text${names.length ? `; blocks=${names.join(',')}` : ''}`
 }
 
 /** The note's media type, body and limit, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts):

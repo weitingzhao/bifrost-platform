@@ -250,6 +250,15 @@ export async function platformGet(path: string): Promise<unknown> {
   return rawSend('GET', path)
 }
 
+/** A GET that also says what was viewed (X-Bifrost-View: page=…; format=…; blocks=…): the platform counts one view per
+ *  header (brief_block_reads_total, console_page_views_total), so a face sends it on one read only. */
+export async function platformGetViewed(path: string, view: string): Promise<unknown> {
+  const r = await fetch(`${apiBase()}${path}`, { method: 'GET', headers: { ...requestHeaders(false), 'X-Bifrost-View': view } })
+  const text = await r.text()
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${text.slice(0, 200)}`)
+  return JSON.parse(text) as unknown
+}
+
 /** Bypass the write gate. Local bdev tools and the approval routes use this. */
 export async function platformSend(method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
   if (method === 'POST' || method === 'PUT' || method === 'PATCH') return rawSend(method, path, body)

@@ -10,7 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
-import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformPost } from './platformClient.js'
+import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -902,7 +902,7 @@ reg(
     part: z.string().regex(/^[a-z-]{1,40}(,[a-z-]{1,40}){0,19}$/).optional().describe('line-plan sections to keep, comma-separated: goal, tiles, needs-you, in-progress, not-started, done, handed-out, debt, decisions, changed; default all, standard order'),
     words: z.boolean().optional().describe('line-plan: add the line\'s own text per item'),
   },
-  async ({ b, pipeline, domain, days, view, line, goal, part, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(goal ? { goal } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText) }] }),
+  async ({ b, pipeline, domain, days, view, line, goal, part, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(goal ? { goal } : {}), ...(part !== undefined ? { part } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText, platformGetViewed) }] }),
   { level: 'read', role: 'viewer', phase: 'Agent' },
 )
 

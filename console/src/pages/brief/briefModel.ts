@@ -6,7 +6,7 @@ import { drawn } from './briefViews'
 import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
-import { briefUseBlock } from './useBlock'
+import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 
 export * from './briefCells'
 
@@ -21,7 +21,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'line-plan': [],
   'needs-owner': [],
   'line-alive': [],
-  'brief-use': ['mcp_tool_calls'],
+  'brief-use': BRIEF_USE_READINGS,
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],

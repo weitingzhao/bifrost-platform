@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type BriefSources, type Evaluation } from '../briefModel'
-import { DEFAULT_BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
+import { DEFAULT_BLOCKS, briefHash, isBriefHash, parseBriefHash, briefViewHeader } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
 import { briefText, contentsLine, pageItems } from '../briefText'
@@ -1061,29 +1061,34 @@ describe('lines-plan', () => {
 })
 
 // 2026-12-05, UI chief of staff: how much each block's two faces are used (agents reading the text, people opening the
-// page). Only get_brief calls in total have a record (mcp_tool_calls); per block, the as=text page and page views have
-// none, so they read not measured naming the missing record, never 0. Positive control: a measured list without
-// get_brief reads 0 calls.
+// page). Each reader names its read once in X-Bifrost-View and the platform counts brief_block_reads{block,harness} and
+// console_page_views{page,format} (8-3-metrics/I18); get_brief's total is mcp_tool_calls. Before the counters are
+// exported the readout serves them unmeasured: the block says not measured with that note, never 0. Positive control:
+// served counters split per block by harness (claude/codex = agents, console = the page).
 describe('brief-use', () => {
   const ev = (rs: Evaluation['readings']): BriefSources => ({ evaluation: { ok: true, data: { readings: rs } } })
-  it('counts get_brief calls and names the records the rest lack', () => {
+  const r = (name: string, labels: Record<string, string>, value: number | null, note?: string) => ({ name, labels, value, unit: 'count', ...(note ? { note } : {}) })
+  it('counts reads per block and face from the platform, and says not measured before the counters exist', () => {
     const spec = parseBriefHash('#brief?b=brief-use')
     expect(spec.blocks).toEqual(['brief-use'])
     expect(parseBriefHash('#brief').blocks).not.toContain('brief-use')
     const [b] = buildBlocks(spec, ev([
-      { name: 'mcp_tool_calls', labels: { tool: 'get_brief', harness: 'claude', status: '2xx' }, value: 30, unit: 'count' },
-      { name: 'mcp_tool_calls', labels: { tool: 'get_brief', harness: 'codex', status: '2xx' }, value: 4, unit: 'count' },
-      { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'claude', status: '2xx' }, value: 9, unit: 'count' },
+      r('mcp_tool_calls', { tool: 'get_brief', harness: 'claude', status: '2xx' }, 30), r('mcp_tool_calls', { tool: 'get_ledger', harness: 'claude', status: '2xx' }, 9),
+      r('console_page_views', { page: 'brief', format: 'page' }, 12), r('console_page_views', { page: 'brief', format: 'text' }, 31), r('console_page_views', { page: 'health', format: 'page' }, 50),
+      r('brief_block_reads', { block: 'line-plan', harness: 'claude' }, 20), r('brief_block_reads', { block: 'line-plan', harness: 'codex' }, 3), r('brief_block_reads', { block: 'line-plan', harness: 'console' }, 9),
+      r('brief_block_reads', { block: 'ci-runs', harness: 'console' }, 2),
     ]))
-    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
-      ['All blocks together', '34', 'not measured', 'not measured'],
-      ['Each block', 'not measured', 'not measured', 'not measured'],
-    ])
-    expect(b.rows[1][1].title).toContain('b argument')
-    expect(b.rows[0][3].title).toContain('no page-view record')
-    const [zero] = buildBlocks(spec, ev([{ name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' }]))
-    expect(zero.rows[0][1].text).toBe('0')
-    const [none] = buildBlocks(spec, ev([{ name: 'mcp_tool_calls', value: null, unit: 'count', note: 'mcp_tool_calls_total is not exported yet' }]))
-    expect([none.rows[0][1].text, none.rows[0][1].title]).toEqual(['not measured', 'mcp_tool_calls_total is not exported yet'])
+    expect(b.rows.map(x => x.map(c => c.text))).toEqual([['All blocks together', '30', '12'], ['line-plan', '23', '9'], ['ci-runs', '0', '2']])
+    expect(b.notes?.[1]).toContain('get_brief and as=text together): 31')
+    const note = 'brief_block_reads_total is not exported yet'
+    const [none] = buildBlocks(spec, ev([r('mcp_tool_calls', { tool: 'get_ledger' }, 2), r('brief_block_reads', {}, null, note), r('console_page_views', {}, null, 'console_page_views_total is not exported yet')]))
+    expect(none.rows.map(x => x.map(c => c.text))).toEqual([['All blocks together', '0', 'not measured'], ['Each block', 'not measured', 'not measured']])
+    expect(none.rows[1][1].title).toBe(note)
+  })
+  // 2026-12-05: each face names its read once; the header carries the face and the blocks, at most 20, as the
+  // platform's counter reads it (format page or text).
+  it('names the face and blocks in one view header', () => {
+    expect(briefViewHeader(parseBriefHash('#brief?b=line-plan,ci-runs&line=10-cockpit'))).toBe('page=brief; format=page; blocks=line-plan,ci-runs')
+    expect(briefViewHeader(parseBriefHash('#brief?b=line-plan&line=x&as=text'))).toBe('page=brief; format=text; blocks=line-plan')
   })
 })

@@ -147,3 +147,11 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.as === 'text') q.set('as', 'text')
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',').replace(/%40/g, '@')}`
 }
+
+/** The X-Bifrost-View header one opening of the brief sends (brief-use): the face and the blocks, at most 20, so the
+ *  platform counts console_page_views_total{page,format} and brief_block_reads_total{block}. get_brief sends the same
+ *  form from the MCP (mcp/platform/src/briefTool.ts briefView). */
+export function briefViewHeader(spec: Pick<BriefSpec, 'blocks' | 'as'>): string {
+  const names = [...new Set(spec.blocks)].slice(0, 20)
+  return `page=brief; format=${spec.as === 'text' ? 'text' : 'page'}${names.length ? `; blocks=${names.join(',')}` : ''}`
+}
