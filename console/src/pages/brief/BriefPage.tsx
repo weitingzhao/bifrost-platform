@@ -206,7 +206,7 @@ export function BriefPage() {
   const mainLists = useQuery({ queryKey: ['brief', 'services-manifest'], queryFn: ({ signal }) => fetchServicesManifest(signal), enabled: wantsOverview, staleTime: 60_000, retry: 1 })
   const sessionLists = useQuery({ queryKey: ['brief', 'session-manifests'], queryFn: ({ signal }) => fetchSessionManifests(signal), enabled: wantsOverview, staleTime: 60_000 })
   const seats = useQuery({ queryKey: ['brief', 'seats'], queryFn: ({ signal }) => fetchSeats(signal), enabled: plan.seats, staleTime: 300_000, retry: false })
-  const ledger = useQuery({ queryKey: ['brief', 'ledger', plan.ledger], queryFn: ({ signal }) => fetchLedger(plan.ledger as string, signal), enabled: plan.ledger != null, staleTime: 60_000, retry: false })
+  const ledger = useQuery({ queryKey: spec.goal ? ['brief', 'ledger', plan.ledger, spec.goal] : ['brief', 'ledger', plan.ledger], queryFn: ({ signal }) => fetchLedger(plan.ledger as string, signal, spec.goal), enabled: plan.ledger != null, staleTime: 60_000, retry: false })
   const ownerRequests = useQuery({ queryKey: ['brief', 'owner-requests'], queryFn: ({ signal }) => fetchOwnerRequests(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
   const ownerQuestions = useQuery({ queryKey: ['brief', 'owner-questions'], queryFn: ({ signal }) => fetchOwnerQuestions(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 60_000, retry: false })

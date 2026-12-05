@@ -28,6 +28,8 @@ export type PlanItem = {
   id: string
   title: string
   work: string[]
+  /** Other lines' items that deliver this one, by line; its state and progress are theirs. */
+  deliveredBy: { line: string; items: string[] }[]
   /** One of the five state words. */
   state: string
   /** Why the state reads so, when it needs saying ("no commit found", "no Work key", "failed: …"). */
@@ -48,7 +50,7 @@ export type PlanItem = {
   changedTitle: string | null
   /** What says this item landed (the ledger's measured_by): a standard's reading, its commits reaching PROD, only the
    *  line's own word, or nothing. */
-  measure: 'reading' | 'commits' | 'self' | 'none'
+  measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
@@ -84,7 +86,7 @@ export type LinePlanView = {
   tiles: PlanTiles
   bar: PlanBar
   /** The open items by what measures their landing: the system (a reading, commits), the line's word, nothing. */
-  measured: { reading: number; commits: number; self: number; none: number }
+  measured: { reading: number; commits: number; items: number; self: number; none: number }
   needsYou: PlanAsk[]
   inProgress: PlanItem[]
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */

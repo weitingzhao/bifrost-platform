@@ -84,6 +84,7 @@ function Row({ it }: { it: PlanItem }) {
       <div className="plan-row-item">
         <span className="plan-item-title">{it.title}</span>
         <span className="plan-item-key">{it.work.length ? it.work.join(', ') : it.id}{it.stateWhy ? <span className="plan-aside"> · {it.stateWhy}</span> : null}</span>
+        {it.deliveredBy.length ? <span className="plan-aside plan-delivered">delivered by {it.deliveredBy.map(d => `${d.line} (${d.items.join(', ')})`).join(' · ')}</span> : null}
         {it.where ? (
           <details className="plan-where"><summary>Where it stands <span className="plan-aside">· the line's own words</span></summary><p>{it.where}</p></details>
         ) : null}
@@ -154,7 +155,7 @@ function LinePlan({ v }: { v: LinePlanView }) {
         <Tile label="Not started" value={String(t.notStarted)} />
       </div>
       <details className="plan-more">
-        <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits} of {v.measured.reading + v.measured.commits + v.measured.self + v.measured.none} open</span></summary>
+        <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
         {v.standards.length ? (
           <ul className="plan-standards">
             {v.standards.map(s => <li key={s.id} data-status={s.status ?? 'unknown'} title={`${s.id} ${s.title} · read by the system`}><b>{s.id}</b> {s.text}</li>)}
@@ -162,7 +163,7 @@ function LinePlan({ v }: { v: LinePlanView }) {
         ) : <p className="plan-aside">No standard written for {v.goalShown ? 'this goal' : 'this line'}.</p>}
         {v.bar.commits ? <p className="plan-commits"><b>{v.bar.commits.done}</b> of {v.bar.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
         <p className="plan-commits" title="What says an open item landed (the ledger's measured_by): a standard's reading, its commits reaching PROD, only the line's own word, or nothing">
-          Measured by the system <b>{v.measured.reading + v.measured.commits}</b> of {v.measured.reading + v.measured.commits + v.measured.self + v.measured.none} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · the line's own word {v.measured.self} · nothing {v.measured.none}</span>
+          Measured by the system <b>{v.measured.reading + v.measured.commits + v.measured.items}</b> of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · other lines' items {v.measured.items} · the line's own word {v.measured.self} · nothing {v.measured.none}</span>
         </p>
       </details>
       <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>

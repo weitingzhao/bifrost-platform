@@ -112,9 +112,10 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
 }
 
 /** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
-export async function fetchLedger(line: string, signal?: AbortSignal): Promise<LedgerLine> {
+export async function fetchLedger(line: string, signal?: AbortSignal, goal: string | null = null): Promise<LedgerLine> {
+  // The engine's read answers the whole line (it takes no parent); the block then cuts it to the goal itself.
   return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', { line, days: String(PLAN_DAYS) }, async () => {
-    const r = await authedFetch('ledger', ledgerPath(line), signal ? { signal } : {})
+    const r = await authedFetch('ledger', ledgerPath(line, goal), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }

@@ -8,7 +8,7 @@ import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
-import { linePlanBlock } from '../lineBlocks'
+import { ledgerPath, linePlanBlock } from '../lineBlocks'
 import { linesPlanBlock } from '../linesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -785,16 +785,16 @@ describe('line-plan', () => {
     expect(p.inProgress[2]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (1)', '— In progress (3)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Debt (not measured)', '— Decisions (1)'])
-    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you 1) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4), the line\'s own word 0, nothing 1 · standards met 0 of 0')
+    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you 1) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.
-    expect(p.measured).toEqual({ reading: 0, commits: 4, self: 0, none: 1 })
+    expect(p.measured).toEqual({ reading: 0, commits: 4, items: 0, self: 0, none: 1 })
     const tied = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => e.id === 'x/I3' ? { ...e, standards: ['3-4-verify-release-ci/S1'] } : e) } }, at))
-    expect(tied.measured).toEqual({ reading: 1, commits: 3, self: 0, none: 1 })
+    expect(tied.measured).toEqual({ reading: 1, commits: 3, items: 0, self: 0, none: 1 })
     expect(tied.inProgress[0].measure).toBe('reading')
     // 2026-12-04: the ledger serves measured_by on each item (dd3b9f9e2); the page reads it and says so.
     const served = linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => ({ ...e, measured_by: e.id === 'x/I4' ? 'self' as const : 'commits' as const })) } }, at)
-    expect(planOf(served).measured).toEqual({ reading: 0, commits: 4, self: 1, none: 0 })
+    expect(planOf(served).measured).toEqual({ reading: 0, commits: 4, items: 0, self: 1, none: 0 })
     expect(served.notes?.join(' ')).toContain("The ledger's measured_by.")
     expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
     expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
@@ -883,6 +883,27 @@ describe('line-plan', () => {
     expect(linePlanBlock('3-4-verify-release-ci', { ok: true, data: two }, at, false, undefined, null, {}, 'G9').empty).toBe("no goal G9 in 3-4-verify-release-ci's ledger (its goals: G1, G2)")
     expect(parseBriefHash('#brief?b=line-plan&line=10-cockpit&goal=G2').goal).toBe('G2')
     expect(parseBriefHash('#brief?b=line-plan&line=10-cockpit&goal=../x').ignored).toBe(1)
+  })
+  // 2026-12-04, approvals line (c516157a7): the line read takes ?parent=<goal> and answers that goal alone with its
+  // rollup; items may name delivered_by (other lines' items) whose states and progress are theirs.
+  it('reads the goal the ledger cut with ?parent=, and says which lines deliver an item', () => {
+    expect(ledgerPath('10-cockpit', 'G2')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&parent=10-cockpit%2FG2')
+    expect(ledgerPath('10-cockpit')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7')
+    const cut = {
+      ...ledger,
+      goals: [{ id: '3-4-verify-release-ci/G2', title: 'Plans read by the system', rollup: { items_done: 3, items_open: 1, percent_done: 75, by_state: { ok: 3, pending: 1 } } }],
+      rollup: { items_done: 3, items_open: 1, percent_done: 75, by_state: { ok: 3, pending: 1 } },
+      items: [{ id: 'x/I9', kind: 'item', title: 'nested under a standard', work: [], delivered_by: ['5-approvals/I3', '5-approvals/I5', '11-station/I2'], parent: '3-4-verify-release-ci/S4', since: '2026-12-04T20:00:00Z', status: 'pending', measured_by: 'items' as const, progress: { done: 2, total: 5, unit: 'commits_on_prod' } }],
+    }
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: cut }, at, false, undefined, null, {}, 'G2')
+    const p = planOf(b)
+    expect(p.inProgress.map(i => i.title)).toEqual(['nested under a standard'])
+    expect(p.inProgress[0].deliveredBy).toEqual([{ line: '5-approvals', items: ['I3', 'I5'] }, { line: '11-station', items: ['I2'] }])
+    expect(p.inProgress[0].stateWhy).toBeNull()
+    expect(p.bar.percent).toBe(75)
+    expect(p.measured).toMatchObject({ items: 1 })
+    expect(b.notes?.join(' ')).toContain('Cut to G2 by the ledger (?parent=)')
+    expect(b.notes?.join(' ')).toContain('I9 ← 5-approvals I3, I5; 11-station I2')
   })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
