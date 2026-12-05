@@ -23,7 +23,7 @@ import { closeSync, existsSync, openSync, readFileSync, statSync, unlinkSync, ut
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { settingsFromMcpConfig } from './doorbell.js'
+import { settingsFromMcpConfig, sharedServersText } from './doorbell.js'
 import { defaultRuntimeDeps, type RuntimeDeps } from './runtimeTools.js'
 
 export interface Block { rule: string; session: string; host: string; blocked_at?: string; wall?: string; category?: string }
@@ -176,7 +176,7 @@ export function acceptanceBody(raw: { ruler?: number; score?: string; head?: str
 
 export async function main(argv: string[], deps: RuntimeDeps = defaultRuntimeDeps()): Promise<number> {
   if (!process.env.PLATFORM_API_URL) {
-    const settings = settingsFromMcpConfig(readFileSync('.mcp.json', 'utf8'), 'bifrost-platform', process.env)
+    const settings = settingsFromMcpConfig(readFileSync('.mcp.json', 'utf8'), 'bifrost-platform', process.env, sharedServersText())
     for (const [k, v] of Object.entries(settings)) if (v) process.env[k] = v
   }
   const [mode, arg] = argv

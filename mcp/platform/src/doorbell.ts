@@ -77,7 +77,7 @@ export function settingsFromMcpConfig(
 }
 
 /** The shared servers' settings (shared/servers.json beside src/), or undefined when absent. */
-function sharedServersText(): string | undefined {
+export function sharedServersText(): string | undefined {
   try {
     return readFileSync(new URL('../shared/servers.json', import.meta.url), 'utf8')
   } catch {
