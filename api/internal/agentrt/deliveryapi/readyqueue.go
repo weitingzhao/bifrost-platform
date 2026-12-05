@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -20,8 +21,8 @@ import (
 // ReadyQueueRoute is GET /api/v1/delivery/ready-queue?repo=…: for each
 // repository the landing pipeline lands (its LANDING_REPOS), the ready/
 // branches there now and where each is (deliveryview.FoldReadyBranch); the
-// ones whose change main already has are listed apart (on_main), since the
-// landing pipeline removes them, and so are the refused and CI-red ones
+// ones whose change main already has are listed apart (on_main), since no
+// landing is left to do for them, and so are the refused and CI-red ones
 // (stopped), which wait for a new push. repo, when given, keeps that repository.
 // Read-only; viewer and above.
 type ReadyQueueRoute struct {
@@ -75,6 +76,9 @@ const (
 	// readyMainPages bounds the commits main gained since a branch was cut,
 	// whose Change-Ids say whether main has the branch's change.
 	readyMainPages = 4
+	// readyContentDirs bounds the directories read, at each head, to judge
+	// a branch by content (contentOnMain): two contents reads each.
+	readyContentDirs = 10
 	// readyParallel is the most Gitea reads of one repository's branches
 	// under way at once; the repositories are read side by side.
 	readyParallel = 4
@@ -349,7 +353,7 @@ func (rt ReadyQueueRoute) readRepo(ctx context.Context, l deliveryview.LandingRe
 			defer func() { <-slots; wg.Done() }()
 			defer safego.Recover("deliveryapi.readRepo")
 			in := deliveryview.ReadyIn{Branch: b, CIPipeline: l.CIPipeline}
-			in.Ahead, in.MainSince, in.AheadRead, in.MainReason = rt.mainHas(ctx, l.Name, b.Head.SHA, main)
+			in.Ahead, in.MainSince, in.AheadRead, in.MainReason, in.ContentOnMain = rt.mainHas(ctx, l.Name, b.Head.SHA, main)
 			ins[j] = in
 		}(j, b)
 	}
@@ -358,26 +362,94 @@ func (rt ReadyQueueRoute) readRepo(ctx context.Context, l deliveryview.LandingRe
 }
 
 // mainHas reads the commits head has that main lacks and, when there are
-// some, the commits main gained since head was cut. A list cut short by its
-// bound reads as not read, unless what was read already answers.
-func (rt ReadyQueueRoute) mainHas(ctx context.Context, repo, head, main string) (ahead, since []deliveryview.GiteaCommit, read bool, reason string) {
+// some, the commits main gained since head was cut; when those do not say
+// main has the change and main gained some, whether main has it by content
+// (contentOnMain). A list cut short by its bound reads as not read, unless
+// what was read already answers.
+func (rt ReadyQueueRoute) mainHas(ctx context.Context, repo, head, main string) (ahead, since []deliveryview.GiteaCommit, read bool, reason string, content bool) {
 	ahead, complete, err := deliveryview.CommitsNotIn(ctx, rt.Get, repo, head, main, readyAheadPages)
 	switch {
 	case err != nil:
-		return nil, nil, false, reasonOf(err)
+		return nil, nil, false, reasonOf(err), false
 	case !complete:
-		return nil, nil, false, "the branch has more commits main lacks than the pages read"
+		return nil, nil, false, "the branch has more commits main lacks than the pages read", false
 	case len(ahead) == 0:
-		return ahead, nil, true, ""
+		return ahead, nil, true, "", false
 	}
 	since, complete, err = deliveryview.CommitsNotIn(ctx, rt.Get, repo, main, head, readyMainPages)
 	if err != nil {
-		return nil, nil, false, reasonOf(err)
+		return nil, nil, false, reasonOf(err), false
 	}
-	if on, _ := deliveryview.OnMainOf(ahead, since); !on && !complete {
-		return nil, nil, false, "main gained more commits since the branch was cut than the pages read"
+	if on, _ := deliveryview.OnMainOf(ahead, since); !on {
+		if len(since) > 0 {
+			content = rt.contentOnMain(ctx, repo, head, main)
+		}
+		if !content && !complete {
+			return nil, nil, false, "main gained more commits since the branch was cut than the pages read", false
+		}
 	}
-	return ahead, since, true, ""
+	return ahead, since, true, "", content
+}
+
+// contentOnMain says whether main's head holds head's change file for file
+// (deliveryview.ContentOnMain): the commits head has that main lacks read
+// again with their files (one page for most branches), then each directory
+// those files are in, at both heads (two contents reads each). Not judged,
+// and so false: a merge among those commits (its files are not its whole
+// change), more than ContentMaxFiles files or readyContentDirs directories,
+// any read that fails (a directory absent at one head among them).
+// 2026-12-05: infra ready/engine-stg-2bbbcba stayed waiting after its
+// patch landed as 69458860 under another Change-Id.
+func (rt ReadyQueueRoute) contentOnMain(ctx context.Context, repo, head, main string) bool {
+	commits, complete, err := deliveryview.CommitsWithFilesNotIn(ctx, rt.Get, repo, head, main, readyAheadPages)
+	if err != nil || !complete {
+		return false
+	}
+	seen := map[string]bool{}
+	var paths []string
+	for _, c := range commits {
+		if len(c.Parents) > 1 {
+			return false
+		}
+		for _, f := range c.Files {
+			if !seen[f] {
+				seen[f] = true
+				paths = append(paths, f)
+			}
+		}
+	}
+	if len(paths) == 0 || len(paths) > deliveryview.ContentMaxFiles {
+		return false
+	}
+	dirSet := map[string]bool{}
+	for _, p := range paths {
+		dirSet[path.Dir(p)] = true
+	}
+	if len(dirSet) > readyContentDirs {
+		return false
+	}
+	dirs := make([]string, 0, len(dirSet))
+	for d := range dirSet {
+		dirs = append(dirs, d)
+	}
+	sort.Strings(dirs)
+	atHead, atMain := map[string]string{}, map[string]string{}
+	for _, d := range dirs {
+		for _, side := range []struct {
+			ref string
+			to  map[string]string
+		}{{head, atHead}, {main, atMain}} {
+			blobs, err := deliveryview.DirBlobs(ctx, rt.Get, repo, d, side.ref)
+			if err != nil {
+				return false
+			}
+			for p, id := range blobs {
+				side.to[p] = id
+			}
+		}
+	}
+	on, judged := deliveryview.ContentOnMain(paths, atHead, atMain)
+	return on && judged
 }
 
 // readRuns reads the recorded runs of the heads, by revision; nil and the

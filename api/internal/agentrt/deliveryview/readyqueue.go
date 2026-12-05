@@ -12,7 +12,8 @@ import (
 // (pipeline_seen, which records a run once it has ended); the runs under way
 // from the cluster; whether main has the change from Gitea, by ancestry or
 // by Change-Id, as the landing pipeline itself judges a branch it may
-// remove. Nothing is inferred from a fact that was not read.
+// remove, or by content when the change landed under another Change-Id.
+// Nothing is inferred from a fact that was not read.
 
 const (
 	// LandingVar is the variable of the landing pipeline (LandPipeline)
@@ -40,8 +41,9 @@ type LiveRun struct {
 
 // The states of a ready/ branch, first that holds.
 const (
-	// ReadyOnMain: main has the branch's change (its head, or every commit
-	// of it main lacks by Change-Id); the landing pipeline removes it.
+	// ReadyOnMain: main has the branch's change (its head, every commit of
+	// it main lacks by Change-Id, or, file for file, its content:
+	// ContentOnMain).
 	ReadyOnMain = "on_main"
 	// ReadyLanding: a landing run of the branch is under way.
 	ReadyLanding = "landing"
@@ -79,8 +81,11 @@ type ReadyBranch struct {
 	Run       string `json:"run,omitempty"`
 	RefusalID string `json:"refusal_id,omitempty"`
 	Refusal   string `json:"refusal,omitempty"`
-	// OnMain and OnMainBy (ancestor, change_id) say whether main has the
-	// change; MainRead false: that was not read, and Reason says why.
+	// OnMain and OnMainBy say whether main has the change: ancestor (the
+	// head is in main), change_id (main has every commit of it by
+	// Change-Id), content (main's head holds what the head holds in every
+	// path the branch changes: ContentOnMain); MainRead false: that was not
+	// read, and Reason says why.
 	OnMain   bool   `json:"on_main"`
 	OnMainBy string `json:"on_main_by,omitempty"`
 	MainRead bool   `json:"main_read"`
@@ -99,6 +104,11 @@ type ReadyIn struct {
 	Ahead, MainSince []GiteaCommit
 	AheadRead        bool
 	MainReason       string
+	// ContentOnMain: main's head holds, file for file, what the head holds
+	// in every path the commits of Ahead change (ContentOnMain); read only
+	// when OnMainOf says no and main gained commits since. false: no, or not
+	// judged.
+	ContentOnMain bool
 	// Runs are the recorded runs of the head (pipeline_seen); RunsRead
 	// false: they were not read, RunsReason says why.
 	Runs       []Run
@@ -134,6 +144,31 @@ func OnMainOf(ahead, mainSince []GiteaCommit) (bool, string) {
 	return true, "change_id"
 }
 
+// ContentMaxFiles is the most paths a branch's change may touch for
+// ContentOnMain to judge it.
+const ContentMaxFiles = 50
+
+// ContentOnMain says whether main's head holds a branch's change by
+// content: every path the branch's commits main lacks change has, at main's
+// head, the object it has at the branch's head (same blob id), or is absent
+// at both (a file the branch deletes). atHead and atMain are the object id
+// of each path at each head, a path absent from the map absent at that
+// head; the caller read every directory the paths are in at both heads.
+// judged false: no paths, or more than ContentMaxFiles. A change main has
+// under another Change-Id (the author committed the same patch again) is
+// on main so; 2026-12-05, infra ready/engine-stg-2bbbcba.
+func ContentOnMain(paths []string, atHead, atMain map[string]string) (on, judged bool) {
+	if len(paths) == 0 || len(paths) > ContentMaxFiles {
+		return false, false
+	}
+	for _, p := range paths {
+		if atHead[p] != atMain[p] {
+			return false, true
+		}
+	}
+	return true, true
+}
+
 // namesCommit says whether a live run names commit under any parameter.
 func namesCommit(r LiveRun, commit string) bool {
 	for _, v := range r.Params {
@@ -153,6 +188,9 @@ func FoldReadyBranch(in ReadyIn) ReadyBranch {
 	if in.AheadRead {
 		out.MainRead, out.Ahead = true, len(in.Ahead)
 		out.OnMain, out.OnMainBy = OnMainOf(in.Ahead, in.MainSince)
+		if !out.OnMain && in.ContentOnMain {
+			out.OnMain, out.OnMainBy = true, "content"
+		}
 	} else {
 		reasons = append(reasons, "whether main has the change was not read: "+in.MainReason)
 	}

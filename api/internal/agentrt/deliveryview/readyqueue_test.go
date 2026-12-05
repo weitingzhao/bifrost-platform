@@ -263,3 +263,49 @@ func TestCachedGetKeepsAnswersForTheTTL(t *testing.T) {
 		t.Errorf("the cache grew past its size: a read %d times", f.reads["a"])
 	}
 }
+
+// 2026-12-05: infra ready/engine-stg-2bbbcba stayed waiting after its patch
+// landed as 69458860 under another Change-Id. main has a branch's change by
+// content when every path the branch changes holds the same blob at both
+// heads, or is absent at both (a deleted file); one differing path is not;
+// no path, or more than ContentMaxFiles, is not judged. Control: the
+// differing case, judged and not on main.
+func TestContentOnMainJudgesFileForFile(t *testing.T) {
+	many := make([]string, ContentMaxFiles+1)
+	same := map[string]string{}
+	for i := range many {
+		many[i] = fmt.Sprintf("f%d", i)
+		same[many[i]] = "s"
+	}
+	cases := []struct {
+		name           string
+		paths          []string
+		atHead, atMain map[string]string
+		on, judged     bool
+	}{
+		{"equal blobs", []string{"k8s/a.yaml", "k8s/b.yaml"}, map[string]string{"k8s/a.yaml": "1", "k8s/b.yaml": "2"}, map[string]string{"k8s/a.yaml": "1", "k8s/b.yaml": "2", "k8s/c.yaml": "3"}, true, true},
+		{"one differs", []string{"k8s/a.yaml", "k8s/b.yaml"}, map[string]string{"k8s/a.yaml": "1", "k8s/b.yaml": "2"}, map[string]string{"k8s/a.yaml": "1", "k8s/b.yaml": "9"}, false, true},
+		{"deleted on both", []string{"k8s/a.yaml", "k8s/gone.yaml"}, map[string]string{"k8s/a.yaml": "1"}, map[string]string{"k8s/a.yaml": "1"}, true, true},
+		{"deleted on the branch only", []string{"k8s/gone.yaml"}, map[string]string{}, map[string]string{"k8s/gone.yaml": "1"}, false, true},
+		{"no paths", nil, nil, nil, false, false},
+		{"over the bound", many, same, same, false, false},
+	}
+	for _, c := range cases {
+		on, judged := ContentOnMain(c.paths, c.atHead, c.atMain)
+		if on != c.on || judged != c.judged {
+			t.Errorf("%s: on %v judged %v", c.name, on, judged)
+		}
+	}
+
+	// The fold: a branch main lacks by Change-Id but has by content is on
+	// main, by content. Control: without ContentOnMain it is not.
+	in := ReadyIn{Branch: GiteaBranch{Name: "ready/x", Head: commitWithID("h", "I3c")}, AheadRead: true,
+		Ahead: []GiteaCommit{commitWithID("h", "I3c")}, MainSince: []GiteaCommit{commitWithID("m", "I7c")}, ContentOnMain: true}
+	if b := FoldReadyBranch(in); !b.OnMain || b.OnMainBy != "content" || b.State != ReadyOnMain {
+		t.Errorf("content: %+v", b)
+	}
+	in.ContentOnMain = false
+	if b := FoldReadyBranch(in); b.OnMain || b.OnMainBy != "" {
+		t.Errorf("control: %+v", b)
+	}
+}

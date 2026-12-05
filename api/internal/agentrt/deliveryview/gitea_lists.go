@@ -29,12 +29,14 @@ const giteaPage = 50
 const giteaListLimit = 8 << 20
 
 // GiteaCommit is one commit of a list: its id, message, when it was
-// committed and its parents.
+// committed and its parents; Files, the paths it changes, only when the
+// list was read with them (CommitsWithFilesNotIn).
 type GiteaCommit struct {
 	SHA       string
 	Message   string
 	Committed time.Time
 	Parents   []string
+	Files     []string
 }
 
 // Title is the first line of the message.
@@ -104,6 +106,16 @@ func ReadBranchHead(ctx context.Context, get GiteaGet, repo, branch string) (str
 // not), newest first, at most maxPages pages; complete is false when there
 // were more.
 func CommitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxPages int) (out []GiteaCommit, complete bool, err error) {
+	return commitsNotIn(ctx, get, repo, sha, not, maxPages, false)
+}
+
+// CommitsWithFilesNotIn is CommitsNotIn with each commit's Files. Gitea
+// reads them with --no-renames, so a rename is the old path and the new.
+func CommitsWithFilesNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxPages int) (out []GiteaCommit, complete bool, err error) {
+	return commitsNotIn(ctx, get, repo, sha, not, maxPages, true)
+}
+
+func commitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxPages int, files bool) (out []GiteaCommit, complete bool, err error) {
 	if sha == not {
 		return []GiteaCommit{}, true, nil
 	}
@@ -115,7 +127,7 @@ func CommitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxP
 		q.Set("limit", strconv.Itoa(giteaPage))
 		q.Set("page", strconv.Itoa(page))
 		q.Set("stat", "false")
-		q.Set("files", "false")
+		q.Set("files", strconv.FormatBool(files))
 		q.Set("verification", "false")
 		body, err := get(ctx, url.PathEscape(repo)+"/commits?"+q.Encode(), giteaListLimit)
 		if err != nil {
@@ -132,6 +144,9 @@ func CommitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxP
 			Parents []struct {
 				SHA string `json:"sha"`
 			} `json:"parents"`
+			Files []struct {
+				Filename string `json:"filename"`
+			} `json:"files"`
 		}
 		if err := json.Unmarshal(body, &rows); err != nil {
 			return nil, false, fmt.Errorf("gitea: %s commits: %w", repo, err)
@@ -141,6 +156,9 @@ func CommitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxP
 			for _, p := range r.Parents {
 				c.Parents = append(c.Parents, p.SHA)
 			}
+			for _, f := range r.Files {
+				c.Files = append(c.Files, f.Filename)
+			}
 			out = append(out, c)
 		}
 		if len(rows) < giteaPage {
@@ -148,6 +166,40 @@ func CommitsNotIn(ctx context.Context, get GiteaGet, repo, sha, not string, maxP
 		}
 	}
 	return out, false, nil
+}
+
+// DirBlobs reads the entries of directory dir ("." the top) of repo at ref
+// (the contents route): the object id of each entry that is not a
+// directory, by its path. A directory absent at ref is an error, as is any
+// answer that is not a listing.
+func DirBlobs(ctx context.Context, get GiteaGet, repo, dir, ref string) (map[string]string, error) {
+	p := url.PathEscape(repo) + "/contents"
+	if dir != "." && dir != "" {
+		segs := strings.Split(dir, "/")
+		for i, s := range segs {
+			segs[i] = url.PathEscape(s)
+		}
+		p += "/" + strings.Join(segs, "/")
+	}
+	body, err := get(ctx, p+"?ref="+url.QueryEscape(ref), giteaListLimit)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Path string `json:"path"`
+		Type string `json:"type"`
+		SHA  string `json:"sha"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("gitea: %s contents of %s: %w", repo, dir, err)
+	}
+	out := map[string]string{}
+	for _, r := range rows {
+		if r.Type != "dir" && r.Path != "" && r.SHA != "" {
+			out[r.Path] = r.SHA
+		}
+	}
+	return out, nil
 }
 
 // trailerLine is a line of a trailer block (git interpret-trailers).

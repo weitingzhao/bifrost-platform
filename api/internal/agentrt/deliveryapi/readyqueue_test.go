@@ -182,11 +182,11 @@ func TestReadyQueueMainHasBounds(t *testing.T) {
 		return []byte(page), nil
 	}
 	rt := ReadyQueueRoute{Get: get}
-	_, _, read, reason := rt.mainHas(context.Background(), "r", "H", "M")
+	_, _, read, reason, _ := rt.mainHas(context.Background(), "r", "H", "M")
 	if read || !strings.Contains(reason, "main gained more commits") {
 		t.Errorf("main past the bound: %v %q", read, reason)
 	}
-	_, _, read, reason = rt.mainHas(context.Background(), "r", "Z", "M")
+	_, _, read, reason, _ = rt.mainHas(context.Background(), "r", "Z", "M")
 	if read || !strings.Contains(reason, "more commits main lacks") {
 		t.Errorf("branch past the bound: %v %q", read, reason)
 	}
@@ -407,5 +407,80 @@ func TestReadyQueueIdleBranchesAreStopped(t *testing.T) {
 		if got := stopped(c.in, now); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+}
+
+// 2026-12-05: infra ready/engine-stg-2bbbcba stayed waiting after its patch
+// landed as 69458860 under another Change-Id. Through the queue: e's one
+// commit (Ie) is not on main by Change-Id, main gained 69458860 (I7c) with
+// the same file, so e is on main by content (one commit list with files,
+// then one contents read of the file's directory at each head). Controls:
+// f's file differs on main, and g's directory is not read at its head (a
+// Gitea error): both stay waiting; h has no commit since on main, so
+// nothing is read by content.
+func TestReadyQueueOnMainByContent(t *testing.T) {
+	filesQuery := func(sha, not string) string {
+		q := url.Values{}
+		for k, v := range map[string]string{"sha": sha, "not": not, "limit": "50", "page": "1", "stat": "false", "files": "true", "verification": "false"} {
+			q.Set(k, v)
+		}
+		return "p/commits?" + q.Encode()
+	}
+	const file = "k8s/overlays/platform-stg/ui-engine.yaml"
+	const dir = "p/contents/k8s/overlays/platform-stg?ref="
+	withFiles := func(sha string) string {
+		return fmt.Sprintf(`[{"sha":%q,"commit":{"message":"m"},"parents":[{"sha":"base"}],"files":[{"filename":%q,"status":"modified"}]}]`, sha, file)
+	}
+	listing := func(id string) string {
+		return `[{"path":"` + file + `","type":"file","sha":"` + id + `"},{"path":"k8s/overlays/platform-stg/sub","type":"dir","sha":"d"}]`
+	}
+	landed := "[" + commitRow("69458860", "e again", "I7c") + "]"
+	gitea := map[string]string{
+		"p/branches/main": `{"commit":{"id":"M"}}`,
+		"p/branches?limit=50&page=1": `[{"name":"ready/e","commit":{"id":"E","message":"e\n\nChange-Id: Ie"}},` +
+			`{"name":"ready/f","commit":{"id":"F","message":"f\n\nChange-Id: If"}},` +
+			`{"name":"ready/g","commit":{"id":"G","message":"g\n\nChange-Id: Ig"}},` +
+			`{"name":"ready/h","commit":{"id":"H","message":"h\n\nChange-Id: Ih"}}]`,
+		dir + "M":                   listing("blob1"),
+		commitsQuery("p", "E", "M"): "[" + commitRow("E", "e", "Ie") + "]",
+		commitsQuery("p", "M", "E"): landed,
+		filesQuery("E", "M"):        withFiles("E"),
+		dir + "E":                   listing("blob1"),
+		commitsQuery("p", "F", "M"): "[" + commitRow("F", "f", "If") + "]",
+		commitsQuery("p", "M", "F"): landed,
+		filesQuery("F", "M"):        withFiles("F"),
+		dir + "F":                   listing("blob2"),
+		commitsQuery("p", "G", "M"): "[" + commitRow("G", "g", "Ig") + "]",
+		commitsQuery("p", "M", "G"): landed,
+		filesQuery("G", "M"):        withFiles("G"),
+		commitsQuery("p", "H", "M"): "[" + commitRow("H", "h", "Ih") + "]",
+		commitsQuery("p", "M", "H"): "[]",
+	}
+	var mu sync.Mutex
+	asked := map[string]int{}
+	get := func(_ context.Context, path string, _ int64) ([]byte, error) {
+		mu.Lock()
+		asked[path]++
+		mu.Unlock()
+		b, ok := gitea[path]
+		if !ok {
+			return nil, errors.New("gitea: " + path + ": HTTP 404")
+		}
+		return []byte(b), nil
+	}
+	out := ReadyQueueRoute{Get: get}.readQueue(context.Background(), []deliveryview.LandingRepo{{Name: "p"}}, readyGiteaShare)
+	if len(out) != 1 || len(out[0].OnMain) != 1 || len(out[0].Waiting) != 3 {
+		t.Fatalf("%+v", out)
+	}
+	if e := out[0].OnMain[0]; e.Branch != "ready/e" || e.OnMainBy != "content" || e.State != deliveryview.ReadyOnMain || !e.MainRead {
+		t.Errorf("e %+v", e)
+	}
+	for _, b := range out[0].Waiting {
+		if b.OnMain || b.OnMainBy != "" || !b.MainRead {
+			t.Errorf("%s %+v", b.Branch, b)
+		}
+	}
+	if asked[filesQuery("E", "M")] != 1 || asked[dir+"E"] != 1 || asked[filesQuery("H", "M")] != 0 {
+		t.Errorf("reads %v", asked)
 	}
 }
