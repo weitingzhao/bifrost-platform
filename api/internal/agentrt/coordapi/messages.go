@@ -46,12 +46,9 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// A thread a seat moved away from: the letter goes on to the thread that
-	// sits the seat now (coord.Successors).
-	forwardedFrom := ""
-	if next := ro.Successors.Of(to); next != to {
-		forwardedFrom, to = to, next
-	}
+	// A thread a seat moved away from, or an ask to a script mailbox, goes on
+	// (coord.Roster.Forward).
+	to, forwardedFrom := ro.Forward(to, b.Kind)
 	id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, to, b.Kind, []byte(b.Body), b.Matter)
 	if err != nil {
 		rt.Host.Fail(w, err)
@@ -64,6 +61,9 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	if forwardedFrom != "" {
 		out["forwarded_from"] = forwardedFrom
 		out["forward_note"] = forwardedFrom + " sits no seat now; the letter went to " + to + ", which sits its seat (the roster's history)"
+		if ro.DeskOwners[forwardedFrom] != "" {
+			out["forward_note"] = forwardedFrom + " is a script mailbox that answers no ask; the ask went to " + to + ", the seat it works for"
+		}
 	}
 	// The letter is sent; a failed count only leaves the receiver's state out.
 	if coord.Leaks([]byte(b.Body)) {

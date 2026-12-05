@@ -124,6 +124,10 @@ type Roster struct {
 	// that sits its seats now (Succession): mail to one goes on, and the
 	// present thread reads its unread mail and answers for its tasks.
 	Successors Successors
+	// DeskOwners are the script mailboxes (a roster row with harness script,
+	// such as the work desk) each to the thread of the seat it works for: a
+	// script takes orders and answers no ask, so an ask to it goes there.
+	DeskOwners map[string]string
 }
 
 func (r Roster) domainsOf(actorID string) []string { return r.Seats[actorID] }

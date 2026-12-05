@@ -70,3 +70,21 @@ func (s Successors) Predecessors(actor string) []string {
 // Same says a and b are one correspondent: the same thread, or a seat's
 // earlier and present thread.
 func (s Successors) Same(a, b string) bool { return a == b || s.Of(a) == s.Of(b) }
+
+// Forward is where a letter of kind to an actor goes, and the address it
+// was sent to when that is another ("" when it goes where it was sent): a
+// thread a seat moved away from goes on to the thread that sits it now
+// (Successors), and an ask to a script mailbox to the seat it works for
+// (DeskOwners: a script takes orders and answers no ask; 2026-12-04 an ask
+// to the work desk waited unread past four hours and rang the coordinator).
+func (r Roster) Forward(to, kind string) (string, string) {
+	from := to
+	to = r.Successors.Of(to)
+	if owner := r.DeskOwners[to]; owner != "" && kind == "ask" {
+		to = owner
+	}
+	if to == from {
+		return to, ""
+	}
+	return to, from
+}

@@ -64,3 +64,23 @@ func TestASeatsPresentThreadAnswersForItsTasks(t *testing.T) {
 		t.Fatalf("without: %+v", got)
 	}
 }
+
+// Origin: 2026-12-04, a Codex run asked the work desk (a script mailbox)
+// where precheck.py was; the desk reads orders, not asks, and the ask rang
+// the coordinator four hours later. An ask to a script mailbox goes to the
+// seat it works for; an order (handover) stays with the desk; mail to a
+// thread a seat left goes on (the control).
+func TestALetterIsForwardedWhereItWillBeRead(t *testing.T) {
+	const desk, station, old, cur = "thread:local_desk", "thread:local_station", "thread:local_old", "thread:local_cur"
+	r := Roster{DeskOwners: map[string]string{desk: station}, Successors: Successors{old: cur}}
+	for _, c := range []struct{ to, kind, want, from string }{
+		{desk, "ask", station, desk},
+		{desk, "handover", desk, ""},
+		{old, "note", cur, old},
+		{station, "ask", station, ""},
+	} {
+		if got, from := r.Forward(c.to, c.kind); got != c.want || from != c.from {
+			t.Errorf("Forward(%s, %s) = %s, %s; want %s, %s", c.to, c.kind, got, from, c.want, c.from)
+		}
+	}
+}

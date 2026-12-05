@@ -178,6 +178,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 		}
 		ro.Successors = s.seatSucc.Successors(ref)
+		ro.DeskOwners = map[string]string{}
+		for _, st := range doc.Seats {
+			if st.Harness == "script" && st.Ended == "" && st.Thread != "" && ro.Addresses[st.WorksFor] != "" {
+				ro.DeskOwners[st.Thread] = ro.Addresses[st.WorksFor]
+			}
+		}
 		return ro
 	}
 	// The lines' ledgers: a writer sits the seats the roster gives its thread;
