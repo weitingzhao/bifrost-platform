@@ -264,6 +264,7 @@ func (a API) SubmitLawScan(ctx context.Context, who actor.Writer, rep LawScanRep
 }
 
 // The 413 and 403 are input checks of a ledger write, as HandleRecord's.
+// not-a-wall: input checks of a ledger write (oversized body, unknown writer the route's writers middleware already refuses); they hold no one's work
 // HandleLawScan is POST /readings/law-scan.
 func (a API) HandleLawScan(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {

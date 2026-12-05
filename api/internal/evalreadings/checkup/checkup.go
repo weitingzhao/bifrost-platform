@@ -390,6 +390,7 @@ func tooLarge(err error) bool {
 // of a ledger write, not a gate on anyone's work: the route's writers
 // middleware refuses an unknown caller first, and the refusal middleware
 // records what is left under the route.
+// not-a-wall: input checks of a ledger write (oversized body, unknown writer the route's writers middleware already refuses); they hold no one's work
 // HandleRecord is POST /readings/checkup-coverage.
 func (a API) HandleRecord(w http.ResponseWriter, r *http.Request) {
 	if a.DB == nil || a.DB() == nil || a.Who == nil {
