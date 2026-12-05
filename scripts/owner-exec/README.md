@@ -26,6 +26,19 @@ continue to use the existing execution path.
 enroll-machine.sh HOST_ID ACCOUNT HTTPS_ORIGIN BINARY SHA256 HOST_TOKEN_FILE
 ```
 
+## Upgrading an enrolled worker
+
+`enroll-machine.sh` refuses an enrolled host. To put a newer worker on it,
+the Owner runs, at that machine, from his own account:
+
+```text
+sudo bash scripts/owner-exec/upgrade-machine.sh HOST_ID
+```
+
+It builds from a clean export of origin/main, keeps the old binary as
+`owner-exec.prev`, and restarts the service, keeping its account,
+credential and environment (KUBECONFIG included).
+
 Check each newly enrolled host with a code-approved `hostname` card and
 confirm its execution and result on the card before sending a real command.
 The machine must be awake and able to reach the HTTPS platform origin. The
