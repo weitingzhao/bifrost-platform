@@ -16,6 +16,8 @@ import { fetchQuestionList } from '@/api/questions'
 import { fetchSeatCard, fetchTeam } from '@/api/seatCard'
 import { fetchAgentThreads } from '@/api/agentThreads'
 import { fetchCoordinatorNote } from '@/api/agentRuntimeBus'
+import { fetchNamedQuery, fetchTelemetryAlerts } from '@/api/telemetry'
+import { fetchAuthCapabilities } from '@/api/cluster'
 
 afterEach(() => wire.read.mockReset())
 
@@ -75,15 +77,16 @@ it('reads CI timings by name through the engine, and the questions with the sess
   expect(new Headers((wire.read.mock.calls[1][1] as RequestInit).headers).get('X-Bifrost-Session')).toBe('owner-console')
 })
 
-it('reads the latest events through the engine; reading on from a cursor, which the engine does not take, stays direct', async () => {
+// 2026-12-05, 10-cockpit/I92: the engine's events read now takes the `after` cursor, so reading on goes through it too.
+it('reads the latest events and reading on from a cursor through the engine', async () => {
   setEngineLiveSnapshot(LIVE)
   wire.read.mockResolvedValueOnce(json(envelope({ events: [], next: '1.2' })))
   expect(await fetchLatestEvents({ types: ['a.b'], limit: 5, before: 9 })).toEqual({ events: [], next: '1.2' })
   expect(asked(0)).toEqual({ path: '/engine/v1/agents', query: { read: 'events', limit: '5', types: 'a.b', before_event_id: '9' } })
 
-  wire.read.mockResolvedValueOnce(json({ events: [], next: '1.3' }))
+  wire.read.mockResolvedValueOnce(json(envelope({ events: [], next: '1.3' })))
   expect(await fetchEventsAfter('1.2', { types: ['a.b'], limit: 5 })).toEqual({ events: [], next: '1.3' })
-  expect(asked(1)).toEqual({ path: '/api/v1/agentrt/events', query: { after: '1.2', limit: '5', types: 'a.b' } })
+  expect(asked(1)).toEqual({ path: '/engine/v1/agents', query: { read: 'events', after: '1.2', limit: '5', types: 'a.b' } })
 })
 
 it('keeps a commit nobody handed in as none through the engine, by the platform 404 body it keeps', async () => {
@@ -103,4 +106,39 @@ it('reads the threads and the coordinator thread through the engine once it list
   wire.read.mockResolvedValueOnce(json(envelope({ actor: 'owner', with: 'thread:c', messages: [{ from: 'thread:c', to: 'owner', kind: 'note', body: 'b', created_at: 'a' }] })))
   expect((await fetchCoordinatorNote('thread:c')).note).toEqual({ body: 'b', at: 'a' })
   expect(asked(1)).toEqual({ path: '/engine/v1/agents', query: { read: 'thread-messages', with: 'thread:c', limit: '50' } })
+})
+
+// 2026-12-05, 10-cockpit/I92: the alerts and the instant queries read the platform directly (any PromQL); now the
+// alerts go through the engine and a page names one of the engine's queries, with the node names where it takes them.
+it('reads the alerts and the named telemetry queries through the engine', async () => {
+  setEngineLiveSnapshot({ routes: [], listed: { infra: ['telemetry.alerts', 'telemetry.query'] } })
+  wire.read.mockResolvedValueOnce(json(envelope({ alerts: [] })))
+  expect(await fetchTelemetryAlerts()).toEqual({ alerts: [] })
+  expect(asked(0)).toEqual({ path: '/engine/v1/infra', query: { read: 'telemetry.alerts' } })
+
+  wire.read.mockResolvedValueOnce(json(envelope({ query: 'kube_pod_info{node=~"gpu-server|ubt-k3s-02"}', points: [{ labels: { pod: 'p' } }] })))
+  expect((await fetchNamedQuery('pods.on.nodes', ['gpu-server', 'ubt-k3s-02'])).points).toEqual([{ labels: { pod: 'p' } }])
+  expect(asked(1).query).toEqual({ read: 'telemetry.query', q: 'pods.on.nodes', nodes: 'gpu-server,ubt-k3s-02' })
+
+  wire.read.mockResolvedValueOnce(json(envelope({ result_type: 'vector' })))
+  expect(await fetchNamedQuery('daemonsets.gaps')).toEqual({ query: 'daemonsets.gaps', points: [], result_type: 'vector' })
+  expect(asked(2).query).toEqual({ read: 'telemetry.query', q: 'daemonsets.gaps' })
+})
+
+// 2026-12-05, 10-cockpit/I92: auth capabilities read the platform directly with the sign-in being tried; through the
+// engine the read carries that sign-in's own Authorization, and none at all for no sign-in.
+it('reads auth capabilities through the engine with the sign-in it is given', async () => {
+  setEngineLiveSnapshot({ routes: [], listed: { infra: ['auth.capabilities'] } })
+  wire.read.mockResolvedValueOnce(json(envelope({ role: 'viewer' })))
+  expect(await fetchAuthCapabilities('tok-a')).toEqual({ role: 'viewer' })
+  expect(asked(0)).toEqual({ path: '/engine/v1/infra', query: { read: 'auth.capabilities' } })
+  expect(new Headers((wire.read.mock.calls[0][1] as RequestInit).headers).get('Authorization')).toBe('Bearer tok-a')
+
+  // A stored sign-in is there, and the read for no sign-in still goes without it.
+  vi.stubGlobal('window', { localStorage: { getItem: () => 'stored', setItem: () => undefined, removeItem: () => undefined } })
+  try {
+    wire.read.mockResolvedValueOnce(json(envelope({ role: 'anonymous' })))
+    await fetchAuthCapabilities('')
+    expect(new Headers((wire.read.mock.calls[1][1] as RequestInit).headers).has('Authorization')).toBe(false)
+  } finally { vi.unstubAllGlobals() }
 })

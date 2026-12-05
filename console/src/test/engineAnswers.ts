@@ -15,6 +15,13 @@ const q = (p: Record<string, string>, ...drop: string[]) => {
 }
 const at = (base: string): Path => p => `${base}${q(p)}`
 const MARKET = '/api/v1/plugins/market-data/api/market'
+/** The engine's named telemetry queries (infra telemetry.query) as the PromQL it sends. */
+const NAMED_QUERY: Record<string, (nodes: string) => string> = {
+  'nodes.reboot': () => 'bifrost_node_reboot_required == 1',
+  'nodes.reboot.since': () => 'bifrost_node_reboot_required_since_seconds',
+  'daemonsets.gaps': () => 'kube_daemonset_status_number_unavailable + kube_daemonset_status_number_misscheduled > 0',
+  'pods.on.nodes': nodes => `kube_pod_info{node=~"${nodes.split(',').join('|')}"}`,
+}
 const FLEX = '/api/v1/plugins/flex-query/api/flex'
 
 /** group → read → the platform route it passes through (parameters as the query unless the route names them). */
@@ -56,6 +63,10 @@ export const ENGINE_READ_PATHS: Readonly<Record<string, Readonly<Record<string, 
     'mcp.tools': at('/api/v1/mcp/tools'),
     'telemetry.overview': at('/api/v1/telemetry/overview'),
     'telemetry.targets': at('/api/v1/telemetry/targets'),
+    'telemetry.alerts': at('/api/v1/telemetry/alerts'),
+    // The engine keeps the PromQL of its named queries; a stub answers the query the platform would get.
+    'telemetry.query': p => `/api/v1/telemetry/promql?${new URLSearchParams({ q: NAMED_QUERY[p.q]?.(p.nodes ?? '') ?? p.q })}`,
+    'auth.capabilities': at('/api/v1/auth/capabilities'),
   },
   delivery: {
     audit: at('/api/v1/audit'),

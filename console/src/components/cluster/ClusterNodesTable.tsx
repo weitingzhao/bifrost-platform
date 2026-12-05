@@ -11,7 +11,7 @@ import {
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import type { ClusterNode } from '@/api/clusterTypes'
-import { fetchPromQL } from '@/api/telemetry'
+import { fetchNamedQuery } from '@/api/telemetry'
 import { rebootPendingLabel } from '@/components/cluster/rebootPending'
 import { ConsoleHostIpLabel } from '@/components/ConsoleHostIpLabel'
 import { NodeArchLabel } from '@/components/cluster/NodeArchLabel'
@@ -45,13 +45,13 @@ export function ClusterNodesTable({
   const nodesFetching = useIsFetching({ queryKey: ['cluster', 'nodes'] }) > 0
   const rebootRequiredQ = useQuery({
     queryKey: ['telemetry', 'promql', 'bifrost_node_reboot_required'],
-    queryFn: () => fetchPromQL('bifrost_node_reboot_required == 1'),
+    queryFn: () => fetchNamedQuery('nodes.reboot'),
     refetchInterval: 60_000,
     retry: false,
   })
   const rebootSinceQ = useQuery({
     queryKey: ['telemetry', 'promql', 'bifrost_node_reboot_required_since_seconds'],
-    queryFn: () => fetchPromQL('bifrost_node_reboot_required_since_seconds'),
+    queryFn: () => fetchNamedQuery('nodes.reboot.since'),
     refetchInterval: 60_000,
     retry: false,
   })

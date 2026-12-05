@@ -47,12 +47,10 @@ async function busError(prefix: string, response: Response, token = '') {
   if (prefix === 'Actions' && response.status === 503 && r.error === 'unavailable') return new ActionsUnavailable()
   return new Error(signInSafeError(text(r.message) || text(r.error) || `${prefix}: HTTP ${response.status}`, token, response.status))
 }
-async function request(prefix: string, path: string, init?: RequestInit): Promise<RuntimeRecord> {
-  const response = await authedFetch(prefix, `/api/v1/agentrt${path}`, init, busError)
+export async function setGlobalStop(reason: string): Promise<RuntimeRecord> {
+  const response = await authedFetch('Control', '/api/v1/agentrt/controls', { method: 'POST',
+    body: JSON.stringify({ idempotency_key: crypto.randomUUID(), scope: 'global', kind: 'stop', reason }) }, busError)
   return record(await response.json())
-}
-export function setGlobalStop(reason: string) {
-  return request('Control', '/controls', { method: 'POST', body: JSON.stringify({ idempotency_key: crypto.randomUUID(), scope: 'global', kind: 'stop', reason }) })
 }
 export async function liftControl(id: string) {
   await authedFetch('Control', `/api/v1/agentrt/controls/${encodeURIComponent(id)}`, { method: 'DELETE' }, busError)

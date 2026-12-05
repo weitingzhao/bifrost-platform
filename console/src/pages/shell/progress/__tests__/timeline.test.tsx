@@ -224,7 +224,8 @@ describe('ProgressTimeline', () => {
     return client
   }
   const readOn = (client: QueryClient) => client.refetchQueries({ queryKey: ['agent-runtime-timeline'] })
-  const stale = () => screen.queryByText(/The runtime's events could not be read: Agent events: bad gateway/)
+  // 2026-12-05, 10-cockpit/I92: reading on goes through the engine too, so the failure is in the engine's words.
+  const stale = () => screen.queryByText(/The runtime's events could not be read: events \(engine\): bad gateway \(HTTP 502\)/)
 
   it.each(['the forward read fails first', 'the backward read succeeds first'])(
     'keeps a failed read on in view when a backward read succeeds, whichever ends first: %s (review 411 A1)', async order => {

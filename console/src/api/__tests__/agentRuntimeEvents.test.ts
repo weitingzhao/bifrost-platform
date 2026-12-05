@@ -48,8 +48,8 @@ describe('events across streams (2.5 G6)', () => {
   ])('refuses %s rather than show a timeline with holes', (_, value) => {
     expect(() => parseEventPage(value)).toThrow('Agent events: invalid platform response.')
   })
-  // 2026-12-05, 10-cockpit/I92 (ZONE-2): the latest and back-from reads go through the engine (agents · events), which
-  // passes the platform route through; reading on from a cursor stays direct (the engine's events read takes no `after`).
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): the latest, back-from and read-on-from-a-cursor reads all go through the engine
+  // (agents · events), which passes the platform route through with the `after` cursor.
   it('asks for the latest, back from an event, and on from a cursor, with the types', async () => {
     setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     const fetch = vi.fn(async (_input: string, _init?: RequestInit) => json(readOn))
@@ -60,7 +60,7 @@ describe('events across streams (2.5 G6)', () => {
     await fetchEventsAfter('2173743.0', { types: ['policy_alert'], limit: 200 })
     const urls = fetch.mock.calls.map(c => new URL(String((c as unknown[])[0]), 'http://x'))
     expect(urls.map(u => u.pathname)).toEqual(Array(3).fill('/api/v1/agentrt/events'))
-    expect(wire.mock.calls.map(c => new URL(String(c[0]), 'http://x').pathname)).toEqual(['/engine/v1/agents', '/engine/v1/agents', '/api/v1/agentrt/events'])
+    expect(wire.mock.calls.map(c => new URL(String(c[0]), 'http://x').pathname)).toEqual(Array(3).fill('/engine/v1/agents'))
     expect(urls.map(u => Object.fromEntries(u.searchParams))).toEqual([
       { limit: '200', types: 'task_state_changed,policy_alert' },
       { limit: '200', types: 'policy_alert', before_event_id: '42' },

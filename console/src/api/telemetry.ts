@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import type { TelemetryAlertsResponse, TelemetryOverviewResponse, TelemetryTargetsResponse } from './clusterTypes'
 import { authedFetch, parseError } from './client'
@@ -41,10 +40,8 @@ export function fetchTelemetryOverview(ns?: string): Promise<TelemetryOverviewRe
   return readThroughEngine('infra', 'telemetry.overview', { ns: ns != null && ns !== '' ? ns : undefined })
 }
 
-export async function fetchTelemetryAlerts(): Promise<TelemetryAlertsResponse> {
-  const r = await serverFetch('/api/v1/telemetry/alerts')
-  if (!r.ok) throw await parseError('telemetry alerts', r)
-  return r.json() as Promise<TelemetryAlertsResponse>
+export function fetchTelemetryAlerts(): Promise<TelemetryAlertsResponse> {
+  return readThroughEngine('infra', 'telemetry.alerts', {})
 }
 
 export type PromSamplePoint = {
@@ -59,17 +56,13 @@ export type PromQLResponse = {
   result_type?: string
 }
 
-/** Instant query. Param name matches platform-api HandlePromQL (`q`). */
-export async function fetchPromQL(query: string): Promise<PromQLResponse> {
-  const params = new URLSearchParams({ q: query })
-  const r = await serverFetch(`/api/v1/telemetry/promql?${params.toString()}`)
-  if (!r.ok) throw await parseError('telemetry promql', r)
-  const body = (await r.json()) as Partial<PromQLResponse>
-  return {
-    query: body.query ?? query,
-    points: Array.isArray(body.points) ? body.points : [],
-    result_type: body.result_type,
-  }
+/** The engine's named instant queries (infra telemetry.query): it keeps the PromQL; a page names one. pods.on.nodes
+ *  takes the node names (lowercase letters, digits and hyphens, 20 at most) and matches them literally. */
+export type NamedQuery = 'nodes.reboot' | 'nodes.reboot.since' | 'daemonsets.gaps' | 'pods.on.nodes'
+
+export async function fetchNamedQuery(q: NamedQuery, nodes?: readonly string[]): Promise<PromQLResponse> {
+  const body = await readThroughEngine<Partial<PromQLResponse>>('infra', 'telemetry.query', { q, nodes: nodes && nodes.length > 0 ? nodes.join(',') : undefined })
+  return { query: body.query ?? q, points: Array.isArray(body.points) ? body.points : [], result_type: body.result_type }
 }
 
 export function fetchTelemetryTargets(state?: string): Promise<TelemetryTargetsResponse> {

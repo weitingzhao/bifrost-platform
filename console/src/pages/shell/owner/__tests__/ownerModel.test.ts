@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { TelemetryAlertEntry, TelemetryTargetEntry } from '@/api/clusterTypes'
 import { backupTile, copiesTile, marketTile, pluginsTile, researchTile } from '../dataTiles'
 import { ago, yoursNavBadge, ownerVerdict, splitAlerts, waitingRow, yoursCount } from '../ownerModel'
-import { DAEMONSET_GAPS_QUERY, parseDaemonSetGaps, parseDownTargets, parseStandbyPods, standbyPodsQuery, type StandbyEvidence } from '../standbyEvidence'
+import { parseDaemonSetGaps, parseDownTargets, parseStandbyPods, type StandbyEvidence } from '../standbyEvidence'
 import alertsFixture from './fixtures/telemetry-alerts.prod.json'
 import evidenceFixture from './fixtures/standby-evidence.prod.json'
 
@@ -115,9 +115,8 @@ describe('alerts on the Owner Console (PROD, 2026-10-16 15:10 CDT)', () => {
     expect(split1.warning).toBe(1)
   })
 
-  it('adds a DaemonSet\'s unavailable and mis-scheduled pods (review 222 A-R1)', () => {
-    expect(DAEMONSET_GAPS_QUERY).toBe('kube_daemonset_status_number_unavailable + kube_daemonset_status_number_misscheduled > 0')
-  })
+  // 2026-12-05, 10-cockpit/I92: the DaemonSet gaps (unavailable plus mis-scheduled, review 222 A-R1) and the standby
+  // node's pods by name are the engine's named queries now; useOwnerConsole.test asks which name the page reads.
 
   it('a pod named in another namespace stays real even when its address is a standby pod\'s (review 222 A-R2)', () => {
     const crash = alert({ alertname: 'KubePodCrashLooping', namespace: 'apps', pod: 'other-pod', instance: '10.42.4.163:8080' })
@@ -156,10 +155,6 @@ describe('alerts on the Owner Console (PROD, 2026-10-16 15:10 CDT)', () => {
 
   it('ignores a pending alert, like the shell\'s verdict', () => {
     expect(splitAlerts([{ ...alert({ alertname: 'X', severity: 'critical' }), state: 'pending' }], ev, NOW)).toMatchObject({ critical: 0, noise: 0, worth: [] })
-  })
-
-  it('asks for the standby node\'s pods by name', () => {
-    expect(standbyPodsQuery(STANDBY)).toBe('kube_pod_info{node=~"gpu-server"}')
   })
 })
 

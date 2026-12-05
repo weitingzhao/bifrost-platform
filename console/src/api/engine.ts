@@ -87,8 +87,9 @@ export async function readEngine<T>(path: string, opts: { query?: Record<string,
   let r: Response
   try {
     const headers = authHeaders()
-    // A read the engine passes a header on with (questions: X-Bifrost-Session) takes it from the viewer's request.
-    for (const [k, v] of Object.entries(opts.headers ?? {})) headers.set(k, v)
+    // A read the engine passes a header on with (questions: X-Bifrost-Session) takes it from the viewer's request; an
+    // empty value sends the request without that header (auth.capabilities for no sign-in).
+    for (const [k, v] of Object.entries(opts.headers ?? {})) if (v === '') headers.delete(k); else headers.set(k, v)
     r = await serverFetch(url, { headers, ...(opts.signal ? { signal: opts.signal } : {}) })
   } catch (e) {
     if (opts.signal?.aborted) throw e

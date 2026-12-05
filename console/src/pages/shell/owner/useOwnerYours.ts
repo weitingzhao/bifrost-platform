@@ -1,17 +1,15 @@
 import { useLiveInterval } from '@/domains/foundation/bus/liveRefresh'
 import { useQuery } from '@tanstack/react-query'
 import { fetchClusterNodes } from '@/api/cluster'
-import { fetchPromQL, fetchTelemetryAlerts, fetchTelemetryTargets } from '@/api/telemetry'
+import { fetchNamedQuery, fetchTelemetryAlerts, fetchTelemetryTargets } from '@/api/telemetry'
 import type { NeedsYouCount } from '@/pages/shell/needs-you/needsYouModel'
 import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 import { splitAlerts, yoursCount } from './ownerModel'
 import { useNamespaceGroups } from '@/lib/cluster/useNamespaceGroups'
 import {
-  DAEMONSET_GAPS_QUERY,
   parseDaemonSetGaps,
   parseDownTargets,
   parseStandbyPods,
-  standbyPodsQuery,
   type StandbyEvidence,
 } from './standbyEvidence'
 
@@ -43,9 +41,9 @@ export function useOwnerYours(now: number) {
 
   // Evidence that an alert is a standby node's (standbyEvidence.ts); read only while a node is on standby.
   const onStandby = standby.length > 0
-  const podsQ = useQuery({ queryKey: ['owner', 'standby-pods', standby.map(n => n.name).join(',')], queryFn: () => fetchPromQL(standbyPodsQuery(standby)),
+  const podsQ = useQuery({ queryKey: ['owner', 'standby-pods', standby.map(n => n.name).join(',')], queryFn: () => fetchNamedQuery('pods.on.nodes', standby.map(n => n.name)),
     enabled: onStandby, refetchInterval: 60_000, retry: false })
-  const gapsQ = useQuery({ queryKey: ['owner', 'daemonset-gaps'], queryFn: () => fetchPromQL(DAEMONSET_GAPS_QUERY), enabled: onStandby, refetchInterval: 30_000, retry: false })
+  const gapsQ = useQuery({ queryKey: ['owner', 'daemonset-gaps'], queryFn: () => fetchNamedQuery('daemonsets.gaps'), enabled: onStandby, refetchInterval: 30_000, retry: false })
   const targetsQ = useQuery({ queryKey: ['telemetry', 'targets'], queryFn: () => fetchTelemetryTargets(), enabled: onStandby, refetchInterval: 30_000, retry: false })
   const pods = current(podsQ), gaps = current(gapsQ), targets = current(targetsQ)
   const evidence: StandbyEvidence | null = onStandby && pods && gaps && targets

@@ -22,14 +22,8 @@ export type StandbyEvidence = {
   down: DownTarget[]
 }
 
-/** PromQL for the pods on the standby nodes. Node names are matched literally. */
-export function standbyPodsQuery(nodes: readonly StandbyNodeRef[]): string {
-  const names = nodes.map(n => n.name.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&')).join('|')
-  return `kube_pod_info{node=~"${names}"}`
-}
-
-/** Each DaemonSet's pods that are unavailable plus those on a node they should not be on (`+`, not `or`: `or` keeps one of the two). */
-export const DAEMONSET_GAPS_QUERY = 'kube_daemonset_status_number_unavailable + kube_daemonset_status_number_misscheduled > 0'
+/* The pods on the standby nodes and each DaemonSet's unavailable plus misscheduled pods are the engine's named queries
+ * pods.on.nodes (with the nodes' names, matched literally) and daemonsets.gaps (api/telemetry.ts fetchNamedQuery). */
 
 export function parseStandbyPods(points: readonly PromSamplePoint[]): StandbyPod[] {
   return points.map(p => p.labels ?? {}).filter(l => l.namespace && l.pod).map(l => ({

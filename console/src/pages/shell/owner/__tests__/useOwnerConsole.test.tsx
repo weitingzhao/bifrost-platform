@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   plugin: { reach: 'ok' as 'ok' | 'unknown', loading: false },
   probeEnabled: [] as boolean[],
 }))
-vi.mock('@/api/telemetry', () => ({ fetchTelemetryAlerts: api.alerts, fetchTelemetryTargets: api.targets, fetchPromQL: api.promql }))
+vi.mock('@/api/telemetry', () => ({ fetchTelemetryAlerts: api.alerts, fetchTelemetryTargets: api.targets, fetchNamedQuery: api.promql }))
 vi.mock('@/domains/foundation/backup/api', () => ({ fetchClusterPostgresBackupStatus: api.backup }))
 vi.mock('@/api/cluster', () => ({ fetchClusterNodes: api.nodes,
   fetchDataFreshness: vi.fn(async () => ({ databases: [], fresh_threshold_days: 3, stale_threshold_days: 7 })) }))
@@ -160,12 +160,15 @@ describe('useOwnerConsole', () => {
   it('with a node on standby, the cluster\'s evidence moves its alerts to noise; without it they stay', async () => {
     api.alerts.mockResolvedValue({ alerts: alertsFixture.alerts })
     api.nodes.mockResolvedValue({ nodes: [ready('ubt-k3s-02', '192.168.10.70'), ready('gpu-server', '192.168.10.60', 'standby')] })
-    api.promql.mockImplementation(async (q: string) => ({ query: q, points: q.startsWith('kube_pod_info') ? evidenceFixture.pods : evidenceFixture.gaps }))
+    api.promql.mockImplementation(async (q: string) => ({ query: q, points: q === 'pods.on.nodes' ? evidenceFixture.pods : evidenceFixture.gaps }))
     api.targets.mockResolvedValue({ active_targets: evidenceFixture.targets })
     const read = run()
     await waitFor(() => expect(read.result.current.alerts?.noise).toBe(12)) // watchdog not counted (alertCount, 2026-11-23)
     expect(read.result.current.standbyEvidence).toBe('read')
-    expect(api.promql).toHaveBeenCalledWith('kube_pod_info{node=~"gpu-server"}')
+    // 2026-12-05, 10-cockpit/I92: the evidence is the engine's named queries: the standby node's pods by name, and each
+    // DaemonSet's unavailable plus mis-scheduled pods (review 222 A-R1).
+    expect(api.promql).toHaveBeenCalledWith('pods.on.nodes', ['gpu-server'])
+    expect(api.promql).toHaveBeenCalledWith('daemonsets.gaps')
 
     api.targets.mockRejectedValue(new Error('HTTP 504'))
     const unread = run()

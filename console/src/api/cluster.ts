@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import type { AuditResponse } from './auditTypes'
 import type { AuthCapabilities } from './matrixTypes'
@@ -63,8 +62,6 @@ export function fetchClusterEvents(
 }
 
 export async function fetchAuthCapabilities(token = operatorToken(), signal?: AbortSignal): Promise<AuthCapabilities> {
-  const headers = new Headers()
-  if (token !== '') headers.set('Authorization', `Bearer ${token}`)
   const controller = new AbortController()
   const abort = () => controller.abort()
   signal?.addEventListener('abort', abort, { once: true })
@@ -86,9 +83,9 @@ export async function fetchAuthCapabilities(token = operatorToken(), signal?: Ab
     // does not settle its promise after cancellation.
     return await Promise.race([
       (async () => {
-        const r = await serverFetch('/api/v1/auth/capabilities', { headers, signal: controller.signal })
-        if (!r.ok) throw new Error(`auth capabilities: HTTP ${r.status}`)
-        return await r.json() as AuthCapabilities
+        // Through the engine, which asks with the viewer's own Authorization: the one of this sign-in, not the stored.
+        return await readThroughEngine<AuthCapabilities>('infra', 'auth.capabilities', {}, controller.signal,
+          { Authorization: token !== '' ? `Bearer ${token}` : '' })
       })(),
       deadline,
       cancelled,
