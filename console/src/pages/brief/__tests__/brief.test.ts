@@ -9,6 +9,7 @@ import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { ledgerPath, linePlanBlock } from '../lineBlocks'
+import { LEDGER_LINE_ENGINE_PARAMS, LEDGER_LINES_ENGINE_PARAMS } from '@/api/briefReads'
 import { linesPlanBlock } from '../linesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -904,6 +905,12 @@ describe('line-plan', () => {
     expect(p.measured).toMatchObject({ items: 1 })
     expect(b.notes?.join(' ')).toContain('Cut to G2 by the ledger (?parent=)')
     expect(b.notes?.join(' ')).toContain('I9 ← 5-approvals I3, I5; 11-station I2')
+  })
+  // 事故 2026-12-04 PROD: the page asked the UI engine's ledger-line and ledger-lines reads with days; the engine
+  // answers 400 to a parameter a read does not take, and both plan blocks read nothing. Ask them only what they take.
+  it('asks the engine\'s ledger reads only what they take', () => {
+    expect(LEDGER_LINE_ENGINE_PARAMS('10-cockpit')).toEqual({ line: '10-cockpit' })
+    expect(LEDGER_LINES_ENGINE_PARAMS).toEqual({})
   })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')

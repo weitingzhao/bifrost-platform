@@ -3,7 +3,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
-import { CARDS_PATH, PLAN_DAYS, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { CARDS_PATH, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
@@ -111,10 +111,15 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
   }, signal))
 }
 
+/** What the engine's ledger reads are asked with: only what they take. */
+export const LEDGER_LINE_ENGINE_PARAMS = (line: string): Record<string, string> => ({ line })
+export const LEDGER_LINES_ENGINE_PARAMS: Record<string, string> = {}
+
 /** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
 export async function fetchLedger(line: string, signal?: AbortSignal, goal: string | null = null): Promise<LedgerLine> {
-  // The engine's read answers the whole line (it takes no parent); the block then cuts it to the goal itself.
-  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', { line, days: String(PLAN_DAYS) }, async () => {
+  // The engine's read takes only line (a days or parent it answers 400, 事故 2026-12-04 PROD): it serves the whole
+  // line with no daily[], so the block cuts it to the goal itself and says What changed is not measured.
+  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', LEDGER_LINE_ENGINE_PARAMS(line), async () => {
     const r = await authedFetch('ledger', ledgerPath(line, goal), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
@@ -140,7 +145,8 @@ export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQu
 
 /** The ledger's all lines (lines-plan), through the engine's ledger read, else the platform's answer. */
 export async function fetchLedgerLines(signal?: AbortSignal): Promise<LedgerLines> {
-  return ledgerLinesOf(await readThroughEngine<unknown>('agents', 'ledger-lines', { days: '7' }, async () => {
+  // The engine's read takes no parameter (days answers 400, 事故 2026-12-04 PROD).
+  return ledgerLinesOf(await readThroughEngine<unknown>('agents', 'ledger-lines', LEDGER_LINES_ENGINE_PARAMS, async () => {
     const r = await authedFetch('ledger', LINES_PATH, signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))

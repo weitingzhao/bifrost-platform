@@ -84,7 +84,7 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerA
       goal ? 'The project\'s goal is the ledger\'s words.' : 'The project\'s goal: none — the ledger keeps a goal for each line, not for the project as a whole.',
       `Done: the ledger's done share for the line (${d.rollup?.rule ?? 'items done of items with evidence'}); the top bar is its rollup over all lines. Five states: done, in progress, waiting, overdue, not started (no commit found or no Work key).`,
       `Waiting on you: the cards pending and questions open on the platform that the line's session asked${asksRead ? '' : ' — not read here'}. Rows: lines with something waiting on you first, then overdue.`,
-      ...(days.length ? [daysText(days)] : ['What changed each day: not served on this platform yet (the ledger serves it with ?days= from its next PROD).']),
+      ...(days.length ? [daysText(days)] : ['What changed each day: not measured here — this read served no daily record (the ledger serves it with ?days=; the UI engine\'s ledger read takes no days yet).']),
       'Open a line: its row, or b=line-plan&line=<seat id>.',
     ],
   }

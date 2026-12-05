@@ -278,7 +278,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     days,
     note: days.length
       ? 'What changed, each day (Chicago): commits the items name that first reached PROD that day · items whose last commit went live that day · ledger versions written. Items that changed state each day: not measured — the ledger keeps no state history (asked of its line, approvals).'
-      : 'What changed: not measured here — this platform\'s ledger served no daily record (it comes with ?days= from the ledger line\'s, approvals\', next PROD); items that changed state each day are not kept at all.',
+      : 'What changed: not measured here — this read served no daily record (the ledger serves it with ?days=; the UI engine\'s ledger read takes no days yet); items that changed state each day are not kept at all.',
   }
 
   // The text face: the same sections as rows, in the same order, each led by its name.
