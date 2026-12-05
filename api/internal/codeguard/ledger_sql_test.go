@@ -90,7 +90,7 @@ func countLedgerSQL(root string) (map[string]int, error) {
 	return found, err
 }
 
-// wall: codeguard.ledger-read law: LAW-10 三 reviewed: 2026-11-30 guards: SQL on the event ledger outside eventlog, which breaks readers when the ledger's shape changes revoke: when the count is zero and the ledger tables are reachable only through eventlog's grants blocks_as: ci_red:test-api/TestLedgerTablesAreReadThroughTheirPackages
+// wall: codeguard.ledger-read law: LAW-10 三 reviewed: 2026-11-30 guards: SQL on the event ledger outside eventlog, which breaks readers when the ledger's shape changes revoke: when the count is zero and the ledger tables are reachable only through eventlog's grants basis: wall_blocks blocks_as: ci_red:test-api/TestLedgerTablesAreReadThroughTheirPackages
 func TestLedgerTablesAreReadThroughTheirPackages(t *testing.T) {
 	found, err := countLedgerSQL("..")
 	if err != nil {
