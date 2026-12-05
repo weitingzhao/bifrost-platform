@@ -118,7 +118,7 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
  *  then only what an older engine takes. An engine answers 400 "takes no parameter" to one it does not take
  *  (事故 2026-12-04 PROD: both plan blocks read nothing); the next ask is made then, and the block says what it lacks. */
 export const LEDGER_LINE_ENGINE_ASKS = (line: string, goal: string | null): Record<string, string>[] => [
-  { line, days: String(PLAN_DAYS), ...(goal ? { parent: goalIdOf(line, goal) } : {}) },
+  { line, days: String(PLAN_DAYS), ...(goal ? { parent: goalIdOf(line, goal) } : {}), done: 'all' },
   { line },
 ]
 export const LEDGER_LINES_ENGINE_ASKS: Record<string, string>[] = [{ days: String(PLAN_DAYS) }, {}]

@@ -8,7 +8,7 @@ import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
-import { ledgerPath, linePlanBlock } from '../lineBlocks'
+import { ledgerOf, ledgerPath, linePlanBlock } from '../lineBlocks'
 import { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS, askInTurn } from '@/api/briefReads'
 import { linesPlanBlock } from '../linesBlocks'
 
@@ -812,7 +812,7 @@ describe('line-plan', () => {
     expect(p.debt).toEqual({ count: null, entries: [], reason: 'not read: the debt was not asked for', source: null })
     expect(p.inProgress[1]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
-    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— How far it got (no item has a commit)', '— Delivery rhythm (not read: the commits were not asked for)', '— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Handed out (not read — the line has no session in the roster)', '— Debt (not read: the debt was not asked for)', '— Decisions (1)'])
+    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— How far it got (no item has a commit)', '— Delivery rhythm (not read: the commits were not asked for)', '— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1)', '— Handed out (not read — the line has no session in the roster)', '— Debt (not read: the debt was not asked for)', '— Decisions (1)'])
     expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.
@@ -945,8 +945,8 @@ describe('line-plan', () => {
   // 2026-12-04, approvals line (c516157a7): the line read takes ?parent=<goal> and answers that goal alone with its
   // rollup; items may name delivered_by (other lines' items) whose states and progress are theirs.
   it('reads the goal the ledger cut with ?parent=, and says which lines deliver an item', () => {
-    expect(ledgerPath('10-cockpit', 'G2')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&parent=10-cockpit%2FG2')
-    expect(ledgerPath('10-cockpit')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7')
+    expect(ledgerPath('10-cockpit', 'G2')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&parent=10-cockpit%2FG2&done=all')
+    expect(ledgerPath('10-cockpit')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&done=all')
     const cut = {
       ...ledger,
       goals: [{ id: '3-4-verify-release-ci/G2', title: 'Plans read by the system', rollup: { items_done: 3, items_open: 1, percent_done: 75, by_state: { ok: 3, pending: 1 } } }],
@@ -967,13 +967,27 @@ describe('line-plan', () => {
   // answered 400 to a parameter a read does not take, and both plan blocks read nothing. The engine is asked with days
   // (and parent) first, and again with only what an older engine takes when it says it takes no such parameter.
   it('asks the engine\'s ledger reads again with less when it takes no such parameter', async () => {
-    expect(LEDGER_LINE_ENGINE_ASKS('10-cockpit', 'G2')).toEqual([{ line: '10-cockpit', days: '7', parent: '10-cockpit/G2' }, { line: '10-cockpit' }])
+    expect(LEDGER_LINE_ENGINE_ASKS('10-cockpit', 'G2')).toEqual([{ line: '10-cockpit', days: '7', parent: '10-cockpit/G2', done: 'all' }, { line: '10-cockpit' }])
     expect(LEDGER_LINES_ENGINE_ASKS).toEqual([{ days: '7' }, {}])
     const seen: Record<string, string>[] = []
     const older = (p: Record<string, string>) => { seen.push(p); return p.days ? Promise.reject(new Error('ledger-line (engine): UI engine not reached: HTTP 400: ledger-line takes no parameter days')) : Promise.resolve('whole') }
     await expect(askInTurn(LEDGER_LINE_ENGINE_ASKS('10-cockpit', null), older)).resolves.toBe('whole')
-    expect(seen).toEqual([{ line: '10-cockpit', days: '7' }, { line: '10-cockpit' }])
+    expect(seen).toEqual([{ line: '10-cockpit', days: '7', done: 'all' }, { line: '10-cockpit' }])
     await expect(askInTurn([{ line: 'x' }, {}], () => Promise.reject(new Error('HTTP 404: no goal')))).rejects.toThrow('404')
+  })
+  // LANE-FACE2-STAGES, 2026-12-05: the line read served only its 5 newest done items (10-cockpit had 9), so How far it
+  // got said 5 of 9 served and R1's list named the rest by id. Admin's b9bdbb44 (PROD 11:38 AM CT) gives every one with
+  // ?done=all; read that way, they are the line's done items and their count.
+  it('takes every done item when the ledger serves done.all', () => {
+    const e = (n: number) => ({ id: `10-cockpit/I${n}`, kind: 'item', title: `I${n}`, status: 'ok' })
+    const l = ledgerOf({ id: '10-cockpit', done: { count: 9, recent: [1, 2, 3, 4, 5].map(e), all: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(e) } })
+    expect(l.done?.recent?.map(x => x.title)).toEqual(['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9'])
+    expect(l.done?.count).toBe(9)
+  })
+  // Its control: a platform or engine that does not pass done=all leaves the newest five as before.
+  it('keeps the newest five when the read has no done.all', () => {
+    const l = ledgerOf({ id: '10-cockpit', done: { count: 9, recent: [{ id: '10-cockpit/I1', title: 'I1' }] } })
+    expect(l.done).toEqual({ count: 9, recent: [{ id: '10-cockpit/I1', title: 'I1' }] })
   })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')

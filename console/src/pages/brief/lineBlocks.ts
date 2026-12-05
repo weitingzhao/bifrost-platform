@@ -93,7 +93,8 @@ export type LedgerLine = {
   goals?: { id: string; title: string; text?: string; rollup?: Rollup }[]
   standards?: LedgerStandard[]
   items?: LedgerEntry[]
-  done?: { count?: number; recent?: LedgerEntry[] }
+  /** recent: the newest five done items; all: every one (asked with ?done=all), shaped as the open items. */
+  done?: { count?: number; recent?: LedgerEntry[]; all?: LedgerEntry[] }
   decided?: LedgerEntry[]
   rollup?: Rollup
   /** Other lines' items handed to this line. */
@@ -117,13 +118,17 @@ export const PLAN_DAYS = 7
 export const goalIdOf = (line: string, goal: string) => (goal.includes('/') ? goal : `${line}/${goal}`)
 /** The line's ledger read; with a goal, ?parent= cuts it to that goal and what sits under it, with the goal's rollup
  *  (a platform without the parameter answers the whole line, and the block cuts it itself). */
+/** done=all: every done item, so stages, rounds and the done list count all of them, not the newest five. */
 export const ledgerPath = (line: string, goal: string | null = null) =>
-  `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}?days=${PLAN_DAYS}${goal ? `&parent=${encodeURIComponent(goalIdOf(line, goal))}` : ''}`
+  `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}?days=${PLAN_DAYS}${goal ? `&parent=${encodeURIComponent(goalIdOf(line, goal))}` : ''}&done=all`
 
+/** The line out of the platform's answer. When it carries done.all, that list is the line's done items and their count;
+ *  a platform or engine that does not pass done=all leaves the newest five and the page says how many it counted. */
 export function ledgerOf(body: unknown): LedgerLine {
   const o = body as LedgerLine | null
   if (o == null || typeof o !== 'object' || typeof o.id !== 'string') throw new Error('ledger: unexpected answer')
-  return o
+  const all = o.done?.all
+  return Array.isArray(all) ? { ...o, done: { ...o.done, recent: all, count: all.length } } : o
 }
 
 const CT_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
@@ -352,7 +357,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // Under one goal the line's rollup does not apply: the same rule, over the goal's items (done of done and open with evidence).
   const evidencedOpen = keyed.filter(e => e.status !== 'unknown').length
   const r: Rollup = goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId
-    ? { items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${short(goalId)}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} most recent done items the ledger serves under it` }
+    ? { items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${short(goalId)}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} done items the ledger serves under it` }
     : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
@@ -436,7 +441,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(noCommitItems.length ? [head(`Not started · ${NO_COMMIT}`, noCommitItems.length), ...noCommitItems.map(itemRow)] : []),
       ...(noKeyItems.length ? [head('Not started · no Work key', noKeyItems.length), ...noKeyItems.map(itemRow)] : []),
     ],
-    done: [head('Done', `${done.length} most recent of ${l.done?.count ?? done.length}`), ...doneItems.map(itemRow)],
+    done: [head('Done', done.length < (l.done?.count ?? done.length) ? `${done.length} most recent of ${l.done?.count}` : String(done.length)), ...doneItems.map(itemRow)],
     'handed-out': handoffRows(handedOut),
     debt: [head('Debt', debt.count ?? debt.reason ?? 'not measured'),
       ...debt.entries.map(d => [{ text: d.title, sub: [d.id, d.priority].filter(Boolean).join(' · '), ...(d.fix ? { title: `fix: ${d.fix}` } : {}) }, { text: d.state ?? '–' }, muted(d.domain ?? '–'), muted('–'), muted('–')] as Cell[]),
