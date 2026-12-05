@@ -56,7 +56,7 @@ describe('envelope', () => {
   })
 })
 
-// Origin: 2026-12-01, Audit (LAW-7 three, LAW-9 six): of 205 deliver letters from
+// Origin: 2026-12-01, Audit (LAW-7 five, LAW-9 six): of 205 deliver letters from
 // 11-24 to 11-30 none carried all six parts; the type had no place for them.
 describe('deliver parts', () => {
   const all = { done: 'd', evidence: 'e', where: 'w', unverified: 'u', cost: 'c', after: 'a' }

@@ -35,7 +35,7 @@ export const LEDGER_SUMMARY_MAX = 140
 export const BODY_MAX = 8192
 
 /**
- * The six parts of a hand-over (LAW-7 three): what got done, the evidence, where
+ * The six parts of a hand-over (LAW-7 five): what got done, the evidence, where
  * on Ops to see it, what was not verified, what it cost, and what comes after.
  * Each is a field so the receiver and Audit read them without parsing headings.
  */
