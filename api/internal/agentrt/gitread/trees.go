@@ -171,26 +171,39 @@ func (g *Trees) Prefetch(ctx context.Context, repo string, listing map[string]Tr
 // first nine minutes of a new STG api and workers read 3,566 platform blobs
 // from Gitea one request each, with Gitea at 2.75 cores; platform's archive
 // is about 7.5 MB, one request.
+//
+// The archive keeps every file of the listing, not only Go: a unit plan reads
+// the console's TypeScript and infra's YAML, Markdown and scripts as well, and
+// the first version (Go only) still left a new STG workers reading 3,097 such
+// blobs one request each in ten minutes (12-05 20:28Z, local_de2c218b's
+// count). Both repositories' files are about 45 MB, inside blobCacheBytes. The
+// blob-at-a-time fallback stays with the Go files, as Prefetch was.
 func (g *Trees) PrefetchCommit(ctx context.Context, repo, commit string, listing map[string]TreeEntry) {
+	if all := g.missing(listing, func(string) bool { return true }); len(all) >= coldBlobs && CommitID.MatchString(commit) {
+		_ = g.readArchive(ctx, repo, commit, all)
+	}
 	missing := g.missingGo(listing)
 	if len(missing) < coldBlobs {
 		return
-	}
-	if CommitID.MatchString(commit) {
-		if err := g.readArchive(ctx, repo, commit, missing); err == nil {
-			missing = g.stillMissing(missing)
-		}
 	}
 	g.prefetchBlobs(ctx, repo, missing)
 }
 
 // missingGo are the blob ids of a listing's Go files the cache does not hold.
 func (g *Trees) missingGo(listing map[string]TreeEntry) []string {
+	return g.missing(listing, func(p string) bool {
+		return strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "/go.mod") || p == "go.mod"
+	})
+}
+
+// missing are the blob ids of a listing's files that keep says and the cache
+// does not hold.
+func (g *Trees) missing(listing map[string]TreeEntry, keep func(path string) bool) []string {
 	var missing []string
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for p, e := range listing {
-		if e.Type != "blob" || !(strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "/go.mod") || p == "go.mod") {
+		if e.Type != "blob" || !keep(p) {
 			continue
 		}
 		if _, ok := g.blobs[e.SHA]; !ok {
@@ -198,19 +211,6 @@ func (g *Trees) missingGo(listing map[string]TreeEntry) []string {
 		}
 	}
 	return missing
-}
-
-// stillMissing are the ids of missing the cache does not hold now.
-func (g *Trees) stillMissing(missing []string) []string {
-	var out []string
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	for _, id := range missing {
-		if _, ok := g.blobs[id]; !ok {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 // archiveBytes bounds one commit's archive (platform's is about 7.5 MB).

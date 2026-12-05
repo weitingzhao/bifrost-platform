@@ -113,6 +113,10 @@ func TestAColdCommitReadsOneArchive(t *testing.T) {
 	commit := strings.Repeat("a", 40)
 	var entries []TreeEntry
 	files := map[string]string{}
+	// 12-05 20:28Z: the Go-only first version left 3,097 TypeScript, YAML and
+	// Markdown blobs to single reads; the archive keeps every file.
+	files["console/app.tsx"] = "export const app = 1\n"
+	entries = append(entries, TreeEntry{Path: "console/app.tsx", Mode: "100644", Type: "blob", SHA: blobID(files["console/app.tsx"])})
 	for i := 0; i < 150; i++ {
 		p, content := fmt.Sprintf("api/f%d.go", i), fmt.Sprintf("package p%d\n", i)
 		files[p] = content
@@ -170,11 +174,14 @@ func TestAColdCommitReadsOneArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.PrefetchCommit(ctx, "r", commit, listing)
-	if archives.Load() != 1 || blobs.Load() != 1 {
-		t.Fatalf("a cold commit: %d archives, %d blob reads (want 1 and 1, the rewritten file)", archives.Load(), blobs.Load())
+	if archives.Load() != 1 || blobs.Load() != 0 {
+		t.Fatalf("a cold commit: %d archives, %d blob reads (want 1 and 0: the rewritten file waits until asked)", archives.Load(), blobs.Load())
 	}
 	if b, err := g.Blob(ctx, "r", listing["api/f3.go"].SHA); err != nil || string(b) != "package p3\n" || blobs.Load() != 1 {
 		t.Fatalf("the rewritten file is its blob's bytes: %q %v, %d reads", b, err, blobs.Load())
+	}
+	if b, err := g.Blob(ctx, "r", listing["console/app.tsx"].SHA); err != nil || string(b) != files["console/app.tsx"] || blobs.Load() != 1 {
+		t.Fatalf("a file that is not Go came from the archive: %q %v, %d reads", b, err, blobs.Load())
 	}
 	g2, blobs2, archives2, done2 := serve(false)
 	defer done2()
