@@ -62,7 +62,7 @@ func TestTechDebtAgesWalkTheFileHistory(t *testing.T) {
 	diff := func(lines ...string) []byte {
 		return []byte("diff --git a/" + file + " b/" + file + "\n--- a/" + file + "\n+++ b/" + file + "\n@@ -1 +1 @@\n" + strings.Join(lines, "\n") + "\n")
 	}
-	history := []DebtCommit{{"c1", at(1)}, {"c2", at(2)}, {"c3", at(3)}, {"c4", at(4)}, {"c5", at(5)}} // oldest first
+	history := []DebtCommit{{SHA: "c1", At: at(1)}, {SHA: "c2", At: at(2)}, {SHA: "c3", At: at(3)}, {SHA: "c4", At: at(4)}, {SHA: "c5", At: at(5)}} // oldest first
 	diffs := map[string][]byte{
 		"c1": diff("+### TD-1", "+### TD-2"),
 		"c2": append(diff("+### TD-3"), []byte("diff --git a/x/RATCHETS.md b/x/RATCHETS.md\n+### TD-9\n")...),
@@ -114,7 +114,7 @@ func TestTechDebtAgesWalkTheFileHistory(t *testing.T) {
 	}
 	// Nothing new on the file: no read. A new commit: only its diff is read.
 	s.keepTechDebtAges(context.Background(), "infra", file, tree("c5"))
-	history = append(history, DebtCommit{"c6", at(6)})
+	history = append(history, DebtCommit{SHA: "c6", At: at(6)})
 	diffs["c6"] = diff("+### TD-4")
 	// TD-619 (2026-12-05, Gitea read load): a head that moves within
 	// techDebtLogEvery of the last list is not listed again yet.
@@ -155,5 +155,39 @@ func TestTechDebtAgesWalkIsBounded(t *testing.T) {
 	s.keepTechDebtAges(context.Background(), "infra", "f", Tree{Commit: "h"})
 	if _, _, ok := s.TechDebtAges(); !ok || reads != techDebtDiffsPerRound+5 {
 		t.Fatalf("second round: ok=%v reads=%d", ok, reads)
+	}
+}
+
+// TD-619 (2026-12-05): Gitea's path filter listed 2132 commits of which 474
+// change the debt file. A listed commit whose files leave the file out is not
+// read; a walk kept before the filter is listed again from its last applied
+// commit.
+func TestTechDebtAgesSkipCommitsThatDoNotChangeTheFile(t *testing.T) {
+	const file = "agent-config/TECH_DEBT.md"
+	diff := []byte("diff --git a/" + file + " b/" + file + "\n+### TD-1\n")
+	var read []string
+	kept := memKept{}
+	stale, _ := json.Marshal(techDebtAgesKept{Head: "c0", Listed: "c3", Seen: map[string]FirstSeen{},
+		Pending: []DebtCommit{{SHA: "x1"}, {SHA: "c1"}, {SHA: "x2"}}})
+	_ = kept.Write(keptTechDebtAges, stale)
+	var stops []string
+	s := &Scanner{Kept: kept, DebtHistory: &DebtHistory{
+		Log: func(_ context.Context, _, _, _, stop string) ([]DebtCommit, error) {
+			stops = append(stops, stop)
+			return []DebtCommit{ // newest first
+				{SHA: "x2", Files: []string{"other.md"}},
+				{SHA: "c1", Files: []string{"other.md", file}},
+				{SHA: "x1", Files: []string{}},
+			}, nil
+		},
+		Diff: func(_ context.Context, _, sha string) ([]byte, error) { read = append(read, sha); return diff, nil },
+	}}
+	s.keepTechDebtAges(context.Background(), "infra", file, Tree{Commit: "c3"})
+	if fmt.Sprint(stops) != "[c0]" || fmt.Sprint(read) != "[c1]" {
+		t.Fatalf("listed from %v, read %v; want from [c0], read [c1]", stops, read)
+	}
+	ages, _, ok := s.TechDebtAges()
+	if !ok || ages["TD-1"].Commit != "c1" {
+		t.Fatalf("ages %v ok=%v", ages, ok)
 	}
 }

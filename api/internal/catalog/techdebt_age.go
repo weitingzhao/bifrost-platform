@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,6 +46,11 @@ type FirstSeen struct {
 type DebtCommit struct {
 	SHA string    `json:"sha"`
 	At  time.Time `json:"at"`
+	// Files are the paths the commit changes, when Log read them; nil is
+	// not read. A listed commit whose Files leave out the debt file is not
+	// walked: Gitea's path filter has listed commits that do not change it
+	// (TD-619, 2026-12-05: 2132 listed, 474 change the file).
+	Files []string `json:"files,omitempty"`
 }
 
 // DebtHistory reads the debt file's history; the platform hands it Gitea's
@@ -66,6 +72,9 @@ type techDebtAgesKept struct {
 	Complete bool                 `json:"complete"`
 	// LoggedAt is when the commits were last listed, read or not.
 	LoggedAt time.Time `json:"logged_at"`
+	// Filtered says Pending was listed with the commits that do not change
+	// the file left out; a walk kept before that is listed again from Head.
+	Filtered bool `json:"filtered"`
 }
 
 var debtHeadLine = regexp.MustCompile(`^([+-])### (TD-\d+)\b`)
@@ -79,6 +88,9 @@ func (s *Scanner) keepTechDebtAges(ctx context.Context, repo, file string, t Tre
 		return
 	}
 	k := s.techDebtAges()
+	if !k.Filtered {
+		k.Pending, k.Listed, k.Filtered = nil, "", true
+	}
 	if len(k.Pending) == 0 {
 		if k.Listed == t.Commit {
 			return
@@ -97,7 +109,9 @@ func (s *Scanner) keepTechDebtAges(ctx context.Context, repo, file string, t Tre
 		}
 		k.Pending = make([]DebtCommit, 0, len(log))
 		for i := len(log) - 1; i >= 0; i-- {
-			k.Pending = append(k.Pending, log[i])
+			if c := log[i]; c.Files == nil || slices.Contains(c.Files, file) {
+				k.Pending = append(k.Pending, DebtCommit{SHA: c.SHA, At: c.At})
+			}
 		}
 		k.Listed = t.Commit
 	}

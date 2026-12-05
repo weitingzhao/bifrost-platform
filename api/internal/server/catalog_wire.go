@@ -84,7 +84,8 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 			return doc.Commit.Committer.Date, nil
 		}
 		// The tech-debt file's history for its entries' ages: the commits
-		// that change it (git log head -- path, 50 a page) and one commit's
+		// that change it (git log head -- path, 50 a page, each with its files:
+		// Gitea's path filter alone lists commits that do not, TD-619) and one commit's
 		// diff. The map reads a bounded number a round (catalog/techdebt_age.go).
 		s.catalog.DebtHistory = &catalog.DebtHistory{
 			Log: func(ctx context.Context, repo, path, head, stop string) ([]catalog.DebtCommit, error) {
@@ -94,7 +95,7 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 				s.unitTreesOf()
 				var out []catalog.DebtCommit
 				for page := 1; page <= 40; page++ {
-					q := url.Values{"sha": {head}, "path": {path}, "stat": {"false"}, "verification": {"false"}, "files": {"false"},
+					q := url.Values{"sha": {head}, "path": {path}, "stat": {"false"}, "verification": {"false"}, "files": {"true"},
 						"limit": {"50"}, "page": {strconv.Itoa(page)}}
 					body, err := s.unitTrees.Get(ctx, url.PathEscape(repo)+"/commits?"+q.Encode(), 4<<20)
 					if err != nil {
@@ -107,6 +108,9 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 								Date time.Time `json:"date"`
 							} `json:"committer"`
 						} `json:"commit"`
+						Files []struct {
+							Filename string `json:"filename"`
+						} `json:"files"`
 					}
 					if err := json.Unmarshal(body, &listed); err != nil {
 						return nil, fmt.Errorf("gitea: %s commits of %s: %w", repo, path, err)
@@ -115,7 +119,11 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 						if c.SHA == stop {
 							return out, nil
 						}
-						out = append(out, catalog.DebtCommit{SHA: c.SHA, At: c.Commit.Committer.Date})
+						files := make([]string, 0, len(c.Files))
+						for _, f := range c.Files {
+							files = append(files, f.Filename)
+						}
+						out = append(out, catalog.DebtCommit{SHA: c.SHA, At: c.Commit.Committer.Date, Files: files})
 					}
 					if len(listed) < 50 {
 						if stop != "" {
