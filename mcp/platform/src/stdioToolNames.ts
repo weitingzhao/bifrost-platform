@@ -100,6 +100,7 @@ export const PLATFORM_STDIO_TOOL_NAMES = [
   'request_action',
   'withdraw_request',
   'get_request',
+  'classify_action',
   'list_requests',
   'wait_for_request',
   'ask_owner',

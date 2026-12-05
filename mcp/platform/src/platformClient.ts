@@ -131,6 +131,22 @@ async function classifyTier(action: string, params: Record<string, unknown>): Pr
 }
 
 /**
+ * The classify route's whole answer for one action and these params: the
+ * level a new request would get (tier) beside the catalog's base level
+ * (base_tier). It creates and writes nothing.
+ */
+export async function classifyAction(action: string, params: Record<string, unknown>): Promise<unknown> {
+  const r = await fetch(`${apiBase()}/api/v1/actions/${encodeURIComponent(action)}/classify`, {
+    method: 'POST',
+    headers: requestHeaders(true),
+    body: JSON.stringify({ params }),
+  })
+  const text = await r.text()
+  if (r.status !== 200) throw new Error(`classify ${action}: HTTP ${r.status}: ${text.slice(0, 300)}`)
+  return JSON.parse(text) as unknown
+}
+
+/**
  * Ask which tier this action is. The classify route answers without creating
  * anything: a tier B action goes to its own route. Any other tier, or a
  * platform without the route, asks by creating: 400 call-directly means the

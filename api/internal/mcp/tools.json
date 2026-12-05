@@ -11,6 +11,7 @@
     "ask_owner",
     "check_full_ci_landings",
     "check_release_policy",
+    "classify_action",
     "cordon_node",
     "create_job_from_cronjob",
     "delete_finished_jobs",
@@ -319,6 +320,20 @@
     "revision",
     "tag",
     "who"
+   ],
+   "consequence_note": false
+  },
+  {
+   "name": "classify_action",
+   "description": "The level a catalogued action would get with these exact params, without creating or running anything: {action, tier, base_tier}. tier B runs at once when called; C and D become a card the Owner decides. base_tier is the catalog's level (GET /api/v1/actions); tier differs from it where the level depends on the params (e.g. poweroff_compute_node is B only for the on-demand compute node).",
+   "level": "read",
+   "method": "POST",
+   "route": "/api/v1/actions/{id}/classify",
+   "role": "viewer",
+   "phase": "Agent",
+   "params": [
+    "action",
+    "params"
    ],
    "consequence_note": false
   },
@@ -1671,7 +1686,7 @@
   },
   {
    "name": "put_ledger_entry",
-   "description": "Write an entry of your own line's ledger as its next version (a thread that sits the line in the roster only; another line's is refused). id is <line>/<letter><n>: G goal, S standard (text says it, measure says how it is measured), I item (work names its Work trailer ids TD-n, W-n or LANE-name, so its commits are its evidence; commits names repo@sha for commits made without that trailer; dropped says why an item is no longer pursued and lists it with the decided ones; standards cites standard ids of any line; waiting_on says whom it waits on), N note (e.g. where an old Artifact ledger went), D decided (weighed and not done: text says why, revisit when to weigh it again). parent names the goal. wait {what, since, max_minutes, escalate_to} is what an item waits on (past it the item reads warn); handed_to {line, at} hands an item to another line; reading {source approvals (name to_owner.<kind>) or evaluation (a get_evaluation_readings name), target, better higher or lower (default lower: at most the target), labels naming one row of a reading with a row per label set} binds a standard to a number the platform computes. There is no state or percent to write: reads compute them; an item whose commits are all on PROD (or, for a manifest, applied by apply_manifest) reads ok and folds into done. An entry sent unchanged records nothing.",
+   "description": "Write an entry of your own line's ledger as its next version (a thread that sits the line in the roster only; another line's is refused). id is <line>/<letter><n>: G goal, S standard (text says it, measure says how it is measured), I item (work names its Work trailer ids TD-n, W-n or LANE-name, so its commits are its evidence; commits names repo@sha for commits made without that trailer; dropped says why an item is no longer pursued and lists it with the decided ones; standards cites standard ids of any line; waiting_on says whom it waits on; request names the approval card or question it waits on, approval:<number or id> or question:<number or id>: the item reads boundary while that is open, and stops waiting once it is decided or expired), N note (e.g. where an old Artifact ledger went), D decided (weighed and not done: text says why, revisit when to weigh it again). parent names the goal. wait {what, since, max_minutes, escalate_to} is what an item waits on (past it the item reads warn); handed_to {line, at} hands an item to another line; reading {source approvals (name to_owner.<kind>) or evaluation (a get_evaluation_readings name), target, better higher or lower (default lower: at most the target), labels naming one row of a reading with a row per label set} binds a standard to a number the platform computes. There is no state or percent to write: reads compute them; an item whose commits are all on PROD (or, for a manifest, applied by apply_manifest) reads ok and folds into done. An entry sent unchanged records nothing.",
    "level": "routine",
    "method": "PUT",
    "route": "/api/v1/agentrt/ledger/entry",
@@ -1688,6 +1703,7 @@
     "parent",
     "reading",
     "refs",
+    "request",
     "revisit",
     "standards",
     "text",

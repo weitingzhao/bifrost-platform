@@ -10,7 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
-import { jsonResult, platformDelete, platformGet, platformGetText, platformPost } from './platformClient.js'
+import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformPost } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -1166,6 +1166,17 @@ reg(
   { id: z.string() },
   async ({ id }) => jsonResult(await getRequest(id)),
   { level: 'read', method: 'GET', route: '/api/v1/approvals/{id}', role: 'viewer', phase: 'Agent' },
+)
+
+reg(
+  'classify_action',
+  'The level a catalogued action would get with these exact params, without creating or running anything: {action, tier, base_tier}. tier B runs at once when called; C and D become a card the Owner decides. base_tier is the catalog\'s level (GET /api/v1/actions); tier differs from it where the level depends on the params (e.g. poweroff_compute_node is B only for the on-demand compute node).',
+  {
+    action: z.string().describe('Action id, as GET /api/v1/actions lists it, e.g. poweroff_compute_node'),
+    params: z.record(z.string(), z.unknown()).optional().describe('The params you would call it with, e.g. {"name": "gpu-server"}'),
+  },
+  async ({ action, params }) => jsonResult(await classifyAction(action, params ?? {})),
+  { level: 'read', method: 'POST', route: '/api/v1/actions/{id}/classify', role: 'viewer', phase: 'Agent' },
 )
 
 reg(
