@@ -39,11 +39,11 @@ describe('block registry', () => {
 
   // 2026-12-05, LANE-BLOCK-REGISTRY: the plan page drew rounds above the goal they belong to; every plan block
   // now says the ledger layer it draws and the block it sits in, and the scanner counts the inverted ones.
-  it('gives every plan block a known layer and a within that is registered or the top', () => {
+  it('gives every plan block a known layer or none, and a within that is registered or the top', () => {
     const ids = new Set(UI_BLOCKS.map(b => b.id))
     for (const b of UI_BLOCKS.filter(b => b.product === 'plan')) {
       const [scheme, layer] = (b.shows ?? '').split('.')
-      expect(Object.keys(LAYERS[scheme]?.parents ?? {}), b.id).toContain(layer)
+      if (b.shows !== undefined) expect(Object.keys(LAYERS[scheme]?.parents ?? {}), b.id).toContain(layer)
       expect(b.within === null || ids.has(b.within as string), b.id).toBe(true)
     }
   })

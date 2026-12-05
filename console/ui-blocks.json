@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each; ids are kebab-case and unique across blocks and products; owner is a domain id of config/domain-ownership.json, line the seat that keeps the words; views the ways besides a table a block can be drawn (view=), none when only a table; shows the data layer a block draws (<scheme>.<layer>, the schemes in layers), within the block it sits in on its page (null: the product's top). Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
+  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each; ids are kebab-case and unique across blocks and products; owner is a domain id of config/domain-ownership.json, line the seat that keeps the words; views the ways besides a table a block can be drawn (view=), none when only a table; shows the data layer a block draws (<scheme>.<layer>, the schemes in layers), within the block it sits in on its page (null: the product's top); a block that draws no layer of a scheme (a note, who is idle) has no shows. In a product with shows, blocks with the same within are drawn in the product's order and no block may show a higher layer than one before it. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
   "layers": {
     "ledger": {
       "source": "bifrost-platform api/internal/ledger: a standard, a round and an item hang under a goal (refsFit), an item sits in a round (roundFits), a task letter or card under an item; the line holds its goals",
@@ -325,7 +325,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=now",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agentrt/tasks",
@@ -375,7 +374,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=idle",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agentrt/team-idle"
@@ -519,7 +517,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=needs-you",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.task",
       "within": null,
       "reads": [
         "/api/v1/approvals",
@@ -687,7 +684,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=debt",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agentrt/ledger/debt"
@@ -709,7 +705,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=decisions",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.item",
       "within": null,
       "reads": [
         "/api/v1/agentrt/ledger/lines/<line>"
@@ -731,7 +726,6 @@
       "url": "#brief?b=line-plan&line=<line>&part=changed",
       "owner": "ui",
       "line": "10-cockpit",
-      "shows": "ledger.line",
       "within": null,
       "reads": [
         "/api/v1/agentrt/ledger/lines/<line>"

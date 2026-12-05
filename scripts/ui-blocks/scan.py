@@ -13,6 +13,8 @@ Two more on the registry itself, from its layers table (each scheme's parent of 
   layer_inverted   blocks whose within names a block showing a lower layer than theirs (a goal drawn inside
                    an item), or a block the registry does not have (target 0)
   layer_unset      blocks with no shows, or a shows naming no layer of the layers table
+  layer_order      in a product that shows a layer itself (plan), blocks drawn after a block of a lower
+                   layer with the same within, in the product's order (rounds above their goal; target 0)
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--json]
                [--records <out.json> [--rule N]]
@@ -22,7 +24,7 @@ measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_blocks_unregistered, ui_skill_ungenerated, ui_api_direct, ui_api_imports,
-ui_layer_inverted, ui_layer_unset), each at
+ui_layer_inverted, ui_layer_unset, ui_layer_order), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 """
 
@@ -157,7 +159,8 @@ def depth(layers, shows):
 
 
 def layer_faults(registry, path):
-    """(path, line, id) of the blocks drawn inside a lower layer, and of the blocks with no known layer."""
+    """(path, line, id) of the blocks drawn inside a lower layer, of the blocks with no known layer, and of
+    the blocks drawn after a lower layer in a product's order."""
     text = read(path)
     layers = registry.get('layers', {})
     blocks = {b['id']: b for b in registry['blocks']}
@@ -180,7 +183,27 @@ def layer_faults(registry, path):
             inverted.append((path, where(b['id']), f"{b['id']} within unknown {w}"))
         elif d is not None and cd is not None and b['shows'].split('.')[0] == c['shows'].split('.')[0] and d < cd:
             inverted.append((path, where(b['id']), f"{b['id']} ({b['shows']}) within {w} ({c['shows']})"))
-    return inverted, unset
+    order = []
+    for p in registry.get('products', []):
+        if depth(layers, p.get('shows')) is None:  # a product of separate answers (brief) has no order
+            continue
+        groups = {}
+        for i in p['blocks']:
+            b = blocks.get(i)
+            if b is not None:
+                groups.setdefault(b.get('within'), []).append(b)
+        for group in groups.values():
+            for k, b in enumerate(group):
+                d = depth(layers, b.get('shows'))
+                if d is None:
+                    continue
+                scheme = b['shows'].split('.')[0]
+                lower = [a for a in group[:k] if a.get('shows', '').split('.')[0] == scheme
+                         and (depth(layers, a.get('shows')) or -1) > d]
+                if lower:
+                    a = lower[0]
+                    order.append((path, where(b['id']), f"{b['id']} ({b['shows']}) after {a['id']} ({a['shows']}) in {p['id']}"))
+    return inverted, unset, order
 
 
 def git_root(path):
@@ -246,7 +269,7 @@ def main():
     direct_console = direct_lines(console_src, True)
     direct_ui = direct_lines(ui_src, False) if has_ui else []
     imports = client_imports(console_src)
-    inverted, unset = layer_faults(registry, registry_path)
+    inverted, unset, order = layer_faults(registry, registry_path)
 
     out = {
         'registered': len(ids),
@@ -260,6 +283,8 @@ def main():
         'layer_inverted': len(inverted),
         'inverted': [r for _, _, r in inverted],
         'layer_unset': len(unset),
+        'layer_order': len(order),
+        'out_of_order': [r for _, _, r in order],
     }
     if not has_skills:
         out['s2_ungenerated_note'] = f'not measured: no skills directory at {a.skills}'
@@ -276,6 +301,7 @@ def main():
             'ui_api_imports': ('api-client-import', imports, [console_src]),
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
             'ui_layer_unset': ('layer-unset', unset, [registry_path]),
+            'ui_layer_order': ('layer-order', order, [registry_path]),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
             json.dump(recs, f, ensure_ascii=False)
@@ -295,6 +321,9 @@ def main():
     for r in out['inverted']:
         print(f'  {r}')
     print(f"blocks with no layer (shows): {out['layer_unset']} of {out['registered']}")
+    print(f"blocks drawn after a lower layer: {out['layer_order']}")
+    for r in out['out_of_order']:
+        print(f'  {r}')
 
 
 if __name__ == '__main__':
