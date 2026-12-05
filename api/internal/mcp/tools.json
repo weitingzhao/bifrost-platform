@@ -79,6 +79,7 @@
     "get_telemetry_overview",
     "get_telemetry_targets",
     "get_trust_matrix",
+    "get_ui_blocks",
     "get_unit_config",
     "get_unit_plan",
     "get_unit_runs",
@@ -1240,6 +1241,21 @@
    "role": "viewer",
    "phase": "Agent",
    "params": [],
+   "consequence_note": false
+  },
+  {
+   "name": "get_ui_blocks",
+   "description": "The block registry (read-only; ZONE-2): every block the Console draws (a section of a page, or a whole-screen scene) and every product (a whole page made of blocks), as the platform's workers read console/ui-blocks.json from main at the last scan, never Gitea on a request. Use it to answer a question with the one block that answers it: find the block by the words one asks with (ask), then open its url (#brief?…; put line=<seat> for <line>) on https://ops.bifrost.lan/. Give id (a block's, or a product's, which brings its blocks), product (ci, plan, brief, scene) or ask (words found in a block's ask, name or answers, case ignored); none gives the whole registry. Returns {repo, file, commit, at, error?, products: [{id, name, answers, ask, ask_source, url, owner, line, blocks}], blocks: [{id, product, kind, name, answers, ask, ask_source, url, owner, line, reads, params?, confused_with?}]}: owner is the domain the block belongs to, line the seat that keeps its words; ask_source guessed means the ways to ask were written by hand, not measured from what the Owner said; confused_with names the block to give instead when the question is the other one. 404 not_scanned before the first scan.",
+   "level": "read",
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "ask",
+    "id",
+    "product"
+   ],
    "consequence_note": false
   },
   {

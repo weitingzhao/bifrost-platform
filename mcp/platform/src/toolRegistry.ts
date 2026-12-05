@@ -64,7 +64,7 @@ export const LEVEL_OF_UNMETERED: Readonly<Record<string, string>> = {
   get_law_maintenance: 'read', get_laws: 'read', get_local_git_bridge: 'read', get_memories: 'read',
   get_memory_readings: 'read', get_owner: 'read', get_owner_issues: 'read', get_owner_said: 'read',
   get_package_users: 'read', get_plan: 'read', get_plan_view: 'read', get_release_context: 'read',
-  get_release_window: 'read', get_repo_users: 'read', get_seats: 'read', get_unit_config: 'read',
+  get_release_window: 'read', get_repo_users: 'read', get_seats: 'read', get_ui_blocks: 'read', get_unit_config: 'read',
   get_unit_plan: 'read', get_unit_runs: 'read', get_unit_scope: 'read', get_unperceived: 'read',
   judge_law_text: 'read', list_alerts: 'read', list_dev_sessions: 'read', list_records: 'read',
   list_regressions: 'read', list_targets: 'read', query_prometheus: 'read', read_message: 'read',

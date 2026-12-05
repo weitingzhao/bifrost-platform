@@ -200,6 +200,7 @@ var intendedRouteAdditions = map[string][]string{
 	// 2026-12-04 (lineage, done by compute for the brief's services-current):
 	// the hooks and skills main gives each harness, with first sightings.
 	"GET /api/v1/catalog/services-manifest": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/catalog/ui-blocks":         {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-02 (map line, the workshop's seat onboarding): one seat's card
 	// computed from the ownership table and the roster (read-only).
 	"GET /api/v1/catalog/seat":      {"viewer", "reporter", "operator", "admin", "trade-satellite"},
