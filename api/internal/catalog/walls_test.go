@@ -816,3 +816,49 @@ func TestMCPToolsKeepNothingWhenAFileIsNotRead(t *testing.T) {
 		t.Fatalf("a file not read keeps nothing: %s", raw)
 	}
 }
+
+// 2026-12-04, the legislation line: a gate lowered to record-only (LAW-17
+// 四) is a probe (LAW-17 六 1, 六 4), but rule 22 read every codeguard test as
+// failing the action, so codeguard.assembly-reach and codeguard.domain-imports
+// (platform 2bb90de8, 16daa828) could only be written not-a-wall and probes
+// read 0. Rule 23: a test that reports no finding as a failure is a probe
+// when declared so; its setup may still stop it (t.Fatal, a helper given t),
+// as the two lowered tests do. The controls: a declared probe that calls
+// t.Errorf on a finding, and one using require, stay declared_mismatch and
+// read as blocks.
+func TestRecordOnlyCodeguardTestIsAProbe(t *testing.T) {
+	s := &Scanner{Kept: memKept{}}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "wall", Sources: []string{"plat:api/internal/codeguard/"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	repos, _ := json.Marshal([]string{"plat"})
+	_ = s.kept().Write(keptRepos, repos)
+	src := "package codeguard\n\n" +
+		"// wall: cg.log law: LAW-17 tier: probe guards: x revoke: y\n" +
+		"func TestLogs(t *testing.T) {\n\tfor _, v := range found() {\n\t\tt.Logf(\"reach %s\", v) // t.Errorf would block\n\t}\n}\n\n" +
+		"// wall: cg.err law: LAW-17 tier: probe guards: x\n" +
+		"func TestErrs(t *testing.T) {\n\tif bad() {\n\t\tt.Errorf(\"bad\")\n\t}\n}\n\n" +
+		"// wall: cg.help law: LAW-17 tier: probe guards: x\n" +
+		"func TestHelps(t *testing.T) {\n\traw := load(t)\n\tif raw == nil {\n\t\tt.Fatal(\"no table\")\n\t}\n\tt.Log(raw)\n}\n\n" +
+		"// wall: cg.req law: LAW-17 tier: probe guards: x\n" +
+		"func TestRequires(t *testing.T) {\n\trequire.Empty(t, found())\n}\n"
+	files := map[string]string{"api/internal/codeguard/reach_test.go": src}
+	tree := Tree{Commit: "c1", Files: []string{"api/internal/codeguard/reach_test.go"}, Read: func(p string) ([]byte, bool, error) {
+		v, ok := files[p]
+		return []byte(v), ok, nil
+	}}
+	s.keepWalls("plat", tree, time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC))
+	w, _ := s.walls(map[string]bool{"LAW-17": true})
+	tiers := map[string]string{}
+	for _, r := range w.List {
+		tiers[r.ID] = r.Tier + "/" + r.TierDeclared
+	}
+	want := map[string]string{"cg.log": "probe/", "cg.err": "block/probe", "cg.help": "probe/", "cg.req": "block/probe"}
+	for id, v := range want {
+		if tiers[id] != v {
+			t.Errorf("%s tier %q, want %q (all %v)", id, tiers[id], v, tiers)
+		}
+	}
+	if w.Probes != 2 || len(w.DeclaredMismatch) != 2 {
+		t.Errorf("probes %d mismatch %v", w.Probes, w.DeclaredMismatch)
+	}
+}

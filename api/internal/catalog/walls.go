@@ -47,7 +47,7 @@ const keptWallsPrefix = "walls-"
 // lands: LAW-1.5 kind: measure
 // lands: LAW-1.9 kind: measure
 // lands: LAW-15.2 kind: measure
-const WallsRule = 22
+const WallsRule = 23
 
 // WallsRules are the rules so far: what each counts that the one before did
 // not, so readings across a change can be put side by side.
@@ -76,6 +76,7 @@ var WallsRules = []string{
 	"20: a tekton point carries its task: the name of the pipeline task (tasks[] or finally[]) its step runs in, or in a Task file the Task's metadata.name, so a CI run's failed task finds its wall",
 	"21: a sidecar entry under walls/ with file: and wall: but no match: amends the declaration of that id in that file, whatever its kind (a Go file's too, so a file kept by the Owner need not change for it): its basis and blocks_as fill the declaration's when the declaration writes none; an amendment that finds no such declaration, gives neither field, or gives one the declaration already writes is listed in unmatched",
 	"22: a declaration's tier: (or a sidecar entry's tier) is probe or block, block when it writes none (LAW-17 六): each wall carries its tier; probes counts the probes, which are not walls and so not in primary, based, no_basis, complete or overdue; a probe whose point fails the action by its structure (any point kind but declared: a refusal, a rule, a test, a pipeline step) or that names blocks_as is listed in declared_mismatch and read as a block; another tier word is listed in tier_invalid and read as a block; the not-a-wall points are counted apart in not_a_wall, neither probes nor walls",
+	"23: a codeguard test that reports no finding as a failure (no t.Error, t.Errorf, t.Fail, require. or assert. in its body; t.Fatal, t.Fatalf, t.FailNow and helpers given t are read as setup that stops a test that cannot run) only records: declared tier: probe it is a probe, not a declared_mismatch (LAW-17 六 1, 六 4); a probe that still shows in the block records is the metrics line's declared-mismatch reading",
 }
 
 // WallLookback is how many lines above a point a declaration may stand.
@@ -206,6 +207,9 @@ type WallPoint struct {
 	// Namespace is a manifest object's metadata.namespace, matched by a
 	// sidecar entry's namespace (rule 17).
 	Namespace string `json:"namespace,omitempty"`
+	// RecordOnly is a codeguard test that reports no finding as a failure
+	// (rule 23): declared tier: probe, it is read as a probe.
+	RecordOnly bool `json:"record_only,omitempty"`
 	// Task is a tekton point's task: the pipeline task its step runs in,
 	// or the Task's metadata.name in a Task file (rule 20).
 	Task string `json:"task,omitempty"`
@@ -664,7 +668,7 @@ func pointsIn(file string, raw []byte, lines []string) []WallPoint {
 				continue // a "func Test" inside a backquoted string is text, not a test
 			}
 			if m := testFuncRe.FindStringSubmatch(l); m != nil {
-				out = append(out, WallPoint{Kind: "codeguard", Name: m[1], File: file, Line: i + 1})
+				out = append(out, WallPoint{Kind: "codeguard", Name: m[1], File: file, Line: i + 1, RecordOnly: testRecordsOnly(lines, i, raw)})
 			}
 		}
 	case strings.HasSuffix(file, "internal/actions/catalog.go"):
@@ -1472,7 +1476,7 @@ func (s *Scanner) walls(laws map[string]bool) (WallsReading, WallsReading) {
 			case d.Tier != "probe":
 				tierDeclared = d.Tier
 				w.TierInvalid = append(w.TierInvalid, d.Tier+" "+where)
-			case pt.Kind != "declared" || len(d.BlocksAs) > 0:
+			case (pt.Kind != "declared" && !pt.RecordOnly) || len(d.BlocksAs) > 0:
 				tierDeclared = d.Tier
 				w.DeclaredMismatch = append(w.DeclaredMismatch, where+" declared probe, "+mismatchWhy(pt.Kind, d.BlocksAs))
 			default:
@@ -1654,6 +1658,37 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 }
 
 // mismatchWhy says why a declared probe is read as a block (rule 22).
+// testFailRe matches a call in a Go test body that reports a finding as a
+// failure: t.Error, t.Errorf, t.Fail, or a require/assert helper. t.Fatal,
+// t.Fatalf, t.FailNow and helpers given t are setup that stops a test that
+// cannot run (a table that did not load), not a finding: a record-only
+// gate keeps them (rule 23).
+var testFailRe = regexp.MustCompile(`\bt\.(Error|Errorf|Fail)\b|\b(require|assert)\.`)
+
+// testRecordsOnly says whether the test starting at lines[at] reports no
+// finding as a failure: no line of its body, up to the closing brace at
+// column 0, matches testFailRe. A body that never closes is read as
+// failing.
+func testRecordsOnly(lines []string, at int, raw []bool) bool {
+	for i := at + 1; i < len(lines); i++ {
+		if raw[i] {
+			continue
+		}
+		l := lines[i]
+		if strings.HasPrefix(l, "}") {
+			return true
+		}
+		code := l
+		if k := strings.Index(code, "//"); k >= 0 {
+			code = code[:k]
+		}
+		if testFailRe.MatchString(code) {
+			return false
+		}
+	}
+	return false
+}
+
 func mismatchWhy(kind string, blocksAs []string) string {
 	if len(blocksAs) > 0 {
 		return "names blocks_as " + strings.Join(blocksAs, ", ")
