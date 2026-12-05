@@ -1,4 +1,5 @@
 import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
+import { landedPercent } from './planView'
 import { Fragment } from 'react'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
@@ -173,9 +174,17 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       </div>
     </>,
     'tiles': <div data-plan-section="tiles">
-      <div className="plan-hero">
-        <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
-        <span className="plan-hero-label">done <span className="plan-aside">· {v.bar.percentOf}</span></span>
+      <div className="plan-heroes">
+        <div className="plan-hero" title="Items done, by the ledger's rule (items-v2): an item counts only when all of it is done">
+          <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
+          <span className="plan-hero-label">items done <span className="plan-aside">· {v.bar.percentOf}</span></span>
+        </div>
+        {v.bar.commits ? (
+          <div className="plan-hero plan-hero-second" data-testid="plan-landed" title="Work landed: of every commit the items' Work keys name, how many have reached PROD (or were applied), done items or not">
+            <span className="plan-hero-num">{landedPercent(v.bar.commits)}%</span>
+            <span className="plan-hero-label">work landed <span className="plan-aside">· {v.bar.commits.done} of {v.bar.commits.total} commits on PROD</span></span>
+          </div>
+        ) : null}
       </div>
       <Bar bar={v.bar} />
       <div className="plan-tiles">

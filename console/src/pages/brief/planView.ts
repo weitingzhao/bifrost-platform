@@ -176,3 +176,7 @@ export const daysText = (days: PlanDay[]): string =>
 
 /** The debt section's words until a record ties a debt to a line (TECH_DEBT.md is prose: no line, no read). */
 export const DEBT_NOT_MEASURED = 'not measured — the debt register (agent-config/TECH_DEBT.md) heads most entries with a priority and a topic word, not a line or a domain id; the line is only in the prose, and no read serves it'
+
+/** The share of the commits the items name that have reached PROD, whole percent: the second number beside the done
+ *  share, so an item most of whose work is live does not read as nothing (2026-12-05, UI chief of staff). */
+export const landedPercent = (c: { done: number; total: number }): number => (c.total > 0 ? Math.round((c.done / c.total) * 100) : 0)

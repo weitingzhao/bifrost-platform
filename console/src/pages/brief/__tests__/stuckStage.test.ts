@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Read, SessionManifest } from '../briefCells'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { PlanDrawing } from '../PlanDrawing'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import type { Reach } from '../reachBlock'
 import { itemStage, stuckSummary, windowWords } from '../stuckStage'
@@ -119,5 +122,18 @@ describe('stuck stage', () => {
     if (none.plan?.kind !== 'line') throw new Error('no line plan')
     expect(none.plan.lineNote).toEqual({ missing: 'no note written for this line in the last 90 days' })
     expect(none.notes?.join(' ')).toContain("Line's note: none shown (no note written for this line in the last 90 days)")
+  })
+
+  // 2026-12-05 PROD, UI chief of staff: G2 read "40% done" and looked like no progress, though nearly all commits of the
+  // four open items were on PROD. The top shows a second number, work landed (commits the items name that reached
+  // PROD), beside items done, each saying what it counts; the text face says the same number.
+  it('shows work landed beside items done, on both faces', () => {
+    const ledger: LedgerLine = { id: '10-cockpit', rollup: { percent_done: 40, items_done: 4, items_open: 6, items_total: 10, commits_done: 28, commits_total: 38 }, items: [] }
+    const b = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
+    expect(html).toMatch(/data-testid="plan-landed"[^>]*>.*74%.*work landed.*28 of 38 commits on PROD/)
+    expect(html).toContain('items done')
+    expect(b.lead).toContain('40% done (4 of 10 items) · 74% work landed (28 of 38 commits on PROD)')
   })
 })

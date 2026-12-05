@@ -5,7 +5,7 @@ import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText } from './planView'
+import { PLAN_SECTIONS, type LedgerDay, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText, landedPercent } from './planView'
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page
@@ -362,7 +362,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, items: measures.filter(m => m === 'items').length, self: measures.filter(m => m === 'self').length, none: measures.filter(m => m === 'none').length }
   const servedBy = open.every(e => e.measured_by != null)
   const delivered = open.filter(e => e.delivered_by?.length)
-  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${bar.commits.done} of ${bar.commits.total} commits on PROD` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`
+  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${landedPercent(bar.commits)}% work landed (${bar.commits.done} of ${bar.commits.total} commits on PROD)` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -382,7 +382,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
       ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's own parent: this ledger read took no ?parent= (items nested under another item are left out).`] : []),
-      ...(bar.commits ? ['Two counts, apart: the done share counts items (the ledger\'s rule below); commits on PROD counts every commit the items name.'] : []),
+      ...(bar.commits ? ['Two counts, apart: items done counts items (the ledger\'s rule below), an item only when all of it is done; work landed counts every commit the items name that has reached PROD, done items or not.'] : []),
       ...(r.rule ? [`Done share: ${r.rule}.`] : []),
     ],
     'needs-you': [
