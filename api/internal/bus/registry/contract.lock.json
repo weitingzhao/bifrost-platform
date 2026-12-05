@@ -180,6 +180,10 @@
       "version": 1,
       "hash": "dae8cf4a8ce0a74a"
     },
+    "seat.mail.unheard": {
+      "version": 1,
+      "hash": "6e09704c1e79e4da"
+    },
     "seat.session.changed": {
       "version": 2,
       "hash": "2aec56051dcbeb78"

@@ -353,8 +353,9 @@ func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Ac
 	return n, err
 }
 
-// StartTeamWatch reads the teams every taskStallEvery until ctx ends (the
-// workers: one writer of the ledger's teamidle streams); succ gives the
+// StartTeamWatch reads the teams, and the threads whose letters wait unheard
+// (FlagUnheardMail), every taskStallEvery until ctx ends (the workers: one
+// writer of the ledger's teamidle and mailunheard streams); succ gives the
 // seats' successions as they stand (nil: none; a nil answer: not read yet,
 // the tick waits).
 func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ func() Successors) {
@@ -383,6 +384,7 @@ func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, act
 			} else if n > 0 {
 				slog.Info("bus team idle watch: teams said idle", "count", n)
 			}
+			flagUnheardMail(ctx, d, sides, activity, s)
 		}
 	})
 }

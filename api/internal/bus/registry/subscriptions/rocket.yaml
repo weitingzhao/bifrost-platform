@@ -142,6 +142,26 @@ subscriptions:
     to: subject
     guarantee: durable
     by: dispatcher
+  # A thread's letters wait unread with no sign of life from it: its
+  # doorbell is down, and a wake to it is one more unread letter. Wake the
+  # thread that opened it, which can reach the session; a thread no one
+  # opened goes to the coordinator (12-05: eighteen letters to the metrics
+  # line waited two hours).
+  - id: mail-unheard-to-opener
+    on: [seat.mail.unheard]
+    change: opener
+    deliver: wake
+    to: subject
+    guarantee: durable
+    by: dispatcher
+  - id: mail-unheard-to-coordinator
+    on: [seat.mail.unheard]
+    change: no_opener
+    except: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    deliver: wake
+    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    guarantee: durable
+    by: dispatcher
   - id: mail-to-recipient
     on: [seat.mail.arrived]
     deliver: wake
