@@ -52,6 +52,9 @@ describe('the plan page frame', () => {
   it('shows no goal\'s words on Whole line, and the rounds only inside their goal', () => {
     const whole = page(null, null)
     expect(whole).not.toContain('plan-goal-text')
+    // The goal rows under Whole line name each goal by its short name too, not its whole words.
+    expect(whole).toContain('计划这一圈落地')
+    expect(whole.replace(/ title="[^"]*"/g, '')).not.toContain('问任何一条线计划做了多少')
     expect(whole).toContain('pick a goal to see its rounds')
     expect(whole).toContain('Showing Whole line')
     expect(page('G1', null)).toContain('G1 is not run in rounds')

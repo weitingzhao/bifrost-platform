@@ -398,7 +398,8 @@
 .plan-page > .plan-frame { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px 18px; display: grid; gap: 10px; }
 .plan-frame-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 .plan-page .plan-frame-goals { display: flex; flex-wrap: wrap; border-radius: 14px; max-width: 100%; }
-.plan-page .plan-frame-goals a { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-page .plan-frame-goals { gap: 4px; }
+.plan-page .plan-frame-goals a { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; gap: 6px; }
 .plan-goal-short { font-weight: 400; opacity: 0.8; }
 .plan-frame-goal .plan-goal-text { margin-top: 8px; }
 .plan-frame-whole { margin: 8px 0 0; }

@@ -175,7 +175,7 @@ function Measure({ m }: { m: PlanMeasure }) {
 
 /** The goals as the plan's next layer: each one's share of the plan (a bar as wide as its share), its own bar, done
  *  and work-landed shares, stuck and on-the-Owner counts; a row opens that goal. */
-function GoalRows({ rows, composition, selected }: { rows: PlanGoalRow[]; composition: string | null; selected: string | null }) {
+function GoalRows({ rows, composition, selected, shortOf }: { rows: PlanGoalRow[]; composition: string | null; selected: string | null; shortOf: Map<string, string> }) {
   const goals = rows.filter(g => g.id !== 'no goal')
   const total = rows.reduce((n, g) => n + g.items, 0)
   const href = new Map(goals.map(g => [g.id, g.href]))
@@ -187,7 +187,8 @@ function GoalRows({ rows, composition, selected }: { rows: PlanGoalRow[]; compos
         onSelect={id => { const h = href.get(id); if (h) window.location.hash = h.replace(/^#/, '') }}
         goals={goals.map(g => ({
           id: g.id,
-          name: g.title,
+          // Its short name, as in the goal switch: the goal's whole words show only beside the picked goal.
+          name: shortOf.get(g.id) ?? g.title,
           items: g.items,
           segments: segmentsOf(g.bar),
           readings: [
@@ -699,7 +700,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         <div className="plan-top-nums">{heroes}</div>
         <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} compact /> : <None text="days not measured (why below)" />}</div>
       </header>
-      {v.goalRows.length && !v.goalShown ? <GoalRows rows={v.goalRows} composition={v.composition} selected={null} /> : null}
+      {v.goalRows.length && !v.goalShown ? <GoalRows rows={v.goalRows} composition={v.composition} selected={null} shortOf={new Map(v.goals.map(g => [g.id, g.short]))} /> : null}
       <MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid>
       <div className="plan-delivery">
         <div className="plan-stages">{content.stages}{notesOf('stages')}</div>
