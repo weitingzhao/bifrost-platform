@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 )
 
@@ -11,13 +12,15 @@ import (
 // Rollup.MeasuredBy say it.
 const (
 	MeasuredByReading = "reading"
+	MeasuredByItems   = "items"
 	MeasuredByCommits = "commits"
 	MeasuredBySelf    = "self"
 	MeasuredByNone    = "none"
 )
 
 // measuredBy says what measures an item's landing: a standard it cites that
-// is bound to a reading first, then its commits, then its own measure text.
+// is bound to a reading first, then the items that deliver it, then its
+// commits, then its own measure text.
 func measuredBy(e Entry, latest map[string]Version) string {
 	for _, s := range e.Standards {
 		if st, ok := latest[s]; ok && st.Kind == KindStandard && st.Reading != nil {
@@ -25,6 +28,8 @@ func measuredBy(e Entry, latest map[string]Version) string {
 		}
 	}
 	switch {
+	case len(e.DeliveredBy) > 0:
+		return MeasuredByItems
 	case len(e.Work) > 0 || len(e.Commits) > 0:
 		return MeasuredByCommits
 	case strings.TrimSpace(e.Measure) != "":
@@ -78,4 +83,75 @@ func sharedWork(e Entry, others map[string]Version) []string {
 		}
 	}
 	return out
+}
+
+// follow reads an item that other items deliver (delivered_by): each
+// delivering item's state, its commits and its readings are read as its own,
+// one level deep (a delivering item's own delivered_by is not followed). The
+// item's own commits or wait, when it has any, count as one more part. Any
+// part fail reads fail, any warn warn, all ok ok, else pending.
+func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[string]Version, commits []Commit, cache map[string]*ReadingView) {
+	var parts []string
+	var prog *Progress
+	addProg := func(p *Progress) {
+		if p == nil {
+			return
+		}
+		if prog == nil {
+			prog = &Progress{Unit: UnitCommitsOnProd}
+		}
+		prog.Done += p.Done
+		prog.Total += p.Total
+	}
+	if st.Status != StateUnknown {
+		parts = append(parts, st.Status)
+		addProg(st.Progress)
+	}
+	counts := map[string]int{}
+	for _, ref := range e.DeliveredBy {
+		v, ok := latest[ref]
+		if !ok || v.Kind != KindItem {
+			parts = append(parts, StateUnknown)
+			counts["missing"]++
+			st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, Note: "no such item"})
+			continue
+		}
+		if v.Dropped != "" {
+			st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: "dropped: " + v.Dropped})
+			continue
+		}
+		s := rt.state(ctx, v.Entry, commits)
+		if s.Status == StateOK && v.HandedTo == nil {
+			rt.gate(ctx, &s, v.Standards, latest, cache)
+		}
+		parts = append(parts, s.Status)
+		counts[s.Status]++
+		addProg(s.Progress)
+		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: s.Status + ": " + s.Reason})
+	}
+	if len(parts) == 0 {
+		st.Status, st.Reason = StateUnknown, "unmeasured: every item that delivers it was dropped"
+		return
+	}
+	st.Progress = prog
+	switch {
+	case slices.Contains(parts, StateFail):
+		st.Status = StateFail
+	case slices.Contains(parts, StateWarn):
+		st.Status = StateWarn
+	case !slices.ContainsFunc(parts, func(p string) bool { return p != StateOK }):
+		st.Status = StateOK
+	default:
+		st.Status = StatePending
+	}
+	keys := make([]string, 0, len(counts))
+	for k := range counts {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var sum []string
+	for _, k := range keys {
+		sum = append(sum, fmt.Sprintf("%d %s", counts[k], k))
+	}
+	st.Reason = fmt.Sprintf("delivered by %d items: %s", len(e.DeliveredBy), strings.Join(sum, ", "))
 }

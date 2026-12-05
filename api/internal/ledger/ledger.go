@@ -50,6 +50,7 @@ var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	workRE = regexp.MustCompile(`^(TD-[0-9]+|W-[0-9]+|LANE-[A-Za-z0-9][A-Za-z0-9-]{0,62})$`)
 	// commitRE is repo@sha: a repository of the lineage and 7 to 40 hex.
+	itemRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}/I[1-9][0-9]{0,4}$`)
 	commitRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{7,40}$`)
 )
 
@@ -84,6 +85,10 @@ type Entry struct {
 	Request string `json:"request,omitempty"`
 	// Refs are links or artifact ids hung on the entry.
 	Refs []string `json:"refs,omitempty"`
+	// DeliveredBy names the items, of any line, that deliver this item (a
+	// plan other lines carry out): their states and commits are read as the
+	// item's own, one level deep.
+	DeliveredBy []string `json:"delivered_by,omitempty"`
 	// Wait is what an item waits on, in the four parts of a seat's status
 	// wait; past since+max_minutes the item reads warn.
 	Wait *Wait `json:"wait,omitempty"`
@@ -179,6 +184,11 @@ func (e Entry) check() error {
 			return eventlog.Invalid("work %q is not TD-n, W-n or LANE-name", w)
 		}
 	}
+	for _, d := range e.DeliveredBy {
+		if !itemRE.MatchString(d) || d == e.ID || e.Kind != KindItem {
+			return eventlog.Invalid("delivered_by belongs to an item and names other items, <line>/I<n>")
+		}
+	}
 	if e.Request != "" && (!requestRE.MatchString(e.Request) || e.Kind != KindItem) {
 		return eventlog.Invalid("request belongs to an item and is approval:<number or id> or question:<number or id>")
 	}
@@ -192,8 +202,8 @@ func (e Entry) check() error {
 		math.IsNaN(r.Target) || math.IsInf(r.Target, 0) || r.Better != "" && r.Better != "higher" && r.Better != "lower" || !labelsOK(r.Labels)) {
 		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target: a finite number, better: higher or lower, labels: at most 8 non-empty name/value pairs}")
 	}
-	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 {
-		return eventlog.Invalid("at most 20 work ids, commits, standards and refs")
+	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 {
+		return eventlog.Invalid("at most 20 work ids, commits, standards, refs and delivered_by")
 	}
 	return nil
 }
@@ -224,6 +234,7 @@ func (e Entry) body() map[string]any {
 	list("commits", e.Commits)
 	put("dropped", e.Dropped)
 	list("refs", e.Refs)
+	list("delivered_by", e.DeliveredBy)
 	put("revisit", e.Revisit)
 	if w := e.Wait; w != nil {
 		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
@@ -333,7 +344,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
-		slices.Equal(a.Commits, b.Commits) && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
+		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
 // Read answers every entry's newest version, by id.
@@ -401,7 +412,7 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
-		Commits: list("commits"), Dropped: str("dropped")}
+		Commits: list("commits"), Dropped: str("dropped"), DeliveredBy: list("delivered_by")}
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
 		switch n := m[k].(type) {
@@ -477,6 +488,7 @@ func init() {
 			{Name: "request", Kind: eventlog.Str, Optional: true},
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
 			{Name: "refs", Kind: eventlog.IDs, Optional: true}, {Name: "commits", Kind: eventlog.IDs, Optional: true},
+			{Name: "delivered_by", Kind: eventlog.IDs, Optional: true},
 			{Name: "dropped", Kind: eventlog.Str, Optional: true},
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},

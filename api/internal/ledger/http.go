@@ -172,9 +172,12 @@ type ItemView struct {
 	// MeasuredBy says what measures the item's landing: reading (it cites a
 	// standard bound to a reading), commits (its Work ids or commits), self
 	// (only its own measure text) or none. Items only.
-	MeasuredBy string    `json:"measured_by,omitempty"`
-	Version    int       `json:"version"`
-	Since      time.Time `json:"since"`
+	MeasuredBy string `json:"measured_by,omitempty"`
+	// DeliveredBy are the items, of any line, whose states the item's state
+	// is read from.
+	DeliveredBy []string  `json:"delivered_by,omitempty"`
+	Version     int       `json:"version"`
+	Since       time.Time `json:"since"`
 	// ChangedAt is when the item's newest version was written (Since is its
 	// first), so a page can show how long it has gone without an update.
 	ChangedAt time.Time `json:"changed_at"`
@@ -240,7 +243,7 @@ func (r *Rollup) merge(o Rollup) {
 
 func newRollup() *Rollup {
 	return &Rollup{ByState: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateBoundary: 0},
-		MeasuredBy: map[string]int{MeasuredByReading: 0, MeasuredByCommits: 0, MeasuredBySelf: 0, MeasuredByNone: 0}}
+		MeasuredBy: map[string]int{MeasuredByReading: 0, MeasuredByItems: 0, MeasuredByCommits: 0, MeasuredBySelf: 0, MeasuredByNone: 0}}
 }
 
 func (r *Rollup) add(iv ItemView) {
@@ -456,7 +459,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
-			Revisit: v.Revisit, Measure: v.Measure}
+			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
 			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request}, commits)
@@ -481,6 +484,9 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
 			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
 				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
+			}
+			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
+				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
 			}
 		}
 		switch {
@@ -672,7 +678,60 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
+	if p := strings.TrimSpace(r.URL.Query().Get("parent")); p != "" {
+		g, ok := latest[p]
+		if !ok || g.Kind != KindGoal || g.Line != line {
+			rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no goal " + p + " of line " + line})
+			return
+		}
+		d = underGoal(d, p, line, latest)
+	}
 	rt.Host.JSON(w, http.StatusOK, d)
+}
+
+// underGoal is a line's page cut to one goal (?parent=): that goal, and the
+// standards and items under it, through their parents; the rollup is the
+// goal's. Handed-in items and the days stay whole.
+func underGoal(d LineDetail, goal, line string, latest map[string]Version) LineDetail {
+	under := func(id string) bool { return goalOf(id, line, latest) == goal }
+	keep := func(in []ItemView) []ItemView {
+		out := []ItemView{}
+		for _, iv := range in {
+			if under(iv.ID) {
+				out = append(out, iv)
+			}
+		}
+		return out
+	}
+	goals := []ItemView{}
+	for _, g := range d.Goals {
+		if g.ID == goal {
+			goals = append(goals, g)
+			d.Goal = g.Title
+			if g.Rollup != nil {
+				d.Rollup = *g.Rollup
+			}
+		}
+	}
+	d.Goals = goals
+	std := []StandardView{}
+	for _, s := range d.Standards {
+		if under(s.ID) {
+			std = append(std, s)
+		}
+	}
+	d.Standards = std
+	d.Items, d.Decided, d.HandedOut = keep(d.Items), keep(d.Decided), keep(d.HandedOut)
+	d.Done.Recent = keep(d.Done.Recent)
+	d.Done.Count = d.Rollup.ItemsDone
+	refs := []RefView{}
+	for _, r := range d.Refs {
+		if under(r.Item) {
+			refs = append(refs, r)
+		}
+	}
+	d.Refs = refs
+	return d
 }
 
 // HandleEntry is GET /ledger/entry?id=: an entry's versions, newest last.
