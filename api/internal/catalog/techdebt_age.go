@@ -28,6 +28,11 @@ const (
 	// about 730 commits takes a few hours of rounds, then a round reads the
 	// one or two commits that changed the file since.
 	techDebtDiffsPerRound = 30
+	// techDebtLogEvery is how often the file's commits are listed again when
+	// the repository's head moved (TD-619: the head of infra moves many
+	// times an hour, and a list that fails was retried every round). Ages
+	// in days do not need fresher.
+	techDebtLogEvery = 10 * time.Minute
 )
 
 // FirstSeen is the commit that added a debt and its committer time.
@@ -59,6 +64,8 @@ type techDebtAgesKept struct {
 	Pending  []DebtCommit         `json:"pending"`
 	Seen     map[string]FirstSeen `json:"seen"`
 	Complete bool                 `json:"complete"`
+	// LoggedAt is when the commits were last listed, read or not.
+	LoggedAt time.Time `json:"logged_at"`
 }
 
 var debtHeadLine = regexp.MustCompile(`^([+-])### (TD-\d+)\b`)
@@ -76,8 +83,16 @@ func (s *Scanner) keepTechDebtAges(ctx context.Context, repo, file string, t Tre
 		if k.Listed == t.Commit {
 			return
 		}
+		now := s.now()
+		if !k.LoggedAt.IsZero() && now.Sub(k.LoggedAt) < techDebtLogEvery && !k.LoggedAt.After(now) {
+			return
+		}
+		k.LoggedAt = now
 		log, err := h.Log(ctx, repo, file, t.Commit, k.Head)
 		if err != nil {
+			if out, err := json.Marshal(k); err == nil {
+				_ = s.kept().Write(keptTechDebtAges, out)
+			}
 			return
 		}
 		k.Pending = make([]DebtCommit, 0, len(log))

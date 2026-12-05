@@ -70,9 +70,11 @@ func TestTechDebtAgesWalkTheFileHistory(t *testing.T) {
 		"c4": diff("+### TD-2"),
 		"c5": diff("-### TD-3"),
 	}
-	reads, failOn := 0, ""
-	s := &Scanner{Kept: memKept{}, DebtHistory: &DebtHistory{
+	reads, failOn, logs := 0, "", 0
+	clock := t0
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return clock }, DebtHistory: &DebtHistory{
 		Log: func(_ context.Context, repo, path, head, stop string) ([]DebtCommit, error) {
+			logs++
 			if repo != "infra" || path != file {
 				return nil, errors.New("wrong file")
 			}
@@ -114,6 +116,13 @@ func TestTechDebtAgesWalkTheFileHistory(t *testing.T) {
 	s.keepTechDebtAges(context.Background(), "infra", file, tree("c5"))
 	history = append(history, DebtCommit{"c6", at(6)})
 	diffs["c6"] = diff("+### TD-4")
+	// TD-619 (2026-12-05, Gitea read load): a head that moves within
+	// techDebtLogEvery of the last list is not listed again yet.
+	s.keepTechDebtAges(context.Background(), "infra", file, tree("c6"))
+	if logs != 1 || reads != 5 {
+		t.Fatalf("listed again within the interval: logs=%d reads=%d", logs, reads)
+	}
+	clock = clock.Add(techDebtLogEvery + time.Minute)
 	s.keepTechDebtAges(context.Background(), "infra", file, tree("c6"))
 	ages, _, _ = s.TechDebtAges()
 	if reads != 6 || ages["TD-4"] != (FirstSeen{"c6", at(6)}) || ages["TD-1"] != (FirstSeen{"c1", at(1)}) {
