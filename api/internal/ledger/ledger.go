@@ -367,9 +367,10 @@ func Read(ctx context.Context, db eventlog.DB) (map[string]Version, error) {
 	return out, err
 }
 
-// CitingItem is the item, of any line, whose newest version names a plan
-// node in its refs and is not dropped: how a plan step whose work moved to a
-// line's ledger is claimed (LAW-18 一). Read inside the caller's
+// CitingItem is the item or decided entry, of any line, whose newest version
+// names a plan node in its refs and is not dropped: how a plan step whose
+// work moved to a line's ledger (an item) or was weighed and not done there
+// (a decided entry) is claimed (LAW-18 一). Read inside the caller's
 // transaction; ids in order, the first wins.
 func CitingItem(ctx context.Context, tx pgx.Tx, node string) (string, bool, error) {
 	latest, err := read(ctx, tx)
@@ -383,7 +384,7 @@ func CitingItem(ctx context.Context, tx pgx.Tx, node string) (string, bool, erro
 	sort.Strings(ids)
 	for _, id := range ids {
 		v := latest[id]
-		if v.Kind == KindItem && v.Dropped == "" && slices.Contains(v.Refs, node) {
+		if (v.Kind == KindItem || v.Kind == KindDecided) && v.Dropped == "" && slices.Contains(v.Refs, node) {
 			return id, true, nil
 		}
 	}

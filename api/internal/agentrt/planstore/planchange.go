@@ -150,8 +150,9 @@ func LockTree(ctx context.Context, tx pgx.Tx, root string) error {
 // title of a step not started; and, while the plan-standing rule in force
 // grants done_rules, the first done rule of a step not done that names no
 // manual atom (CUT-plan-import-2026-10-19.md §7); and dropping a step not
-// done that a line's ledger item names in its refs: its work moved to that
-// line's ledger (LAW-18 一), and the event log keeps the step. Anything else
+// done that a line's ledger item or decided entry names in its refs: its
+// work moved to that line's ledger or was weighed and not done there
+// (LAW-18 一), and the event log keeps the step. Anything else
 // is the Owner's.
 func standing(ctx context.Context, tx pgx.Tx, c PlanChange, rule *PlanRule) (bool, error) {
 	var ok bool

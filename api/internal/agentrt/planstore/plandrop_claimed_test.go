@@ -35,6 +35,19 @@ func TestADropOfAStepALedgerItemClaimsLandsAtOnce(t *testing.T) {
 	if state != "dropped" {
 		t.Fatalf("state %s", state)
 	}
+	// 2026-12-04: the metrics line named its steps in a decided entry
+	// (8-3-metrics/D4, weighed and not done) and its drops went to the Owner
+	// as question Q295. A decided entry claims a step as an item does.
+	ok(t, eventlog.InTx(ctx, w.rt, func(tx pgx.Tx) error {
+		_, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "ledger:8-3-metrics", Type: "ledger_entry_written", Actor: "controller",
+			Body: map[string]any{"id": "8-3-metrics/D4", "line": "8-3-metrics", "kind": "decided", "title": "not done", "version": 1, "refs": []any{s1}}})
+		return err
+	}))
+	out, err = planstore.ProposePlanChange(ctx, w.rt, wr("thread:s1"), "k3", root, "weighed in 8-3-metrics/D4", []planstore.PlanChange{{Op: "drop_step", Node: s1}}, a.ask)
+	ok(t, err)
+	if out["decision"] != "applied" {
+		t.Fatalf("step a decided entry claims: %v, want applied at once", out)
+	}
 	out, err = planstore.ProposePlanChange(ctx, w.rt, wr("thread:s1"), "k2", root, "x", []planstore.PlanChange{{Op: "drop_step", Node: s3}}, a.ask)
 	ok(t, err)
 	if out["decision"] != "" || out["question_id"] == nil {
