@@ -1,3 +1,4 @@
+import type { TaskList } from './handedOut'
 import type { LedgerLines } from './linesBlocks'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { PlanView } from './planView'
@@ -80,6 +81,7 @@ export type BriefSources = {
   seats?: Read<SeatEntry[]>
   /** One line's ledger (line-plan; line= in the address). */
   ledger?: Read<LedgerLine>
+  tasks?: Read<TaskList>
   /** Requests awaiting the Owner's decision (needs-owner). */
   ownerRequests?: Read<OwnerRequest[]>
   /** Questions waiting for the Owner's answer (needs-owner). */

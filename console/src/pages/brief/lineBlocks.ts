@@ -1,3 +1,4 @@
+import { type TaskList, HANDOFF_WINDOW, handedOutOf, handoffRows } from './handedOut'
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
@@ -7,7 +8,7 @@ import { type LedgerDay, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEAS
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page
- * standard (v1, 2026-12-04): Goal, the four numbers and one bar, Needs you, In progress, Not started, Done, Debt,
+ * standard (v1, 2026-12-04): Goal, the four numbers and one bar, Needs you, In progress, Not started, Done, Handed out, Debt,
  * Decisions, What changed. Each item's state is the platform's, computed from the commits whose Work trailer names it
  * and the audit's conclusions, said in five words; titles, texts and decisions are the line's own words, marked so.
  */
@@ -178,7 +179,7 @@ export const measureOf = (e: LedgerEntry): MeasuredBy =>
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
 
-export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}): Block {
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}, tasks?: Read<TaskList>): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): goal, items, Work keys, waits and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions; cards and questions are the platform's`,
@@ -260,6 +261,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const noCommitItems = notStartedItems.filter(i => i.work.length || i.deliveredBy.length)
   const noKeyItems = notStartedItems.filter(i => !i.work.length && !i.deliveredBy.length)
   const doneItems = done.map(planItem)
+  const handedOut = handedOutOf(tasks, seatSession, [...open, ...done], now)
 
   // Needs you: what the line waits on the Owner for, and the cards and questions its session has open on the platform.
   const mine = (a: { requester?: string; requester_thread?: string }) => seatSession != null && askerSession(a) === seatSession
@@ -331,6 +333,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ...(noCommitItems.length ? [head(`Not started · ${NO_COMMIT}`, noCommitItems.length), ...noCommitItems.map(itemRow)] : []),
     ...(noKeyItems.length ? [head('Not started · no Work key', noKeyItems.length), ...noKeyItems.map(itemRow)] : []),
     head('Done', `${done.length} most recent of ${l.done?.count ?? done.length}`), ...doneItems.map(itemRow),
+    ...handoffRows(handedOut),
     head('Debt', 'not measured'),
     head('Decisions', (l.decided ?? []).length || 'none'),
     ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
@@ -348,7 +351,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const said = words ? [...open, ...done, ...(l.decided ?? [])].filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   return {
     ...base, rows, lead,
-    plan: { kind: 'line', line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
+    plan: { kind: 'line', line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
     notes: [
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
@@ -360,6 +363,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
       ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's own parent: this ledger read took no ?parent= (items nested under another item are left out).`] : []),
       ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). Moved: an item written, changed or with a commit in the last 24h.`] : []),
+      `Handed out: ${HANDOFF_WINDOW} Work keys match the task's work: context entry to ledger items; otherwise not tied to an item.`,
       `Debt: ${DEBT_NOT_MEASURED}.`,
       changed.note,
       ...(days.length ? [daysText(days)] : []),

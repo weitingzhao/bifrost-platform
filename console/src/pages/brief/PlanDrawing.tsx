@@ -1,3 +1,4 @@
+import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanItem, PlanView } from './planView'
 
 /*
@@ -125,6 +126,28 @@ function Asks({ asks }: { asks: PlanAsk[] }) {
   )
 }
 
+function Handoffs({ value }: { value: HandedOut }) {
+  return (
+    <Section name="Handed out" count={value.count ?? undefined}>
+      <p className="plan-aside">{HANDOFF_WINDOW}</p>
+      {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
+        <div key={g.id}>
+          <h4 className="plan-sub">{g.title}</h4>
+          <ul className="plan-asks plan-handoffs">{g.tasks.map(t => (
+            <li key={t.id}>
+              <span className="plan-item-title">{t.what}</span>
+              {t.detail !== t.what ? <details className="plan-where"><summary>Work order</summary><p>{t.detail}</p></details> : null}
+              <span className="plan-aside">{t.id}{t.work ? ` · ${t.work}` : ''}</span>
+              <span>to {t.to} · {t.state} · age {t.age}</span>
+              {t.due ? <span {...(t.overdue ? { 'data-tone': 'down' } : {})}>{t.overdue ? 'overdue · ' : 'need by '}{t.due}</span> : null}
+            </li>
+          ))}</ul>
+        </div>
+      ))}
+    </Section>
+  )
+}
+
 function LinePlan({ v }: { v: LinePlanView }) {
   const t = v.tiles
   const ns = v.notStarted.noCommit.length + v.notStarted.noKey.length
@@ -180,6 +203,7 @@ function LinePlan({ v }: { v: LinePlanView }) {
         {v.done.items.length ? <Rows items={v.done.items} /> : <None />}
         {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}
       </Section>
+      <Handoffs value={v.handedOut} />
       <Section name="Debt"><None text="not measured (why below)" /></Section>
       <Section name="Decisions" count={v.decisions.length || undefined}>
         {v.decisions.length ? <ul className="plan-asks">{v.decisions.map(d => <li key={d.title}><span className="plan-item-title">{d.title}</span><span className="plan-aside">{d.when ?? '–'} · the line's own words</span></li>)}</ul> : <None />}

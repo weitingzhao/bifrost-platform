@@ -169,6 +169,7 @@
 .plan-commits { font-size: 13px; margin: 6px 0 0; }
 .plan-aside { color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
 .plan-asks { list-style: none; padding: 0; margin: 0; }
+.plan-handoffs { overflow-wrap: anywhere; }
 .plan-asks li { display: flex; flex-direction: column; padding: 5px 0 5px 10px; border-left: 3px solid color-mix(in srgb, var(--muted-foreground) 30%, transparent); margin-bottom: 4px; }
 .plan-asks li[data-tone='down'] { border-left-color: var(--color-lamp-red); }
 .plan-rows { list-style: none; padding: 0; margin: 0; }

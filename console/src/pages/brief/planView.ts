@@ -5,6 +5,8 @@
  * and questions); the line's own words are marked as such. This file holds the shapes and the bar; the blocks fill them.
  */
 
+import type { HandedOut } from './handedOut'
+
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
 export const SEG_ORDER = ['ok', 'pending', 'boundary', 'warn', 'unknown'] as const
@@ -101,6 +103,8 @@ export type LinePlanView = {
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
   notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }
+  /** Work the line sent to others, grouped by the ledger items its Work keys name. */
+  handedOut: HandedOut
   /** Why the line's debt is not shown: no record ties a debt to a line yet. */
   debt: string
   decisions: { title: string; when: string | null }[]

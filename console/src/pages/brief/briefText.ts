@@ -1,3 +1,4 @@
+import { tasksOf, tasksPath } from './handedOut'
 import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { seatsOf } from './briefCells'
@@ -37,6 +38,7 @@ export type BriefPlan = {
   releaseWindow: boolean
   /** The line whose ledger line-plan reads, when that block is asked for. */
   ledger: string | null
+  tasks: boolean
   /** The requests and questions waiting on the Owner (needs-owner). */
   owner: boolean
   /** The map's workforce (line-alive). */
@@ -64,6 +66,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     reach: needs(b, 'services-reach', 'line-plan'),
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
+    tasks: needs(b, 'line-plan') && spec.line != null,
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive'),
     lines: needs(b, 'lines-plan'),
@@ -199,6 +202,8 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.lines ? readOne('ledger', () => get(LINES_PATH), ledgerLinesOf) : Promise.resolve(undefined),
     plan.releaseWindow ? readOne('release window', () => get(RELEASE_WINDOW_PATH), b => (isObj(b) && typeof b.open === 'boolean' ? (b as unknown as ReleaseWindowResponse) : fail('release window'))) : Promise.resolve(undefined),
   ])
+  const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
+  const tasks = plan.tasks && session ? await readOne('tasks', () => get(tasksPath(session)), tasksOf) : undefined
   const ns = health.ok ? health.data : null
   const sources: BriefSources = {
     evaluation,
@@ -213,6 +218,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(reach ? { reach } : {}),
     ...(seats ? { seats } : {}),
     ...(ledger ? { ledger } : {}),
+    ...(tasks ? { tasks } : {}),
     ...(ownerRequests ? { ownerRequests } : {}),
     ...(ownerQuestions ? { ownerQuestions } : {}),
     ...(workforce ? { workforce } : {}),

@@ -1,3 +1,4 @@
+import { type TaskList, tasksOf, tasksPath } from '@/pages/brief/handedOut'
 import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
@@ -178,6 +179,14 @@ export async function fetchAliveMap(signal?: AbortSignal): Promise<AliveMap> {
 export async function fetchCards(signal?: AbortSignal): Promise<OwnerRequest[]> {
   return requestsOf(await readThroughEngine<unknown>('agents', 'approvals', { status: 'all', view: 'summary', limit: '500' }, async () => {
     const r = await authedFetch('cards', CARDS_PATH, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
+}
+
+/** Task letters for one roster session, including their terminal states (line-plan's Handed out). */
+export async function fetchHandedTasks(session: string, signal?: AbortSignal): Promise<TaskList> {
+  return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `thread:${session.replace(/^thread:/, '')}`, state: 'all' }, async () => {
+    const r = await authedFetch('tasks', tasksPath(session), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }
