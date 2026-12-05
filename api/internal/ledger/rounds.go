@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
@@ -43,8 +44,8 @@ var (
 
 // checkRound holds the round fields to the kinds they belong to.
 func (e Entry) checkRound() error {
-	if e.Kind != KindRound && (len(e.Goals) > 0 || e.PlannedStart != nil || e.Started != nil || e.Ended != nil || e.DecidedBy != "") {
-		return eventlog.Invalid("goals, planned_start, started, ended and decided_by belong to a round")
+	if e.Kind != KindRound && (len(e.Goals) > 0 || len(e.Includes) > 0 || e.PlannedStart != nil || e.Started != nil || e.Ended != nil || e.DecidedBy != "") {
+		return eventlog.Invalid("goals, includes, planned_start, started, ended and decided_by belong to a round")
 	}
 	if e.Round != "" {
 		m := roundRE.FindStringSubmatch(e.Round)
@@ -66,24 +67,79 @@ func (e Entry) checkRound() error {
 			return eventlog.Invalid("goal %q is <line>/G<n>", g)
 		}
 	}
+	if e.Parent != "" && (!goalRE.MatchString(e.Parent) || len(e.Goals) > 1 || len(e.Goals) == 1 && e.Goals[0] != e.Parent) {
+		return eventlog.Invalid("a round's parent is the one goal it serves, <line>/G<n>; its goals are then empty or that goal")
+	}
+	for _, it := range e.Includes {
+		if !itemRE.MatchString(it) || strings.HasPrefix(it, e.Line+"/") {
+			return eventlog.Invalid("includes names other lines' items, <line>/I<n>: an item of %s says its round itself", e.Line)
+		}
+	}
 	return nil
 }
 
 // roundFits refuses what the stored ledger makes wrong: an item naming a
-// round its line does not have, and a second current round of a line.
+// round its line does not have, an item in a goal's round under another
+// goal, and a second current round of a line (of a goal, for a round with
+// a parent).
 func roundFits(e Entry, latest map[string]Version) error {
 	if e.Round != "" {
-		if r, ok := latest[e.Round]; !ok || r.Kind != KindRound {
+		r, ok := latest[e.Round]
+		if !ok || r.Kind != KindRound {
 			return eventlog.Invalid("round %s is not a round of %s: write it first", e.Round, e.Line)
+		}
+		if r.Parent != "" && e.Parent != r.Parent && e.Dropped == "" && e.HandedTo == nil {
+			return eventlog.Invalid("round %s serves goal %s: an item in it has parent %s (it has %s)", e.Round, r.Parent, r.Parent, orNone(e.Parent))
 		}
 	}
 	if e.Kind != KindRound || roundState(e, time.Now()) != RoundCurrent {
 		return nil
 	}
 	for id, v := range latest {
-		if id != e.ID && v.Line == e.Line && v.Kind == KindRound && roundState(v.Entry, time.Now()) == RoundCurrent {
-			return eventlog.Invalid("%s is the current round of %s: end it before starting %s", id, e.Line, e.ID)
+		if id != e.ID && v.Line == e.Line && v.Kind == KindRound && v.Parent == e.Parent && roundState(v.Entry, time.Now()) == RoundCurrent {
+			of := e.Line
+			if e.Parent != "" {
+				of = "goal " + e.Parent
+			}
+			return eventlog.Invalid("%s is the current round of %s: end it before starting %s", id, of, e.ID)
 		}
+	}
+	return nil
+}
+
+// refsFit refuses an entry naming ids that hold no entry of the kind named:
+// the parent of an item or a standard is a goal, and a round's goals,
+// standards and includes are goals, standards and items. A dropped or
+// handed-over item is let through, so a line can close what it cannot fix.
+func refsFit(e Entry, latest map[string]Version) error {
+	is := func(id, kind string) bool { v, ok := latest[id]; return ok && v.Kind == kind }
+	if e.Kind == KindItem && (e.Dropped != "" || e.HandedTo != nil) {
+		return nil
+	}
+	if (e.Kind == KindItem || e.Kind == KindStandard || e.Kind == KindRound) && e.Parent != "" && !is(e.Parent, KindGoal) {
+		return eventlog.Invalid("parent %s is not a goal in the ledger: write the goal first", e.Parent)
+	}
+	if e.Kind != KindRound {
+		return nil
+	}
+	var bad []string
+	for _, g := range e.Goals {
+		if !is(g, KindGoal) {
+			bad = append(bad, g+" (goal)")
+		}
+	}
+	for _, s := range e.Standards {
+		if !is(s, KindStandard) {
+			bad = append(bad, s+" (standard)")
+		}
+	}
+	for _, it := range e.Includes {
+		if !is(it, KindItem) {
+			bad = append(bad, it+" (item)")
+		}
+	}
+	if len(bad) > 0 {
+		return eventlog.Invalid("%s names what the ledger does not hold: %s", e.ID, strings.Join(bad, ", "))
 	}
 	return nil
 }
@@ -101,18 +157,23 @@ func roundState(e Entry, now time.Time) string {
 
 // RoundView is a round of a line with what is computed of it.
 type RoundView struct {
-	ID           string     `json:"id"`
-	Title        string     `json:"title"`
-	Text         string     `json:"text,omitempty"`
-	Goals        []string   `json:"goals"`
-	Standards    []string   `json:"standards"`
-	PlannedStart *time.Time `json:"planned_start,omitempty"`
-	Started      *time.Time `json:"started,omitempty"`
-	Ended        *time.Time `json:"ended,omitempty"`
-	DecidedBy    string     `json:"decided_by,omitempty"`
-	Refs         []string   `json:"refs"`
-	Version      int        `json:"version"`
-	ChangedAt    time.Time  `json:"changed_at"`
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Text      string   `json:"text,omitempty"`
+	Goals     []string `json:"goals"`
+	Standards []string `json:"standards"`
+	// Parent is the goal a round serves alone, when it names one.
+	Parent string `json:"parent,omitempty"`
+	// Included are the other lines' items the round takes in, each with
+	// its state read from its own line; they count in Rollup.
+	Included     []IncludedItem `json:"included"`
+	PlannedStart *time.Time     `json:"planned_start,omitempty"`
+	Started      *time.Time     `json:"started,omitempty"`
+	Ended        *time.Time     `json:"ended,omitempty"`
+	DecidedBy    string         `json:"decided_by,omitempty"`
+	Refs         []string       `json:"refs"`
+	Version      int            `json:"version"`
+	ChangedAt    time.Time      `json:"changed_at"`
 	// State is past, current or scheduled.
 	State string `json:"state"`
 	// Items are the items whose stays include this round.
@@ -130,6 +191,15 @@ type RoundView struct {
 	// whether it is met now: ok or warn from the reading it is bound to,
 	// unknown with the reason when it names no reading or is not a standard.
 	StandardStates []RoundStandard `json:"standard_states"`
+}
+
+// IncludedItem is another line's item a round takes in, as it reads there.
+type IncludedItem struct {
+	ID     string `json:"id"`
+	Line   string `json:"line"`
+	Title  string `json:"title,omitempty"`
+	Status string `json:"status"`
+	Reason string `json:"reason"`
 }
 
 // RoundStandard is one standard a round names and its state now.
@@ -253,7 +323,7 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 			continue
 		}
 		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Standards: nonNil(v.Standards),
-			PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
+			Parent: v.Parent, Included: []IncludedItem{}, PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
 			Version: v.Version, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
 			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})
 	}

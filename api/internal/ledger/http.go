@@ -629,6 +629,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		d.Goals[i].Rollup = r
 	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
+	rt.include(ctx, d.Rounds, latest, commits, readings)
 	roundStandards(d.Rounds, latest, func(id string, ref *ReadingRef) *ReadingView {
 		rv, seen := readings[id]
 		if !seen {
@@ -876,6 +877,17 @@ func underGoal(d LineDetail, goal, line string, latest map[string]Version) LineD
 		}
 	}
 	d.Refs = refs
+	// The goal's rounds: those that serve it alone, and those of several
+	// goals that list it.
+	if d.Rounds != nil {
+		rs := []RoundView{}
+		for _, r := range d.Rounds {
+			if r.Parent == goal || r.Parent == "" && slices.Contains(r.Goals, goal) {
+				rs = append(rs, r)
+			}
+		}
+		d.Rounds = rs
+	}
 	return d
 }
 
@@ -997,6 +1009,40 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 	return e, nil
 }
 
+// include reads each round's includes as their own lines read them (state,
+// the standards gate, delivered_by) and counts them in the round's rollup.
+// A name that holds no item reads unknown; a dropped one is listed, not
+// counted.
+func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]Version, commits []Commit, readings map[string]*ReadingView) {
+	for i := range rs {
+		v, ok := latest[rs[i].ID]
+		if !ok || len(v.Includes) == 0 {
+			continue
+		}
+		for _, id := range v.Includes {
+			it, ok := latest[id]
+			if !ok || it.Kind != KindItem {
+				rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Status: StateUnknown, Reason: "no such item"})
+				continue
+			}
+			if it.Dropped != "" {
+				rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: StateInfo, Reason: "dropped: " + it.Dropped})
+				continue
+			}
+			st := rt.state(ctx, it.Entry, commits)
+			if st.Status == StateOK && it.HandedTo == nil {
+				rt.gate(ctx, &st, it.Standards, latest, readings)
+			}
+			if len(it.DeliveredBy) > 0 && it.HandedTo == nil {
+				rt.follow(ctx, &st, it.Entry, latest, commits, readings)
+			}
+			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason})
+			rs[i].Rollup.add(ItemView{ID: id, State: st, MeasuredBy: measuredBy(it.Entry, latest)})
+		}
+		rs[i].Rollup.finish()
+	}
+}
+
 // nextFree is the lowest id of the same line and letter that holds nothing.
 func nextFree(id string, latest map[string]Version) string {
 	i := strings.LastIndex(id, "/")
@@ -1028,24 +1074,14 @@ var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
 // receipt, never refused (a probe, LAW-17 六). latest is the ledger as it
 // stood before the write.
 func hints(e Entry, latest map[string]Version) []string {
-	var out []string
-	if e.Kind == KindRound {
-		for _, ref := range append(append([]string{}, e.Goals...), e.Standards...) {
-			if _, ok := latest[ref]; !ok {
-				out = append(out, ref+" is named by the round but holds no entry")
-			}
-		}
-		return out
-	}
 	if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
 		return nil
 	}
-	if e.Parent != "" {
-		if g, ok := latest[e.Parent]; !ok || g.Kind != KindGoal {
-			out = append(out, "parent "+e.Parent+" is not a goal in the ledger")
-		} else if r, ok := latest[e.Round]; ok && e.Round != "" && len(r.Goals) > 0 && !slices.Contains(r.Goals, e.Parent) {
-			out = append(out, "parent "+e.Parent+" is not among the goals of its round "+e.Round)
-		}
+	var out []string
+	// A round with a parent refuses an item of another goal (roundFits); a
+	// round of several goals only says so here.
+	if r, ok := latest[e.Round]; ok && e.Parent != "" && e.Round != "" && r.Parent == "" && len(r.Goals) > 0 && !slices.Contains(r.Goals, e.Parent) {
+		out = append(out, "parent "+e.Parent+" is not among the goals of its round "+e.Round)
 	}
 	if by := measuredBy(e, latest); by == MeasuredByNone {
 		out = append(out, "nothing measures its landing: name the Work trailer id its commits carry, cite a standard bound to a reading, or say in measure how it is measured (reads measured_by self)")

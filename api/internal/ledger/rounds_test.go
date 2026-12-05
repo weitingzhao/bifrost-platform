@@ -27,6 +27,14 @@ func TestRoundsWriteAndReadBack(t *testing.T) {
 	seats := func(string) []string { return []string{"10-cockpit"} }
 	start := time.Date(2026, 12, 4, 23, 26, 0, 987, time.UTC)
 	r1 := ledger.Entry{ID: "10-cockpit/R1", Kind: ledger.KindRound, Title: "G2 first pass", Goals: []string{"10-cockpit/G2"}, Started: &start, DecidedBy: "m_1"}
+	// A round naming a goal not written is refused (事故 2026-12-05, refsFit);
+	// once the goal is written it goes through.
+	if _, err := ledger.Write(ctx, rt, seats, a, r1); err == nil {
+		t.Fatal("a round naming an unwritten goal was written")
+	}
+	if _, err := ledger.Write(ctx, rt, seats, a, ledger.Entry{ID: "10-cockpit/G2", Kind: ledger.KindGoal, Title: "engine"}); err != nil {
+		t.Fatalf("G2: %v", err)
+	}
 	if v, err := ledger.Write(ctx, rt, seats, a, r1); err != nil || v.Version != 1 {
 		t.Fatalf("R1: %+v %v", v, err)
 	}

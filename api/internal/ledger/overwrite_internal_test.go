@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 事故 2026-12-05: whole writes to 10-cockpit/S1 and S2 (G1's standards)
@@ -36,24 +37,17 @@ func TestWholeWriteRefusesToReplaceAnotherEntry(t *testing.T) {
 	}
 }
 
-// Same incident: nothing said when an item named a parent that is no goal,
-// or a goal outside its round, or a round named goals that did not exist.
+// Same incident: nothing said when an item sat in a round of other goals.
+// A round of several goals hints it; a goal's round refuses it (below).
 // Positive control: an item under a goal of its round gets no such hint.
-func TestPutReceiptHintsHierarchyGaps(t *testing.T) {
+func TestPutReceiptHintsAnItemOutsideItsRoundsGoals(t *testing.T) {
 	latest := map[string]Version{
-		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1"}},
-		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "g2"}},
 		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G1"}}},
 	}
 	has := func(got []string, s string) bool {
 		return slices.ContainsFunc(got, func(h string) bool { return strings.Contains(h, s) })
 	}
-	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Round: "l/R1", Measure: "m"}
-	item.Parent = "l/G9"
-	if got := hints(item, latest); !has(got, "l/G9 is not a goal") {
-		t.Fatalf("hints = %q", got)
-	}
-	item.Parent = "l/G2"
+	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Round: "l/R1", Measure: "m", Parent: "l/G2"}
 	if got := hints(item, latest); !has(got, "not among the goals of its round l/R1") {
 		t.Fatalf("hints = %q", got)
 	}
@@ -61,8 +55,82 @@ func TestPutReceiptHintsHierarchyGaps(t *testing.T) {
 	if got := hints(item, latest); has(got, "parent") {
 		t.Fatalf("hints = %q", got)
 	}
-	round := Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r2", Goals: []string{"l/G1", "l/G7"}, Standards: []string{"l/S4"}}
-	if got := hints(round, latest); len(got) != 2 || !has(got, "l/G7") || !has(got, "l/S4") {
-		t.Fatalf("hints = %q", got)
+}
+
+// Same incident, and the plan page's structure (10-cockpit, 12-05): ids
+// named as parent, goals, standards or includes that hold nothing of that
+// kind are refused; a round with a parent serves that goal alone and holds
+// only its items; two current rounds of one goal are refused while rounds
+// of two goals of a line may both run; includes name other lines' items.
+// PROD held no dangling reference on 2026-12-05 (all 11 lines read), so the
+// refusal strands nothing. Positive controls run beside each refusal.
+func TestLedgerStructureRefusals(t *testing.T) {
+	now := time.Now().Add(-time.Hour)
+	latest := map[string]Version{
+		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "g1"}},
+		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "g2"}},
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/G1"}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Started: &now}},
+		"m/I1": {Entry: Entry{ID: "m/I1", Line: "m", Kind: KindItem, Title: "theirs"}},
+	}
+	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G9"}, latest); err == nil {
+		t.Fatal("a parent that is no goal went through")
+	}
+	if err := refsFit(Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "s", Parent: "l/S1"}, latest); err == nil {
+		t.Fatal("a standard under a standard went through")
+	}
+	if err := refsFit(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G9", Dropped: "moot"}, latest); err != nil {
+		t.Fatal("a dropped item was held to its parent:", err)
+	}
+	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G2"}, Standards: []string{"l/S1", "l/S9"}, Includes: []string{"m/I1", "m/I7"}}, latest); err == nil ||
+		!strings.Contains(err.Error(), "l/S9") || !strings.Contains(err.Error(), "m/I7") || strings.Contains(err.Error(), "m/I1 ") {
+		t.Fatalf("err = %v", err)
+	}
+	if err := refsFit(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Goals: []string{"l/G2"}, Standards: []string{"l/S1"}, Includes: []string{"m/I1"}}, latest); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Goals: []string{"l/G2"}}).checkRound(); err == nil {
+		t.Fatal("a goal's round naming another goal went through")
+	}
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Includes: []string{"l/I1"}}).checkRound(); err == nil {
+		t.Fatal("a round including its own line's item went through")
+	}
+	if err := (Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Includes: []string{"m/I1"}}).checkRound(); err == nil {
+		t.Fatal("includes on an item went through")
+	}
+	if err := (Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Goals: []string{"l/G1"}, Includes: []string{"m/I1"}}).checkRound(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G2", Round: "l/R1"}, latest); err == nil {
+		t.Fatal("an item of G2 in G1's round went through")
+	}
+	if err := roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "i", Parent: "l/G1", Round: "l/R1"}, latest); err != nil {
+		t.Fatal(err)
+	}
+	if err := roundFits(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G1", Started: &now}, latest); err == nil {
+		t.Fatal("a second current round of G1 went through")
+	}
+	if err := roundFits(Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r", Parent: "l/G2", Started: &now}, latest); err != nil {
+		t.Fatal("a current round of another goal was refused:", err)
+	}
+}
+
+// The plan page draws goal → round → items (10-cockpit, 12-05): a page cut
+// to one goal keeps the rounds that serve it alone or list it among others,
+// and drops the rounds of the line's other goals.
+func TestUnderGoalKeepsItsRounds(t *testing.T) {
+	d := LineDetail{Rounds: []RoundView{
+		{ID: "l/R1", Parent: "l/G1"}, {ID: "l/R2", Parent: "l/G2"},
+		{ID: "l/R3", Goals: []string{"l/G1", "l/G2"}}, {ID: "l/R4", Goals: []string{"l/G2"}},
+	}}
+	got := underGoal(d, "l/G1", "l", map[string]Version{})
+	var ids []string
+	for _, r := range got.Rounds {
+		ids = append(ids, r.ID)
+	}
+	if !slices.Equal(ids, []string{"l/R1", "l/R3"}) {
+		t.Fatalf("rounds = %v", ids)
 	}
 }

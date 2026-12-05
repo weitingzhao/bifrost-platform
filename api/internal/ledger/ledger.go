@@ -117,7 +117,13 @@ type Entry struct {
 	// it was before, and how it left each round, is read from its versions.
 	Round string `json:"round,omitempty"`
 	// Goals are the goals a round is measured against (any line's ids).
+	// A round with a Parent serves that one goal: its Goals are empty or
+	// that goal alone.
 	Goals []string `json:"goals,omitempty"`
+	// Includes names other lines' items a round takes in (a project led by
+	// one line, done by others): each stays in its own line's ledger and is
+	// counted in the round from its state there.
+	Includes []string `json:"includes,omitempty"`
 	// PlannedStart, Started and Ended are a round's times: Started without
 	// Ended is the current round.
 	PlannedStart *time.Time `json:"planned_start,omitempty"`
@@ -281,8 +287,8 @@ func (e Entry) check() error {
 	if err := e.checkRound(); err != nil {
 		return err
 	}
-	if len(e.Goals) > 20 || len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
-		return eventlog.Invalid("at most 20 work ids, commits, standards, refs, delivered_by and superseded")
+	if len(e.Goals) > 20 || len(e.Includes) > 50 || len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
+		return eventlog.Invalid("at most 20 work ids, commits, standards, refs, delivered_by and superseded; 50 includes")
 	}
 	return nil
 }
@@ -321,6 +327,7 @@ func (e Entry) body() map[string]any {
 	put("revisit", e.Revisit)
 	put("round", e.Round)
 	list("goals", e.Goals)
+	list("includes", e.Includes)
 	put("decided_by", e.DecidedBy)
 	stamp := func(k string, t *time.Time) {
 		if t != nil {
@@ -437,6 +444,9 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		if err := roundFits(e, all); err != nil {
 			return err
 		}
+		if err := refsFit(e, all); err != nil {
+			return err
+		}
 		prev, had := all[e.ID]
 		if had && sameEntry(prev.Entry, e) {
 			out = prev
@@ -462,7 +472,7 @@ func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
 		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading) &&
-		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && a.DecidedBy == b.DecidedBy &&
+		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && slices.Equal(a.Includes, b.Includes) && a.DecidedBy == b.DecidedBy &&
 		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended)
 }
 
@@ -560,7 +570,7 @@ func fromRow(r eventlog.Row) Version {
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
 		Commits: list("commits"), Superseded: list("superseded"), Dropped: str("dropped"), DeliveredBy: list("delivered_by"),
-		Round: str("round"), Goals: list("goals"), DecidedBy: str("decided_by")}
+		Round: str("round"), Goals: list("goals"), Includes: list("includes"), DecidedBy: str("decided_by")}
 	stamp := func(k string) *time.Time {
 		t, err := time.Parse(time.RFC3339, str(k))
 		if err != nil {
