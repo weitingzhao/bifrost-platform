@@ -1,7 +1,7 @@
 import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, useState } from 'react'
-import { AgentNote, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
+import { AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
@@ -42,24 +42,28 @@ function Section({ name, count, children, id }: { id?: PlanSectionId | 'deps'; n
 
 const None = ({ text = 'none' }: { text?: string }) => <p className="plan-none">{text}</p>
 
-function Days({ changed }: { changed: { days: PlanDay[]; note: string } }) {
+/** Counts by day from the ledger. The week in the header shows commits only; the section shows all three, each on
+ *  its own row and scale over one line of dates (they count different things). */
+function Days({ changed, compact = false }: { changed: { days: PlanDay[]; note: string }; compact?: boolean }) {
   // The why is in the block's notes under the drawing; here only that it is missing.
   if (!changed.days.length) return <None text="not measured (why below)" />
-  const top = Math.max(1, ...changed.days.map(d => d.commits))
+  const days = changed.days.map(d => ({
+    key: d.day,
+    label: d.day.slice(5),
+    title: `${d.day}: ${d.commits} commits reached PROD · ${d.done} items done · ${d.written} ledger versions written`,
+  }))
+  if (compact) return <DayBars className="plan-days" label="Commits reached PROD" days={changed.days.map((d, i) => ({ ...days[i], value: d.commits }))} />
   return (
-    <div className="plan-days">
-      <div className="plan-aside">commits reached PROD · ✓ items done · ✎ versions written</div>
-      <ol className="plan-days-row">
-        {changed.days.map(d => (
-          <li key={d.day} title={`${d.day}: ${d.commits} commits reached PROD · ${d.done} items done · ${d.written} ledger versions written`}>
-            <span className="plan-day-bar"><span style={{ height: `${(d.commits / top) * 100}%` }} /></span>
-            <span className="plan-day-n">{d.commits}</span>
-            <span className="plan-day-sub">{d.done ? `✓${d.done}` : ' '}{d.written ? ` ✎${d.written}` : ''}</span>
-            <span className="plan-day-date">{d.day.slice(5)}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <DayBars
+      className="plan-days"
+      label="By day"
+      days={days}
+      series={[
+        { key: 'commits', label: 'commits reached PROD', values: changed.days.map(d => d.commits) },
+        { key: 'done', label: 'items done', values: changed.days.map(d => d.done) },
+        { key: 'written', label: 'ledger versions written', values: changed.days.map(d => d.written) },
+      ]}
+    />
   )
 }
 
@@ -313,7 +317,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       <header className="plan-top">
         {content.goal}
         <div className="plan-top-nums">{heroes}</div>
-        <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} /> : <None text="days not measured (why below)" />}</div>
+        <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} compact /> : <None text="days not measured (why below)" />}</div>
       </header>
       {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} selected={v.goalShown?.id ?? null} /> : null}
       <MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid>

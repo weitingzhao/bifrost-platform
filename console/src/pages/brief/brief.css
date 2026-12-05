@@ -174,11 +174,6 @@
 .plan-line-note { margin-top: 8px; padding: 6px 10px; border-left: 3px solid color-mix(in srgb, var(--muted-foreground) 40%, transparent); }
 .plan-line-note p { margin: 2px 0 0; white-space: pre-wrap; }
 .plan-line-note [data-tone='down'] { color: var(--color-lamp-red); }
-.plan-days-row { list-style: none; padding: 0; margin: 4px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-.plan-days-row li { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--muted-foreground); }
-.plan-day-bar { height: 36px; width: 100%; max-width: 34px; display: flex; align-items: flex-end; background: color-mix(in srgb, var(--muted-foreground) 8%, transparent); border-radius: 3px; overflow: hidden; }
-.plan-day-bar span { display: block; width: 100%; background: var(--color-lamp-green); }
-.plan-day-n { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
 .plan-lines { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
 .plan-line { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--muted-foreground) 20%, transparent); border-radius: 6px; color: inherit; text-decoration: none; }
 .plan-line:hover { border-color: var(--color-info); }
@@ -234,8 +229,7 @@
 /* The line's note: three lines until opened. */
 .plan-line-note:not([data-open]) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* The week in the header: small. */
-.plan-spark .plan-day-bar { height: 26px; }
-.plan-spark .plan-aside { font-size: 11px; }
+.plan-spark [data-sr-day-col] { height: 26px; }
 /* The goal switch: a row of chips, the current one filled; 32px tall, 44 of reach on touch. */
 .plan-goals a { position: relative; min-height: 32px; display: inline-flex; align-items: center; padding: 4px 12px; }
 .plan-goals a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 12%, transparent); font-weight: 600; }
