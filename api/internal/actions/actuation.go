@@ -168,8 +168,6 @@ func Handoff(id, approvalID string, params map[string]any) any {
 	switch id {
 	case "owner_run_command":
 		return OwnerRunResult(approvalID, str(params["command"]))
-	case "rolling_reboot":
-		return RollingRebootResult(approvalID)
 	}
 	return nil
 }

@@ -241,7 +241,6 @@ func (s *Server) bindActionExecutors() {
 			return ownerassembly.ApprovalsFollowApplyRun(ctx, rec, result, s.work.Svc.ApplyRunOutcome, ownerassembly.ApprovalsApplyFollowEvery)
 		}
 	}
-	ownerassembly.ActionsRegisterExecutor("rolling_reboot", ownerassembly.ActionsExecuteRollingReboot)
 	ownerassembly.ActionsRegisterExecutor("owner_run_command", ownerassembly.ActionsExecuteOwnerRunCommand)
 	ownerassembly.ActionsRegisterExecutor(RuleApproveAction, s.ruleApprove)
 	ownerassembly.ActionsRegisterExecutor(ownerassembly.ActionsLawAmendAction, ownerassembly.ActionsExecuteLawAmend)

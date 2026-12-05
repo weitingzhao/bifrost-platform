@@ -153,8 +153,6 @@ func (a Action) Describe(ctx context.Context, params map[string]any, approvalRea
 		d.Env, d.Summary = "network", "Apply the UniFi firewall policy"
 	case "market_data_delete":
 		d.Env, d.Summary = "market-data", "DELETE /plugins/market-data/api/"+strings.Trim(p("path"), "/")
-	case "rolling_reboot":
-		d.Env, d.Summary = "nodes", "Weekend rolling reboot of the k3s nodes"
 	case DeployHostBinaryAction:
 		d.Env, d.Summary = "host", describeHostDeploy(ctx, params)
 	case "apply_manifest":

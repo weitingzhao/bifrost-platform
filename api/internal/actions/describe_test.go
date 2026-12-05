@@ -52,9 +52,6 @@ func TestRunnerOf(t *testing.T) {
 	if own.RunnerOf(map[string]any{}) != RunnerOwner || own.RunnerOf(map[string]any{"runner": "host"}) != RunnerHost {
 		t.Fatal("owner_run_command runner")
 	}
-	if rr, _ := ByID("rolling_reboot"); rr.RunnerOf(nil) != RunnerOwner {
-		t.Fatal("rolling_reboot runner")
-	}
 	if c, _ := ByID("cordon_node"); c.RunnerOf(nil) != RunnerPlatform {
 		t.Fatal("cordon_node runner")
 	}

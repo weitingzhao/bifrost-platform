@@ -542,13 +542,6 @@ var catalog = []Action{
 		},
 	},
 	{
-		// wall: action.rolling_reboot law: LAW-6 guards: rebooting the nodes revoke: when hardware and network leave the Owner's list in LAW-6 二 reviewed: 2026-11-30 blocks_as: action:rolling_reboot
-		ID: "rolling_reboot", Tier: TierD, Runner: RunnerOwner, Domain: "foundation",
-		Hardware:    true,
-		Description: "Approve a weekend node rolling reboot. Tier D. The platform does not reboot nodes: the approval stays approved until scripts/k3s/rolling-reboot.sh --execute --approval <id> claims it and posts the result.",
-		Params:      []Param{},
-	},
-	{
 		ID: "plan_manifest", Tier: TierB, Effect: EffectNone, Domain: "approvals",
 		Description: "Render a git path and return a plan id. Tier B. The plan runs as the fixed apply pipeline in plan mode.",
 		Method:      "POST", Pattern: "/api/v1/actuation/manifests/plan",

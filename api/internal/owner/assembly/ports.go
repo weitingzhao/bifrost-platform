@@ -116,7 +116,6 @@ var (
 	ActionsExecuteLawAmend        = actions.ExecuteLawAmend
 	ActionsExecuteOwnerDecision   = actions.ExecuteOwnerDecision
 	ActionsExecuteOwnerRunCommand = actions.ExecuteOwnerRunCommand
-	ActionsExecuteRollingReboot   = actions.ExecuteRollingReboot
 	ActionsIdentityAnnotations    = actions.IdentityAnnotations
 	ActionsIsTransient            = actions.IsTransient
 	ActionsIsUncertain            = actions.IsUncertain

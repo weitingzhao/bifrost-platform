@@ -40,7 +40,6 @@
     "repair_cnpg_wal_store",
     "report_regression",
     "request_unit_evidence",
-    "rolling_reboot",
     "rollout_restart_deployment",
     "run_agentrt_migration",
     "run_probe_pod",
