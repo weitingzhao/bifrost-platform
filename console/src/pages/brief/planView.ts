@@ -8,6 +8,7 @@
 import type { HandedOut } from './handedOut'
 import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
 import type { DebtView } from './lineDebt'
+import type { PlanRhythm, PlanStages } from './deliveryStages'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -86,7 +87,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; items: number; href: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['goal', 'tiles', 'needs-you', 'in-progress', 'recent', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['goal', 'tiles', 'stages', 'rhythm', 'needs-you', 'in-progress', 'recent', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -161,12 +162,17 @@ export type LinePlanView = {
   handedItems: { id: string; title: string; to: string; at: string | null }[]
   /** The last day on the line, newest first, and why part of it is not read. */
   recent: { rows: RecentRow[]; reason: string | null }
+  /** How far the work got through main, STG and PROD, by item; and when each commit passed them. */
+  stages: PlanStages
+  rhythm: PlanRhythm
 }
 
 /** Each section's name and what it answers: the head of a section shown alone and its "only this" link. */
 export const SECTION_INFO: Record<PlanSectionId, { name: string; answers: string }> = {
   'goal': { name: 'Goal', answers: 'What the line is for, in its own words' },
   'tiles': { name: 'At a glance', answers: 'How far the plan is, by the ledger\'s rule, and the eight measures' },
+  'stages': { name: 'How far it got', answers: 'Of the items with commits, how many have all of them on main, on STG and on PROD' },
+  'rhythm': { name: 'Delivery rhythm', answers: 'When each item\'s commits reached main, STG and PROD, on one clock' },
   'needs-you': { name: 'Needs you', answers: 'Cards and questions of this line open on the platform now' },
   'in-progress': { name: 'In progress', answers: 'What is being done, who is on it and when it last moved' },
   'recent': { name: 'Recent', answers: 'What happened on the line in the last 24 hours' },

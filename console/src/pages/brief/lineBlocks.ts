@@ -6,6 +6,7 @@ import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, DEBT_AGE_NOT_MEASURED, debtView } from './lineDebt'
+import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
 
@@ -340,6 +341,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
+  // How far the work got by release stage, and when each commit passed (LANE-FACE2-STAGES): the open items and the
+  // done items the ledger serves, from their commit evidence and the lineage.
+  const doneTotalServed = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
+  const stages = stagesOf([...open, ...done], measureOf, hasKey, release.lineage, { served: done.length, total: doneTotalServed })
+  const rhythm = rhythmOf(open, done, hasKey, release.lineage, now)
+  const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
   const tiles = {
@@ -386,6 +393,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(lineNote && !('missing' in lineNote) ? [[{ text: `${lineNote.byline}${lineNote.stale ? ' · older than the line\'s last change' : ''}: ${lineNote.text}`, span: 5, title: lineNote.caveat }]] : []),
       ...(stuck ? [[{ text: stuck.text, span: 5 }]] : []),
     ],
+    stages: stageRows(stages, bar.percent, donePair),
+    rhythm: [head('Delivery rhythm', rhythm.reason ?? `${rhythm.commits} commits reached PROD in ${rhythm.releases} releases${rhythm.medianMinutes != null ? ` · commit to PROD median ${rhythm.medianMinutes} min` : ''}`),
+      ...rhythm.rows.map(r => {
+        const n = r.runs.at(-1)
+        return [{ text: r.title, sub: r.id }, r.runs.length ? { text: `${r.toProd} to PROD`, ...(r.offMain ? { sub: `${r.offMain} not on main` } : {}) } : muted('–'),
+          n ? { text: [`committed ${clockText(n.main, now)}`, n.stg != null ? `STG ${clockText(n.stg, now)}` : null, n.prod != null ? `PROD ${clockText(n.prod, now)}` : null].filter(Boolean).join(' · '), title: n.title } : muted(r.quiet ?? '–'),
+          muted(r.runs.length > 1 ? `${r.runs.length} commits` : '–'), muted('–')] as Cell[]
+      })],
     'needs-you': [
       head('Needs you', needsYou.length || 'none'),
       ...needsYou.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state, ...(a.red ? { tone: 'down' as const } : {}) }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')]),
@@ -525,6 +540,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(bar.commits ? ['Two counts, apart: items done counts items (the ledger\'s rule below), an item only when all of it is done; work landed counts every commit the items name that has reached PROD, done items or not.'] : []),
       ...(r.rule ? [`Done share: ${r.rule}.`] : []),
     ],
+    'stages': [`How far it got: of the items with commits (open, and the done items the ledger serves), how many have every commit on main; of those whose commits release, how many have every one on STG and on PROD. One commit left behind holds its item back. From each item's evidence (the lineage's place for each commit: not on main, on main, on PROD, applied, or on main with no release step); STG where a commit is not yet on PROD from the lineage's reached[] (${'GET /api/v1/lineage'}, two days)${stages.stg.lineageRead ? '' : ': not read, so STG counts only commits already on PROD'}. Apart, never in a share: items whose commits release nothing (governance files of bifrost-trade-infra take effect on main), items with no commit measured by the line's word, items not started. Done is the ledger's own rule, a different count: all of it on PROD and the line says no more is to come.${stages.doneCut ? ` The ledger serves ${stages.doneCut.served} of its ${stages.doneCut.total} done items; the stages count those.` : ''}`],
+    'rhythm': [`Delivery rhythm: each item with a commit in the lineage's last two days, on one clock (Chicago); each commit a run from its own time to when it reached STG and PROD (the lineage's reached[]). "main" is the commit's own time: the lineage serves no time of reaching main. Open items with no commit in the window say why. Newest first.`],
     'needs-you': [
       ...said(ownerItems.concat(noCardItems)),
       `Waiting on you (Needs you, and the on you count): only what is open on the platform now: items whose request (approval:<n> or question:<n>) the ledger reads open, items whose named card is pending and not expired (${CARDS_PATH}), and the cards and questions the line's session has open. A card already executed, rejected, expired or withdrawn is not on you: its item stays in In progress with the card's state. An item that says it waits on the Owner with no card the platform shows (no number, not among its newest cards, or cards not read) is listed apart and not counted.${noCard.length ? ` ${noCard.length} such.` : ''}${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
@@ -560,7 +577,33 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
+}
+
+/** The stages as text-face rows: each stage's share and counts, why it falls short, the done share apart, and what the
+ *  counts leave out. */
+function stageRows(st: PlanStages, donePercent: number | null, donePair: RegExpExecArray | null): Cell[][] {
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–')
+  const row = (name: string, c: PlanStages['main'], what: string): Cell[] => [
+    { text: name }, { text: pct(c.items, c.of) }, { text: `${c.items} of ${c.of} items`, sub: what },
+    muted(`${c.commits} of ${c.commitsOf} commits`), c.short.length ? { text: `short: ${c.short.join(', ')}`, tone: 'muted' as const } : muted('–'),
+  ]
+  const apart = (n: string[], what: string): Cell[][] => (n.length ? [[{ text: `${n.length} ${what}: ${n.join(', ')}`, span: 5, tone: 'muted' as const }]] : [])
+  const out: Cell[][] = [
+    [{ text: `— How far it got (${st.main.of ? `main ${pct(st.main.items, st.main.of)} · STG ${pct(st.stg.items, st.stg.of)} · PROD ${pct(st.prod.items, st.prod.of)}` : 'no item has a commit'})`, span: 5 }],
+    ...(st.main.of ? [] : [...apart(st.noCommit, 'have no commits (measured by the line\'s word; in no stage)'), ...apart(st.notStarted, 'not started (in no stage)')]),
+  ]
+  if (!st.main.of) return out
+  return [
+    out[0],
+    row('At main', st.main, 'items with commits'),
+    row('At STG', st.stg, st.stg.lineageRead ? 'items whose commits release' : 'items whose commits release · STG beyond PROD not read'),
+    row('At PROD', st.prod, 'items whose commits release'),
+    [{ text: 'Done' }, { text: donePercent == null ? '–' : `${donePercent}%` }, { text: donePair ? `${donePair[1]} of ${donePair[2]} items` : '–', sub: "the ledger's rule: all of it on PROD and no more to come" }, muted('–'), muted('–')],
+    ...apart(st.noRelease, 'release nothing (main is their end; counted at main, not in STG or PROD)'),
+    ...apart(st.noCommit, 'have no commits (measured by the line\'s word; in no stage)'),
+    ...apart(st.notStarted, 'not started (in no stage)'),
+  ]
 }

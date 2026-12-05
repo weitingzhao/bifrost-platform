@@ -194,7 +194,9 @@
 .brief[data-wide] { max-width: 1440px; }
 .brief-method { margin-top: 10px; }
 .brief-method summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
-.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'top' 'goals' 'measures' 'side' 'main' 'foot'; }
+.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'top' 'goals' 'measures' 'delivery' 'side' 'main' 'foot'; }
+/* How far it got and the rhythm (LANE-FACE2-STAGES): side by side from 1200 up (5:7), one above the other below. */
+.plan-delivery { grid-area: delivery; display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
 .plan-page > .plan-head { grid-area: head; margin: 0; }
 .plan-top { grid-area: top; display: grid; gap: 6px 28px; grid-template-columns: minmax(0, 1fr); }
 .plan-top .plan-hero { margin: 4px 0 6px; }
@@ -212,12 +214,13 @@
 .plan-page .plan-section { margin-top: 0; }
 .plan-page .plan-section + .plan-section, .plan-rest > * + *, .plan-main > * + * { margin-top: 16px; }
 @media (min-width: 1200px) {
-  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'top top' 'goals goals' 'measures measures' 'main side' 'foot foot'; }
+  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'top top' 'goals goals' 'measures measures' 'delivery delivery' 'main side' 'foot foot'; }
+  .plan-delivery { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .plan-top { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); align-items: end; }
   .plan-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .plan-page { grid-template-areas: 'head' 'top' 'goals' 'needs' 'measures' 'main' 'note' 'rest' 'foot'; }
+  .plan-page { grid-template-areas: 'head' 'top' 'goals' 'needs' 'measures' 'delivery' 'main' 'note' 'rest' 'foot'; }
   .plan-side { display: contents; }
   .plan-needs { grid-area: needs; }
   .plan-note { grid-area: note; }
@@ -243,10 +246,10 @@
 /* The plan page's look (Design line draft 2026-12-05, cockpit/ui-design/plan-page): content on flat cards with a faint
    edge (glass only in the i popover); three type levels — number, label 13/600, explanation 12.5; five state colours. */
 .plan-page { gap: 10px 12px; }
-.plan-page > .plan-top, .plan-page .plan-side > div, .plan-page > .plan-main, .plan-page > .plan-foot { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; }
+.plan-page > .plan-top, .plan-page .plan-delivery > div, .plan-page .plan-side > div, .plan-page > .plan-main, .plan-page > .plan-foot { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; }
 .plan-page > .plan-top { padding: 16px 18px; }
 .plan-page > .plan-main { padding: 12px 16px; }
-.plan-page .plan-side > div { padding: 12px 16px; min-width: 0; }
+.plan-page .plan-side > div, .plan-page .plan-delivery > div { padding: 12px 16px; min-width: 0; }
 .plan-page .plan-side > div:empty { display: none; }
 .plan-page > .plan-foot { padding: 10px 16px; }
 .plan-page .plan-section h3 { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted-foreground); border-bottom: 0; padding-bottom: 0; }

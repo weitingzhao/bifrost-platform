@@ -1,9 +1,10 @@
 import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
-import { Activity, AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
+import { Activity, AgentNote, DayBars, DeliveryRhythm, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
 import { DEBT_AGE_NOT_MEASURED } from './lineDebt'
+import { type PlanRhythm, type PlanStages, clockText, clockTicks } from './deliveryStages'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
@@ -206,6 +207,64 @@ function Deps({ d }: { d: PlanDeps }) {
   )
 }
 
+/** How far the work got by release stage (LANE-FACE2-STAGES): main, STG, PROD by item, the ledger's done share apart
+ *  under a rule, and what the counts leave out, each said. */
+function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; of: string | null } }) {
+  const pair = /(\d+) of (\d+)/.exec(done.of ?? '')
+  const sub = (c: PlanStages['main'], what: string) => `${c.commits} of ${c.commitsOf} commits · ${c.short.length ? `short: ${c.short.join(', ')}` : what}`
+  return (
+    <Section id="stages" name="How far it got" count={st.main.of ? `${st.main.of} items with commits` : undefined}>
+      {st.main.of ? (
+        <StageBars
+          label="Items by release stage"
+          stages={[
+            { key: 'main', label: 'At main', value: st.main.items, of: st.main.of, sub: sub(st.main, 'all on main') },
+            { key: 'stg', label: 'At STG', value: st.stg.items, of: st.stg.of || null, sub: st.stg.of ? sub(st.stg, st.stg.lineageRead ? `of the ${st.stg.of} items that release` : 'STG beyond PROD not read') : 'no item here releases' },
+            { key: 'prod', label: 'At PROD', value: st.prod.items, of: st.prod.of || null, sub: st.prod.of ? sub(st.prod, `of the ${st.prod.of} items that release`) : 'no item here releases' },
+            { key: 'done', label: 'Done', value: pair ? Number(pair[1]) : 0, of: pair ? Number(pair[2]) : null, apart: true, sub: "the ledger's rule: all of it on PROD and the line says no more is to come" },
+          ]}
+          apart={[
+            ...(st.noRelease.length ? [{ key: 'nr', count: st.noRelease.length, text: `release nothing: ${st.noRelease.join(', ')} change only files that take effect on main (counted at main, not in STG or PROD)` }] : []),
+            ...(st.noCommit.length ? [{ key: 'nc', count: st.noCommit.length, text: `have no commits: ${st.noCommit.join(', ')} are measured by the line's word, in no stage` }] : []),
+            ...(st.notStarted.length ? [{ key: 'ns', count: st.notStarted.length, text: `not started: ${st.notStarted.join(', ')}` }] : []),
+            ...(st.doneCut ? [{ key: 'cut', count: st.doneCut.served, text: `of ${st.doneCut.total} done items are served by the ledger and counted` }] : []),
+          ]}
+        />
+      ) : <None text={`no item has a commit${st.noCommit.length + st.notStarted.length ? ` (${st.noCommit.length + st.notStarted.length} without)` : ''}`} />}
+    </Section>
+  )
+}
+
+/** When each item's commits reached main, STG and PROD, on one clock. */
+function Rhythm({ r }: { r: PlanRhythm }) {
+  const now = r.to
+  const foot = `${r.commits} commit${r.commits === 1 ? '' : 's'} reached PROD in ${r.releases} release${r.releases === 1 ? '' : 's'}${r.medianMinutes != null ? ` · commit to PROD median ${r.medianMinutes} min` : ''} · "main" is the commit's own time`
+  return (
+    <Section id="rhythm" name="Delivery rhythm" count={r.rows.length ? `last ${Math.round((r.to - r.from) / 3_600_000)}h` : undefined}>
+      {r.reason && !r.rows.some(x => x.runs.length) ? <None text={r.reason} /> : (
+        <DeliveryRhythm
+          label="Each item's commits through main, STG and PROD"
+          from={r.from}
+          to={r.to}
+          ticks={clockTicks(r.from, r.to)}
+          end={`now ${clockText(now, now)}`}
+          rows={r.rows.map(x => {
+            const n = x.runs.at(-1)
+            return {
+              key: x.id, name: x.title, id: x.id, state: x.state,
+              runs: x.runs,
+              ...(x.quiet ? { quiet: x.quiet } : {}),
+              ...(x.runs.length ? { summary: <>{x.toProd} to PROD{x.offMain ? <span data-tone="warn"> · {x.offMain} not on main</span> : null}</> } : {}),
+              ...(n ? { stops: [{ at: 'main' as const, text: clockText(n.main, now) }, ...(n.stg != null ? [{ at: 'stg' as const, text: clockText(n.stg, now) }] : []), ...(n.prod != null ? [{ at: 'prod' as const, text: clockText(n.prod, now) }] : [])] } : {}),
+            }
+          })}
+          foot={foot}
+        />
+      )}
+    </Section>
+  )
+}
+
 /** The line's note: framed, signed and dated, three lines until opened. */
 function LineNote({ note }: { note: Exclude<LinePlanView['lineNote'], null> }) {
   if ('missing' in note) return <None text={`Line's note: none (${note.missing})`} />
@@ -332,6 +391,8 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         ) : null}
       </div>
     </>,
+    'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
+    'rhythm': <Rhythm r={v.rhythm} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
     'needs-you': <>
       <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
@@ -412,6 +473,10 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       </header>
       {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} selected={v.goalShown?.id ?? null} /> : null}
       <MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid>
+      <div className="plan-delivery">
+        <div className="plan-stages">{content.stages}{notesOf('stages')}</div>
+        <div className="plan-rhythm">{content.rhythm}{notesOf('rhythm')}</div>
+      </div>
       <div className="plan-side">
         <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>
         <div className="plan-note">{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</div>
