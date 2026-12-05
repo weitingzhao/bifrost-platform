@@ -101,6 +101,9 @@ type HeadShippableRoute = headrelease.ShippableRoute
 var HeadSource = headrelease.Source
 
 type HeadUnreleasedRoute = headrelease.UnreleasedRoute
+
+// HeadShared lets the unreleased reads of a page share the release records.
+type HeadShared = headrelease.Shared
 type HeadWaker = headrelease.Waker
 
 // From releases.

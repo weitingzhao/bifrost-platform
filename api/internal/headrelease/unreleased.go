@@ -134,6 +134,9 @@ type UnreleasedRoute struct {
 	// Landings reads the recorded runs of commits (pipeline_seen); nil means
 	// not connected, and every commit's time is its commit date.
 	Landings func(ctx context.Context, commits []string) ([]deliveryview.Run, error)
+	// Share, when set, lets reads that come together share the release
+	// records and the workloads' tags (Shared).
+	Share *Shared
 }
 
 func (rt UnreleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +163,7 @@ func (rt UnreleasedRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var rec *Recorded
 	if rt.Recorded != nil {
-		rec = rt.Recorded()
+		rec = rt.Share.Wrap(rt.Recorded())
 	}
 	asOf := now().UTC().Truncate(time.Second)
 	out := map[string]any{"repo": repo, "as_of": asOf.Format(time.RFC3339)}

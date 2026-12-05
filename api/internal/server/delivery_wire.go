@@ -106,7 +106,7 @@ func (s *Server) mountDelivery(r chi.Router) {
 		},
 		Unreleased: deliveryassembly.HeadUnreleasedRoute{RepoOK: giteaName.MatchString, World: s.headWorldOf,
 			Recorded: func() *deliveryassembly.HeadRecorded { return deliveryassembly.HeadRecordsOf(s.releases) },
-			Get:      queueGet, Landings: ledgerRuns},
+			Get:      queueGet, Landings: ledgerRuns, Share: &deliveryassembly.HeadShared{TTL: 15 * time.Second}},
 		Shippable: deliveryassembly.HeadShippableRoute{World: s.headWorldOf, Get: queueGet, Policy: shippablePolicy},
 	})
 }
