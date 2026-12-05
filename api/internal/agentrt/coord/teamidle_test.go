@@ -108,3 +108,46 @@ func TestASidesNewestSignCountsAsItsBeat(t *testing.T) {
 		t.Fatalf("signs not read moved the beat")
 	}
 }
+
+// Origin: 2026-12-05 11:32 CT, the plan page read thread 08ecb465 idle:false
+// though it had been quiet 712 minutes: it had an open task, which keeps a
+// side out of an idle team, and the reading said nothing more. Each side now
+// carries why it stands so: an unread task, quiet on a read task, working,
+// waiting on its own ask (the Owner's or another thread's), or nothing queued.
+// Positive control: an ask of a side that has a task leaves its reason as is.
+func TestEachSideSaysWhyItStandsAsItDoes(t *testing.T) {
+	now := time.Date(2026, 12, 5, 17, 45, 0, 0, time.UTC)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+	read := ago(700)
+	sides := []Side{
+		{Thread: "local_unread", OpenedBy: "local_o", LastBeat: ago(5)},
+		{Thread: "local_stuck", OpenedBy: "local_o", LastBeat: ago(712)},
+		{Thread: "local_busy", OpenedBy: "local_o", LastBeat: ago(3)},
+		{Thread: "local_asked", OpenedBy: "local_o", LastBeat: ago(60)},
+		{Thread: "local_owner", OpenedBy: "local_o", LastBeat: ago(60)},
+		{Thread: "local_empty", OpenedBy: "local_o", LastBeat: ago(60)},
+	}
+	tasks := []Task{
+		{ID: "m_1", From: "thread:local_o", To: "thread:local_unread", At: ago(30), State: "queued"},
+		{ID: "m_2", From: "thread:local_o", To: "thread:local_stuck", At: ago(720), ReadAt: &read, State: "claimed"},
+	}
+	teams := TeamsOf(sides, tasks, now, nil)
+	WithAsks(teams, []OpenAsk{
+		{ID: "m_a", From: "thread:local_asked", To: "thread:local_x", At: ago(90)},
+		{ID: "m_b", From: "thread:local_asked", To: "owner", At: ago(80)},
+		{ID: "m_c", From: "thread:local_owner", To: "owner", At: ago(70)},
+		{ID: "m_d", From: "thread:local_stuck", To: "thread:local_x", At: ago(70)},
+	}, nil)
+	got := map[string]string{}
+	for _, s := range teams[0].Sides {
+		got[s.Thread] = s.Reason + ">" + s.WaitsOn
+	}
+	for th, want := range map[string]string{
+		"thread:local_unread": "unread_task>", "thread:local_stuck": "quiet_on_task>", "thread:local_busy": "working>",
+		"thread:local_asked": "waiting_line>thread:local_x", "thread:local_owner": "waiting_owner>owner", "thread:local_empty": "queue_empty>",
+	} {
+		if got[th] != want {
+			t.Fatalf("%s: %q, want %q (all: %v)", th, got[th], want, got)
+		}
+	}
+}

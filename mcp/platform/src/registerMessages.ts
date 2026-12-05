@@ -66,7 +66,7 @@ export function registerMessageTools(reg: Reg): void {
 
   reg(
     'get_team_idle',
-    'Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks and whether it is idle, and the open ledger items of the opener\'s lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener\'s lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. for: a thread or roster:<seat>, this thread when left out; all: every opener\'s team.',
+    'Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks, whether it is idle and why (reason: unread_task, quiet_on_task, working, waiting_owner or waiting_line on its own open ask, naming waits_on, or queue_empty; waiting on CI or the release window is not told apart), and the open ledger items of the opener\'s lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener\'s lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. for: a thread or roster:<seat>, this thread when left out; all: every opener\'s team.',
     { for: z.string().optional(), all: z.boolean().optional() },
     async (input) => compact(await getTeamIdle(input)),
   )

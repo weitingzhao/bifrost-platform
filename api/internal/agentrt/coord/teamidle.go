@@ -65,7 +65,29 @@ type SideState struct {
 	QuietMinutes int64     `json:"quiet_minutes"`
 	OpenTasks    int       `json:"open_tasks"`
 	Idle         bool      `json:"idle"`
+	// Reason is why the side stands as it does, one of the Side* reasons;
+	// the page shows it as read, without judging it again.
+	Reason string `json:"reason"`
+	// WaitsOn is whom an open ask of the side's waits on (the oldest), with
+	// SideWaitingLine or SideWaitingOwner.
+	WaitsOn string `json:"waits_on,omitempty"`
 }
+
+// The reasons a side stands as it does, first match wins: a side with an open
+// task has not read one (SideUnreadTask), or read them all and has been quiet
+// TaskStallAfter (SideQuietOnTask: the stall watch's case, not the team's);
+// a side that beat within TaskStallAfter is working; a quiet one with no task
+// waits on an ask it sent (the Owner's answer or another thread's), or has
+// nothing queued. Waiting on CI or the release window is not told apart: it
+// reads as one of these.
+const (
+	SideWorking      = "working"
+	SideUnreadTask   = "unread_task"
+	SideQuietOnTask  = "quiet_on_task"
+	SideWaitingOwner = "waiting_owner"
+	SideWaitingLine  = "waiting_line"
+	SideQueueEmpty   = "queue_empty"
+)
 
 // Team is an opener's side sessions: Idle when every one of them has been
 // quiet TaskStallAfter with no open task, IdleSince the newest beat among
@@ -87,10 +109,13 @@ type Team struct {
 // its seat now) and judges each team at now; tasks are the open tasks, whose
 // takers' queues count against idleness.
 func TeamsOf(sides []Side, tasks []Task, now time.Time, succ Successors) []Team {
-	queued := map[string]int{}
+	queued, unread := map[string]int{}, map[string]bool{}
 	for _, t := range tasks {
 		if t.Open() {
 			queued[succ.Of(t.To)]++
+			if t.ReadAt == nil {
+				unread[succ.Of(t.To)] = true
+			}
 		}
 	}
 	by := map[string]*Team{}
@@ -112,6 +137,16 @@ func TeamsOf(sides []Side, tasks []Task, now time.Time, succ Successors) []Team 
 		quiet := now.Sub(s.LastBeat)
 		st := SideState{Thread: thread, LastBeat: s.LastBeat.UTC(), QuietMinutes: int64(quiet / time.Minute), OpenTasks: queued[thread]}
 		st.Idle = quiet > TaskStallAfter && st.OpenTasks == 0
+		switch {
+		case unread[thread]:
+			st.Reason = SideUnreadTask
+		case st.OpenTasks > 0 && quiet > TaskStallAfter:
+			st.Reason = SideQuietOnTask
+		case quiet <= TaskStallAfter:
+			st.Reason = SideWorking
+		default:
+			st.Reason = SideQueueEmpty
+		}
 		if !st.Idle {
 			tm.Idle = false
 		}
@@ -134,6 +169,33 @@ func TeamsOf(sides []Side, tasks []Task, now time.Time, succ Successors) []Team 
 		out = append(out, tm)
 	}
 	return out
+}
+
+// WithAsks names, for each side with nothing queued, the open ask it waits on
+// (the oldest; asks as openAsks reads them): the Owner's answer or another
+// thread's.
+func WithAsks(teams []Team, asks []OpenAsk, succ Successors) {
+	waits := map[string]string{}
+	for _, a := range asks {
+		from := succ.Of(a.From)
+		if _, had := waits[from]; !had {
+			waits[from] = succ.Of(a.To)
+		}
+	}
+	for i := range teams {
+		for j := range teams[i].Sides {
+			s := &teams[i].Sides[j]
+			to, ok := waits[s.Thread]
+			if !ok || s.Reason != SideQueueEmpty {
+				continue
+			}
+			s.WaitsOn = to
+			s.Reason = SideWaitingLine
+			if to == "owner" {
+				s.Reason = SideWaitingOwner
+			}
+		}
+	}
 }
 
 // WithLines fills each team's opener's ledger and its Alert.
@@ -197,14 +259,20 @@ func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activi
 	}
 	WithSigns(ctx, ss, activity, succ)
 	var tasks []Task
+	var asks []OpenAsk
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		ls, err := readTaskLetters(ctx, tx, nil, now.Add(-TaskWindow))
+		if err != nil {
+			return err
+		}
 		tasks = TasksOf(ls, now, succ)
+		asks, err = openAsks(ctx, tx, now.Add(-askLookBack))
 		return err
 	}); err != nil {
 		return nil, true, err
 	}
 	teams := TeamsOf(ss, tasks, now, succ)
+	WithAsks(teams, asks, succ)
 	var idle []string
 	for _, t := range teams {
 		if t.Idle {
