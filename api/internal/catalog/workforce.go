@@ -83,6 +83,13 @@ type WorkforceInputs struct {
 	// Sides are the side sessions: desktop threads another thread started,
 	// as their heartbeats name the opener, heard within SidesWithin.
 	Sides func(ctx context.Context) ([]SideSession, error)
+	// Committers are the sessions that stamped a commit in the lineage's
+	// window (Claude-Session), each with its last commit, by bare session.
+	// One no member names is listed in unlisted, with why.
+	Committers func(ctx context.Context) (map[string]time.Time, error)
+	// Past gives, for the roster as it stands, the threads a sitting
+	// thread's seats moved away from (as GET /catalog/seats past_threads).
+	Past func(SeatsDoc) func(thread string) []string
 }
 
 // SideSession is a desktop thread another one started: Thread and OpenedBy
@@ -220,6 +227,10 @@ type Workforce struct {
 	Rule         WorkforceRule     `json:"rule"`
 	Domains      []DomainWorkforce `json:"domains"`
 	Workstations []Workstation     `json:"workstations"`
+	// Unlisted are the sessions that committed in the lineage's window but
+	// are no member here, each with why (UnlistedSession); empty, not null,
+	// when every committer is a member or the committers are not lent.
+	Unlisted []UnlistedSession `json:"unlisted"`
 	// Edges are section two as the metrics line computes it; null when not
 	// lent. EdgesReadAt is when they were computed.
 	Edges       json.RawMessage `json:"edges"`
@@ -419,7 +430,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	out := Workforce{Version: Version, ReadAt: now.UTC(), Roster: RosterFrom{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, At: doc.At},
 		Rule: WorkforceRule{AwakeWithinMinutes: int(AwakeWithin / time.Minute),
 			Say: "awake: the newest of the thread's last heartbeat, last read of its mail and last commit is within the window; asleep: older; unknown: none recorded"},
-		Domains: []DomainWorkforce{}, Workstations: []Workstation{}, Notes: []string{}}
+		Domains: []DomainWorkforce{}, Workstations: []Workstation{}, Unlisted: []UnlistedSession{}, Notes: []string{}}
 	if doc.Note != "" {
 		out.Notes = append(out.Notes, doc.Note)
 	}
@@ -433,7 +444,8 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		"a workstation's capacity, taken_7d and delivered_7d are not measured yet: null")
 	beatsNoted := false
 	extra := s.rosterExtras()
-	sides := s.sidesOf(ctx, in, doc, extra, &out)
+	sides, unplaced := s.sidesOf(ctx, in, doc, extra, &out)
+	unlisted := s.unlistedCommitters(ctx, in, doc, sides, unplaced, &out)
 	// The lent inputs are read side by side: the page waits for the slowest,
 	// not for their sum.
 	var (
@@ -510,6 +522,9 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		for _, sd := range sides {
 			threads = append(threads, sd.m.Thread)
 		}
+		for _, u := range unlisted {
+			threads = append(threads, u.Thread)
+		}
 		go func() {
 			defer wg.Done()
 			defer safego.Recover("catalog.workforce.signs")
@@ -538,7 +553,7 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 	if signsErr != nil {
 		out.Notes = append(out.Notes, "the threads' signs were not read: "+signsErr.Error())
 	}
-	out.partial = doingLate || doingErr != nil || edgesLate || signsErr != nil
+	out.partial = out.partial || doingLate || doingErr != nil || edgesLate || signsErr != nil
 	byDomain := map[string]*DomainWorkforce{}
 	domainOf := func(id, name string) *DomainWorkforce {
 		if d, ok := byDomain[id]; ok {
@@ -642,6 +657,12 @@ func (s *Scanner) Workforce(ctx context.Context, in WorkforceInputs) Workforce {
 		if m.Account != "" {
 			byAccount[m.Account] = append(byAccount[m.Account], Occupant{Seat: m.Seat, Domain: sd.dom, Thread: m.Thread, Awake: m.Awake.Value})
 		}
+	}
+	for _, u := range unlisted {
+		u.Awake = awakeOf(signsOfMember(u.Thread, signsOf), now)
+		u.ThreadTitle = titles[u.Session]
+		u.Sessions = sessions[u.Session]
+		out.Unlisted = append(out.Unlisted, u)
 	}
 	for _, d := range byDomain {
 		sort.Slice(d.Members, func(i, j int) bool { return d.Members[i].Seat < d.Members[j].Seat })
@@ -951,15 +972,16 @@ func seatDomain(st Seat, extra map[string]rosterExtra, domainOfSeat map[string]s
 // id when the opener is itself a side session) and the root seat's domain
 // and account. A side session that reaches no seat, or whose thread is a
 // seat's, is left out and counted in notes.
-func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc, extra map[string]rosterExtra, out *Workforce) []side {
+func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc, extra map[string]rosterExtra, out *Workforce) ([]side, map[string]string) {
+	unplacedBy := map[string]string{}
 	if in.Sides == nil {
 		out.Notes = append(out.Notes, "side sessions are not lent: a seat's side sessions are not listed")
-		return nil
+		return nil, unplacedBy
 	}
 	lent, err := in.Sides(ctx)
 	if err != nil {
 		out.Notes = append(out.Notes, "side sessions were not read: "+err.Error())
-		return nil
+		return nil, unplacedBy
 	}
 	domainOfSeat := map[string]string{}
 	for _, st := range doc.Seats {
@@ -993,6 +1015,7 @@ func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc,
 		}
 		if !found {
 			unplaced++
+			unplacedBy[sd.Thread] = sd.OpenedBy
 			continue
 		}
 		inviter := sd.OpenedBy
@@ -1005,7 +1028,7 @@ func (s *Scanner) sidesOf(ctx context.Context, in WorkforceInputs, doc SeatsDoc,
 		placed = append(placed, side{m: m, dom: seatDomain(root, extra, domainOfSeat)})
 	}
 	out.Notes = append(out.Notes, fmt.Sprintf("side sessions: threads a seat's thread started, directly or through other side sessions, as their heartbeats name the opener, heard in the last %d days; %d listed, %d reach no seat", int(SidesWithin/(24*time.Hour)), len(placed), unplaced))
-	return placed
+	return placed, unplacedBy
 }
 
 // displayOf picks the name a page shows: the roster's display name, the

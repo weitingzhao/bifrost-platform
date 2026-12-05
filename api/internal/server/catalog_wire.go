@@ -375,11 +375,12 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/index", catalog.IndexRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/status", catalog.StatusRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/users", catalog.UsersRoute{Scanner: s.catalogScanner()})
-	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner(), Past: func(doc catalog.SeatsDoc) func(string) []string {
+	seatsPast := func(doc catalog.SeatsDoc) func(string) []string {
 		// The same successions mail follows (coord.SuccessionReader).
 		now, sitting := doc.SittingNow()
 		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
-	}})
+	}
+	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner(), Past: seatsPast})
 	viewer.Method(http.MethodGet, "/catalog/services-manifest", catalog.ServicesManifestRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/ui-blocks", catalog.UIBlocksRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seat", catalog.SeatRoute{Scanner: s.catalogScanner()})
@@ -519,6 +520,17 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return out, nil
 	}
+	// The committers are the sessions in the lineage's commits of the last
+	// 14 days, the same read the signs take their last commit from; a
+	// committer no member names is listed as unlisted.
+	workforce.Committers = func(ctx context.Context) (map[string]time.Time, error) {
+		last, read := commitsWithin(ctx, 3*time.Second)
+		if !read {
+			return nil, errors.New("the lineage's commits were not read in time")
+		}
+		return last, nil
+	}
+	workforce.Past = seatsPast
 	workforceRoute := catalog.NewWorkforceRoute(s.catalogScanner(), workforce)
 	workforceRoute.Warm(catalog.WorkforceWarmAfter)
 	viewer.Method(http.MethodGet, "/catalog/workforce", workforceRoute)
