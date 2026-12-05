@@ -41,6 +41,11 @@ var oldPrincipals = []string{"", "viewer", "reporter", "operator", "admin", "tra
 // this walk reaches the guarded handler, not the controller operation; the
 // handler-level approval refusal is checked by TestFixedIPWriteMatchesFirewallApprovalBoundary.
 var intendedRouteAdditions = map[string][]string{
+	// 2026-12-05 (6-compute/I44, ISSUE-133): powering off a compute node moves to
+	// the operator group, as wake is: the catalog makes it tier B only for the
+	// on-demand node (gpu-server) and D for every other, which guard refuses as
+	// "approval required"; the local runner idles the 4090 off with an operator token.
+	"POST /api/v1/cluster/nodes/{name}/poweroff": {"operator", "trade-satellite"},
 	// 决定 2026-12-03 (notify channel): the Console home-screen app registers
 	// itself for web push; a subscribed device gets every Owner page, so admin only.
 	"GET /api/v1/notify/webpush":                  {"admin"},

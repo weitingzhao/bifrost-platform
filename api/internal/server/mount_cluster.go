@@ -44,6 +44,11 @@ func (s *Server) mountCluster(r chi.Router) {
 			r.Post("/workloads/rollout-restart", s.guard("rollout_restart_deployment", s.cluster.HandleRolloutRestart))
 			r.Post("/workloads/scale", s.guard("scale_deployment", s.cluster.HandleScale))
 			r.Post("/nodes/{name}/wake", s.guard("wake_compute_node", s.cluster.HandleWakeNode))
+			// Operator, like wake: the catalog makes it tier B only for the on-demand
+			// compute node (gpu-server) and D for every other node, and guard turns D
+			// into "approval required" for any caller. The local runner idles the 4090
+			// off with an operator token (6-compute/I44, ISSUE-133); under admin it got 401.
+			r.Post("/nodes/{name}/poweroff", s.guard("poweroff_compute_node", s.cluster.HandlePowerOffNode))
 			r.Post("/nodes/{name}/cordon", s.guard("cordon_node", s.cluster.HandleCordonNode))
 			r.Post("/nodes/{name}/uncordon", s.guard("uncordon_node", s.cluster.HandleUncordonNode))
 			r.Post("/nodes/{name}/labels", s.guard("label_node", s.cluster.HandleLabelNode))
@@ -52,7 +57,6 @@ func (s *Server) mountCluster(r chi.Router) {
 		r.Group(func(r chi.Router) {
 			r.Use(s.auth.Require(actuation.RoleAdmin))
 			r.Post("/nodes/{name}/drain", s.guard("drain_node", s.cluster.HandleDrainNode))
-			r.Post("/nodes/{name}/poweroff", s.guard("poweroff_compute_node", s.cluster.HandlePowerOffNode))
 			r.Post("/data-clone", s.guard("trigger_data_clone", s.dataclone.HandleDataClone))
 			r.Put("/data-clone/schedule", s.guard("update_data_clone_schedule", s.dataclone.HandleDataCloneSchedulePut))
 		})
