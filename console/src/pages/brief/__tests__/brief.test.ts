@@ -785,7 +785,13 @@ describe('line-plan', () => {
     expect(p.inProgress[2]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (1)', '— In progress (3)', '— Not started (2)', '— Done (1 most recent of 1)', '— Debt (not measured)', '— Decisions (1)'])
-    expect(b.lead).toBe('33.3% done (1 of 3 items with evidence) · done 1 · in progress 1 · waiting 1 · overdue 1 · not started 2 · waiting on you 1 · overdue 1 · standards met 0 of 0')
+    expect(b.lead).toBe('33.3% done (1 of 3 items with evidence) · done 1 · in progress 1 · waiting 1 · overdue 1 · not started 2 · measured by the system 1 of 5 open (reading 0, commits 1), the line\'s word 4 · waiting on you 1 · overdue 1 · standards met 0 of 0')
+    // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
+    // the line's word; an item tied to a standard counts as measured by that standard's reading.
+    expect(p.measured).toEqual({ reading: 0, commits: 1, word: 4 })
+    const tied = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => e.id === 'x/I3' ? { ...e, standards: ['3-4-verify-release-ci/S1'] } : e) } }, at))
+    expect(tied.measured).toEqual({ reading: 1, commits: 1, word: 3 })
+    expect(tied.inProgress[0].measure).toBe('reading')
     expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
     expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
   })

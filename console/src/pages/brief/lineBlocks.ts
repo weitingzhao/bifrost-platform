@@ -18,6 +18,8 @@ export type LedgerEntry = {
   title: string
   text?: string
   work?: string[]
+  /** The standards (S ids) the item says it moves. */
+  standards?: string[]
   since?: string
   /** When the item's newest version was written (since is the first write). */
   changed_at?: string
@@ -114,6 +116,11 @@ function stateWord(e: LedgerEntry): { word: string; why: string | null } {
 
 export const NO_COMMIT = 'no commit found'
 
+/** What says an item landed, from what the ledger serves: tied to a standard (its reading), commits found for its
+ *  Work key (they reach PROD), else only the line's word, which includes a Work key no commit names yet. */
+export const measureOf = (e: LedgerEntry): 'reading' | 'commits' | 'word' =>
+  e.standards?.length ? 'reading' : e.work?.length && e.progress && e.progress.total > 0 ? 'commits' : 'word'
+
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
 
@@ -157,6 +164,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       red: ownerRed || overdue || e.status === 'fail',
       due: e.until ? day(e.until) : null, overdue,
       changed: c?.text ?? null, changedTitle: c?.title || null,
+      measure: measureOf(e),
     }
   }
   const inProgress = started.map(planItem)
@@ -215,7 +223,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     head('Decisions', (l.decided ?? []).length || 'none'),
     ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
   ]
-  const lead = `${barText(bar)} · waiting on you ${tiles.waiting ?? '–'} · overdue ${tiles.overdue} · standards met ${tiles.standardsMet} of ${tiles.standards}`
+  const measures = open.map(measureOf)
+  const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, word: measures.filter(m => m === 'word').length }
+  const lead = `${barText(bar)} · measured by the system ${measured.reading + measured.commits} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}), the line's word ${measured.word} · waiting on you ${tiles.waiting ?? '–'} · overdue ${tiles.overdue} · standards met ${tiles.standardsMet} of ${tiles.standards}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -224,13 +234,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const said = words ? [...open, ...done, ...(l.decided ?? [])].filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   return {
     ...base, rows, lead,
-    plan: { kind: 'line', line, lastWrite, goal: l.goal ?? null, standards: standardList, tiles, bar, needsYou, inProgress, notStarted: notStartedItems, done: { items: doneItems, total: l.done?.count ?? done.length }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
+    plan: { kind: 'line', line, lastWrite, goal: l.goal ?? null, standards: standardList, tiles, bar, measured, needsYou, inProgress, notStarted: notStartedItems, done: { items: doneItems, total: l.done?.count ?? done.length }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
     notes: [
       `Goal (the line's own words): ${l.goal ?? 'none written'}`,
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
       `Waiting on you: items the line wrote wait on the Owner or a card, with the card still pending or unread on the platform (${CARDS_PATH}), and the cards and questions the line's session has open.${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
+      `Measured by: of the ${open.length} open items, ${measured.reading} are tied to a standard (its reading says whether it landed), ${measured.commits} have commits found for their Work key (PROD says it), ${measured.word} rest on the line's word (no standard, and no Work key or none any commit names yet). Counted from the ledger's fields; the ledger's own reading of this is asked of its line (approvals).`,
       `Debt: ${DEBT_NOT_MEASURED}.`,
       changed.note,
       ...(days.length ? [daysText(days)] : []),

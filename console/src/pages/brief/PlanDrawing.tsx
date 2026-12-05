@@ -145,6 +145,9 @@ function LinePlan({ v }: { v: LinePlanView }) {
       </div>
       <Bar bar={v.bar} />
       {v.bar.commits ? <p className="plan-commits"><b>{v.bar.commits.done}</b> of {v.bar.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
+      <p className="plan-commits" title="What says an open item landed: a standard's reading, its commits reaching PROD, or only the line's word">
+        Measured by the system <b>{v.measured.reading + v.measured.commits}</b> of {v.measured.reading + v.measured.commits + v.measured.word} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · the line's word {v.measured.word}</span>
+      </p>
       <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
       <Section name="In progress" count={v.inProgress.length || undefined}><Rows items={v.inProgress} /></Section>
       <Section name="Not started" count={v.notStarted.length || undefined}><Rows items={v.notStarted} /></Section>

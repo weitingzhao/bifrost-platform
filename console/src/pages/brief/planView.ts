@@ -46,6 +46,8 @@ export type PlanItem = {
   /** "11h ago": its newest version, else its first write; the dates on hover. */
   changed: string | null
   changedTitle: string | null
+  /** What says this item landed: a standard's reading it is tied to, its commits reaching PROD, or only the line's word. */
+  measure: 'reading' | 'commits' | 'word'
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
@@ -73,6 +75,9 @@ export type LinePlanView = {
   standards: PlanStandard[]
   tiles: PlanTiles
   bar: PlanBar
+  /** Of the open items, how many the system measures (a standard's reading, or commits found for its Work key) and
+   *  how many rest on the line's word. */
+  measured: { reading: number; commits: number; word: number }
   needsYou: PlanAsk[]
   inProgress: PlanItem[]
   notStarted: PlanItem[]
@@ -135,4 +140,4 @@ export const daysText = (days: PlanDay[]): string =>
   `By day (commits reached PROD / items done / versions written): ${days.map(d => `${d.day.slice(5)} ${d.commits}/${d.done}/${d.written}`).join(' · ')}`
 
 /** The debt section's words until a record ties a debt to a line (TECH_DEBT.md is prose: no line, no read). */
-export const DEBT_NOT_MEASURED = 'not measured — the debt register (agent-config/TECH_DEBT.md) is prose: no entry names its line and no read serves it'
+export const DEBT_NOT_MEASURED = 'not measured — the debt register (agent-config/TECH_DEBT.md) heads most entries with a priority and a topic word, not a line or a domain id; the line is only in the prose, and no read serves it'
