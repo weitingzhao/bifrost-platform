@@ -3,13 +3,14 @@ import type { ClusterObservabilityResponse, TelemetryOverviewResponse } from '@/
 import type { SelfHealthResponse } from '@/api/matrixTypes'
 import type { NetworkSlaResponse } from '@/api/networkTypes'
 import type { IbGatewayStatusResponse, SatelliteBusDeepResponse } from '@/api/satelliteBusTypes'
+import { signalQueryPath } from './signalSource'
 
 type Get = (path: string) => Promise<unknown>
 type Points = { points?: { labels?: Record<string, string>; value: number }[] }
-const promql = (q: string) => '/api/v1/telemetry/promql?q=' + encodeURIComponent(q)
-/** Scrape targets Prometheus reports down (up == 0; one series per scrape path, so a target can repeat), and how many it scrapes; two instant queries, not the 5 MB target list. */
-export const DOWN_TARGETS = 'up == 0'
-export const ALL_TARGETS = 'count(up)'
+/** Scrape targets Prometheus reports down (one series per scrape path, so a target can repeat), and how many it
+ * scrapes: two named queries the UI engine holds (targets.down, targets.count), not the 5 MB target list. */
+export const DOWN_TARGETS = signalQueryPath('targets.down')
+export const ALL_TARGETS = signalQueryPath('targets.count')
 
 export type ServicesRaw = {
   /** The trade environment this platform is viewed from (self-health viewer_env), which picks the Trade namespace. */
@@ -50,8 +51,8 @@ export async function readServices(get: Get): Promise<{ raw: ServicesRaw; eviden
     read<IbGatewayStatusResponse>('svc:ib-gateway', '/api/v1/plugins/ib-gateway/status'),
     read<NetworkSlaResponse>('svc:network', '/api/v1/network/sla'),
     read<ClusterObservabilityResponse>('svc:monitoring', '/api/v1/cluster/observability'),
-    read<Points>('svc:targets', promql(DOWN_TARGETS)),
-    read<Points>('svc:targets-total', promql(ALL_TARGETS)),
+    read<Points>('svc:targets', DOWN_TARGETS),
+    read<Points>('svc:targets-total', ALL_TARGETS),
   ])
   Object.assign(raw, { telemetry, bus, gateway, network, monitoring })
   const n = total?.points?.[0]?.value

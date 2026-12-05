@@ -5,7 +5,7 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
  * comes from `/engine/v1/delivery?read=pipelines` (the platform's answer unchanged) and each pipeline's retained runs
  * from `/engine/v1/report?kind=pipeline` (an ObservationReport whose run table carries every field of the platform's
  * runs answer). The other operations reads go to `direct`, which reads through the engine's listed reads where it
- * lists them (signalSource.ts: data husbandry does; domain status is still read from the platform).
+ * lists them (signalSource.ts: data husbandry as a listed read, domain status on /engine/v1/domains).
  */
 
 type Get = (path: string) => Promise<unknown>

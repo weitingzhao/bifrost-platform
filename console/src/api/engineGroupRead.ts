@@ -100,3 +100,24 @@ export async function responseThroughEngine(
   const status = !failed ? 200 : failed.status != null && failed.status >= 400 ? failed.status : Number(/HTTP (\d{3})/.exec(failed.detail ?? '')?.[1] ?? 502)
   return new Response(JSON.stringify(a.data), { status, headers: { 'content-type': 'application/json' } })
 }
+
+/**
+ * For an engine route of its own (not a listed group read, e.g. /engine/v1/domains, /engine/v1/techtree) whose data is
+ * the platform's answer unchanged: through the engine when its live answer lists the route, otherwise `platformRead()`.
+ * The engine not reached, or a read it says failed, throws with the engine's reason.
+ */
+export async function readRouteThroughEngine<T>(
+  route: string,
+  params: Record<string, string | undefined>,
+  platformRead: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const live = await engineLiveNow()
+  if (!engineServes(live, route)) return platformRead()
+  const query: Record<string, string> = {}
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') query[k] = v
+  const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}) })
+  if (!a.reached) throw new Error(`${route} (engine): ${engineUnreachableText(a)}`)
+  if (a.data == null) throw new Error(`${route} (engine): ${evidenceText(a.evidence)}`)
+  return a.data
+}

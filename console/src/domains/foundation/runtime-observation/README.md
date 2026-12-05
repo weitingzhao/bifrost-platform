@@ -24,8 +24,11 @@ consumer and coordinated UI commit. No persisted backend state or migration.
 ## Signal village (UI 0.31.0)
 
 Every route named below is read through the UI engine where the engine lists it (`signalSource.ts` holds the
-route → `/engine/v1/<group>?read=<name>` table; ZONE-2); PromQL, `/api/v1/ci/domains` and
-`/api/v1/catalog/status` are still read from the platform. A down engine fails the read with its reason.
+route → `/engine/v1/<group>?read=<name>` table; ZONE-2). `/api/v1/catalog/status` and `/api/v1/ci/domains` go
+through the engine routes that pass them through (`/engine/v1/domains`, `/engine/v1/techtree`). Signals send no
+PromQL: the trends and scrape targets name queries the engine holds (`telemetry.query`, bifrost-engine
+`config/signal-queries.json`), and where no engine serves them they fail saying so. A down engine fails the read with
+its reason.
 
 The single-page village supersedes the hardware-only floor. It consumes existing
 public reads: `/api/v1/catalog/status`, `/api/v1/delivery/pipelines`, each registered
@@ -92,7 +95,7 @@ Rollback: revert this commit; no backend or stored state changes.
 picks the Trade namespace), `GET /api/v1/telemetry/overview?ns=bifrost-<env>` (Trade API rate, P99 and 5xx; the
 shared Redis and PostgreSQL readings), `GET /api/v1/satellite/bus-deep?env=<env>` (trade bus consumers),
 `GET /api/v1/plugins/ib-gateway/status` (deployment, redis-ib, slots), `GET /api/v1/network/sla`,
-`GET /api/v1/cluster/observability` (monitoring components), and two PromQL instants, `up == 0` and `count(up)`,
+`GET /api/v1/cluster/observability` (monitoring components), and two named PromQL instants, `targets.down` (`up == 0`) and `targets.count` (`count(up)`),
 for scrape targets (the full target list is several MB). Each becomes one lamp group in the Services stage, worded
 by the source's own reachability, status or Prometheus `up`. These replace the retired Observability page.
 Rollback: revert the commit; no backend or stored state changes.
