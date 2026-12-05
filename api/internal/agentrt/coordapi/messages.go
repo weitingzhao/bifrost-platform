@@ -246,6 +246,42 @@ func (rt Routes) HandleLetters(w http.ResponseWriter, r *http.Request) {
 		"note": "texts and summaries are masked for secrets (notice.Redact); account contents have no fixed shape and are not caught. unanswered=1 keeps the asks (kind ask) no letter came back for from their receiver to their sender, filtered before limit; about=<id> keeps letters whose about names the id. waited_seconds is for asks (kind ask, or type ask or decide): to answered_at, or, unanswered, to this answer's read_at, not to the letter's read_at"})
 }
 
+// HandleLetterAsks is how a seat answers the asks sent to it (GET
+// /letters/asks?to=roster:<seat>|thread:<session>&since=): counts and waits
+// only, no text, so any reader reads it, an agent thread too (letter
+// m_01M949KW2N: the station page's asks and reply time). since defaults to
+// a week back, the most it may be.
+func (rt Routes) HandleLetterAsks(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	to := strings.TrimSpace(q.Get("to"))
+	if to == "" || (!strings.HasPrefix(to, coord.RosterPrefix) && actor.KindOf(to) == "") {
+		rt.Host.Error(w, http.StatusBadRequest, "bad_request", "to is roster:<seat id or name> or an actor (thread:<session>)")
+		return
+	}
+	now := time.Now()
+	since := now.Add(-coord.LetterWindow)
+	if s := q.Get("since"); s != "" {
+		t, err := time.Parse(time.RFC3339, s)
+		if err != nil {
+			rt.Host.Error(w, http.StatusBadRequest, "bad_request", "since is an RFC 3339 time")
+			return
+		}
+		since = t
+	}
+	threads, err := rt.roster().ThreadsOf(to)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	out, err := coord.ReadAsksTo(r.Context(), rt.Host.DB(), to, threads, since, now)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"asks": out, "read_at": now.UTC().Format(time.RFC3339),
+		"note": "asks are letters of kind ask (a typed ask or decide) or help to any of the seat's threads, its earlier threads included, from outside them; answered means a later letter of any kind came back from one of those threads to the sender; reply_median_seconds is over the answered ones only, open_oldest_seconds is the oldest unanswered at read_at"})
+}
+
 // wall: coord.thread-read law: LAW-5 四 reviewed: 2026-12-02 guards: a thread, whose identity is a session header no token binds, reading another actor's conversation by naming it revoke: when a thread's identity is bound to its token for reads too basis: wall_blocks
 // HandleThreadMessages is the caller's conversation with another actor, both
 // directions, read or not (GET /messages/thread?with=…&limit=1..100), for the
