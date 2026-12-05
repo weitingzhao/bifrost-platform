@@ -10,15 +10,22 @@
                    requests /api/v1
 
 Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--json]
+               [--records <out.json> [--rule N]]
 Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui and
 ../bifrost-trade-infra/agent-config/claude/skills beside it. A path that is not there is reported as not
 measured, not as zero.
+
+--records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
+repository: scans ui_blocks_unregistered, ui_skill_ungenerated, ui_api_direct, ui_api_imports), each at
+its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,13 +36,16 @@ DEFINE = re.compile(r'defineBlocks\(([^)]*)\)')
 LITERAL = re.compile(r"['\"]([^'\"]+)['\"]")
 GENERATED = '<!-- generated:'
 IMPORT = re.compile(r"^\s*(?:import|export)\b[^'\"]*?from\s+['\"]([^'\"]+)['\"]", re.M)
+# The scan's own definition version, sent as the law-scan record's rule.
+RULE = '1'
+MAX_RECORDS = 2000
 
 
 def sources(root):
     for d, _, files in os.walk(root):
         if 'node_modules' in d:
             continue
-        for f in files:
+        for f in sorted(files):
             if SOURCE.search(f):
                 yield os.path.join(d, f)
 
@@ -45,13 +55,19 @@ def read(path):
         return f.read()
 
 
+def line_of(text, pos):
+    return text.count('\n', 0, pos) + 1
+
+
 def declared(root):
+    """(path, line, id) of every literal id given to defineBlocks, tests left out."""
     out = []
     for p in sources(root):
         if TEST.search(p):
             continue
-        for m in DEFINE.finditer(read(p)):
-            out += [(p, i) for i in LITERAL.findall(m.group(1))]
+        text = read(p)
+        for m in DEFINE.finditer(text):
+            out += [(p, line_of(text, m.start()), i) for i in LITERAL.findall(m.group(1))]
     return out
 
 
@@ -62,16 +78,18 @@ def address_value(block):
 
 
 def direct_lines(root, skip_api):
-    n = 0
+    """(path, line) of every line writing /api/v1 outside api/ (when skip_api), tests left out."""
+    out = []
     for p in sources(root):
         rel = os.path.relpath(p, root)
         if TEST.search(rel) or (skip_api and rel.startswith('api' + os.sep)):
             continue
-        n += sum(1 for line in read(p).splitlines() if '/api/v1' in line)
-    return n
+        out += [(p, n) for n, line in enumerate(read(p).splitlines(), 1) if '/api/v1' in line]
+    return out
 
 
 def client_imports(src):
+    """(path, line, spec) of every import of an api/ client other than engine.ts that requests /api/v1."""
     api = os.path.join(src, 'api')
     clients = set()
     for p in sources(api):
@@ -80,12 +98,14 @@ def client_imports(src):
             continue
         if '/api/v1' in read(p):
             clients.add(os.path.splitext(p)[0])
-    n = 0
+    out = []
     for p in sources(src):
         rel = os.path.relpath(p, src)
         if TEST.search(rel) or rel.startswith('api' + os.sep):
             continue
-        for spec in IMPORT.findall(read(p)):
+        text = read(p)
+        for m in IMPORT.finditer(text):
+            spec = m.group(1)
             if spec.startswith('@/'):
                 target = os.path.join(src, spec[2:])
             elif spec.startswith('.'):
@@ -93,8 +113,67 @@ def client_imports(src):
             else:
                 continue
             if os.path.splitext(target)[0] in clients or target in clients:
-                n += 1
-    return n
+                out.append((p, line_of(text, m.start()), spec))
+    return out
+
+
+def ungenerated(skills, registry, ids):
+    """(path, line, name) of every skill line describing a registered block in a file with no generated header."""
+    names = {address_value(b) for b in registry['blocks']} | ids
+    row = re.compile(r'^\s*(?:\|\s*`|#+\s*)(' + '|'.join(re.escape(x) for x in sorted(names, key=len, reverse=True)) + r')\b')
+    out = []
+    for d, _, files in os.walk(skills):
+        for f in sorted(files):
+            if not f.endswith('.md'):
+                continue
+            p = os.path.join(d, f)
+            text = read(p)
+            if text.lstrip().startswith(GENERATED):
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
+                m = row.match(line)
+                if m:
+                    out.append((p, n, m.group(1)))
+    return out
+
+
+def git_root(path):
+    try:
+        return subprocess.check_output(['git', '-C', path, 'rev-parse', '--show-toplevel'], text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def repo_name(top):
+    """The repository's name: its origin's last path part, else the checkout's directory name."""
+    try:
+        url = subprocess.check_output(['git', '-C', top, 'remote', 'get-url', 'origin'], text=True, stderr=subprocess.DEVNULL).strip()
+        name = re.sub(r'\.git$', '', url.rstrip('/').rsplit('/', 1)[-1])
+        if name:
+            return name
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return os.path.basename(top)
+
+
+def git_head(root):
+    return subprocess.check_output(['git', '-C', root, 'rev-parse', 'HEAD'], text=True).strip()
+
+
+def records(places_by_scan, now):
+    """Law-scan records, one per (scan, repository) whose root is a git checkout."""
+    out = []
+    for scan, (kind, places, roots) in places_by_scan.items():
+        for root in roots:
+            top = git_root(root)
+            if top is None:
+                continue
+            repo = repo_name(top)
+            items = [{'file': os.path.relpath(p, top), 'line': n, 'clause': 'ZONE-2', 'kind': kind, 'ref': ref}
+                     for p, n, ref in places if os.path.abspath(p).startswith(top + os.sep)]
+            out.append({'scan': scan, 'rule': RULE, 'repo': repo, 'commit': git_head(top), 'checked_at': now,
+                        'count': len(items), 'records': items[:MAX_RECORDS], 'truncated': len(items) > MAX_RECORDS})
+    return out
 
 
 def main():
@@ -102,6 +181,7 @@ def main():
     ap.add_argument('--ui', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-ui'))
     ap.add_argument('--skills', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-infra', 'agent-config', 'claude', 'skills'))
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--records')
     a = ap.parse_args()
 
     registry = json.loads(read(os.path.join(PLATFORM, 'console', 'ui-blocks.json')))
@@ -109,46 +189,48 @@ def main():
     console_src = os.path.join(PLATFORM, 'console', 'src')
     ui_src = os.path.join(a.ui, 'src')
     has_ui = os.path.isdir(ui_src)
+    has_skills = os.path.isdir(a.skills)
 
     decl = declared(console_src) + (declared(ui_src) if has_ui else [])
-    unregistered = sorted({i for _, i in decl if i not in ids})
+    unregistered = [(p, n, i) for p, n, i in decl if i not in ids]
+    skill_rows = ungenerated(a.skills, registry, ids) if has_skills else []
+    direct_console = direct_lines(console_src, True)
+    direct_ui = direct_lines(ui_src, False) if has_ui else []
+    imports = client_imports(console_src)
 
     out = {
         'registered': len(ids),
-        'declared': len({i for _, i in decl}),
-        's2_unregistered': len(unregistered),
-        'unregistered_ids': unregistered,
-        'not_declared': sorted(ids - {i for _, i in decl}),
+        'declared': len({i for _, _, i in decl}),
+        's2_unregistered': len({i for _, _, i in unregistered}),
+        'unregistered_ids': sorted({i for _, _, i in unregistered}),
+        'not_declared': sorted(ids - {i for _, _, i in decl}),
+        's2_ungenerated': len(skill_rows) if has_skills else None,
+        's1_direct': {'console': len(direct_console), 'bifrost-ui': len(direct_ui) if has_ui else None},
+        's1_imports': len(imports),
     }
-
-    if os.path.isdir(a.skills):
-        names = {address_value(b) for b in registry['blocks']} | ids
-        row = re.compile(r'^\s*(?:\|\s*`|#+\s*)(' + '|'.join(re.escape(x) for x in sorted(names, key=len, reverse=True)) + r')\b')
-        count = 0
-        for d, _, files in os.walk(a.skills):
-            for f in files:
-                if not f.endswith('.md'):
-                    continue
-                text = read(os.path.join(d, f))
-                if text.lstrip().startswith(GENERATED):
-                    continue
-                count += sum(1 for line in text.splitlines() if row.match(line))
-        out['s2_ungenerated'] = count
-    else:
-        out['s2_ungenerated'] = None
+    if not has_skills:
         out['s2_ungenerated_note'] = f'not measured: no skills directory at {a.skills}'
-
-    out['s1_direct'] = {'console': direct_lines(console_src, True), 'bifrost-ui': direct_lines(ui_src, False) if has_ui else None}
-    out['s1_imports'] = client_imports(console_src)
     if not has_ui:
         out['ui_note'] = f'bifrost-ui not measured: no checkout at {a.ui}'
+
+    if a.records:
+        now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        ui_roots = [ui_src] if has_ui else []
+        recs = records({
+            'ui_blocks_unregistered': ('unregistered-block', unregistered, [console_src] + ui_roots),
+            'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else []),
+            'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots),
+            'ui_api_imports': ('api-client-import', imports, [console_src]),
+        }, now)
+        with open(a.records, 'w', encoding='utf-8') as f:
+            json.dump(recs, f, ensure_ascii=False)
 
     if a.json:
         json.dump(out, sys.stdout, ensure_ascii=False, indent=2)
         print()
         return
     print(f"s2 unregistered block ids: {out['s2_unregistered']} (declared {out['declared']}, registered {out['registered']})")
-    for i in unregistered:
+    for i in out['unregistered_ids']:
         print(f'  not in the registry: {i}')
     print(f"s2 block entries in skills without a generated header: {out['s2_ungenerated'] if out['s2_ungenerated'] is not None else out['s2_ungenerated_note']}")
     d = out['s1_direct']
