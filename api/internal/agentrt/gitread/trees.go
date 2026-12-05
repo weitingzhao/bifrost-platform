@@ -1,6 +1,9 @@
 package gitread
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -157,8 +160,35 @@ const (
 // one after another. The files are the same and each is read once; only the
 // order changes. A file that fails here is read again when it is asked for.
 func (g *Trees) Prefetch(ctx context.Context, repo string, listing map[string]TreeEntry) {
+	g.PrefetchCommit(ctx, repo, "", listing)
+}
+
+// PrefetchCommit is Prefetch for the tree of commit: a cold tree's Go files
+// come from one archive of the commit, each kept only when its bytes hash to
+// the blob id the listing names; what the archive did not give (or all of
+// them, when it could not be read or commit is not a full id) is read a blob
+// at a time as Prefetch does. 3-4-verify-release-ci/I29: 12-05 12:26 CT, the
+// first nine minutes of a new STG api and workers read 3,566 platform blobs
+// from Gitea one request each, with Gitea at 2.75 cores; platform's archive
+// is about 7.5 MB, one request.
+func (g *Trees) PrefetchCommit(ctx context.Context, repo, commit string, listing map[string]TreeEntry) {
+	missing := g.missingGo(listing)
+	if len(missing) < coldBlobs {
+		return
+	}
+	if CommitID.MatchString(commit) {
+		if err := g.readArchive(ctx, repo, commit, missing); err == nil {
+			missing = g.stillMissing(missing)
+		}
+	}
+	g.prefetchBlobs(ctx, repo, missing)
+}
+
+// missingGo are the blob ids of a listing's Go files the cache does not hold.
+func (g *Trees) missingGo(listing map[string]TreeEntry) []string {
 	var missing []string
 	g.mu.Lock()
+	defer g.mu.Unlock()
 	for p, e := range listing {
 		if e.Type != "blob" || !(strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "/go.mod") || p == "go.mod") {
 			continue
@@ -167,8 +197,67 @@ func (g *Trees) Prefetch(ctx context.Context, repo string, listing map[string]Tr
 			missing = append(missing, e.SHA)
 		}
 	}
-	g.mu.Unlock()
-	if len(missing) < coldBlobs {
+	return missing
+}
+
+// stillMissing are the ids of missing the cache does not hold now.
+func (g *Trees) stillMissing(missing []string) []string {
+	var out []string
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, id := range missing {
+		if _, ok := g.blobs[id]; !ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// archiveBytes bounds one commit's archive (platform's is about 7.5 MB).
+const archiveBytes = 256 << 20
+
+// readArchive reads the tar.gz archive of commit and keeps every regular
+// file whose blob id is one of want. Gitea writes the archive with git
+// archive, which may rewrite a file (export-subst); such a file hashes to
+// another id and is left for a blob read.
+func (g *Trees) readArchive(ctx context.Context, repo, commit string, want []string) error {
+	body, err := g.Get(ctx, url.PathEscape(repo)+"/archive/"+commit+".tar.gz", archiveBytes)
+	if err != nil {
+		return err
+	}
+	wanted := make(map[string]bool, len(want))
+	for _, id := range want {
+		wanted[id] = true
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("gitea: archive of %s@%s: %w", repo, commit, err)
+	}
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("gitea: archive of %s@%s: %w", repo, commit, err)
+		}
+		if h.Typeflag != tar.TypeReg || h.Size > 16<<20 {
+			continue
+		}
+		raw, err := io.ReadAll(tr)
+		if err != nil {
+			return fmt.Errorf("gitea: archive of %s@%s: %w", repo, commit, err)
+		}
+		if id := blobID(string(raw)); wanted[id] {
+			g.keep(id, raw)
+		}
+	}
+}
+
+// prefetchBlobs reads ids a few at a time, each once.
+func (g *Trees) prefetchBlobs(ctx context.Context, repo string, missing []string) {
+	if len(missing) == 0 {
 		return
 	}
 	next := make(chan string)
@@ -246,8 +335,17 @@ func (g *Trees) readBlob(ctx context.Context, repo, id string) ([]byte, error) {
 	if err != nil || doc.Encoding != "base64" || blobID(string(raw)) != id {
 		return nil, fmt.Errorf("gitea: blob %s of %s is not what was asked for", id, repo)
 	}
+	g.keep(id, raw)
+	return raw, nil
+}
+
+// keep puts a blob in the cache.
+func (g *Trees) keep(id string, raw []byte) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if _, ok := g.blobs[id]; ok {
+		return
+	}
 	if g.size+len(raw) > blobCacheBytes {
 		g.blobs, g.size = nil, 0 // start over rather than track ages: a plan reads a few MB
 	}
@@ -256,7 +354,6 @@ func (g *Trees) readBlob(ctx context.Context, repo, id string) ([]byte, error) {
 	}
 	g.blobs[id] = raw
 	g.size += len(raw)
-	return raw, nil
 }
 
 // MainHead is the commit main of repo is at, as Gitea says.

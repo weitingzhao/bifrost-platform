@@ -36,7 +36,7 @@ func GiteaTrees(g *gitread.Trees) TreesFunc {
 		if err != nil {
 			return nil, err
 		}
-		g.Prefetch(ctx, repo, listing)
+		g.PrefetchCommit(ctx, repo, commit, listing)
 		return unitplan.NewTree(rootID, entries, func(id string) ([]byte, error) { return g.Blob(ctx, repo, id) })
 	}
 }
