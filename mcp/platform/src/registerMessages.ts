@@ -50,6 +50,7 @@ export function registerMessageTools(reg: Reg): void {
       task_id: z.string().optional().describe('The task this letter is about (m_…): a delivery, or its sender\'s verdict or new priority'),
       verdict: z.enum(TASK_VERDICTS).optional().describe('The sender\'s word on its task, with task_id'),
       priority: z.enum(TASK_PRIORITIES).optional().describe('A task\'s new priority, with task_id, while it is unread'),
+      executor: z.string().max(200).optional().describe('With task_id, sent by the task\'s receiver: the thread:<session> doing its work (a Codex run a desk started); list_tasks reads it as the task\'s executor while the task is open'),
       matter: z.string().regex(/^[a-z][a-z0-9-]{1,31}$/).optional()
         .describe('Whose domain the matter is: a domain id from config/domain-ownership.json (plan, coordination, audit…) or unknown; it goes on the ledger so Audit can count asks about your own domain and hand-overs of the receiver\'s own'),
     },
@@ -58,7 +59,7 @@ export function registerMessageTools(reg: Reg): void {
 
   reg(
     'list_tasks',
-    `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds, cost and unverified (its receiver\'s first deliver letter\'s cost and unverified parts, when it says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed) or all. ${MESSAGE_DATA_NOTE}`,
+    `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds, executor (the thread its receiver named doing the work, or the receiver), cost and unverified (its receiver\'s first deliver letter\'s cost and unverified parts, when it says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed) or all. ${MESSAGE_DATA_NOTE}`,
     { for: z.string().optional(), state: z.enum(['open', 'all']).optional() },
     async (input) => compact(await listTasks(input)),
   )

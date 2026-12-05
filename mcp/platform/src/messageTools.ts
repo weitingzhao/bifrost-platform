@@ -46,6 +46,8 @@ export interface SendInput {
   task_id?: string
   verdict?: TaskVerdict
   priority?: TaskPriority
+  /** The thread doing the task named in task_id (its receiver only). */
+  executor?: string
 }
 
 /**
@@ -75,6 +77,7 @@ export async function send(
     const built = buildEnvelope({
       type: input.type, summary: input.summary, text: input.body, refs: input.refs, about: input.about, reply_to: input.reply_to,
       deliver: input.deliver, task: input.task, task_id: input.task_id, verdict: input.verdict, priority: input.priority,
+      executor: input.executor,
     })
     if ('error' in built) return built
     if (input.kind && input.kind !== built.kind) {
@@ -87,8 +90,8 @@ export async function send(
     if (!missing.length || !sent || typeof sent !== 'object' || 'error' in (sent as object)) return sent
     return { ...(sent as Record<string, unknown>), missing_parts: missing, missing_note: `sent; a hand-over has six parts (deliver: ${DELIVER_PARTS.join(', ')}): this one lacks ${missing.join(', ')}` }
   }
-  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to || input.deliver || input.task || input.task_id || input.verdict || input.priority) {
-    return { error: 'summary, refs, about, reply_to, deliver, task, task_id, verdict and priority go with a type' }
+  if (input.summary != null || input.refs?.length || input.about?.length || input.reply_to || input.deliver || input.task || input.task_id || input.verdict || input.priority || input.executor) {
+    return { error: 'summary, refs, about, reply_to, deliver, task, task_id, verdict, priority and executor go with a type' }
   }
   if (!input.kind || !input.body) return { error: 'a message without a type needs kind and body' }
   return sendMessage({ to: input.to, kind: input.kind, body: input.body, matter: input.matter }, d)

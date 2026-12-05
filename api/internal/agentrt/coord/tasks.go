@@ -15,7 +15,10 @@ package coord
 //	expired    past need_by and still not read
 //
 // A later letter of its sender naming it in task_id with a priority changes
-// its priority while it is queued. Expiry and overdue are read against the
+// its priority while it is queued. A letter of its receiver naming it (in
+// task_id, or in reply_to as the work desk's "taken" note does) with an
+// executor names the thread doing the work (a Codex run the desk started);
+// OpenTasksExecutedBy reads it back for the ledger's seat check (LAW-5). Expiry and overdue are read against the
 // task's own need_by, not the four hours of an ask (seat.ask.overdue counts
 // kind ask; a task is stored as kind handover).
 
@@ -79,6 +82,10 @@ type Task struct {
 	// Unverified is what the same letter says was not verified (its
 	// deliver.unverified part), masked and empty as Cost is.
 	Unverified string `json:"unverified,omitempty"`
+	// Executor is the thread doing the work: the last thread its receiver
+	// named in an executor letter before the task closed; its receiver when
+	// none was named.
+	Executor string `json:"executor,omitempty"`
 	// CancelLate is a cancel its sender sent after the task was read: the
 	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
@@ -97,6 +104,8 @@ type taskLetter struct {
 	typ          string
 	summary      string
 	taskID       string
+	replyTo      string
+	executor     string
 	verdict      string
 	priority     string
 	spec         *TaskSpec
@@ -113,6 +122,8 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 		Verdict  string    `json:"verdict"`
 		Priority string    `json:"priority"`
 		Task     *TaskSpec `json:"task"`
+		ReplyTo  string    `json:"reply_to"`
+		Executor string    `json:"executor"`
 		Deliver  *struct {
 			Cost       string `json:"cost"`
 			Unverified string `json:"unverified"`
@@ -128,6 +139,12 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 	}
 	if envelopeMessageID.MatchString(env.TaskID) {
 		l.taskID = env.TaskID
+	}
+	if envelopeMessageID.MatchString(env.ReplyTo) {
+		l.replyTo = env.ReplyTo
+	}
+	if writer.KindOf(env.Executor) == "thread" {
+		l.executor = env.Executor
 	}
 }
 
@@ -216,11 +233,19 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 		tasks = append(tasks, t)
 	}
 	for _, l := range ls {
+		if l.executor != "" && l.taskID == "" {
+			if i, ok := at[l.replyTo]; ok && succ.Same(l.from, tasks[i].To) && tasks[i].Delivery == "" && tasks[i].VerdictAt == nil {
+				tasks[i].Executor = l.executor
+			}
+		}
 		i, ok := at[l.taskID]
 		if !ok || l.id == l.taskID {
 			continue
 		}
 		t := &tasks[i]
+		if l.executor != "" && succ.Same(l.from, t.To) && t.Delivery == "" && t.VerdictAt == nil {
+			t.Executor = l.executor
+		}
 		if succ.Same(l.from, t.To) && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
 			t.Cost = notice.Redact(l.cost)
 		}
@@ -271,6 +296,9 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 			end = *t.VerdictAt
 		}
 		t.WaitedSeconds = int64(end.Sub(t.At) / time.Second)
+		if t.Executor == "" && writer.KindOf(t.To) == "thread" {
+			t.Executor = t.To
+		}
 		t.Overdue = t.Open() && t.NeedBy != nil && now.After(*t.NeedBy)
 	}
 	for _, q := range queues {
@@ -299,4 +327,88 @@ func redactSpec(s TaskSpec) TaskSpec {
 		s.Context = ctx
 	}
 	return s
+}
+
+// OpenTasksExecutedBy is who handed out the tasks a thread is doing now: the
+// distinct senders, sorted, of the open tasks (queued or claimed) of the last
+// TaskWindow whose Executor is thread. The ledger lets an executor write its
+// sender's line while the task is open, since a Codex run the work desk
+// starts is a new thread no roster names (5-approvals/I11, LAW-5).
+//
+// It reads only the letters naming thread in their body, then the letters
+// about the tasks those name, not the whole mailbox (some 7,700 letters a
+// month): a ledger write calls it.
+func OpenTasksExecutedBy(ctx context.Context, db eventlog.DB, thread string, now time.Time) ([]string, error) {
+	if writer.KindOf(thread) != "thread" {
+		return nil, eventlog.Invalid("%q is not a thread", thread)
+	}
+	since := now.Add(-TaskWindow)
+	var ls []taskLetter
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		named, err := taskLettersContaining(ctx, tx, []string{thread}, since)
+		if err != nil {
+			return err
+		}
+		ids := map[string]bool{}
+		for _, l := range named {
+			switch {
+			case l.typ == "task" && l.to == thread:
+				ids[l.id] = true
+			case l.executor == thread && l.taskID != "":
+				ids[l.taskID] = true
+			case l.executor == thread && l.replyTo != "":
+				ids[l.replyTo] = true
+			}
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		keys := make([]string, 0, len(ids))
+		for id := range ids {
+			keys = append(keys, id)
+		}
+		sort.Strings(keys)
+		ls, err = taskLettersContaining(ctx, tx, keys, since)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, t := range TasksOf(ls, now, nil) {
+		if t.Open() && t.Executor == thread && !seen[t.From] {
+			seen[t.From] = true
+			out = append(out, t.From)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// taskLettersContaining reads, oldest first, the letters since then that may
+// be or name a task and whose id, receiver or body holds one of words.
+func taskLettersContaining(ctx context.Context, tx pgx.Tx, words []string, since time.Time) ([]taskLetter, error) {
+	rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.created_at, m.acked_at, b.body
+	  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
+	  WHERE m.created_at >= $1 AND m.message_kind IN ('handover', 'note')
+	    AND (m.message_id = ANY($2) OR m.to_actor_id = ANY($2) OR EXISTS (SELECT 1 FROM unnest($2::text[]) w WHERE position(convert_to(w, 'UTF8') IN b.body) > 0))
+	  ORDER BY m.created_at, m.message_id`, since, words)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ls []taskLetter
+	for rows.Next() {
+		var l taskLetter
+		var body []byte
+		if err := rows.Scan(&l.id, &l.from, &l.to, &l.at, &l.readAt, &body); err != nil {
+			return nil, err
+		}
+		parseTaskLetter(&l, body)
+		if l.typ != "" {
+			ls = append(ls, l)
+		}
+	}
+	return ls, rows.Err()
 }

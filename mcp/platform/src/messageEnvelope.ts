@@ -100,6 +100,8 @@ export interface Envelope {
   task_id?: string
   verdict?: TaskVerdict
   priority?: TaskPriority
+  /** The thread doing a task its receiver names (with task_id): a Codex run the desk started. */
+  executor?: string
 }
 
 export interface EnvelopeInput {
@@ -114,6 +116,8 @@ export interface EnvelopeInput {
   task_id?: string
   verdict?: TaskVerdict
   priority?: TaskPriority
+  /** The thread doing a task its receiver names (with task_id): a Codex run the desk started. */
+  executor?: string
 }
 
 /** The parts of a deliver envelope that are missing or blank, in DELIVER_PARTS order. */
@@ -151,6 +155,11 @@ export function buildEnvelope(input: EnvelopeInput): { kind: string; body: strin
     if (input.priority && !TASK_PRIORITIES.includes(input.priority)) return { error: `priority is one of ${TASK_PRIORITIES.join(', ')}` }
     if (input.verdict) env.verdict = input.verdict
     if (input.priority) env.priority = input.priority
+  }
+  if (input.executor) {
+    if (!input.task_id) return { error: 'executor goes with task_id: the task whose work that thread is doing' }
+    if (!/^thread:[A-Za-z0-9_.-]{1,120}$/.test(input.executor)) return { error: 'executor is a thread:<session> address' }
+    env.executor = input.executor
   }
   if (input.deliver) {
     if (input.type !== 'deliver') return { error: 'deliver parts go with type deliver' }
@@ -229,6 +238,7 @@ export function present(m: InboxMessage, detail: Detail): Record<string, unknown
     if (env.task_id) head.task_id = env.task_id
     if (env.verdict) head.verdict = env.verdict
     if (env.priority) head.priority = env.priority
+    if (env.executor) head.executor = env.executor
     if (whole) head.text = env.text ?? ''
     if (whole && env.deliver) head.deliver = env.deliver
     if (whole && env.task) head.task = env.task

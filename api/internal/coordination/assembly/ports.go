@@ -22,6 +22,7 @@ var CoordPostMessage = coord.PostMessage
 
 type CoordProblemsRoute = coord.ProblemsRoute
 
+var CoordOpenTasksExecutedBy = coord.OpenTasksExecutedBy
 var CoordReadLetters = coord.ReadLetters
 var CoordReadRecipientMail = coord.ReadRecipientMail
 

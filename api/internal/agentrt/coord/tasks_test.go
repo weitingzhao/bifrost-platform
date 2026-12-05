@@ -167,3 +167,44 @@ func TestAReceiversStatusLetterDoesNotDeliver(t *testing.T) {
 		t.Fatalf("a status letter delivered the task: state %q delivery %q", tk.State, tk.Delivery)
 	}
 }
+
+// 2026-12-05, approvals line's letter m_01M92Y7E3NE4G3D1AQG0PRMKP0 (5-approvals/I11):
+// a Codex run the work desk starts is a new thread no roster names, so the
+// ledger cannot tell it works for the line that sent the order. The desk's
+// letter naming the task (task_id, or reply_to as its "taken" note does) and
+// an executor makes that thread the task's executor; a letter of anyone else
+// naming one does not, nor one after the delivery. Positive control: the
+// last case reads the receiver as executor, the default.
+func TestTheReceiverNamesTheTasksExecutor(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)
+	const desk, line, codex, other = "thread:local_desk", "thread:local_line", "thread:01a244bd-93db-75d0-a2f8-25048d32ebd9", "thread:local_other"
+	a, b := "m_01M92Y7E3NE4G3D1AQG0PRMKA0", "m_01M92Y7E3NE4G3D1AQG0PRMKB0"
+	spec := &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}
+	ls := []taskLetter{
+		{id: a, from: line, to: desk, at: t0, readAt: &t0, typ: "task", spec: spec},
+		{id: b, from: line, to: desk, at: t0, readAt: &t0, typ: "task", spec: spec},
+		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK01", from: other, to: line, at: t0.Add(time.Minute), typ: "note", taskID: a, executor: other},
+		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK02", from: desk, to: line, at: t0.Add(2 * time.Minute), typ: "note", replyTo: a, executor: codex},
+		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK03", from: desk, to: line, at: t0.Add(3 * time.Minute), typ: "deliver", taskID: b},
+		{id: "m_01M92Y7E3NE4G3D1AQG0PRMK04", from: desk, to: line, at: t0.Add(4 * time.Minute), typ: "status", taskID: b, executor: codex},
+	}
+	tasks := TasksOf(ls, t0.Add(time.Hour), nil)
+	if tasks[0].Executor != codex || tasks[0].State != "claimed" {
+		t.Fatalf("the desk named the executor in reply to the order: %+v", tasks[0])
+	}
+	if tasks[1].Executor != desk {
+		t.Fatalf("a task's executor named after its delivery: %q, want its receiver", tasks[1].Executor)
+	}
+}
+
+func TestAnExecutorIsAThread(t *testing.T) {
+	var l taskLetter
+	parseTaskLetter(&l, []byte(`{"v":1,"type":"status","summary":"s","task_id":"m_01M92Y7E3NE4G3D1AQG0PRMKA0","executor":"roster:3-ci"}`))
+	if l.executor != "" {
+		t.Fatalf("executor %q from a roster address", l.executor)
+	}
+	parseTaskLetter(&l, []byte(`{"v":1,"type":"status","summary":"s","reply_to":"m_01M92Y7E3NE4G3D1AQG0PRMKA0","executor":"thread:01a244bd-93db-75d0-a2f8-25048d32ebd9"}`))
+	if l.executor == "" || l.replyTo == "" {
+		t.Fatalf("a thread executor in reply to an order: %+v", l)
+	}
+}

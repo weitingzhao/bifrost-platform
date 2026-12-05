@@ -217,6 +217,17 @@ describe('task letters', () => {
     assert.ok(!('error' in w))
     assert.equal(JSON.parse(w.body).verdict, 'withdrawn')
   })
+  // 2026-12-05, approvals line's letter m_01M92Y7E3NE4G3D1AQG0PRMKP0 (5-approvals/I11): a task's
+  // receiver names the Codex thread doing it. Positive control: the last case goes out.
+  it('an executor goes with task_id and is a thread', () => {
+    const id = 'm_01M8WZ3TEC5HPQCHK0RC0MXCXQ'
+    const codex = 'thread:01a244bd-93db-75d0-a2f8-25048d32ebd9'
+    assert.match(String((buildEnvelope({ type: 'status', summary: 's', executor: codex }) as { error: string }).error), /task_id/)
+    assert.match(String((buildEnvelope({ type: 'status', summary: 's', task_id: id, executor: 'roster:3-ci' }) as { error: string }).error), /thread/)
+    const ok = buildEnvelope({ type: 'status', summary: 'taken', task_id: id, executor: codex })
+    assert.ok(!('error' in ok))
+    assert.equal(JSON.parse(ok.body).executor, codex)
+  })
   // 2026-12-03, LANE-COMMTASK, found by the work desk (m_01M8XJXNFKRA77R3TSQBCGZZ33): present() dropped
   // task_id, verdict, priority and the work order, so a work desk reading a delivery could not tell
   // which task it closed.
