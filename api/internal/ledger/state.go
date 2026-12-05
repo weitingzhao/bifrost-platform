@@ -59,8 +59,21 @@ type Evidence struct {
 	Reading func(ctx context.Context, r ReadingRef) (float64, bool, error)
 	// Live is what the platform's own records say of a line's thread.
 	Live func(ctx context.Context, line string) (Liveness, error)
+	// Request is the state of the approval card or question an item names
+	// (kind "approval" or "question", ref its number or id); found false when
+	// there is none.
+	Request func(ctx context.Context, kind, ref string) (RequestState, bool, error)
 	// Now is the clock (nil: time.Now).
 	Now func() time.Time
+}
+
+// RequestState is an approval card's or a question's state as an item's
+// wait reads it: Open while it still waits on a decision.
+type RequestState struct {
+	Number int       `json:"number,omitempty"`
+	Status string    `json:"status"`
+	Open   bool      `json:"open"`
+	At     time.Time `json:"at,omitempty"`
 }
 
 // Liveness is whether a line is alive, from the platform's own records: its
@@ -109,7 +122,7 @@ func (l *Liveness) judge(now time.Time) {
 
 // EvidenceRef is one piece of an item's evidence on the page.
 type EvidenceRef struct {
-	Kind string    `json:"kind"` // commit or audit
+	Kind string    `json:"kind"` // commit, audit, approval or question
 	Ref  string    `json:"ref"`
 	At   time.Time `json:"at"`
 	Note string    `json:"note,omitempty"`

@@ -203,6 +203,35 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			return out, nil
 		},
+		// The card or question an item waits on, from their own records: an
+		// approval is open while pending, a question while open.
+		Request: func(ctx context.Context, kind, ref string) (ownerassembly.LedgerRequestState, bool, error) {
+			switch kind {
+			case "approval":
+				if s.approvals == nil {
+					return ownerassembly.LedgerRequestState{}, false, errors.New("approvals not wired")
+				}
+				a, ok, err := s.approvals.Lookup(ref)
+				if err != nil || !ok {
+					return ownerassembly.LedgerRequestState{}, false, err
+				}
+				at := a.DecidedAt
+				if at.IsZero() {
+					at = a.CreatedAt
+				}
+				return ownerassembly.LedgerRequestState{Number: a.Number, Status: a.Status, Open: a.Status == "pending", At: at}, true, nil
+			case "question":
+				if s.questionRuntime == nil || s.questionRuntime.Svc == nil {
+					return ownerassembly.LedgerRequestState{}, false, errors.New("questions not wired")
+				}
+				q, ok, err := s.questionRuntime.Svc.Lookup(ref)
+				if err != nil || !ok {
+					return ownerassembly.LedgerRequestState{}, false, err
+				}
+				return ownerassembly.LedgerRequestState{Number: q.Number, Status: q.Status, Open: q.Status == "open"}, true, nil
+			}
+			return ownerassembly.LedgerRequestState{}, false, nil
+		},
 		// A line's liveness from the platform's own records: its thread's
 		// last commit (the lineage), last read of its mailbox, last status.
 		Live: func(ctx context.Context, line string) (ownerassembly.LedgerLiveness, error) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -161,6 +162,7 @@ type ItemView struct {
 	Commits   []string  `json:"commits"`
 	Dropped   string    `json:"dropped,omitempty"`
 	WaitingOn string    `json:"waiting_on,omitempty"`
+	Request   string    `json:"request,omitempty"`
 	Refs      []string  `json:"refs"`
 	Version   int       `json:"version"`
 	Since     time.Time `json:"since"`
@@ -335,7 +337,33 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	if rt.Evidence.Audit != nil {
 		v, audited, _ = rt.Evidence.Audit(ctx, e.ID)
 	}
-	return stateOf(e, commits, v, audited, rt.now())
+	if e.Request == "" || e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
+		return stateOf(e, commits, v, audited, rt.now())
+	}
+	kind, ref, _ := strings.Cut(e.Request, ":")
+	if rt.Evidence.Request == nil {
+		st := stateOf(e, commits, v, audited, rt.now())
+		st.Reason += "; " + e.Request + " not read"
+		return st
+	}
+	rs, found, err := rt.Evidence.Request(ctx, kind, ref)
+	switch {
+	case err != nil:
+		st := stateOf(e, commits, v, audited, rt.now())
+		st.Reason += "; " + e.Request + " not read: " + err.Error()
+		return st
+	case !found:
+		return State{Status: StateWarn, Reason: "waits on " + e.Request + ", which does not exist", Evidence: []EvidenceRef{}}
+	case rs.Open:
+		return State{Status: StateBoundary, Reason: fmt.Sprintf("waits on %s (%s)", e.Request, rs.Status),
+			Evidence: []EvidenceRef{{Kind: kind, Ref: e.Request, At: rs.At, Note: rs.Status}}}
+	}
+	// Decided or expired: the item no longer waits on it.
+	e.WaitingOn, e.Wait = "", nil
+	st := stateOf(e, commits, v, audited, rt.now())
+	st.Reason += fmt.Sprintf("; %s %s", e.Request, rs.Status)
+	st.Evidence = append(st.Evidence, EvidenceRef{Kind: kind, Ref: e.Request, At: rs.At, Note: rs.Status})
+	return st
 }
 
 func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
@@ -407,11 +435,11 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	for _, id := range ids {
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
-			WaitingOn: v.WaitingOn, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
+			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
-			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn}, commits)
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request}, commits)
 			d.HandedIn = append(d.HandedIn, iv)
 			continue
 		}
@@ -665,6 +693,10 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 	}{v, hints(e)})
 }
 
+// cardMention is a waiting_on that names an approval card (#865) or a
+// question (q_…).
+var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
+
 // hints are what a written item lacks for its page to place it: said in the
 // receipt, never refused (a probe, LAW-17 六).
 func hints(e Entry) []string {
@@ -677,6 +709,9 @@ func hints(e Entry) []string {
 	}
 	if e.WaitingOn != "" && e.Wait == nil {
 		out = append(out, "waiting_on without wait: it never turns warn; give wait {what, since, max_minutes, escalate_to}")
+	}
+	if e.Request == "" && cardMention.MatchString(e.WaitingOn) {
+		out = append(out, "waiting_on names a card or question: put it in request (approval:<n> or question:<n>) so a decision ends the wait")
 	}
 	if e.Wait != nil && e.Wait.MaxMinutes <= 0 {
 		out = append(out, "wait without max_minutes: it never turns warn")

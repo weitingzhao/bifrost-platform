@@ -199,6 +199,12 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 				return 0, false, nil
 			}
 			return a.LedgerEvidence.Reading(ctx, r)
+		},
+		Request: func(ctx context.Context, kind, ref string) (ownerassembly.LedgerRequestState, bool, error) {
+			if a == nil || a.LedgerEvidence.Request == nil {
+				return ownerassembly.LedgerRequestState{}, false, errors.New("the agent runtime is not wired")
+			}
+			return a.LedgerEvidence.Request(ctx, kind, ref)
 		}}
 	rules := verificationassembly.RulesRoutes{Host: host{a}, Verify: deliveryassembly.PolicyVerifyAnchored}
 	delivery := deliveryassembly.APIRoutes{Host: host{a}, Boundaries: boundarySource,

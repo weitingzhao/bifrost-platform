@@ -13,12 +13,13 @@ import (
 // wires them: the routes, what a read computes states from, and the readings
 // the approvals domain lends a standard.
 type (
-	LedgerRoutes     = lineledger.Routes
-	LedgerEvidence   = lineledger.Evidence
-	LedgerCommit     = lineledger.Commit
-	LedgerLiveness   = lineledger.Liveness
-	LedgerReadingRef = lineledger.ReadingRef
-	LedgerVerdict    = lineledger.Verdict
+	LedgerRoutes       = lineledger.Routes
+	LedgerEvidence     = lineledger.Evidence
+	LedgerCommit       = lineledger.Commit
+	LedgerLiveness     = lineledger.Liveness
+	LedgerReadingRef   = lineledger.ReadingRef
+	LedgerVerdict      = lineledger.Verdict
+	LedgerRequestState = lineledger.RequestState
 )
 
 // LedgerApprovalsReading answers a standard's reading from the approval records.

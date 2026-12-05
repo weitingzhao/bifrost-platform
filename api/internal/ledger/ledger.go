@@ -77,6 +77,11 @@ type Entry struct {
 	Dropped string `json:"dropped,omitempty"`
 	// WaitingOn says whom or what the item waits on (another line, the Owner).
 	WaitingOn string `json:"waiting_on,omitempty"`
+	// Request is the approval card or question an item waits on,
+	// "approval:<number or id>" or "question:<number or id>": while it is
+	// open the item reads boundary, and once it is decided or expired the
+	// item no longer waits, whatever waiting_on says.
+	Request string `json:"request,omitempty"`
 	// Refs are links or artifact ids hung on the entry.
 	Refs []string `json:"refs,omitempty"`
 	// Wait is what an item waits on, in the four parts of a seat's status
@@ -143,6 +148,10 @@ var ErrNotYours = errors.New("ledger: only a thread that sits the line writes it
 // Seats answers the lines an actor sits (seat ids of the roster).
 type Seats func(actor string) []string
 
+// requestRE is an item's request: an approval card or a question, by
+// number or id.
+var requestRE = regexp.MustCompile(`^(approval|question):[A-Za-z0-9_-]{1,64}$`)
+
 func (e Entry) check() error {
 	if !lineRE.MatchString(e.Line) {
 		return eventlog.Invalid("line %q is not a seat id", e.Line)
@@ -169,6 +178,9 @@ func (e Entry) check() error {
 		if !workRE.MatchString(w) {
 			return eventlog.Invalid("work %q is not TD-n, W-n or LANE-name", w)
 		}
+	}
+	if e.Request != "" && (!requestRE.MatchString(e.Request) || e.Kind != KindItem) {
+		return eventlog.Invalid("request belongs to an item and is approval:<number or id> or question:<number or id>")
 	}
 	if w := e.Wait; w != nil && (strings.TrimSpace(w.What) == "" || w.Since.IsZero() || w.MaxMinutes < 1 || w.MaxMinutes > 43200 || strings.TrimSpace(w.EscalateTo) == "") {
 		return eventlog.Invalid("wait is {what, since, max_minutes 1..43200, escalate_to}")
@@ -206,6 +218,7 @@ func (e Entry) body() map[string]any {
 	put("measure", e.Measure)
 	put("parent", e.Parent)
 	put("waiting_on", e.WaitingOn)
+	put("request", e.Request)
 	list("standards", e.Standards)
 	list("work", e.Work)
 	list("commits", e.Commits)
@@ -319,7 +332,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
-		a.WaitingOn == b.WaitingOn && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
+		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
 		slices.Equal(a.Commits, b.Commits) && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
@@ -386,7 +399,7 @@ func fromRow(r eventlog.Row) Version {
 	}
 	v := Version{By: r.Actor, At: r.At}
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
-		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"),
+		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
 		Commits: list("commits"), Dropped: str("dropped")}
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
@@ -461,6 +474,7 @@ func init() {
 			{Name: "title", Kind: eventlog.Str}, {Name: "version", Kind: eventlog.Int},
 			{Name: "text", Kind: eventlog.Str, Optional: true}, {Name: "measure", Kind: eventlog.Str, Optional: true},
 			{Name: "parent", Kind: eventlog.ID, Optional: true}, {Name: "waiting_on", Kind: eventlog.Str, Optional: true},
+			{Name: "request", Kind: eventlog.Str, Optional: true},
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
 			{Name: "refs", Kind: eventlog.IDs, Optional: true}, {Name: "commits", Kind: eventlog.IDs, Optional: true},
 			{Name: "dropped", Kind: eventlog.Str, Optional: true},
