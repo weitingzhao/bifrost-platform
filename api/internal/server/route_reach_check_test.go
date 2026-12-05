@@ -129,11 +129,11 @@ var intendedRouteAdditions = map[string][]string{
 	"GET /api/v1/bus/regressions":        {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	"POST /api/v1/bus/regressions":       {"reporter", "operator", "admin", "trade-satellite"},
 	"POST /api/v1/bus/regressions/fixed": {"reporter", "operator", "admin", "trade-satellite"},
-	"POST /api/v1/bus/privilege":         {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: the Owner's uses of privilege, recorded by the coordinator (bus/privilege)
-	"POST /api/v1/bus/acceptance":        {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: Foundation's decoupling acceptance readings (bus/acceptance)
+	"POST /api/v1/bus/privilege":         {"reporter", "operator", "admin", "trade-satellite"},           // 2026-11-21: the Owner's uses of privilege, recorded by the coordinator (bus/privilege)
+	"POST /api/v1/bus/acceptance":        {"reporter", "operator", "admin", "trade-satellite"},           // 2026-11-21: Foundation's decoupling acceptance readings (bus/acceptance)
 	"GET /api/v1/bus/guard-hints":        {"viewer", "reporter", "operator", "admin", "trade-satellite"}, // 2026-12-05: the hooks' hints counted by kind (bus/guardhint)
-	"POST /api/v1/bus/guard-hints":       {"reporter", "operator", "admin", "trade-satellite"}, // 2026-12-05: the agent hooks' hints, kind and session only (bus/guardhint)
-	"POST /api/v1/bus/guard-blocks":      {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: the agent guard's refusals, rule and session only (bus/guardblock)
+	"POST /api/v1/bus/guard-hints":       {"reporter", "operator", "admin", "trade-satellite"},           // 2026-12-05: the agent hooks' hints, kind and session only (bus/guardhint)
+	"POST /api/v1/bus/guard-blocks":      {"reporter", "operator", "admin", "trade-satellite"},           // 2026-11-21: the agent guard's refusals, rule and session only (bus/guardblock)
 	// 2026-11-30: an audit check's coverage of one repository; the same writers as guard-blocks (evalreadings/checkup).
 	"POST /api/v1/readings/checkup-coverage": {"reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-01: a law scanner's places found in one repository; the same writers (evalreadings/checkup).
@@ -201,6 +201,7 @@ var intendedRouteAdditions = map[string][]string{
 	// the hooks and skills main gives each harness, with first sightings.
 	"GET /api/v1/catalog/services-manifest": {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	"GET /api/v1/catalog/ui-blocks":         {"viewer", "reporter", "operator", "admin", "trade-satellite"},
+	"GET /api/v1/catalog/search":            {"viewer", "reporter", "operator", "admin", "trade-satellite"},
 	// 2026-12-02 (map line, the workshop's seat onboarding): one seat's card
 	// computed from the ownership table and the roster (read-only).
 	"GET /api/v1/catalog/seat":      {"viewer", "reporter", "operator", "admin", "trade-satellite"},
