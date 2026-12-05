@@ -225,3 +225,45 @@ func TestTwoReadoutsShareACommitRead(t *testing.T) {
 		t.Fatalf("the commit was read %d times, want once", reads)
 	}
 }
+
+// 2026-12-05, the foundation line checking its own I30 against wall_blocks: of 21 red CI blocks at least 8 were
+// one change counted twice, its ready commit and the copy the landing train rebased (a new sha, the same
+// Change-Id). A change now counts once per kind and wall; a commit whose message is not read counts by its sha.
+func TestWallBlocksCountAChangeOnce(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	day := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	at := day.From.Add(time.Hour)
+	ci := func(commit string) eventlog.Row {
+		return row("pipeline_seen", at, map[string]any{"pipeline": "bifrost-ci-platform", "kind": "ci", "repo": "bifrost-platform",
+			"revision": commit, "run": "r-" + commit, "uid": "u-" + commit, "completed_at": ts(at), "result": "Failed"})
+	}
+	const ready, rebased, other, unread = "1111", "2222", "3333", "4444"
+	runs := []eventlog.Row{ci(ready), ci(rebased), ci(other), ci(unread)}
+	tasks := func(_, uid string) ([]string, error) {
+		if uid == "u-"+other {
+			return []string{"code-health"}, nil
+		}
+		return []string{"test-api"}, nil
+	}
+	const change = "I0123456789abcdef0123456789abcdef01234567"
+	read := func(_ context.Context, _, sha string) (string, bool, error) {
+		switch sha {
+		case ready, rebased, other:
+			return "subject\n\nClaude-Session: local_seat-a\nChange-Id: " + change, true, nil
+		}
+		return "", false, nil
+	}
+	got := map[string]float64{}
+	for _, r := range wallBlockReadings(context.Background(), runs, nil, tasks, read, day) {
+		got[r.Labels["wall"]+"|"+r.Labels["seat"]] = *r.Value
+	}
+	want := map[string]float64{"test-api|local_seat-a": 1, "code-health|local_seat-a": 1, "test-api|unknown": 1}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %v, want %v (all %v)", k, got[k], v, got)
+		}
+	}
+}

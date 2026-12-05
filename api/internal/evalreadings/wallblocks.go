@@ -29,7 +29,10 @@ import (
 // ci_failures 3. A landing run recorded before refusal_id is labelled with
 // the admission id its text matches, not the matched text; land_refused
 // leaves out the refusals that report a state (landStates).
-const WallBlocksDefinitionVersion = "8"
+// 9: a change is counted once per (kind, wall): the commits that carry the
+// same Change-Id (a ready commit and its rebased copy on the landing train)
+// are one change; a commit whose message is not read counts by its sha.
+const WallBlocksDefinitionVersion = "9"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -49,11 +52,16 @@ var workTrailer = regexp.MustCompile(`(?m)^Work:\s*(\S.*?)\s*$`)
 // commit fixes, one per line; values in any other form are not read.
 var fixesTrailer = regexp.MustCompile(`(?m)^Fixes:\s*(I[0-9a-f]{40})\s*$`)
 
+// changeIDTrailer is the commit's own Change-Id; the landing train keeps it
+// when it rebases a commit, so it names one change across its copies.
+var changeIDTrailer = regexp.MustCompile(`(?m)^Change-Id:\s*(I[0-9a-f]{40})\s*$`)
+
 // commitTrailers are what the readout reads from a commit's message.
 type commitTrailers struct {
-	Session string   // seatUnknown when the message names none
-	Work    []string // nil when the message has no Work trailer
-	Fixes   []string // the Change-Ids a Fixes trailer names; nil when none
+	Session  string   // seatUnknown when the message names none
+	Work     []string // nil when the message has no Work trailer
+	Fixes    []string // the Change-Ids a Fixes trailer names; nil when none
+	ChangeID string   // the commit's own Change-Id; "" when it names none
 }
 
 func parseTrailers(msg string) commitTrailers {
@@ -70,6 +78,9 @@ func parseTrailers(msg string) commitTrailers {
 	}
 	for _, m := range fixesTrailer.FindAllStringSubmatch(msg, -1) {
 		t.Fixes = append(t.Fixes, m[1])
+	}
+	if m := changeIDTrailer.FindAllStringSubmatch(msg, -1); m != nil {
+		t.ChangeID = m[len(m)-1][1]
 	}
 	return t
 }
@@ -333,19 +344,30 @@ const prodRepo = "bifrost-platform"
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat): land_refused per refused landing run, wall = refusal_id (older runs: the id the text matches), states (rebase-conflict, branch-moved, branch-moved-while-read, rebase-changed-content, gitea-read-failed) not counted; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
+		"count by (kind, wall, seat), each change (Change-Id; the sha when its message is not read) once per kind and wall: land_refused per refused landing run, wall = refusal_id (older runs: the id the text matches), states (rebase-conflict, branch-moved, branch-moved-while-read, rebase-changed-content, gitea-read-failed) not counted; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
 	for _, b := range blocks {
 		commits[[2]string{b.repo, b.commit}] = true
 	}
-	seats, unread := sessionsOf(ctx, read, commits)
+	trailers, unread := trailersOf(ctx, read, commits)
 	unreadNote := unreadSessions(unread)
 	type key struct{ kind, wall, class, seat string }
 	counts := map[key]int{}
+	changes := map[string]bool{}
 	for _, b := range blocks {
-		counts[key{b.kind, b.wall, b.class, seats[[2]string{b.repo, b.commit}]}]++
+		t := trailers[[2]string{b.repo, b.commit}]
+		change := b.repo + "@" + b.commit
+		if t.ChangeID != "" {
+			change = b.repo + "@" + t.ChangeID
+		}
+		k := b.kind + "|" + b.wall + "|" + change
+		if changes[k] {
+			continue
+		}
+		changes[k] = true
+		counts[key{b.kind, b.wall, b.class, t.Session}]++
 	}
 	if len(counts) == 0 {
 		// pipeline_seen records every run: no block is a measured zero.
