@@ -130,7 +130,9 @@ type Response struct {
 	Threads      []Thread           `json:"threads"`
 	Coverage     []RepoCoverage     `json:"coverage"`
 	// Releases is the latest recorded release per lane/env (empty when no
-	// release records exist yet); ReleasesError says why it is empty.
+	// release records exist yet); ReleasesError says why the last read failed:
+	// then Releases and Reached come from the last read that succeeded, or
+	// are empty when none has.
 	Releases      []ReleaseHead `json:"releases"`
 	ReleasesError string        `json:"releases_error,omitempty"`
 	// Graph is every repo's commit graph; only with ?graph=true (it is large).

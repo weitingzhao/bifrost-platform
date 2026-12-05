@@ -423,6 +423,41 @@ func TestReachWithoutRecordsStillServesLineage(t *testing.T) {
 	}
 }
 
+// 事故 2026-12-05: Gitea timed out, the release read failed, every commit
+// lost its Reached and the ledger read what was on PROD as not on PROD. A
+// failed read after a good one keeps the last records.
+func TestReachKeepsTheLastRecordsWhenAReadFails(t *testing.T) {
+	s, now := newTestService(t)
+	fail := false
+	s.WithReleases(func(context.Context) ([]Release, error) {
+		if fail {
+			return nil, context.DeadlineExceeded
+		}
+		return []Release{{Run: "prod-1", Lane: "app", Env: "prod", Deploys: true, At: now.Add(-time.Hour), Repos: map[string]string{"r1": "aaa"}}}, nil
+	})
+	reachedAAA := func(resp Response) bool {
+		for _, th := range resp.Threads {
+			for _, rc := range th.Repos {
+				for _, c := range rc.Commits {
+					if c.SHA == "aaa" && len(c.Reached) > 0 {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	// Positive control: the good read marks aaa reached.
+	if resp := s.Build(context.Background(), 14); !reachedAAA(resp) {
+		t.Fatal("aaa not reached on a good read")
+	}
+	fail = true
+	resp := s.Build(context.Background(), 14)
+	if resp.ReleasesError == "" || !reachedAAA(resp) || len(resp.Releases) != 1 {
+		t.Fatalf("after a failed read: err=%q heads=%+v reached=%v", resp.ReleasesError, resp.Releases, reachedAAA(resp))
+	}
+}
+
 func TestGraphLanesAndMarkers(t *testing.T) {
 	s, now := newTestService(t)
 	day := func(d float64) time.Time { return now.Add(-time.Duration(d * 24 * float64(time.Hour))) }

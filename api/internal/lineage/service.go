@@ -39,6 +39,12 @@ type Service struct {
 	mirrorEvery  time.Duration
 	mirrorSettle time.Duration
 	mirrorPoll   time.Duration
+	// lastRels are the release records last read whole: release records
+	// only grow, so when a read fails reach is annotated from these rather
+	// than dropped (事故 2026-12-05: Gitea timed out, every commit lost its
+	// Reached and the ledger read everything on PROD as not on PROD).
+	relsMu   sync.Mutex
+	lastRels []Release
 }
 
 func NewService(access AccessFunc) *Service {
@@ -420,8 +426,15 @@ func (s *Service) annotateReach(ctx context.Context, out *Response, scans []repo
 		return nil
 	}
 	rels, err := s.releases(ctx)
-	if err != nil {
+	s.relsMu.Lock()
+	if err == nil {
+		s.lastRels = rels
+	} else {
 		out.ReleasesError = err.Error()
+		rels = s.lastRels
+	}
+	s.relsMu.Unlock()
+	if err != nil && rels == nil {
 		return nil
 	}
 	out.Releases = heads(rels)
