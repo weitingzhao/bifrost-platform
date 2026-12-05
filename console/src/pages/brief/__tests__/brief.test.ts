@@ -1122,3 +1122,24 @@ describe('briefPlan with part=', () => {
     expect(briefPlan(parseBriefHash('#brief?b=line-alive&part=debt'))).toMatchObject({ workforce: true })
   })
 })
+
+// Seat-signed notes (task m_01M92NBR70, 2026-12-05): after a change of account a line's notes showed the session id
+// (local_ and eight hex) of whichever thread wrote them, old and new apart. A note is signed by the roster's seat for
+// its writer's thread, the one sitting it now or one it sat before (GET /catalog/seats past_threads). The control: a
+// thread the roster never seated keeps its short session id.
+describe('notes signed by seat', () => {
+  it('names the seat for the thread that sits it now and for the one it sat before', async () => {
+    const { seatByThread } = await import('../briefCells')
+    const { withSeat } = await import('../briefNotes')
+    const seats = seatByThread([
+      { seat: '10-cockpit', thread: 'thread:local_bbbbbbbb-1111', past_threads: ['thread:local_aaaaaaaa-2222'] },
+      { seat: '3-4-verify-release-ci', thread: 'thread:local_cccccccc-3333' },
+    ])
+    const note = (by: string) => ({ id: 'n1', text: 'x', by, at: '' })
+    expect(noteByline(withSeat(note('thread:local_aaaaaaaa-2222'), seats))).toBe("Agent's note · 10-cockpit")
+    expect(noteByline(withSeat(note('local_bbbbbbbb-1111'), seats))).toBe("Agent's note · 10-cockpit")
+    expect(noteByline(withSeat(note('thread:local_dddddddd-4444-5555'), seats))).toBe("Agent's note · thread:local_dddddddd")
+    expect(noteByline(withSeat(note('thread:local_aaaaaaaa-2222'), null))).toBe("Agent's note · thread:local_aaaaaaaa")
+    expect(withSeat({ missing: 'not read' }, seats)).toEqual({ missing: 'not read' })
+  })
+})

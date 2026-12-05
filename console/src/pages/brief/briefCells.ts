@@ -103,7 +103,18 @@ export type BriefSources = {
   cards?: Read<OwnerRequest[]>
 }
 
-export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }
+/** past_threads: the threads the seat sat before thread, from the roster's history (GET /catalog/seats). */
+export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string; past_threads?: string[] }
+
+/** Each thread the roster has seated, now or before, to its seat id: an old thread's words are signed by the seat
+ *  that sits elsewhere now. Keys are bare session ids (local_…), as a note's writer or a thread: address names it. */
+export function seatByThread(seats: readonly SeatEntry[]): Map<string, string> {
+  const bare = (t: string) => t.replace(/^thread:/, '')
+  const out = new Map<string, string>()
+  for (const s of seats) for (const t of s.past_threads ?? []) if (!out.has(bare(t))) out.set(bare(t), s.seat)
+  for (const s of seats) if (s.thread) out.set(bare(s.thread), s.seat)
+  return out
+}
 
 /** The seats out of a seats answer, the platform's ({seats}) or the engine's ({data: {seats}}). */
 export function seatsOf(body: unknown): SeatEntry[] {

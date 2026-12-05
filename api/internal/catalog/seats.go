@@ -25,6 +25,11 @@ type Seat struct {
 	// Title is the roster's display name for the seat, when it writes one.
 	Title  string `json:"title,omitempty"`
 	Thread string `json:"thread,omitempty"`
+	// PastThreads are the threads this seat sat before Thread, read from the
+	// roster's history (each sits nothing now and all its seats went to
+	// Thread): a page names their old letters and notes by this seat.
+	// Served by GET /catalog/seats when the history has been read.
+	PastThreads []string `json:"past_threads,omitempty"`
 	// Via is "liaison" when no session sits the seat and Thread is the
 	// liaison's thread, which receives its mail; Liaison is that thread as
 	// the roster names it.
@@ -125,11 +130,42 @@ func (s *Scanner) keepRosterAsWritten(repo string, t Tree, file string, raw []by
 
 const keptSeatsAt = "seats-at"
 
-// SeatsRoute is GET /catalog/seats: the roster last kept.
-type SeatsRoute struct{ Scanner *Scanner }
+// SeatsRoute is GET /catalog/seats: the roster last kept. Past, when set,
+// gives for the roster as it stands the threads a sitting thread's seats moved
+// away from (the roster's history, sorted); a seat a liaison answers for gets
+// none.
+type SeatsRoute struct {
+	Scanner *Scanner
+	Past    func(SeatsDoc) func(thread string) []string
+}
 
 func (rt SeatsRoute) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, rt.Scanner.seatsDoc())
+	doc := rt.Scanner.seatsDoc()
+	if rt.Past != nil {
+		past := rt.Past(doc)
+		for i, st := range doc.Seats {
+			if st.Thread != "" && st.Via != "liaison" && st.Ended == "" {
+				doc.Seats[i].PastThreads = past(st.Thread)
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, doc)
+}
+
+// SittingNow is the roster as it stands, for the seats' successions: each
+// seat to the thread that sits it (a liaison's seat left out), and every
+// thread that sits, liaises or is listed outside a seat now.
+func (d SeatsDoc) SittingNow() (map[string]string, map[string]bool) {
+	now, sitting := map[string]string{}, map[string]bool{}
+	for _, st := range d.Seats {
+		if st.Ended == "" && st.Thread != "" {
+			sitting[st.Thread] = true
+			if st.Via != "liaison" {
+				now[st.Seat] = st.Thread
+			}
+		}
+	}
+	return now, sitting
 }
 
 // Seats is the roster last kept, as GET /catalog/seats serves it: for a

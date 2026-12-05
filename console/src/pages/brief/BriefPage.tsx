@@ -10,7 +10,8 @@ import { NoteView } from './BriefNoteView'
 import { PlanDrawing } from './PlanDrawing'
 import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchLedgerLines, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { LIVE_REFRESH_MS } from './liveActivity'
-import { type BriefNote, latestLineNote, readNotes } from './briefNotes'
+import { type BriefNote, latestLineNote, readNotes, withSeat } from './briefNotes'
+import { seatByThread } from './briefCells'
 import { reloadIfNewer } from './briefReload'
 import { readLineTasks } from './handedOut'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
@@ -211,7 +212,10 @@ export function BriefPage() {
   const overview = useQuery({ queryKey: ['brief', 'mcp-overview'], queryFn: ({ signal }) => fetchMcpOverview(signal), enabled: wantsOverview, staleTime: 60_000 })
   const mainLists = useQuery({ queryKey: ['brief', 'services-manifest'], queryFn: ({ signal }) => fetchServicesManifest(signal), enabled: wantsOverview, staleTime: 60_000, retry: 1 })
   const sessionLists = useQuery({ queryKey: ['brief', 'session-manifests'], queryFn: ({ signal }) => fetchSessionManifests(signal), enabled: plan.sessions, staleTime: 60_000 })
-  const seats = useQuery({ queryKey: ['brief', 'seats'], queryFn: ({ signal }) => fetchSeats(signal), enabled: plan.seats, staleTime: 300_000, retry: false })
+  // The roster also signs the notes by seat: read whenever a note is shown (a note page, a plan's line note).
+  const wantsSeats = plan.seats || noteIds.length > 0 || lineNoteFor != null
+  const seats = useQuery({ queryKey: ['brief', 'seats'], queryFn: ({ signal }) => fetchSeats(signal), enabled: wantsSeats, staleTime: 300_000, retry: false })
+  const signers = seats.data ? seatByThread(seats.data) : null
   const taskSession = seats.data?.find(s => s.seat === spec.line)?.thread
   // line-plan asks again every 30 s while the page is open: the items' activity, Recent and the ledger move by themselves.
   const live = plan.tasks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}
@@ -252,12 +256,12 @@ export function BriefPage() {
   const handedOutOnly = plan.tasks && Boolean(taskSession) && spec.part != null && spec.part.includes('handed-out')
   const stillReading = (what: string) => ({ ok: false as const, reason: `still reading ${what}; the page fills it in when it comes` })
   const waiting = evaluation === undefined || pending(wantsTools, mcp) || pending(wantsActions, actions) || pending(wantsHosts, hooks) || pending(wantsOverview, overview) || pending(wantsOverview, mainLists) || pending(plan.sessions, sessionLists)
-    || pending(plan.reach, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(plan.seats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
+    || pending(plan.reach, reach) || pending(lineNoteFor != null, lineNote) || pending(plan.releaseWindow, releaseWindow) || pending(wantsSeats, seats) || pending(plan.ledger != null, ledger) || pending(plan.owner, ownerRequests) || pending(plan.owner, ownerQuestions) || pending(plan.workforce && !plan.tasks, workforce) || pending(plan.debt, debt) || pending(handedOutOnly, tasks) || pending(plan.lines, ledgerLines) || pending(plan.ledger != null, cards) || pending(twoDays != null, two) || pending(wantsSeries, series) || pending(noteIds.length > 0, notes) || identity.isPending
   const ns = identity.data?.namespace ?? null
   const sources: BriefSources | null = evaluation
     ? {
         evaluation, servicesTwoWindows: readOf(two),
-        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists) } : {}), ...(plan.sessions ? { sessionManifests: readOf(sessionLists) } : {}), ...(plan.seats ? { seats: readOf(seats) } : {}), ...(plan.owner ? { ownerRequests: readOf(ownerRequests), ownerQuestions: readOf(ownerQuestions) } : {}), ...(plan.workforce ? { workforce: readOf(workforce) ?? (plan.tasks ? stillReading('the map') : undefined) } : {}), ...(plan.lineage ? { lineage: readOf(lineage) ?? stillReading('the commits') } : {}), ...(plan.debt ? { debt: readOf(debt) } : {}), ...(plan.lines ? { ledgerLines: readOf(ledgerLines) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}), ...(plan.reach ? { reach: readOf(reach) } : {}), ...(lineNoteFor != null && lineNote.data ? { lineNote: lineNote.data } : lineNoteFor != null && lineNote.error ? { lineNote: { missing: `notes not read: ${String(lineNote.error)}` } } : {}), ...(plan.releaseWindow ? { releaseWindow: readOf(releaseWindow) } : {}), ...(plan.ledger != null ? { ledger: readOf(ledger), cards: readOf(cards), tasks: readOf({ ...tasks, data: tasks.isError ? undefined : tasks.data }) } : {}),
+        ...(wantsTools ? { mcpTools: readOf(mcp) } : {}), ...(wantsActions ? { actions: readOf(actions) } : {}), ...(wantsHosts ? { hooks: readOf(hooks) } : {}), ...(wantsOverview ? { mcpOverview: readOf(overview), servicesManifest: readOf(mainLists) } : {}), ...(plan.sessions ? { sessionManifests: readOf(sessionLists) } : {}), ...(plan.seats ? { seats: readOf(seats) } : {}), ...(plan.owner ? { ownerRequests: readOf(ownerRequests), ownerQuestions: readOf(ownerQuestions) } : {}), ...(plan.workforce ? { workforce: readOf(workforce) ?? (plan.tasks ? stillReading('the map') : undefined) } : {}), ...(plan.lineage ? { lineage: readOf(lineage) ?? stillReading('the commits') } : {}), ...(plan.debt ? { debt: readOf(debt) } : {}), ...(plan.lines ? { ledgerLines: readOf(ledgerLines) } : {}), ...(wantsSeries ? { series: readOf(series) } : {}), ...(plan.reach ? { reach: readOf(reach) } : {}), ...(lineNoteFor != null && lineNote.data ? { lineNote: withSeat(lineNote.data, signers) } : lineNoteFor != null && lineNote.error ? { lineNote: { missing: `notes not read: ${String(lineNote.error)}` } } : {}), ...(plan.releaseWindow ? { releaseWindow: readOf(releaseWindow) } : {}), ...(plan.ledger != null ? { ledger: readOf(ledger), cards: readOf(cards), tasks: readOf({ ...tasks, data: tasks.isError ? undefined : tasks.data }) } : {}),
         prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
       }
     : null
@@ -265,7 +269,7 @@ export function BriefPage() {
 
   const sub = headLine(spec, ev.data, ev.dataUpdatedAt || undefined)
   const blocks = waiting || !sources ? null : buildBlocks(spec, sources)
-  const noteList: BriefNote[] = notes.data ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
+  const noteList: BriefNote[] = notes.data?.map(n => withSeat(n, signers)) ?? (notes.isError ? noteIds.map(id => ({ id, missing: `notes not read: ${String(notes.error)}` })) : [])
   const items = blocks ? pageItems(spec, blocks, noteList) : null
 
   if (spec.as === 'text')

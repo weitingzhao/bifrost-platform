@@ -119,3 +119,52 @@ func TestThreadPrefixesClaudeAndCodexSessions(t *testing.T) {
 		}
 	}
 }
+
+// Task m_01M92NBR70 (2026-12-05): after a change of account a seat's old
+// letters and notes showed the old local_ thread, which the page could not tie
+// to the seat. GET /catalog/seats names the threads a sitting thread's seats
+// moved away from (Past, the roster's history), and none for a liaison's seat.
+// The control: without Past the field is absent.
+func TestSeatsRouteNamesTheThreadsASeatMovedFrom(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: time.Now}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "seat", Sources: []string{"infra:c/seats.yaml"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	tree := Tree{Commit: "c1", Files: []string{"c/seats.yaml"}, Read: func(string) ([]byte, bool, error) {
+		return []byte(`seats:
+  - {id: 10-cockpit, domain_id: null, kind: owner, harness: claude, session: local_new, mailbox: registered}
+  - {id: 3-ci, domain_id: null, kind: owner, harness: claude, session: null, liaison: local_new, mailbox: registered}
+`), true, nil
+	}}
+	s.keepSeats("infra", tree)
+	read := func(rt SeatsRoute) map[string][]string {
+		w := httptest.NewRecorder()
+		rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/seats", nil))
+		var doc SeatsDoc
+		if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string][]string{}
+		for _, st := range doc.Seats {
+			out[st.Seat] = st.PastThreads
+		}
+		return out
+	}
+	if got := read(SeatsRoute{Scanner: s}); got["10-cockpit"] != nil {
+		t.Fatalf("without Past: %v", got)
+	}
+	past := func(SeatsDoc) func(string) []string {
+		return func(thread string) []string {
+			if thread == "thread:local_new" {
+				return []string{"thread:local_old"}
+			}
+			return nil
+		}
+	}
+	got := read(SeatsRoute{Scanner: s, Past: past})
+	if len(got["10-cockpit"]) != 1 || got["10-cockpit"][0] != "thread:local_old" {
+		t.Errorf("the seat's past threads: %v", got)
+	}
+	if got["3-ci"] != nil {
+		t.Errorf("a liaison's seat names no past thread: %v", got)
+	}
+}

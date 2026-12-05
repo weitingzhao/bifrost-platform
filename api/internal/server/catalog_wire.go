@@ -324,7 +324,11 @@ func (s *Server) mountCatalog(r chi.Router) {
 	viewer.Method(http.MethodGet, "/catalog/index", catalog.IndexRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/status", catalog.StatusRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/users", catalog.UsersRoute{Scanner: s.catalogScanner()})
-	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner()})
+	viewer.Method(http.MethodGet, "/catalog/seats", catalog.SeatsRoute{Scanner: s.catalogScanner(), Past: func(doc catalog.SeatsDoc) func(string) []string {
+		// The same successions mail follows (coord.SuccessionReader).
+		now, sitting := doc.SittingNow()
+		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting}).Predecessors
+	}})
 	viewer.Method(http.MethodGet, "/catalog/services-manifest", catalog.ServicesManifestRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/seat", catalog.SeatRoute{Scanner: s.catalogScanner()})
 	// The workforce read is lent each thread's signs from the

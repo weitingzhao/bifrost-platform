@@ -45,7 +45,15 @@ export const NOTE_ID = /^[0-9a-f]{12}$/
 export const NOTE_PAGES = 5
 
 export type NoteMeta = { artifact_id: string; artifact_kind?: string; media_type?: string; created_by_actor_id?: string; created_at?: string }
-export type BriefNote = { id: string; text: string; by: string; at: string; days?: number; line?: string } | { id: string; missing: string }
+/** seat: the roster's seat whose thread (now or before) wrote it, when the roster has been read. */
+export type BriefNote = { id: string; text: string; by: string; at: string; days?: number; line?: string; seat?: string } | { id: string; missing: string }
+
+/** The note signed by its seat: the roster's seat for its writer's thread, now or before (seatByThread). */
+export function withSeat<T extends BriefNote | { missing: string }>(n: T, seats: ReadonlyMap<string, string> | null): T {
+  if ('missing' in n || !seats) return n
+  const seat = seats.get(n.by.replace(/^thread:/, ''))
+  return seat ? { ...n, seat } : n
+}
 
 type ListGet = (path: string) => Promise<unknown>
 type TextGet = (path: string) => Promise<{ media_type: string; text: string }>
@@ -138,8 +146,9 @@ const CT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month
 /** The line over a note: whose words and when (Chicago time). */
 export function noteByline(n: BriefNote): string {
   if ('missing' in n) return `Agent's note ${n.id} · not shown: ${n.missing}`
-  // A session id as people tell them apart (local_ and its first eight hex), the whole id stays in the record.
-  const by = n.by.replace(/(local_[0-9a-f]{8})[0-9a-f-]*/, '$1')
+  // Signed by its seat when the roster names one; else a session id as people tell them apart (local_ and its first
+  // eight hex), the whole id stays in the record.
+  const by = n.seat ?? n.by.replace(/(local_[0-9a-f]{8})[0-9a-f-]*/, '$1')
   return `Agent's note · ${by}${n.at ? ` · ${CT.format(new Date(n.at))} CT` : ''}${n.days ? ` · for the last ${days(n.days)}` : ''}`
 }
 

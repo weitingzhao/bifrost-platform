@@ -168,16 +168,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		ro.Known = len(ro.Domains) > 0 && len(ro.Seats) > 0
 		// Mail and tasks follow a seat to its new session: the successions
 		// read from the roster's history on Gitea (coord.SuccessionReader).
-		ref := coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: coordassembly.CoordRosterAt{}, Sitting: map[string]bool{}}
-		for _, st := range doc.Seats {
-			if st.Ended == "" && st.Thread != "" {
-				ref.Sitting[st.Thread] = true
-				if st.Via != "liaison" {
-					ref.Now[st.Seat] = st.Thread
-				}
-			}
-		}
-		ro.Successors = s.seatSucc.Successors(ref)
+		seatNow, sitting := doc.SittingNow()
+		ro.Successors = s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: seatNow, Sitting: sitting})
 		ro.DeskOwners = map[string]string{}
 		for _, st := range doc.Seats {
 			if st.Harness == "script" && st.Ended == "" && st.Thread != "" && ro.Addresses[st.WorksFor] != "" {
