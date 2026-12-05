@@ -36,13 +36,14 @@ accounts:
 			return []SideSession{
 				{Thread: "local_kid", OpenedBy: "local_lead"},
 				{Thread: "local_stray", OpenedBy: "local_nobody"},
+				{Thread: "local_orphan", OpenedBy: "local_before"},
 			}, nil
 		},
 		Committers: func(context.Context) (map[string]time.Time, error) {
 			return map[string]time.Time{
 				"local_lead": recent, "local_kid": recent, // members
 				"local_before": recent, "local_gone": recent, "local_stray": recent,
-				"01a24438-4bb5": now.Add(-2 * time.Hour),
+				"01a24438-4bb5": now.Add(-2 * time.Hour), "local_orphan": recent,
 			}, nil
 		},
 		Past: func(SeatsDoc) func(string) []string {
@@ -68,7 +69,7 @@ accounts:
 	for _, u := range got.Unlisted {
 		by[u.Session] = u
 	}
-	if len(got.Unlisted) != 4 {
+	if len(got.Unlisted) != 5 {
 		t.Fatalf("unlisted %+v", got.Unlisted)
 	}
 	if u := by["local_before"]; u.Reason != UnlistedPastThread || u.Seat != "10-cockpit" || u.Awake.Value != "awake" {
@@ -77,7 +78,13 @@ accounts:
 	if u := by["local_gone"]; u.Reason != UnlistedEndedSeat || u.Seat != "9-old" {
 		t.Errorf("ended %+v", u)
 	}
-	if u := by["local_stray"]; u.Reason != UnlistedSideUnplaced || u.OpenedBy != "local_nobody" {
+	// PROD 12-05: four side sessions opened by 10-cockpit's past thread read
+	// side_unplaced with no seat; the seat is named now. Control: local_stray's
+	// opener is nobody's, so no seat.
+	if u := by["local_orphan"]; u.Reason != UnlistedSideUnplaced || u.Seat != "10-cockpit" {
+		t.Errorf("orphan %+v", u)
+	}
+	if u := by["local_stray"]; u.Reason != UnlistedSideUnplaced || u.OpenedBy != "local_nobody" || u.Seat != "" {
 		t.Errorf("stray %+v", u)
 	}
 	if u := by["01a24438-4bb5"]; u.Reason != UnlistedNotOnRoster || u.Thread != "thread:01a24438-4bb5" || u.Awake.Value != "asleep" {

@@ -38,8 +38,9 @@ type UnlistedSession struct {
 	LastCommit time.Time `json:"last_commit"`
 	// Reason is past_thread, ended_seat, side_unplaced or not_on_roster.
 	Reason string `json:"reason"`
-	// Seat is the seat it sat (past_thread, ended_seat); OpenedBy the thread
-	// that opened it (side_unplaced).
+	// Seat is the seat it sat (past_thread, ended_seat), or for
+	// side_unplaced the seat whose past thread opened it, when one did;
+	// OpenedBy the thread that opened it (side_unplaced).
 	Seat        string       `json:"seat,omitempty"`
 	OpenedBy    string       `json:"opened_by,omitempty"`
 	ThreadTitle string       `json:"thread_title,omitempty"`
@@ -107,6 +108,9 @@ func (s *Scanner) unlistedCommitters(ctx context.Context, in WorkforceInputs, do
 			u.Reason, u.Seat = UnlistedEndedSeat, seat
 		} else if by, ok := unplaced[session]; ok {
 			u.Reason, u.OpenedBy = UnlistedSideUnplaced, by
+			// An opener that is a seat's past thread names that seat: the
+			// side session was opened before its seat changed session.
+			u.Seat = pastOf[bare(by)]
 		}
 		got = append(got, u)
 	}
