@@ -435,7 +435,7 @@ function RoundBody({ r }: { r: PlanRounds }) {
           <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length}</span></h4>
           {g.items.length ? (
             <ul className="plan-round-items">
-              {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}</li>)}
+              {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}{it.why ? <span className="plan-aside plan-round-why"> · {it.why}</span> : null}</li>)}
             </ul>
           ) : <None />}
         </Fragment>

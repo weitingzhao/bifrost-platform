@@ -86,4 +86,15 @@ describe('fromRoundOf', () => {
     expect(fromRoundOf(carried('I12'), ends)).toEqual({ text: 'from R1', title: 'R1 closed Dec 5, 3:28 AM CT without it done; carried to R2' })
     expect(fromRoundOf(entries[2], ends)).toBeNull()
   })
+  // Letter m_01M93TT9X9, 2026-12-05 13:27 CT: 10-cockpit/R2 includes 8-2-comm-desk/I39 and 11-station/I52; the round's
+  // lists name them with their line and what holds them, apart from the round's own numbers.
+  it('lists the other lines\' items a round includes, by their own state', () => {
+    const r2 = { ...rounds[0], included: [{ id: '8-2-comm-desk/I39', line: '8-2-comm-desk', title: 'wake stalled work', status: 'boundary', reason: 'waits on roster:11-station' }, { id: '11-station/I52', line: '11-station', title: 'hints', status: 'ok' }] }
+    const r = roundsOf([r2, rounds[1]], [], entries, L, null, href, items => stages(items.length), now)!
+    const [done, open] = r.pickedView!.groups
+    expect(done.items.map(i => i.id)).toEqual(['11-station/I52'])
+    expect(open.items.at(-1)).toMatchObject({ id: '8-2-comm-desk/I39', note: "8-2-comm-desk's item", why: 'waits on roster:11-station' })
+    expect(r.cards[1].main).toEqual({ value: '2 of 3', label: 'items fully on PROD' })
+    expect(r.cards[1].lines).toContain('1 new · 2 carried in · 2 from other lines')
+  })
 })
