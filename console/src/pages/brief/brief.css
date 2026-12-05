@@ -202,6 +202,9 @@
 .plan-page > .plan-measures { grid-area: measures; }
 /* A tile's title wraps rather than cutting to an ellipsis: at 768 the four-wide grid cut "Measured by the system". */
 .plan-m [data-sr-metric-l] { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+/* Its second line wraps too, on a line of its own: under 500 wide it read "84% work lan…" (LANE-FACE2-LIVE, 2026-12-05). */
+.plan-m [data-sr-metric-s] { white-space: normal; overflow: visible; text-overflow: clip; }
+@container (max-width: 599.98px) { .plan-m [data-sr-metric-s] { flex-basis: 100%; } }
 .plan-side { grid-area: side; display: grid; gap: 14px 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
 .plan-rest { grid-column: 1 / -1; }
 .plan-main { grid-area: main; min-width: 0; }

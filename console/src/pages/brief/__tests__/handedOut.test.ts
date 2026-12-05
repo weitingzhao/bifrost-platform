@@ -131,6 +131,21 @@ describe('line-plan Handed out', () => {
     await expect(readLineTasks('10-cockpit', 'local_seat', async () => { throw new Error('down') }, async () => map)).rejects.toThrow('down')
   })
 
+  // LANE-FACE2-LIVE, 2026-12-05 PROD: the UI chief sits a temporary seat (ui-chief, invited_by 10-cockpit), not a side
+  // session, so the tasks it handed to Console and to the plan page's session were left out of 10-cockpit's Handed out
+  // and no unverified mark showed. Positive control: a temporary seat another line invited is not this line's.
+  it('counts a temporary seat the line invited, and the sides it opens', () => {
+    const map: AliveMap = { domains: [{ domain: 'ui', members: [
+      { seat: '10-cockpit', kind: 'owner', thread: 'thread:local_seat', display_name: 'UI 游戏化' },
+      { seat: 'ui-chief', kind: 'temporary', thread: 'thread:local_chief', invited_by: '10-cockpit', display_name: 'UI chief' },
+      { seat: 'local_page', kind: 'side', thread: 'thread:local_page', invited_by: 'ui-chief', display_name: 'Plan page' },
+      { seat: 'local_more', kind: 'side', thread: 'thread:local_more', invited_by: 'local_chief', display_name: 'Chief helper' },
+      { seat: 'ci-temp', kind: 'temporary', thread: 'thread:local_citemp', invited_by: '3-4-ci', display_name: 'CI temp' },
+      { seat: 'no-thread', kind: 'temporary', invited_by: '10-cockpit' },
+    ] }] }
+    expect(sidesOf(map, '10-cockpit').map(x => x.session)).toEqual(['local_chief', 'local_page', 'local_more'])
+  })
+
   // 2026-12-05, UI chief of staff: each handed-out task should say what it cost where a record says, and not measured
   // where none does. The cost is the receiver's deliver letter's (the task read's cost); a task not handed back yet
   // shows none. Positive control: a delivered task with no cost says not measured, never a blank.

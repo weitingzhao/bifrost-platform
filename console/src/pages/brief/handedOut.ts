@@ -109,20 +109,31 @@ export type HandedOut = { count: number | null; sent: number; received: number; 
 export const HANDOFF_WINDOW = 'Task letters the line\'s seat and its sub-lines (threads the seat started) sent or received in the platform\'s last 30 days; states are read from the platform. Age is time since sent.'
 const sessionOf = (s: string) => s.replace(/^thread:/, '')
 
-/** The sub-lines of a seat: side sessions the workforce map places under it, directly or through another side. */
+/**
+ * The sub-lines of a seat: the members the workforce map says it started, directly or through another sub-line, each
+ * with a thread. A side session is keyed by its thread id; a temporary seat (invited_by a seat id) by its seat id and
+ * its thread, so the sides it opens and the letters it sends count for the line too.
+ * LANE-FACE2-LIVE, 2026-12-05: the UI chief is a temporary seat 10-cockpit invited; counting sides only left its tasks out.
+ */
 export function sidesOf(map: AliveMap, seat: string): LineSession[] {
   const members = map.domains.flatMap(d => d.members ?? [])
-  const sides = members.filter(m => m.kind === 'side' && m.seat)
-  const opener = new Map(sides.map(m => [sessionOf(m.seat), m.invited_by ?? '']))
-  const under = (thread: string) => {
-    let at = opener.get(thread) ?? ''
+  const subs = members.flatMap(m => {
+    if (!m.seat || !m.invited_by) return []
+    const thread = m.kind === 'side' ? sessionOf(m.seat) : m.thread ? sessionOf(m.thread) : ''
+    return thread ? [{ m, thread, keys: m.kind === 'side' ? [thread] : [m.seat, thread] }] : []
+  })
+  const opener = new Map(subs.flatMap(s => s.keys.map(k => [k, s.m.invited_by ?? ''] as const)))
+  const under = (key: string) => {
+    let at = opener.get(key) ?? ''
     for (let i = 0; i < 8 && at; i++) {
       if (at === seat) return true
       at = opener.get(sessionOf(at)) ?? ''
     }
     return false
   }
-  return sides.filter(m => under(sessionOf(m.seat))).map(m => ({ session: sessionOf(m.seat), label: m.display_name || m.title || sessionOf(m.seat) }))
+  const seen = new Set<string>()
+  return subs.filter(s => under(s.keys[0]) && !seen.has(s.thread) && !!seen.add(s.thread))
+    .map(s => ({ session: s.thread, label: s.m.display_name || s.m.title || s.thread }))
 }
 
 /** The names the map gives threads: a seat's thread and a side session by their display names. */
