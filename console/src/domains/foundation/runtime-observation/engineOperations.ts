@@ -4,7 +4,8 @@ import type { ReadEvidence } from '@bifrost/ui/city/observation'
  * Signals' CI workshop read through the UI engine instead of straight from the platform. The catalog of pipelines
  * comes from `/engine/v1/delivery?read=pipelines` (the platform's answer unchanged) and each pipeline's retained runs
  * from `/engine/v1/report?kind=pipeline` (an ObservationReport whose run table carries every field of the platform's
- * runs answer). The other operations reads (domain status, data husbandry) stay direct: they are other steps.
+ * runs answer). The other operations reads go to `direct`, which reads through the engine's listed reads where it
+ * lists them (signalSource.ts: data husbandry does; domain status is still read from the platform).
  */
 
 type Get = (path: string) => Promise<unknown>

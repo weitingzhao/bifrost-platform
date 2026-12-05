@@ -23,6 +23,10 @@ consumer and coordinated UI commit. No persisted backend state or migration.
 
 ## Signal village (UI 0.31.0)
 
+Every route named below is read through the UI engine where the engine lists it (`signalSource.ts` holds the
+route → `/engine/v1/<group>?read=<name>` table; ZONE-2); PromQL, `/api/v1/ci/domains` and
+`/api/v1/catalog/status` are still read from the platform. A down engine fails the read with its reason.
+
 The single-page village supersedes the hardware-only floor. It consumes existing
 public reads: `/api/v1/catalog/status`, `/api/v1/delivery/pipelines`, each registered
 `bifrost-ci-*` pipeline's `/runs`, and `/api/v1/data-husbandry`. No backend, RPC or
