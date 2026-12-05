@@ -27,18 +27,22 @@ import (
 //     names (the pin's own message; the overlay pins the image by digest).
 //     Its reach time is that infra commit's time.
 //
-// The Gitea reads (a commit's files, whether one commit is an ancestor of
-// another) run in the background and fill caches; a read uses only what is
-// cached, so a commit not settled yet keeps its reading. Nothing that
-// cannot be read is marked live.
+// The Gitea reads run in the background and fill caches; a read uses only
+// what is cached, so a commit not settled yet keeps its reading. Nothing that
+// cannot be read is marked live. Infra commits are settled by one list per
+// application and synced revision (git log <revision> -- <path>, a few pages)
+// rather than a read per commit: after a restart the per-commit reads, 20 a
+// pass, took hours to reach a commit two days old (事故 2026-12-05).
 
 const (
 	reachInfraRepo  = "bifrost-trade-infra"
 	reachEngineRepo = "bifrost-engine"
 	// reachReadsPerPass bounds the Gitea reads one background pass makes
 	// (passes are 30 s apart; 事故 2026-12-05, Gitea overloaded by the
-	// ledger's commit reads).
+	// ledger's commit reads). A path list counts as one read.
 	reachReadsPerPass = 20
+	// reachSince is how far back a path list walks: the lineage keeps 90 days.
+	reachSince = 91 * 24 * time.Hour
 )
 
 var enginePinSubject = regexp.MustCompile(`^platform-prod: ui-engine ([0-9a-f]{7,40})\b`)
@@ -53,43 +57,50 @@ type SyncedApp struct {
 	Revision            string
 }
 
+// pathList is the commits a revision has that change a file under a path,
+// each with the files it changes.
+type pathList struct {
+	rev     string
+	commits map[string][]string
+}
+
 // GitopsReach holds the caches and the readers.
 type GitopsReach struct {
 	apps     func(ctx context.Context) []SyncedApp
-	files    func(ctx context.Context, repo, sha string) (files []string, truncated, found bool, err error)
+	paths    func(ctx context.Context, repo, rev, path string, since time.Time) (map[string][]string, bool, error)
 	ancestor func(ctx context.Context, repo, older, newer string) (bool, error)
 
 	mu    sync.Mutex
-	known map[string][]string // repo@sha -> files (settled: a commit's files never change)
+	lists map[string]pathList // repo@path -> the list for the newest revision read
 	anc   map[string]bool     // repo@older@newer -> answer
-	live  map[string]bool     // infra repo@sha -> once an ancestor of a synced revision, always (main only moves on; an engine pin can move back, so engine answers are kept per pin)
 	busy  atomic.Bool
 	last  atomic.Int64 // unix seconds of the newest pass
 }
 
-// NewGitopsReach is a reach over the applications, a commit's files and the
-// ancestry of two commits, as Gitea and Argo answer them.
+// NewGitopsReach is a reach over the applications, the commits a revision
+// has under a path, and the ancestry of two commits, as Gitea and Argo
+// answer them.
 func NewGitopsReach(apps func(context.Context) []SyncedApp,
-	files func(context.Context, string, string) ([]string, bool, bool, error),
+	paths func(context.Context, string, string, string, time.Time) (map[string][]string, bool, error),
 	ancestor func(context.Context, string, string, string) (bool, error)) *GitopsReach {
-	return &GitopsReach{apps: apps, files: files, ancestor: ancestor,
-		known: map[string][]string{}, anc: map[string]bool{}, live: map[string]bool{}}
+	return &GitopsReach{apps: apps, paths: paths, ancestor: ancestor,
+		lists: map[string]pathList{}, anc: map[string]bool{}}
 }
 
 // reachFacts is what one application of the rules reads: the PROD
 // auto-synced applications of the infra repository and the cached answers.
 type reachFacts struct {
-	apps     []SyncedApp
-	files    func(repo, sha string) ([]string, bool)
+	apps []SyncedApp
+	// under is the commits app's synced revision has under its path, with
+	// their files; ok is false until that list is read.
+	under    func(app SyncedApp) (commits map[string][]string, ok bool)
 	ancestor func(repo, older, newer string) (answer, ok bool)
 }
 
 // applyGitopsReach sets ProdAt on the commits the two rules settle, only
 // where it is still zero, and lists the reads it was missing (want) for the
-// background to make, most useful first: the engine pins' and engine reads,
-// then the newest infra commits (a pass reads only reachReadsPerPass of
-// them; 2026-12-05 the newest pin sat behind 90 days of infra commits and
-// no engine commit was settled). The input slice is changed in place.
+// background to make, most useful first: the path lists, then the engine
+// reads, newest first. The input slice is changed in place.
 func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
 	all := applyGitopsRules(commits, f)
 	seen := map[reachRead]bool{}
@@ -100,20 +111,15 @@ func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
 			want = append(want, r)
 		}
 	}
-	first := map[string]bool{}
 	at := map[string]time.Time{}
 	for _, c := range commits {
 		at[c.Repo+"@"+c.SHA] = c.At
-		if c.Repo == reachEngineRepo || c.Repo == reachInfraRepo && enginePinSubject.MatchString(c.Subject) {
-			first[c.Repo+"@"+c.SHA] = true
-		}
 	}
 	sort.SliceStable(want, func(i, j int) bool {
-		ki, kj := want[i].repo+"@"+want[i].sha, want[j].repo+"@"+want[j].sha
-		if first[ki] != first[kj] {
-			return first[ki]
+		if (want[i].kind == "path") != (want[j].kind == "path") {
+			return want[i].kind == "path"
 		}
-		return at[ki].After(at[kj])
+		return at[want[i].repo+"@"+want[i].sha].After(at[want[j].repo+"@"+want[j].sha])
 	})
 	return want
 }
@@ -128,16 +134,24 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	if len(apps) == 0 {
 		return nil
 	}
-	// The app whose path holds every file of an infra commit, if any.
-	appOf := func(sha string) (SyncedApp, bool, bool) {
-		files, ok := f.files(reachInfraRepo, sha)
-		if !ok {
-			want = append(want, reachRead{kind: "files", repo: reachInfraRepo, sha: sha})
-			return SyncedApp{}, false, false
-		}
+	// applied says whether an application's synced revision has the commit
+	// and every file it changes is under that application's path; read is
+	// false while a list it needs is not read yet.
+	applied := func(sha string) (yes, read bool) {
+		read = true
 		for _, a := range apps {
+			list, ok := f.under(a)
+			if !ok {
+				want = append(want, reachRead{kind: "path", repo: reachInfraRepo, sha: a.SourcePath, newer: a.Revision})
+				read = false
+				continue
+			}
+			files, in := list[sha]
+			if !in || len(files) == 0 {
+				continue
+			}
 			prefix := strings.TrimSuffix(a.SourcePath, "/") + "/"
-			all := len(files) > 0
+			all := true
 			for _, p := range files {
 				if !strings.HasPrefix(p, prefix) {
 					all = false
@@ -145,17 +159,10 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 				}
 			}
 			if all {
-				return a, true, true
+				return true, true
 			}
 		}
-		return SyncedApp{}, false, true
-	}
-	isSynced := func(sha string, a SyncedApp) bool {
-		yes, ok := f.ancestor(reachInfraRepo, sha, a.Revision)
-		if !ok {
-			want = append(want, reachRead{kind: "ancestor", repo: reachInfraRepo, sha: sha, newer: a.Revision})
-		}
-		return ok && yes
+		return false, read
 	}
 
 	// Rule 1: infra commits under an auto-synced PROD path.
@@ -171,11 +178,7 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
 			continue
 		}
-		a, under, read := appOf(c.SHA)
-		if !read || !under {
-			continue
-		}
-		if isSynced(c.SHA, a) {
+		if yes, _ := applied(mainSHA(*c)); yes {
 			c.ProdAt = c.At
 		}
 	}
@@ -186,11 +189,11 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	pinned := ""
 	for _, i := range pins {
 		p := commits[i]
-		a, under, read := appOf(p.SHA)
+		yes, read := applied(mainSHA(p))
 		if !read {
 			return want // the newest pin is not settled yet: say nothing of engine commits
 		}
-		if !under || !isSynced(p.SHA, a) {
+		if !yes {
 			continue
 		}
 		prefix := enginePinSubject.FindStringSubmatch(p.Subject)[1]
@@ -223,7 +226,17 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	return want
 }
 
-// reachRead is one Gitea read a rule was missing.
+// mainSHA is the main commit carrying c: its own, or the one the landing
+// train rebased it to.
+func mainSHA(c Commit) string {
+	if c.LandedSHA != "" {
+		return c.LandedSHA
+	}
+	return c.SHA
+}
+
+// reachRead is one Gitea read a rule was missing: a path list (sha holds the
+// path, newer the revision) or an engine ancestry.
 type reachRead struct{ kind, repo, sha, newer string }
 
 // repoOfURL is the repository name of a clone URL (".../bifrost-trade-infra.git").
@@ -247,20 +260,17 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 	g.mu.Lock()
 	want := applyGitopsReach(commits, reachFacts{
 		apps: apps,
-		files: func(repo, sha string) ([]string, bool) {
-			fs, ok := g.known[repo+"@"+sha]
-			return fs, ok
+		under: func(a SyncedApp) (map[string][]string, bool) {
+			l, ok := g.lists[reachInfraRepo+"@"+a.SourcePath]
+			return l.commits, ok && l.rev == a.Revision
 		},
 		ancestor: func(repo, older, newer string) (bool, bool) {
-			if repo == reachInfraRepo && g.live[repo+"@"+older] {
-				return true, true
-			}
 			yes, ok := g.anc[repo+"@"+older+"@"+newer]
 			return yes, ok
 		},
 	})
 	g.mu.Unlock()
-	if len(want) == 0 || g.files == nil || g.ancestor == nil {
+	if len(want) == 0 || g.paths == nil || g.ancestor == nil {
 		return
 	}
 	if time.Now().Unix()-g.last.Load() < 30 || !g.busy.CompareAndSwap(false, true) {
@@ -276,16 +286,13 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 				return
 			}
 			switch r.kind {
-			case "files":
-				fs, truncated, found, err := g.files(bctx, r.repo, r.sha)
-				if err != nil || !found {
+			case "path":
+				list, _, err := g.paths(bctx, r.repo, r.newer, r.sha, time.Now().Add(-reachSince))
+				if err != nil {
 					continue
 				}
-				if truncated {
-					fs = append(fs, "\x00truncated") // never all under a path
-				}
 				g.mu.Lock()
-				g.known[r.repo+"@"+r.sha] = fs
+				g.lists[r.repo+"@"+r.sha] = pathList{rev: r.newer, commits: list}
 				g.mu.Unlock()
 			case "ancestor":
 				yes, err := g.ancestor(bctx, r.repo, r.sha, r.newer)
@@ -294,9 +301,6 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 				}
 				g.mu.Lock()
 				g.anc[r.repo+"@"+r.sha+"@"+r.newer] = yes
-				if yes && r.repo == reachInfraRepo {
-					g.live[r.repo+"@"+r.sha] = true
-				}
 				g.mu.Unlock()
 			}
 		}

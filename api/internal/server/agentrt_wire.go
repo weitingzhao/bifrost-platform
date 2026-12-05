@@ -316,7 +316,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			return out
 		}
-		reach = ownerassembly.LedgerNewGitopsReach(apps, s.delivery.PolicyFacts().CommitFiles, s.delivery.IsAncestor)
+		reach = ownerassembly.LedgerNewGitopsReach(apps, s.delivery.PolicyFacts().PathCommits, s.delivery.IsAncestor)
 	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without

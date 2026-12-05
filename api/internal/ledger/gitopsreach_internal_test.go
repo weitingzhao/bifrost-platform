@@ -21,16 +21,16 @@ var reachApps = []SyncedApp{
 }
 
 type reachFake struct {
-	files map[string][]string
-	anc   map[string]bool // repo@older@newer
+	lists map[string]map[string][]string // path@revision -> the commits it has under the path, with their files
+	anc   map[string]bool                // repo@older@newer
 }
 
 func (f reachFake) facts(apps []SyncedApp) reachFacts {
 	return reachFacts{
 		apps: apps,
-		files: func(repo, sha string) ([]string, bool) {
-			fs, ok := f.files[repo+"@"+sha]
-			return fs, ok
+		under: func(a SyncedApp) (map[string][]string, bool) {
+			l, ok := f.lists[a.SourcePath+"@"+a.Revision]
+			return l, ok
 		},
 		ancestor: func(repo, older, newer string) (bool, bool) {
 			yes, ok := f.anc[repo+"@"+older+"@"+newer]
@@ -46,33 +46,35 @@ func TestGitopsReachInfraUnderAnAutoSyncedProdPath(t *testing.T) {
 		{Repo: "bifrost-trade-infra", SHA: "a2", At: t0.Add(time.Hour), Landed: true}, // under, after the synced revision
 		{Repo: "bifrost-trade-infra", SHA: "a3", At: t0, Landed: true},                // under the not auto-synced app
 		{Repo: "bifrost-trade-infra", SHA: "a4", At: t0, Landed: true},                // one file outside the path
-		{Repo: "bifrost-trade-infra", SHA: "a5", At: t0, Landed: true},                // files not read yet
+		{Repo: "bifrost-trade-infra", SHA: "a6", At: t0, Landed: true, LandedSHA: "a6m"}, // rebased on landing: read by its main commit
 	}
-	f := reachFake{
-		files: map[string][]string{
-			"bifrost-trade-infra@a1": {"k8s/overlays/platform-prod/ui-engine.yaml"},
-			"bifrost-trade-infra@a2": {"k8s/overlays/platform-prod/kustomization.yaml"},
-			"bifrost-trade-infra@a3": {"k8s/overlays/prod/api.yaml"},
-			"bifrost-trade-infra@a4": {"k8s/overlays/platform-prod/x.yaml", "k8s/base/y.yaml"},
+	// r9's list under platform-prod: a2 came after r9, so it is not in it;
+	// a3 is under the app that does not sync on its own.
+	f := reachFake{lists: map[string]map[string][]string{
+		"k8s/overlays/platform-prod@r9": {
+			"a1":  {"k8s/overlays/platform-prod/ui-engine.yaml"},
+			"a4":  {"k8s/overlays/platform-prod/x.yaml", "k8s/base/y.yaml"},
+			"a6m": {"k8s/overlays/platform-prod/ui-engine.yaml"},
 		},
-		anc: map[string]bool{
-			"bifrost-trade-infra@a1@r9": true,
-			"bifrost-trade-infra@a2@r9": false,
-			"bifrost-trade-infra@a3@r9": true,
-			"bifrost-trade-infra@a4@r9": true,
-		},
-	}
+	}}
 	want := applyGitopsReach(commits, f.facts(reachApps))
-	if !commits[0].ProdAt.Equal(t0) {
-		t.Fatalf("a1 under an auto-synced PROD path and synced: ProdAt %v", commits[0].ProdAt)
+	if !commits[0].ProdAt.Equal(t0) || !commits[4].ProdAt.Equal(t0) {
+		t.Fatalf("a1 and a6 under an auto-synced PROD path and synced: ProdAt %v %v", commits[0].ProdAt, commits[4].ProdAt)
 	}
-	for i := 1; i < 5; i++ {
+	for i := 1; i < 4; i++ {
 		if !commits[i].ProdAt.IsZero() {
 			t.Fatalf("%s must stay not live, got %v", commits[i].SHA, commits[i].ProdAt)
 		}
 	}
-	if len(want) != 1 || want[0].kind != "files" || want[0].sha != "a5" {
-		t.Fatalf("the only missing read is a5's files: %+v", want)
+	if len(want) != 0 {
+		t.Fatalf("the list is read: nothing is missing: %+v", want)
+	}
+	// Before the list is read every infra commit stays as it is, and the one
+	// read asked for is the list (not a read per commit).
+	fresh := []Commit{{Repo: "bifrost-trade-infra", SHA: "a1", At: t0, Landed: true}, {Repo: "bifrost-trade-infra", SHA: "a4", At: t0, Landed: true}}
+	want = applyGitopsReach(fresh, reachFake{}.facts(reachApps))
+	if !fresh[0].ProdAt.IsZero() || len(want) != 1 || want[0].kind != "path" || want[0].sha != "k8s/overlays/platform-prod" || want[0].newer != "r9" {
+		t.Fatalf("one path list asked for, nothing live: %+v %v", want, fresh[0].ProdAt)
 	}
 	// A commit a release already carries keeps its reach.
 	rel := t0.Add(-time.Hour)
@@ -94,13 +96,10 @@ func TestGitopsReachEngineUpToTheSyncedPin(t *testing.T) {
 		{Repo: "bifrost-engine", SHA: "f0b89ae1c", At: t0.Add(time.Hour), Landed: true},
 	}
 	f := reachFake{
-		files: map[string][]string{
-			"bifrost-trade-infra@p1": {"k8s/overlays/platform-prod/ui-engine.yaml"},
-			"bifrost-trade-infra@p2": {"k8s/overlays/platform-prod/ui-engine.yaml"},
+		lists: map[string]map[string][]string{
+			"k8s/overlays/platform-prod@r9": {"p1": {"k8s/overlays/platform-prod/ui-engine.yaml"}},
 		},
 		anc: map[string]bool{
-			"bifrost-trade-infra@p1@r9": true,
-			"bifrost-trade-infra@p2@r9": false,
 			"bifrost-engine@e0e14cf6436acfb29aed143a471120d9ca0a3544@e0e14cf6436acfb29aed143a471120d9ca0a3544": true,
 			"bifrost-engine@d1@e0e14cf6436acfb29aed143a471120d9ca0a3544":                                       true,
 			"bifrost-engine@f0b89ae1c@e0e14cf6436acfb29aed143a471120d9ca0a3544":                                false,
@@ -130,29 +129,35 @@ func TestGitopsReachUnreadableLeavesEverythingNotLive(t *testing.T) {
 	if want := applyGitopsReach(commits, reachFake{}.facts(nil)); len(want) != 0 || !commits[0].ProdAt.IsZero() || !commits[1].ProdAt.IsZero() {
 		t.Fatalf("no applications: nothing live, nothing to read; got %+v", want)
 	}
-	// Applications read but the pin's files not yet: the engine stays as it is.
+	// Applications read but the path list not yet: the engine stays as it is.
 	want := applyGitopsReach(commits, reachFake{}.facts(reachApps))
 	if !commits[1].ProdAt.IsZero() {
 		t.Fatalf("an unsettled pin marks no engine commit live")
 	}
 	if len(want) == 0 {
-		t.Fatalf("the pin's files are asked for")
+		t.Fatalf("the path list is asked for")
 	}
 }
 
 // 2026-12-05: on PROD the newest engine pin sat behind 90 days of infra
-// commits in the read queue and no engine commit was settled. The pin's
-// read comes first, then the newest infra commits.
-func TestGitopsReachReadsThePinFirst(t *testing.T) {
+// commits in the read queue, and after the fix a commit two days old was
+// still unread an hour after a restart. The path list comes first, then the
+// engine reads, newest first.
+func TestGitopsReachReadsThePathListFirst(t *testing.T) {
 	t0 := time.Date(2026, 12, 5, 1, 0, 0, 0, time.UTC)
 	commits := []Commit{
-		{Repo: "bifrost-trade-infra", SHA: "old", At: t0.Add(-48 * time.Hour), Landed: true},
-		{Repo: "bifrost-trade-infra", SHA: "new", At: t0, Landed: true},
 		{Repo: "bifrost-trade-infra", SHA: "pin", At: t0.Add(-24 * time.Hour), Landed: true, Subject: "platform-prod: ui-engine e1e1e1e1 (x)"},
 		{Repo: "bifrost-engine", SHA: "e1e1e1e1aa", At: t0.Add(-25 * time.Hour), Landed: true},
+		{Repo: "bifrost-engine", SHA: "e0", At: t0.Add(-30 * time.Hour), Landed: true},
 	}
-	want := applyGitopsReach(commits, reachFake{}.facts(reachApps))
-	if len(want) < 3 || want[0].sha != "pin" || want[1].sha != "new" || want[2].sha != "old" {
-		t.Fatalf("read order: %+v", want)
+	f := reachFake{lists: map[string]map[string][]string{}}
+	want := applyGitopsReach(commits, f.facts(reachApps))
+	if len(want) != 1 || want[0].kind != "path" {
+		t.Fatalf("the pin is unsettled until the list is read: %+v", want)
+	}
+	f.lists["k8s/overlays/platform-prod@r9"] = map[string][]string{"pin": {"k8s/overlays/platform-prod/ui-engine.yaml"}}
+	want = applyGitopsReach(commits, f.facts(reachApps))
+	if len(want) != 2 || want[0].sha != "e1e1e1e1aa" || want[1].sha != "e0" {
+		t.Fatalf("engine reads newest first: %+v", want)
 	}
 }
