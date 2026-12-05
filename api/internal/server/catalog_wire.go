@@ -169,6 +169,11 @@ func (s *Server) catalogSource(ctx context.Context, repo string) (catalog.Tree, 
 			return nil, false, nil
 		}
 		return raw, err == nil, err
+	}, Blob: func(p string) string {
+		if e, ok := tree.Lookup(p); ok && !e.Dir {
+			return e.ID
+		}
+		return ""
 	}}, nil
 }
 

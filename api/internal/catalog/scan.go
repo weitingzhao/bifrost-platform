@@ -30,6 +30,9 @@ type Tree struct {
 	Files  []string
 	// Read returns a file's bytes; ok false for a path the tree does not have.
 	Read func(path string) (raw []byte, ok bool, err error)
+	// Blob is a file's git blob id, "" when unknown; a reader that keeps what
+	// it read from a file reads it again only when the id moved. Nil: unknown.
+	Blob func(path string) string
 }
 
 // Source reads the tree of a repository's main head. The platform hands it
@@ -284,6 +287,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepLawAssign(repo, t)
 				s.keepTechDebt(ctx, repo, t)
 				s.keepUIBlocks(repo, t)
+				s.keepUIDeclared(repo, t)
 				s.keepReleaseRules(repo, t)
 				s.keepTradeDomains(repo, t)
 				s.keepHomes(repo, t, now)

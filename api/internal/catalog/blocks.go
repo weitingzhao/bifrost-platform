@@ -61,11 +61,11 @@ type UILayers struct {
 
 // UIBlocks is GET /catalog/ui-blocks: the registry as the last scan read it.
 type UIBlocks struct {
-	Repo     string      `json:"repo"`
-	File     string      `json:"file"`
-	Commit   string      `json:"commit"`
-	At       time.Time   `json:"at"`
-	Error    string      `json:"error,omitempty"`
+	Repo     string              `json:"repo"`
+	File     string              `json:"file"`
+	Commit   string              `json:"commit"`
+	At       time.Time           `json:"at"`
+	Error    string              `json:"error,omitempty"`
 	Layers   map[string]UILayers `json:"layers,omitempty"`
 	Products []UIProduct         `json:"products"`
 	Blocks   []UIBlock           `json:"blocks"`
