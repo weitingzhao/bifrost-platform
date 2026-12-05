@@ -40,9 +40,13 @@
       "blocks": [
         "plan-rounds",
         "plan-goal",
+        "plan-now",
         "plan-tiles",
         "plan-stages",
         "plan-rhythm",
+        "plan-happening",
+        "plan-idle",
+        "plan-push",
         "plan-needs-you",
         "plan-in-progress",
         "plan-recent",
