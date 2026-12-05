@@ -146,8 +146,8 @@
 .plan-bar { flex: 1; min-width: 0; }
 .plan-bar-track { display: flex; height: 26px; border-radius: 5px; overflow: hidden; gap: 2px; background: color-mix(in srgb, var(--muted-foreground) 12%, transparent); }
 .plan-bar-compact .plan-bar-track { height: 8px; border-radius: 3px; gap: 1px; }
-.plan-seg { min-width: 4px; background: var(--c); color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-shadow: 0 0 2px rgb(0 0 0 / .45); }
-.plan-seg[data-state='fail'] { background: repeating-linear-gradient(45deg, var(--c) 0 5px, color-mix(in srgb, var(--c) 70%, #000) 5px 10px); }
+.plan-seg { min-width: 4px; background: var(--c); color: var(--background); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.plan-seg[data-state='fail'] { background: repeating-linear-gradient(45deg, var(--c) 0 5px, color-mix(in srgb, var(--c) 55%, transparent) 5px 10px); }
 .plan-legend { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted-foreground); }
 .plan-legend b { color: var(--foreground); font-variant-numeric: tabular-nums; }
 .plan-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 5px; vertical-align: -1px; }
