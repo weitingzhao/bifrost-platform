@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { briefHash, parseBriefHash } from '../briefSpec'
-import { ciPage, isCiPage } from '../ciPage'
+import { breakable, ciPage, isCiPage } from '../ciPage'
 import type { Evaluation, Reading } from '../briefCells'
 import type { Reach } from '../reachBlock'
 
@@ -87,5 +87,16 @@ describe('CI page', () => {
     const f = ciPage(parseBriefHash(ALL), { ok: true, data: ev }, undefined, { ok: true, data: reach }).flow
     expect(f.stops.map(s => s.value)).toEqual([null, '2', '2 of 2', '0 of 1'])
     expect(f.lines).toEqual([{ key: 'api@trade-prod', name: 'api', at: 'main → trade-prod', reading: '2 behind · 2h' }])
+  })
+})
+
+// Got worse on a phone (task m_01M933ATJ3, 2026-12-05): test names were cut to "TestAssem…" at 390 px and a phone cannot
+// hover for the title; they now wrap at their words, never letter by letter.
+describe('breakable', () => {
+  it('puts a zero-width break after each word of a test name, and nowhere else', () => {
+    expect(breakable('TestAssembleLedgerLine')).toBe('Test\u200bAssemble\u200bLedger\u200bLine')
+    expect(breakable('test-api/TestX_y')).toBe('test-\u200bapi/\u200bTest\u200bX_\u200by')
+    expect(breakable('check')).toBe('check')
+    expect(breakable('ABC')).toBe('ABC')
   })
 })

@@ -1108,3 +1108,17 @@ describe('brief-use', () => {
     expect(briefViewHeader(parseBriefHash('#brief?b=line-plan&line=x&as=text'))).toBe('page=brief; format=text; blocks=line-plan')
   })
 })
+
+// Plan page cut to sections (task m_01M933ATJ3, 2026-12-05): #brief part=handed-out sat on the skeleton 16 s while it
+// waited for the commits (GET /api/v1/lineage), which Handed out does not draw. A part reads only what it draws.
+describe('briefPlan with part=', () => {
+  it('reads the commits, the map and the debt only for the sections that draw them', async () => {
+    const { briefPlan } = await import('../briefText')
+    const plan = (part: string) => briefPlan(parseBriefHash(`#brief?b=line-plan&line=10-cockpit${part}`))
+    expect(plan('')).toMatchObject({ lineage: true, workforce: true, debt: true, tasks: true })
+    expect(plan('&part=handed-out')).toMatchObject({ lineage: false, workforce: true, debt: false, tasks: true })
+    expect(plan('&part=debt')).toMatchObject({ lineage: false, workforce: false, debt: true })
+    expect(plan('&part=recent')).toMatchObject({ lineage: true, workforce: true, debt: false })
+    expect(briefPlan(parseBriefHash('#brief?b=line-alive&part=debt'))).toMatchObject({ workforce: true })
+  })
+})

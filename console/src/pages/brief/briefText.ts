@@ -9,6 +9,7 @@ import { debtPath, lineDebtOf } from './lineDebt'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
+import type { PlanSectionId } from './planView'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes } from './briefNotes'
@@ -76,14 +77,21 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
-    lineage: needs(b, 'line-plan') && spec.line != null,
-    debt: needs(b, 'line-plan') && spec.line != null,
+    // A plan page cut to some sections (part=) reads only what those sections draw: the commits feed In progress's
+    // activity and Recent, the map also feeds Handed out's peers, the debt register only Debt.
+    lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent'),
+    debt: needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
-    workforce: needs(b, 'line-alive', 'line-plan'),
+    workforce: needs(b, 'line-alive') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out')),
     lines: needs(b, 'lines-plan'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
   }
+}
+
+/** Whether the plan page draws any of these sections: all of them when the address names no part. */
+function shows(spec: BriefSpec, ...ids: PlanSectionId[]): boolean {
+  return spec.part == null || ids.some(id => spec.part!.includes(id))
 }
 
 export function windowLine(spec: BriefSpec, from?: string, to?: string): string {

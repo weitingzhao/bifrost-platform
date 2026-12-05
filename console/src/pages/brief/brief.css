@@ -343,3 +343,7 @@
 .plan-recent-more ul { margin: 4px 0 0; padding-left: 16px; color: var(--muted-foreground); font-size: 12px; }
 .plan-unverified-mark { color: var(--color-lamp-yellow); }
 .plan-unverified { margin: 4px 0 0; }
+/* Got worse: a test name wraps at its words (CiDrawing breakable) instead of being cut to "TestAssem…", which a phone
+   cannot hover to read; the numbers keep their place. */
+.brief[data-ci] #sec-worse [data-sr-cmp-name] { flex-wrap: wrap; }
+.brief[data-ci] #sec-worse [data-sr-cmp-name] > b { white-space: normal; overflow: visible; overflow-wrap: break-word; }

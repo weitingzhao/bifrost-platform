@@ -3,7 +3,7 @@ import {
   CompareBars, FlowRiver, InfoDot, MetricGrid, MetricTile, ReadingRow, ReadingRows, Section, SectionPage, SegmentControl, StepGroup, StepGroups, StopLines, Verdict, WeekLines,
 } from '@bifrost/ui'
 import { briefHash, type BriefSpec, type CiSectionId } from './briefSpec'
-import { CI_SECTION_TITLES, type CiPage, type CiSeries } from './ciPage'
+import { CI_SECTION_TITLES, breakable, type CiPage, type CiSeries } from './ciPage'
 import { secondsText } from './briefCells'
 
 /*
@@ -46,7 +46,7 @@ function Worse({ page, spec, only }: { page: CiPage; spec: BriefSpec; only: bool
   return (
     <Section id="worse" title={CI_SECTION_TITLES.worse} meta="failed runs of a step or test, now against the window before" info={page.method[2]} {...(only ? {} : { aloneHref: alone(spec, 'worse') })}>
       {items.length === 0 ? <p className="ci-empty">{empty}</p> : (
-        <CompareBars items={items} {...(more > 0 ? { more: { count: more, href: only ? alone(spec, 'failures') : '#sec-failures' } } : {})} />
+        <CompareBars items={items.map(i => ({ ...i, name: breakable(i.name) }))} {...(more > 0 ? { more: { count: more, href: only ? alone(spec, 'failures') : '#sec-failures' } } : {})} />
       )}
     </Section>
   )

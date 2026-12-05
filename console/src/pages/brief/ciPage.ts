@@ -386,3 +386,9 @@ function flowOf(reach: Read<Reach> | undefined, details: string[]): CiPage['flow
   const meta = lines.length === 0 ? 'every place read runs main' : `${lines.length} place${lines.length === 1 ? '' : 's'} behind main${longest ? ` · waiting longest: ${longest.name} on ${longest.at.replace('main → ', '')}, ${waitText(longest.wait)}` : ''}`
   return { stops, lines: lines.slice(0, FLOW_LINES).map(({ wait: _w, ...l }) => l), more: Math.max(0, lines.length - FLOW_LINES), meta }
 }
+
+/** A test name has no spaces: a zero-width break after each word inside it (a lower-case letter or digit before a
+ *  capital, and after _ / . -) lets it wrap by its words on a phone instead of being cut or broken letter by letter. */
+export function breakable(name: string): string {
+  return name.replace(/([a-z0-9](?=[A-Z])|[_/.-])/g, '$1\u200b')
+}
