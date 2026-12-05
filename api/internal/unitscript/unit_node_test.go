@@ -191,6 +191,24 @@ func TestUnitNodeSharedTree(t *testing.T) {
 		}
 	}
 
+	// 2026-12-05 (unit-4f6593d53bf0ef89-197): a tree that lost part of its
+	// packages but kept .done was linked, and every console task went red
+	// while CI was green. A tree that is not whole goes; the task installs.
+	treeDirs, _ := filepath.Glob(filepath.Join(cache, "node-trees", "*", "pkg", "node_modules", "x"))
+	if len(treeDirs) != 1 {
+		t.Fatalf("one stored tree with pkg/node_modules/x, got %v", treeDirs)
+	}
+	if err := os.RemoveAll(treeDirs[0]); err != nil {
+		t.Fatal(err)
+	}
+	healed := runNodeRun(t, "test", env...)
+	if healed.exit != 0 || installs(healed) == 0 || !strings.Contains(healed.out, "is not whole") || !strings.Contains(healed.out, "unit-node: shared tree stored ") {
+		t.Errorf("a tree missing a package is not linked; the task installs and stores it again: exit %d, %d installs\n%s", healed.exit, installs(healed), healed.out)
+	}
+	if again := runNodeRun(t, "test", env...); installs(again) != 0 {
+		t.Errorf("the tree stored again is linked: %d installs\n%s", installs(again), again.out)
+	}
+
 	// Only the newest trees stay: with the stored one gone, the next task
 	// stores it again beside nine older ones.
 	trees := filepath.Join(cache, "node-trees")
@@ -218,5 +236,26 @@ func TestUnitNodeSharedTree(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(trees, "olda")); err != nil {
 		t.Errorf("the newest old tree went: %v", err)
+	}
+
+	// A tree used in the last 30 minutes stays past the eight: a task may
+	// still read it (2026-12-05, same incident). Positive control: the hours-old
+	// trees above went.
+	if err := os.RemoveAll(trees); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 9; i++ {
+		recent := filepath.Join(trees, "recent"+string(rune('a'+i)))
+		if err := os.MkdirAll(recent, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		past := time.Now().Add(-time.Duration(i+1) * time.Minute)
+		if err := os.Chtimes(recent, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runNodeRun(t, "test", env...)
+	if left, _ := os.ReadDir(trees); len(left) != 10 {
+		t.Errorf("%d trees left, want all 10 (none unused for 30 minutes)", len(left))
 	}
 }

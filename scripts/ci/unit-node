@@ -154,6 +154,9 @@ shared_store() {
     b="$(cd "$here/$dir" && pwd -P)"; brel="${b#"$base"/}"
     copy "$here/$dir" "$tmp/$brel" || { rm -rf "$tmp"; return 1; }
   done < "$result/.beside.keep"
+  # What node_modules held, one name a line: a task links only to a tree that
+  # still has every one of them (shared_whole).
+  (cd node_modules && ls -A) > "$tmp/.entries" || { rm -rf "$tmp"; return 1; }
   touch "$tmp/.done"
   # The tree another task stored first stays and this copy goes. mv onto a
   # directory that is there puts the copy inside it (round 2: tasks of one
@@ -163,7 +166,27 @@ shared_store() {
   if [ -e "$tree/$(basename "$tmp")" ]; then rm -rf "$tree/$(basename "$tmp")"; return 1; fi
   # The newest trees_kept trees stay (LAW-12): a hit touches its tree, so the
   # ones no lockfile in use names go first.
-  ls -1dt "$UNIT_CACHE/node-trees"/*/ 2>/dev/null | tail -n +$((trees_kept + 1)) | while IFS= read -r old; do rm -rf "$old"; done
+  # A tree used in the last 30 minutes stays even past trees_kept: a task
+  # that linked to it may still be reading it. One that goes is renamed first,
+  # so no task links to it half removed.
+  ls -1dt "$UNIT_CACHE/node-trees"/*/ 2>/dev/null | tail -n +$((trees_kept + 1)) | while IFS= read -r old; do
+    old="${old%/}"
+    [ -n "$(find "$old" -maxdepth 0 -mmin +30 2>/dev/null)" ] || continue
+    retire "$old"
+  done
+}
+# retire <tree>: out of use at once (an atomic rename), then removed.
+retire() { gone="$1.gone.$$"; mv "$1" "$gone" 2>/dev/null && rm -rf "$gone"; }
+# shared_whole <tree>: stored complete, and every name its node_modules held
+# is still there. 2026-12-05: a tree whose packages were gone in part still
+# had .done, and every console task linked to it went red with @vitejs/
+# plugin-react not found (unit-4f6593d53bf0ef89-197) while CI was green.
+shared_whole() {
+  [ -f "$1/.done" ] && [ -f "$1/.entries" ] || return 1
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue
+    [ -e "$1/$rel/node_modules/$e" ] || return 1
+  done < "$1/.entries"
 }
 tree=""; linked=""
 if [ -n "${UNIT_CACHE:-}" ] && [ "${UNIT_NODE_SHARED_TREE:-1}" = 1 ] && [ -n "${UNIT_SRC:-}" ]; then
@@ -174,7 +197,12 @@ if [ -n "${UNIT_CACHE:-}" ] && [ "${UNIT_NODE_SHARED_TREE:-1}" = 1 ] && [ -n "${
 fi
 linked=""
 if [ -n "$tree" ] && [ -f "$tree/.done" ]; then
-  shared_use "$tree" && linked=1
+  if shared_whole "$tree"; then
+    shared_use "$tree" && linked=1
+  else
+    echo "unit-node: shared tree $tree is not whole; it goes and this task installs"
+    retire "$tree"
+  fi
 fi
 if [ -n "$linked" ]; then
   touch "$tree" 2>/dev/null
