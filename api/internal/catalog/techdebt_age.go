@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 )
@@ -75,7 +76,14 @@ type techDebtAgesKept struct {
 	// Filtered says Pending was listed with the commits that do not change
 	// the file left out; a walk kept before that is listed again from Head.
 	Filtered bool `json:"filtered"`
+	// Walk is the walk's version: a walk kept by an older one starts over
+	// (2: Gitea's paged list repeated commits, TD-619, and a repeated diff
+	// applied out of order can bring a removed entry back).
+	Walk int `json:"walk"`
 }
+
+// techDebtWalk is the walk's version; see techDebtAgesKept.Walk.
+const techDebtWalk = 2
 
 var debtHeadLine = regexp.MustCompile(`^([+-])### (TD-\d+)\b`)
 
@@ -88,6 +96,9 @@ func (s *Scanner) keepTechDebtAges(ctx context.Context, repo, file string, t Tre
 		return
 	}
 	k := s.techDebtAges()
+	if k.Walk < techDebtWalk {
+		k = techDebtAgesKept{Seen: map[string]FirstSeen{}, Walk: techDebtWalk, LoggedAt: k.LoggedAt}
+	}
 	if !k.Filtered {
 		k.Pending, k.Listed, k.Filtered = nil, "", true
 	}
@@ -108,11 +119,19 @@ func (s *Scanner) keepTechDebtAges(ctx context.Context, repo, file string, t Tre
 			return
 		}
 		k.Pending = make([]DebtCommit, 0, len(log))
+		listed := map[string]bool{}
 		for i := len(log) - 1; i >= 0; i-- {
-			if c := log[i]; c.Files == nil || slices.Contains(c.Files, file) {
-				k.Pending = append(k.Pending, DebtCommit{SHA: c.SHA, At: c.At})
+			c := log[i]
+			if listed[c.SHA] || !(c.Files == nil || slices.Contains(c.Files, file)) {
+				continue
 			}
+			listed[c.SHA] = true
+			k.Pending = append(k.Pending, DebtCommit{SHA: c.SHA, At: c.At})
 		}
+		// Oldest first by commit time: main's commits land rebased, so their
+		// times follow the history, and a list that came back out of order
+		// is put back in it.
+		sort.SliceStable(k.Pending, func(i, j int) bool { return k.Pending[i].At.Before(k.Pending[j].At) })
 		k.Listed = t.Commit
 	}
 	for n := 0; n < techDebtDiffsPerRound && len(k.Pending) > 0 && ctx.Err() == nil; n++ {

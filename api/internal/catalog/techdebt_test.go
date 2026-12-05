@@ -167,7 +167,7 @@ func TestTechDebtAgesSkipCommitsThatDoNotChangeTheFile(t *testing.T) {
 	diff := []byte("diff --git a/" + file + " b/" + file + "\n+### TD-1\n")
 	var read []string
 	kept := memKept{}
-	stale, _ := json.Marshal(techDebtAgesKept{Head: "c0", Listed: "c3", Seen: map[string]FirstSeen{},
+	stale, _ := json.Marshal(techDebtAgesKept{Head: "c0", Listed: "c3", Seen: map[string]FirstSeen{}, Walk: techDebtWalk,
 		Pending: []DebtCommit{{SHA: "x1"}, {SHA: "c1"}, {SHA: "x2"}}})
 	_ = kept.Write(keptTechDebtAges, stale)
 	var stops []string
@@ -189,5 +189,35 @@ func TestTechDebtAgesSkipCommitsThatDoNotChangeTheFile(t *testing.T) {
 	ages, _, ok := s.TechDebtAges()
 	if !ok || ages["TD-1"].Commit != "c1" {
 		t.Fatalf("ages %v ok=%v", ages, ok)
+	}
+}
+
+// TD-619 (2026-12-05): PROD's list held 1357 commits, 607 of them distinct:
+// Gitea's pages repeated commits, and a repeated diff applied out of order
+// brings a removed entry back. A commit listed twice is walked once, in
+// commit-time order; a walk kept by an older walk starts over.
+func TestTechDebtAgesWalkEachCommitOnceInTimeOrder(t *testing.T) {
+	const file = "agent-config/TECH_DEBT.md"
+	t0 := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	diff := func(l string) []byte { return []byte("diff --git a/" + file + " b/" + file + "\n" + l + "\n") }
+	diffs := map[string][]byte{"c1": diff("+### TD-1"), "c2": diff("-### TD-1")}
+	kept := memKept{}
+	old, _ := json.Marshal(techDebtAgesKept{Head: "x", Filtered: true, Complete: true,
+		Seen: map[string]FirstSeen{"TD-9": {"x", t0}}})
+	_ = kept.Write(keptTechDebtAges, old)
+	var stops, read []string
+	s := &Scanner{Kept: kept, DebtHistory: &DebtHistory{
+		Log: func(_ context.Context, _, _, _, stop string) ([]DebtCommit, error) {
+			stops = append(stops, stop)
+			// newest first, with a page that repeats the one before
+			return []DebtCommit{{SHA: "c2", At: t0.Add(2 * time.Hour)}, {SHA: "c1", At: t0.Add(time.Hour)},
+				{SHA: "c2", At: t0.Add(2 * time.Hour)}, {SHA: "c1", At: t0.Add(time.Hour)}}, nil
+		},
+		Diff: func(_ context.Context, _, sha string) ([]byte, error) { read = append(read, sha); return diffs[sha], nil },
+	}}
+	s.keepTechDebtAges(context.Background(), "infra", file, Tree{Commit: "c2"})
+	ages, head, ok := s.TechDebtAges()
+	if fmt.Sprint(stops) != "[]" || fmt.Sprint(read) != "[c1 c2]" || !ok || head != "c2" || len(ages) != 0 {
+		t.Fatalf("stops=%q read=%v ok=%v head=%s ages=%v", stops, read, ok, head, ages)
 	}
 }

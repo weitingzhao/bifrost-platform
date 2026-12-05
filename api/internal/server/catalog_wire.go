@@ -93,10 +93,13 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 					return nil, errors.New("delivery is not wired")
 				}
 				s.unitTreesOf()
+				// Paged by moving sha to the last commit read, not by page:
+				// Gitea's page= over a path filter repeated commits (TD-619).
 				var out []catalog.DebtCommit
-				for page := 1; page <= 40; page++ {
-					q := url.Values{"sha": {head}, "path": {path}, "stat": {"false"}, "verification": {"false"}, "files": {"true"},
-						"limit": {"50"}, "page": {strconv.Itoa(page)}}
+				cursor := head
+				for n := 0; n < 40; n++ {
+					q := url.Values{"sha": {cursor}, "path": {path}, "stat": {"false"}, "verification": {"false"}, "files": {"true"},
+						"limit": {"50"}, "page": {"1"}}
 					body, err := s.unitTrees.Get(ctx, url.PathEscape(repo)+"/commits?"+q.Encode(), 4<<20)
 					if err != nil {
 						return nil, err
@@ -115,7 +118,11 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 					if err := json.Unmarshal(body, &listed); err != nil {
 						return nil, fmt.Errorf("gitea: %s commits of %s: %w", repo, path, err)
 					}
+					fresh := 0
 					for _, c := range listed {
+						if n > 0 && c.SHA == cursor {
+							continue
+						}
 						if c.SHA == stop {
 							return out, nil
 						}
@@ -124,8 +131,9 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 							files = append(files, f.Filename)
 						}
 						out = append(out, catalog.DebtCommit{SHA: c.SHA, At: c.Commit.Committer.Date, Files: files})
+						cursor, fresh = c.SHA, fresh+1
 					}
-					if len(listed) < 50 {
+					if len(listed) < 50 || fresh == 0 {
 						if stop != "" {
 							return nil, fmt.Errorf("gitea: %s: %s is not in the history of %s", repo, stop, path)
 						}
