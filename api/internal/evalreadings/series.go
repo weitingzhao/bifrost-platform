@@ -2,7 +2,9 @@ package evalreadings
 
 import (
 	"context"
+	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
@@ -82,4 +84,34 @@ func seriesPromDay(ctx context.Context, prom Prom, w Window, list []Reading) []R
 		out = append(out, rd)
 	}
 	return out
+}
+
+// seriesWarmDays is the series window warmed at start and kept: the CI page
+// reads series=day&days=14 first (9.2 s cold on PROD, 2026-12-05).
+const seriesWarmDays = 14
+
+// newSeriesCache keeps whole series as the readout cache keeps readouts
+// (same keys, hold times and background refresh), in a cache of its own: a
+// series of a window and the readout of the same window are not the same
+// readings. A request's names are kept from the whole series afterwards.
+func newSeriesCache(now func() time.Time) *resultCache {
+	c := newResultCache(now)
+	c.compute = seriesTracked
+	// A series is a readout a day: 14 cold days ran 9 s on PROD; the request allows 30.
+	c.budget = 30 * time.Second
+	return c
+}
+
+// seriesTracked runs Series over every reading and says whether every commit
+// it needed was read and no Prometheus query failed (complete).
+func seriesTracked(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win Window) ([]Reading, bool, error) {
+	st := &readoutStats{}
+	ctx = context.WithValue(ctx, statsKey{}, st)
+	start := time.Now()
+	list, err := Series(ctx, d, p, lk, win, func(l []Reading) []Reading { return l })
+	unread := st.unread.Load()
+	failed := queryFailures(list)
+	slog.Info("evalreadings: series computed", "from", win.From, "to", win.To, "readings", len(list),
+		"unread_commits", unread, "prom_failed", failed, "seconds", time.Since(start).Seconds(), "err", err)
+	return list, unread == 0 && failed == 0, err
 }

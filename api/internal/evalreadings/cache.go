@@ -51,11 +51,12 @@ type resultCache struct {
 	m       map[string]cacheEntry
 	flight  singleflight.Group
 	now     func() time.Time
+	budget  time.Duration
 	compute func(context.Context, eventlog.DB, Prom, Lookups, Window) ([]Reading, bool, error)
 }
 
 func newResultCache(now func() time.Time) *resultCache {
-	return &resultCache{m: map[string]cacheEntry{}, now: now, compute: computeTracked}
+	return &resultCache{m: map[string]cacheEntry{}, now: now, budget: computeBudget, compute: computeTracked}
 }
 
 // readings answers win's readings from the cache or computes them once.
@@ -123,7 +124,7 @@ func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlo
 		return e.list, nil
 	}
 	c.mu.Unlock()
-	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), computeBudget)
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.budget)
 	defer cancel()
 	list, complete, err := c.compute(cctx, d, p, lk, win)
 	if err != nil {
@@ -137,23 +138,30 @@ func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlo
 	return list, nil
 }
 
-// warm computes the whole readout of win() in the background once the ledger
-// is connected, so the first reader after a start does not pay for a cold
-// readout. A readout without the ledger would be kept as if it were whole, so
-// none is computed until db() answers. A fresh process has read no commit
-// message yet and its first readout is partial (unread commits, kept a minute);
-// the reads go on in the background, so warm computes again until the readout
-// is whole, each time in place of the partial one kept. It tries every
-// warmEvery, at most warmTries times in all.
-func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, win func() Window) {
+// warm computes the whole readout of each of wins() in the background once
+// the ledger is connected, so the first reader after a start does not pay for
+// a cold readout (5 to 9 s a window). A readout without the ledger would be
+// kept as if it were whole, so none is computed until db() answers. A fresh
+// process has read no commit message yet and its first readouts are partial
+// (unread commits, kept a minute); the reads go on in the background, so warm
+// computes again until every readout is whole, each time in place of the
+// partial one kept, every warmEvery at most warmTries times. After that it
+// looks every warmKeepEvery and computes only a window not kept whole: the
+// windows move at midnight in Zone, and the first reader of the new day
+// would otherwise wait for the cold readout (CI page, 2026-12-05).
+func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, wins func() []Window) {
 	if db == nil {
 		return
 	}
-	every, tries := warmEvery, warmTries
+	every, tries, keep := warmEvery, warmTries, warmKeepEvery
 	safego.Go("evalreadings.warm", func() {
-		for i := 0; i < tries; i++ {
-			if i > 0 {
+		for i := 0; ; i++ {
+			switch {
+			case i == 0:
+			case i < tries:
 				time.Sleep(every)
+			default:
+				time.Sleep(keep)
 			}
 			d := db()
 			if d == nil {
@@ -166,17 +174,26 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 			if prom != nil {
 				p = prom()
 			}
-			w := win()
-			c.dropPartial(w)
-			if _, err := c.readings(context.Background(), d, p, lk, w); err == nil && c.whole(w) {
-				return
+			all := true
+			for _, w := range wins() {
+				if c.whole(w) {
+					continue
+				}
+				c.dropPartial(w)
+				if _, err := c.readings(context.Background(), d, p, lk, w); err != nil || !c.whole(w) {
+					all = false
+				}
+			}
+			if all && i < tries {
+				i = tries - 1
 			}
 		}
 	})
 }
 
-// warmEvery and warmTries pace warm (variables so a test need not wait).
-var warmEvery, warmTries = 30 * time.Second, 20
+// warmEvery and warmTries pace warm until its readouts are whole, then
+// warmKeepEvery (variables so a test need not wait).
+var warmEvery, warmTries, warmKeepEvery = 30 * time.Second, 20, 10 * time.Minute
 
 // whole reports whether the whole readout of w is kept and complete.
 func (c *resultCache) whole(w Window) bool {

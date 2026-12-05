@@ -132,7 +132,7 @@ func TestCacheSingleConnectionComputesInTheRequest(t *testing.T) {
 	c := stubCache(&now, true, &calls, nil)
 	win := ClosedWindow(now, 1)
 	var conn eventlog.DB = &pgx.Conn{}
-	c.warm(func() eventlog.DB { return conn }, nil, Lookups{}, func() Window { return win })
+	c.warm(func() eventlog.DB { return conn }, nil, Lookups{}, func() []Window { return []Window{win} })
 	time.Sleep(20 * time.Millisecond)
 	if calls.Load() != 0 {
 		t.Fatalf("warm computed on a single connection: %d", calls.Load())
@@ -259,7 +259,7 @@ func TestCacheWarmUntilWhole(t *testing.T) {
 	}
 	win := ClosedWindow(now, 1)
 	var db eventlog.DB = poolDB{}
-	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, func() Window { return win })
+	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, func() []Window { return []Window{win} })
 	for i := 0; i < 200 && !c.whole(win); i++ {
 		time.Sleep(5 * time.Millisecond)
 	}
@@ -269,5 +269,76 @@ func TestCacheWarmUntilWhole(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if calls.Load() != 2 {
 		t.Fatalf("warm computed %d times, want 2 (stop once whole)", calls.Load())
+	}
+}
+
+// 2026-12-05, CI page first read on PROD (letter m_01M933TZRZXGM323NA44E09N22): days=7&compare=1 waited 9.4 s,
+// since warm computed only the last day. warm now computes every window it is given, and once they are whole
+// it looks again and computes a window that is new (midnight moved them). Positive control: the last
+// assertion, the new window is computed.
+func TestCacheWarmKeepsEveryWindowAcrossMidnight(t *testing.T) {
+	defer func(e time.Duration, n int, k time.Duration) { warmEvery, warmTries, warmKeepEvery = e, n, k }(warmEvery, warmTries, warmKeepEvery)
+	warmEvery, warmTries, warmKeepEvery = time.Millisecond, 3, time.Millisecond
+	var mu sync.Mutex
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	var calls atomic.Int32
+	c := newResultCache(clock)
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		calls.Add(1)
+		return []Reading{{Name: "a", Window: w}}, true, nil
+	}
+	wins := func() []Window {
+		week := ClosedWindow(clock(), 7)
+		return []Window{ClosedWindow(clock(), 1), week, ClosedWindow(week.From, 7)}
+	}
+	var db eventlog.DB = poolDB{}
+	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, wins)
+	waitWhole := func() bool {
+		for i := 0; i < 400; i++ {
+			all := true
+			for _, w := range wins() {
+				all = all && c.whole(w)
+			}
+			if all {
+				return true
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return false
+	}
+	if !waitWhole() {
+		t.Fatalf("warm left a window cold: %d computations", calls.Load())
+	}
+	time.Sleep(10 * time.Millisecond)
+	if n := calls.Load(); n != 3 {
+		t.Fatalf("warm computed %d times for three windows kept whole, want 3", n)
+	}
+	mu.Lock()
+	now = now.Add(24 * time.Hour)
+	mu.Unlock()
+	if !waitWhole() {
+		t.Fatal("after midnight warm did not compute the new windows")
+	}
+}
+
+// 2026-12-05, same letter: series=day&days=14 computed 14 days on every request (9.2 s cold). The series
+// cache computes the whole series once; a request naming readings keeps them from it.
+func TestSeriesCacheComputesOnce(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := newSeriesCache(func() time.Time { return now })
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		calls.Add(1)
+		return []Reading{{Name: "ci_a", Window: w}, {Name: "ci_b", Window: w}}, true, nil
+	}
+	win := ClosedWindow(now, seriesWarmDays)
+	for i := 0; i < 3; i++ {
+		if got, err := c.readings(context.Background(), poolDB{}, nil, Lookups{}, win); err != nil || len(got) != 2 {
+			t.Fatalf("read %d: %v %v", i, got, err)
+		}
+	}
+	if calls.Load() != 1 || c.budget != 30*time.Second {
+		t.Fatalf("computed %d times (want 1), budget %v", calls.Load(), c.budget)
 	}
 }

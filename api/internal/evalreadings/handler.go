@@ -31,7 +31,14 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 		now = time.Now
 	}
 	cache := newResultCache(now)
-	cache.warm(db, prom, lk, func() Window { return ClosedWindow(now(), 1) })
+	// What the pages ask first: the last day, and brief's default of the
+	// last 7 days beside the 7 before (compare=1); cold, each is 5 to 9 s.
+	cache.warm(db, prom, lk, func() []Window {
+		week := ClosedWindow(now(), 7)
+		return []Window{ClosedWindow(now(), 1), week, ClosedWindow(week.From, 7)}
+	})
+	series := newSeriesCache(now)
+	series.warm(db, prom, lk, func() []Window { return []Window{ClosedWindow(now(), seriesWarmDays)} })
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		days := 7
@@ -86,7 +93,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 			if prom != nil {
 				pr = prom()
 			}
-			list, err := Series(ctx, d, pr, lk, win, keep)
+			list, err := series.readings(ctx, d, pr, lk, win)
 			if err != nil {
 				writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 				return
@@ -95,7 +102,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 				"window":             win,
 				"series":             "day",
 				"definition_version": DefinitionVersion,
-				"readings":           list,
+				"readings":           keep(list),
 				"note":               "LAW-8: numbers come only from the system. One reading per day; each carries its own day's window. A series reads the event ledger; of the Prometheus readings only ci_queue_p50_seconds is read per day, the others are unmeasured in it.",
 			})
 			return
