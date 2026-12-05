@@ -535,7 +535,8 @@ var privilegeSince = time.Date(2026, 11, 21, 21, 6, 32, 0, time.UTC)
 func (s ledgerSource) privilegeReading(w Window) (Reading, error) {
 	const name = "owner_privilege_uses"
 	d := def("event ledger owner.privilege.used (one per time the Owner stepped in)",
-		"events in the window")
+		"events in the window; unmeasured while no use has ever been recorded")
+	d.Version = "2"
 	if privilegeSince.IsZero() {
 		return finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
 			Note: "no producer of owner.privilege.used yet; the uses are only in a hand-kept note, which is not a system record (LAW-8)"}, false), nil
@@ -547,6 +548,18 @@ func (s ledgerSource) privilegeReading(w Window) (Reading, error) {
 	rows, err := s.ofType("owner.privilege.used", w.From, w.To)
 	if err != nil {
 		return Reading{}, fmt.Errorf("owner.privilege.used: %w", err)
+	}
+	if len(rows) == 0 {
+		// The producer records a use only when someone calls record_privilege_use; with no use
+		// ever recorded, a 0 cannot be told from uses nobody recorded.
+		ever, err := s.ofType("owner.privilege.used", privilegeSince, w.To)
+		if err != nil {
+			return Reading{}, fmt.Errorf("owner.privilege.used: %w", err)
+		}
+		if len(ever) == 0 {
+			return finish(Reading{Name: name, Unit: "count", Window: w, Definition: d,
+				Note: "no privilege use has ever been recorded; uses are recorded by hand (record_privilege_use), so a 0 here cannot be told from uses not recorded"}, false), nil
+		}
 	}
 	r := finish(Reading{Name: name, Value: count(len(rows)), Unit: "count", Samples: len(rows), Window: w, Definition: d}, false)
 	measuredZero(&r)

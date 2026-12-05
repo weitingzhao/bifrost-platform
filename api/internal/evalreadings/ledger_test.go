@@ -182,8 +182,21 @@ func TestOwnerPrivilegeUses(t *testing.T) {
 	if r, _ := src(used).privilegeReading(day); r.Status != StatusOK || *r.Value != 1 {
 		t.Fatalf("one use: %+v", r)
 	}
-	if r, _ := src(nil).privilegeReading(day); r.Status != StatusOK || *r.Value != 0 {
-		t.Fatalf("no use after the start is a measured 0: %+v", r)
+	if r, _ := src(nil).privilegeReading(day); r.Status != StatusUnmeasured || r.Value != nil {
+		t.Fatalf("with no use ever recorded, an empty window is unmeasured: %+v", r)
+	}
+	// 2026-12-04, Audit: the reading said a measured 0 while the ledger had never held one use; the
+	// uses are recorded by hand, so that 0 could not be told from uses not recorded. Once any use is
+	// recorded, a window without one is a measured 0.
+	earlier := []eventlog.Row{row("owner.privilege.used", day.From.Add(-time.Hour), map[string]any{"what": "x"})}
+	inWindow := ledgerSource{ofType: func(_ string, from, _ time.Time) ([]eventlog.Row, error) {
+		if !from.Before(day.From) {
+			return nil, nil
+		}
+		return earlier, nil
+	}}
+	if r, _ := inWindow.privilegeReading(day); r.Status != StatusOK || *r.Value != 0 {
+		t.Fatalf("an empty window after a recorded use is a measured 0: %+v", r)
 	}
 	privilegeSince = day.From.Add(time.Hour)
 	if r, _ := src(used).privilegeReading(day); r.Status != StatusUnmeasured {
