@@ -30,6 +30,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createInterface } from 'node:readline'
+import { Agent, createServer as createHttpServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http'
 
 export const CHECK_MS = 5 * 60_000
 export const IDLE_MS = 30_000
@@ -143,8 +144,9 @@ export function buildServer(dir: string): boolean {
   if (existsSync(out)) return true
   const pkg = join(dir, 'mcp', 'platform')
   const tmp = `${out}.${process.pid}.tmp`
+  let esbuild: typeof import('esbuild') | undefined
   try {
-    const esbuild = createRequire(join(pkg, 'package.json'))('esbuild') as typeof import('esbuild')
+    esbuild = createRequire(join(pkg, 'package.json'))('esbuild') as typeof import('esbuild')
     esbuild.buildSync({
       entryPoints: [join(pkg, 'src', 'index.ts')],
       outfile: tmp,
@@ -160,6 +162,9 @@ export function buildServer(dir: string): boolean {
   } catch {
     rmSync(tmp, { force: true })
     return false
+  } finally {
+    // buildSync leaves esbuild's service process running for the life of the supervisor.
+    esbuild?.stop()
   }
 }
 
@@ -408,4 +413,179 @@ function main(): void {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+interface Upstream {
+  sha: string
+  sock: string
+  child: ChildProcess
+  agent: Agent
+  /** Requests being proxied to it now. */
+  n: number
+  retired?: number
+}
+
+/** The commit to start from, as main() picks it. */
+function firstCommit(git: Git, pin: string | undefined, startAt: string | undefined): string {
+  try {
+    if (pin && SHA.test(pin)) return pin
+    if (startAt && SHA.test(startAt)) return startAt
+    const head = git(['rev-parse', 'HEAD'])
+    return startCommit(git, wantedCommit(git, head) ?? head)
+  } catch {
+    return git(['rev-parse', 'HEAD'])
+  }
+}
+
+/** Proxies one request to up, counting it in up.n until its answer ends or the client goes. */
+export function proxyTo(up: Upstream, req: IncomingMessage, res: ServerResponse): void {
+  up.n++
+  let finished = false
+  const done = () => {
+    if (finished) return
+    finished = true
+    up.n--
+  }
+  const p = httpRequest({ socketPath: up.sock, method: req.method, path: req.url, headers: req.headers, agent: up.agent }, (pr) => {
+    res.writeHead(pr.statusCode ?? 502, pr.headers)
+    pr.pipe(res)
+    pr.on('end', done)
+    pr.on('error', done)
+  })
+  p.on('error', () => {
+    done()
+    if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' })
+    res.end('server unavailable')
+  })
+  res.on('close', () => {
+    if (!res.writableFinished) p.destroy()
+    done()
+  })
+  req.pipe(p)
+}
+
+/**
+ * Shared mode (MCP_SUPERVISOR_HTTP=<port>): one supervisor per .mcp.json entry for every session on the machine,
+ * kept up by launchd (scripts/shared-mcp.py), in place of one stdio supervisor per session. It listens on
+ * 127.0.0.1:<port>, proxies to a child that serves MCP over HTTP on a Unix socket (index.ts MCP_HTTP,
+ * httpServe.ts), and moves to new MCP code the same way the stdio mode does: the new child is started, new
+ * requests go to it, and the old one is stopped once its last call ended (at most RETIRE_MAX_MS). Clients keep
+ * their tool list until they reconnect: this mode sends no list_changed.
+ */
+export const RETIRE_MAX_MS = 30 * 60_000
+
+async function mainHttp(port: number): Promise<void> {
+  const repo = repoOfThisFile()
+  const git = gitIn(repo)
+  const workspace = process.env.BIFROST_WORKSPACE?.trim() || join(repo, '..')
+  const sharedModules = join(repo, 'mcp', 'platform', 'node_modules')
+  const envMs = (k: string, d: number) => Number.parseInt(process.env[k] ?? '', 10) || d
+  const checkMs = envMs('MCP_SUPERVISOR_CHECK_MS', CHECK_MS)
+  const startAt = process.env.MCP_SUPERVISOR_START?.trim()
+  const pin = process.env.MCP_SUPERVISOR_PIN?.trim()
+  const log = (s: string) => process.stderr.write(`mcp-supervisor ${port}: ${s}\n`)
+  const socks = join(cacheDir(), 'sock')
+  mkdirSync(socks, { recursive: true })
+  let seq = 0
+  let running = firstCommit(git, pin, startAt)
+  let live: Upstream | undefined
+  const retiring: Upstream[] = []
+
+  const launch = (sha: string): Promise<Upstream> =>
+    new Promise((resolve, reject) => {
+      const dir = prepareRuntime(git, sha, sharedModules)
+      const sock = join(socks, `${port}-${process.pid}-${++seq}.sock`)
+      const child = spawn(process.execPath, serverArgs(dir), {
+        cwd: workspace,
+        env: { ...process.env, BIFROST_WORKSPACE: workspace, MCP_AUTO_RELOAD: 'off', MCP_HTTP: sock },
+        stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+      })
+      const up: Upstream = { sha, sock, child, agent: new Agent({ keepAlive: true }), n: 0 }
+      const timer = setTimeout(() => {
+        child.kill()
+        reject(new Error(`${sha.slice(0, 12)} did not listen in 60 s`))
+      }, 60_000)
+      child.on('message', (m) => {
+        if ((m as { ready?: boolean })?.ready) {
+          clearTimeout(timer)
+          resolve(up)
+        }
+      })
+      child.on('exit', (code, signal) => {
+        clearTimeout(timer)
+        rmSync(sock, { force: true })
+        up.agent.destroy()
+        if (up !== live) return reject(new Error(`exited (${code ?? signal}) before listening`))
+        live = undefined
+        log(`server exited (${code ?? signal}); starting it again in 2 s`)
+        setTimeout(() => void bringUp(running), 2_000)
+      })
+    })
+
+  const bringUp = async (sha: string): Promise<void> => {
+    try {
+      const up = await launch(sha)
+      const prev = live
+      live = up
+      running = sha
+      log(`running ${sha.slice(0, 12)}`)
+      if (prev) {
+        prev.retired = Date.now()
+        retiring.push(prev)
+      }
+    } catch (e) {
+      log(`start failed: ${e instanceof Error ? e.message : String(e)}`)
+      if (!live) setTimeout(() => void bringUp(running), 5_000)
+    }
+  }
+
+  const server = createHttpServer((req, res) => {
+    if (!live) {
+      res.writeHead(503, { 'Content-Type': 'text/plain', 'Retry-After': '2' })
+      res.end('starting')
+      return
+    }
+    proxyTo(live, req, res)
+  })
+  server.requestTimeout = 0
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, '127.0.0.1', resolve)
+  })
+  await bringUp(running)
+
+  setInterval(() => {
+    for (const up of [...retiring]) {
+      if (up.n > 0 && Date.now() - (up.retired ?? 0) < RETIRE_MAX_MS) continue
+      retiring.splice(retiring.indexOf(up), 1)
+      up.child.kill()
+    }
+  }, 5_000).unref()
+  if (pin) return
+  let preparing = false
+  setInterval(() => {
+    if (preparing) return
+    try {
+      const now = new Date()
+      utimesSync(join(cacheDir(), 'runtime', running.slice(0, 12)), now, now)
+      if (!startAt) fetchMain(git)
+      const want = wantedCommit(git, running)
+      if (!want || want === running || live?.sha === want) return
+      preparing = true
+      void bringUp(want).finally(() => {
+        preparing = false
+        pruneRuntimes(git, join(cacheDir(), 'runtime', running.slice(0, 12)))
+      })
+    } catch (e) {
+      log(`update check failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }, checkMs)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number.parseInt(process.env.MCP_SUPERVISOR_HTTP ?? '', 10)
+  if (port > 0) {
+    mainHttp(port).catch((e) => {
+      process.stderr.write(`mcp-supervisor: ${e instanceof Error ? e.stack : String(e)}\n`)
+      process.exit(1)
+    })
+  } else main()
+}

@@ -8,7 +8,7 @@ import os from 'node:os'
  * (also _meta.threadId). Measured 2026-12-04 with codex-cli 0.171.0-alpha: put_brief_note from
  * `codex exec` was refused with "no session id".
  */
-const callerThread = new AsyncLocalStorage<string>()
+const callerThread = new AsyncLocalStorage<{ thread: string; harness: string }>()
 
 /** The Codex thread id in a tool call's _meta, or undefined when the caller is not Codex. */
 export function codexThreadOf(meta: unknown): string | undefined {
@@ -19,14 +19,22 @@ export function codexThreadOf(meta: unknown): string | undefined {
   return typeof id === 'string' && id.trim() ? id.trim() : undefined
 }
 
-/** Run fn as the given Codex thread (undefined: run as is). */
-export function asCaller<T>(thread: string | undefined, fn: () => T): T {
-  return thread ? callerThread.run(thread, fn) : fn()
+/**
+ * Run fn as the given calling thread (undefined: run as is). harness is the caller's: codex for a thread
+ * from a tool call's _meta, or what a shared server's request says (httpServe.ts: X-Bifrost-Harness).
+ */
+export function asCaller<T>(thread: string | undefined, fn: () => T, harness = 'codex'): T {
+  return thread ? callerThread.run({ thread, harness }, fn) : fn()
 }
 
-/** The Codex thread of the tool call being handled, if any. */
+/** The calling thread of the request being handled, if any. */
 export function currentCaller(): string | undefined {
-  return callerThread.getStore()
+  return callerThread.getStore()?.thread
+}
+
+/** The harness of the calling thread, if a caller is set. */
+export function currentCallerHarness(): string | undefined {
+  return callerThread.getStore()?.harness
 }
 
 /** Cursor's per-conversation id. A per-request id is not a session. */

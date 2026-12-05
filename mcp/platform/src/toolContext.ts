@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { asCaller, codexThreadOf, currentCaller } from './sessionId.js'
+import { asCaller, codexThreadOf, currentCallerHarness } from './sessionId.js'
 import { recordTool } from './toolRegistry.js'
 
 /**
@@ -19,7 +19,8 @@ export function toolScope<T>(name: string, fn: () => T): T {
 
 /** claude, codex or other (the platform counts only these three), from the caller and keys bifrostSessionId reads. */
 export function harnessOf(env: NodeJS.ProcessEnv = process.env): string {
-  if (currentCaller()) return 'codex'
+  const caller = currentCallerHarness()
+  if (caller) return caller
   if (env.CODEX_THREAD_ID?.trim()) return 'codex'
   const host = env.CLAUDE_CODE_HOST_SESSION_ID?.trim() ?? ''
   if (host.startsWith('codex-')) return 'codex'

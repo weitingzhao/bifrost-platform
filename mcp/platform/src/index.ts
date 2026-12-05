@@ -10,7 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
-import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
+import { carriesOwnToken, classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -53,9 +53,10 @@ import { startReloadWatch } from './mcpReload.js'
 import { startCodeWatch } from './mcpCode.js'
 import { SHIPPABLE_POLL_MIN_SECONDS, SHIPPABLE_WAIT_DEFAULT_SECONDS, SHIPPABLE_WAIT_MAX_SECONDS, waitForShippable } from './shippableWait.js'
 import { scopeToolHandlers } from './toolContext.js'
-import { bifrostSessionId, sessionFellBack } from './sessionId.js'
+import { asCaller, bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
+import { serveShared } from './httpServe.js'
 import { registerPlanImportTools } from './registerPlanImport.js'
 import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
@@ -1452,15 +1453,29 @@ async function main() {
     writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: toolDirectory((n) => n in CONSEQUENCES) }, null, 1) + '\n')
     return
   }
-  const transport = new StdioServerTransport()
-  await server.connect(transport)
-  // Register this thread so others can message it (presence.ts); never blocks or stops the server.
+  // Register a thread so others can message it (presence.ts); never blocks or stops the server.
   const skip = presenceSkip(process.env, bridgeFocus)
-  if (skip === undefined) {
+  const presence = () => {
     void registerPresence(defaultRuntimeDeps()).then((r) => {
       if (r !== 'registered') console.error(`${SERVER_NAME}: presence ${r}`)
     })
   }
+  // MCP_HTTP: one server shared by every session (a port, or the supervisor's socket); each new caller registers.
+  const shared = process.env.MCP_HTTP?.trim()
+  if (shared) {
+    await serveShared(
+      server,
+      shared,
+      (thread, harness) => {
+        if (skip === undefined) asCaller(thread, presence, harness)
+      },
+      carriesOwnToken,
+    )
+    return
+  }
+  const transport = new StdioServerTransport()
+  await server.connect(transport)
+  if (skip === undefined) presence()
 }
 
 main().catch(err => {

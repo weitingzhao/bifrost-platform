@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { withApproveHint } from './approveHint.js'
@@ -50,6 +51,19 @@ function resolveToken(): string {
     return isLoopbackBase() ? dotenvValue(key) : ''
   })
   return cachedToken
+}
+
+/**
+ * Whether an Authorization header carries this server's own platform token (constant time). A shared server
+ * (httpServe.ts) answers only such requests, so its local port grants no more than the token already does.
+ * True when this server has no token: then it has nothing more to give than any caller has.
+ */
+export function carriesOwnToken(authorization: string | undefined): boolean {
+  const own = resolveToken()
+  if (own === '') return true
+  const given = Buffer.from(authorization ?? '')
+  const want = Buffer.from(`Bearer ${own}`)
+  return given.length === want.length && timingSafeEqual(given, want)
 }
 
 /** Tests change env between cases. Not used by the server process. */
