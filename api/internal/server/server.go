@@ -67,6 +67,15 @@ type Server struct {
 	deliveryA *deliveryassembly.Built
 	mcp       *computeassembly.MCPHandler
 	delivery  *deliveryassembly.DeliveryHandler
+	// evalMessages is the process's one reader of commit messages for the
+	// evaluation readings (evalreadings.PagedMessages), built by whichever of
+	// the readout's mount and the bus's notice comes first: each built its
+	// own, and a workers process read main's history twice, 160 pages a
+	// repository, and each commit not on main twice (2026-12-05, TD-619).
+	evalMessages struct {
+		once sync.Once
+		read coordassembly.EvalCommitMessage
+	}
 	// unitTrees reads commits' trees from Gitea for the unit plan
 	// (gitread.Trees), keeping the blobs it read.
 	unitTrees *gitread.Trees

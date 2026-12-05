@@ -301,8 +301,11 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		// Messages of commits on main come 50 a request from main's history
 		// (evalreadings.PagedMessages), a landed ready/ commit's from its copy
 		// there, the rest one at a time.
-		history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
-		commitMessage = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.bus.db))
+		s.evalMessages.once.Do(func() {
+			history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
+			s.evalMessages.read = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.bus.db))
+		})
+		commitMessage = s.evalMessages.read
 	}
 	// The notice reads the same Lookups as GET /readings/evaluation, so a
 	// window's line_* and law_landing_* readings are the same in both (TD-608).

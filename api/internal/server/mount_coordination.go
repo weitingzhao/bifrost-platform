@@ -38,8 +38,11 @@ func (s *Server) mountCoordination(r chi.Router) {
 		// Messages of commits on main come 50 a request from main's history
 		// (evalreadings.PagedMessages), a landed ready/ commit's from its copy
 		// there, the rest one at a time.
-		history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
-		commitMessage = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.recordDB))
+		s.evalMessages.once.Do(func() {
+			history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
+			s.evalMessages.read = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.recordDB))
+		})
+		commitMessage = s.evalMessages.read
 		commitFiles = s.delivery.PolicyFacts().CommitFiles
 	}
 	// The line_* readings name a session's domain from the seat roster the
