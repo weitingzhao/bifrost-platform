@@ -561,7 +561,7 @@ func TestBasisIsReadAndCounted(t *testing.T) {
 	repos, _ := json.Marshal([]string{"infra"})
 	_ = s.kept().Write(keptRepos, repos)
 	files := map[string]string{
-		"scripts/code-health/baselines.env": "# wall: baseline.a law: LAW-9 四 basis: incident:2026-09-22, six-class:CORE-1 三\nA_BASELINE=1\n\n" +
+		"scripts/code-health/baselines.env": "# wall: baseline.a law: LAW-9 四 owner: compute basis: incident:2026-09-22, six-class:CORE-1 三\nA_BASELINE=1\n\n" +
 			"# wall: baseline.a2 dup-of: baseline.a\nA2_BASELINE=1\n\n" +
 			"# wall: baseline.b law: LAW-9 四\nB_BASELINE=2\n\n" +
 			"# wall: baseline.c law: LAW-9 四 basis: theory\nC_BASELINE=3\n",
@@ -574,6 +574,16 @@ func TestBasisIsReadAndCounted(t *testing.T) {
 	w, _ := s.walls(map[string]bool{"LAW-9": true})
 	if w.Primary != 3 || w.Based != 1 || w.NoBasis != 1 {
 		t.Errorf("primary %d based %d no_basis %d", w.Primary, w.Based, w.NoBasis)
+	}
+	// 2026-12-05, the compute line could not read its own domain's no_basis
+	// (6-compute/I22): the counts split by the wall's owner and add up.
+	sum := BasisCounts{}
+	for _, c := range w.BasisByDomain {
+		sum.Based += c.Based
+		sum.NoBasis += c.NoBasis
+	}
+	if sum.Based != w.Based || sum.NoBasis != w.NoBasis || w.BasisByDomain["compute"] != (BasisCounts{Based: 1}) || w.BasisByDomain["unclaimed"] != (BasisCounts{NoBasis: 1}) {
+		t.Errorf("basis_by_domain %v", w.BasisByDomain)
 	}
 	if len(w.BasisInvalid) != 1 || !strings.HasPrefix(w.BasisInvalid[0], "theory baseline ") {
 		t.Errorf("invalid %v", w.BasisInvalid)

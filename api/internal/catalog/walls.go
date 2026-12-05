@@ -1156,6 +1156,12 @@ type WallCounts struct {
 	Broken   int `json:"broken"`
 }
 
+// BasisCounts is one domain's share of Based and NoBasis.
+type BasisCounts struct {
+	Based   int `json:"based"`
+	NoBasis int `json:"no_basis"`
+}
+
 // WallRow is one wall of the reading.
 type WallRow struct {
 	Kind  string `json:"kind"`
@@ -1337,6 +1343,9 @@ type WallsReading struct {
 	Based        int      `json:"based"`
 	NoBasis      int      `json:"no_basis"`
 	BasisInvalid []string `json:"basis_invalid"`
+	// BasisByDomain splits Based and NoBasis by the wall's owner
+	// ("unclaimed" for none), so a domain reads its own walls' basis.
+	BasisByDomain map[string]BasisCounts `json:"basis_by_domain"`
 	// Probes counts the probes; DeclaredMismatch names the probes read as
 	// blocks, TierInvalid the tier words that are neither; NotAWall counts
 	// the not-a-wall points (rule 22).
@@ -1349,7 +1358,7 @@ type WallsReading struct {
 func newWallsReading() WallsReading {
 	return WallsReading{Rule: WallsRule, Rules: WallsRules, Repos: map[string]time.Time{}, ByKind: map[string]WallCounts{}, ByDomain: map[string]WallCounts{},
 		Orphans: []string{}, StaleList: []string{}, BrokenList: []string{}, ExcludedList: []string{}, List: []WallRow{}, OverdueList: []string{}, RegisteredUnlinked: []string{}, UnlinkedByDomain: map[string]int{}, Unmatched: []string{},
-		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}, BasisInvalid: []string{},
+		BlocksAs: map[string]string{}, BlocksAsClash: []string{}, BlocksAsInvalid: []string{}, BasisInvalid: []string{}, BasisByDomain: map[string]BasisCounts{},
 		DeclaredMismatch: []string{}, TierInvalid: []string{}}
 }
 
@@ -1603,6 +1612,9 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 		_ = json.Unmarshal(raw, &seen)
 	}
 	changed := false
+	if w.BasisByDomain == nil {
+		w.BasisByDomain = map[string]BasisCounts{}
+	}
 	for i := range w.List {
 		r := &w.List[i]
 		key := r.ID
@@ -1625,12 +1637,20 @@ func (s *Scanner) reviewWalls(w *WallsReading) {
 				w.BasisInvalid = append(w.BasisInvalid, b+" "+r.Kind+" "+r.Name+" ("+r.Where+")")
 			}
 		}
+		owner := r.Owner
+		if owner == "" {
+			owner = "unclaimed"
+		}
+		bc := w.BasisByDomain[owner]
 		switch {
 		case good:
 			w.Based++
+			bc.Based++
 		case len(r.Basis) == 0:
 			w.NoBasis++
+			bc.NoBasis++
 		}
+		w.BasisByDomain[owner] = bc
 		if r.Complete {
 			w.Complete++
 		}
