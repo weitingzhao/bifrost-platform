@@ -68,12 +68,12 @@ export async function readUnitsViaEngine(ids: Readonly<Record<string, readonly s
   return Object.fromEntries(Object.entries(ids).map(([u, details]) => [u, Object.fromEntries(details.map(id => [id, d.units?.[u]?.[id] ?? null]))]))
 }
 
-export const ENGINE_TRAFFIC_PATH = '/engine/v1/traffic'
+const ENGINE_TRAFFIC_PATH = '/engine/v1/traffic'
 
 /** One trip as the engine streams it (bifrost-engine src/traffic.ts): the delivery and both ends' domains, or null. */
 export type EngineTrip = { communication: string; id: string; type: string; consumer: string; at: string; from: string | null; to: string | null }
 
-/** The engine's trips as City's traffic (tripsOf's rule): one drive per delivery; an end the map does not serve is counted, not drawn. */
+/** The engine's trips as City's traffic: one drive per delivery; an end the map does not serve is counted, not drawn. */
 export function tripsOfEngine(arrived: readonly EngineTrip[], places: ReadonlySet<string>): Traffic {
   const trips: Trip[] = []
   let unplaced = 0
@@ -92,14 +92,13 @@ const RETRY_MS = 2000
 
 /**
  * The traffic from the engine's stream (GET /engine/v1/traffic, SSE: hello, trip, state; a heartbeat comment): the
- * trips newest first, how the stream stands, resumed from the last trip id. The engine's reader replaces the
- * Console's own (BUS_CLIENT console), so City opens one stream or the other, never both (useCityContent): off, it opens nothing.
+ * trips newest first, how the stream stands, resumed from the last trip id. The engine's reader is the bus client that
+ * reads for City; the Console opens no bus stream of its own for City.
  */
-export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean): TrafficRead {
+export function useEngineTraffic(places: ReadonlySet<string>): TrafficRead {
   const [arrived, setArrived] = useState<EngineTrip[]>([])
   const [conn, setConn] = useState<{ connection: string; detail: string | null }>({ connection: 'connecting', detail: null })
   useEffect(() => {
-    if (!enabled) return
     const abort = new AbortController()
     let cursor: string | undefined
     void (async () => {
@@ -107,7 +106,7 @@ export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean):
         try {
           const headers = authHeaders()
           if (cursor) headers.set('Last-Event-ID', cursor)
-          const r = await serverFetch('/engine/v1/traffic', { headers, signal: abort.signal, cache: 'no-store' })
+          const r = await serverFetch(ENGINE_TRAFFIC_PATH, { headers, signal: abort.signal, cache: 'no-store' })
           if (!r.ok || !r.body) throw new Error(`UI engine not reached: HTTP ${r.status}`)
           const parser = new SseParser(), reader = r.body.getReader(), dec = new TextDecoder()
           for (;;) {
@@ -131,6 +130,6 @@ export function useEngineTraffic(places: ReadonlySet<string>, enabled: boolean):
       }
     })()
     return () => abort.abort()
-  }, [enabled])
+  }, [])
   return { ...tripsOfEngine(arrived, places), ...conn }
 }

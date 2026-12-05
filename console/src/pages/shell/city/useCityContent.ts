@@ -9,7 +9,6 @@ import { consoleContent } from '@/domains/owner/city/gen2/content/console'
 import { hardwareDistrict, sheetsTheTownGives } from '@/domains/owner/city/gen2/content/hardware'
 import { UNIT_DETAILS } from '@/domains/owner/city/gen2/content/unitRooms'
 import { GRAPH_REPO } from '@/domains/owner/city/gen2/content/techTree'
-import { tripsOf } from '@/domains/owner/city/gen2/content/traffic'
 import { deviceKeys, type PromAlert } from '@/domains/owner/city/gen2/content/alerts'
 import { fetchLineage } from '@/api/lineage'
 import { fetchSeatBoard } from '@/api/seatStatus'
@@ -17,17 +16,14 @@ import { counterQueriesFor, offContractOf, readingsNotRead, readingsOf, routesBy
 import type { PromPoint } from '@/domains/owner/city/gen2/content/hardware'
 import { LINES_DAYS, type RosterRead, type RosterSeat } from '@/domains/owner/city/gen2/content/lines'
 import { engineSeatsOn, fetchSeatRoster, seatsQueryKey, type SeatRoster } from '@/domains/coordination/communication/seatRoster'
-import { fetchBusContract } from '@/domains/foundation/bus/busNextgen'
-import { useBusStream } from '@/domains/foundation/bus/useBusStream'
 import type { CityContent } from '@bifrost/ui/city/content'
 import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { usePlatformIdentity } from '@/api/platformIdentity'
-import { ENGINE_TECHTREE_PATH, ENGINE_TRAFFIC_PATH, useEngineTraffic, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_TECHTREE_PATH, useEngineTraffic, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { cityReadsKey } from './cityReads'
 import { engineQueryKey } from '@/api/engine'
-import { engineServes } from '@/api/engineLive'
 import { engineDomainStatusOptions } from '@/domains/foundation/observation-access/domainStatus'
 
 const EVERY = 30_000
@@ -76,17 +72,11 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
     queryFn: ({ signal }) => readTechtreeViaEngine(GRAPH_REPO, signal),
     refetchInterval: 5 * 60_000,
   })
-  // The traffic (the comm line's contract and stream): who said it, who took it, the moment a receipt comes.
-  // Through the engine's stream where it serves /engine/v1/traffic (the engine places both ends); else the Console's own
-  // bus stream and the contract to place them. One stream or the other, never both.
-  const trafficViaEngine = engineServes(engineLive.data, ENGINE_TRAFFIC_PATH)
-  const directTraffic = !engineLive.isLoading && !trafficViaEngine
-  const contract = useQuery({ queryKey: ['city', 'gen2', 'bus-contract'], queryFn: fetchBusContract, enabled: directTraffic, refetchInterval: 5 * 60_000 })
-  const bus = useBusStream(directTraffic)
+  // The traffic: the engine's stream (/engine/v1/traffic), which reads the comm line's contract and stream and places
+  // both ends of each delivery. An environment without the engine says "UI engine not reached" with why; City has no
+  // direct copy of this read.
   const places = useMemo(() => new Set((domains.data?.domains ?? []).map(x => x.id)), [domains.data])
-  const engineTraffic = useEngineTraffic(places, !engineLive.isLoading && trafficViaEngine)
-  const directRead = useMemo(() => ({ ...tripsOf(contract.data, bus.events, bus.receipts, places), connection: bus.connection, detail: bus.detail }), [contract.data, bus.events, bus.receipts, bus.connection, bus.detail, places])
-  const traffic = trafficViaEngine ? engineTraffic : directRead
+  const traffic = useEngineTraffic(places)
   // The monitoring's own judgment (the metrics line's alert rules), on the hardware's beat.
   // Through the engine they come with the hardware read (one read, one moment); directly, from the alerts read.
   const firing = { data: reads.data ? { alerts: reads.data.alerts ?? undefined } : undefined, error: reads.error ?? (reads.data && reads.data.alerts == null ? new Error('engine hardware: the alerts read failed') : null) }
@@ -168,5 +158,5 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readHolding, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
       { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null, { data: pipelines.data, error: pipelines.error })
-  }, [pipelines.data, pipelines.error, roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding])
+  }, [pipelines.data, pipelines.error, roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding, places])
 }
