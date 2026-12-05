@@ -1,7 +1,7 @@
 import type { Read } from './briefCells'
 import { commitsByWork, type Lineage, type LineageCommit, LINEAGE_PATH } from './liveActivity'
 import type { LedgerEntry } from './lineBlocks'
-import { type CommitEvidence, NOTE_NO_RELEASE } from './stuckStage'
+import { type CommitEvidence, NOTE_NO_RELEASE, NOTE_STEP_NOT_READ } from './stuckStage'
 
 /*
  * How far a plan's work got through the release stages, and when each commit passed them (LANE-FACE2-STAGES).
@@ -12,7 +12,7 @@ import { type CommitEvidence, NOTE_NO_RELEASE } from './stuckStage'
  * (two days) where a commit is not yet on PROD. An item is at a stage only when all of its commits are: one commit left
  * behind holds the whole item back, and says so. What the counts leave out is said apart, never folded in: items whose
  * commits release nothing (governance files of bifrost-trade-infra: main is their end), items with no commit that are
- * measured by the line's word, items not started.
+ * measured by the line's word, items not started, items with a commit whose release step was not read.
  *
  * Rhythm: each item with a commit in the lineage's window is a row on one clock; each commit a run from its own time
  * (the lineage serves no time of reaching main) to when it reached STG and PROD.
@@ -25,6 +25,9 @@ export type PlanStages = {
   prod: StageCount
   /** Items whose commits release nothing, items measured with no commit, items not started: ids each. */
   noRelease: string[]
+  /** Items with a commit not on PROD whose release step the ledger could not read: whether STG and PROD apply to it is
+   *  unknown, so it is in neither count (counting it short would read a failed read as work not shipped). */
+  stepNotRead: string[]
   noCommit: string[]
   notStarted: string[]
   /** Done items the ledger serves fewer of than it counts: the stages count only those served. */
@@ -67,7 +70,7 @@ export function stagesOf(items: readonly LedgerEntry[], measured: (e: LedgerEntr
   const onStg = (c: CommitEvidence) => onProd(c) || (seen?.some(l => sameSha(l.sha, shaOf(c.ref)) && (l.reached ?? []).some(r => r.env === 'stg')) ?? false)
   const count = (): StageCount => ({ items: 0, of: 0, commits: 0, commitsOf: 0, short: [] })
   const main = count(), stg = { ...count(), lineageRead: seen != null }, prod = count()
-  const noRelease: string[] = [], noCommit: string[] = [], notStarted: string[] = []
+  const noRelease: string[] = [], stepNotRead: string[] = [], noCommit: string[] = [], notStarted: string[] = []
   for (const e of items) {
     const id = short(e.id)
     const cs = commitsOf(e)
@@ -84,6 +87,7 @@ export function stagesOf(items: readonly LedgerEntry[], measured: (e: LedgerEntr
     else main.short.push(`${id} has ${cs.length - onMain.length} commit${cs.length - onMain.length === 1 ? '' : 's'} not on main`)
     const rel = cs.filter(c => c.note !== NOTE_NO_RELEASE)
     if (!rel.length) { noRelease.push(id); continue }
+    if (rel.some(c => c.note === NOTE_STEP_NOT_READ)) { stepNotRead.push(id); continue }
     for (const [s, at] of [[stg, onStg], [prod, onProd]] as const) {
       s.of++
       s.commitsOf += rel.length
@@ -93,7 +97,7 @@ export function stagesOf(items: readonly LedgerEntry[], measured: (e: LedgerEntr
       else s.short.push(`${id} ${rel.length - n} of ${rel.length}`)
     }
   }
-  return { main, stg, prod, noRelease, noCommit, notStarted, doneCut: done.total > done.served ? done : null }
+  return { main, stg, prod, noRelease, stepNotRead, noCommit, notStarted, doneCut: done.total > done.served ? done : null }
 }
 
 const median = (xs: number[]) => {

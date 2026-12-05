@@ -225,6 +225,7 @@ function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; 
           ]}
           apart={[
             ...(st.noRelease.length ? [{ key: 'nr', count: st.noRelease.length, text: `release nothing: ${st.noRelease.join(', ')} change only files that take effect on main (counted at main, not in STG or PROD)` }] : []),
+            ...(st.stepNotRead.length ? [{ key: 'snr', count: st.stepNotRead.length, text: `not judged at STG or PROD: ${st.stepNotRead.join(', ')} have a commit whose release step was not read (counted at main only)` }] : []),
             ...(st.noCommit.length ? [{ key: 'nc', count: st.noCommit.length, text: `have no commits: ${st.noCommit.join(', ')} are measured by the line's word, in no stage` }] : []),
             ...(st.notStarted.length ? [{ key: 'ns', count: st.notStarted.length, text: `not started: ${st.notStarted.join(', ')}` }] : []),
             ...(st.doneCut ? [{ key: 'cut', count: st.doneCut.served, text: `of ${st.doneCut.total} done items are served by the ledger and counted` }] : []),

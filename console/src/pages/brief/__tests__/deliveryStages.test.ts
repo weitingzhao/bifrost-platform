@@ -37,6 +37,15 @@ describe('stagesOf', () => {
     expect(st.notStarted).toEqual(['I23'])
     expect(st.doneCut).toBeNull()
   })
+  // 2026-12-05 09:26 CT: with Gitea timing out the ledger served I13 and I14 as "release step not read", and the page
+  // counted their 13 commits as short of PROD (PROD 69% -> 50%). A read that failed is not work unshipped.
+  it('leaves an item whose release step was not read out of STG and PROD, and names it', () => {
+    const more = [...items, { id: 'l/I14', title: 'gov', status: 'pending', work: ['W14'], evidence: [ev('fffffff1', 'on main, release step not read'), ev('fffffff2', 'on PROD')] }] as LedgerEntry[]
+    const st = stagesOf(more, measured, hasKey, lineage, { served: 1, total: 1 })
+    expect(st.stepNotRead).toEqual(['I14'])
+    expect(st.main).toMatchObject({ items: 5, of: 6 })
+    expect(st.prod).toMatchObject({ items: 2, of: 4 })
+  })
   it('without the lineage counts STG only where a commit is on PROD, and says so', () => {
     const st = stagesOf(items, measured, hasKey, undefined, { served: 1, total: 3 })
     expect(st.stg).toMatchObject({ items: 2, of: 4, lineageRead: false })
