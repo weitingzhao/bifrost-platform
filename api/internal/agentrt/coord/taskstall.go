@@ -202,7 +202,8 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, su
 
 // StartStallWatch reads the open tasks every taskStallEvery until ctx ends
 // (the workers: one writer of the ledger's taskstall streams); succ gives
-// the seats' successions as they stand (nil: none).
+// the seats' successions as they stand (nil: none; a nil answer: not read
+// yet, the tick waits).
 func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activity, succ func() Successors) {
 	if activity == nil {
 		return
@@ -220,9 +221,9 @@ func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activi
 			if d == nil {
 				continue
 			}
-			var s Successors
-			if succ != nil {
-				s = succ()
+			s, ok := successorsNow(succ)
+			if !ok {
+				continue
 			}
 			if n, err := FlagStalledTasks(ctx, d, activity, s, time.Now()); err != nil {
 				slog.Warn("bus task stall watch: not read", "error", err)
@@ -231,6 +232,20 @@ func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activi
 			}
 		}
 	})
+}
+
+// successorsNow is succ's answer for a watch's tick; ok is false while succ
+// has read no roster history yet (nil), and the tick then judges nothing: a
+// task to a thread a seat has left reads as its old thread's, quiet since
+// the seat moved (2026-12-05 10:23 CT, the first tick after a workers
+// restart said a task of a seat whose present thread was working stalled).
+// A nil succ is no successions, ready.
+func successorsNow(succ func() Successors) (Successors, bool) {
+	if succ == nil {
+		return nil, true
+	}
+	s := succ()
+	return s, s != nil
 }
 
 // MailSigns is each thread's newest sign in its mailbox: the latest letter

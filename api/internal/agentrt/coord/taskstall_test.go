@@ -71,3 +71,19 @@ func TestStalledTasksAreOneEventPerSenderAndTaker(t *testing.T) {
 		t.Fatalf("two senders share a stream")
 	}
 }
+
+// Origin: 2026-12-05 10:23 CT, the first stall tick after a workers restart
+// ran before the roster's history was read and said a task stalled whose
+// seat's present thread was working. A tick waits for the successions; an
+// empty set read is ready; no reader at all is ready.
+func TestAWatchWaitsForTheRostersHistory(t *testing.T) {
+	if _, ok := successorsNow(func() Successors { return nil }); ok {
+		t.Fatalf("no history read yet: ready")
+	}
+	if _, ok := successorsNow(func() Successors { return Successors{} }); !ok {
+		t.Fatalf("history read, no successions: not ready")
+	}
+	if _, ok := successorsNow(nil); !ok {
+		t.Fatalf("no reader: not ready")
+	}
+}

@@ -278,7 +278,8 @@ func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Ac
 
 // StartTeamWatch reads the teams every taskStallEvery until ctx ends (the
 // workers: one writer of the ledger's teamidle streams); succ gives the
-// seats' successions as they stand (nil: none).
+// seats' successions as they stand (nil: none; a nil answer: not read yet,
+// the tick waits).
 func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ func() Successors) {
 	if sides == nil || lines == nil {
 		return
@@ -296,9 +297,9 @@ func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, act
 			if d == nil {
 				continue
 			}
-			var s Successors
-			if succ != nil {
-				s = succ()
+			s, ok := successorsNow(succ)
+			if !ok {
+				continue
 			}
 			if n, err := FlagIdleTeams(ctx, d, sides, activity, lines, s, time.Now()); err != nil {
 				slog.Warn("bus team idle watch: not read", "error", err)
