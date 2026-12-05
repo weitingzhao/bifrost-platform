@@ -60,7 +60,6 @@ var CIRunViewPipelineTask = cirunview.PipelineTask
 var CIRunViewReadRunStepsVia = cirunview.ReadRunStepsVia
 const CIRunViewRunsDefault = cirunview.RunsDefault
 type CIRunViewRunsRoute = cirunview.RunsRoute
-type CIRunViewScopeShadow = cirunview.ScopeShadow
 
 var CIRunViewStartSummaries = cirunview.StartSummaries
 

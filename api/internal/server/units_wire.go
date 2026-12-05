@@ -96,3 +96,10 @@ func (s *Server) handleUnitEvidenceRequest(w http.ResponseWriter, r *http.Reques
 		Placed: s.placedUnitConfig,
 	}.ServeHTTP(w, r)
 }
+
+// giteaFirstParent is the first parent of a commit as Gitea has it
+// (gitread.Trees.FirstParent).
+func (s *Server) giteaFirstParent(ctx context.Context, repo, commit string) (string, error) {
+	s.unitTreesOf()
+	return s.unitTrees.FirstParent(ctx, repo, commit)
+}

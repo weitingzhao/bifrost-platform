@@ -12,7 +12,7 @@
 // lent here with the gates. Since 2026-11-23 the assembly packages reach the
 // verification domain only through its public packages: this package holds
 // the wiring moved out of server (controller.go, ci.go, fullci.go,
-// scopeshadow.go, units.go, metrics.go), built from what server lends, and
+// units.go, metrics.go), built from what server lends, and
 // verification/ports hands other domains' ports verification's facts.
 package assembly
 

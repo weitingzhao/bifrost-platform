@@ -164,7 +164,6 @@ var exportedForOtherTests = []string{
 	"api/internal/statefile/k8sstate/k8sstatetest.New",
 	"api/internal/tenant/appreadings.FreshnessVerdictFromLag",
 	"api/internal/unitplan.Hash",
-	"api/internal/unitplan.ModuleScope",
 	"api/internal/workactions.NameForAttempt",
 	"api/internal/workactions.Object",
 }
