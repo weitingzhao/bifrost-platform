@@ -196,6 +196,12 @@ export const WRITE_SPECS: readonly WriteMapping[] = [
     paramsFrom: (_m, body) => asRecord(body),
   },
   {
+    action: 'record_guard_hint',
+    method: 'POST',
+    pattern: /^\/api\/v1\/bus\/guard-hints$/,
+    paramsFrom: (_m, body) => asRecord(body),
+  },
+  {
     action: 'record_privilege_use',
     method: 'POST',
     pattern: /^\/api\/v1\/bus\/privilege$/,

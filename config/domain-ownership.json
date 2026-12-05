@@ -77,6 +77,8 @@
           {"method": "GET", "path": "/api/v1/bus/nextgen", "handler": "api/internal/bus/effect.HandleNextgen", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/bus/acceptance", "handler": "api/internal/bus/acceptance.HandleRecord", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/bus/guard-blocks", "handler": "api/internal/bus/guardblock.HandleRecord", "consumers": ["mcp"]},
+          {"method": "POST", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleRecord", "consumers": ["mcp"]},
+          {"method": "GET", "path": "/api/v1/bus/guard-hints", "handler": "api/internal/bus/guardhint.HandleCount", "consumers": ["console"]},
           {"method": "POST", "path": "/api/v1/bus/privilege", "handler": "api/internal/bus/privilege.HandleRecord", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/bus/regressions", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
           {"method": "POST", "path": "/api/v1/bus/regressions/fixed", "handler": "api/internal/bus/regressions.HandleWrite", "consumers": ["mcp"]},
@@ -2709,6 +2711,13 @@
       ],
       "status": "assigned",
       "basis": "2026-12-03 entry building, written by the Foundation seat: the build pipeline's command that signs a darwin operator-plane build and pushes it to the registry (bifrost-build-operator-plane)."
+    },
+    "api/internal/bus/guardhint": {
+      "domains": [
+        "foundation"
+      ],
+      "status": "assigned",
+      "basis": "2026-12-05 bus sub-domain, written by the Foundation seat: records each hint an agent hook gives (it refuses nothing), kind and session only, on the bus (guard.hint.recorded, POST /api/v1/bus/guard-hints, action record_guard_hint) and counts them by kind (GET /api/v1/bus/guard-hints). Imports only foundation packages (actor, eventlog); the server wires it."
     },
     "api/internal/bus/guardblock": {
       "domains": [

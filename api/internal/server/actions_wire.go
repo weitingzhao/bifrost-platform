@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actionrecord"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/guardhint"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/hostdeploy"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/wallrefusal"
 	"io"
@@ -377,6 +378,9 @@ func (s *Server) bindActionExecutors() {
 	reg("record_guard_block", http.MethodPost,
 		func(map[string]any) string { return "/api/v1/bus/guard-blocks" },
 		nil, fields("rule", "session", "host"), s.busGuardBlocks().HandleRecord)
+	reg("record_guard_hint", http.MethodPost,
+		func(map[string]any) string { return "/api/v1/bus/guard-hints" },
+		nil, fields("hint", "session", "host", "hinted_at"), guardhint.API{DB: s.bus.db, Who: writerOf}.HandleRecord)
 	// The metrics line's checkup coverage records (evalreadings/checkup): tier B, called directly.
 	reg("record_checkup_coverage", http.MethodPost,
 		func(map[string]any) string { return "/api/v1/readings/checkup-coverage" },

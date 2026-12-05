@@ -246,6 +246,17 @@ var catalog = []Action{
 		},
 	},
 	{
+		ID: "record_guard_hint", Tier: TierB, Domain: "foundation",
+		Description: "Record one hint an agent hook gave (it told the session something and refused nothing): hint is the hook's name for the kind (lower case letters, digits and -), session the session id, host the machine name, hinted_at when the hook gave it (RFC 3339). Never the command. A repeat with the same hint, session, host and hinted_at is recorded once. Appends guard.hint.recorded to the event log as the caller; GET /api/v1/bus/guard-hints?days=N counts them by kind. Starts, stops or refuses nothing. Tier B; call the endpoint directly.",
+		Method:      "POST", Pattern: "/api/v1/bus/guard-hints",
+		Params: []Param{
+			{Name: "hint", Type: "string", Required: true, In: "body"},
+			{Name: "session", Type: "string", In: "body"},
+			{Name: "host", Type: "string", In: "body"},
+			{Name: "hinted_at", Type: "string", In: "body"},
+		},
+	},
+	{
 		ID: "record_checkup_coverage", Tier: TierB, Domain: "coordination",
 		Description: "Record what one audit check read of one repository: item is the check (residual, comments, walls, homes, claims, landing), rule its script or rule version, repo and commit (40 hex) what it read, files_sha256 the sha256 of the enumerated paths sorted and joined by newlines, read how many files it read, excluded the [{glob, why}] it left out on purpose (at most 50), checked_at when it ran, session the session id. The platform lists the tree of repo@commit and reads the catalog universe itself to compute should; 503 when either is unreadable, and nothing is recorded. Appends checkup.coverage.recorded to the event log as the caller (the evaluation reading checkup_coverage); starts, stops or refuses nothing. Tier B; call the endpoint directly.",
 		Method:      "POST", Pattern: "/api/v1/readings/checkup-coverage",

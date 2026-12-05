@@ -126,6 +126,8 @@ var intendedRouteAdditions = map[string][]string{
 	"POST /api/v1/bus/regressions/fixed": {"reporter", "operator", "admin", "trade-satellite"},
 	"POST /api/v1/bus/privilege":         {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: the Owner's uses of privilege, recorded by the coordinator (bus/privilege)
 	"POST /api/v1/bus/acceptance":        {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: Foundation's decoupling acceptance readings (bus/acceptance)
+	"GET /api/v1/bus/guard-hints":        {"viewer", "reporter", "operator", "admin", "trade-satellite"}, // 2026-12-05: the hooks' hints counted by kind (bus/guardhint)
+	"POST /api/v1/bus/guard-hints":       {"reporter", "operator", "admin", "trade-satellite"}, // 2026-12-05: the agent hooks' hints, kind and session only (bus/guardhint)
 	"POST /api/v1/bus/guard-blocks":      {"reporter", "operator", "admin", "trade-satellite"}, // 2026-11-21: the agent guard's refusals, rule and session only (bus/guardblock)
 	// 2026-11-30: an audit check's coverage of one repository; the same writers as guard-blocks (evalreadings/checkup).
 	"POST /api/v1/readings/checkup-coverage": {"reporter", "operator", "admin", "trade-satellite"},

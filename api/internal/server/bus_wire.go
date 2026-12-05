@@ -7,6 +7,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/alertletters"
 	busalerts "github.com/weitingzhao/bifrost-platform/api/internal/bus/alerts"
 	buscards "github.com/weitingzhao/bifrost-platform/api/internal/bus/cards"
+	"github.com/weitingzhao/bifrost-platform/api/internal/bus/guardhint"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/runhooks"
 	"github.com/weitingzhao/bifrost-platform/api/internal/bus/subscribe"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
@@ -205,6 +206,9 @@ func (s *Server) mountBus(r chi.Router) {
 	// Foundation's readings (2026-11-21): the decoupling acceptance and the agent guard's refusals.
 	r.With(writers).Post("/bus/acceptance", s.guard("record_acceptance_reading", s.busAcceptance().HandleRecord))
 	r.With(writers).Post("/bus/guard-blocks", s.guard("record_guard_block", s.busGuardBlocks().HandleRecord))
+	// The agent hooks' hints (2026-12-05): only told, never refused, so apart from the blocks.
+	r.With(writers).Post("/bus/guard-hints", s.guard("record_guard_hint", guardhint.API{DB: s.bus.db, Who: writerOf}.HandleRecord))
+	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/guard-hints", guardhint.API{DB: s.bus.db, Who: writerOf}.HandleCount)
 	// The change of generation, from its registers (bus/effect).
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/bus/nextgen", s.handleBusNextgen)
 	// What the bus promises and to whom, from its registers (bus/registry).

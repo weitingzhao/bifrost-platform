@@ -96,6 +96,10 @@
       "version": 1,
       "hash": "a5e2aec8d6a1bd18"
     },
+    "guard.hint.recorded": {
+      "version": 1,
+      "hash": "7206a89ad9f7d8c8"
+    },
     "host.deploy.desired": {
       "version": 1,
       "hash": "449d2ae5ce61f69c"
