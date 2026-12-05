@@ -362,3 +362,6 @@
 /* Goal, then round (LANE-PLAN-STRUCTURE): the scope said in the head; each goal's round on its switch. */
 .plan-scope { font-weight: 600; color: var(--foreground); }
 .plan-goal-n { font-weight: 400; opacity: 0.75; }
+/* A long stage chip on an item row ("on main, not on STG · 1 commit · waiting 5m · no release window held") is nowrap in
+   the library and pushed the 390 page 100px wide (PROD 2026-12-05 12:38 CT): on narrow screens it wraps inside the row. */
+@media (max-width: 700px) { .plan [data-sr-plan-chip] { white-space: normal; max-width: 100%; overflow-wrap: anywhere; } }
