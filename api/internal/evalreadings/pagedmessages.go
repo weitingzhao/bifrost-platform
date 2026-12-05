@@ -272,20 +272,29 @@ func (l *landingChanges) of(ctx context.Context, repo, sha string) string {
 		if err != nil {
 			return nil, err
 		}
-		out := map[[2]string]string{}
-		for _, r := range runs {
-			if r[0] == "" || r[1] == "" {
-				continue
-			}
-			k := [2]string{r[0], r[1]}
-			out[k] = landedID(out, k, r[2])
-		}
-		return out, nil
+		return landingIDs(runs), nil
 	})
 	if err == nil {
 		l.ids = ids
 	}
 	return l.ids[[2]string{repo, sha}]
+}
+
+// landingIDs is each landed commit's Change-Id from the landing runs' repo,
+// revision and change_ids, as landedID judges them.
+func landingIDs(runs [][]string) map[[2]string]string {
+	out := map[[2]string]string{}
+	for _, r := range runs {
+		// A run is seen again while it goes; only its finished snapshot
+		// names change_ids (2026-12-05: the running ones made 237 of 768
+		// commits a fresh process read alone look ambiguous).
+		if len(r) < 3 || r[0] == "" || r[1] == "" || strings.TrimSpace(r[2]) == "" {
+			continue
+		}
+		k := [2]string{r[0], r[1]}
+		out[k] = landedID(out, k, r[2])
+	}
+	return out
 }
 
 // landedID is the one Change-Id ids names, "" when it names none or several
