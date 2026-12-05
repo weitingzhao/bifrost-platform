@@ -25,7 +25,8 @@
 //
 //   - Inside the standing authorization (a step added to an item with an
 //     active step; the title of a planned step; a first done rule while the
-//     plan-standing rule grants it) the change lands at once. The answer has
+//     plan-standing rule grants it; dropping a step not done that a ledger
+//     item names in its refs) the change lands at once. The answer has
 //     decision "applied", proposal_event_id and nodes (the ids added).
 //     Written: plan_change_proposed, plan_change_decided by the controller,
 //     plan_changed naming the decision, and the agentrt.plan_node rows.

@@ -16,6 +16,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/plan"
+	"github.com/weitingzhao/bifrost-platform/api/internal/ledger"
 )
 
 // Plan changes (v5 §5.2: POST /plan/proposals). A thread or seat proposes
@@ -148,8 +149,10 @@ func LockTree(ctx context.Context, tx pgx.Tx, root string) error {
 // a step added to an item in progress (one of its steps is active), or the
 // title of a step not started; and, while the plan-standing rule in force
 // grants done_rules, the first done rule of a step not done that names no
-// manual atom (CUT-plan-import-2026-10-19.md §7). Anything else is the
-// Owner's.
+// manual atom (CUT-plan-import-2026-10-19.md §7); and dropping a step not
+// done that a line's ledger item names in its refs: its work moved to that
+// line's ledger (LAW-18 一), and the event log keeps the step. Anything else
+// is the Owner's.
 func standing(ctx context.Context, tx pgx.Tx, c PlanChange, rule *PlanRule) (bool, error) {
 	var ok bool
 	var err error
@@ -159,6 +162,12 @@ func standing(ctx context.Context, tx pgx.Tx, c PlanChange, rule *PlanRule) (boo
 	case c.Op == "add_node" && c.Kind == "step":
 		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agentrt.plan_node p WHERE p.plan_node_id = $1 AND p.node_kind = 'item'
 		  AND EXISTS (SELECT 1 FROM agentrt.plan_node s WHERE s.parent_plan_node_id = p.plan_node_id AND s.state = 'active'))`, c.Parent).Scan(&ok)
+	case c.Op == "drop_step":
+		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agentrt.plan_node WHERE plan_node_id = $1 AND node_kind = 'step'
+		  AND state IN ('planned','active'))`, c.Node).Scan(&ok)
+		if err == nil && ok {
+			_, ok, err = ledger.CitingItem(ctx, tx, c.Node)
+		}
 	case c.Op == "retitle":
 		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agentrt.plan_node WHERE plan_node_id = $1 AND node_kind = 'step'
 		  AND state = 'planned')`, c.Node).Scan(&ok)
