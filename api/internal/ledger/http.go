@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -1043,20 +1044,21 @@ func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]
 	}
 }
 
-// nextFree is the lowest id of the same line and letter that holds nothing.
+// nextFree is one past the highest id of the same line and letter, so a new
+// entry never takes a number below ones already given out.
 func nextFree(id string, latest map[string]Version) string {
 	i := strings.LastIndex(id, "/")
 	if i < 0 || i+2 > len(id) {
 		return id
 	}
 	prefix := id[:i+2]
-	for n := 1; n < 100000; n++ {
-		c := fmt.Sprintf("%s%d", prefix, n)
-		if _, taken := latest[c]; !taken {
-			return c
+	top := 0
+	for k := range latest {
+		if n, err := strconv.Atoi(strings.TrimPrefix(k, prefix)); err == nil && strings.HasPrefix(k, prefix) && n > top {
+			top = n
 		}
 	}
-	return id
+	return fmt.Sprintf("%s%d", prefix, top+1)
 }
 
 func orNone(s string) string {

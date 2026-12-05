@@ -134,3 +134,17 @@ func TestUnderGoalKeepsItsRounds(t *testing.T) {
 		t.Fatalf("rounds = %v", ids)
 	}
 }
+
+// PROD 2026-12-05: the refusal for 5-approvals/I17 named I4, a number below
+// those given out (I1–I18 with gaps), as if numbers were refilled. The next
+// id is one past the highest of that line and letter, gaps or not; another
+// line's or letter's ids do not count.
+func TestNextFreeIsOnePastTheHighest(t *testing.T) {
+	latest := map[string]Version{"l/I1": {}, "l/I5": {}, "l/G9": {}, "m/I7": {}, "l/I12": {}}
+	if got := nextFree("l/I1", latest); got != "l/I13" {
+		t.Fatalf("next = %s", got)
+	}
+	if got := nextFree("l/S1", latest); got != "l/S1" {
+		t.Fatalf("next standard = %s", got)
+	}
+}
