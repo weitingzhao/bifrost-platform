@@ -28,8 +28,9 @@ const (
 )
 
 // LawScans are the scanners that report (infra scripts/laws/): debt_scan,
-// origin_scan, label_scan, clause_refs and residual_scan's words.
-var LawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
+// origin_scan, label_scan, clause_refs and residual_scan's words; and the
+// four ZONE-2 counts of bifrost-platform scripts/ui-blocks/scan.py.
+var LawScans = []string{"debt", "origin", "label", "clause_refs", "words", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"}
 
 // Limits of a law scan record.
 const (

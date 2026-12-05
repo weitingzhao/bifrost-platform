@@ -14,7 +14,14 @@ import (
 const LawScanDefinitionVersion = "3"
 
 // lawScans are the scanners that report (evalreadings/checkup.LawScans).
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words"}
+// The ui_ scans are ZONE-2's (scripts/ui-blocks/scan.py): skill entries
+// describing a block by hand, view lines writing /api/v1, view imports of an
+// api/ client other than the engine's (blocks declared but not registered are
+// the map's ui-block check, not a reading). ui_layer_ three read the registry
+// itself: blocks drawn inside a
+// block of a lower data layer, blocks with no layer, and blocks drawn after
+// a block of a lower layer in a product's order.
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -26,7 +33,22 @@ func lawScanWhat(scan string) string {
 	if lawFlowScans[scan] {
 		return "A record counts the hits on the commits that entered main in the span the scanner read. A record that names its span (since, until) is placed by since, so window D counts the commits of D; one that does not is placed by checked_at, and the daily run after Chicago midnight reads the Chicago day before, so there window D counts the commits of D-1. A flow: days add up." + rerun
 	}
-	return "A record counts what main's head held when the scanner ran (checked_at); the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. A stock: days do not add up."
+	stock := "A record counts what main's head held when the scanner ran (checked_at); the daily run after Chicago midnight reads main as it stood at the end of the day before, so window D shows main at the end of D-1. A stock: days do not add up."
+	if what, ok := uiScanWhat[scan]; ok {
+		return what + " Read at each repository's universe commit (laws-checkup); one record per repository, by_repo names each and the value is their sum; a repository the job could not read sends no record. " + stock
+	}
+	return stock
+}
+
+// uiScanWhat says what each ZONE-2 count of scripts/ui-blocks/scan.py
+// counts; the unit is count for each.
+var uiScanWhat = map[string]string{
+	"ui_skill_ungenerated": "ZONE-2 s2 two: lines in bifrost-trade-infra agent-config/claude/skills naming a registered block (a table row or heading) in a file with no generated header.",
+	"ui_api_direct":        "ZONE-2 s1 one: lines that write /api/v1 in bifrost-platform console/src outside console/src/api/ and in bifrost-ui src, tests left out.",
+	"ui_layer_inverted":    "ZONE-2 layers one: blocks of bifrost-platform console/ui-blocks.json whose within names a block showing a lower data layer than theirs (a goal drawn inside an item, by the registry's layers table) or a block the registry does not have.",
+	"ui_layer_order":       "ZONE-2 layers three: in a product of bifrost-platform console/ui-blocks.json that shows a layer itself (plan), blocks drawn after a block of a lower data layer with the same within, in the product's order (rounds above their goal).",
+	"ui_layer_unset":       "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
+	"ui_api_imports":       "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",
 }
 
 // lawScanReadings: law_scan_<scan>, the places a law scanner found across
@@ -70,7 +92,11 @@ func (s ledgerSource) lawScanReadings(w Window) ([]Reading, error) {
 	out := make([]Reading, 0, len(lawScans))
 	for _, scan := range lawScans {
 		name := "law_scan_" + scan
-		d := def("event ledger law.scan.recorded (one per scanner run and repository, POST /api/v1/readings/law-scan; infra scripts/laws/)",
+		src := "infra scripts/laws/"
+		if strings.HasPrefix(scan, "ui_") {
+			src = "bifrost-platform scripts/ui-blocks/scan.py, run by the same daily job"
+		}
+		d := def("event ledger law.scan.recorded (one per scanner run and repository, POST /api/v1/readings/law-scan; "+src+")",
 			"scan = "+scan+"; latest record by checked_at per repo in the window; value = sum of count over those repositories. "+lawScanWhat(scan)+
 				" The label rule names the scanner's rule version; values under different rule versions are not comparable."+
 				" The label stale names the repositories whose record scanned a commit other than the one the platform's universe named for that repository (platform_universe_commit): the scanner read another checkout than the one the platform knows, so that repository's count may not match it. It does not say the number is old")

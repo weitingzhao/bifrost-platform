@@ -38,7 +38,7 @@ func TestLawScanReadings(t *testing.T) {
 		return rows, nil
 	}}
 	rs, err := src.lawScanReadings(day)
-	if err != nil || len(rs) != 5 {
+	if err != nil || len(rs) != len(lawScans) {
 		t.Fatalf("readings %d, %v", len(rs), err)
 	}
 	by := map[string]Reading{}
@@ -70,7 +70,7 @@ func TestLawScanReadings(t *testing.T) {
 // first fix called origin and label a state of main: they count a day's
 // commits (git log --since/--until), the other three main's head.
 func TestLawScanDefinitionSaysWhatItCounts(t *testing.T) {
-	for scan, want := range map[string]string{"origin": "commits of D-1", "label": "commits of D-1", "debt": "A stock", "clause_refs": "A stock", "words": "A stock"} {
+	for scan, want := range map[string]string{"origin": "commits of D-1", "label": "commits of D-1", "debt": "A stock", "clause_refs": "A stock", "words": "A stock", "ui_api_direct": "A stock"} {
 		if got := lawScanWhat(scan); !strings.Contains(got, want) {
 			t.Fatalf("%s: %q lacks %q", scan, got, want)
 		}
@@ -97,6 +97,67 @@ func TestLawScanFlowRecordPlacedBySpan(t *testing.T) {
 	for _, r := range rs {
 		if r.Name == "law_scan_label" && (r.Value == nil || *r.Value != 6) {
 			t.Fatalf("label %+v", r)
+		}
+	}
+}
+
+// 2026-12-05, LANE-BLOCK-REGISTRY: ZONE-2's s1 and s2 had no reading; the
+// four counts of scripts/ui-blocks/scan.py come in as law-scan records and
+// read like the law scans, summed over repositories (console and bifrost-ui
+// both write /api/v1).
+func TestLawScanUIReadings(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
+	const c = "cccccccccccccccccccccccccccccccccccccccc"
+	at := ts(day.From.Add(time.Hour))
+	rec := func(scan, repo string, n int) eventlog.Row {
+		return row("law.scan.recorded", day.To, map[string]any{"scan": scan, "repo": repo, "commit": c, "rule": "1", "count": float64(n), "checked_at": at})
+	}
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) {
+		return []eventlog.Row{rec("ui_api_direct", "bifrost-platform", 299), rec("ui_api_direct", "bifrost-ui", 6), rec("ui_layer_order", "bifrost-platform", 0)}, nil
+	}}
+	rs, err := src.lawScanReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]Reading{}
+	for _, r := range rs {
+		by[r.Name] = r
+	}
+	if r := by["law_scan_ui_api_direct"]; r.Status != StatusOK || *r.Value != 305 || r.Labels["by_repo"] != "bifrost-platform 299, bifrost-ui 6" || !strings.Contains(r.Definition.Source, "scripts/ui-blocks/scan.py") {
+		t.Fatalf("ui_api_direct: %+v", r)
+	}
+	if r := by["law_scan_ui_layer_order"]; r.Status != StatusOK || *r.Value != 0 {
+		t.Fatalf("a measured 0: %+v", r)
+	}
+	if r := by["law_scan_ui_api_imports"]; r.Status != StatusUnmeasured {
+		t.Fatalf("no record is unmeasured: %+v", r)
+	}
+}
+
+// Same day, the metrics line's terms for the four: each is a law scan (a
+// stock, not a flow), says what it counts, and with no record in the window
+// reads unmeasured, never 0.
+func TestLawScanUINamesUnmeasuredWithoutRecords(t *testing.T) {
+	day := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
+	src := ledgerSource{ofType: func(string, time.Time, time.Time) ([]eventlog.Row, error) { return nil, nil }}
+	rs, err := src.lawScanReadings(day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]Reading{}
+	for _, r := range rs {
+		by[r.Name] = r
+	}
+	for _, scan := range []string{"ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"} {
+		if lawFlowScans[scan] {
+			t.Errorf("%s counted as a flow", scan)
+		}
+		r, ok := by["law_scan_"+scan]
+		if !ok || r.Status != StatusUnmeasured || r.Value != nil || r.Unit != "count" {
+			t.Errorf("%s: %+v", scan, r)
+		}
+		if !strings.Contains(r.Definition.Rule, "ZONE-2") || !strings.Contains(r.Definition.Rule, "universe commit") {
+			t.Errorf("%s does not say what it counts: %s", scan, r.Definition.Rule)
 		}
 	}
 }
