@@ -139,3 +139,19 @@ describe('the line\'s debt', () => {
     expect(() => lineDebtOf({ entries: [] })).toThrow()
   })
 })
+
+// Task m_01M9422BKB (10-cockpit/I16, S9), 2026-12-05: the audit judged S9 part met: Debt had a count but no age. The
+// read now serves oldest_id and oldest_days (ledger eb3bcf4a); the page says them as given, and while the map's walk
+// is unfinished (ages_measured false) or no entry is dated, it says which, never works an age out itself.
+describe('the oldest debt', () => {
+  const base = { measured: true, count: 1, entries: [{ id: 'TD-602', title: 'x' }] }
+  it('says the read\'s oldest id and days, or why there are none', async () => {
+    const { debtView, lineDebtOf } = await import('../lineDebt')
+    const of = (extra: object) => debtView({ ok: true, data: lineDebtOf({ ...base, ...extra }) }).oldest
+    expect(of({ oldest_id: 'TD-602', oldest_days: 94, source: { ages_measured: true } })).toBe('oldest: TD-602, 94 days')
+    expect(of({ oldest_id: '', oldest_days: null, source: { ages_measured: false } })).toMatch(/not finished walking/)
+    expect(of({ oldest_id: '', oldest_days: null, source: { ages_measured: true } })).toBe('oldest: not measured — no entry of the line is dated')
+    expect(of({})).toBe('oldest: not measured — the debt read serves no age')
+    expect(debtView({ ok: true, data: lineDebtOf({ measured: true, count: 0, entries: [] }) }).oldest).toBeNull()
+  })
+})

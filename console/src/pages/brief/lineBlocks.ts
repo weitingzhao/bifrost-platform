@@ -10,7 +10,7 @@ import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
-import { type LineDebt, DEBT_AGE_NOT_MEASURED, debtView } from './lineDebt'
+import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
@@ -531,7 +531,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'handed-out': handoffRows(handedOut),
     debt: [head('Debt', debt.count ?? debt.reason ?? 'not measured'),
       ...debt.entries.map(d => [{ text: d.title, sub: [d.id, d.priority].filter(Boolean).join(' · '), ...(d.fix ? { title: `fix: ${d.fix}` } : {}) }, { text: d.state ?? '–' }, muted(d.domain ?? '–'), muted('–'), muted('–')] as Cell[]),
-      ...(debt.count != null ? [[{ text: DEBT_AGE_NOT_MEASURED, span: 5, tone: 'muted' as const }]] : [])],
+      ...(debt.oldest ? [[{ text: debt.oldest, span: 5, tone: 'muted' as const }]] : [])],
     decisions: [head('Decisions', (l.decided ?? []).length || 'none'),
       ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
     ],
@@ -682,7 +682,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ],
     'handed-out': [`Handed out: ${HANDOFF_WINDOW} Work keys match the task's work: context entry to ledger items; otherwise not tied to an item.`],
     'debt': [
-      debt.reason ? `Debt: ${debt.reason}.` : `Debt: the entries of the register in the line's domains (GET /api/v1/agentrt/ledger/debt; ${debt.source ?? 'source not said'}), worst priority first; titles and fixes are the register's words. ${DEBT_AGE_NOT_MEASURED}.`,
+      debt.reason ? `Debt: ${debt.reason}.` : `Debt: the entries of the register in the line's domains (GET /api/v1/agentrt/ledger/debt; ${debt.source ?? 'source not said'}), worst priority first; titles and fixes are the register's words. ${debt.oldest ?? 'No entries, so no oldest'} (oldest_id and oldest_days as the read gives them).`,
     ],
     'decisions': [
       ...said(l.decided ?? []),

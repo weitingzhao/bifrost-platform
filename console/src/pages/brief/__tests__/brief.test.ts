@@ -809,7 +809,7 @@ describe('line-plan', () => {
     expect(p.decisions).toEqual([{ title: 'not doing it', when: 'Dec 1' }])
     expect(p.bar.segs.map(s => `${s.label} ${s.count}`)).toEqual(['done 1', 'in progress 1', 'waiting 1', 'overdue 1', 'not started 2'])
     expect(p.tiles).toEqual({ scope: 6, inProgress: 2, overdue: 1, waiting: 1, waitingOnYou: null, notStarted: 2, standardsMet: 0, standards: 0 })
-    expect(p.debt).toEqual({ count: null, entries: [], reason: 'not read: the debt was not asked for', source: null })
+    expect(p.debt).toEqual({ count: null, entries: [], reason: 'not read: the debt was not asked for', source: null, oldest: null })
     expect(p.inProgress[1]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— How far it got (no item has a commit)', '— Delivery rhythm (not read: the commits were not asked for)', '— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1)', '— Handed out (not read — the line has no session in the roster)', '— Debt (not read: the debt was not asked for)', '— Decisions (1)'])

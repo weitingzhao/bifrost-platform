@@ -7,7 +7,6 @@ import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
 import { Activity, AgentNote, DayBars, DeliveryRhythm, RoundTrack, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
-import { DEBT_AGE_NOT_MEASURED } from './lineDebt'
 import { type PlanRhythm, type PlanStages, clockText, clockTicks } from './deliveryStages'
 import type { PlanRounds } from './planRounds'
 import type { Block } from './briefCells'
@@ -672,7 +671,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
             </li>
           ))}</ul>
         ) : <None />}
-        {v.debt.count != null ? <p className="plan-aside">{DEBT_AGE_NOT_MEASURED}</p> : null}
+        {v.debt.oldest ? <p className="plan-aside">{v.debt.oldest}</p> : null}
       </Section>
     </>,
     'decisions': <>
