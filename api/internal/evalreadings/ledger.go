@@ -187,6 +187,8 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("actorShares")
 	out = append(out, s.lawLandingReadings(w)...)
 	t.mark("lawLandingReadings")
+	out = append(out, s.mapCheckReadings(w)...)
+	t.mark("mapCheckReadings")
 	out = append(out, s.serverBypassReadings(w)...)
 	t.mark("serverBypassReadings")
 	if runsStep(ctx, "lane") {
