@@ -34,6 +34,9 @@ type Commit struct {
 	AppliedAt time.Time
 	ApplyRun  string
 	Subject   string
+	// NoRelease marks a landed commit no release carries (ReleaseStepOf
+	// StepNone): it takes effect once on main, so it counts as live.
+	NoRelease bool
 }
 
 // Verdict is the newest audit conclusion about an item.
@@ -197,16 +200,26 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			note = "on PROD"
 		case !c.AppliedAt.IsZero():
 			note = "applied by " + c.ApplyRun
+		case c.Landed && c.NoRelease:
+			note = noteNoRelease
 		case c.Landed:
 			note = noteOnMainNotOnPRD
 		}
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
-	live := 0
+	live, landedOnly := 0, false
 	for _, c := range mine {
-		if !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() {
+		switch {
+		case !c.ProdAt.IsZero() || !c.AppliedAt.IsZero():
 			live++
+		case c.Landed && c.NoRelease:
+			live++
+			landedOnly = true
 		}
+	}
+	liveWord := "on PROD or applied"
+	if landedOnly {
+		liveWord = "on PROD, applied, or on main with no release step"
 	}
 	if len(mine) > 0 {
 		st.Progress = &Progress{Done: live, Total: len(mine), Unit: UnitCommitsOnProd}
@@ -250,14 +263,14 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		return st
 	}
 	if live < len(mine) {
-		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits on PROD or applied", live, len(mine))
+		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits %s", live, len(mine), liveWord)
 		return st
 	}
 	if e.More {
-		st.Status, st.Reason = StatePending, fmt.Sprintf("all %d commits on PROD or applied; more to come (more)", len(mine))
+		st.Status, st.Reason = StatePending, fmt.Sprintf("all %d commits %s; more to come (more)", len(mine), liveWord)
 		return st
 	}
-	st.Status, st.Reason = StateOK, fmt.Sprintf("all %d commits on PROD or applied", len(mine))
+	st.Status, st.Reason = StateOK, fmt.Sprintf("all %d commits %s", len(mine), liveWord)
 	if audited && v.Verdict == auditReached {
 		st.Reason += "; the audit concluded 达到"
 	}

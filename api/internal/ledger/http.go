@@ -372,8 +372,13 @@ func (rt Routes) now() time.Time {
 }
 
 func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
+	commits, unread := rt.markReleaseStep(ctx, e, commits)
 	st := rt.stateOf(ctx, e, commits)
-	rt.markReleaseStep(ctx, st.Evidence)
+	for i, x := range st.Evidence {
+		if x.Kind == "commit" && x.Note == noteOnMainNotOnPRD && unread[x.Ref] {
+			st.Evidence[i].Note = noteStepNotRead
+		}
+	}
 	return st
 }
 

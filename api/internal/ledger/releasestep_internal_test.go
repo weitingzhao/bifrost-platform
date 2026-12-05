@@ -56,6 +56,18 @@ func TestCommitWithNoReleaseStep(t *testing.T) {
 	if asked != 3 {
 		t.Errorf("asked %d times, want 3 (the platform commit is not asked about)", asked)
 	}
+	st := rt.state(context.Background(), Entry{ID: "l/I2", Kind: KindItem, Work: []string{"W-2"}},
+		[]Commit{{Repo: governanceRepo, SHA: "skill", Work: []string{"W-2"}, Landed: true}})
+	if st.Status != StateOK || st.Progress == nil || st.Progress.Done != 1 {
+		t.Errorf("governance-only item: %s %q %+v, want ok 1 of 1", st.Status, st.Reason, st.Progress)
+	}
+	st = rt.state(context.Background(), e, commits)
+	if st.Status != StatePending || st.Progress.Done != 1 || st.Progress.Total != 4 {
+		t.Errorf("mixed item: %s %q %+v, want pending 1 of 4", st.Status, st.Reason, st.Progress)
+	}
+	if commits[0].NoRelease {
+		t.Error("the caller's commits were changed")
+	}
 	if _, ok := ReleaseStepOf(governanceRepo, []string{"agent-config/a.md"}, true); ok {
 		t.Error("a list that may be cut short must not settle it")
 	}

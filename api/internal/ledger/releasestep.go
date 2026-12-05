@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -14,7 +15,8 @@ const (
 	StepNone    = "none"
 )
 
-// The notes a commit on main gets beside "on main, not on PROD".
+// The notes a commit on main gets beside "on main, not on PROD". A commit
+// with no release step counts as live in the item's progress.
 const (
 	noteNoRelease      = "on main, no release step"
 	noteStepNotRead    = "on main, release step not read"
@@ -59,26 +61,36 @@ func governanceFile(f string) bool {
 	return !strings.Contains(f, "/") && path.Ext(f) == ".md"
 }
 
-// markReleaseStep rewrites "on main, not on PROD" for a commit no release
-// carries, and says so when its release step could not be read; other notes
-// are left as they are.
-func (rt Routes) markReleaseStep(ctx context.Context, ev []EvidenceRef) {
+// markReleaseStep returns the commits with NoRelease set on each landed,
+// not yet live commit of the governance repository that the item names and
+// no release carries: such a commit takes effect on main and counts as live
+// (2026-12-04, items of Skill and tech-debt commits read 0 of N on PROD for
+// ever; task m_01M927XWEMEEKM03Y15ZTPT4TM). unread holds the refs whose
+// release step could not be read; they stay not live. The input is not
+// changed.
+func (rt Routes) markReleaseStep(ctx context.Context, e Entry, commits []Commit) ([]Commit, map[string]bool) {
 	if rt.Evidence.ReleaseStep == nil {
-		return
+		return commits, nil
 	}
-	for i, x := range ev {
-		if x.Kind != "commit" || x.Note != noteOnMainNotOnPRD {
+	var out []Commit
+	unread := map[string]bool{}
+	for i, c := range commits {
+		if c.Repo != governanceRepo || !c.Landed || !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || !names(e, c) {
 			continue
 		}
-		repo, sha, _ := strings.Cut(x.Ref, "@")
-		if repo != governanceRepo {
-			continue
-		}
-		switch step, err := rt.Evidence.ReleaseStep(ctx, repo, sha); {
+		step, err := rt.Evidence.ReleaseStep(ctx, c.Repo, c.SHA)
+		switch {
 		case err != nil || (step != StepNone && step != StepRelease):
-			ev[i].Note = noteStepNotRead
+			unread[c.Repo+"@"+c.SHA] = true
 		case step == StepNone:
-			ev[i].Note = noteNoRelease
+			if out == nil {
+				out = slices.Clone(commits)
+			}
+			out[i].NoRelease = true
 		}
 	}
+	if out == nil {
+		out = commits
+	}
+	return out, unread
 }
