@@ -669,5 +669,45 @@ func (s ledgerSource) deployReadings(w Window) ([]Reading, error) {
 	lead := finish(Reading{Name: "main_to_prod_p50_seconds", Value: median(leads), Unit: "seconds", Samples: len(leads), Window: w,
 		Definition: def("event ledger git.main.advanced and "+src, "median of (first prod deploy of a commit) - (commit reached main), deployed commits only, main looked up 30 days back"),
 		Note:       note}, true)
-	return []Reading{deploys, lead}, nil
+	return append([]Reading{deploys, lead}, mainAdvanceReadings(mains, w)...), nil
+}
+
+// mainAdvanceReadings: how often main moved in the window, a row per
+// repository and an all row first (LAW-8: a page does not sum rows). The hook
+// appends one git.main.advanced per move of main, not per commit: a landing
+// lands one ready branch, usually one commit, so this counts landings into
+// main, and the commits one push carries along are not counted apart. A repo
+// with no move in the window has no row (the watched list is not known here);
+// the all row is a measured zero.
+func mainAdvanceReadings(mains []eventlog.Row, w Window) []Reading {
+	type key struct{ repo, commit string }
+	seen := map[key]bool{}
+	byRepo := map[string]int{}
+	total := 0
+	for _, r := range mains {
+		k := key{str(r.Body, "repo"), str(r.Body, "commit")}
+		if !in(r.At, w) || k.repo == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		byRepo[k.repo]++
+		total++
+	}
+	src := "event ledger git.main.advanced"
+	rule := "moves of main in window (one per push to main, a commit counted once), per repository and over all (repo=all)"
+	all := finish(Reading{Name: "main_advances", Value: count(total), Unit: "count", Samples: total,
+		Labels: map[string]string{"repo": AllPipelines}, Window: w, Definition: def(src, rule)}, false)
+	measuredZero(&all)
+	out := []Reading{all}
+	repos := make([]string, 0, len(byRepo))
+	for repo := range byRepo {
+		repos = append(repos, repo)
+	}
+	sort.Strings(repos)
+	for _, repo := range repos {
+		n := byRepo[repo]
+		out = append(out, finish(Reading{Name: "main_advances", Value: count(n), Unit: "count", Samples: n,
+			Labels: map[string]string{"repo": repo}, Window: w, Definition: def(src, rule)}, false))
+	}
+	return out
 }

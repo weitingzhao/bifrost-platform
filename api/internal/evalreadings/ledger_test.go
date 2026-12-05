@@ -296,3 +296,34 @@ func TestCIReadingsAllPipelinesRow(t *testing.T) {
 		t.Fatalf("all success: %+v", r)
 	}
 }
+
+// 2026-12-05, the UI line (3-4-verify-release-ci/I25): the CI page's merge flow
+// needs how often each repository's main moved a day. One push seen twice
+// counts once; a move before the window does not count; the all row comes first.
+func TestMainAdvancesPerRepo(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
+	mid := w.From.Add(time.Hour)
+	adv := func(at time.Time, repo, commit string) eventlog.Row {
+		return row("git.main.advanced", at, map[string]any{"repo": repo, "commit": commit})
+	}
+	rs := mainAdvanceReadings([]eventlog.Row{
+		adv(mid, "bifrost-platform", "a"), adv(mid, "bifrost-platform", "a"), adv(mid, "bifrost-platform", "b"),
+		adv(mid, "bifrost-trade-infra", "c"), adv(w.From.Add(-time.Hour), "bifrost-trade-infra", "old"),
+	}, w)
+	want := []struct {
+		repo string
+		n    float64
+	}{{AllPipelines, 3}, {"bifrost-platform", 2}, {"bifrost-trade-infra", 1}}
+	if len(rs) != len(want) {
+		t.Fatalf("rows: %+v", rs)
+	}
+	for i, x := range want {
+		if rs[i].Labels["repo"] != x.repo || rs[i].Value == nil || *rs[i].Value != x.n || rs[i].Status != StatusOK {
+			t.Errorf("row %d = %+v, want %s %v", i, rs[i], x.repo, x.n)
+		}
+	}
+	// Nothing moved: the all row is a measured zero, not unmeasured.
+	if z := mainAdvanceReadings(nil, w); len(z) != 1 || z[0].Value == nil || *z[0].Value != 0 || z[0].Status != StatusOK {
+		t.Errorf("empty: %+v", z)
+	}
+}
