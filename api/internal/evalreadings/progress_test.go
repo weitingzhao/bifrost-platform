@@ -34,6 +34,12 @@ func TestProgressReadings(t *testing.T) {
 	if rs[2].Name != "law_landings_added" || *rs[2].Value != 20 || !strings.Contains(rs[2].Note, "2026-11-27 +10, 2026-11-30 +10") {
 		t.Fatalf("added: %+v", rs[2])
 	}
+	// Origin: 2026-12-05, review of map_check_ui_block: a window after the
+	// map's last point read that older day's counts as ok.
+	stale := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1) // last point 12-01
+	if rs := src.lawLandingReadings(stale); rs[0].Status != StatusUnmeasured || !strings.Contains(rs[0].Note, "before the window") {
+		t.Fatalf("last point older than the window: %+v", rs[0])
+	}
 	// Points kept before the map split by domain: unmeasured, not 0.
 	if rs[3].Name != "law_landing_by_domain" || rs[3].Status != StatusUnmeasured || !strings.Contains(rs[3].Note, "no split by domain") {
 		t.Fatalf("a point with no split: %+v", rs[3])

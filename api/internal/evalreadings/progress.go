@@ -13,8 +13,10 @@ import (
 
 // ProgressDefinitionVersion is the version of the law_landing_* and lane_*
 // readings; the definition is shared notes domains/2-lineage/audit/
-// spec-line-scorecard-readings-2026-12-01.md (its v2).
-const ProgressDefinitionVersion = "1"
+// spec-line-scorecard-readings-2026-12-01.md (its v2). 2: a window whose last
+// landing point is older than the window reads law_landing_* unmeasured
+// instead of an older day's count; lane_* unchanged.
+const ProgressDefinitionVersion = "2"
 
 // laneLookBack is how far before a window's end a lane's last commit is
 // looked for.
@@ -51,8 +53,9 @@ type domainLanding struct {
 }
 
 // LandingByDomainDefinitionVersion is law_landing_by_domain's own version: 2
-// reads the map's by_domain split (1 was always unmeasured).
-const LandingByDomainDefinitionVersion = "2"
+// reads the map's by_domain split (1 was always unmeasured); 3 reads
+// unmeasured when the last point is older than the window.
+const LandingByDomainDefinitionVersion = "3"
 
 func (p landingPoint) live() int { return p.Total - p.Exempt }
 
@@ -138,6 +141,9 @@ func (s ledgerSource) lawLandingReadings(w Window) []Reading {
 			first = "the first is " + ps[0].Date
 		}
 		return none("the map kept no landing point before the window's end (" + first + ")")
+	}
+	if end.At.Before(w.From) {
+		return none("the map's last landing point (" + end.Date + ") is before the window: no point was kept in it")
 	}
 	at := fmt.Sprintf("point of %s (rule %d, taken %s)", end.Date, end.Rule, end.At.UTC().Format(time.RFC3339))
 

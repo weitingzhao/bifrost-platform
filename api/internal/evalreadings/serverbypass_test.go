@@ -48,6 +48,13 @@ func TestServerBypassReadings(t *testing.T) {
 	if rs := src.serverBypassReadings(late); len(rs) != 1 || rs[0].Status != StatusOK || *rs[0].Value != 0 {
 		t.Fatalf("at 0: %+v", rs)
 	}
+	// Origin: 2026-12-05, review of map_check_ui_block: the last point before
+	// the end was taken even when it was older than the window, so a map that
+	// stopped keeping points would report an old day's count as ok.
+	stale := ClosedWindow(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC), 1) // 12-07 .. 12-08, last point 12-05
+	if rs := src.serverBypassReadings(stale); len(rs) != 1 || rs[0].Status != StatusUnmeasured || !strings.Contains(rs[0].Note, "before the window") {
+		t.Fatalf("last point older than the window: %+v", rs)
+	}
 	if rs := (ledgerSource{}).serverBypassReadings(w); rs[0].Status != StatusUnmeasured {
 		t.Fatalf("no map: %+v", rs)
 	}
