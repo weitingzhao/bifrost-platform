@@ -26,7 +26,10 @@
  * it takes PLATFORM_API_URL and PLATFORM_TOKEN_ENV_KEY, and nothing else, from
  * the named server of an MCP config file (default ./.mcp.json, server
  * bifrost-platform), so a shell can run it with the same target the
- * harness's MCP server has.
+ * harness's MCP server has. An entry that points at a shared server (type
+ * http, no env) takes them from that server's entry in shared/servers.json
+ * (事故 2026-12-05: every doorbell re-armed after the switch rang
+ * "platform unreachable").
  *
  * Before waiting it uploads one small presence artifact naming this thread
  * (the same body every time for one thread): a thread is registered on its
@@ -56,16 +59,30 @@ export function settingsFromMcpConfig(
   text: string,
   server: string,
   env: Record<string, string | undefined>,
+  sharedText?: string,
 ): Partial<Record<(typeof CONFIG_KEYS)[number], string>> {
   const cfg = JSON.parse(text) as { mcpServers?: Record<string, { env?: Record<string, string> }> }
   const entry = cfg.mcpServers?.[server]
   if (!entry) throw new Error(`no server ${server} in the MCP config`)
+  let vars = entry.env
+  if (!vars && sharedText) {
+    vars = (JSON.parse(sharedText) as Record<string, { env?: Record<string, string> }>)[server]?.env
+  }
   const out: Partial<Record<(typeof CONFIG_KEYS)[number], string>> = {}
   for (const key of CONFIG_KEYS) {
-    const v = entry.env?.[key]
+    const v = vars?.[key]
     if (v != null) out[key] = expand(v, env)
   }
   return out
+}
+
+/** The shared servers' settings (shared/servers.json beside src/), or undefined when absent. */
+function sharedServersText(): string | undefined {
+  try {
+    return readFileSync(new URL('../shared/servers.json', import.meta.url), 'utf8')
+  } catch {
+    return undefined
+  }
 }
 
 interface Message { message_id?: string; from?: string; kind?: string; body?: string; created_at?: string }
@@ -195,7 +212,7 @@ export async function main(argv: string[]): Promise<number> {
   if (!(minutes > 0)) throw new Error('--minutes is a positive number')
   if (!process.env.PLATFORM_API_URL) {
     const path = flag(argv, 'mcp-config') ?? '.mcp.json'
-    const settings = settingsFromMcpConfig(readFileSync(path, 'utf8'), flag(argv, 'server') ?? 'bifrost-platform', process.env)
+    const settings = settingsFromMcpConfig(readFileSync(path, 'utf8'), flag(argv, 'server') ?? 'bifrost-platform', process.env, sharedServersText())
     for (const [k, v] of Object.entries(settings)) if (v) process.env[k] = v
   }
   const deps = defaultRuntimeDeps()

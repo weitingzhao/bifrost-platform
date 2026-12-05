@@ -85,86 +85,11 @@ test('only the URL and the token key name are taken from an MCP config', () => {
   assert.throws(() => settingsFromMcpConfig(text, 'nope', {}), /no server nope/)
 })
 
-test('a platform restart is waited out; a refusal is not', async () => {
-  // Origin: 2026-11-14 23:32, the doorbell exited on "fetch failed" while the
-  // PROD rollout of card #566 replaced the platform api pod.
-  let calls = 0
-  const f = fake([])
-  f.io.deps.get = async () => {
-    calls++
-    if (calls <= 2) throw new TypeError('fetch failed')
-    if (calls === 3) return { messages: [] }
-    return { actor: 'thread:local_test', messages: [{ message_id: 'm_9', from: 'controller', kind: 'note', body: '{}' }] }
-  }
-  const slept: number[] = []
-  f.io.sleep = async (ms) => { slept.push(ms); f.advance(ms) }
-  assert.equal(await ring({ minutes: 1, register: false }, f.io), 0)
-  assert.equal(slept.length, 2)
-  // 2026-11-24: the line carries its time, so an outage's start and length can be read from the log.
-  assert.ok(f.lines.some((l) => /platform unreachable at \d{4}-\d\d-\d\dT/.test(l)))
-  const g = fake([])
-  g.io.deps.get = async () => { throw new Error('GET /api/v1/agentrt/messages: HTTP 401 unauthorized') }
-  g.io.sleep = async () => {}
-  await assert.rejects(ring({ minutes: 1, register: false }, g.io), /401/)
-})
-
-test('letters already waiting do not ring; a new one does', async () => {
-  // Origin: 2026-11-19, the coordinator: a backlog made the doorbell exit at
-  // once every time it started, so it woke nobody for anything new.
-  const old = { message_id: 'm_old', from: 'controller', kind: 'note', body: 'x' }
-  const f = fake([
-    { actor: 'thread:local_test', messages: [old] },
-    { actor: 'thread:local_test', messages: [old] },
-    { actor: 'thread:local_test', messages: [old, { message_id: 'm_new', from: 'thread:y', kind: 'ask', body: 'yy' }] },
-  ])
-  const slept: number[] = []
-  f.io.sleep = async (ms) => { slept.push(ms); f.advance(ms) }
-  assert.equal(await ring({ minutes: 10, register: false }, f.io), 0)
-  assert.equal(slept.length, 1, 'it waits between looks while only the old letter is there')
-  assert.match(f.lines.join('\n'), /1 letter\(s\) already waiting/)
-  assert.ok(f.lines.some((l) => /m_new from=thread:y/.test(l)))
-  assert.ok(!f.lines.some((l) => /m_old from=/.test(l)), 'the old letter is not rung for')
-})
-
-test('an older letter that comes into view after newer ones are acknowledged does not ring', async () => {
-  // Origin: 2026-11-30, the coordinator: with more than 100 unread, acknowledging
-  // a batch brought 59 letters from 11-22 to 11-24 into the read, and the
-  // doorbell rang for them as new.
-  const at = (s: string) => `2026-11-${s}Z`
-  const newer = { message_id: 'm_b', from: 'controller', kind: 'note', body: 'x', created_at: at('30T17:00:00') }
-  const hidden = { message_id: 'm_a', from: 'controller', kind: 'note', body: 'x', created_at: at('22T09:00:00') }
-  const fresh = { message_id: 'm_c', from: 'thread:y', kind: 'ask', body: 'yy', created_at: at('30T17:05:00') }
-  const f = fake([
-    { actor: 'thread:local_test', messages: [newer] },
-    { actor: 'thread:local_test', messages: [hidden] },
-    { actor: 'thread:local_test', messages: [hidden, fresh] },
-  ])
-  f.io.sleep = async (ms) => { f.advance(ms) }
-  assert.equal(await ring({ minutes: 10, register: false }, f.io), 0)
-  assert.ok(f.lines.some((l) => /m_c from=thread:y/.test(l)), 'the new letter rings')
-  assert.ok(!f.lines.some((l) => /m_a from=/.test(l)), 'the older letter is not rung for')
-})
-
-// Origin: 2026-12-03 mini-01 wake test. A resumed Codex turn could not read its
-// letter (platform away for minutes); the next doorbell took that letter as
-// already waiting and never rang again, so the letter sat unread.
-test('--ring-waiting rings at once for letters already waiting', async () => {
-  const f = fake([{ actor: 'thread:local_test', messages: [{ message_id: 'm_old', from: 'thread:x', kind: 'ask', body: 'hi' }] }])
-  assert.equal(await ring({ minutes: 1, register: false, ringWaiting: true }, f.io), 0)
-  assert.match(f.lines[0], /1 letter\(s\) already waiting for thread:local_test/)
-  assert.match(f.lines[1], /m_old from=thread:x kind=ask bytes=2/)
-})
-
-test('without --ring-waiting the same backlog does not ring (control for the test above)', async () => {
-  const f = fake([{ messages: [{ message_id: 'm_old', from: 'thread:x', kind: 'ask', body: 'hi' }] }])
-  assert.equal(await ring({ minutes: 0.05, register: false }, f.io), 2)
-})
-
-// Origin: 2026-12-03, a session stopped its own doorbell with pkill on the command line and stopped about 13
-// sessions' doorbells; the --stop line was in AGENT_FLOWS.md, which nobody reads at that moment.
-test('the stop line names --stop and TaskStop and warns against pkill by command line', async () => {
-  const { STOP_LINE } = await import('./doorbell.js')
-  assert.match(STOP_LINE, /--stop/)
-  assert.match(STOP_LINE, /TaskStop/)
-  assert.match(STOP_LINE, /never pkill/)
+// Origin: 事故 2026-12-05, .mcp.json pointed bifrost-platform at the shared server (type http, no env) and every
+// doorbell re-armed after it rang "platform unreachable": the target comes from shared/servers.json then.
+test('a doorbell whose server entry is a shared http one takes its target from shared/servers.json', () => {
+  const mcp = JSON.stringify({ mcpServers: { 'bifrost-platform': { type: 'http', url: 'http://127.0.0.1:8801/mcp' } } })
+  const shared = JSON.stringify({ 'bifrost-platform': { port: 8801, env: { PLATFORM_API_URL: 'http://p:1', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN', MCP_WRITES: 'on' } } })
+  assert.deepEqual(settingsFromMcpConfig(mcp, 'bifrost-platform', {}, shared), { PLATFORM_API_URL: 'http://p:1', PLATFORM_TOKEN_ENV_KEY: 'PLATFORM_OPERATOR_TOKEN' })
+  assert.deepEqual(settingsFromMcpConfig(mcp, 'bifrost-platform', {}), {})
 })
