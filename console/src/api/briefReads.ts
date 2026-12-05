@@ -188,17 +188,22 @@ export async function fetchCards(signal?: AbortSignal): Promise<OwnerRequest[]> 
   }, signal))
 }
 
-/** Two days of commits with their sessions and Work keys (line-plan: each item's activity and Recent). The platform
- *  read: the engine serves no lineage. */
+/** Two days of commits with their sessions and Work keys (line-plan: each item's activity and Recent), through the
+ *  engine's agents lineage read, else the platform's. */
 export async function fetchLineage(signal?: AbortSignal): Promise<Lineage> {
-  const r = await authedFetch('lineage', LINEAGE_PATH, signal ? { signal } : {})
-  return lineageOf(await r.json())
+  const days = new URLSearchParams(LINEAGE_PATH.split('?')[1] ?? '').get('days') ?? '2'
+  return lineageOf(await readThroughEngine<unknown>('agents', 'lineage', { days }, async () => {
+    const r = await authedFetch('lineage', LINEAGE_PATH, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
 }
 
-/** A line's tech debt from the register (line-plan's Debt). The platform read. */
+/** A line's tech debt from the register (line-plan's Debt), through the engine's agents ledger-debt read, else the platform's. */
 export async function fetchLineDebt(line: string, signal?: AbortSignal): Promise<LineDebt> {
-  const r = await authedFetch('debt', debtPath(line), signal ? { signal } : {})
-  return lineDebtOf(await r.json())
+  return lineDebtOf(await readThroughEngine<unknown>('agents', 'ledger-debt', { line }, async () => {
+    const r = await authedFetch('debt', debtPath(line), signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
 }
 
 /** Task letters for one roster session, including their terminal states (line-plan's Handed out). */
