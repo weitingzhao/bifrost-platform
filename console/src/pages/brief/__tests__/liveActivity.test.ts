@@ -126,3 +126,16 @@ describe('a delivery\'s unverified part', () => {
     expect(row).toMatchObject({ who: 'ui-design', unverified: 'not checked on Safari' })
   })
 })
+
+// 10-cockpit/I16, 2026-12-05: Debt said not measured though the register's read was on PROD.
+describe('the line\'s debt', () => {
+  it('counts the register\'s entries worst first, and says why when the file was not read, never 0', async () => {
+    const { debtView, lineDebtOf } = await import('../lineDebt')
+    const v = debtView({ ok: true, data: lineDebtOf({ measured: true, count: 2, domains: ['ui'], entries: [{ id: 'TD-234', priority: 'P3', title: 'a' }, { id: 'TD-336', priority: 'P1', title: 'b' }], source: { repo: 'bifrost-trade-infra', path: 'agent-config/TECH_DEBT.md', commit: '2d3625a3fbce0f' } }) })
+    expect(v.count).toBe(2)
+    expect(v.entries.map(e => e.id)).toEqual(['TD-336', 'TD-234'])
+    expect(v.source).toBe('agent-config/TECH_DEBT.md at bifrost-trade-infra@2d3625a3f, domain ui')
+    expect(debtView({ ok: true, data: lineDebtOf({ measured: false, why: 'file not read' }) })).toMatchObject({ count: null, reason: 'not measured: file not read' })
+    expect(() => lineDebtOf({ entries: [] })).toThrow()
+  })
+})

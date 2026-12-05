@@ -8,6 +8,7 @@ import { CARDS_PATH, PLAN_DAYS, type LedgerLine, goalIdOf, ledgerOf, ledgerPath 
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type Lineage, LINEAGE_PATH, lineageOf } from '@/pages/brief/liveActivity'
+import { type LineDebt, debtPath, lineDebtOf } from '@/pages/brief/lineDebt'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -189,6 +190,12 @@ export async function fetchCards(signal?: AbortSignal): Promise<OwnerRequest[]> 
 export async function fetchLineage(signal?: AbortSignal): Promise<Lineage> {
   const r = await authedFetch('lineage', LINEAGE_PATH, signal ? { signal } : {})
   return lineageOf(await r.json())
+}
+
+/** A line's tech debt from the register (line-plan's Debt). The platform read. */
+export async function fetchLineDebt(line: string, signal?: AbortSignal): Promise<LineDebt> {
+  const r = await authedFetch('debt', debtPath(line), signal ? { signal } : {})
+  return lineDebtOf(await r.json())
 }
 
 /** Task letters for one roster session, including their terminal states (line-plan's Handed out). */

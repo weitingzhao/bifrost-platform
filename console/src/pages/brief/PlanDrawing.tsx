@@ -3,6 +3,7 @@ import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
 import { Activity, AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
+import { DEBT_AGE_NOT_MEASURED } from './lineDebt'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
@@ -355,7 +356,18 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     'recent': <Recent value={v.recent} />,
     'handed-out': <Handoffs value={v.handedOut} items={v.handedItems} />,
     'debt': <>
-      <Section id="debt" name="Debt"><None text="not measured (why below)" /></Section>
+      <Section id="debt" name="Debt" count={v.debt.count ?? undefined}>
+        {v.debt.reason ? <None text={v.debt.reason} /> : v.debt.entries.length ? (
+          <ul className="plan-asks">{v.debt.entries.map(d => (
+            <li key={d.id} {...(d.priority === 'P0' || d.priority === 'P1' ? { 'data-tone': 'down' } : {})}>
+              <span className="plan-item-title">{d.title}</span>
+              <span className="plan-aside">{[d.id, d.priority, d.state].filter(Boolean).join(' · ')}</span>
+              {d.fix ? <details className="plan-where"><summary>Fix · the register's words</summary><p>{d.fix}</p></details> : null}
+            </li>
+          ))}</ul>
+        ) : <None />}
+        {v.debt.count != null ? <p className="plan-aside">{DEBT_AGE_NOT_MEASURED}</p> : null}
+      </Section>
     </>,
     'decisions': <>
       <Section id="decisions" name="Decisions" count={v.decisions.length || undefined}>

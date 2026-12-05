@@ -1,4 +1,5 @@
 import type { Lineage } from './liveActivity'
+import type { LineDebt } from './lineDebt'
 import type { TaskList } from './handedOut'
 import type { BriefNote } from './briefNotes'
 import type { LedgerLines } from './linesBlocks'
@@ -96,6 +97,8 @@ export type BriefSources = {
   workforce?: Read<AliveMap>
   /** Two days of commits with their sessions, Work keys and where they reached (line-plan: activity and Recent). */
   lineage?: Read<Lineage>
+  /** The line's tech debt from the register (line-plan's Debt). */
+  debt?: Read<LineDebt>
   /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
   cards?: Read<OwnerRequest[]>
 }

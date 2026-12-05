@@ -5,8 +5,9 @@ import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
+import { type LineDebt, DEBT_AGE_NOT_MEASURED, debtView } from './lineDebt'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText, landedPercent } from './planView'
+import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page
@@ -26,6 +27,8 @@ export type ReleaseRead = {
   note?: BriefNote | { missing: string }
   /** The sessions' manifests: their shared checkouts place a commit no release carries. */
   sessions?: Read<SessionManifest[]>
+  /** The line's tech debt from the register. */
+  debt?: Read<LineDebt>
 } & LiveRead
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
@@ -290,6 +293,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const noKeyItems = notStartedItems.filter(i => !i.work.length && !i.deliveredBy.length)
   const doneItems = done.map(e => planItem(e))
   const handedOut = handedOutOf(tasks, seatSession, [...open, ...done], now, release.workforce ? to => peerOf(to, release, now) : undefined)
+  const debt = debtView(release.debt)
   // The last day on the line (Recent): read only when the commits were asked for.
   const recent = liveAsked ? recentOf([...open, ...done], release, lineTasks, line, now) : { rows: [], reason: 'not read: the commits were not asked for' }
   if (liveAsked && tasks && !tasks.ok) recent.reason = [recent.reason, `task letters not read (${tasks.reason})`].filter(Boolean).join(' · ')
@@ -397,7 +401,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ],
     done: [head('Done', `${done.length} most recent of ${l.done?.count ?? done.length}`), ...doneItems.map(itemRow)],
     'handed-out': handoffRows(handedOut),
-    debt: [head('Debt', 'not measured')],
+    debt: [head('Debt', debt.count ?? debt.reason ?? 'not measured'),
+      ...debt.entries.map(d => [{ text: d.title, sub: [d.id, d.priority].filter(Boolean).join(' · '), ...(d.fix ? { title: `fix: ${d.fix}` } : {}) }, { text: d.state ?? '–' }, muted(d.domain ?? '–'), muted('–'), muted('–')] as Cell[]),
+      ...(debt.count != null ? [[{ text: DEBT_AGE_NOT_MEASURED, span: 5, tone: 'muted' as const }]] : [])],
     decisions: [head('Decisions', (l.decided ?? []).length || 'none'),
       ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
     ],
@@ -489,8 +495,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       note: 'Needs you: cards and questions open on the platform that this line\'s items or session name. Items that say they wait on the Owner with no card the platform shows are listed apart, not counted.' },
     { id: 'trust', label: 'Measured by the system', value: open.length ? `${sys} of ${open.length}` : '–', fill: open.length ? sys / open.length : null, sub: `${open.length ? `${Math.round((sys / open.length) * 100)}% of open · ` : ''}${measured.self} on the line's word · ${measured.none} on nothing · ledger written ${lastWrite ? `${agoText(lastWrite, now)} ago` : '–'}${lineNote && !('missing' in lineNote) && lineNote.stale ? ' · note older than the ledger' : ''}`,
       note: `Of the ${open.length} open items, those whose landing a reading, their commits or other lines' items measure; the rest rest on the line's own word or on nothing.` },
-    { id: 'cost', label: 'Costs reported', value: handedOut.count == null ? '–' : String(costed), sub: `${handedOut.count == null ? 'tasks not read · total not measured' : `of ${tasksAll.length} handed out · ${costs.text}`} · debt not measured`,
-      note: `Costs: each delivered task's cost is its receiver's own words; the time is read from them (the first hours and the first minutes each names) and summed here, and a cost that names no time is counted apart, not summed. Debt: ${DEBT_NOT_MEASURED}.` },
+    { id: 'cost', label: 'Costs reported', value: handedOut.count == null ? '–' : String(costed), sub: `${handedOut.count == null ? 'tasks not read · total not measured' : `of ${tasksAll.length} handed out · ${costs.text}`} · debt ${debt.count ?? 'not measured'}`,
+      note: `Costs: each delivered task's cost is its receiver's own words; the time is read from them (the first hours and the first minutes each names) and summed here, and a cost that names no time is counted apart, not summed. Debt: the entries of the debt register (agent-config/TECH_DEBT.md) in the line's domains.` },
   ]
 
   const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${landedPercent(bar.commits)}% work landed (${bar.commits.done} of ${bar.commits.total} commits on PROD)` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`
@@ -538,7 +544,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ],
     'handed-out': [`Handed out: ${HANDOFF_WINDOW} Work keys match the task's work: context entry to ledger items; otherwise not tied to an item.`],
     'debt': [
-      `Debt: ${DEBT_NOT_MEASURED}.`,
+      debt.reason ? `Debt: ${debt.reason}.` : `Debt: the entries of the register in the line's domains (GET /api/v1/agentrt/ledger/debt; ${debt.source ?? 'source not said'}), worst priority first; titles and fixes are the register's words. ${DEBT_AGE_NOT_MEASURED}.`,
     ],
     'decisions': [
       ...said(l.decided ?? []),
@@ -554,7 +560,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
 }

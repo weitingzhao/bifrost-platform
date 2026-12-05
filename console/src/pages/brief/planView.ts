@@ -7,6 +7,7 @@
 
 import type { HandedOut } from './handedOut'
 import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
+import type { DebtView } from './lineDebt'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -144,8 +145,8 @@ export type LinePlanView = {
   done: { items: PlanItem[]; total: number }
   /** Work the line sent to others, grouped by the ledger items its Work keys name. */
   handedOut: HandedOut
-  /** Why the line's debt is not shown: no record ties a debt to a line yet. */
-  debt: string
+  /** The line's tech debt from the register, or why it is not shown. */
+  debt: DebtView
   decisions: { title: string; when: string | null }[]
   /** Each day's moves as the ledger serves them (days empty when it serves none), and what they count or why not. */
   changed: { days: PlanDay[]; note: string }
@@ -235,8 +236,6 @@ export function barText(b: PlanBar): string {
 export const daysText = (days: PlanDay[]): string =>
   `By day (commits reached PROD / items done / versions written): ${days.map(d => `${d.day.slice(5)} ${d.commits}/${d.done}/${d.written}`).join(' · ')}`
 
-/** The debt section's words until a record ties a debt to a line (TECH_DEBT.md is prose: no line, no read). */
-export const DEBT_NOT_MEASURED = 'not measured — the debt register (agent-config/TECH_DEBT.md) heads most entries with a priority and a topic word, not a line or a domain id; the line is only in the prose, and no read serves it'
 
 /** The share of the commits the items name that have reached PROD, whole percent: the second number beside the done
  *  share, so an item most of whose work is live does not read as nothing (2026-12-05, UI chief of staff). */
