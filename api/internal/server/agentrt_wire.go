@@ -189,17 +189,22 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 	// The lines' ledgers: a writer sits the seats the roster gives its thread;
 	// an item's state reads the lineage's commits and the audit's conclusions.
 	rt.api.LedgerSeats = func(actorID string) []string {
-		var out []string
+		var rows []ownerassembly.LedgerRosterSeat
 		for _, st := range s.catalogScanner().Seats().Seats {
-			if st.Thread != "" && st.Thread == actorID && st.Ended == "" {
-				out = append(out, st.Seat)
-			}
+			rows = append(rows, ownerassembly.LedgerRosterSeat{Seat: st.Seat, Thread: st.Thread, Kind: st.Kind, WorksFor: st.WorksFor, Ended: st.Ended})
 		}
-		return out
+		return ownerassembly.LedgerWritableLines(rows, actorID)
 	}
 	// A line owns the debts of its seat's domains (the roster's domain_id and
-	// also_domain_ids). The debt file's copy is the map's; until the map
-	// keeps one, Source is nil and the reads say not measured.
+	// also_domain_ids). The debt file's copy is the map's (catalog-index class
+	// tech-debt); until the map has read it, the reads say not measured.
+	rt.api.LedgerDebt.Source = func(context.Context) (ownerassembly.LedgerDebtSource, bool, error) {
+		raw, commit, at, ok := s.catalogScanner().TechDebt()
+		if !ok {
+			return ownerassembly.LedgerDebtSource{}, false, nil
+		}
+		return ownerassembly.LedgerDebtSource{Text: raw, Repo: "bifrost-trade-infra", Path: "agent-config/TECH_DEBT.md", Commit: commit, At: at}, true, nil
+	}
 	rt.api.LedgerDebt.Domains = func() map[string][]string {
 		out := map[string][]string{}
 		for _, st := range s.catalogScanner().Seats().Seats {

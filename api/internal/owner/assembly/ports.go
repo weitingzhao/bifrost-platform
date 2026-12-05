@@ -22,7 +22,11 @@ type (
 	LedgerRequestState = lineledger.RequestState
 	LedgerDebt         = lineledger.Debt
 	LedgerDebtSource   = lineledger.DebtSource
+	LedgerRosterSeat   = lineledger.RosterSeat
 )
+
+// LedgerWritableLines is the lines an actor writes the ledger of.
+var LedgerWritableLines = lineledger.WritableLines
 
 // LedgerApprovalsReading answers a standard's reading from the approval records.
 var LedgerApprovalsReading = lineledger.ApprovalsReading

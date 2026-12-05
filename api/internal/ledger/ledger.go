@@ -162,6 +162,27 @@ var ErrNotYours = errors.New("ledger: only a thread that sits the line writes it
 // Seats answers the lines an actor sits (seat ids of the roster).
 type Seats func(actor string) []string
 
+// RosterSeat is one roster row as far as the ledgers' writers read it.
+type RosterSeat struct{ Seat, Thread, Kind, WorksFor, Ended string }
+
+// WritableLines answers the lines an actor writes the ledger of: the seats
+// its thread sits, and for a temporary visit the line it works for
+// (works_for; 10-cockpit standard 7), until the row is ended. Each version's
+// by still names the visitor.
+func WritableLines(seats []RosterSeat, actorID string) []string {
+	var out []string
+	for _, st := range seats {
+		if st.Thread == "" || st.Thread != actorID || st.Ended != "" {
+			continue
+		}
+		out = append(out, st.Seat)
+		if st.Kind == "temporary" && st.WorksFor != "" {
+			out = append(out, st.WorksFor)
+		}
+	}
+	return out
+}
+
 // requestRE is an item's request: an approval card or a question, by
 // number or id.
 var requestRE = regexp.MustCompile(`^(approval|question):[A-Za-z0-9_-]{1,64}$`)
