@@ -34,10 +34,10 @@ export function parseEventPage(value: unknown): RuntimeEventPage {
 }
 
 async function read(params: URLSearchParams, signal?: AbortSignal): Promise<RuntimeEventPage> {
-  const direct = async () => (await authedFetch('Agent events', `/api/v1/agentrt/events?${params}`, { signal })).json() as Promise<unknown>
-  // The engine's events read takes no `after` cursor (only after_seq within one stream): reading on stays direct.
-  if (params.has('after')) return parseEventPage(await direct())
-  return parseEventPage(await readThroughEngine<unknown>('agents', 'events', Object.fromEntries(params), direct, signal))
+  // The engine's events read takes no `after` cursor (only after_seq within one stream): reading on stays direct
+  // until the engine serves it; this is not a fallback for a read the engine serves.
+  if (params.has('after')) return parseEventPage(await (await authedFetch('Agent events', `/api/v1/agentrt/events?${params}`, { signal })).json())
+  return parseEventPage(await readThroughEngine<unknown>('agents', 'events', Object.fromEntries(params), signal))
 }
 
 /** The latest events of these types, newest first; `before` reads back from an event id. */

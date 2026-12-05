@@ -9,6 +9,8 @@ import type { AuthCapabilities } from '@/api/matrixTypes'
 import { PlatformAuthProvider } from '@/hooks/PlatformAuthProvider'
 import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { useRuntimePlan } from '../useRuntimePlan'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // (ISSUE-29) round 3's steps had sign-off rules on PROD, yet the Console showed and listed round 2 only
 // (PLAN_ROOT fixed on R2), so they could be neither seen nor signed. The panes now follow the newest round GET /progress
@@ -72,7 +74,8 @@ beforeEach(() => {
     get length() { return mem.size }, clear: () => mem.clear(), getItem: (k: string) => mem.get(k) ?? null,
     key: (i: number) => [...mem.keys()][i] ?? null, removeItem: (k: string) => { mem.delete(k) }, setItem: (k: string, v: string) => { mem.set(k, v) },
   } })
-  vi.stubGlobal('fetch', fetchMock)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetchMock))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockClear() })
 

@@ -6,6 +6,15 @@ import latest from '@/api/__fixtures__/agentrt-events-across.testdb.json'
 import type { ReleaseRecord } from '@/api/releases'
 import { releasesFrom, trimEvents } from '../timelineModel'
 import { parseEventPage, type RuntimeEventRow } from '@/api/agentRuntimeEvents'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 // Pages of five and a window of six (review 411 B2, 413 B1, B2, C1). The server below keeps one list of
 // events and answers the three forms as agentrtapi/events.go does: latest newest first, before_event_id
@@ -26,6 +35,7 @@ const release = (run: string, minute: number): ReleaseRecord => ({ run, pipeline
 function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }) }
 const clients: QueryClient[] = []
 beforeEach(() => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
   // jsdom here has no working localStorage; the sign-in token is read from it on every request.
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
 })

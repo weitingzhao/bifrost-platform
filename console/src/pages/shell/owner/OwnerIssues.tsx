@@ -34,8 +34,8 @@ export function cameBack(i: OwnerIssue): string {
 }
 
 /**
- * The issues read once for both sections (Owner's issues, Law effect): through the engine where it lists
- * agents?read=owner-issues, the platform directly elsewhere. A failed read says why; never a quiet fall back.
+ * The issues read once for both sections (Owner's issues, Law effect): through the engine's agents?read=owner-issues.
+ * A failed read, or one the engine does not serve, says why.
  */
 export function useOwnerIssues() {
   const engineLive = useEngineLive()
@@ -51,7 +51,7 @@ export function useOwnerIssues() {
 /**
  * Command → Owner's issues: his complaints, pains and needs, apart from the laws (ISSUE-新).
  * Each issue is one thing he keeps saying, with his words, how often, where it goes, the laws that answer
- * it, and whether he said it again after them. Read directly (GET /api/v1/agentrt/owner-issues).
+ * it, and whether he said it again after them. Read through the engine (GET /api/v1/agentrt/owner-issues passed through).
  */
 export function OwnerIssues() {
   const { q, loading } = useOwnerIssues()

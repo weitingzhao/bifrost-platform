@@ -10,6 +10,8 @@ import { buildPlatformApproval } from '@/api/approvalsApiFixture'
 import { ApprovalRow } from '@/pages/shell/needs-you/ApprovalRow'
 import { ApprovalPlanSteps } from '@/pages/shell/needs-you/ApprovalPlanSteps'
 import { PLAN_SECTION_HREF, planStepLine } from '@/pages/shell/progress/progressPart'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // A request says which step of the plan it is the approval for (W-31 2.5 slice 5 gap 4, v4 §20.5 scenario 10). The
 // fixture is GET /plan?root=R2 as the platform answered it on a test database (agentrtapi TestPlanStepsNameTheirApprovals,
@@ -36,7 +38,8 @@ function show(node: ReactNode, client = new QueryClient({ defaultOptions: { quer
 beforeEach(() => {
   source.plan = 'approvals'
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
-  vi.stubGlobal('fetch', fetchMock)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetchMock))
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetchMock.mockClear() })
 

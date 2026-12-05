@@ -6,6 +6,8 @@ import prod from '@/api/__fixtures__/plan-view-pv2-prod-r4.json'
 import presenceFixture from '@/api/__fixtures__/agentrt-progress-presence.testdb.json'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { OwnerConsolePage } from '@/pages/shell/owner/OwnerConsolePage'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -81,7 +83,8 @@ beforeEach(() => {
     if (url.endsWith('/agentrt/progress')) return hang ? new Promise<Response>(() => {}) : json({ ...progress, generated_at: prod.as_of })
     return json({ error: 'not_found', message: 'not in this test' }, 404)
   })
-  vi.stubGlobal('fetch', fetcher)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetcher))
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 

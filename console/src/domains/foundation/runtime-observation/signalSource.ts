@@ -2,11 +2,12 @@ import { authedFetch, operatorToken, parseError } from '@/api/client'
 import { readRouteThroughEngine, readThroughEngine, responseThroughEngine } from '@/api/engineGroupRead'
 
 /**
- * Signals' platform reads, through the UI engine where it lists them (ZONE-2; 10-cockpit/I2). Each platform route
+ * Signals' platform reads, through the UI engine (ZONE-2; 10-cockpit/I2, I92). Each platform route
  * below is one of the engine's listed reads (GET /engine/v1/<group>?read=<name>), which answers the platform's JSON
  * unchanged (some add `detail` words, never change a field). The query's parameters go as the read's parameters.
- * A route the engine does not serve, or every route where no engine runs, is read direct as before; where the engine
- * is down the read fails with its reason (engineGroupRead.ts), never platform data in its place.
+ * A platform route not mapped here, or any route where no engine runs, fails as not served by the engine; where the
+ * engine is down the read fails with its reason (engineGroupRead.ts). The platform is never read in its place.
+ * A path that is already the engine's own (/engine/..., e.g. the pipeline report) is read as it is.
  *
  * Two platform routes the engine serves on routes of their own, the platform's answer unchanged as data (ENGINE_ROUTES):
  * domain status and the package graph. PromQL is never sent from here: Signals name a query the engine holds
@@ -46,23 +47,22 @@ export const signalQueryPath = (name: string, offsetMinutes = 0) =>
 const PREFIX = 'Signal source'
 
 /**
- * One Signals read as JSON: through the engine when it lists the route, else direct. A failed answer throws as
- * authedFetch does, so a reader's failure handling is the same either way (the engine's keepErrorBody reads come
- * back with the platform's status).
+ * One Signals read as JSON, through the engine. A failed answer throws as authedFetch does (the engine's
+ * keepErrorBody reads come back with the platform's status).
  */
 export async function signalSource(path: string, signal?: AbortSignal): Promise<unknown> {
   const url = new URL(path, 'http://signals.local')
   const params = Object.fromEntries(url.searchParams)
-  const direct = async () => (await authedFetch(PREFIX, path, signal ? { signal } : {})).json() as Promise<unknown>
   if (url.pathname === '/engine/v1/infra') {
     const { read = '', ...rest } = params
-    return readThroughEngine('infra', read, rest, () => Promise.reject(new Error(`${read} ${rest.q ?? ''}: needs the UI engine, which does not serve it here`)), signal)
+    return readThroughEngine('infra', read, rest, signal)
   }
+  if (url.pathname.startsWith('/engine/')) return (await authedFetch(PREFIX, path, signal ? { signal } : {})).json() as Promise<unknown>
   const route = ENGINE_ROUTES[url.pathname]
-  if (route) return readRouteThroughEngine(route, params, direct, signal)
+  if (route) return readRouteThroughEngine(route, params, signal)
   const listed = SIGNAL_READS[url.pathname]
-  if (!listed) return direct()
-  const r = await responseThroughEngine(listed[0], listed[1], params, () => authedFetch(PREFIX, path, signal ? { signal } : {}), signal)
+  if (!listed) throw new Error(`${url.pathname} (engine): not served by the engine`)
+  const r = await responseThroughEngine(listed[0], listed[1], params, signal)
   if (!r.ok) throw await parseError(PREFIX, r, operatorToken())
   return r.json()
 }

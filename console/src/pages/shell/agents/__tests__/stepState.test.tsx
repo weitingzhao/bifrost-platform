@@ -15,6 +15,8 @@ import { stepRows, type StepClock } from '../stepStateModel'
 import { WorkPlanView } from '../WorkPlanView'
 import { mainlineSentence, moduleClass, othersSentence } from '../workSummaryModel'
 import { AT, externalWork, Q_RULE, r5Raw, type Raw } from './moduleDetailFixture'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -518,9 +520,10 @@ describe('Work with a failed refresh', () => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW)
     const raw = r5Raw()
     let status = 200
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => !String(input).includes('/agentrt/plan-view')
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async (input: RequestInfo | URL) => !String(input).includes('/agentrt/plan-view')
       ? new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })
-      : new Response(JSON.stringify(status === 200 ? raw : { error: 'unavailable' }), { status })))
+      : new Response(JSON.stringify(status === 200 ? raw : { error: 'unavailable' }), { status }))))
     window.location.hash = '#work'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
     client.setQueryData(['agent-runtime-progress'], parseRuntimeProgress({ plan: [{ plan_node_id: 'R5', kind: 'round', title: '第 5 轮', items: [] }] }))

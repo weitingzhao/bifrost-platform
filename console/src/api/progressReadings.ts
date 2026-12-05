@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
@@ -41,8 +40,7 @@ export function progressReadingsOf(rows: readonly Row[]): ProgressReadings {
 
 export async function fetchProgressReadings(signal?: AbortSignal): Promise<ProgressReadings> {
   const params = { days: '1', name: PROGRESS_READING_NAMES.join(',') }
-  const body = await readThroughEngine('bus', 'evaluation', params, async () =>
-    await (await authedFetch('progress readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})).json() as { readings?: Row[] }, signal)
+  const body = await readThroughEngine<{ readings?: Row[] }>('bus', 'evaluation', params, signal)
   return progressReadingsOf(body.readings ?? [])
 }
 

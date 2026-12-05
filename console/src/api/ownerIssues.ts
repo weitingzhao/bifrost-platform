@@ -1,4 +1,4 @@
-import { viewerRead } from '@/api/approvals'
+import { notServedText } from '@/api/engineGroupRead'
 import { engineUnreachableText, readEngine } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
 /**
@@ -68,13 +68,11 @@ const answerOf = (body: unknown): OwnerIssuesAnswer => {
   return { issues: b.issues ?? [], total: b.total ?? 0, by_action: b.by_action ?? {}, by_status: b.by_status ?? {}, came_back_after_law: b.came_back_after_law ?? 0, by_law: b.by_law ?? [] }
 }
 
+/** Through the engine; `viaEngine` false (the engine does not list the read, or none runs) fails as not served. */
 export async function fetchOwnerIssues(viaEngine: boolean, signal?: AbortSignal): Promise<OwnerIssuesAnswer> {
-  if (viaEngine) {
-    const a = await readEngine<unknown>(ENGINE_ISSUES_PATH, { query: { ...ENGINE_ISSUES_QUERY }, signal })
-    if (!a.reached) throw new Error(engineUnreachableText(a))
-    if (a.data == null) throw new Error('owner issues (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
-    return answerOf(a.data)
-  }
-  const r = await viewerRead('Owner issues', '/api/v1/agentrt/owner-issues', signal)
-  return answerOf(await r.json())
+  if (!viaEngine) throw new Error(notServedText(ENGINE_ISSUES_QUERY.read))
+  const a = await readEngine<unknown>(ENGINE_ISSUES_PATH, { query: { ...ENGINE_ISSUES_QUERY }, signal })
+  if (!a.reached) throw new Error(engineUnreachableText(a))
+  if (a.data == null) throw new Error('owner issues (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
+  return answerOf(a.data)
 }

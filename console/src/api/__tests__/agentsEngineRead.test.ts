@@ -19,7 +19,7 @@ const asked = (i: number) => {
   return { path: url.pathname, query: Object.fromEntries(url.searchParams) }
 }
 
-// 2026-12-02: Console views read through the UI engine where it serves the read; the platform directly only where none runs.
+// 2026-12-02: Console views read through the UI engine where it serves the read.
 it('reads the agents group through the engine with only the params it allows, parsing the answer as before', async () => {
   setEngineLiveSnapshot(AGENTS)
 
@@ -42,17 +42,16 @@ it('reads the agents group through the engine with only the params it allows, pa
 })
 
 // 2026-12-02: the engine's lineage-branches takes refresh=true (engine 3f33b45), so a refreshed list goes through it too;
-// where the engine does not list the read, the platform is asked with refresh=true as before.
-it('reads a refreshed branch list through the engine where it serves lineage-branches, else from the platform', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): where the engine does not list the read it fails as not served (was: the platform).
+it('reads a refreshed branch list through the engine where it serves lineage-branches, else fails as not served', async () => {
   setEngineLiveSnapshot(AGENTS)
   const branches = { generated_at: 'x', reachability: 'ok', branches: [], errors: [] }
   wire.read.mockResolvedValueOnce(json(envelope(branches)))
   expect(await fetchBranches(true)).toEqual(branches)
   expect(asked(0)).toEqual({ path: '/engine/v1/agents', query: { read: 'lineage-branches', refresh: 'true' } })
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json(branches))
-  expect(await fetchBranches(true)).toEqual(branches)
-  expect(asked(1)).toEqual({ path: '/api/v1/lineage/branches', query: { refresh: 'true' } })
+  await expect(fetchBranches(true)).rejects.toThrow('lineage-branches (engine): not served by the engine')
+  expect(wire.read).toHaveBeenCalledTimes(1)
 })
 
 it('fails with the engine reason when the engine serves the read but has no answer', async () => {

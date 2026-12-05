@@ -1,9 +1,8 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/coverage/dimensions — breadth, depth and freshness for every
  * dataset that has a contract, each against the denominator that contract
- * declares. Read-only; bare fetch through the platform-api proxy.
+ * declares. Read-only, through the UI engine (tenant · market.coverage-dimensions).
  */
 /** What a tier's denominator actually is — declared by the plugin, not here. */
 export type TierDefinition = { label: string; rule: string };
@@ -240,17 +239,10 @@ export type CoverageDimensions = {
 };
 
 export async function fetchCoverageDimensions(): Promise<CoverageDimensions> {
-  const body = await readThroughEngine(
+  const body = await readThroughEngine<{ ok: boolean; data: CoverageDimensions }>(
     "tenant",
     "market.coverage-dimensions",
     {},
-    async () => {
-      const r = await serverFetch(
-        "/api/v1/plugins/market-data/api/market/coverage/dimensions",
-      );
-      if (!r.ok) throw new Error(`coverage dimensions: HTTP ${r.status}`);
-      return (await r.json()) as { ok: boolean; data: CoverageDimensions };
-    },
   );
   if (!body.ok) throw new Error("coverage dimensions: not ok");
   return body.data;

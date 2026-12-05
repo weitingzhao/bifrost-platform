@@ -1,4 +1,3 @@
-import { viewerRead } from '@/api/approvals'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
@@ -30,8 +29,6 @@ export type ActionRecord = {
 export type ActionRecordPage = { records: ActionRecord[]; returned: number; more: boolean }
 
 export async function fetchActionRecords(o: { since: string; limit?: number }): Promise<ActionRecordPage> {
-  const q = new URLSearchParams({ since: o.since, limit: String(o.limit ?? 500) })
-  const body = await readThroughEngine<Partial<ActionRecordPage>>('agents', 'records', { since: o.since, limit: String(o.limit ?? 500) },
-    async () => (await viewerRead('Action record', `/api/v1/records?${q}`)).json() as Promise<Partial<ActionRecordPage>>)
+  const body = await readThroughEngine<Partial<ActionRecordPage>>('agents', 'records', { since: o.since, limit: String(o.limit ?? 500) })
   return { records: body.records ?? [], returned: body.returned ?? 0, more: body.more === true }
 }

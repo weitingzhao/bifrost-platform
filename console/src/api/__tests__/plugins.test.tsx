@@ -3,6 +3,8 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parsePluginList, statusReach, usePlugins } from '@/api/plugins'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // Ledger item 6 (2026-12-02): the gallery, the Owner view's plugin tile and their "N of 3" each kept a list of three
 // plugins; they now list what GET /api/v1/plugins gives (tenant 852f984de) and read each one's status route.
@@ -27,7 +29,8 @@ describe('plugin list', () => {
   })
 
   it('lists a fourth plugin the platform adds, and a status route that fails is unknown', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', engineFromPlatform(async (url: string) => {
       if (String(url).endsWith('/api/v1/plugins')) return new Response(JSON.stringify({ plugins: [
         { id: 'a', name: 'A', repo: 'r', status_path: '/api/v1/plugins/a/status' },
         { id: 'new', name: 'New', repo: 'r2', status_path: '/api/v1/plugins/new/status' }] }))

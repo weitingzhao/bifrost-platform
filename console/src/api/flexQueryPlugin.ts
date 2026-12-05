@@ -1,10 +1,9 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * IB Flex Query Plugin API client — via platform-api proxy.
  * Paths: /api/v1/plugins/flex-query/api/flex/* → Plugin :8791/flex/*
  *
- * GET is unauthenticated at platform-api. POST enqueue requires operator auth;
+ * GET reads through the UI engine's tenant reads (flex.*). POST enqueue requires operator auth;
  * the proxy attaches FLEX_QUERY_WRITE_TOKEN toward Plugin.
  */
 import { authedFetch } from './client'
@@ -18,31 +17,15 @@ export type FlexQueryProxyError = {
 }
 
 /**
- * A plugin GET through the engine's tenant read `read` (parameters in `q`) where an engine serves it, else the
- * platform; a read the engine cannot answer comes back as the same ok:false error with the engine's reason.
+ * A plugin GET through the engine's tenant read `read` (parameters in `q`); a read the engine cannot answer, or does
+ * not serve, comes back as the same ok:false error with the engine's reason.
  */
 async function proxyGet<T>(
-  pluginPath: string,
   read: string,
   q?: URLSearchParams,
 ): Promise<T | FlexQueryProxyError> {
-  const path = `${PROXY_BASE}${pluginPath.startsWith('/') ? pluginPath : `/${pluginPath}`}`
   try {
-    return await readThroughEngine('tenant', read, q ? Object.fromEntries(q) : {}, async (): Promise<T | FlexQueryProxyError> => {
-      const r = await serverFetch(path)
-      const body = (await r.json()) as T & { error?: string; detail?: string }
-      if (!r.ok) {
-        return {
-          ok: false,
-          error:
-            (body as { error?: string }).error ??
-            (body as { detail?: string }).detail ??
-            `HTTP ${r.status}`,
-          status: r.status,
-        }
-      }
-      return body
-    })
+    return await readThroughEngine<T>('tenant', read, q ? Object.fromEntries(q) : {})
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
@@ -296,7 +279,7 @@ export type FlexCheckResponse = {
 }
 
 export function fetchFlexOpsCheck() {
-  return proxyGet<FlexCheckResponse>('/flex/ops/check', 'flex.ops-check')
+  return proxyGet<FlexCheckResponse>('flex.ops-check')
 }
 
 export type FlexRunNowResponse = {
@@ -321,7 +304,7 @@ export function runFlexCheckAction(action: FlexCheckAction) {
 }
 
 export function fetchFlexFreshnessKpis() {
-  return proxyGet<FlexFreshnessKpis>('/flex/dashboard/freshness-kpis', 'flex.freshness-kpis')
+  return proxyGet<FlexFreshnessKpis>('flex.freshness-kpis')
 }
 
 export type FlexTriggerResponse = {
@@ -367,7 +350,7 @@ export function uploadFlexXml(xml: string) {
 }
 
 export function fetchFlexIngestKinds() {
-  return proxyGet<FlexKindsResponse>('/flex/ingest/kinds', 'flex.ingest-kinds')
+  return proxyGet<FlexKindsResponse>('flex.ingest-kinds')
 }
 
 export function fetchFlexIngestJobs(params?: { limit?: number; status?: string; kind?: string }) {
@@ -375,16 +358,15 @@ export function fetchFlexIngestJobs(params?: { limit?: number; status?: string; 
   if (params?.limit != null) q.set('limit', String(params.limit))
   if (params?.status) q.set('status', params.status)
   if (params?.kind) q.set('kind', params.kind)
-  const qs = q.toString()
-  return proxyGet<FlexIngestJobsResponse>(`/flex/ingest/jobs${qs ? `?${qs}` : ''}`, 'flex.ingest-jobs', q)
+  return proxyGet<FlexIngestJobsResponse>('flex.ingest-jobs', q)
 }
 
 export function fetchFlexIngestQueueSummary() {
-  return proxyGet<FlexQueueSummary>('/flex/ingest/queue-summary', 'flex.queue-summary')
+  return proxyGet<FlexQueueSummary>('flex.queue-summary')
 }
 
 export function fetchFlexIngestQueueDashboard() {
-  return proxyGet<FlexQueueDashboardResponse>('/flex/ingest/queue-dashboard', 'flex.queue-dashboard')
+  return proxyGet<FlexQueueDashboardResponse>('flex.queue-dashboard')
 }
 
 export function enqueueFlexIngestJob(kind: string, payload?: Record<string, unknown>) {
@@ -392,18 +374,18 @@ export function enqueueFlexIngestJob(kind: string, payload?: Record<string, unkn
 }
 
 export function fetchFlexCoverageDbSummary() {
-  return proxyGet<FlexCoverageDbSummary>('/flex/coverage/db-summary', 'flex.db-summary')
+  return proxyGet<FlexCoverageDbSummary>('flex.db-summary')
 }
 
 export function fetchFlexCoverageFreshness() {
-  return proxyGet<FlexFreshnessResponse>('/flex/coverage/freshness', 'flex.freshness')
+  return proxyGet<FlexFreshnessResponse>('flex.freshness')
 }
 
 export function fetchFlexConfigSummary() {
-  return proxyGet<FlexConfigSummary>('/flex/config/summary', 'flex.config-summary')
+  return proxyGet<FlexConfigSummary>('flex.config-summary')
 }
 
 export function fetchFlexCoverageRawPeek(table: FlexRawPeekTable, limit = 20) {
   const q = new URLSearchParams({ table, limit: String(limit) })
-  return proxyGet<FlexRawPeekResponse>(`/flex/coverage/raw-peek?${q.toString()}`, 'flex.raw-peek', q)
+  return proxyGet<FlexRawPeekResponse>('flex.raw-peek', q)
 }

@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
@@ -24,7 +23,6 @@ export type BusEffectRow = {
 export type BusEffect = { generated_at: string; env: string; rows: BusEffectRow[] }
 
 export async function fetchBusEffect(): Promise<BusEffect> {
-  const body = await readThroughEngine('bus', 'effect', {}, async () =>
-    (await (await authedFetch('bus effect', '/api/v1/bus/effect')).json()) as BusEffect)
+  const body = await readThroughEngine<BusEffect>('bus', 'effect', {})
   return { ...body, rows: body.rows ?? [] }
 }

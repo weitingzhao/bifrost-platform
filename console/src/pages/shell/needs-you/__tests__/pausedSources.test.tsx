@@ -7,10 +7,13 @@ import runtimeFixture from '@/api/__fixtures__/agentrt-progress.stg.json'
 import { buildApprovalListResponse } from '@/api/approvalsApiFixture'
 import { NeedsYouPage } from '../NeedsYouPage'
 import { useNeedsYou } from '../useNeedsYou'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 function json(value: unknown) { return new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } }) }
 function mockEmpty() {
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/agentrt/progress')) return json({ ...runtimeFixture, needs_you: { count: 0, items: [] } })
     if (url.includes('/agent/progress')) return json({ document: {}, generated_at: runtimeFixture.generated_at, received_at: new Date().toISOString() })
@@ -19,7 +22,7 @@ function mockEmpty() {
     if (url.includes('/agent/threads')) return json({ threads: [], hosts: [] })
     if (url.includes('/lineage')) return json({ threads: [], errors: [] })
     throw new Error(`Unexpected URL ${url}`)
-  }))
+  })))
 }
 beforeEach(() => {
   const values = new Map<string, string>()

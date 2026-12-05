@@ -1,7 +1,6 @@
-import { viewerRead } from '@/api/approvals'
 import { readEngine, engineUnreachableText } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
-import { readThroughEngine } from '@/api/engineGroupRead'
+import { notServedText, readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/laws — the register of laws by number (lawapi/laws.go, lawstore/lawsview.go): each law as it
@@ -100,21 +99,18 @@ const answerOf = (body: unknown, via: LawsAnswer['via']): LawsAnswer => {
   return { framework: b.framework ?? null, laws: b.laws ?? [], purge: b.purge ?? null, via }
 }
 
-/** The whole answer, through the engine (it says so when it cannot be reached; never a quiet direct read) or directly. */
+/** The whole answer, through the engine (it says so when it cannot be reached). `viaEngine` false (the engine does
+ *  not list the read, or none runs) fails as not served; the platform is never read in its place. */
 export async function fetchLawsAnswer(viaEngine: boolean, signal?: AbortSignal): Promise<LawsAnswer> {
-  if (viaEngine) {
-    const a = await readEngine<unknown>(ENGINE_LAWS_PATH, { query: { ...ENGINE_LAWS_QUERY }, signal })
-    if (!a.reached) throw new Error(engineUnreachableText(a))
-    if (a.data == null) throw new Error('law register (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
-    return answerOf(a.data, 'engine')
-  }
-  const r = await viewerRead('Law register', '/api/v1/agentrt/laws', signal)
-  return answerOf(await r.json(), 'direct')
+  if (!viaEngine) throw new Error(notServedText(ENGINE_LAWS_QUERY.read))
+  const a = await readEngine<unknown>(ENGINE_LAWS_PATH, { query: { ...ENGINE_LAWS_QUERY }, signal })
+  if (!a.reached) throw new Error(engineUnreachableText(a))
+  if (a.data == null) throw new Error('law register (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
+  return answerOf(a.data, 'engine')
 }
 
 export async function fetchLawRegister(signal?: AbortSignal): Promise<RegisterLaw[]> {
-  const body = await readThroughEngine('agents', 'laws', {}, async () =>
-    await (await viewerRead('Law register', '/api/v1/agentrt/laws', signal)).json() as { laws?: RegisterLaw[] }, signal)
+  const body = await readThroughEngine<{ laws?: RegisterLaw[] }>('agents', 'laws', {}, signal)
   return body.laws ?? []
 }
 

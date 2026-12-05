@@ -1,5 +1,4 @@
-import { authedFetch } from './client'
-import { readThroughEngine } from './engineGroupRead'
+import { readRouteThroughEngine, readThroughEngine } from './engineGroupRead'
 
 /*
  * The CI page's two reads about domains (Work > CI), contracts version 1 (api/internal/cidomains):
@@ -32,7 +31,8 @@ export const CI_CHANGES_MAX = 120
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export async function fetchCiDomains(repo: string, signal?: AbortSignal): Promise<CiDomainGraph> {
-  const value: unknown = await (await authedFetch('CI domains', `/api/v1/ci/domains?repo=${encodeURIComponent(repo)}`, { signal })).json()
+  // The engine's techtree route passes GET /api/v1/ci/domains through unchanged as its data.
+  const value = await readRouteThroughEngine<unknown>('/engine/v1/techtree', { repo }, signal)
   if (!record(value) || value.version !== 1 || typeof value.measured !== 'boolean' || !Array.isArray(value.domains) || !Array.isArray(value.edges) || !Array.isArray(value.shared_packages)
     || !value.domains.every(d => record(d) && typeof d.id === 'string') || !value.edges.every(e => record(e) && typeof e.from === 'string' && typeof e.to === 'string')) {
     throw new Error('CI domains: incomplete answer or a version this page does not read; who depends on whom is not known')
@@ -42,8 +42,7 @@ export async function fetchCiDomains(repo: string, signal?: AbortSignal): Promis
 
 export async function fetchCiChanges(repo: string, commits: string[], signal?: AbortSignal): Promise<CiChanges> {
   const params = { repo, commits: commits.slice(0, CI_CHANGES_MAX).join(',') }
-  const value = await readThroughEngine<unknown>('catalog', 'ci-changes', params,
-    async () => (await authedFetch('CI changes', `/api/v1/ci/changes?${new URLSearchParams(params)}`, { signal })).json(), signal)
+  const value = await readThroughEngine<unknown>('catalog', 'ci-changes', params, signal)
   if (!record(value) || value.version !== 1 || !Array.isArray(value.changes) || !value.changes.every(c => record(c) && typeof c.commit === 'string' && typeof c.read === 'boolean' && record(c.domains))) {
     throw new Error('CI changes: incomplete answer or a version this page does not read; what each commit changed is not known')
   }

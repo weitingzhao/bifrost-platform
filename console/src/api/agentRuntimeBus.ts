@@ -78,8 +78,7 @@ export function latestNote(thread: ChiefThread, from: string): CoordinatorNote |
  * conversation too, so an answer read as anyone but the Owner is refused (review 350 A5).
  */
 export async function fetchCoordinatorNote(thread: string, signal?: AbortSignal): Promise<CoordinatorRead> {
-  const read = parseChiefThread(record(await readThroughEngine<unknown>('agents', 'thread-messages', { with: thread, limit: String(COORDINATOR_WINDOW) },
-    () => request('Coordinator', `/messages/thread?with=${encodeURIComponent(thread)}&limit=${COORDINATOR_WINDOW}`, { signal }), signal)))
+  const read = parseChiefThread(record(await readThroughEngine<unknown>('agents', 'thread-messages', { with: thread, limit: String(COORDINATOR_WINDOW) }, signal)))
   if (read.actor !== 'owner') throw new Error(COORDINATOR_SIGN_IN)
   return { note: latestNote(read, thread), full: read.messages.length >= COORDINATOR_WINDOW }
 }

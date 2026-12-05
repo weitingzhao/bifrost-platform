@@ -14,6 +14,8 @@ import { moduleRows } from '../planModuleModel'
 import { PlanModuleRows } from '../PlanModuleRows'
 import { WorkPlanView } from '../WorkPlanView'
 import { AT, externalWork, r5Raw, W3, type Raw } from './moduleDetailFixture'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -176,13 +178,16 @@ describe('live now (module rows)', () => {
 })
 
 describe('live now (Work → Plan)', () => {
+  let platform: ReturnType<typeof vi.fn>
   const work = (now: number) => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } })
     vi.spyOn(Date, 'now').mockReturnValue(now)
     const raw = r5Raw()
     external(raw, 'R5:5.2-1')
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/agentrt/plan-view')
-      ? new Response(JSON.stringify(raw), { status: 200 }) : new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })))
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    platform = vi.fn(async (input: RequestInfo | URL) => String(input).includes('/agentrt/plan-view')
+      ? new Response(JSON.stringify(raw), { status: 200 }) : new Response(JSON.stringify({ error: 'not_found' }), { status: 404 }))
+    vi.stubGlobal('fetch', engineFromPlatform(platform))
     window.location.hash = '#work'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
     // The shell's GET /progress (never fetched by Work): R5 the newest round.
@@ -195,7 +200,7 @@ describe('live now (Work → Plan)', () => {
     const client = work(Date.parse(AT))
     const modules = await screen.findByRole('region', { name: 'Modules' })
     expect(modules.querySelector('[data-live-now="live"]')).toHaveTextContent('5.2-1 · External work running (codex) · for 20 min')
-    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/progress'))).toBe(false)
+    expect(platform.mock.calls.some(([input]) => String(input).includes('/progress'))).toBe(false)
     client.clear()
   })
 

@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
@@ -33,8 +32,7 @@ export type ProblemInvalid = { message_id: string; sender: string; at: string; s
 export type BusProblems = { since: string; counts: ProblemCounts; cases: ProblemCase[]; invalid: ProblemInvalid[] }
 
 export async function fetchBusProblems(): Promise<BusProblems> {
-  const b = await readThroughEngine('bus', 'problems', {}, async () =>
-    (await (await authedFetch('bus problems', '/api/v1/bus/problems')).json()) as BusProblems)
+  const b = await readThroughEngine<BusProblems>('bus', 'problems', {})
   return { ...b, cases: b.cases ?? [], invalid: b.invalid ?? [] }
 }
 

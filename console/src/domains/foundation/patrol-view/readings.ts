@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 export type PatrolTrustLevel = 'L0' | 'L1' | 'L2'
@@ -45,17 +44,9 @@ export type PatrolRunsResponse = {
 }
 
 export function fetchPatrolSkills(): Promise<PatrolSkillsResponse> {
-  return readThroughEngine('agents', 'patrol-skills', {}, async () => {
-    const r = await serverFetch('/api/v1/patrol/skills')
-    if (!r.ok) throw new Error(`patrol skills: HTTP ${r.status}`)
-    return r.json() as Promise<PatrolSkillsResponse>
-  })
+  return readThroughEngine('agents', 'patrol-skills', {})
 }
 
 export function fetchPatrolRuns(limit = 50): Promise<PatrolRunsResponse> {
-  return readThroughEngine('agents', 'patrol-runs', { limit: String(limit) }, async () => {
-    const r = await serverFetch(`/api/v1/patrol/runs?limit=${limit}`)
-    if (!r.ok) throw new Error(`patrol runs: HTTP ${r.status}`)
-    return r.json() as Promise<PatrolRunsResponse>
-  })
+  return readThroughEngine('agents', 'patrol-runs', { limit: String(limit) })
 }

@@ -8,6 +8,8 @@ import prod from '@/api/__fixtures__/plan-view-pv2-prod-r4.json'
 import { parseRuntimeProgress } from '@/api/agentRuntime'
 import { parsePlanSnapshot } from '@/api/planSnapshot'
 import { WorkPlanView } from '../WorkPlanView'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -20,13 +22,14 @@ const progressR4 = { plan: [{ plan_node_id: 'R4', kind: 'round', title: 'ç¬¬ 4 è
 beforeEach(() => {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } })
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse(prod.as_of))
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     // GET /progress lists R4 (the shell's read); GET /plan holds no tree here.
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressR4), { status: 200 })
     if (url.includes('/agentrt/plan?')) return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })
     return new Response(JSON.stringify(reply), { status: 200 })
-  }))
+  })))
 })
 afterEach(() => { cleanup(); client?.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 function show(hash = '#work') {

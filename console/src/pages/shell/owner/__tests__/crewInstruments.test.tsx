@@ -6,6 +6,8 @@ import { parseInstruments, type Instruments } from '@/api/governanceInstruments'
 import { resolveConsoleHash } from '@/lib/shell/consoleRoutes'
 import { DomainNav } from '@/components/shell/DomainNav'
 import { CrewInstruments } from '../CrewInstruments'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 const law = (number: string, state: Instruments['laws'][number]['state'], machine: boolean, text: string) => ({
   number, date: '2026-11-14', text, where: 'CLAUDE.md', enforcement: machine ? 'preflight' : 'text only', status: state, state, machine_enforced: machine, skills: number === '1' ? ['alpha'] : [],
@@ -24,9 +26,10 @@ const register = { laws: [
   { law: '2', version: 1, op: 'transcribed', text: 'Open text law', status: '未落', source: 'OWNER_LAW.md', at: '2026-11-24T00:00:00Z' },
 ] }
 function show(body: unknown, status = 200) {
-  vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => Promise.resolve(String(input).includes('/api/v1/agentrt/laws')
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(vi.fn((input: RequestInfo | URL) => Promise.resolve(String(input).includes('/api/v1/agentrt/laws')
     ? new Response(JSON.stringify(register), { status: 200 })
-    : new Response(JSON.stringify(body), { status }))))
+    : new Response(JSON.stringify(body), { status })))))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   clients.push(client)
   render(<QueryClientProvider client={client}><CrewInstruments /></QueryClientProvider>)
@@ -96,7 +99,8 @@ describe('Crew: laws, skills and tools', () => {
   // 2026-11-18 (ISSUE-36): laws, Skills and MCP tools are audited on Ops; agents forgot rules that existed.
   it('reports a refused read and an answer of another shape, and shows no table', async () => {
     show({ error: 'no' }, 502)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Instruments')
+    // 2026-12-05, 10-cockpit/I92 (ZONE-2): the read goes through the engine, so the alert carries the engine's reason.
+    expect(await screen.findByRole('alert')).toHaveTextContent('instruments (engine): no (HTTP 502)')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(() => parseInstruments({ ...answer, laws: [{ number: '1' }] })).toThrow(/incomplete answer/)
     expect(() => parseInstruments({ ...answer, mcp: {} })).toThrow(/incomplete answer/)

@@ -11,6 +11,8 @@ import questionFixture from '../../../../../../api/internal/questions/testdata/c
 import { OwnerYou } from '../OwnerYou'
 import { useOwnerConsole } from '../useOwnerConsole'
 import { useOwnerYours } from '../useOwnerYours'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 const question = questionFixture.body as Question
 const absent = 'q_00000000000000ab'
@@ -28,7 +30,9 @@ const runtimeItems = [
 
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } }) }
 function mockSources(board: 'ok' | 'down') {
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes these platform answers through.
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.includes('/agentrt/progress')) return json({ ...runtimeFixture, needs_you: { count: runtimeItems.length, items: runtimeItems } })
     if (url.includes('/agent/progress')) return board === 'down' ? json({ error: 'board offline' }, 503)

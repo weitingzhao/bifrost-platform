@@ -8,6 +8,20 @@ import { PlatformAuthProvider } from '@/hooks/PlatformAuthProvider'
 import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { QuestionPage } from '@/pages/QuestionPage'
 import { resetAnswerSendStore } from '@/pages/question/answerSendStore'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): views read only through the UI engine, which passes the platform's answer
+// through; the fetch stub below stands for the platform routes behind the engine's reads (src/test/engineAnswers.ts).
+vi.mock('@/api/serverContact', async () => {
+  const actual = await vi.importActual<typeof import('@/api/serverContact')>('@/api/serverContact')
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  const through = engineFromPlatform((input, init) => actual.serverFetch(input, init))
+  return { ...actual, serverFetch: (input: RequestInfo | URL, init?: RequestInit) => through(String(input), init) }
+})
+beforeEach(async () => {
+  const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+  const { ENGINE_FOR_TESTS } = await import('@/test/engineAnswers')
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+})
+
 
 vi.mock('@/api/cluster', async () => {
   const actual = await vi.importActual<typeof import('@/api/cluster')>('@/api/cluster')

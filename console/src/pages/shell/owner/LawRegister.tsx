@@ -16,8 +16,8 @@ const LAMP = { ok: 'ok', unknown: 'unknown', pending: 'unknown' } as const
 /**
  * Command → Laws: the framework of laws (ISSUE-17: an entry in the Console where the frame that can hold laws
  * is seen) and the laws in force, each with its standards' counts. The register holds laws only (LAW-1 四,
- * ISSUE-104): the page draws 现行 and nothing else. On STG it reads through the engine (/engine/v1/agents?read=laws);
- * elsewhere directly (GET /api/v1/agentrt/laws), by the environment's table. A picked law is in the address
+ * ISSUE-104): the page draws 现行 and nothing else. It reads through the engine (/engine/v1/agents?read=laws, which
+ * passes GET /api/v1/agentrt/laws through); where the engine does not serve it the page says so. A picked law is in the address
  * (`#command?section=laws&law=73`), so a law_amend card links straight to it.
  */
 /** reference: the framework alone, without the table of laws (the Loop frame reads the laws in Laws · In force). */

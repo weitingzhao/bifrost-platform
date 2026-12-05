@@ -1,6 +1,6 @@
 // 2026-11-24 PROD: Command → Audit conclusions said "engine unreachable: HTTP …" for the Owner, because the page read only
-// /engine/v1/agents and PROD has no engine yet (箭10). The page now reads the engine where the switch says (STG) and the
-// platform directly elsewhere, and a failed direct read says why.
+// /engine/v1/agents and PROD had no engine yet (箭10). Since 2026-12-05 (10-cockpit/I92) the page reads only the engine;
+// where the engine does not list the read it says so.
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -33,20 +33,13 @@ import { engineLiveFor } from '@/test/engineLive'
 afterEach(() => { cleanup(); direct.length = 0; engine.length = 0; env.fail = false })
 const show = () => render(<QueryClientProvider client={new QueryClient()}><AuditConclusions /></QueryClientProvider>)
 
-it('reads the platform directly on PROD and never the engine', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): where the engine does not serve the laws read, the page read the platform
+// directly; it now says the engine does not serve it and reads nothing from the platform.
+it('says the engine does not serve the laws where it does not list them, and reads nothing from the platform', async () => {
   env.viewer_env = 'prod'
   show()
-  await waitFor(() => expect(direct).toContain('/api/v1/agentrt/plan/R6%3A6.11-4'))
-  expect(direct).toContain('/api/v1/agentrt/laws')
-  expect(engine).toEqual([])
-  // 2026-12-02 PROD engine observation: the shared words for an engine that does not answer are now "UI engine not reached" (were "engine unreachable").
-  expect(screen.queryByText(/UI engine not reached/)).toBeNull()
-})
-
-it('says why when the direct read fails, never a quiet fall back to the engine', async () => {
-  env.viewer_env = 'prod'; env.fail = true
-  show()
-  expect(await screen.findByText(/could not be read: Law register: HTTP 403/)).toBeTruthy()
+  expect(await screen.findByText(/could not be read: laws \(engine\): not served by the engine/)).toBeTruthy()
+  expect(direct).toEqual([])
   expect(engine).toEqual([])
 })
 

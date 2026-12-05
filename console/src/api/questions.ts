@@ -401,43 +401,19 @@ async function readError(response: Response, token: string): Promise<QuestionHtt
   return new QuestionHttpError(message.message, response.status, message.answer, message.recordStatus, parsed)
 }
 
-function readHeaders(token: string): Headers {
-  const headers = new Headers()
-  headers.set('X-Bifrost-Session', QUESTION_SESSION)
-  if (token !== '') headers.set('Authorization', `Bearer ${token}`)
-  return headers
-}
-
-/** `token` is the sign-in at the moment the read was asked for (taken before any wait), so an error hides the bearer it went with. */
-async function questionsRead(path: string, token = operatorToken()): Promise<Response> {
-  let response: Response
-  try {
-    response = await serverFetch(path, { headers: readHeaders(token) })
-  } catch (error) {
-    if (error instanceof Error) error.message = signInSafeError(error.message, token)
-    throw error
-  }
-  if (!response.ok) throw await readError(response, token)
-  return response
-}
-
 /** The session label the engine passes on to the platform for its questions reads (forwardSession). */
 const ENGINE_SESSION = { 'X-Bifrost-Session': QUESTION_SESSION }
 
 /** `open`, `unread`, `all`, or one status. A bad envelope throws; it is not an empty list. */
 export async function fetchQuestionList(status: string): Promise<Question[]> {
-  const token = operatorToken()
-  const value = await readThroughEngine<unknown>('agents', 'questions', { status }, async () =>
-    (await questionsRead(`/api/v1/questions?status=${encodeURIComponent(status)}`, token)).json(), undefined, ENGINE_SESSION)
+  const value = await readThroughEngine<unknown>('agents', 'questions', { status }, undefined, ENGINE_SESSION)
   const parsed = parseQuestionList(value)
   if (!parsed.ok) throw new Error(parsed.reason)
   return parsed.questions
 }
 
 export async function fetchQuestion(id: string): Promise<Question> {
-  const token = operatorToken()
-  const value = await readThroughEngine<unknown>('agents', 'question', { id }, async () =>
-    (await questionsRead(`/api/v1/questions/${encodeURIComponent(id)}`, token)).json(), undefined, ENGINE_SESSION)
+  const value = await readThroughEngine<unknown>('agents', 'question', { id }, undefined, ENGINE_SESSION)
   const parsed = parseQuestion(value)
   if (!parsed.ok) throw new Error(parsed.reason)
   return parsed.question

@@ -1,4 +1,3 @@
-import { viewerRead } from '@/api/approvals'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
@@ -24,8 +23,7 @@ export type LedgerLine = {
 export type LedgerLines = { lines: LedgerLine[]; computed_at: string; window?: string }
 
 export async function fetchLedgerLines(): Promise<LedgerLines> {
-  const body = await readThroughEngine('agents', 'ledger-lines', {}, async () =>
-    await (await viewerRead('Line ledgers', '/api/v1/agentrt/ledger/lines')).json() as Partial<LedgerLines>)
+  const body = await readThroughEngine<Partial<LedgerLines>>('agents', 'ledger-lines', {})
   if (!Array.isArray(body.lines)) throw new Error('Line ledgers: incomplete answer')
   return { lines: body.lines, computed_at: body.computed_at ?? '', window: body.window }
 }
@@ -47,8 +45,7 @@ export function ledgerText(l: LedgerLine): string {
 export type LedgerLineDetail = { id: string; items: { id: string; work?: string[] }[]; done?: { recent?: { id: string; work?: string[] }[] } }
 
 export async function fetchLedgerLine(id: string): Promise<LedgerLineDetail> {
-  const body = await readThroughEngine('agents', 'ledger-line', { line: id }, async () =>
-    await (await viewerRead('Line ledger', `/api/v1/agentrt/ledger/lines/${encodeURIComponent(id)}`)).json() as Partial<LedgerLineDetail>)
+  const body = await readThroughEngine<Partial<LedgerLineDetail>>('agents', 'ledger-line', { line: id })
   if (!Array.isArray(body.items)) throw new Error('Line ledger: incomplete answer')
   return { id: body.id ?? id, items: body.items, done: body.done }
 }

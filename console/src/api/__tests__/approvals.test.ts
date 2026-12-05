@@ -14,6 +14,7 @@ import {
 } from '@/api/approvals'
 import { approvalJsonTagsFromGo } from '@/api/approvalGoStructParse'
 import { GO_ZERO_DECIDED_AT } from '@/api/approvalsServerContract'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
 
 const repoRoot = path.resolve(import.meta.dirname, '../../../..')
 const typesGo = readFileSync(path.join(repoRoot, 'api/internal/approvals/types.go'), 'utf8')
@@ -70,6 +71,8 @@ describe('approval read deadline', () => {
         setItem: (key: string, value: string) => mem.set(key, String(value)),
       },
     })
+    // 2026-12-05, 10-cockpit/I92 (ZONE-2): the list is read only through the engine; the engine read is what hangs here.
+    setEngineLiveSnapshot({ routes: [], listed: { agents: ['approvals'] } })
     vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',

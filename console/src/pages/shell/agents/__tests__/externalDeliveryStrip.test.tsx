@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import wire from '@/api/__fixtures__/agentrt-delivery.go.json'
 import planView from '@/api/__fixtures__/plan-view-collector.generated.json'
 import prodPlan from '@/api/__fixtures__/plan-view-pv2-prod-r4.json'
@@ -13,6 +13,20 @@ import { clockText } from '@/domains/delivery/display/deliveryStripModel'
 import { ExternalRecord, PlanLiveWork } from '../PlanLiveWork'
 import { PlanModuleRows } from '../PlanModuleRows'
 import { moduleRows } from '../planModuleModel'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): views read only through the UI engine, which passes the platform's answer
+// through; the fetch stub below stands for the platform routes behind the engine's reads (src/test/engineAnswers.ts).
+vi.mock('@/api/serverContact', async () => {
+  const actual = await vi.importActual<typeof import('@/api/serverContact')>('@/api/serverContact')
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  const through = engineFromPlatform((input, init) => actual.serverFetch(input, init))
+  return { ...actual, serverFetch: (input: RequestInfo | URL, init?: RequestInit) => through(String(input), init) }
+})
+beforeEach(async () => {
+  const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+  const { ENGINE_FOR_TESTS } = await import('@/test/engineAnswers')
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+})
+
 
 // Main lane, wave 1: an external work that recorded a commit shows the same stage strip a runtime task does, read by
 // that commit (GET /delivery?commit=). The answers were captured from Go's.

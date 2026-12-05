@@ -9,6 +9,15 @@ import { recordsTabFromHash } from '@/pages/shell/records/recordsTabs'
 // GET /agentrt/progress on STG and GET /agentrt/events across streams on a test database.
 import runtimeFixture from '@/api/__fixtures__/agentrt-progress.stg.json'
 import eventsFixture from '@/api/__fixtures__/agentrt-events-across.testdb.json'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -68,6 +77,7 @@ function wrapper(children: ReactNode) {
 describe('RecordsPage', () => {
   beforeEach(() => {
     installStorage()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {

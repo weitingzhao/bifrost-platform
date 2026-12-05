@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GovernanceReferences } from '../GovernanceReferences'
 import { GOVERNANCE_REFERENCES, referenceHref } from '@/lib/shell/governanceReferences'
 import { resolveConsoleHash, ENTRY_ROUTE_IDS } from '@/lib/shell/consoleRoutes'
 import { parseMcpDirectory } from '@/api/governanceMcp'
 import { readMdSearchParams } from '@/components/market-data/quality/mdNavParams'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 const response = {
   server_name: 'test-server', server_version: '1', contract_version: 'contract-test',
@@ -20,12 +22,14 @@ function open(hash: string) {
   render(<QueryClientProvider client={client}><GovernanceReferences /></QueryClientProvider>)
   return client
 }
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed here through.
+beforeEach(() => setEngineLiveSnapshot(ENGINE_FOR_TESTS))
 afterEach(() => { cleanup(); clients.splice(0).forEach(c => c.clear()); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
 
 describe('P1 reference reachability', () => {
   it.each(GOVERNANCE_REFERENCES)('opens the intended content for the retired $id address', async item => {
-    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
-      String(url).includes('/cluster/observability') ? { gitea_url: 'http://gitea.test' } : response)))))
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
+      String(url).includes('/cluster/observability') ? { gitea_url: 'http://gitea.test' } : response))))))
     const resolved = resolveConsoleHash(item.id)
     expect(resolved.canonical).toBe(referenceHref(item.id))
     open(`#${item.id}`)
@@ -71,7 +75,7 @@ const routed = (mcp: (input: RequestInfo | URL, init?: RequestInit) => Promise<R
 describe('MCP evidence states', () => {
   it('renders a successful directory as declarations, without execution controls', async () => {
     const fetch = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => Promise.resolve(new Response(JSON.stringify(response))))
-    vi.stubGlobal('fetch', routed(fetch))
+    vi.stubGlobal('fetch', engineFromPlatform(routed(fetch)))
     open(referenceHref('mcp-contract'))
     expect(await screen.findByText('read_health')).toBeTruthy()
     expect(screen.getByText(/1 declared tools/).textContent).toContain('do not confirm health or permission')
@@ -80,22 +84,23 @@ describe('MCP evidence states', () => {
   })
 
   it.each([401, 403, 500])('shows HTTP %s as unreadable, not empty', async status => {
-    vi.stubGlobal('fetch', routed(vi.fn(() => Promise.resolve(new Response('{}', { status })))))
+    vi.stubGlobal('fetch', engineFromPlatform(routed(vi.fn(() => Promise.resolve(new Response('{}', { status }))))))
     open(referenceHref('mcp-contract'))
     expect(await screen.findByText(new RegExp(`HTTP ${status}`))).toBeTruthy()
     expect(screen.queryByText('The server returned an empty directory.')).toBeNull()
   })
 
   it('shows network failure and permits a read retry', async () => {
-    vi.stubGlobal('fetch', routed(vi.fn().mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue(new Response(JSON.stringify(response)))))
+    vi.stubGlobal('fetch', engineFromPlatform(routed(vi.fn().mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValue(new Response(JSON.stringify(response))))))
     open(referenceHref('mcp-contract'))
-    expect(await screen.findByText('Network unavailable')).toBeTruthy()
+    // The engine's words for a read it could not make carry the reason.
+    expect(await screen.findByText(/Network unavailable/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Retry directory read' }))
     expect(await screen.findByText('read_health')).toBeTruthy()
   })
 
   it('does not keep a stale success visible after a failed refresh', async () => {
-    vi.stubGlobal('fetch', routed(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(response))).mockRejectedValue(new Error('Connection lost'))))
+    vi.stubGlobal('fetch', engineFromPlatform(routed(vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(response))).mockRejectedValue(new Error('Connection lost')))))
     const client = open(referenceHref('mcp-contract'))
     expect(await screen.findByText('read_health')).toBeTruthy()
     await act(async () => { await client.invalidateQueries({ queryKey: ['governance', 'mcp-directory'] }) })

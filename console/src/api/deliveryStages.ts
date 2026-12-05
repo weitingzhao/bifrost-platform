@@ -1,4 +1,4 @@
-import { authedFetch, operatorToken, parseError } from './client'
+import { operatorToken, parseError } from './client'
 import { responseThroughEngine } from './engineGroupRead'
 
 /**
@@ -48,8 +48,7 @@ async function fetchDelivery(query: { commit: string }, signal?: AbortSignal): P
   const failure = async (prefix: string, r: Response, token = '') => r.status === 404 ? new NoChange() : parseError(prefix, r, token)
   try {
     // The engine keeps the platform's failure body and status (keepErrorBody), so its 404 still reads as none.
-    const response = await responseThroughEngine('delivery', 'stages', query, () =>
-      authedFetch('Delivery', `/api/v1/agentrt/delivery?${new URLSearchParams(query)}`, { signal }, failure), signal)
+    const response = await responseThroughEngine('delivery', 'stages', query, signal)
     if (!response.ok) throw await failure('Delivery', response, operatorToken())
     return { state: 'ok', data: parseDelivery(await response.json()) }
   } catch (error) {

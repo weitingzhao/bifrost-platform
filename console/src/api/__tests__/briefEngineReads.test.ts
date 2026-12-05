@@ -9,8 +9,7 @@ import { fetchLineDebt, fetchLineage } from '@/api/briefReads'
 
 /*
  * 2026-12-05, 10-cockpit/I28 (ZONE-2): the plan block's lineage and debt reads were the last #brief reads that went to
- * /api/v1 by path alone. Each goes through the engine where its live answer lists agents lineage / ledger-debt, and
- * reads the platform route directly where it does not.
+ * /api/v1 by path alone. Each goes through the engine's agents lineage / ledger-debt.
  */
 
 afterEach(() => wire.read.mockReset())
@@ -34,12 +33,10 @@ it('reads the plan block lineage and debt through the engine where it lists them
   expect(asked(1)).toEqual({ path: '/engine/v1/agents', query: { read: 'ledger-debt', line: '10-cockpit' } })
 })
 
-it('reads the platform routes directly where no engine runs', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): with no engine these read the platform directly; now they fail as not served.
+it('fails as not served, with no platform request, where no engine runs', async () => {
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json(LINEAGE))
-  await fetchLineage()
-  expect(asked(0)).toEqual({ path: '/api/v1/lineage', query: { days: '2' } })
-  wire.read.mockResolvedValueOnce(json(DEBT))
-  await fetchLineDebt('10-cockpit')
-  expect(asked(1)).toEqual({ path: '/api/v1/agentrt/ledger/debt', query: { line: '10-cockpit' } })
+  await expect(fetchLineage()).rejects.toThrow('lineage (engine): not served by the engine')
+  await expect(fetchLineDebt('10-cockpit')).rejects.toThrow('ledger-debt (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
 })

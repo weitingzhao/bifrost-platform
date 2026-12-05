@@ -16,7 +16,7 @@ const fetchDeliveryReport = { running: fetchRunning, queue: fetchQueue, unreleas
 /*
  * 2026-12-02: the engine (3f33b45 and later) lists these reads: infra environments, plugins, ib-gateway.self-heal and the
  * six network reads; delivery released, unreleased and ready-queue; agents lineage. Each goes through the engine where
- * its live answer lists the read, and reads the platform directly where it does not (no engine on PROD today).
+ * its live answer lists the read, and fails as not served where it does not (10-cockpit/I92).
  */
 
 afterEach(() => wire.read.mockReset())
@@ -60,22 +60,14 @@ it('reads each listed infra and agents read through the engine with its paramete
   expect(asked(4)).toEqual({ path: '/engine/v1/agents', query: { read: 'lineage', days: '7' } })
 })
 
-it('reads the platform routes directly where no engine runs', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): with no engine these read the platform directly; now each fails as not served.
+it('fails as not served, with no platform request, where no engine runs', async () => {
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json(ENV))
-  expect(await fetchEnvironments()).toEqual(ENV.environments)
-  wire.read.mockResolvedValueOnce(json(PLUGINS))
-  await fetchPluginList()
-  wire.read.mockResolvedValueOnce(json({ error: 'not configured' }, 503))
-  expect(await fetchIbGatewaySelfHeal()).toMatchObject({ error: 'not configured' })
-  wire.read.mockResolvedValueOnce(json(LINEAGE))
-  await fetchLineage(14, false, true)
-  expect([0, 1, 2, 3].map(i => asked(i))).toEqual([
-    { path: '/api/v1/environments', query: {} },
-    { path: '/api/v1/plugins', query: {} },
-    { path: '/api/v1/plugins/ib-gateway/self-heal', query: {} },
-    { path: '/api/v1/lineage', query: { days: '14', graph: 'true' } },
-  ])
+  await expect(fetchEnvironments()).rejects.toThrow('environments (engine): not served by the engine')
+  await expect(fetchPluginList()).rejects.toThrow('plugins (engine): not served by the engine')
+  await expect(fetchIbGatewaySelfHeal()).rejects.toThrow('ib-gateway.self-heal (engine): not served by the engine')
+  await expect(fetchLineage(14, false, true)).rejects.toThrow('lineage (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
 })
 
 it('fails with the engine reason, never the platform, when the engine has no answer for a listed read', async () => {
@@ -92,7 +84,7 @@ it('keeps a network read\'s failure body with the platform status the engine evi
   expect(asked(0)).toEqual({ path: '/engine/v1/infra', query: { read: 'network.devices' } })
 })
 
-it('reads the release report\'s three delivery reads through the engine, and the platform where none runs', async () => {
+it('reads the release report\'s three delivery reads through the engine, and fails as not served where none runs', async () => {
   setEngineLiveSnapshot(LIVE)
   wire.read.mockResolvedValueOnce(json(envelope({ running: [{ deliverable: 'platform' }] })))
   wire.read.mockResolvedValueOnce(json(envelope({ repos: [{ repo: 'bifrost-platform', waiting: [], on_main: [] }] })))
@@ -106,16 +98,10 @@ it('reads the release report\'s three delivery reads through the engine, and the
     { path: '/engine/v1/delivery', query: { read: 'ready-queue' } },
     { path: '/engine/v1/delivery', query: { read: 'unreleased', repo: 'bifrost-platform' } },
   ])
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): with no engine these read the platform directly; now they fail as not served.
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json({ running: [] }))
-  wire.read.mockResolvedValueOnce(json({ repos: [] }))
-  wire.read.mockResolvedValueOnce(json({ repo: 'r' }))
-  await fetchDeliveryReport.running(signal)
-  await fetchDeliveryReport.queue(signal)
-  await fetchDeliveryReport.unreleased('r', signal)
-  expect([3, 4, 5].map(i => asked(i))).toEqual([
-    { path: '/api/v1/delivery/released', query: {} },
-    { path: '/api/v1/delivery/ready-queue', query: {} },
-    { path: '/api/v1/delivery/unreleased', query: { repo: 'r' } },
-  ])
+  await expect(fetchDeliveryReport.running(signal)).rejects.toThrow('released (engine): not served by the engine')
+  await expect(fetchDeliveryReport.queue(signal)).rejects.toThrow('ready-queue (engine): not served by the engine')
+  await expect(fetchDeliveryReport.unreleased('r', signal)).rejects.toThrow('unreleased (engine): not served by the engine')
+  expect(wire.read).toHaveBeenCalledTimes(3)
 })

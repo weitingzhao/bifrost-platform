@@ -5,6 +5,8 @@ import readOn from '../__fixtures__/agentrt-events-after.testdb.json'
 import readOnPage from '../__fixtures__/agentrt-events-after-page.testdb.json'
 import prodStream from '../__fixtures__/agentrt-events-mission-M-2.prod.json'
 import { fetchEventsAfter, fetchLatestEvents, parseEventPage } from '../agentRuntimeEvents'
+import { setEngineLiveSnapshot } from '../engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // The fixtures are GET /agentrt/events without a stream as the handler answered it on a test database
 // (agentrtapi/events.go over the store's kernel world, 2026-10-19): the latest form, newest first, and
@@ -46,14 +48,19 @@ describe('events across streams (2.5 G6)', () => {
   ])('refuses %s rather than show a timeline with holes', (_, value) => {
     expect(() => parseEventPage(value)).toThrow('Agent events: invalid platform response.')
   })
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): the latest and back-from reads go through the engine (agents · events), which
+  // passes the platform route through; reading on from a cursor stays direct (the engine's events read takes no `after`).
   it('asks for the latest, back from an event, and on from a cursor, with the types', async () => {
-    const fetch = vi.fn(async () => json(readOn))
-    vi.stubGlobal('fetch', fetch)
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    const fetch = vi.fn(async (_input: string, _init?: RequestInit) => json(readOn))
+    const wire = vi.fn(engineFromPlatform(fetch))
+    vi.stubGlobal('fetch', wire)
     await fetchLatestEvents({ types: ['task_state_changed', 'policy_alert'], limit: 200 })
     await fetchLatestEvents({ types: ['policy_alert'], limit: 200, before: 42 })
     await fetchEventsAfter('2173743.0', { types: ['policy_alert'], limit: 200 })
     const urls = fetch.mock.calls.map(c => new URL(String((c as unknown[])[0]), 'http://x'))
     expect(urls.map(u => u.pathname)).toEqual(Array(3).fill('/api/v1/agentrt/events'))
+    expect(wire.mock.calls.map(c => new URL(String(c[0]), 'http://x').pathname)).toEqual(['/engine/v1/agents', '/engine/v1/agents', '/api/v1/agentrt/events'])
     expect(urls.map(u => Object.fromEntries(u.searchParams))).toEqual([
       { limit: '200', types: 'task_state_changed,policy_alert' },
       { limit: '200', types: 'policy_alert', before_event_id: '42' },

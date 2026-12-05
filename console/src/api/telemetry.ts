@@ -34,20 +34,11 @@ export async function postAttentionMute(body: {
 
 /** The compute readings: the same route as the overview, group=compute. */
 export function fetchComputeReadings(): Promise<TelemetryOverviewResponse> {
-  return readThroughEngine('infra', 'telemetry.overview', { group: 'compute' }, async () => {
-    const r = await serverFetch('/api/v1/telemetry/overview?group=compute')
-    if (!r.ok) throw await parseError('compute readings', r)
-    return r.json() as Promise<TelemetryOverviewResponse>
-  })
+  return readThroughEngine('infra', 'telemetry.overview', { group: 'compute' })
 }
 
 export function fetchTelemetryOverview(ns?: string): Promise<TelemetryOverviewResponse> {
-  return readThroughEngine('infra', 'telemetry.overview', { ns: ns != null && ns !== '' ? ns : undefined }, async () => {
-    const query = ns != null && ns !== '' ? `?ns=${encodeURIComponent(ns)}` : ''
-    const r = await serverFetch(`/api/v1/telemetry/overview${query}`)
-    if (!r.ok) throw await parseError('telemetry overview', r)
-    return r.json() as Promise<TelemetryOverviewResponse>
-  })
+  return readThroughEngine('infra', 'telemetry.overview', { ns: ns != null && ns !== '' ? ns : undefined })
 }
 
 export async function fetchTelemetryAlerts(): Promise<TelemetryAlertsResponse> {
@@ -82,11 +73,6 @@ export async function fetchPromQL(query: string): Promise<PromQLResponse> {
 }
 
 export function fetchTelemetryTargets(state?: string): Promise<TelemetryTargetsResponse> {
-  return readThroughEngine('infra', 'telemetry.targets', { state: state != null && state !== '' ? state : undefined }, async () => {
-    const query = state != null && state !== '' ? `?state=${encodeURIComponent(state)}` : ''
-    const r = await serverFetch(`/api/v1/telemetry/targets${query}`)
-    if (!r.ok) throw await parseError('telemetry targets', r)
-    return r.json() as Promise<TelemetryTargetsResponse>
-  })
+  return readThroughEngine('infra', 'telemetry.targets', { state: state != null && state !== '' ? state : undefined })
 }
 

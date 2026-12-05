@@ -5,6 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentThread } from '@/api/agentThreads'
 import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { AgentThreadsInProgress } from '@/pages/shell/status/AgentThreadsInProgress'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -78,6 +87,7 @@ function installStorage(): void {
 describe('AgentThreadsInProgress', () => {
   beforeEach(() => {
     installStorage()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     window.localStorage.setItem(PLATFORM_TOKEN_KEY, 'viewer-token')
   })
 

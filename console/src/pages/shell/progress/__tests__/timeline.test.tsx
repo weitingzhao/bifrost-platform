@@ -11,6 +11,15 @@ import { parseRuntimeProgress } from '@/api/agentRuntime'
 import { parseEventPage } from '@/api/agentRuntimeEvents'
 import type { ReleaseRecord } from '@/api/releases'
 import { earliestAt, eventRow, mergeEvents, span, taskTitles, timelineRows } from '../timelineModel'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 // The events are GET /agentrt/events without a stream as the handler answered it on a test database
 // (store's kernel world: three accepted implementations, one rejected after a failed attempt, an executor
@@ -146,6 +155,7 @@ describe('the timeline from the runtime\'s events (2.5 G6)', () => {
 function json(body: unknown) { return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }) }
 const clients: QueryClient[] = []
 beforeEach(() => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
   // jsdom here has no working localStorage; the sign-in token is read from it on every request.
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
 })
@@ -303,6 +313,7 @@ describe('ProgressTimeline', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client)
     render(<QueryClientProvider client={client}><ProgressTimeline runtime={undefined} now={Date.now()} /></QueryClientProvider>)
     expect(await screen.findByText(/The runtime's events could not be read: Agent events: invalid platform response./)).toBeInTheDocument()
-    expect(await screen.findByText(/Release records could not be read: releases: HTTP 502/)).toBeInTheDocument()
+    // The engine's reason for the failed releases read (it names the read and the platform's status).
+    expect(await screen.findByText(/Release records could not be read: releases \(engine\): .*HTTP 502/)).toBeInTheDocument()
   })
 })

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { SectionBand, StatusChip, ViewState } from '@bifrost/ui'
 import type { ReleaseListResponse, ReleaseRecord } from '@/api/releases'
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { LedgerGrid } from '@bifrost/ui/city/ledger'
 import { GroupHead, Panel, StateRow } from '@/components/layout/consoleLayoutV0'
@@ -36,11 +35,7 @@ export function ReleaseHistorySection({ records, recordsLoading, recordsError, s
   const [open, setOpen] = useState(false)
   const history = useQuery({
     queryKey: ['releases', 'records', 'history', HISTORY_LIMIT],
-    queryFn: ({ signal }) => readThroughEngine<ReleaseListResponse>('delivery', 'releases', { limit: String(HISTORY_LIMIT) }, async () => {
-      const r = await serverFetch(`/api/v1/releases?limit=${HISTORY_LIMIT}`, { signal })
-      if (!r.ok) throw new Error(`releases: HTTP ${r.status}`)
-      return (await r.json()) as ReleaseListResponse
-    }, signal),
+    queryFn: ({ signal }) => readThroughEngine<ReleaseListResponse>('delivery', 'releases', { limit: String(HISTORY_LIMIT) }, signal),
     enabled: open,
     // PROD keeps 1673 records (1.1 MB on 2026-11-23); the list has no cursor or total yet (asked of delivery), so it is
     // read up to HISTORY_LIMIT on opening and refreshed slowly, not every minute.

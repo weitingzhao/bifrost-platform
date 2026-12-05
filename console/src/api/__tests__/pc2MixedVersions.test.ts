@@ -9,8 +9,15 @@ import { parsePlanSnapshot } from '../planSnapshot'
 // on P-c2's real answers, written by Go: the thread list (agentthreads TestAgentThreadsResponseFixture) and the plan view
 // with the session counts the API adds to coverage.
 
-vi.mock('@/api/approvals', () => ({ viewerRead: vi.fn() }))
-const { viewerRead } = await import('@/api/approvals')
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the thread list is read only through the engine (agents · threads), which passes
+// GET /api/v1/agent/threads through unchanged as its data.
+vi.mock('@/api/serverContact', () => ({ serverFetch: vi.fn() }))
+const { serverFetch } = await import('@/api/serverContact')
+const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+const engineAnswers = (data: unknown) => {
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['threads'] } })
+  vi.mocked(serverFetch).mockImplementation(async () => new Response(JSON.stringify({ version: 1, model: 'agents', capturedAt: 'x', provenance: 'live', evidence: [], data })))
+}
 afterEach(() => vi.clearAllMocks())
 
 type Json = Record<string, unknown>
@@ -43,7 +50,7 @@ describe('P-c1 readers on P-c2 answers', () => {
     }
   })
   it('fetch and use the thread list as before', async () => {
-    vi.mocked(viewerRead).mockResolvedValue(new Response(JSON.stringify(threads)))
+    engineAnswers(threads)
     const res = await fetchAgentThreads()
     expect(res.threads).toHaveLength(7)
     expect(res.threads.map(agentThreadName)).toContain('claude 6c7d8e9f')

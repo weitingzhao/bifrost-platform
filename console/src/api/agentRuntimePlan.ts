@@ -1,5 +1,5 @@
-import { authedFetch, parseError, pathSegment } from '@/api/client'
-import { readThroughEngine } from '@/api/engineGroupRead'
+import { operatorToken, parseError } from '@/api/client'
+import { readThroughEngine, responseThroughEngine } from '@/api/engineGroupRead'
 import { record, records, text } from '@/api/agentRuntime'
 import { boardState, importHead, type PlanRequest, type PlanView } from '@/api/agentRuntimePlanView'
 
@@ -97,13 +97,12 @@ async function planError(prefix: string, response: Response, token = ''): Promis
   return parseError(prefix, response, token)
 }
 export async function fetchRuntimePlan(root = PLAN_ROOT, signal?: AbortSignal): Promise<PlanAnswer> {
-  try {
-    const r = await authedFetch('Plan', `/api/v1/agentrt/plan?${new URLSearchParams({ root })}`, { signal }, planError)
-    return { found: true, doc: await r.json() }
-  } catch (e) {
-    if (e instanceof PlanNotFound) return { found: false }
-    throw e
-  }
+  // The engine keeps the platform's failure body and status for agents/plan, so its 404 not_found still reads as none.
+  const r = await responseThroughEngine('agents', 'plan', { root }, signal)
+  if (r.ok) return { found: true, doc: await r.json() }
+  const e = await planError('Plan', r, operatorToken())
+  if (e instanceof PlanNotFound) return { found: false }
+  throw e
 }
 
 const invalidRequest = (): never => { throw new Error('Plan import request: invalid artifact.') }
@@ -138,14 +137,10 @@ export async function fetchImportRequest(root = PLAN_ROOT, signal?: AbortSignal)
   let after = 0
   for (let pages = 0; ; pages++) {
     if (pages === IMPORT_HEAD_PAGES) throw new Error(`Plan events: no import head in the first ${IMPORT_HEAD_PAGES} pages of plan:${root}.`)
-    const events = await readThroughEngine<unknown>('agents', 'events', { stream: `plan:${root}`, after_seq: String(after) }, async () =>
-      (await authedFetch('Plan events', `/api/v1/agentrt/events?${new URLSearchParams({ stream: `plan:${root}`, after_seq: String(after) })}`, { signal })).json(), signal)
+    const events = await readThroughEngine<unknown>('agents', 'events', { stream: `plan:${root}`, after_seq: String(after) }, signal)
     const head = importHead(events)
     if (head.artifact !== '') {
-      const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact: head.artifact }, async () => {
-        const r = await authedFetch('Plan import request', `/api/v1/agentrt/artifacts/${pathSegment(head.artifact)}`, { signal })
-        try { return JSON.parse(await r.text()) as unknown } catch { return invalidRequest() }
-      }, signal)
+      const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact: head.artifact }, signal)
       return parsePlanRequest(body, root)
     }
     if (head.next === 0) return null

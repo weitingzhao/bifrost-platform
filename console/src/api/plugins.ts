@@ -29,12 +29,7 @@ export function parsePluginList(body: unknown): PluginEntry[] {
 }
 
 export async function fetchPluginList(signal?: AbortSignal): Promise<PluginEntry[]> {
-  // Through the engine where it serves infra/plugins; the platform directly where no engine runs.
-  const body = await readThroughEngine<unknown>('infra', 'plugins', {}, async () => {
-    const r = await serverFetch('/api/v1/plugins', signal ? { signal } : undefined)
-    if (!r.ok) throw new Error(`plugins: HTTP ${r.status}`)
-    return r.json() as Promise<unknown>
-  }, signal)
+  const body = await readThroughEngine<unknown>('infra', 'plugins', {}, signal)
   return parsePluginList(body)
 }
 

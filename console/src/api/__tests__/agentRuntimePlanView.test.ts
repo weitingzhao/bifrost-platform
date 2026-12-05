@@ -8,6 +8,12 @@ import { STREAM_PAGE, planStream, streamPage } from '@/test/agentrtPlanStream'
 import { parseRuntimeProgress } from '../agentRuntime'
 import { IMPORT_HEAD_PAGES, PLAN_ROOT, fetchImportRequest, fetchRuntimePlan, parsePlanRequest, runtimeRound } from '../agentRuntimePlan'
 import { fromPlanWithRequest, importHead, requestOf, type PlanView } from '../agentRuntimePlanView'
+import { setEngineLiveSnapshot } from '../engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
+
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the plan, its stream and the import request are read only through the engine
+// (agents · plan, events, artifact), which passes these platform answers through; the stubs below answer the routes behind it.
+beforeEach(() => setEngineLiveSnapshot(ENGINE_FOR_TESTS))
 
 // The fixtures are the platform's own answers on a test database: the round-2 ledger fixture
 // (planimport/testdata/ledger.md) imported by store.ImportPlan, then GET /plan?root=R2, GET
@@ -130,11 +136,11 @@ describe('the import head and its request', () => {
     const fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.startsWith('/api/v1/agentrt/events?')) return json(page(url))
-      // The request by its id as it is, colon kept (pathSegment): the escaped sha256%3A… read 404 on PROD on 2026-10-21.
-      if (url === `/api/v1/agentrt/artifacts/${head}`) return new Response(JSON.stringify(imported.request))
+      // The request by its id (the engine's artifact read builds the route; the test helper escapes the id's colon).
+      if (decodeURIComponent(url) === `/api/v1/agentrt/artifacts/${head}`) return new Response(JSON.stringify(imported.request))
       throw new Error(`Unexpected URL ${url}`)
     })
-    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('fetch', engineFromPlatform(fetch))
     return () => fetch.mock.calls.map(c => String(c[0]))
   }
 
@@ -142,7 +148,7 @@ describe('the import head and its request', () => {
     const stream = planStream(STREAM_PAGE)
     const urls = serve(url => streamPage(stream, url))
     expect(await fetchImportRequest()).toEqual(request)
-    expect(urls()).toEqual([eventsUrl(0), eventsUrl(STREAM_PAGE), `/api/v1/agentrt/artifacts/${importHead(imported.events).artifact}`])
+    expect(urls()).toEqual([eventsUrl(0), eventsUrl(STREAM_PAGE), `/api/v1/agentrt/artifacts/${encodeURIComponent(importHead(imported.events).artifact)}`])
   })
 
   it('a plan stream with no import head is read to its end, a page short of 500: no request', async () => {
@@ -164,7 +170,7 @@ describe('the import head and its request', () => {
     expect(stream[IMPORT_HEAD_PAGES * STREAM_PAGE - 1].event_type).toBe('legacy_imported')
     const urls = serve(url => streamPage(stream, url))
     expect(await fetchImportRequest()).toEqual(request)
-    expect(urls()).toEqual([...pagesUpTo(IMPORT_HEAD_PAGES), `/api/v1/agentrt/artifacts/${importHead(imported.events).artifact}`])
+    expect(urls()).toEqual([...pagesUpTo(IMPORT_HEAD_PAGES), `/api/v1/agentrt/artifacts/${encodeURIComponent(importHead(imported.events).artifact)}`])
   })
 
   it(`does not read on for a head that is the first event of page ${IMPORT_HEAD_PAGES + 1}`, async () => {
@@ -209,13 +215,14 @@ describe('the import head and its request', () => {
 
 describe('GET /plan?root=', () => {
   it('is not found only on the route\'s own 404', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json(imported.absent.body, imported.absent.status)))
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async () => json(imported.absent.body, imported.absent.status))))
     expect(await fetchRuntimePlan()).toEqual({ found: false })
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('404 page not found', { status: 404 })))
-    await expect(fetchRuntimePlan()).rejects.toThrow('Plan: HTTP 404')
-    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'unavailable', message: 'the runtime is not connected' }, 503)))
+    // A 404 with no body the engine can keep is the engine's reason, not "none".
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async () => new Response('404 page not found', { status: 404 }))))
+    await expect(fetchRuntimePlan()).rejects.toThrow('plan (engine): 404 page not found (HTTP 404)')
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async () => json({ error: 'unavailable', message: 'the runtime is not connected' }, 503))))
     await expect(fetchRuntimePlan()).rejects.toThrow('Plan: unavailable')
-    vi.stubGlobal('fetch', vi.fn(async () => json(imported.plan)))
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async () => json(imported.plan))))
     expect(await fetchRuntimePlan()).toEqual({ found: true, doc: imported.plan })
   })
 })

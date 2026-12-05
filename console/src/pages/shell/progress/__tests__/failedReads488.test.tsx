@@ -14,6 +14,8 @@ import { NeedsYouPage } from '../../needs-you/NeedsYouPage'
 import { ProgressHistory } from '../ProgressHistory'
 import { LastRead } from '../../owner/LastRead'
 import { useOwnerConsole } from '../../owner/useOwnerConsole'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // Review 488 (W-31 2.5-2): a read that fails after a good one, or before any, is said as failed, and nothing on the
 // page goes on telling the last answer as the present. GET /progress is the marks moment the platform answered on a
@@ -48,7 +50,9 @@ function show(node: ReactNode) {
 beforeEach(() => {
   Object.assign(source, { progress: true, open: true, all: true, threads: true, questions: true })
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
-  vi.stubGlobal('fetch', fetchMock)
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes these platform answers through.
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetchMock))
 })
 afterEach(() => { onlineManager.setOnline(true); cleanup(); clients.forEach(c => c.clear()); clients.length = 0; vi.unstubAllGlobals(); fetchMock.mockClear() })
 

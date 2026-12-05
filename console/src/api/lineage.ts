@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { authedFetch } from './client'
 import { readThroughEngine } from './engineGroupRead'
 
@@ -149,15 +148,8 @@ export async function setThreadTitle(session: string, title: string): Promise<vo
 }
 
 export async function fetchLineage(days: number, refresh = false, graph = false): Promise<LineageResponse> {
-  const q = new URLSearchParams({ days: String(days) })
-  if (refresh) q.set('refresh', 'true')
-  if (graph) q.set('graph', 'true')
-  // Through the engine where it serves agents/lineage (days, and refresh and graph when asked); else the platform.
-  return readThroughEngine<LineageResponse>('agents', 'lineage', { days: String(days), refresh: refresh ? 'true' : undefined, graph: graph ? 'true' : undefined }, async () => {
-    const r = await serverFetch(`/api/v1/lineage?${q.toString()}`)
-    if (!r.ok) throw new Error(`lineage: HTTP ${r.status}`)
-    return r.json() as Promise<LineageResponse>
-  })
+  // Through the engine's agents/lineage (days, and refresh and graph when asked).
+  return readThroughEngine<LineageResponse>('agents', 'lineage', { days: String(days), refresh: refresh ? 'true' : undefined, graph: graph ? 'true' : undefined })
 }
 
 /** One agent thread with commits on a branch. */
@@ -195,11 +187,6 @@ export type BranchesResponse = {
 }
 
 export function fetchBranches(refresh = false): Promise<BranchesResponse> {
-  const platformRead = async (): Promise<BranchesResponse> => {
-    const r = await serverFetch(`/api/v1/lineage/branches${refresh ? '?refresh=true' : ''}`)
-    if (!r.ok) throw new Error(`lineage branches: HTTP ${r.status}`)
-    return r.json() as Promise<BranchesResponse>
-  }
-  // The engine's lineage-branches takes refresh=true too (it waits longer then): both go through it where it serves the read.
-  return readThroughEngine('agents', 'lineage-branches', { refresh: refresh ? 'true' : undefined }, platformRead)
+  // The engine's lineage-branches takes refresh=true too (it waits longer then).
+  return readThroughEngine<BranchesResponse>('agents', 'lineage-branches', { refresh: refresh ? 'true' : undefined })
 }

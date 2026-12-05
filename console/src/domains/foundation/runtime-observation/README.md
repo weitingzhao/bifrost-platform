@@ -23,8 +23,8 @@ consumer and coordinated UI commit. No persisted backend state or migration.
 
 ## Signal village (UI 0.31.0)
 
-Every route named below is read through the UI engine where the engine lists it (`signalSource.ts` holds the
-route → `/engine/v1/<group>?read=<name>` table; ZONE-2). `/api/v1/catalog/status` and `/api/v1/ci/domains` go
+Every route named below is read only through the UI engine (`signalSource.ts` holds the
+route → `/engine/v1/<group>?read=<name>` table; ZONE-2); a route the engine does not serve fails saying so. `/api/v1/catalog/status` and `/api/v1/ci/domains` go
 through the engine routes that pass them through (`/engine/v1/domains`, `/engine/v1/techtree`). Signals send no
 PromQL: the trends and scrape targets name queries the engine holds (`telemetry.query`, bifrost-engine
 `config/signal-queries.json`), and where no engine serves them they fail saying so. A down engine fails the read with

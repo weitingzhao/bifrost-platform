@@ -8,6 +8,15 @@ import { ReleasesPage } from '@/pages/shell/releases/ReleasesPage'
 import { approvalHref, releaseWindowView } from '@/pages/shell/releases/releaseView'
 // 2026-12-02: absolute times read on the operator's clock ("Dec 2, 13:12 CST"), not UTC; the expected text uses the same formatter.
 import { operatorInstant } from '@/lib/shell/operatorClock'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 const NOW = Date.parse('2026-11-01T06:00:00Z')
 const P = 'abcd1234567890abcd1234567890abcd12345678'
@@ -219,6 +228,7 @@ describe('ReleaseLanesSection', () => {
 
   /** The Releases page against a stubbed platform-api; reads matching `hang` answer only by being aborted. */
   function page(hang: RegExp | null = null) {
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     vi.stubGlobal('localStorage', { getItem: (key: string) => (key === PLATFORM_TOKEN_KEY ? 'viewer-token' : null), setItem: () => {}, removeItem: () => {} })
     const state = { open: 0, most: 0, calls: [] as { url: string; signal?: AbortSignal | null }[] }
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

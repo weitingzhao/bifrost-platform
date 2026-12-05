@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { authedFetch, authHeaders, operatorToken } from '@/api/client'
+import { authHeaders, operatorToken } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import type { BusEnvelope, BusTraceResponse } from './busTrace'
@@ -182,8 +182,7 @@ function startStream(): () => void {
 
 /** GET /api/v1/bus/trace?id=ev-<n>: one event's journey. */
 export async function fetchBusTrace(id: string): Promise<BusTraceResponse> {
-  return readThroughEngine('bus', 'trace', { id }, async () =>
-    (await authedFetch('bus trace', `/api/v1/bus/trace?id=${encodeURIComponent(id)}`)).json() as Promise<BusTraceResponse>)
+  return readThroughEngine<BusTraceResponse>('bus', 'trace', { id })
 }
 
 /** One user of the bus (GET /api/v1/bus/clients). */
@@ -209,8 +208,7 @@ export interface BusClientsResponse {
 
 /** GET /api/v1/bus/clients: who uses the bus, declared or new, and who went quiet. */
 export async function fetchBusClients(): Promise<BusClientsResponse> {
-  return readThroughEngine('bus', 'clients', { hours: '24' }, async () =>
-    (await authedFetch('bus clients', '/api/v1/bus/clients?hours=24')).json() as Promise<BusClientsResponse>)
+  return readThroughEngine<BusClientsResponse>('bus', 'clients', { hours: '24' })
 }
 
 /** Pages a replay may read: 100 events each, a day of PROD is some 2,300. */
@@ -232,8 +230,7 @@ export async function fetchBusReplay(sinceIso: string, withReceipts = true): Pro
   let since = sinceIso
   for (let page = 0; page < REPLAY_MAX_PAGES; page++) {
     type Page = { events?: BusEnvelope[]; receipts?: BusReceipt[]; receipts_note?: string }
-    const body = await readThroughEngine('bus', 'events', { since, limit: '100', wait: '0', receipts: withReceipts ? '1' : undefined, client: 'console' }, async () =>
-      (await (await authedFetch('bus replay', `/api/v1/bus/events?since=${encodeURIComponent(since)}&limit=100&wait=0${withReceipts ? '&receipts=1' : ''}&client=console`)).json()) as Page)
+    const body = await readThroughEngine<Page>('bus', 'events', { since, limit: '100', wait: '0', receipts: withReceipts ? '1' : undefined, client: 'console' })
     const fresh = (body.events ?? []).filter(e => !seen.has(e.id))
     if (fresh.length === 0) break
     for (const e of fresh) seen.add(e.id)

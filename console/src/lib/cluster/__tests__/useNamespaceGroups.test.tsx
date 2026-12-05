@@ -45,20 +45,15 @@ describe('useNamespaceGroups', () => {
     client.clear()
   })
 
-  // Where no engine runs (PROD today) the platform answers directly, still the lights-only status.
-  it('reads the platform directly where there is no engine', async () => {
-    wire.read.mockImplementation(async (url: string) => {
-      const u = pathOf(url)
-      if (u.startsWith('/api/v1/catalog/status')) return json(status)
-      return json(page(/id=([a-z]+)/.exec(u)?.[1] ?? ''))
-    })
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): where no engine ran the platform answered directly; now nothing is read from
+  // the platform and the groups stay empty (the reads fail as not served).
+  it('reads nothing from the platform where there is no engine', async () => {
     const client = new QueryClient()
     client.setQueryData(engineLiveQuery.queryKey, null)
     mount(client)
-    await waitFor(() => expect(screen.getByTestId('g').textContent).toContain('bifrost-stg'))
-    const calls = wire.read.mock.calls.map(c => pathOf(c[0] as string))
-    expect(calls[0]).toBe('/api/v1/catalog/status?parts=domains')
-    expect(calls.slice(1).sort()).toEqual(['/api/v1/catalog/domain?id=delivery', '/api/v1/catalog/domain?id=payload'])
+    await new Promise(r => setTimeout(r, 50))
+    expect(wire.read).not.toHaveBeenCalled()
+    expect(screen.getByTestId('g').textContent).toBe('[]')
     client.clear()
   })
 

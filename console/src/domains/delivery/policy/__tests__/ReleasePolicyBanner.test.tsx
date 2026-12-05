@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { releasePolicyBannerState, reminderHours, type ReleasePolicyStatus } from '@/api/releasePolicy'
 import { ReleasePolicyBanner } from '@/domains/delivery/policy/ReleasePolicyBanner'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 const SIGN = 'bifrost-trade-infra/scripts/release/release.sh policy sign'
 
@@ -48,10 +50,16 @@ function installStorage() {
   Object.defineProperty(window, 'localStorage', { configurable: true, value: store })
 }
 
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the status is read through the engine (delivery · release-policy);
+// `platform` answers the platform path behind it.
+const platform = vi.fn<typeof fetch>()
+
 describe('ReleasePolicyBanner', () => {
   beforeEach(() => {
     installStorage()
-    vi.stubGlobal('fetch', vi.fn())
+    platform.mockReset()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', vi.fn(engineFromPlatform(platform)))
   })
 
   afterEach(() => {
@@ -59,14 +67,14 @@ describe('ReleasePolicyBanner', () => {
   })
 
   it('stays hidden with more than 14 days left', async () => {
-    vi.mocked(fetch).mockResolvedValue(json(status({})))
+    platform.mockResolvedValue(json(status({})))
     const { container } = render(wrapper(<ReleasePolicyBanner />))
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
+    await waitFor(() => expect(platform).toHaveBeenCalled())
     expect(container.querySelector('[data-testid="release-policy-banner"]')).toBeNull()
   })
 
   it('turns yellow at 14 days or less, with the sign command', async () => {
-    vi.mocked(fetch).mockResolvedValue(json(status({ remaining_seconds: 23 * 3600 + 120 })))
+    platform.mockResolvedValue(json(status({ remaining_seconds: 23 * 3600 + 120 })))
     render(wrapper(<ReleasePolicyBanner />))
     const banner = await screen.findByTestId('release-policy-banner')
     expect(banner.getAttribute('data-tone')).toBe('warn')
@@ -78,7 +86,7 @@ describe('ReleasePolicyBanner', () => {
   })
 
   it('counts days while more than two are left', async () => {
-    vi.mocked(fetch).mockResolvedValue(json(status({ remaining_seconds: 13 * 24 * 3600 + 120 })))
+    platform.mockResolvedValue(json(status({ remaining_seconds: 13 * 24 * 3600 + 120 })))
     render(wrapper(<ReleasePolicyBanner />))
     const banner = await screen.findByTestId('release-policy-banner')
     expect(banner.textContent).toContain('Release policy rp-20261008-1100 expires in 13d')
@@ -86,7 +94,7 @@ describe('ReleasePolicyBanner', () => {
   })
 
   it('turns red once the policy has expired', async () => {
-    vi.mocked(fetch).mockResolvedValue(
+    platform.mockResolvedValue(
       json(status({ valid: false, expired: true, remaining_seconds: -3600, reasons: ['expired'] })),
     )
     render(wrapper(<ReleasePolicyBanner />))
@@ -99,9 +107,9 @@ describe('ReleasePolicyBanner', () => {
   })
 
   it('renders nothing when the status cannot be read', async () => {
-    vi.mocked(fetch).mockResolvedValue(json({ error: 'unauthorized' }, 401))
+    platform.mockResolvedValue(json({ error: 'unauthorized' }, 401))
     const { container } = render(wrapper(<ReleasePolicyBanner />))
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
+    await waitFor(() => expect(platform).toHaveBeenCalled())
     expect(container.querySelector('[data-testid="release-policy-banner"]')).toBeNull()
   })
 })

@@ -8,6 +8,8 @@ import { parsePlanSnapshot } from '@/api/planSnapshot'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { PlanModuleRows } from '../PlanModuleRows'
 import { WorkPlanView } from '../WorkPlanView'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -64,7 +66,8 @@ beforeEach(() => {
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressReply.body), { status: progressReply.status })
     return new Response('{}', { status: 599 })
   })
-  vi.stubGlobal('fetch', fetcher)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetcher))
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 

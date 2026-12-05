@@ -11,6 +11,11 @@ import planApprovals from '@/api/__fixtures__/agentrt-plan-approvals.testdb.json
 import { needsYouBadge } from '@/pages/shell/needs-you/needsYouModel'
 // 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
 import { operatorTime } from '@/lib/shell/operatorClock'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
+
+/** The platform stub behind the engine (engineFromPlatform answers the engine's reads from it). */
+let platform: ReturnType<typeof vi.fn>
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -154,9 +159,8 @@ function stubFetch(
   handled: (headers: Headers) => Response = () => json(buildApprovalListResponse([])),
   plan: () => Response = () => json({ error: 'unexpected plan read' }, 500),
 ) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  platform = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('/api/v1/agentrt/progress')) return json({ needs_you: { items: [], count: 0 }, hosts: runtimeHosts })
       if (url.includes('/api/v1/agentrt/plan?')) return plan()
@@ -169,8 +173,8 @@ function stubFetch(
       if (url.includes('/api/v1/lineage')) return lineage()
       if (url.includes('/api/v1/questions')) return json({ questions: [] })
       return json({ error: `unexpected ${url}` }, 500)
-    }),
-  )
+    })
+  vi.stubGlobal('fetch', engineFromPlatform(platform))
 }
 
 describe('NeedsYouPage', () => {

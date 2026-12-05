@@ -1,5 +1,5 @@
 import { LETTERS_DAYS, LETTERS_LIMIT, type LetterRow, type LettersRead } from '@bifrost/ui/communication'
-import { viewerRead } from '@/api/approvals'
+import { notServedText } from '@/api/engineGroupRead'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
 
@@ -28,17 +28,14 @@ function parse(body: unknown): LettersRead {
   return { letters, read_at: b.read_at, ...(typeof b.note === 'string' ? { note: b.note } : {}) }
 }
 
-/** The letters, through the engine (an unreached engine is said so) or directly; never a quiet switch between them. */
+/** The letters, through the engine (an unreached engine is said so); `viaEngine` false (the engine does not list the
+ *  read, or none runs) fails as not served. */
 export async function fetchLetters(viaEngine: boolean, since: string, signal?: AbortSignal): Promise<LettersRead> {
-  const query = { since, limit: String(LETTERS_LIMIT) }
-  if (viaEngine) {
-    const a = await readEngine<unknown>(ENGINE_PATH, { query: { read: 'letters', ...query }, ...(signal ? { signal } : {}) })
-    if (!a.reached) throw new Error(engineUnreachableText(a))
-    if (a.data == null) throw new Error('letters (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
-    return parse(a.data)
-  }
-  const r = await viewerRead('Letters', '/api/v1/agentrt/letters?' + new URLSearchParams(query).toString(), signal)
-  return parse(await r.json())
+  if (!viaEngine) throw new Error(notServedText('letters'))
+  const a = await readEngine<unknown>(ENGINE_PATH, { query: { read: 'letters', since, limit: String(LETTERS_LIMIT) }, ...(signal ? { signal } : {}) })
+  if (!a.reached) throw new Error(engineUnreachableText(a))
+  if (a.data == null) throw new Error('letters (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
+  return parse(a.data)
 }
 
 /** The letters' query, one for every page that reads them: the key names only the route, and each read takes its own

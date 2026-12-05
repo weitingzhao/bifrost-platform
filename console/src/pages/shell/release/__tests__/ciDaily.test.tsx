@@ -50,14 +50,19 @@ describe('ciDailyModel', () => {
   })
 })
 
-vi.mock('@/api/client', async original => ({
-  ...await original<object>(),
-  authedFetch: vi.fn(async () => new Response(JSON.stringify(S), { status: 200, headers: { 'content-type': 'application/json' } })),
-}))
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the readout goes through the engine (bus · evaluation), which passes the platform
+// answer stubbed by `platform` through; `platform` sees the platform route behind each engine read.
+vi.mock('@/api/serverContact', async original => {
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...await original<object>(), serverFetch: engineFromPlatform(async () => new Response(JSON.stringify(S), { status: 200, headers: { 'content-type': 'application/json' } })) }
+})
 
 describe('CiDaily', () => {
   afterEach(() => vi.clearAllMocks())
   it('opens on the last closed day and steps back a day', async () => {
+    const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+    const { ENGINE_FOR_TESTS } = await import('@/test/engineAnswers')
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     const { CiDaily } = await import('../CiDaily')
     render(<QueryClientProvider client={new QueryClient()}><CiDaily /></QueryClientProvider>)
     expect(await screen.findByRole('heading', { name: 'Wed, Dec 2' })).toBeTruthy()

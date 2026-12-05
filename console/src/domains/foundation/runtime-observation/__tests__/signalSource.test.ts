@@ -46,11 +46,11 @@ it('throws on a failed keepErrorBody read as a direct read would, never returnin
   expect(asked(0).query).toEqual({ read: 'ib-gateway.status' })
 })
 
-it('reads a route the engine does not list direct, with an engine running', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): a route the engine does not list was read direct; it now fails as not served.
+it('fails as not served for a route the engine does not list, with an engine running, and asks nothing', async () => {
   setEngineLiveSnapshot(LIVE)
-  wire.read.mockResolvedValueOnce(json({ points: [] }))
-  await signalSource('/api/v1/telemetry/alerts')
-  expect(asked(0)).toEqual({ path: '/api/v1/telemetry/alerts', query: {} })
+  await expect(signalSource('/api/v1/telemetry/alerts')).rejects.toThrow('/api/v1/telemetry/alerts (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
 })
 
 // 2026-12-05, 10-cockpit/I2: Signals sent their own PromQL to the platform; they now name a query the engine holds.
@@ -61,14 +61,15 @@ it('reads a named query through the engine, and with no engine serving it fails 
   expect(asked(0)).toEqual({ path: '/engine/v1/infra', query: { read: 'telemetry.query', q: 'memory', offset: '30' } })
 
   setEngineLiveSnapshot(LIVE)
-  await expect(signalSource(signalQueryPath('cpu'))).rejects.toThrow(/needs the UI engine/)
+  await expect(signalSource(signalQueryPath('cpu'))).rejects.toThrow('telemetry.query (engine): not served by the engine')
   setEngineLiveSnapshot(null)
-  await expect(signalSource(signalQueryPath('cpu'))).rejects.toThrow(/needs the UI engine/)
+  await expect(signalSource(signalQueryPath('cpu'))).rejects.toThrow('telemetry.query (engine): not served by the engine')
   expect(wire.read).toHaveBeenCalledTimes(1)
 })
 
 // 2026-12-05, 10-cockpit/I2: catalog/status and ci/domains were read direct although the engine passes both through.
-it('reads domain status and the package graph on the engine routes that pass them through, direct where none runs', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): where no engine runs they were read direct; they now fail as not served.
+it('reads domain status and the package graph on the engine routes that pass them through, and fails where none runs', async () => {
   setEngineLiveSnapshot({ ...LIVE, routes: ['/engine/v1/domains', '/engine/v1/techtree'] })
   wire.read.mockResolvedValueOnce(json(envelope({ domains: [] }))).mockResolvedValueOnce(json(envelope({ edges: [] })))
   expect(await signalSource('/api/v1/catalog/status')).toEqual({ domains: [] })
@@ -76,15 +77,21 @@ it('reads domain status and the package graph on the engine routes that pass the
   expect([asked(0), asked(1)]).toEqual([{ path: '/engine/v1/domains', query: {} }, { path: '/engine/v1/techtree', query: { repo: 'bifrost-platform' } }])
 
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json({ domains: [] }))
-  await signalSource('/api/v1/catalog/status')
-  expect(asked(2).path).toBe('/api/v1/catalog/status')
+  await expect(signalSource('/api/v1/catalog/status')).rejects.toThrow('/engine/v1/domains (engine): not served by the engine')
+  await expect(signalSource('/api/v1/ci/domains?repo=bifrost-platform')).rejects.toThrow('/engine/v1/techtree (engine): not served by the engine')
+  expect(wire.read).toHaveBeenCalledTimes(2)
 })
 
-it('reads the platform direct where no engine runs', async () => {
-  wire.read.mockResolvedValueOnce(json({ contract: [] }))
-  await signalSource('/api/v1/bus/contract')
-  expect(asked(0).path).toBe('/api/v1/bus/contract')
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): with no engine a listed route was read from the platform direct; now it fails.
+it('fails as not served where no engine runs, and asks the platform nothing', async () => {
+  await expect(signalSource('/api/v1/bus/contract')).rejects.toThrow('contract (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
+})
+
+it('reads a path that is already the engine\'s own as it is', async () => {
+  wire.read.mockResolvedValueOnce(json(envelope({ pipelines: [] })))
+  expect(await signalSource('/engine/v1/delivery?read=pipelines')).toMatchObject({ data: { pipelines: [] } })
+  expect(asked(0)).toEqual({ path: '/engine/v1/delivery', query: { read: 'pipelines' } })
 })
 
 it('fails with the engine reason when the engine is down, and asks the platform nothing', async () => {

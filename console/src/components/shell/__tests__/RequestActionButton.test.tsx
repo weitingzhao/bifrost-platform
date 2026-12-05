@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APPROVAL_TOKEN_STORAGE_KEY } from '@/api/approvals'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 import {
   REQUEST_SUBMITTED_WAITING,
   RequestActionButton,
@@ -56,10 +58,16 @@ function catalog(tier: string, id = 'sample_action') {
   return [{ id, tier, description: '', params: [] }]
 }
 
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the actions catalog is read through the engine (agents · actions);
+// `platform` answers the platform paths behind it and the writes, which still go to the platform.
+const platform = vi.fn<typeof fetch>()
+
 describe('RequestActionButton', () => {
   beforeEach(() => {
     installStorage()
-    vi.stubGlobal('fetch', vi.fn())
+    platform.mockReset()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', vi.fn(engineFromPlatform(platform)))
   })
 
   afterEach(() => {
@@ -68,7 +76,7 @@ describe('RequestActionButton', () => {
   })
 
   it('calls the direct endpoint when the approval API says tier B', async () => {
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
+    platform.mockImplementation(async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       if (url.endsWith('/api/v1/actions')) return json(catalog('B', 'ib_reconnect'))
@@ -96,7 +104,7 @@ describe('RequestActionButton', () => {
       expect(screen.getByRole('status').textContent).toContain('Done')
     })
 
-    const urls = vi.mocked(fetch).mock.calls.map(call => String(call[0]))
+    const urls = platform.mock.calls.map(call => String(call[0]))
     expect(urls.some(url => url.endsWith('/api/v1/actions'))).toBe(true)
     expect(urls.some(url => url.endsWith('/api/v1/plugins/ib-gateway/control/reconnect'))).toBe(true)
     expect(urls.some(url => url.includes('/approve'))).toBe(false)
@@ -105,7 +113,7 @@ describe('RequestActionButton', () => {
   it.each(['C', 'D'] as const)(
     'creates an approval for tier %s and waits when no token is saved',
     async tier => {
-      vi.mocked(fetch).mockImplementation(async (input, init) => {
+      platform.mockImplementation(async (input, init) => {
         const url = String(input)
         const method = init?.method ?? 'GET'
         if (url.endsWith('/api/v1/actions')) return json(catalog(tier, 'cordon_node'))
@@ -135,7 +143,7 @@ describe('RequestActionButton', () => {
         expect(screen.getByRole('status').textContent).toContain(REQUEST_SUBMITTED_WAITING)
       })
       expect(screen.queryByRole('dialog')).toBeNull()
-      const urls = vi.mocked(fetch).mock.calls.map(call => String(call[0]))
+      const urls = platform.mock.calls.map(call => String(call[0]))
       expect(urls.some(url => url.endsWith('/api/v1/actions'))).toBe(true)
       expect(urls.some(url => url.endsWith('/api/v1/cluster/nodes/node-a/cordon'))).toBe(false)
       expect(urls.some(url => url.includes('/approve'))).toBe(false)
@@ -144,7 +152,7 @@ describe('RequestActionButton', () => {
 
   it('links to the request page and never approves in place, even with a saved token', async () => {
     window.localStorage.setItem(APPROVAL_TOKEN_STORAGE_KEY, 'admin-token')
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
+    platform.mockImplementation(async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       if (url.endsWith('/api/v1/actions')) return json(catalog('C', 'gitops_rollback_app'))
@@ -173,7 +181,7 @@ describe('RequestActionButton', () => {
     expect(screen.getByRole('status').textContent).toContain(`${REQUEST_SUBMITTED_WAITING} (C)`)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
-    const urls = vi.mocked(fetch).mock.calls.map(call => String(call[0]))
+    const urls = platform.mock.calls.map(call => String(call[0]))
     expect(urls.some(url => url.includes('/approve'))).toBe(false)
   })
 })

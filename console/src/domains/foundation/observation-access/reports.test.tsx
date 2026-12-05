@@ -1,4 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -9,6 +11,8 @@ import type { QueueHistory } from '@/api/marketDataQueueHistory'
 const wire=vi.hoisted(()=>({fetch:vi.fn()}))
 vi.mock('@/api/serverContact',()=>({serverFetch:(...args:unknown[])=>wire.fetch(...args)}))
 afterEach(()=>{cleanup();wire.fetch.mockReset()})
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): queue history reads only through the engine (tenant · market.queue-history).
+beforeEach(()=>setEngineLiveSnapshot(ENGINE_FOR_TESTS))
 const received='2026-11-23T05:00:00Z'
 // A pipeline's retained runs as the engine reports them (bifrost-engine src/report.ts pipelineReport; the Console's own
 // projection moved there on 2026-11-24 after the STG check: 24 run lists equal).
@@ -69,7 +73,8 @@ it('deduplicates raw scoped reads and cancels late publication',async()=>{
   const pending=client.fetchQuery(queueHistoryReportOptions(6)).catch(error=>error)
   await client.cancelQueries({queryKey:queueHistoryReportOptions(6).queryKey})
   expect(wire.fetch.mock.calls[1][1].signal.aborted).toBe(true)
-  finish({ok:true,json:async()=>({ok:true,data:history})});await pending
+  expect(String(wire.fetch.mock.calls[1][0])).toBe('/engine/v1/tenant?read=market.queue-history&hours=6')
+  finish({ok:true,status:200,json:async()=>({version:1,model:'tenant:market.queue-history',capturedAt:received,provenance:'live',evidence:[],data:{ok:true,data:history}})});await pending
   expect(client.getQueryData(queueHistoryReportOptions(6).queryKey)).toBeUndefined()
   client.clear()
 })

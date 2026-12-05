@@ -5,8 +5,8 @@ import { readThroughEngine } from '@/api/engineGroupRead'
  * Paths: /api/v1/plugins/market-data/api/market/* → Plugin :8790/market/*
  *
  * Auth strategy:
- * - GET (proxyGet): bare fetch — Plugin API is read-only with no auth of its own;
- *   platform-api does not require operator token for GET proxy routes.
+ * - GET (proxyGet): through the UI engine's tenant reads (market.*); the explorer's probe of any
+ *   path (probeMarketPath) is a bare fetch — platform-api does not require operator token for GET proxy routes.
  * - POST (proxyPost): authedFetch with PLATFORM_OPERATOR_TOKEN — platform-api mounts
  *   POST /plugins/market-data/api/* under the operator-authed middleware group.
  *   The proxy then attaches MARKET_DATA_WRITE_TOKEN toward Plugin :8790 so the
@@ -23,19 +23,15 @@ export type MarketDataProxyError = {
 }
 
 /**
- * A plugin GET. With `read` (the engine's tenant read for this path, its parameters in `q`) it goes through the
- * engine where one serves it; a read the engine cannot answer comes back as the same ok:false error, carrying the
- * engine's reason instead of the failure body's text.
+ * A plugin GET through the engine's tenant read `read` (its parameters in `q`); a read the engine cannot answer, or
+ * does not serve, comes back as the same ok:false error, carrying the engine's reason.
  */
 async function proxyGet<T>(
-  pluginPath: string,
-  read?: string,
+  read: string,
   q?: URLSearchParams,
 ): Promise<T | MarketDataProxyError> {
-  const path = `${PROXY_BASE}${pluginPath.startsWith('/') ? pluginPath : `/${pluginPath}`}`
   try {
-    if (read) return await readThroughEngine('tenant', read, q ? Object.fromEntries(q) : {}, () => platformGet<T>(path))
-    return await platformGet<T>(path)
+    return await readThroughEngine<T>('tenant', read, q ? Object.fromEntries(q) : {})
   } catch (e) {
     return {
       ok: false,
@@ -44,6 +40,7 @@ async function proxyGet<T>(
   }
 }
 
+/** A plugin GET from the platform proxy: only for the explorer's probe of any path (probeMarketPath), not a view's read. */
 async function platformGet<T>(path: string): Promise<T | MarketDataProxyError> {
   const r = await serverFetch(path)
   const text = await r.text()
@@ -130,7 +127,7 @@ export type QualityScoreResponse = {
 }
 
 export function fetchQualityScore() {
-  return proxyGet<QualityScoreResponse>('/market/coverage/quality-score', 'market.quality-score')
+  return proxyGet<QualityScoreResponse>('market.quality-score')
 }
 
 export type CoverageDbSummary = {
@@ -247,19 +244,19 @@ export type ChainHeadline = {
 }
 
 export function fetchChainHeadline() {
-  return proxyGet<ChainHeadline>('/market/coverage/chain-headline', 'market.chain-headline')
+  return proxyGet<ChainHeadline>('market.chain-headline')
 }
 
 export function fetchCoverageDbSummary() {
-  return proxyGet<CoverageDbSummary>('/market/coverage/db-summary', 'market.db-summary')
+  return proxyGet<CoverageDbSummary>('market.db-summary')
 }
 
 export function fetchCoverageInventory() {
-  return proxyGet<CoverageInventoryResponse>('/market/coverage/inventory', 'market.inventory')
+  return proxyGet<CoverageInventoryResponse>('market.inventory')
 }
 
 export function fetchCoverageWatchlist() {
-  return proxyGet<CoverageWatchlist>('/market/coverage/watchlist', 'market.watchlist')
+  return proxyGet<CoverageWatchlist>('market.watchlist')
 }
 
 export type BarQualityDaily = {
@@ -411,7 +408,6 @@ export function fetchBarQualityDetail(params: { symbol: string; days?: number })
   q.set('symbol', params.symbol)
   if (params.days != null) q.set('days', String(params.days))
   return proxyGet<BarQualityDetailResponse>(
-    `/market/coverage/bar-quality-detail?${q.toString()}`,
     'market.bar-quality-detail',
     q,
   )
@@ -421,15 +417,13 @@ export function fetchStockDayGap(params: { symbol: string; years?: number }) {
   const q = new URLSearchParams()
   q.set('symbol', params.symbol)
   if (params.years != null) q.set('years', String(params.years))
-  return proxyGet<StockDayGapResponse>(`/market/coverage/stock-day-gap?${q.toString()}`, 'market.stock-day-gap', q)
+  return proxyGet<StockDayGapResponse>('market.stock-day-gap', q)
 }
 
 export function fetchCoverageContracts(params?: { limit?: number }) {
   const q = new URLSearchParams()
   if (params?.limit != null) q.set('limit', String(params.limit))
-  const qs = q.toString()
   return proxyGet<CoverageContractsResponse>(
-    `/market/coverage/contracts${qs ? `?${qs}` : ''}`,
     'market.contracts',
     q,
   )
@@ -439,8 +433,7 @@ export function fetchCoverageGreeks(params?: { symbol?: string; limit?: number }
   const q = new URLSearchParams()
   if (params?.symbol) q.set('symbol', params.symbol)
   if (params?.limit != null) q.set('limit', String(params.limit))
-  const qs = q.toString()
-  return proxyGet<CoverageGreeksResponse>(`/market/coverage/greeks${qs ? `?${qs}` : ''}`, 'market.greeks', q)
+  return proxyGet<CoverageGreeksResponse>('market.greeks', q)
 }
 
 export function fetchDailyChecklist(params: {
@@ -453,7 +446,7 @@ export function fetchDailyChecklist(params: {
     : params.symbols
   q.set('symbols', symbols)
   if (params.trade_date) q.set('trade_date', params.trade_date)
-  return proxyGet<DailyChecklistResponse>(`/market/daily-checklist?${q.toString()}`, 'market.daily-checklist', q)
+  return proxyGet<DailyChecklistResponse>('market.daily-checklist', q)
 }
 
 export function fetchSnapshotQualityDetail(params: { symbol: string; days?: number }) {
@@ -461,18 +454,17 @@ export function fetchSnapshotQualityDetail(params: { symbol: string; days?: numb
   q.set('symbol', params.symbol)
   if (params.days != null) q.set('days', String(params.days))
   return proxyGet<SnapshotQualityDetailResponse>(
-    `/market/coverage/snapshot-quality-detail?${q.toString()}`,
     'market.snapshot-quality-detail',
     q,
   )
 }
 
 export function fetchUniverseCount() {
-  return proxyGet<UniverseCountResponse>('/market/reference/tickers/universe-count', 'market.universe-count')
+  return proxyGet<UniverseCountResponse>('market.universe-count')
 }
 
 export function fetchMarketStatus() {
-  return proxyGet<MarketStatusResponse>('/market/status', 'market.status')
+  return proxyGet<MarketStatusResponse>('market.status')
 }
 
 /* ── Readiness (producer quality dashboard) ───────────── */
@@ -609,7 +601,7 @@ export type SourceVoidWriteResponse = {
 }
 
 export function fetchSourceVoid() {
-  return proxyGet<SourceVoidResponse>('/market/readiness/source-void', 'market.source-void')
+  return proxyGet<SourceVoidResponse>('market.source-void')
 }
 
 /** `gap_count` lands in `acked_gap_count`: what was known to be missing when it was acknowledged. */
@@ -633,14 +625,14 @@ export type ReferenceCoverageResponse = {
 }
 
 export function fetchReadinessSnapshotCoverage() {
-  return proxyGet<SnapshotCoverageResponse>('/market/readiness/snapshot-coverage', 'market.snapshot-coverage')
+  return proxyGet<SnapshotCoverageResponse>('market.snapshot-coverage')
 }
 
 export function fetchReadinessVendorGapDetail(params?: { limit?: number }) {
   const q = new URLSearchParams()
   q.set('detail', 'true')
   if (params?.limit != null) q.set('limit', String(params.limit))
-  return proxyGet<VendorGapResponse>(`/market/readiness/vendor-gap?${q.toString()}`, 'market.vendor-gap', q)
+  return proxyGet<VendorGapResponse>('market.vendor-gap', q)
 }
 
 export function fetchReadinessDateCoverage(params?: {
@@ -650,9 +642,7 @@ export function fetchReadinessDateCoverage(params?: {
   const q = new URLSearchParams()
   if (params?.days_back != null) q.set('days_back', String(params.days_back))
   if (params?.min_symbols != null) q.set('min_symbols', String(params.min_symbols))
-  const qs = q.toString()
   return proxyGet<DateCoverageResponse>(
-    `/market/readiness/date-coverage${qs ? `?${qs}` : ''}`,
     'market.date-coverage',
     q,
   )
@@ -660,32 +650,18 @@ export function fetchReadinessDateCoverage(params?: {
 
 export function fetchReadinessFinancialsByType() {
   return proxyGet<FinancialsByTypeResponse>(
-    '/market/readiness/financials-by-instrument-type',
     'market.financials-by-type',
   )
 }
 
-export function fetchReadinessFinancialsFillRate(params?: {
-  universe_symbols?: string | string[]
-}) {
-  const q = new URLSearchParams()
-  if (params?.universe_symbols != null) {
-    const syms = Array.isArray(params.universe_symbols)
-      ? params.universe_symbols.join(',')
-      : params.universe_symbols
-    if (syms) q.set('universe_symbols', syms)
-  }
-  const qs = q.toString()
-  return proxyGet<FinancialsFillRateResponse>(
-    `/market/readiness/financials-fill-rate${qs ? `?${qs}` : ''}`,
-    // The engine's read takes universe_symbols as a count, not the symbol list sent here: a list reads the platform.
-    qs ? undefined : 'market.financials-fill-rate',
-  )
+/** The whole universe's fill rate. The engine's read takes universe_symbols as a count, not a symbol list, so no
+ *  list is sent. */
+export function fetchReadinessFinancialsFillRate() {
+  return proxyGet<FinancialsFillRateResponse>('market.financials-fill-rate')
 }
 
 export function fetchReadinessFinancialsCoverage() {
   return proxyGet<FinancialsCoverageSymbolsResponse>(
-    '/market/readiness/financials-coverage-symbols',
     'market.financials-coverage-symbols',
   )
 }
@@ -695,7 +671,6 @@ export function fetchSepaGaps(params: { report_type: string; limit?: number }) {
   q.set('report_type', params.report_type)
   if (params.limit != null) q.set('limit', String(params.limit))
   return proxyGet<SepaGapsResponse>(
-    `/market/stocks/fundamentals/sepa/gaps?${q.toString()}`,
     'market.sepa-gaps',
     q,
   )
@@ -703,14 +678,12 @@ export function fetchSepaGaps(params: { report_type: string; limit?: number }) {
 
 export function fetchReferenceOverviewCoverage() {
   return proxyGet<ReferenceCoverageResponse>(
-    '/market/reference/tickers/overview-coverage',
     'market.overview-coverage',
   )
 }
 
 export function fetchReferenceRelatedCoverage() {
   return proxyGet<ReferenceCoverageResponse>(
-    '/market/reference/tickers/related-coverage',
     'market.related-coverage',
   )
 }
@@ -884,24 +857,21 @@ export function fetchIngestJobs(params?: { limit?: number; status?: string; kind
   if (params?.limit != null) q.set('limit', String(params.limit))
   if (params?.status) q.set('status', params.status)
   if (params?.kind) q.set('kind', params.kind)
-  const qs = q.toString()
-  return proxyGet<IngestJobsResponse>(`/market/ingest/jobs${qs ? `?${qs}` : ''}`, 'market.ingest-jobs', q)
+  return proxyGet<IngestJobsResponse>('market.ingest-jobs', q)
 }
 
 export function fetchIngestKinds() {
-  return proxyGet<IngestKindsResponse>('/market/ingest/kinds', 'market.ingest-kinds')
+  return proxyGet<IngestKindsResponse>('market.ingest-kinds')
 }
 
 export function fetchIngestQueueSummary() {
-  return proxyGet<IngestQueueSummaryResponse>('/market/ingest/queue-summary', 'market.queue-summary')
+  return proxyGet<IngestQueueSummaryResponse>('market.queue-summary')
 }
 
 export function fetchIngestQueueDashboard(params?: { grace_minutes?: number }) {
   const q = new URLSearchParams()
   if (params?.grace_minutes != null) q.set('grace_minutes', String(params.grace_minutes))
-  const qs = q.toString()
   return proxyGet<IngestQueueDashboardResponse>(
-    `/market/ingest/queue-dashboard${qs ? `?${qs}` : ''}`,
     'market.queue-dashboard',
     q,
   )
@@ -910,8 +880,7 @@ export function fetchIngestQueueDashboard(params?: { grace_minutes?: number }) {
 export function fetchIngestHistory(params?: { days?: number }) {
   const q = new URLSearchParams()
   if (params?.days != null) q.set('days', String(params.days))
-  const qs = q.toString()
-  return proxyGet<IngestHistoryResponse>(`/market/ingest/history${qs ? `?${qs}` : ''}`, 'market.ingest-history', q)
+  return proxyGet<IngestHistoryResponse>('market.ingest-history', q)
 }
 
 export function enqueueIngestJob(body: {
@@ -953,7 +922,12 @@ export async function probeMarketPath(
   const path = pluginPath.startsWith('/market')
     ? pluginPath
     : `/market/${pluginPath.replace(/^\//, '')}`
-  const res = await proxyGet<Record<string, unknown>>(path)
+  let res: Record<string, unknown> | MarketDataProxyError
+  try {
+    res = await platformGet<Record<string, unknown>>(`${PROXY_BASE}${path}`)
+  } catch (e) {
+    res = { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
   if (isProxyError(res)) return res
   return { ok: true, data: res as Record<string, unknown> }
 }

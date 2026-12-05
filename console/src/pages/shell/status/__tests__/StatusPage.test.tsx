@@ -42,6 +42,15 @@ import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { tradeEnvFromViewer } from '@/domains/foundation/observation-display/fleetNavigation'
 import { tradeNamespace } from '@/api/environmentRegistry'
 import { StatusPage } from '@/pages/shell/status/StatusPage'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -114,6 +123,7 @@ describe('StatusPage health requests', () => {
 
   it('does not send an environment selector; env-scoped calls use viewer_env only', async () => {
     installStorage()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     const viewerEnv = 'prod'
     const urls: string[] = []
     vi.stubGlobal(

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import wire from '@/api/__fixtures__/agentrt-delivery.go.json'
 import { commitStages, deliverySettled, fetchCommitDelivery, parseDelivery, type DeliveryRead } from '@/api/deliveryStages'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 afterEach(() => vi.unstubAllGlobals())
@@ -84,9 +86,11 @@ describe("an external work's commit", () => {
     expect([waits, unknown].map(doc => deliverySettled(ok(doc)))).toEqual([false, false])
   })
 
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): read only through the engine (delivery · stages), which keeps the route's 404 body.
   it('is read by its commit; 404 is none', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify(onProd), { status: 200 }))
-    vi.stubGlobal('fetch', fetcher)
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => new Response(JSON.stringify(onProd), { status: 200 }))
+    vi.stubGlobal('fetch', engineFromPlatform(fetcher))
     expect(await fetchCommitDelivery(onProd.commit)).toEqual({ state: 'ok', data: onProd })
     expect(String((fetcher.mock.calls[0] as unknown[])[0])).toBe(`/api/v1/agentrt/delivery?commit=${onProd.commit}`)
     fetcher.mockImplementation(async () => new Response(JSON.stringify({ error: 'not_found', message: 'change not found' }), { status: 404 }))

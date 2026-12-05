@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
@@ -28,8 +27,7 @@ export function lineReadingsOf(rows: readonly Row[]): LineReadings {
 
 export async function fetchLineReadings(signal?: AbortSignal): Promise<LineReadings> {
   const params = { days: String(LINE_READING_DAYS), name: LINE_READING_NAMES.join(',') }
-  const body = await readThroughEngine('bus', 'evaluation', params, async () =>
-    await (await authedFetch('line readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})).json() as { readings?: Row[] }, signal)
+  const body = await readThroughEngine<{ readings?: Row[] }>('bus', 'evaluation', params, signal)
   return lineReadingsOf(body.readings ?? [])
 }
 

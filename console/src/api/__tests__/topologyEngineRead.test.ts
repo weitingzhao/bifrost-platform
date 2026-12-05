@@ -34,8 +34,8 @@ it('says the engine could not read rather than falling back to the platform', as
   expect(wire.read).toHaveBeenCalledTimes(1)
 })
 
-it('reads the platform directly where no engine runs', async () => {
-  wire.read.mockResolvedValueOnce(json(TOPOLOGY))
-  expect(await fetchTopology('stg')).toEqual(TOPOLOGY)
-  expect(asked(0)).toEqual({ path: '/api/v1/topology', query: { env: 'stg' } })
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): with no engine the topology read the platform directly; now it fails as not served.
+it('fails as not served, with no platform request, where no engine runs', async () => {
+  await expect(fetchTopology('stg')).rejects.toThrow('topology (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
 })

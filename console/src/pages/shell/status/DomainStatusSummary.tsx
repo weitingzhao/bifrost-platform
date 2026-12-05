@@ -11,7 +11,6 @@ import { DomainName } from '@/components/shell/DomainName'
 import { scrollAfterShell, useHashParam } from '@/lib/shell/useHashSection'
 import {
   fetchCatalogIndex,
-  fetchDomainPage,
   fetchPackageUsers,
   fetchPool,
   LIGHTS,
@@ -21,6 +20,7 @@ import {
   type DomainStatusRow,
   type RepoCount,
 } from '@/domains/foundation/catalog/api/domainStatus'
+import { domainHoldingsQuery } from '@/domains/foundation/catalog/api/domainHoldings'
 import { operatorTime } from '@/lib/shell/operatorClock'
 
 /*
@@ -40,9 +40,9 @@ function Dot({ value, label, size = 'sm' }: { value: string; label: string; size
   return <Lamp health={word(value)} size={size} label={`${label}: ${word(value)}`} data-light={value} />
 }
 
-/** What the domain owns, read from GET /catalog/domain once the row is opened. */
+/** What the domain owns (GET /catalog/domain, through the engine's district read) once the row is opened. */
 function Owns({ id }: { id: string }) {
-  const q = useQuery({ queryKey: ['status', 'domain-page', id], queryFn: () => fetchDomainPage(id), retry: false, staleTime: 60_000 })
+  const q = useQuery({ ...domainHoldingsQuery(id, true), retry: false, staleTime: 60_000 })
   if (q.isLoading) return <ViewState kind="loading" title="Reading what it owns…" rows={1} cols={3} />
   if (q.isError || q.data == null) return <StateRow kind="notwired" title="What it owns could not be read: unknown." />
   const p = q.data

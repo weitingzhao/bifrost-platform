@@ -4,10 +4,9 @@ import { useQuery, useQueries } from '@tanstack/react-query'
 import { PageAnswer, SectionBand, ViewState, useLayoutProvided } from '@bifrost/ui'
 import { fetchApprovalList } from '@/api/approvals'
 import type { AuditResponse } from '@/api/auditTypes'
-import { authedFetch, operatorToken } from '@/api/client'
+import { operatorToken } from '@/api/client'
 import type { DeliveryPipelineRunsResponse, DeliveryPipelinesResponse, GitOpsAppsResponse, ReleaseWindowResponse, StgSmokeResponse } from '@/api/deliveryTypes'
 import type { ReleaseListResponse, RunningImagesResponse } from '@/api/releases'
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 import { RequestActionButton } from '@/components/shell/RequestActionButton'
 import { StgSmokePanel } from '@/components/delivery/StgSmokePanel'
@@ -73,20 +72,15 @@ function limited<T>(read: (signal: AbortSignal) => Promise<T>): (context: { sign
 type DeliveryRead = { read: string; params?: Record<string, string> }
 
 /**
- * A GET that gives up after ten seconds or when React Query cancels it, so a hung read never keeps its slot. With
- * `engine`, through the engine's delivery group where it serves the read; else (and for reads it does not list) the platform route.
+ * A read through the engine's delivery group that gives up after ten seconds or when React Query cancels it, so a hung
+ * read never keeps its slot.
  */
-async function get<T>(label: string, path: string, signal: AbortSignal, authed = false, engine?: DeliveryRead): Promise<T> {
+async function get<T>(label: string, signal: AbortSignal, engine: DeliveryRead): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(new Error(`${label}: no answer in 10 s`)), 10_000)
   signal.addEventListener('abort', () => controller.abort(signal.reason))
-  const platformRead = async (): Promise<T> => {
-    const r = authed ? await authedFetch(label, path, { signal: controller.signal }) : await serverFetch(path, { signal: controller.signal })
-    if (!r.ok) throw new Error(`${label}: HTTP ${r.status}`)
-    return (await r.json()) as T
-  }
   try {
-    return engine ? await readThroughEngine<T>('delivery', engine.read, engine.params ?? {}, platformRead, controller.signal) : await platformRead()
+    return await readThroughEngine<T>('delivery', engine.read, engine.params ?? {}, controller.signal)
   } finally {
     clearTimeout(timer)
   }
@@ -98,39 +92,39 @@ export function ReleasesPage() {
   const phone = useLayoutProvided()?.w === 'compact'
   const releases = useQuery({
     queryKey: ['releases', 'records', RELEASE_RECORD_LIMIT],
-    queryFn: limited(signal => get<ReleaseListResponse>('releases', `/api/v1/releases?limit=${RELEASE_RECORD_LIMIT}`, signal, false, { read: 'releases', params: { limit: String(RELEASE_RECORD_LIMIT) } })),
+    queryFn: limited(signal => get<ReleaseListResponse>('releases', signal, { read: 'releases', params: { limit: String(RELEASE_RECORD_LIMIT) } })),
     refetchInterval: 30_000,
   })
   const gitops = useQuery({
     queryKey: ['gitops', 'apps'],
-    queryFn: limited(signal => get<GitOpsAppsResponse>('gitops apps', '/api/v1/gitops/apps', signal, false, { read: 'gitops-apps' })),
+    queryFn: limited(signal => get<GitOpsAppsResponse>('gitops apps', signal, { read: 'gitops-apps' })),
     refetchInterval: 30_000,
   })
   const pipelines = useQuery({
     queryKey: ['delivery', 'pipelines'],
-    queryFn: limited(signal => get<DeliveryPipelinesResponse>('delivery pipelines', '/api/v1/delivery/pipelines', signal, false, { read: 'pipelines' })),
+    queryFn: limited(signal => get<DeliveryPipelinesResponse>('delivery pipelines', signal, { read: 'pipelines' })),
     refetchInterval: 30_000,
   })
   const smoke = useQuery({
     queryKey: ['delivery', 'stg-smoke'],
-    queryFn: limited(signal => get<StgSmokeResponse>('stg smoke', '/api/v1/delivery/stg/smoke', signal, false, { read: 'stg-smoke' })),
+    queryFn: limited(signal => get<StgSmokeResponse>('stg smoke', signal, { read: 'stg-smoke' })),
     refetchInterval: 30_000,
   })
   const images = useQuery({
     queryKey: ['releases', 'running-images'],
-    queryFn: limited(signal => get<RunningImagesResponse>('running images', '/api/v1/releases/running-images', signal, false, { read: 'running-images' })),
+    queryFn: limited(signal => get<RunningImagesResponse>('running images', signal, { read: 'running-images' })),
     refetchInterval: 30_000,
   })
   // The whole audit list (the platform keeps the newest 500): the route takes no filter. Once a minute is enough for decisions made per release.
   const audit = useQuery({
     queryKey: ['audit', 'records', 'releases'],
-    queryFn: limited(signal => get<AuditResponse>('audit', '/api/v1/audit', signal, false, { read: 'audit' })),
+    queryFn: limited(signal => get<AuditResponse>('audit', signal, { read: 'audit' })),
     refetchInterval: 60_000,
   })
   const hasToken = operatorToken() !== ''
   const releaseWindow = useQuery({
     queryKey: ['delivery', 'release-window'],
-    queryFn: limited(signal => get<ReleaseWindowResponse>('release window', '/api/v1/delivery/release-window', signal, true, { read: 'release-window' })),
+    queryFn: limited(signal => get<ReleaseWindowResponse>('release window', signal, { read: 'release-window' })),
     enabled: hasToken,
     refetchInterval: 30_000,
   })
@@ -151,7 +145,7 @@ export function ReleasesPage() {
   const runQueries = useQueries({
     queries: pipelineNames.map(name => ({
       queryKey: ['delivery', 'runs', name],
-      queryFn: limited(signal => get<DeliveryPipelineRunsResponse>('pipeline runs', `/api/v1/delivery/pipelines/${encodeURIComponent(name)}/runs`, signal)),
+      queryFn: limited(signal => get<DeliveryPipelineRunsResponse>('pipeline runs', signal, { read: 'pipeline-runs', params: { name } })),
       refetchInterval: 30_000,
     })),
   })

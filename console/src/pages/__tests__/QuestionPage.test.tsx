@@ -37,6 +37,20 @@ import { resetAnswerSendStore } from '@/pages/question/answerSendStore'
 import { QuestionRow } from '@/pages/shell/needs-you/QuestionRow'
 // 2026-12-02: absolute times read on the operator's clock (America/Chicago); expected text uses the same function.
 import { operatorTime } from '@/lib/shell/operatorClock'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): views read only through the UI engine, which passes the platform's answer
+// through; the fetch stub below stands for the platform routes behind the engine's reads (src/test/engineAnswers.ts).
+vi.mock('@/api/serverContact', async () => {
+  const actual = await vi.importActual<typeof import('@/api/serverContact')>('@/api/serverContact')
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  const through = engineFromPlatform((input, init) => actual.serverFetch(input, init))
+  return { ...actual, serverFetch: (input: RequestInfo | URL, init?: RequestInit) => through(String(input), init) }
+})
+beforeEach(async () => {
+  const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+  const { ENGINE_FOR_TESTS } = await import('@/test/engineAnswers')
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+})
+
 
 const CONTRACT = join(dirname(fileURLToPath(import.meta.url)), '../../../../api/internal/questions/testdata/contract')
 const ID = 'q_0123456789abcdef'
@@ -417,7 +431,8 @@ describe('QuestionPage', () => {
     window.location.hash = `#questions?id=${ID}`
     vi.mocked(fetch).mockResolvedValue(json({ error: 'boom' }, 500))
     render(wrapper(<QuestionPage />))
-    expect(await screen.findByText('boom')).toBeTruthy()
+    // The read goes through the engine; its reason carries the platform's words.
+    expect(await screen.findByText('question (engine): boom (HTTP 500)')).toBeTruthy()
     expect(screen.getByTestId('question-page').getAttribute('data-question-state')).toBe('unreadable')
     expect(screen.queryByText('Where is the quota?')).toBeNull()
   })
@@ -433,7 +448,7 @@ describe('QuestionPage', () => {
     expect(await screen.findByText('Where is the quota?')).toBeTruthy()
     fail = true
     await client.refetchQueries({ queryKey: ['questions', 'item', ID] })
-    expect(await screen.findByText('Could not refresh this question: boom')).toBeTruthy()
+    expect(await screen.findByText('Could not refresh this question: question (engine): boom (HTTP 500)')).toBeTruthy()
     expect(screen.getByText('Where is the quota?')).toBeTruthy()
     expect(screen.getByTestId('question-page').getAttribute('data-question-state')).toBe('stale')
   })

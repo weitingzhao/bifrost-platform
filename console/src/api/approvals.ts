@@ -204,8 +204,7 @@ export async function fetchApprovalList(status: 'pending' | 'open' | 'all'): Pro
   return runWithDeadline(
     APPROVAL_READ_DEADLINE_MS,
     () => new Error('approvals read timed out'),
-    async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', { status },
-      async () => (await approvalsRead(`/api/v1/approvals?status=${status}`, signal)).json(), signal)),
+    async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', { status }, signal)),
   )
 }
 
@@ -224,8 +223,7 @@ export async function fetchApprovalSummaries(): Promise<ApprovalItem[]> {
     return await runWithDeadline(
       APPROVAL_READ_DEADLINE_MS,
       () => new Error('approvals read timed out'),
-      async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', params,
-        async () => (await approvalsRead(`/api/v1/approvals?${new URLSearchParams(params)}`, signal)).json(), signal)),
+      async signal => parseApprovalList(await readThroughEngine<unknown>('agents', 'approvals', params, signal)),
     )
   } catch {
     return fetchApprovalList('all')

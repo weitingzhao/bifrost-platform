@@ -18,6 +18,20 @@ import { QuestionPage } from '@/pages/QuestionPage'
 import { resetAnswerSendStore } from '@/pages/question/answerSendStore'
 import { NeedsYouPage } from '@/pages/shell/needs-you/NeedsYouPage'
 import { NEWER_CONSOLE_BANNER } from '@/pwa/consoleBuild'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): views read only through the UI engine, which passes the platform's answer
+// through; the fetch stub below stands for the platform routes behind the engine's reads (src/test/engineAnswers.ts).
+vi.mock('@/api/serverContact', async () => {
+  const actual = await vi.importActual<typeof import('@/api/serverContact')>('@/api/serverContact')
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  const through = engineFromPlatform((input, init) => actual.serverFetch(input, init))
+  return { ...actual, serverFetch: (input: RequestInfo | URL, init?: RequestInit) => through(String(input), init) }
+})
+beforeEach(async () => {
+  const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+  const { ENGINE_FOR_TESTS } = await import('@/test/engineAnswers')
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+})
+
 
 const TOP = 'guard6-top-right-session'
 const LEGACY = 'guard6-legacy-field-secret'
@@ -217,7 +231,7 @@ describe('one sign-in for decisions', () => {
   it('disables decisions when nobody is signed in', async () => {
     window.location.hash = '#approvals?id=ap-1'
     vi.mocked(fetchAuthCapabilities).mockResolvedValue(GUEST)
-    vi.mocked(fetch).mockResolvedValue(json(buildPlatformApproval({ id: 'ap-1' })))
+    vi.mocked(fetch).mockImplementation(async () => json(buildPlatformApproval({ id: 'ap-1' })))
     render(wrapper(<ApprovalsPage />))
     const approve = await screen.findByRole('button', { name: 'Approve gitops_sync_app' })
     expect(await screen.findByText(ABSENT)).toBeTruthy()
@@ -232,7 +246,7 @@ describe('one sign-in for decisions', () => {
     window.localStorage.setItem(APPROVAL_TOKEN_STORAGE_KEY, LEGACY)
     window.location.hash = '#approvals?id=ap-1'
     vi.mocked(fetchAuthCapabilities).mockResolvedValue(GUEST)
-    vi.mocked(fetch).mockResolvedValue(json(buildPlatformApproval({ id: 'ap-1' })))
+    vi.mocked(fetch).mockImplementation(async () => json(buildPlatformApproval({ id: 'ap-1' })))
     render(wrapper(<ApprovalsPage />))
     const approve = await screen.findByRole('button', { name: 'Approve gitops_sync_app' })
     expect(await screen.findByText(UNRECOGNIZED)).toBeTruthy()
@@ -246,7 +260,7 @@ describe('one sign-in for decisions', () => {
     window.localStorage.setItem(APPROVAL_TOKEN_STORAGE_KEY, LEGACY)
     window.location.hash = '#approvals?id=ap-1'
     vi.mocked(fetchAuthCapabilities).mockResolvedValue(OPERATOR_CAPS)
-    vi.mocked(fetch).mockResolvedValue(json(buildPlatformApproval({ id: 'ap-1' })))
+    vi.mocked(fetch).mockImplementation(async () => json(buildPlatformApproval({ id: 'ap-1' })))
     render(wrapper(<ApprovalsPage />))
     const approve = await screen.findByRole('button', { name: 'Approve gitops_sync_app' })
     expect(await screen.findByText(OPERATOR)).toBeTruthy()
@@ -286,7 +300,7 @@ describe('one sign-in for decisions', () => {
     window.localStorage.setItem(APPROVAL_TOKEN_STORAGE_KEY, LEGACY)
     window.location.hash = '#approvals?id=ap-1'
     vi.mocked(fetchAuthCapabilities).mockImplementation(() => new Promise(() => undefined))
-    vi.mocked(fetch).mockResolvedValue(json(buildPlatformApproval({ id: 'ap-1' })))
+    vi.mocked(fetch).mockImplementation(async () => json(buildPlatformApproval({ id: 'ap-1' })))
     render(wrapper(<ApprovalsPage />))
     const approve = await screen.findByRole('button', { name: 'Approve gitops_sync_app' })
     expect(await screen.findByText(CHECKING)).toBeTruthy()
@@ -300,7 +314,7 @@ describe('one sign-in for decisions', () => {
     window.localStorage.setItem(APPROVAL_TOKEN_STORAGE_KEY, LEGACY)
     window.location.hash = '#approvals?id=ap-1'
     vi.mocked(fetchAuthCapabilities).mockRejectedValue(new Error('auth capabilities: HTTP 503'))
-    vi.mocked(fetch).mockResolvedValue(json(buildPlatformApproval({ id: 'ap-1' })))
+    vi.mocked(fetch).mockImplementation(async () => json(buildPlatformApproval({ id: 'ap-1' })))
     render(wrapper(<ApprovalsPage />))
     const approve = await screen.findByRole('button', { name: 'Approve gitops_sync_app' })
     expect(await screen.findByText(UNREADABLE)).toBeTruthy()

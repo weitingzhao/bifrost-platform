@@ -9,6 +9,8 @@ import {
   missionFreshness,
   useMissionSnapshot,
 } from '@/domains/foundation/mission/useMissionSnapshot'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 const prodMatrix: MatrixResponse = {
   environment: 'prod',
@@ -35,9 +37,12 @@ describe('mission snapshot stale', () => {
   beforeEach(() => {
     matrixOk = true
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // 2026-12-05, 10-cockpit/I92 (ZONE-2): the matrix reads through the engine (infra · matrix), which passes the
+    // platform's answer through; the stub stands for the platform route behind it.
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
+      engineFromPlatform(async (url: string) => {
         if (url === '/api/v1/matrix') {
           return matrixOk
             ? new Response(JSON.stringify({ matrices: [prodMatrix] }), { status: 200 })

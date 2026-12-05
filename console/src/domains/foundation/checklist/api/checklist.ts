@@ -1,5 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
-import { parseError } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 export type ChecklistItemSignalDto = {
@@ -36,9 +34,5 @@ export type ChecklistSignalsResponse = {
 
 
 export function fetchChecklistSignals(): Promise<ChecklistSignalsResponse> {
-  return readThroughEngine('agents', 'checklist', {}, async () => {
-    const r = await serverFetch('/api/v1/checklist/signals')
-    if (!r.ok) throw await parseError('checklist signals', r)
-    return r.json() as Promise<ChecklistSignalsResponse>
-  })
+  return readThroughEngine('agents', 'checklist', {})
 }

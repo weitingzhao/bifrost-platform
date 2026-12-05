@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/doctor · POST /market/doctor/heal — check now, fix now.
@@ -117,11 +116,7 @@ export type HealResponse = {
 const BASE = '/api/v1/plugins/market-data/api/market/doctor'
 
 export async function fetchMarketDataDoctor(probes = true): Promise<DoctorResponse> {
-  return readThroughEngine('tenant', 'market.doctor', { probes: probes ? undefined : 'false' }, async () => {
-    const r = await serverFetch(probes ? BASE : `${BASE}?probes=false`)
-    if (!r.ok) throw new Error(`market doctor: HTTP ${r.status}`)
-    return (await r.json()) as DoctorResponse
-  })
+  return readThroughEngine('tenant', 'market.doctor', { probes: probes ? undefined : 'false' })
 }
 
 export async function healMarketData(body: {

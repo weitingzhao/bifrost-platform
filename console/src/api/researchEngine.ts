@@ -70,7 +70,6 @@ export type ResearchProxyError = {
   hint?: string
 }
 
-const STATUS_URL = '/api/v1/research/status'
 const RESEARCH_PROXY = '/api/v1/research'
 
 /** Elementary HTML via Research API (platform proxy). */
@@ -110,13 +109,7 @@ export type ResearchHealth = {
 }
 
 export async function fetchResearchStatus(): Promise<ResearchStatus> {
-  return readThroughEngine('tenant', 'research.status', {}, async () => {
-    const res = await serverFetch(STATUS_URL, { credentials: 'same-origin' })
-    if (!res.ok) {
-      throw new Error(`research status HTTP ${res.status}`)
-    }
-    return (await res.json()) as ResearchStatus
-  })
+  return readThroughEngine('tenant', 'research.status', {})
 }
 
 export async function fetchForecastSettlements(

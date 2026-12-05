@@ -9,6 +9,8 @@ import page2 from '@/api/__fixtures__/plan-view-handler-page2.json'
 import { parseRuntimeProgress } from '@/api/agentRuntime'
 import { parsePlanSnapshot } from '@/api/planSnapshot'
 import { WorkPlanView } from '../WorkPlanView'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 let client: QueryClient
@@ -38,7 +40,8 @@ beforeEach(() => {
     if (url.endsWith('/agentrt/progress')) return new Response(JSON.stringify(progressR4), { status: 200 })
     return new Response(JSON.stringify(url.includes('recent_cursor=') ? page2 : reply), { status })
   })
-  vi.stubGlobal('fetch', fetcher)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetcher))
 })
 afterEach(() => { cleanup(); client?.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); onlineManager.setOnline(true) })
 /** A fold of the round tab, opened as the Owner opens it; it is drawn once the browser's toggle event arrives. */

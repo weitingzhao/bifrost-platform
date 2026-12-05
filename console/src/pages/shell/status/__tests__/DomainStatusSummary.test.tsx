@@ -1,8 +1,32 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { domainStatusObservationOptions } from '@/domains/foundation/observation-access'
 import { DomainStatusContent, DomainStatusSummary } from '@/pages/shell/status/DomainStatusSummary'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the catalog reads go through the engine, which passes the platform answers
+// stubbed on fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route);
+// the engine's district read answers a domain's holdings from the platform's /catalog/domain, wrapped as a district.
+// GET /engine/v1/live still reaches the fetch stub, so the domains' lights keep the reader these tests were written for.
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  const throughEngine = engineFromPlatform(async (input, init) => {
+    const url = new URL(input, 'http://console.test')
+    if (url.pathname !== '/engine/v1/district') return actual.serverFetch(input, init)
+    const r = await actual.serverFetch(`/api/v1/catalog/domain?id=${encodeURIComponent(url.searchParams.get('id') ?? '')}`, init)
+    const holdings = r.ok ? await r.json() : null
+    return new Response(JSON.stringify({ version: 1, model: 'district', capturedAt: '2026-12-05T00:00:00Z', provenance: 'live',
+      evidence: [{ source: '/api/v1/catalog/domain', receivedAt: '2026-12-05T00:00:00Z', status: r.status, outcome: r.ok ? 'read' : 'error' }],
+      data: holdings == null ? null : { holdings } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  })
+  return {
+    ...actual,
+    serverFetch: (input: string, init?: RequestInit) =>
+      input.split('?')[0].endsWith('/engine/v1/live') ? actual.serverFetch(input, init) : throughEngine(input, init),
+  }
+})
 
 // Origin: map line, 2026-11-20, segment 4: the four lights were kept and readable by route and MCP but not on any
 // Ops page. Worst first, unknown is not drawn as good, and a failed read says unknown rather than an empty list.
@@ -17,6 +41,7 @@ function mount() {
   return render(<QueryClientProvider client={qc}><DomainStatusSummary /></QueryClientProvider>)
 }
 
+beforeEach(() => setEngineLiveSnapshot(ENGINE_FOR_TESTS))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('DomainStatusSummary', () => {

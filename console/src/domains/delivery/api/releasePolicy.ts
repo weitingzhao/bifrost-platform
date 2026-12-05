@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /** GET /api/v1/release-policy (api/internal/releasepolicy Status). */
@@ -73,8 +72,5 @@ export function releasePolicyBannerState(status: ReleasePolicyStatus | undefined
 }
 
 export async function fetchReleasePolicy(): Promise<ReleasePolicyStatus> {
-  return readThroughEngine('delivery', 'release-policy', {}, async () => {
-    const r = await authedFetch('release-policy', '/api/v1/release-policy')
-    return (await r.json()) as ReleasePolicyStatus
-  })
+  return readThroughEngine('delivery', 'release-policy', {})
 }

@@ -1,5 +1,5 @@
 import type { Member, Membership } from '@bifrost/ui/communication'
-import { viewerRead } from '@/api/approvals'
+import { notServedText } from '@/api/engineGroupRead'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
 
@@ -43,16 +43,14 @@ function parse(body: unknown): SeatRoster {
   return { seats: b.seats, ...(b.commit ? { commit: b.commit } : {}), ...(b.at ? { at: b.at } : {}), ...(b.domains ? { domains: b.domains } : {}), ...(humans ? { humans } : {}) }
 }
 
-/** The roster, through the engine (an unreached engine is said so) or directly; never a quiet switch between them. */
+/** The roster, through the engine (an unreached engine is said so); `viaEngine` false (the engine does not list the
+ *  read, or none runs) fails as not served. */
 export async function fetchSeatRoster(viaEngine: boolean, signal?: AbortSignal): Promise<SeatRoster> {
-  if (viaEngine) {
-    const a = await readEngine<unknown>(PATH, { query: { read: 'seats' }, ...(signal ? { signal } : {}) })
-    if (!a.reached) throw new Error(engineUnreachableText(a))
-    if (a.data == null) throw new Error('seat roster (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
-    return parse(a.data)
-  }
-  const r = await viewerRead('Seat roster', '/api/v1/catalog/seats', signal)
-  return parse(await r.json())
+  if (!viaEngine) throw new Error(notServedText('seats'))
+  const a = await readEngine<unknown>(PATH, { query: { read: 'seats' }, ...(signal ? { signal } : {}) })
+  if (!a.reached) throw new Error(engineUnreachableText(a))
+  if (a.data == null) throw new Error('seat roster (engine): ' + (a.evidence.map(e => e.detail ?? e.outcome).join('; ') || 'no data'))
+  return parse(a.data)
 }
 
 const ROLE: Record<string, Membership['role']> = { owner: 'owner', temporary: 'temporary', human: 'human', outside: 'outside' }

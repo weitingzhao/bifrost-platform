@@ -23,8 +23,15 @@ import { lastActivityWords, stoppedLine } from '@/pages/shell/needs-you/silentTh
 // field through, and every helper answers as it does on the same rows without
 // them; a row without them, P-c2's reader on an old platform, reads as before.
 
-vi.mock('@/api/approvals', () => ({ viewerRead: vi.fn() }))
-const { viewerRead } = await import('@/api/approvals')
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the thread list is read only through the engine (agents · threads), which passes
+// GET /api/v1/agent/threads through unchanged as its data.
+vi.mock('@/api/serverContact', () => ({ serverFetch: vi.fn() }))
+const { serverFetch } = await import('@/api/serverContact')
+const { setEngineLiveSnapshot } = await import('@/api/engineGroupRead')
+const engineAnswers = (data: unknown) => {
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['threads'] } })
+  vi.mocked(serverFetch).mockImplementation(async () => new Response(JSON.stringify({ version: 1, model: 'agents', capturedAt: 'x', provenance: 'live', evidence: [], data })))
+}
 afterEach(() => vi.clearAllMocks())
 
 const newKeys = AGENT_THREAD_SESSION_FIELDS
@@ -38,7 +45,7 @@ const names = (ts: AgentThread[]) => ts.map(t => t.thread)
 
 describe('P-c1 reader, P-c2 answer', () => {
   it('carries every new field through the fetch', async () => {
-    vi.mocked(viewerRead).mockResolvedValue(new Response(JSON.stringify(withFields)))
+    engineAnswers(withFields)
     const res = await fetchAgentThreads()
     const [linked, unlinked, codex, old] = res.threads
     const binding: AgentThreadBinding = linked.binding!
@@ -72,7 +79,7 @@ describe('P-c1 reader, P-c2 answer', () => {
 
 describe('P-c2 reader, the new fields left out', () => {
   it('reads an answer without them as before', async () => {
-    vi.mocked(viewerRead).mockResolvedValue(new Response(JSON.stringify(bare())))
+    engineAnswers(bare())
     const res = await fetchAgentThreads()
     for (const t of res.threads) for (const k of newKeys) expect(t[k]).toBeUndefined()
     expect(names(silentThreads(res.threads))).toEqual(['7c1d9e3b-1111-2222-3333-444455556666'])

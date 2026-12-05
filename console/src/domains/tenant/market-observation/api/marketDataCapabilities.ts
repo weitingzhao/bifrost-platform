@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 /**
  * GET /market/capabilities — what the current Massive subscriptions cover.
@@ -40,9 +39,5 @@ export type CapabilityMatrix = {
 }
 
 export async function fetchMarketDataCapabilities(): Promise<CapabilityMatrix> {
-  return readThroughEngine('tenant', 'market.capabilities', {}, async () => {
-    const r = await serverFetch('/api/v1/plugins/market-data/api/market/capabilities')
-    if (!r.ok) throw new Error(`market capabilities: HTTP ${r.status}`)
-    return (await r.json()) as CapabilityMatrix
-  })
+  return readThroughEngine('tenant', 'market.capabilities', {})
 }

@@ -136,11 +136,19 @@ describe('Command → Laws reads', () => {
     await waitFor(() => expect(screen.getByText(/UI engine not reached: Failed to fetch/)).toBeTruthy())
     expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/agents?read=laws'])
   })
-  it('elsewhere reads the platform directly; an older platform without the framework says unknown', async () => {
-    wire.read.mockResolvedValue(json({ laws: [law('1')] }))
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): where no engine serves the read the page read the platform directly; it now
+  // says the read is not served and makes no platform request.
+  it('elsewhere says the laws are not served by the engine and does not read the platform', async () => {
+    mount()
+    await waitFor(() => expect(screen.getByText(/laws \(engine\): not served by the engine/)).toBeTruthy())
+    expect(wire.read).not.toHaveBeenCalled()
+  })
+  it('an older platform without the framework says unknown', async () => {
+    wire.env = 'stg'
+    wire.read.mockResolvedValue(json({ version: 1, model: 'agents:laws', capturedAt: '2026-11-24T08:00:00Z', provenance: 'live', evidence: [{ source: '/api/v1/agentrt/laws', outcome: 'read', receivedAt: '2026-11-24T08:00:00Z' }], data: { laws: [law('1')] } }))
     mount()
     await waitFor(() => expect(screen.getByText('This platform does not send the framework yet: unknown.')).toBeTruthy())
-    expect(String(wire.read.mock.calls[0][0])).toBe('/api/v1/agentrt/laws')
+    expect(wire.read.mock.calls.map(c => c[0])).toEqual(['/engine/v1/agents?read=laws'])
   })
 })
 

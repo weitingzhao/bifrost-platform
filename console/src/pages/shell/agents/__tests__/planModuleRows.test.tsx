@@ -11,6 +11,8 @@ import { PlanTree } from '../PlanTree'
 import { WorkPlanView } from '../WorkPlanView'
 import { moduleRows, ruleSentence, toGoText, type ModuleRow } from '../planModuleModel'
 import { stepRows } from '../stepStateModel'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -222,8 +224,9 @@ describe('Work → Plan', () => {
   it('shows the module rows above the whole plan for the PROD R4 response', async () => {
     Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } })
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(prod.as_of))
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('/agentrt/plan-view')
-      ? new Response(JSON.stringify(prod), { status: 200 }) : new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })))
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async (input: RequestInfo | URL) => String(input).includes('/agentrt/plan-view')
+      ? new Response(JSON.stringify(prod), { status: 200 }) : new Response(JSON.stringify({ error: 'not_found' }), { status: 404 }))))
     window.location.hash = '#work'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
     // The shell's GET /progress, with R4 the newest round: Work shows the newest round the runtime lists.

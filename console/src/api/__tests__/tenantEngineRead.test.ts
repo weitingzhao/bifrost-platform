@@ -25,7 +25,7 @@ const asked = (i: number) => {
   return { path: url.pathname, query: Object.fromEntries(url.searchParams) }
 }
 
-// 2026-12-02: Console views read through the UI engine where it serves the read; the platform directly only where none runs.
+// 2026-12-02: Console views read through the UI engine where it serves the read.
 it('reads the tenant group through the engine with the same params, answering as the platform did', async () => {
   setEngineLiveSnapshot(TENANT)
 
@@ -56,14 +56,15 @@ it('keeps the ok:false shape when the engine cannot answer a plugin read', async
   expect(await fetchMarketStatus()).toEqual({ ok: false, error: 'market.status (engine): HTTP 502' })
 })
 
-it('reads the platform for a symbol list the engine read does not take, and everywhere without an engine', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the fill rate no longer sends a symbol list the engine read does not take, and
+// with no engine a plugin read gave the platform's answer; now it is the ok:false error saying the engine does not serve it.
+it('reads the fill rate through the engine without a symbol list, and without an engine fails as not served', async () => {
   setEngineLiveSnapshot(TENANT)
-  wire.read.mockResolvedValueOnce(json({ ok: true, tables: {} }))
-  await fetchReadinessFinancialsFillRate({ universe_symbols: ['AAPL', 'MSFT'] })
-  expect(asked(0).path).toBe('/api/v1/plugins/market-data/api/market/readiness/financials-fill-rate')
+  wire.read.mockResolvedValueOnce(json(envelope({ ok: true, tables: {} })))
+  await fetchReadinessFinancialsFillRate()
+  expect(asked(0)).toEqual({ path: '/engine/v1/tenant', query: { read: 'market.financials-fill-rate' } })
 
   setEngineLiveSnapshot(null)
-  wire.read.mockResolvedValueOnce(json({ ok: true }))
-  await fetchMarketStatus()
-  expect(asked(1).path).toBe('/api/v1/plugins/market-data/api/market/status')
+  expect(await fetchMarketStatus()).toEqual({ ok: false, error: 'market.status (engine): not served by the engine' })
+  expect(wire.read).toHaveBeenCalledTimes(1)
 })

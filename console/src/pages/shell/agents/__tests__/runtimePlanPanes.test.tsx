@@ -20,6 +20,8 @@ import rootOnly from '@/api/__fixtures__/agentrt-plan-root-only.testdb.json'
 import { STREAM_PAGE, planStream, streamPage } from '@/test/agentrtPlanStream'
 import { ARCH_NOT_IMPORTED, archRead } from '../useRuntimePlan'
 import { parseRuntimeProgress } from '@/api/agentRuntime'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 // The plan panes read the runtime's plan (2.5 slice 2): GET /plan?root=R2, the import request its head
 // names, and GET /progress's counts, as the platform answered them on a test database (agentrtapi over
@@ -77,7 +79,8 @@ beforeEach(() => {
   source.artifact = 'ok'
   // jsdom here has no working localStorage; the sign-in token is read from it on every request.
   Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined } })
-  vi.stubGlobal('fetch', fetchMock)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetchMock))
 })
 afterEach(() => { cleanup(); clients.forEach(c => c.clear()); clients.length = 0; vi.unstubAllGlobals(); fetchMock.mockClear() })
 

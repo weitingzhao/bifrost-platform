@@ -1,13 +1,13 @@
 import { queryOptions } from '@tanstack/react-query'
-import { authedFetch, parseError } from '@/api/client'
+import { notServedText } from '@/api/engineGroupRead'
 import { engineQueryKey, engineUnreachableText, readEngine } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
-import { fetchDomainPage, type DomainPage, type DomainStatusResponse } from './domainStatus'
+import type { DomainPage, DomainStatusResponse } from './domainStatus'
 
 /*
  * The two catalog reads that list domains and what each owns, shared by every reader so one page never reads them
- * twice: through the engine where it serves the route (its live answer lists it), else the platform directly. An
- * engine that cannot be reached is said so, never a quiet fall back. The engine passes the platform's answers through.
+ * twice: through the engine's routes, which pass the platform's answers through. An engine that cannot be reached is
+ * said so; a route the engine does not list (or no engine) fails as not served, never a read of the platform instead.
  */
 
 export const ENGINE_DOMAINS_PATH = '/engine/v1/domains'
@@ -28,9 +28,9 @@ async function engineData<T>(model: string | null, path: string, query: Record<s
   return a.data
 }
 
-/** What one domain owns (GET /catalog/domain?id=), through the engine's district read where it serves it. */
+/** What one domain owns (GET /catalog/domain?id=), through the engine's district read. */
 export async function readDomainHoldings(id: string, viaEngine: boolean, signal?: AbortSignal): Promise<DomainPage> {
-  if (!viaEngine) return fetchDomainPage(id)
+  if (!viaEngine) throw new Error(notServedText(ENGINE_DISTRICT_PATH))
   return (await engineData<{ holdings: DomainPage }>('district', ENGINE_DISTRICT_PATH, { id }, signal)).holdings
 }
 
@@ -48,13 +48,8 @@ export function domainHoldingsQuery(id: string, viaEngine: boolean) {
  * the whole status, which carries the same domains.
  */
 export async function readDomainLamps(viaEngine: boolean, signal?: AbortSignal): Promise<DomainStatusResponse> {
-  let v: DomainStatusResponse
-  if (viaEngine) v = await engineData<DomainStatusResponse>(null, ENGINE_DOMAINS_PATH, { parts: 'domains' }, signal)
-  else {
-    const r = await authedFetch('domain lamps', '/api/v1/catalog/status?parts=domains', { signal })
-    if (!r.ok) throw await parseError('domain lamps', r)
-    v = (await r.json()) as DomainStatusResponse
-  }
+  if (!viaEngine) throw new Error(notServedText(ENGINE_DOMAINS_PATH))
+  const v = await engineData<DomainStatusResponse>(null, ENGINE_DOMAINS_PATH, { parts: 'domains' }, signal)
   if (v == null || !Array.isArray(v.domains)) throw new Error('domain lamps: incomplete answer; the domains are not known')
   return v
 }

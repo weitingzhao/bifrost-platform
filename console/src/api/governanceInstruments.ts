@@ -1,4 +1,3 @@
-import { authedFetch } from './client'
 import { readThroughEngine } from './engineGroupRead'
 
 /* The laws, Skills and MCP tools the source at main declares (GET /api/v1/governance/instruments). */
@@ -43,6 +42,5 @@ export function parseInstruments(value: unknown): Instruments {
 }
 
 export async function fetchInstruments(signal?: AbortSignal): Promise<Instruments> {
-  return parseInstruments(await readThroughEngine<unknown>('catalog', 'instruments', {},
-    async () => (await authedFetch('Instruments', '/api/v1/governance/instruments', { signal })).json(), signal))
+  return parseInstruments(await readThroughEngine<unknown>('catalog', 'instruments', {}, signal))
 }

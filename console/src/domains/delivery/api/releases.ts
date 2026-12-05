@@ -1,4 +1,3 @@
-import { serverFetch } from '@/api/serverContact'
 import { readThroughEngine } from '@/api/engineGroupRead'
 /** GET /api/v1/releases — finished delivery runs and the commits they built. */
 
@@ -61,11 +60,7 @@ export type RunningImagesResponse = {
 }
 
 export async function fetchRunningImages(): Promise<RunningImagesResponse> {
-  const body = await readThroughEngine<Partial<RunningImagesResponse>>('delivery', 'running-images', {}, async () => {
-    const r = await serverFetch('/api/v1/releases/running-images')
-    if (!r.ok) throw new Error(`running images: HTTP ${r.status}`)
-    return (await r.json()) as Partial<RunningImagesResponse>
-  })
+  const body = await readThroughEngine<Partial<RunningImagesResponse>>('delivery', 'running-images', {})
   return {
     cells: Array.isArray(body.cells) ? body.cells : [],
     error: body.error,
@@ -73,15 +68,8 @@ export async function fetchRunningImages(): Promise<RunningImagesResponse> {
 }
 
 export async function fetchReleaseRecords(limit = 100): Promise<ReleaseListResponse> {
-  const platformRead = async () => {
-    const r = await serverFetch(`/api/v1/releases?limit=${limit}`)
-    if (!r.ok) throw new Error(`releases: HTTP ${r.status}`)
-    return (await r.json()) as Partial<ReleaseListResponse>
-  }
-  // The engine takes limit 1–1000 (the ReleasesPage history limit); any other limit reads the platform as before.
-  const body = Number.isInteger(limit) && limit >= 1 && limit <= 1000
-    ? await readThroughEngine('delivery', 'releases', { limit: String(limit) }, platformRead)
-    : await platformRead()
+  // A limit the engine does not take (its pattern) is left out, and the engine answers its default.
+  const body = await readThroughEngine<Partial<ReleaseListResponse>>('delivery', 'releases', { limit: String(limit) })
   return {
     status: body.status ?? {},
     records: Array.isArray(body.records) ? body.records : [],

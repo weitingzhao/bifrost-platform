@@ -14,6 +14,11 @@ import { NeedsYouPage } from '@/pages/shell/needs-you/NeedsYouPage'
 import { needsYouBadge } from '@/pages/shell/needs-you/needsYouModel'
 import { useNeedsYou } from '@/pages/shell/needs-you/useNeedsYou'
 import planApprovals from '@/api/__fixtures__/agentrt-plan-approvals.testdb.json'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
+
+/** The platform stub behind the engine (engineFromPlatform answers the engine's reads from it). */
+let platform: ReturnType<typeof vi.fn>
 
 const CONTRACT = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -83,9 +88,8 @@ function health(url: string): Response | null {
 }
 
 function stub(questions: () => Response, approvals?: () => Response | Promise<Response>, plan?: () => Promise<Response>) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  platform = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/api/v1/agentrt/progress')) return json({ needs_you: { items: [], count: 0 } })
       if (plan && url.includes('/api/v1/agentrt/plan?')) return plan()
@@ -110,8 +114,8 @@ function stub(questions: () => Response, approvals?: () => Response | Promise<Re
         })
       }
       return json({ error: `unexpected ${url}` }, 500)
-    }),
-  )
+    })
+  vi.stubGlobal('fetch', engineFromPlatform(platform))
 }
 
 const filled = () =>
@@ -170,10 +174,11 @@ describe('Needs you questions', () => {
   })
 
   it('says Needs you: Unknown, not 0, when the question list cannot be read', async () => {
+    // 2026-12-05, 10-cockpit/I92 (ZONE-2): the list is read through the engine; its failure carries the engine's reason.
     stub(() => json({ error: 'boom' }, 500), () => json(buildApprovalListResponse([buildPlatformApproval({ id: 'ap-1' })])))
     render(wrapper(<NeedsYouPage />))
     await waitFor(() => expect(document.querySelector('[data-needs-you-count="Unknown"]')).toBeTruthy())
-    expect(screen.getByText('Could not read questions: boom')).toBeTruthy()
+    expect(screen.getByText('Could not read questions: questions (engine): boom (HTTP 500)')).toBeTruthy()
     expect(document.querySelector('[data-needs-you-count="0"]')).toBeNull()
     expect(screen.queryByText('Nothing is waiting in these lists.')).toBeNull()
     expect(document.querySelector('[data-needs-you-count="1"]')).toBeNull()
@@ -197,7 +202,7 @@ describe('Needs you questions', () => {
     expect(await screen.findByText('Q12 Where is the quota?')).toBeTruthy()
     fail = true
     await client.refetchQueries({ queryKey: ['questions', 'all'] })
-    const stale = await screen.findByText('Could not refresh questions: boom')
+    const stale = await screen.findByText('Could not refresh questions: questions (engine): boom (HTTP 500)')
     expect(stale.getAttribute('data-questions-state')).toBe('stale')
     expect(screen.getByText('Q12 Where is the quota?')).toBeTruthy()
     expect(document.querySelector('[data-needs-you-count="Unknown"]')).toBeTruthy()
@@ -333,7 +338,7 @@ describe('Needs you questions', () => {
     listed.unmount()
 
     window.location.hash = `#questions?id=${String(question.id)}`
-    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+    platform.mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url.includes('/api/v1/agentrt/progress')) return json({ needs_you: { items: [], count: 0 } })
       if (url.includes('/api/v1/agent/progress')) return json({ document: null })
@@ -354,7 +359,7 @@ describe('Needs you questions', () => {
     render(wrapper(<NeedsYouPage />))
     await screen.findByText(/Q12 /)
     const listCalls = () =>
-      vi.mocked(fetch).mock.calls.filter(call => String(call[0]).includes('/api/v1/questions?status=all')).length
+      platform.mock.calls.filter(call => String(call[0]).includes('/api/v1/questions?status=all')).length
     const before = listCalls()
     expect(before).toBeGreaterThan(0)
     await act(async () => {
@@ -389,7 +394,7 @@ describe('Needs you questions', () => {
     fail = true
     await client.refetchQueries({ queryKey: ['questions', 'all'] })
     await waitFor(() => expect(document.querySelector('[data-needs-you-count="Unknown"]')).toBeTruthy())
-    expect(await screen.findByText('Could not refresh questions: boom')).toBeTruthy()
+    expect(await screen.findByText('Could not refresh questions: questions (engine): boom (HTTP 500)')).toBeTruthy()
     expect(screen.getByText(/Q12 /)).toBeTruthy()
     expect(screen.queryByText('Nothing is waiting in these lists.')).toBeNull()
     expect(badgeText().some(text => /\d/.test(text))).toBe(false)
@@ -405,7 +410,7 @@ describe('Needs you questions', () => {
     fail = true
     await client.refetchQueries({ queryKey: ['questions', 'all'] })
     await waitFor(() => expect(document.querySelector('[data-needs-you-count="Unknown"]')).toBeTruthy())
-    expect(screen.getByText('Could not refresh questions: boom')).toBeTruthy()
+    expect(screen.getByText('Could not refresh questions: questions (engine): boom (HTTP 500)')).toBeTruthy()
     expect(screen.queryByText('Nothing is waiting in these lists.')).toBeNull()
   })
 })

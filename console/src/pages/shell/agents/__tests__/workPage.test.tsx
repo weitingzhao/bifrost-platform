@@ -9,6 +9,8 @@ import tasksFixture from '@/api/__fixtures__/agentrt-tasks-M-2.prod.json'
 import eventsFixture from '@/api/__fixtures__/agentrt-events-mission-M-2.prod.json'
 import { PlatformAuthContext } from '@/hooks/platformAuthContext'
 import { OwnerConsolePage } from '@/pages/shell/owner/OwnerConsolePage'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => 'owner-token' }))
 
@@ -89,7 +91,8 @@ beforeEach(() => {
     if (url.includes('/agentrt/events?stream=mission')) return json(eventsFixture)
     return json({ error: 'not_found', message: 'not in this test' }, 404)
   })
-  vi.stubGlobal('fetch', fetcher)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetcher))
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -223,7 +226,7 @@ describe('what cannot be read says Unknown', () => {
     failing = /plan-view/
     page('#work')
     const card = await summary()
-    await waitFor(() => expect(within(card).getByRole('alert')).toHaveTextContent('Unknown · Plan view'))
+    await waitFor(() => expect(within(card).getByRole('alert')).toHaveTextContent('Unknown · plan-view (engine): unavailable'))
     expect(card).toHaveTextContent('No successful snapshot yet.')
     expect(within(card).getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Modules' })).toBeNull()

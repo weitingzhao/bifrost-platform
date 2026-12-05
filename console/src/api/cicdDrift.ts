@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
@@ -22,8 +21,7 @@ export type CicdDrift = { recorded: boolean; every: string; at?: string; record?
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export async function fetchCicdDrift(signal?: AbortSignal): Promise<CicdDrift> {
-  const value: unknown = await readThroughEngine('delivery', 'cicd-drift', {}, async () =>
-    await (await authedFetch('cicd drift', '/api/v1/delivery/cicd-drift', { signal })).json() as unknown, signal)
+  const value: unknown = await readThroughEngine('delivery', 'cicd-drift', {}, signal)
   if (!record(value) || typeof value.recorded !== 'boolean') throw new Error('cicd drift: the answer has no recorded flag')
   if (value.recorded) {
     const r = value.record

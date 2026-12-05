@@ -16,6 +16,8 @@ import { PlanModuleRows } from '../PlanModuleRows'
 import { WorkPlanView } from '../WorkPlanView'
 import { actionsLeft, moduleOf, moduleScopes, needsNow, planActivity, type ShellReads } from '../moduleDetailModel'
 import { allRequests, AT, FAR, openRequests, progress, Q_BLOCKED, Q_CHANGE, Q_GONE, Q_MISSION, Q_OPEN, Q_RULE, question, questions, r5, r5Raw } from './moduleDetailFixture'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -54,7 +56,8 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).includes('/agentrt/plan-view?root=R5')
     ? new Response(JSON.stringify(r5Raw()), { status: 200 }) : new Response('{}', { status: 599 }))
-  vi.stubGlobal('fetch', fetcher)
+  setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+  vi.stubGlobal('fetch', engineFromPlatform(fetcher))
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 

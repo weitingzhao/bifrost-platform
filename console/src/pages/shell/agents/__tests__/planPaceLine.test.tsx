@@ -4,6 +4,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parsePlanPace } from '@/api/planPace'
 import { PlanPaceLine } from '../PlanPaceLine'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS, engineFromPlatform } from '@/test/engineAnswers'
 
 vi.mock('@/api/client', async original => ({ ...await original<object>(), operatorToken: () => '' }))
 
@@ -42,7 +44,8 @@ describe('the round pace line (R5:5.5-13 slice 1)', () => {
 
   it('shows the platform sentence as it comes, with the days in its title', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 }))
-    vi.stubGlobal('fetch', fetcher)
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', engineFromPlatform(fetcher))
     show()
     const line = await screen.findByText(answer.summary)
     expect(line).toHaveAttribute('data-plan-pace', 'ok')
@@ -52,7 +55,8 @@ describe('the round pace line (R5:5.5-13 slice 1)', () => {
   })
 
   it('says Unknown and why when the platform has no such route (an older server)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'not_found' }), { status: 404 })))
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
+    vi.stubGlobal('fetch', engineFromPlatform(vi.fn(async () => new Response(JSON.stringify({ error: 'not_found' }), { status: 404 }))))
     show()
     const line = await screen.findByText(/^Pace Unknown · /)
     expect(line).toHaveAttribute('data-plan-pace', 'unknown')

@@ -8,6 +8,15 @@ import { REQUEST_SUBMITTED_WAITING } from '@/components/shell/RequestActionButto
 import { PLATFORM_TOKEN_KEY } from '@/lib/platformAuth'
 import { NOTHING_NEEDS_YOU } from '@/pages/shell/releases/ReleaseNeedsYouSection'
 import { ReleasesPage } from '@/pages/shell/releases/ReleasesPage'
+import { setEngineLiveSnapshot } from '@/api/engineGroupRead'
+import { ENGINE_FOR_TESTS } from '@/test/engineAnswers'
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): the reads go through the engine, which passes the platform answers stubbed on
+// fetch here through (engineFromPlatform at serverFetch, so the fetch stub still sees each platform route).
+vi.mock('@/api/serverContact', async original => {
+  const actual = await original<typeof import('@/api/serverContact')>()
+  const { engineFromPlatform } = await import('@/test/engineAnswers')
+  return { ...actual, serverFetch: engineFromPlatform((input, init) => actual.serverFetch(input, init)) }
+})
 
 function installStorage(): void {
   const mem = new Map<string, string>()
@@ -287,6 +296,7 @@ function installFetch() {
 describe('ReleasesPage', () => {
   beforeEach(() => {
     installStorage()
+    setEngineLiveSnapshot(ENGINE_FOR_TESTS)
     policyResponse = () => json(policyStatus())
     gitopsFails = false
     gitopsUnmarked = false
@@ -489,7 +499,8 @@ describe('ReleasesPage', () => {
   it('says the policy decisions are not known when the audit cannot be read', async () => {
     auditResponse = () => json({ error: 'down' }, 503)
     render(wrapper(<ReleasesPage />))
-    expect(await screen.findByText('Audit records could not be read: audit: HTTP 503. What the policy decided is not known.')).toBeTruthy()
+    // 2026-12-05, 10-cockpit/I92 (ZONE-2): the reason is the engine's (read, detail and status), not the platform's.
+    expect(await screen.findByText('Audit records could not be read: audit (engine): down (HTTP 503). What the policy decided is not known.')).toBeTruthy()
     expect(screen.queryByTestId('release-policy-decisions-summary')).toBeNull()
   })
 

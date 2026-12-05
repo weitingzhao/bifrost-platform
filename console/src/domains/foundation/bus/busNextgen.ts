@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
@@ -54,8 +53,7 @@ export function movedWithoutEvidence(r: NextgenReader): boolean {
 }
 
 export async function fetchBusNextgen(): Promise<BusNextgen> {
-  return readThroughEngine('bus', 'nextgen', {}, async () =>
-    (await (await authedFetch('bus nextgen', '/api/v1/bus/nextgen')).json()) as BusNextgen)
+  return readThroughEngine<BusNextgen>('bus', 'nextgen', {})
 }
 
 export type ContractTopic = { tenant: string; type: string; version: number; publisher: string; domain?: string; guarantee: string; consumers: string[]; exports?: string[]; console_keys?: string[][]; console_settle_ms?: number }
@@ -66,8 +64,7 @@ export type ContractClient = { tenant: string; name: string; kind: string; lost_
 export type BusContract = { topics: ContractTopic[]; subscriptions: ContractRow[]; clients: ContractClient[] }
 
 export async function fetchBusContract(): Promise<BusContract> {
-  const b = await readThroughEngine('bus', 'contract', {}, async () =>
-    (await (await authedFetch('bus contract', '/api/v1/bus/contract')).json()) as BusContract)
+  const b = await readThroughEngine<BusContract>('bus', 'contract', {})
   return { topics: b.topics ?? [], subscriptions: b.subscriptions ?? [], clients: b.clients ?? [] }
 }
 
@@ -132,8 +129,7 @@ export type WeekCounts = { counts: Map<string, number>; window?: { from: string;
  */
 export async function fetchBusWeekCounts(env: string): Promise<WeekCounts> {
   type Body = { readings?: EvalReading[]; window?: { from: string; to: string } }
-  const b = await readThroughEngine('bus', 'evaluation', { days: '7', name: 'bus_events' }, async () =>
-    (await (await authedFetch('bus events, 7 days', '/api/v1/readings/evaluation?days=7&name=bus_events')).json()) as Body)
+  const b = await readThroughEngine<Body>('bus', 'evaluation', { days: '7', name: 'bus_events' })
   return { counts: weekCounts(b.readings ?? [], env), window: b.window }
 }
 

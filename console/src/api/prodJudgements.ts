@@ -1,4 +1,3 @@
-import { authedFetch } from '@/api/client'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /** One judgement of the PROD head-release loop, as GET /api/v1/delivery/prod-judgements answers it (headrelease.ProdJudgement). */
@@ -15,8 +14,7 @@ const record = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 
 /** The newest judgements of the last 7 days, newest first. */
 export const fetchProdJudgements = async (signal?: AbortSignal): Promise<ProdJudgements> => {
-  const value: unknown = await readThroughEngine<unknown>('delivery', 'prod-judgements', { limit: '5' },
-    async () => (await authedFetch('PROD judgements', '/api/v1/delivery/prod-judgements?limit=5', { signal })).json(), signal)
+  const value: unknown = await readThroughEngine<unknown>('delivery', 'prod-judgements', { limit: '5' }, signal)
   if (!record(value) || typeof value.mode !== 'string' || !Array.isArray(value.judgements)
     || !value.judgements.every(j => record(j) && typeof j.at === 'string' && typeof j.result === 'string' && record(j.record)
       && (j.repo === undefined || typeof j.repo === 'string'))) {

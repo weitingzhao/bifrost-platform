@@ -89,7 +89,9 @@ it('groups letters by thread only as the read links them: the first topic, else 
   expect(screen.getByText(/Choose a person/)).toBeTruthy()
 })
 
-it('reads the letters through the engine where it lists them, else directly, for the read\'s whole window', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): where the engine does not list letters they were read from the platform; now
+// the read fails as not served and the platform is not asked.
+it('reads the letters through the engine where it lists them, else fails as not served, for the read\'s whole window', async () => {
   vi.resetModules()
   const readEngine=vi.fn(async()=>({reached:true,data:read,evidence:[]}))
   const viewerRead=vi.fn(async()=>new Response(JSON.stringify(read)))
@@ -98,11 +100,12 @@ it('reads the letters through the engine where it lists them, else directly, for
   const m=await import('../letters')
   expect(m.engineLettersOn({routes:[],listed:{agents:['letters']}} as never)).toBe(true)
   expect(m.engineLettersOn({routes:[],listed:{agents:['seats']}} as never)).toBe(false)
-  await m.fetchLetters(true,'2026-11-25T23:00:00Z')
+  const got=await m.fetchLetters(true,'2026-11-25T23:00:00Z')
   expect(readEngine).toHaveBeenCalledWith('/engine/v1/agents',{query:{read:'letters',since:'2026-11-25T23:00:00Z',limit:'500'}})
-  const got=await m.fetchLetters(false,'2026-11-25T23:00:00Z')
-  expect(viewerRead).toHaveBeenCalledWith('Letters','/api/v1/agentrt/letters?since=2026-11-25T23%3A00%3A00Z&limit=500',undefined)
   expect(got.letters).toHaveLength(6)
+  await expect(m.fetchLetters(false,'2026-11-25T23:00:00Z')).rejects.toThrow('letters (engine): not served by the engine')
+  expect(readEngine).toHaveBeenCalledTimes(1)
+  expect(viewerRead).not.toHaveBeenCalled()
   expect(m.lettersSince(Date.parse('2026-12-02T23:00:30Z'))).toBe('2026-11-25T23:01:00Z')
   vi.doUnmock('@/api/engine'); vi.doUnmock('@/api/approvals')
 })

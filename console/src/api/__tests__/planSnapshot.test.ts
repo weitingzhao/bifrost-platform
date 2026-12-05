@@ -5,8 +5,9 @@ import page2 from '../__fixtures__/plan-view-handler-page2.json'
 import signoff from '../__fixtures__/plan-view-signoff.generated.json'
 import { fetchPlanSnapshot, parsePlanSnapshot } from '../planSnapshot'
 
-vi.mock('../client', () => ({ authedFetch: vi.fn() }))
-const { authedFetch } = await import('../client')
+vi.mock('../serverContact', () => ({ serverFetch: vi.fn() }))
+const { serverFetch } = await import('../serverContact')
+const { setEngineLiveSnapshot } = await import('../engineGroupRead')
 afterEach(() => vi.clearAllMocks())
 describe('generated sign-off readiness contract', () => {
   it('accepts Not started only in owner_later, with an empty candidate list', () => {
@@ -81,10 +82,14 @@ describe('PV1 snapshot contract captured from the HTTP handler', () => {
     expect(() => parsePlanSnapshot(value, 'R4')).toThrow(/Plan view/)
   })
   it('refuses a response belonging to another root', () => expect(() => parsePlanSnapshot(fixture, 'R3')).toThrow())
+  // 2026-12-05, 10-cockpit/I92 (ZONE-2): read only through the engine (agents · plan-view), the cursor as it is.
   it('fetches one snapshot with an encoded root and cursor, forwards cancellation', async () => {
-    vi.mocked(authedFetch).mockResolvedValue(new Response(JSON.stringify(fixture)))
+    setEngineLiveSnapshot({ routes: [], listed: { agents: ['plan-view'] } })
+    vi.mocked(serverFetch).mockResolvedValue(new Response(JSON.stringify({ version: 1, model: 'agents', capturedAt: 'x', provenance: 'live', evidence: [], data: fixture })))
     const signal = new AbortController().signal
     await fetchPlanSnapshot('R4', signal, 'cursor+/=')
-    expect(authedFetch).toHaveBeenCalledWith('Plan view', '/api/v1/agentrt/plan-view?root=R4&recent_cursor=cursor%2B%2F%3D', { signal })
+    const [url, init] = vi.mocked(serverFetch).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/engine/v1/agents?read=plan-view&root=R4&recent_cursor=cursor%2B%2F%3D')
+    expect(init.signal).toBe(signal)
   })
 })

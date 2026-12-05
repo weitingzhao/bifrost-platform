@@ -1,4 +1,3 @@
-import { viewerRead } from '@/api/approvals'
 import { readThroughEngine } from '@/api/engineGroupRead'
 
 /** in_turn: mid-turn and heard from; silent: mid-turn and quiet past its threshold; idle: turn ended; waiting_owner: waiting for the person; host_lost: the host's heartbeat is too old; superseded: quiet session replaced by a later sidebar turn. */
@@ -189,9 +188,7 @@ export const AGENT_THREADS_REFRESH_MS = 30_000
 
 /** Viewer-level read, with the same token fallback as the approvals list (phone app). */
 export async function fetchAgentThreads(): Promise<AgentThreadsResponse> {
-  // Through the engine when it lists agents/threads (0.25.0); the platform read otherwise.
-  const body = await readThroughEngine('agents', 'threads', {}, async () =>
-    (await (await viewerRead('Agent threads', '/api/v1/agent/threads')).json()) as AgentThreadsResponse)
+  const body = await readThroughEngine<AgentThreadsResponse>('agents', 'threads', {})
   return { ...body, threads: body.threads ?? [], hosts: body.hosts ?? [] }
 }
 

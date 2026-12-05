@@ -18,7 +18,7 @@ const asked = (i: number) => {
   return { path: url.pathname, query: Object.fromEntries(url.searchParams) }
 }
 
-// 2026-12-02: Console views read through the UI engine where it serves the read; the platform directly only where none runs.
+// 2026-12-02: Console views read through the UI engine where it serves the read.
 it('reads the delivery group through the engine with the params it allows, parsing the answer as before', async () => {
   setEngineLiveSnapshot(DELIVERY)
   wire.read.mockResolvedValueOnce(json(envelope({ pipelines: [{ name: 'bifrost-deliver-stg' }] })))
@@ -38,15 +38,22 @@ it('reads the delivery group through the engine with the params it allows, parsi
   expect(asked(3).query).toEqual({ read: 'prod-judgements', limit: '5' })
 })
 
-it('keeps reads the engine does not list, and limits outside its range, on the platform', async () => {
+// 2026-12-05, 10-cockpit/I92 (ZONE-2): a read the engine did not list, and a releases limit outside its range, read the
+// platform; now an unlisted read fails as not served, pipeline runs go through delivery · pipeline-runs, and any limit
+// goes to the engine (it leaves out a value its pattern does not take).
+it('fails an unlisted read as not served, and sends pipeline runs and every releases limit to the engine', async () => {
   setEngineLiveSnapshot(DELIVERY)
-  wire.read.mockResolvedValueOnce(json({ runs: [] }))
-  await fetchPipelineRuns('bifrost-deliver-stg')
-  expect(asked(0).path).toBe('/api/v1/delivery/pipelines/bifrost-deliver-stg/runs')
+  await expect(fetchPipelineRuns('bifrost-deliver-stg')).rejects.toThrow('pipeline-runs (engine): not served by the engine')
+  expect(wire.read).not.toHaveBeenCalled()
 
-  wire.read.mockResolvedValueOnce(json({ records: [] }))
+  setEngineLiveSnapshot({ routes: [], listed: { delivery: [...DELIVERY.listed.delivery, 'pipeline-runs'] } })
+  wire.read.mockResolvedValueOnce(json(envelope({ runs: [] })))
+  await fetchPipelineRuns('bifrost-deliver-stg')
+  expect(asked(0)).toEqual({ path: '/engine/v1/delivery', query: { read: 'pipeline-runs', name: 'bifrost-deliver-stg' } })
+
+  wire.read.mockResolvedValueOnce(json(envelope({ records: [] })))
   await fetchReleaseRecords(0)
-  expect(asked(1)).toEqual({ path: '/api/v1/releases', query: { limit: '0' } })
+  expect(asked(1)).toEqual({ path: '/engine/v1/delivery', query: { read: 'releases', limit: '0' } })
 })
 
 it('fails with the engine reason when the engine serves the read but has no answer', async () => {
