@@ -32,6 +32,8 @@ const (
 	OutcomeOpen = "open"
 	// OutcomeLeft is an item whose round was taken away without a new one.
 	OutcomeLeft = "left"
+	// OutcomeInRound is an item still in a round that goes on.
+	OutcomeInRound = "in_round"
 )
 
 var (
@@ -116,8 +118,8 @@ type RoundView struct {
 	// Items are the items whose stays include this round.
 	Items []string `json:"items"`
 	// Outcomes counts the stays by how they left the round (done,
-	// carried, dropped, left, open) or "" for those still in a round
-	// that has not ended.
+	// carried, dropped, left, open) or in_round for those still in a
+	// round that has not ended.
 	Outcomes map[string]int `json:"outcomes"`
 	// CarriedTo counts the items carried out of this round by the round
 	// they went to.
@@ -133,7 +135,7 @@ type RoundStay struct {
 	LeftAt   *time.Time `json:"left_at,omitempty"`
 	// Outcome is how the item left (done, carried, dropped, left) or, for
 	// the round it is in, done when it reads ok, dropped when dropped, open
-	// when the round ended without it, and "" while the round goes on.
+	// when the round ended without it, and in_round while the round goes on.
 	Outcome string `json:"outcome,omitempty"`
 	To      string `json:"to,omitempty"`
 	Why     string `json:"why,omitempty"`
@@ -184,6 +186,8 @@ func stays(vs []Version, status string, ended map[string]*time.Time) []RoundStay
 			out[cur].Outcome = OutcomeDone
 		case ended[out[cur].Round] != nil:
 			out[cur].Outcome = OutcomeOpen
+		default:
+			out[cur].Outcome = OutcomeInRound
 		}
 	}
 	return out

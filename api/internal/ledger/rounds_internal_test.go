@@ -65,7 +65,7 @@ func TestStaysReadFromVersions(t *testing.T) {
 	}
 	ends := map[string]*time.Time{"l/R1": tp("2026-12-05T09:00:00Z"), "l/R2": nil}
 	st := stays(vs, StatePending, ends)
-	if len(st) != 2 || st[0].Outcome != OutcomeCarried || st[0].To != "l/R2" || !st[0].JoinedAt.Equal(at(2)) || st[1].Outcome != "" {
+	if len(st) != 2 || st[0].Outcome != OutcomeCarried || st[0].To != "l/R2" || !st[0].JoinedAt.Equal(at(2)) || st[1].Outcome != OutcomeInRound {
 		t.Fatalf("carried then in progress: %+v", st)
 	}
 	if st = stays(vs, StateOK, ends); st[1].Outcome != OutcomeDone {
@@ -93,7 +93,7 @@ func TestRoundsCountOutcomesAndCandidates(t *testing.T) {
 	}
 	items := []ItemView{
 		{ID: "l/I1", Kind: KindItem, Rounds: []RoundStay{{Round: "l/R1", Outcome: OutcomeDone}}, State: State{Status: StateOK}},
-		{ID: "l/I2", Kind: KindItem, Rounds: []RoundStay{{Round: "l/R1", Outcome: OutcomeCarried, To: "l/R2"}, {Round: "l/R2"}}, State: State{Status: StatePending}},
+		{ID: "l/I2", Kind: KindItem, Rounds: []RoundStay{{Round: "l/R1", Outcome: OutcomeCarried, To: "l/R2"}, {Round: "l/R2", Outcome: OutcomeInRound}}, State: State{Status: StatePending}},
 		{ID: "l/I3", Kind: KindItem, Title: "next", State: State{Status: StateUnknown}},
 		{ID: "l/I4", Kind: KindItem, State: State{Status: StateOK}},
 	}
