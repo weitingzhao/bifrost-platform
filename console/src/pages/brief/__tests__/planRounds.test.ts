@@ -44,6 +44,22 @@ describe('roundsOf', () => {
     expect(r.pickedView?.groups[1].items[0].note).toBe('→ R2')
     expect(r.pickedView?.back).toBe(href(null))
   })
+  // LANE-FACE2-ROUNDS, 2026-12-05 PROD check of 1702ec87: R1's card said 5 done, its list showed 1, because the line's
+  // read serves only its 5 newest done items. The rest are named by id with their outcome counts so the list adds up.
+  it('names the round items the read does not hold, so the list adds up to the card', () => {
+    const r1 = { ...rounds[1], items: [`${L}/I9`, `${L}/I12`, `${L}/I13`, `${L}/I4`, `${L}/I5`] }
+    const r = roundsOf([rounds[0], r1], [], entries, L, 'R1', href, items => stages(items.length), now)!
+    const last = r.pickedView!.groups.at(-1)!
+    expect(last.key).toBe('unread')
+    expect(last.items.map(i => i.id)).toEqual(['I4', 'I5'])
+    expect(last.name).toContain('4 done, 4 carried in R1')
+  })
+  // Its control: R1 with every item in the read has no such group.
+  it('a round whose items are all in the read has no unread group', () => {
+    const r1 = { ...rounds[1], items: [`${L}/I9`, `${L}/I12`, `${L}/I13`] }
+    const r = roundsOf([rounds[0], r1], [], entries, L, 'R1', href, items => stages(items.length), now)!
+    expect(r.pickedView!.groups.map(g => g.key)).toEqual(['done', 'carried'])
+  })
   // Its control: a line that writes no round reads nothing here, and its page stays as it was.
   it('a line with no round has none', () => {
     expect(roundsOf(undefined, undefined, entries, L, null, href, () => stages(1), now)).toBeNull()

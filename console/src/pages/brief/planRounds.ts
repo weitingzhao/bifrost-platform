@@ -142,16 +142,35 @@ export function roundsOf(
   const pr = rs.find(r => short(r.id) === picked)
   const pickedView = pr && pr !== current ? {
     id: picked, title: pr.title, state: pr.state, back: hrefOf(null),
-    groups: [...groupBy(staysIn(pr.id), x => x.s.outcome ?? '')].map(([k, xs]) => ({
+    groups: [...[...groupBy(staysIn(pr.id), x => x.s.outcome ?? '')].map(([k, xs]) => ({
       key: k || 'in_round', name: (OUTCOME_NAME[k] ?? (r => `${k} in ${r}`))(picked),
       items: (xs ?? []).map(({ e, s }) => ({ id: short(e.id), title: e.title, status: e.status ?? null,
         note: s.outcome === 'carried' && s.to ? `→ ${short(s.to)}` : s.outcome === 'dropped' ? `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}` : null })),
-    })).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)),
+    })).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)), ...unread(pr, entries, picked)],
   } : null
   const shown = want ? (pr === current ? `Showing ${picked}, the round going on.` : pr ? `Showing ${picked} as it ${pr.state === 'past' ? 'closed' : 'stands'}; the page below is the line now.` : 'Showing the candidates for the next round.')
     : current ? `Showing ${picked}, the round going on (started ${current.started ? ct(current.started) : '–'} CT).`
       : `No round going on; showing ${picked}, the latest.`
   return { cards, links, picked, pickedView, stages: roundStages, candidates: cands, shown }
+}
+/**
+ * The round's items the page's read of the ledger does not hold: the line read serves only its newest done items,
+ * so most of an older round's done items are not in it. The card's counts are the ledger's own (outcomes); this
+ * group names the rest by id, and how many of each outcome they are, so the list adds up to the card.
+ */
+function unread(r: LedgerRound, entries: readonly Entry[], picked: string): RoundGroup[] {
+  const have = new Set(entries.map(e => e.id))
+  const missing = (r.items ?? []).filter(id => !have.has(id))
+  if (!missing.length) return []
+  const seen = new Map<string, number>()
+  for (const e of entries) for (const s of e.rounds ?? []) if (s.round === r.id) seen.set(s.outcome ?? '', (seen.get(s.outcome ?? '') ?? 0) + 1)
+  const short_ = Object.entries(r.outcomes ?? {}).map(([k, n]) => [k, n - (seen.get(k) ?? 0)] as const).filter(([, n]) => n > 0)
+    .sort(([a], [b]) => ORDER.indexOf(a || 'in_round') - ORDER.indexOf(b || 'in_round'))
+  const what = short_.map(([k, n]) => `${n} ${k || 'in_round'}`).join(', ')
+  return [{
+    key: 'unread', name: `Not in this read${what ? ` (${what} in ${picked})` : ''}: the line's read serves only its newest done items`,
+    items: missing.map(id => ({ id: short(id), title: short(id), status: null, note: 'title not in this read' })),
+  }]
 }
 function groupBy<T>(xs: T[], key: (x: T) => string): Map<string, T[]> {
   const m = new Map<string, T[]>()
