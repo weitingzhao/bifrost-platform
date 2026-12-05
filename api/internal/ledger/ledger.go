@@ -327,6 +327,19 @@ func labelsOK(l map[string]string) bool {
 	return true
 }
 
+// lineOf is the entry's line: the one sent, or when none is sent the seat id
+// its id starts with (<line>/<letter><n>), so a writer need not say it twice.
+// check still refuses an id whose prefix is not the line.
+func lineOf(e Entry) string {
+	if e.Line != "" {
+		return e.Line
+	}
+	if i := strings.LastIndex(e.ID, "/"); i > 0 {
+		return e.ID[:i]
+	}
+	return ""
+}
+
 // Stream is a line's stream.
 func Stream(line string) string { return "ledger:" + line }
 
@@ -345,6 +358,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		h.At = h.At.UTC().Truncate(time.Second)
 		e.HandedTo = &h
 	}
+	e.Line = lineOf(e)
 	if err := e.check(); err != nil {
 		return Version{}, err
 	}
