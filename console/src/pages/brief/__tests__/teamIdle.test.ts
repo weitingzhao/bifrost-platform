@@ -55,3 +55,21 @@ describe('mail waiting unread', () => {
     expect(idleView(withMail({ unheard: [], mail_read: false }), null).mail?.reason).toMatch(/^mail waiting not read/)
   })
 })
+
+// Task m_01M94381TB (10-cockpit/I29), 2026-12-05: on PROD part=idle every row read local_…, so nobody could tell which
+// line it was; and local_ff908947 read "quiet 942 min" above and "in a foreground wait" below. A row leads with the
+// map's name (the id stays in the title), and a side that has mail waiting says it on its own row, once.
+describe('who is idle, by name', () => {
+  const data = { teams: [{ opener: 'thread:local_chief', sides: [{ thread: 'thread:local_ff908947-49a5', reason: 'working', quiet_minutes: 942, waits_on: 'thread:local_x' }] }], sides_read: true,
+    unheard_after_minutes: 30, unheard: [
+      { thread: 'thread:local_ff908947-49a5', unread: 3, oldest_at: '2026-12-05T01:00:00Z', waiting_minutes: 1213, busy: true },
+      { thread: 'thread:local_9cfcf96d-24e6', unread: 5, oldest_at: '2026-12-05T05:00:00Z', waiting_minutes: 973, busy: true },
+    ] }
+  it('names each thread from the map, and says a side\'s mail on its row only', async () => {
+    const { threadLead } = await import('../teamIdle')
+    const v = idleView({ ok: true, data }, 'thread:local_chief', { 'local_ff908947-49a5': 'ui-console', local_x: '5-approvals' })
+    expect(v.rows[0]).toMatchObject({ name: 'ui-console', waitsOn: '5-approvals', mail: { unread: 3, waitingMinutes: 1213 } })
+    expect(v.mail?.rows.map(m => m.thread)).toEqual(['local_9cfcf96d-24e6'])
+    expect(threadLead(v.mail!.rows[0].thread, v.mail!.rows[0].name)).toBe('9cfcf96d')
+  })
+})

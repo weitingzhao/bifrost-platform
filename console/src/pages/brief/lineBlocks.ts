@@ -1,9 +1,9 @@
 import { noReplyOf } from './noReply'
-import { idleView, IDLE_KINDS, IDLE_LABEL } from './teamIdle'
+import { idleView, IDLE_KINDS, IDLE_LABEL, threadLead } from './teamIdle'
 import { notMovingOf } from './notMoving'
 import type { TeamIdleRead } from './teamIdle'
 import type { LettersRead } from './noReply'
-import { type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows } from './handedOut'
+import { type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows, namesOf } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
 import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
@@ -370,7 +370,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     round: goingOn?.id ?? null, items: goingOn ? [...inProgress, ...notStartedItems] : [],
     conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null })),
   }
-  const idle = idleView(release.teamIdle, seatSession)
+  const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
   const push = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
   // The round-3 sections only where their reads were asked (the page's live reads); another face is as before.
   const round3 = release.teamIdle != null || release.unanswered != null
@@ -514,9 +514,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'happening': !round3 ? [] : [head('Happening now', recent.rows.length ? `${Math.min(recent.rows.length, 12)} newest` : recent.reason ?? 'none'),
       ...recent.rows.slice(0, 12).map(r => [{ text: r.text, sub: `${r.kind} · ${r.item}` }, muted(r.who), muted('–'), muted('–'), { text: `${r.ago} ago` }] as Cell[])],
     'idle': !round3 ? [] : [head('Who is idle and why', idle.reason ?? IDLE_KINDS.map(k => `${IDLE_LABEL[k]} ${idle.counts[k] ?? 'not measured'}`).join(' · ')),
-      ...idle.rows.map(r => [{ text: r.thread, sub: r.label }, { text: r.waitsOn ? `waits on ${r.waitsOn}` : '–' }, muted(`${r.openTasks} open`), muted('–'), { text: r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : '–' }] as Cell[]),
+      ...idle.rows.map(r => [{ text: threadLead(r.thread, r.name), sub: r.mail ? `${r.label} · ${r.mail.unread} unread, oldest ${r.mail.waitingMinutes} min` : r.label }, { text: r.waitsOn ? `waits on ${r.waitsOn}` : '–' }, muted(`${r.openTasks} open`), muted('–'), { text: r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : '–' }] as Cell[]),
       ...(idle.mail ? [head('Mail waiting unread', idle.mail.reason ?? `${idle.mail.rows.length} thread${idle.mail.rows.length === 1 ? '' : 's'}`),
-        ...idle.mail.rows.map(m => [{ text: m.thread, sub: m.label }, { text: `${m.unread} unread` }, muted(`oldest ${m.waitingMinutes} min`), muted('–'), muted('–')] as Cell[])] : [])],
+        ...idle.mail.rows.map(m => [{ text: threadLead(m.thread, m.name), sub: m.label }, { text: `${m.unread} unread` }, muted(`oldest ${m.waitingMinutes} min`), muted('–'), muted('–')] as Cell[])] : [])],
     'push': !round3 ? [] : [head('Not moving', push.groups.length ? `${push.groups.length} groups` : 'none'),
       ...push.groups.flatMap(g => [[{ text: `${g.title}: ${g.cause}`, sub: `start here: ${g.root.who ?? 'nobody named'} · ${g.root.what}`, span: 5 }] as Cell[], ...g.rows.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])]),
       ...(push.waitingNotStuck.length ? [head('Waiting, not stuck', push.waitingNotStuck.length), ...push.waitingNotStuck.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])] : [])],

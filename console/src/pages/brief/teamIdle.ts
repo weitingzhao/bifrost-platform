@@ -33,8 +33,8 @@ export type TeamIdleRead = {
   unheard?: UnheardThread[]; mail_read?: boolean; unheard_after_minutes?: number
 }
 
-export type IdleRow = { thread: string; kind: IdleKind | null; label: string; waitsOn: string | null; quietMinutes: number | null; openTasks: number; lastBeat: string | null }
-export type MailRow = { thread: string; unread: number; waitingMinutes: number; busy: boolean; label: string }
+export type IdleRow = { thread: string; name: string | null; mail: { unread: number; waitingMinutes: number } | null; kind: IdleKind | null; label: string; waitsOn: string | null; quietMinutes: number | null; openTasks: number; lastBeat: string | null }
+export type MailRow = { thread: string; name: string | null; unread: number; waitingMinutes: number; busy: boolean; label: string }
 /** Threads with letters waiting unread (the read's unheard): who, how many, how long the oldest has waited. */
 export type MailView = { rows: MailRow[]; after: number | null; reason: string | null }
 export type IdleView = {
@@ -55,36 +55,51 @@ export const MAIL_BUSY = 'in a foreground wait: letters unread'
 export const MAIL_QUIET = 'no sign of life since the oldest came'
 
 /** The read's unheard threads, longest wait first; a read without the field says mail waiting is not measured. */
-export function mailView(read: TeamIdleRead): MailView {
+export function mailView(read: TeamIdleRead, names: Record<string, string> = {}): MailView {
   const after = read.unheard_after_minutes ?? null
   if (!Array.isArray(read.unheard)) return { rows: [], after, reason: 'mail waiting not measured: the team read serves no unheard threads' }
   if (read.mail_read === false) return { rows: [], after, reason: 'mail waiting not read: the platform could not read the letters' }
   const rows = read.unheard.filter(u => u && typeof u.thread === 'string').map(u => ({
-    thread: bare(u.thread), unread: u.unread ?? 0, waitingMinutes: u.waiting_minutes ?? 0, busy: u.busy === true, label: u.busy ? MAIL_BUSY : MAIL_QUIET,
+    thread: bare(u.thread), name: names[bare(u.thread)] ?? null, unread: u.unread ?? 0, waitingMinutes: u.waiting_minutes ?? 0, busy: u.busy === true, label: u.busy ? MAIL_BUSY : MAIL_QUIET,
   })).sort((a, b) => b.waitingMinutes - a.waitingMinutes)
   return { rows, after, reason: rows.length ? null : `no thread has a letter waiting unread over ${after ?? 30} min` }
 }
 
-export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | null): IdleView {
+/**
+ * names: the map's display names by bare thread id (the workforce read): a row leads with the name, the id kept for the
+ * title. A thread that is both a side with a reason and in the unheard list is one row: its letters waiting are said on
+ * its reason's row, and the mail list keeps only threads that are no side here, so no thread reads two ways at once.
+ */
+export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | null, names: Record<string, string> = {}): IdleView {
   const counts = Object.fromEntries(IDLE_KINDS.map(k => [k, 0])) as Record<IdleKind, number>
   if (!read) return { rows: [], counts, reason: 'not read' }
   if (!read.ok) return { rows: [], counts, reason: `team not read: ${read.reason}` }
-  const mail = mailView(read.data)
-  if (read.data.sides_read === false) return { rows: [], mail, counts, reason: 'the platform could not read the side sessions' }
+  const allMail = mailView(read.data, names)
+  if (read.data.sides_read === false) return { rows: [], mail: allMail, counts, reason: 'the platform could not read the side sessions' }
   const teams = (read.data.teams ?? []).filter(t => !opener || bare(t.opener) === bare(opener))
   const sides = teams.flatMap(t => t.sides ?? [])
-  if (!sides.length) return { rows: [], mail, counts, reason: `no side session heard${opener ? ` for ${bare(opener)}` : ''}` }
+  if (!sides.length) return { rows: [], mail: allMail, counts, reason: `no side session heard${opener ? ` for ${bare(opener)}` : ''}` }
+  const waiting = new Map(allMail.rows.map(m => [m.thread, m]))
   const rows: IdleRow[] = sides.map(s => {
     const kind = kindOf(s.reason)
+    const t = bare(s.thread)
+    const m = waiting.get(t)
     return {
-      thread: bare(s.thread), kind, label: kind ? IDLE_LABEL[kind] : s.reason ? s.reason : 'reason not served',
-      waitsOn: s.waits_on ? bare(s.waits_on) : null, quietMinutes: s.quiet_minutes ?? null, openTasks: s.open_tasks ?? 0, lastBeat: s.last_beat ?? null,
+      thread: t, name: names[t] ?? null, mail: m ? { unread: m.unread, waitingMinutes: m.waitingMinutes } : null,
+      kind, label: kind ? IDLE_LABEL[kind] : s.reason ? s.reason : 'reason not served',
+      waitsOn: s.waits_on ? (names[bare(s.waits_on)] ?? bare(s.waits_on)) : null, quietMinutes: s.quiet_minutes ?? null, openTasks: s.open_tasks ?? 0, lastBeat: s.last_beat ?? null,
     }
   })
   for (const r of rows) if (r.kind) counts[r.kind] = (counts[r.kind] ?? 0) + 1
   const rank = (k: IdleKind | null) => (k ? IDLE_KINDS.indexOf(k) : IDLE_KINDS.length)
   rows.sort((a, b) => rank(a.kind) - rank(b.kind) || (b.quietMinutes ?? 0) - (a.quietMinutes ?? 0))
+  const onRows = new Set(rows.map(r => r.thread))
+  const rest = allMail.rows.filter(m => !onRows.has(m.thread))
+  const mail: MailView = { ...allMail, rows: rest, reason: rest.length ? null : allMail.reason ?? (allMail.rows.length ? 'every thread with mail waiting is a side above, said on its row' : null) }
   return { rows, mail, counts, reason: null }
 }
+
+/** A row's lead: the map's name for the thread, else its id cut to 8 (the whole id goes in the title). */
+export const threadLead = (thread: string, name: string | null) => name ?? thread.replace(/^local_/, '').slice(0, 8)
 
 const bare = (t: string) => t.replace(/^thread:/, '')

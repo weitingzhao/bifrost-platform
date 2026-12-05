@@ -137,7 +137,7 @@ export function sidesOf(map: AliveMap, seat: string): LineSession[] {
 }
 
 /** The names the map gives threads: a seat's thread and a side session by their display names. */
-function namesOf(map: AliveMap): Record<string, string> {
+export function namesOf(map: AliveMap): Record<string, string> {
   const out: Record<string, string> = {}
   for (const m of map.domains.flatMap(d => d.members ?? [])) {
     const t = m.thread ? sessionOf(m.thread) : m.kind === 'side' ? sessionOf(m.seat) : ''
