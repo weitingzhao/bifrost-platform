@@ -1,7 +1,7 @@
 // 2026-12-05, LANE-BLOCK-REGISTRY (ZONE-2 s2): the plan page's section names moved from planView.ts into
 // console/ui-blocks.json; a section missing there would draw its bare id as its head.
 import { describe, expect, it } from 'vitest'
-import { UI_BLOCKS, UI_PRODUCTS, sectionInfo } from '../blockRegistry'
+import { LAYERS, UI_BLOCKS, UI_PRODUCTS, sectionInfo } from '../blockRegistry'
 import { PLAN_SECTIONS, SECTION_INFO } from '../planView'
 import { CI_SECTIONS, BLOCKS } from '../briefSpec'
 import { VIEW_SOURCE } from '../briefViews'
@@ -35,5 +35,16 @@ describe('block registry', () => {
     const drawn = Object.keys(VIEW_SOURCE).filter(b => b !== 'ci-queue') // ci-queue: per-day queue time is not measured, its rows are seconds
     const withViews = UI_BLOCKS.filter(b => b.views?.length).map(b => b.id)
     expect(withViews.sort()).toEqual(drawn.sort())
+  })
+
+  // 2026-12-05, LANE-BLOCK-REGISTRY: the plan page drew rounds above the goal they belong to; every plan block
+  // now says the ledger layer it draws and the block it sits in, and the scanner counts the inverted ones.
+  it('gives every plan block a known layer and a within that is registered or the top', () => {
+    const ids = new Set(UI_BLOCKS.map(b => b.id))
+    for (const b of UI_BLOCKS.filter(b => b.product === 'plan')) {
+      const [scheme, layer] = (b.shows ?? '').split('.')
+      expect(Object.keys(LAYERS[scheme]?.parents ?? {}), b.id).toContain(layer)
+      expect(b.within === null || ids.has(b.within as string), b.id).toBe(true)
+    }
   })
 })

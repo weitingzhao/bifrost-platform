@@ -9,6 +9,11 @@
   s1_imports       imports, by files outside console/src/api/, of an api/ client other than engine.ts that
                    requests /api/v1
 
+Two more on the registry itself, from its layers table (each scheme's parent of each layer):
+  layer_inverted   blocks whose within names a block showing a lower layer than theirs (a goal drawn inside
+                   an item), or a block the registry does not have (target 0)
+  layer_unset      blocks with no shows, or a shows naming no layer of the layers table
+
 Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--json]
                [--records <out.json> [--rule N]]
 Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui and
@@ -16,7 +21,8 @@ Paths default to the workspace layout: the platform checkout this script sits in
 measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
-repository: scans ui_blocks_unregistered, ui_skill_ungenerated, ui_api_direct, ui_api_imports), each at
+repository: scans ui_blocks_unregistered, ui_skill_ungenerated, ui_api_direct, ui_api_imports,
+ui_layer_inverted, ui_layer_unset), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 """
 
@@ -137,7 +143,49 @@ def ungenerated(skills, registry, ids):
     return out
 
 
+def depth(layers, shows):
+    """How many parents a layer has in its scheme (line 0, goal 1 ...); None when shows names no layer."""
+    scheme, _, layer = (shows or '').partition('.')
+    parents = layers.get(scheme, {}).get('parents', {})
+    if layer not in parents:
+        return None
+    n, seen = 0, set()
+    while parents.get(layer) and layer not in seen:
+        seen.add(layer)
+        layer, n = parents[layer], n + 1
+    return n
+
+
+def layer_faults(registry, path):
+    """(path, line, id) of the blocks drawn inside a lower layer, and of the blocks with no known layer."""
+    text = read(path)
+    layers = registry.get('layers', {})
+    blocks = {b['id']: b for b in registry['blocks']}
+
+    def where(i):
+        m = re.search(r'"id":\s*"' + re.escape(i) + '"', text)
+        return line_of(text, m.start()) if m else 1
+
+    inverted, unset = [], []
+    for b in registry['blocks']:
+        d = depth(layers, b.get('shows'))
+        if d is None:
+            unset.append((path, where(b['id']), b['id']))
+        w = b.get('within')
+        if not w:
+            continue
+        c = blocks.get(w)
+        cd = depth(layers, c.get('shows')) if c else None
+        if c is None:
+            inverted.append((path, where(b['id']), f"{b['id']} within unknown {w}"))
+        elif d is not None and cd is not None and b['shows'].split('.')[0] == c['shows'].split('.')[0] and d < cd:
+            inverted.append((path, where(b['id']), f"{b['id']} ({b['shows']}) within {w} ({c['shows']})"))
+    return inverted, unset
+
+
 def git_root(path):
+    if os.path.isfile(path):
+        path = os.path.dirname(path)
     try:
         return subprocess.check_output(['git', '-C', path, 'rev-parse', '--show-toplevel'], text=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
@@ -184,7 +232,8 @@ def main():
     ap.add_argument('--records')
     a = ap.parse_args()
 
-    registry = json.loads(read(os.path.join(PLATFORM, 'console', 'ui-blocks.json')))
+    registry_path = os.path.join(PLATFORM, 'console', 'ui-blocks.json')
+    registry = json.loads(read(registry_path))
     ids = {b['id'] for b in registry['blocks']}
     console_src = os.path.join(PLATFORM, 'console', 'src')
     ui_src = os.path.join(a.ui, 'src')
@@ -197,6 +246,7 @@ def main():
     direct_console = direct_lines(console_src, True)
     direct_ui = direct_lines(ui_src, False) if has_ui else []
     imports = client_imports(console_src)
+    inverted, unset = layer_faults(registry, registry_path)
 
     out = {
         'registered': len(ids),
@@ -207,6 +257,9 @@ def main():
         's2_ungenerated': len(skill_rows) if has_skills else None,
         's1_direct': {'console': len(direct_console), 'bifrost-ui': len(direct_ui) if has_ui else None},
         's1_imports': len(imports),
+        'layer_inverted': len(inverted),
+        'inverted': [r for _, _, r in inverted],
+        'layer_unset': len(unset),
     }
     if not has_skills:
         out['s2_ungenerated_note'] = f'not measured: no skills directory at {a.skills}'
@@ -221,6 +274,8 @@ def main():
             'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else []),
             'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots),
             'ui_api_imports': ('api-client-import', imports, [console_src]),
+            'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
+            'ui_layer_unset': ('layer-unset', unset, [registry_path]),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
             json.dump(recs, f, ensure_ascii=False)
@@ -236,6 +291,10 @@ def main():
     d = out['s1_direct']
     print(f"s1 lines writing /api/v1 outside api/: console {d['console']}, bifrost-ui {d['bifrost-ui'] if d['bifrost-ui'] is not None else 'not measured'}")
     print(f"s1 imports of api/ clients other than engine.ts by views: {out['s1_imports']}")
+    print(f"blocks drawn inside a lower layer: {out['layer_inverted']}")
+    for r in out['inverted']:
+        print(f'  {r}')
+    print(f"blocks with no layer (shows): {out['layer_unset']} of {out['registered']}")
 
 
 if __name__ == '__main__':

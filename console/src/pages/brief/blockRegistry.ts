@@ -27,12 +27,19 @@ export type RegisteredBlock = {
   params?: Record<string, string | number>
   /** The ways besides a table it can be drawn (view=); none when only a table. */
   views?: string[]
+  /** The data layer it draws, <scheme>.<layer> (the schemes in LAYERS); within is the block it sits in, null at the product's top. */
+  shows?: string
+  within?: string | null
   confused_with?: Record<string, string>
 }
 
 export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; owner: string; line: string; blocks: string[] }
 
+/** Each scheme's layers, every layer's parent (null at the top): ledger is line > goal > round > item > task, standard under goal. */
+export type LayerScheme = { source: string; parents: Record<string, string | null> }
+
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
+export const LAYERS = REGISTRY.layers as Record<string, LayerScheme>
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */

@@ -17,6 +17,8 @@ const keptUIBlocks = "ui-blocks"
 // UIBlock is one block of the registry: a section of a page or a whole-screen
 // scene. Owner is a domain id of the ownership table, Line the seat that
 // keeps its words, Views the ways besides a table it can be drawn (view=).
+// Shows is the data layer it draws (<scheme>.<layer>, the schemes in Layers),
+// Within the block it sits in on its page (null: the product's top).
 type UIBlock struct {
 	ID           string            `json:"id"`
 	Product      string            `json:"product"`
@@ -31,6 +33,8 @@ type UIBlock struct {
 	Reads        []string          `json:"reads"`
 	Params       map[string]any    `json:"params,omitempty"`
 	Views        []string          `json:"views,omitempty"`
+	Shows        string            `json:"shows,omitempty"`
+	Within       *string           `json:"within"`
 	ConfusedWith map[string]string `json:"confused_with,omitempty"`
 }
 
@@ -44,7 +48,15 @@ type UIProduct struct {
 	URL       string   `json:"url"`
 	Owner     string   `json:"owner"`
 	Line      string   `json:"line,omitempty"`
+	Shows     string   `json:"shows,omitempty"`
 	Blocks    []string `json:"blocks"`
+}
+
+// UILayers is one scheme of data layers: each layer's parent (null at the
+// top), and where the order comes from.
+type UILayers struct {
+	Source  string             `json:"source"`
+	Parents map[string]*string `json:"parents"`
 }
 
 // UIBlocks is GET /catalog/ui-blocks: the registry as the last scan read it.
@@ -54,8 +66,9 @@ type UIBlocks struct {
 	Commit   string      `json:"commit"`
 	At       time.Time   `json:"at"`
 	Error    string      `json:"error,omitempty"`
-	Products []UIProduct `json:"products"`
-	Blocks   []UIBlock   `json:"blocks"`
+	Layers   map[string]UILayers `json:"layers,omitempty"`
+	Products []UIProduct         `json:"products"`
+	Blocks   []UIBlock           `json:"blocks"`
 }
 
 // keepUIBlocks keeps the registry when repo holds the index's class ui-block.
@@ -75,13 +88,14 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 		k.Error = "not on main"
 	} else {
 		var doc struct {
-			Products []UIProduct `json:"products"`
-			Blocks   []UIBlock   `json:"blocks"`
+			Layers   map[string]UILayers `json:"layers"`
+			Products []UIProduct         `json:"products"`
+			Blocks   []UIBlock           `json:"blocks"`
 		}
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			k.Error = "does not parse: " + err.Error()
 		} else {
-			k.Products, k.Blocks = doc.Products, doc.Blocks
+			k.Layers, k.Products, k.Blocks = doc.Layers, doc.Products, doc.Blocks
 		}
 	}
 	if out, err := json.Marshal(k); err == nil {
