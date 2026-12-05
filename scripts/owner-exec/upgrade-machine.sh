@@ -63,7 +63,9 @@ fi
 builder=${SUDO_USER:-}
 [ -n "$builder" ] && [ "$builder" != root ] || { echo 'Run through sudo from your own account: the build runs as you.' >&2; exit 2; }
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-build=$(mktemp -d)
+# Not root's TMPDIR: the build runs as the builder, who cannot enter it
+# ("mkdir: …/T/tmp.…/src: Permission denied", 2026-12-05).
+build=$(mktemp -d /tmp/owner-exec-build.XXXXXX)
 chown "$builder" "$build"
 trap 'rm -rf "$build"' EXIT
 sudo -u "$builder" git -C "$repo" fetch -q origin main
