@@ -8,7 +8,9 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
 import { PlanDrawing } from './PlanDrawing'
-import { PlanCardsView } from './PlanCardsView'
+import { PlanCardsView, PlanScope } from './PlanCardsView'
+import { BriefHead } from './BriefHead'
+import { headParts } from './headParts'
 import { blocksBesideCards, briefCards } from './briefCards'
 import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchLedgerLines, fetchTeamIdle, fetchUnanswered, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { LIVE_REFRESH_MS } from './liveActivity'
@@ -22,7 +24,7 @@ import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from
 import { type BlockId, type BriefSpec, briefHash, briefViewHeader, parseBriefHash } from './briefSpec'
 import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
 import { CiDrawing } from './CiDrawing'
-import { type PageItem, briefPlan, briefText, contentsLine, headLine, itemTitle, pageItems } from './briefText'
+import { briefPlan, briefText, headLine, pageItems } from './briefText'
 import './brief.css'
 
 /*
@@ -121,31 +123,10 @@ function colOf(block: BlockId, i: number, column?: string): 'entity' | 'num' | '
 }
 
 
-/** What the page holds: the count, then each block's title, a jump to it (the hash is the recipe, so a jump scrolls
- *  rather than changing it). */
-function Contents({ items }: { items: PageItem[] }) {
-  const line = contentsLine(items)
-  const lead = line.slice(0, line.indexOf(':') + 1)
-  return (
-    <nav className="brief-contents" aria-label="Blocks on this page" data-testid="brief-contents">
-      <span>{lead}</span>{' '}
-      {items.map((it, k) => {
-        const target = 'note' in it ? `brief-note-${it.note.id}` : `brief-${it.id}`
-        return (
-          <span key={target}>
-            {k > 0 ? ' · ' : ''}
-            <button type="button" className="brief-jump" {...('note' in it ? { 'data-note': '' } : {})} onClick={() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{itemTitle(it)}</button>
-          </span>
-        )
-      })}
-    </nav>
-  )
-}
-
-function BlockView({ block, days }: { block: Block; days: number }) {
+function BlockView({ block, days, named = true }: { block: Block; days: number; /** false: the page head already says its name. */ named?: boolean }) {
   return (
     <section className="brief-block" aria-labelledby={`brief-${block.id}`} data-block={block.id} {...(block.columns[1] === 'By day' ? { 'data-view': 'trend' } : block.columns[1] === 'Share' ? { 'data-view': 'share' } : {})}>
-      <h2 id={`brief-${block.id}`}>{block.title}</h2>
+      <h2 id={`brief-${block.id}`} {...(named ? {} : { className: 'brief-name-said' })}>{block.title}</h2>
       {/* A plan block's drawing says its lead in a bar; the lead stays for the text face. */}
       {block.lead && !block.plan ? <p className="brief-lead">{block.lead}</p> : null}
       {/* Why the asked view is not drawn, before the table it falls back to (STG walk 2026-12-04). */}
@@ -287,6 +268,13 @@ export function BriefPage() {
   const blocks = built ? blocksBesideCards(spec, built, planCardsValue) : null
   const items = blocks ? pageItems(spec, blocks, noteList) : null
 
+  const headNotes = (
+    <>
+      {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
+      {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
+    </>
+  )
+
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
@@ -301,13 +289,9 @@ export function BriefPage() {
     return (
       <main className="brief" data-testid="brief" data-ci="">
         {single ? null : (
-          <header className="brief-head ci-head">
-            <h1>CI</h1>
-            <p className="brief-sub">{sub}</p>
-            <span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: `${d} days` }))} ariaLabel="Days in the window" /></span>
-            {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
-            {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
-          </header>
+          <BriefHead title="CI" window={sub.replace(/^Read [^·]+ · /, '')} read={ev.dataUpdatedAt || null} tags={[{ label: 'system', title: "The system's numbers" }]}
+            scope={<span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: `${d} days` }))} ariaLabel="Days in the window" /></span>}
+            notes={headNotes} />
         )}
         {page ? <CiDrawing page={page} spec={spec} read={read} /> : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
       </main>
@@ -316,17 +300,21 @@ export function BriefPage() {
 
   // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
   const wide = (blocks?.some(b => b.plan) ?? false) || planCardsValue != null
+  const head = items ? headParts(spec, items, planCardsValue) : null
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
-      <header className="brief-head">
-        <h1>Brief</h1>
-        <p className="brief-sub">{sub}</p>
-        {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
-        {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
-        {items?.length ? <Contents items={items} /> : null}
-      </header>
-      {planCardsValue ? <PlanCardsView spec={spec} value={planCardsValue} /> : null}
-      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      <BriefHead
+        title={head?.title ?? 'Brief'}
+        scope={planCardsValue ? <PlanScope spec={spec} value={planCardsValue} /> : null}
+        jumps={head?.jumps}
+        window={head?.usesDays ? sub.replace(/^Read [^·]+ · /, '') : null}
+        read={ev.dataUpdatedAt || ledger.dataUpdatedAt || null}
+        written={head?.written ?? null}
+        tags={head?.tags}
+        notes={headNotes}
+      />
+      {planCardsValue ? <PlanCardsView value={planCardsValue} /> : null}
+      {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} named={items.length > 1 || planCardsValue != null} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )
 }

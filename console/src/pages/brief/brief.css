@@ -5,11 +5,18 @@
   padding: 20px 16px 48px;
   color: var(--foreground);
 }
-.brief-head h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
+.brief-head h1 { font-size: 15px; font-weight: 600; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brief-sub, .brief-note, .brief-source, .brief-empty { color: var(--muted-foreground); font-size: 13px; margin: 0; }
 .brief-note { margin-top: 6px; }
-.brief-head { margin-bottom: 16px; }
+/* The page head is one line (BriefHead): name and range left, jump tags in the middle, freshness and source tags right. */
+.brief-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 28px; margin-bottom: 10px; }
+.brief-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 0 1 auto; }
+.brief-head-right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; white-space: nowrap; font-size: 11.5px; color: var(--muted-foreground); }
+.brief-head .brief-note { flex-basis: 100%; margin: 0; }
+.brief-tag { padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent); font-size: 11px; line-height: 18px; }
+.brief-tag[data-line] { border-style: dashed; }
 .brief-block { margin: 0 0 20px; }
+.brief-block h2.brief-name-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .brief-block h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--foreground); }
 .brief-source { font-size: 12px; margin-top: 4px; }
 .brief-empty { padding: 8px 0; }
@@ -82,7 +89,8 @@
 .brief-axis { font-weight: 400; text-transform: none; letter-spacing: 0; }
 .brief-view-note { margin: 0 0 6px; }
 /* The page's contents under the title: each block's title is a jump to it. */
-.brief-contents { font-size: 13px; color: var(--muted-foreground); margin: 6px 0 0; line-height: 1.6; }
+.brief-contents { flex: 1 1 0; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; font-size: 11.5px; color: var(--muted-foreground); }
+.brief-contents .brief-jump { flex: none; white-space: nowrap; padding: 0 8px; border-radius: 999px; line-height: 20px; text-decoration: none; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
 .brief-jump { background: none; border: 0; padding: 0; font: inherit; color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--foreground) 35%, transparent); text-underline-offset: 2px; cursor: pointer; }
 .brief-jump[data-note] { font-style: italic; }
 /* An agent's note: its own frame (dashed edge, tinted ground, italic byline) so it never reads as one of the system's blocks. */
@@ -293,10 +301,6 @@
    390). 2026-12-05 on STG 5-approvals at 390x844, the Brief header (three lines), the block title, the goal tag and
    the full goal pushed the goal cards and Needs you to the second screen. */
 @media (max-width: 767px) {
-  .brief[data-wide] .brief-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 4px; }
-  .brief[data-wide] .brief-head h1 { font-size: 17px; margin: 0; flex: none; }
-  .brief[data-wide] .brief-head .brief-sub { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
-  .brief[data-wide]:not(:has(.brief-block + .brief-block)) .brief-contents { display: none; }
   .brief[data-wide] .brief-block:has(.plan-page) > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .plan-page .plan-goal-tag { display: none; }
   .plan-page .plan-heroes { flex-wrap: nowrap; column-gap: 20px; }
@@ -429,3 +433,15 @@
 .plan-now-gh i[data-s='progress'] { background: var(--color-lamp-green); }
 .plan-now-gh i[data-s='rest'] { background: transparent; border: 1.5px dashed var(--color-lamp-gray); }
 .plan-now-moved { font-size: 11.5px; color: var(--color-info); margin-left: 4px; }
+
+/* Phone: the head folds to two lines, the name and range, then jumps, freshness and tags, each line scrolling
+   sideways rather than wrapping again. */
+@media (max-width: 760px) {
+  .brief-head { flex-wrap: wrap; row-gap: 4px; }
+  .brief-head-left { flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+  .brief-head-left h1 { flex: none; max-width: 55vw; }
+  .brief-head-right { margin-left: 0; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+  .brief-contents { flex: 1 1 0; }
+}
+/* The plan drawing's own "ledger last written" line is said once, in the head. */
+.brief:has(.brief-head [data-ledger]) .plan-head { display: none; }

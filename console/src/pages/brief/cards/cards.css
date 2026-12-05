@@ -144,10 +144,10 @@
 
 /* The scope bar over a plan's cards: the line, its goals, the goal's rounds. */
 .plan-cards { display: grid; gap: 10px; }
-.plan-cards-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.plan-cards-scope h2 { margin: 0 8px 0 0; font-size: 17px; font-weight: 650; }
-.plan-cards-pills { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
-.plan-cards-pills a { white-space: nowrap; padding: 3px 10px; border-radius: 6px; font-size: 12.5px; color: var(--muted-foreground); text-decoration: none; }
+.plan-cards-scope { display: flex; align-items: center; gap: 6px 8px; }
+.plan-cards-pills { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
+.plan-cards-pills a { white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .plan-cards-pills a[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); color: var(--foreground); }
-.plan-cards-at { margin-left: auto; font-size: 11.5px; color: var(--muted-foreground); }
-@media (max-width: 760px) { .plan-cards-at { display: none; } }
+/* The preset plan's 14 cards fill rows 1-5 at 1440; All clear takes the free columns of the last row when it has
+   some, so the page fits one 1440x900 screen (--clear-span, set by CardGrid for six columns). */
+@media (min-width: 1101px) { .cards .card-clear { grid-column: var(--clear-span, 1 / -1); } }

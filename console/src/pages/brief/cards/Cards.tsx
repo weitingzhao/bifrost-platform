@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
 import './cards.css'
 
@@ -289,11 +290,19 @@ function AllClear({ cards }: { cards: CardSummary[] }) {
   )
 }
 
+/** The columns All clear takes on six columns: the free ones of the last row when it has some, else a row of its own.
+ *  A hero or a list is 3 columns by 2 rows, a medium card 2, a small one 1; the grid packs dense, so the cells add up. */
+export function clearSpan(cards: CardSummary[]): string {
+  const cells = cards.reduce((n, c) => n + ({ hero: 6, list: 6, m: 2, s: 1, clear: 0 } as const)[sizeOf(c)], 0)
+  const free = (6 - (cells % 6)) % 6
+  return free >= 2 ? `span ${free}` : '1 / -1'
+}
+
 /** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
 export function CardGrid({ cards }: { cards: CardSummary[] }) {
   const clear = cards.filter(c => sizeOf(c) === 'clear')
   return (
-    <div className="cards" data-testid="cards">
+    <div className="cards" data-testid="cards" style={{ '--clear-span': clearSpan(cards) } as CSSProperties}>
       {cards.map(c => {
         const size = sizeOf(c)
         if (size === 'clear') return null
