@@ -213,11 +213,43 @@ type RoundStandard struct {
 	Reason string   `json:"reason"`
 	Value  *float64 `json:"value,omitempty"`
 	Target *float64 `json:"target,omitempty"`
+	// Audited is the audit's conclusion a standard with no reading reads
+	// from (a one-off acceptance): its verdict, when and its artifact.
+	Audited *AuditedView `json:"audited,omitempty"`
+}
+
+// AuditedView is the audit's newest conclusion on a standard.
+type AuditedView struct {
+	Verdict string    `json:"verdict"`
+	At      time.Time `json:"at"`
+	Ref     string    `json:"ref,omitempty"`
+}
+
+// standardByAudit is the state of a standard that names no reading, from
+// the audit's newest conclusion on it: 达到 is met, 部分 or 没达到 is warn,
+// none is unmeasured. A one-off acceptance has no reading to bind; the line
+// that did the work does not mark its own standard met, the audit does
+// (10-cockpit/R2 12-05: S9 and S10 were accepted once and read unmeasured).
+func standardByAudit(st *RoundStandard, v Verdict, audited bool) {
+	if !audited {
+		st.Status, st.Reason = StateUnknown, "unmeasured: the standard names no reading and the audit has concluded nothing on it"
+		return
+	}
+	st.Audited = &AuditedView{Verdict: v.Verdict, At: v.At, Ref: v.Ref}
+	switch v.Verdict {
+	case auditReached:
+		st.Status, st.Reason = StateOK, "the audit concluded 达到 on "+v.At.Format("2006-01-02")
+	case auditPartly, auditMissed:
+		st.Status, st.Reason = StateWarn, "the audit concluded "+v.Verdict+" on "+v.At.Format("2006-01-02")
+	default:
+		st.Status, st.Reason = StateUnknown, "the audit's conclusion reads "+v.Verdict
+	}
 }
 
 // roundStandards fills each round's StandardStates from the standards it
-// names (any line's), reading each bound reading once through read.
-func roundStandards(rs []RoundView, latest map[string]Version, read func(id string, ref *ReadingRef) *ReadingView) {
+// names (any line's), reading each bound reading once through read; a
+// standard with no reading reads the audit's conclusion on it through audit.
+func roundStandards(rs []RoundView, latest map[string]Version, read func(id string, ref *ReadingRef) *ReadingView, audit func(id string) (Verdict, bool)) {
 	for i := range rs {
 		states := []RoundStandard{}
 		for _, id := range rs[i].Standards {
@@ -226,7 +258,10 @@ func roundStandards(rs []RoundView, latest map[string]Version, read func(id stri
 			case !ok || sv.Kind != KindStandard:
 				states = append(states, RoundStandard{ID: id, Status: StateUnknown, Reason: "not a standard in the ledger"})
 			case sv.Reading == nil:
-				states = append(states, RoundStandard{ID: id, Title: sv.Title, Status: StateUnknown, Reason: "unmeasured: the standard names no reading"})
+				st := RoundStandard{ID: id, Title: sv.Title}
+				v, ok := audit(id)
+				standardByAudit(&st, v, ok)
+				states = append(states, st)
 			default:
 				rv := read(id, sv.Reading)
 				t := sv.Reading.Target

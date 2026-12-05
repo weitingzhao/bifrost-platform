@@ -653,6 +653,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			readings[id] = rv
 		}
 		return rv
+	}, func(id string) (Verdict, bool) {
+		if rt.Evidence.Audit == nil {
+			return Verdict{}, false
+		}
+		v, ok, err := rt.Evidence.Audit(ctx, id)
+		return v, ok && err == nil
 	})
 	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
