@@ -19,6 +19,8 @@ describe('zone2DirectReads', () => {
   it('leaves out the bus stream and the hardware capture keys', () => {
     expect(readFile('a.ts', "const r = await serverFetch('/api/v1/bus/stream?x=1')")).toBeNull()
     expect(readFile('domains/owner/city/gen2/content/hardware.ts', "get('/api/v1/topology?env=prod')")).toBeNull()
+    // 2026-12-05, #brief line: briefText.ts is MCP get_brief's text face and reachBlock's get is injected; neither is a view.
+    expect(readFile('pages/brief/briefText.ts', "get('/api/v1/actions')")).toBeNull()
     expect(readFile('other.ts', "get('/api/v1/topology?env=prod')")?.lines).toEqual([1])
   })
 

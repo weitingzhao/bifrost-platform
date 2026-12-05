@@ -13,9 +13,10 @@ const WRITE = /method:\s*'(POST|PUT|DELETE|PATCH)'/i
 const ENGINE = /ThroughEngine|readEngine[<(]|engineGet|engineServes/
 /** said-stream is a long poll behind the transcripts gate; bus/stream the engine gives only as its own /traffic. */
 export const EXEMPT = ['/api/v1/agentrt/said-stream', '/api/v1/bus/stream']
-/** Files whose /api/v1/ paths are keys into captured engine answers, not requests (hardware: readHardware(get) parses
- * what runtime-observation captured through /engine/v1/hardware). */
-export const EXEMPT_FILES = ['domains/owner/city/gen2/content/hardware.ts']
+/** Files whose /api/v1/ paths are not a view's requests: hardware's are keys into what runtime-observation captured
+ * through /engine/v1/hardware; reachBlock's get is injected (the page reads through the engine, briefReads.ts); briefText
+ * is MCP get_brief's text face, read with the MCP process's own identity, not a view. */
+export const EXEMPT_FILES = ['domains/owner/city/gen2/content/hardware.ts', 'pages/brief/reachBlock.ts', 'pages/brief/briefText.ts']
 
 export type FileReading = { file: string; kind: 'direct' | 'engine-wired'; lines: number[] }
 export type Zone2Reading = { direct_files: number; direct_lines: number; wired_files: number; wired_lines: number; files: FileReading[] }
