@@ -34,6 +34,8 @@ import (
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/wallrefusal"
 	// capability_missed is declared by agentrt/capmiss (2026-12-04, migration 0061).
 	_ "github.com/weitingzhao/bifrost-platform/api/internal/agentrt/capmiss"
+	// commit_trailers_read is declared by evalreadings (2026-12-05, migration 0063).
+	_ "github.com/weitingzhao/bifrost-platform/api/internal/evalreadings"
 )
 
 // The vocabulary a reader may filter by is the database's, not only the
