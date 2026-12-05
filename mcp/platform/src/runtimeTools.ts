@@ -595,10 +595,15 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   return out
 }
 
-/** A round in a few fields: its state and times, how its items left it, and the percent of those in it now. */
+/**
+ * A round in a few fields: its state and times, the goal it serves, the other lines' items it takes in (they count
+ * in its percent), how its items left it, and the percent of those in it now.
+ */
 function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { id: r.id, title: r.title, state: r.state }
-  for (const k of ['planned_start', 'started', 'ended']) if (r[k]) out[k] = r[k]
+  for (const k of ['planned_start', 'started', 'ended', 'parent']) if (r[k]) out[k] = r[k]
+  // 2026-12-05: 10-cockpit wrote R2's includes and could not see them here; the percent counted them unseen.
+  if (Array.isArray(r.included) && r.included.length) out.included = r.included
   out.outcomes = r.outcomes
   out.percent_done = (r.rollup as { percent_done?: number | null } | undefined)?.percent_done ?? null
   return out

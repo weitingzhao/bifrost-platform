@@ -506,6 +506,21 @@ describe('ledger reads', () => {
     const whole = (await getLedger({ line: '6-compute' }, d)) as Record<string, unknown>
     assert.ok(Array.isArray(whole.standards))
   })
+  // 2026-12-05: 10-cockpit wrote R2's includes and open_only showed neither the round's parent nor what it takes in.
+  it('open_only keeps a round\'s parent and included', async () => {
+    const included = [{ id: '8-2-comm-desk/I39', line: '8-2-comm-desk', title: 't', status: 'pending', reason: 'r' }]
+    const withRounds = { ...page, rounds: [
+      { id: '10-cockpit/R2', title: 'r2', state: 'current', parent: '10-cockpit/G2', included, outcomes: { in_round: 1 }, rollup: { percent_done: 50 } },
+      { id: '10-cockpit/R1', title: 'r1', state: 'past', included: [], outcomes: { done: 1 }, rollup: { percent_done: 100 } },
+    ], candidates: [] }
+    const d: RuntimeDeps = { ...deps().d, get: async () => withRounds }
+    const out = (await getLedger({ line: '10-cockpit', open_only: true }, d)) as { rounds: Record<string, unknown>[] }
+    assert.equal(out.rounds[0].parent, '10-cockpit/G2')
+    assert.deepEqual(out.rounds[0].included, included)
+    // Control: a round with no parent and nothing included carries neither key.
+    assert.equal('parent' in out.rounds[1], false)
+    assert.equal('included' in out.rounds[1], false)
+  })
   // 2026-12-05: the plan page counted 5 of 10-cockpit's 9 done items from done.recent; done asks for all of them.
   it('done and parent go to the page read', async () => {
     const { d, calls } = deps()
