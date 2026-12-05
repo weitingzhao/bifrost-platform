@@ -812,7 +812,7 @@ describe('line-plan', () => {
     expect(p.debt).toMatch(/^not measured/)
     expect(p.inProgress[1]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
-    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Handed out (not read — the line has no session in the roster)', '— Debt (not measured)', '— Decisions (1)'])
+    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Recent (not read: the commits were not asked for)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Handed out (not read — the line has no session in the roster)', '— Debt (not measured)', '— Decisions (1)'])
     expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.

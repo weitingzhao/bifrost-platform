@@ -18,6 +18,11 @@ export type HandedTask = {
   overdue: boolean
   /** Its receiver's first deliver letter's cost part, when one says. */
   cost?: string
+  /** When its receiver read it, delivered it, and its sender judged it (accepted, returned...), as the platform has them. */
+  read_at?: string | null
+  delivered_at?: string | null
+  verdict?: string
+  verdict_at?: string | null
 }
 /** One session's task letters (GET /api/v1/agentrt/tasks?for=…). As a line's read (readLineTasks), for is the seat's
  *  session and tasks are those of the seat and its sub-lines together, once each. */
@@ -57,6 +62,8 @@ export type Handoff = {
   state: string; age: string; due: string | null; overdue: boolean; work: string | null
   /** What it cost, by its deliver letter; "not measured" with why for a task handed back; null while it is not. */
   cost: string | null
+  /** For a letter the line sent: its receiver awake or asleep and its newest sign (the map); null when not read. */
+  peer?: string | null
 }
 
 // States in which the receiver has handed the work back, so a cost could have been written.
@@ -154,7 +161,7 @@ export async function readLineTasks(seat: string, session: string, readTasks: (s
 /** request_work writes the Work id as a separate context entry. Free prose and titles are not Work keys. */
 export const taskWork = (t: HandedTask) => t.spec.context?.map(c => /^work:\s*(\S+)\s*$/i.exec(c)?.[1]).find(Boolean) ?? null
 
-export function handedOutOf(read: Read<TaskList> | undefined, session: string | null, items: LedgerEntry[], now: number): HandedOut {
+export function handedOutOf(read: Read<TaskList> | undefined, session: string | null, items: LedgerEntry[], now: number, peer?: (to: string) => string | null): HandedOut {
   const missing = (reason: string): HandedOut => ({ count: null, sent: 0, received: 0, reason: `not read — ${reason}`, caveat: null, groups: [] })
   if (read && !read.ok) return missing(read.reason)
   if (!session) return missing('the line has no session in the roster')
@@ -177,7 +184,7 @@ export function handedOutOf(read: Read<TaskList> | undefined, session: string | 
     const tied = items.filter(e => e.kind !== 'note' && work != null && e.work?.includes(work))
     const key = tied.map(e => e.id).join(',')
     const group = groups.get(key) ?? { id: key, title: tied.length ? tied.map(e => e.title).join(' · ') : 'not tied to an item', tasks: [] }
-    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, dir, route, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work, cost: t.cost ? `cost ${t.cost}` : HANDED_BACK.has(t.state) ? COST_NOT_MEASURED : null })
+    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, dir, route, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work, cost: t.cost ? `cost ${t.cost}` : HANDED_BACK.has(t.state) ? COST_NOT_MEASURED : null, ...(peer && dir === 'sent' ? { peer: peer(t.to) } : {}) })
     groups.set(key, group)
   }
   // Unmatched tasks stay visible after the item groups, including in a goal-scoped ledger.
@@ -199,7 +206,7 @@ export function handoffRows(v: HandedOut): Cell[][] {
         { text: t.what, sub: [t.id, t.work].filter(Boolean).join(' · '), title: t.detail },
         { text: t.state }, { text: t.route },
         { text: t.due ? `${t.overdue ? 'overdue · ' : ''}${t.due}` : '–', ...(t.overdue ? { tone: 'down' as const } : {}) },
-        { text: [`age ${t.age}`, t.cost].filter(Boolean).join(' · ') },
+        { text: [`age ${t.age}`, t.cost].filter(Boolean).join(' · '), ...(t.peer ? { sub: t.peer } : {}) },
       ]),
     ]),
   ]

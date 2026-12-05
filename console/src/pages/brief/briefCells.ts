@@ -1,3 +1,4 @@
+import type { Lineage } from './liveActivity'
 import type { TaskList } from './handedOut'
 import type { BriefNote } from './briefNotes'
 import type { LedgerLines } from './linesBlocks'
@@ -91,8 +92,10 @@ export type BriefSources = {
   ownerQuestions?: Read<OwnerQuestion[]>
   /** The ledger's all-lines read (lines-plan). */
   ledgerLines?: Read<LedgerLines>
-  /** The map's workforce: each seat's signs of work (line-alive). */
+  /** The map's workforce: each seat's signs of work (line-alive; line-plan: whether an item's doer is awake). */
   workforce?: Read<AliveMap>
+  /** Two days of commits with their sessions, Work keys and where they reached (line-plan: activity and Recent). */
+  lineage?: Read<Lineage>
   /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
   cards?: Read<OwnerRequest[]>
 }

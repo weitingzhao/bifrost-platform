@@ -1,10 +1,11 @@
 import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
-import { Fragment, useState } from 'react'
-import { AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
+import { Fragment, createContext, useContext, useState } from 'react'
+import { Activity, AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
+import { RECENT_HOURS } from './liveActivity'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
-import { PLAN_SECTIONS, type PlanSectionId } from './planView'
+import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 
 /*
@@ -31,12 +32,24 @@ function Tile({ label, value, of, tone }: { label: string; value: string; of?: s
   )
 }
 
+/** Where the sections are drawn: the line's address (for "only this section"), whether each section is its own card
+ *  (an address that names sections) or sits on the whole page's cards, and whether one section is shown alone. */
+const Frame = createContext<{ base: string | null; card: boolean; alone: boolean }>({ base: null, card: false, alone: false })
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+/** A section of the standard: its name, its count after it, and a link to it alone. The wrapper carries the section's
+ *  id so notes placed after a section stay its next sibling. */
 function Section({ name, count, children, id }: { id?: PlanSectionId | 'deps'; name: string; count?: string | number; children: React.ReactNode }) {
+  const f = useContext(Frame)
+  const own = id != null && id !== 'deps' ? id : null
+  const aloneHref = f.base && own && !f.alone ? `${f.base}&part=${own}` : null
   return (
-    <section className="plan-section" data-plan-section={id}>
-      <h3>{name}{count != null ? <span className="plan-group-n"> {count}</span> : null}</h3>
-      {children}
-    </section>
+    <div className="plan-section" data-plan-section={id}>
+      <SectionCard id={`plan-${id ?? slug(name)}`} title={name} bare={!f.card} {...(count != null ? { meta: String(count) } : {})} {...(aloneHref ? { aloneHref } : {})}>
+        {children}
+      </SectionCard>
+    </div>
   )
 }
 
@@ -86,6 +99,7 @@ function Row({ it }: { it: PlanItem }) {
       due={it.due ? (it.overdue ? `overdue · ${it.due}` : it.due) : undefined}
       overdue={it.overdue}
       changed={it.changed ? <span {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed}</span> : '–'}
+      {...(it.activity ? { activity: <Activity state={it.activity.state} what={it.activity.what} title={it.activity.title} {...(it.activity.who ? { who: it.activity.who } : {})} {...(it.activity.ago ? { ago: it.activity.ago } : {})} /> } : {})}
       {...(detail.length ? { detail: <>{detail}</> } : {})}
     />
   )
@@ -208,12 +222,38 @@ function Handoffs({ value, items = [] }: { value: HandedOut; items?: LinePlanVie
               {t.detail !== t.what ? <details className="plan-where"><summary>Work order</summary><p>{t.detail}</p></details> : null}
               <span className="plan-aside">{t.id}{t.work ? ` · ${t.work}` : ''}</span>
               <span data-dir={t.dir}>{t.route} · {t.state} · age {t.age}</span>
+              {t.peer ? <span className="plan-aside" title="The other side: whether its session is awake, and its newest sign">{t.peer}</span> : null}
               {t.cost ? <span className="plan-aside">{t.cost}</span> : null}
               {t.due ? <span {...(t.overdue ? { 'data-tone': 'down' } : {})}>{t.overdue ? 'overdue · ' : 'need by '}{t.due}</span> : null}
             </li>
           ))}</ul>
         </div>
       ))}
+    </Section>
+  )
+}
+
+const RECENT_FIRST = 8
+
+/** The last day on the line, newest first: when, who, the item, and the system's sentence for what happened. */
+function Recent({ value }: { value: LinePlanView['recent'] }) {
+  const [all, setAll] = useState(false)
+  const rows = all ? value.rows : value.rows.slice(0, RECENT_FIRST)
+  return (
+    <Section id="recent" name="Recent" count={value.rows.length ? `${value.rows.length} in the last ${RECENT_HOURS}h` : undefined}>
+      {rows.length ? (
+        <ul className="plan-recent">
+          {rows.map((r, i) => (
+            <li key={`${r.at}-${r.kind}-${i}`} data-kind={r.kind}>
+              <time dateTime={r.at} title={r.at}>{r.ago} ago</time>
+              <b>{r.who}</b>
+              <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {value.rows.length > rows.length ? <button type="button" className="plan-more-rows plan-more-recent" onClick={() => setAll(true)}>{value.rows.length - rows.length} more</button> : null}
+      {value.reason ? <None text={value.reason} /> : value.rows.length ? null : <None />}
     </Section>
   )
 }
@@ -287,6 +327,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}
       </Section>
     </>,
+    'recent': <Recent value={v.recent} />,
     'handed-out': <Handoffs value={v.handedOut} items={v.handedItems} />,
     'debt': <>
       <Section id="debt" name="Debt"><None text="not measured (why below)" /></Section>
@@ -302,16 +343,29 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
   }
   const head = <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
   const notesOf = (id: PlanSectionId) => sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)
-  // An address that names sections (part=) gets those alone, in the standard's order.
-  if (v.part != null) return (
-    <div className="plan">
-      {head}
-      {PLAN_SECTIONS.filter(id => v.part!.includes(id)).map(id => <Fragment key={id}>{content[id]}{id === 'tiles' ? method : null}{notesOf(id)}</Fragment>)}
-    </div>
-  )
+  const whole = `#brief?b=line-plan&line=${encodeURIComponent(v.line)}${v.goalShown ? `&goal=${encodeURIComponent(v.goalShown.id)}` : ''}`
+  // An address that names sections (part=) gets those alone, in the standard's order, each its own card. One section
+  // alone gets a small page head: what it answers and the way back to the whole page.
+  if (v.part != null) {
+    const ids = PLAN_SECTIONS.filter(id => v.part!.includes(id))
+    const drawn = ids.map(id => <Fragment key={id}>{content[id]}{id === 'tiles' ? method : null}{notesOf(id)}</Fragment>)
+    const one = ids.length === 1 ? ids[0] : null
+    return (
+      <Frame.Provider value={{ base: whole, card: true, alone: one != null }}>
+        <div className="plan plan-part">
+          {one ? (
+            <SectionPage topic={`Plan · ${v.line}${v.goalShown ? ` · ${v.goalShown.id}` : ''}`} title={SECTION_INFO[one].name} goal={SECTION_INFO[one].answers} wholeHref={whole}>
+              {head}{drawn}
+            </SectionPage>
+          ) : <>{head}{drawn}</>}
+        </div>
+      </Frame.Provider>
+    )
+  }
   // The whole page (plan-page layout §二): goal, big numbers and the week on top; the goals; the eight measures; then
   // the items beside what needs the Owner, the line's note and the rest. The grid places them per width (brief.css).
   return (
+    <Frame.Provider value={{ base: whole, card: false, alone: false }}>
     <div className="plan plan-page">
       {head}
       <header className="plan-top">
@@ -335,11 +389,13 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         {v.stuck ? <p className="plan-aside plan-stuck">{v.stuck}</p> : null}
         {notesOf('goal')}{notesOf('tiles')}
         {content['in-progress']}{notesOf('in-progress')}
+        {content.recent}{notesOf('recent')}
         {content['not-started']}{notesOf('not-started')}
         {content.done}{notesOf('done')}
       </div>
       <footer className="plan-foot">{method}{notesOf('changed')}</footer>
     </div>
+    </Frame.Provider>
   )
 }
 

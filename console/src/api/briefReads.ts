@@ -7,6 +7,7 @@ import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
 import { CARDS_PATH, PLAN_DAYS, type LedgerLine, goalIdOf, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
+import { type Lineage, LINEAGE_PATH, lineageOf } from '@/pages/brief/liveActivity'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -181,6 +182,13 @@ export async function fetchCards(signal?: AbortSignal): Promise<OwnerRequest[]> 
     const r = await authedFetch('cards', CARDS_PATH, signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
+}
+
+/** Two days of commits with their sessions and Work keys (line-plan: each item's activity and Recent). The platform
+ *  read: the engine serves no lineage. */
+export async function fetchLineage(signal?: AbortSignal): Promise<Lineage> {
+  const r = await authedFetch('lineage', LINEAGE_PATH, signal ? { signal } : {})
+  return lineageOf(await r.json())
 }
 
 /** Task letters for one roster session, including their terminal states (line-plan's Handed out). */

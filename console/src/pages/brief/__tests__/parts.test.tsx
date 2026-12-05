@@ -83,7 +83,19 @@ describe('line-plan sections and notes', () => {
     expect(block.sections?.map(s => s.id)).toEqual(['needs-you', 'in-progress'])
   })
 
-  it('places an attributed note after In progress and before Not started in both faces', () => {
+  // LANE-FACE2-LIVE (4), 2026-12-05: a section asked for alone was a bare table with no way back to the whole page.
+  it('heads one section alone with what it answers and the way back; on the whole page each section links to itself', () => {
+    const one = dom(compose('&part=in-progress').block)
+    expect(one.querySelector('[data-sr-sec-alone] [data-sr-sec-page]')?.textContent).toContain('In progress')
+    expect(one.querySelector('[data-sr-sec-goal]')?.textContent).toBe('What is being done, who is on it and when it last moved')
+    expect(one.querySelector('[data-sr-pill]')?.getAttribute('href')).toBe('#brief?b=line-plan&line=10-cockpit')
+    expect(one.querySelector('[data-plan-section="in-progress"] [data-sr-sec]')?.getAttribute('data-sr-sec')).toBe('')
+    const whole = dom(compose('').block)
+    expect(whole.querySelector('[data-plan-section="recent"] [data-sr-alone]')?.getAttribute('href')).toBe('#brief?b=line-plan&line=10-cockpit&part=recent')
+    expect(whole.querySelector('[data-plan-section="recent"] [data-sr-sec]')?.getAttribute('data-sr-sec')).toBe('bare')
+  })
+
+  it('places an attributed note after In progress and before Recent in both faces', () => {
     const { block, text } = compose(',note-abc123def456@in-progress', [note])
     const node = dom(block)
     const progress = node.querySelector('[data-plan-section="in-progress"]')!
@@ -92,7 +104,7 @@ describe('line-plan sections and notes', () => {
     expect(aside.textContent).toContain('local_abcdef12')
     expect(aside.textContent).toContain('Dec 4')
     expect(aside.textContent).toContain(NOTE_CAVEAT)
-    expect(aside.nextElementSibling?.getAttribute('data-plan-section')).toBe('not-started')
+    expect(aside.nextElementSibling?.getAttribute('data-plan-section')).toBe('recent')
     expect(text.indexOf('Currently building')).toBeLessThan(text.indexOf(note.text))
     expect(text.indexOf(note.text)).toBeLessThan(text.indexOf('— Not started'))
     expect(text).toContain(NOTE_CAVEAT)

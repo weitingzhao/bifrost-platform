@@ -6,6 +6,7 @@
  */
 
 import type { HandedOut } from './handedOut'
+import type { ItemActivity, RecentRow } from './liveActivity'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -55,6 +56,8 @@ export type PlanItem = {
   /** Where its commits wait (ready / main / STG) and for how long, from the delivery reads; late past a day. */
   stage: { text: string; late: boolean } | null
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
+  /** Who is on it and when it last moved (started items only); null for the rest. */
+  activity: ItemActivity | null
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
@@ -78,7 +81,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; items: number; href: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['goal', 'tiles', 'needs-you', 'in-progress', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['goal', 'tiles', 'needs-you', 'in-progress', 'recent', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -151,6 +154,23 @@ export type LinePlanView = {
   deps: PlanDeps
   /** The line's items handed to other lines (the ledger's handed_out). */
   handedItems: { id: string; title: string; to: string; at: string | null }[]
+  /** The last day on the line, newest first, and why part of it is not read. */
+  recent: { rows: RecentRow[]; reason: string | null }
+}
+
+/** Each section's name and what it answers: the head of a section shown alone and its "only this" link. */
+export const SECTION_INFO: Record<PlanSectionId, { name: string; answers: string }> = {
+  'goal': { name: 'Goal', answers: 'What the line is for, in its own words' },
+  'tiles': { name: 'At a glance', answers: 'How far the plan is, by the ledger\'s rule, and the eight measures' },
+  'needs-you': { name: 'Needs you', answers: 'Cards and questions of this line open on the platform now' },
+  'in-progress': { name: 'In progress', answers: 'What is being done, who is on it and when it last moved' },
+  'recent': { name: 'Recent', answers: 'What happened on the line in the last 24 hours' },
+  'not-started': { name: 'Not started', answers: 'Items no commit names yet, and items with no Work key' },
+  'done': { name: 'Done', answers: 'Items the system reads done' },
+  'handed-out': { name: 'Handed out', answers: 'Task letters the line sent and received, and where each stands' },
+  'debt': { name: 'Debt', answers: 'The line\'s tech debt' },
+  'decisions': { name: 'Decisions', answers: 'What the line decided, in its own words' },
+  'changed': { name: 'What changed', answers: 'Each day\'s moves on the ledger' },
 }
 
 export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; waiting: number | null; overdue: number; lastWrite: string | null; href: string }

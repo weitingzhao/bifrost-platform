@@ -293,3 +293,18 @@
 .brief-raw { display: flex; align-items: center; gap: 6px; }
 .brief-raw-text { display: block; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 .brief-raw-text + .brief-raw-text { margin-top: 6px; }
+/* Recent (LANE-FACE2-LIVE): when, who, then the item and the system's sentence; on a phone the sentence takes its own row. */
+.plan-recent { list-style: none; padding: 0; margin: 0; }
+.plan-recent li { display: grid; grid-template-columns: 64px minmax(0, 150px) minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--muted-foreground) 14%, transparent); font-size: 13px; }
+.plan-recent li:first-child { border-top: 0; }
+.plan-recent time { color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-recent b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-recent-line { min-width: 0; overflow-wrap: anywhere; }
+.plan-recent-item { color: var(--muted-foreground); font-size: 12px; margin-right: 6px; }
+.plan-more-recent { display: inline-flex; }
+.plan-part { display: grid; gap: 14px; }
+.plan-part > .plan-section + .plan-section { margin-top: 0; }
+@media (max-width: 767px) {
+  .plan-recent li { grid-template-columns: auto minmax(0, 1fr); }
+  .plan-recent-line { grid-column: 1 / -1; }
+}

@@ -4,6 +4,7 @@ import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes
 import { seatsOf } from './briefCells'
 import { CARDS_PATH, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
+import { LINEAGE_PATH, lineageOf } from './liveActivity'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
@@ -41,6 +42,8 @@ export type BriefPlan = {
   /** The line whose ledger line-plan reads, when that block is asked for. */
   ledger: string | null
   tasks: boolean
+  /** Two days of commits with their sessions and Work keys (line-plan: each item's activity and Recent). */
+  lineage: boolean
   /** The requests and questions waiting on the Owner (needs-owner). */
   owner: boolean
   /** The map's workforce (line-alive). */
@@ -70,8 +73,9 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
+    lineage: needs(b, 'line-plan') && spec.line != null,
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
-    workforce: needs(b, 'line-alive'),
+    workforce: needs(b, 'line-alive', 'line-plan'),
     lines: needs(b, 'lines-plan'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
@@ -186,7 +190,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, releaseWindow] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, lineage, releaseWindow] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -219,6 +223,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.workforce ? readOne('workforce', () => get(WORKFORCE_PATH), aliveMapOf) : Promise.resolve(undefined),
     plan.ledger ? readOne('cards', () => get(CARDS_PATH), requestsOf) : Promise.resolve(undefined),
     plan.lines ? readOne('ledger', () => get(LINES_PATH), ledgerLinesOf) : Promise.resolve(undefined),
+    plan.lineage ? readOne('lineage', () => get(LINEAGE_PATH), lineageOf) : Promise.resolve(undefined),
     plan.releaseWindow ? readOne('release window', () => get(RELEASE_WINDOW_PATH), b => (isObj(b) && typeof b.open === 'boolean' ? (b as unknown as ReleaseWindowResponse) : fail('release window'))) : Promise.resolve(undefined),
   ])
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
@@ -243,6 +248,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(ownerRequests ? { ownerRequests } : {}),
     ...(ownerQuestions ? { ownerQuestions } : {}),
     ...(workforce ? { workforce } : {}),
+    ...(lineage ? { lineage } : {}),
     ...(cards ? { cards } : {}),
     ...(ledgerLines ? { ledgerLines } : {}),
     ...(releaseWindow ? { releaseWindow } : {}),
