@@ -659,7 +659,29 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 		rt.Host.Fail(w, err)
 		return
 	}
-	rt.Host.JSON(w, http.StatusOK, v)
+	rt.Host.JSON(w, http.StatusOK, struct {
+		Version
+		Hints []string `json:"hints,omitempty"`
+	}{v, hints(e)})
+}
+
+// hints are what a written item lacks for its page to place it: said in the
+// receipt, never refused (a probe, LAW-17 六).
+func hints(e Entry) []string {
+	if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
+		return nil
+	}
+	var out []string
+	if len(e.Work) == 0 && len(e.Commits) == 0 {
+		out = append(out, "no work or commits: the item reads unmeasured; name the Work trailer id its commits carry")
+	}
+	if e.WaitingOn != "" && e.Wait == nil {
+		out = append(out, "waiting_on without wait: it never turns warn; give wait {what, since, max_minutes, escalate_to}")
+	}
+	if e.Wait != nil && e.Wait.MaxMinutes <= 0 {
+		out = append(out, "wait without max_minutes: it never turns warn")
+	}
+	return out
 }
 
 func nonNil(s []string) []string {
