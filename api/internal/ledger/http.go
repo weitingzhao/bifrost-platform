@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -950,6 +951,15 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 		return Entry{}, fmt.Errorf("body: %w", err)
 	}
 	if !body.Merge {
+		// A whole write to an id that already holds another entry replaced
+		// it silently (2026-12-05: 10-cockpit/S1 and S2 of G1 rewritten as
+		// G2's, and 5-approvals/D1 as a new decision): a whole write that
+		// changes the title or the parent of an existing id is refused, with
+		// the next free id; edits of an entry go with merge.
+		if prev, ok := latest[body.ID]; ok && (prev.Title != body.Title || prev.Parent != body.Parent) {
+			return Entry{}, fmt.Errorf("%s already holds %q (parent %s): a whole write would replace it. To change that entry send merge true with the fields to change; for a new entry the next free id is %s",
+				body.ID, prev.Title, orNone(prev.Parent), nextFree(body.ID, latest))
+		}
 		return body.Entry, nil
 	}
 	prev, ok := latest[body.ID]
@@ -987,6 +997,29 @@ func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
 	return e, nil
 }
 
+// nextFree is the lowest id of the same line and letter that holds nothing.
+func nextFree(id string, latest map[string]Version) string {
+	i := strings.LastIndex(id, "/")
+	if i < 0 || i+2 > len(id) {
+		return id
+	}
+	prefix := id[:i+2]
+	for n := 1; n < 100000; n++ {
+		c := fmt.Sprintf("%s%d", prefix, n)
+		if _, taken := latest[c]; !taken {
+			return c
+		}
+	}
+	return id
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return "none"
+	}
+	return s
+}
+
 // cardMention is a waiting_on that names an approval card (#865) or a
 // question (q_…).
 var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
@@ -995,10 +1028,25 @@ var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
 // receipt, never refused (a probe, LAW-17 六). latest is the ledger as it
 // stood before the write.
 func hints(e Entry, latest map[string]Version) []string {
+	var out []string
+	if e.Kind == KindRound {
+		for _, ref := range append(append([]string{}, e.Goals...), e.Standards...) {
+			if _, ok := latest[ref]; !ok {
+				out = append(out, ref+" is named by the round but holds no entry")
+			}
+		}
+		return out
+	}
 	if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
 		return nil
 	}
-	var out []string
+	if e.Parent != "" {
+		if g, ok := latest[e.Parent]; !ok || g.Kind != KindGoal {
+			out = append(out, "parent "+e.Parent+" is not a goal in the ledger")
+		} else if r, ok := latest[e.Round]; ok && e.Round != "" && len(r.Goals) > 0 && !slices.Contains(r.Goals, e.Parent) {
+			out = append(out, "parent "+e.Parent+" is not among the goals of its round "+e.Round)
+		}
+	}
 	if by := measuredBy(e, latest); by == MeasuredByNone {
 		out = append(out, "nothing measures its landing: name the Work trailer id its commits carry, cite a standard bound to a reading, or say in measure how it is measured (reads measured_by self)")
 	}
