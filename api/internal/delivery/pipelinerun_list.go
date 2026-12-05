@@ -147,6 +147,10 @@ type FailedTask struct {
 	Task       string
 	Tests      []string
 	NamesTests bool
+	// Killed: a step of the task ended with exit code 255, the entrypoint's
+	// code for a step whose process was killed by a signal (a node drained or
+	// rebooted under it), not a verdict of the step's own (3-4-verify-release-ci/I26).
+	Killed bool
 }
 
 // RunFailedTasks lists the failed tasks of a pipeline run, by name. A run
@@ -167,7 +171,7 @@ func (s *Service) RunFailedTasks(ctx context.Context, run string) ([]FailedTask,
 		if tektonTaskRunState(item) != "failed" {
 			continue
 		}
-		f := FailedTask{Task: pipelineTaskFromTaskRun(item, run)}
+		f := FailedTask{Task: pipelineTaskFromTaskRun(item, run), Killed: stepKilled(item)}
 		results, _, _ := unstructured.NestedSlice(item.Object, "status", "results")
 		for _, value := range results {
 			r, _ := value.(map[string]any)
@@ -186,6 +190,25 @@ func (s *Service) RunFailedTasks(ctx context.Context, run string) ([]FailedTask,
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Task < out[j].Task })
 	return out, nil
+}
+
+// killedExitCode is the code Tekton's entrypoint reports for a step whose
+// process a signal ended: ci-infra-2xq2w and ci-infra-tfl86 (ubt-k3s-07 drain,
+// 2026-12-05 07:34 CT) and land-z6dxd (its reboot at 11:06 CT) all read
+// "step-… exited with code 255".
+const killedExitCode = 255
+
+// stepKilled says a step of the TaskRun was ended by a signal.
+func stepKilled(item unstructured.Unstructured) bool {
+	steps, _, _ := unstructured.NestedSlice(item.Object, "status", "steps")
+	for _, value := range steps {
+		s, _ := value.(map[string]any)
+		code, ok, _ := unstructured.NestedInt64(s, "terminated", "exitCode")
+		if ok && code == killedExitCode {
+			return true
+		}
+	}
+	return false
 }
 
 // RunFailedTasks exposes the service's read of a run's failed tasks to wiring.

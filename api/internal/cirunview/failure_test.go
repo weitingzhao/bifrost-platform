@@ -21,6 +21,13 @@ func TestRunFailure(t *testing.T) {
 		{"a test and the console", []FailedTask{{Task: "test-api", NamesTests: true, Tests: []string{"a.TestA"}}, {Task: "test-console"}},
 			[]string{"test-api", "test-console"}, []string{"a.TestA"}, "test"},
 		{"none kept", nil, nil, nil, ""},
+		// 3-4-verify-release-ci/I26: ci-infra-2xq2w, 2026-12-05 07:34 CT, step-quick killed by ubt-k3s-07's drain.
+		{"killed", []FailedTask{{Task: "check", Killed: true}}, []string{"check"}, nil, "killed"},
+		{"killed before its tests were named", []FailedTask{{Task: "test-api", NamesTests: true, Killed: true}}, []string{"test-api"}, nil, "killed"},
+		// Positive control: one task killed and another failing on its own is that failure, not a cut-off run.
+		{"killed and a real red", []FailedTask{{Task: "check", Killed: true}, {Task: "test-console"}}, []string{"check", "test-console"}, nil, ""},
+		{"killed and a named test", []FailedTask{{Task: "check", Killed: true}, {Task: "test-api", NamesTests: true, Tests: []string{"a.TestA"}}},
+			[]string{"check", "test-api"}, []string{"a.TestA"}, "test"},
 	} {
 		tasks, tests, class := Failure(tc.failed)
 		if !reflect.DeepEqual(tasks, tc.tasks) || !reflect.DeepEqual(tests, tc.tests) || class != tc.class {

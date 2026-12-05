@@ -205,7 +205,7 @@ func RunEvidence(p Run) (EvidenceRow, bool, error) {
 		if len(p.FailedTasks) > 0 {
 			predicate["failed_tasks"] = evidenceNames(p.FailedTasks, maxFailedTests)
 		}
-		if p.FailClass == FailClassTest || p.FailClass == FailClassBuild {
+		if p.FailClass == FailClassTest || p.FailClass == FailClassBuild || p.FailClass == FailClassKilled {
 			predicate["fail_class"] = p.FailClass
 		}
 	}
@@ -442,6 +442,9 @@ func EvidenceByTree(ctx context.Context, db eventlog.DB, repo, tree string, limi
 const (
 	FailClassTest  = "test"
 	FailClassBuild = "build"
+	// FailClassKilled: every failed task had a step ended by a signal (a
+	// node drained under the run); the run reached no verdict of its own.
+	FailClassKilled = "killed"
 	// maxFailedTests bounds the names one row keeps.
 	maxFailedTests = 200
 )

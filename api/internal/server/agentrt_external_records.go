@@ -63,7 +63,7 @@ func (s *Server) wireExternalRecords(src *verificationassembly.ControllerSources
 func runFailure(failed []deliveryassembly.DeliveryFailedTask) (tasks, tests []string, class string) {
 	var observations []verificationassembly.CIRunViewFailedTask
 	for _, f := range failed {
-		observations = append(observations, verificationassembly.CIRunViewFailedTask{Task: f.Task, Tests: f.Tests, NamesTests: f.NamesTests})
+		observations = append(observations, verificationassembly.CIRunViewFailedTask{Task: f.Task, Tests: f.Tests, NamesTests: f.NamesTests, Killed: f.Killed})
 	}
 	return verificationassembly.CIRunViewFailure(observations)
 }

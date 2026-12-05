@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -47,5 +48,33 @@ func TestRunFailedTasks(t *testing.T) {
 	}
 	if got, err = s.RunFailedTasks(context.Background(), "gone"); err != nil || len(got) != 0 {
 		t.Fatalf("a run with no tasks kept: %+v %v", got, err)
+	}
+}
+
+// 3-4-verify-release-ci/I26: a TaskRun whose step a signal ended reads exit
+// code 255 in status.steps (ci-infra-2xq2w-check, 2026-12-05 07:34 CT: quick 255,
+// the steps after it 2); a step that failed on its own (exit 2) is not killed.
+func TestRunFailedTasksKilled(t *testing.T) {
+	task := func(name, pipelineTask string, codes ...int64) *unstructured.Unstructured {
+		var steps []any
+		for i, c := range codes {
+			steps = append(steps, map[string]any{"name": fmt.Sprint("s", i), "terminated": map[string]any{"exitCode": c, "reason": "Error"}})
+		}
+		return &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": "tekton.dev/v1", "kind": "TaskRun",
+			"metadata": map[string]any{"name": name, "namespace": "cicd",
+				"labels": map[string]any{"tekton.dev/pipelineRun": "r1", "tekton.dev/pipelineTask": pipelineTask}},
+			"status": map[string]any{"conditions": []any{map[string]any{"type": "Succeeded", "status": "False", "reason": "Failed"}},
+				"steps": steps},
+		}}
+	}
+	scheme := runtime.NewScheme()
+	client := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(scheme, map[schema.GroupVersionResource]string{taskRunGVR: "TaskRunList"},
+		task("r1-check", "check", 255, 2, 2), task("r1-test-console", "test-console", 0, 2))
+	s := &Service{dynamicFactory: func() (dynamic.Interface, error) { return client, nil }}
+	got, err := s.RunFailedTasks(context.Background(), "r1")
+	want := []FailedTask{{Task: "check", Killed: true}, {Task: "test-console"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("failed tasks: %+v %v", got, err)
 	}
 }

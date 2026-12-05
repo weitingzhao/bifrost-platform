@@ -18,7 +18,9 @@ const failedTaskUnrecorded = "unrecorded"
 // Failed (a timeout, a cancel) is labelled reason:<reason>, not unrecorded.
 // 3: a failed Go test a wall claims (blocks_as ci_red:<task>/<TestName>) is
 // labelled <task>/<TestName>; the task only for failures no test wall claims.
-const CIFailuresDefinitionVersion = "3"
+// 4: a run whose every failed task had a step killed by a signal (exit code
+// 255: a node drained under it) is labelled reason:killed, not its tasks.
+const CIFailuresDefinitionVersion = "4"
 
 // failedLabels names what a failed run failed on: its failed tasks from the
 // evidence ledger; with none, reason:<reason> when the run ended for another
