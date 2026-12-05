@@ -357,7 +357,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const doneTotalServed = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
   const stages = stagesOf([...open, ...done], measureOf, hasKey, release.lineage, { served: done.length, total: doneTotalServed })
   const rhythm = rhythmOf(open, done, hasKey, release.lineage, now)
-  // Rounds over the whole line (a round spans goals); its current round's main number is its items at PROD.
+  // Rounds over the whole line (a round spans goals); its current round's main number is how many of all its items are fully on PROD.
   const roundItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
   const roundHref = (r: string | null) => `#brief?b=line-plan&line=${encodeURIComponent(line)}${goal ? `&goal=${encodeURIComponent(goal)}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
   const rounds: PlanRounds | null = roundsOf(read.data.rounds, read.data.candidates, roundItems, line, round, roundHref,
@@ -540,7 +540,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const inWindow = l.window_days ? `in the lineage's last ${l.window_days} days` : "in the lineage's recent window (its length is not served on this read)"
   const said = (entries: LedgerEntry[]) => words ? entries.filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   const sectionNotes: Record<PlanSectionId, string[]> = {
-    'rounds': rounds ? [`Rounds: ${rounds.shown} From the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of its items are at PROD, by the stages' rule (every commit there; items that release nothing or have no commit are left out); the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
+    'rounds': rounds ? [`Rounds: ${rounds.shown} From the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
     'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
     'goal': [
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,

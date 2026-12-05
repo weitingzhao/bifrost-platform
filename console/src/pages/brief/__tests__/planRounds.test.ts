@@ -31,8 +31,9 @@ describe('roundsOf', () => {
     expect(r.pickedView).toBeNull()
     expect(r.links).toEqual(['6 →', null])
     expect(r.cards[0]).toMatchObject({ main: { value: '5 of 11', label: 'done when it closed' }, lines: ['5 done · 6 carried to R2'] })
-    // R2's three items: two at PROD of three; the done share stays a small line with its rule.
-    expect(r.cards[1].main).toEqual({ value: '67%', label: 'of its items at PROD (2 of 3)' })
+    // R2's three items: two fully on PROD of three, every item in the denominator; the done share stays a small line.
+    expect(r.cards[1].main).toEqual({ value: '2 of 3', label: 'items fully on PROD' })
+    expect(r.cards[1].lines[0]).toBe('2 fully on PROD · 1 partly on PROD')
     expect(r.cards[1].lines).toContain('1 new · 2 carried in')
     expect(r.cards[1].lines.some(l => l.startsWith('Done 13%'))).toBe(true)
     expect(r.cards[2]).toMatchObject({ title: 'not scheduled', main: { value: '1', label: 'candidate' } })
@@ -59,6 +60,16 @@ describe('roundsOf', () => {
     const r1 = { ...rounds[1], items: [`${L}/I9`, `${L}/I12`, `${L}/I13`] }
     const r = roundsOf([rounds[0], r1], [], entries, L, 'R1', href, items => stages(items.length), now)!
     expect(r.pickedView!.groups.map(g => g.key)).toEqual(['done', 'carried'])
+  })
+  // LANE-FACE2-ROUNDS review, 2026-12-05: R2 on PROD read "100% of its items at PROD (3 of 3)" while it held 10 items:
+  // the ones releasing nothing or with no commit were out of the share, so the round read as finished.
+  it('counts every item of the round in its main number, the ones that release nothing or have no commit too', () => {
+    const st: PlanStages = { ...stages(3), prod: stage(3, 3), noRelease: ['I13', 'I14'], noCommit: ['I17', 'I18', 'I91'], notStarted: [] }
+    const ten = Array.from({ length: 10 }, (_, i) => ({ id: `${L}/X${i}`, title: `X${i}`, status: 'pending', round: `${L}/R2` }))
+    const r = roundsOf(rounds, [], ten, L, null, href, () => st, now)!
+    expect(r.cards[1].main).toEqual({ value: '3 of 10', label: 'items fully on PROD' })
+    expect(r.cards[1].lines[0]).toBe('3 fully on PROD · 2 release nothing (on main is their end) · 3 no commit yet · 2 release step not read')
+    expect(r.cards[1].step.sub).toBe('3/10 PROD')
   })
   // Its control: a line that writes no round reads nothing here, and its page stays as it was.
   it('a line with no round has none', () => {

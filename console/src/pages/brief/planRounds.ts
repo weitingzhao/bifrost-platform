@@ -9,7 +9,8 @@ import type { Rollup } from './planView'
  *
  * Which round the page shows: the address's round= (R1, or next for the candidates); else the current round (started,
  * not ended); two current (the ledger refuses a second, so a stale read) the later started; none current the latest
- * ended. A round's main number is how many of its items are at PROD (the stages' rule), not the done share: the done
+ * ended. A round's main number is how many of all its items are fully on PROD ("3 of 10"),
+ * every item in the denominator, with its bar in parts (fully on PROD, partly, release nothing, no commit); the done
  * share stays a small line with its rule.
  */
 
@@ -53,8 +54,6 @@ const hours = (from: string, to: number) => {
   const h = (to - Date.parse(from)) / 3_600_000
   return h < 48 ? `${Math.round(h * 10) / 10} h` : `${Math.round(h / 24)} d`
 }
-const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0)
-const STATE_BAR: Record<string, RoundCardView['bar'][number]['state']> = { ok: 'done', pending: 'progress', fail: 'progress', boundary: 'waiting', warn: 'waiting', unknown: 'idle' }
 const OUTCOME_NAME: Record<string, (r: string, to?: string) => string> = {
   done: r => `Done in ${r}`,
   carried: r => `Left open · went on from ${r}`,
@@ -106,23 +105,34 @@ export function roundsOf(
     const items = inRound(r.id)
     const st = stagesFor(items)
     if (r === current) roundStages = st
-    const prod = st.prod.of ? pct(st.prod.items, st.prod.of) : null
     const fromBefore = items.filter(e => (e.rounds ?? []).some(s => s.outcome === 'carried' && s.to === r.id)).length
-    const byState = new Map<string, number>()
-    for (const e of items) { const k = STATE_BAR[e.status ?? ''] ?? 'idle'; byState.set(k, (byState.get(k) ?? 0) + 1) }
+    // Every item in the round is in the denominator: the stages' shares leave out the items that release nothing or
+    // have no commit, and a share of what is left read 100% for R2 while 7 of its 10 items were not at PROD.
+    const total = items.length, atProd = st.prod.items, partly = st.prod.of - st.prod.items
+    const noRelease = st.noRelease.length, noCommit = st.noCommit.length + st.notStarted.length
+    const unreadStep = Math.max(0, total - atProd - partly - noRelease - noCommit)
     const isNow = r.state === 'current'
     const donePct = r.rollup?.percent_done
+    const parts = [
+      [atProd, 'fully on PROD'], [partly, 'partly on PROD'], [noRelease, 'release nothing (on main is their end)'],
+      [noCommit, 'no commit yet'], [unreadStep, 'release step not read'],
+    ] as const
     return {
       id, when: isNow ? 'now' : 'next', tag: isNow ? `${id} · now` : `${id} · next`, title: r.title, href: hrefOf(id),
       dates: isNow && r.started ? `since ${ct(r.started)} CT · ${hours(r.started, now)}` : r.planned_start ? `planned ${ct(r.planned_start)} CT` : null,
-      main: prod != null ? { value: `${prod}%`, label: `of its items at PROD (${st.prod.items} of ${st.prod.of})` } : { value: '–', label: 'no item here releases yet' },
-      bar: (['done', 'progress', 'waiting', 'idle'] as const).map(k => ({ state: k, n: byState.get(k) ?? 0, title: `${byState.get(k) ?? 0} ${k}` })),
-      lines: [
-        `main ${st.main.of ? pct(st.main.items, st.main.of) : '–'}% · STG ${st.stg.of ? pct(st.stg.items, st.stg.of) : '–'}% · PROD ${prod ?? '–'}%`,
-        `Done ${donePct == null ? '–' : `${Math.round(donePct)}%`} (the ledger's rule: all on PROD and nothing more to come)`,
-        `${items.length - fromBefore} new · ${fromBefore} carried in`,
+      main: total ? { value: `${atProd} of ${total}`, label: 'items fully on PROD' } : { value: '0', label: 'items in it yet' },
+      bar: [
+        { state: 'done', n: atProd, title: `${atProd} fully on PROD` },
+        { state: 'progress', n: partly + unreadStep, title: `${partly} partly on PROD${unreadStep ? `, ${unreadStep} release step not read` : ''}` },
+        { state: 'waiting', n: noRelease, title: `${noRelease} release nothing (on main is their end)` },
+        { state: 'idle', n: noCommit, title: `${noCommit} no commit yet` },
       ],
-      step: { label: isNow ? `${id} now` : `${id} next`, sub: prod != null ? `${prod}% PROD` : null },
+      lines: [
+        parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
+        `Done ${donePct == null ? '–' : `${Math.round(donePct)}%`} (the ledger's rule: all on PROD and nothing more to come)`,
+        `${total - fromBefore} new · ${fromBefore} carried in`,
+      ],
+      step: { label: isNow ? `${id} now` : `${id} next`, sub: total ? `${atProd}/${total} PROD` : null },
     }
   })
   if (!scheduled.length) {
