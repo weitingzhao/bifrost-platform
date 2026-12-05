@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type Evaluation } from '../briefModel'
+import { briefDigest, buildBlocks, deltaText, knownPipeline, readingNames, secondsText, type BriefSources, type Evaluation } from '../briefModel'
 import { DEFAULT_BLOCKS, briefHash, isBriefHash, parseBriefHash } from '../briefSpec'
 import { MISSING, arrivalOf, byRule, bytesText, changedLead, gist, lacksOf, shortSession } from '../servicesBlocks'
 import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../briefNotes'
@@ -1058,4 +1058,32 @@ describe('lines-plan', () => {
     expect(linesPlanBlock({ ok: false, reason: '404' }).empty).toBe('ledger not read: 404')
   })
 
+})
+
+// 2026-12-05, UI chief of staff: how much each block's two faces are used (agents reading the text, people opening the
+// page). Only get_brief calls in total have a record (mcp_tool_calls); per block, the as=text page and page views have
+// none, so they read not measured naming the missing record, never 0. Positive control: a measured list without
+// get_brief reads 0 calls.
+describe('brief-use', () => {
+  const ev = (rs: Evaluation['readings']): BriefSources => ({ evaluation: { ok: true, data: { readings: rs } } })
+  it('counts get_brief calls and names the records the rest lack', () => {
+    const spec = parseBriefHash('#brief?b=brief-use')
+    expect(spec.blocks).toEqual(['brief-use'])
+    expect(parseBriefHash('#brief').blocks).not.toContain('brief-use')
+    const [b] = buildBlocks(spec, ev([
+      { name: 'mcp_tool_calls', labels: { tool: 'get_brief', harness: 'claude', status: '2xx' }, value: 30, unit: 'count' },
+      { name: 'mcp_tool_calls', labels: { tool: 'get_brief', harness: 'codex', status: '2xx' }, value: 4, unit: 'count' },
+      { name: 'mcp_tool_calls', labels: { tool: 'get_ledger', harness: 'claude', status: '2xx' }, value: 9, unit: 'count' },
+    ]))
+    expect(b.rows.map(r => r.map(c => c.text))).toEqual([
+      ['All blocks together', '34', 'not measured', 'not measured'],
+      ['Each block', 'not measured', 'not measured', 'not measured'],
+    ])
+    expect(b.rows[1][1].title).toContain('b argument')
+    expect(b.rows[0][3].title).toContain('no page-view record')
+    const [zero] = buildBlocks(spec, ev([{ name: 'mcp_tool_calls', labels: { tool: 'get_ledger' }, value: 2, unit: 'count' }]))
+    expect(zero.rows[0][1].text).toBe('0')
+    const [none] = buildBlocks(spec, ev([{ name: 'mcp_tool_calls', value: null, unit: 'count', note: 'mcp_tool_calls_total is not exported yet' }]))
+    expect([none.rows[0][1].text, none.rows[0][1].title]).toEqual(['not measured', 'mcp_tool_calls_total is not exported yet'])
+  })
 })

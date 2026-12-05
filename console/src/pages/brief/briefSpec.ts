@@ -11,8 +11,10 @@ import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
+/** Blocks about the brief itself, only when named. */
+export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]

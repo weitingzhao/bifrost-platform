@@ -6,6 +6,7 @@ import { drawn } from './briefViews'
 import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
+import { briefUseBlock } from './useBlock'
 
 export * from './briefCells'
 
@@ -20,6 +21,7 @@ export const READINGS_FOR: Record<BlockId, string[]> = {
   'line-plan': [],
   'needs-owner': [],
   'line-alive': [],
+  'brief-use': ['mcp_tool_calls'],
   'ci-runs': ['ci_success_ratio'],
   'ci-duration': ['ci_run_p50_seconds'],
   'ci-queue': ['ci_queue_p50_seconds'],
@@ -205,6 +207,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
     return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part)
   }
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
+  if (id === 'brief-use') return briefUseBlock(src, spec.days)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
   if (!src.evaluation.ok) {
