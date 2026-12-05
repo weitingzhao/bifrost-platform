@@ -47,6 +47,7 @@ import {
   type EntryRouteId,
   type ShellRouteId,
 } from '@/lib/shell/consoleRoutes'
+import { isSignalsHash } from '@/domains/foundation/runtime-observation/signalsContext'
 import { useShellLayout } from '@/lib/shell/useShellLayout'
 import { liveFrameOn, loopFrameOn, paneFrameOn, loopOnlyRoute, loopPlaceOf, noteRecent, type LoopOnlyRoute } from '@/lib/shell/loopFrame'
 import { LoopBottomBar, LoopSideNav, LoopTopBar } from '@/components/shell/loop/LoopFrame'
@@ -356,7 +357,7 @@ function ConsolePageInner() {
   )
 }
 
-const isSignalsAddress = () => window.location.hash.replace(/^#/, '').split('?')[0] === 'observation'
+const isSignalsAddress = () => isSignalsHash(window.location.hash)
 
 /** True from the first time Signals is opened in this tab: the readers start then and stay (a pin must survive). */
 function useSignalsOpened(): boolean {

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { formatShellHash } from '@/lib/shell/consoleRoutes'
+import { formatShellHash, resolveConsoleHash } from '@/lib/shell/consoleRoutes'
 import type { ContextAdapter, WorldContext } from '@/lib/shell/sharedContext'
 
 /*
@@ -44,3 +44,9 @@ export function useSignalsLayer(): 'readings' | 'flows' {
 }
 /** The address of Signals' Flows layer: who publishes, who listens, where the bus breaks. */
 export const flowsHref = formatShellHash('observation', 'layer=flows')
+/** Whether an address opens Signals, read as the Console resolves it: a retired address that redirects there (#bus) is
+ * Signals before the redirect has rewritten the address, which fires no hashchange. */
+export function isSignalsHash(raw: string): boolean {
+  const location = resolveConsoleHash(raw.replace(/^#/, '')).location
+  return location.kind === 'shell' && location.id === 'observation'
+}

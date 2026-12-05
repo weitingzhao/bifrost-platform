@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest'
 import { clearContextAdapters, placeHrefs, registerContextAdapter } from '@/lib/shell/sharedContext'
 import { consoleContext } from '@/lib/shell/consoleContext'
-import { signalsContext } from '../signalsContext'
+import { isSignalsHash, signalsContext } from '../signalsContext'
 
 // 2026-11-25, 箭10 (gap ③ of the progress score): switching place keeps what was looked at. Signals holds the opened
 // lamp group in its address; a device is the focus node, a domain the scope; what Signals cannot show travels as from=.
@@ -23,4 +23,13 @@ it('opens what the context names: a node its device, a scope its domain; a lane 
   expect(fromConsole.signals).toBe('#observation?open=domain%3Adelivery&from=lane%3AI4cec')
   const fromSignals = placeHrefs({ console: '#system' }, { focus: { kind: 'node', id: 'gpu-server' } }, 'signals')
   expect(fromSignals.console).toBe('#system') // the Console shows no node: its link stays as the host gives it
+})
+
+// 2026-12-05, Signals stuck on its first read: entering by #bus, the redirect rewrote the address without a hashchange,
+// so the Console never started Signals' readers. A retired address that redirects to Signals counts as Signals.
+it('knows Signals by where an address resolves, a retired #bus included', () => {
+  expect(isSignalsHash('#observation')).toBe(true)
+  expect(isSignalsHash('#observation?layer=flows')).toBe(true)
+  expect(isSignalsHash('#bus')).toBe(true)
+  expect(isSignalsHash('#system')).toBe(false) // control: another page is not Signals
 })
