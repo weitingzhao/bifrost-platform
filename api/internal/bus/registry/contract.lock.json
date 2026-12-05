@@ -192,6 +192,14 @@
       "version": 1,
       "hash": "731f88b352c9b8f4"
     },
+    "seat.task.stalled": {
+      "version": 1,
+      "hash": "08e9ea00f38b00dd"
+    },
+    "seat.team.idle": {
+      "version": 1,
+      "hash": "b73fe3a2028c686c"
+    },
     "wall.request.refused": {
       "version": 1,
       "hash": "9aafd1d47c5fdea5"

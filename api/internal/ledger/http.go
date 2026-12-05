@@ -631,6 +631,9 @@ type Doing struct {
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Open is how many of the line's items are open (the coordination
+	// line's team watch says an idle team's opener how many remain).
+	Open int `json:"open"`
 }
 
 // Doing is line's open item (not done, decided, dropped or handed out; notes
@@ -671,14 +674,19 @@ func (rt Routes) doing(ctx context.Context, line string, latest map[string]Versi
 
 func doingOf(d LineDetail, latest map[string]Version) *Doing {
 	var out *Doing
+	open := 0
 	for _, it := range d.Items {
 		v, ok := latest[it.ID]
 		if !ok || it.Kind != KindItem {
 			continue
 		}
+		open++
 		if out == nil || v.At.After(out.UpdatedAt) {
 			out = &Doing{ID: it.ID, Title: it.Title, UpdatedAt: v.At}
 		}
+	}
+	if out != nil {
+		out.Open = open
 	}
 	return out
 }

@@ -9,10 +9,12 @@ import (
 )
 
 // HandleTasks is the task letters to or from an actor, each with its state
-// (GET /tasks?for=&state=open|all; coord.ReadTasks): for names an actor or
+// (GET /tasks?for=&state=open|stalled|all; coord.ReadTasks): for names an actor or
 // a roster address, and is the caller when left out. The work desk reads its
 // queue here and Ops reads every line's; a task's text is masked as a
-// letter's is. state=open (the default) keeps the queued and claimed.
+// letter's is. state=open (the default) keeps the queued and claimed;
+// state=stalled the open tasks for sent whose taker has been quiet
+// coord.TaskStallAfter (each open task carries its stall).
 func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	actor := q.Get("for")
@@ -33,19 +35,40 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	state := q.Get("state")
-	if state != "" && state != "open" && state != "all" {
-		rt.Host.Error(w, http.StatusBadRequest, "bad_request", "state is open or all")
+	if state != "" && state != "open" && state != "all" && state != "stalled" {
+		rt.Host.Error(w, http.StatusBadRequest, "bad_request", "state is open, stalled or all")
 		return
 	}
 	now := time.Now()
-	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), ro.Successors.Of(actor), state != "all", now, ro.Successors)
+	actor = ro.Successors.Of(actor)
+	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), actor, state != "all", now, ro.Successors)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
 	}
+	// Each open task's stall, from its taker's signs (coord.StallOf); with
+	// none read, tasks carry no stall and state=stalled lists none.
+	signs := false
+	if rt.Activity != nil {
+		if last, read := rt.Activity(r.Context(), coord.Takers(tasks, ro.Successors)); read {
+			coord.WithStalls(tasks, last, now, ro.Successors)
+			signs = true
+		}
+	}
+	if state == "stalled" {
+		// The tasks this actor sent whose taker is quiet: the sender's list.
+		out := tasks[:0]
+		for _, t := range tasks {
+			if t.Stall != nil && t.Stall.Stalled && ro.Successors.Same(t.From, actor) {
+				out = append(out, t)
+			}
+		}
+		tasks = out
+	}
 	if tasks == nil {
 		tasks = []coord.Task{}
 	}
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "tasks": tasks, "read_at": now.UTC().Format(time.RFC3339),
-		"note": "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery, closing a task read but not to be delivered), expired (past need_by, not read). position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "tasks": tasks, "read_at": now.UTC().Format(time.RFC3339), "signs_read": signs,
+		"stall_after_minutes": int(coord.TaskStallAfter / time.Minute),
+		"note": "a task's state is read from the letters about it: queued (not read), claimed (read), delivered (a letter of its receiver names it in task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery, closing a task read but not to be delivered), expired (past need_by, not read). An open task's stall says whether its taker (the thread that sits its seat now) is working, a sign of life (a heartbeat, a letter read or sent, a commit) within stall_after_minutes, or stalled, quiet that long; state=stalled keeps the tasks for sent whose taker is stalled. position is the place in the receiver's queue: priority, then age. Texts are masked for secrets"})
 }

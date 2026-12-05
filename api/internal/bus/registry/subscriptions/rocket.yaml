@@ -117,6 +117,31 @@ subscriptions:
     to: subject
     guarantee: durable
     by: dispatcher
+  # An open task whose taker went quiet wakes the line that sent it and the
+  # taker itself (task m_01M92R8KMZYR7N7TQCP7X3YXVH: work stopped three times
+  # in a night and was found only when the Owner asked).
+  - id: task-stalled-to-sender
+    on: [seat.task.stalled]
+    deliver: wake
+    to: subject
+    guarantee: durable
+    by: dispatcher
+  - id: task-stalled-to-taker
+    on: [seat.task.stalled]
+    deliver: wake
+    to: requester
+    guarantee: durable
+    by: dispatcher
+  # Every side session a line opened stopped with its queue empty while the
+  # line's ledger has open items: wake the opener (task
+  # m_01M93A5YYV9SMYG3032KS9NFWQ, 12-05 night: six of seven sides stopped
+  # for six hours, found when the Owner asked).
+  - id: team-idle-to-opener
+    on: [seat.team.idle]
+    deliver: wake
+    to: subject
+    guarantee: durable
+    by: dispatcher
   - id: mail-to-recipient
     on: [seat.mail.arrived]
     deliver: wake

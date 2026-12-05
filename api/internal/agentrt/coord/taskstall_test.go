@@ -1,0 +1,42 @@
+package coord
+
+import (
+	"testing"
+	"time"
+)
+
+// Origin: task m_01M92R8KMZYR7N7TQCP7X3YXVH, 2026-12-05: a taker finished one
+// piece of work and stopped with tasks still queued; nobody heard until the
+// Owner asked. A taker with a sign within TaskStallAfter is working; one
+// quiet longer, on a task older than that, is stalled; a closed task has no
+// stall.
+func TestAnOpenTasksTakerIsWorkingOrStalled(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	ago := func(m int) *time.Time { x := now.Add(-time.Duration(m) * time.Minute); return &x }
+	open := Task{ID: "m_1", From: "thread:local_s", To: "thread:local_t", At: *ago(90), State: "queued"}
+	if s := StallOf(open, ago(5), now); !s.Working || s.Stalled {
+		t.Fatalf("a sign 5 minutes ago: %+v", s)
+	}
+	if s := StallOf(open, ago(45), now); s.Working || !s.Stalled || s.QuietMinutes != 45 {
+		t.Fatalf("quiet 45 minutes: %+v", s)
+	}
+	if s := StallOf(open, nil, now); !s.Stalled || s.QuietMinutes != 90 {
+		t.Fatalf("no sign at all, task 90 minutes old: %+v", s)
+	}
+	fresh := open
+	fresh.At = *ago(10)
+	if s := StallOf(fresh, nil, now); s.Stalled {
+		t.Fatalf("a task 10 minutes old is not yet stalled: %+v", s)
+	}
+	done := open
+	done.State = "delivered"
+	if s := StallOf(done, ago(300), now); s.Stalled || s.Working {
+		t.Fatalf("a delivered task: %+v", s)
+	}
+	// The taker's seat moved: the present thread's signs count.
+	tasks := []Task{open}
+	WithStalls(tasks, map[string]time.Time{"thread:local_t2": *ago(2)}, now, Successors{"thread:local_t": "thread:local_t2"})
+	if tasks[0].Stall == nil || !tasks[0].Stall.Working {
+		t.Fatalf("the present thread's sign: %+v", tasks[0].Stall)
+	}
+}

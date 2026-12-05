@@ -77,6 +77,11 @@ type agentrtAPI struct {
 	// Roster is the memory store's view of the roster (nil: no writer is
 	// seated, no domain judged).
 	Roster func() coordassembly.CoordRoster
+	// Activity is the threads' newest signs of life (stall of an open task).
+	Activity coordassembly.CoordActivity
+	// Sides and LinesOpen feed the team watch's read (GET /team-idle).
+	Sides     coordassembly.CoordSides
+	LinesOpen coordassembly.CoordLinesOpen
 	// LedgerSeats answers the seat ids an actor sits, for the ledgers' writes
 	// (nil: no writer sits any line).
 	LedgerSeats func(actor string) []string
@@ -166,6 +171,21 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			return coordassembly.CoordRoster{}
 		}
 		return a.Roster()
+	}, Activity: func(ctx context.Context, threads []string) (map[string]time.Time, bool) {
+		if a == nil || a.Activity == nil {
+			return nil, false
+		}
+		return a.Activity(ctx, threads)
+	}, Sides: func(ctx context.Context, since time.Time) ([]coordassembly.CoordSide, bool) {
+		if a == nil || a.Sides == nil {
+			return nil, false
+		}
+		return a.Sides(ctx, since)
+	}, LinesOpen: func(ctx context.Context, threads []string) (map[string][]coordassembly.CoordLineOpen, bool) {
+		if a == nil || a.LinesOpen == nil {
+			return nil, false
+		}
+		return a.LinesOpen(ctx, threads)
 	}}
 	lineage := lineageassembly.APIRoutes{Host: host{a}}
 	// The lines' ledgers; their seats and evidence are read when a route runs
@@ -254,6 +274,8 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/messages/thread", coordination.HandleThreadMessages)
 		r.With(read, cfg).Get("/letters", coordination.HandleLetters)
 		r.With(read, cfg).Get("/tasks", coordination.HandleTasks)
+		// An opener's side sessions and whether they all stopped with its ledger open (task m_01M93A5YYV9SMYG3032KS9NFWQ).
+		r.With(read, cfg).Get("/team-idle", coordination.HandleTeamIdle)
 		// What a seat's direct reports last reported, summaries only (ledger 8-2-comm-desk/I27).
 		r.With(read, cfg).Get("/team", coordination.HandleTeam)
 		r.With(propose, cfg).Post("/messages/ack", coordination.HandleAckMessages)

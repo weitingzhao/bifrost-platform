@@ -284,6 +284,17 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	busalerts.StartRelayWatch(ctx, s.bus.db, s.promPresent)
 	coordassembly.CoordStartAskWatch(ctx, s.bus.db)
 	coordassembly.CoordStartTaskWatch(ctx, s.bus.db)
+	// The seats' successions as the roster stands now: the ones mail and
+	// tasks follow (coord.SuccessionReader).
+	succ := func() coordassembly.CoordSuccessors {
+		doc := s.catalogScanner().Seats()
+		now, sitting := doc.SittingNow()
+		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting})
+	}
+	if a := s.agentRuntime; a != nil && a.api != nil {
+		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, succ)
+		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.LinesOpen, succ)
+	}
 	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {
 		commitMessage = s.delivery.PolicyFacts().CommitMessage

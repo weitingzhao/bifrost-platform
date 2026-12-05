@@ -89,6 +89,9 @@ type Task struct {
 	// CancelLate is a cancel its sender sent after the task was read: the
 	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
+	// Stall is the stall watch's reading of an open task's taker, when the
+	// read had the takers' signs (StallOf).
+	Stall *Stall `json:"stall,omitempty"`
 }
 
 // Open says whether a task still waits on its receiver.

@@ -8,6 +8,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/schemawatch"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
+	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"io"
 	"log/slog"
@@ -189,6 +190,77 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return ro
 	}
+	// The stall and team watches' inputs (coord.ActivityOf, coord.LinesOpenOf):
+	// a thread's signs of life are its mailbox, its heartbeats and its
+	// commits of the last 14 days (waited for 3 seconds, as the workforce
+	// read does: a cold lineage build goes on and serves the next read); a
+	// team is the thread list's side sessions; an opener's ledger is the
+	// open items of the seats it sits.
+	rt.api.Activity = coordassembly.CoordActivityOf(func(ctx context.Context, threads []string) (map[string]time.Time, error) {
+		return coordassembly.CoordMailSigns(ctx, rt.api.DB, threads)
+	}, func(ctx context.Context) (map[string]time.Time, error) {
+		if s.agentThreads == nil {
+			return nil, errors.New("the thread list is not wired")
+		}
+		return s.agentThreads.LastBeats(ctx)
+	}, func(ctx context.Context) (map[string]time.Time, bool) {
+		if s.lineage == nil {
+			return nil, false
+		}
+		got := make(chan []lineageassembly.Commit, 1)
+		go func() {
+			defer safego.Recover("thread-activity.commits")
+			got <- s.lineage.Commits(14)
+		}()
+		select {
+		case cs := <-got:
+			last := map[string]time.Time{}
+			for _, c := range cs {
+				if c.Session != "" && c.At.After(last[c.Session]) {
+					last[c.Session] = c.At
+				}
+			}
+			return last, true
+		case <-time.After(3 * time.Second):
+		case <-ctx.Done():
+		}
+		return nil, false
+	})
+	rt.api.Sides = func(ctx context.Context, since time.Time) ([]coordassembly.CoordSide, bool) {
+		if s.agentThreads == nil {
+			return nil, false
+		}
+		sp, err := s.agentThreads.Spawned(ctx, since)
+		if err != nil {
+			return nil, false
+		}
+		out := make([]coordassembly.CoordSide, 0, len(sp))
+		for _, x := range sp {
+			out = append(out, coordassembly.CoordSide{Thread: x.Sidebar, OpenedBy: x.SpawnedFrom, LastBeat: x.LastBeat})
+		}
+		return out, true
+	}
+	rt.api.LinesOpen = coordassembly.CoordLinesOpenOf(func() map[string][]string {
+		out := map[string][]string{}
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Ended == "" && st.Via != "liaison" && st.Thread != "" && st.Seat != "" {
+				out[st.Thread] = append(out[st.Thread], st.Seat)
+			}
+		}
+		return out
+	}, func(ctx context.Context, lines []string) (map[string]coordassembly.CoordLineOpen, error) {
+		ds, err := ownerassembly.LedgerRoutes{Host: host{rt.api}, Evidence: rt.api.LedgerEvidence}.Doings(ctx, lines)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]coordassembly.CoordLineOpen{}
+		for line, d := range ds {
+			if d != nil {
+				out[line] = coordassembly.CoordLineOpen{Line: line, Open: d.Open, Newest: d.ID + " " + d.Title}
+			}
+		}
+		return out, nil
+	})
 	// The lines' ledgers: a writer sits the seats the roster gives its thread,
 	// and those of the senders of the open tasks it carries out (an unread
 	// task mailbox only narrows the write to the roster's lines); an item's

@@ -1056,6 +1056,69 @@ channels:
         - {name: subject, kind: str}
         - {name: ref, kind: str}
         - {name: change, kind: str, pattern: '^(expired|overdue)$'}
+  seat.task.stalled:
+    address: ev.rocket.{env}.seat.task.stalled
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<sender>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/agentrt/tasks?state=stalled"
+      reconcile: "the messages table and the threads' signs are the truth; the workers read the open tasks every 5 minutes and say each task once per quiet spell of its taker"
+      on_unread: stale
+      retention: 30d
+      # An open task (queued or claimed) whose taker showed no sign of life
+      # (heartbeat, letter read or sent, commit) for 20 minutes. Said by
+      # coord.FlagStalledTasks once per task and quiet spell; the
+      # subscription table wakes the sender (subject) and the taker
+      # (on_behalf_of), each the thread that sits its seat now.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: task_id, kind: str, pattern: '^m_[0-9A-HJKMNP-TV-Z]{26}$'}
+        - {name: sender, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
+        - {name: taker, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
+        - {name: state, kind: str, pattern: '^(queued|claimed)$'}
+        - {name: taker_last_sign, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        - {name: quiet_minutes, kind: str, pattern: '^[0-9]{1,7}$'}
+        - {name: subject, kind: str}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^stalled$'}
+        - {name: on_behalf_of, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
+  seat.team.idle:
+    address: ev.rocket.{env}.seat.team.idle
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<opener>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/agentrt/team-idle"
+      reconcile: "the thread list's heartbeats, the messages table and the lines' ledgers are the truth; the workers read the teams every 5 minutes and say each idle spell once, at most hourly per opener"
+      on_unread: stale
+      retention: 30d
+      # Every side session a thread opened has been quiet 20 minutes with no
+      # open task, while the lines the opener sits still have open ledger
+      # items. Said by coord.FlagIdleTeams; the subscription table wakes the
+      # opener (subject).
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: opener, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$'}
+        - {name: sides, kind: str, pattern: '^[0-9]{1,4}$'}
+        - {name: side_threads, kind: str}
+        - {name: idle_since, kind: str, optional: true, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        - {name: quiet_minutes, kind: str, pattern: '^[0-9]{1,7}$'}
+        - {name: open_items, kind: str, pattern: '^[0-9]{1,5}$'}
+        - {name: lines, kind: str}
+        - {name: subject, kind: str}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^idle$'}
   owner.daily.notified:
     address: ev.rocket.{env}.owner.daily.notified
     x-bifrost:

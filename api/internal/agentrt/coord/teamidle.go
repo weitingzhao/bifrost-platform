@@ -1,0 +1,282 @@
+package coord
+
+import (
+	"context"
+	"log/slog"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
+)
+
+// A line that hands its work to side sessions can find every one of them
+// stopped, their queues empty, while its own ledger still has open items:
+// nothing waits on anyone, so no task stalls and no ask goes overdue, and the
+// work stops until someone looks (task m_01M93A5YYV9SMYG3032KS9NFWQ: 12-05
+// 01:46 to 08:15 CT, six of 10-cockpit's seven side sessions stopped with
+// empty queues and seven items of its G2 open; found when the Owner asked).
+// The team watch says such a team idle to the thread that opened it, once per
+// idle spell and at most once an hour.
+
+// TeamIdleType is the registered event (bus/registry rocket.yaml).
+const TeamIdleType = "seat.team.idle"
+
+// TeamSidesWithin is how recently a side session must have beat to count as
+// one of its opener's team: older ones were closed or archived.
+const TeamSidesWithin = 24 * time.Hour
+
+// teamIdleEvery is the least time between two words to the same opener.
+const teamIdleEvery = time.Hour
+
+// Side is a side session as the thread list knows it: the thread, the thread
+// that opened it and its newest heartbeat.
+type Side struct {
+	Thread   string
+	OpenedBy string
+	LastBeat time.Time
+}
+
+// Sides is the side sessions heard since a time; read is false when the
+// thread list could not be read: nothing is then judged.
+type Sides func(ctx context.Context, since time.Time) (sides []Side, read bool)
+
+// LineOpen is a line's ledger as the team watch needs it: how many items are
+// open and the newest of them.
+type LineOpen struct {
+	Line   string `json:"line"`
+	Open   int    `json:"open"`
+	Newest string `json:"newest,omitempty"`
+}
+
+// LinesOpen is the open items of the lines each given thread sits (by the
+// roster); a thread that sits no line, or whose lines have none open, is left
+// out. read is false when the ledger could not be read.
+type LinesOpen func(ctx context.Context, threads []string) (open map[string][]LineOpen, read bool)
+
+// SideState is one side session of a team as the watch read it.
+type SideState struct {
+	Thread       string    `json:"thread"`
+	LastBeat     time.Time `json:"last_beat"`
+	QuietMinutes int64     `json:"quiet_minutes"`
+	OpenTasks    int       `json:"open_tasks"`
+	Idle         bool      `json:"idle"`
+}
+
+// Team is an opener's side sessions: Idle when every one of them has been
+// quiet TaskStallAfter with no open task, IdleSince the newest beat among
+// them. Lines and Open are the opener's ledger, filled by the watch.
+type Team struct {
+	Opener       string      `json:"opener"`
+	Sides        []SideState `json:"sides"`
+	Idle         bool        `json:"idle"`
+	IdleSince    *time.Time  `json:"idle_since,omitempty"`
+	QuietMinutes int64       `json:"quiet_minutes,omitempty"`
+	Lines        []LineOpen  `json:"lines,omitempty"`
+	OpenItems    int         `json:"open_items"`
+	// Alert says the watch's word applies: idle, and the opener's lines have
+	// open items.
+	Alert bool `json:"alert"`
+}
+
+// TeamsOf groups the side sessions by their opener (each the thread that sits
+// its seat now) and judges each team at now; tasks are the open tasks, whose
+// takers' queues count against idleness.
+func TeamsOf(sides []Side, tasks []Task, now time.Time, succ Successors) []Team {
+	queued := map[string]int{}
+	for _, t := range tasks {
+		if t.Open() {
+			queued[succ.Of(t.To)]++
+		}
+	}
+	by := map[string]*Team{}
+	var order []string
+	for _, s := range sides {
+		if s.Thread == "" || s.OpenedBy == "" {
+			continue
+		}
+		opener, thread := succ.Of(threadName(s.OpenedBy)), succ.Of(threadName(s.Thread))
+		if opener == thread {
+			continue
+		}
+		tm, ok := by[opener]
+		if !ok {
+			tm = &Team{Opener: opener, Idle: true}
+			by[opener] = tm
+			order = append(order, opener)
+		}
+		quiet := now.Sub(s.LastBeat)
+		st := SideState{Thread: thread, LastBeat: s.LastBeat.UTC(), QuietMinutes: int64(quiet / time.Minute), OpenTasks: queued[thread]}
+		st.Idle = quiet > TaskStallAfter && st.OpenTasks == 0
+		if !st.Idle {
+			tm.Idle = false
+		}
+		if tm.IdleSince == nil || s.LastBeat.After(*tm.IdleSince) {
+			at := s.LastBeat.UTC()
+			tm.IdleSince = &at
+		}
+		tm.Sides = append(tm.Sides, st)
+	}
+	sort.Strings(order)
+	out := make([]Team, 0, len(order))
+	for _, o := range order {
+		tm := *by[o]
+		sort.Slice(tm.Sides, func(i, j int) bool { return tm.Sides[i].Thread < tm.Sides[j].Thread })
+		if tm.Idle && tm.IdleSince != nil {
+			tm.QuietMinutes = int64(now.Sub(*tm.IdleSince) / time.Minute)
+		} else {
+			tm.IdleSince = nil
+		}
+		out = append(out, tm)
+	}
+	return out
+}
+
+// WithLines fills each team's opener's ledger and its Alert.
+func WithLines(teams []Team, open map[string][]LineOpen) {
+	for i := range teams {
+		teams[i].Lines = open[teams[i].Opener]
+		teams[i].OpenItems = 0
+		for _, l := range teams[i].Lines {
+			teams[i].OpenItems += l.Open
+		}
+		teams[i].Alert = teams[i].Idle && teams[i].OpenItems > 0
+	}
+}
+
+// threadName is a thread as the mailbox names it: the heartbeats give the
+// sidebar thread bare (local_…).
+func threadName(s string) string {
+	if strings.Contains(s, ":") {
+		return s
+	}
+	return "thread:" + s
+}
+
+// ReadTeams is the teams of the side sessions heard within TeamSidesWithin,
+// with their openers' ledgers; read is false when the side sessions could not
+// be read. A team whose ledger could not be read has no Alert.
+func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
+	if sides == nil {
+		return nil, false, nil
+	}
+	ss, read := sides(ctx, now.Add(-TeamSidesWithin))
+	if !read {
+		return nil, false, nil
+	}
+	var tasks []Task
+	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		ls, err := readTaskLetters(ctx, tx, nil, now.Add(-TaskWindow))
+		tasks = TasksOf(ls, now, succ)
+		return err
+	}); err != nil {
+		return nil, true, err
+	}
+	teams := TeamsOf(ss, tasks, now, succ)
+	var idle []string
+	for _, t := range teams {
+		if t.Idle {
+			idle = append(idle, t.Opener)
+		}
+	}
+	if len(idle) > 0 && lines != nil {
+		if open, ok := lines(ctx, idle); ok {
+			WithLines(teams, open)
+		}
+	}
+	return teams, true, nil
+}
+
+// TeamIdleBody is the event body: its subject is the opener, whom the
+// subscription table wakes.
+func TeamIdleBody(t Team) map[string]any {
+	var quiet []string
+	for _, s := range t.Sides {
+		quiet = append(quiet, s.Thread)
+	}
+	var lines []string
+	for _, l := range t.Lines {
+		lines = append(lines, l.Line+"="+strconv.Itoa(l.Open))
+	}
+	b := map[string]any{"opener": t.Opener, "sides": strconv.Itoa(len(t.Sides)), "side_threads": strings.Join(quiet, ","),
+		"quiet_minutes": strconv.FormatInt(t.QuietMinutes, 10), "open_items": strconv.Itoa(t.OpenItems), "lines": strings.Join(lines, ","),
+		"subject": t.Opener, "ref": "/api/v1/agentrt/team-idle", "change": "idle"}
+	if t.IdleSince != nil {
+		b["idle_since"] = t.IdleSince.UTC().Format(time.RFC3339)
+	}
+	return b
+}
+
+// FlagIdleTeams writes seat.team.idle for each team that reads Alert, once per
+// idle spell (the newest beat among its sides) and at most once an hour per
+// opener, as the controller; it returns how many it wrote.
+func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, lines LinesOpen, succ Successors, now time.Time) (int, error) {
+	teams, read, err := ReadTeams(ctx, db, sides, lines, succ, now)
+	if err != nil || !read {
+		return 0, err
+	}
+	n := 0
+	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		n = 0
+		for _, t := range teams {
+			if !t.Alert {
+				continue
+			}
+			stream := "teamidle:" + t.Opener
+			if err := eventlog.LockStream(ctx, tx, stream); err != nil {
+				return err
+			}
+			body := TeamIdleBody(t)
+			last, said, err := eventlog.Last(ctx, tx, stream)
+			if err != nil {
+				return err
+			}
+			if said && (now.Sub(last.At) < teamIdleEvery || last.Body["idle_since"] == body["idle_since"]) {
+				continue
+			}
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: stream, Type: TeamIdleType, Actor: StatusBoard, Body: body}); err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
+
+// StartTeamWatch reads the teams every taskStallEvery until ctx ends (the
+// workers: one writer of the ledger's teamidle streams); succ gives the
+// seats' successions as they stand (nil: none).
+func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, lines LinesOpen, succ func() Successors) {
+	if sides == nil || lines == nil {
+		return
+	}
+	safego.Go("bus-team-idle-watch", func() {
+		tick := time.NewTicker(taskStallEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+			d := db()
+			if d == nil {
+				continue
+			}
+			var s Successors
+			if succ != nil {
+				s = succ()
+			}
+			if n, err := FlagIdleTeams(ctx, d, sides, lines, s, time.Now()); err != nil {
+				slog.Warn("bus team idle watch: not read", "error", err)
+			} else if n > 0 {
+				slog.Info("bus team idle watch: teams said idle", "count", n)
+			}
+		}
+	})
+}

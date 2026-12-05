@@ -169,10 +169,10 @@ export async function reportStatus(input: SeatStatusInput, d: RuntimeDeps = defa
 /**
  * The tasks to or from an actor with their states (GET /agentrt/tasks): for
  * is an actor or roster address, this thread when left out; state open (the
- * default) keeps the queued and claimed.
+ * default) keeps the queued and claimed, stalled those for sent whose taker is quiet.
  */
 export async function listTasks(
-  input: { for?: string; state?: 'open' | 'all' },
+  input: { for?: string; state?: 'open' | 'stalled' | 'all' },
   d: RuntimeDeps = defaultRuntimeDeps(),
 ): Promise<unknown> {
   const q = new URLSearchParams()

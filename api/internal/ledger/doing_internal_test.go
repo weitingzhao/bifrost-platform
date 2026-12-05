@@ -27,6 +27,11 @@ func TestDoingIsTheNewestOpenItem(t *testing.T) {
 	if got == nil || got.ID != newer.ID || !got.UpdatedAt.Equal(newer.At) {
 		t.Fatalf("doing = %+v, want %s", got, newer.ID)
 	}
+	// 2026-12-05, task m_01M93A5YYV9SMYG3032KS9NFWQ: an idle team's opener is
+	// told how many items remain; dropped items and notes are not open.
+	if got.Open != 2 {
+		t.Fatalf("open = %d, want 2", got.Open)
+	}
 	if rt.doing(context.Background(), "11-station", latest, all, nil) != nil {
 		t.Fatal("a line with no entries has no doing")
 	}

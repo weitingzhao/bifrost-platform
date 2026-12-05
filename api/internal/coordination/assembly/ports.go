@@ -31,6 +31,22 @@ type CoordRosterAt = coord.RosterAt
 type CoordRosterRef = coord.RosterRef
 type CoordSuccessionReader = coord.SuccessionReader
 
+type CoordActivity = coord.Activity
+
+type CoordSuccessors = coord.Successors
+
+var CoordMailSigns = coord.MailSigns
+var CoordStartStallWatch = coord.StartStallWatch
+
+type CoordSide = coord.Side
+type CoordLineOpen = coord.LineOpen
+type CoordSides = coord.Sides
+type CoordLinesOpen = coord.LinesOpen
+
+var CoordStartTeamWatch = coord.StartTeamWatch
+var CoordActivityOf = coord.ActivityOf
+var CoordLinesOpenOf = coord.LinesOpenOf
+
 type CoordReportingLines = coord.ReportingLines
 
 const CoordSeatMailType = coord.SeatMailType

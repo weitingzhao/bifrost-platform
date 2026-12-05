@@ -56,6 +56,13 @@ type Routes struct {
 	// Roster says which domains the seats sit in, for the memory store
 	// (nil: no writer is seated, no domain judged).
 	Roster func() coord.Roster
+	// Activity is the threads' newest signs of life, for an open task's
+	// stall (nil: tasks are read without one).
+	Activity coord.Activity
+	// Sides and LinesOpen are the side sessions and the openers' ledgers, for
+	// the team watch's read (nil: teams read as not read).
+	Sides     coord.Sides
+	LinesOpen coord.LinesOpen
 }
 
 type controlBody struct {

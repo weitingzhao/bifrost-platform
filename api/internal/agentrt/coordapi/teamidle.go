@@ -1,0 +1,54 @@
+package coordapi
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/coord"
+)
+
+// HandleTeamIdle is the side sessions an opener started, each with its last
+// beat, its open tasks and whether it is idle, and the opener's open ledger
+// items (GET /team-idle?for=; coord.ReadTeams): for names a thread or a roster
+// address, the caller when left out; all=1 lists every opener's team. An idle
+// team whose opener's lines have open items reads alert, the case the team
+// watch writes seat.team.idle for. The stalled tasks an opener sent are GET
+// /tasks?state=stalled.
+func (rt Routes) HandleTeamIdle(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	actor := q.Get("for")
+	ro := rt.roster()
+	all := q.Get("all") == "1"
+	switch {
+	case all:
+	case actor == "":
+		who, err := rt.Host.Writer(r)
+		if err != nil {
+			rt.Host.Error(w, http.StatusBadRequest, "bad_request", "for names a thread or a roster address")
+			return
+		}
+		actor = who.Actor
+	case strings.HasPrefix(actor, coord.RosterPrefix):
+		var err error
+		if actor, err = ro.ResolveAddress(actor); err != nil {
+			rt.Host.Fail(w, err)
+			return
+		}
+	}
+	now := time.Now()
+	teams, read, err := coord.ReadTeams(r.Context(), rt.Host.DB(), rt.Sides, rt.LinesOpen, ro.Successors, now)
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	out := []coord.Team{}
+	for _, t := range teams {
+		if all || ro.Successors.Same(t.Opener, actor) {
+			out = append(out, t)
+		}
+	}
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "teams": out, "sides_read": read, "read_at": now.UTC().Format(time.RFC3339),
+		"idle_after_minutes": int(coord.TaskStallAfter / time.Minute), "sides_within_hours": int(coord.TeamSidesWithin / time.Hour),
+		"note": "a team is the side sessions a thread opened (their heartbeats name it), heard within sides_within_hours; a side is idle when it has not beat for idle_after_minutes and has no open task; a team is idle when every side is, idle_since its newest beat; lines are the opener's seats' open ledger items, read only for idle teams; alert is an idle team with open items, which the workers say once per idle spell and at most hourly as seat.team.idle to the opener"})
+}
