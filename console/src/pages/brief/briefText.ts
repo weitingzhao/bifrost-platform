@@ -1,4 +1,5 @@
 import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
+import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { seatsOf } from './briefCells'
 import { CARDS_PATH, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
@@ -32,6 +33,8 @@ export type BriefPlan = {
   overview: boolean
   /** What each environment runs against main (services-reach). */
   reach: boolean
+  /** The release window (line-plan). */
+  releaseWindow: boolean
   /** The line whose ledger line-plan reads, when that block is asked for. */
   ledger: string | null
   /** The requests and questions waiting on the Owner (needs-owner). */
@@ -58,7 +61,8 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
-    reach: needs(b, 'services-reach'),
+    reach: needs(b, 'services-reach', 'line-plan'),
+    releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive'),
@@ -128,6 +132,9 @@ export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied
   return out.join('\n')
 }
 
+/** Who holds the release window now (line-plan). */
+export const RELEASE_WINDOW_PATH = '/api/v1/delivery/release-window'
+
 /** A platform GET (the MCP server's own client, with its token): the answer's body, or a throw. */
 export type PlatformGet = (path: string) => Promise<unknown>
 
@@ -157,7 +164,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards, ledgerLines, releaseWindow] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -190,6 +197,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.workforce ? readOne('workforce', () => get(WORKFORCE_PATH), aliveMapOf) : Promise.resolve(undefined),
     plan.ledger ? readOne('cards', () => get(CARDS_PATH), requestsOf) : Promise.resolve(undefined),
     plan.lines ? readOne('ledger', () => get(LINES_PATH), ledgerLinesOf) : Promise.resolve(undefined),
+    plan.releaseWindow ? readOne('release window', () => get(RELEASE_WINDOW_PATH), b => (isObj(b) && typeof b.open === 'boolean' ? (b as unknown as ReleaseWindowResponse) : fail('release window'))) : Promise.resolve(undefined),
   ])
   const ns = health.ok ? health.data : null
   const sources: BriefSources = {
@@ -210,6 +218,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(workforce ? { workforce } : {}),
     ...(cards ? { cards } : {}),
     ...(ledgerLines ? { ledgerLines } : {}),
+    ...(releaseWindow ? { releaseWindow } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
   }
   return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }

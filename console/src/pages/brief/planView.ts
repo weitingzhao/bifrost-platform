@@ -50,6 +50,8 @@ export type PlanItem = {
   changedTitle: string | null
   /** What says this item landed (the ledger's measured_by): a standard's reading, its commits reaching PROD, only the
    *  line's own word, or nothing. */
+  /** Where its commits wait (ready / main / STG) and for how long, from the delivery reads; late past a day. */
+  stage: { text: string; late: boolean } | null
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
 }
 
@@ -94,6 +96,8 @@ export type LinePlanView = {
   /** Started items not in Needs you or noCard, and how many of them are in progress (overdue, failed) and waiting. */
   inProgress: PlanItem[]
   inProgressParts: { inProgress: number; waiting: number }
+  /** One line on top: what moved in the last day and what of the open work waits on landing or release, by stage; null when the delivery reads were not asked. */
+  stuck: string | null
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
   notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }

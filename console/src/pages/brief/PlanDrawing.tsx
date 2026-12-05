@@ -84,6 +84,7 @@ function Row({ it }: { it: PlanItem }) {
       <div className="plan-row-item">
         <span className="plan-item-title">{it.title}</span>
         <span className="plan-item-key">{it.work.length ? it.work.join(', ') : it.id}{it.stateWhy ? <span className="plan-aside"> · {it.stateWhy}</span> : null}</span>
+        {it.stage ? <span className="plan-aside plan-stage" {...(it.stage.late ? { 'data-tone': 'down' } : {})}>{it.stage.text}</span> : null}
         {it.deliveredBy.length ? <span className="plan-aside plan-delivered">delivered by {it.deliveredBy.map(d => `${d.line} (${d.items.join(', ')})`).join(' · ')}</span> : null}
         {it.where ? (
           <details className="plan-where"><summary>Where it stands <span className="plan-aside">· the line's own words</span></summary><p>{it.where}</p></details>
@@ -154,6 +155,7 @@ function LinePlan({ v }: { v: LinePlanView }) {
         <Tile label="Waiting" value={String(t.waiting)} {...(t.waitingOnYou ? { of: `${t.waitingOnYou} on you`, tone: 'down' as const } : t.waitingOnYou == null ? { of: 'on you: not read' } : {})} />
         <Tile label="Not started" value={String(t.notStarted)} />
       </div>
+      {v.stuck ? <p className="plan-aside plan-stuck">{v.stuck}</p> : null}
       <details className="plan-more">
         <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
         {v.standards.length ? (

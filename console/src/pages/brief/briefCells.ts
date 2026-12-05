@@ -1,4 +1,5 @@
 import type { LedgerLines } from './linesBlocks'
+import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { PlanView } from './planView'
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
@@ -73,6 +74,8 @@ export type BriefSources = {
   prodRecords?: boolean | null
   /** What each environment runs and the commits main has that it lacks (services-reach). */
   reach?: Read<Reach>
+  /** Who holds the release window now (line-plan: a release stage names it). */
+  releaseWindow?: Read<ReleaseWindowResponse>
   /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
   seats?: Read<SeatEntry[]>
   /** One line's ledger (line-plan; line= in the address). */

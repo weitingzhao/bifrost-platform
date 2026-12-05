@@ -1,4 +1,7 @@
 import { type Block, type Cell, type Read, muted } from './briefCells'
+import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
+import type { Reach } from './reachBlock'
+import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { type LedgerDay, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText } from './planView'
 
@@ -11,6 +14,13 @@ import { type LedgerDay, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEAS
 
 export const LINE_BLOCKS = ['lines-plan', 'line-plan', 'needs-owner', 'line-alive'] as const
 export type LineBlockId = (typeof LINE_BLOCKS)[number]
+
+/** The delivery reads line-plan places open work with (services-reach's, and the release window). */
+export type ReleaseRead = { reach?: Read<Reach>; window?: Read<ReleaseWindowResponse> }
+
+/** An item's stage as one line on its row, or nothing when none of its commits waits. */
+const stageLine = (s: ReturnType<typeof itemStage>): PlanItem['stage'] =>
+  s == null ? null : 'unknown' in s ? { text: `not placed: ${s.unknown}`, late: false } : { text: s.text, late: s.late }
 
 export type LedgerEntry = {
   id: string
@@ -41,6 +51,8 @@ export type LedgerEntry = {
   request?: string
   wait?: { what?: string; since?: string; escalate_to?: string }
   progress?: { done: number; total: number; unit: string } | null
+  /** The commits, audits and cards that say the state (commit: repo@sha, note = where the lineage sees it). */
+  evidence?: CommitEvidence[]
 }
 
 export type LedgerStandard = { id: string; title: string; parent?: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
@@ -166,7 +178,7 @@ export const measureOf = (e: LedgerEntry): MeasuredBy =>
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
 
-export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null): Block {
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): goal, items, Work keys, waits and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions; cards and questions are the platform's`,
@@ -218,6 +230,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const q = asks.questions?.ok ? asks.questions.data.find(x => x.number === req.number) : undefined
     return q ? `question #${req.number}: ${q.status}` : `question #${req.number}: open on the platform (the ledger)`
   }
+  // Where an item's commits wait (ready / main / STG), from the delivery reads; only asked when they were read.
+  const releaseRead = release.reach != null || release.window != null
+  const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now) : null)
   const planItem = (e: LedgerEntry): PlanItem => {
     const st = stateWord(e)
     const c = changedOf(e)
@@ -234,6 +249,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       due: e.until ? day(e.until) : null, overdue,
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
+      stage: stageLine(e.status === 'ok' ? null : stageOfItem(e)),
     }
   }
   // Items on the Owner sit in Needs you, items that say so with no card in their own section; In progress has the rest.
@@ -267,6 +283,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const waitingOnYou = needsYou.length
   const inProgressParts = { inProgress: inProgress.filter(i => i.state !== 'waiting').length, waiting: inProgress.filter(i => i.state === 'waiting').length }
   const partsText = `${inProgressParts.inProgress} in progress · ${inProgressParts.waiting} waiting`
+  const stuck = releaseRead ? stuckSummary(started, started.map(stageOfItem), release.window, now) : null
 
   const count = (st: string) => keyed.filter(e => e.status === st).length
   const noKey = open.length - keyed.length
@@ -299,11 +316,13 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const itemRow = (it: PlanItem): Cell[] => [
     { text: it.title, sub: it.work.length ? it.work.join(', ') : it.id, ...(it.where ? { title: `the line's own words: ${it.where}` } : {}) },
     { text: it.state, ...(it.progress ? { sub: `${it.progress.done} of ${it.progress.total} on PROD` } : it.stateWhy ? { sub: it.stateWhy } : {}), ...(it.state === 'done' ? { tone: 'up' as const } : it.red && it.state !== 'waiting' ? { tone: 'down' as const } : {}) },
-    it.blocked ? { text: it.blocked, ...(it.blockedSub ? { sub: it.blockedSub } : {}), ...(it.red && it.state === 'waiting' ? { tone: 'down' as const } : {}) } : muted('–'),
+    it.blocked ? { text: it.blocked, ...(it.blockedSub || it.stage ? { sub: [it.blockedSub, it.stage?.text].filter(Boolean).join(' · ') } : {}), ...(it.red && it.state === 'waiting' ? { tone: 'down' as const } : {}) }
+      : it.stage ? { text: it.stage.text, ...(it.stage.late ? { tone: 'down' as const } : {}) } : muted('–'),
     it.due ? { text: it.overdue ? `past ${it.due}` : it.due, ...(it.overdue ? { tone: 'down' as const } : {}) } : muted('–'),
     it.changed ? { text: it.changed, ...(it.changedTitle ? { title: it.changedTitle } : {}) } : muted('–'),
   ]
   const rows: Cell[][] = [
+    ...(stuck ? [[{ text: stuck.text, span: 5 }]] : []),
     head('Needs you', needsYou.length || 'none'),
     ...needsYou.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state, ...(a.red ? { tone: 'down' as const } : {}) }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')]),
     ...(noCard.length ? [head('Says it waits on the Owner, no card', noCard.length), ...noCard.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')])] : []),
@@ -329,7 +348,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const said = words ? [...open, ...done, ...(l.decided ?? [])].filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   return {
     ...base, rows, lead,
-    plan: { kind: 'line', line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
+    plan: { kind: 'line', line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
     notes: [
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
@@ -340,6 +359,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
       ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's own parent: this ledger read took no ?parent= (items nested under another item are left out).`] : []),
+      ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). Moved: an item written, changed or with a commit in the last 24h.`] : []),
       `Debt: ${DEBT_NOT_MEASURED}.`,
       changed.note,
       ...(days.length ? [daysText(days)] : []),
