@@ -246,7 +246,7 @@
   .plan-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .plan-page { grid-template-areas: 'head' 'top' 'needs' 'goals' 'measures' 'main' 'note' 'rest' 'foot'; }
+  .plan-page { grid-template-areas: 'head' 'top' 'goals' 'needs' 'measures' 'main' 'note' 'rest' 'foot'; }
   .plan-side { display: contents; }
   .plan-needs { grid-area: needs; }
   .plan-note { grid-area: note; }
@@ -360,4 +360,20 @@ a.plan-gr:hover { border-color: var(--color-info); }
   .plan-page .plan-more-rows { min-height: 44px; width: 100%; font-size: 12.5px; }
   .plan-page .plan-where summary, .plan-page .brief-method summary, .plan-page summary { min-height: 40px; display: flex; align-items: center; font-size: 12px; }
   .plan-page .plan-goal-tag, .plan-page .plan-item-key, .plan-page .plan-mini-n, .plan-page .plan-row-changed, .plan-page .plan-row-due { font-size: 12px; }
+}
+/* Phone, a page with a plan: the first screen holds the goal, the numbers, Needs you and the goal cards (Design v2 at
+   390). 2026-12-05 on STG 5-approvals at 390x844, the Brief header (three lines), the block title, the goal tag and
+   the full goal pushed the goal cards and Needs you to the second screen. */
+@media (max-width: 767px) {
+  .brief[data-wide] .brief-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 4px; }
+  .brief[data-wide] .brief-head h1 { font-size: 17px; margin: 0; flex: none; }
+  .brief[data-wide] .brief-head .brief-sub { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .brief[data-wide]:not(:has(.brief-block + .brief-block)) .brief-contents { display: none; }
+  .brief[data-wide] .brief-block:has(.plan-page) > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .plan-page .plan-goal-tag { display: none; }
+  .plan-page .plan-heroes { flex-wrap: nowrap; column-gap: 20px; }
+  .plan-page .plan-hero { flex-direction: column; align-items: flex-start; gap: 0; margin: 4px 0 2px; min-width: 0; }
+  .plan-page .plan-hero-num { font-size: 30px; }
+  .plan-page .plan-hero-label { font-size: 12.5px; }
+  .plan-page .plan-hero-label .plan-aside { display: block; font-size: 12px; }
 }
