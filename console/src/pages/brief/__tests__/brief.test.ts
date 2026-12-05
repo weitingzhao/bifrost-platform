@@ -576,6 +576,17 @@ describe('views', () => {
     expect(b.rows[0][1].barsFew).toEqual([true, false, false])
     expect(b.notes?.[0]).toContain('– is a day with no record; few is a day with too few to judge (under 5)')
   })
+  // 2026-12-05, UI chief of staff: the ci-queue trend drew too_few days as 0 bars (the readout sent value 0 with
+  // status too_few). A too_few day is drawn hollow and written few whatever value it carries, and is not the Last value.
+  it('never draws a too_few day as a 0 bar, even when the readout sends a value', () => {
+    const q = (from: string, v: number, status = 'ok') => ({ name: 'ci_queue_p50_seconds', labels: { run_prefix: 'bifrost-ci-platform' }, value: v, unit: 'seconds', status, samples: status === 'ok' ? 40 : 1, min_samples: 5, window: { from, to: from } })
+    const evr: Evaluation = { readings: [{ name: 'ci_queue_p50_seconds', labels: { run_prefix: 'bifrost-ci-platform' }, value: 30, unit: 'seconds' }] }
+    const [b] = buildBlocks(parseBriefHash('#brief?b=ci-queue&view=trend&days=3'), { evaluation: { ok: true, data: evr }, series: { ok: true, data: { readings: [q('2026-12-01T06:00:00Z', 30), q('2026-12-02T06:00:00Z', 0, 'too_few'), q('2026-12-03T06:00:00Z', 0, 'too_few')] } } })
+    expect(b.rows[0][1].bars).toEqual([30, null, null])
+    expect(b.rows[0][1].barsFew).toEqual([false, true, true])
+    expect(b.rows[0][1].text).toMatch(/ few few$/)
+    expect(b.rows[0][2].sub).toBe('Dec 1')
+  })
 })
 
 // 2026-12-04, UI chief-of-staff line: what the blocks cannot answer was said in the conversation, so the Owner read two

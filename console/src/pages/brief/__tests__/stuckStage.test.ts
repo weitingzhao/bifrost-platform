@@ -46,6 +46,9 @@ describe('stuck stage', () => {
     const cut = (complete: boolean): Read<Reach> => ({ ok: true, data: { released: { running: [{ deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'ccc000003' } }] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }, { commit: 'ccc000003', waiting_seconds: 3600 }] } } } } })
     expect(itemStage([ev('old000001', 'on main, not on PROD', '2026-12-04T03:30:00Z')], cut(false), held, now)).toMatchObject({ stage: 'stg', waitedSeconds: 86400 })
     expect(itemStage([ev('old000001', 'on main, not on PROD')], cut(true), held, now)).toEqual({ unknown: 'old000001 not among bifrost-platform\'s commits not on PROD' })
+    // 2026-12-05, UI chief of staff: "list incomplete" did not say which list; it names the read and how far it goes.
+    const noStg: Read<Reach> = { ok: true, data: { released: { running: [] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete: false, count: 140, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }] } } } } }
+    expect(itemStage([ev('old000001', 'on main, not on PROD')], noStg, held, now)).toEqual({ unknown: 'old000001 is older than the newest 1 of the 140 commits bifrost-platform\'s main has and PROD lacks: the list GET /api/v1/delivery/unreleased?repo=bifrost-platform serves stops there, and no STG runs a commit on it' })
   })
   it('says what it could not read, never 0', () => {
     expect(itemStage([ev('ddd000004', 'on main, not on PROD')], { ok: false, reason: 'HTTP 500' }, held, now)).toEqual({ unknown: 'delivery not read: HTTP 500' })

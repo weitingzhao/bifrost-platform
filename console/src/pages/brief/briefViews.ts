@@ -94,25 +94,27 @@ function trendView(b: Block, src: Source, series: BriefSources['series']): Block
   const last = days.length - 1
   const first = CT_DAY.format(new Date(days[0]))
   const end = CT_DAY.format(new Date(days[last]))
-  const lines = [...byRow].filter(([, line]) => line.some(r => r?.value != null))
-  const total = (line: (Reading | undefined)[]) => line.reduce((a, r) => a + (r?.value ?? 0), 0)
+  const lines = [...byRow].filter(([, line]) => line.some(r => r?.value != null || r?.status === 'too_few'))
+  const total = (line: (Reading | undefined)[]) => line.reduce((a, r) => a + (r?.status === 'too_few' ? 0 : r?.value ?? 0), 0)
   if (counts) lines.sort((x, y) => total(y[1]) - total(x[1]))
   const least = rs.find(r => r.status === 'too_few' && r.min_samples != null)?.min_samples
   const gaps = least != null
     ? `– is a day with no record; few is a day with too few to judge (under ${least})`
     : 'a gap (–) is a day with no record'
-  const top = counts ? Math.max(0, ...lines.flatMap(([, line]) => line.map(r => r?.value ?? 0))) : undefined
+  const top = counts ? Math.max(0, ...lines.flatMap(([, line]) => line.map(r => (r?.status === 'too_few' ? 0 : r?.value ?? 0)))) : undefined
   const rows: Cell[][] = lines.map(([name, line]) => {
-    const values = line.map(r => r?.value ?? null)
     // A day the readout judged too few (a row, too_few) is not a day with no record (no row): drawn and written apart
-    // (UI chief of staff, 2026-12-04: Nov 27–29 read as missing records; they were days with almost no runs).
+    // (UI chief of staff, 2026-12-04: Nov 27–29 read as missing records; they were days with almost no runs). Its value,
+    // when the readout sends one, is not a reading: drawn hollow, never as a 0 bar (2026-12-05, ci-queue trend).
     const few = line.map(r => r?.status === 'too_few')
+    const values = line.map((r, i) => (few[i] ? null : r?.value ?? null))
     const bars: Cell = { text: line.map((r, i) => (few[i] ? 'few' : r?.value == null ? '–' : valueText(r).text)).join(' '), bars: values, title: `${first} to ${end}, oldest first`, ...(top != null ? { barsTop: top } : {}), ...(few.some(Boolean) ? { barsFew: few } : {}) }
     if (counts) {
       const r = line[last]
-      return [{ text: name }, bars, r?.value != null ? valueText(r) : muted('–', `none recorded on ${end}`)]
+      return [{ text: name }, bars, few[last] ? muted('too few', r?.note ?? `too few to judge on ${end}`) : r?.value != null ? valueText(r) : muted('–', `none recorded on ${end}`)]
     }
     const i = values.map(v => v != null).lastIndexOf(true)
+    if (i < 0) return [{ text: name }, bars, muted('too few', `every day with a reading was too few to judge`)]
     const r = line[i]!
     return [{ text: name }, bars, i === last ? valueText(r) : { ...valueText(r), sub: CT_DAY.format(new Date(days[i])) }]
   })
