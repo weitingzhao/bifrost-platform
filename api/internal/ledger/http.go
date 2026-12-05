@@ -1,7 +1,9 @@
 package ledger
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -152,20 +154,27 @@ type ReadingView struct {
 
 // ItemView is an item of a line with its computed state.
 type ItemView struct {
-	ID        string    `json:"id"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Text      string    `json:"text,omitempty"`
-	Parent    string    `json:"parent,omitempty"`
-	Standards []string  `json:"standards"`
-	Work      []string  `json:"work"`
-	Commits   []string  `json:"commits"`
-	Dropped   string    `json:"dropped,omitempty"`
-	WaitingOn string    `json:"waiting_on,omitempty"`
-	Request   string    `json:"request,omitempty"`
-	Refs      []string  `json:"refs"`
-	Version   int       `json:"version"`
-	Since     time.Time `json:"since"`
+	ID        string   `json:"id"`
+	Kind      string   `json:"kind"`
+	Title     string   `json:"title"`
+	Text      string   `json:"text,omitempty"`
+	Parent    string   `json:"parent,omitempty"`
+	Standards []string `json:"standards"`
+	Work      []string `json:"work"`
+	Commits   []string `json:"commits"`
+	Dropped   string   `json:"dropped,omitempty"`
+	WaitingOn string   `json:"waiting_on,omitempty"`
+	Request   string   `json:"request,omitempty"`
+	Refs      []string `json:"refs"`
+	// Measure is the item's own word on how its landing is measured, when
+	// neither a standard's reading nor its commits say it.
+	Measure string `json:"measure,omitempty"`
+	// MeasuredBy says what measures the item's landing: reading (it cites a
+	// standard bound to a reading), commits (its Work ids or commits), self
+	// (only its own measure text) or none. Items only.
+	MeasuredBy string    `json:"measured_by,omitempty"`
+	Version    int       `json:"version"`
+	Since      time.Time `json:"since"`
 	// ChangedAt is when the item's newest version was written (Since is its
 	// first), so a page can show how long it has gone without an update.
 	ChangedAt time.Time `json:"changed_at"`
@@ -195,6 +204,9 @@ type Rollup struct {
 	// percent, one decimal, by RollupRule; nil when nothing is measured.
 	PercentDone *float64 `json:"percent_done"`
 	Rule        string   `json:"rule"`
+	// MeasuredBy counts the items by what measures their landing (reading,
+	// commits, self, none).
+	MeasuredBy map[string]int `json:"measured_by"`
 }
 
 // RollupRule names how PercentDone is computed; a change to the rule
@@ -221,14 +233,21 @@ func (r *Rollup) merge(o Rollup) {
 	for k, v := range o.ByState {
 		r.ByState[k] += v
 	}
+	for k, v := range o.MeasuredBy {
+		r.MeasuredBy[k] += v
+	}
 }
 
 func newRollup() *Rollup {
-	return &Rollup{ByState: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateBoundary: 0}}
+	return &Rollup{ByState: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateBoundary: 0},
+		MeasuredBy: map[string]int{MeasuredByReading: 0, MeasuredByCommits: 0, MeasuredBySelf: 0, MeasuredByNone: 0}}
 }
 
 func (r *Rollup) add(iv ItemView) {
 	r.ByState[iv.Status]++
+	if iv.MeasuredBy != "" {
+		r.MeasuredBy[iv.MeasuredBy]++
+	}
 	switch iv.Status {
 	case StateOK:
 		r.ItemsDone++
@@ -419,6 +438,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
 	var done []ItemView
+	readings := map[string]*ReadingView{}
 	total, byGoal := newRollup(), map[string]*Rollup{}
 	tally := func(iv ItemView) {
 		if iv.Kind != KindItem {
@@ -436,7 +456,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
-			Revisit: v.Revisit}
+			Revisit: v.Revisit, Measure: v.Measure}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
 			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request}, commits)
@@ -457,6 +477,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			continue
 		}
 		iv.State = rt.state(ctx, v.Entry, commits)
+		if v.Kind == KindItem {
+			iv.MeasuredBy = measuredBy(v.Entry, latest)
+			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
+				rt.gate(ctx, &iv.State, v.Standards, latest, readings)
+			}
+		}
 		switch {
 		case v.Kind == KindDecided || v.Dropped != "":
 			d.Decided = append(d.Decided, iv)
@@ -668,8 +694,18 @@ func (rt Routes) HandleEntry(w http.ResponseWriter, r *http.Request) {
 // version. A line writes only its own entries; nothing here writes a state.
 // wall: ledger.own-line law: LAW-5 四 guards: one line writing another line's entries, which would make a ledger say what its line did not revoke: never reviewed: 2026-12-02
 func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
-	var e Entry
-	if !rt.Host.Decode(w, r, &e) {
+	var raw json.RawMessage
+	if !rt.Host.Decode(w, r, &raw) {
+		return
+	}
+	latest, err := Read(r.Context(), rt.Host.DB())
+	if err != nil {
+		rt.Host.Fail(w, err)
+		return
+	}
+	e, err := putEntry(raw, latest)
+	if err != nil {
+		rt.Host.JSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request", "message": err.Error()})
 		return
 	}
 	who, err := rt.Host.Writer(r)
@@ -690,7 +726,62 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 	rt.Host.JSON(w, http.StatusOK, struct {
 		Version
 		Hints []string `json:"hints,omitempty"`
-	}{v, hints(e)})
+	}{v, hints(e, latest)})
+}
+
+// putEntry reads a PUT body. The entry sent replaces the newest version
+// whole: a field left out is cleared. With "merge": true the fields sent
+// replace only themselves on the newest version of the same id (a field sent
+// as null is cleared); there must be one. Unknown fields are refused.
+func putEntry(raw json.RawMessage, latest map[string]Version) (Entry, error) {
+	var body struct {
+		Entry
+		Merge bool `json:"merge"`
+	}
+	strict := func(b []byte, v any) error {
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		return dec.Decode(v)
+	}
+	if err := strict(raw, &body); err != nil {
+		return Entry{}, fmt.Errorf("body: %w", err)
+	}
+	if !body.Merge {
+		return body.Entry, nil
+	}
+	prev, ok := latest[body.ID]
+	if !ok {
+		return Entry{}, fmt.Errorf("merge: no entry %s to merge into", body.ID)
+	}
+	var sent map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &sent); err != nil {
+		return Entry{}, fmt.Errorf("body: %w", err)
+	}
+	delete(sent, "merge")
+	base, err := json.Marshal(prev.Entry)
+	if err != nil {
+		return Entry{}, err
+	}
+	var merged map[string]json.RawMessage
+	if err := json.Unmarshal(base, &merged); err != nil {
+		return Entry{}, err
+	}
+	for k, v := range sent {
+		if string(v) == "null" {
+			delete(merged, k)
+			continue
+		}
+		merged[k] = v
+	}
+	out, err := json.Marshal(merged)
+	if err != nil {
+		return Entry{}, err
+	}
+	var e Entry
+	if err := strict(out, &e); err != nil {
+		return Entry{}, fmt.Errorf("merge: %w", err)
+	}
+	return e, nil
 }
 
 // cardMention is a waiting_on that names an approval card (#865) or a
@@ -698,14 +789,21 @@ func (rt Routes) HandlePut(w http.ResponseWriter, r *http.Request) {
 var cardMention = regexp.MustCompile(`#[0-9]+|\bq_[0-9a-f]{6,}`)
 
 // hints are what a written item lacks for its page to place it: said in the
-// receipt, never refused (a probe, LAW-17 六).
-func hints(e Entry) []string {
+// receipt, never refused (a probe, LAW-17 六). latest is the ledger as it
+// stood before the write.
+func hints(e Entry, latest map[string]Version) []string {
 	if e.Kind != KindItem || e.Dropped != "" || e.HandedTo != nil {
 		return nil
 	}
 	var out []string
-	if len(e.Work) == 0 && len(e.Commits) == 0 {
-		out = append(out, "no work or commits: the item reads unmeasured; name the Work trailer id its commits carry")
+	if by := measuredBy(e, latest); by == MeasuredByNone {
+		out = append(out, "nothing measures its landing: name the Work trailer id its commits carry, cite a standard bound to a reading, or say in measure how it is measured (reads measured_by self)")
+	}
+	if len(e.Work) == 0 && len(e.Commits) == 0 && strings.TrimSpace(e.Measure) != "" {
+		out = append(out, "measured by its own word only: the item reads unmeasured until it names a Work id, commits or a standard with a reading")
+	}
+	if sh := sharedWork(e, latest); len(sh) > 0 {
+		out = append(out, "Work ids another item of the line also names: "+strings.Join(sh, ", ")+"; every commit carrying them counts for both: give each item its own id, or list its commits")
 	}
 	if e.WaitingOn != "" && e.Wait == nil {
 		out = append(out, "waiting_on without wait: it never turns warn; give wait {what, since, max_minutes, escalate_to}")

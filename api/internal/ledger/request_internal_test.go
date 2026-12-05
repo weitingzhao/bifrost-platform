@@ -42,7 +42,7 @@ func TestItemWaitFollowsTheCardItNames(t *testing.T) {
 	if st := rt.state(ctx, e, commits); st.Status != StateBoundary {
 		t.Fatalf("free-text wait: %s %q, want boundary", st.Status, st.Reason)
 	}
-	if h := hints(Entry{Kind: KindItem, Work: []string{"W-1"}, WaitingOn: "card #865"}); len(h) != 2 {
+	if h := hints(Entry{Kind: KindItem, Work: []string{"W-1"}, WaitingOn: "card #865"}, nil); len(h) != 2 {
 		t.Fatalf("hints = %q, want the request hint beside the wait one", h)
 	}
 	ok := Entry{ID: "0-foundation-decouple/I1", Line: "0-foundation-decouple", Kind: KindItem, Title: "t", Request: "question:q_0123456789abcdef"}

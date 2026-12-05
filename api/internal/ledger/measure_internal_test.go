@@ -1,0 +1,103 @@
+package ledger
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Origin 2026-12-04: filling a measure for 19 items, the CI line could not
+// tell on its page an item measured by its own word from one measured by
+// nothing, and an item whose commits were all on PROD read done though the
+// standard it answered to was still off target (UI chief of staff relaying
+// the CI line, m_01M91V4NS8KVKR6RXV8YM9Z6GS). measured_by says which, and a
+// cited standard bound to a reading keeps the item pending until it meets
+// the target. Positive control: the same item once the reading meets it
+// reads ok.
+func TestLandingIsMeasuredByTheReadingItCites(t *testing.T) {
+	value := 3.0
+	rt := Routes{Evidence: Evidence{Reading: func(context.Context, ReadingRef) (float64, bool, error) { return value, true, nil }}}
+	latest := map[string]Version{
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", Reading: &ReadingRef{Source: "evaluation", Name: "x", Target: 1}}},
+		"l/S2": {Entry: Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "words only"}},
+	}
+	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{"l/S1"}}
+	commits := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: time.Now()}}
+	ctx := context.Background()
+
+	if by := measuredBy(item, latest); by != MeasuredByReading {
+		t.Fatalf("measured_by = %s, want reading", by)
+	}
+	st := rt.state(ctx, item, commits)
+	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StatePending || !strings.Contains(st.Reason, "l/S1 warn") {
+		t.Fatalf("off target: %s %q, want pending on l/S1", st.Status, st.Reason)
+	}
+	value = 1
+	st = rt.state(ctx, item, commits)
+	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StateOK {
+		t.Fatalf("on target: %s %q, want ok", st.Status, st.Reason)
+	}
+
+	for _, c := range []struct {
+		e    Entry
+		want string
+	}{
+		{Entry{Kind: KindItem, Standards: []string{"l/S2"}, Work: []string{"W-1"}}, MeasuredByCommits},
+		{Entry{Kind: KindItem, Measure: "the Laws page shows it"}, MeasuredBySelf},
+		{Entry{Kind: KindItem, Standards: []string{"l/S2"}}, MeasuredByNone},
+	} {
+		if got := measuredBy(c.e, latest); got != c.want {
+			t.Fatalf("%+v measured_by = %s, want %s", c.e, got, c.want)
+		}
+	}
+}
+
+// Origin as above: two items keyed by one generic Work id (the line's name)
+// each counted every commit of the line, so both read on PROD and neither
+// closed. The receipt names the shared id. Positive control: a dropped item
+// with the same id does not count.
+func TestReceiptNamesAWorkIDAnotherItemAlsoNames(t *testing.T) {
+	latest := map[string]Version{
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Title: "b", Work: []string{"LANE-CI"}}},
+		"l/I3": {Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem, Title: "c", Work: []string{"W-9"}, Dropped: "moot"}},
+	}
+	e := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Work: []string{"LANE-CI", "W-9"}}
+	got := hints(e, latest)
+	if !slices.ContainsFunc(got, func(h string) bool { return strings.Contains(h, "LANE-CI (also l/I2)") && !strings.Contains(h, "W-9") }) {
+		t.Fatalf("hints = %q", got)
+	}
+}
+
+// Origin as above: put replaced the whole entry, so to change one field the
+// CI line re-sent all 19 items with their waits, commits and refs by hand.
+// merge true keeps what is not sent and a null clears; without merge the
+// entry is whole as before (positive control); merge onto no entry and an
+// unknown field are refused.
+func TestMergePutKeepsWhatIsNotSent(t *testing.T) {
+	since := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	latest := map[string]Version{"l/I1": {Entry: Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Work: []string{"W-1"},
+		Refs: []string{"r"}, WaitingOn: "x", Wait: &Wait{What: "x", Since: since, MaxMinutes: 60, EscalateTo: "y"}}}}
+
+	e, err := putEntry(json.RawMessage(`{"id":"l/I1","merge":true,"measure":"m","refs":null}`), latest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Measure != "m" || e.Refs != nil || !slices.Equal(e.Work, []string{"W-1"}) || e.Wait == nil || !e.Wait.Since.Equal(since) || e.Title != "t" || e.Line != "l" {
+		t.Fatalf("merged = %+v", e)
+	}
+	e, err = putEntry(json.RawMessage(`{"id":"l/I1","line":"l","kind":"item","title":"t","measure":"m"}`), latest)
+	if err != nil || e.Wait != nil || e.Work != nil {
+		t.Fatalf("whole put = %+v %v", e, err)
+	}
+	if _, err := putEntry(json.RawMessage(`{"id":"l/I9","merge":true,"measure":"m"}`), latest); err == nil {
+		t.Fatal("merge onto no entry accepted")
+	}
+	if _, err := putEntry(json.RawMessage(`{"id":"l/I1","merge":true,"mesure":"m"}`), latest); err == nil {
+		t.Fatal("unknown field accepted")
+	}
+}
