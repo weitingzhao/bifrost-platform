@@ -43,8 +43,8 @@ func Vocabulary(c Channel) (eventlog.Vocabulary, bool) {
 			if subjectFrom != "" && b["subject"] != b[subjectFrom] {
 				return eventlog.Invalid("%s: subject is the %s field", typ, subjectFrom)
 			}
-			if hasRef && b["ref"] != ref {
-				return eventlog.Invalid("%s: ref is %s", typ, ref)
+			if want := refOf(ref, b); hasRef && b["ref"] != want {
+				return eventlog.Invalid("%s: ref is %s", typ, want)
 			}
 			if len(changeFrom) > 0 {
 				parts := make([]string, len(changeFrom))
@@ -60,6 +60,18 @@ func Vocabulary(c Channel) (eventlog.Vocabulary, bool) {
 		}}
 	}
 	return v, true
+}
+
+// refPlaceholder is a {field} of a channel's ref: the body's value of that
+// field (seat.task.stalled names its sender and tasks, 2026-12-05).
+var refPlaceholder = regexp.MustCompile(`\{([a-z_]+)\}`)
+
+// refOf is a channel's ref for one body: each {field} its string value.
+func refOf(ref string, b map[string]any) string {
+	return refPlaceholder.ReplaceAllStringFunc(ref, func(m string) string {
+		s, _ := b[m[1:len(m)-1]].(string)
+		return s
+	})
 }
 
 func init() {

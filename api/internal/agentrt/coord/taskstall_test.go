@@ -64,6 +64,11 @@ func TestStalledTasksAreOneEventPerSenderAndTaker(t *testing.T) {
 	if b["task_id"] != "m_a" || b["task_ids"] != "m_a,m_b" || b["tasks"] != "2" || b["subject"] != "thread:local_s" || b["on_behalf_of"] != "thread:local_t" {
 		t.Fatalf("first group: %v", b)
 	}
+	// 2026-12-05 letter m_01M93YB4E8: the ref read seconds after the alert
+	// was empty (state=stalled, the taker woken by it); it names the tasks.
+	if b["ref"] != "/api/v1/agentrt/tasks?for=thread:local_s&state=all&task_ids=m_a,m_b" {
+		t.Fatalf("ref: %v", b["ref"])
+	}
 	if gs[1][0].ID != "m_d" || gs[2][0].ID != "m_c" {
 		t.Fatalf("group order: %s %s", gs[1][0].ID, gs[2][0].ID)
 	}

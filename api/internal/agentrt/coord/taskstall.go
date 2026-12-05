@@ -113,12 +113,22 @@ func TaskStalledBody(ts []Task, succ Successors) map[string]any {
 	}
 	b := map[string]any{"task_id": t.ID, "task_ids": strings.Join(ids, ","), "tasks": strconv.Itoa(len(ts)),
 		"sender": t.From, "taker": t.To, "state": t.State,
-		"quiet_minutes": strconv.FormatInt(s.QuietMinutes, 10), "subject": succ.Of(t.From), "ref": "/api/v1/agentrt/tasks?state=stalled",
+		"quiet_minutes": strconv.FormatInt(s.QuietMinutes, 10), "subject": succ.Of(t.From),
 		"change": "stalled", "on_behalf_of": succ.Of(t.To)}
+	b["ref"] = TaskStalledRef(t.From, ids)
 	if s.TakerLastSign != nil {
 		b["taker_last_sign"] = s.TakerLastSign.UTC().Format(time.RFC3339)
 	}
 	return b
+}
+
+// TaskStalledRef is where a woken sender or taker reads the tasks one
+// seat.task.stalled names, as they stand when read: the sender's letters, every
+// state, only those ids (letter 2026-12-05 m_01M93YB4E8: state=stalled
+// read seconds later was empty, the alert having woken the taker, and the
+// letter named no task to look up instead).
+func TaskStalledRef(sender string, ids []string) string {
+	return "/api/v1/agentrt/tasks?for=" + sender + "&state=all&task_ids=" + strings.Join(ids, ",")
 }
 
 // stallGroups are the stalled tasks by sender and taker (the threads that sit

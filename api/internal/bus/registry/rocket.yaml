@@ -1059,13 +1059,16 @@ channels:
   seat.task.stalled:
     address: ev.rocket.{env}.seat.task.stalled
     x-bifrost:
-      version: 1
+      version: 2
       lane: event
       guarantee: durable
       subject: "<sender>"
       publisher: gate-db
       domain: coordination
-      ref: "/api/v1/agentrt/tasks?state=stalled"
+      # v2 (2026-12-05): the ref names the sender and the tasks, read as
+      # they stand (every state); v1 was state=stalled, empty once the
+      # alert had woken the taker. Consumer: console (reads the ref only).
+      ref: "/api/v1/agentrt/tasks?for={sender}&state=all&task_ids={task_ids}"
       reconcile: "the messages table and the threads' signs are the truth; the workers read the open tasks every 5 minutes and say one sender's tasks to one taker once per quiet spell of that taker"
       on_unread: stale
       retention: 30d
