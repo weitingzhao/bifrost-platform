@@ -268,6 +268,7 @@
       "contracts": {
         "go_surface": [
           {"name": "api/internal/agentthreads.Handler.LastBeats", "users": ["api/internal/server"], "why": "each session's last heartbeat, keyed as the roster names it, for the map's workforce read"},
+          {"name": "api/internal/agentthreads.Handler.ReportedSkills", "users": ["api/internal/server"], "why": "the union of the skills the current Claude hook sets report, for the map's skill check"},
           {"name": "api/internal/agentthreads.Handler.Spawned", "users": ["api/internal/server"], "why": "the desktop threads another thread started, as their beats name the opener, for the map's workforce read to list a seat's side sessions"},
           {"name": "api/internal/agentthreads.Handler.Titles", "users": ["api/internal/server"], "why": "each session's title as its heartbeats reported it, for the map's workforce read to show a seat's thread by its desktop sidebar title"},
           {"name": "api/internal/agentthreads.Handler.Sessions", "users": ["api/internal/server"], "why": "each session key's harness sessions (vendor, thread), for the map's workforce read to name a seat's sessions so a page can join it with the thread list"},

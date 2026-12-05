@@ -138,6 +138,10 @@ type StatusInputs struct {
 	LawCodes func(ctx context.Context) (map[string]bool, bool)
 	// LawClauses are the clauses of the laws in force; false when not read.
 	LawClauses func(ctx context.Context) ([]LawClause, bool)
+	// HarnessSkills are the skills the hosts' Claude heartbeats report (the
+	// union over the current hook sets); false when none reports them. The
+	// skill check compares them with main's (skills_check.go).
+	HarnessSkills func(ctx context.Context) ([]string, bool)
 }
 
 // Light is one light of one domain.
@@ -350,6 +354,7 @@ func (s *Scanner) ComputeStatus(ctx context.Context, in StatusInputs) Status {
 	st.Checks = append(st.Checks, s.placeChecks(ctx, in.Namespaces)...)
 	st.Checks = append(st.Checks, s.releaseTargetCheck(), s.releaseRuleCheck(ctx, in.Pipelines), s.tradeDomainCheck(ctx, in.TradeRoutes), s.actionCheck(in.Actions), s.domainCheck(domains), s.repositoryCheck(domains))
 	st.Checks = append(st.Checks, s.uiChecks()...)
+	st.Checks = append(st.Checks, s.skillCheck(ctx, in))
 	alive := s.aliveLights(k.Repo, domains, in)
 	ifaces := interfaceLights(ctx, domains, in)
 	bound := boundaryLights(ctx, k.Repo, domains, in)

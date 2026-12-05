@@ -630,6 +630,9 @@ func (s *Server) catalogStatusInputs() catalog.StatusInputs {
 		}
 		in.Uses = s.catalogUses
 	}
+	if s.agentThreads != nil {
+		in.HarnessSkills = func(context.Context) ([]string, bool) { return s.agentThreads.ReportedSkills("claude") }
+	}
 	if s.agentRuntime != nil {
 		in.EventTypes = func(ctx context.Context) (map[string]int, bool) {
 			if s.agentRuntime.late == nil || !s.agentRuntime.late.Ready() {
