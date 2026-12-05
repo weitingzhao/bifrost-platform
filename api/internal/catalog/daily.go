@@ -11,7 +11,8 @@ import (
 
 // Daily readings, for the plan's criteria R6:6.9 that need a value per day:
 // each read route's calls over 24 hours, how long a new main commit waits to
-// be on the map, the pool's oldest entry (LAW-10), and the walls' counts.
+// be on the map, the pool's oldest entry (LAW-10), the walls' counts and the
+// class checks' counts.
 // Each round keeps today's point, one per UTC day, the last DailyDays of
 // them; the status carries them. They measure; they refuse nothing.
 
@@ -67,6 +68,33 @@ type DailyPoint struct {
 	// ServerBypass is the day's server imports around the domains' entries
 	// (serverbypass.go), when the uses were read.
 	ServerBypass *DailyServerBypass `json:"server_bypass,omitempty"`
+	// Checks are the day's class checks (status checks[]) by class, the
+	// measured ones only; the readings map_check_<class> read them.
+	Checks map[string]DailyCheck `json:"checks,omitempty"`
+}
+
+// DailyCheck is one class check's counts on a day.
+type DailyCheck struct {
+	Registered    int `json:"registered"`
+	Live          int `json:"live"`
+	NotRegistered int `json:"not_registered"`
+	NotLive       int `json:"not_live"`
+	Problems      int `json:"problems"`
+}
+
+// dailyChecks keeps the measured checks' counts; nil when none was measured.
+func dailyChecks(checks []ClassCheck) map[string]DailyCheck {
+	var out map[string]DailyCheck
+	for _, c := range checks {
+		if !c.Measured || c.Class == "" {
+			continue
+		}
+		if out == nil {
+			out = map[string]DailyCheck{}
+		}
+		out[c.Class] = DailyCheck{Registered: c.Registered, Live: c.Live, NotRegistered: len(c.NotRegistered), NotLive: len(c.NotLive), Problems: len(c.Problems)}
+	}
+	return out
 }
 
 // DailyLanding is one day's clause counts.
@@ -143,13 +171,13 @@ func (s *Scanner) noteSighting(ctx context.Context, repo, before, commit string,
 }
 
 // keepDaily writes today's point and returns the kept days, oldest first.
-func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading) []DailyPoint {
+func (s *Scanner) keepDaily(ctx context.Context, in StatusInputs, now time.Time, walls *WallsReading, c *ClaimsReading, landing *LandingReading, checks []ClassCheck) []DailyPoint {
 	var days []DailyPoint
 	if raw, err := s.kept().Read(keptDaily); err == nil && raw != nil {
 		_ = json.Unmarshal(raw, &days)
 	}
 	date := now.UTC().Format("2006-01-02")
-	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second)}
+	p := DailyPoint{Date: date, At: now.UTC(), OldestDays: map[string]int{}, RoundSeconds: int64(Every / time.Second), Checks: dailyChecks(checks)}
 	if walls != nil && walls.Measured {
 		p.Walls = &DailyWalls{Rule: walls.Rule, Total: walls.Total, Anchored: walls.Anchored, Orphan: walls.Orphan,
 			Stale: walls.Stale, Broken: walls.Broken, Excluded: walls.Excluded,

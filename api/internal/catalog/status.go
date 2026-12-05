@@ -748,7 +748,7 @@ func (s *Scanner) KeepStatus(ctx context.Context, in StatusInputs) {
 	if st.LawsLanding.Measured && s.LandingChanged != nil {
 		s.LandingChanged(ctx, *st.LawsLanding)
 	}
-	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding)
+	st.Daily = s.keepDaily(ctx, in, s.now(), st.Walls, st.Claims, st.LawsLanding, st.Checks)
 	raw, err := json.Marshal(st)
 	if err != nil {
 		return
