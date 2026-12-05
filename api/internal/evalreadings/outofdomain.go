@@ -111,7 +111,8 @@ var commitFilesCache sync.Map
 // not read the same commit from Gitea twice.
 var commitFilesReading sync.Map
 
-// filesOf reads each commit's paths, at most 8 at a time, waiting no longer
+// filesOf reads each commit's paths, sharing the process's commitReadSlots
+// with the trailers' reads (incident 2026-12-05 09:00 CT), waiting no longer
 // than the readout's commit budget (sessionWait); reads go on in the
 // background and fill the cache for the next readout; a commit another
 // readout is already reading is left to it. unread counts commits not read
@@ -135,7 +136,7 @@ func filesOf(ctx context.Context, read CommitFiles, commits [][2]string) (map[[2
 		bg, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		var wg sync.WaitGroup
-		slots := make(chan struct{}, 8)
+		slots := commitReadSlots
 		for _, c := range todo {
 			key := c[0] + "@" + c[1]
 			if _, busy := commitFilesReading.LoadOrStore(key, true); busy {
