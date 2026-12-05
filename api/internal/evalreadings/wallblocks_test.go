@@ -129,11 +129,23 @@ func withID(r eventlog.Row, id string) eventlog.Row {
 	return r
 }
 
+// ownSlots gives a test the process's commit read slots of its own, n of
+// them, for its run. Origin: 2026-12-05, after 0a8fa488 cut the slots to
+// one, a read another test left waiting held the one slot and these tests
+// read nothing ("0 of 60 read" in ci-full-da425055b065), and with one slot a
+// slow read taken first starved the fast one TestSessionsOfBudget times.
+func ownSlots(t *testing.T, n int) {
+	old := commitReadSlots
+	commitReadSlots = make(chan struct{}, n)
+	t.Cleanup(func() { commitReadSlots = old })
+}
+
 // Origin: 2026-12-01, the readout's first call on a fresh PROD process read
 // about 470 commit messages within the request and answered 502 (deadline
 // exceeded). A slow read now leaves the commit unknown and unread in this
 // readout, and the background read fills the cache for the next one.
 func TestSessionsOfBudget(t *testing.T) {
+	ownSlots(t, 2)
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
 	old := sessionReadBudget
 	sessionReadBudget = 20 * time.Millisecond
@@ -169,6 +181,7 @@ func TestSessionsOfBudget(t *testing.T) {
 // (plan: deadline exceeded). Under one readout's deadline the second wait
 // does not start a new budget.
 func TestSessionsShareOneDeadline(t *testing.T) {
+	ownSlots(t, 1)
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
 	block := make(chan struct{})
 	defer close(block)
@@ -186,6 +199,7 @@ func TestSessionsShareOneDeadline(t *testing.T) {
 // two windows at once; the second skipped every commit the first was reading, finished at once and counted them
 // unread without waiting its budget. It now waits for the other read and takes its result.
 func TestTwoReadoutsShareACommitRead(t *testing.T) {
+	ownSlots(t, 1)
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
 	release := make(chan struct{})
 	reads := 0
@@ -230,6 +244,7 @@ func TestTwoReadoutsShareACommitRead(t *testing.T) {
 // one change counted twice, its ready commit and the copy the landing train rebased (a new sha, the same
 // Change-Id). A change now counts once per kind and wall; a commit whose message is not read counts by its sha.
 func TestWallBlocksCountAChangeOnce(t *testing.T) {
+	ownSlots(t, 1)
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
 	day := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
 	at := day.From.Add(time.Hour)
@@ -272,6 +287,7 @@ func TestWallBlocksCountAChangeOnce(t *testing.T) {
 // further down its stack, and the red was counted against the seat of the candidate's top commit. A red run of a
 // batch candidate (pipeline_seen batch true, since 12-05 05:45 UTC) now counts under seat batch, by its sha.
 func TestWallBlocksBatchCandidateNamesNoSeat(t *testing.T) {
+	ownSlots(t, 1)
 	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
 	day := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
 	at := day.From.Add(time.Hour)
@@ -299,6 +315,7 @@ func TestWallBlocksBatchCandidateNamesNoSeat(t *testing.T) {
 // readouts at once, and with STG and PROD both starting held Gitea at 3.5 cores. Every readout of the process
 // now shares cap(commitReadSlots) reads. Positive control: the reads all happen.
 func TestCommitReadsShareOneCapInTheProcess(t *testing.T) {
+	ownSlots(t, 1)
 	var now, peak, total int
 	var mu sync.Mutex
 	read := func(ctx context.Context, repo, sha string) (string, bool, error) {
