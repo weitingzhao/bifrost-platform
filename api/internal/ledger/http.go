@@ -292,6 +292,9 @@ type LineDetail struct {
 	HandedIn  []ItemView `json:"handed_in"`
 	Refs      []RefView  `json:"refs"`
 	Liveness  Liveness   `json:"liveness"`
+	// Daily is the last ?days= Chicago days, oldest first (absent without
+	// ?days=).
+	Daily []DayView `json:"daily,omitempty"`
 	// WindowDays is how far back the commits an item's state counts reach;
 	// an item with a Work id and no commit in it reads unmeasured.
 	WindowDays int       `json:"window_days"`
@@ -597,7 +600,8 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 		out = append(out, lv)
 	}
 	sum.finish()
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays})
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
+		"daily": daily("", daysParam(r), rt.now(), latest, all, commits)})
 }
 
 // HandleLine is GET /ledger/lines/{line}.
@@ -613,6 +617,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		rt.Host.JSON(w, http.StatusNotFound, map[string]string{"error": "not_found", "message": "no entries for line " + line})
 		return
 	}
+	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
 	rt.Host.JSON(w, http.StatusOK, d)
 }
 
