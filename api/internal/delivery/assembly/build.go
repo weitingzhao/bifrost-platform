@@ -35,8 +35,16 @@ func Build(cfg *config.Config, audit *actuation.AuditLog, kube gitops.Kube) *Bui
 // binds the actions catalog's rule before Build.
 func BindProdApp(rule func(name string) bool) { gitops.BindProdApp(rule) }
 
-// ArgoApp is one Argo CD application as the platform's self-health reads it.
-type ArgoApp struct{ Name, SyncStatus, HealthStatus string }
+// ArgoApp is one Argo CD application as the platform's self-health reads it,
+// with what decides where its source takes effect: whether it deploys to
+// PROD (gitops.BindProdApp's rule), whether Argo syncs it on its own, the
+// repository URL and path it deploys and the revision it is synced to.
+type ArgoApp struct {
+	Name, SyncStatus, HealthStatus string
+	Prod, AutomatedSync            bool
+	SourceRepo, SourcePath         string
+	Revision                       string
+}
 
 // ArgoApps reads Argo CD's applications; nil without a handler.
 func (b *Built) ArgoApps() func(ctx context.Context) []ArgoApp {
@@ -48,7 +56,8 @@ func (b *Built) ArgoApps() func(ctx context.Context) []ArgoApp {
 		resp := svc.Apps(ctx)
 		out := make([]ArgoApp, 0, len(resp.Apps))
 		for _, app := range resp.Apps {
-			out = append(out, ArgoApp{Name: app.Name, SyncStatus: app.SyncStatus, HealthStatus: app.HealthStatus})
+			out = append(out, ArgoApp{Name: app.Name, SyncStatus: app.SyncStatus, HealthStatus: app.HealthStatus,
+				Prod: app.Prod, AutomatedSync: app.AutomatedSync, SourceRepo: app.SourceRepo, SourcePath: app.SourcePath, Revision: app.Revision})
 		}
 		return out
 	}

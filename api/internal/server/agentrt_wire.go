@@ -223,6 +223,17 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		return out
 	}
 	var releaseSteps, releaseStepReads sync.Map
+	var reach *ownerassembly.LedgerGitopsReach
+	if argo := s.deliveryA.ArgoApps(); s.delivery != nil && argo != nil {
+		apps := func(ctx context.Context) []ownerassembly.LedgerSyncedApp {
+			var out []ownerassembly.LedgerSyncedApp
+			for _, a := range argo(ctx) {
+				out = append(out, ownerassembly.LedgerSyncedApp{Prod: a.Prod, AutomatedSync: a.AutomatedSync, SourceRepo: a.SourceRepo, SourcePath: a.SourcePath, Revision: a.Revision})
+			}
+			return out
+		}
+		reach = ownerassembly.LedgerNewGitopsReach(apps, s.delivery.PolicyFacts().CommitFiles, s.delivery.IsAncestor)
+	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without
 		// its trailer), with its first PROD release and, for a manifest that
@@ -268,6 +279,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				}
 				out = append(out, lc)
 			}
+			// Engine commits and infra manifests reach PROD without a
+			// release record (ledger.GitopsReach).
+			reach.Apply(ctx, out)
 			return out, nil
 		},
 		// Whether a commit takes effect by a release, from the paths it
