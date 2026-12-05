@@ -650,9 +650,14 @@ export function CommitLineagePage() {
           description={help ? "Latest recorded release per lane and environment — the exact commit each repo was built from, read from the delivery runs and kept past CI retention. Deploying runs roll out; image builds are deployed later by a pin or GitOps sync." : undefined}
           overflow="visible"
         >
-          {data.releases_error != null && data.releases_error !== '' ? (
-            <p className={`py-2 ${meta}`}>Release records unavailable — {data.releases_error}</p>
-          ) : (
+          {data.releases_error != null && data.releases_error !== '' && (
+            <p className={`py-2 ${meta}`}>
+              {data.releases.length > 0
+                ? `The last release-record read failed; showing the last good read — ${data.releases_error}`
+                : `Release records unavailable — ${data.releases_error}`}
+            </p>
+          )}
+          {data.releases.length > 0 && (
             <DenseDataTable>
               <DenseTableHeader>
                 <DenseTableHeadRow>
