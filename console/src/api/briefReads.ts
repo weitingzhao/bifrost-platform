@@ -3,7 +3,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
-import { CARDS_PATH, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { CARDS_PATH, PLAN_DAYS, type LedgerLine, goalIdOf, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
@@ -111,18 +111,32 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
   }, signal))
 }
 
-/** What the engine's ledger reads are asked with: only what they take. */
-export const LEDGER_LINE_ENGINE_PARAMS = (line: string): Record<string, string> => ({ line })
-export const LEDGER_LINES_ENGINE_PARAMS: Record<string, string> = {}
+/** What the engine's ledger reads are asked with, fullest first: with the days of moves (and the goal, for one line),
+ *  then only what an older engine takes. An engine answers 400 "takes no parameter" to one it does not take
+ *  (事故 2026-12-04 PROD: both plan blocks read nothing); the next ask is made then, and the block says what it lacks. */
+export const LEDGER_LINE_ENGINE_ASKS = (line: string, goal: string | null): Record<string, string>[] => [
+  { line, days: String(PLAN_DAYS), ...(goal ? { parent: goalIdOf(line, goal) } : {}) },
+  { line },
+]
+export const LEDGER_LINES_ENGINE_ASKS: Record<string, string>[] = [{ days: String(PLAN_DAYS) }, {}]
+
+/** The first ask the engine takes; any other failure is the read's. */
+export async function askInTurn<T>(asks: Record<string, string>[], ask: (params: Record<string, string>) => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await ask(asks[i])
+    } catch (e) {
+      if (i + 1 >= asks.length || !/takes no parameter/.test(String(e))) throw e
+    }
+  }
+}
 
 /** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
 export async function fetchLedger(line: string, signal?: AbortSignal, goal: string | null = null): Promise<LedgerLine> {
-  // The engine's read takes only line (a days or parent it answers 400, 事故 2026-12-04 PROD): it serves the whole
-  // line with no daily[], so the block cuts it to the goal itself and says What changed is not measured.
-  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', LEDGER_LINE_ENGINE_PARAMS(line), async () => {
+  return ledgerOf(await askInTurn(LEDGER_LINE_ENGINE_ASKS(line, goal), params => readThroughEngine<unknown>('agents', 'ledger-line', params, async () => {
     const r = await authedFetch('ledger', ledgerPath(line, goal), signal ? { signal } : {})
     return r.json() as Promise<unknown>
-  }, signal))
+  }, signal)))
 }
 
 /** Requests awaiting the Owner's decision (needs-owner), through the engine's approvals read, else the platform's. */
@@ -145,11 +159,10 @@ export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQu
 
 /** The ledger's all lines (lines-plan), through the engine's ledger read, else the platform's answer. */
 export async function fetchLedgerLines(signal?: AbortSignal): Promise<LedgerLines> {
-  // The engine's read takes no parameter (days answers 400, 事故 2026-12-04 PROD).
-  return ledgerLinesOf(await readThroughEngine<unknown>('agents', 'ledger-lines', LEDGER_LINES_ENGINE_PARAMS, async () => {
+  return ledgerLinesOf(await askInTurn(LEDGER_LINES_ENGINE_ASKS, params => readThroughEngine<unknown>('agents', 'ledger-lines', params, async () => {
     const r = await authedFetch('ledger', LINES_PATH, signal ? { signal } : {})
     return r.json() as Promise<unknown>
-  }, signal))
+  }, signal)))
 }
 
 /** The map's workforce (line-alive), through the engine's catalog read, else the platform's. */

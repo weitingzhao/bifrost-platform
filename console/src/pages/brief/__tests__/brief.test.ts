@@ -9,7 +9,7 @@ import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { ledgerPath, linePlanBlock } from '../lineBlocks'
-import { LEDGER_LINE_ENGINE_PARAMS, LEDGER_LINES_ENGINE_PARAMS } from '@/api/briefReads'
+import { LEDGER_LINE_ENGINE_ASKS, LEDGER_LINES_ENGINE_ASKS, askInTurn } from '@/api/briefReads'
 import { linesPlanBlock } from '../linesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
@@ -906,11 +906,17 @@ describe('line-plan', () => {
     expect(b.notes?.join(' ')).toContain('Cut to G2 by the ledger (?parent=)')
     expect(b.notes?.join(' ')).toContain('I9 ← 5-approvals I3, I5; 11-station I2')
   })
-  // 事故 2026-12-04 PROD: the page asked the UI engine's ledger-line and ledger-lines reads with days; the engine
-  // answers 400 to a parameter a read does not take, and both plan blocks read nothing. Ask them only what they take.
-  it('asks the engine\'s ledger reads only what they take', () => {
-    expect(LEDGER_LINE_ENGINE_PARAMS('10-cockpit')).toEqual({ line: '10-cockpit' })
-    expect(LEDGER_LINES_ENGINE_PARAMS).toEqual({})
+  // 事故 2026-12-04 PROD: the page asked the UI engine's ledger-line and ledger-lines reads with days; that engine
+  // answered 400 to a parameter a read does not take, and both plan blocks read nothing. The engine is asked with days
+  // (and parent) first, and again with only what an older engine takes when it says it takes no such parameter.
+  it('asks the engine\'s ledger reads again with less when it takes no such parameter', async () => {
+    expect(LEDGER_LINE_ENGINE_ASKS('10-cockpit', 'G2')).toEqual([{ line: '10-cockpit', days: '7', parent: '10-cockpit/G2' }, { line: '10-cockpit' }])
+    expect(LEDGER_LINES_ENGINE_ASKS).toEqual([{ days: '7' }, {}])
+    const seen: Record<string, string>[] = []
+    const older = (p: Record<string, string>) => { seen.push(p); return p.days ? Promise.reject(new Error('ledger-line (engine): UI engine not reached: HTTP 400: ledger-line takes no parameter days')) : Promise.resolve('whole') }
+    await expect(askInTurn(LEDGER_LINE_ENGINE_ASKS('10-cockpit', null), older)).resolves.toBe('whole')
+    expect(seen).toEqual([{ line: '10-cockpit', days: '7' }, { line: '10-cockpit' }])
+    await expect(askInTurn([{ line: 'x' }, {}], () => Promise.reject(new Error('HTTP 404: no goal')))).rejects.toThrow('404')
   })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
