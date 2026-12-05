@@ -11,7 +11,7 @@ import (
 // domain of each session; a session the roster does not hold is unknown, and before the counters
 // reach PROD the readings are unmeasured, not 0.
 func TestMCPLineReadings(t *testing.T) {
-	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	w := ClosedWindow(time.Now(), 1) // inside Prometheus retention whenever the test runs
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		if strings.HasPrefix(expr, "absent(") {
 			return nil, nil

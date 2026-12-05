@@ -11,7 +11,7 @@ import (
 // 2026-12-02, the metrics line's definition for the MCP evaluation: calls per tool, harness and status;
 // the failure ratio counts 5xx over 2xx+5xx and leaves 4xx (the caller's side) out of both.
 func TestMCPToolReadings(t *testing.T) {
-	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 7)
+	w := ClosedWindow(time.Now(), 7) // inside Prometheus retention whenever the test runs
 	var asked []string
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		asked = append(asked, expr)
@@ -52,7 +52,7 @@ func TestMCPToolReadings(t *testing.T) {
 
 // Before the counter is exported the readings are unmeasured; once exported with no call, a measured 0.
 func TestMCPToolReadingsNotExportedVersusNoCalls(t *testing.T) {
-	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	w := ClosedWindow(time.Now(), 1) // inside Prometheus retention whenever the test runs
 	notExported := func(_ context.Context, expr string) ([]Sample, error) {
 		if strings.HasPrefix(expr, "absent(") {
 			return []Sample{{Value: 1}}, nil
@@ -73,7 +73,7 @@ func TestMCPToolReadingsNotExportedVersusNoCalls(t *testing.T) {
 // 2026-12-04, the services block's cost columns: bytes and p50 time per tool. Until platform-api exports
 // the series they read not exported, not 0; a long-poll tool's +Inf p50 is left out.
 func TestMCPCostReadings(t *testing.T) {
-	w := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	w := ClosedWindow(time.Now(), 1) // inside Prometheus retention whenever the test runs
 	prom := func(_ context.Context, expr string) ([]Sample, error) {
 		switch {
 		case strings.Contains(expr, "response_bytes_total") && !strings.HasPrefix(expr, "absent("):
