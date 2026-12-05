@@ -80,6 +80,8 @@ type DailyCheck struct {
 	NotRegistered int `json:"not_registered"`
 	NotLive       int `json:"not_live"`
 	Problems      int `json:"problems"`
+	// Naming is how many entries break the naming rule (seat only, ISSUE-51).
+	Naming int `json:"naming,omitempty"`
 }
 
 // dailyChecks keeps the measured checks' counts; nil when none was measured.
@@ -92,7 +94,7 @@ func dailyChecks(checks []ClassCheck) map[string]DailyCheck {
 		if out == nil {
 			out = map[string]DailyCheck{}
 		}
-		out[c.Class] = DailyCheck{Registered: c.Registered, Live: c.Live, NotRegistered: len(c.NotRegistered), NotLive: len(c.NotLive), Problems: len(c.Problems)}
+		out[c.Class] = DailyCheck{Registered: c.Registered, Live: c.Live, NotRegistered: len(c.NotRegistered), NotLive: len(c.NotLive), Problems: len(c.Problems), Naming: len(c.Naming)}
 	}
 	return out
 }

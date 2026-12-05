@@ -40,7 +40,8 @@ func TestDailyPointsKeepReadsWaitsAndTheOldestEntry(t *testing.T) {
 		return map[string]RouteCount{"/api/v1/catalog/status": {Total: 1754.6}}, nil
 	}}
 	got := s.keepDaily(context.Background(), in, day, &WallsReading{Measured: true, Rule: WallsRule, WallCounts: WallCounts{Total: 94, Anchored: 14, Orphan: 80}, Excluded: 10}, &ClaimsReading{Rule: ClaimsRule, Wide: 7}, &LandingReading{Rule: LandingRule, Measured: true, TotalClauses: 3, Landed: 1},
-		[]ClassCheck{{Class: "ui-block", Registered: 52, Live: 51, NotRegistered: []string{"x (a.ts)"}, NotLive: []string{"y", "z"}, Measured: true}, {Class: "ui-product", Note: "no scan yet"}})
+		[]ClassCheck{{Class: "ui-block", Registered: 52, Live: 51, NotRegistered: []string{"x (a.ts)"}, NotLive: []string{"y", "z"}, Measured: true},
+			{Class: "seat", Registered: 46, Live: 16, Naming: []string{"naming: a", "naming: b", "naming: c"}, Measured: true}, {Class: "ui-product", Note: "no scan yet"}})
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}
@@ -50,7 +51,9 @@ func TestDailyPointsKeepReadsWaitsAndTheOldestEntry(t *testing.T) {
 	// 2026-12-05, the metrics line's ruling on m_01M93Z68VN: map_check_<class>
 	// reads the day's kept counts, so the point keeps every measured check
 	// and leaves an unmeasured one out (the control: ui-product).
-	if c := got[0].Checks; len(c) != 1 || c["ui-block"] != (DailyCheck{Registered: 52, Live: 51, NotRegistered: 1, NotLive: 2}) {
+	// ISSUE-51: the seat check's naming entries are counted too.
+	if c := got[0].Checks; len(c) != 2 || c["ui-block"] != (DailyCheck{Registered: 52, Live: 51, NotRegistered: 1, NotLive: 2}) ||
+		c["seat"] != (DailyCheck{Registered: 46, Live: 16, Naming: 3}) {
 		t.Errorf("the day keeps the measured class checks: %+v", c)
 	}
 	if got[0].Claims == nil || got[0].Claims.Wide != 7 {
