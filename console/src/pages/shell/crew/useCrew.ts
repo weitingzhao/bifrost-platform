@@ -6,7 +6,7 @@ import { WORKFORCE_REFRESH_MS, fetchWorkforce } from '@/api/workforce'
 import { engineLettersOn, lettersQuery } from '@/domains/coordination/communication/letters'
 import { useLiveInterval } from '@/domains/foundation/bus/liveRefresh'
 import { useAgentThreads } from '@/hooks/useAgentThreads'
-import { addressBook, crewOf } from './crewModel'
+import { addressBook, crewOf, sessionNames } from './crewModel'
 
 /*
  * Crew's reads, shared by the Crew page and the live frame's sidebar on Crew (LANE-UIDESIGN): the roster, letters
@@ -29,5 +29,7 @@ export function useCrew() {
   const depts = useMemo(() => (wf.data ? crewOf(wf.data, allLetters, threads.data?.threads ?? [], statuses.data ?? []) : []), [wf.data, allLetters, threads.data, statuses.data])
   const people = useMemo(() => depts.flatMap(d => d.people), [depts])
   const book = useMemo(() => addressBook(people), [people])
-  return { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book }
+  /** Sessions the roster does not hold, by their heartbeat's name, for letters to or from them. */
+  const names = useMemo(() => sessionNames(threads.data?.threads ?? []), [threads.data])
+  return { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book, names }
 }

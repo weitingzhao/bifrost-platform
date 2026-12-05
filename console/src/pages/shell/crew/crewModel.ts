@@ -1,5 +1,5 @@
 import type { LetterRow } from '@bifrost/ui/communication'
-import type { AgentThread } from '@/api/agentThreads'
+import { agentThreadName, type AgentThread } from '@/api/agentThreads'
 import type { SeatStatus } from '@/api/seatStatus'
 import type { Workforce, WorkforceMember } from '@/api/workforce'
 
@@ -39,6 +39,32 @@ export function addressBook(people: Person[]): Map<string, Person> {
   const book = new Map<string, Person>()
   for (const p of people) for (const a of [p.seat, p.thread, ...p.addresses]) if (a) book.set(a, p)
   return book
+}
+
+/*
+ * A letter's address the roster does not hold (a Codex task session, a session started by a desk): named by the session's
+ * own heartbeat (its sidebar title, else its harness and a short id), else by a short form of the address, never the
+ * bare thread:<uuid> (owner_said 2630530f).
+ */
+export function sessionNames(threads: readonly AgentThread[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const t of threads) {
+    const name = agentThreadName(t)
+    for (const k of [t.thread, t.session]) if (k && !out.has(k)) out.set(k, name)
+  }
+  return out
+}
+
+/** How an address reads on Crew: the person on the roster, else the session's name, else a short form. */
+export function nameAt(address: string, book: Map<string, Person>, names: Map<string, string> = new Map()): string {
+  const p = book.get(address)
+  if (p) return p.name
+  const bare = address.replace(/^thread:/, '')
+  const named = names.get(bare)
+  if (named) return named
+  if (address.startsWith('roster:')) return address.slice('roster:'.length)
+  if (address.startsWith('thread:')) return `session ${bare.replace(/^local_/, '').slice(0, 8)}`
+  return address
 }
 
 /** The workforce read puts seats with no domain of their own in "outside", with no name. */

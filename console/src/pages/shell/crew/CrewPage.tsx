@@ -9,7 +9,7 @@ import type { Workforce } from '@/api/workforce'
 import { liveFrameOn, paneFrameOn } from '@/lib/shell/loopFrame'
 import { ago } from '@/pages/shell/progress/attemptActionWords'
 import {
-  chainOf, initials, isAsk, isSystem, lettersOf, openAsk, pairCounts, partners,
+  chainOf, initials, isAsk, isSystem, lettersOf, nameAt, openAsk, pairCounts, partners,
   type Dept, type Person,
 } from './crewModel'
 import { useCrew } from './useCrew'
@@ -70,7 +70,7 @@ function Avatar({ p, size = '' }: { p: Pick<Person, 'name' | 'awake'>; size?: ''
 
 export function CrewPage() {
   const now = Date.now()
-  const { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book } = useCrew()
+  const { wf, letters, threads, statuses, allLetters, lettersUnread, depts, people, book, names } = useCrew()
 
   const [listed] = useState(sidebarLists)
   const [who, setWho] = useState<string>(() => whoFromHash() ?? EVERYONE)
@@ -109,8 +109,8 @@ export function CrewPage() {
         {readErrors.length > 0 && <div role="status" className="crew-note">{readErrors.map(n => <p key={n}>{n}</p>)}</div>}
         {wfNotes.pending.length > 0 && <div className="crew-note" data-pending="on">{wfNotes.pending.map(n => <p key={n}>{n}</p>)}</div>}
         {person
-          ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} threadsRead={threads.isError ? 'error' : threads.data ? 'ok' : 'loading'} people={people} letters={allLetters} book={book} now={now} choose={choose} back={() => setDesk(false)} />
-          : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
+          ? <Desk key={person.seat} p={person} ledgerUnread={ledgerUnread} threadsRead={threads.isError ? 'error' : threads.data ? 'ok' : 'loading'} people={people} letters={allLetters} book={book} names={names} now={now} choose={choose} back={() => setDesk(false)} />
+          : <Everyone people={people} letters={allLetters} unread={lettersUnread} book={book} names={names} now={now} choose={choose} back={() => setDesk(false)} readAt={wf.data.read_at} />}
         <Sources wf={wf.data} now={now} lettersRead={!lettersUnread} notes={readNotes} />
       </div>
     </div>
@@ -194,7 +194,7 @@ function boxCounts(p: Person, letters: LetterRow[], book: Map<string, Person>): 
   return { inbox: c('inbox'), sent: c('sent'), waiting: c('waiting'), system: c('system') }
 }
 
-function Thread({ p, letters, book, now, choose, filter, withSeat }: { p: Person; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; filter: Filter; withSeat: string | null }) {
+function Thread({ p, letters, book, names, now, choose, filter, withSeat }: { p: Person; letters: LetterRow[]; book: Map<string, Person>; names?: Map<string, string>; now: number; choose: (s: string) => void; filter: Filter; withSeat: string | null }) {
   const box = useRef<HTMLDivElement>(null)
   const mine = new Set([p.seat, p.thread, ...p.addresses].filter(Boolean) as string[])
   let rows = lettersOf(p, letters)
@@ -216,7 +216,7 @@ function Thread({ p, letters, book, now, choose, filter, withSeat }: { p: Person
             <div className="crew-bub">
               <header>
                 {out && <span>To</span>}
-                {o ? <button type="button" onClick={() => choose(o.seat)}>{o.name}</button> : <span className="crew-raw">{sys ? 'System' : other}</span>}
+                {o ? <button type="button" onClick={() => choose(o.seat)}>{o.name}</button> : <span className="crew-raw" title={sys ? undefined : other}>{sys ? 'System' : nameAt(other, book, names)}</span>}
                 <span className="crew-t" data-kind={kind}>{kind}</span>
                 <time dateTime={l.at} title={l.at}>{ago(l.at, now)}</time>
               </header>
@@ -330,7 +330,7 @@ function Tokens({ p, now, read }: { p: Person; now: number; read: ThreadsRead })
   </section>
 }
 
-function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, book, now, choose, back }: { p: Person; ledgerUnread?: LedgerRead; threadsRead?: ThreadsRead; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void }) {
+function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, book, names, now, choose, back }: { p: Person; ledgerUnread?: LedgerRead; threadsRead?: ThreadsRead; people: Person[]; letters: LetterRow[]; book: Map<string, Person>; names?: Map<string, string>; now: number; choose: (s: string) => void; back: () => void }) {
   const [filter, setFilter] = useState<Filter>('inbox')
   const counts = boxCounts(p, letters, book)
   const [withSeat, setWithSeat] = useState<string | null>(null)
@@ -369,8 +369,8 @@ function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, boo
           <ol className="crew-steps">
             <li data-now="on"><span>Doing</span><b>{s.doing || '–'}</b>{p.doing && <small>{p.doing.id} · {ago(p.doing.updated_at, now)}</small>}</li>
             <li><span>Next</span><b>{s.next || '–'}</b></li>
-            <li data-block={s.waiting_on || p.asksOut.length ? 'on' : undefined}><span>Waiting on</span><b>{s.waiting_on || (p.asksOut.length ? p.asksOut.map(l => book.get(l.to)?.name ?? l.to).join(', ') : 'Nothing')}</b></li>
-            <li data-block={p.asksWaiting.length ? 'on' : undefined}><span>Waiting for them</span><b>{p.asksWaiting.length ? `${p.asksWaiting.length} ask${p.asksWaiting.length > 1 ? 's' : ''} · ${[...new Set(p.asksWaiting.map(l => book.get(l.from)?.name ?? l.from))].join(', ')}` : 'Nothing'}</b></li>
+            <li data-block={s.waiting_on || p.asksOut.length ? 'on' : undefined}><span>Waiting on</span><b>{s.waiting_on || (p.asksOut.length ? p.asksOut.map(l => nameAt(l.to, book, names)).join(', ') : 'Nothing')}</b></li>
+            <li data-block={p.asksWaiting.length ? 'on' : undefined}><span>Waiting for them</span><b>{p.asksWaiting.length ? `${p.asksWaiting.length} ask${p.asksWaiting.length > 1 ? 's' : ''} · ${[...new Set(p.asksWaiting.map(l => nameAt(l.from, book, names)))].join(', ')}` : 'Nothing'}</b></li>
           </ol>
         </section>
       ) : (
@@ -390,7 +390,7 @@ function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, boo
             {FILTERS.map(([k, label]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} <small>{counts[k][0]}{k !== 'sent' && counts[k][1] ? ` · ${counts[k][1]} unread` : ''}</small></button>)}
             {withSeat && <button type="button" className="crew-with" onClick={() => setWithSeat(null)}>With {book.get(withSeat)?.name ?? withSeat} ✕</button>}
           </div>
-          <Thread p={p} letters={letters} book={book} now={now} choose={choose} filter={filter} withSeat={withSeat} />
+          <Thread p={p} letters={letters} book={book} names={names} now={now} choose={choose} filter={filter} withSeat={withSeat} />
         </section>
         <div className="crew-rail">
           <section className="crew-card">
@@ -401,7 +401,7 @@ function Desk({ p, ledgerUnread = 'ok', threadsRead = 'ok', people, letters, boo
                   <li key={r.address}>
                     <button type="button" aria-pressed={withSeat === (r.who?.seat ?? r.address)} onClick={() => setWithSeat(w => (w === (r.who?.seat ?? r.address) ? null : r.who?.seat ?? r.address))}>
                       {r.who ? <Avatar p={r.who} size="s" /> : <span className="crew-av s" aria-hidden="true"><b>?</b></span>}
-                      <span className="crew-pn">{r.who?.name ?? r.address}<small>{r.who?.domainName ?? 'Not on the roster'}</small></span>
+                      <span className="crew-pn">{r.who?.name ?? nameAt(r.address, book, names)}<small>{r.who?.domainName ?? 'Not on the roster'}</small></span>
                       <span className="crew-io" title={`${r.got} received · ${r.sent} sent`}>↙{r.got} ↗{r.sent}</span>
                       <i style={{ '--w': `${Math.round(((r.got + r.sent) / max) * 100)}%` } as CSSProperties} />
                     </button>
@@ -468,7 +468,7 @@ export function awakeUnread(people: readonly Person[]): string | null {
 /* ---------- Everyone: who writes to whom ---------- */
 
 /** unread: the letters were not read (none held), so nothing about letters is said as none; the read error is in the page's notes. */
-function Everyone({ people, letters, unread = false, book, now, choose, back, readAt }: { people: Person[]; letters: LetterRow[]; unread?: boolean; book: Map<string, Person>; now: number; choose: (s: string) => void; back: () => void; readAt: string }) {
+function Everyone({ people, letters, unread = false, book, names, now, choose, back, readAt }: { people: Person[]; letters: LetterRow[]; unread?: boolean; book: Map<string, Person>; names?: Map<string, string>; now: number; choose: (s: string) => void; back: () => void; readAt: string }) {
   const none = (text: string) => <p className="crew-none">{unread ? 'Letters not read.' : text}</p>
   const pairs = pairCounts(letters, book)
   const inGraph = people.filter(p => pairs.some(x => x.a === p.seat || x.b === p.seat))
@@ -510,7 +510,7 @@ function Everyone({ people, letters, unread = false, book, now, choose, back, re
             {waits.length === 0 ? none('None.') : (
               <ul className="crew-asks">
                 {waits.slice(0, 20).map(l => { const f = book.get(l.from), t = book.get(l.to)
-                  return <li key={l.message_id}><b>{f ? <button type="button" onClick={() => choose(f.seat)}>{f.name}</button> : l.from} → {t ? <button type="button" onClick={() => choose(t.seat)}>{t.name}</button> : l.to}</b><small>{l.summary || l.text}</small><small>{ago(l.at, now)}</small></li> })}
+                  return <li key={l.message_id}><b>{f ? <button type="button" onClick={() => choose(f.seat)}>{f.name}</button> : <span title={l.from}>{nameAt(l.from, book, names)}</span>} → {t ? <button type="button" onClick={() => choose(t.seat)}>{t.name}</button> : <span title={l.to}>{nameAt(l.to, book, names)}</span>}</b><small>{l.summary || l.text}</small><small>{ago(l.at, now)}</small></li> })}
               </ul>
             )}
           </section>

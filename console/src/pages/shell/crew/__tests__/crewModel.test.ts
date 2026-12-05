@@ -1,6 +1,7 @@
 // LANE-UIDESIGN 2026-12-03: the Crew page joins people to letters by every address they use; these pin that join.
 import { describe, expect, it } from 'vitest'
-import { addressBook, chainOf, crewOf, initials, lettersOf, pairCounts, partners } from '../crewModel'
+import type { AgentThread } from '@/api/agentThreads'
+import { addressBook, chainOf, crewOf, initials, lettersOf, nameAt, pairCounts, partners, sessionNames, type Person } from '../crewModel'
 import { LETTERS, WF } from './fixture'
 
 const depts = crewOf(WF, LETTERS, [], [])
@@ -76,5 +77,27 @@ describe('letters and partners', () => {
   it('walks the chain of leads and makes initials', () => {
     expect(chainOf(people.find(p => p.seat === 'tmp-a')!, people).map(p => p.seat)).toEqual(['8-ui'])
     expect(initials('Console desk')).toBe('CD')
+  })
+})
+
+// 2026-12-05: on PROD Crew's "Asks waiting" showed two Codex task sessions as bare thread:<uuid>, names that match
+// no session in the sidebar (owner_said 2630530f). An address off the roster reads as its session's name.
+describe('nameAt', () => {
+  const thread = (over: Partial<AgentThread>) => ({ thread: 'x', vendor: 'codex', at: '2026-12-05T03:00:00Z', ...over }) as AgentThread
+  it('names an address off the roster by its heartbeat title, else harness and short id, else a short form', () => {
+    const names = sessionNames([
+      thread({ thread: '01a24429-a98f-74b3-a2d8-49d749f45612' }),
+      thread({ thread: 'local_abc', vendor: 'claude', title: 'UI / Console' }),
+    ])
+    const book = new Map<string, Person>()
+    expect(nameAt('thread:01a24429-a98f-74b3-a2d8-49d749f45612', book, names)).toBe('codex 01a24429')
+    expect(nameAt('thread:local_abc', book, names)).toBe('UI / Console')
+    expect(nameAt('thread:local_deadbeefcafe', book, names)).toBe('session deadbeef')
+    expect(nameAt('roster:11-station', book, names)).toBe('11-station')
+    expect(nameAt('platform', book, names)).toBe('platform')
+  })
+  it('keeps the roster name first', () => {
+    const p = { name: 'Station' } as Person
+    expect(nameAt('thread:local_abc', new Map([['thread:local_abc', p]]), sessionNames([thread({ thread: 'local_abc', title: 'other' })]))).toBe('Station')
   })
 })
