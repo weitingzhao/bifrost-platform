@@ -11,6 +11,8 @@
  * stops the old one and tells the client notifications/tools/list_changed
  * and notifications/prompts/list_changed, so the client reads the tools
  * again. The connection stays up: no call fails and no reconnect is needed.
+ * At start it fetches nothing and, when a ready copy exists, prepares nothing:
+ * it runs the newest ready copy and lets the check move it.
  *
  * MCP_SUPERVISOR_PIN=<sha> runs one commit and never moves (rollback).
  * MCP_SUPERVISOR_START=<sha>, MCP_SUPERVISOR_CHECK_MS, MCP_SUPERVISOR_IDLE_MS
@@ -117,6 +119,44 @@ function prepareUnlocked(git: Git, sha: string, sharedModules: string, root: str
   }
   if (!existsSync(modules)) symlinkSync(join(store, 'node_modules'), modules)
   return dir
+}
+
+/** Whether the runtime copy of sha is complete, so a server starts from it at once. */
+export function prepared(sha: string, root = join(cacheDir(), 'runtime')): boolean {
+  const dir = join(root, sha.slice(0, 12))
+  return existsSync(join(dir, 'mcp', 'platform', 'src', 'index.ts')) && existsSync(join(dir, 'mcp', 'platform', 'node_modules'))
+}
+
+/**
+ * The commit a server starts from: `want` when its copy is ready, else the
+ * most recently used ready copy of an ancestor of `want`, so the client's
+ * initialize is answered without waiting on a worktree, an npm install or
+ * another server's lock; the update check moves to `want` once the session is
+ * quiet. With no ready copy, `want` is prepared first.
+ */
+export function startCommit(git: Git, want: string, root = join(cacheDir(), 'runtime')): string {
+  if (prepared(want, root)) return want
+  let names: string[] = []
+  try {
+    names = readdirSync(root)
+  } catch {
+    return want
+  }
+  let best: { sha: string; at: number } | undefined
+  for (const n of names) {
+    if (!/^[0-9a-f]{12}$/.test(n) || !prepared(n, root)) continue
+    try {
+      const at = statSync(join(root, n)).mtimeMs
+      if (best && at <= best.at) continue
+      const sha = git(['rev-parse', '--verify', '-q', `${n}^{commit}`])
+      if (!SHA.test(sha)) continue
+      git(['merge-base', '--is-ancestor', sha, want])
+      best = { sha, at }
+    } catch {
+      // gone, unknown here, or not on want's line
+    }
+  }
+  return best?.sha ?? want
 }
 
 function sameLock(modules: string, lock: Buffer): boolean {
@@ -260,9 +300,16 @@ function main(): void {
     return c
   }
 
+  // No fetch and no preparing a new commit before the first child: the client
+  // gives up on initialize after 30 s, and a dozen sessions opening at once
+  // queue every server behind one worktree add (事故 2026-12-05).
   try {
-    if (!pin && !startAt) fetchMain(git)
-    running = pin && SHA.test(pin) ? pin : startAt && SHA.test(startAt) ? startAt : wantedCommit(git, git(['rev-parse', 'HEAD'])) ?? git(['rev-parse', 'HEAD'])
+    if (pin && SHA.test(pin)) running = pin
+    else if (startAt && SHA.test(startAt)) running = startAt
+    else {
+      const head = git(['rev-parse', 'HEAD'])
+      running = startCommit(git, wantedCommit(git, head) ?? head)
+    }
   } catch {
     running = git(['rev-parse', 'HEAD'])
   }
