@@ -20,6 +20,10 @@ export type LedgerEntry = {
   work?: string[]
   /** The standards (S ids) the item says it moves. */
   standards?: string[]
+  /** What the ledger says measures the item's landing: a standard's reading, its commits (Work key), its own word
+   *  (measure), or nothing. */
+  measured_by?: 'reading' | 'commits' | 'self' | 'none'
+  measure?: string
   /** The goal the item sits under (<line>/G<n>). */
   parent?: string
   since?: string
@@ -132,10 +136,11 @@ function stateWord(e: LedgerEntry): { word: string; why: string | null } {
 
 export const NO_COMMIT = 'no commit yet'
 
-/** What says an item landed, from what the ledger serves: tied to a standard (its reading), commits found for its
- *  Work key (they reach PROD), else only the line's word, which includes a Work key no commit names yet. */
-export const measureOf = (e: LedgerEntry): 'reading' | 'commits' | 'word' =>
-  e.standards?.length ? 'reading' : e.work?.length && e.progress && e.progress.total > 0 ? 'commits' : 'word'
+export type MeasuredBy = 'reading' | 'commits' | 'self' | 'none'
+/** What says an item landed: the ledger's measured_by. A ledger that serves none (before 12-04's) is read from the
+ *  item's fields the same way: a cited standard, else a Work key or commits, else its own measure text, else none. */
+export const measureOf = (e: LedgerEntry): MeasuredBy =>
+  e.measured_by ?? (e.standards?.length ? 'reading' : e.work?.length ? 'commits' : e.measure?.trim() ? 'self' : 'none')
 
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
@@ -275,8 +280,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     ...(l.decided ?? []).map(d => [{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('decided'), muted('–'), muted('–'), d.since ? { text: `${agoText(d.since, now)} ago`, title: day(d.since) } : muted('–')]),
   ]
   const measures = open.map(measureOf)
-  const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, word: measures.filter(m => m === 'word').length }
-  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${bar.commits.done} of ${bar.commits.total} commits on PROD` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}), the line's word ${measured.word} · standards met ${tiles.standardsMet} of ${tiles.standards}`
+  const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, self: measures.filter(m => m === 'self').length, none: measures.filter(m => m === 'none').length }
+  const servedBy = open.every(e => e.measured_by != null)
+  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${bar.commits.done} of ${bar.commits.total} commits on PROD` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -293,7 +299,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
       `Waiting on you: items whose request (approval:<n> or question:<n>) the ledger reads still open; items without one that the line wrote wait on the Owner or a card, with the card still pending or unread on the platform (${CARDS_PATH}); and the cards and questions the line's session has open.${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
-      `Measured by: of the ${open.length} open items, ${measured.reading} are tied to a standard (its reading says whether it landed), ${measured.commits} have commits found for their Work key (PROD says it), ${measured.word} rest on the line's word (no standard, and no Work key or none any commit names yet). Counted from the ledger's fields; the ledger's own reading of this is asked of its line (approvals).`,
+      `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
       `Debt: ${DEBT_NOT_MEASURED}.`,
       changed.note,
       ...(days.length ? [daysText(days)] : []),

@@ -785,13 +785,17 @@ describe('line-plan', () => {
     expect(p.inProgress[2]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
     expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (1)', '— In progress (3)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Debt (not measured)', '— Decisions (1)'])
-    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you 1) · not started 2 · measured by the system 1 of 5 open (reading 0, commits 1), the line\'s word 4 · standards met 0 of 0')
+    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you 1) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4), the line\'s own word 0, nothing 1 · standards met 0 of 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.
-    expect(p.measured).toEqual({ reading: 0, commits: 1, word: 4 })
+    expect(p.measured).toEqual({ reading: 0, commits: 4, self: 0, none: 1 })
     const tied = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => e.id === 'x/I3' ? { ...e, standards: ['3-4-verify-release-ci/S1'] } : e) } }, at))
-    expect(tied.measured).toEqual({ reading: 1, commits: 1, word: 3 })
+    expect(tied.measured).toEqual({ reading: 1, commits: 3, self: 0, none: 1 })
     expect(tied.inProgress[0].measure).toBe('reading')
+    // 2026-12-04: the ledger serves measured_by on each item (dd3b9f9e2); the page reads it and says so.
+    const served = linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...ledger, items: ledger.items.map(e => ({ ...e, measured_by: e.id === 'x/I4' ? 'self' as const : 'commits' as const })) } }, at)
+    expect(planOf(served).measured).toEqual({ reading: 0, commits: 4, self: 1, none: 0 })
+    expect(served.notes?.join(' ')).toContain("The ledger's measured_by.")
     expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
     expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
   })

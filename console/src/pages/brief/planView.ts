@@ -46,8 +46,9 @@ export type PlanItem = {
   /** "11h ago": its newest version, else its first write; the dates on hover. */
   changed: string | null
   changedTitle: string | null
-  /** What says this item landed: a standard's reading it is tied to, its commits reaching PROD, or only the line's word. */
-  measure: 'reading' | 'commits' | 'word'
+  /** What says this item landed (the ledger's measured_by): a standard's reading, its commits reaching PROD, only the
+   *  line's own word, or nothing. */
+  measure: 'reading' | 'commits' | 'self' | 'none'
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
@@ -82,9 +83,8 @@ export type LinePlanView = {
   standards: PlanStandard[]
   tiles: PlanTiles
   bar: PlanBar
-  /** Of the open items, how many the system measures (a standard's reading, or commits found for its Work key) and
-   *  how many rest on the line's word. */
-  measured: { reading: number; commits: number; word: number }
+  /** The open items by what measures their landing: the system (a reading, commits), the line's word, nothing. */
+  measured: { reading: number; commits: number; self: number; none: number }
   needsYou: PlanAsk[]
   inProgress: PlanItem[]
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
