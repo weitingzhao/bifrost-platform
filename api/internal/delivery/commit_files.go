@@ -38,3 +38,22 @@ func (f PolicyFacts) CommitFiles(ctx context.Context, repo, sha string) (paths [
 	}
 	return paths, len(c.Files) >= commitFilesMaybeCut, true, nil
 }
+
+// CommitParents are one commit's parent shas, read through Gitea
+// (GET /git/commits/{sha}); ok is false when the commit is not there.
+// Read-only: the ledger compares a manifest before and after a commit.
+func (f PolicyFacts) CommitParents(ctx context.Context, repo, sha string) (parents []string, ok bool, err error) {
+	var c struct {
+		Parents []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
+	}
+	found, err := f.giteaGet(ctx, url.PathEscape(repo)+"/git/commits/"+url.PathEscape(sha)+"?stat=false&verification=false&files=false", &c)
+	if err != nil || !found {
+		return nil, found, err
+	}
+	for _, p := range c.Parents {
+		parents = append(parents, p.SHA)
+	}
+	return parents, true, nil
+}

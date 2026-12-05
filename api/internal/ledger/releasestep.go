@@ -1,11 +1,17 @@
 package ledger
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // A commit's release step: whether it takes effect by a release to STG and
@@ -58,6 +64,103 @@ func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok
 		}
 	}
 	return StepNone, true
+}
+
+// maxManifestCompare bounds how many manifests one commit's comparison reads
+// (two reads each); a larger commit stays StepRelease.
+const maxManifestCompare = 20
+
+// ManifestsToCompare are the files of a governance repository's commit that
+// keep it StepRelease by its paths, when every one of them is a YAML file
+// under k8s/: if each holds the same documents before and after the commit
+// (SameManifest), the commit changed only comments or layout and no release
+// carries it. nil when the paths settle it (another repository, governance
+// files only, a file that is not a k8s YAML, or more than maxManifestCompare).
+// 2026-12-05: 0-foundation's comment-only k8s commits (0ddafb19, 75c4f2f4,
+// 3e99bda8) read "on main, not on PROD" for ever.
+func ManifestsToCompare(repo string, files []string, truncated bool) []string {
+	if repo != governanceRepo || truncated {
+		return nil
+	}
+	var out []string
+	for _, f := range files {
+		if governanceFile(f) || underAny(f, stgAutoSynced) {
+			continue
+		}
+		if !strings.HasPrefix(f, "k8s/") || (path.Ext(f) != ".yaml" && path.Ext(f) != ".yml") {
+			return nil
+		}
+		out = append(out, f)
+	}
+	if len(out) > maxManifestCompare {
+		return nil
+	}
+	return out
+}
+
+// SameManifest reports whether two texts of a YAML file decode to the same
+// documents, in order: comments, blank lines, quoting and indentation do not
+// count; a comment-looking line inside a block scalar is data and does. A
+// text that does not decode is not the same.
+func SameManifest(before, after string) bool {
+	a, errA := yamlDocs(before)
+	b, errB := yamlDocs(after)
+	return errA == nil && errB == nil && reflect.DeepEqual(a, b)
+}
+
+// ManifestFacts reads a commit's parents and a file at a ref (delivery.PolicyFacts).
+type ManifestFacts interface {
+	CommitParents(ctx context.Context, repo, sha string) ([]string, bool, error)
+	FileAt(ctx context.Context, repo, ref, path string) (string, bool, error)
+}
+
+// SameManifests reports whether every file in paths holds the same YAML
+// documents at sha as at its one parent: the commit changed only comments
+// or layout there. No paths, a merge or root commit, or a file missing on
+// either side is not the same; a failed read is an error, asked again later.
+func SameManifests(ctx context.Context, facts ManifestFacts, repo, sha string, paths []string) (bool, error) {
+	if len(paths) == 0 {
+		return false, nil
+	}
+	parents, found, err := facts.CommitParents(ctx, repo, sha)
+	if err != nil {
+		return false, err
+	}
+	if !found || len(parents) != 1 {
+		return false, nil
+	}
+	for _, p := range paths {
+		before, okB, err := facts.FileAt(ctx, repo, parents[0], p)
+		if err != nil {
+			return false, err
+		}
+		after, okA, err := facts.FileAt(ctx, repo, sha, p)
+		if err != nil {
+			return false, err
+		}
+		if !okB || !okA || !SameManifest(before, after) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func yamlDocs(text string) ([]any, error) {
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))
+	var docs []any
+	for {
+		var v any
+		err := dec.Decode(&v)
+		if errors.Is(err, io.EOF) {
+			return docs, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if v != nil {
+			docs = append(docs, v)
+		}
+	}
 }
 
 func underAny(f string, prefixes []string) bool {

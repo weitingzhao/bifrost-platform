@@ -457,6 +457,16 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 							f.err = errors.New("its paths do not settle it")
 							return
 						}
+						if step == ownerassembly.LedgerStepRelease {
+							same, err := ownerassembly.LedgerSameManifests(rctx, s.delivery.PolicyFacts(), repo, sha, ownerassembly.LedgerManifestsToCompare(repo, files, truncated))
+							if err != nil {
+								f.err = err
+								return
+							}
+							if same {
+								step = ownerassembly.LedgerStepNone
+							}
+						}
 						releaseSteps.Store(key, step)
 					}
 				})

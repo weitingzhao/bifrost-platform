@@ -45,6 +45,18 @@ var LedgerApprovalsReading = lineledger.ApprovalsReading
 // LedgerReleaseStepOf is a commit's release step from the paths it changes.
 var LedgerReleaseStepOf = lineledger.ReleaseStepOf
 
+// LedgerManifestsToCompare and LedgerSameManifests settle a k8s commit that
+// changed only comments: its manifests hold the same documents before and after.
+const (
+	LedgerStepRelease = lineledger.StepRelease
+	LedgerStepNone    = lineledger.StepNone
+)
+
+var (
+	LedgerManifestsToCompare = lineledger.ManifestsToCompare
+	LedgerSameManifests      = lineledger.SameManifests
+)
+
 // Where a silent-thread push opens, and the title of a Look push whose
 // composed title is empty (owner/approvalhome).
 const (
