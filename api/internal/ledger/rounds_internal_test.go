@@ -110,6 +110,19 @@ func TestRoundsCountOutcomesAndCandidates(t *testing.T) {
 	if len(cand) != 1 || cand[0].ID != "l/I3" {
 		t.Fatalf("candidates (open, no round; done I4 is not one): %+v", cand)
 	}
+	// A round that lists goals keeps candidates to the items under them
+	// (2026-12-05: 10-cockpit's G1 is standing work, not the next round's).
+	latest["l/G1"] = Version{Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal}}
+	latest["l/G2"] = Version{Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal}}
+	r2 := latest["l/R2"]
+	r2.Goals = []string{"l/G2"}
+	latest["l/R2"] = r2
+	latest["l/I3"] = Version{Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem, Parent: "l/G1"}}
+	latest["l/I5"] = Version{Entry: Entry{ID: "l/I5", Line: "l", Kind: KindItem, Parent: "l/G2"}}
+	items = append(items, ItemView{ID: "l/I5", Kind: KindItem, State: State{Status: StatePending}})
+	if _, cand = rounds("l", latest, items, now); len(cand) != 1 || cand[0].ID != "l/I5" {
+		t.Fatalf("candidates under the covered goal only: %+v", cand)
+	}
 	if rs, cand := rounds("m", latest, nil, now); rs != nil || cand != nil {
 		t.Fatal("a line with no round answers nothing")
 	}

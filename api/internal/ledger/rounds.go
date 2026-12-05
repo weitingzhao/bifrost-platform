@@ -142,8 +142,10 @@ type RoundStay struct {
 	By      string `json:"by,omitempty"`
 }
 
-// CandidateView is an open item of a line that has rounds but names none:
-// a candidate for the next round.
+// CandidateView is an open item of a line that has rounds but names none,
+// under a goal some round lists (any goal when no round lists one): a
+// candidate for the next round. Work under a goal no round covers is the
+// line's standing work, not a candidate.
 type CandidateView struct {
 	ID      string    `json:"id"`
 	Title   string    `json:"title"`
@@ -223,8 +225,12 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 		return nil, nil
 	}
 	sort.Slice(out, func(i, j int) bool { return idLess(out[i].ID, out[j].ID) })
+	covered := map[string]bool{}
 	for i, r := range out {
 		at[r.ID] = i
+		for _, g := range r.Goals {
+			covered[g] = true
+		}
 	}
 	candidates := []CandidateView{}
 	for _, iv := range items {
@@ -250,7 +256,8 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 				out[i].Rollup.add(iv)
 			}
 		}
-		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK {
+		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK &&
+			(len(covered) == 0 || covered[goalOf(iv.ID, line, latest)]) {
 			candidates = append(candidates, CandidateView{ID: iv.ID, Title: iv.Title, AddedAt: iv.Since, Status: iv.Status})
 		}
 	}

@@ -139,3 +139,20 @@ func TestGitopsReachUnreadableLeavesEverythingNotLive(t *testing.T) {
 		t.Fatalf("the pin's files are asked for")
 	}
 }
+
+// 2026-12-05: on PROD the newest engine pin sat behind 90 days of infra
+// commits in the read queue and no engine commit was settled. The pin's
+// read comes first, then the newest infra commits.
+func TestGitopsReachReadsThePinFirst(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 1, 0, 0, 0, time.UTC)
+	commits := []Commit{
+		{Repo: "bifrost-trade-infra", SHA: "old", At: t0.Add(-48 * time.Hour), Landed: true},
+		{Repo: "bifrost-trade-infra", SHA: "new", At: t0, Landed: true},
+		{Repo: "bifrost-trade-infra", SHA: "pin", At: t0.Add(-24 * time.Hour), Landed: true, Subject: "platform-prod: ui-engine e1e1e1e1 (x)"},
+		{Repo: "bifrost-engine", SHA: "e1e1e1e1aa", At: t0.Add(-25 * time.Hour), Landed: true},
+	}
+	want := applyGitopsReach(commits, reachFake{}.facts(reachApps))
+	if len(want) < 3 || want[0].sha != "pin" || want[1].sha != "new" || want[2].sha != "old" {
+		t.Fatalf("read order: %+v", want)
+	}
+}

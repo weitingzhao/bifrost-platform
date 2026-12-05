@@ -86,8 +86,39 @@ type reachFacts struct {
 
 // applyGitopsReach sets ProdAt on the commits the two rules settle, only
 // where it is still zero, and lists the reads it was missing (want) for the
-// background to make. The input slice is changed in place.
-func applyGitopsReach(commits []Commit, f reachFacts) (want []reachRead) {
+// background to make, most useful first: the engine pins' and engine reads,
+// then the newest infra commits (a pass reads only reachReadsPerPass of
+// them; 2026-12-05 the newest pin sat behind 90 days of infra commits and
+// no engine commit was settled). The input slice is changed in place.
+func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
+	all := applyGitopsRules(commits, f)
+	seen := map[reachRead]bool{}
+	var want []reachRead
+	for _, r := range all {
+		if !seen[r] {
+			seen[r] = true
+			want = append(want, r)
+		}
+	}
+	first := map[string]bool{}
+	at := map[string]time.Time{}
+	for _, c := range commits {
+		at[c.Repo+"@"+c.SHA] = c.At
+		if c.Repo == reachEngineRepo || c.Repo == reachInfraRepo && enginePinSubject.MatchString(c.Subject) {
+			first[c.Repo+"@"+c.SHA] = true
+		}
+	}
+	sort.SliceStable(want, func(i, j int) bool {
+		ki, kj := want[i].repo+"@"+want[i].sha, want[j].repo+"@"+want[j].sha
+		if first[ki] != first[kj] {
+			return first[ki]
+		}
+		return at[ki].After(at[kj])
+	})
+	return want
+}
+
+func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	var apps []SyncedApp
 	for _, a := range f.apps {
 		if a.Prod && a.AutomatedSync && a.Revision != "" && a.SourcePath != "" && repoOfURL(a.SourceRepo) == reachInfraRepo {
