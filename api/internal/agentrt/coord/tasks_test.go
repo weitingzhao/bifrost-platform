@@ -128,9 +128,9 @@ func TestTaskCostIsItsDeliverLettersCost(t *testing.T) {
 		{id: a, from: line, to: desk, at: at(0), typ: "task", spec: spec},
 		{id: b, from: line, to: desk, at: at(1), typ: "task", spec: spec},
 		{id: "m_s", from: desk, to: line, at: at(2), typ: "status", taskID: a, cost: "not this"},
-		{id: "m_o", from: "thread:local_other", to: line, at: at(3), typ: "deliver", taskID: a, cost: "nor this"},
-		{id: "m_d", from: desk, to: line, at: at(4), typ: "deliver", taskID: a, cost: "45 min, Owner 0"},
-		{id: "m_d2", from: desk, to: line, at: at(5), typ: "deliver", taskID: a, cost: "later"},
+		{id: "m_o", from: "thread:local_other", to: line, at: at(3), typ: "deliver", taskID: a, cost: "nor this", unverified: "nor this"},
+		{id: "m_d", from: desk, to: line, at: at(4), typ: "deliver", taskID: a, cost: "45 min, Owner 0", unverified: "PROD not read"},
+		{id: "m_d2", from: desk, to: line, at: at(5), typ: "deliver", taskID: a, cost: "later", unverified: "later"},
 		{id: c, from: line, to: desk, at: at(6), typ: "task", spec: spec},
 	}
 	got := map[string]Task{}
@@ -142,6 +142,11 @@ func TestTaskCostIsItsDeliverLettersCost(t *testing.T) {
 	}
 	if got[b].Cost != "" || got[c].Cost != "" {
 		t.Errorf("tasks with no deliver letter: %q %q, want none", got[b].Cost, got[c].Cost)
+	}
+	// 2026-12-05, UI chief of staff's task m_01M92SXRV1XCC3ND1AEFP293P1: the
+	// plan page shows what a delivery left unverified, read the same way.
+	if got[a].Unverified != "PROD not read" || got[b].Unverified != "" {
+		t.Errorf("unverified %q and %q, want the first deliver letter's and none", got[a].Unverified, got[b].Unverified)
 	}
 }
 

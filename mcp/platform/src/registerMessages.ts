@@ -58,7 +58,7 @@ export function registerMessageTools(reg: Reg): void {
 
   reg(
     'list_tasks',
-    `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds and cost (its receiver\'s first deliver letter\'s cost part, when one says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed) or all. ${MESSAGE_DATA_NOTE}`,
+    `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds, cost and unverified (its receiver\'s first deliver letter\'s cost and unverified parts, when it says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed) or all. ${MESSAGE_DATA_NOTE}`,
     { for: z.string().optional(), state: z.enum(['open', 'all']).optional() },
     async (input) => compact(await listTasks(input)),
   )

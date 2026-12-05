@@ -76,6 +76,9 @@ type Task struct {
 	// (its deliver.cost part), masked for secrets; empty when no deliver
 	// letter of its receiver says.
 	Cost string `json:"cost,omitempty"`
+	// Unverified is what the same letter says was not verified (its
+	// deliver.unverified part), masked and empty as Cost is.
+	Unverified string `json:"unverified,omitempty"`
 	// CancelLate is a cancel its sender sent after the task was read: the
 	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
@@ -98,6 +101,7 @@ type taskLetter struct {
 	priority     string
 	spec         *TaskSpec
 	cost         string
+	unverified   string
 }
 
 func parseTaskLetter(l *taskLetter, body []byte) {
@@ -110,7 +114,8 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 		Priority string    `json:"priority"`
 		Task     *TaskSpec `json:"task"`
 		Deliver  *struct {
-			Cost string `json:"cost"`
+			Cost       string `json:"cost"`
+			Unverified string `json:"unverified"`
 		} `json:"deliver"`
 	}
 	if json.Unmarshal(body, &env) != nil || env.Version != 1 {
@@ -119,6 +124,7 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 	l.typ, l.summary, l.verdict, l.priority, l.spec = env.Type, env.Summary, env.Verdict, env.Priority, env.Task
 	if env.Deliver != nil {
 		l.cost = strings.TrimSpace(env.Deliver.Cost)
+		l.unverified = strings.TrimSpace(env.Deliver.Unverified)
 	}
 	if envelopeMessageID.MatchString(env.TaskID) {
 		l.taskID = env.TaskID
@@ -217,6 +223,9 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 		t := &tasks[i]
 		if succ.Same(l.from, t.To) && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
 			t.Cost = notice.Redact(l.cost)
+		}
+		if succ.Same(l.from, t.To) && l.typ == "deliver" && l.unverified != "" && t.Unverified == "" {
+			t.Unverified = notice.Redact(l.unverified)
 		}
 		switch {
 		// Only a deliver letter delivers: a status or note of the receiver
