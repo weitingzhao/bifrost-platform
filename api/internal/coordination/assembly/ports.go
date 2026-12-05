@@ -78,6 +78,10 @@ var EvalPagedMessages = evalreadings.PagedMessages
 var EvalGiteaPages = evalreadings.GiteaPages
 var EvalLandingChanges = evalreadings.LandingChanges
 
+// EvalKeptMessages keeps the trailers of a commit read alone in the ledger,
+// so each is read from Gitea once per environment.
+var EvalKeptMessages = evalreadings.KeptMessages
+
 var EvalHandler = evalreadings.Handler
 var EvalLatest = evalreadings.Latest
 var EvalMemoPathOwner = evalreadings.MemoPathOwner

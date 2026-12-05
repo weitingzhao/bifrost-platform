@@ -300,10 +300,11 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 	if s.delivery != nil {
 		// Messages of commits on main come 50 a request from main's history
 		// (evalreadings.PagedMessages), a landed ready/ commit's from its copy
-		// there, the rest one at a time.
+		// there, the rest one at a time, once per environment: their trailers
+		// are kept in the ledger (evalreadings.KeptMessages).
 		s.evalMessages.once.Do(func() {
 			history := &gitread.Trees{Access: gitAccess(s.delivery.GiteaAccess), Client: &http.Client{Timeout: 20 * time.Second}}
-			s.evalMessages.read = coordassembly.EvalPagedMessages(s.delivery.PolicyFacts().CommitMessage, coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.bus.db))
+			s.evalMessages.read = coordassembly.EvalPagedMessages(coordassembly.EvalKeptMessages(s.delivery.PolicyFacts().CommitMessage, s.bus.db), coordassembly.EvalGiteaPages(history.Get), coordassembly.EvalLandingChanges(s.bus.db))
 		})
 		commitMessage = s.evalMessages.read
 	}

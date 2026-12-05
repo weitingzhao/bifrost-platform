@@ -37,6 +37,7 @@ types:
   - {type: ci_red_classified, domain: verification}
   - {type: ci_reused, domain: verification}
   - {type: ci_seen, domain: foundation}
+  - {type: commit_trailers_read, domain: coordination, note: "the trailers of a commit the evaluation readout read alone from Gitea, kept so a fresh process does not read it again; evalreadings (migration 0063)"}
   - {type: control_cleared, domain: coordination}
   - {type: control_set, domain: coordination}
   - {type: controller_loop_failing, domain: foundation, note: "a controller loop failed the same way several times in a row; loopalert (migration 0029, was policy_alert controller_failing)"}

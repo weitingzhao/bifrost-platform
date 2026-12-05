@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -68,11 +67,6 @@ type pagedMessages struct {
 	landed LandedChange
 	mu     sync.Mutex
 	repo   map[string]*pagedRepo
-	// alone, logged at most once a minute, is how many commits this process
-	// read one at a time: the Gitea log cannot tell its callers apart
-	// (TD-619).
-	alone     int
-	aloneSaid time.Time
 }
 
 type pagedRepo struct {
@@ -143,13 +137,6 @@ func (p *pagedMessages) message(ctx context.Context, repo, sha string) (string, 
 		// not read yet, and reading it alone is the load the pages remove.
 		return "", false, errHistoryFilling
 	}
-	p.mu.Lock()
-	p.alone++
-	if time.Since(p.aloneSaid) >= time.Minute {
-		slog.Info("evalreadings: commit messages read alone from Gitea", "reads", p.alone)
-		p.alone, p.aloneSaid = 0, time.Now()
-	}
-	p.mu.Unlock()
 	return p.read(ctx, repo, sha)
 }
 
