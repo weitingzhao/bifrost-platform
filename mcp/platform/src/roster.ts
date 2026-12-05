@@ -15,8 +15,10 @@
  * a session the seat had left; the letters were lost there). Each lookup
  * fetches infra's main and reads the file from origin/main; only when that
  * fails does it fall back to the working tree, and the answer says so
- * (roster_source). Unread letters do not move when a seat changes session
- * (not done here).
+ * (roster_source). When a seat changes session the platform follows it from
+ * the roster's history (coord.Successors): a letter to the old thread goes
+ * on to the present one, which also reads the old thread's unread letters
+ * and answers for its tasks.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'

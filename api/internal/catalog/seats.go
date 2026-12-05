@@ -191,3 +191,26 @@ func thread(session string) string {
 
 // uuidRe is a Codex session id: a lowercase UUID.
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+// RosterThreads reads one version of the roster (seats.yaml as written at
+// some commit): each row's id to the thread that sat it then, for the rows
+// of seats, temporary and outside_seats with a session and no end. The
+// mailbox reads the roster's history with it to follow a seat from one
+// session to the next (coord.Succession).
+func RosterThreads(raw []byte) (map[string]string, error) {
+	var doc struct {
+		SeatRows  []seatRow `yaml:"seats"`
+		Temporary []seatRow `yaml:"temporary"`
+		Outside   []seatRow `yaml:"outside_seats"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, r := range append(append(append([]seatRow{}, doc.SeatRows...), doc.Temporary...), doc.Outside...) {
+		if r.ID != "" && r.Session != "" && r.Session != "null" && r.Ended == "" {
+			out[r.ID] = thread(r.Session)
+		}
+	}
+	return out, nil
+}

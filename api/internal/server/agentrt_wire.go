@@ -132,6 +132,13 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}}
+	// The roster's history, for the seats' successions: Gitea's API and the
+	// map's reading of one version of the roster.
+	s.seatSucc.Parse = catalog.RosterThreads
+	if s.delivery != nil {
+		s.unitTreesOf()
+		s.seatSucc.Get = s.unitTrees.Get
+	}
 	rt.api.Roster = func() coordassembly.CoordRoster {
 		doc := s.catalogScanner().Seats()
 		ro := coordassembly.CoordRoster{Domains: map[string]bool{}, Seats: map[string][]string{}, Addresses: map[string]string{},
@@ -159,6 +166,18 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 		}
 		ro.Known = len(ro.Domains) > 0 && len(ro.Seats) > 0
+		// Mail and tasks follow a seat to its new session: the successions
+		// read from the roster's history on Gitea (coord.SuccessionReader).
+		ref := coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: coordassembly.CoordRosterAt{}, Sitting: map[string]bool{}}
+		for _, st := range doc.Seats {
+			if st.Ended == "" && st.Thread != "" {
+				ref.Sitting[st.Thread] = true
+				if st.Via != "liaison" {
+					ref.Now[st.Seat] = st.Thread
+				}
+			}
+		}
+		ro.Successors = s.seatSucc.Successors(ref)
 		return ro
 	}
 	// The lines' ledgers: a writer sits the seats the roster gives its thread;

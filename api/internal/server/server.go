@@ -86,6 +86,9 @@ type Server struct {
 	// catalog is the map's pool scanner (catalog_wire.go).
 	catalog     *catalog.Scanner
 	catalogOnce sync.Once
+	// seatSucc reads the seats' successions from the roster's history
+	// (coord.SuccessionReader).
+	seatSucc coordassembly.CoordSuccessionReader
 	// catalogHealth is the cluster scan's last replicas (map[string]catalog.Health).
 	catalogHealth atomic.Value
 	// instruments answers /governance/instruments (governance_instruments.go).

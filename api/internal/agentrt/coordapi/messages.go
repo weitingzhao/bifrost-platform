@@ -39,15 +39,18 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	to := b.To
+	ro := rt.roster()
 	if strings.HasPrefix(to, coord.RosterPrefix) {
-		ro := coord.Roster{}
-		if rt.Roster != nil {
-			ro = rt.Roster()
-		}
 		if to, err = ro.ResolveAddress(b.To); err != nil {
 			rt.Host.Fail(w, err)
 			return
 		}
+	}
+	// A thread a seat moved away from: the letter goes on to the thread that
+	// sits the seat now (coord.Successors).
+	forwardedFrom := ""
+	if next := ro.Successors.Of(to); next != to {
+		forwardedFrom, to = to, next
 	}
 	id, err := coord.SendMessage(r.Context(), rt.Host.DB(), who, to, b.Kind, []byte(b.Body), b.Matter)
 	if err != nil {
@@ -57,6 +60,10 @@ func (rt Routes) HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"message_id": id, "from": who.Actor, "to": to}
 	if to != b.To {
 		out["resolved_from"] = b.To
+	}
+	if forwardedFrom != "" {
+		out["forwarded_from"] = forwardedFrom
+		out["forward_note"] = forwardedFrom + " sits no seat now; the letter went to " + to + ", which sits its seat (the roster's history)"
 	}
 	// The letter is sent; a failed count only leaves the receiver's state out.
 	if coord.Leaks([]byte(b.Body)) {
@@ -138,6 +145,9 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The unread letters of the threads whose seats the reader sits now are
+	// the reader's too (coord.Successors).
+	also := rt.roster().Successors.Predecessors(who.Actor)
 	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(wait)*time.Second)
 	defer cancel()
 	poll := rt.Host.ClaimPoll()
@@ -157,7 +167,7 @@ func (rt Routes) HandleReadMessages(w http.ResponseWriter, r *http.Request) {
 		if wait > 0 {
 			qctx = ctx
 		}
-		ms, err := coord.Unread(qctx, rt.Host.DB(), who, limit)
+		ms, err := coord.Unread(qctx, rt.Host.DB(), who, limit, also...)
 		switch {
 		case err != nil && r.Context().Err() != nil:
 			return // the client went away
@@ -292,14 +302,15 @@ func (rt Routes) HandleAckMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var done []string
+	also := rt.roster().Successors.Predecessors(who.Actor)
 	switch {
 	case b.OlderThanDays != 0 && len(b.MessageIDs) > 0:
 		rt.Host.Error(w, http.StatusBadRequest, "bad_request", "message_ids or older_than_days, not both")
 		return
 	case b.OlderThanDays != 0:
-		done, err = coord.ArchiveOlder(r.Context(), rt.Host.DB(), who, b.OlderThanDays, time.Now())
+		done, err = coord.ArchiveOlder(r.Context(), rt.Host.DB(), who, b.OlderThanDays, time.Now(), also...)
 	default:
-		done, err = coord.AckMessages(r.Context(), rt.Host.DB(), who, b.MessageIDs)
+		done, err = coord.AckMessages(r.Context(), rt.Host.DB(), who, b.MessageIDs, also...)
 	}
 	if err != nil {
 		rt.Host.Fail(w, err)

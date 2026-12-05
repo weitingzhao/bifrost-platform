@@ -120,6 +120,10 @@ type Roster struct {
 	SeatIDs map[string]string
 	// ThreadSeats are the seat ids each thread sits, by actor id.
 	ThreadSeats map[string][]string
+	// Successors are the threads seats moved away from, each to the thread
+	// that sits its seats now (Succession): mail to one goes on, and the
+	// present thread reads its unread mail and answers for its tasks.
+	Successors Successors
 }
 
 func (r Roster) domainsOf(actorID string) []string { return r.Seats[actorID] }

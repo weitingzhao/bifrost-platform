@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -92,11 +93,15 @@ func SendMessage(ctx context.Context, db eventlog.DB, w writer.Writer, to, kind 
 // PostgreSQL is the record, whatever the mailbox stream in Redis holds. A
 // thread reads only with the token its session is held to (TD-370), under
 // its writer's lock (writer.HoldsSessionTx).
-func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int) ([]Message, error) {
+//
+// also are the threads whose seats the reader sits now (Successors
+// .Predecessors): their unread letters are the reader's too, each with the
+// address it was sent to.
+func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int, also ...string) ([]Message, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
-	actor := w.Actor
+	actors := append([]string{w.Actor}, also...)
 	var out []Message
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		out = nil
@@ -108,8 +113,8 @@ func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int) ([]
 		rows, err := tx.Query(ctx, `SELECT * FROM (SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.message_kind,
 		    COALESCE(m.mission_id, '') AS mission_id, COALESCE(m.task_id, '') AS task_id, b.body, m.created_at
 		  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
-		  WHERE m.to_actor_id = $1 AND m.acked_at IS NULL
-		  ORDER BY m.created_at DESC, m.message_id DESC LIMIT $2) x ORDER BY created_at, message_id`, actor, limit)
+		  WHERE m.to_actor_id = ANY($1) AND m.acked_at IS NULL
+		  ORDER BY m.created_at DESC, m.message_id DESC LIMIT $2) x ORDER BY created_at, message_id`, actors, limit)
 		if err != nil {
 			return err
 		}
@@ -137,15 +142,15 @@ func Unread(ctx context.Context, db eventlog.DB, w writer.Writer, limit int) ([]
 // AckMessages does it, and answers their ids. A backlog of letters nobody
 // will act on is cleared in one call instead of in batches of a hundred ids;
 // nothing is deleted, the letters stay in the record as read.
-func ArchiveOlder(ctx context.Context, db eventlog.DB, w writer.Writer, days int, now time.Time) ([]string, error) {
+func ArchiveOlder(ctx context.Context, db eventlog.DB, w writer.Writer, days int, now time.Time, also ...string) ([]string, error) {
 	if days < 1 || days > 90 {
 		return nil, eventlog.Invalid("archive letters older than 1 to 90 days")
 	}
 	var ids []string
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		ids = nil
-		rows, err := tx.Query(ctx, `SELECT message_id FROM agentrt.message WHERE to_actor_id = $1 AND acked_at IS NULL
-		  AND created_at < $2 ORDER BY created_at, message_id LIMIT $3`, w.Actor, now.Add(-time.Duration(days)*24*time.Hour), archiveBatch)
+		rows, err := tx.Query(ctx, `SELECT message_id FROM agentrt.message WHERE to_actor_id = ANY($1) AND acked_at IS NULL
+		  AND created_at < $2 ORDER BY created_at, message_id LIMIT $3`, append([]string{w.Actor}, also...), now.Add(-time.Duration(days)*24*time.Hour), archiveBatch)
 		if err != nil {
 			return err
 		}
@@ -165,7 +170,7 @@ func ArchiveOlder(ctx context.Context, db eventlog.DB, w writer.Writer, days int
 	var done []string
 	for start := 0; start < len(ids); start += 100 {
 		end := min(start+100, len(ids))
-		got, err := AckMessages(ctx, db, w, ids[start:end])
+		got, err := AckMessages(ctx, db, w, ids[start:end], also...)
 		if err != nil {
 			return done, err
 		}
@@ -177,7 +182,9 @@ func ArchiveOlder(ctx context.Context, db eventlog.DB, w writer.Writer, days int
 // archiveBatch is the most letters one ArchiveOlder call acknowledges.
 const archiveBatch = 500
 
-func AckMessages(ctx context.Context, db eventlog.DB, w writer.Writer, ids []string) ([]string, error) {
+// AckMessages' also are the threads whose seats the writer sits now: their letters are
+// the writer's to acknowledge too.
+func AckMessages(ctx context.Context, db eventlog.DB, w writer.Writer, ids []string, also ...string) ([]string, error) {
 	if len(ids) == 0 || len(ids) > 100 {
 		return nil, eventlog.Invalid("acknowledge 1 to 100 messages at a time")
 	}
@@ -202,7 +209,7 @@ func AckMessages(ctx context.Context, db eventlog.DB, w writer.Writer, ids []str
 				return eventlog.Invalid("no message %s", id)
 			case err != nil:
 				return err
-			case to != w.Actor:
+			case to != w.Actor && !slices.Contains(also, to):
 				return eventlog.Invalid("message %s is not %s's to acknowledge", id, w.Actor)
 			case acked:
 				continue

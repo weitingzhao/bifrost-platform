@@ -16,6 +16,7 @@ import (
 func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	actor := q.Get("for")
+	ro := rt.roster()
 	switch {
 	case actor == "":
 		who, err := rt.Host.Writer(r)
@@ -25,10 +26,6 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		actor = who.Actor
 	case strings.HasPrefix(actor, coord.RosterPrefix):
-		ro := coord.Roster{}
-		if rt.Roster != nil {
-			ro = rt.Roster()
-		}
 		var err error
 		if actor, err = ro.ResolveAddress(actor); err != nil {
 			rt.Host.Fail(w, err)
@@ -41,7 +38,7 @@ func (rt Routes) HandleTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), actor, state != "all", now)
+	tasks, err := coord.ReadTasks(r.Context(), rt.Host.DB(), ro.Successors.Of(actor), state != "all", now, ro.Successors)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return

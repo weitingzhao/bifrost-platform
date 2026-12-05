@@ -128,20 +128,24 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 // ReadTasks reads the task letters to or from an actor in the last
 // TaskWindow, each with its state; open keeps those still waiting on their
 // receiver. Queued tasks are ranked per receiver: priority, then age.
-func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now time.Time) ([]Task, error) {
+//
+// succ are the seats' successions (Roster.Successors): the tasks of the
+// threads whose seats actor sits now are its tasks too, and a letter of a
+// seat's present thread acts for the thread that sent or took the task.
+func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now time.Time, succ Successors) ([]Task, error) {
 	if writer.KindOf(actor) == "" {
 		return nil, eventlog.Invalid("%q is not an actor name", actor)
 	}
 	var ls []taskLetter
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		var err error
-		ls, err = readTaskLetters(ctx, tx, actor, now.Add(-TaskWindow))
+		ls, err = readTaskLetters(ctx, tx, append([]string{actor}, succ.Predecessors(actor)...), now.Add(-TaskWindow))
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	tasks := TasksOf(ls, now)
+	tasks := TasksOf(ls, now, succ)
 	if !open {
 		return tasks, nil
 	}
@@ -156,12 +160,16 @@ func ReadTasks(ctx context.Context, db eventlog.DB, actor string, open bool, now
 
 // readTaskLetters reads the letters since then that may be or name a task
 // (kinds handover and note with a v1 envelope), oldest first: to or from
-// actor, or every actor's when actor is "".
-func readTaskLetters(ctx context.Context, tx pgx.Tx, actor string, since time.Time) ([]taskLetter, error) {
+// one of actors, or every actor's when actors is empty.
+func readTaskLetters(ctx context.Context, tx pgx.Tx, actors []string, since time.Time) ([]taskLetter, error) {
+	if actors == nil {
+		actors = []string{}
+	}
 	rows, err := tx.Query(ctx, `SELECT m.message_id, m.from_actor_id, m.to_actor_id, m.created_at, m.acked_at, b.body
 	  FROM agentrt.message m JOIN agentrt.artifact_blob b ON b.artifact_id = m.body_artifact_id
-	  WHERE m.created_at >= $1 AND ($2 = '' OR m.from_actor_id = $2 OR m.to_actor_id = $2) AND m.message_kind IN ('handover', 'note')
-	  ORDER BY m.created_at, m.message_id`, since, actor)
+	  WHERE m.created_at >= $1 AND (cardinality($2::text[]) = 0 OR m.from_actor_id = ANY($2) OR m.to_actor_id = ANY($2))
+	    AND m.message_kind IN ('handover', 'note')
+	  ORDER BY m.created_at, m.message_id`, since, actors)
 	if err != nil {
 		return nil, err
 	}
@@ -181,8 +189,9 @@ func readTaskLetters(ctx context.Context, tx pgx.Tx, actor string, since time.Ti
 	return ls, rows.Err()
 }
 
-// TasksOf reads the tasks out of letters given oldest first.
-func TasksOf(ls []taskLetter, now time.Time) []Task {
+// TasksOf reads the tasks out of letters given oldest first; a letter from
+// a seat's present thread counts as from the thread it succeeded (succ.Same).
+func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 	var tasks []Task
 	at := map[string]int{}
 	for _, l := range ls {
@@ -206,25 +215,25 @@ func TasksOf(ls []taskLetter, now time.Time) []Task {
 			continue
 		}
 		t := &tasks[i]
-		if l.from == t.To && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
+		if succ.Same(l.from, t.To) && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
 			t.Cost = notice.Redact(l.cost)
 		}
 		switch {
 		// Only a deliver letter delivers: a status or note of the receiver
 		// naming the task (progress, the executor it handed it to) leaves it claimed.
-		case l.from == t.To && l.typ == "deliver" && t.Delivery == "" && t.VerdictAt == nil:
+		case succ.Same(l.from, t.To) && l.typ == "deliver" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Delivery, t.DeliveredAt = l.id, &l.at
-		case l.from == t.From && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
+		case succ.Same(l.from, t.From) && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
 			if t.ReadAt != nil && t.ReadAt.Before(l.at) {
 				t.CancelLate = true
 				continue
 			}
 			t.Verdict, t.VerdictAt = "cancelled", &l.at
-		case l.from == t.From && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
+		case succ.Same(l.from, t.From) && l.verdict == "withdrawn" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = "withdrawn", &l.at
-		case l.from == t.From && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
+		case succ.Same(l.from, t.From) && (l.verdict == "accepted" || l.verdict == "returned") && t.Delivery != "" && t.VerdictAt == nil:
 			t.Verdict, t.VerdictAt = l.verdict, &l.at
-		case l.from == t.From && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
+		case succ.Same(l.from, t.From) && l.priority != "" && t.Delivery == "" && t.VerdictAt == nil && (t.ReadAt == nil || l.at.Before(*t.ReadAt)):
 			if _, ok := priorityRank[l.priority]; ok {
 				t.Priority = l.priority
 			}
