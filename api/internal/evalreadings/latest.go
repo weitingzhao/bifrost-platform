@@ -19,6 +19,7 @@ func Latest(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() time
 		now = time.Now
 	}
 	cache := newResultCache(now)
+	cache.warm(db, prom, lk, func() Window { return ClosedWindow(now(), 1) })
 	return func(ctx context.Context, name string, labels map[string]string) (float64, bool, error) {
 		var d eventlog.DB
 		if db != nil {

@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+	"github.com/weitingzhao/bifrost-platform/api/internal/safego"
 )
 
 // A finished window reads the same every time, so its readings are kept and
@@ -20,9 +21,17 @@ import (
 // only briefly: the background reads fill the trailer cache, and the next
 // readout after cachePartial counts them. Requests for the same window at the
 // same time share one computation.
+//
+// A complete readout past cacheFull is still served, at once, while one
+// background computation replaces it (up to cacheStale): late records (a
+// commit's trailers, owner_said up to 48 hours on) still reach it within the
+// hour, and no reader waits the 5 to 9 seconds a cold readout takes. A request
+// that skips steps (wanted.go) is served from the whole readout of the same
+// window when that one is kept.
 const (
 	cacheFull    = time.Hour
 	cachePartial = time.Minute
+	cacheStale   = 25 * time.Hour
 	cacheMax     = 64
 	// computeBudget bounds a shared computation; it does not end when the
 	// request that started it goes away, so the requests waiting on it still
@@ -31,8 +40,9 @@ const (
 )
 
 type cacheEntry struct {
-	list  []Reading
-	until time.Time
+	list     []Reading
+	until    time.Time
+	complete bool
 }
 
 type resultCache struct {
@@ -50,35 +60,31 @@ func newResultCache(now func() time.Time) *resultCache {
 // readings answers win's readings from the cache or computes them once.
 // The list returned is the caller's own copy.
 func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win Window) ([]Reading, error) {
-	key := strconv.FormatInt(win.From.Unix(), 10) + "-" + strconv.FormatInt(win.To.Unix(), 10) + "/" + skippedSteps(ctx)
+	base := strconv.FormatInt(win.From.Unix(), 10) + "-" + strconv.FormatInt(win.To.Unix(), 10) + "/"
+	key := base + skippedSteps(ctx)
 	c.mu.Lock()
-	if e, ok := c.m[key]; ok && c.now().Before(e.until) {
-		c.mu.Unlock()
-		return slices.Clone(e.list), nil
+	now := c.now()
+	e, ok := c.m[key]
+	if !ok || !now.Before(e.until) {
+		// The whole readout of the window holds every reading a narrower request asks for.
+		if whole, wok := c.m[base]; wok && key != base && (now.Before(whole.until) || whole.complete) {
+			e, ok, key = whole, true, base
+		}
 	}
 	c.mu.Unlock()
-	ch := c.flight.DoChan(key, func() (any, error) {
-		// A flight that ended between the look above and this one has
-		// already stored its readings: take them instead of computing again.
-		c.mu.Lock()
-		if e, ok := c.m[key]; ok && c.now().Before(e.until) {
-			c.mu.Unlock()
-			return e.list, nil
+	if ok && now.Before(e.until) {
+		return slices.Clone(e.list), nil
+	}
+	if ok && e.complete {
+		rctx := ctx
+		if key == base {
+			// The whole readout is refreshed whole: the narrow request's skipped steps must not reach it.
+			rctx = context.Background()
 		}
-		c.mu.Unlock()
-		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), computeBudget)
-		defer cancel()
-		list, complete, err := c.compute(cctx, d, p, lk, win)
-		if err != nil {
-			return nil, err
-		}
-		keep := cachePartial
-		if complete {
-			keep = cacheFull
-		}
-		c.store(key, cacheEntry{list: list, until: c.now().Add(keep)})
-		return list, nil
-	})
+		c.refresh(rctx, key, d, p, lk, win)
+		return slices.Clone(e.list), nil
+	}
+	ch := c.flight.DoChan(key, func() (any, error) { return c.computeAndStore(ctx, key, d, p, lk, win) })
 	select {
 	case res := <-ch:
 		if res.Err != nil {
@@ -90,12 +96,63 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 	}
 }
 
+// refresh starts one background computation of key unless one is running.
+func (c *resultCache) refresh(ctx context.Context, key string, d eventlog.DB, p Prom, lk Lookups, win Window) {
+	c.flight.DoChan(key, func() (any, error) { return c.computeAndStore(ctx, key, d, p, lk, win) })
+}
+
+func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlog.DB, p Prom, lk Lookups, win Window) (any, error) {
+	// A flight that ended between the caller's look and this one has
+	// already stored its readings: take them instead of computing again.
+	c.mu.Lock()
+	if e, ok := c.m[key]; ok && c.now().Before(e.until) {
+		c.mu.Unlock()
+		return e.list, nil
+	}
+	c.mu.Unlock()
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), computeBudget)
+	defer cancel()
+	list, complete, err := c.compute(cctx, d, p, lk, win)
+	if err != nil {
+		return nil, err
+	}
+	keep := cachePartial
+	if complete {
+		keep = cacheFull
+	}
+	c.store(key, cacheEntry{list: list, until: c.now().Add(keep), complete: complete})
+	return list, nil
+}
+
+// warm computes the whole readout of win() in the background once the ledger
+// is connected (tries every 30 seconds for 10 minutes), so the first reader
+// after a start does not pay for a cold readout. A readout without the ledger
+// would be kept as if it were whole, so none is computed until db() answers.
+func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, win func() Window) {
+	if db == nil {
+		return
+	}
+	safego.Go("evalreadings.warm", func() {
+		for i := 0; i < 20; i++ {
+			if d := db(); d != nil {
+				var p Prom
+				if prom != nil {
+					p = prom()
+				}
+				_, _ = c.readings(context.Background(), d, p, lk, win())
+				return
+			}
+			time.Sleep(30 * time.Second)
+		}
+	})
+}
+
 func (c *resultCache) store(key string, e cacheEntry) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
 	for k, v := range c.m {
-		if !now.Before(v.until) {
+		if !now.Before(v.until) && (!v.complete || !now.Before(v.until.Add(cacheStale))) {
 			delete(c.m, k)
 		}
 	}

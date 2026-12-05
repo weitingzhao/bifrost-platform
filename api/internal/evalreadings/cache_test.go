@@ -48,9 +48,83 @@ func TestCacheServesFinishedWindowOnce(t *testing.T) {
 		t.Fatalf("previous window: calls %d, err %v", calls.Load(), err)
 	}
 	now = now.Add(cacheFull)
+	stale, _ := c.readings(context.Background(), nil, nil, Lookups{}, win)
+	if len(stale) != 2 {
+		t.Fatalf("past cacheFull the kept readout is served: %v", stale)
+	}
+	waitCalls(t, &calls, 3)
+}
+
+func waitCalls(t *testing.T, calls *atomic.Int32, want int32) {
+	t.Helper()
+	for i := 0; i < 200 && calls.Load() < want; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if calls.Load() != want {
+		t.Fatalf("computed %d times in all, want %d", calls.Load(), want)
+	}
+}
+
+// 2026-12-04, the ledger's progress page: after each PROD release and every hour the first reader of a finished
+// window waited 5 to 9 seconds for a cold readout (laneReadings 4.4 s, wallBlockReadings 4.8 s) and the page timed
+// out. A complete readout past cacheFull is now served at once while one background computation replaces it; a
+// narrower request (named readings, steps skipped) is served from the whole readout of the window.
+func TestCacheServesStaleWhileOneRefreshRuns(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	gate := make(chan struct{})
+	c := stubCache(&now, true, &calls, nil)
+	win := ClosedWindow(now, 1)
 	_, _ = c.readings(context.Background(), nil, nil, Lookups{}, win)
-	if calls.Load() != 3 {
-		t.Fatalf("after cacheFull computed %d times in all, want 3", calls.Load())
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		calls.Add(1)
+		<-gate
+		return []Reading{{Name: "fresh", Window: w}}, true, nil
+	}
+	now = now.Add(cacheFull + time.Minute)
+	for i := 0; i < 3; i++ {
+		got, err := c.readings(context.Background(), nil, nil, Lookups{}, win)
+		if err != nil || got[0].Name != "a" {
+			t.Fatalf("stale read %d: %v %v", i, got, err)
+		}
+	}
+	close(gate)
+	waitCalls(t, &calls, 2)
+	for i := 0; i < 200; i++ {
+		if got, _ := c.readings(context.Background(), nil, nil, Lookups{}, win); got[0].Name == "fresh" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the refreshed readout never replaced the stale one")
+}
+
+func TestCacheNarrowRequestUsesWholeReadout(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := stubCache(&now, true, &calls, nil)
+	win := ClosedWindow(now, 1)
+	_, _ = c.readings(context.Background(), nil, nil, Lookups{}, win)
+	narrow := withWanted(context.Background(), map[string]bool{"a": true})
+	if skippedSteps(narrow) == "" {
+		t.Skip("naming one reading skips no step here")
+	}
+	if got, _ := c.readings(narrow, nil, nil, Lookups{}, win); len(got) != 2 || calls.Load() != 1 {
+		t.Fatalf("narrow request recomputed: calls %d, got %v", calls.Load(), got)
+	}
+}
+
+// A partial readout is not served past cachePartial: the next read computes again.
+func TestCachePartialIsNotServedStale(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := stubCache(&now, false, &calls, nil)
+	win := ClosedWindow(now, 1)
+	_, _ = c.readings(context.Background(), nil, nil, Lookups{}, win)
+	now = now.Add(cachePartial + time.Second)
+	_, _ = c.readings(context.Background(), nil, nil, Lookups{}, win)
+	if calls.Load() != 2 {
+		t.Fatalf("partial past cachePartial computed %d times, want 2", calls.Load())
 	}
 }
 

@@ -31,6 +31,7 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 		now = time.Now
 	}
 	cache := newResultCache(now)
+	cache.warm(db, prom, lk, func() Window { return ClosedWindow(now(), 1) })
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		days := 7
