@@ -6,7 +6,7 @@ import { NOTE_MEDIA, noteBody, noteByline, noteWindow, readNotes } from '../brie
 import { briefText, contentsLine, pageItems } from '../briefText'
 import { newerBuild, reloadIfNewer } from '../briefReload'
 import { behindOf, reachBlock, waitText } from '../reachBlock'
-import { needsOwnerBlock } from '../ownerBlocks'
+import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { linePlanBlock } from '../lineBlocks'
 
@@ -787,6 +787,23 @@ describe('line-plan', () => {
     expect(old.notes?.join(' ')).toContain("window's length is not served")
     expect(old.notes?.join(' ')).toContain('when it last changed is not served')
   })
+  // 2026-12-04 PROD, UI chief-of-staff line: line-plan said two items wait on the Owner while needs-owner said no card
+  // waits for him; both were right (the ledger's words, the platform's cards). The wait now carries the card's state.
+  it('puts the platform state of the card a wait names beside it, red only while pending', () => {
+    const card = (status: string, extra: Record<string, unknown> = {}) => ({ ok: true as const, data: [{ id: 'a', number: 865, action: 'owner_run_command', status, requester: 'local_ci', requester_thread: 'thread:local_ci （CI seat）', created_at: '2026-12-03T00:00:00Z', expires_at: '2026-12-05T00:00:00Z', decided_by: 'owner', ...extra }] })
+    const at = Date.parse('2026-12-04T23:00:00Z')
+    const wait = (b: ReturnType<typeof linePlanBlock>) => b.rows.find(r => r[0].text === 'owner wait')![2]
+    const done = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('executed'), 'local_ci')
+    expect(wait(done).sub).toBe('until: not served · card #865: executed')
+    expect(wait(done).tone).toBeUndefined()
+    expect(done.lead).toContain('1 of the waiting on the Owner (0 with a card pending on the platform)')
+    const open = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('pending'), 'local_other')
+    expect(wait(open).sub).toBe('until: not served · card #865: pending · asked by another session')
+    expect(wait(open).tone).toBe('down')
+    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('pending', { expires_at: '2026-12-04T00:00:00Z' }), 'local_ci')).sub).toBe('until: not served · card #865: expired')
+    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, { ok: true, data: [] }, 'local_ci')).sub).toBe("until: not served · card #865: not among the platform's newest 500 cards")
+    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at)).sub).toBe('until: not served · card #865: not read')
+  })
   it('takes line= from the address and leaves the line blocks out of the default page', () => {
     expect(parseBriefHash('#brief?b=line-plan&line=3-4-verify-release-ci').line).toBe('3-4-verify-release-ci')
     expect(parseBriefHash('#brief').blocks).not.toContain('line-plan')
@@ -808,6 +825,13 @@ describe('needs-owner', () => {
     expect(b.notes?.join(' ')).toContain('1 of 3 rows came from a session that sits no seat')
     expect(b.rows[0][0].title).toBe('apply_manifest · tier C')
     expect(briefDigest('head', [b])).toContain('card 4 (request #4 · prod) | local_other')
+  })
+  // 2026-12-04 PROD: requester_thread is free text ("thread:local_… （CI seat）"); the whole string never matched a seat.
+  it('takes the asking session out of free text before matching it to a seat', () => {
+    expect(askerSession({ requester: 'x', requester_thread: 'thread:local_7de640c4-4b19 （箭3，CI 席位）' })).toBe('local_7de640c4-4b19')
+    expect(askerSession({ requester: 'local_abcdef12-3', requester_thread: '箭3 CI 线' })).toBe('local_abcdef12-3')
+    const free = { ok: true as const, data: [req(9, { requester_thread: 'thread:local_0a1b2c3d-4e5f （CI seat）', requester: 'agent' })] }
+    expect(needsOwnerBlock({ requests: free, questions: { ok: true, data: [] } }, { ok: true, data: [{ seat: 's', thread: 'thread:local_0a1b2c3d-4e5f' }] }, 's', now).rows).toHaveLength(1)
   })
   it('keeps one line with line=, and says what was not read instead of none', () => {
     const one = needsOwnerBlock({ requests, questions }, seats, '3-4-verify-release-ci', now)

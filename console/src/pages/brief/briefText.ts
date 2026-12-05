@@ -1,5 +1,5 @@
 import { seatsOf } from './briefCells'
-import { ledgerOf, ledgerPath } from './lineBlocks'
+import { CARDS_PATH, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
@@ -59,7 +59,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     ledger: needs(b, 'line-plan') ? spec.line : null,
     owner: needs(b, 'needs-owner'),
     workforce: needs(b, 'line-alive'),
-    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner'),
+    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
   }
 }
@@ -153,7 +153,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
   const plan = briefPlan(spec)
   const evalPath = (days: number, names: string[], compare: boolean) =>
     `/api/v1/readings/evaluation?${new URLSearchParams({ days: String(days), name: names.join(','), ...(compare ? { compare: '1' } : {}) })}`
-  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce] = await Promise.all([
+  const [evaluation, two, tools, actions, hooks, overview, mainLists, sessionLists, health, series, reach, seats, ledger, ownerRequests, ownerQuestions, workforce, cards] = await Promise.all([
     plan.names.length === 0 ? Promise.resolve<Read<Evaluation>>({ ok: true, data: { readings: [] } }) : readOne('evaluation readings', () => get(evalPath(spec.days, plan.names, true)), evaluationOf),
     plan.twoDays == null ? Promise.resolve(undefined) : readOne('evaluation readings', () => get(evalPath(plan.twoDays as number, plan.twoNames, false)), evaluationOf),
     plan.tools
@@ -184,6 +184,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.owner ? readOne('requests', () => get(REQUESTS_PATH), requestsOf) : Promise.resolve(undefined),
     plan.owner ? readOne('questions', () => get(QUESTIONS_PATH), questionsOf) : Promise.resolve(undefined),
     plan.workforce ? readOne('workforce', () => get(WORKFORCE_PATH), aliveMapOf) : Promise.resolve(undefined),
+    plan.ledger ? readOne('cards', () => get(CARDS_PATH), requestsOf) : Promise.resolve(undefined),
   ])
   const ns = health.ok ? health.data : null
   const sources: BriefSources = {
@@ -202,6 +203,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     ...(ownerRequests ? { ownerRequests } : {}),
     ...(ownerQuestions ? { ownerQuestions } : {}),
     ...(workforce ? { workforce } : {}),
+    ...(cards ? { cards } : {}),
     prodRecords: ns == null ? null : ns === 'bifrost-platform-prod',
   }
   return { sources, ...(evaluation.ok ? { evaluation: evaluation.data } : {}) }

@@ -1,4 +1,5 @@
 import { type Block, type Cell, type Read, muted, notMeasured } from './briefCells'
+import { type OwnerRequest, askerSession } from './ownerBlocks'
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's ledger items, each with the state the platform computes
@@ -72,9 +73,32 @@ export const waitsOnOwner = (e: LedgerEntry) => /\bowner\b|card #?\d+/i.test(wai
 
 const clip = (t: string, n = 72) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
+/** The platform's cards, newest 500 in summary (GET /api/v1/approvals?status=all&view=summary&limit=500). */
+export const CARDS_PATH = '/api/v1/approvals?status=all&view=summary&limit=500'
+
+/** The card an item says it waits on, as the platform has it: pending (on the Owner now), decided, expired, not
+ *  found, or not read; whether the line's own session asked it. Nothing when the item names no card number. */
+export type CardState = { number: number; text: string; pending: boolean } | { number: null; text: string; pending: false }
+
+export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefined, seatSession: string | null, now: number): CardState | null {
+  const what = waitWhat(e) ?? ''
+  const n = /card #?(\d+)/i.exec(what)?.[1]
+  if (!n) return waitsOnOwner(e) ? { number: null, text: 'no card number written', pending: false } : null
+  const number = Number(n)
+  if (!cards) return { number, text: `card #${number}: not read`, pending: false }
+  if (!cards.ok) return { number, text: `card #${number}: not read (${cards.reason})`, pending: false }
+  const c = cards.data.find(x => x.number === number)
+  if (!c) return { number, text: `card #${number}: not among the platform's newest 500 cards`, pending: false }
+  const expired = c.status === 'expired' || (c.status === 'pending' && Date.parse(c.expires_at) <= now)
+  const withdrawn = c.status === 'rejected' && (c as { decided_by?: string }).decided_by != null && (c as { decided_by?: string }).decided_by !== 'owner'
+  const word = expired ? 'expired' : withdrawn ? 'withdrawn by its requester' : c.status
+  const other = seatSession && askerSession(c) !== seatSession ? ' · asked by another session' : ''
+  return { number, text: `card #${number}: ${word}${other}`, pending: c.status === 'pending' && !expired }
+}
+
 /** The state as a cell: the platform's word, its reason on hover. A Work key no commit in the window names is "no
  *  commit found", not "not measured": that is kept for what cannot be read at all. */
-function stateCell(e: LedgerEntry): Cell {
+function stateCell(e: LedgerEntry, card: CardState | null): Cell {
   const why = e.status_reason ?? ''
   const p = e.progress && e.progress.total > 0 ? `${e.progress.done} of ${e.progress.total} on PROD` : null
   switch (e.status) {
@@ -84,7 +108,10 @@ function stateCell(e: LedgerEntry): Cell {
     case 'boundary': {
       const what = waitWhat(e)
       const until = e.until ? `until ${CT_DAY.format(new Date(e.until))}` : 'until: not served'
-      return { text: what ? `${waitsOnOwner(e) ? 'waits on the Owner' : 'waits'}: ${clip(what)}` : 'waits: on what is not served', title: why, sub: until, ...(waitsOnOwner(e) ? { tone: 'down' as const } : {}) }
+      // Red only while the platform has the card pending, or the card cannot be read: a decided, expired or missing
+      // card is not on the Owner now, whatever the ledger still says.
+      const red = waitsOnOwner(e) && (!card || card.pending || /not read/.test(card.text))
+      return { text: what ? `${waitsOnOwner(e) ? 'waits on the Owner' : 'waits'}: ${clip(what)}` : 'waits: on what is not served', title: why, sub: card ? `${until} · ${card.text}` : until, ...(red ? { tone: 'down' as const } : {}) }
     }
     case 'pending': return { text: p ?? 'in progress', title: why }
     case 'unknown': return muted(NO_COMMIT)
@@ -94,7 +121,7 @@ function stateCell(e: LedgerEntry): Cell {
 
 export const NO_COMMIT = 'no commit found'
 
-export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false): Block {
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `What ${line} planned, and how far it got` : 'What a line planned, and how far it got', columns: ['Item', 'Work', 'State', 'Since'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): items, Work keys and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions`,
@@ -111,7 +138,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const rows: Cell[][] = items.map(e => [
     { text: e.title, sub: short(e.id), ...(e.text ? { title: `the line's own words: ${e.text}` } : {}) },
     e.work && e.work.length ? { text: e.work.join(', ') } : noKeyCell,
-    e.work && e.work.length ? stateCell(e) : noKeyCell,
+    e.work && e.work.length ? stateCell(e, e.status === 'boundary' ? cardStateOf(e, cards, seatSession, now) : null) : noKeyCell,
     e.since ? { text: agoText(e.since, now), sub: `${CT_DAY.format(new Date(e.since))}${e.version && e.version > 1 ? ` · v${e.version}` : ''}${e.changed_at && e.changed_at !== e.since ? ` · changed ${agoText(e.changed_at, now)} ago` : ''}` } : muted('–'),
   ])
   for (const d of l.decided ?? []) rows.push([{ text: d.title, sub: short(d.id), ...(d.text ? { title: `the line's own words: ${d.text}` } : {}) }, muted('–'), muted('decided', 'weighed and not done: the line\'s own words'), d.since ? { text: agoText(d.since, now), sub: CT_DAY.format(new Date(d.since)) } : muted('–')])
@@ -127,7 +154,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     noKey ? `${noKey} not measured` : '', `${doneN} done`,
   ].filter(Boolean)
   const owner = keyed.filter(e => e.status === 'boundary' && waitsOnOwner(e))
-  const lead = `${parts.join(' · ')}${owner.length ? ` · ${owner.length} of the waiting on the Owner` : ''}${evidenced > 0 ? ` · ${Math.round((doneN / evidenced) * 1000) / 10}% done (${doneN} of ${evidenced} with evidence)` : ''}`
+  const ownerCards = owner.map(e => cardStateOf(e, cards, seatSession, now))
+  const pendingCards = ownerCards.filter(c => c?.pending).length
+  const cardsRead = cards?.ok === true
+  const lead = `${parts.join(' · ')}${owner.length ? ` · ${owner.length} of the waiting on the Owner${cardsRead ? ` (${pendingCards} with a card pending on the platform)` : ''}` : ''}${evidenced > 0 ? ` · ${Math.round((doneN / evidenced) * 1000) / 10}% done (${doneN} of ${evidenced} with evidence)` : ''}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -148,7 +178,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(standards.length ? [`Standards, read by the system: ${standards.join(' · ')}`] : []),
       `${NO_COMMIT}: ${count('unknown')} of ${open.length} open items have a Work key that no commit ${inWindow} names: not started yet, or commits the lineage missed.${noKey ? ` Not measured: ${noKey} have no Work key at all.` : ''}`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
-      'Waits on the Owner: what the item waits on names the Owner or a card (the line\'s own words of what it waits on).',
+      `Waits on the Owner: what the item waits on names the Owner or a card (the line's own words of what it waits on). The card's state is the platform's (${CARDS_PATH}): pending is on the Owner now; decided, expired or not found is not, whatever the ledger says; red only while pending or not read.${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
       `Since: when the item was first written, and its version when it was rewritten; ${hasChanged ? 'changed: when its newest version was written' : 'when it last changed is not served'}.${lastWrite ? ` Newest write: ${agoText(lastWrite, now)} ago.` : ''}`,
       'Commits of this line with Work unassigned: not measured — no read counts a line\'s commits by their Work trailer.',
       `Rows: overdue and waiting first, then in progress, ${NO_COMMIT}, done (the ${done.length} most recent of ${l.done?.count ?? done.length}), then decisions.${words ? '' : ' The line\'s own words under each item: add words=1.'}`,

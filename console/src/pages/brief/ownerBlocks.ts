@@ -69,6 +69,19 @@ const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', 
 const clip = (t: string, n = 90) => { const c = [...t]; return c.length > n ? `${c.slice(0, n - 1).join('')}…` : t }
 const session = (thread: string | undefined) => (thread ?? '').replace(/^thread:/, '')
 
+/**
+ * The session that asked, as the roster names a seat's session. requester_thread is free text the requester wrote
+ * ("thread:local_… （CI seat）" as often as the bare thread), so the session id is taken out of it, else out of
+ * requester (the session the platform recorded); a thread with no such id is its first word.
+ */
+export function askerSession(a: { requester?: string; requester_thread?: string }): string {
+  for (const t of [a.requester_thread, a.requester]) {
+    const m = /local_[0-9a-f][0-9a-f-]{7,}/.exec(t ?? '')
+    if (m) return m[0]
+  }
+  return session(a.requester_thread).split(/[\s(（]/)[0] || (a.requester ?? '')
+}
+
 function untilCell(at: string, now: number): Cell {
   const end = Date.parse(at)
   if (!Number.isFinite(end)) return muted('no expiry')
@@ -84,18 +97,19 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
     source: `requests awaiting a decision (GET ${REQUESTS_PATH}: pending, not expired, drills left out) and open questions (GET ${QUESTIONS_PATH}); who asked from the requester's thread against the roster (GET /api/v1/catalog/seats)`,
   }
   const seatOf = seats?.ok ? new Map(seats.data.filter(e => e.thread).map(e => [session(e.thread), e])) : null
-  const lineOf = (thread: string | undefined) => seatOf?.get(session(thread))
-  const mine = (thread: string | undefined) => !line || lineOf(thread)?.seat === line
+  type Asker = { requester?: string; requester_thread?: string }
+  const lineOf = (a: Asker) => seatOf?.get(askerSession(a))
+  const mine = (a: Asker) => !line || lineOf(a)?.seat === line
   const notRead: string[] = []
   if (!asks.requests) notRead.push('requests: not read')
   else if (!asks.requests.ok) notRead.push(`requests: not read (${asks.requests.reason})`)
   if (!asks.questions) notRead.push('questions: not read')
   else if (!asks.questions.ok) notRead.push(`questions: not read (${asks.questions.reason})`)
-  const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r.requester_thread)) : []
-  const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q.requester_thread)) : []
-  const who = (thread: string | undefined, requester: string): Cell => {
-    const s = lineOf(thread)
-    return s ? { text: s.seat, ...(s.title ? { sub: s.title } : {}), title: thread ?? requester } : { text: session(thread) || requester, title: `${requester}: sits no seat in the roster` }
+  const requests = asks.requests?.ok ? asks.requests.data.filter(r => awaitsDecision(r, now) && mine(r)) : []
+  const questions = asks.questions?.ok ? asks.questions.data.filter(q => q.status === 'open' && mine(q)) : []
+  const who = (a: Asker): Cell => {
+    const s = lineOf(a)
+    return s ? { text: s.seat, ...(s.title ? { sub: s.title } : {}), title: a.requester_thread ?? a.requester ?? '' } : { text: askerSession(a), title: `${a.requester_thread ?? a.requester ?? ''}: sits no seat in the roster` }
   }
   type Row = { cells: Cell[]; at: string }
   const rows: Row[] = [
@@ -103,7 +117,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
       at: r.created_at,
       cells: [
         { text: clip(r.summary || r.action), sub: `request #${r.number ?? '?'}${r.env ? ` · ${r.env}` : ''}`, title: [r.action, r.tier ? `tier ${r.tier}` : '', r.owner_class ? `class ${r.owner_class}` : '', r.track === 'law' ? 'a change of law' : ''].filter(Boolean).join(' · ') || 'awaits your decision' },
-        who(r.requester_thread, r.requester),
+        who(r),
         { text: agoText(r.created_at, now), sub: `${CT_TIME.format(new Date(r.created_at))}` },
         untilCell(r.expires_at, now),
       ],
@@ -112,7 +126,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
       at: q.created_at,
       cells: [
         { text: clip(q.title), sub: `question #${q.number}`, title: [q.owner_duty ? `duty: ${q.owner_duty}` : '', q.urgency ? `urgency: ${q.urgency}` : ''].filter(Boolean).join(' · ') || 'waits for your answer' },
-        who(q.requester_thread, q.requester),
+        who(q),
         { text: agoText(q.created_at, now), sub: `${CT_TIME.format(new Date(q.created_at))}` },
         untilCell(q.expires_at, now),
       ],
@@ -121,7 +135,7 @@ export function needsOwnerBlock(asks: OwnerAsksRead, seats: Read<SeatEntry[]> | 
   const oldest = rows[0]
   const lead = notRead.length === 2 ? undefined
     : `${asks.requests?.ok ? `${requests.length} request${requests.length === 1 ? '' : 's'} awaiting your decision` : 'requests not read'} · ${asks.questions?.ok ? `${questions.length} question${questions.length === 1 ? '' : 's'} waiting for your answer` : 'questions not read'}${oldest ? ` · oldest waiting ${agoText(oldest.at, now)}` : ''}`
-  const unseated = [...requests.map(r => r.requester_thread), ...questions.map(q => q.requester_thread)].filter(t => !lineOf(t)).length
+  const unseated = [...requests, ...questions].filter(a => !lineOf(a)).length
   return {
     ...base, rows: rows.map(r => r.cells), ...(lead ? { lead } : {}),
     ...(rows.length ? {} : { empty: notRead.length === 2 ? notRead.join(' · ') : notRead.length ? `nothing in what was read; ${notRead.join(' · ')}` : line ? `nothing from ${line} waits on the Owner` : 'nothing waits on the Owner' }),

@@ -3,7 +3,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
-import { type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { CARDS_PATH, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
@@ -140,6 +140,15 @@ export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQu
 export async function fetchAliveMap(signal?: AbortSignal): Promise<AliveMap> {
   return aliveMapOf(await readThroughEngine<unknown>('catalog', 'workforce', {}, async () => {
     const r = await authedFetch('workforce', WORKFORCE_PATH, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
+}
+
+/** The platform's newest 500 cards in summary (line-plan: the state of a card an item waits on), through the engine's
+ *  approvals read, else the platform's. */
+export async function fetchCards(signal?: AbortSignal): Promise<OwnerRequest[]> {
+  return requestsOf(await readThroughEngine<unknown>('agents', 'approvals', { status: 'all', view: 'summary', limit: '500' }, async () => {
+    const r = await authedFetch('cards', CARDS_PATH, signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
 }

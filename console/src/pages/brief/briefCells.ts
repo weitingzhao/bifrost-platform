@@ -81,6 +81,8 @@ export type BriefSources = {
   ownerQuestions?: Read<OwnerQuestion[]>
   /** The map's workforce: each seat's signs of work (line-alive). */
   workforce?: Read<AliveMap>
+  /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
+  cards?: Read<OwnerRequest[]>
 }
 
 export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string }
