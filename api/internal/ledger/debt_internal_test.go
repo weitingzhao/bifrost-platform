@@ -137,3 +137,34 @@ func TestDebtFirstSeen(t *testing.T) {
 		t.Fatalf("incomplete walk: %v", got)
 	}
 }
+
+// Origin: 10-cockpit/I16 (2026-12-05), the page's Debt part computed the
+// oldest age itself or said no read served it. oldest_days is whole days from
+// the oldest first_seen at the read's clock; TD-604 (undated) is the control
+// that an undated entry is never the oldest, and an incomplete walk reads null.
+func TestDebtOldestDays(t *testing.T) {
+	at := time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 5, 11, 0, 0, 0, time.UTC)
+	ages := map[string]DebtAge{"TD-602": {Commit: "c1", At: time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)},
+		"TD-700": {Commit: "c2", At: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)}}
+	src := func(a map[string]DebtAge) Routes {
+		rt := debtRoutes(func(context.Context) (DebtSource, bool, error) {
+			return DebtSource{Text: []byte(debtFixture), Repo: "r", Path: "p", Commit: "abc", At: at, Ages: a}, true, nil
+		})
+		rt.Evidence.Now = func() time.Time { return now }
+		return rt
+	}
+	all := getDebt(t, src(ages), "")
+	if all["oldest_id"] != "TD-602" || all["oldest_days"] != float64(94) {
+		t.Fatalf("all: %v %v", all["oldest_id"], all["oldest_days"])
+	}
+	if got := getDebt(t, src(ages), "?line=1-plan"); got["oldest_days"] != nil {
+		t.Fatalf("no debts: %v", got["oldest_days"])
+	}
+	if got := getDebt(t, src(ages), "?line=5-approvals"); got["oldest_days"] != nil {
+		t.Fatalf("TD-604 is undated: %v", got["oldest_days"])
+	}
+	if got := getDebt(t, src(nil), "?line=0-2-catalog"); got["oldest_days"] != nil {
+		t.Fatalf("incomplete walk: %v", got["oldest_days"])
+	}
+}

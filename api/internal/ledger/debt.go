@@ -227,9 +227,30 @@ type debtSourceView struct {
 	AgesHead     string `json:"ages_head,omitempty"`
 }
 
+// oldestDebt answers the oldest dated entry of es and its age in whole days
+// at now, so the page and the agents read one number (10-cockpit/I16); nil
+// while the walk is not complete or no entry is dated.
+func oldestDebt(es []DebtEntry, now time.Time) (id string, days *int) {
+	var at time.Time
+	for _, e := range es {
+		if e.FirstSeen != nil && (id == "" || e.FirstSeen.At.Before(at)) {
+			id, at = e.ID, e.FirstSeen.At
+		}
+	}
+	if id == "" {
+		return "", nil
+	}
+	d := 0
+	if now.After(at) {
+		d = int(now.Sub(at) / (24 * time.Hour))
+	}
+	return id, &d
+}
+
 // HandleDebt is GET /ledger/debt?line=: the line's debts, each with its id,
 // title, state, evidence and ratchet; without line, the count by domain and
-// the entries that name none.
+// the entries that name none. Both carry oldest_id and oldest_days (null
+// while no entry is dated).
 func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 	d := rt.readDebt(r.Context())
 	if !d.measured() {
@@ -245,8 +266,9 @@ func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 		doms := append([]string{}, d.domains[line]...)
 		sort.Strings(doms)
 		es := d.of(line)
+		oid, odays := oldestDebt(es, rt.now())
 		rt.Host.JSON(w, http.StatusOK, map[string]any{"measured": true, "line": line, "domains": doms,
-			"count": len(es), "entries": es, "source": src})
+			"count": len(es), "entries": es, "source": src, "oldest_id": oid, "oldest_days": odays})
 		return
 	}
 	byDomain := map[string]int{}
@@ -258,6 +280,7 @@ func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 		}
 		byDomain[e.Domain]++
 	}
+	oid, odays := oldestDebt(d.entries, rt.now())
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"measured": true, "count": len(d.entries), "by_domain": byDomain,
-		"no_domain": none, "source": src})
+		"no_domain": none, "source": src, "oldest_id": oid, "oldest_days": odays})
 }
