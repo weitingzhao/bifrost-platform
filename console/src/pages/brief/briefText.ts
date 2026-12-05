@@ -12,7 +12,7 @@ import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
-import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes } from './briefNotes'
+import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -124,7 +124,7 @@ export function contentsLine(items: PageItem[]): string {
 export type PageItem = Block | { note: BriefNote }
 export const itemTitle = (i: PageItem) => ('note' in i ? `Agent's note ${i.note.id}` : i.title)
 
-export function pageItems(spec: BriefSpec, blocks: Block[], notes: BriefNote[] = []): PageItem[] {
+export function pageItems(spec: BriefSpec, blocks: Block[], notes: readonly (BriefNote | null)[] = []): PageItem[] {
   const out: PageItem[] = []
   const at = (k: number) => spec.notes.forEach((n, j) => { if (!n.section && n.at === k && notes[j]) out.push({ note: notes[j] }) })
   blocks.forEach((b, k) => {
@@ -143,11 +143,11 @@ function noteSection(n: BriefNote, pageDays: number): string {
 }
 
 /** The text face's first line, then the blocks. */
-export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied = false, notes: BriefNote[] = []): string {
+export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = []): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
   const items = pageItems(spec, blocks, notes)
   const top = `Brief · ${head}${extra}\n${contentsLine(items)}`
-  if (notes.length === 0 && !blocks.some(b => b.sections)) return briefDigest(top, blocks)
+  if (!notes.some(n => n) && !blocks.some(b => b.sections)) return briefDigest(top, blocks)
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]
   let run: Block[] = []
@@ -279,7 +279,10 @@ export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, n
     getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
     lineNoteFor && getText ? latestLineNote(lineNoteFor, get, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
   ])
-  return briefText(spec, buildBlocks(spec, lineNote ? { ...sources, lineNote } : sources), headLine(spec, evaluation, now), false, notes)
+  // The address's own note for the plan's line takes the plan's note place, as on the page (slottedNote).
+  const slot = slottedNote(spec, notes)
+  const placed = slot >= 0 ? notes[slot] : lineNote
+  return briefText(spec, buildBlocks(spec, placed ? { ...sources, lineNote: placed } : sources), headLine(spec, evaluation, now), false, notes.map((n, j) => (j === slot ? null : n)))
 }
 
 /** A platform GET of a body that is not JSON: its media type and text. */

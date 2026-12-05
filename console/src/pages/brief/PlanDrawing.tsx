@@ -8,6 +8,7 @@ import { type PlanRhythm, type PlanStages, clockText, clockTicks } from './deliv
 import type { PlanRounds } from './planRounds'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
+import { noteLines } from './briefNotes'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, PlanGoalRow, PlanItem, PlanMeasure, PlanView } from './planView'
 
@@ -310,11 +311,17 @@ function Rhythm({ r }: { r: PlanRhythm }) {
   )
 }
 
-/** The line's note: framed, signed and dated, three lines until opened. */
+/** The line's note: framed, signed and dated, whole and open (it is there because the page does not cover it); one
+ *  button folds it. Its lines as they were written; a short line on its own, before more words, is a heading. */
 function LineNote({ note }: { note: Exclude<LinePlanView['lineNote'], null> }) {
   if ('missing' in note) return <None text={`Line's note: none (${note.missing})`} />
-  return <AgentNote className="plan-line-note" by={note.byline} stale={note.stale} caveat={note.caveat}><p>{note.text}</p></AgentNote>
+  return (
+    <AgentNote className="plan-line-note" by={note.byline} stale={note.stale} caveat={note.caveat} defaultOpen>
+      {noteLines(note.text).map((l, i) => <p key={i} {...(l.heading ? { className: 'plan-note-h' } : {})}>{l.text}</p>)}
+    </AgentNote>
+  )
 }
+
 
 function Asks({ asks }: { asks: PlanAsk[] }) {
   if (!asks.length) return <None />
@@ -514,6 +521,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     <div className="plan plan-page">
       {head}
       {v.rounds ? <div className="plan-rounds">{content.rounds}{notesOf('rounds')}</div> : null}
+      <aside className="plan-note" aria-label="Line's note">{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</aside>
       <header className="plan-top">
         {content.goal}
         <div className="plan-top-nums">{heroes}</div>
@@ -527,7 +535,6 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       </div>
       <div className="plan-side">
         <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>
-        <div className="plan-note">{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</div>
         <div className="plan-rest">
           {content['handed-out']}{notesOf('handed-out')}
           <Deps d={v.deps} />

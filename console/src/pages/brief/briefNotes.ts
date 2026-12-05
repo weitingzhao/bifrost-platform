@@ -64,6 +64,16 @@ function storedNote(m: NoteMeta, words: NoteWords): BriefNote {
   return { id: m.artifact_id.replace(/^sha256:/, '').slice(0, 12), ...words, text: words.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
 }
 
+/**
+ * Which of an address's notes is the line's own note (LANE-FACE2-NOTE): the first one written for the line the
+ * address's line-plan shows, not placed in a section. The page draws it in the plan's note place, in place of the
+ * newest one, and not again as a note of its own: one note, one look, one place, whichever way it came. -1: none.
+ */
+export function slottedNote(spec: { blocks: readonly string[]; line: string | null; notes: readonly { section?: string }[] }, notes: readonly (BriefNote | null | undefined)[]): number {
+  if (!spec.line || !spec.blocks.includes('line-plan')) return -1
+  return notes.findIndex((n, j) => n != null && !('missing' in n) && n.line === spec.line && !spec.notes[j]?.section)
+}
+
 /** The latest note for a line, using the artifact list's newest-first order. Bound body reads independently of
  *  list pages: a page can contain many other lines' notes. A failed read must not pass an older note off as latest. */
 export async function latestLineNote(line: string, list: ListGet, text: TextGet, now = Date.now()): Promise<BriefNote | { missing: string }> {
@@ -163,3 +173,15 @@ export function noteWindow(n: BriefNote, pageDays: number): string | null {
 }
 
 export const NOTE_CAVEAT = "An agent's words: any number in it is the agent's own statement, not a reading."
+
+/** A note's lines, blank ones dropped; heading: a line of at most 30 characters, not a list item, not ending a sentence
+ *  or a clause, with another line after it. */
+export function noteLines(text: string): { text: string; heading: boolean }[] {
+  const ls = text.split(/\r?\n/).map(l => l.trim())
+  return ls.flatMap((l, i) => {
+    if (!l) return []
+    const next = ls.slice(i + 1).find(x => x)
+    const heading = next != null && [...l].length <= 30 && !/^[·•\-*–]/.test(l) && !/[。．.;；:：,，、!！?？]$/.test(l)
+    return [{ text: l, heading }]
+  })
+}

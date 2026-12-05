@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { latestLineNote, NOTE_DAYS, NOTE_MEDIA, NOTE_MAX, NOTE_PAGES, noteBody, noteText, readNotes, type NoteMeta } from '../briefNotes'
+import { latestLineNote, NOTE_DAYS, NOTE_MEDIA, NOTE_MAX, NOTE_PAGES, noteBody, noteText, readNotes, type NoteMeta, noteLines, slottedNote } from '../briefNotes'
 
 // 2026-12-04 PROD: a line's page explanation lived only in chat (owner_said 64343f32-982a-41c1-bd7c-3b50d2f7da09).
 describe('a line’s latest brief note', () => {
@@ -94,5 +94,34 @@ describe('a line’s latest brief note', () => {
     expect(noteBody('old')).toBe('{"kind":"brief-note","text":"old"}')
     expect(noteText(noteBody('new', 1, line))).toEqual({ text: 'new', days: 1, line })
     expect(noteText(noteBody('bad line', undefined, 'UPPER'))).toEqual({ text: 'bad line' })
+  })
+})
+
+// LANE-FACE2-NOTE, task m_01M93HS3RK, 2026-12-05: on #brief?b=note-46181d351a3b,line-plan&line=10-cockpit the note the
+// address named (written for 10-cockpit) was drawn across the whole page above the plan, ~600px tall, and the plan's
+// own note place showed another one. The named note takes the plan's place; a note for another line stays a block.
+describe('slottedNote', () => {
+  const spec = (notes: { section?: string }[], line: string | null = '10-cockpit') => ({ blocks: ['line-plan'], line, notes })
+  const n = (line?: string) => ({ id: 'abc', text: 't', by: 'thread:x', at: '2026-12-05T16:44:03Z', ...(line ? { line } : {}) })
+  it("puts the address's note for the plan's line in the plan's note place", () => {
+    expect(slottedNote(spec([{}, {}]), [n('3-4-verify-release-ci'), n('10-cockpit')])).toBe(1)
+  })
+  // Its controls: a note for another line, one with no line, one placed in a section, or no line-plan: none is slotted.
+  it('leaves every other note where the address puts it', () => {
+    expect(slottedNote(spec([{}]), [n('3-4-verify-release-ci')])).toBe(-1)
+    expect(slottedNote(spec([{}]), [n()])).toBe(-1)
+    expect(slottedNote(spec([{ section: 'rounds' }]), [n('10-cockpit')])).toBe(-1)
+    expect(slottedNote({ blocks: ['ci-runs'], line: '10-cockpit', notes: [{}] }, [n('10-cockpit')])).toBe(-1)
+  })
+})
+
+// LANE-FACE2-NOTE, same task: the note's short lines on their own ("看的时候留意（都在改）", "在做") are its headings and
+// read heavier; list items, sentences and the last line are not.
+describe('noteLines', () => {
+  it('marks a short line on its own, before more words, as a heading', () => {
+    const t = '计划这一圈（G2，第二轮）现在怎样 · UI 参谋长 12-05 10:55 CT\n\n看的时候留意（都在改）\n· 第二轮卡上的 100% 不是「这一轮做完了」。\n\n在做\n· 改主数：Design\n第二轮离收还差'
+    expect(noteLines(t).map(l => [l.text.slice(0, 6), l.heading])).toEqual([
+      ['计划这一圈（', false], ['看的时候留意', true], ['· 第二轮卡', false], ['在做', true], ['· 改主数：', false], ['第二轮离收还', false],
+    ])
   })
 })
