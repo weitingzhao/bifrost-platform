@@ -78,3 +78,33 @@ func TestSignsAndLinesJoinTheirSources(t *testing.T) {
 		t.Fatalf("lines: %+v", got)
 	}
 }
+
+// Origin: 2026-12-05, the PROD team read: every side of two teams read quiet 9
+// to 15 hours while they worked, because the beat Sides gives is the one of
+// the session that named the opener. A newer sign from activity moves the
+// side's LastBeat; an older one does not; signs not read leave it.
+func TestASidesNewestSignCountsAsItsBeat(t *testing.T) {
+	now := time.Date(2026, 12, 5, 16, 0, 0, 0, time.UTC)
+	old := now.Add(-9 * time.Hour)
+	ss := []Side{{Thread: "local_a", OpenedBy: "local_p", LastBeat: old}, {Thread: "local_b", OpenedBy: "local_p", LastBeat: now.Add(-time.Minute)}}
+	var asked []string
+	activity := func(_ context.Context, threads []string) (map[string]time.Time, bool) {
+		asked = threads
+		return map[string]time.Time{"thread:local_a": now.Add(-2 * time.Minute), "thread:local_b": old}, true
+	}
+	WithSigns(context.Background(), ss, activity, nil)
+	if !ss[0].LastBeat.Equal(now.Add(-2*time.Minute)) || !ss[1].LastBeat.Equal(now.Add(-time.Minute)) {
+		t.Fatalf("beats: %v %v", ss[0].LastBeat, ss[1].LastBeat)
+	}
+	if len(asked) != 2 || asked[0] != "thread:local_a" {
+		t.Fatalf("asked %v", asked)
+	}
+	if teams := TeamsOf(ss, nil, now, nil); len(teams) != 1 || teams[0].Idle {
+		t.Fatalf("a team with a side that moved 2 minutes ago is not idle: %+v", teams)
+	}
+	ss[0].LastBeat = old
+	WithSigns(context.Background(), ss, func(context.Context, []string) (map[string]time.Time, bool) { return nil, false }, nil)
+	if !ss[0].LastBeat.Equal(old) {
+		t.Fatalf("signs not read moved the beat")
+	}
+}

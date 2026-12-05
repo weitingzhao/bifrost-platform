@@ -37,27 +37,27 @@ func TestAnIdleTeamIsSaidToItsOpenerOncePerSpellPG(t *testing.T) {
 		return n
 	}
 	now := time.Now()
-	if n, err := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now); err != nil || n != 1 || said() != 1 {
+	if n, err := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now); err != nil || n != 1 || said() != 1 {
 		t.Fatalf("first spell: wrote %d, %d said, %v", n, said(), err)
 	}
-	if n, _ := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now.Add(10*time.Minute)); n != 0 {
+	if n, _ := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now.Add(10*time.Minute)); n != 0 {
 		t.Fatal("said twice in one spell")
 	}
 	// A new spell within the hour waits; past the hour it is said.
 	beat = now.Add(-25 * time.Minute)
-	if n, _ := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now.Add(20*time.Minute)); n != 0 {
+	if n, _ := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now.Add(20*time.Minute)); n != 0 {
 		t.Fatal("said again within the hour")
 	}
-	if n, _ := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now.Add(70*time.Minute)); n != 1 || said() != 2 {
+	if n, _ := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now.Add(70*time.Minute)); n != 1 || said() != 2 {
 		t.Fatalf("new spell past the hour: wrote %d, %d said", n, said())
 	}
 	beat = now.Add(80 * time.Minute)
 	linesRead = false
-	if n, _ := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now.Add(3*time.Hour)); n != 0 {
+	if n, _ := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said with the ledger unread")
 	}
 	linesRead, sidesRead = true, false
-	if n, _ := coord.FlagIdleTeams(ctx, db, sides, lines, nil, now.Add(4*time.Hour)); n != 0 {
+	if n, _ := coord.FlagIdleTeams(ctx, db, sides, nil, lines, nil, now.Add(4*time.Hour)); n != 0 {
 		t.Fatal("said with the sides unread")
 	}
 }

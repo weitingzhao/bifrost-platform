@@ -148,6 +148,28 @@ func WithLines(teams []Team, open map[string][]LineOpen) {
 	}
 }
 
+// WithSigns moves each side's LastBeat to its newest sign from activity
+// (asked for the threads that sit the sides' seats now) when that is newer.
+// With no activity, or none read, the beats stay as Sides gave them.
+func WithSigns(ctx context.Context, ss []Side, activity Activity, succ Successors) {
+	if activity == nil || len(ss) == 0 {
+		return
+	}
+	threads := make([]string, 0, len(ss))
+	for _, s := range ss {
+		threads = append(threads, succ.Of(threadName(s.Thread)))
+	}
+	last, read := activity(ctx, threads)
+	if !read {
+		return
+	}
+	for i := range ss {
+		if at, ok := last[succ.Of(threadName(ss[i].Thread))]; ok && at.After(ss[i].LastBeat) {
+			ss[i].LastBeat = at
+		}
+	}
+}
+
 // threadName is a thread as the mailbox names it: the heartbeats give the
 // sidebar thread bare (local_…).
 func threadName(s string) string {
@@ -159,8 +181,13 @@ func threadName(s string) string {
 
 // ReadTeams is the teams of the side sessions heard within TeamSidesWithin,
 // with their openers' ledgers; read is false when the side sessions could not
-// be read. A team whose ledger could not be read has no Alert.
-func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
+// be read. A team whose ledger could not be read has no Alert. Each side's
+// LastBeat is its newest sign of life from activity (a heartbeat of any of
+// its sessions, a letter read or sent, a commit) when that is newer: the
+// beat Sides gives is the one of the session that named its opener, hours
+// old for a thread that moved on to a later session (2026-12-05: every side
+// of two teams read quiet 9 to 15 hours while they worked).
+func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
 	if sides == nil {
 		return nil, false, nil
 	}
@@ -168,6 +195,7 @@ func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, lines LinesOpen
 	if !read {
 		return nil, false, nil
 	}
+	WithSigns(ctx, ss, activity, succ)
 	var tasks []Task
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		ls, err := readTaskLetters(ctx, tx, nil, now.Add(-TaskWindow))
@@ -214,8 +242,8 @@ func TeamIdleBody(t Team) map[string]any {
 // FlagIdleTeams writes seat.team.idle for each team that reads Alert, once per
 // idle spell (the newest beat among its sides) and at most once an hour per
 // opener, as the controller; it returns how many it wrote.
-func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, lines LinesOpen, succ Successors, now time.Time) (int, error) {
-	teams, read, err := ReadTeams(ctx, db, sides, lines, succ, now)
+func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ Successors, now time.Time) (int, error) {
+	teams, read, err := ReadTeams(ctx, db, sides, activity, lines, succ, now)
 	if err != nil || !read {
 		return 0, err
 	}
@@ -251,7 +279,7 @@ func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, lines Lines
 // StartTeamWatch reads the teams every taskStallEvery until ctx ends (the
 // workers: one writer of the ledger's teamidle streams); succ gives the
 // seats' successions as they stand (nil: none).
-func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, lines LinesOpen, succ func() Successors) {
+func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ func() Successors) {
 	if sides == nil || lines == nil {
 		return
 	}
@@ -272,7 +300,7 @@ func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, lin
 			if succ != nil {
 				s = succ()
 			}
-			if n, err := FlagIdleTeams(ctx, d, sides, lines, s, time.Now()); err != nil {
+			if n, err := FlagIdleTeams(ctx, d, sides, activity, lines, s, time.Now()); err != nil {
 				slog.Warn("bus team idle watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus team idle watch: teams said idle", "count", n)

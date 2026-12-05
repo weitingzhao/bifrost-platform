@@ -37,7 +37,7 @@ func (rt Routes) HandleTeamIdle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := time.Now()
-	teams, read, err := coord.ReadTeams(r.Context(), rt.Host.DB(), rt.Sides, rt.LinesOpen, ro.Successors, now)
+	teams, read, err := coord.ReadTeams(r.Context(), rt.Host.DB(), rt.Sides, rt.Activity, rt.LinesOpen, ro.Successors, now)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
