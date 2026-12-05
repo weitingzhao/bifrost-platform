@@ -233,8 +233,18 @@ func Compute(ctx context.Context, db eventlog.DB, prom Prom, lk Lookups, w Windo
 		}
 		out = append(out, agentActionReadings(ctx, list, w)...)
 	} else {
-		for _, name := range []string{"ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "prod_wait_minutes", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "law_scan_words", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "domain_edge_letters", "domain_edge_work_orders", "domain_edge_controller_letters", "domain_edge_open_asks", "domain_edge_open_ask_oldest_seconds", "ui_stable_moves", "ui_stable_blocks", "ui_stable_lag_p50_seconds", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_owner_daily_cards", "owner_thread_messages", "review_age_days", "line_rollbacks", "line_guard_blocks", "law_blocks", "law_wait_minutes", "law_wait_minutes_total", "wall_tier_mismatch", "probe_hits", "probe_misses", "line_out_of_domain", "line_out_of_domain_test_doc", "line_out_of_domain_commits", "line_out_of_domain_shared", "line_out_of_domain_unknown_commits", "line_unknown_share", "law_landing_ratio", "law_landing_eta_days", "law_landings_added", "law_landing_by_domain", "server_assembly_bypass", "post_release_fixes", "lane_commits", "lane_last_commit_age_days", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days"} {
-			out = append(out, finish(Reading{Name: name, Window: w, Note: "the event ledger is not connected on this platform"}, false))
+		installs, _ := (ledgerSource{}).unitInstallReadings(w)
+		installByName := map[string]Reading{}
+		for _, r := range installs {
+			installByName[r.Name] = r
+		}
+		for _, name := range []string{"ci_unit_install_p50_seconds", "ci_unit_shared_tree_hit_ratio", "ci_unit_install_errors", "ci_run_p50_seconds", "delivery_success_ratio", "owner_actions", "owner_wait_p50_seconds", "prod_deploys", "main_to_prod_p50_seconds", "agent_actions", "action_rollback_declared_ratio", "ci_failures", "wall_blocks", "prod_wait_minutes", "guard_blocks", "checkup_coverage", "law_scan_debt", "law_scan_origin", "law_scan_label", "law_scan_clause_refs", "law_scan_words", "ask_answer_p50_seconds", "ask_answer_max_seconds", "ask_open_over_4h", "domain_edge_letters", "domain_edge_work_orders", "domain_edge_controller_letters", "domain_edge_open_asks", "domain_edge_open_ask_oldest_seconds", "ui_stable_moves", "ui_stable_blocks", "ui_stable_lag_p50_seconds", "land_run_p50_seconds", "land_outcomes", "land_reruns", "land_trailers_added", "line_ci_success_ratio", "line_owner_asks", "line_owner_wait_p50_seconds", "line_owner_daily_cards", "owner_thread_messages", "review_age_days", "line_rollbacks", "line_guard_blocks", "law_blocks", "law_wait_minutes", "law_wait_minutes_total", "wall_tier_mismatch", "probe_hits", "probe_misses", "line_out_of_domain", "line_out_of_domain_test_doc", "line_out_of_domain_commits", "line_out_of_domain_shared", "line_out_of_domain_unknown_commits", "line_unknown_share", "law_landing_ratio", "law_landing_eta_days", "law_landings_added", "law_landing_by_domain", "server_assembly_bypass", "post_release_fixes", "lane_commits", "lane_last_commit_age_days", "plan_nodes_done", "plan_steps", "plan_step_stuck_days", "plan_round_progress", "plan_round_eta_days"} {
+			r := Reading{Name: name, Window: w}
+			if install, ok := installByName[name]; ok {
+				r = install
+			}
+			r.Note = "the event ledger is not connected on this platform"
+			out = append(out, finish(r, false))
 		}
 	}
 	if st := statsOf(ctx); st != nil {

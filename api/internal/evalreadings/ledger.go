@@ -30,6 +30,9 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	src.asks = func(from, to time.Time) ([]askRow, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]askRow, error) { return readAsks(ctx, tx, from, to) })
 	}
+	src.unitInstalls = func(from, to time.Time) ([]unitInstallRow, error) {
+		return readTx(ctx, db, func(tx pgx.Tx) ([]unitInstallRow, error) { return readUnitInstalls(ctx, tx, from, to) })
+	}
 	src.letters = func(from, to time.Time) ([]letterRow, error) {
 		return readTx(ctx, db, func(tx pgx.Tx) ([]letterRow, error) { return readLetters(ctx, tx, from, to) })
 	}
@@ -77,6 +80,9 @@ type ledgerSource struct {
 	// asks reads the asks between seats and their answers; nil leaves the
 	// ask readings unmeasured.
 	asks func(from, to time.Time) ([]askRow, error)
+	// unitInstalls reads completed units' installation records; nil leaves
+	// the installation readings unmeasured.
+	unitInstalls func(from, to time.Time) ([]unitInstallRow, error)
 	// letters are the letters between seats (domain_edge_*); nil leaves
 	// those readings unmeasured.
 	letters func(from, to time.Time) ([]letterRow, error)
@@ -114,6 +120,12 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, ciReadings(runs, w)...)
 	t.mark("ciReadings")
+	installs, err := s.unitInstallReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, installs...)
+	t.mark("unitInstallReadings")
 	out = append(out, ciFailureReadings(runs, s.tasks, w)...)
 	t.mark("ciFailureReadings")
 	judged, err := s.ofType("prod_release_judged", w.From, farFuture)
