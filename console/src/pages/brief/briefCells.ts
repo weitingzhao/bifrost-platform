@@ -1,3 +1,5 @@
+import type { LedgerLines } from './linesBlocks'
+import type { PlanView } from './planView'
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
@@ -79,6 +81,8 @@ export type BriefSources = {
   ownerRequests?: Read<OwnerRequest[]>
   /** Questions waiting for the Owner's answer (needs-owner). */
   ownerQuestions?: Read<OwnerQuestion[]>
+  /** The ledger's all-lines read (lines-plan). */
+  ledgerLines?: Read<LedgerLines>
   /** The map's workforce: each seat's signs of work (line-alive). */
   workforce?: Read<AliveMap>
   /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
@@ -114,6 +118,8 @@ export type Block = {
   noView?: 'trend' | 'share'
   /** The trend view's first and last day (Chicago), shown under its By day header. */
   axis?: string
+  /** The plan blocks' own drawing (goal, one bar, items by state); the rows stay for the text face. */
+  plan?: PlanView
 }
 
 export const NOT_MEASURED = 'not measured'

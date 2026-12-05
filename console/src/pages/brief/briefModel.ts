@@ -1,3 +1,4 @@
+import { linesPlanBlock } from './linesBlocks'
 import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, muted, prevText, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
@@ -15,6 +16,7 @@ export * from './briefCells'
 
 export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
+  'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
   'line-alive': [],
@@ -203,6 +205,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
     return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null)
   }
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
+  if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines)
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
   if (!src.evaluation.ok) {
     const b = ciBlock(id, {}, spec)

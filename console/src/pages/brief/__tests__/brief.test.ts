@@ -9,6 +9,7 @@ import { behindOf, reachBlock, waitText } from '../reachBlock'
 import { askerSession, needsOwnerBlock } from '../ownerBlocks'
 import { lineAliveBlock } from '../aliveBlocks'
 import { linePlanBlock } from '../lineBlocks'
+import { linesPlanBlock } from '../linesBlocks'
 
 // 2026-12-04, UI pilot (a line answers its progress question with blocks): the address is the whole recipe. It may
 // choose blocks and a scope and nothing else; unknown parts are counted, never echoed.
@@ -770,7 +771,7 @@ describe('line-plan', () => {
   it('orders by what needs a look, marks a missing key as not measured, and needs a line', () => {
     const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, Date.parse('2026-12-04T23:00:00Z'))
     expect(b.rows.map(r => `${r[0].text} | ${r[2].text}`)).toEqual(['late one | overdue', 'owner wait | waits on the Owner: card #865 (Secret), then the first run', 'pending one | 1 of 2 on PROD', 'unknown one | no commit found', 'no key | not measured', 'done one | done', 'not doing it | decided'])
-    expect(b.lead).toBe('1 overdue · 1 waiting · 1 in progress · 1 no commit found · 1 not measured · 1 done · 1 of the waiting on the Owner · 33.3% done (1 of 3 with evidence)')
+    expect(b.lead).toBe('33.3% done (1 of 3 items with evidence) · 1 overdue · 1 waiting · 1 in progress · 1 no commit found · 1 not measured · 1 done · 1 of the waiting on the Owner')
     expect(b.notes?.join(' ')).toContain('1 of 5 open items have a Work key that no commit')
     expect(b.notes?.join(' ')).toContain('same Work key read different states: LANE-B (I2, I6)')
     expect(linePlanBlock(null, undefined).empty).toMatch(/^name a line/)
@@ -780,12 +781,35 @@ describe('line-plan', () => {
   it('shows when an item last changed and the window the lineage looks in, once the ledger serves them', () => {
     const served = { ...ledger, window_days: 90, items: ledger.items.map(e => e.id === 'x/I1' ? { ...e, changed_at: '2026-12-04T19:00:00Z', version: 2 } : e) }
     const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: served }, Date.parse('2026-12-04T23:00:00Z'))
-    expect(b.rows.find(r => r[0].text === 'pending one')?.[3].sub).toBe('Dec 2 · v2 · changed 4h ago')
+    const cell = b.rows.find(r => r[0].text === 'pending one')?.[3]
+    expect(cell?.text).toBe('4h ago')
+    expect(cell?.title).toBe('first written Dec 2 · v2 · changed Dec 4')
     expect(b.notes?.join(' ')).toContain("no commit in the lineage's last 90 days names")
-    expect(b.notes?.join(' ')).toContain('changed: when its newest version was written. Newest write: 4h ago.')
+    expect(b.notes?.join(' ')).toContain('Newest write: 4h ago.')
     const old = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, Date.parse('2026-12-04T23:00:00Z'))
     expect(old.notes?.join(' ')).toContain("window's length is not served")
-    expect(old.notes?.join(' ')).toContain('when it last changed is not served')
+    expect(old.rows.find(r => r[0].text === 'pending one')?.[3].text).toBe('2d ago')
+  })
+  // 2026-12-04: the CI-line trial read the numbers right but could not see progress; the block now carries a drawing
+  // (goal, one bar by state, items grouped by state) built from the same ledger answer, and divides nothing itself.
+  it('draws the goal, one bar from the ledger rollup and the items grouped by state', () => {
+    const withBy = { ...ledger, rollup: { ...ledger.rollup, by_state: { ok: 1, pending: 1, boundary: 1, warn: 1, unknown: 1 }, commits_done: 157, commits_total: 388 } }
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: withBy }, Date.parse('2026-12-04T23:00:00Z'))
+    const p = b.plan
+    if (p?.kind !== 'line') throw new Error('no line plan')
+    expect(p.goal).toBe('Fast to PROD')
+    expect(p.bar.percent).toBe(33.3)
+    expect(p.bar.commits).toEqual({ done: 157, total: 388 })
+    expect(p.bar.segs.map(s => `${s.label} ${s.count}`)).toEqual(['done 1', 'in progress 1', 'waiting 1', 'overdue 1', 'no commit found 1'])
+    expect(p.groups.map(g => `${g.label} ${g.items.length}`)).toEqual(['Overdue 1', 'Waiting 1', 'In progress 1', 'No commit found 1', 'Not measured 1', 'Done 1', 'Decided, not doing 1'])
+    const wait = p.groups.find(g => g.key === 'boundary')?.items[0]
+    expect(wait?.wait).toMatch(/^waits on the Owner: card #865/)
+    expect(p.groups.find(g => g.key === 'pending')?.items[0]).toMatchObject({ progress: { done: 1, total: 2 }, changed: 'changed 2d ago', work: ['LANE-A'] })
+    expect(p.daily.days).toEqual([])
+    expect(b.notes?.join(' ')).toContain("Each day's moves: not measured here")
+    const daily = linePlanBlock('3-4-verify-release-ci', { ok: true, data: { ...withBy, daily: [{ day: '2026-12-03', commits_reached_prod: 4, items_done: 1, entries_written: 2 }, { day: '2026-12-04' }] } }, Date.parse('2026-12-04T23:00:00Z'))
+    if (daily.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(daily.plan.daily.days).toEqual([{ day: '2026-12-03', commits: 4, done: 1, written: 2 }, { day: '2026-12-04', commits: 0, done: 0, written: 0 }])
   })
   // 2026-12-04 PROD, UI chief-of-staff line: line-plan said two items wait on the Owner while needs-owner said no card
   // waits for him; both were right (the ledger's words, the platform's cards). The wait now carries the card's state.
@@ -868,5 +892,33 @@ describe('line-alive', () => {
     expect(lineAliveBlock({ ok: true, data: map }, 'nope', now).empty).toBe('nope is not a seat in the roster')
     expect(lineAliveBlock({ ok: false, reason: 'HTTP 502' }, null, now).empty).toBe('workforce not read: HTTP 502')
     expect(parseBriefHash('#brief').blocks).not.toContain('line-alive')
+  })
+})
+
+// 2026-12-04: the all-lines overview asked for with the line-plan redraw; the ledger keeps no project goal, so the
+// block must say none rather than write one.
+describe('lines-plan', () => {
+  const lines = {
+    lines: [
+      { id: '3-4-verify-release-ci', goal: 'Fast to PROD', done: 4, counts: { ok: 0, pending: 13, boundary: 3, warn: 1, unknown: 2 }, rollup: { items_done: 4, items_open: 17, percent_done: 19 }, headline: { title: 'late one', status: 'warn', status_reason: 'waited past' } },
+      { id: '5-approvals', goal: '', done: 0, counts: {}, rollup: {} },
+    ],
+    rollup: { items_done: 43, items_open: 178, percent_done: 19.5, commits_done: 3438, commits_total: 4298 },
+  }
+  it('gives every line its goal, bar and link, and says the project has no goal', () => {
+    const b = linesPlanBlock({ ok: true, data: lines })
+    const p = b.plan
+    if (p?.kind !== 'lines') throw new Error('no lines plan')
+    expect(p.goal).toBeNull()
+    expect(p.total.percent).toBe(19.5)
+    expect(p.total.commits).toEqual({ done: 3438, total: 4298 })
+    expect(p.lines.map(l => [l.id, l.goal, l.bar.percent, l.href])).toEqual([
+      ['3-4-verify-release-ci', 'Fast to PROD', 19, '#brief?b=line-plan&line=3-4-verify-release-ci'],
+      ['5-approvals', null, null, '#brief?b=line-plan&line=5-approvals'],
+    ])
+    expect(p.lines[0].bar.segs.map(s => `${s.label} ${s.count}`)).toEqual(['done 4', 'in progress 13', 'waiting 3', 'overdue 1', 'no commit found 2'])
+    expect(b.notes?.[0]).toMatch(/^The project's goal: none/)
+    expect(b.rows[0][3]).toMatchObject({ text: 'late one', tone: 'down' })
+    expect(linesPlanBlock({ ok: false, reason: '404' }).empty).toBe('ledger not read: 404')
   })
 })

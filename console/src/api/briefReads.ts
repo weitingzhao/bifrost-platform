@@ -3,7 +3,8 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
-import { CARDS_PATH, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { CARDS_PATH, PLAN_DAYS, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type OwnerQuestion, type OwnerRequest, QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
@@ -112,7 +113,7 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
 
 /** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
 export async function fetchLedger(line: string, signal?: AbortSignal): Promise<LedgerLine> {
-  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', { line }, async () => {
+  return ledgerOf(await readThroughEngine<unknown>('agents', 'ledger-line', { line, days: String(PLAN_DAYS) }, async () => {
     const r = await authedFetch('ledger', ledgerPath(line), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal))
@@ -134,6 +135,14 @@ export async function fetchOwnerQuestions(signal?: AbortSignal): Promise<OwnerQu
     const r = await authedFetch('questions', QUESTIONS_PATH, { headers: session, ...(signal ? { signal } : {}) })
     return r.json() as Promise<unknown>
   }, signal, session))
+}
+
+/** The ledger's all lines (lines-plan), through the engine's ledger read, else the platform's answer. */
+export async function fetchLedgerLines(signal?: AbortSignal): Promise<LedgerLines> {
+  return ledgerLinesOf(await readThroughEngine<unknown>('agents', 'ledger-lines', { days: '7' }, async () => {
+    const r = await authedFetch('ledger', LINES_PATH, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal))
 }
 
 /** The map's workforce (line-alive), through the engine's catalog read, else the platform's. */
