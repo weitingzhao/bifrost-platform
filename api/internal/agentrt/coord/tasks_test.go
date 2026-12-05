@@ -144,3 +144,21 @@ func TestTaskCostIsItsDeliverLettersCost(t *testing.T) {
 		t.Errorf("tasks with no deliver letter: %q %q, want none", got[b].Cost, got[c].Cost)
 	}
 }
+
+// 2026-12-04, Console line's letter m_01M928CESTTCF651PDMDXB9DB6: a status
+// letter of the receiver naming a task marked it delivered, and a chief of
+// staff's order read delivered before any delivery. Positive control:
+// without the type check this task reads delivered.
+func TestAReceiversStatusLetterDoesNotDeliver(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 20, 0, 0, 0, time.UTC)
+	const desk, line = "thread:local_desk", "thread:local_line"
+	id := "m_01M8WZ3TEC5HPQCHK0RC0MXCXA"
+	ls := []taskLetter{
+		{id: id, from: line, to: desk, at: t0, readAt: &t0, typ: "task", spec: &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}},
+		{id: "m_01M8WZ3TEC5HPQCHK0RC0MXCXB", from: desk, to: line, at: t0.Add(time.Minute), typ: "status", taskID: id},
+	}
+	tk := TasksOf(ls, t0.Add(time.Hour))[0]
+	if tk.State != "claimed" || tk.Delivery != "" {
+		t.Fatalf("a status letter delivered the task: state %q delivery %q", tk.State, tk.Delivery)
+	}
+}

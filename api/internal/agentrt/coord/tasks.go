@@ -7,7 +7,7 @@ package coord
 //
 //	queued     sent, not read
 //	claimed    read by its receiver (one receiver per address today)
-//	delivered  its receiver sent a letter naming it in task_id
+//	delivered  its receiver sent a deliver letter naming it in task_id
 //	accepted, returned   its sender's verdict on the delivery
 //	cancelled  its sender's verdict cancelled, sent before it was read
 //	withdrawn  its sender's verdict withdrawn, sent before a delivery: the
@@ -210,7 +210,9 @@ func TasksOf(ls []taskLetter, now time.Time) []Task {
 			t.Cost = notice.Redact(l.cost)
 		}
 		switch {
-		case l.from == t.To && t.Delivery == "" && t.VerdictAt == nil:
+		// Only a deliver letter delivers: a status or note of the receiver
+		// naming the task (progress, the executor it handed it to) leaves it claimed.
+		case l.from == t.To && l.typ == "deliver" && t.Delivery == "" && t.VerdictAt == nil:
 			t.Delivery, t.DeliveredAt = l.id, &l.at
 		case l.from == t.From && l.verdict == "cancelled" && t.Delivery == "" && t.VerdictAt == nil:
 			if t.ReadAt != nil && t.ReadAt.Before(l.at) {
