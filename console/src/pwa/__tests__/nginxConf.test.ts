@@ -111,4 +111,13 @@ describe('console nginx.conf after a release (TD-385)', () => {
     const returnsFirst = CONF.replace('try_files $uri =404;', 'return 404;\n        try_files $uri =404;')
     expect(serve(returnsFirst, '/assets/index-abc123.css').status).toBe(404)
   })
+
+  // CI page first read on PROD, 2026-12-05 (10-cockpit/I21): the bundle went out uncompressed, 3.0 MB of JS on every cold
+  // load. Compressed: the bundle's types; never an event stream, which compression would hold back.
+  it('compresses the bundle and JSON, never an event stream', () => {
+    expect(CONF).toMatch(/^\s*gzip on;/m)
+    const types = /gzip_types\s+([^;]+);/.exec(CONF)?.[1].split(/\s+/) ?? []
+    expect(types).toEqual(expect.arrayContaining(['application/javascript', 'text/css', 'application/json']))
+    expect(types).not.toContain('text/event-stream')
+  })
 })
