@@ -3,7 +3,7 @@ import { fetchReleaseWindow } from '@/domains/delivery/api/delivery'
 import { useQuery } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
-  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, ViewState,
+  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, SegmentControl, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
@@ -16,7 +16,9 @@ import { readLineTasks } from './handedOut'
 import { fetchMcpDirectory } from '@/api/governanceMcp'
 import { fetchPlatformIdentity } from '@/api/platformIdentity'
 import { type Block, type BriefSources, type Cell, type Read, buildBlocks } from './briefModel'
-import { type BlockId, type BriefSpec, briefViewHeader, parseBriefHash } from './briefSpec'
+import { type BlockId, type BriefSpec, briefHash, briefViewHeader, parseBriefHash } from './briefSpec'
+import { ciPage, ciSeriesDays, isCiPage } from './ciPage'
+import { CiDrawing } from './CiDrawing'
 import { type PageItem, briefPlan, briefText, contentsLine, headLine, itemTitle, pageItems } from './briefText'
 import './brief.css'
 
@@ -221,7 +223,11 @@ export function BriefPage() {
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })
   const ledgerLines = useQuery({ queryKey: ['brief', 'ledger-lines'], queryFn: ({ signal }) => fetchLedgerLines(signal), enabled: plan.lines, staleTime: 60_000, retry: false })
   const cards = useQuery({ queryKey: ['brief', 'cards'], queryFn: ({ signal }) => fetchCards(signal), enabled: plan.ledger != null, staleTime: 60_000, retry: false })
-  const reach = useQuery({ queryKey: ['brief', 'reach'], queryFn: ({ signal }) => fetchReach(signal), enabled: plan.reach, staleTime: 60_000, retry: false })
+  // The CI page reads this window and the one before by day (By day, the tiles' small lines) and what each environment
+  // runs (Merge flow). Neither holds the page: its sections say "not read yet" until they come.
+  const ci = isCiPage(spec)
+  const ciSeries = useQuery({ queryKey: ['brief', 'ci-series', ciSeriesDays(spec.days), plan.names.join(',')], queryFn: ({ signal }) => fetchBriefSeries(ciSeriesDays(spec.days), plan.names, signal), enabled: ci, staleTime: 60_000, retry: false })
+  const reach = useQuery({ queryKey: ['brief', 'reach'], queryFn: ({ signal }) => fetchReach(signal), enabled: plan.reach || ci, staleTime: 60_000, retry: false })
   const releaseWindow = useQuery({ queryKey: ['brief', 'release-window'], queryFn: () => fetchReleaseWindow(), enabled: plan.releaseWindow, staleTime: 60_000, retry: false })
   const hooks = useQuery({ queryKey: ['brief', 'hooks'], queryFn: ({ signal }) => fetchHookSets(signal), enabled: wantsHosts, staleTime: 60_000 })
   // Which platform this is: STG keeps none of PROD's action record, guard ledger or heartbeats.
@@ -260,6 +266,26 @@ export function BriefPage() {
       </main>
     )
 
+  if (ci) {
+    const page = evaluation ? ciPage(spec, evaluation, readOf(ciSeries), readOf(reach)) : null
+    const read = ev.dataUpdatedAt ? `${READ_AT.format(new Date(ev.dataUpdatedAt))} CT` : 'now'
+    const single = page != null && (spec.ciPart?.length ?? 0) === 1
+    return (
+      <main className="brief" data-testid="brief" data-ci="">
+        {single ? null : (
+          <header className="brief-head ci-head">
+            <h1>CI</h1>
+            <p className="brief-sub">{sub}</p>
+            <span className="ci-days"><SegmentControl value={String(spec.days)} onChange={v => { window.location.hash = briefHash({ ...spec, days: Number(v) }) }} options={DAY_CHOICES.map(d => ({ value: String(d), label: `${d} days` }))} ariaLabel="Days in the window" /></span>
+            {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
+            {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
+          </header>
+        )}
+        {page ? <CiDrawing page={page} spec={spec} read={read} /> : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      </main>
+    )
+  }
+
   // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
   const wide = blocks?.some(b => b.plan) ?? false
   return (
@@ -275,6 +301,10 @@ export function BriefPage() {
     </main>
   )
 }
+
+const READ_AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+/** The windows the CI page's head offers; an address may name any other from 1 to 31. */
+const DAY_CHOICES = [7, 14, 31] as const
 
 /** A source's raw errors, behind the i: the page says what failed in plain words, the text as read is one tap away. */
 function RawErrors({ details }: { details: string[] }) {

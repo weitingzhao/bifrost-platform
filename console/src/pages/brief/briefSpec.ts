@@ -11,6 +11,9 @@ import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
+/** The CI page's sections, in its order, when the address names all five CI blocks: part= may keep some of them. */
+export const CI_SECTIONS = ['glance', 'worse', 'pipelines', 'trend', 'flow', 'failures'] as const
+export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
@@ -41,6 +44,8 @@ export type BriefSpec = {
   goal: string | null
   /** line-plan sections to keep, in standard order; null means all. */
   part: PlanSectionId[] | null
+  /** CI page sections to keep, in the page's order; null means all. A part= id is a plan section or a CI section. */
+  ciPart: CiSectionId[] | null
   /** words=1: the line blocks carry the line's own words (an item's text) under the table, marked as its own. */
   words: boolean
   days: number
@@ -93,8 +98,12 @@ export function parseBriefHash(hash: string): BriefSpec {
   const line = named('line')
   const p = q.get('part')
   const requested = p == null ? null : p.split(',').map(id => id.trim()).filter(Boolean)
-  if (requested) for (const id of requested) if (!(PLAN_SECTIONS as readonly string[]).includes(id)) ignored++
-  const part = requested == null ? null : PLAN_SECTIONS.filter(id => requested.includes(id))
+  const isPlan = (id: string) => (PLAN_SECTIONS as readonly string[]).includes(id)
+  const isCi = (id: string) => (CI_SECTIONS as readonly string[]).includes(id)
+  if (requested) for (const id of requested) if (!isPlan(id) && !isCi(id)) ignored++
+  // A part= naming only CI sections leaves the plan's sections alone, and the other way round.
+  const part = requested == null || (!requested.some(isPlan) && requested.some(isCi)) ? null : PLAN_SECTIONS.filter(id => requested.includes(id))
+  const ciPart = requested == null || !requested.some(isCi) ? null : CI_SECTIONS.filter(id => requested.includes(id))
   let goal: string | null = null
   const g = q.get('goal')
   if (g != null && g !== '') {
@@ -122,11 +131,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, part, words, days, as, view, notes, ignored }
+  return { blocks, pipeline, domain, line, goal, part, ciPart, words, days, as, view, notes, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; part?: BriefSpec['part']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   const token = (n: BriefSpec['notes'][number]) => `note-${n.id}${n.section ? `@${n.section}` : ''}`
@@ -140,7 +149,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.line) q.set('line', spec.line)
   if (spec.goal) q.set('goal', spec.goal)
-  if (spec.part != null) q.set('part', spec.part.join(','))
+  if (spec.part != null || spec.ciPart != null) q.set('part', [...(spec.part ?? []), ...(spec.ciPart ?? [])].join(','))
   if (spec.words) q.set('words', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)

@@ -108,7 +108,7 @@ export const HIGHLIGHT_ROWS = 6
  * added with the percentage under it. Rows too few to judge are left out; the blocks below keep them.
  */
 /** Failures added are weighed against at least this many before, so a step that failed once does not top the list. */
-const FAILURE_FLOOR = 10
+export const FAILURE_FLOOR = 10
 
 /** The longest second line of a cell the text face keeps beside its value. */
 const SUB_IN_TEXT = 24

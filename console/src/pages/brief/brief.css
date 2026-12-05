@@ -308,3 +308,28 @@
   .plan-recent li { grid-template-columns: auto minmax(0, 1fr); }
   .plan-recent-line { grid-column: 1 / -1; }
 }
+
+/* The CI page (ciPage, CiDrawing): one column, and from 1100px of the page's own width Pipelines (seven twelfths)
+   beside Got worse (five), the wide sections across both. A phone keeps the reading order: verdict and tiles, then
+   what rose most. */
+.brief[data-ci] { max-width: 1440px; }
+.ci-wrap { container-type: inline-size; }
+.ci-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.ci-cell { min-width: 0; }
+@container (min-width: 1100px) {
+  .ci-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .ci-grid > [data-wide] { grid-column: 1 / -1; }
+  .ci-cell-glance { order: 0; }
+  .ci-cell-pipelines { order: 1; }
+  .ci-cell-worse { order: 2; }
+  .ci-cell-trend { order: 3; }
+  .ci-cell-flow { order: 4; }
+  .ci-cell-failures { order: 5; }
+}
+.ci-empty { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+.ci-more { margin: 8px 0 0; font-size: 13px; }
+.ci-method { margin-top: 16px; }
+.ci-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.ci-head h1 { margin: 0; }
+.ci-head .ci-days { margin-left: auto; }
+.ci-quiet { color: var(--muted-foreground); }
