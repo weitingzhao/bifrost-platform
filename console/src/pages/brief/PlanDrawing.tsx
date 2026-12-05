@@ -1,6 +1,7 @@
 import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, useState } from 'react'
+import { AgentNote, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
@@ -12,24 +13,13 @@ import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, 
  * the block's (the system's); the line's own words are marked. This file lays them out and divides only to size a bar.
  */
 
+// The ledger's states in the five plan words of @bifrost/ui (SEG_LABEL says the same in words).
+const SEG_STATE: Record<string, PlanState> = { ok: 'done', pending: 'progress', boundary: 'waiting', warn: 'overdue', unknown: 'idle' }
+const segmentsOf = (bar: PlanBar): Segment[] => bar.segs.map(s => ({ state: SEG_STATE[s.state] ?? 'idle', value: s.count }))
+const ITEM_STATE: Record<string, PlanState> = { done: 'done', 'in progress': 'progress', waiting: 'waiting', overdue: 'overdue', 'not started': 'idle' }
+
 function Bar({ bar, compact = false }: { bar: PlanBar; compact?: boolean }) {
-  const total = bar.segs.reduce((n, s) => n + s.count, 0)
-  return (
-    <div className={compact ? 'plan-bar plan-bar-compact' : 'plan-bar'}>
-      <div className="plan-bar-track" role="img" aria-label={bar.segs.map(s => `${s.count} ${s.label}`).join(', ') || 'no items'}>
-        {bar.segs.map(s => (
-          <span key={s.state} className="plan-seg" data-state={s.state} style={{ flexGrow: s.count, flexBasis: 0 }} title={`${s.count} ${s.label}`}>
-            {!compact && total > 0 && s.count / total >= 0.08 ? s.count : null}
-          </span>
-        ))}
-      </div>
-      {compact ? null : (
-        <ul className="plan-legend">
-          {bar.segs.map(s => <li key={s.state}><span className="plan-dot" data-state={s.state} />{s.label} <b>{s.count}</b></li>)}
-        </ul>
-      )}
-    </div>
-  )
+  return <SegmentBar className="plan-bar" segments={segmentsOf(bar)} size={compact ? 'mini' : 'md'} legend={!compact} />
 }
 
 function Tile({ label, value, of, tone }: { label: string; value: string; of?: string; tone?: 'down' | 'up' }) {
@@ -73,37 +63,27 @@ function Days({ changed }: { changed: { days: PlanDay[]; note: string } }) {
   )
 }
 
-function Progress({ p }: { p: PlanItem['progress'] }) {
-  if (!p) return <span className="plan-aside">–</span>
-  return (
-    <span className="plan-mini" title={`${p.done} of ${p.total} commits on PROD`}>
-      <span className="plan-mini-track"><span style={{ width: `${(p.done / p.total) * 100}%` }} /></span>
-      <span className="plan-mini-n">{p.done} of {p.total} on PROD</span>
-    </span>
-  )
-}
-
-/** One In progress row: Item (Work key) · Progress · Where it stands (the line's words, folded) · Blocked on · Due · Changed. */
+/** One row: the item and its Work key, commits on PROD, where it is stuck, due, changed; the rest opens under it. */
 function Row({ it }: { it: PlanItem }) {
+  const detail = [
+    it.stateWhy ? <p key="why">{it.stateWhy}</p> : null,
+    it.blockedSub ? <p key="sub">{it.blockedSub}</p> : null,
+    it.deliveredBy.length ? <p key="by">delivered by {it.deliveredBy.map(d => `${d.line} (${d.items.join(', ')})`).join(' · ')}</p> : null,
+    it.where ? <p key="where"><span className="plan-aside">Where it stands · the line's own words: </span>{it.where}</p> : null,
+  ].filter(Boolean)
   return (
-    <li className="plan-row" data-state={it.state.replace(' ', '-')}>
-      <div className="plan-row-item">
-        <span className="plan-item-title">{it.title}</span>
-        <span className="plan-item-key">{it.work.length ? it.work.join(', ') : it.id}{it.stateWhy ? <span className="plan-aside"> · {it.stateWhy}</span> : null}</span>
-        {it.stage ? <span className="plan-aside plan-stage" {...(it.stage.late ? { 'data-tone': 'down' } : {})}>{it.stage.text}</span> : null}
-        {it.deliveredBy.length ? <span className="plan-aside plan-delivered">delivered by {it.deliveredBy.map(d => `${d.line} (${d.items.join(', ')})`).join(' · ')}</span> : null}
-        {it.where ? (
-          <details className="plan-where"><summary>Where it stands <span className="plan-aside">· the line's own words</span></summary><p>{it.where}</p></details>
-        ) : null}
-      </div>
-      <div className="plan-row-progress" {...(it.progress ? {} : { 'data-empty': '' })}><Progress p={it.progress} /></div>
-      <div className="plan-row-blocked" {...(it.red && it.blocked ? { 'data-tone': 'down' } : {})} {...(it.blocked ? {} : { 'data-empty': '' })}>
-        {it.blocked ?? <span className="plan-aside">–</span>}
-        {it.blockedSub ? <span className="plan-aside plan-block-sub">{it.blockedSub}</span> : null}
-      </div>
-      <div className="plan-row-due" {...(it.overdue ? { 'data-tone': 'down' } : {})} {...(it.due ? {} : { 'data-empty': '' })}>{it.due ? (it.overdue ? `overdue · ${it.due}` : it.due) : <span className="plan-aside">–</span>}</div>
-      <div className="plan-row-changed" {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed ?? '–'}</div>
-    </li>
+    <PlanRow
+      state={it.overdue ? 'overdue' : ITEM_STATE[it.state] ?? 'idle'}
+      name={it.title}
+      {...(it.stage ? { chips: <PlanChip tone={it.stage.late ? 'warn' : 'quiet'}>{it.stage.text}</PlanChip> } : {})}
+      id={it.work.length ? it.work.join(', ') : it.id}
+      progress={it.progress ? { done: it.progress.done, total: it.progress.total } : null}
+      stuck={it.blocked ?? undefined}
+      due={it.due ? (it.overdue ? `overdue · ${it.due}` : it.due) : undefined}
+      overdue={it.overdue}
+      changed={it.changed ? <span {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed}</span> : '–'}
+      {...(detail.length ? { detail: <>{detail}</> } : {})}
+    />
   )
 }
 
@@ -113,53 +93,57 @@ function Rows({ items }: { items: PlanItem[] }) {
   if (!items.length) return <None />
   const more = items.length - PHONE_FIRST
   return (
-    <>
-      <ul className="plan-rows" {...(all ? { 'data-all': '' } : {})}>
-        <li className="plan-row plan-row-head" aria-hidden><span>Item</span><span>Progress</span><span>Blocked on</span><span>Due</span><span>Changed</span></li>
-        {items.map(it => <Row key={it.id + it.title} it={it} />)}
-      </ul>
+    <div className="plan-rowset" {...(all ? { 'data-all': '' } : {})}>
+      <PlanRows>{items.map(it => <Row key={it.id + it.title} it={it} />)}</PlanRows>
       {more > 0 && !all ? <button type="button" className="plan-more-rows" onClick={() => setAll(true)}>{more} more</button> : null}
-    </>
+    </div>
   )
 }
 
 const PHONE_FIRST = 3
 
-/** One measure: the main number, the second one, and how it is measured behind the i. */
+/** One measure: the main number, the second one, a bar on the bottom edge, and how it is measured behind the i. */
 function Measure({ m }: { m: PlanMeasure }) {
+  const segments: Segment[] | undefined = m.fill != null ? [{ state: m.id === 'done' || m.id === 'trust' ? 'done' : 'progress', value: m.fill }, { state: 'rest', value: Math.max(0, 1 - m.fill) }] : undefined
   return (
-    <div className="plan-m" data-measure={m.id} {...(m.tone ? { 'data-tone': m.tone } : {})}>
-      <span className="plan-m-label">{m.label}
-        <details className="plan-i"><summary aria-label={`How ${m.label} is measured`}>i</summary><p>{m.note}</p></details>
-      </span>
-      <span className="plan-m-num">{m.value}</span>
-      <span className="plan-m-sub">{m.sub}</span>
-      <span className="plan-m-bar" aria-hidden {...(m.value === '–' ? { 'data-none': '' } : {})}>{m.fill != null ? <span style={{ width: `${Math.max(0, Math.min(1, m.fill)) * 100}%` }} /> : null}</span>
-    </div>
+    <MetricTile
+      className="plan-m"
+      label={m.label}
+      value={m.value}
+      sub={m.sub}
+      info={m.note}
+      notMeasured={m.value === '–'}
+      {...(segments ? { segments } : {})}
+      {...(m.tone === 'down' ? { tone: 'bad' as const } : {})}
+    />
   )
 }
 
 /** The goals as the plan's next layer: each one's share of the plan (a bar as wide as its share), its own bar, done
- *  and landed shares, stuck and on-the-Owner counts; a row opens that goal. */
-function GoalRows({ rows, composition }: { rows: PlanGoalRow[]; composition: string | null }) {
+ *  and work-landed shares, stuck and on-the-Owner counts; a row opens that goal. */
+function GoalRows({ rows, composition, selected }: { rows: PlanGoalRow[]; composition: string | null; selected: string | null }) {
+  const goals = rows.filter(g => g.id !== 'no goal')
+  const total = rows.reduce((n, g) => n + g.items, 0)
+  const href = new Map(goals.map(g => [g.id, g.href]))
   return (
     <section className="plan-goalrows" data-plan-section="goals" aria-label="Goals of the plan">
-      <ul>
-        {rows.map(g => {
-          const body = <>
-            <span className="plan-gr-head"><b>{g.id}</b><span className="plan-gr-title">{g.title}</span></span>
-            <span className="plan-gr-share" title={`${g.items} items · ${Math.round(g.share * 100)}% of the plan`}><span style={{ width: `${Math.max(2, g.share * 100)}%` }} /><em>{g.items} items · {Math.round(g.share * 100)}%</em></span>
-            <Bar bar={g.bar} compact />
-            <span className="plan-gr-nums">
-              <span><b>{g.bar.percent == null ? '–' : `${g.bar.percent}%`}</b> done</span>
-              <span title="Work landed: of the commits the goal's items name, the share on PROD (by commits)"><b>{g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–'}</b> work landed</span>
-              <span {...(g.stuck ? { 'data-tone': 'down' } : {})}><b>{g.stuck}</b> stuck</span>
-              <span {...(g.onOwner ? { 'data-tone': 'down' } : {})}><b>{g.onOwner}</b> on you</span>
-            </span>
-          </>
-          return <li key={g.id}>{g.href ? <a href={g.href} className="plan-gr">{body}</a> : <div className="plan-gr">{body}</div>}</li>
-        })}
-      </ul>
+      <PlanGoalRows
+        total={total}
+        selected={selected}
+        onSelect={id => { const h = href.get(id); if (h) window.location.hash = h.replace(/^#/, '') }}
+        goals={goals.map(g => ({
+          id: g.id,
+          name: g.title,
+          items: g.items,
+          segments: segmentsOf(g.bar),
+          readings: [
+            { key: 'done', value: g.bar.percent == null ? '–' : `${g.bar.percent}%`, label: 'done' },
+            { key: 'landed', value: g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–', label: 'work landed' },
+            { key: 'stuck', value: g.stuck, label: 'stuck', ...(g.stuck ? { tone: 'bad' as const } : {}) },
+            { key: 'owner', value: g.onOwner, label: 'on you', ...(g.onOwner ? { tone: 'warn' as const } : { tone: 'mute' as const }) },
+          ],
+        }))}
+      />
       {composition ? <p className="plan-aside plan-composition">Done, made of its goals: {composition}</p> : null}
     </section>
   )
@@ -182,15 +166,8 @@ function Deps({ d }: { d: PlanDeps }) {
 
 /** The line's note: framed, signed and dated, three lines until opened. */
 function LineNote({ note }: { note: Exclude<LinePlanView['lineNote'], null> }) {
-  const [open, setOpen] = useState(false)
   if ('missing' in note) return <None text={`Line's note: none (${note.missing})`} />
-  return (
-    <aside className="plan-line-note" aria-label="Line's note" title={note.caveat} {...(open ? { 'data-open': '' } : {})}>
-      <span className="plan-aside">{note.byline}{note.stale ? <span data-tone="down"> · older than the line's last change</span> : null}</span>
-      <p>{note.text}</p>
-      <button type="button" className="plan-more-rows" onClick={() => setOpen(o => !o)}>{open ? 'Show less' : 'Show all'}</button>
-    </aside>
-  )
+  return <AgentNote className="plan-line-note" by={note.byline} stale={note.stale} caveat={note.caveat}><p>{note.text}</p></AgentNote>
 }
 
 function Asks({ asks }: { asks: PlanAsk[] }) {
@@ -285,7 +262,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         ) : null}
       </div>
     </>,
-    'tiles': <div data-plan-section="tiles">{heroes}<div className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</div></div>,
+    'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
     'needs-you': <>
       <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
       {v.noCard.length ? <Section name="Says it waits on the Owner, no card" count={v.noCard.length}><Asks asks={v.noCard} /></Section> : null}
@@ -338,11 +315,11 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         <div className="plan-top-nums">{heroes}</div>
         <div className="plan-spark" aria-label="Last 7 days">{v.changed.days.length ? <Days changed={v.changed} /> : <None text="days not measured (why below)" />}</div>
       </header>
-      {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} /> : null}
-      <div className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</div>
+      {v.goalRows.length ? <GoalRows rows={v.goalRows} composition={v.composition} selected={v.goalShown?.id ?? null} /> : null}
+      <MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid>
       <div className="plan-side">
         <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>
-        <div className="plan-note"><Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section></div>
+        <div className="plan-note">{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</div>
         <div className="plan-rest">
           {content['handed-out']}{notesOf('handed-out')}
           <Deps d={v.deps} />
