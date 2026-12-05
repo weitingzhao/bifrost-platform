@@ -440,14 +440,25 @@ function RoundBody({ r }: { r: PlanRounds }) {
       {r.pickedView.groups.map(g => (
         <Fragment key={g.key}>
           <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length}</span></h4>
-          {g.items.length ? (
-            <ul className="plan-round-items">
-              {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}{it.why ? <span className="plan-aside plan-round-why"> · {it.why}</span> : null}</li>)}
-            </ul>
-          ) : <None />}
+          {g.items.length ? <RoundList items={g.items} /> : <None />}
         </Fragment>
       ))}
     </div>
+  )
+}
+
+/** One of a round's two lists. On a phone only the first three show, with "n more" (as Rows), so Now, which the frame
+ *  sits above, is not pushed a screenful of round items down. */
+function RoundList({ items }: { items: NonNullable<PlanRounds['pickedView']>['groups'][number]['items'] }) {
+  const [all, setAll] = useState(false)
+  const more = items.length - PHONE_FIRST
+  return (
+    <>
+      <ul className="plan-round-items plan-round-list" {...(all ? { 'data-all': '' } : {})}>
+        {items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}{it.why ? <span className="plan-aside plan-round-why"> · {it.why}</span> : null}</li>)}
+      </ul>
+      {more > 0 && !all ? <button type="button" className="plan-more-rows" onClick={() => setAll(true)}>{more} more</button> : null}
+    </>
   )
 }
 

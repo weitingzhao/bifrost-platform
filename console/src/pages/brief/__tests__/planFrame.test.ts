@@ -74,4 +74,13 @@ describe('the plan page frame', () => {
     expect(order(html).every(i => i > 0)).toBe(true)
     expect(html).toContain('this line is not run in rounds')
   })
+  // 2026-12-05, task m_01M941F88F: at 390 px Now sat about 1,800 px down, under the round's two whole lists; a phone
+  // shows each list's first three with "n more", as the item groups do (the CSS hides the rest below 768 px).
+  it('gives a round list longer than three a "n more" button', () => {
+    const many = ['I30', 'I31', 'I32', 'I33', 'I34'].map(id => item(id, 'G2', { round: R2, rounds: [stay(R2, 'in_round')] }))
+    const r2 = { ...ledger.rounds![1], items: many.map(m => m.id), outcomes: { in_round: 5 } }
+    const html = page('G2', 'R2', { ...ledger, items: [...ledger.items, ...many], rounds: [ledger.rounds![0], r2] } as unknown as LedgerLine)
+    expect(html).toContain('class="plan-round-items plan-round-list"')
+    expect(html).toMatch(/plan-more-rows">\d+ more</)
+  })
 })
