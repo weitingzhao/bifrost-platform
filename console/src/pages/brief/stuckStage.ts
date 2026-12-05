@@ -101,8 +101,13 @@ function onMain(repo: string, sha: string, at: number | null, reach: Read<Reach>
   const list = u.data.commits ?? []
   const i = list.findIndex(c => sameSha(c.commit, sha))
   const waited = i >= 0 ? list[i].waiting_seconds : sinceCommit
-  if (i < 0) return { stage: 'unknown', why: `${sha.slice(0, 9)} not among ${repo}'s commits not on PROD${u.data.complete === false ? ' (list incomplete)' : ''}` }
   const stgShas = reach.data.released.running.filter(r => r.environment === 'stg' && !r.reason && r.commits?.[repo]).map(r => r.commits![repo])
+  if (i < 0) {
+    // A list cut short holds the newest commits PROD lacks: one not on it is older than all of them, so an STG that runs
+    // a listed commit runs this one too. 2026-12-05 PROD: 98a181a25 read "not placed (list incomplete)".
+    if (u.data.complete === false && stgShas.some(st => list.some(c => sameSha(c.commit, st)))) return { stage: 'stg', waited: sinceCommit }
+    return { stage: 'unknown', why: `${sha.slice(0, 9)} not among ${repo}'s commits not on PROD${u.data.complete === false ? ' (list incomplete)' : ''}` }
+  }
   const onStg = stgShas.some(s => { const k = list.findIndex(c => sameSha(c.commit, s)); return k >= 0 && k <= i })
   return { stage: onStg ? 'stg' : 'main', waited }
 }

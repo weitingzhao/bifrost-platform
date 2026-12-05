@@ -39,6 +39,14 @@ describe('stuck stage', () => {
     expect(stg).toMatchObject({ stage: 'stg', waitedSeconds: 7200, window: 'release window held by local_d303ae46 (platform prod) for 30m' })
     expect(itemStage([ev('aaa000001', 'on PROD')], reach, held, now)).toBeNull()
   })
+  // 2026-12-05 PROD: an older infra commit read "not placed: … not among … (list incomplete)" though STG ran a newer
+  // commit on the cut-short list. One not on a cut-short list is older than every listed one: on STG when STG runs a
+  // listed commit. Positive control: the same list marked complete still says it is not among them.
+  it('places a commit older than a cut-short list on STG when STG runs a listed commit', () => {
+    const cut = (complete: boolean): Read<Reach> => ({ ok: true, data: { released: { running: [{ deliverable: 'platform-stg', environment: 'stg', commits: { 'bifrost-platform': 'ccc000003' } }] }, unreleased: { 'bifrost-platform': { ok: true, data: { repo: 'bifrost-platform', complete, commits: [{ commit: 'ddd000004', waiting_seconds: 1800 }, { commit: 'ccc000003', waiting_seconds: 3600 }] } } } } })
+    expect(itemStage([ev('old000001', 'on main, not on PROD', '2026-12-04T03:30:00Z')], cut(false), held, now)).toMatchObject({ stage: 'stg', waitedSeconds: 86400 })
+    expect(itemStage([ev('old000001', 'on main, not on PROD')], cut(true), held, now)).toEqual({ unknown: 'old000001 not among bifrost-platform\'s commits not on PROD' })
+  })
   it('says what it could not read, never 0', () => {
     expect(itemStage([ev('ddd000004', 'on main, not on PROD')], { ok: false, reason: 'HTTP 500' }, held, now)).toEqual({ unknown: 'delivery not read: HTTP 500' })
     expect(itemStage([{ kind: 'commit', ref: 'bifrost-ui@x1', note: 'on main, not on PROD' }], reach, held, now)).toEqual({ unknown: 'bifrost-ui not read: HTTP 502' })
