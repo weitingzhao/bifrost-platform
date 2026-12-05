@@ -359,7 +359,12 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 	}
 	var commits []Commit
 	if rt.Evidence.Commits != nil {
-		commits, _ = rt.Evidence.Commits(ctx) // no commits read: items read unknown, with the reason
+		var err error
+		if commits, err = rt.Evidence.Commits(ctx); err != nil {
+			if why, ok := ctx.Value(commitsUnreadKey{}).(*string); ok {
+				*why = err.Error()
+			}
+		}
 	}
 	return latest, all, commits, nil
 }
@@ -372,6 +377,13 @@ func (rt Routes) now() time.Time {
 }
 
 func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
+	if why, ok := ctx.Value(commitsUnreadKey{}).(*string); ok && *why != "" && (len(e.Work) > 0 || len(e.Commits) > 0) {
+		st := rt.stateOf(ctx, e, nil)
+		if st.Status == StateUnknown {
+			st.Status, st.Reason = StatePending, "commits not read yet ("+*why+"); read again in a minute"
+		}
+		return st
+	}
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
 	st := rt.stateOf(ctx, e, commits)
 	for i, x := range st.Evidence {
@@ -426,10 +438,15 @@ const readingWait = 2 * time.Second
 
 type readingDeadlineKey struct{}
 
+// commitsUnreadKey holds, per page read, why the commits were not read (load
+// fills it); items that need commits then read pending, not unmeasured.
+type commitsUnreadKey struct{}
+
 // withReadingWait sets the page's one deadline for readings (wall clock: a
 // context deadline is, whatever clock the page reads states by).
 func (Routes) withReadingWait(r *http.Request) *http.Request {
-	return r.WithContext(context.WithValue(r.Context(), readingDeadlineKey{}, time.Now().Add(readingWait)))
+	ctx := context.WithValue(r.Context(), readingDeadlineKey{}, time.Now().Add(readingWait))
+	return r.WithContext(context.WithValue(ctx, commitsUnreadKey{}, new(string)))
 }
 
 func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {

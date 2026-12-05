@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -129,5 +130,30 @@ func TestASlowReadingReadsPendingWithinThePageBudget(t *testing.T) {
 	fast := Routes{Evidence: Evidence{Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 1, true, nil }}}
 	if rv := fast.reading(fast.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context(), ref); rv.Status != StateOK {
 		t.Fatalf("fast reading = %s %q", rv.Status, rv.Reason)
+	}
+}
+
+// Origin STG 2026-12-05 00:23 CT (as TestCachedCommitsDoesNotWaitForAColdBuild):
+// while the lineage builds, the page answers at once and an item that needs
+// commits reads pending with the reason, not unmeasured. Positive control: a
+// note-like item without Work or commits reads as before.
+func TestItemsReadPendingWhileCommitsAreNotRead(t *testing.T) {
+	rt := Routes{Evidence: Evidence{Commits: func(context.Context) ([]Commit, error) {
+		return nil, errors.New("the commit lineage is still being built after a restart")
+	}}}
+	req := rt.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil))
+	ctx := req.Context()
+	var commits []Commit
+	if why, ok := ctx.Value(commitsUnreadKey{}).(*string); ok {
+		var err error
+		commits, err = rt.Evidence.Commits(ctx)
+		*why = err.Error()
+	}
+	st := rt.state(ctx, Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}, commits)
+	if st.Status != StatePending || !strings.Contains(st.Reason, "still being built") {
+		t.Fatalf("item while commits unread = %s %q", st.Status, st.Reason)
+	}
+	if st := rt.state(ctx, Entry{ID: "l/I2", Kind: KindItem}, commits); st.Status != StateUnknown {
+		t.Fatalf("item without Work = %s, want unknown as before", st.Status)
 	}
 }

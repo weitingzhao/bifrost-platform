@@ -652,3 +652,28 @@ func TestATitleOverTheCapIsRefused413AndMarked(t *testing.T) {
 		}
 	}
 }
+
+// Origin STG 2026-12-05 00:23 CT: the first ledger read after a release waited
+// 31.8 s on cold lineage builds and the UI engine gave up at 10 s. A cold
+// window answers at once (not built) and builds in the background; once built
+// it answers the commits (positive control).
+func TestCachedCommitsDoesNotWaitForAColdBuild(t *testing.T) {
+	s, _ := newTestService(t)
+	h := NewHandler(s)
+	if got, ok := h.CachedCommits(14); ok || got != nil {
+		t.Fatalf("cold window = %d commits, ok %v; want not built", len(got), ok)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, ok := h.CachedCommits(14); ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the background build never filled the window")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got, _ := h.CachedCommits(14); len(got) != len(h.Commits(14)) {
+		t.Fatal("a built window answers other commits than Commits")
+	}
+}

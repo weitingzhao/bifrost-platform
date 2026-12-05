@@ -120,6 +120,26 @@ func (h *Handler) Commits(days int) []Commit {
 	return out
 }
 
+// CachedCommits answers like Commits without waiting for a build: when the
+// window has no cached build yet (a new process), it starts one in the
+// background and answers ok false. A page bound to answer in a few seconds
+// reads this instead of waiting out a cold build (STG 2026-12-05: the first
+// ledger read after a release waited 31.8 s on two cold builds).
+func (h *Handler) CachedCommits(days int) ([]Commit, bool) {
+	days = clampDays(days)
+	h.mu.Lock()
+	_, ok := h.cache[days]
+	h.mu.Unlock()
+	if !ok {
+		go func() {
+			defer safego.Recover("lineage.build")
+			_, _, _ = h.build(days)
+		}()
+		return nil, false
+	}
+	return h.Commits(days), true
+}
+
 // filter narrows a cached response without mutating it.
 func filter(resp Response, session, changeID, task string) Response {
 	if session == "" && changeID == "" && task == "" {

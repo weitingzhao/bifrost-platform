@@ -65,6 +65,10 @@ type agentRuntime struct {
 // plan's published read (ownerassembly.PlanLawPlans): since the plan tree is the
 // approvals line's (2026-11-30, LAW-10), legislation names the port and the
 // assembly fills it, so neither domain imports the other.
+// errLineageBuilding is what the ledger reads while the commit lineage has
+// no build yet (a new process): its items read commits not read yet.
+var errLineageBuilding = errors.New("the commit lineage is still being built after a restart")
+
 var lawPlans lawassembly.LawPlansOf = func(ctx context.Context, db eventlog.DB, ids []string) (map[string]lawassembly.LawPlan, error) {
 	got, err := ownerassembly.PlanLawPlans(ctx, db, ids)
 	if err != nil {
@@ -188,8 +192,12 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 					}
 				}
 			}
+			kept, built := s.lineage.CachedCommits(90)
+			if !built {
+				return nil, errLineageBuilding
+			}
 			var out []ownerassembly.LedgerCommit
-			for _, c := range s.lineage.Commits(90) {
+			for _, c := range kept {
 				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, Subject: c.Subject}
 				for _, reach := range c.Reached {
 					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
@@ -273,7 +281,8 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			}
 			if s.lineage != nil {
 				session := strings.TrimPrefix(l.Thread, "thread:")
-				for _, c := range s.lineage.Commits(14) {
+				kept, _ := s.lineage.CachedCommits(90) // the window Commits reads: one build, not two
+				for _, c := range kept {
 					if c.Session == session && (l.LastCommitAt == nil || c.At.After(*l.LastCommitAt)) {
 						at := c.At
 						l.LastCommitAt = &at
@@ -340,15 +349,13 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
-	// A new process starts with an empty lineage cache: the first read of a
-	// window builds it (up to the lineage's build bound) and every request
-	// waiting on that window waits as long. Build the two windows the ledger
-	// reads (commits 90 days, liveness 14 days) in the background at start,
-	// so the first page of lines after a release reads a warm cache.
+	// A new process starts with an empty lineage cache. Build the window the
+	// ledger reads (90 days; liveness reads the same) in the background at
+	// start; until it is built the ledger reads commits as not read yet
+	// instead of waiting (CachedCommits).
 	if s.lineage != nil && role.RunsAPI() {
 		safego.Go("ledger-lineage-warm", func() {
 			s.lineage.Commits(90)
-			s.lineage.Commits(14)
 		})
 	}
 	rt.evidenceCI = s.wireEvidenceGate()
