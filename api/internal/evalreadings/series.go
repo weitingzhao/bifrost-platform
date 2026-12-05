@@ -86,10 +86,6 @@ func seriesPromDay(ctx context.Context, prom Prom, w Window, list []Reading) []R
 	return out
 }
 
-// seriesWarmDays is the series window warmed at start and kept: the CI page
-// reads series=day&days=14 first (9.2 s cold on PROD, 2026-12-05).
-const seriesWarmDays = 14
-
 // newSeriesCache keeps whole series as the readout cache keeps readouts
 // (same keys, hold times and background refresh), in a cache of its own: a
 // series of a window and the readout of the same window are not the same

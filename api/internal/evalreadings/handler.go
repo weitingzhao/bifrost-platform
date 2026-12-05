@@ -37,8 +37,11 @@ func Handler(db func() eventlog.DB, prom func() Prom, lk Lookups, now func() tim
 		week := ClosedWindow(now(), 7)
 		return []Window{ClosedWindow(now(), 1), week, ClosedWindow(week.From, 7)}
 	})
+	// A series is not warmed: every reading of 14 days, cold, ran past its
+	// 30 s on STG (owner asks: context deadline exceeded, 2026-12-05), and
+	// warm would retry it on STG's two connections. A page's narrower series
+	// is computed in its first request and kept from then on.
 	series := newSeriesCache(now)
-	series.warm(db, prom, lk, func() []Window { return []Window{ClosedWindow(now(), seriesWarmDays)} })
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		days := 7

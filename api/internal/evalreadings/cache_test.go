@@ -332,7 +332,7 @@ func TestSeriesCacheComputesOnce(t *testing.T) {
 		calls.Add(1)
 		return []Reading{{Name: "ci_a", Window: w}, {Name: "ci_b", Window: w}}, true, nil
 	}
-	win := ClosedWindow(now, seriesWarmDays)
+	win := ClosedWindow(now, 14)
 	for i := 0; i < 3; i++ {
 		if got, err := c.readings(context.Background(), poolDB{}, nil, Lookups{}, win); err != nil || len(got) != 2 {
 			t.Fatalf("read %d: %v %v", i, got, err)
