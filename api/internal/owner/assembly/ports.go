@@ -25,8 +25,9 @@ type (
 	LedgerRosterSeat   = lineledger.RosterSeat
 )
 
-// LedgerWritableLines is the lines an actor writes the ledger of.
-var LedgerWritableLines = lineledger.WritableLines
+// LedgerWritableLines is the lines an actor writes the ledger of: its roster
+// rows' and those of the senders of the open tasks it carries out.
+var LedgerWritableLines = lineledger.TaskWritableLines
 
 // LedgerApprovalsReading answers a standard's reading from the approval records.
 var LedgerApprovalsReading = lineledger.ApprovalsReading

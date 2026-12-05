@@ -186,14 +186,26 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return ro
 	}
-	// The lines' ledgers: a writer sits the seats the roster gives its thread;
-	// an item's state reads the lineage's commits and the audit's conclusions.
+	// The lines' ledgers: a writer sits the seats the roster gives its thread,
+	// and those of the senders of the open tasks it carries out (an unread
+	// task mailbox only narrows the write to the roster's lines); an item's
+	// state reads the lineage's commits and the audit's conclusions.
 	rt.api.LedgerSeats = func(actorID string) []string {
 		var rows []ownerassembly.LedgerRosterSeat
 		for _, st := range s.catalogScanner().Seats().Seats {
 			rows = append(rows, ownerassembly.LedgerRosterSeat{Seat: st.Seat, Thread: st.Thread, Kind: st.Kind, WorksFor: st.WorksFor, Ended: st.Ended})
 		}
-		return ownerassembly.LedgerWritableLines(rows, actorID)
+		var senders []string
+		if db := rt.api.DB; db != nil && strings.HasPrefix(actorID, "thread:") {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			got, err := coordassembly.CoordOpenTasksExecutedBy(ctx, db, actorID, time.Now())
+			cancel()
+			if err != nil {
+				slog.Warn("ledger: open tasks of the writer not read", "actor", actorID, "err", err)
+			}
+			senders = got
+		}
+		return ownerassembly.LedgerWritableLines(rows, actorID, senders)
 	}
 	// A line owns the debts of its seat's domains (the roster's domain_id and
 	// also_domain_ids). The debt file's copy is the map's (catalog-index class

@@ -183,6 +183,25 @@ func WritableLines(seats []RosterSeat, actorID string) []string {
 	return out
 }
 
+// TaskWritableLines adds to WritableLines the lines whose open tasks the
+// actor carries out: senders are the threads that sent the open tasks it
+// executes (coordination's OpenTasksExecutedBy), and each sender's own seats
+// (not a visit's works_for) become writable while the task stays open. A
+// desk's executor has a new thread each run and no roster row
+// (5-approvals/I11), so this is how it updates the plan of the line it works
+// for; the version's by still names the executor.
+func TaskWritableLines(seats []RosterSeat, actorID string, senders []string) []string {
+	out := WritableLines(seats, actorID)
+	for _, from := range senders {
+		for _, st := range seats {
+			if st.Thread != "" && st.Thread == from && st.Ended == "" && !slices.Contains(out, st.Seat) {
+				out = append(out, st.Seat)
+			}
+		}
+	}
+	return out
+}
+
 // requestRE is an item's request: an approval card or a question, by
 // number or id.
 var requestRE = regexp.MustCompile(`^(approval|question):[A-Za-z0-9_-]{1,64}$`)
