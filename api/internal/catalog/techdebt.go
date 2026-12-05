@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 )
@@ -16,8 +17,9 @@ type techDebtKept struct {
 
 // keepTechDebt keeps the tech-debt list's text when repo holds the index's
 // class tech-debt. The text is kept whole; its rows are parsed by the reader
-// (the ledger), not here. A file gone from the tree is kept as empty.
-func (s *Scanner) keepTechDebt(repo string, t Tree) {
+// (the ledger), not here. A file gone from the tree is kept as empty. The
+// walk of its history for the entries' ages goes one step on (techdebt_age.go).
+func (s *Scanner) keepTechDebt(ctx context.Context, repo string, t Tree) {
 	src, file, ok := s.classSource("tech-debt")
 	if !ok || src != repo {
 		return
@@ -31,6 +33,9 @@ func (s *Scanner) keepTechDebt(repo string, t Tree) {
 	}
 	if out, err := json.Marshal(techDebtKept{Raw: raw, Commit: t.Commit, At: s.now().UTC()}); err == nil {
 		_ = s.kept().Write(keptTechDebt, out)
+	}
+	if found {
+		s.keepTechDebtAges(ctx, repo, file, t)
 	}
 }
 

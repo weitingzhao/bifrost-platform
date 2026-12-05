@@ -83,6 +83,57 @@ func (s *Server) catalogScanner() *catalog.Scanner {
 			}
 			return doc.Commit.Committer.Date, nil
 		}
+		// The tech-debt file's history for its entries' ages: the commits
+		// that change it (git log head -- path, 50 a page) and one commit's
+		// diff. The map reads a bounded number a round (catalog/techdebt_age.go).
+		s.catalog.DebtHistory = &catalog.DebtHistory{
+			Log: func(ctx context.Context, repo, path, head, stop string) ([]catalog.DebtCommit, error) {
+				if s.delivery == nil {
+					return nil, errors.New("delivery is not wired")
+				}
+				s.unitTreesOf()
+				var out []catalog.DebtCommit
+				for page := 1; page <= 40; page++ {
+					q := url.Values{"sha": {head}, "path": {path}, "stat": {"false"}, "verification": {"false"}, "files": {"false"},
+						"limit": {"50"}, "page": {strconv.Itoa(page)}}
+					body, err := s.unitTrees.Get(ctx, url.PathEscape(repo)+"/commits?"+q.Encode(), 4<<20)
+					if err != nil {
+						return nil, err
+					}
+					var listed []struct {
+						SHA    string `json:"sha"`
+						Commit struct {
+							Committer struct {
+								Date time.Time `json:"date"`
+							} `json:"committer"`
+						} `json:"commit"`
+					}
+					if err := json.Unmarshal(body, &listed); err != nil {
+						return nil, fmt.Errorf("gitea: %s commits of %s: %w", repo, path, err)
+					}
+					for _, c := range listed {
+						if c.SHA == stop {
+							return out, nil
+						}
+						out = append(out, catalog.DebtCommit{SHA: c.SHA, At: c.Commit.Committer.Date})
+					}
+					if len(listed) < 50 {
+						if stop != "" {
+							return nil, fmt.Errorf("gitea: %s: %s is not in the history of %s", repo, stop, path)
+						}
+						return out, nil
+					}
+				}
+				return nil, fmt.Errorf("gitea: %s: the history of %s runs past 40 pages", repo, path)
+			},
+			Diff: func(ctx context.Context, repo, sha string) ([]byte, error) {
+				if s.delivery == nil {
+					return nil, errors.New("delivery is not wired")
+				}
+				s.unitTreesOf()
+				return s.unitTrees.Get(ctx, url.PathEscape(repo)+"/git/commits/"+url.PathEscape(sha)+".diff", 16<<20)
+			},
+		}
 	})
 	return s.catalog
 }

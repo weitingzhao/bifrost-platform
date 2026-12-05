@@ -22,6 +22,7 @@ type (
 	LedgerRequestState = lineledger.RequestState
 	LedgerDebt         = lineledger.Debt
 	LedgerDebtSource   = lineledger.DebtSource
+	LedgerDebtAge      = lineledger.DebtAge
 	LedgerRosterSeat   = lineledger.RosterSeat
 )
 

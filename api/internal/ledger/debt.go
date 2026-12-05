@@ -17,13 +17,23 @@ import (
 // map reads the file each round; the ledger cuts it by line: a line owns the
 // debts of its seat's domains. Read-only, nothing is stored.
 
-// DebtSource is the debt file as the map last read it.
+// DebtSource is the debt file as the map last read it. Ages are when each
+// entry first appeared, as the map's walk of the file's history keeps them
+// (nil until the first walk is complete); AgesHead is the walk's last commit.
 type DebtSource struct {
-	Text   []byte
-	Repo   string
-	Path   string
-	Commit string
-	At     time.Time
+	Text     []byte
+	Repo     string
+	Path     string
+	Commit   string
+	At       time.Time
+	Ages     map[string]DebtAge
+	AgesHead string
+}
+
+// DebtAge is the commit that added a debt and its committer time.
+type DebtAge struct {
+	Commit string    `json:"commit"`
+	At     time.Time `json:"at"`
 }
 
 // Debt is what the debt reads stand on; either func nil reads "not measured".
@@ -46,6 +56,10 @@ type DebtEntry struct {
 	Evidence string `json:"evidence,omitempty"`
 	Fix      string `json:"fix,omitempty"`
 	Ratchet  string `json:"ratchet,omitempty"`
+	// FirstSeen is when the entry first appeared in the file (the map's
+	// walk of its history); absent while the walk is not complete or when
+	// the walk never saw it added: not a guess.
+	FirstSeen *DebtAge `json:"first_seen,omitempty"`
 }
 
 // The file's grammar, as scripts/laws/debt_scan.py reads it (the two must
@@ -166,7 +180,14 @@ func (rt Routes) readDebt(ctx context.Context) debtRead {
 	if !ok {
 		return debtRead{why: "the map has not read the debt file yet"}
 	}
-	return debtRead{src: src, entries: parseDebt(src.Text), domains: rt.Debt.Domains()}
+	entries := parseDebt(src.Text)
+	for i := range entries {
+		if a, ok := src.Ages[entries[i].ID]; ok {
+			a := a
+			entries[i].FirstSeen = &a
+		}
+	}
+	return debtRead{src: src, entries: entries, domains: rt.Debt.Domains()}
 }
 
 func (d debtRead) measured() bool { return d.why == "" }
@@ -200,6 +221,10 @@ type debtSourceView struct {
 	Path   string    `json:"path"`
 	Commit string    `json:"commit"`
 	At     time.Time `json:"at"`
+	// AgesMeasured says whether the entries carry first_seen; AgesHead is
+	// the last commit of the file's history the ages were read to.
+	AgesMeasured bool   `json:"ages_measured"`
+	AgesHead     string `json:"ages_head,omitempty"`
 }
 
 // HandleDebt is GET /ledger/debt?line=: the line's debts, each with its id,
@@ -211,7 +236,7 @@ func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 		rt.Host.JSON(w, http.StatusOK, map[string]any{"measured": false, "why": d.why})
 		return
 	}
-	src := debtSourceView{Repo: d.src.Repo, Path: d.src.Path, Commit: d.src.Commit, At: d.src.At}
+	src := debtSourceView{Repo: d.src.Repo, Path: d.src.Path, Commit: d.src.Commit, At: d.src.At, AgesMeasured: d.src.Ages != nil, AgesHead: d.src.AgesHead}
 	if line := strings.TrimSpace(r.URL.Query().Get("line")); line != "" {
 		if !lineRE.MatchString(line) {
 			rt.Host.JSON(w, http.StatusBadRequest, map[string]string{"error": "invalid", "message": "line is a seat id"})

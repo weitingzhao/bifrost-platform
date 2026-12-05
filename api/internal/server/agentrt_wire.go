@@ -290,7 +290,14 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		if !ok {
 			return ownerassembly.LedgerDebtSource{}, false, nil
 		}
-		return ownerassembly.LedgerDebtSource{Text: raw, Repo: "bifrost-trade-infra", Path: "agent-config/TECH_DEBT.md", Commit: commit, At: at}, true, nil
+		src := ownerassembly.LedgerDebtSource{Text: raw, Repo: "bifrost-trade-infra", Path: "agent-config/TECH_DEBT.md", Commit: commit, At: at}
+		if ages, head, ok := s.catalogScanner().TechDebtAges(); ok {
+			src.Ages, src.AgesHead = map[string]ownerassembly.LedgerDebtAge{}, head
+			for id, a := range ages {
+				src.Ages[id] = ownerassembly.LedgerDebtAge{Commit: a.Commit, At: a.At}
+			}
+		}
+		return src, true, nil
 	}
 	rt.api.LedgerDebt.Domains = func() map[string][]string {
 		out := map[string][]string{}

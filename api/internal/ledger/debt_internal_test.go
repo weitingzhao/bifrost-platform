@@ -106,3 +106,34 @@ func TestDebtNotMeasured(t *testing.T) {
 		}
 	}
 }
+
+// Origin: 5-approvals/I10 (2026-12-05), the plan page's oldest debt read "not
+// measured" because no entry carried a date. An entry the map's walk dated
+// carries first_seen; one it never saw added (TD-604 here, the control) has
+// none, and a walk not yet complete dates nothing.
+func TestDebtFirstSeen(t *testing.T) {
+	at := time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)
+	added := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	src := func(a map[string]DebtAge) Routes {
+		return debtRoutes(func(context.Context) (DebtSource, bool, error) {
+			return DebtSource{Text: []byte(debtFixture), Repo: "r", Path: "p", Commit: "abc", At: at, Ages: a, AgesHead: "c9"}, true, nil
+		})
+	}
+	firstSeen := func(got map[string]any) any { return got["entries"].([]any)[0].(map[string]any)["first_seen"] }
+	rt := src(map[string]DebtAge{"TD-602": {Commit: "c1", At: added}})
+	got := getDebt(t, rt, "?line=0-2-catalog")
+	if fs, _ := firstSeen(got).(map[string]any); fs["commit"] != "c1" || fs["at"] != "2026-09-01T12:00:00Z" {
+		t.Fatalf("TD-602: %v", got)
+	}
+	if s := got["source"].(map[string]any); s["ages_measured"] != true || s["ages_head"] != "c9" {
+		t.Fatalf("source: %v", s)
+	}
+	if fs := firstSeen(getDebt(t, rt, "?line=5-approvals")); fs != nil {
+		t.Fatalf("TD-604 was never seen added, got %v", fs)
+	}
+	// Walk not complete: no entry carries a date, and the source says so.
+	got = getDebt(t, src(nil), "?line=0-2-catalog")
+	if firstSeen(got) != nil || got["source"].(map[string]any)["ages_measured"] != false {
+		t.Fatalf("incomplete walk: %v", got)
+	}
+}

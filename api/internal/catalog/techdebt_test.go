@@ -1,7 +1,11 @@
 package catalog
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -28,17 +32,119 @@ func TestTechDebtTextIsKeptWithItsCommit(t *testing.T) {
 			return []byte(body), true, nil
 		}}
 	}
-	s.keepTechDebt("plat", read(true))
+	s.keepTechDebt(context.Background(), "plat", read(true))
 	if _, _, _, ok := s.TechDebt(); ok {
 		t.Fatal("kept from a repository the index does not name")
 	}
-	s.keepTechDebt("infra", read(true))
+	s.keepTechDebt(context.Background(), "infra", read(true))
 	raw, commit, at, ok := s.TechDebt()
 	if !ok || string(raw) != body || commit != "c1" || !at.Equal(now) {
 		t.Fatalf("%q %q %v %v", raw, commit, at, ok)
 	}
-	s.keepTechDebt("infra", read(false))
+	s.keepTechDebt(context.Background(), "infra", read(false))
 	if raw, _, _, ok := s.TechDebt(); !ok || len(raw) != 0 {
 		t.Fatalf("gone file kept as %q", raw)
+	}
+}
+
+// 2026-12-05, 5-approvals/I10: the plan page's Debt part read the oldest debt
+// as not measured, no entry carried a date. The map walks the debt file's
+// history one diff at a time, then follows new commits. What first appeared
+// means: the commit from which the file has held the entry since, so a debt
+// paid (deleted) and added back is dated by its return (control: TD-2), an
+// edited or moved head keeps its date (TD-1), another file's section of a
+// diff is not read (TD-9). Before the walk is complete nothing is answered;
+// a diff that fails stops the round and the next one goes on from there.
+func TestTechDebtAgesWalkTheFileHistory(t *testing.T) {
+	const file = "agent-config/TECH_DEBT.md"
+	t0 := time.Date(2026, 10, 6, 5, 0, 0, 0, time.UTC)
+	at := func(h int) time.Time { return t0.Add(time.Duration(h) * time.Hour) }
+	diff := func(lines ...string) []byte {
+		return []byte("diff --git a/" + file + " b/" + file + "\n--- a/" + file + "\n+++ b/" + file + "\n@@ -1 +1 @@\n" + strings.Join(lines, "\n") + "\n")
+	}
+	history := []DebtCommit{{"c1", at(1)}, {"c2", at(2)}, {"c3", at(3)}, {"c4", at(4)}, {"c5", at(5)}} // oldest first
+	diffs := map[string][]byte{
+		"c1": diff("+### TD-1", "+### TD-2"),
+		"c2": append(diff("+### TD-3"), []byte("diff --git a/x/RATCHETS.md b/x/RATCHETS.md\n+### TD-9\n")...),
+		"c3": diff("-### TD-2", "-### TD-1", "+### TD-1 · edited"),
+		"c4": diff("+### TD-2"),
+		"c5": diff("-### TD-3"),
+	}
+	reads, failOn := 0, ""
+	s := &Scanner{Kept: memKept{}, DebtHistory: &DebtHistory{
+		Log: func(_ context.Context, repo, path, head, stop string) ([]DebtCommit, error) {
+			if repo != "infra" || path != file {
+				return nil, errors.New("wrong file")
+			}
+			var out []DebtCommit
+			for i := len(history) - 1; i >= 0 && history[i].SHA != stop; i-- {
+				if history[i].SHA <= head {
+					out = append(out, history[i])
+				}
+			}
+			return out, nil
+		},
+		Diff: func(_ context.Context, _, sha string) ([]byte, error) {
+			if sha == failOn {
+				return nil, errors.New("gitea down")
+			}
+			reads++
+			return diffs[sha], nil
+		},
+	}}
+	tree := func(head string) Tree { return Tree{Commit: head} }
+
+	// The first walk reaches c3 and fails on c4: no answer yet.
+	failOn = "c4"
+	s.keepTechDebtAges(context.Background(), "infra", file, tree("c5"))
+	if _, _, ok := s.TechDebtAges(); ok || reads != 3 {
+		t.Fatalf("partial walk answered, or read %d diffs", reads)
+	}
+	failOn = ""
+	s.keepTechDebtAges(context.Background(), "infra", file, tree("c5"))
+	ages, head, ok := s.TechDebtAges()
+	if !ok || head != "c5" || reads != 5 {
+		t.Fatalf("walk: ok=%v head=%s reads=%d", ok, head, reads)
+	}
+	want := map[string]FirstSeen{"TD-1": {"c1", at(1)}, "TD-2": {"c4", at(4)}}
+	if fmt.Sprint(ages) != fmt.Sprint(want) {
+		t.Fatalf("ages %v, want %v", ages, want)
+	}
+	// Nothing new on the file: no read. A new commit: only its diff is read.
+	s.keepTechDebtAges(context.Background(), "infra", file, tree("c5"))
+	history = append(history, DebtCommit{"c6", at(6)})
+	diffs["c6"] = diff("+### TD-4")
+	s.keepTechDebtAges(context.Background(), "infra", file, tree("c6"))
+	ages, _, _ = s.TechDebtAges()
+	if reads != 6 || ages["TD-4"] != (FirstSeen{"c6", at(6)}) || ages["TD-1"] != (FirstSeen{"c1", at(1)}) {
+		t.Fatalf("follow-up: reads=%d ages=%v", reads, ages)
+	}
+}
+
+// The round's budget: a long history is walked techDebtDiffsPerRound diffs a
+// round, and only the last round answers.
+func TestTechDebtAgesWalkIsBounded(t *testing.T) {
+	var history []DebtCommit
+	for i := 0; i < techDebtDiffsPerRound+5; i++ {
+		history = append(history, DebtCommit{SHA: fmt.Sprintf("c%03d", i)})
+	}
+	reads := 0
+	s := &Scanner{Kept: memKept{}, DebtHistory: &DebtHistory{
+		Log: func(_ context.Context, _, _, _, stop string) ([]DebtCommit, error) {
+			var out []DebtCommit
+			for i := len(history) - 1; i >= 0 && history[i].SHA != stop; i-- {
+				out = append(out, history[i])
+			}
+			return out, nil
+		},
+		Diff: func(context.Context, string, string) ([]byte, error) { reads++; return nil, nil },
+	}}
+	s.keepTechDebtAges(context.Background(), "infra", "f", Tree{Commit: "h"})
+	if _, _, ok := s.TechDebtAges(); ok || reads != techDebtDiffsPerRound {
+		t.Fatalf("first round: ok=%v reads=%d", ok, reads)
+	}
+	s.keepTechDebtAges(context.Background(), "infra", "f", Tree{Commit: "h"})
+	if _, _, ok := s.TechDebtAges(); !ok || reads != techDebtDiffsPerRound+5 {
+		t.Fatalf("second round: ok=%v reads=%d", ok, reads)
 	}
 }

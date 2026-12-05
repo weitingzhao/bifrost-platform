@@ -166,6 +166,9 @@ type Scanner struct {
 	// CommitTime is when a repository's commit landed (nil: new commits are
 	// not timed, the daily points carry no waits).
 	CommitTime func(ctx context.Context, repo, commit string) (time.Time, error)
+	// DebtHistory reads the tech-debt file's history for its entries' ages
+	// (nil: the ages are not measured).
+	DebtHistory *DebtHistory
 
 	mu sync.Mutex // one scan at a time
 
@@ -279,7 +282,7 @@ func (s *Scanner) ScanOnce(ctx context.Context, repo string) (Pool, error) {
 				s.keepHomesList(repo, t)
 				s.keepLawExempt(repo, t)
 				s.keepLawAssign(repo, t)
-				s.keepTechDebt(repo, t)
+				s.keepTechDebt(ctx, repo, t)
 				s.keepReleaseRules(repo, t)
 				s.keepTradeDomains(repo, t)
 				s.keepHomes(repo, t, now)
