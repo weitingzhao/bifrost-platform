@@ -52,8 +52,8 @@
       "line": "10-cockpit",
       "shows": "ledger.line",
       "blocks": [
-        "plan-rounds",
         "plan-goal",
+        "plan-rounds",
         "plan-now",
         "plan-tiles",
         "plan-stages",
@@ -287,6 +287,28 @@
       }
     },
     {
+      "id": "plan-goal",
+      "product": "plan",
+      "kind": "block",
+      "name": "Goal",
+      "answers": "What the line is for, in its own words",
+      "ask": [
+        "目标是什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=goal",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "shows": "ledger.goal",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
       "id": "plan-rounds",
       "product": "plan",
       "kind": "block",
@@ -302,7 +324,7 @@
       "owner": "ui",
       "line": "10-cockpit",
       "shows": "ledger.round",
-      "within": null,
+      "within": "plan-goal",
       "reads": [
         "/api/v1/agentrt/ledger/lines/<line>"
       ],
@@ -402,28 +424,6 @@
         "/api/v1/agentrt/tasks",
         "/api/v1/agentrt/ledger/lines/<line>",
         "/api/v1/agentrt/messages"
-      ],
-      "params": {
-        "line": "required"
-      }
-    },
-    {
-      "id": "plan-goal",
-      "product": "plan",
-      "kind": "block",
-      "name": "Goal",
-      "answers": "What the line is for, in its own words",
-      "ask": [
-        "目标是什么"
-      ],
-      "ask_source": "guessed",
-      "url": "#brief?b=line-plan&line=<line>&part=goal",
-      "owner": "ui",
-      "line": "10-cockpit",
-      "shows": "ledger.goal",
-      "within": null,
-      "reads": [
-        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
