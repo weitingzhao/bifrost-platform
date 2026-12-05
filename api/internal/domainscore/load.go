@@ -200,14 +200,23 @@ func routes(root string) (map[string]int, error) {
 }
 
 // ReportsOnly says that the test's doc comment, the line right above its
-// func, starts "// not-a-wall:": the codeguard convention for a check lowered
-// to reporting only (LAW-17 四), which logs and no longer fails CI.
+// func, marks a check lowered to reporting only (LAW-17 四), which logs and no
+// longer fails CI: a wall declaration with "tier: probe" (the walls reading's
+// rule 23, as walls.list[].tier reads it), or the older "// not-a-wall:".
 func ReportsOnly(src []byte, test string) bool {
 	lines := strings.Split(string(src), "\n")
 	for i, line := range lines {
 		if strings.HasPrefix(line, "func "+test+"(t *testing.T)") {
-			return i > 0 && strings.HasPrefix(strings.TrimSpace(lines[i-1]), "// not-a-wall:")
+			if i == 0 {
+				return false
+			}
+			doc := strings.TrimSpace(lines[i-1])
+			return strings.HasPrefix(doc, "// not-a-wall:") ||
+				strings.HasPrefix(doc, "// wall:") && probeTier.MatchString(doc)
 		}
 	}
 	return false
 }
+
+// probeTier is a declaration's "tier: probe" field (catalog walls, rule 22).
+var probeTier = regexp.MustCompile(`\btier:\s*probe\b`)

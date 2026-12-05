@@ -124,8 +124,10 @@ func TestTheBaseIsScoredForImportsThatPointUp(t *testing.T) {
 }
 
 func TestReportsOnlyReadsTheDocLineAboveTheTest(t *testing.T) {
-	src := []byte("// not-a-wall: reports only\nfunc TestWall(t *testing.T) {}\n// wall: x\nfunc TestOther(t *testing.T) {}\n")
-	if !ReportsOnly(src, "TestWall") || ReportsOnly(src, "TestOther") || ReportsOnly(src, "TestMissing") {
+	src := []byte("// not-a-wall: reports only\nfunc TestWall(t *testing.T) {}\n// wall: x law: LAW-10 tier: block\nfunc TestOther(t *testing.T) {}\n" +
+		"// wall: codeguard.y law: LAW-10 三 tier: probe\nfunc TestProbe(t *testing.T) {}\n")
+	// 2026-12-05: walls rule 23 declares a recording-only codeguard test tier: probe instead of not-a-wall.
+	if !ReportsOnly(src, "TestWall") || ReportsOnly(src, "TestOther") || ReportsOnly(src, "TestMissing") || !ReportsOnly(src, "TestProbe") {
 		t.Error("ReportsOnly must follow the doc line right above each test")
 	}
 }
