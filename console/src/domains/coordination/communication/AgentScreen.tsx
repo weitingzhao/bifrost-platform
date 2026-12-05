@@ -16,6 +16,8 @@ import { DOMAIN_GLYPH } from '@/domains/owner/city/gen2/content/domainGlyphs'
 import { roomLandmark } from './roomLandmarks'
 import { cameWith, noteAddress, usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
+import { usePlatformAuth } from '@/hooks/usePlatformAuth'
+import { postOwnerNote } from '@/api/agentMessages'
 import './agentScreen.css'
 
 const glyphOf = (domain: string): string | undefined => DOMAIN_GLYPH[domain]
@@ -57,6 +59,8 @@ export default function AgentScreen() {
     noteAddress(window.location.hash)
   }
   const status = useShellStatusLine()
+  // Writing a note is the Owner's: only the admin sign-in gets the box (the send route records admin as owner).
+  const { canAdmin } = usePlatformAuth()
   // Return: the place this journey came from (the trail every view's frame reads).
   const back = useJourneyBack()
   const city = cityLanding(snapshot, projection)
@@ -73,6 +77,7 @@ export default function AgentScreen() {
       <AgentWorld framed snapshot={snapshot} history={history} stationImage="/communication/station.png" cityHref={city} glyphOf={glyphOf} landmarkOf={roomLandmark} consoleHref={communicationHref('console', selected)} selectedId={selected}
         through={through} onThrough={setThrough} onProjection={setProjection}
         scope={scope} onScopeChange={next=>{setScope(next);writeAddress(selected,next.member)}}
+        onNote={canAdmin ? (to, text) => postOwnerNote(to, text) : undefined}
         onSelected={id=>{setSelected(id);writeAddress(id,scope.member)}} />
     </div>
   </div>
