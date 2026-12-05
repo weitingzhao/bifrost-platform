@@ -111,24 +111,46 @@ type Spawned struct {
 }
 
 // Spawned lists the desktop threads whose beats named the thread that
-// started them, one per sidebar thread, from its newest session that named
-// one; heard since `since` (zero: all kept). For a reading in the same
-// process (the map's workforce read hangs side sessions under the seat that
-// opened them). Read-only.
+// started them, one per sidebar thread, the opener from its newest session
+// that named one; heard since `since` (zero: all kept). Title and LastBeat
+// are over all the sidebar's sessions: a session resumed or compacted into a
+// new one does not send spawned_from again, and its beats are still that
+// thread's. For a reading in the same process (the map's workforce read
+// hangs side sessions under the seat that opened them). Read-only.
 func (h *Handler) Spawned(_ context.Context, since time.Time) ([]Spawned, error) {
 	st, err := h.rec.State()
 	if err != nil {
 		return nil, err
 	}
 	by := map[string]Spawned{}
+	opened := map[string]time.Time{}
 	for _, t := range st.Threads {
-		if t.Sidebar == "" || t.SpawnedFrom == "" || t.At.Before(since) {
+		if t.Sidebar == "" || t.SpawnedFrom == "" {
 			continue
 		}
-		if cur, ok := by[t.Sidebar]; ok && !t.At.After(cur.LastBeat) {
+		if cur, ok := opened[t.Sidebar]; ok && !t.At.After(cur) {
 			continue
 		}
-		by[t.Sidebar] = Spawned{Sidebar: t.Sidebar, SpawnedFrom: t.SpawnedFrom, Title: t.Title, LastBeat: t.At}
+		by[t.Sidebar], opened[t.Sidebar] = Spawned{Sidebar: t.Sidebar, SpawnedFrom: t.SpawnedFrom}, t.At
+	}
+	titled := map[string]time.Time{}
+	for _, t := range st.Threads {
+		s, ok := by[t.Sidebar]
+		if !ok {
+			continue
+		}
+		if t.At.After(s.LastBeat) {
+			s.LastBeat = t.At
+		}
+		if cur, ok := titled[t.Sidebar]; t.Title != "" && (!ok || t.At.After(cur)) {
+			s.Title, titled[t.Sidebar] = t.Title, t.At
+		}
+		by[t.Sidebar] = s
+	}
+	for k, s := range by {
+		if s.LastBeat.Before(since) {
+			delete(by, k)
+		}
 	}
 	out := make([]Spawned, 0, len(by))
 	for _, s := range by {

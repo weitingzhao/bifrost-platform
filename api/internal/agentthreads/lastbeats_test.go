@@ -69,6 +69,36 @@ func TestSpawnedListsSideThreadsOncePerSidebar(t *testing.T) {
 	}
 }
 
+// Origin: 2026-12-05, coordination line's letter: on PROD the side
+// sessions' last_beat read 9 to 15 hours old while they worked, because
+// LastBeat came only from the session that sent spawned_from, and a session
+// resumed or compacted into a new one does not send it again. LastBeat and
+// Title are now the sidebar's newest over all its sessions. Control: before
+// the fix local_a read the opener session's beat (two days old) and was left
+// out of the window.
+func TestSpawnedLastBeatIsTheSidebarsNewest(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "s.json"))
+	at := time.Date(2026, 12, 5, 16, 0, 0, 0, time.UTC)
+	if err := store.Update(func(st *State) error {
+		st.Threads = map[string]Thread{
+			"claude/t1": {Thread: "t1", Vendor: "claude", Sidebar: "local_a", SpawnedFrom: "local_p", Title: "first", At: at.Add(-48 * time.Hour)},
+			"claude/t2": {Thread: "t2", Vendor: "claude", Sidebar: "local_a", Title: "resumed", At: at},
+			"claude/t3": {Thread: "t3", Vendor: "claude", Sidebar: "local_a", At: at.Add(-time.Hour)},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(NewRecorder(store, DefaultConfig()), DefaultConfig(), nil, nil)
+	got, err := h.Spawned(context.Background(), at.Add(-24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].SpawnedFrom != "local_p" || got[0].Title != "resumed" || !got[0].LastBeat.Equal(at) {
+		t.Fatalf("%+v", got)
+	}
+}
+
 // Origin: same letter. A beat's spawned_from that fails the thread-id rule,
 // or names the beat's own sidebar, is dropped instead of refusing the beat.
 // Control: a well-formed opener is kept.
