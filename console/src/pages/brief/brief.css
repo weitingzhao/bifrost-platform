@@ -194,7 +194,12 @@
 .brief[data-wide] { max-width: 1440px; }
 .brief-method { margin-top: 10px; }
 .brief-method summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
-.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'top' 'goals' 'measures' 'delivery' 'side' 'main' 'foot'; }
+.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rounds' 'top' 'goals' 'measures' 'delivery' 'side' 'main' 'foot'; }
+.plan-rounds { grid-area: rounds; min-width: 0; }
+.plan-rounds-shown { margin: 8px 0 0; }
+.plan-round-items { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.plan-round-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.plan-round-items code { font-size: 12px; color: var(--muted-foreground); }
 /* How far it got and the rhythm (LANE-FACE2-STAGES): side by side from 1200 up (5:7), one above the other below. */
 .plan-delivery { grid-area: delivery; display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
 .plan-page > .plan-head { grid-area: head; margin: 0; }
@@ -214,13 +219,13 @@
 .plan-page .plan-section { margin-top: 0; }
 .plan-page .plan-section + .plan-section, .plan-rest > * + *, .plan-main > * + * { margin-top: 16px; }
 @media (min-width: 1200px) {
-  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'top top' 'goals goals' 'measures measures' 'delivery delivery' 'main side' 'foot foot'; }
+  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'rounds rounds' 'top top' 'goals goals' 'measures measures' 'delivery delivery' 'main side' 'foot foot'; }
   .plan-delivery { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .plan-top { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); align-items: end; }
   .plan-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .plan-page { grid-template-areas: 'head' 'top' 'goals' 'needs' 'measures' 'delivery' 'main' 'note' 'rest' 'foot'; }
+  .plan-page { grid-template-areas: 'head' 'rounds' 'top' 'goals' 'needs' 'measures' 'delivery' 'main' 'note' 'rest' 'foot'; }
   .plan-side { display: contents; }
   .plan-needs { grid-area: needs; }
   .plan-note { grid-area: note; }

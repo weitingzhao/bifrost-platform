@@ -9,6 +9,7 @@ import type { HandedOut } from './handedOut'
 import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
 import type { DebtView } from './lineDebt'
 import type { PlanRhythm, PlanStages } from './deliveryStages'
+import type { PlanRounds } from './planRounds'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -57,6 +58,8 @@ export type PlanItem = {
    *  line's own word, or nothing. */
   /** Where its commits wait (ready / main / STG) and for how long, from the delivery reads; late past a day. */
   stage: { text: string; late: boolean; title?: string } | null
+  /** The round it came over from, while it is in the round it was carried to ("from R1"). */
+  fromRound?: { text: string; title: string } | null
   measure: 'reading' | 'commits' | 'items' | 'self' | 'none'
   /** Who is on it and when it last moved (started items only); null for the rest. */
   activity: ItemActivity | null
@@ -87,7 +90,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; items: number; href: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['goal', 'tiles', 'stages', 'rhythm', 'needs-you', 'in-progress', 'recent', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['rounds', 'goal', 'tiles', 'stages', 'rhythm', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -163,12 +166,16 @@ export type LinePlanView = {
   /** The last day on the line, newest first, and why part of it is not read. */
   recent: { rows: RecentRow[]; reason: string | null }
   /** How far the work got through main, STG and PROD, by item; and when each commit passed them. */
+  /** The line's rounds; null for a line that writes none (its page is as before). */
+  rounds: PlanRounds | null
   stages: PlanStages
   rhythm: PlanRhythm
 }
 
 /** Each section's name and what it answers: the head of a section shown alone and its "only this" link. */
 export const SECTION_INFO: Record<PlanSectionId, { name: string; answers: string }> = {
+  'rounds': { name: 'Rounds', answers: 'The line\'s rounds of work, past, now and next, and what each handed on' },
+  'candidates': { name: 'Candidates', answers: 'Open items in no round yet, under a goal a round covers: what the next round may take' },
   'goal': { name: 'Goal', answers: 'What the line is for, in its own words' },
   'tiles': { name: 'At a glance', answers: 'How far the plan is, by the ledger\'s rule, and the eight measures' },
   'stages': { name: 'How far it got', answers: 'Of the items with commits, how many have all of them on main, on STG and on PROD' },

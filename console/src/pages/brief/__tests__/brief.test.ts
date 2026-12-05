@@ -17,7 +17,7 @@ import { linesPlanBlock } from '../linesBlocks'
 describe('brief address', () => {
   it('reads blocks, pipeline and days', () => {
     const s = parseBriefHash('#brief?b=ci-runs,ci-failures&pipeline=platform&days=1')
-    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, line: null, goal: null, part: null, ciPart: null, words: false, days: 1, as: 'page', view: 'table', notes: [], ignored: 0 })
+    expect(s).toEqual({ blocks: ['ci-runs', 'ci-failures'], pipeline: 'platform', domain: null, line: null, goal: null, round: null, part: null, ciPart: null, words: false, days: 1, as: 'page', view: 'table', notes: [], ignored: 0 })
   })
   it('opens every block but the line blocks for a bare #brief', () => {
     expect(parseBriefHash('#brief').blocks).toEqual([...DEFAULT_BLOCKS])

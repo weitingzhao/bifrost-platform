@@ -7,6 +7,7 @@ import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, DEBT_AGE_NOT_MEASURED, debtView } from './lineDebt'
 import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages'
+import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
 
@@ -73,6 +74,9 @@ export type LedgerEntry = {
   progress?: { done: number; total: number; unit: string } | null
   /** The commits, audits and cards that say the state (commit: repo@sha, note = where the lineage sees it). */
   evidence?: CommitEvidence[]
+  /** The round of the line it is in now (<line>/R<n>), and every stay of it in a round, oldest first. */
+  round?: string
+  rounds?: LedgerRoundStay[]
 }
 
 export type LedgerStandard = { id: string; title: string; parent?: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
@@ -96,6 +100,10 @@ export type LedgerLine = {
   window_days?: number
   /** Each day's moves, oldest first, when the read asked ?days=N. */
   daily?: LedgerDay[]
+  /** The line's rounds in id order and its candidates (open items in no round, under a goal a round lists); absent
+   *  for a line that writes no round. */
+  rounds?: LedgerRound[]
+  candidates?: LedgerCandidate[]
   computed_at?: string
 }
 
@@ -204,7 +212,7 @@ export const measureOf = (e: LedgerEntry): MeasuredBy =>
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
 
-export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}, tasks?: Read<TaskList>, part: PlanSectionId[] | null = null): Block {
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null, release: ReleaseRead = {}, tasks?: Read<TaskList>, part: PlanSectionId[] | null = null, round: string | null = null): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): goal, items, Work keys, waits and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions; cards and questions are the platform's`,
@@ -261,6 +269,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now, release.sessions) : null)
   const lineTasks = tasks?.ok ? tasks.data.tasks : []
   const liveAsked = release.lineage != null
+  // When each round of the line ended: the chip on an item carried out of it says so.
+  const roundEnds = new Map((read.data.rounds ?? []).map(r => [r.id, r.ended]))
   const planItem = (e: LedgerEntry, live = false): PlanItem => {
     const st = stateWord(e)
     const stage = e.status === 'ok' ? null : stageOfItem(e)
@@ -280,6 +290,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
       stage: stageLine(stage),
+      fromRound: fromRoundOf(e, roundEnds),
       activity,
       unverified: tasksOfItem(e, lineTasks).filter(t => t.unverified).map(t => ({ task: t.task_id, by: t.to.replace(/^thread:/, ''), text: t.unverified! })),
       flow: activity ? flowOf(e, activity, stage && 'stage' in stage ? { text: stage.text, waitedSeconds: stage.waitedSeconds } : null, lineTasks, seatSession, release, now) : null,
@@ -346,6 +357,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const doneTotalServed = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
   const stages = stagesOf([...open, ...done], measureOf, hasKey, release.lineage, { served: done.length, total: doneTotalServed })
   const rhythm = rhythmOf(open, done, hasKey, release.lineage, now)
+  // Rounds over the whole line (a round spans goals); its current round's main number is its items at PROD.
+  const roundItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
+  const roundHref = (r: string | null) => `#brief?b=line-plan&line=${encodeURIComponent(line)}${goal ? `&goal=${encodeURIComponent(goal)}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
+  const rounds: PlanRounds | null = roundsOf(read.data.rounds, read.data.candidates, roundItems, line, round, roundHref,
+    items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now)
   const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
@@ -393,6 +409,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(lineNote && !('missing' in lineNote) ? [[{ text: `${lineNote.byline}${lineNote.stale ? ' · older than the line\'s last change' : ''}: ${lineNote.text}`, span: 5, title: lineNote.caveat }]] : []),
       ...(stuck ? [[{ text: stuck.text, span: 5 }]] : []),
     ],
+    rounds: rounds ? roundRows(rounds) : [],
+    candidates: rounds ? [head('Candidates', rounds.candidates.length || 'none'), ...rounds.candidates.map(c => [{ text: c.title, sub: c.id }, { text: c.status ?? '–' }, muted('–'), muted('–'), c.added ? { text: `${agoText(c.added, now)} ago` } : muted('–')])] : [],
     stages: stageRows(stages, bar.percent, donePair),
     rhythm: [head('Delivery rhythm', rhythm.reason ?? `${rhythm.commits} commits reached PROD in ${rhythm.releases} releases${rhythm.medianMinutes != null ? ` · commit to PROD median ${rhythm.medianMinutes} min` : ''}`),
       ...rhythm.rows.map(r => {
@@ -522,6 +540,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const inWindow = l.window_days ? `in the lineage's last ${l.window_days} days` : "in the lineage's recent window (its length is not served on this read)"
   const said = (entries: LedgerEntry[]) => words ? entries.filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   const sectionNotes: Record<PlanSectionId, string[]> = {
+    'rounds': rounds ? [`Rounds: ${rounds.shown} From the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of its items are at PROD, by the stages' rule (every commit there; items that release nothing or have no commit are left out); the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
+    'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
     'goal': [
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
@@ -577,9 +597,23 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, rounds, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
+}
+
+/** The rounds as text-face rows: one per round (its state, main number, dates, what it handed on), then the picked
+ *  round's items by how they left it when it is not the round going on. */
+function roundRows(r: PlanRounds): Cell[][] {
+  const out: Cell[][] = [[{ text: `— Rounds (${r.cards.length} · showing ${r.picked})`, span: 5 }]]
+  r.cards.forEach((c, i) => {
+    out.push([{ text: c.title, sub: c.tag }, { text: c.main ? `${c.main.value} ${c.main.label}` : '–' }, { text: c.lines.join(' · ') || '–' }, c.dates ? { text: c.dates } : muted('–'), muted(i < r.links.length && r.links[i] ? `hands on ${r.links[i]}` : '–')])
+  })
+  if (r.pickedView) for (const g of r.pickedView.groups) {
+    out.push([{ text: `  ${g.name}`, span: 5 }])
+    for (const it of g.items) out.push([{ text: `    ${it.title}`, sub: it.id }, { text: it.status ?? '–' }, { text: it.note ?? '–' }, muted('–'), muted('–')])
+  }
+  return out
 }
 
 /** The stages as text-face rows: each stage's share and counts, why it falls short, the done share apart, and what the

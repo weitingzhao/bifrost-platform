@@ -1,10 +1,11 @@
 import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
-import { Activity, AgentNote, DayBars, DeliveryRhythm, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
+import { Activity, AgentNote, DayBars, DeliveryRhythm, RoundTrack, StageBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, Section as SectionCard, SectionPage, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
 import { DEBT_AGE_NOT_MEASURED } from './lineDebt'
 import { type PlanRhythm, type PlanStages, clockText, clockTicks } from './deliveryStages'
+import type { PlanRounds } from './planRounds'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { PLAN_SECTIONS, SECTION_INFO, type PlanSectionId } from './planView'
@@ -95,7 +96,8 @@ function Row({ it }: { it: PlanItem }) {
     <PlanRow
       state={it.overdue ? 'overdue' : ITEM_STATE[it.state] ?? 'idle'}
       name={it.title}
-      {...(it.stage || it.unverified.length ? { chips: <>
+      {...(it.stage || it.unverified.length || it.fromRound ? { chips: <>
+        {it.fromRound ? <PlanChip tone="quiet" title={it.fromRound.title}>{it.fromRound.text}</PlanChip> : null}
         {it.unverified.length ? <PlanChip tone="warn" title="Its delivery says what it did not verify: open the row">unverified</PlanChip> : null}
         {it.stage ? <PlanChip tone={it.stage.late ? 'warn' : 'quiet'} {...(it.stage.title ? { title: it.stage.title } : {})}>{it.stage.text}</PlanChip> : null}
       </> } : {})}
@@ -237,6 +239,48 @@ function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; 
 }
 
 /** When each item's commits reached main, STG and PROD, on one clock. */
+/** The line's rounds on one track; under it, a round that is not the one going on with its items by how they left it. */
+function Rounds({ r }: { r: PlanRounds }) {
+  return (
+    <div data-plan-section="rounds">
+      <RoundTrack
+        label="Rounds"
+        picked={r.picked}
+        links={r.links}
+        rounds={r.cards.map(c => ({
+          key: c.id, when: c.when, tag: c.tag, name: c.title, href: c.href,
+          ...(c.dates ? { dates: c.dates } : {}),
+          ...(c.main ? { main: c.main } : {}),
+          ...(c.bar.length ? { bar: c.bar } : {}),
+          lines: c.lines, step: { label: c.step.label, ...(c.step.sub ? { sub: c.step.sub } : {}) },
+        }))}
+      />
+      <p className="plan-aside plan-rounds-shown">{r.shown}{r.pickedView ? <> <a href={r.pickedView.back}>Back to the round going on</a></> : null}</p>
+      {r.pickedView ? r.pickedView.groups.map(g => (
+        <Fragment key={g.key}>
+          <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length}</span></h4>
+          <ul className="plan-round-items">
+            {g.items.map(it => <li key={it.id}><b>{it.title}</b> <code>{it.id}</code>{it.note ? <PlanChip>{it.note}</PlanChip> : null}</li>)}
+          </ul>
+        </Fragment>
+      )) : null}
+    </div>
+  )
+}
+
+/** Open items in no round yet, under a goal a round covers: what the next round may take. Not in any round's numbers. */
+function Candidates({ r }: { r: PlanRounds }) {
+  return (
+    <Section id="candidates" name="Candidates" count={r.candidates.length || undefined}>
+      {r.candidates.length ? (
+        <ul className="plan-round-items">
+          {r.candidates.map(c => <li key={c.id}><b>{c.title}</b> <code>{c.id}</code></li>)}
+        </ul>
+      ) : <None text="none: every open item under the rounds' goals is in a round" />}
+    </Section>
+  )
+}
+
 function Rhythm({ r }: { r: PlanRhythm }) {
   const now = r.to
   const foot = `${r.commits} commit${r.commits === 1 ? '' : 's'} reached PROD in ${r.releases} release${r.releases === 1 ? '' : 's'}${r.medianMinutes != null ? ` · commit to PROD median ${r.medianMinutes} min` : ''} · "main" is the commit's own time`
@@ -392,6 +436,8 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         ) : null}
       </div>
     </>,
+    'rounds': v.rounds ? <Rounds r={v.rounds} /> : null,
+    'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
     'rhythm': <Rhythm r={v.rhythm} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
@@ -467,6 +513,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     <Frame.Provider value={{ base: whole, card: false, alone: false }}>
     <div className="plan plan-page">
       {head}
+      {v.rounds ? <div className="plan-rounds">{content.rounds}{notesOf('rounds')}</div> : null}
       <header className="plan-top">
         {content.goal}
         <div className="plan-top-nums">{heroes}</div>
@@ -494,6 +541,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         {content['in-progress']}{notesOf('in-progress')}
         {content.recent}{notesOf('recent')}
         {content['not-started']}{notesOf('not-started')}
+        {v.rounds ? <>{content.candidates}{notesOf('candidates')}</> : null}
         {content.done}{notesOf('done')}
       </div>
       <footer className="plan-foot">{method}{notesOf('changed')}</footer>
