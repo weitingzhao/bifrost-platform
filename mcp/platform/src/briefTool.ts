@@ -73,18 +73,20 @@ export async function briefText(
 /** The note's media type, body and limit, as the Console's notes reader checks them (console/src/pages/brief/briefNotes.ts):
  *  a JSON body, because the UI engine forwards only JSON answers. */
 export const NOTE_MEDIA = 'application/json'
-export const noteBody = (text: string, days?: number): string => JSON.stringify({ kind: 'brief-note', text, ...(days != null ? { days } : {}) })
+export const noteBody = (text: string, days?: number, line?: string): string => JSON.stringify({ kind: 'brief-note', text, ...(days != null ? { days } : {}), ...(line !== undefined ? { line } : {}) })
+export const NOTE_LINE = /^[a-z0-9][a-z0-9-]{1,63}$/
 export const NOTE_MAX = 4000
 
 export const PUT_BRIEF_NOTE_DESCRIPTION =
-  'Put your words on a person\'s #brief page beside the system\'s blocks, for what the blocks cannot answer (a cause, what you did, advice); the conversation then needs only one line pointing at the page. Stores the text (at most 4000 characters, plain text, shown as text) as an agent runtime artifact of kind brief and answers its note id (twelve hex digits) and the token to put in the address\'s b list where the note should stand, e.g. #brief?b=ci-highlights,note-<id>,ci-runs. The page shows it framed apart, with who stored it and when (the platform\'s record) and that numbers in it are your statement, not a reading (LAW-8). The text is never in the address. A note never changes: put the changed text again for a new id; the old address keeps the old words. days (1 to 31): the window your words are about, when they say better or worse; put the same days in the address. The page marks the note with it and says so when the page shows another window. The page shows notes stored in the last 90 days. Nothing to say: put no note. No block for what was asked: still record brief:no-block with the note id (progress-blocks skill).'
+  'Put your words on a person\'s #brief page beside the system\'s blocks, for what the blocks cannot answer (a cause, what you did, advice); the conversation then needs only one line pointing at the page. Stores the text (at most 4000 characters, plain text, shown as text) as an agent runtime artifact of kind brief and answers its note id (twelve hex digits) and the token to put in the address\'s b list where the note should stand, e.g. #brief?b=ci-highlights,note-<id>,ci-runs. The page shows it framed apart, with who stored it and when (the platform\'s record) and that numbers in it are your statement, not a reading (LAW-8). The text is never in the address. A note never changes: put the changed text again for a new id; the old address keeps the old words. days (1 to 31): the window your words are about, when they say better or worse; put the same days in the address. The page marks the note with it and says so when the page shows another window. The page shows notes stored in the last 90 days. line (optional): a seat or line id matching ^[a-z0-9][a-z0-9-]{1,63}$; stores it with the note so the line can find its latest words without knowing the note id. Nothing to say: put no note. No block for what was asked: still record brief:no-block with the note id (progress-blocks skill).'
 
 /** Stores a note; answers its id and the address token. */
-export async function putBriefNote(text: string, put: (input: { kind: string; content: string; media_type: string }) => Promise<unknown>, days?: number): Promise<unknown> {
+export async function putBriefNote(text: string, put: (input: { kind: string; content: string; media_type: string }) => Promise<unknown>, days?: number, line?: string): Promise<unknown> {
+  if (line !== undefined && (typeof line !== 'string' || !NOTE_LINE.test(line))) return { error: 'invalid line: expected a seat or line id matching ^[a-z0-9][a-z0-9-]{1,63}$' }
   const t = text.trim()
   if (t === '') return { error: 'empty note: put no note when there is nothing to say' }
   if (t.length > NOTE_MAX) return { error: `note is ${t.length} characters; at most ${NOTE_MAX}` }
-  const content = noteBody(t, days)
+  const content = noteBody(t, days, line)
   const stored = await put({ kind: 'brief', content, media_type: NOTE_MEDIA })
   const { createHash } = await import('node:crypto')
   const id = createHash('sha256').update(content, 'utf8').digest('hex').slice(0, 12)

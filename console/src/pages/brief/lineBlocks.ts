@@ -1,4 +1,5 @@
 import { type TaskList, HANDOFF_WINDOW, handedOutOf, handoffRows } from './handedOut'
+import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
@@ -17,7 +18,12 @@ export const LINE_BLOCKS = ['lines-plan', 'line-plan', 'needs-owner', 'line-aliv
 export type LineBlockId = (typeof LINE_BLOCKS)[number]
 
 /** The delivery reads line-plan places open work with (services-reach's, and the release window). */
-export type ReleaseRead = { reach?: Read<Reach>; window?: Read<ReleaseWindowResponse> }
+export type ReleaseRead = {
+  reach?: Read<Reach>
+  window?: Read<ReleaseWindowResponse>
+  /** The line's newest note (put_brief_note with line): its own words on where it stands, shown on top. */
+  note?: BriefNote | { missing: string }
+}
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
 const stageLine = (s: ReturnType<typeof itemStage>): PlanItem['stage'] =>
@@ -285,6 +291,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const waitingOnYou = needsYou.length
   const inProgressParts = { inProgress: inProgress.filter(i => i.state !== 'waiting').length, waiting: inProgress.filter(i => i.state === 'waiting').length }
   const partsText = `${inProgressParts.inProgress} in progress · ${inProgressParts.waiting} waiting`
+  // The line's own words on top: its newest note, stale once the ledger changed after it was written.
+  const newestChange = [...(l.items ?? []), ...(l.done?.recent ?? [])].map(e => e.changed_at ?? e.since ?? '').sort().at(-1) || null
+  const lineNote = release.note == null ? null
+    : 'missing' in release.note ? { missing: release.note.missing }
+      : { byline: noteByline(release.note).replace(/^Agent's note/, "Line's note"), text: release.note.text, stale: newestChange != null && Date.parse(release.note.at) < Date.parse(newestChange), caveat: NOTE_CAVEAT }
   const stuck = releaseRead ? stuckSummary(started, started.map(stageOfItem), release.window, now) : null
 
   const count = (st: string) => keyed.filter(e => e.status === st).length
@@ -324,7 +335,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     it.changed ? { text: it.changed, ...(it.changedTitle ? { title: it.changedTitle } : {}) } : muted('–'),
   ]
   const sectionRows: Partial<Record<PlanSectionId, Cell[][]>> = {
-    tiles: stuck ? [[{ text: stuck.text, span: 5 }]] : [],
+    tiles: [
+      ...(lineNote && !('missing' in lineNote) ? [[{ text: `${lineNote.byline}${lineNote.stale ? ' · older than the line\'s last change' : ''}: ${lineNote.text}`, span: 5, title: lineNote.caveat }]] : []),
+      ...(stuck ? [[{ text: stuck.text, span: 5 }]] : []),
+    ],
     'needs-you': [
       head('Needs you', needsYou.length || 'none'),
       ...needsYou.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state, ...(a.red ? { tone: 'down' as const } : {}) }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')]),
@@ -359,6 +373,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
     ],
     'tiles': [
+      ...(lineNote ? ['missing' in lineNote ? `Line's note: none shown (${lineNote.missing}). A line puts one with put_brief_note line=<seat>.` : `Line's note: the line's newest note (put_brief_note with line); ${NOTE_CAVEAT}${lineNote.stale ? ' Written before the ledger last changed for this line.' : ''}`] : []),
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
@@ -401,7 +416,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
     notes: sections.flatMap(s => s.notes),
   }
 }

@@ -66,4 +66,23 @@ describe('stuck stage', () => {
     expect(without.plan.stuck).toBeNull()
     expect(without.plan.inProgress[0].stage).toBeNull()
   })
+  // 2026-12-04 PROD: the line's explanation of a page that did not move lived only in a chat (owner_said 64343f32);
+  // the line's newest note (put_brief_note line=) now sits on top of line-plan, marked stale once the ledger moved.
+  it("shows the line's newest note on top, stale once the ledger changed after it, and why when there is none", () => {
+    const ledger: LedgerLine = { id: '10-cockpit', items: [{ id: '10-cockpit/I1', kind: 'item', title: 'x', work: ['LANE-X'], since: '2026-12-05T02:00:00Z', status: 'pending' }] }
+    const note = (at: string) => ({ id: 'abcdefabcdef', text: 'Fixes are on main; the release is queued.', by: 'thread:local_f43355c1-4ea1-48a8-a330-2b37224a3b2e', at })
+    const fresh = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, null, {}, null, { note: note('2026-12-05T03:20:00Z') })
+    if (fresh.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(fresh.plan.lineNote).toMatchObject({ text: 'Fixes are on main; the release is queued.', stale: false })
+    expect((fresh.plan.lineNote as { byline: string }).byline).toMatch(/^Line's note · thread:local_f43355c1 · /)
+    expect(fresh.rows[0][0].text).toMatch(/^Line's note · .*: Fixes are on main/)
+    const old = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, null, {}, null, { note: note('2026-12-05T01:00:00Z') })
+    if (old.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(old.plan.lineNote).toMatchObject({ stale: true })
+    expect(old.rows[0][0].text).toContain("older than the line's last change")
+    const none = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, null, {}, null, { note: { missing: 'no note written for this line in the last 90 days' } })
+    if (none.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(none.plan.lineNote).toEqual({ missing: 'no note written for this line in the last 90 days' })
+    expect(none.notes?.join(' ')).toContain("Line's note: none shown (no note written for this line in the last 90 days)")
+  })
 })

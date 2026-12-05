@@ -183,6 +183,12 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
         <Tile label="Not started" value={String(t.notStarted)} />
       </div>
       {v.stuck ? <p className="plan-aside plan-stuck">{v.stuck}</p> : null}
+      {v.lineNote && !('missing' in v.lineNote) ? (
+        <aside className="plan-line-note" aria-label="Line's note" title={v.lineNote.caveat}>
+          <span className="plan-aside">{v.lineNote.byline}{v.lineNote.stale ? <span data-tone="down"> · older than the line's last change</span> : null}</span>
+          <p>{v.lineNote.text}</p>
+        </aside>
+      ) : null}
       <details className="plan-more">
         <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits + v.measured.items} of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open</span></summary>
         {v.standards.length ? (

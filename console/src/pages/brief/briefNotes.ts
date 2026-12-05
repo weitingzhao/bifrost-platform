@@ -16,17 +16,20 @@ export const LEGACY_NOTE_MEDIA = 'text/x-brief-note'
 export const LEGACY_NOTE = 'stored as plain text by an older put_brief_note, which this page cannot read; reconnect the MCP and put the note again'
 
 /** The stored body of a note: what put_brief_note writes and readNotes checks. days is the window (days=N) the agent
- *  wrote it for, when it said one: a note's "better" or "worse" is about that window, not whatever the page shows. */
-export function noteBody(text: string, days?: number): string {
-  return JSON.stringify({ kind: NOTE_KIND, text, ...(days != null ? { days } : {}) })
+ *  wrote it for, when it said one: a note's "better" or "worse" is about that window, not whatever the page shows.
+ *  line identifies the seat or line whose latest note can be found without an artifact id. */
+export function noteBody(text: string, days?: number, line?: string): string {
+  return JSON.stringify({ kind: NOTE_KIND, text, ...(days != null ? { days } : {}), ...(line !== undefined ? { line } : {}) })
 }
 
-/** The note's words (and the window it was written for) from a stored body, or null when the body is not a brief note. */
-export function noteText(body: string): { text: string; days?: number } | null {
+type NoteWords = { text: string; days?: number; line?: string }
+
+/** The note's words, window and line from a stored body, or null when the body is not a brief note. */
+export function noteText(body: string): NoteWords | null {
   try {
-    const o = JSON.parse(body) as { kind?: unknown; text?: unknown; days?: unknown }
+    const o = JSON.parse(body) as { kind?: unknown; text?: unknown; days?: unknown; line?: unknown }
     if (!o || o.kind !== NOTE_KIND || typeof o.text !== 'string') return null
-    return { text: o.text, ...(typeof o.days === 'number' && Number.isInteger(o.days) && o.days > 0 ? { days: o.days } : {}) }
+    return { text: o.text, ...(typeof o.days === 'number' && Number.isInteger(o.days) && o.days > 0 ? { days: o.days } : {}), ...(typeof o.line === 'string' && /^[a-z0-9][a-z0-9-]{1,63}$/.test(o.line) ? { line: o.line } : {}) }
   } catch {
     return null
   }
@@ -42,12 +45,50 @@ export const NOTE_ID = /^[0-9a-f]{12}$/
 export const NOTE_PAGES = 5
 
 export type NoteMeta = { artifact_id: string; artifact_kind?: string; media_type?: string; created_by_actor_id?: string; created_at?: string }
-export type BriefNote = { id: string; text: string; by: string; at: string; days?: number } | { id: string; missing: string }
+export type BriefNote = { id: string; text: string; by: string; at: string; days?: number; line?: string } | { id: string; missing: string }
 
 type ListGet = (path: string) => Promise<unknown>
 type TextGet = (path: string) => Promise<{ media_type: string; text: string }>
 
 const BASE = '/api/v1/agentrt/artifacts'
+
+function storedNote(m: NoteMeta, words: NoteWords): BriefNote {
+  return { id: m.artifact_id.replace(/^sha256:/, '').slice(0, 12), ...words, text: words.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '' }
+}
+
+/** The latest note for a line, using the artifact list's newest-first order. Bound body reads independently of
+ *  list pages: a page can contain many other lines' notes. A failed read must not pass an older note off as latest. */
+export async function latestLineNote(line: string, list: ListGet, text: TextGet, now = Date.now()): Promise<BriefNote | { missing: string }> {
+  const since = new Date(now - NOTE_DAYS * 86_400_000).toISOString()
+  let before = ''
+  let reads = 0
+  for (let page = 0; page < NOTE_PAGES; page++) {
+    let body: unknown
+    try {
+      body = await list(`${BASE}?${new URLSearchParams({ kind: 'brief', since, limit: '100', ...(before ? { before } : {}) })}`)
+    } catch (e) {
+      return { missing: `notes not read: ${e instanceof Error ? e.message : String(e)}` }
+    }
+    const o = (body ?? {}) as { artifacts?: NoteMeta[]; next?: string }
+    for (const m of o.artifacts ?? []) {
+      if (m.created_at && Date.parse(m.created_at) < Date.parse(since)) continue
+      if (m.media_type && !m.media_type.startsWith(NOTE_MEDIA)) continue
+      if (reads === 20) return { missing: 'latest line note not found: cap of 20 body reads reached' }
+      reads++
+      try {
+        const t = await text(`${BASE}/${m.artifact_id}`)
+        const words = noteText(t.text)
+        if (words?.line === line) return storedNote(m, words)
+      } catch (e) {
+        return { missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
+      }
+    }
+    if (!o.next) return { missing: `no note written for this line in the last ${NOTE_DAYS} days` }
+    if (reads === 20) return { missing: 'latest line note not found: cap of 20 body reads reached' }
+    before = o.next
+  }
+  return { missing: `latest line note not found: cap of ${NOTE_PAGES} list pages reached` }
+}
 
 /** The notes an address names, in its order: each with its words, author and time, or why it is not shown. */
 export async function readNotes(ids: readonly string[], list: ListGet, text: TextGet, now = Date.now()): Promise<BriefNote[]> {
@@ -85,7 +126,7 @@ export async function readNotes(ids: readonly string[], list: ListGet, text: Tex
       const t = await text(`${BASE}/${m.artifact_id}`)
       const words = noteText(t.text)
       if (words === null) return { id, missing: 'this id is not a brief note' }
-      return { id, text: words.text.slice(0, NOTE_MAX), by: m.created_by_actor_id ?? 'unknown', at: m.created_at ?? '', ...(words.days ? { days: words.days } : {}) }
+      return storedNote(m, words)
     } catch (e) {
       return { id, missing: `note not read: ${e instanceof Error ? e.message : String(e)}` }
     }

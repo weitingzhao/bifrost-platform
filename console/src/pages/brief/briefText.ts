@@ -9,7 +9,7 @@ import { type Block, type BriefSources, type Evaluation, type Read, type Service
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
-import { type BriefNote, NOTE_CAVEAT, noteByline, noteWindow, readNotes } from './briefNotes'
+import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes } from './briefNotes'
 
 /*
  * What a recipe reads, and the agent's text face, kept free of React and of the Console's fetch helpers so the
@@ -248,11 +248,13 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
 
 /** get_brief's whole answer: the recipe's blocks as the text face, read now from the platform. */
 export async function briefTextFromPlatform(spec: BriefSpec, get: PlatformGet, now = Date.now(), getText?: PlatformGetText): Promise<string> {
-  const [{ sources, evaluation }, notes] = await Promise.all([
+  const lineNoteFor = spec.blocks.includes('line-plan') ? spec.line : null
+  const [{ sources, evaluation }, notes, lineNote] = await Promise.all([
     readBriefSources(spec, get),
     getText ? readNotes(spec.notes.map(n => n.id), get, getText, now) : Promise.resolve(spec.notes.map(n => ({ id: n.id, missing: 'notes are not read here' }))),
+    lineNoteFor && getText ? latestLineNote(lineNoteFor, get, getText, now) : Promise.resolve(lineNoteFor ? { missing: 'notes are not read here' } : undefined),
   ])
-  return briefText(spec, buildBlocks(spec, sources), headLine(spec, evaluation, now), false, notes)
+  return briefText(spec, buildBlocks(spec, lineNote ? { ...sources, lineNote } : sources), headLine(spec, evaluation, now), false, notes)
 }
 
 /** A platform GET of a body that is not JSON: its media type and text. */

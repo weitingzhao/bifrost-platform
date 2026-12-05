@@ -106,6 +106,8 @@ export type LinePlanView = {
   inProgressParts: { inProgress: number; waiting: number }
   /** One line on top: what moved in the last day and what of the open work waits on landing or release, by stage; null when the delivery reads were not asked. */
   stuck: string | null
+  /** The line's newest note on top (its byline, words, stale once the ledger changed after it), why none, or null when not read. */
+  lineNote: { byline: string; text: string; stale: boolean; caveat: string } | { missing: string } | null
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
   notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }

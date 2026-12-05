@@ -67,7 +67,7 @@ import { FIND_CAPABILITY_DESCRIPTION, findCapability, isMiss, reportMiss } from 
 import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
-import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, briefText, putBriefNote } from './briefTool.js'
+import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, NOTE_LINE, briefText, putBriefNote } from './briefTool.js'
 const SERVER_NAME = 'mcp-server-platform'
 const SERVER_VERSION = '0.1.0'
 const bridgeFocus = process.env.MCP_BRIDGE_FOCUS?.trim().toLowerCase() ?? ''
@@ -909,8 +909,8 @@ reg(
 reg(
   'put_brief_note',
   PUT_BRIEF_NOTE_DESCRIPTION,
-  { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse') },
-  async ({ text, days }) => jsonResult(await putBriefNote(text, putArtifact, days)),
+  { text: z.string().min(1).max(4000).describe('The note, plain text'), days: z.number().int().min(1).max(31).optional().describe('The window the words are about (the address days), when they say better or worse'), line: z.string().regex(NOTE_LINE).optional().describe('The seat or line this note is for; lets its latest note be found without an id') },
+  async ({ text, days, line }) => jsonResult(await putBriefNote(text, putArtifact, days, line)),
 )
 
 reg(

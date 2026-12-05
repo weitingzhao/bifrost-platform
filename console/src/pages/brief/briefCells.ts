@@ -1,8 +1,8 @@
 import type { TaskList } from './handedOut'
+import type { BriefNote } from './briefNotes'
 import type { LedgerLines } from './linesBlocks'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { PlanSectionId, PlanView } from './planView'
-import type { BriefNote } from './briefNotes'
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
@@ -78,6 +78,8 @@ export type BriefSources = {
   reach?: Read<Reach>
   /** Who holds the release window now (line-plan: a release stage names it). */
   releaseWindow?: Read<ReleaseWindowResponse>
+  /** The line's newest note (put_brief_note with line), shown on top of line-plan, or why none is. */
+  lineNote?: BriefNote | { missing: string }
   /** The roster's seats with the thread that sits each (GET /api/v1/catalog/seats): a session named by its line. */
   seats?: Read<SeatEntry[]>
   /** One line's ledger (line-plan; line= in the address). */

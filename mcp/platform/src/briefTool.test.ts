@@ -87,3 +87,23 @@ test('put_brief_note stores the text and answers the address token', async () =>
   await putBriefNote('Worse than Dec 2.', async i => { withDays.push(i); return {} }, 1)
   assert.equal(withDays[0].content, JSON.stringify({ kind: 'brief-note', text: 'Worse than Dec 2.', days: 1 }))
 })
+
+// 2026-12-04 PROD: a line's page explanation lived only in chat (owner_said 64343f32-982a-41c1-bd7c-3b50d2f7da09).
+test('put_brief_note stores a line that the Console can read, and refuses invalid ids before storing', async () => {
+  const { putBriefNote, BRIEF_MODULES } = await import('./briefTool.js')
+  const { noteText } = await import(new URL('briefNotes.ts', BRIEF_MODULES).href)
+  const stored: { content: string }[] = []
+  const put = async (i: { content: string }) => { stored.push(i); return {} }
+  await putBriefNote('  Waiting for the deploy.  ', put, undefined, '10-cockpit')
+  assert.deepEqual(JSON.parse(stored[0].content), { kind: 'brief-note', text: 'Waiting for the deploy.', line: '10-cockpit' })
+  assert.deepEqual(noteText(stored[0].content), { text: 'Waiting for the deploy.', line: '10-cockpit' })
+  await putBriefNote('One day.', put, 1, '10-cockpit')
+  assert.deepEqual(JSON.parse(stored[1].content), { kind: 'brief-note', text: 'One day.', days: 1, line: '10-cockpit' })
+  for (const line of ['', 'a', 'UPPER', ' line', 'line ', 'line_id', 'line/id', 'line\n', '-line', 'x'.repeat(65), null, 10]) {
+    const result = await putBriefNote('A note.', put, undefined, line as string) as { error: string }
+    assert.match(result.error, /invalid line/)
+  }
+  assert.equal(stored.length, 2)
+  for (const line of ['ab', 'x'.repeat(64)]) await putBriefNote('A note.', put, undefined, line)
+  assert.equal(stored.length, 4)
+})
