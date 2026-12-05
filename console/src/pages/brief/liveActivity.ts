@@ -19,8 +19,9 @@ export const LINEAGE_PATH = '/api/v1/lineage?days=2'
  *  bursts; half an hour without one is the first point the page calls it not moving. */
 export const MOVING_MINUTES = 30
 export const RECENT_HOURS = 24
-/** The page asks again this often while it is open. */
-export const LIVE_REFRESH_MS = 30_000
+/** The page asks again this often while it is open and in front (a hidden tab does not ask). Each ask reads the
+ *  ledger, which reads every commit's release step: 30 s with pages left open multiplied that load (事故 2026-12-05). */
+export const LIVE_REFRESH_MS = 60_000
 
 export type LineageCommit = {
   repo: string

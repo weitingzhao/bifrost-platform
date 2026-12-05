@@ -217,7 +217,7 @@ export function BriefPage() {
   const seats = useQuery({ queryKey: ['brief', 'seats'], queryFn: ({ signal }) => fetchSeats(signal), enabled: wantsSeats, staleTime: 300_000, retry: false })
   const signers = seats.data ? seatByThread(seats.data) : null
   const taskSession = seats.data?.find(s => s.seat === spec.line)?.thread
-  // line-plan asks again every 30 s while the page is open: the items' activity, Recent and the ledger move by themselves.
+  // line-plan asks again every LIVE_REFRESH_MS while the page is open and in front (not while the tab is hidden): the items' activity, Recent and the ledger move by themselves.
   const live = plan.tasks ? { refetchInterval: LIVE_REFRESH_MS, refetchIntervalInBackground: false } : {}
   // The task letters need the map for the sub-lines: the same cached read as the workforce query, so one request serves both.
   const client = useQueryClient()
