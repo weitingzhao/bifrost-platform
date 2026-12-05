@@ -446,7 +446,7 @@ function RoundBody({ r }: { r: PlanRounds }) {
     <div className="plan-round-body">
       {r.pickedView.groups.map(g => (
         <Fragment key={g.key}>
-          <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length}</span></h4>
+          <h4 className="plan-sub">{g.name} <span className="plan-group-n">{g.items.length - (g.others ?? 0)}</span>{g.others ? <span className="plan-aside"> + {g.others} from other lines, not counted</span> : null}</h4>
           {g.items.length ? <RoundList items={g.items} /> : <None />}
         </Fragment>
       ))}

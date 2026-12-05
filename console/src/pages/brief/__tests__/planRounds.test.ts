@@ -38,7 +38,9 @@ describe('roundsOf', () => {
     expect(r.cards[1].main).toEqual({ value: '2 of 3', label: 'items fully on PROD' })
     expect(r.cards[1].lines[0]).toBe('2 fully on PROD · 1 partly on PROD')
     expect(r.cards[1].lines).toContain('1 new · 2 carried in')
-    expect(r.cards[1].lines.some(l => l.startsWith('Done 13%'))).toBe(true)
+    // Task m_01M943QJ53, 2026-12-05: R2's card read 14 items and 5 fully on PROD over lists of Done 2 + Open 16; the
+    // card's done count is now its own lists' (the same members), and the PROD count says what it counts.
+    expect(r.cards[1].lines).toContain('0 of 3 done (all on PROD and nothing more to come: the list below); fully on PROD counts released commits')
     expect(r.cards[2]).toMatchObject({ title: 'not scheduled', main: { value: '1', label: 'candidate' } })
   })
   it('round=R1 shows R1 with the same two lists, where each open item went on its row', () => {
@@ -95,7 +97,7 @@ describe('fromRoundOf', () => {
     expect(done.items.map(i => i.id)).toEqual(['11-station/I52'])
     expect(open.items.at(-1)).toMatchObject({ id: '8-2-comm-desk/I39', note: "8-2-comm-desk's item", why: 'waits on roster:11-station' })
     expect(r.cards[1].main).toEqual({ value: '2 of 3', label: 'items fully on PROD' })
-    expect(r.cards[1].lines).toContain('1 new · 2 carried in · 2 from other lines')
+    expect(r.cards[1].lines).toContain('1 new · 2 carried in · 2 from other lines, listed, not counted')
   })
 
   // a6541214, 2026-12-05: for about a minute after each platform release the lineage is not built; the ledger marks
@@ -109,6 +111,6 @@ describe('fromRoundOf', () => {
     const r = roundsOf(unread, [], entries, L, null, href, items => stages(items.length), now)!
     expect(r.cards[0].main).toEqual({ value: 'reading', label: '11 items being read after a release' })
     expect(r.cards[0].lines[0]).not.toMatch(/0 done|open/)
-    expect(r.cards[1].lines).toContain("Done – (3 items being read after a release) (the ledger's rule: all on PROD and nothing more to come)")
+    expect(r.cards[1].lines).toContain('Done – (3 items being read after a release)')
   })
 })

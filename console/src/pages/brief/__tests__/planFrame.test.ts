@@ -57,7 +57,7 @@ describe('the plan page frame', () => {
     expect(whole.replace(/ title="[^"]*"/g, '')).not.toContain('问任何一条线计划做了多少')
     expect(whole).toContain('pick a goal to see its rounds')
     expect(whole).toContain('Showing Whole line')
-    expect(page('G1', null)).toContain('G1 is not run in rounds')
+    expect(page('G1', null)).toContain('One round · whole goal')
     const g2 = page('G2', null)
     expect(g2).toContain('计划这一圈落地：问任何一条线计划做了多少')
     expect(g2).toContain('This round aims at')

@@ -46,8 +46,8 @@ describe('goal, then round', () => {
     const p = plan(null)
     expect(p.tiles.scope).toBe(6)
     expect(p.rounds).toBeNull()
-    expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'not run in rounds'], ['G2', 4, 'R2 now']])
-    expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'not run in rounds'], ['G2', 'R2 now']])
+    expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'whole goal'], ['G2', 4, 'R2 now']])
+    expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'whole goal'], ['G2', 'R2 now']])
     expect(p.scope?.label).toBe('Showing Whole line · 6 items')
   })
   it('a goal run in rounds counts its round going on by default; G1 is not in it', () => {
@@ -73,11 +73,14 @@ describe('goal, then round', () => {
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     expect(b.plan.bar.percent).toBeLessThan(100)
   })
-  it('a goal not run in rounds shows its items with no timeline', () => {
+  // Task m_01M943QJ53, 2026-12-05: G2 had round cards and G1 one sentence; a goal with no round written is one round,
+  // the whole goal, drawn with the same card, scope line and two lists, its numbers the sections' below.
+  it('a goal not run in rounds is one round, the whole goal, counted as the sections are', () => {
     const p = plan(null, 'G1')
-    expect(p.rounds).toBeNull()
+    expect(p.rounds?.cards.map(c => [c.tag, c.main?.value])).toEqual([['One round · whole goal', `0 of ${p.tiles.scope}`]])
+    expect(p.rounds?.pickedView?.groups.reduce((n, g) => n + g.items.length, 0)).toBe(p.tiles.scope)
     expect(p.tiles.scope).toBe(2)
-    expect(p.scope?.label).toBe('Showing G1 · not run in rounds · 2 items')
+    expect(p.scope?.label).toBe('Showing G1 › Whole goal · one round: no round written in the ledger · 2 items')
   })
   // Its control: a line that writes no round counts the whole line as before; the frame says so in the same words.
   it('a line with no rounds is as before', () => {

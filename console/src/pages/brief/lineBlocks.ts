@@ -263,8 +263,21 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     for (let p = e.parent, n = 0; p && n < 20; p = parentIdOf.get(p), n++) if (p === goalId) return true
     return false
   }
-  // The rounds on this view: the goal's own; under All only rounds over several goals (no goal of their own).
-  const hereRounds = allRounds.filter(r => goalOfRound(r) === goalId)
+  // The rounds on this view: the goal's own; under All only rounds over several goals (no goal of their own). A goal
+  // with no round written is drawn as one round, the whole goal (task m_01M943QJ53): the same card, scope line and two
+  // lists as a goal run in rounds, over the goal's items and standards, so its numbers are the sections' below.
+  const ownRounds = allRounds.filter(r => goalOfRound(r) === goalId)
+  const wholeGoal = (g: string): LedgerRound => {
+    const items = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
+    const stds = (read.data.standards ?? []).filter(st => cutByPlatform || under(st))
+    return {
+      id: `${line}/whole`, title: theGoal?.title ?? short(g), parent: g, state: 'current', implicit: true,
+      items: items.filter(e => cutByPlatform || under(e)).map(e => e.id), standards: stds.map(st => st.id),
+      standard_states: stds.map(st => ({ id: st.id, title: st.title, status: st.reading?.status ?? 'unknown', reason: st.reading?.reason ?? 'no reading' })),
+      rollup: theGoal?.rollup ?? null,
+    }
+  }
+  const hereRounds = ownRounds.length || !goalId ? ownRounds : [wholeGoal(goalId)]
   // With rounds here, every section counts the picked round's items; its standards are the round's own when it names them.
   const scope = roundScopeOf(hereRounds, read.data.candidates, round)
   const scoped = scope != null
@@ -286,7 +299,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const allItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
   const roundNowOf = (g: string): string | null => {
     const rs = allRounds.filter(r => goalOfRound(r) === g)
-    if (!rs.length) return allRounds.length ? 'not run in rounds' : null
+    if (!rs.length) return allRounds.length ? 'whole goal' : null
     const cur = rs.find(r => r.state === 'current')
     if (cur) return `${short(cur.id)} now`
     const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
@@ -367,7 +380,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // What the round going on still lacks: its close conditions (the standards it names, each with its state now) and its open items.
   const goingOn = scope?.kind === 'round' && scope.state === 'current' ? scope : null
   const closing = {
-    round: goingOn?.id ?? null, items: goingOn ? [...inProgress, ...notStartedItems] : [],
+    round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: goingOn ? [...inProgress, ...notStartedItems] : [],
     conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null })),
   }
   const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
@@ -429,7 +442,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // Rounds over the whole line (a round spans goals); its current round's main number is how many of all its items are fully on PROD.
   const roundItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
   // Switching rounds leaves the goal behind: the goals on offer are the new round's.
-  const roundHref = (r: string | null) => `#brief?b=line-plan&line=${encodeURIComponent(line)}${goalId ? `&goal=${encodeURIComponent(short(goalId))}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
+  const roundHref = (r: string | null): string => r === 'whole' ? roundHref(null) : `#brief?b=line-plan&line=${encodeURIComponent(line)}${goalId ? `&goal=${encodeURIComponent(short(goalId))}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
   // The candidates of this goal's rounds: open items in no round under it.
   const parentOf = new Map(allItems.map(e => [e.id, e.parent]))
   const hereCandidates = (read.data.candidates ?? []).filter(c => !goalId || parentOf.get(c.id) === goalId)
@@ -441,8 +454,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // What the page counts, in words, on every view of a line with rounds.
   const nItems = open.length + doneTotal
   // The one place the page says what it counts: goal › round, then how and how many.
-  const where = [goalId ? short(goalId) : 'Whole line', scope?.kind === 'round' ? scope.id : scope?.kind === 'next' ? 'Next' : null].filter(Boolean).join(' › ')
-  const how = scope?.kind === 'round' ? (scope.state === 'current' ? 'the round going on' : scope.state === 'past' ? 'past: counted as of now, not as it closed' : scope.state)
+  const where = [goalId ? short(goalId) : 'Whole line', scope?.kind === 'round' ? (scope.implicit ? 'Whole goal' : scope.id) : scope?.kind === 'next' ? 'Next' : null].filter(Boolean).join(' › ')
+  const how = scope?.kind === 'round' ? scope.implicit ? 'one round: no round written in the ledger' : (scope.state === 'current' ? 'the round going on' : scope.state === 'past' ? 'past: counted as of now, not as it closed' : scope.state)
     : scope?.kind === 'next' ? 'the candidates for the next round' : goalId && allRounds.length ? 'not run in rounds' : null
   const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items` }
   const tiles = {
