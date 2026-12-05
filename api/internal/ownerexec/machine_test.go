@@ -108,6 +108,24 @@ func TestMachineChildUsesAccountHomeWithNoInheritedCredential(t *testing.T) {
 	}
 }
 
+// TD-619 (#909, 2026-12-05): a cluster card on work-mac exited 2 because the
+// child's fixed environment dropped the worker's KUBECONFIG. The worker's own
+// KUBECONFIG reaches the child; the control is that another variable of the
+// worker's (the credential file) still does not.
+func TestMachineChildGetsTheWorkersKubeconfig(t *testing.T) {
+	t.Setenv("KUBECONFIG", "/var/db/bifrost-owner-exec-host/work-mac/kubeconfig")
+	t.Setenv("OWNER_EXEC_HOST_TOKEN_FILE", "/secret-fixture")
+	out := runMachineCommand(context.Background(), "printf '%s|%s' \"${KUBECONFIG-unset}\" \"${OWNER_EXEC_HOST_TOKEN_FILE-unset}\"", t.TempDir(), time.Second)
+	if out.ExitCode == nil || *out.ExitCode != 0 || out.OutputTail != "/var/db/bifrost-owner-exec-host/work-mac/kubeconfig|unset" {
+		t.Fatalf("unexpected child result: %+v", out)
+	}
+	t.Setenv("KUBECONFIG", "")
+	out = runMachineCommand(context.Background(), "printf '%s' \"${KUBECONFIG-unset}\"", t.TempDir(), time.Second)
+	if out.OutputTail != "unset" {
+		t.Fatalf("an empty KUBECONFIG is not passed on: %+v", out)
+	}
+}
+
 // TD-578: run the same verifier, claim, command and result HTTP protocol an
 // enrolled machine uses. The two credentials and every command are fixtures.
 func TestMachineTicketHTTPRoundTrip(t *testing.T) {

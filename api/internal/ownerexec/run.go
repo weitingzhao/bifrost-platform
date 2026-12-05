@@ -67,14 +67,23 @@ func runCommand(ctx context.Context, command string, timeout time.Duration, clip
 	return runInEnvironment(ctx, command, timeout, clip, childEnv, secrets...)
 }
 
+// runMachineCommand runs an approved command on an enrolled machine as its
+// account. KUBECONFIG is the one variable of the worker's own passed on: the
+// Owner sets it in the worker's service (infra scripts/owner-exec/
+// host-kubeconfig.sh) so cluster cards reach the Bifrost cluster; without it
+// kubectl fell back to HOME's config (TD-619, #909).
 func runMachineCommand(ctx context.Context, command, home string, timeout time.Duration, secrets ...string) Outcome {
 	return runInEnvironment(ctx, command, timeout, true, func(dir string) []string {
-		return []string{
+		env := []string{
 			"PATH=/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 			"HOME=" + home,
 			"TMPDIR=" + dir,
 			"LANG=C.UTF-8",
 		}
+		if v := os.Getenv("KUBECONFIG"); v != "" {
+			env = append(env, "KUBECONFIG="+v)
+		}
+		return env
 	}, secrets...)
 }
 
