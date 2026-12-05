@@ -83,6 +83,19 @@ describe('line-plan sections and notes', () => {
     expect(block.sections?.map(s => s.id)).toEqual(['needs-you', 'in-progress'])
   })
 
+  // LANE-FACE2-LIVE (3), 2026-12-05: what a delivery said it did not verify never reached its item.
+  it('marks an item whose delivery left something unverified, the deliverer\'s words behind the row, in both faces', () => {
+    const t = { task_id: 'm_build', from: 'thread:local_ui', to: 'thread:local_worker', summary: 'Build it', spec: { task: 'Build it', context: ['work: LANE-BUILD'] }, at: '2026-12-04T18:00:00Z', state: 'delivered', delivered_at: '2026-12-04T19:00:00Z', need_by: null, overdue: false, unverified: 'not checked on a real phone' }
+    const src = { ...source, tasks: { ok: true as const, data: { for: 'thread:local_ui', tasks: [t] } } }
+    const spec = parseBriefHash('#brief?b=line-plan&line=10-cockpit')
+    const blocks = buildBlocks(spec, src)
+    const block = pageItems(spec, blocks, [])[0] as Block
+    const node = dom(block)
+    const row = [...node.querySelectorAll('[data-plan-section="in-progress"] [data-sr-plan-item]')].find(n => n.textContent?.includes('Currently building'))!
+    expect(row.querySelector('[data-sr-plan-chip="warn"]')?.textContent).toBe('unverified')
+    expect(briefText(spec, blocks, 'now', false, [])).toContain("not verified, in local_worker's words (m_build): not checked on a real phone")
+  })
+
   // LANE-FACE2-LIVE (4), 2026-12-05: a section asked for alone was a bare table with no way back to the whole page.
   it('heads one section alone with what it answers and the way back; on the whole page each section links to itself', () => {
     const one = dom(compose('&part=in-progress').block)

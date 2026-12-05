@@ -18,6 +18,8 @@ export type HandedTask = {
   overdue: boolean
   /** Its receiver's first deliver letter's cost part, when one says. */
   cost?: string
+  /** What its receiver's first deliver letter says was not verified, in the receiver's words; empty when none says. */
+  unverified?: string
   /** When its receiver read it, delivered it, and its sender judged it (accepted, returned...), as the platform has them. */
   read_at?: string | null
   delivered_at?: string | null
@@ -64,6 +66,8 @@ export type Handoff = {
   cost: string | null
   /** For a letter the line sent: its receiver awake or asleep and its newest sign (the map); null when not read. */
   peer?: string | null
+  /** What the delivery left unverified, in the receiver's own words. */
+  unverified?: string
 }
 
 // States in which the receiver has handed the work back, so a cost could have been written.
@@ -184,7 +188,7 @@ export function handedOutOf(read: Read<TaskList> | undefined, session: string | 
     const tied = items.filter(e => e.kind !== 'note' && work != null && e.work?.includes(work))
     const key = tied.map(e => e.id).join(',')
     const group = groups.get(key) ?? { id: key, title: tied.length ? tied.map(e => e.title).join(' · ') : 'not tied to an item', tasks: [] }
-    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, dir, route, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work, cost: t.cost ? `cost ${t.cost}` : HANDED_BACK.has(t.state) ? COST_NOT_MEASURED : null, ...(peer && dir === 'sent' ? { peer: peer(t.to) } : {}) })
+    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, dir, route, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work, cost: t.cost ? `cost ${t.cost}` : HANDED_BACK.has(t.state) ? COST_NOT_MEASURED : null, ...(peer && dir === 'sent' ? { peer: peer(t.to) } : {}), ...(t.unverified ? { unverified: t.unverified } : {}) })
     groups.set(key, group)
   }
   // Unmatched tasks stay visible after the item groups, including in a goal-scoped ledger.
@@ -202,12 +206,12 @@ export function handoffRows(v: HandedOut): Cell[][] {
     ...(v.caveat ? [[{ text: v.caveat, span: 5 }]] : []),
     ...v.groups.flatMap(g => [
       [{ text: g.title, span: 5 }],
-      ...g.tasks.map(t => [
+      ...g.tasks.flatMap(t => [[
         { text: t.what, sub: [t.id, t.work].filter(Boolean).join(' · '), title: t.detail },
         { text: t.state }, { text: t.route },
         { text: t.due ? `${t.overdue ? 'overdue · ' : ''}${t.due}` : '–', ...(t.overdue ? { tone: 'down' as const } : {}) },
         { text: [`age ${t.age}`, t.cost].filter(Boolean).join(' · '), ...(t.peer ? { sub: t.peer } : {}) },
-      ]),
+      ] as Cell[]].concat(t.unverified ? [[{ text: `  not verified, in the deliverer's words: ${t.unverified}`, span: 5, tone: 'muted' as const }]] : [])),
     ]),
   ]
 }

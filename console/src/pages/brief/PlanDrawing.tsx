@@ -87,12 +87,16 @@ function Row({ it }: { it: PlanItem }) {
     it.blockedSub ? <p key="sub">{it.blockedSub}</p> : null,
     it.deliveredBy.length ? <p key="by">delivered by {it.deliveredBy.map(d => `${d.line} (${d.items.join(', ')})`).join(' · ')}</p> : null,
     it.where ? <p key="where"><span className="plan-aside">Where it stands · the line's own words: </span>{it.where}</p> : null,
+    ...it.unverified.map(u => <p key={`u-${u.task}`} className="plan-unverified"><span className="plan-aside">Not verified · {u.by}'s own words in delivering {u.task}: </span>{u.text}</p>),
   ].filter(Boolean)
   return (
     <PlanRow
       state={it.overdue ? 'overdue' : ITEM_STATE[it.state] ?? 'idle'}
       name={it.title}
-      {...(it.stage ? { chips: <PlanChip tone={it.stage.late ? 'warn' : 'quiet'} {...(it.stage.title ? { title: it.stage.title } : {})}>{it.stage.text}</PlanChip> } : {})}
+      {...(it.stage || it.unverified.length ? { chips: <>
+        {it.unverified.length ? <PlanChip tone="warn" title="Its delivery says what it did not verify: open the row">unverified</PlanChip> : null}
+        {it.stage ? <PlanChip tone={it.stage.late ? 'warn' : 'quiet'} {...(it.stage.title ? { title: it.stage.title } : {})}>{it.stage.text}</PlanChip> : null}
+      </> } : {})}
       id={it.work.length ? it.work.join(', ') : it.id}
       progress={it.progress ? { done: it.progress.done, total: it.progress.total } : null}
       stuck={it.blocked ?? undefined}
@@ -243,6 +247,7 @@ function Handoffs({ value, items = [] }: { value: HandedOut; items?: LinePlanVie
               <span data-dir={t.dir}>{t.route} · {t.state} · age {t.age}</span>
               {t.peer ? <span className="plan-aside" title="The other side: whether its session is awake, and its newest sign">{t.peer}</span> : null}
               {t.cost ? <span className="plan-aside">{t.cost}</span> : null}
+              {t.unverified ? <details className="plan-where"><summary className="plan-unverified-mark">Not verified · the deliverer's own words</summary><p>{t.unverified}</p></details> : null}
               {t.due ? <span {...(t.overdue ? { 'data-tone': 'down' } : {})}>{t.overdue ? 'overdue · ' : 'need by '}{t.due}</span> : null}
             </li>
           ))}</ul>
@@ -266,7 +271,8 @@ function Recent({ value }: { value: LinePlanView['recent'] }) {
             <li key={`${r.at}-${r.kind}-${i}`} data-kind={r.kind}>
               <time dateTime={r.at} title={r.at}>{r.ago} ago</time>
               <b title={r.who}>{r.who}</b>
-              <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.more ? <details className="plan-recent-more"><summary>{r.text}</summary><ul>{r.more.map((m, j) => <li key={j}>{m}</li>)}</ul></details> : r.text}</span>
+              <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.more ? <details className="plan-recent-more"><summary>{r.text}</summary><ul>{r.more.map((m, j) => <li key={j}>{m}</li>)}</ul></details>
+                : r.unverified ? <details className="plan-recent-more"><summary>{r.text} <span className="plan-unverified-mark">· unverified</span></summary><p className="plan-unverified"><span className="plan-aside">Not verified · {r.who}'s own words: </span>{r.unverified}</p></details> : r.text}</span>
             </li>
           ))}
         </ul>

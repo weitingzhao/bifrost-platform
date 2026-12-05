@@ -48,7 +48,7 @@ export type ItemActivity = { state: ActivityState; who: string | null; what: str
 export type RecentKind = 'commit' | 'main' | 'stg' | 'prod' | 'sent' | 'read' | 'delivered' | 'verdict' | 'ledger'
 /** One thing that happened, in words the system puts together from the record; a release of several commits is one
  *  row, its commits in `more`. */
-export type RecentRow = { at: string; ago: string; who: string; item: string; text: string; kind: RecentKind; more?: string[] }
+export type RecentRow = { at: string; ago: string; who: string; item: string; text: string; kind: RecentKind; more?: string[]; unverified?: string }
 
 /** Where an in-progress item stands right now, by the records alone: someone doing it, waiting on something the
  *  records name (a release, another line's delivery, an acceptance, the Owner or what the ledger says it waits on),
@@ -191,8 +191,8 @@ export function peerOf(to: string, live: LiveRead, now: number): string | null {
 export function recentOf(items: readonly LedgerEntry[], live: LiveRead, tasks: readonly HandedTask[], line: string, now: number, limit = 40): { rows: RecentRow[]; reason: string | null } {
   const since = now - RECENT_HOURS * 3_600_000
   const rows: RecentRow[] = []
-  const add = (at: string | null | undefined, who: string | null, item: string, text: string, kind: RecentKind, more?: string[]) => {
-    if (at && ms(at) >= since && ms(at) <= now + 60_000) rows.push({ at, ago: ago(at, now), who: who ?? '–', item, text, kind, ...(more ? { more } : {}) })
+  const add = (at: string | null | undefined, who: string | null, item: string, text: string, kind: RecentKind, more?: string[], unverified?: string) => {
+    if (at && ms(at) >= since && ms(at) <= now + 60_000) rows.push({ at, ago: ago(at, now), who: who ?? '–', item, text, kind, ...(more ? { more } : {}), ...(unverified ? { unverified } : {}) })
   }
   const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
   const titleOf = new Map<string, string>()
@@ -226,7 +226,7 @@ export function recentOf(items: readonly LedgerEntry[], live: LiveRead, tasks: r
     const what = clip(t.summary || t.spec.task, 90)
     add(t.at, nameOf(people, t.from), tied(t), `task sent to ${nameOf(people, t.to)}: ${what}`, 'sent')
     add(t.read_at, nameOf(people, t.to), tied(t), `task read: ${what}`, 'read')
-    add(t.delivered_at, nameOf(people, t.to), tied(t), `delivered: ${what}`, 'delivered')
+    add(t.delivered_at, nameOf(people, t.to), tied(t), `delivered: ${what}`, 'delivered', undefined, t.unverified || undefined)
     if (t.verdict && t.verdict_at) add(t.verdict_at, nameOf(people, t.from), tied(t), `${t.verdict}: ${what}`, 'verdict')
   }
   for (const e of items) add(e.changed_at ?? e.since, line, e.title, `ledger item ${e.id.slice(e.id.lastIndexOf('/') + 1)} written${e.version ? ` (v${e.version})` : ''}`, 'ledger')

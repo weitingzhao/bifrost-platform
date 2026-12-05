@@ -4,7 +4,7 @@ import { type Block, type Cell, type Read, type SessionManifest, muted } from '.
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
-import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf } from './liveActivity'
+import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText, landedPercent } from './planView'
 
@@ -277,6 +277,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       measure: measureOf(e),
       stage: stageLine(stage),
       activity,
+      unverified: tasksOfItem(e, lineTasks).filter(t => t.unverified).map(t => ({ task: t.task_id, by: t.to.replace(/^thread:/, ''), text: t.unverified! })),
       flow: activity ? flowOf(e, activity, stage && 'stage' in stage ? { text: stage.text, waitedSeconds: stage.waitedSeconds } : null, lineTasks, seatSession, release, now) : null,
     }
   }
@@ -369,10 +370,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const doer = f.kind !== 'doing' && a.who && (a.state === 'awake' || a.state === 'asleep') ? ` · ${a.who} ${a.state}` : ''
     return [[{ text: `  ${FLOW_WORD[f.kind]} · ${f.what}${f.kind === 'waiting' && f.ago ? ` · ${f.ago}` : f.kind === 'doing' && f.ago ? ` · ${f.ago} ago` : ''}${doer}`, span: 5, title: f.title, ...(f.kind === 'doing' ? { tone: 'up' as const } : f.kind === 'idle' ? { tone: 'down' as const } : {}) }]]
   }
-  const flowGroups = (items: PlanItem[]): Cell[][] => !flow ? items.flatMap(it => [itemRow(it), ...activityRow(it)])
+  // What its deliveries left unverified, one row each under the item, in the deliverer's words.
+  const unverifiedRows = (it: PlanItem): Cell[][] => it.unverified.map(u => [{ text: `  not verified, in ${u.by}'s words (${u.task}): ${u.text}`, span: 5, tone: 'muted' as const }])
+  const flowGroups = (items: PlanItem[]): Cell[][] => !flow ? items.flatMap(it => [itemRow(it), ...activityRow(it), ...unverifiedRows(it)])
     : (['doing', 'waiting', 'idle'] as const).flatMap(k => {
       const these = items.filter(i => i.flow?.kind === k)
-      return these.length ? [head(`In progress · ${FLOW_WORD[k]}`, these.length), ...these.flatMap(it => [itemRow(it), ...activityRow(it)])] : []
+      return these.length ? [head(`In progress · ${FLOW_WORD[k]}`, these.length), ...these.flatMap(it => [itemRow(it), ...activityRow(it), ...unverifiedRows(it)])] : []
     })
   const sectionRows: Partial<Record<PlanSectionId, Cell[][]>> = {
     tiles: [
@@ -387,7 +390,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...flowGroups(inProgress)],
     'recent': [head('Recent', recent.rows.length ? `${recent.rows.length} in the last ${RECENT_HOURS}h` : recent.reason ?? 'none'),
       ...(recent.rows.length && recent.reason ? [[{ text: recent.reason, span: 5 }]] : []),
-      ...recent.rows.map(r => [{ text: r.text, sub: r.item, ...(r.more ? { title: r.more.join('\n') } : {}) }, { text: r.who }, muted(r.kind), muted('–'), { text: `${r.ago} ago`, title: r.at }])],
+      ...recent.rows.flatMap(r => [[{ text: r.text, sub: r.item, ...(r.more ? { title: r.more.join('\n') } : {}) }, { text: r.who }, muted(r.kind), muted('–'), { text: `${r.ago} ago`, title: r.at }], ...(r.unverified ? [[{ text: `  not verified, in ${r.who}'s words: ${r.unverified}`, span: 5, tone: 'muted' as const }]] : [])])],
     'not-started': [head('Not started', notStartedItems.length || 'none'),
       ...(noCommitItems.length ? [head(`Not started · ${NO_COMMIT}`, noCommitItems.length), ...noCommitItems.map(itemRow)] : []),
       ...(noKeyItems.length ? [head('Not started · no Work key', noKeyItems.length), ...noKeyItems.map(itemRow)] : []),
@@ -526,7 +529,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(liveAsked ? [`Activity under each item: who is on it (the session of its newest commit whose Work trailer names its key, else the receiver of its open task letter) and its newest sign. Doing: a commit, a delivery or a read of its task letter in the last ${MOVING_MINUTES} minutes. Waiting: on what the ledger names, a delivery not yet judged, a task letter another session has not delivered, or its commits waiting on a release. Not moving: none of these, for as long as its newest sign is old; the doer's awake or asleep is the map's (GET /api/v1/catalog/workforce). An item with no commit in the last two days and no task letter says not measured, and which record is missing. The page asks again every ${LIVE_REFRESH_MS / 1000} seconds while open.`] : []),
       `Changed: when the item's newest version was written, else its first write.${lastWrite ? ` The ledger was last written for this line ${agoText(lastWrite, now)} ago.` : ''}${words ? '' : ' Where each item stands, in the line\'s own words: add words=1.'}`,
     ],
-    'recent': [`Recent: the last ${RECENT_HOURS} hours on the line, newest first, said by the system from the records: commits whose Work trailer names one of its items, with the session that stamped them, and when they reached STG and PROD (GET /api/v1/lineage, cached on the platform up to five minutes); its task letters and its sub-lines' sent, read, delivered and judged (GET /api/v1/agentrt/tasks); ledger items written. Summaries and titles are their writers' words. What a delivery says it did not verify: not measured — the task read does not serve a delivery's unverified part.`],
+    'recent': [`Recent: the last ${RECENT_HOURS} hours on the line, newest first, said by the system from the records: commits whose Work trailer names one of its items, with the session that stamped them, and when they reached STG and PROD (GET /api/v1/lineage, cached on the platform up to five minutes); its task letters and its sub-lines' sent, read, delivered and judged (GET /api/v1/agentrt/tasks); ledger items written. Summaries and titles are their writers' words. A delivery's unverified part is its deliverer's own words (the task read's unverified), shown beside the delivery and on its item.`],
     'not-started': [
       ...said(notStarted),
     ],

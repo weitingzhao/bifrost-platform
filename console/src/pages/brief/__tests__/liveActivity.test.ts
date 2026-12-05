@@ -117,3 +117,12 @@ describe('Recent groups a release run', () => {
     expect(prod[0].text).toBe('2 commits reached PROD: first and 1 more')
   })
 })
+
+// LANE-FACE2-LIVE (3), 2026-12-05: what a delivery said it did not verify never reached the page.
+describe('a delivery\'s unverified part', () => {
+  it('rides on the Recent delivery row, in the deliverer\'s words', () => {
+    const t = task({ delivered_at: minAgo(30), state: 'delivered', unverified: 'not checked on Safari' })
+    const row = recentOf([item], live({ threads: [] }), [t], '10-cockpit', now).rows.find(r => r.kind === 'delivered')
+    expect(row).toMatchObject({ who: 'ui-design', unverified: 'not checked on Safari' })
+  })
+})

@@ -60,6 +60,8 @@ export type PlanItem = {
   activity: ItemActivity | null
   /** Doing, waiting on something named, or not moving: what the records say now (started items, live reads only). */
   flow: ItemFlow | null
+  /** What deliveries of its task letters left unverified, each in its deliverer's own words. */
+  unverified: { task: string; by: string; text: string }[]
 }
 
 /** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
