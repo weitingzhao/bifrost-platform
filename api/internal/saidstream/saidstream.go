@@ -300,6 +300,7 @@ func bad(w http.ResponseWriter, msg string) {
 }
 
 // HandlePost keeps a hook's lines: {"lines": [In...]}.
+// not-a-wall: input checks of a live-stream write (oversized body, unknown field, bad line); the stream is not a record and the hook drops what is refused, so they hold no one's work
 func (s *Store) HandlePost(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Lines []In `json:"lines"`
