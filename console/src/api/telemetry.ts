@@ -36,10 +36,7 @@ export async function postAttentionMute(body: {
 export function fetchComputeReadings(): Promise<TelemetryOverviewResponse> {
   return readThroughEngine('infra', 'telemetry.overview', { group: 'compute' }, async () => {
     const r = await serverFetch('/api/v1/telemetry/overview?group=compute')
-    if (!r.ok) {
-      const detail = await r.text()
-      throw new Error(`compute readings: HTTP ${r.status}${detail !== '' ? ` — ${detail}` : ''}`)
-    }
+    if (!r.ok) throw await parseError('compute readings', r)
     return r.json() as Promise<TelemetryOverviewResponse>
   })
 }
@@ -48,20 +45,14 @@ export function fetchTelemetryOverview(ns?: string): Promise<TelemetryOverviewRe
   return readThroughEngine('infra', 'telemetry.overview', { ns: ns != null && ns !== '' ? ns : undefined }, async () => {
     const query = ns != null && ns !== '' ? `?ns=${encodeURIComponent(ns)}` : ''
     const r = await serverFetch(`/api/v1/telemetry/overview${query}`)
-    if (!r.ok) {
-      const detail = await r.text()
-      throw new Error(`telemetry overview: HTTP ${r.status}${detail !== '' ? ` — ${detail}` : ''}`)
-    }
+    if (!r.ok) throw await parseError('telemetry overview', r)
     return r.json() as Promise<TelemetryOverviewResponse>
   })
 }
 
 export async function fetchTelemetryAlerts(): Promise<TelemetryAlertsResponse> {
   const r = await serverFetch('/api/v1/telemetry/alerts')
-  if (!r.ok) {
-    const detail = await r.text()
-    throw new Error(`telemetry alerts: HTTP ${r.status}${detail !== '' ? ` — ${detail}` : ''}`)
-  }
+  if (!r.ok) throw await parseError('telemetry alerts', r)
   return r.json() as Promise<TelemetryAlertsResponse>
 }
 
@@ -81,10 +72,7 @@ export type PromQLResponse = {
 export async function fetchPromQL(query: string): Promise<PromQLResponse> {
   const params = new URLSearchParams({ q: query })
   const r = await serverFetch(`/api/v1/telemetry/promql?${params.toString()}`)
-  if (!r.ok) {
-    const detail = await r.text()
-    throw new Error(`telemetry promql: HTTP ${r.status}${detail !== '' ? ` — ${detail}` : ''}`)
-  }
+  if (!r.ok) throw await parseError('telemetry promql', r)
   const body = (await r.json()) as Partial<PromQLResponse>
   return {
     query: body.query ?? query,
@@ -97,10 +85,7 @@ export function fetchTelemetryTargets(state?: string): Promise<TelemetryTargetsR
   return readThroughEngine('infra', 'telemetry.targets', { state: state != null && state !== '' ? state : undefined }, async () => {
     const query = state != null && state !== '' ? `?state=${encodeURIComponent(state)}` : ''
     const r = await serverFetch(`/api/v1/telemetry/targets${query}`)
-    if (!r.ok) {
-      const detail = await r.text()
-      throw new Error(`telemetry targets: HTTP ${r.status}${detail !== '' ? ` — ${detail}` : ''}`)
-    }
+    if (!r.ok) throw await parseError('telemetry targets', r)
     return r.json() as Promise<TelemetryTargetsResponse>
   })
 }

@@ -14,11 +14,28 @@ export function operatorToken(): string {
   return getPlatformOperatorToken()
 }
 
-/** Parse platform-api error JSON into a prefixed Error. */
+/** A plain-text error body short enough to be one line of a page; markup (a proxy's HTML page) never is. */
+export function plainDetail(text: string | null): string | null {
+  const t = text?.trim() ?? ''
+  return t !== '' && t.length <= 200 && !t.includes('\n') && !/[<>]/.test(t) ? t : null
+}
+
+/** The body as text, or null when the response only offers json() (test doubles) or cannot be read. */
+async function bodyText(r: Response): Promise<string | null> {
+  if (typeof r.text !== 'function') return null
+  try { return await r.text() } catch { return null }
+}
+
+/**
+ * Parse platform-api error JSON into a prefixed Error. A body that is not JSON is kept only as one short plain line;
+ * anything else, such as a gateway's HTML 502 page, leaves the status alone (Loop Overview showed nginx's whole
+ * 502 page as a line of its answer, 10-cockpit/I1 2026-12-05).
+ */
 export async function parseError(prefix: string, r: Response, token = ''): Promise<Error> {
   let detail = `HTTP ${r.status}`
+  const text = await bodyText(r)
   try {
-    const body = (await r.json()) as {
+    const body = (text != null ? JSON.parse(text) : await r.json()) as {
       error?: string
       message?: string
       detail?: string
@@ -36,7 +53,8 @@ export async function parseError(prefix: string, r: Response, token = ''): Promi
     }
     detail = parts.join(' — ')
   } catch {
-    // keep status detail
+    const plain = plainDetail(text)
+    if (plain != null) detail = `HTTP ${r.status} — ${plain}`
   }
   return new Error(signInSafeError(`${prefix}: ${detail}`, token, r.status))
 }

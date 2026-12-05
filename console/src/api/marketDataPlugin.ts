@@ -12,7 +12,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
  *   The proxy then attaches MARKET_DATA_WRITE_TOKEN toward Plugin :8790 so the
  *   browser never holds the Plugin write secret.
  */
-import { authedFetch } from './client'
+import { authedFetch, plainDetail } from './client'
 
 const PROXY_BASE = '/api/v1/plugins/market-data/api'
 
@@ -51,10 +51,10 @@ async function platformGet<T>(path: string): Promise<T | MarketDataProxyError> {
   try {
     body = JSON.parse(text) as T & { error?: string; detail?: string }
   } catch {
-    const snippet = text.trim().slice(0, 160) || '(empty body)'
+    const plain = plainDetail(text)
     return {
       ok: false,
-      error: `Non-JSON response (HTTP ${r.status}): ${snippet}`,
+      error: `Non-JSON response (HTTP ${r.status})${plain != null ? `: ${plain}` : ''}`,
       status: r.status,
     }
   }
