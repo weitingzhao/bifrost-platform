@@ -16,7 +16,7 @@ import type { Rollup } from './planView'
 
 export type LedgerRoundStay = { round: string; joined_at: string; left_at?: string; outcome?: string; to?: string; why?: string; by?: string }
 export type LedgerRound = {
-  id: string; title: string; text?: string; goals?: string[]; standards?: string[]
+  id: string; title: string; text?: string; parent?: string; goals?: string[]; standards?: string[]
   planned_start?: string; started?: string; ended?: string; decided_by?: string
   state: 'past' | 'current' | 'scheduled' | string
   items?: string[]; outcomes?: Record<string, number>; carried_to?: Record<string, number>; rollup?: Rollup | null
@@ -62,6 +62,36 @@ const OUTCOME_NAME: Record<string, (r: string, to?: string) => string> = {
   left: r => `Taken out of ${r}`,
   in_round: r => `In ${r} now`,
   '': r => `In ${r} now`,
+}
+
+/**
+ * Goal, then round (LANE-FACE2-ROUNDS, LANE-PLAN-STRUCTURE): a round belongs to one goal, its parent; an older round
+ * with no parent and one goal takes that goal; one with several goals belongs to no goal and is drawn under All.
+ * Under a goal with rounds every section counts the picked round's items: round= when it names one of the goal's
+ * rounds, else its current round, else its latest; round=next its candidates.
+ */
+type Member = { id: string; round?: string; rounds?: LedgerRoundStay[] }
+export type RoundScope =
+  | { kind: 'round'; id: string; full: string; state: string; title: string; standards: string[]; rollup: Rollup | null; has: (e: Member) => boolean }
+  | { kind: 'next'; has: (e: Member) => boolean }
+
+/** The goal a round belongs to: its parent, else its one goal; null for a round over several goals. */
+export const goalOfRound = (r: LedgerRound): string | null => r.parent ?? (r.goals?.length === 1 ? r.goals[0] : null)
+
+export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candidates: readonly LedgerCandidate[] | undefined, param: string | null): RoundScope | null {
+  if (!rounds?.length) return null
+  const rs = [...rounds].sort((a, b) => num(a.id) - num(b.id))
+  if (param === 'next' && !rs.some(r => r.state === 'scheduled')) {
+    const ids = new Set((candidates ?? []).map(c => c.id))
+    return { kind: 'next', has: e => ids.has(e.id) }
+  }
+  const current = rs.filter(r => r.state === 'current').sort((a, b) => (b.started ?? '').localeCompare(a.started ?? ''))[0]
+  const r = rs.find(x => short(x.id) === param) ?? current ?? rs[rs.length - 1]
+  const items = new Set(r.items ?? [])
+  return {
+    kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, standards: r.standards ?? [], rollup: r.rollup ?? null,
+    has: e => e.round === r.id || items.has(e.id) || (e.rounds ?? []).some(s => s.round === r.id),
+  }
 }
 
 /** The chip on an item that came over from an earlier round: "from R1", and when that round closed without it. */
@@ -158,9 +188,9 @@ export function roundsOf(
         note: s.outcome === 'carried' && s.to ? `→ ${short(s.to)}` : s.outcome === 'dropped' ? `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}` : null })),
     })).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key)), ...unread(pr, entries, picked)],
   } : null
-  const shown = want ? (pr === current ? `Showing ${picked}, the round going on.` : pr ? `Showing ${picked} as it ${pr.state === 'past' ? 'closed' : 'stands'}; the page below is the line now.` : 'Showing the candidates for the next round.')
-    : current ? `Showing ${picked}, the round going on (started ${current.started ? ct(current.started) : '–'} CT).`
-      : `No round going on; showing ${picked}, the latest.`
+  const shown = want ? (pr === current ? `Showing ${picked}, the round going on; the page below counts its items.` : pr ? `Showing ${picked}; the page below counts its items${pr.state === 'past' ? ' as of now, not as it closed' : ''}.` : 'Showing the candidates for the next round; the page below counts them.')
+      : current ? `Showing ${picked}, the round going on (started ${current.started ? ct(current.started) : '–'} CT); the page below counts its items.`
+        : `No round going on; showing ${picked}, the latest; the page below counts its items as of now.`
   return { cards, links, picked, pickedView, stages: roundStages, candidates: cands, shown }
 }
 /**

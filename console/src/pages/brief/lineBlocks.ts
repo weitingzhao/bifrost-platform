@@ -7,9 +7,9 @@ import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
 import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, DEBT_AGE_NOT_MEASURED, debtView } from './lineDebt'
 import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages'
-import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, roundsOf } from './planRounds'
+import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
+import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoal, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
@@ -232,14 +232,26 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const short = (id: string) => id.slice(id.lastIndexOf('/') + 1)
   // goal=G2 shows only the items, done items, decisions and standards under that goal (their parent).
   const goals = read.data.goals ?? []
+  // Goal, then round (LANE-PLAN-STRUCTURE): a round belongs to one goal, so round=R1 alone names its goal too.
+  const allRounds = read.data.rounds ?? []
+  const namedRound = round ? allRounds.find(r => short(r.id) === round) : undefined
+  if (!goal && namedRound && goalOfRound(namedRound)) goal = short(goalOfRound(namedRound)!)
   const goalId = goal ? goalIdOf(line, goal) : null
   const theGoal = goalId ? goals.find(g => g.id === goalId) : undefined
   if (goalId && !theGoal) return { ...base, rows: [], empty: `no goal ${goal} in ${line}'s ledger${goals.length ? ` (its goals: ${goals.map(g => short(g.id)).join(', ')})` : ' (it keeps none)'}` }
   // A platform that took ?parent= answers only that goal (through nested parents too); else cut by each parent here.
   const cutByPlatform = goalId != null && goals.length === 1 && goals[0].id === goalId
   const under = (e: { parent?: string }) => !goalId || e.parent === goalId
-  const l: LedgerLine = goalId && !cutByPlatform
-    ? { ...read.data, items: (read.data.items ?? []).filter(under), standards: (read.data.standards ?? []).filter(under), decided: (read.data.decided ?? []).filter(under), done: { recent: (read.data.done?.recent ?? []).filter(under) } }
+  // The rounds on this view: the goal's own; under All only rounds over several goals (no goal of their own).
+  const hereRounds = allRounds.filter(r => goalOfRound(r) === goalId)
+  // With rounds here, every section counts the picked round's items; its standards are the round's own when it names them.
+  const scope = roundScopeOf(hereRounds, read.data.candidates, round)
+  const scoped = scope != null
+  const inScope = (e: LedgerEntry) => !scope || scope.has(e)
+  const stdInScope = (s: LedgerStandard) => scope?.kind !== 'round' || !scope.standards.length || scope.standards.includes(s.id)
+  const keep = (e: LedgerEntry) => (cutByPlatform || under(e)) && inScope(e)
+  const l: LedgerLine = (goalId && !cutByPlatform) || scoped
+    ? { ...read.data, items: (read.data.items ?? []).filter(keep), standards: (read.data.standards ?? []).filter(s => (cutByPlatform || under(s)) && stdInScope(s)), decided: (read.data.decided ?? []).filter(d => cutByPlatform || under(d)), done: { recent: (read.data.done?.recent ?? []).filter(keep) } }
     : read.data
   const day = (at: string) => CT_DAY.format(new Date(at))
   const open = (l.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'ok' && e.status !== 'info')
@@ -248,8 +260,18 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const started = keyed.filter(e => e.status && e.status in IN_PROGRESS_ORDER)
     .sort((a, b) => IN_PROGRESS_ORDER[a.status as string] - IN_PROGRESS_ORDER[b.status as string] || Number(waitsOnOwner(b)) - Number(waitsOnOwner(a)) || (b.since ?? '').localeCompare(a.since ?? ''))
   const notStarted = open.filter(e => !started.includes(e))
-  const itemsUnder = (g: string) => (read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info' && e.parent === g).length + (read.data.done?.recent ?? []).filter(e => e.parent === g).length
-  const goalList = goals.map(g => ({ id: short(g.id), title: g.title, items: itemsUnder(g.id), href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}` }))
+  // The goal switch: each goal with its items and the round it is in now (its current round, else its latest), or
+  // "not run in rounds" on a line that runs rounds; picking a goal leaves the round behind.
+  const allItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
+  const roundNowOf = (g: string): string | null => {
+    const rs = allRounds.filter(r => goalOfRound(r) === g)
+    if (!rs.length) return allRounds.length ? 'not run in rounds' : null
+    const cur = rs.find(r => r.state === 'current')
+    if (cur) return `${short(cur.id)} now`
+    const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
+    return `${short(last.id)} ${last.state}`
+  }
+  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}) }))
   const changedOf = (e: LedgerEntry) => {
     const at = e.changed_at ?? e.since
     if (!at) return null
@@ -356,9 +378,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const noKey = open.length - keyed.length
   // Under one goal the line's rollup does not apply: the same rule, over the goal's items (done of done and open with evidence).
   const evidencedOpen = keyed.filter(e => e.status !== 'unknown').length
-  const r: Rollup = goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId
-    ? { items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${short(goalId)}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} done items the ledger serves under it` }
-    : l.rollup ?? {}
+  const scopeName = [scope?.kind === 'round' ? scope.id : scope?.kind === 'next' ? 'the candidates' : null, goalId ? short(goalId) : null].filter(Boolean).join(' · ')
+  const localRollup = (): Rollup => ({ items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${scopeName}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} done items the ledger serves under it` })
+  // A round alone takes the round's own rollup from the ledger; a goal within a round, or a past round, is counted here.
+  const r: Rollup = scoped
+    ? scope.kind === 'round' && scope.rollup?.percent_done != null ? scope.rollup : localRollup()
+    : goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId ? localRollup() : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
   // How far the work got by release stage, and when each commit passed (LANE-FACE2-STAGES): the open items and the
@@ -368,12 +393,25 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const rhythm = rhythmOf(open, done, hasKey, release.lineage, now)
   // Rounds over the whole line (a round spans goals); its current round's main number is how many of all its items are fully on PROD.
   const roundItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
-  const roundHref = (r: string | null) => `#brief?b=line-plan&line=${encodeURIComponent(line)}${goal ? `&goal=${encodeURIComponent(goal)}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
-  const rounds: PlanRounds | null = roundsOf(read.data.rounds, read.data.candidates, roundItems, line, round, roundHref,
+  // Switching rounds leaves the goal behind: the goals on offer are the new round's.
+  const roundHref = (r: string | null) => `#brief?b=line-plan&line=${encodeURIComponent(line)}${goalId ? `&goal=${encodeURIComponent(short(goalId))}` : ''}${r ? `&round=${encodeURIComponent(r)}` : ''}`
+  // The candidates of this goal's rounds: open items in no round under it.
+  const parentOf = new Map(allItems.map(e => [e.id, e.parent]))
+  const hereCandidates = (read.data.candidates ?? []).filter(c => !goalId || parentOf.get(c.id) === goalId)
+  const rounds: PlanRounds | null = roundsOf(hereRounds, hereCandidates, roundItems, line, round, roundHref,
     items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now)
   const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
+  // What the page counts, in words, on every view of a line with rounds.
+  const nItems = open.length + doneTotal
+  const G = goalId ? `${short(goalId)} · ` : 'All goals · '
+  const scopeView = !allRounds.length ? null : {
+    label: scope?.kind === 'round'
+      ? `${G}${scope.id}${scope.state === 'current' ? ', the round going on' : scope.state === 'past' ? ', past: counted as of now, not as it closed' : ''} · ${nItems} items`
+      : scope?.kind === 'next' ? `${G}the candidates for the next round · ${nItems} items`
+        : `${G}${goalId ? 'not run in rounds' : 'the whole line'} · ${nItems} items`,
+  }
   const tiles = {
     scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: count('warn'),
     waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
@@ -477,7 +515,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     return { id: id ? short(id) : 'no goal', title, href, items, share: 0, bar: gb, stuck: o.filter(e => e.status === 'boundary' || e.status === 'warn' || e.status === 'fail').length, onOwner: o.filter(e => ownerSet.has(e)).length }
   }
   const goalRows: PlanGoalRow[] = goalId || goals.length === 0 ? [] : [
-    ...goalList.map(g => goalRowOf(goalIdOf(line, g.id), g.title, g.href)),
+    ...goalList.map(g => ({ ...goalRowOf(goalIdOf(line, g.id), g.title, g.href), ...(g.round ? { round: g.round } : {}) })),
     goalRowOf(null, 'Items under no goal', null),
   ].filter(g => g.id !== 'no goal' || g.items > 0)
   const goalItems = goalRows.reduce((n, g) => n + g.items, 0)
@@ -552,6 +590,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'rounds': rounds ? [`Rounds: ${rounds.shown} From the ledger's rounds (GET /api/v1/agentrt/ledger/lines/${line}: each round's state from its start and end, the items that stayed in it and how they left: done, carried with where to, dropped, still open, taken out, in the round). A round's main number is how many of all its items are fully on PROD (every commit there), with the rest by part: partly on PROD, release nothing (on main is their end), no commit yet; the done share is the ledger's rule, said beside it. A past round: done of the items that stayed in it, and where the rest went. One round alone: round=R<n>; the candidates: round=next.`] : [],
     'candidates': rounds ? [`Candidates: the ledger's open items in no round, under a goal some round lists (work under another goal is the line's standing work and stays where it is). Not counted in any round's numbers.`] : [],
     'goal': [
+      ...(scopeView ? [`Counting: ${scopeView.label}. Goal, then round: a goal run in rounds shows its rounds, and every section counts the picked round's items (round=R<n>, default the round going on); All is the whole line, each goal with the round it is in now.`] : []),
       `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
       ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
       ...(goalRows.length ? [`Goals of the plan: ${goalRows.map(g => `${g.id} ${Math.round(g.share * 100)}% of the items (${g.items}) · ${g.bar.percent == null ? 'done –' : `${g.bar.percent}% done (${g.bar.percentOf})`}${g.bar.commits ? ` · ${landedPercent(g.bar.commits)}% work landed` : ''} · ${g.stuck} stuck · ${g.onOwner} on you`).join(' | ')}. The whole: ${composition}.`] : []),
@@ -606,7 +645,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, rounds, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, rounds, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
 }

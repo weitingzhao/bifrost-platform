@@ -88,7 +88,7 @@ export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
 export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standardsMet: number; standards: number }
 
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
-export type PlanGoal = { id: string; title: string; items: number; href: string }
+export type PlanGoal = { id: string; title: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
 export const PLAN_SECTIONS = ['rounds', 'goal', 'tiles', 'stages', 'rhythm', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
@@ -104,7 +104,7 @@ export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub
 /** A goal as the plan's next layer (§六): its share of the plan's items, its own bar and landed commits, how many of
  *  its open items are stuck (waiting, overdue, failed) and how many wait on the Owner. The row of items under no goal
  *  has id "no goal" and no address. */
-export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number }
+export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number; round?: string }
 
 /** What the plan depends on and what depends on it (§六 3), from the ledger's own fields. */
 export type PlanDeps = {
@@ -129,6 +129,10 @@ export type LinePlanView = {
   /** The line's goals (G1, G2…) to show one at a time; the one shown, when the address named one (goal=G2). */
   goals: PlanGoal[]
   goalShown: { id: string; all: string } | null
+  /** What the page counts, said in words ("G2 · R2, the round going on · 11 items"); null on a line with no rounds. */
+  scope?: { label: string } | null
+  /** The address's round= (R1, all, next), kept on every link the page makes; null: the default round. */
+  round?: string | null
   standards: PlanStandard[]
   tiles: PlanTiles
   bar: PlanBar

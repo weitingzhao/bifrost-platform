@@ -191,6 +191,7 @@ function GoalRows({ rows, composition, selected }: { rows: PlanGoalRow[]; compos
             { key: 'landed', value: g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–', label: 'work landed' },
             { key: 'stuck', value: g.stuck, label: 'stuck', ...(g.stuck ? { tone: 'bad' as const } : {}) },
             { key: 'owner', value: g.onOwner, label: 'on you', ...(g.onOwner ? { tone: 'warn' as const } : { tone: 'mute' as const }) },
+            ...(g.round ? [{ key: 'round', value: g.round, label: 'round', tone: 'mute' as const }] : []),
           ],
         }))}
       />
@@ -441,7 +442,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
           <nav className="plan-goals" aria-label="Goals">
             <a href={v.goalShown ? v.goalShown.all : `#brief?b=line-plan&line=${encodeURIComponent(v.line)}`} {...(v.goalShown ? {} : { 'aria-current': 'page' as const })}>All</a>
             {v.goals.map(g => (
-              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={`${g.title} · ${g.items} items`}><b>{g.id}</b></a>
+              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={`${g.title} · ${g.items} items${g.round ? ` · ${g.round}` : ''}`}><b>{g.id}</b>{g.round ? <span className="plan-goal-n"> · {g.round}</span> : null}</a>
             ))}
           </nav>
         ) : null}
@@ -497,9 +498,9 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       <Section id="changed" name="What changed"><Days changed={v.changed} /></Section>
     </>,
   }
-  const head = <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+  const head = <p className="plan-head plan-aside">{v.line}{v.scope ? <> · <b className="plan-scope">Counting: {v.scope.label}</b></> : v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
   const notesOf = (id: PlanSectionId) => sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)
-  const whole = `#brief?b=line-plan&line=${encodeURIComponent(v.line)}${v.goalShown ? `&goal=${encodeURIComponent(v.goalShown.id)}` : ''}`
+  const whole = `#brief?b=line-plan&line=${encodeURIComponent(v.line)}${v.round ? `&round=${encodeURIComponent(v.round)}` : ''}${v.goalShown ? `&goal=${encodeURIComponent(v.goalShown.id)}` : ''}`
   // An address that names sections (part=) gets those alone, in the standard's order, each its own card. One section
   // alone gets a small page head: what it answers and the way back to the whole page.
   if (v.part != null) {

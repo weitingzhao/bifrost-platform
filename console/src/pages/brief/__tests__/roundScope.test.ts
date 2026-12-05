@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
+import { roundScopeOf } from '../planRounds'
+
+// LANE-FACE2-ROUNDS, LANE-PLAN-STRUCTURE, task m_01M93P3JJE and letter m_01M93PKRK4, 2026-12-05 PROD 12:05 CT: switching
+// R1 / R2 on 10-cockpit's plan page changed only the R1 list; the goal switch, main numbers and every section still
+// counted the whole line (23 items, G1 in no round). Goal, then round: a round belongs to one goal; under a goal run in
+// rounds the page counts the picked round's items; All is the whole line, each goal with the round it is in now.
+const L = '10-cockpit'
+const at = Date.parse('2026-12-05T18:00:00Z')
+const R1 = `${L}/R1`, R2 = `${L}/R2`
+const item = (id: string, parent: string, over: Partial<LedgerEntry> = {}): LedgerEntry =>
+  ({ id: `${L}/${id}`, kind: 'item', title: `item ${id}`, parent: `${L}/${parent}`, since: '2026-12-05T05:00:00Z', work: [`LANE-${id}`], status: 'pending', ...over })
+const stay = (round: string, outcome: string, to?: string) => ({ round, joined_at: '2026-12-05T01:00:00Z', outcome, ...(to ? { to } : {}) })
+const ledger: LedgerLine = {
+  id: L,
+  goals: [{ id: `${L}/G1`, kind: 'goal', title: 'one' }, { id: `${L}/G2`, kind: 'goal', title: 'two' }],
+  items: [
+    item('I1', 'G1'), item('I2', 'G1'),
+    item('I12', 'G2', { round: R2, rounds: [stay(R1, 'carried', R2), stay(R2, 'in_round')] }),
+    item('I21', 'G2', { round: R2, rounds: [stay(R2, 'in_round')] }),
+  ],
+  done: { all: [], recent: [item('I8', 'G2', { status: 'ok', rounds: [stay(R1, 'done')] }), item('I9', 'G2', { status: 'ok', rounds: [stay(R1, 'done')] })], count: 2 },
+  rounds: [
+    { id: R1, title: 'one', state: 'past', goals: [`${L}/G2`], started: '2026-12-05T00:58:00Z', ended: '2026-12-05T09:28:00Z', items: [`${L}/I8`, `${L}/I9`, `${L}/I12`], outcomes: { done: 2, carried: 1 }, carried_to: { [R2]: 1 } },
+    { id: R2, title: 'two', state: 'current', goals: [`${L}/G2`], started: '2026-12-05T09:28:00Z', items: [`${L}/I12`, `${L}/I21`], outcomes: { in_round: 2 } },
+  ],
+  candidates: [],
+} as unknown as LedgerLine
+const plan = (round: string | null, goal: string | null = null) => {
+  const b = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, null, {}, goal, {}, undefined, null, round)
+  if (b.plan?.kind !== 'line') throw new Error('no line plan')
+  return b.plan
+}
+
+describe('goal, then round', () => {
+  it('picks the round going on by default, the named one, and nothing with no rounds', () => {
+    expect(roundScopeOf(ledger.rounds, [], null)).toMatchObject({ kind: 'round', id: 'R2' })
+    expect(roundScopeOf(ledger.rounds, [], 'R1')).toMatchObject({ kind: 'round', id: 'R1', state: 'past' })
+    expect(roundScopeOf(undefined, [], 'R1')).toBeNull()
+  })
+  it('All is the whole line, no round timeline, each goal with the round it is in now', () => {
+    const p = plan(null)
+    expect(p.tiles.scope).toBe(6)
+    expect(p.rounds).toBeNull()
+    expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'not run in rounds'], ['G2', 4, 'R2 now']])
+    expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'not run in rounds'], ['G2', 'R2 now']])
+    expect(p.scope?.label).toBe('All goals · the whole line · 6 items')
+  })
+  it('a goal run in rounds counts its round going on by default; G1 is not in it', () => {
+    const p = plan(null, 'G2')
+    expect(p.tiles.scope).toBe(2)
+    expect(p.rounds?.picked).toBe('R2')
+    expect(p.inProgress.map(i => i.id).sort()).toEqual(['I12', 'I21'])
+    expect(p.scope?.label).toBe('G2 · R2, the round going on · 2 items')
+  })
+  it('a past round counts its own items, carried ones included, as of now; round= alone names its goal', () => {
+    const p = plan('R1')
+    expect(p.goalShown?.id).toBe('G2')
+    expect(p.tiles.scope).toBe(3)
+    expect(p.done.items.map(i => i.id)).toEqual(['I8', 'I9'])
+    expect(p.scope?.label).toBe('G2 · R1, past: counted as of now, not as it closed · 3 items')
+    expect(p.rounds?.cards[0].href).toContain('&goal=G2&round=R1')
+  })
+  it('a goal not run in rounds shows its items with no timeline', () => {
+    const p = plan(null, 'G1')
+    expect(p.rounds).toBeNull()
+    expect(p.tiles.scope).toBe(2)
+    expect(p.scope?.label).toBe('G1 · not run in rounds · 2 items')
+  })
+  // Its control: a line that writes no round counts the whole line, with no scope said, as before.
+  it('a line with no rounds is as before', () => {
+    const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: undefined } }, at)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.tiles.scope).toBe(6)
+    expect(b.plan.scope).toBeNull()
+    expect(b.plan.goals.map(g => [g.id, g.round])).toEqual([['G1', undefined], ['G2', undefined]])
+  })
+})

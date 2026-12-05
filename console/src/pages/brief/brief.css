@@ -359,3 +359,6 @@
    cannot hover to read; the numbers keep their place. */
 .brief[data-ci] #sec-worse [data-sr-cmp-name] { flex-wrap: wrap; }
 .brief[data-ci] #sec-worse [data-sr-cmp-name] > b { white-space: normal; overflow: visible; overflow-wrap: break-word; }
+/* Goal, then round (LANE-PLAN-STRUCTURE): the scope said in the head; each goal's round on its switch. */
+.plan-scope { font-weight: 600; color: var(--foreground); }
+.plan-goal-n { font-weight: 400; opacity: 0.75; }
