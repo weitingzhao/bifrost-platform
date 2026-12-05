@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each; ids are kebab-case and unique across blocks and products; owner is a domain id of config/domain-ownership.json, line the seat that keeps the words. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
+  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each; ids are kebab-case and unique across blocks and products; owner is a domain id of config/domain-ownership.json, line the seat that keeps the words; views the ways besides a table a block can be drawn (view=), none when only a table. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
   "products": [
     {
       "id": "ci",
@@ -687,7 +687,10 @@
       ],
       "params": {
         "days": 7
-      }
+      },
+      "views": [
+        "share"
+      ]
     },
     {
       "id": "services-skills",
@@ -792,7 +795,10 @@
       "params": {
         "days": 7,
         "domain": "yours"
-      }
+      },
+      "views": [
+        "share"
+      ]
     },
     {
       "id": "services-outcomes",
@@ -833,7 +839,10 @@
       ],
       "params": {
         "days": 7
-      }
+      },
+      "views": [
+        "share"
+      ]
     },
     {
       "id": "services-lines",
@@ -920,7 +929,10 @@
       "params": {
         "days": 7,
         "pipeline": "all"
-      }
+      },
+      "views": [
+        "trend"
+      ]
     },
     {
       "id": "ci-duration",
@@ -941,7 +953,10 @@
       "params": {
         "days": 7,
         "pipeline": "all"
-      }
+      },
+      "views": [
+        "trend"
+      ]
     },
     {
       "id": "ci-queue",
@@ -983,7 +998,11 @@
       "params": {
         "days": 7,
         "pipeline": "all"
-      }
+      },
+      "views": [
+        "trend",
+        "share"
+      ]
     },
     {
       "id": "lines-plan",

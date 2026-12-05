@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { UI_BLOCKS, UI_PRODUCTS, sectionInfo } from '../blockRegistry'
 import { PLAN_SECTIONS, SECTION_INFO } from '../planView'
 import { CI_SECTIONS, BLOCKS } from '../briefSpec'
+import { VIEW_SOURCE } from '../briefViews'
 
 describe('block registry', () => {
   it('names every plan section', () => {
@@ -26,5 +27,13 @@ describe('block registry', () => {
     expect(new Set(all).size).toBe(all.length)
     for (const id of all) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     for (const p of UI_PRODUCTS) for (const id of p.blocks) expect(ids, `${p.id}: ${id}`).toContain(id)
+  })
+
+  // 2026-12-05, LANE-BLOCK-REGISTRY: the skill catalog is generated from the registry; its views column was
+  // written by hand before and must still say which blocks the page can draw as trend or share.
+  it('says views only for blocks the page draws another way', () => {
+    const drawn = Object.keys(VIEW_SOURCE).filter(b => b !== 'ci-queue') // ci-queue: per-day queue time is not measured, its rows are seconds
+    const withViews = UI_BLOCKS.filter(b => b.views?.length).map(b => b.id)
+    expect(withViews.sort()).toEqual(drawn.sort())
   })
 })

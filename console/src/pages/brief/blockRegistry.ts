@@ -25,6 +25,8 @@ export type RegisteredBlock = {
   line: string
   reads: string[]
   params?: Record<string, string | number>
+  /** The ways besides a table it can be drawn (view=); none when only a table. */
+  views?: string[]
   confused_with?: Record<string, string>
 }
 

@@ -16,7 +16,7 @@ const keptUIBlocks = "ui-blocks"
 
 // UIBlock is one block of the registry: a section of a page or a whole-screen
 // scene. Owner is a domain id of the ownership table, Line the seat that
-// keeps its words.
+// keeps its words, Views the ways besides a table it can be drawn (view=).
 type UIBlock struct {
 	ID           string            `json:"id"`
 	Product      string            `json:"product"`
@@ -30,6 +30,7 @@ type UIBlock struct {
 	Line         string            `json:"line,omitempty"`
 	Reads        []string          `json:"reads"`
 	Params       map[string]any    `json:"params,omitempty"`
+	Views        []string          `json:"views,omitempty"`
 	ConfusedWith map[string]string `json:"confused_with,omitempty"`
 }
 
