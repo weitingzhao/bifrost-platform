@@ -1,6 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { roundScopeOf } from '../planRounds'
+import { PlanDrawing } from '../PlanDrawing'
 
 // LANE-FACE2-ROUNDS, LANE-PLAN-STRUCTURE, task m_01M93P3JJE and letter m_01M93PKRK4, 2026-12-05 PROD 12:05 CT: switching
 // R1 / R2 on 10-cockpit's plan page changed only the R1 list; the goal switch, main numbers and every section still
@@ -112,5 +115,21 @@ describe('round 3 sections', () => {
     expect(b.plan.goals.map(g => g.id)).toEqual(['G1', 'G2'])
     expect(b.plan.lastWrite).toBe('2026-12-05T17:50:00Z')
     expect(b.plan.inProgress.map(i => i.id)).toContain('I30')
+  })
+
+  // Letter m_01M93ZQ507, 2026-12-05 PROD 14:55 CT: Now said R2 had no close conditions while the ledger's R2 names
+  // S5, S6, S7, S9, S10 and the line read carries each one's state (rounds[].standard_states).
+  it('lists the round\'s close conditions with their states in Now', () => {
+    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
+    const withStd = { ...ledger, rounds: (ledger.rounds ?? []).map(r => r.id === R2 ? { ...r, standards: [`${L}/S5`], standard_states: [{ id: `${L}/S5`, title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading' }, { id: `${L}/S6`, title: 'six', status: 'ok', reason: 'met', value: 3, target: 3 }] } : r) } as unknown as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.now?.closing.conditions).toEqual([
+      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null },
+      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3 },
+    ])
+    const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
+    expect(html).toContain('R2 closes when')
+    expect(html).not.toContain('names no standard')
   })
 })

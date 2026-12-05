@@ -364,7 +364,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
 
   // Round 3 (LANE-FACE3-NOW): Now's no-reply and what the round still lacks, who is idle, what is not moving.
   const noReply = noReplyOf(seatSession, tasks, release.unanswered, now)
-  const closing = { round: scope?.kind === 'round' && scope.state === 'current' ? scope.id : null, items: scope?.kind === 'round' && scope.state === 'current' ? [...inProgress, ...notStartedItems] : [] }
+  // What the round going on still lacks: its close conditions (the standards it names, each with its state now) and its open items.
+  const goingOn = scope?.kind === 'round' && scope.state === 'current' ? scope : null
+  const closing = {
+    round: goingOn?.id ?? null, items: goingOn ? [...inProgress, ...notStartedItems] : [],
+    conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null })),
+  }
   const idle = idleView(release.teamIdle, seatSession)
   const push = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
   // The round-3 sections only where their reads were asked (the page's live reads); another face is as before.
@@ -503,7 +508,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...flowGroups(inProgress)],
     'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),
       ...noReply.flatMap(p => p.reason ? [[{ text: `${p.name}: ${p.reason}`, span: 5, tone: 'muted' as const }] as Cell[]] : p.rows.map(r => [{ text: r.what, sub: `${p.name} · ${r.id}` }, { text: r.read ? 'read' : 'not read' }, muted(r.to), muted('–'), { text: r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–' }] as Cell[])),
-      ...(closing.round ? [head(`${closing.round} still lacks`, closing.items.length || 'nothing open'), ...closing.items.map(itemRow)] : [])],
+      ...(closing.round ? [
+        ...(closing.conditions.length ? [head(`${closing.round} closes when`, `${closing.conditions.filter(c => c.status === 'ok').length} of ${closing.conditions.length} met`), ...closing.conditions.map(c => [{ text: c.title ?? c.id, sub: c.id }, { text: c.status }, { text: c.reason }, muted(c.value != null ? `${c.value}${c.target != null ? ` of ${c.target}` : ''}` : '–'), muted('–')] as Cell[])] : []),
+        head(`${closing.round} still lacks`, closing.items.length || 'nothing open'), ...closing.items.map(itemRow)] : [])],
     'happening': !round3 ? [] : [head('Happening now', recent.rows.length ? `${Math.min(recent.rows.length, 12)} newest` : recent.reason ?? 'none'),
       ...recent.rows.slice(0, 12).map(r => [{ text: r.text, sub: `${r.kind} · ${r.item}` }, muted(r.who), muted('–'), muted('–'), { text: `${r.ago} ago` }] as Cell[])],
     'idle': !round3 ? [] : [head('Who is idle and why', idle.reason ?? IDLE_KINDS.map(k => `${IDLE_LABEL[k]} ${idle.counts[k] ?? 'not measured'}`).join(' · ')),

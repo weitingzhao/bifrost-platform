@@ -20,9 +20,12 @@ export type LedgerRound = {
   planned_start?: string; started?: string; ended?: string; decided_by?: string
   state: 'past' | 'current' | 'scheduled' | string
   items?: string[]; outcomes?: Record<string, number>; carried_to?: Record<string, number>; rollup?: Rollup | null
+  /** Each standard the round names, with its state now: its close conditions. */
+  standard_states?: RoundCondition[]
   /** Other lines' items the round counts on (the round's includes), with their own state; not in its numbers. */
   included?: { id: string; line: string; title: string; status?: string | null; reason?: string | null }[]
 }
+export type RoundCondition = { id: string; title?: string; status: string; reason: string; value?: number | null; target?: number | null }
 export type LedgerCandidate = { id: string; title: string; added_at?: string; status?: string }
 
 type Entry = { id: string; title: string; status?: string; round?: string; rounds?: LedgerRoundStay[]; kind?: string }
@@ -64,7 +67,7 @@ const hours = (from: string, to: number) => {
  */
 type Member = { id: string; round?: string; rounds?: LedgerRoundStay[] }
 export type RoundScope =
-  | { kind: 'round'; id: string; full: string; state: string; title: string; standards: string[]; rollup: Rollup | null; has: (e: Member) => boolean }
+  | { kind: 'round'; id: string; full: string; state: string; title: string; standards: string[]; conditions: RoundCondition[]; rollup: Rollup | null; has: (e: Member) => boolean }
   | { kind: 'next'; has: (e: Member) => boolean }
 
 /** The goal a round belongs to: its parent, else its one goal; null for a round over several goals. */
@@ -81,7 +84,7 @@ export function roundScopeOf(rounds: readonly LedgerRound[] | undefined, candida
   const r = rs.find(x => short(x.id) === param) ?? current ?? rs[rs.length - 1]
   const items = new Set(r.items ?? [])
   return {
-    kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, standards: r.standards ?? [], rollup: r.rollup ?? null,
+    kind: 'round', id: short(r.id), full: r.id, state: r.state, title: r.title, standards: r.standards ?? [], conditions: r.standard_states ?? [], rollup: r.rollup ?? null,
     has: e => e.round === r.id || items.has(e.id) || (e.rounds ?? []).some(s => s.round === r.id),
   }
 }
@@ -192,6 +195,7 @@ function bodyOf(r: LedgerRound, entries: readonly Entry[], picked: string, rs: r
     if (s?.outcome === 'dropped') return `dropped${s.why ? `: ${s.why}` : ''}${s.by ? ` (${s.by})` : ''}`
     if (s?.outcome === 'left') return 'taken out'
     if (s?.outcome === 'open') return `still open when ${picked} closed`
+    if (s?.outcome === 'unread') return 'state not read yet (just after a release)'
     return fromRoundOf(e, ended)?.text ?? null
   }
   const row = (m: { e: Entry; s?: LedgerRoundStay }) => ({ id: short(m.e.id), title: m.e.title, status: m.e.status ?? null, note: noteOf(m) })

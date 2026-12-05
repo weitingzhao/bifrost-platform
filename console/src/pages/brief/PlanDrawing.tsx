@@ -268,10 +268,16 @@ function NowPart({ v }: { v: LinePlanView }) {
         ))}
       </ul>
       {n.closing.round ? <>
+        {n.closing.conditions.length ? <>
+          <h4 className="plan-sub">{n.closing.round} closes when <span className="plan-group-n">{n.closing.conditions.filter(c => c.status === 'ok').length} of {n.closing.conditions.length} met</span> <span className="plan-sys">system</span></h4>
+          <ul className="plan-closing plan-conditions">{n.closing.conditions.map(c => (
+            <li key={c.id} data-status={c.status}><b>{c.title ?? c.id}</b> <code>{c.id}</code> <span className="plan-aside">· {c.status}{c.value != null ? ` · ${c.value}${c.target != null ? ` of ${c.target}` : ''}` : ''} · {c.reason}</span></li>
+          ))}</ul>
+        </> : null}
         <h4 className="plan-sub">{n.closing.round} still lacks <span className="plan-group-n">{n.closing.items.length}</span> <span className="plan-sys">system</span></h4>
         {n.closing.items.length ? <ul className="plan-closing">{n.closing.items.map(i => <li key={i.id}><b>{i.title}</b> <code>{i.id}</code> <span className="plan-aside">· {i.flow ? `${i.flow.kind === 'idle' ? 'not moving' : i.flow.kind} · ${i.flow.what}${i.flow.ago ? ` · ${i.flow.ago}` : ''}` : i.state}</span></li>)}</ul>
           : <None text="every item of the round is done" />}
-        <p className="plan-aside">The round has no close conditions in the ledger yet: what it lacks is its open items.</p>
+        {n.closing.conditions.length ? null : <p className="plan-aside">The round names no standard in the ledger: what it lacks is its open items.</p>}
       </> : null}
     </Section>
   )

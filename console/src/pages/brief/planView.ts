@@ -180,7 +180,7 @@ export type LinePlanView = {
   /** The last day on the line, newest first, and why part of it is not read. */
   recent: { rows: RecentRow[]; reason: string | null }
   /** Round 3 (LANE-FACE3-NOW): what was sent and got no reply, and what the round going on still lacks (its open items). */
-  now?: { noReply: NoReplyPart[]; closing: { round: string | null; items: PlanItem[] } }
+  now?: { noReply: NoReplyPart[]; closing: { round: string | null; items: PlanItem[]; conditions: PlanCondition[] } }
   /** Who of the line's team is idle and why, as the coordination read says. */
   idle?: IdleView
   /** What is not moving, grouped by what holds it. */
@@ -201,6 +201,9 @@ export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; wait
 export type LinesPlanView = { kind: 'lines'; goal: string | null; total: PlanBar; lines: LinesPlanRow[]; changed?: { days: PlanDay[]; note: string } }
 
 export type PlanView = LinePlanView | LinesPlanView
+
+/** One close condition of the round going on: a standard it names, with its state now from its reading. */
+export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null }
 
 export type Rollup = {
   items_done?: number
