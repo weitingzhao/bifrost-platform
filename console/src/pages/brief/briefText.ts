@@ -60,10 +60,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     overview: needs(b, 'services', 'services-current', 'services-reach'),
     reach: needs(b, 'services-reach'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
-    owner: needs(b, 'needs-owner'),
+    owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive'),
     lines: needs(b, 'lines-plan'),
-    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan'),
+    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
   }
 }

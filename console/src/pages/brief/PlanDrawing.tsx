@@ -1,9 +1,9 @@
-import type { LinePlanView, LinesPlanView, PlanBar, PlanDay, PlanItem, PlanView } from './planView'
+import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanItem, PlanView } from './planView'
 
 /*
- * The plan blocks drawn for a person (line-plan, lines-plan): the goal first in large type, one bar of the items by
- * state with the ledger's done share beside it, then the items grouped by state. Every number is the block's (the
- * ledger's); this file lays them out and divides only to size a bar.
+ * The plan blocks drawn for a person, in the progress-page standard's sections (v1, 2026-12-04): the same sections in
+ * the same order for every line, one with nothing in it still titled and saying none or not measured. The numbers are
+ * the block's (the system's); the line's own words are marked. This file lays them out and divides only to size a bar.
  */
 
 function Bar({ bar, compact = false }: { bar: PlanBar; compact?: boolean }) {
@@ -19,42 +19,42 @@ function Bar({ bar, compact = false }: { bar: PlanBar; compact?: boolean }) {
       </div>
       {compact ? null : (
         <ul className="plan-legend">
-          {bar.segs.map(s => (
-            <li key={s.state}><span className="plan-dot" data-state={s.state} />{s.label} <b>{s.count}</b></li>
-          ))}
+          {bar.segs.map(s => <li key={s.state}><span className="plan-dot" data-state={s.state} />{s.label} <b>{s.count}</b></li>)}
         </ul>
       )}
     </div>
   )
 }
 
-function Percent({ bar }: { bar: PlanBar }) {
+function Tile({ label, value, of, tone }: { label: string; value: string; of?: string; tone?: 'down' | 'up' }) {
   return (
-    <div className="plan-pct">
-      <span className="plan-pct-num">{bar.percent == null ? '–' : `${bar.percent}%`}</span>
-      <span className="plan-pct-of">{bar.percent == null ? 'done share not served' : `done · ${bar.percentOf}`}</span>
+    <div className="plan-tile" {...(tone ? { 'data-tone': tone } : {})}>
+      <span className="plan-tile-num">{value}</span>
+      <span className="plan-tile-label">{label}{of ? <span className="plan-aside"> · {of}</span> : null}</span>
     </div>
   )
 }
 
-function Commits({ bar }: { bar: PlanBar }) {
-  if (!bar.commits) return null
+function Section({ name, count, children }: { name: string; count?: string | number; children: React.ReactNode }) {
   return (
-    <p className="plan-commits" title="Counted apart from the done share: every commit the items name, and how many have reached PROD">
-      <b>{bar.commits.done}</b> / {bar.commits.total} commits on PROD <span className="plan-aside">· a different count from the done share</span>
-    </p>
+    <section className="plan-section">
+      <h3>{name}{count != null ? <span className="plan-group-n"> {count}</span> : null}</h3>
+      {children}
+    </section>
   )
 }
 
-function Days({ daily }: { daily: { days: PlanDay[]; note: string } }) {
+const None = ({ text = 'none' }: { text?: string }) => <p className="plan-none">{text}</p>
+
+function Days({ changed }: { changed: { days: PlanDay[]; note: string } }) {
   // The why is in the block's notes under the drawing; here only that it is missing.
-  if (!daily.days.length) return <p className="plan-days-none">Each day's moves: not measured (why below)</p>
-  const top = Math.max(1, ...daily.days.map(d => d.commits))
+  if (!changed.days.length) return <None text="not measured (why below)" />
+  const top = Math.max(1, ...changed.days.map(d => d.commits))
   return (
     <div className="plan-days">
-      <div className="plan-days-head">Each day <span className="plan-aside">commits reached PROD · items done · versions written</span></div>
+      <div className="plan-aside">commits reached PROD · ✓ items done · ✎ versions written</div>
       <ol className="plan-days-row">
-        {daily.days.map(d => (
+        {changed.days.map(d => (
           <li key={d.day} title={`${d.day}: ${d.commits} commits reached PROD · ${d.done} items done · ${d.written} ledger versions written`}>
             <span className="plan-day-bar"><span style={{ height: `${(d.commits / top) * 100}%` }} /></span>
             <span className="plan-day-n">{d.commits}</span>
@@ -67,58 +67,96 @@ function Days({ daily }: { daily: { days: PlanDay[]; note: string } }) {
   )
 }
 
-function Item({ it, group }: { it: PlanItem; group: string }) {
-  const p = it.progress
+function Progress({ p }: { p: PlanItem['progress'] }) {
+  if (!p) return <span className="plan-aside">–</span>
   return (
-    <li className="plan-item" data-group={group}>
-      <div className="plan-item-main">
+    <span className="plan-mini" title={`${p.done} of ${p.total} commits on PROD`}>
+      <span className="plan-mini-track"><span style={{ width: `${(p.done / p.total) * 100}%` }} /></span>
+      <span className="plan-mini-n">{p.done} of {p.total} on PROD</span>
+    </span>
+  )
+}
+
+/** One In progress row: Item (Work key) · Progress · Where it stands (the line's words, folded) · Blocked on · Due · Changed. */
+function Row({ it }: { it: PlanItem }) {
+  return (
+    <li className="plan-row" data-state={it.state.replace(' ', '-')}>
+      <div className="plan-row-item">
         <span className="plan-item-title">{it.title}</span>
-        <span className="plan-item-key">{it.work.length ? it.work.join(', ') : it.id}</span>
-        {it.wait ? (
-          <span className="plan-item-wait" data-tone={it.red ? 'down' : undefined}>
-            {it.wait}{it.waitSub ? <span className="plan-aside"> · {it.waitSub}</span> : null}
-          </span>
+        <span className="plan-item-key">{it.work.length ? it.work.join(', ') : it.id}{it.stateWhy ? <span className="plan-aside"> · {it.stateWhy}</span> : null}</span>
+        {it.where ? (
+          <details className="plan-where"><summary>Where it stands <span className="plan-aside">· the line's own words</span></summary><p>{it.where}</p></details>
         ) : null}
       </div>
-      <div className="plan-item-side">
-        {p ? (
-          <span className="plan-mini" title={`${p.done} of ${p.total} commits on PROD`}>
-            <span className="plan-mini-track"><span style={{ width: `${(p.done / p.total) * 100}%` }} /></span>
-            <span className="plan-mini-n">{p.done}/{p.total}</span>
-          </span>
-        ) : null}
-        {it.changed ? <span className="plan-item-changed" {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed}</span> : null}
+      <div className="plan-row-progress" {...(it.progress ? {} : { 'data-empty': '' })}><Progress p={it.progress} /></div>
+      <div className="plan-row-blocked" {...(it.red && it.blocked ? { 'data-tone': 'down' } : {})} {...(it.blocked ? {} : { 'data-empty': '' })}>
+        {it.blocked ?? <span className="plan-aside">–</span>}
+        {it.blockedSub ? <span className="plan-aside plan-block-sub">{it.blockedSub}</span> : null}
       </div>
+      <div className="plan-row-due" {...(it.overdue ? { 'data-tone': 'down' } : {})} {...(it.due ? {} : { 'data-empty': '' })}>{it.due ? (it.overdue ? `overdue · ${it.due}` : it.due) : <span className="plan-aside">–</span>}</div>
+      <div className="plan-row-changed" {...(it.changedTitle ? { title: it.changedTitle } : {})}>{it.changed ?? '–'}</div>
     </li>
   )
 }
 
+function Rows({ items }: { items: PlanItem[] }) {
+  if (!items.length) return <None />
+  return (
+    <ul className="plan-rows">
+      <li className="plan-row plan-row-head" aria-hidden><span>Item</span><span>Progress</span><span>Blocked on</span><span>Due</span><span>Changed</span></li>
+      {items.map(it => <Row key={it.id + it.title} it={it} />)}
+    </ul>
+  )
+}
+
+function Asks({ asks }: { asks: PlanAsk[] }) {
+  if (!asks.length) return <None />
+  return (
+    <ul className="plan-asks">
+      {asks.map(a => (
+        <li key={a.ref + a.what} {...(a.red ? { 'data-tone': 'down' } : {})}>
+          <span className="plan-item-title">{a.what}</span>
+          <span className="plan-aside">{a.ref} · {a.state}{a.waited ? ` · waiting ${a.waited}` : ''}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function LinePlan({ v }: { v: LinePlanView }) {
+  const t = v.tiles
   return (
     <div className="plan">
-      <div className="plan-goal">
-        <span className="plan-goal-tag">Goal · the line's own words</span>
-        <p className="plan-goal-text">{v.goal ?? 'No goal written in the ledger'}</p>
+      <p className="plan-head plan-aside">{v.line} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+      <Section name="Goal">
+        <span className="plan-goal-tag">the line's own words</span>
+        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
+        {v.standards.length ? (
+          <ul className="plan-standards">
+            {v.standards.map(s => <li key={s.id} data-status={s.status ?? 'unknown'} title={`${s.id} ${s.title} · read by the system`}><b>{s.id}</b> {s.text}</li>)}
+          </ul>
+        ) : null}
+      </Section>
+      <div className="plan-tiles">
+        <Tile label="Done" value={v.bar.percent == null ? '–' : `${v.bar.percent}%`} of={v.bar.percentOf} />
+        <Tile label="Waiting on you" value={t.waiting == null ? '–' : String(t.waiting)} {...(t.waiting ? { tone: 'down' as const } : {})} />
+        <Tile label="Overdue" value={String(t.overdue)} {...(t.overdue ? { tone: 'down' as const } : {})} />
+        <Tile label="Standards met" value={`${t.standardsMet} of ${t.standards}`} {...(t.standards && t.standardsMet < t.standards ? { tone: 'down' as const } : t.standards ? { tone: 'up' as const } : {})} />
       </div>
-      {v.standards.length ? (
-        <ul className="plan-standards">
-          {v.standards.map(s => (
-            <li key={s.id} data-status={s.status ?? 'unknown'} title={`${s.id} ${s.title}`}><b>{s.id}</b> {s.text}</li>
-          ))}
-        </ul>
-      ) : null}
-      <div className="plan-progress">
-        <Percent bar={v.bar} />
-        <Bar bar={v.bar} />
-      </div>
-      <Commits bar={v.bar} />
-      <Days daily={v.daily} />
-      {v.groups.map(g => (
-        <section key={g.key} className="plan-group" data-group={g.key}>
-          <h3><span className="plan-dot" data-state={g.key} />{g.label} <span className="plan-group-n">{g.items.length}</span></h3>
-          <ul>{g.items.map(it => <Item key={it.id + it.title} it={it} group={g.key} />)}</ul>
-        </section>
-      ))}
+      <Bar bar={v.bar} />
+      {v.bar.commits ? <p className="plan-commits"><b>{v.bar.commits.done}</b> of {v.bar.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
+      <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
+      <Section name="In progress" count={v.inProgress.length || undefined}><Rows items={v.inProgress} /></Section>
+      <Section name="Not started" count={v.notStarted.length || undefined}><Rows items={v.notStarted} /></Section>
+      <Section name="Done" count={v.done.total || undefined}>
+        {v.done.items.length ? <Rows items={v.done.items} /> : <None />}
+        {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}
+      </Section>
+      <Section name="Debt"><None text="not measured (why below)" /></Section>
+      <Section name="Decisions" count={v.decisions.length || undefined}>
+        {v.decisions.length ? <ul className="plan-asks">{v.decisions.map(d => <li key={d.title}><span className="plan-item-title">{d.title}</span><span className="plan-aside">{d.when ?? '–'} · the line's own words</span></li>)}</ul> : <None />}
+      </Section>
+      <Section name="What changed"><Days changed={v.changed} /></Section>
     </div>
   )
 }
@@ -126,28 +164,37 @@ function LinePlan({ v }: { v: LinePlanView }) {
 function LinesPlan({ v }: { v: LinesPlanView }) {
   return (
     <div className="plan">
-      <div className="plan-goal">
-        <span className="plan-goal-tag">Project goal</span>
-        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'None in the ledger'}</p>
+      <Section name="Goal">
+        <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none — the ledger keeps a goal for each line, not for the project'}</p>
+      </Section>
+      <div className="plan-tiles">
+        <Tile label="Done" value={v.total.percent == null ? '–' : `${v.total.percent}%`} of={v.total.percentOf} />
+        <Tile label="Waiting on you" value={String(v.lines.reduce((n, l) => n + (l.waiting ?? 0), 0))} {...(v.lines.some(l => l.waiting) ? { tone: 'down' as const } : {})} />
+        <Tile label="Overdue" value={String(v.lines.reduce((n, l) => n + l.overdue, 0))} {...(v.lines.some(l => l.overdue) ? { tone: 'down' as const } : {})} />
+        <Tile label="Lines" value={String(v.lines.length)} />
       </div>
-      <div className="plan-progress">
-        <Percent bar={v.total} />
-        <Bar bar={v.total} />
-      </div>
-      <Commits bar={v.total} />
-      {v.daily ? <Days daily={v.daily} /> : null}
+      <Bar bar={v.total} />
+      {v.total.commits ? <p className="plan-commits"><b>{v.total.commits.done}</b> of {v.total.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
       <ul className="plan-lines">
         {v.lines.map(l => (
           <li key={l.id}>
             <a href={l.href} className="plan-line">
-              <span className="plan-line-head"><b>{l.id}</b><span className="plan-line-pct">{l.bar.percent == null ? '–' : `${l.bar.percent}%`}</span></span>
-              <span className="plan-line-goal">{l.goal ?? 'no goal written'}</span>
+              <span className="plan-line-head">
+                <b>{l.id}</b>
+                <span className="plan-line-marks">
+                  {l.waiting ? <span data-tone="down">{l.waiting} waiting on you</span> : null}
+                  {l.overdue ? <span data-tone="down">{l.overdue} overdue</span> : null}
+                  <span className="plan-line-pct">{l.bar.percent == null ? '–' : `${l.bar.percent}%`}</span>
+                </span>
+              </span>
+              <span className="plan-line-goal">{l.goal ?? <span className="plan-aside">no goal written</span>}</span>
               <Bar bar={l.bar} compact />
-              {l.headline ? <span className="plan-aside plan-line-lead">leads with: {l.headline}</span> : null}
+              <span className="plan-aside">ledger written {l.lastWrite ?? '–'}</span>
             </a>
           </li>
         ))}
       </ul>
+      {v.changed ? <Section name="What changed"><Days changed={v.changed} /></Section> : null}
     </div>
   )
 }

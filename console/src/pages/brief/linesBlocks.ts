@@ -1,11 +1,14 @@
-import { type Block, type Cell, type Read, muted } from './briefCells'
-import { type LedgerDay, type Rollup, type SegState, barOf, barText, daysOf, daysText } from './planView'
+import { type Block, type Cell, type Read, type SeatEntry, muted } from './briefCells'
+import { agoText } from './lineBlocks'
+import { type OwnerAsksRead, askerSession, awaitsDecision } from './ownerBlocks'
+import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from './planView'
 
 /*
- * lines-plan: every line's plan on one page, from the ledger's all-lines read (GET /api/v1/agentrt/ledger/lines).
- * Each row is a line's goal in its own words and the same bar line-plan draws (its items by state, the ledger's done
- * share); the top bar is the ledger's rollup over all lines. The ledger keeps no goal for the project as a whole, so
- * the block says so rather than writing one.
+ * lines-plan: every line's progress on one page (the progress-page standard's overview), from the ledger's all-lines
+ * read (GET /api/v1/agentrt/ledger/lines). One row a line: its goal in its own words, the same bar line-plan draws,
+ * the done share, what waits on the Owner from it, how many items are overdue, and when its ledger was last written;
+ * lines with something on the Owner first, then overdue. The ledger keeps no goal for the project as a whole, so the
+ * block says none rather than writing one.
  */
 
 export type LedgerLinesRow = {
@@ -15,6 +18,7 @@ export type LedgerLinesRow = {
   done?: number
   counts?: Partial<Record<string, number>>
   rollup?: Rollup
+  last_write_at?: string
   headline?: { id?: string; title?: string; status?: string; status_reason?: string; until?: string } | null
 }
 
@@ -30,27 +34,39 @@ export function ledgerLinesOf(body: unknown): LedgerLines {
   return l
 }
 
-const STATES: SegState[] = ['ok', 'pending', 'boundary', 'warn', 'fail', 'unknown']
-const countsOf = (c: LedgerLinesRow['counts']): Partial<Record<SegState, number>> => Object.fromEntries(STATES.map(s => [s, c?.[s] ?? 0]))
-
 export const linePlanHref = (line: string) => `#brief?b=line-plan&line=${encodeURIComponent(line)}`
 
-export function linesPlanBlock(read: Read<LedgerLines> | undefined): Block {
+export function linesPlanBlock(read: Read<LedgerLines> | undefined, asks: OwnerAsksRead = {}, seats?: Read<SeatEntry[]>, now = Date.now()): Block {
   const base = {
     id: 'lines-plan' as const,
-    title: 'Every line\'s plan, and how far it got',
-    columns: ['Line', 'Goal', 'Done', 'Leads with'],
-    source: 'the ledger (GET /api/v1/agentrt/ledger/lines): each line\'s goal in its own words, its items by state and its done share (rollup.percent_done), and the rollup over all lines',
+    title: 'Every line: plan and progress',
+    columns: ['Line', 'Done', 'Waiting on you', 'Overdue', 'Ledger written'],
+    source: 'the ledger (GET /api/v1/agentrt/ledger/lines): each line\'s goal in its own words, its items by state, its done share (rollup.percent_done) and the rollup over all lines; the platform\'s pending cards and open questions, by the line whose session asked',
   }
   if (!read) return { ...base, rows: [], empty: 'not read' }
   if (!read.ok) return { ...base, rows: [], empty: `ledger not read: ${read.reason}` }
   const d = read.data
-  const lines = d.lines.map(l => ({ l, bar: barOf(l.rollup, { ...countsOf(l.counts), ok: l.done ?? 0 }) }))
-  const rows: Cell[][] = lines.map(({ l, bar }) => [
-    { text: l.id },
-    l.goal ? { text: l.goal, title: `the line's own words: ${l.goal}` } : muted('no goal written'),
-    bar.percent == null ? muted('not served') : { text: `${bar.percent}%`, sub: barText({ ...bar, percent: null }).replace(/^done share not served · /, '') },
-    l.headline?.title ? { text: l.headline.title, ...(l.headline.status_reason ? { sub: l.headline.status_reason } : {}), ...(l.headline.status === 'fail' || l.headline.status === 'warn' ? { tone: 'down' as const } : {}) } : muted('–'),
+  // What waits on the Owner from each line: its session's pending cards and open questions (needs-owner's count).
+  const asksRead = asks.requests?.ok === true && asks.questions?.ok === true && seats?.ok === true
+  const seatOf = new Map<string, string>()
+  if (seats?.ok) for (const s of seats.data) if (s.thread) seatOf.set(s.thread.replace(/^thread:/, ''), s.seat)
+  const waiting = new Map<string, number>()
+  const add = (a: { requester?: string; requester_thread?: string }) => { const s = seatOf.get(askerSession(a)); if (s) waiting.set(s, (waiting.get(s) ?? 0) + 1) }
+  if (asks.requests?.ok) for (const r of asks.requests.data) if (awaitsDecision(r, now)) add(r)
+  if (asks.questions?.ok) for (const q of asks.questions.data) if (q.status === 'open') add(q)
+  const lines = d.lines.map(l => ({
+    l,
+    bar: barOf(l.rollup, { ...(l.counts ?? {}), ok: l.done ?? 0 }),
+    waiting: asksRead ? (waiting.get(l.id) ?? 0) : null,
+    overdue: l.counts?.warn ?? 0,
+    lastWrite: l.last_write_at && !l.last_write_at.startsWith('0001') ? l.last_write_at : null,
+  })).sort((a, b) => (b.waiting ?? 0) - (a.waiting ?? 0) || b.overdue - a.overdue || a.l.id.localeCompare(b.l.id))
+  const rows: Cell[][] = lines.map(({ l, bar, waiting: w, overdue, lastWrite }) => [
+    { text: l.id, sub: l.goal?.trim() ? l.goal : 'no goal written', ...(l.goal ? { title: `the line's own words: ${l.goal}` } : {}) },
+    bar.percent == null ? muted('not served') : { text: `${bar.percent}%`, sub: bar.segs.map(s => `${s.label} ${s.count}`).join(' · ') },
+    w == null ? muted('not read') : w ? { text: String(w), tone: 'down' } : muted('0'),
+    overdue ? { text: String(overdue), tone: 'down' } : muted('0'),
+    lastWrite ? { text: `${agoText(lastWrite, now)} ago` } : muted('–'),
   ])
   const total = barOf(d.rollup)
   const goal = d.goal?.trim() ? d.goal : null
@@ -61,14 +77,14 @@ export function linesPlanBlock(read: Read<LedgerLines> | undefined): Block {
     lead: `${barText(total)} · ${lines.length} lines`,
     plan: {
       kind: 'lines', goal, total,
-      lines: lines.map(({ l, bar }) => ({ id: l.id, goal: l.goal?.trim() ? l.goal : null, bar, headline: l.headline?.title ?? null, href: linePlanHref(l.id) })),
-      ...(days.length ? { daily: { days, note: 'Each day (Chicago), all lines: commits that first reached PROD · items finished · ledger versions written.' } } : {}),
+      lines: lines.map(({ l, bar, waiting: w, overdue, lastWrite }) => ({ id: l.id, goal: l.goal?.trim() ? l.goal : null, bar, waiting: w, overdue, lastWrite: lastWrite ? `${agoText(lastWrite, now)} ago` : null, href: linePlanHref(l.id) })),
+      ...(days.length ? { changed: { days, note: 'What changed each day (Chicago), all lines: commits that first reached PROD · items finished · ledger versions written.' } } : {}),
     },
     notes: [
-      goal ? `The project's goal is the ledger's words.` : 'The project\'s goal: none — the ledger keeps a goal for each line, not for the project as a whole.',
-      `Done: the ledger's done share for the line (${d.rollup?.rule ?? 'items done of items with evidence'}); the top bar is its rollup over all lines.`,
-      'Leads with: the item the ledger picks as most worth a look on the line (failing, then overdue, in progress, waiting, no commit found).',
-      ...(days.length ? [daysText(days)] : ['Each day\'s moves: not served on this platform yet (the ledger serves them with ?days= from its next PROD).']),
+      goal ? 'The project\'s goal is the ledger\'s words.' : 'The project\'s goal: none — the ledger keeps a goal for each line, not for the project as a whole.',
+      `Done: the ledger's done share for the line (${d.rollup?.rule ?? 'items done of items with evidence'}); the top bar is its rollup over all lines. Five states: done, in progress, waiting, overdue, not started (no commit found or no Work key).`,
+      `Waiting on you: the cards pending and questions open on the platform that the line's session asked${asksRead ? '' : ' — not read here'}. Rows: lines with something waiting on you first, then overdue.`,
+      ...(days.length ? [daysText(days)] : ['What changed each day: not served on this platform yet (the ledger serves it with ?days= from its next PROD).']),
       'Open a line: its row, or b=line-plan&line=<seat id>.',
     ],
   }

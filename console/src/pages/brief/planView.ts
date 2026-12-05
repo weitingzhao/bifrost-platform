@@ -1,13 +1,15 @@
 /*
- * The plan blocks' own drawing (line-plan, lines-plan): what a person reads first is the goal, one bar of the items by
- * state with the system's done share beside it, and the items grouped by state; the table rows stay for the text
- * face. Every number here is the ledger's (its rollup and each item's progress); this file only lays them out.
+ * The plan blocks' own drawing (line-plan, lines-plan), laid out by the progress-page standard (UI chief of staff,
+ * 2026-12-04, v1): the same sections in the same order for every line, a section with nothing in it kept and saying
+ * none or not measured. Every number is the system's (the ledger's rollup, each item's progress, the platform's cards
+ * and questions); the line's own words are marked as such. This file holds the shapes and the bar; the blocks fill them.
  */
 
-/** The states a plan bar shows, in the order a person reads them: what is done, then what is moving, then what is stuck. */
-export const SEG_ORDER = ['ok', 'pending', 'boundary', 'warn', 'fail', 'unknown'] as const
+/** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
+ *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
+export const SEG_ORDER = ['ok', 'pending', 'boundary', 'warn', 'unknown'] as const
 export type SegState = (typeof SEG_ORDER)[number]
-export const SEG_LABEL: Record<SegState, string> = { ok: 'done', pending: 'in progress', boundary: 'waiting', warn: 'overdue', fail: 'failed', unknown: 'no commit found' }
+export const SEG_LABEL: Record<SegState, string> = { ok: 'done', pending: 'in progress', boundary: 'waiting', warn: 'overdue', unknown: 'not started' }
 
 export type PlanSeg = { state: SegState; label: string; count: number }
 
@@ -21,22 +23,35 @@ export type PlanBar = {
   commits: { done: number; total: number } | null
 }
 
+/** One row of a section. Text the line wrote is marked where it is drawn (where, blocked); the rest is the system's. */
 export type PlanItem = {
   id: string
   title: string
   work: string[]
-  /** The state in words, as the table's State cell says it. */
-  stateText: string
+  /** One of the five state words. */
+  state: string
+  /** Why the state reads so, when it needs saying ("no commit found", "no Work key", "failed: …"). */
+  stateWhy: string | null
   /** Commits on PROD of the item's commits, when the ledger serves them. */
   progress: { done: number; total: number } | null
-  /** What a waiting item waits on (the line's words), and the card's platform state under it. */
-  wait: string | null
-  waitSub: string | null
+  /** Where it stands, in the line's own words (the item's text). */
+  where: string | null
+  /** What it waits on (the line's words), and the card's platform state under it. */
+  blocked: string | null
+  blockedSub: string | null
+  /** Red: waits on the Owner with the card pending or unread, overdue, or failed. */
   red: boolean
-  /** "changed 11h ago" (its newest version, else its first write), with the dates on hover. */
+  due: string | null
+  overdue: boolean
+  /** "11h ago": its newest version, else its first write; the dates on hover. */
   changed: string | null
   changedTitle: string | null
 }
+
+/** One thing waiting on the Owner: what, which card or question and its state on the platform, how long. */
+export type PlanAsk = { what: string; ref: string; state: string; waited: string | null; red: boolean }
+
+export type PlanStandard = { id: string; title: string; text: string; status: string | null }
 
 /** One day of the ledger's daily[] (Chicago date): commits that first reached PROD, items finished, versions written. */
 export type PlanDay = { day: string; commits: number; done: number; written: number }
@@ -46,23 +61,32 @@ export type LedgerDay = { day: string; commits_reached_prod?: number; items_done
 export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
   (d ?? []).map(x => ({ day: x.day, commits: x.commits_reached_prod ?? 0, done: x.items_done ?? 0, written: x.entries_written ?? 0 }))
 
-export type PlanGroup = { key: string; label: string; items: PlanItem[] }
-
-export type PlanStandard = { id: string; title: string; text: string; status: string | null }
+/** The four numbers on top, fixed in meaning; waiting is null when the platform's cards and questions were not read. */
+export type PlanTiles = { waiting: number | null; overdue: number; standardsMet: number; standards: number }
 
 export type LinePlanView = {
   kind: 'line'
+  line: string
+  /** When the ledger was last written for this line (its newest version), else null. */
+  lastWrite: string | null
   goal: string | null
   standards: PlanStandard[]
+  tiles: PlanTiles
   bar: PlanBar
+  needsYou: PlanAsk[]
+  inProgress: PlanItem[]
+  notStarted: PlanItem[]
+  done: { items: PlanItem[]; total: number }
+  /** Why the line's debt is not shown: no record ties a debt to a line yet. */
+  debt: string
+  decisions: { title: string; when: string | null }[]
   /** Each day's moves as the ledger serves them (days empty when it serves none), and what they count or why not. */
-  daily: { days: PlanDay[]; note: string }
-  groups: PlanGroup[]
+  changed: { days: PlanDay[]; note: string }
 }
 
-export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; headline: string | null; href: string }
+export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; waiting: number | null; overdue: number; lastWrite: string | null; href: string }
 
-export type LinesPlanView = { kind: 'lines'; goal: string | null; total: PlanBar; lines: LinesPlanRow[]; daily?: { days: PlanDay[]; note: string } }
+export type LinesPlanView = { kind: 'lines'; goal: string | null; total: PlanBar; lines: LinesPlanRow[]; changed?: { days: PlanDay[]; note: string } }
 
 export type PlanView = LinePlanView | LinesPlanView
 
@@ -70,18 +94,25 @@ export type Rollup = {
   items_done?: number
   items_open?: number
   items_unknown?: number
-  by_state?: Partial<Record<SegState, number>>
+  by_state?: Partial<Record<string, number>>
   commits_done?: number
   commits_total?: number
   percent_done?: number
   rule?: string
 }
 
-/** A bar from the ledger's rollup; counts it leaves out are taken from what the block counted itself. */
-export function barOf(r: Rollup | undefined, counted: Partial<Record<SegState, number>> = {}): PlanBar {
-  const by = { ...counted, ...(r?.by_state ?? {}) }
-  const segs = SEG_ORDER.map(state => ({ state, label: SEG_LABEL[state], count: by[state] ?? 0 })).filter(s => s.count > 0)
-  const done = r?.items_done ?? by.ok ?? 0
+/** The ledger's states folded into the five words: failed counts as in progress; no commit found and no Work key
+ *  (nokey, counted by the block) as not started. */
+export function foldStates(by: Partial<Record<string, number>>): Record<SegState, number> {
+  const n = (k: string) => by[k] ?? 0
+  return { ok: n('ok'), pending: n('pending') + n('fail'), boundary: n('boundary'), warn: n('warn'), unknown: n('unknown') + n('nokey') }
+}
+
+/** A bar from the ledger's rollup; when it serves no by_state, the block's own counts. */
+export function barOf(r: Rollup | undefined, counted: Partial<Record<string, number>> = {}): PlanBar {
+  const by = foldStates(r?.by_state ?? counted)
+  const segs = SEG_ORDER.map(state => ({ state, label: SEG_LABEL[state], count: by[state] })).filter(s => s.count > 0)
+  const done = r?.items_done ?? by.ok
   const evidenced = done + (r?.items_open ?? 0)
   return {
     segs,
@@ -99,6 +130,9 @@ export function barText(b: PlanBar): string {
   return `${pct}${segs ? ` · ${segs}` : ''}${commits}`
 }
 
-/** The days said in one line for the text face: "By day (commits on PROD / items done / versions written): 11-28 3/0/1 · …". */
+/** The days said in one line for the text face. */
 export const daysText = (days: PlanDay[]): string =>
   `By day (commits reached PROD / items done / versions written): ${days.map(d => `${d.day.slice(5)} ${d.commits}/${d.done}/${d.written}`).join(' · ')}`
+
+/** The debt section's words until a record ties a debt to a line (TECH_DEBT.md is prose: no line, no read). */
+export const DEBT_NOT_MEASURED = 'not measured — the debt register (agent-config/TECH_DEBT.md) is prose: no entry names its line and no read serves it'
