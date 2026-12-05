@@ -62,6 +62,14 @@ describe('goal, then round', () => {
     expect(p.scope?.label).toBe('G2 · R1, past: counted as of now, not as it closed · 3 items')
     expect(p.rounds?.cards[0].href).toContain('&goal=G2&round=R1')
   })
+  // PROD 2026-12-05 12:36 CT: R1 read Done 100% beside "5 of 11 done when it closed": the past round took the ledger's
+  // rollup. A past round's done share is counted here, over its items as of now.
+  it('a past round counts its done share here, not from the ledger', () => {
+    const past = { ...ledger, rounds: ledger.rounds!.map(r => r.id === R1 ? { ...r, rollup: { percent_done: 100 } } : r) } as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: past }, at, false, undefined, null, {}, null, {}, undefined, null, 'R1')
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.bar.percent).toBeLessThan(100)
+  })
   it('a goal not run in rounds shows its items with no timeline', () => {
     const p = plan(null, 'G1')
     expect(p.rounds).toBeNull()

@@ -191,7 +191,7 @@ function GoalRows({ rows, composition, selected }: { rows: PlanGoalRow[]; compos
             { key: 'landed', value: g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–', label: 'work landed' },
             { key: 'stuck', value: g.stuck, label: 'stuck', ...(g.stuck ? { tone: 'bad' as const } : {}) },
             { key: 'owner', value: g.onOwner, label: 'on you', ...(g.onOwner ? { tone: 'warn' as const } : { tone: 'mute' as const }) },
-            ...(g.round ? [{ key: 'round', value: g.round, label: 'round', tone: 'mute' as const }] : []),
+            ...(g.round ? [{ key: 'round', value: g.round, label: '', tone: 'mute' as const }] : []),
           ],
         }))}
       />
