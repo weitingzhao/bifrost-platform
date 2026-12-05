@@ -84,7 +84,74 @@ func TestMessagesComeFromMainsPagesInBatchesThatResume(t *testing.T) {
 	if msg, ok, _ := p.message(context.Background(), "bifrost-platform", f.shas[0]); !ok || msg != "msg "+f.shas[0] || len(f.pages) != n+1 {
 		t.Fatalf("a new commit: %q, pages %v", msg, f.pages[n:])
 	}
-	if PagedMessages(read, nil) == nil {
+	if PagedMessages(read, nil, nil) == nil {
 		t.Fatalf("no pages: the reader given")
+	}
+}
+
+// Origin: 2026-12-05 11:15 CT, after the pages a fresh process still read
+// 1577 commits alone, 1093 of them a ready/ branch's commit before its
+// rebase whose landing run names one Change-Id. Such a commit is answered by
+// its copy on main; one whose landing names none, several, or a Change-Id not
+// on main is read alone.
+func TestALandedReadyCommitIsAnsweredByItsCopyOnMain(t *testing.T) {
+	id := func(n int) string { return fmt.Sprintf("I%040x", n) }
+	page := func(_ context.Context, repo string, n int) ([]byte, error) {
+		if n > 1 {
+			return []byte("[]"), nil
+		}
+		return json.Marshal([]map[string]any{
+			{"sha": "main1", "commit": map[string]any{"message": "a\n\nChange-Id: " + id(1) + "\nClaude-Session: local_a"}},
+			{"sha": "main2", "commit": map[string]any{"message": "b\n\nChange-Id: " + id(9) + "\nChange-Id: " + id(2)}},
+		})
+	}
+	reads := []string{}
+	read := func(_ context.Context, repo, sha string) (string, bool, error) {
+		reads = append(reads, sha)
+		return "alone", true, nil
+	}
+	landed := func(_ context.Context, repo, sha string) string {
+		return map[string]string{"ready1": id(1), "ready2": id(2), "ready3": id(3)}[sha]
+	}
+	m := PagedMessages(read, page, landed)
+	ctx := context.Background()
+	_, _, _ = m(ctx, "r", "main1") // fills the history
+	if msg, ok, _ := m(ctx, "r", "ready1"); !ok || parseTrailers(msg).Session != "local_a" {
+		t.Fatalf("landed ready commit: %q", msg)
+	}
+	if msg, _, _ := m(ctx, "r", "ready2"); parseTrailers(msg).ChangeID != id(2) {
+		t.Fatalf("a message's last Change-Id names it: %q", msg)
+	}
+	for _, sha := range []string{"ready3", "ready4"} {
+		if msg, _, _ := m(ctx, "r", sha); msg != "alone" {
+			t.Fatalf("%s: %q", sha, msg)
+		}
+	}
+	if fmt.Sprint(reads) != "[ready3 ready4]" {
+		t.Fatalf("read alone: %v", reads)
+	}
+}
+
+// A commit's landing runs name its Change-Id only when they name one and agree.
+func TestLandedIDIsOneAgreedChangeID(t *testing.T) {
+	a, b := fmt.Sprintf("I%040x", 1), fmt.Sprintf("I%040x", 2)
+	k := [2]string{"r", "s"}
+	for _, c := range []struct {
+		seen map[[2]string]string
+		ids  string
+		want string
+	}{
+		{map[[2]string]string{}, a, a},
+		{map[[2]string]string{}, a + "," + b, ""},
+		{map[[2]string]string{}, a + ", " + a, a},
+		{map[[2]string]string{}, "", ""},
+		{map[[2]string]string{}, "Ixyz", ""},
+		{map[[2]string]string{k: a}, a, a},
+		{map[[2]string]string{k: b}, a, ""},
+		{map[[2]string]string{k: ""}, a, ""},
+	} {
+		if got := landedID(c.seen, k, c.ids); got != c.want {
+			t.Fatalf("%v %q: %q, want %q", c.seen, c.ids, got, c.want)
+		}
 	}
 }

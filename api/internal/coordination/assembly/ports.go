@@ -74,6 +74,7 @@ type EvalCommitMessage = evalreadings.CommitMessage
 
 var EvalPagedMessages = evalreadings.PagedMessages
 var EvalGiteaPages = evalreadings.GiteaPages
+var EvalLandingChanges = evalreadings.LandingChanges
 
 var EvalHandler = evalreadings.Handler
 var EvalLatest = evalreadings.Latest

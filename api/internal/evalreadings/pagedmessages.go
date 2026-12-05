@@ -5,9 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
 
 // CommitPage is one page of main's history of repo as Gitea lists it (GET
@@ -56,16 +62,19 @@ const pagedFillEvery = 5 * time.Second
 // (incident 2026-12-05 09:00 CT: Gitea at 3.6 cores; with one read at a time
 // a fill still kept it near 3 cores for minutes); pages read 50 a request.
 type pagedMessages struct {
-	page CommitPage
-	read CommitMessage
-	mu   sync.Mutex
-	repo map[string]*pagedRepo
+	page   CommitPage
+	read   CommitMessage
+	landed LandedChange
+	mu     sync.Mutex
+	repo   map[string]*pagedRepo
 }
 
 type pagedRepo struct {
-	mu     sync.Mutex
-	msgs   map[string]string
-	walked time.Time
+	mu   sync.Mutex
+	msgs map[string]string
+	// byChange is a message of main's pages by its Change-Id.
+	byChange map[string]string
+	walked   time.Time
 	// deep is the next page of the backfill, from 1 for a repository not
 	// walked yet; 0 once it reached main's root or pagedMaxPages. Commits
 	// that land between two backfill batches shift the pages: a commit
@@ -74,12 +83,15 @@ type pagedRepo struct {
 }
 
 // PagedMessages wraps read so a commit's message comes from main's history
-// read a page at a time (page); with page nil it is read.
-func PagedMessages(read CommitMessage, page CommitPage) CommitMessage {
+// read a page at a time (page); with page nil it is read. A commit off main
+// that the landing train landed (landed names its Change-Id; nil names none)
+// is answered by its copy on main: the train keeps a commit's message when it
+// rebases it, so both copies carry the same trailers.
+func PagedMessages(read CommitMessage, page CommitPage, landed LandedChange) CommitMessage {
 	if page == nil || read == nil {
 		return read
 	}
-	p := &pagedMessages{page: page, read: read, repo: map[string]*pagedRepo{}}
+	p := &pagedMessages{page: page, read: read, landed: landed, repo: map[string]*pagedRepo{}}
 	return p.message
 }
 
@@ -87,7 +99,7 @@ func (p *pagedMessages) message(ctx context.Context, repo, sha string) (string, 
 	p.mu.Lock()
 	r := p.repo[repo]
 	if r == nil {
-		r = &pagedRepo{msgs: map[string]string{}, deep: 1}
+		r = &pagedRepo{msgs: map[string]string{}, byChange: map[string]string{}, deep: 1}
 		p.repo[repo] = r
 	}
 	p.mu.Unlock()
@@ -101,11 +113,25 @@ func (p *pagedMessages) message(ctx context.Context, repo, sha string) (string, 
 		p.walk(ctx, repo, r)
 	}
 	msg, ok := r.msgs[sha]
-	filling := r.deep > 0
 	r.mu.Unlock()
 	if ok {
 		return msg, true, nil
 	}
+	// A ready/ branch's commit before its rebase: most commits read alone
+	// were these (2026-12-05 11:15 CT, 1093 of 1577 a fresh process read).
+	if p.landed != nil {
+		if id := p.landed(ctx, repo, sha); id != "" {
+			r.mu.Lock()
+			msg, ok = r.byChange[id]
+			r.mu.Unlock()
+			if ok {
+				return msg, true, nil
+			}
+		}
+	}
+	r.mu.Lock()
+	filling := r.deep > 0
+	r.mu.Unlock()
 	if filling {
 		// The history is still being read: the commit is likely in a page
 		// not read yet, and reading it alone is the load the pages remove.
@@ -138,7 +164,7 @@ func (p *pagedMessages) walk(ctx context.Context, repo string, r *pagedRepo) {
 			if _, had := r.msgs[c.sha]; had {
 				met = true
 			}
-			r.msgs[c.sha] = c.msg
+			r.put(c)
 		}
 		if met || len(cs) == 0 {
 			break
@@ -150,7 +176,7 @@ func (p *pagedMessages) walk(ctx context.Context, repo string, r *pagedRepo) {
 			return
 		}
 		for _, c := range cs {
-			r.msgs[c.sha] = c.msg
+			r.put(c)
 		}
 		if len(cs) == 0 || r.deep >= pagedMaxPages {
 			r.deep = 0
@@ -161,6 +187,14 @@ func (p *pagedMessages) walk(ctx context.Context, repo string, r *pagedRepo) {
 }
 
 type pagedCommit struct{ sha, msg string }
+
+// put keeps a page's commit, by its sha and its Change-Id (the last one).
+func (r *pagedRepo) put(c pagedCommit) {
+	r.msgs[c.sha] = c.msg
+	if m := changeIDTrailer.FindAllStringSubmatch(c.msg, -1); m != nil {
+		r.byChange[m[len(m)-1][1]] = c.msg
+	}
+}
 
 // read1 is one page's commits; ok is false when it could not be read.
 func (p *pagedMessages) read1(ctx context.Context, repo string, n int) ([]pagedCommit, bool) {
@@ -184,4 +218,93 @@ func (p *pagedMessages) read1(ctx context.Context, repo string, n int) ([]pagedC
 		}
 	}
 	return out, true
+}
+
+// LandedChange is the one Change-Id the landing train recorded for commit sha
+// of repo, "" when it recorded none or several.
+type LandedChange func(ctx context.Context, repo, sha string) string
+
+// landingReread is how soon a commit the landings do not name may read them
+// again: a ready/ branch's commit is asked for when its CI runs, minutes
+// before its landing is recorded.
+const landingReread = time.Minute
+
+// landingWindow is how far back the landings are read: the readout's longest
+// window (92 days) and a margin.
+const landingWindow = "95 days"
+
+var changeIDValue = regexp.MustCompile(`^I[0-9a-f]{40}$`)
+
+type landingChanges struct {
+	db   func() eventlog.DB
+	mu   sync.Mutex
+	ids  map[[2]string]string
+	read time.Time
+}
+
+// LandingChanges is LandedChange from the bifrost-land runs the ledger keeps
+// (pipeline_seen: repo, revision, change_ids), read again at most once a
+// landingReread when a commit is not among them. A commit whose runs name
+// several Change-Ids (a branch of several commits) or disagree names none.
+func LandingChanges(db func() eventlog.DB) LandedChange {
+	if db == nil {
+		return nil
+	}
+	l := &landingChanges{db: db}
+	return l.of
+}
+
+func (l *landingChanges) of(ctx context.Context, repo, sha string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if id, ok := l.ids[[2]string{repo, sha}]; ok || time.Since(l.read) < landingReread {
+		return id
+	}
+	l.read = time.Now()
+	db := l.db()
+	if db == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	ids, err := readTx(ctx, db, func(tx pgx.Tx) (map[[2]string]string, error) {
+		rows, err := tx.Query(ctx, `SELECT body_json->>'repo', body_json->>'revision', body_json->>'change_ids'
+FROM agentrt.event
+WHERE event_type = 'pipeline_seen' AND at > now() - interval '`+landingWindow+`'
+  AND body_json->>'pipeline' = 'bifrost-land'
+  AND body_json->>'repo' IS NOT NULL AND body_json->>'revision' IS NOT NULL AND body_json->>'change_ids' IS NOT NULL`)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		out := map[[2]string]string{}
+		for rows.Next() {
+			var r, rev, ids string
+			if err := rows.Scan(&r, &rev, &ids); err != nil {
+				return nil, err
+			}
+			out[[2]string{r, rev}] = landedID(out, [2]string{r, rev}, ids)
+		}
+		return out, rows.Err()
+	})
+	if err == nil {
+		l.ids = ids
+	}
+	return l.ids[[2]string{repo, sha}]
+}
+
+// landedID is the one Change-Id ids names, "" when it names none or several
+// or another run of the same commit named another.
+func landedID(seen map[[2]string]string, key [2]string, ids string) string {
+	one := ""
+	for _, id := range strings.FieldsFunc(ids, func(c rune) bool { return c == ',' || c == ' ' }) {
+		if !changeIDValue.MatchString(id) || (one != "" && one != id) {
+			return ""
+		}
+		one = id
+	}
+	if was, ok := seen[key]; ok && was != one {
+		return ""
+	}
+	return one
 }
