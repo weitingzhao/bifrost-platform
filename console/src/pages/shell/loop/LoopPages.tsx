@@ -29,7 +29,8 @@ export type LoopCounts = Partial<Record<string, number>>
 
 export function LoopOverview({ counts, colors }: { counts?: LoopCounts; colors?: Partial<Record<string, string>> }) {
   return <section aria-label="Loop" className="relative flex flex-col gap-2">
-    <div className="absolute right-0 top-0"><WhatTip label="the loop">Left, your loop: laws, plan, audit. Right, the agents&apos; loop. A number is what waits on you there.</WhatTip></div>
+    {/* On a phone the figure fills the width and the tip sat on Crew's box: there it takes its own line above the figure. */}
+    <div className="flex justify-end sm:absolute sm:right-0 sm:top-0"><WhatTip label="the loop">Left, your loop: laws, plan, audit. Right, the agents&apos; loop. A number is what waits on you there.</WhatTip></div>
     <svg viewBox="20 135 640 230" role="img" aria-label="The two loops as one figure eight" className="w-full max-w-[560px] self-center">
       <path fill="none" stroke="var(--muted-foreground)" strokeWidth="2.5" strokeDasharray="8 10"
         d="M340 250 C410 160 570 140 570 250 C570 360 410 340 340 250 C270 160 110 140 110 250 C110 360 270 340 340 250" />
