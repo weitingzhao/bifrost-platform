@@ -11,7 +11,6 @@ import { cityHref, ledgerHref, readCityQuery } from '@/domains/owner/city/gen2/c
 import { ConsoleSidebar } from '@/components/ConsoleSidebar'
 import { EntryRail, EntryTabBar, type EntryNavProps } from '@/components/shell/EntryNav'
 import { DomainNav } from '@/components/shell/DomainNav'
-import { BusPage } from '@/domains/foundation/bus/BusPage'
 import { MorePage } from '@/components/shell/MorePage'
 import { useShellStatusLine } from '@/domains/foundation/shell/useShellStatusLine'
 import { ApprovalsPage } from '@/pages/ApprovalsPage'
@@ -82,7 +81,6 @@ const DETAIL_PAGES: Record<DetailRouteId, ComponentType> = {
   ib: IbPage,
   releases: ReleasesPage,
   infrastructure: InfrastructurePage,
-  bus: BusPage,
   city: CityRoute,
   collaboration: CollaborationRoute,
   records: RecordsPage,

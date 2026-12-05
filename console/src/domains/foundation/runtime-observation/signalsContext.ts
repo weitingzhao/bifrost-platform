@@ -37,3 +37,10 @@ export function useOpenedSignal(): [string | null, (id: string | null) => void] 
   const opened = queryOf(useSyncExternalStore(subscribe, hash, () => '')).get('open')
   return [opened, id => window.location.replace(openHref(id))]
 }
+
+/** The layer the address asks for (#observation?layer=flows opens Flows); readings otherwise. */
+export function useSignalsLayer(): 'readings' | 'flows' {
+  return queryOf(useSyncExternalStore(subscribe, hash, () => '')).get('layer') === 'flows' ? 'flows' : 'readings'
+}
+/** The address of Signals' Flows layer: who publishes, who listens, where the bus breaks. */
+export const flowsHref = formatShellHash('observation', 'layer=flows')

@@ -127,7 +127,7 @@ export const LOOP_MENU: readonly LoopMenu[] = [
     { label: 'Network', href: '#infrastructure?section=network' },
     { label: 'Hosts', href: '#infrastructure?section=hosts' },
     { label: 'Storage & backup', href: '#infrastructure?section=backup' },
-    { label: 'Bus', href: '#bus' },
+    { label: 'Bus', href: '#observation?layer=flows' },
   ] },
 ]
 

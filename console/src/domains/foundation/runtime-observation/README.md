@@ -99,3 +99,22 @@ shared Redis and PostgreSQL readings), `GET /api/v1/satellite/bus-deep?env=<env>
 for scrape targets (the full target list is several MB). Each becomes one lamp group in the Services stage, worded
 by the source's own reachability, status or Prometheus `up`. These replace the retired Observability page.
 Rollback: revert the commit; no backend or stored state changes.
+
+## Flows takes over the Bus page (UI 0.112.0)
+
+The Bus page (`#bus`) is retired; its address lands on Signals' Flows layer (`#observation?layer=flows`). Where each
+of its blocks went:
+
+| Bus page block | In Flows |
+|---|---|
+| Clients | Readers stage and "Needs a look" (bus/clients) |
+| Contract | Topics stage: publisher, domain, readers (bus/contract) |
+| Nerve map and panels | Publishers → topics → readers as groups; "waiting for an answer" and seat mail as the unanswered-letters groups; "no one listening" as unheard topics (display-only topics excluded) (bus/observe) |
+| Generation | Generation stage: switch progress, each step, problem channels; a reader marked moved without a recent run in "Needs a look" (bus/nextgen) |
+| Problem loop | Problem loop stage: counts, open cases one group per receiver, a case not seen in "Needs a look"; unread problem letters (bus/problems) |
+| Effect | Effect stage, one group per reading (bus/effect) |
+| Journey by event id | Event journey lookup under the board (`JourneyLookup.tsx`, bus/trace) |
+
+Not carried: the live event list and the nerve map's moving pulses. Signals shows snapshots that can be pinned, and
+the gate's stream has no "latest N" read; each topic's newest event and its journey stand in for them. The Console's
+live layer (`bus/liveRefresh.ts`, `useBusStream.ts`, `sseParser.ts`) stays: other pages refresh through it.

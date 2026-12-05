@@ -17,7 +17,7 @@ describe('More', () => {
     render(<MorePage viewerEnv="prod" />)
     const details = within(screen.getByRole('navigation', { name: 'Detail pages' })).getAllByRole('link')
     // 2026-11-22: Agent collaboration and runtime observation add ten detail entries; retain its mobile access.
-    expect(details).toHaveLength(10)
+    expect(details).toHaveLength(9)
     expect(details.some(link => link.getAttribute('href') === '#collaboration')).toBe(true)
     expect(details.some(link => link.getAttribute('href') === '#observation')).toBe(true)
     const urls = resolveTradeFrontendUrls()

@@ -24,7 +24,7 @@ import {
 } from '@/lib/shell/consoleRoutes'
 
 const ENTRIES = ['Command', 'Crew', 'Work', 'Services', 'System']
-const DETAILS = ['Status', 'Data', 'IB', 'Releases', 'Infrastructure', 'Bus', 'Collaboration', 'Observation', 'City', 'Records']
+const DETAILS = ['Status', 'Data', 'IB', 'Releases', 'Infrastructure', 'Collaboration', 'Observation', 'City', 'Records']
 
 describe('shell navigation', () => {
   it('has four entries, For you first, then the detail pages with Records last', () => {
@@ -77,6 +77,8 @@ describe('legacy hash redirects', () => {
 
   it('lands old maintenance tabs on the matching Records tab', () => {
     expect(resolveConsoleHash('audit').canonical).toBe('#records?tab=audit')
+    // 2026-12-05: the Bus page retired into Signals' Flows layer; an old #bus link lands there.
+    expect(resolveConsoleHash('bus').canonical).toBe('#observation?layer=flows')
     expect(resolveConsoleHash('autonomous-skills').canonical).toBe('#records?tab=patrol')
     expect(resolveConsoleHash('execution-log').canonical).toBe('#records?tab=audit')
     expect(resolveConsoleHash('defects').canonical).toBe('#records?tab=audit')
@@ -153,7 +155,7 @@ describe('which entry a place lights', () => {
     expect(entryOf({ kind: 'approval' })).toBe('command')
     expect(entryOf({ kind: 'question' })).toBe('command')
     expect(entryOf({ kind: 'shell', id: 'work' })).toBe('work')
-    for (const id of ['status', 'data', 'ib', 'releases', 'infrastructure', 'bus', 'city', 'records'] as const) {
+    for (const id of ['status', 'data', 'ib', 'releases', 'infrastructure', 'city', 'records'] as const) {
       expect(entryOf({ kind: 'shell', id }), id).toBe(id === 'data' || id === 'ib' ? 'services' : id === 'releases' ? 'work' : id === 'records' ? 'command' : 'system')
     }
     expect(entryOf({ kind: 'more' })).toBeNull()

@@ -23,12 +23,6 @@ export const SHELL_NAV = [
     question: 'How are the cluster, network, and machines?',
     group: 'detail',
   },
-  {
-    id: 'bus',
-    label: 'Bus',
-    question: 'What is moving on the event bus, and where did one event go?',
-    group: 'detail',
-  },
   { id: 'collaboration', label: 'Collaboration', question: 'Who is exchanging messages, and what evidence followed?', group: 'detail' },
   { id: 'observation', label: 'Observation', question: 'What does the same runtime evidence show across views?', group: 'detail' },
   { id: 'city', label: 'City', question: 'The system as a city the Owner builds.', group: 'detail' },
@@ -146,8 +140,10 @@ export type ConsoleLocation =
  * - analysis-workspace / hermes-status → infrastructure (已退役 former tab)
  * - eight Guides + agent-system → Crew (project direction, not a live system)
  * - console → infrastructure (the old hash opened Network)
+ * - bus → observation?layer=flows (the Bus page retired into Signals' Flows layer)
  */
 export const LEGACY_HASH_REDIRECTS: Record<string, ShellRouteId> = {
+  bus: 'observation',
   you: 'command',
   chief: 'command',
   'needs-you': 'command',
@@ -239,6 +235,7 @@ const OWNER_TAB_ENTRY: Record<string, EntryRouteId> = {
 
 /** The section or Records tab a legacy hash lands on. */
 const LEGACY_HASH_QUERY: Record<string, string> = {
+  bus: 'layer=flows',
   chief: 'section=owner-chief',
   'satellite-health': 'section=applications',
   'satellite-telemetry': 'section=applications',

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { flowsOf, readFlows } from '../flows'
+import { effectItems, flowsOf, generationItems, problemItems, readFlows } from '../flows'
 
 // 决定 2026-12-02 (Bus joins Signals as Flows): every lamp comes from bus/contract, bus/clients and bus/observe;
 // only what needs a look is open (lost or undeclared readers, topics nobody heard, unanswered letters, oldest
@@ -27,7 +27,7 @@ it('opens only what needs a look and says the latency it cannot read', () => {
   } })!
   const stage = (id: string) => m.items.find(i => i.id === id)?.stage
   const word = (id: string) => m.items.find(i => i.id === id)?.word
-  expect(m.stages.map(s => [s.id, !!s.folded])).toEqual([['look', false], ['topics', true], ['readers', true]])
+  expect(m.stages.map(s => [s.id, !!s.folded])).toEqual([['look', false], ['topics', true], ['readers', true], ['generation', true], ['problems', true], ['effect', true]])
   expect([stage('flows:client:card-conclusions'), word('flows:client:card-conclusions')]).toEqual(['look', 'fail'])
   expect([stage('flows:client:gate:events:mcp-wait'), word('flows:client:gate:events:mcp-wait')]).toEqual(['look', 'warn'])
   expect([stage('flows:client:sub-regression-to-introducer'), word('flows:client:sub-regression-to-introducer')]).toEqual(['readers', 'boundary'])
@@ -83,4 +83,44 @@ it('groups unanswered letters by recipient and names threads by their seat', () 
     ['→ 514e47d1', ['from controller']],
   ])
   expect(groups[0].plain).toMatch(/^3 unanswered from 2 senders, oldest /)
+})
+
+// 2026-12-05, the Bus page retired into Flows (10-cockpit/I2): its generation, problem loop and effect blocks go on
+// as Flows' folded stages (a problem case keeps the Bus page's word: not seen red, seen or judged yellow), and a reader marked moved without a recent run stays yellow in "Needs a look".
+it('carries the Bus page\'s generation, problem loop and effect', () => {
+  const at = '2026-12-05T14:00:00Z', now = Date.parse(at)
+  const gen = generationItems({ generated_at: at, baselines: [], readers: [{ id: 'g', title: 'Readers', counts: {}, readers: [
+    { id: 'wake-old', what: 'wakes seats', status: 'moved', evidence: { state: 'stale', runs_7d: 0, last_seen: '2026-12-01T00:00:00Z' } },
+    { id: 'wake-new', what: 'runs', status: 'moved', evidence: { state: 'running', runs_7d: 9 } }] }],
+    progress: { start: 40, now: 12, target: 5, retired: 28, to_go: 7, counts: [], recent: [],
+      steps: [{ step: 's1', label: 'Wakes', total: 4, cut: 4, proven: 3, unproven: ['wake-old'], unmeasured: 0, retired: 2 }] },
+    problems: { live: 6, connected: 6, proven: 5, unmeasured: 0, deleted: 0, pending: 0, todo: 0, unproven: [], open: [], done: true } }, [])
+  const g = (id: string) => gen.find(i => i.id === id)
+  expect([g('flows:gen:step:s1')?.stage, g('flows:gen:step:s1')?.word]).toEqual(['look', 'warn'])
+  expect([g('flows:gen:reader:wake-old')?.stage, g('flows:gen:reader:wake-old')?.word]).toEqual(['look', 'warn'])
+  expect(g('flows:gen:reader:wake-new')).toBeUndefined()
+  expect([g('flows:gen:problems')?.word, g('flows:gen:progress')?.plain]).toEqual(['ok', '28 retired, 7 to go (12 of 40 channels left, target 5)'])
+
+  const pr = problemItems({ since: '2026-11-28T00:00:00Z', counts: { raised: 3, seen: 2, judged: 1, real: 1, false: 0, closed: 1, open: 2, ack_median_minutes: 4, verdict_median_minutes: 30 },
+    cases: [
+      { kind: 'alert', subject: 'b', event: 'ev-2', row: 'r', receiver: 'x', letter_at: '2026-12-05T12:00:00Z', acked_at: null, verdict: '', outcome: '', ref: '', verdict_by: '', verdict_at: null, closed: false, state: 'sent' },
+      { kind: 'alert', subject: 'a', event: 'ev-1', row: 'r', receiver: 'x', letter_at: '2026-12-05T10:00:00Z', acked_at: at, verdict: '', outcome: '', ref: '', verdict_by: '', verdict_at: null, closed: false, state: 'seen' },
+      { kind: 'delivery', subject: 'c', event: 'ev-3', row: 'r', receiver: 'x', letter_at: '2026-12-04T10:00:00Z', acked_at: at, verdict: 'real', outcome: 'fixed', ref: '', verdict_by: 'y', verdict_at: at, closed: true, state: 'closed' }],
+    invalid: [{ message_id: 'm1', sender: 'seat', at, problem: 'no row' }] }, [], now)
+  expect(pr.map(i => [i.name, i.word, i.stage])).toEqual([['Problem loop', 'pending', 'problems'], ['Problems → x', 'fail', 'look'], ['Problem letter from seat', 'warn', 'look']])
+  expect(pr[1].lamps?.map(l => [l.label, l.word])).toEqual([['alert: a', 'warn'], ['alert: b', 'fail']])   // oldest letter first; not seen is red
+
+  const ef = effectItems({ generated_at: at, env: 'prod', rows: [{ key: 'k1', label: 'Wakes', value: '12 this week', how: 'counted' }, { key: 'k2', label: 'Latency', how: 'p50', unmeasured: 'no receipts' }] }, [])
+  expect(ef.map(i => [i.word, i.plain])).toEqual([['info', '12 this week'], ['unknown', 'Not measured: no receipts']])
+  expect(generationItems(undefined, [])[0]).toMatchObject({ stage: 'look', word: 'unknown' })
+})
+
+// 2026-11-17, the coordinator: a display-only topic (published to be watched) is never called unheard; Flows had lost
+// this when it took over the Bus page's map (10-cockpit/I2, 2026-12-05).
+it('does not call a display-only topic unheard', () => {
+  const m = flowsOf({ evidence: {}, raw: {
+    contract: { topics: [{ tenant: 'rocket', type: 'ci.run.started', version: 1, publisher: 'ci', guarantee: 'at-least-once', consumers: [] }], subscriptions: [], clients: [] },
+    observe: { hours: 24, generated_at: '2026-12-05T14:00:00Z', seats: [], links: [], unmeasured: [], listening: { hours: 24, topics: [{ type: 'ci.run.started', published: 9, readers: [], heard: 0, followed: 0, display_only: true }] } },
+  } })!
+  expect(m.items.find(i => i.id === 'flows:topic:ci.run.started')?.stage).toBe('topics')
 })
