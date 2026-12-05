@@ -108,7 +108,9 @@ it('carries the Bus page\'s generation, problem loop and effect', () => {
       { kind: 'delivery', subject: 'c', event: 'ev-3', row: 'r', receiver: 'x', letter_at: '2026-12-04T10:00:00Z', acked_at: at, verdict: 'real', outcome: 'fixed', ref: '', verdict_by: 'y', verdict_at: at, closed: true, state: 'closed' }],
     invalid: [{ message_id: 'm1', sender: 'seat', at, problem: 'no row' }] }, [], now)
   expect(pr.map(i => [i.name, i.word, i.stage])).toEqual([['Problem loop', 'pending', 'problems'], ['Problems → x', 'fail', 'look'], ['Problem letter from seat', 'warn', 'look']])
-  expect(pr[1].lamps?.map(l => [l.label, l.word])).toEqual([['alert: a', 'warn'], ['alert: b', 'fail']])   // oldest letter first; not seen is red
+  // 2026-12-05, PROD: one receiver held 160 open cases and a lamp each stretched the board; a lamp per state instead.
+  expect(pr[1].lamps?.map(l => [l.label, l.word])).toEqual([['not seen ×1', 'fail'], ['seen ×1', 'warn']])   // not seen is red
+  expect(pr[1].source).toContain('alert a · ev-1')   // each case is still there, opened
 
   const ef = effectItems({ generated_at: at, env: 'prod', rows: [{ key: 'k1', label: 'Wakes', value: '12 this week', how: 'counted' }, { key: 'k2', label: 'Latency', how: 'p50', unmeasured: 'no receipts' }] }, [])
   expect(ef.map(i => [i.word, i.plain])).toEqual([['info', '12 this week'], ['unknown', 'Not measured: no receipts']])

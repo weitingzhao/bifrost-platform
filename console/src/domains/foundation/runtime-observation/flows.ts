@@ -197,6 +197,8 @@ const CASE_WORD: Record<ProblemCase['state'], StatusWord> = { sent: 'fail', seen
  * first), one lamp per case; a receiver with a case not acknowledged goes to "Needs a look". Each letter the loop
  * could not read as a problem is yellow in "Needs a look".
  */
+const CASE_STATES = ['sent', 'seen', 'judged'] as const
+const CASE_LABEL: Record<(typeof CASE_STATES)[number], string> = { sent: 'not seen', seen: 'seen', judged: 'judged' }
 export function problemItems(p: BusProblems | undefined, e: Ev, now = Date.now()): SignalItem[] {
   if (!p) return [unread('flows:@problems', 'Problem loop', 'The problem loop', e)]
   const items: SignalItem[] = [{ id: 'flows:problems', stage: 'problems', name: 'Problem loop', word: p.counts.open > 0 ? 'pending' : 'ok',
@@ -207,7 +209,12 @@ export function problemItems(p: BusProblems | undefined, e: Ev, now = Date.now()
     const word = worstOf(cs.map(c => CASE_WORD[c.state]))
     const n = (st: ProblemCase['state']) => cs.filter(c => c.state === st).length
     items.push({ id: 'flows:problems:to:' + receiver, stage: word === 'fail' ? 'look' : 'problems', name: `Problems → ${seatShort(receiver)}`, word,
-      lamps: cs.map(c => ({ label: `${c.kind}: ${c.subject}`, word: CASE_WORD[c.state], detail: `${c.verdict ? `${c.state}: ${c.verdict}/${c.outcome}` : c.state}, letter ${ageText(c.letter_at, now)} ago (${c.event})` })),
+      // One lamp per state a case is in, not one per case: a receiver with 160 open cases would stretch the board.
+      // Each case stays in source (opened).
+      lamps: CASE_STATES.filter(st => n(st) > 0).map(st => {
+        const oldest = cs.find(c => c.state === st)!
+        return { label: `${CASE_LABEL[st]} ×${n(st)}`, word: CASE_WORD[st], detail: `oldest letter ${ageText(oldest.letter_at, now)} ago (${oldest.kind}: ${oldest.subject}, ${oldest.event})` }
+      }),
       plain: `${cs.length} open: ${n('sent')} not seen, ${n('seen')} seen, ${n('judged')} judged; oldest ${ageText(cs[0].letter_at, now)} ago`,
       source: cs.map(c => `${c.kind} ${c.subject} · ${c.event} · row ${c.row} · letter ${clock(c.letter_at)} · seen ${c.acked_at ? clock(c.acked_at) : 'no'} · ${c.state}${c.verdict ? ` ${c.verdict}/${c.outcome} by ${c.verdict_by}` : ''}${c.ref ? ' · ' + c.ref : ''}`).join(' · '), evidence: [...e] })
   }
