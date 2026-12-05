@@ -2,7 +2,9 @@ import type { ApprovalItem } from '@/api/approvals'
 import type { Question } from '@/api/questions'
 import { approvalHref, questionHref } from '@/lib/shell/consoleRoutes'
 import type { HandledRow } from '@/pages/shell/needs-you/needsYouGroups'
-import { waitTone, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
+import type { StatusWord } from '@bifrost/ui'
+import { waitTone, type NeedsYouCount, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
+import { ago } from '@/pages/shell/progress/attemptActionWords'
 import type { WaitingItem } from '@/pages/shell/needs-you/mergedNeedsYou'
 import { approvalKind, questionKind } from '@/pages/shell/needs-you/ticketKind'
 import { openQuestionItem } from '@/pages/shell/needs-you/mergedNeedsYou'
@@ -170,4 +172,32 @@ export function loopColors(rows: readonly WaitingRow[], now: number): Partial<Re
     if (at && mine.length > 0) out[at] = COUNT_COLOR[groupTone(mine, now)]
   }
   return out
+}
+
+/** A group's wait in the four status words: anything waiting is degraded; two weeks old, failing. */
+export const WAIT_WORD: Record<WaitTone, StatusWord> = { normal: 'degraded', yellow: 'degraded', red: 'failing' }
+
+export type OverviewCause = { key: string; status: StatusWord; text: string }
+export type OverviewAnswer = { answer: string; status: StatusWord; loading: boolean; causes: OverviewCause[] }
+
+/**
+ * Overview's one answer (layout rules v0): how much waits on the Owner, worst group first in loop order. A short or
+ * failed read is a cause and keeps the answer from ok: nothing read is not nothing waiting.
+ */
+export function overviewAnswer(rows: readonly WaitingRow[], count: NeedsYouCount, alertsError: string | null, now: number): OverviewAnswer {
+  const causes: OverviewCause[] = groupWaiting(rows).filter(g => g.rows.length > 0).map(g => {
+    const oldest = g.rows.map(r => r.since).filter((s): s is string => !!s).sort()[0]
+    return { key: g.segment, status: WAIT_WORD[groupTone(g.rows, now)], text: `${SEGMENT_TITLE[g.segment]}: ${g.rows.length}${oldest ? ` · oldest waiting ${ago(oldest, now)}` : ''}` }
+  })
+  const short = count.state === 'unknown' ? count.reason : null
+  if (short) causes.push({ key: 'short', status: 'unknown', text: `These lists may be short: ${short}` })
+  if (alertsError) causes.push({ key: 'hands', status: 'unknown', text: `What needs your hands could not be read: ${alertsError}` })
+  const n = rows.length
+  if (count.state === 'loading' && n === 0) return { answer: '', status: 'unknown', loading: true, causes }
+  if (n > 0) {
+    const status: StatusWord = causes.some(c => c.status === 'failing') ? 'failing' : 'degraded'
+    return { answer: `${short ? 'At least ' : ''}${n} ${n === 1 ? 'thing waits' : 'things wait'} on you`, status, loading: false, causes }
+  }
+  if (short || alertsError) return { answer: 'Not everything that waits on you could be read', status: 'unknown', loading: false, causes }
+  return { answer: 'Nothing waits on you', status: 'ok', loading: false, causes }
 }

@@ -44,6 +44,25 @@ it('says a short read and a failed alerts read with the shared state strip', () 
   expect(strips[1].textContent).toContain('What needs your hands could not be read')
 })
 
+// PROD review of Loop · Overview, 2026-12-05 (10-cockpit/I1): under layout rules v0 the page's answer says what was
+// not read; the strips said it a second time. Control: the case above, without answered.
+it('leaves the read strips to the page answer when the page is answered', () => {
+  render(<LoopWaiting answered data={data({ count: { state: 'unknown', reason: 'approvals: HTTP 401' }, alertsError: 'HTTP 502' })} />)
+  expect(screen.queryAllByRole('alert')).toEqual([])
+})
+
+// Same review: each waiting row was a bordered card inside its group's card, and the total sat in a card above the
+// groups; layout rules v0 keep cards flat and one answer per page.
+it('draws the groups as flat v0 cards with plain rows, and no total of its own', () => {
+  const { container } = render(<LoopWaiting data={data()} />)
+  expect(container.querySelector('[aria-label="Waiting on you"]')?.getAttribute('data-layout')).toBe('v0')
+  const laws = container.querySelector('[data-waiting-group="laws"]')!
+  expect(laws.className).toContain('v0-panel')
+  expect(laws.getAttribute('data-waiting-word')).toBe('degraded')
+  expect([...laws.querySelectorAll('li')].some(li => /\bborder\b|rounded/.test(li.className))).toBe(false)
+  expect(screen.queryByText(/things? waits? on you/)).toBeNull()
+})
+
 // STG review of the dark look 2026-12-02 (stg-overview-390.png): signed out, the total said Unknown while every empty
 // group and "Decided recently" said 0 and "Nothing in the last days"; a list that was not read is a dash, not none.
 it('writes a dash, not 0, for empty groups and decisions when the lists may be short', () => {

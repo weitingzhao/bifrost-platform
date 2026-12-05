@@ -1,25 +1,45 @@
-import { useState } from 'react'
-import { Button, SegmentControl, ViewState } from '@bifrost/ui'
-import { needsYouCountText, type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
+import { useState, type CSSProperties } from 'react'
+import { Button, PageAnswer, SegmentControl, ViewState } from '@bifrost/ui'
+import { type WaitTone } from '@/pages/shell/needs-you/needsYouModel'
 import { ago } from '@/pages/shell/owner/ownerModel'
 import { isSignedOut } from '@/pages/shell/ci/ciStatusWords'
 import { askToSignIn } from '@/lib/shell/signIn'
+import { shellNavEntry } from '@/lib/shell/consoleRoutes'
+import { HEALTH_LAMP, LAYOUT_V0 } from '@/components/layout/consoleLayoutV0Model'
+import { cn } from '@/lib/cn'
 import { WhatTip } from './WhatTip'
 import type { OwnerConsoleData } from '@/pages/shell/owner/useOwnerConsole'
 import {
-  COUNT_COLOR, SEGMENT_TITLE, SEGMENT_WHAT, decidedRows, groupTone, groupWaiting, loopWaitingRows,
+  COUNT_COLOR, SEGMENT_TITLE, SEGMENT_WHAT, WAIT_WORD, decidedRows, groupTone, groupWaiting, loopWaitingRows, overviewAnswer,
   type DecidedRow, type WaitingRow, type WaitingSegment, type WaitingTag,
 } from './loopWaitingModel'
 
 /*
- * Loop · Overview's queue: first a summary of how much waits on the Owner and where; then one
- * card per segment of the loop, always there, each with what waits now (or an empty slot that keeps its place) and
- * what he decided recently there, with the way to the whole history.
+ * Loop · Overview's queue (layout rules v0): the page's one answer says how much waits and where; under it a button
+ * per segment jumps to its card. One flat card per segment of the loop, always there, each with what waits now (or a
+ * line that keeps its place) and what he decided recently there, with the way to the whole history.
  */
 
-/** Tags only describe: plain text, never shaped like something to press. The owner's classes stand out by colour. */
+/** Overview's answer, from the same rows as the cards below. Signed out, its one action is Sign in. */
+export function OverviewAnswer({ data }: { data: OwnerConsoleData }) {
+  const a = overviewAnswer(loopWaitingRows(data), data.needsYou.count, data.alertsError, data.needsYou.now)
+  const count = data.needsYou.count
+  const signedOut = count.state === 'unknown' && isSignedOut(count.reason)
+  return <PageAnswer
+    answer={a.loading ? undefined : a.answer}
+    status={a.status}
+    view={a.loading ? 'loading' : undefined}
+    source={shellNavEntry('command').question}
+    causes={a.causes}
+    maxCauses={Math.max(3, a.causes.length)}
+    actions={signedOut ? [{ label: 'Sign in', onClick: askToSignIn, primary: true }] : undefined}
+  />
+}
+
+/** Tags only describe: plain text, never shaped like something to press. Colour is for severity only, so the
+ *  owner's classes stand out by weight. */
 const TAG_TONE: Record<WaitingTag['tone'], string> = {
-  owner: 'font-semibold text-[var(--color-warning)]',
+  owner: 'font-semibold text-foreground',
   level: 'text-muted-foreground',
   env: 'font-semibold text-foreground',
   how: 'text-muted-foreground',
@@ -36,7 +56,7 @@ function CountPill({ n, tone, known }: { n: number; tone: WaitTone; known: boole
 }
 
 function Row({ row, now }: { row: WaitingRow; now: number }) {
-  return <li className="flex flex-col gap-2 rounded-lg border border-[var(--card-border)] bg-[var(--card-fill)] p-3 sm:flex-row sm:items-center">
+  return <li className="flex flex-col gap-2 py-3 first:pt-1 sm:flex-row sm:items-center">
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="font-semibold">{row.title}</span>
       <span className="text-xs">
@@ -89,8 +109,11 @@ function readMode(): OpenMode {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 768px)').matches ? 'one' : 'all'
 }
 
-/** only: one group alone, open, without the summary (Laws · Amendments shows the Laws group). */
-export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: WaitingSegment }) {
+/**
+ * only: one group alone, open, without the summary (Laws · Amendments shows the Laws group).
+ * answered: the page's answer above already says what was not read, so the read strips are not drawn twice.
+ */
+export function LoopWaiting({ data, only, answered = false }: { data: OwnerConsoleData; only?: WaitingSegment; answered?: boolean }) {
   const { needsYou } = data
   const now = needsYou.now
   const rows = loopWaitingRows(data)
@@ -118,12 +141,9 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
     setFolded(f => { const n = new Set(f); n.delete(seg); return n })
     window.setTimeout(() => document.getElementById(`waiting-${seg}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0)
   }
-  return <section aria-label="Waiting on you" className="flex min-w-0 flex-col gap-3">
-    {only == null && <div data-waiting-summary className="flex flex-col gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3">
-      <p className="m-0 flex items-baseline gap-2">
-        <span className="text-2xl font-bold" style={rows.length > 0 ? { color: COUNT_COLOR[groupTone(rows, now)] } : undefined}>{known ? rows.length : needsYouCountText(needsYou.count)}</span>
-        <span className="text-sm font-semibold">{rows.length === 1 ? 'thing waits on you' : 'things wait on you'}</span>
-      </p>
+  return <section {...LAYOUT_V0} aria-label="Waiting on you" className="flex min-w-0 flex-col gap-3">
+    {/* The total is the page's answer; here only the way to each group. */}
+    {only == null && <div data-waiting-summary className="flex flex-col gap-2">
       {/* One library button per group (flat filled pill), the same in both modes: a press goes to that group; one at a
           time, the group shown is marked in the accent colour (opsWorkspace.css). */}
       <div role="group" aria-label="Groups" className="flex flex-wrap gap-2">
@@ -134,19 +154,20 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
       </div>
     </div>}
     {/* Read state as the shared state strip: what was read stays below; amber when lists may be short, red when a read failed. */}
-    {unknown && (isSignedOut(unknown)
+    {!answered && unknown && (isSignedOut(unknown)
       ? <ViewState kind="stale" layout="strip" className={WRAP_STRIP} title="Sign in to read everything" detail={`These lists may be short: ${unknown}`} actionLabel="Sign in" onAction={askToSignIn} />
       : <ViewState kind="stale" layout="strip" className={WRAP_STRIP} title="Not everything could be read" detail={`These lists may be short: ${unknown}`} />)}
-    {data.alertsError && <ViewState kind="failed" layout="strip" title="What needs your hands could not be read" detail={data.alertsError} />}
+    {!answered && data.alertsError && <ViewState kind="failed" layout="strip" title="What needs your hands could not be read" detail={data.alertsError} />}
     {only == null && <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted-foreground">Show</span>
       <SegmentControl size="md" ariaLabel="How the groups open" value={mode} onChange={m => setMode(m as OpenMode)} className="[&>button]:min-h-10"
         options={[{ value: 'all', label: 'All open' }, { value: 'one', label: 'One at a time' }]} />
     </div>}
     <div className={only == null && !one ? 'grid grid-cols-1 items-start gap-3 xl:grid-cols-2' : 'flex flex-col gap-3'}>
-    {shown.map(g => <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
-      className="flex scroll-mt-28 flex-col gap-2 rounded-xl border border-[var(--card-border)] p-3"
-      style={g.rows.length > 0 ? { borderColor: COUNT_COLOR[groupTone(g.rows, now)] } : undefined}>
+    {shown.map(g => { const word = g.rows.length > 0 ? WAIT_WORD[groupTone(g.rows, now)] : null; return <div key={g.segment} id={`waiting-${g.segment}`} data-waiting-group={g.segment}
+      data-waiting-word={word ?? undefined}
+      className={cn('v0-panel flex scroll-mt-28 flex-col gap-2 p-3 sm:p-4', word && 'v0-panel--bar')}
+      style={word ? ({ '--v0-bar': HEALTH_LAMP[word] } as CSSProperties) : undefined}>
       <h3 className="m-0 flex items-center gap-2">
         {one || only != null
           ? <span className="flex min-h-11 flex-1 items-center gap-2 text-base font-semibold"><span>{SEGMENT_TITLE[g.segment]}</span><CountPill n={g.rows.length} tone={groupTone(g.rows, now)} known={known} /></span>
@@ -160,11 +181,11 @@ export function LoopWaiting({ data, only }: { data: OwnerConsoleData; only?: Wai
       </h3>
       {isOpen(g.segment) && <div id={`waiting-${g.segment}-body`} className="flex flex-col gap-2">
         {g.rows.length > 0
-          ? <ul className="m-0 flex list-none flex-col gap-2 p-0">{g.rows.map(r => <Row key={r.id} row={r} now={now} />)}</ul>
-          : <p className="m-0 flex min-h-12 items-center justify-center rounded-lg border border-dashed border-[var(--card-border)] text-sm text-muted-foreground">{known ? 'Nothing waits here now' : 'Not read yet'}</p>}
+          ? <ul className="m-0 flex list-none flex-col divide-y divide-[var(--table-rule)] p-0">{g.rows.map(r => <Row key={r.id} row={r} now={now} />)}</ul>
+          : <p className="m-0 flex min-h-11 items-center text-sm text-muted-foreground">{known ? 'Nothing waits here now' : 'Not read yet'}</p>}
         {g.segment !== 'hands' && <Decided rows={decidedOf(g.segment)} now={now} known={known} />}
       </div>}
-    </div>)}
+    </div> })}
     </div>
   </section>
 }

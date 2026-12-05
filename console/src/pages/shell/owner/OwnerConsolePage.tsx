@@ -17,7 +17,8 @@ import { GovernanceReferences } from '../progress/GovernanceReferences'
 import { canonicalQuery, scrollAfterShell, useDomainSection } from '@/lib/shell/useHashSection'
 import { loopFrameOn } from '@/lib/shell/loopFrame'
 import { CrewPage } from '@/pages/shell/crew/CrewPage'
-import { LoopWaiting } from '@/pages/shell/loop/LoopWaiting'
+import { LoopWaiting, OverviewAnswer } from '@/pages/shell/loop/LoopWaiting'
+import { LAYOUT_V0 } from '@/components/layout/consoleLayoutV0Model'
 import { LawBook } from '@/pages/shell/loop/LawBook'
 import { IssueDesk } from '@/pages/shell/loop/IssueDesk'
 import { loopColors, loopCounts, loopWaitingRows } from '@/pages/shell/loop/loopWaitingModel'
@@ -141,7 +142,12 @@ function LoopCommandPart({ part, data }: { part: string | null; data: ReturnType
       <section aria-label="Stop and resume" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">The emergency brake: Stop all pauses every agent's work at once; Resume lets it go on. It works on STG first.</p><OwnerStop controls={data.controls ?? []} readable={data.controlsReadable === true} /></section>
       <section aria-label="Machine power" className="flex flex-col gap-2"><p className="m-0 text-sm text-muted-foreground">Machines the platform powers on demand stay on standby to save power: wake one before work that needs it, shut it down after.</p><OwnerComputePower nodes={data.nodes} openApprovals={current(data.needsYou.query)} recentApprovals={current(data.needsYou.handledQuery)} now={data.now} /></section>
     </div>
-    // Overview (and the old waiting address): the whole loop, then everything waiting on the Owner.
-    : <OverviewViews now={<><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} /></>} />
+    // Overview (and the old waiting address) comes below.
+    : null
+  // Overview, layout rules v0: the one answer, then the whole loop, then everything waiting on the Owner.
+  if (body == null) return <div {...LAYOUT_V0} id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-4 pb-8 sm:gap-5">
+    <OverviewAnswer data={data} />
+    <OverviewViews now={<><LoopOverview counts={loopCounts(rows)} colors={loopColors(rows, data.now)} /><LoopWaiting data={data} answered /></>} />
+  </div>
   return <div id="owner-console" data-testid="owner-console" data-entry="command" data-part={part ?? 'you'} className="@container flex w-full min-w-0 flex-col gap-5 pb-8">{body}</div>
 }
