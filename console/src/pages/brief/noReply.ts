@@ -36,7 +36,7 @@ export function noReplyOf(session: string | null, tasks: Read<TaskList> | undefi
     : !letters.ok ? { key: 'asks', name: 'Asked, no answer', rows: [], reason: `letters not read: ${letters.reason}` }
       : {
         key: 'asks', name: 'Asked, no answer', reason: null,
-        rows: letters.data.letters.filter(l => session != null && bare(l.from) === bare(session) && l.answered_at == null).map(l => ({
+        rows: letters.data.letters.filter(l => session != null && bare(l.from) === bare(session)).map(l => ({
           id: l.message_id, to: bare(l.to), what: l.summary ?? `${l.type ?? l.kind} letter`, at: l.at,
           waitedMinutes: l.waited_seconds != null ? Math.round(l.waited_seconds / 60) : null, read: l.read_at != null,
         })),

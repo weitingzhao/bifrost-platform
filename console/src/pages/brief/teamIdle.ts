@@ -29,8 +29,8 @@ export type TeamIdleRead = { teams?: { opener: string; sides?: TeamSide[]; idle?
 export type IdleRow = { thread: string; kind: IdleKind | null; label: string; waitsOn: string | null; quietMinutes: number | null; openTasks: number; lastBeat: string | null }
 export type IdleView = {
   rows: IdleRow[]
-  /** Per kind: how many sides stand so, or null when the read does not serve that reason yet. */
-  counts: Record<IdleKind, number | null>
+  /** Per kind: how many sides stand so. */
+  counts: Record<IdleKind, number>
   /** Said when nothing could be read or judged. */
   reason: string | null
 }
@@ -39,11 +39,8 @@ export type IdleView = {
 const kindOf = (r: string | undefined): IdleKind | null =>
   r === 'waiting_owner' ? 'waiting_owner_card' : (IDLE_KINDS as readonly string[]).includes(r ?? '') ? (r as IdleKind) : null
 
-/** The reasons the read gives only from a later platform release: until one is seen they are not measured. */
-const LATER = new Set<IdleKind>(['waiting_ci', 'waiting_window'])
-
 export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | null): IdleView {
-  const counts = Object.fromEntries(IDLE_KINDS.map(k => [k, LATER.has(k) ? null : 0])) as Record<IdleKind, number | null>
+  const counts = Object.fromEntries(IDLE_KINDS.map(k => [k, 0])) as Record<IdleKind, number>
   if (!read) return { rows: [], counts, reason: 'not read' }
   if (!read.ok) return { rows: [], counts, reason: `team not read: ${read.reason}` }
   if (read.data.sides_read === false) return { rows: [], counts, reason: 'the platform could not read the side sessions' }

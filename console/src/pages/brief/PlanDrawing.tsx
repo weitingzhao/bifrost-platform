@@ -301,7 +301,7 @@ function Idle({ v }: { v: LinePlanView }) {
   if (!d) return null
   return (
     <Section id="idle" name="Who is idle and why" count={d.rows.length || undefined}>
-      <p className="plan-idle-legend">{IDLE_KINDS.map(k => <span key={k} data-kind={k} data-zero={d.counts[k] === 0 ? '' : undefined}><i className="plan-idle-ic" data-kind={k} />{IDLE_LABEL[k]} <b>{d.counts[k] ?? 'not measured'}</b></span>)}</p>
+      <p className="plan-idle-legend">{IDLE_KINDS.map(k => <span key={k} data-kind={k} data-zero={d.counts[k] === 0 ? '' : undefined}><i className="plan-idle-ic" data-kind={k} />{IDLE_LABEL[k]} <b>{d.counts[k]}</b></span>)}</p>
       {d.rows.length ? (
         <ul className="plan-idle-rows">
           {d.rows.map(r => <li key={r.thread} data-kind={r.kind ?? 'unknown'}><i className="plan-idle-ic" data-kind={r.kind ?? 'unknown'} /><b>{r.thread}</b> <span className="plan-idle-k">{r.label}</span> <span className="plan-aside">{[r.waitsOn ? `waits on ${r.waitsOn}` : null, `${r.openTasks} open task${r.openTasks === 1 ? '' : 's'}`, r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : null].filter(Boolean).join(' · ')}</span></li>)}

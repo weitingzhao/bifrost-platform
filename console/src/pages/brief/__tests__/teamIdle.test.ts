@@ -21,8 +21,9 @@ describe('idleView', () => {
     expect(v.counts.working).toBe(1)
     expect(v.counts.queue_empty).toBe(0)
   })
-  it('says waiting on CI and on the window not measured until the read serves them, and counts them once it does', () => {
-    expect(idleView(read([{ thread: 'a', reason: 'working' }]), null).counts.waiting_ci).toBeNull()
+  // 2026-12-05: the platform serves waiting_ci and waiting_window since its 12-05 PROD release, so an absent one is 0, not unmeasured.
+  it('counts waiting on CI and on the window like every other reason', () => {
+    expect(idleView(read([{ thread: 'a', reason: 'working' }]), null).counts.waiting_ci).toBe(0)
     const v = idleView(read([{ thread: 'a', reason: 'waiting_ci' }]), null)
     expect(v.counts.waiting_ci).toBe(1)
     expect(v.rows[0].label).toBe('Waiting on CI')

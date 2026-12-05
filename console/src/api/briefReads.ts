@@ -208,19 +208,19 @@ export async function fetchHandedTasks(session: string, signal?: AbortSignal): P
   }, signal))
 }
 
-/** The line's team: each side session's reason (line-plan's Who is idle). The engine serves no team-idle read yet
- *  (task m_01M93R22BX to the engine line); until it does, the platform's read. */
+/** The line's team: each side session's reason (line-plan's Who is idle). Through the engine's agents team-idle read. */
 export async function fetchTeamIdle(session: string, signal?: AbortSignal): Promise<TeamIdleRead> {
   const params = { for: `thread:${session.replace(/^thread:/, '')}` }
-  const r = await authedFetch('team idle', `/api/v1/agentrt/team-idle?${new URLSearchParams(params)}`, signal ? { signal } : {})
-  const body = (await r.json()) as TeamIdleRead | null
+  const body = await readThroughEngine<unknown>('agents', 'team-idle', params, async () => {
+    const r = await authedFetch('team idle', `/api/v1/agentrt/team-idle?${new URLSearchParams(params)}`, signal ? { signal } : {})
+    return r.json() as Promise<unknown>
+  }, signal) as TeamIdleRead | null
   if (body == null || typeof body !== 'object' || !Array.isArray(body.teams)) throw new Error('team idle: unexpected answer')
   return body
 }
 
 /** The asks the line's session sent in the last NO_REPLY_HOURS with no letter back (line-plan's No reply yet). Through
- *  the engine's letters read (kind=ask; the page keeps those with no answered_at while the engine does not pass
- *  unanswered=1). */
+ *  the engine's letters read (kind=ask, unanswered=1). */
 export async function fetchUnanswered(session: string, now: number, signal?: AbortSignal): Promise<LettersRead> {
   const q = new URLSearchParams(lettersPath(session, now).split('?')[1])
   const params = { with: q.get('with')!, kind: 'ask', since: q.get('since')!, limit: q.get('limit')!, unanswered: '1' }
