@@ -72,7 +72,23 @@ export function scopeToolHandlers(server: unknown): void {
           return out
         }
       }
-      return original(...args)
+      return strictInput(name, original(...args))
     }
   }
+}
+
+type ObjectSchema = { shape?: Record<string, unknown>; strict?: (message?: string) => unknown }
+
+/**
+ * Refuse a call that names a parameter the tool does not take. The SDK's object schemas drop unknown keys, so a
+ * misspelled parameter was a silent no-op (2026-12-04: get_ledger with lane returned every line; send_message
+ * with text sent a letter with an empty body). The error names the key and lists the ones the tool takes.
+ */
+export function strictInput<T>(name: string, tool: T): T {
+  const t = tool as { inputSchema?: ObjectSchema } | undefined
+  const schema = t?.inputSchema
+  if (!schema || typeof schema.strict !== 'function' || !schema.shape) return tool
+  const keys = Object.keys(schema.shape)
+  t!.inputSchema = schema.strict(keys.length ? `unknown parameter: ${name} takes ${keys.join(', ')}` : `${name} takes no parameters`) as ObjectSchema
+  return tool
 }

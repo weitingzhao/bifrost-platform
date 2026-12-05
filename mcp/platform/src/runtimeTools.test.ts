@@ -34,6 +34,8 @@ import {
   writeMemories,
   getMemories,
   reportLocalMemoryCounts,
+  getLedger,
+  getLedgerEntry,
   type RuntimeDeps,
 } from './runtimeTools.js'
 import { PLATFORM_STDIO_TOOL_NAMES } from './stdioToolNames.js'
@@ -482,5 +484,33 @@ describe('memory store tools', () => {
   })
   it('the tools are served on stdio', () => {
     for (const t of ['write_memory', 'get_memories', 'get_memory_readings', 'report_local_memory_counts']) assert.ok((PLATFORM_STDIO_TOOL_NAMES as readonly string[]).includes(t), t)
+  })
+})
+
+// 2026-12-04: a line's page ran past 100,000 characters, so the CI line had to save get_ledger to a file to read
+// its own open items; get_ledger_entry with a line id answered a bare 404.
+describe('ledger reads', () => {
+  const page = {
+    id: '6-compute', goal: 'g', rollup: { items_open: 1 }, liveness: { lamp: 'green' }, standards: [{ id: '6-compute/S1', text: 'x'.repeat(5000) }],
+    items: [{ id: '6-compute/I1', kind: 'item', title: 't', text: 'long', status: 'boundary', status_reason: 'r', work: ['W1'], wait: { what: 'Owner yes' }, evidence: [{ ref: 'c' }], changed_at: '2026-12-04T00:00:00Z' }],
+    done: { count: 7, recent: [{ id: '6-compute/I0' }] }, handed_in: [], handed_out: [], refs: [{}], decided: [{ id: 'd' }],
+  }
+  it('open_only keeps the open items in a few fields', async () => {
+    const d: RuntimeDeps = { ...deps().d, get: async () => page }
+    const out = (await getLedger({ line: '6-compute', open_only: true }, d)) as Record<string, unknown>
+    assert.deepEqual(out.items, [{ id: '6-compute/I1', kind: 'item', title: 't', status: 'boundary', status_reason: 'r', work: ['W1'], waiting_on: 'Owner yes', changed_at: '2026-12-04T00:00:00Z' }])
+    assert.equal(out.done, 7)
+    assert.equal(out.refs, 1)
+    assert.equal(out.standards, undefined)
+    // Control: without open_only the page is whole.
+    const whole = (await getLedger({ line: '6-compute' }, d)) as Record<string, unknown>
+    assert.ok(Array.isArray(whole.standards))
+  })
+  it('get_ledger_entry with a line id says how to read the line', async () => {
+    const { d, calls } = deps()
+    await assert.rejects(getLedgerEntry({ id: '6-compute' }, d), /get_ledger line=6-compute/)
+    assert.equal(calls.length, 0)
+    await getLedgerEntry({ id: '6-compute/I1' }, d)
+    assert.equal(calls.length, 1)
   })
 })

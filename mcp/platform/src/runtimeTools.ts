@@ -576,13 +576,55 @@ export async function getMemories(
   const qs = q.toString()
   return note(await d.get(`${BASE}/memories${qs ? `?${qs}` : ''}`))
 }
+type LedgerItem = {
+  id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
+  waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
+}
+
+/** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
+function itemBrief(i: LedgerItem): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: i.id, kind: i.kind, title: i.title, status: i.status, status_reason: i.status_reason }
+  if (i.work?.length) out.work = i.work
+  const waits = i.waiting_on || i.wait?.what
+  if (waits) out.waiting_on = waits
+  if (i.handed_to?.line) out.handed_to = i.handed_to.line
+  if (i.line) out.from_line = i.line
+  if (i.changed_at) out.changed_at = i.changed_at
+  return out
+}
+
+/**
+ * A line's page cut to its open work: a whole line runs past 100,000 characters (goals, standards, every item's
+ * text and evidence), more than a tool result holds, so an agent reading its own open items had to save it and
+ * script it (2026-12-04, the CI line writing its ledger). Done items stay a count; standards and evidence are left out.
+ */
+export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, unknown> {
+  const list = (k: string) => (Array.isArray(page[k]) ? (page[k] as LedgerItem[]) : [])
+  const done = page.done as { count?: number } | undefined
+  return {
+    id: page.id, goal: page.goal, rollup: page.rollup,
+    items: list('items').map(itemBrief), handed_in: list('handed_in').map(itemBrief), handed_out: list('handed_out').map(itemBrief),
+    done: done?.count ?? 0, refs: list('refs').length, liveness: page.liveness,
+    left_out: 'goals, standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',
+  }
+}
+
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
-  if (input.line) return note(await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}`))
+export async function getLedger(input: { line?: string; open_only?: boolean }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  if (input.line) {
+    const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}`)
+    if (input.open_only && page && typeof page === 'object' && !Array.isArray(page)) return note(ledgerOpenOnly(page as Record<string, unknown>))
+    return note(page)
+  }
+  if (input.open_only) throw new Error('open_only needs line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
   return note(await d.get(`${BASE}/ledger/lines`))
 }
 /** GET /ledger/entry?id=: one ledger entry's versions, oldest first. */
 export async function getLedgerEntry(input: { id: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+  // A line id here answered a bare 404 (2026-12-04): say what the id looks like and where a whole line is read.
+  if (!input.id.includes('/')) {
+    throw new Error(`id is one entry, <line>/<G|S|I|N><n> (e.g. ${input.id}/I1); to read the whole line ${input.id} use get_ledger line=${input.id} (open_only: true for its open items only)`)
+  }
   return note(await d.get(`${BASE}/ledger/entry?id=${encodeURIComponent(input.id)}`))
 }
 /** PUT /ledger/entry: the caller's line's entry as its next version (its state is computed, never written). */

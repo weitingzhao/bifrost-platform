@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bifrostSessionId, sessionFellBack } from './sessionId.js'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
 import { currentTool, harnessOf, scopeToolHandlers } from './toolContext.js'
 
 test('a handler registered through tool or registerTool runs inside its tool scope', async () => {
@@ -43,4 +45,20 @@ test('a tool call from Codex runs as the thread its _meta names', async () => {
   // Control: a caller without Codex turn metadata (Claude sends none) keeps the env path.
   assert.deepEqual(await handlers.put_brief_note({}, { _meta: { threadId: 'x' } }), { session: 'host', fellBack: true, harness: 'other' })
   assert.deepEqual(await handlers.put_brief_note({}, {}), { session: 'host', fellBack: true, harness: 'other' })
+})
+
+// 2026-12-04: get_ledger with lane (not line) returned every line, and send_message with text (not body) sent an
+// empty letter: the SDK dropped the unknown key without a word.
+test('a call naming a parameter the tool does not take is refused with the names it takes', async () => {
+  const server = new McpServer({ name: 't', version: '0' })
+  scopeToolHandlers(server)
+  server.tool('get_ledger', 'desc', { line: z.string().optional() }, async (a: { line?: string }) => ({ content: [{ type: 'text' as const, text: a.line ?? 'all' }] }))
+  const tools = (server as unknown as { _registeredTools: Record<string, { inputSchema: { safeParse: (v: unknown) => { success: boolean; error?: { issues: { message: string; keys?: string[] }[] } } } }> })._registeredTools
+  const bad = tools.get_ledger.inputSchema.safeParse({ lane: '3-4' })
+  assert.equal(bad.success, false)
+  assert.deepEqual(bad.error?.issues[0].keys, ['lane'])
+  assert.equal(bad.error?.issues[0].message, 'unknown parameter: get_ledger takes line')
+  // Control: the right name and no name still parse.
+  assert.equal(tools.get_ledger.inputSchema.safeParse({ line: '3-4' }).success, true)
+  assert.equal(tools.get_ledger.inputSchema.safeParse({}).success, true)
 })
