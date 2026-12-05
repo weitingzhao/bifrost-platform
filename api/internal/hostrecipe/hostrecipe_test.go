@@ -102,3 +102,32 @@ func TestParseRegisterRefusesWhatItCannotRead(t *testing.T) {
 		}
 	}
 }
+
+// Origin 2026-12-04: node-run registers node-postmortem with node "any"
+// (it renders on every cluster node) and Verify compared the node literally,
+// so no node-postmortem card could match. Positive control: a recipe
+// registered for one node still matches only that node, and "any" is only the
+// cluster nodes node-run renders for.
+func TestAnyNodeRecipeMatchesEveryClusterNode(t *testing.T) {
+	reg := register(t)
+	r := reg.Recipes["gpu-models"]
+	r.Node = "any"
+	reg.Recipes["gpu-models"] = r
+	if _, err := Verify(load(t, "card-models.sh"), reg); err != nil {
+		t.Fatalf("any-node recipe on gpu-server: %v", err)
+	}
+	for _, c := range []struct {
+		registered, node string
+		want             bool
+	}{
+		{"any", "ubt-k3s-08", true},
+		{"any", "mini-pc-a", false},
+		{"any", "ubt-k3s-10", false},
+		{"gpu-server", "ubt-k3s-08", false},
+		{"gpu-server", "gpu-server", true},
+	} {
+		if got := nodeAllowed(c.registered, c.node); got != c.want {
+			t.Fatalf("nodeAllowed(%q, %q) = %v", c.registered, c.node, got)
+		}
+	}
+}

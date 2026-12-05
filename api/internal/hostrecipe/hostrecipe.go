@@ -135,6 +135,19 @@ var (
 	nodeLine     = regexp.MustCompile(`^NODE=(\S+)$`)
 )
 
+// anyNode is the cluster nodes node-run renders an "any" recipe for
+// (scripts/owner-exec/node-run.sh render: ubt-k3s-0N or gpu-server).
+var anyNode = regexp.MustCompile(`^(ubt-k3s-0[1-9]|gpu-server)$`)
+
+// nodeAllowed says whether a card for node runs a recipe registered for
+// registered: that exact node, or any cluster node when registered is "any".
+func nodeAllowed(registered, node string) bool {
+	if registered == "any" {
+		return anyNode.MatchString(node)
+	}
+	return node == registered
+}
+
 func sum(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
@@ -227,7 +240,7 @@ func Verify(command string, reg *Register) (Match, error) {
 		return Match{}, errors.New("header tier is not host")
 	case h["class"] != rec.Class:
 		return Match{}, fmt.Errorf("header class %q, registered %q", h["class"], rec.Class)
-	case h["node"] != rec.Node || node != rec.Node:
+	case h["node"] != node || !nodeAllowed(rec.Node, node):
 		return Match{}, fmt.Errorf("node %q/%q, registered %q", h["node"], node, rec.Node)
 	case h["recipe_sha256"] != rec.SHA256:
 		return Match{}, errors.New("header recipe_sha256 is not the registered one")
