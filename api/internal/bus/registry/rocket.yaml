@@ -1066,12 +1066,13 @@ channels:
       publisher: gate-db
       domain: coordination
       ref: "/api/v1/agentrt/tasks?state=stalled"
-      reconcile: "the messages table and the threads' signs are the truth; the workers read the open tasks every 5 minutes and say each task once per quiet spell of its taker"
+      reconcile: "the messages table and the threads' signs are the truth; the workers read the open tasks every 5 minutes and say one sender's tasks to one taker once per quiet spell of that taker"
       on_unread: stale
       retention: 30d
       # An open task (queued or claimed) whose taker showed no sign of life
       # (heartbeat, letter read or sent, commit) for 20 minutes. Said by
-      # coord.FlagStalledTasks once per task and quiet spell; the
+      # coord.FlagStalledTasks once per sender, taker and quiet spell, naming
+      # every such task in task_ids (task_id the oldest); the
       # subscription table wakes the sender (subject) and the taker
       # (on_behalf_of), each the thread that sits its seat now.
       consumers: [console]
@@ -1079,6 +1080,8 @@ channels:
       replaces: []
       body:
         - {name: task_id, kind: str, pattern: '^m_[0-9A-HJKMNP-TV-Z]{26}$'}
+        - {name: task_ids, kind: str, optional: true, pattern: '^m_[0-9A-HJKMNP-TV-Z]{26}(,m_[0-9A-HJKMNP-TV-Z]{26})*$'}
+        - {name: tasks, kind: str, optional: true, pattern: '^[0-9]{1,5}$'}
         - {name: sender, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
         - {name: taker, kind: str, pattern: '^[a-z]+:[A-Za-z0-9._:@-]{1,128}$|^(owner|controller)$'}
         - {name: state, kind: str, pattern: '^(queued|claimed)$'}

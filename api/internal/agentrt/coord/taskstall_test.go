@@ -40,3 +40,34 @@ func TestAnOpenTasksTakerIsWorkingOrStalled(t *testing.T) {
 		t.Fatalf("the present thread's sign: %+v", tasks[0].Stall)
 	}
 }
+
+// Origin: 2026-12-05, one sender got seven seat.task.stalled letters in one
+// burst, one per task to the same quiet taker. A sender's stalled tasks to one
+// taker are one event naming all of them, oldest first; another taker or
+// another sender is its own; a working task is in none.
+func TestStalledTasksAreOneEventPerSenderAndTaker(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+	stalled := &Stall{Stalled: true, QuietMinutes: 40}
+	tasks := []Task{
+		{ID: "m_b", From: "thread:local_s", To: "thread:local_t", At: ago(50), State: "queued", Stall: stalled},
+		{ID: "m_a", From: "thread:local_s", To: "thread:local_t", At: ago(90), State: "claimed", Stall: stalled},
+		{ID: "m_c", From: "thread:local_s", To: "thread:local_u", At: ago(60), State: "queued", Stall: stalled},
+		{ID: "m_d", From: "thread:local_r", To: "thread:local_t", At: ago(70), State: "queued", Stall: stalled},
+		{ID: "m_e", From: "thread:local_s", To: "thread:local_t", At: ago(80), State: "queued", Stall: &Stall{Working: true}},
+	}
+	gs := stallGroups(tasks, nil)
+	if len(gs) != 3 {
+		t.Fatalf("groups: %d", len(gs))
+	}
+	b := TaskStalledBody(gs[0], nil)
+	if b["task_id"] != "m_a" || b["task_ids"] != "m_a,m_b" || b["tasks"] != "2" || b["subject"] != "thread:local_s" || b["on_behalf_of"] != "thread:local_t" {
+		t.Fatalf("first group: %v", b)
+	}
+	if gs[1][0].ID != "m_d" || gs[2][0].ID != "m_c" {
+		t.Fatalf("group order: %s %s", gs[1][0].ID, gs[2][0].ID)
+	}
+	if stallStream("thread:local_s", "thread:local_t", *stalled) == stallStream("thread:local_r", "thread:local_t", *stalled) {
+		t.Fatalf("two senders share a stream")
+	}
+}

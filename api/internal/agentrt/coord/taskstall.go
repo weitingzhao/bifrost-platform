@@ -3,7 +3,9 @@ package coord
 import (
 	"context"
 	"log/slog"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +23,9 @@ import (
 // commit); a taker quiet for TaskStallAfter has its task said stalled once,
 // which wakes the sender and the taker (subscriptions task-stalled-to-*).
 // The same task is said again only after the taker moved and went quiet
-// again: the stream is keyed by the taker's last sign.
+// again: the stream is keyed by the taker's last sign. One sender's tasks to
+// one quiet taker are one situation and one event, naming every task (a
+// sender got seven letters in one burst, one per task, 2026-12-05).
 
 // TaskStalledType is the registered event (bus/registry rocket.yaml).
 const TaskStalledType = "seat.task.stalled"
@@ -96,11 +100,19 @@ func Takers(tasks []Task, succ Successors) []string {
 	return out
 }
 
-// TaskStalledBody is the event body: its subject is the sender, and
-// on_behalf_of the taker, each the thread that sits its seat now, so the
-// subscription table wakes both (to: subject and to: requester).
-func TaskStalledBody(t Task, s Stall, succ Successors) map[string]any {
-	b := map[string]any{"task_id": t.ID, "sender": t.From, "taker": t.To, "state": t.State,
+// TaskStalledBody is the event body for one sender's stalled tasks to one
+// taker, oldest first: task_id is the oldest, task_ids all of them. Its
+// subject is the sender, and on_behalf_of the taker, each the thread that
+// sits its seat now, so the subscription table wakes both (to: subject and
+// to: requester).
+func TaskStalledBody(ts []Task, succ Successors) map[string]any {
+	t, s := ts[0], *ts[0].Stall
+	ids := make([]string, len(ts))
+	for i := range ts {
+		ids[i] = ts[i].ID
+	}
+	b := map[string]any{"task_id": t.ID, "task_ids": strings.Join(ids, ","), "tasks": strconv.Itoa(len(ts)),
+		"sender": t.From, "taker": t.To, "state": t.State,
 		"quiet_minutes": strconv.FormatInt(s.QuietMinutes, 10), "subject": succ.Of(t.From), "ref": "/api/v1/agentrt/tasks?state=stalled",
 		"change": "stalled", "on_behalf_of": succ.Of(t.To)}
 	if s.TakerLastSign != nil {
@@ -109,18 +121,44 @@ func TaskStalledBody(t Task, s Stall, succ Successors) map[string]any {
 	return b
 }
 
-// stallStream is the task's stream for one quiet spell of its taker.
-func stallStream(t Task, s Stall) string {
+// stallGroups are the stalled tasks by sender and taker (the threads that sit
+// their seats now), each oldest first, the groups in the order of their
+// oldest task.
+func stallGroups(tasks []Task, succ Successors) [][]Task {
+	at := map[[2]string]int{}
+	var out [][]Task
+	for _, t := range tasks {
+		if t.Stall == nil || !t.Stall.Stalled {
+			continue
+		}
+		k := [2]string{succ.Of(t.From), succ.Of(t.To)}
+		i, ok := at[k]
+		if !ok {
+			i = len(out)
+			at[k] = i
+			out = append(out, nil)
+		}
+		out[i] = append(out[i], t)
+	}
+	for _, g := range out {
+		sort.SliceStable(g, func(i, j int) bool { return g[i].At.Before(g[j].At) })
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i][0].At.Before(out[j][0].At) })
+	return out
+}
+
+// stallStream is one sender's stream for one quiet spell of one taker.
+func stallStream(sender, taker string, s Stall) string {
 	key := "none"
 	if s.TakerLastSign != nil {
 		key = strconv.FormatInt(s.TakerLastSign.Unix(), 10)
 	}
-	return "taskstall:" + t.ID + ":" + key
+	return "taskstall:" + sender + ">" + taker + ":" + key
 }
 
-// FlagStalledTasks writes seat.task.stalled once for each open task whose
-// taker is quiet, per quiet spell, as the controller; it returns how many it
-// wrote. With no signs read it writes nothing.
+// FlagStalledTasks writes seat.task.stalled once for each sender whose open
+// tasks wait on a quiet taker, per quiet spell, as the controller; it
+// returns how many it wrote. With no signs read it writes nothing.
 func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, succ Successors, now time.Time) (int, error) {
 	var tasks []Task
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
@@ -142,11 +180,8 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, su
 	n := 0
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		n = 0
-		for _, t := range tasks {
-			if t.Stall == nil || !t.Stall.Stalled {
-				continue
-			}
-			stream := stallStream(t, *t.Stall)
+		for _, g := range stallGroups(tasks, succ) {
+			stream := stallStream(succ.Of(g[0].From), succ.Of(g[0].To), *g[0].Stall)
 			if err := eventlog.LockStream(ctx, tx, stream); err != nil {
 				return err
 			}
@@ -155,7 +190,7 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, su
 			} else if said {
 				continue
 			}
-			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: stream, Type: TaskStalledType, Actor: StatusBoard, Body: TaskStalledBody(t, *t.Stall, succ)}); err != nil {
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: stream, Type: TaskStalledType, Actor: StatusBoard, Body: TaskStalledBody(g, succ)}); err != nil {
 				return err
 			}
 			n++
