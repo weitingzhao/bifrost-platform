@@ -33,9 +33,17 @@ const (
 // them (task m_01M925T5JVCBCAGTX4G0ANM6FD).
 const governanceRepo = "bifrost-trade-infra"
 
+// stgAutoSynced are the infra paths an Argo application deploys to STG on
+// its own from main and no PROD release carries: k8s/overlays/platform-stg/
+// (bifrost-platform-stg, automated sync). A commit only there takes effect
+// within minutes of landing and has no PROD step: 2026-12-05 10-cockpit/I2
+// counted 17 such STG pins "on main, not on PROD" for ever. k8s/overlays/stg/
+// is not one: bifrost-stg syncs by a release (bifrost-deliver-stg).
+var stgAutoSynced = []string{"k8s/overlays/platform-stg/"}
+
 // ReleaseStepOf is a commit's release step from the paths it changes: StepNone
-// when every path of a governance repository's commit is a governance file,
-// StepRelease otherwise; ok false when its paths cannot settle it (none read,
+// when every path of a governance repository's commit is a governance file or
+// under a path Argo syncs to STG on its own, StepRelease otherwise; ok false when its paths cannot settle it (none read,
 // or the list may be cut short).
 func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok bool) {
 	if repo != governanceRepo {
@@ -45,11 +53,20 @@ func ReleaseStepOf(repo string, files []string, truncated bool) (step string, ok
 		return "", false
 	}
 	for _, f := range files {
-		if !governanceFile(f) {
+		if !governanceFile(f) && !underAny(f, stgAutoSynced) {
 			return StepRelease, true
 		}
 	}
 	return StepNone, true
+}
+
+func underAny(f string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(f, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func governanceFile(f string) bool {

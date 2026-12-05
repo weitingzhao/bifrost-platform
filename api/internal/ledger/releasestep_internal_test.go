@@ -79,6 +79,30 @@ func TestCommitWithNoReleaseStep(t *testing.T) {
 	}
 }
 
+// Origin PROD 2026-12-05: 10-cockpit/I2 counted 17 infra commits that only
+// move the STG ui-engine pin (k8s/overlays/platform-stg/, which Argo syncs
+// from main on its own) "on main, not on PROD"; no PROD release ever carries
+// them. Such a commit has no release step. Controls: the Trade STG overlay
+// syncs by a release and keeps one; a commit that also touches the PROD
+// overlay keeps one.
+func TestSTGAutoSyncedCommitHasNoReleaseStep(t *testing.T) {
+	cases := []struct {
+		files []string
+		want  string
+	}{
+		{[]string{"k8s/overlays/platform-stg/ui-engine.yaml"}, StepNone},
+		{[]string{"k8s/overlays/platform-stg/ui-engine.yaml", "agent-config/TECH_DEBT.md"}, StepNone},
+		{[]string{"k8s/overlays/stg/api.yaml"}, StepRelease},
+		{[]string{"k8s/overlays/platform-stg/ui-engine.yaml", "k8s/overlays/platform-prod/ui-engine.yaml"}, StepRelease},
+		{[]string{"k8s/overlays/platform-stgx/a.yaml"}, StepRelease},
+	}
+	for _, c := range cases {
+		if got, ok := ReleaseStepOf(governanceRepo, c.files, false); !ok || got != c.want {
+			t.Errorf("%v: %q ok=%v, want %q", c.files, got, ok, c.want)
+		}
+	}
+}
+
 // Origin PROD 2026-12-05 00:51 CT: the first read of 10-cockpit after a
 // release took 16.2 s, one Gitea call per governance commit in turn. Within a
 // page the release-step reads share its budget: a read not back by then
