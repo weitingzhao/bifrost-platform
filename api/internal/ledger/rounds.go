@@ -190,6 +190,10 @@ type RoundView struct {
 	CarriedTo map[string]int `json:"carried_to"`
 	// Rollup sums the items in the round now, by the line's rule.
 	Rollup *Rollup `json:"rollup"`
+	// Implicit marks the default round of a goal no round serves: it is
+	// computed, never written, and goes away once the line writes the
+	// goal's first round (10-cockpit/I25).
+	Implicit bool `json:"implicit,omitempty"`
 	// StandardStates is each standard the round names, in order, with
 	// whether it is met now: ok or warn from the reading it is bound to,
 	// unknown with the reason when it names no reading or is not a standard.
@@ -354,7 +358,8 @@ func roundEnds(line string, latest map[string]Version) map[string]*time.Time {
 
 // rounds computes a line's rounds and its candidates from the item views
 // already computed on its page (their Rounds read by stays). A line with no
-// round answers nothing, and its page stays as it was.
+// round and no goal answers nothing. A goal no round serves reads as one
+// implicit round (<goal>/R0) holding the items under it that name no round.
 func rounds(line string, latest map[string]Version, items []ItemView, now time.Time) ([]RoundView, []CandidateView) {
 	var out []RoundView
 	at := map[string]int{}
@@ -367,16 +372,27 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 			Version: v.Version, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
 			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})
 	}
-	if len(out) == 0 {
-		return nil, nil
-	}
 	sort.Slice(out, func(i, j int) bool { return idLess(out[i].ID, out[j].ID) })
-	covered := map[string]bool{}
+	covered, served := map[string]bool{}, map[string]bool{}
 	for i, r := range out {
 		at[r.ID] = i
 		for _, g := range r.Goals {
-			covered[g] = true
+			covered[g], served[g] = true, true
 		}
+		if r.Parent != "" {
+			served[r.Parent] = true
+		}
+	}
+	real := len(out)
+	implicitOf := map[string]int{}
+	for _, g := range implicitGoals(line, latest, served) {
+		implicitOf[g.ID] = len(out)
+		out = append(out, RoundView{ID: g.ID + "/R0", Title: g.Title, Goals: []string{g.ID}, Standards: goalStandards(g.ID, latest),
+			Parent: g.ID, Included: []IncludedItem{}, Refs: []string{}, Version: g.Version, ChangedAt: g.At, State: RoundCurrent,
+			Items: []string{}, Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup(), Implicit: true})
+	}
+	if len(out) == 0 {
+		return nil, nil
 	}
 	candidates := []CandidateView{}
 	for _, iv := range items {
@@ -402,7 +418,19 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 				out[i].Rollup.add(iv)
 			}
 		}
-		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK &&
+		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil {
+			if i, ok := implicitOf[goalOf(iv.ID, line, latest)]; ok {
+				out[i].Items = append(out[i].Items, iv.ID)
+				if iv.Status == StateOK {
+					out[i].Outcomes[OutcomeDone]++
+				} else {
+					out[i].Outcomes[OutcomeInRound]++
+				}
+				out[i].Rollup.add(iv)
+				continue
+			}
+		}
+		if real > 0 && v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK &&
 			(len(covered) == 0 || covered[goalOf(iv.ID, line, latest)]) {
 			candidates = append(candidates, CandidateView{ID: iv.ID, Title: iv.Title, AddedAt: iv.Since, Status: iv.Status})
 		}
@@ -412,4 +440,31 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 	}
 	sort.Slice(candidates, func(i, j int) bool { return idLess(candidates[i].ID, candidates[j].ID) })
 	return out, candidates
+}
+
+// implicitGoals answers the line's goals no round serves (names it in its
+// goals or as its parent), in id order: each reads as one default round so
+// every goal has at least one (10-cockpit/I25). Superseded or dropped goals
+// have none.
+func implicitGoals(line string, latest map[string]Version, served map[string]bool) []Version {
+	var gs []Version
+	for id, v := range latest {
+		if v.Line == line && v.Kind == KindGoal && !served[id] && v.Dropped == "" && v.HandedTo == nil {
+			gs = append(gs, v)
+		}
+	}
+	sort.Slice(gs, func(i, j int) bool { return idLess(gs[i].ID, gs[j].ID) })
+	return gs
+}
+
+// goalStandards answers the standards whose parent is the goal, in id order.
+func goalStandards(goal string, latest map[string]Version) []string {
+	out := []string{}
+	for id, v := range latest {
+		if v.Kind == KindStandard && v.Parent == goal && v.Dropped == "" {
+			out = append(out, id)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return idLess(out[i], out[j]) })
+	return out
 }

@@ -512,6 +512,7 @@ describe('ledger reads', () => {
     const withRounds = { ...page, rounds: [
       { id: '10-cockpit/R2', title: 'r2', state: 'current', parent: '10-cockpit/G2', included, outcomes: { in_round: 1 }, rollup: { percent_done: 50 } },
       { id: '10-cockpit/R1', title: 'r1', state: 'past', included: [], outcomes: { done: 1 }, rollup: { percent_done: 100 } },
+      { id: '10-cockpit/G1/R0', title: 'g1', state: 'current', parent: '10-cockpit/G1', implicit: true, included: [], outcomes: {}, rollup: {} },
     ], candidates: [] }
     const d: RuntimeDeps = { ...deps().d, get: async () => withRounds }
     const out = (await getLedger({ line: '10-cockpit', open_only: true }, d)) as { rounds: Record<string, unknown>[] }
@@ -520,6 +521,9 @@ describe('ledger reads', () => {
     // Control: a round with no parent and nothing included carries neither key.
     assert.equal('parent' in out.rounds[1], false)
     assert.equal('included' in out.rounds[1], false)
+    // 10-cockpit/I25: the implicit round of a goal no round serves says so; a written round does not.
+    assert.equal(out.rounds[2].implicit, true)
+    assert.equal('implicit' in out.rounds[0], false)
   })
   // 2026-12-05: the plan page counted 5 of 10-cockpit's 9 done items from done.recent; done asks for all of them.
   it('done and parent go to the page read', async () => {

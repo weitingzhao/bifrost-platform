@@ -175,3 +175,52 @@ func TestRoundStandardStates(t *testing.T) {
 		t.Fatalf("l/S2 value and target: %+v", s)
 	}
 }
+
+// Origin: 10-cockpit/I25 (2026-12-05), the plan page showed rounds under G2
+// and none under G1. A goal no round serves reads as one implicit round
+// holding the items under it that name no round, with the goal's standards;
+// G2, which a round serves, gets none and its loose item stays a candidate
+// (the control), and an item with no goal goes in no round.
+func TestRoundsImplicitForAGoalNoRoundServes(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	latest := map[string]Version{
+		"l/G1": {Entry: Entry{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "standing"}},
+		"l/G2": {Entry: Entry{ID: "l/G2", Line: "l", Kind: KindGoal, Title: "rounds"}},
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Parent: "l/G1"}},
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Parent: "l/G2", Goals: []string{"l/G2"}, Started: tp("2026-12-05T09:00:00Z")}},
+		"l/I1": {Entry: Entry{ID: "l/I1", Line: "l", Kind: KindItem, Parent: "l/G1"}},
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Parent: "l/I1"}},
+		"l/I3": {Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem, Parent: "l/G2"}},
+		"l/I4": {Entry: Entry{ID: "l/I4", Line: "l", Kind: KindItem}},
+		"l/I5": {Entry: Entry{ID: "l/I5", Line: "l", Kind: KindItem, Parent: "l/G1", Dropped: "not needed"}},
+	}
+	items := []ItemView{
+		{ID: "l/I1", Kind: KindItem, State: State{Status: StateOK}},
+		{ID: "l/I2", Kind: KindItem, State: State{Status: StatePending}},
+		{ID: "l/I3", Kind: KindItem, State: State{Status: StatePending}},
+		{ID: "l/I4", Kind: KindItem, State: State{Status: StatePending}},
+		{ID: "l/I5", Kind: KindItem, State: State{Status: StatePending}},
+	}
+	rs, cand := rounds("l", latest, items, now)
+	if len(rs) != 2 || rs[0].ID != "l/R1" || rs[0].Implicit {
+		t.Fatalf("rounds: %+v", rs)
+	}
+	r0 := rs[1]
+	if r0.ID != "l/G1/R0" || !r0.Implicit || r0.Parent != "l/G1" || r0.State != RoundCurrent || r0.Title != "standing" {
+		t.Fatalf("implicit: %+v", r0)
+	}
+	if len(r0.Items) != 2 || r0.Items[0] != "l/I1" || r0.Items[1] != "l/I2" || r0.Outcomes[OutcomeDone] != 1 || r0.Outcomes[OutcomeInRound] != 1 {
+		t.Fatalf("implicit items: %+v %v", r0.Items, r0.Outcomes)
+	}
+	if len(r0.Standards) != 1 || r0.Standards[0] != "l/S1" || r0.Rollup.ItemsTotal != 2 || r0.Rollup.ItemsDone != 1 {
+		t.Fatalf("implicit standards and rollup: %v %+v", r0.Standards, r0.Rollup)
+	}
+	if len(cand) != 1 || cand[0].ID != "l/I3" {
+		t.Fatalf("candidates: %+v", cand)
+	}
+	// A line with goals and no round at all: each goal reads as one round, no candidates.
+	delete(latest, "l/R1")
+	if rs, cand := rounds("l", latest, items, now); len(rs) != 2 || !rs[0].Implicit || !rs[1].Implicit || len(cand) != 0 {
+		t.Fatalf("no real round: %+v %+v", rs, cand)
+	}
+}
