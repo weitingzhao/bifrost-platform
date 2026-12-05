@@ -373,3 +373,40 @@ func TestCachePartialIsServedWhileItRefreshes(t *testing.T) {
 		t.Fatalf("after the refresh: %v, %d computations", got, calls.Load())
 	}
 }
+
+// lateStub is a database that becomes a pool once connected, as runtimedb.Late does.
+type lateStub struct{ ready *atomic.Bool }
+
+func (lateStub) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) { return nil, nil }
+
+func (l lateStub) Ready() bool { return l.ready.Load() }
+
+// 2026-12-05 PROD 80b04bec (letter m_01M937NKTCN7JJBE9AEKZBQ8H5): the API process hands the readout the runtime's
+// database as runtimedb.Late, which pooled took for one connection, so warm stopped at once there and the first
+// reader waited 7.9 s while the workers process, handed the pool itself, was warm. warm now waits for such a
+// database to connect and then computes. Positive control: nothing is computed before Ready.
+func TestCacheWarmWaitsForALateDatabase(t *testing.T) {
+	defer func(e time.Duration, n int) { warmEvery, warmTries = e, n }(warmEvery, warmTries)
+	warmEvery, warmTries = time.Millisecond, 50
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := stubCache(&now, true, &calls, nil)
+	win := ClosedWindow(now, 7)
+	ready := &atomic.Bool{}
+	var db eventlog.DB = lateStub{ready: ready}
+	if pooled(db) {
+		t.Fatal("a late database not connected yet taken for a pool")
+	}
+	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, func() []Window { return []Window{win} })
+	time.Sleep(10 * time.Millisecond)
+	if calls.Load() != 0 {
+		t.Fatalf("warm computed before the database connected: %d", calls.Load())
+	}
+	ready.Store(true)
+	for i := 0; i < 200 && !c.whole(win); i++ {
+		time.Sleep(time.Millisecond)
+	}
+	if !c.whole(win) || !pooled(db) {
+		t.Fatalf("warm did not compute once connected: %d computations", calls.Load())
+	}
+}

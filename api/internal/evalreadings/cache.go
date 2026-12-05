@@ -107,11 +107,28 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 // write timer already active" when two goroutines use it at once, so the reads
 // that run beside a request (warm, the refresh of a kept readout) run only on a
 // pool; on one connection a stale readout is computed again in the request.
+//
+// The server hands its routes the runtime's database before it is connected
+// (runtimedb.Late): a pool once Ready. Taken for one connection, it kept the
+// API process from warming and from serving a kept readout while refreshing,
+// so the first reader there waited 7.9 s (PROD 80b04bec, 2026-12-05).
 func pooled(d eventlog.DB) bool {
-	_, ok := d.(interface {
+	if _, ok := d.(interface {
 		Acquire(context.Context) (*pgxpool.Conn, error)
-	})
-	return ok
+	}); ok {
+		return true
+	}
+	late, ok := d.(lateDB)
+	return ok && late.Ready()
+}
+
+// lateDB is a database that becomes a pool once connected (runtimedb.Late).
+type lateDB interface{ Ready() bool }
+
+// notYet reports a database that is not connected yet: warm waits for it.
+func notYet(d eventlog.DB) bool {
+	late, ok := d.(lateDB)
+	return ok && !late.Ready()
 }
 
 // refresh starts one background computation of key unless one is running.
@@ -168,7 +185,7 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 				time.Sleep(keep)
 			}
 			d := db()
-			if d == nil {
+			if d == nil || notYet(d) {
 				continue
 			}
 			if !pooled(d) {
