@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 )
@@ -77,6 +78,10 @@ type Claim struct {
 	Key     string          `json:"key"`
 	Row     json.RawMessage `json:"row"`
 	Say     string          `json:"say"`
+	// Ask are the owner seats of the claim's domain, as the roster names
+	// them: whom to write to (roster:<seat>) when the claim is not yours to
+	// make. Empty when no domain is known or no owner seat sits it.
+	Ask []string `json:"ask"`
 }
 
 // claimFor is the row claiming p for domain ("" leaves the domain to fill;
@@ -332,6 +337,10 @@ func (rt OwnerRoute) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out.Claim = claimFor(o, out.Path, strings.TrimSpace(r.URL.Query().Get("domain")), out.Nearest)
+		out.Claim.Ask = ownerSeats(rt.Scanner.Seats(), out.Claim.Row)
+		if len(out.Claim.Ask) > 0 {
+			out.Claim.Say += " The domain's owner seat: " + strings.Join(out.Claim.Ask, ", ") + " (send_message to roster:<seat>) if the claim is theirs to make."
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -385,4 +394,23 @@ func (s *Scanner) OwnerOf(repo, p string) (Owner, error) {
 		return Owner{}, err
 	}
 	return f(p), nil
+}
+
+// ownerSeats are the seats sitting the domain a claim row names: owner
+// seats not ended whose domain or also-domains hold it.
+func ownerSeats(doc SeatsDoc, row json.RawMessage) []string {
+	var r struct {
+		Domains []string `json:"domains"`
+	}
+	out := []string{}
+	if json.Unmarshal(row, &r) != nil || len(r.Domains) != 1 {
+		return out
+	}
+	d := r.Domains[0]
+	for _, st := range doc.Seats {
+		if st.Kind == "owner" && st.Ended == "" && (st.Domain == d || slices.Contains(st.AlsoDomains, d)) {
+			out = append(out, st.Seat)
+		}
+	}
+	return out
 }

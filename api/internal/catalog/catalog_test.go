@@ -488,6 +488,18 @@ func TestAnUnownedPathGetsTheRowThatClaimsIt(t *testing.T) {
 	if !strings.Contains(g.Claim.Say, "same commit") {
 		t.Errorf("say: %q", g.Claim.Say)
 	}
+	// I35 (2026-12-05): the claim also names whom to ask, the owner seat of
+	// its domain from the roster. The control: a claim with no domain known
+	// names nobody.
+	lineage := "lineage"
+	roster, _ := json.Marshal(keptSeatRoster{Rows: []seatRow{{ID: "2-lineage", DomainID: &lineage, Kind: "owner"}}})
+	_ = s.kept().Write(keptSeats, roster)
+	if g := get("path=api/cmd/tool/main.go&domain=lineage"); strings.Join(g.Claim.Ask, ",") != "2-lineage" || !strings.Contains(g.Claim.Say, "roster:<seat>") {
+		t.Errorf("ask: %v %q", g.Claim.Ask, g.Claim.Say)
+	}
+	if u := get("path=tools/new/run.py"); len(u.Claim.Ask) != 0 {
+		t.Errorf("no domain, no seat: %v", u.Claim.Ask)
+	}
 }
 
 // 2026-11-22: event was a registry-only class; the map compares the declared
