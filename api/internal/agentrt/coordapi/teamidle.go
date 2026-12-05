@@ -37,7 +37,7 @@ func (rt Routes) HandleTeamIdle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := time.Now()
-	teams, read, err := coord.ReadTeams(r.Context(), rt.Host.DB(), rt.Sides, rt.Activity, rt.LinesOpen, ro.Successors, now)
+	teams, read, err := coord.ReadTeams(r.Context(), rt.Host.DB(), rt.Sides, rt.Activity, rt.Commits, rt.LinesOpen, ro.Successors, now)
 	if err != nil {
 		rt.Host.Fail(w, err)
 		return
@@ -50,5 +50,5 @@ func (rt Routes) HandleTeamIdle(w http.ResponseWriter, r *http.Request) {
 	}
 	rt.Host.JSON(w, http.StatusOK, map[string]any{"for": actor, "teams": out, "sides_read": read, "read_at": now.UTC().Format(time.RFC3339),
 		"idle_after_minutes": int(coord.TaskStallAfter / time.Minute), "sides_within_hours": int(coord.TeamSidesWithin / time.Hour),
-		"note": "a team is the side sessions a thread opened (their heartbeats name it), heard within sides_within_hours; a side is idle when it has not beat for idle_after_minutes and has no open task; a team is idle when every side is, idle_since its newest beat; lines are the opener's seats' open ledger items, read only for idle teams; alert is an idle team with open items, which the workers say once per idle spell and at most hourly as seat.team.idle to the opener"})
+		"note": "a team is the side sessions a thread opened (their heartbeats name it), heard within sides_within_hours; a side is idle when it has not beat for idle_after_minutes, has no open task and is not waiting on a CI run or landing of its commits (from lineage) or holding the release window (reason waiting_ci, waiting_window); a team is idle when every side is, idle_since its newest beat; lines are the opener's seats' open ledger items, read only for idle teams; alert is an idle team with open items, which the workers say once per idle spell and at most hourly as seat.team.idle to the opener"})
 }

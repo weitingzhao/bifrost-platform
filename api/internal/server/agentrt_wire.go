@@ -226,6 +226,31 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return nil, false
 	})
+	// Who waits on CI: the sessions' commits of the last day, waited for 3
+	// seconds as above.
+	rt.api.Commits = func(ctx context.Context) ([]coordassembly.CoordSessionCommit, bool) {
+		if s.lineage == nil {
+			return nil, false
+		}
+		got := make(chan []lineageassembly.Commit, 1)
+		go func() {
+			defer safego.Recover("thread-waits.commits")
+			got <- s.lineage.Commits(1)
+		}()
+		select {
+		case cs := <-got:
+			out := make([]coordassembly.CoordSessionCommit, 0, len(cs))
+			for _, c := range cs {
+				if c.Session != "" {
+					out = append(out, coordassembly.CoordSessionCommit{Session: c.Session, SHA: c.SHA})
+				}
+			}
+			return out, true
+		case <-time.After(3 * time.Second):
+		case <-ctx.Done():
+		}
+		return nil, false
+	}
 	rt.api.Sides = func(ctx context.Context, since time.Time) ([]coordassembly.CoordSide, bool) {
 		if s.agentThreads == nil {
 			return nil, false

@@ -78,8 +78,7 @@ type SideState struct {
 // TaskStallAfter (SideQuietOnTask: the stall watch's case, not the team's);
 // a side that beat within TaskStallAfter is working; a quiet one with no task
 // waits on an ask it sent (the Owner's answer or another thread's), or has
-// nothing queued. Waiting on CI or the release window is not told apart: it
-// reads as one of these.
+// nothing queued.
 const (
 	SideWorking      = "working"
 	SideUnreadTask   = "unread_task"
@@ -87,6 +86,11 @@ const (
 	SideWaitingOwner = "waiting_owner"
 	SideWaitingLine  = "waiting_line"
 	SideQueueEmpty   = "queue_empty"
+	// SideWaitingCI and SideWaitingWindow replace quiet_on_task and
+	// queue_empty for a side whose CI run or landing is still going, or
+	// that holds the release window (WithWaits).
+	SideWaitingCI     = "waiting_ci"
+	SideWaitingWindow = "waiting_window"
 )
 
 // Team is an opener's side sessions: Idle when every one of them has been
@@ -249,7 +253,7 @@ func threadName(s string) string {
 // beat Sides gives is the one of the session that named its opener, hours
 // old for a thread that moved on to a later session (2026-12-05: every side
 // of two teams read quiet 9 to 15 hours while they worked).
-func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
+func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, now time.Time) ([]Team, bool, error) {
 	if sides == nil {
 		return nil, false, nil
 	}
@@ -260,19 +264,24 @@ func ReadTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activi
 	WithSigns(ctx, ss, activity, succ)
 	var tasks []Task
 	var asks []OpenAsk
+	var waits Waits
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		ls, err := readTaskLetters(ctx, tx, nil, now.Add(-TaskWindow))
 		if err != nil {
 			return err
 		}
 		tasks = TasksOf(ls, now, succ)
-		asks, err = openAsks(ctx, tx, now.Add(-askLookBack))
+		if asks, err = openAsks(ctx, tx, now.Add(-askLookBack)); err != nil {
+			return err
+		}
+		waits, err = readWaits(ctx, tx, commits, now)
 		return err
 	}); err != nil {
 		return nil, true, err
 	}
 	teams := TeamsOf(ss, tasks, now, succ)
 	WithAsks(teams, asks, succ)
+	WithWaits(teams, waits, succ)
 	var idle []string
 	for _, t := range teams {
 		if t.Idle {
@@ -310,8 +319,8 @@ func TeamIdleBody(t Team) map[string]any {
 // FlagIdleTeams writes seat.team.idle for each team that reads Alert, once per
 // idle spell (the newest beat among its sides) and at most once an hour per
 // opener, as the controller; it returns how many it wrote.
-func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ Successors, now time.Time) (int, error) {
-	teams, read, err := ReadTeams(ctx, db, sides, activity, lines, succ, now)
+func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ Successors, now time.Time) (int, error) {
+	teams, read, err := ReadTeams(ctx, db, sides, activity, commits, lines, succ, now)
 	if err != nil || !read {
 		return 0, err
 	}
@@ -348,7 +357,7 @@ func FlagIdleTeams(ctx context.Context, db eventlog.DB, sides Sides, activity Ac
 // workers: one writer of the ledger's teamidle streams); succ gives the
 // seats' successions as they stand (nil: none; a nil answer: not read yet,
 // the tick waits).
-func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, lines LinesOpen, succ func() Successors) {
+func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, activity Activity, commits SessionCommits, lines LinesOpen, succ func() Successors) {
 	if sides == nil || lines == nil {
 		return
 	}
@@ -369,7 +378,7 @@ func StartTeamWatch(ctx context.Context, db func() eventlog.DB, sides Sides, act
 			if !ok {
 				continue
 			}
-			if n, err := FlagIdleTeams(ctx, d, sides, activity, lines, s, time.Now()); err != nil {
+			if n, err := FlagIdleTeams(ctx, d, sides, activity, commits, lines, s, time.Now()); err != nil {
 				slog.Warn("bus team idle watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus team idle watch: teams said idle", "count", n)

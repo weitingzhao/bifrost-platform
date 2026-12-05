@@ -46,7 +46,7 @@ func TestAStalledTaskIsSaidOncePerQuietSpellPG(t *testing.T) {
 		}))
 		return n
 	}
-	n, err := coord.FlagStalledTasks(ctx, db, activity, nil, now)
+	n, err := coord.FlagStalledTasks(ctx, db, activity, nil, nil, now)
 	ok(t, err)
 	if n != 1 || said() != 1 {
 		t.Fatalf("first quiet spell: wrote %d, %d said", n, said())
@@ -62,21 +62,21 @@ func TestAStalledTaskIsSaidOncePerQuietSpellPG(t *testing.T) {
 		}
 		return nil
 	}))
-	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, now.Add(10*time.Minute)); n != 0 {
+	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, nil, now.Add(10*time.Minute)); n != 0 {
 		t.Fatalf("said again in the same quiet spell")
 	}
 	// Working: no word.
 	moved := now.Add(15 * time.Minute)
 	sign = &moved
-	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, moved.Add(5*time.Minute)); n != 0 {
+	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, nil, moved.Add(5*time.Minute)); n != 0 {
 		t.Fatalf("said while the taker works")
 	}
 	// Quiet again: said again.
-	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, moved.Add(40*time.Minute)); n != 1 || said() != 2 {
+	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, nil, moved.Add(40*time.Minute)); n != 1 || said() != 2 {
 		t.Fatalf("second quiet spell: wrote %d, %d said", n, said())
 	}
 	// Signs not read: nothing judged.
-	if n, _ := coord.FlagStalledTasks(ctx, db, func(context.Context, []string) (map[string]time.Time, bool) { return nil, false }, nil, moved.Add(3*time.Hour)); n != 0 {
+	if n, _ := coord.FlagStalledTasks(ctx, db, func(context.Context, []string) (map[string]time.Time, bool) { return nil, false }, nil, nil, moved.Add(3*time.Hour)); n != 0 {
 		t.Fatalf("said with no signs read")
 	}
 	// Delivered: never again.
@@ -84,7 +84,7 @@ func TestAStalledTaskIsSaidOncePerQuietSpellPG(t *testing.T) {
 	ok(t, err)
 	_, err = coord.SendMessage(ctx, db, taker, sender.Actor, "note", deliver, "")
 	ok(t, err)
-	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, moved.Add(5*time.Hour)); n != 0 {
+	if n, _ := coord.FlagStalledTasks(ctx, db, activity, nil, nil, moved.Add(5*time.Hour)); n != 0 {
 		t.Fatalf("said after delivery")
 	}
 }

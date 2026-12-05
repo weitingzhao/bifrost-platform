@@ -59,6 +59,9 @@ type Routes struct {
 	// Activity is the threads' newest signs of life, for an open task's
 	// stall (nil: tasks are read without one).
 	Activity coord.Activity
+	// Commits are the sessions' recent commits (lineage), for who waits on
+	// CI; nil reads no one as waiting on it.
+	Commits coord.SessionCommits
 	// Sides and LinesOpen are the side sessions and the openers' ledgers, for
 	// the team watch's read (nil: teams read as not read).
 	Sides     coord.Sides

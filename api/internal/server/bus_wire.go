@@ -293,8 +293,8 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		return s.seatSucc.Successors(coordassembly.CoordRosterRef{Repo: doc.Repo, Commit: doc.Commit, Path: doc.Path, Now: now, Sitting: sitting})
 	}
 	if a := s.agentRuntime; a != nil && a.api != nil {
-		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, succ)
-		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.LinesOpen, succ)
+		coordassembly.CoordStartStallWatch(ctx, s.bus.db, a.api.Activity, a.api.Commits, succ)
+		coordassembly.CoordStartTeamWatch(ctx, s.bus.db, a.api.Sides, a.api.Activity, a.api.Commits, a.api.LinesOpen, succ)
 	}
 	var commitMessage coordassembly.EvalCommitMessage
 	if s.delivery != nil {

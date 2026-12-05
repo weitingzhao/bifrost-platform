@@ -79,6 +79,8 @@ type agentrtAPI struct {
 	Roster func() coordassembly.CoordRoster
 	// Activity is the threads' newest signs of life (stall of an open task).
 	Activity coordassembly.CoordActivity
+	// Commits are the sessions' recent commits (who waits on CI).
+	Commits coordassembly.CoordSessionCommits
 	// Sides and LinesOpen feed the team watch's read (GET /team-idle).
 	Sides     coordassembly.CoordSides
 	LinesOpen coordassembly.CoordLinesOpen
@@ -176,6 +178,11 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 			return nil, false
 		}
 		return a.Activity(ctx, threads)
+	}, Commits: func(ctx context.Context) ([]coordassembly.CoordSessionCommit, bool) {
+		if a == nil || a.Commits == nil {
+			return nil, false
+		}
+		return a.Commits(ctx)
 	}, Sides: func(ctx context.Context, since time.Time) ([]coordassembly.CoordSide, bool) {
 		if a == nil || a.Sides == nil {
 			return nil, false

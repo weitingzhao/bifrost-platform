@@ -159,11 +159,16 @@ func stallStream(sender, taker string, s Stall) string {
 // FlagStalledTasks writes seat.task.stalled once for each sender whose open
 // tasks wait on a quiet taker, per quiet spell, as the controller; it
 // returns how many it wrote. With no signs read it writes nothing.
-func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, succ Successors, now time.Time) (int, error) {
+func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, commits SessionCommits, succ Successors, now time.Time) (int, error) {
 	var tasks []Task
+	var waits Waits
 	if err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		ls, err := readTaskLetters(ctx, tx, nil, now.Add(-TaskWindow))
+		if err != nil {
+			return err
+		}
 		tasks = TasksOf(ls, now, succ)
+		waits, err = readWaits(ctx, tx, commits, now)
 		return err
 	}); err != nil {
 		return 0, err
@@ -177,6 +182,14 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, su
 		return 0, nil
 	}
 	WithStalls(tasks, last, now, succ)
+	// A taker waiting on its CI run, its landing or the release window has
+	// not stopped (m_01M93JK7M7, 2026-12-05 12:03 CT).
+	waits = waits.of(succ)
+	for i := range tasks {
+		if tasks[i].Stall != nil && waits[succ.Of(tasks[i].To)] != "" {
+			tasks[i].Stall = nil
+		}
+	}
 	n := 0
 	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		n = 0
@@ -204,7 +217,7 @@ func FlagStalledTasks(ctx context.Context, db eventlog.DB, activity Activity, su
 // (the workers: one writer of the ledger's taskstall streams); succ gives
 // the seats' successions as they stand (nil: none; a nil answer: not read
 // yet, the tick waits).
-func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activity, succ func() Successors) {
+func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activity, commits SessionCommits, succ func() Successors) {
 	if activity == nil {
 		return
 	}
@@ -225,7 +238,7 @@ func StartStallWatch(ctx context.Context, db func() eventlog.DB, activity Activi
 			if !ok {
 				continue
 			}
-			if n, err := FlagStalledTasks(ctx, d, activity, s, time.Now()); err != nil {
+			if n, err := FlagStalledTasks(ctx, d, activity, commits, s, time.Now()); err != nil {
 				slog.Warn("bus task stall watch: not read", "error", err)
 			} else if n > 0 {
 				slog.Info("bus task stall watch: tasks said stalled", "count", n)

@@ -41,6 +41,8 @@ var CoordStartStallWatch = coord.StartStallWatch
 type CoordSide = coord.Side
 type CoordLineOpen = coord.LineOpen
 type CoordSides = coord.Sides
+type CoordSessionCommit = coord.SessionCommit
+type CoordSessionCommits = coord.SessionCommits
 type CoordLinesOpen = coord.LinesOpen
 
 var CoordStartTeamWatch = coord.StartTeamWatch

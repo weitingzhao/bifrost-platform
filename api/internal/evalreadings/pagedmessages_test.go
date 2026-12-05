@@ -157,11 +157,11 @@ func TestLandedIDIsOneAgreedChangeID(t *testing.T) {
 }
 
 // Origin: 2026-12-05 12:00 CT, after e4a2a77c a fresh STG process still read
-// 237 landed commits alone: the ledger keeps a landing run's snapshot while it
-// runs (no change_ids) beside its finished one, and the empty one made the
-// commit read as naming none. Positive control: two finished runs that name
+// 237 landed commits alone: a landing run of the same commit recorded without
+// change_ids (before it was kept, or refused) made the commit read as naming
+// none. Positive control: two finished runs that name
 // different Change-Ids still name none.
-func TestARunningSnapshotDoesNotHideALandedChangeID(t *testing.T) {
+func TestARunWithoutChangeIDsDoesNotHideALandedChangeID(t *testing.T) {
 	a, b := fmt.Sprintf("I%040x", 1), fmt.Sprintf("I%040x", 2)
 	got := landingIDs([][]string{
 		{"r", "s1", ""}, {"r", "s1", a}, {"r", "s1", " "},
