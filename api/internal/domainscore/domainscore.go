@@ -133,6 +133,12 @@ type Input struct {
 	// WallHolds says, by domain, that the wall test the ruler names is in
 	// the code.
 	WallHolds map[string]bool
+	// WallReportsOnly says, by domain, that the wall test is in the code but
+	// was lowered to reporting only (its doc line starts "// not-a-wall:",
+	// LAW-17 四): it logs and no longer fails CI. The ruler's wall item still
+	// counts it; the evidence says so (LAW-8: a reading known to run high is
+	// marked as such beside it).
+	WallReportsOnly map[string]bool
 	// Contracts is, by domain, what other domains use of its Go packages
 	// (Surface.Uses). Nil when the tree was not type-checked: the contracts
 	// item is then unmeasured for every domain.
@@ -377,6 +383,8 @@ func Score(in Input) Answer {
 				item.Evidence = append(append([]string{}, edges...), cross...)
 				if wall == 0 {
 					item.Evidence = append(item.Evidence, "no wall: nothing stops a new import that points the wrong way")
+				} else if in.WallReportsOnly[d] {
+					item.Evidence = append(item.Evidence, "provisional: the wall test only reports (LAW-17 四); the ruler still counts it as a wall until its wall item reads the tier")
 				}
 				if share < 1 {
 					item.Evidence = append(item.Evidence, fmt.Sprintf("%d of %d production lines are in packages whose row is not 'assigned'", row.Lines-assignedLines, row.Lines))

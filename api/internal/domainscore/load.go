@@ -45,7 +45,7 @@ func Load(root string) (Input, *Surface, error) {
 	if err != nil {
 		return Input{}, nil, err
 	}
-	in := Input{Ruler: ruler, WallHolds: map[string]bool{}}
+	in := Input{Ruler: ruler, WallHolds: map[string]bool{}, WallReportsOnly: map[string]bool{}}
 	if err = json.Unmarshal(rawOwn, &in.Ownership); err != nil {
 		return Input{}, nil, fmt.Errorf("the ownership table does not parse: %w", err)
 	}
@@ -55,6 +55,7 @@ func Load(root string) (Input, *Surface, error) {
 	for domain, wall := range ruler.Walls {
 		src, err := os.ReadFile(filepath.Join(root, wall.File))
 		in.WallHolds[domain] = err == nil && bytes.Contains(src, []byte("func "+wall.Test+"(t *testing.T)"))
+		in.WallReportsOnly[domain] = in.WallHolds[domain] && ReportsOnly(src, wall.Test)
 	}
 	// -deps names the standard library and the modules too: their export
 	// data is what the module's own packages are type-checked against.
@@ -196,4 +197,17 @@ func routes(root string) (map[string]int, error) {
 		}
 	}
 	return out, nil
+}
+
+// ReportsOnly says that the test's doc comment, the line right above its
+// func, starts "// not-a-wall:": the codeguard convention for a check lowered
+// to reporting only (LAW-17 四), which logs and no longer fails CI.
+func ReportsOnly(src []byte, test string) bool {
+	lines := strings.Split(string(src), "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, "func "+test+"(t *testing.T)") {
+			return i > 0 && strings.HasPrefix(strings.TrimSpace(lines[i-1]), "// not-a-wall:")
+		}
+	}
+	return false
 }

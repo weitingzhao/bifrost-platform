@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -105,6 +106,27 @@ func TestTheBaseIsScoredForImportsThatPointUp(t *testing.T) {
 	in.WallHolds["base"] = true
 	if got := domain(t, Score(in), "base").Items[0].Score; got != 21.8 {
 		t.Errorf("with the wall base = %v, want 21.8", got)
+	}
+	// 2026-12-05: codeguard.domain-imports was lowered to reporting only
+	// (16daa828) while the ruler still counted it as every domain's wall; the
+	// score stays and the evidence says it runs high. Positive control: the
+	// wall that still fails CI above carries no such line.
+	for _, e := range domain(t, Score(in), "base").Items[0].Evidence {
+		if strings.HasPrefix(e, "provisional:") {
+			t.Errorf("a wall that fails CI is marked provisional: %q", e)
+		}
+	}
+	in.WallReportsOnly = map[string]bool{"base": true}
+	lowered := domain(t, Score(in), "base").Items[0]
+	if lowered.Score != 21.8 || !slices.ContainsFunc(lowered.Evidence, func(e string) bool { return strings.HasPrefix(e, "provisional:") }) {
+		t.Errorf("a wall that only reports: score %v, evidence %q; want 21.8 and a provisional line", lowered.Score, lowered.Evidence)
+	}
+}
+
+func TestReportsOnlyReadsTheDocLineAboveTheTest(t *testing.T) {
+	src := []byte("// not-a-wall: reports only\nfunc TestWall(t *testing.T) {}\n// wall: x\nfunc TestOther(t *testing.T) {}\n")
+	if !ReportsOnly(src, "TestWall") || ReportsOnly(src, "TestOther") || ReportsOnly(src, "TestMissing") {
+		t.Error("ReportsOnly must follow the doc line right above each test")
 	}
 }
 
