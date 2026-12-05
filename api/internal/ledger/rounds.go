@@ -1,0 +1,258 @@
+package ledger
+
+import (
+	"regexp"
+	"slices"
+	"sort"
+	"time"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// A round is a stretch of a line's work with a scope and a start and end
+// (kind round, R<n>). Items say which round they are in now (Entry.Round);
+// everything else here is computed on read: a round's state from its times,
+// each item's stays in rounds and how it left each from the item's versions,
+// and the candidates for the next round from the items no round holds yet.
+// The plan page draws its timeline from these (10-cockpit, 5-approvals/I12).
+
+// The states of a round.
+const (
+	RoundPast      = "past"
+	RoundCurrent   = "current"
+	RoundScheduled = "scheduled"
+)
+
+// The ways an item leaves a round.
+const (
+	OutcomeDone    = "done"
+	OutcomeCarried = "carried"
+	OutcomeDropped = "dropped"
+	// OutcomeOpen is an item still in a round that ended without it done.
+	OutcomeOpen = "open"
+	// OutcomeLeft is an item whose round was taken away without a new one.
+	OutcomeLeft = "left"
+)
+
+var (
+	roundRE = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{0,62})/R[1-9][0-9]{0,4}$`)
+	goalRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}/G[1-9][0-9]{0,4}$`)
+)
+
+// checkRound holds the round fields to the kinds they belong to.
+func (e Entry) checkRound() error {
+	if e.Kind != KindRound && (len(e.Goals) > 0 || e.PlannedStart != nil || e.Started != nil || e.Ended != nil || e.DecidedBy != "") {
+		return eventlog.Invalid("goals, planned_start, started, ended and decided_by belong to a round")
+	}
+	if e.Round != "" {
+		m := roundRE.FindStringSubmatch(e.Round)
+		if e.Kind != KindItem || m == nil || m[1] != e.Line {
+			return eventlog.Invalid("round belongs to an item and names a round of its own line, %s/R<n>", e.Line)
+		}
+	}
+	if e.Kind != KindRound {
+		return nil
+	}
+	if e.Ended != nil && (e.Started == nil || e.Ended.Before(*e.Started)) {
+		return eventlog.Invalid("a round that ended has started, at or before it ended")
+	}
+	if len(e.DecidedBy) > 300 {
+		return eventlog.Invalid("decided_by is up to 300 bytes")
+	}
+	for _, g := range e.Goals {
+		if !goalRE.MatchString(g) {
+			return eventlog.Invalid("goal %q is <line>/G<n>", g)
+		}
+	}
+	return nil
+}
+
+// roundFits refuses what the stored ledger makes wrong: an item naming a
+// round its line does not have, and a second current round of a line.
+func roundFits(e Entry, latest map[string]Version) error {
+	if e.Round != "" {
+		if r, ok := latest[e.Round]; !ok || r.Kind != KindRound {
+			return eventlog.Invalid("round %s is not a round of %s: write it first", e.Round, e.Line)
+		}
+	}
+	if e.Kind != KindRound || roundState(e, time.Now()) != RoundCurrent {
+		return nil
+	}
+	for id, v := range latest {
+		if id != e.ID && v.Line == e.Line && v.Kind == KindRound && roundState(v.Entry, time.Now()) == RoundCurrent {
+			return eventlog.Invalid("%s is the current round of %s: end it before starting %s", id, e.Line, e.ID)
+		}
+	}
+	return nil
+}
+
+// roundState is past once ended, current once started, scheduled before.
+func roundState(e Entry, now time.Time) string {
+	switch {
+	case e.Ended != nil:
+		return RoundPast
+	case e.Started != nil && !e.Started.After(now):
+		return RoundCurrent
+	}
+	return RoundScheduled
+}
+
+// RoundView is a round of a line with what is computed of it.
+type RoundView struct {
+	ID           string     `json:"id"`
+	Title        string     `json:"title"`
+	Text         string     `json:"text,omitempty"`
+	Goals        []string   `json:"goals"`
+	Standards    []string   `json:"standards"`
+	PlannedStart *time.Time `json:"planned_start,omitempty"`
+	Started      *time.Time `json:"started,omitempty"`
+	Ended        *time.Time `json:"ended,omitempty"`
+	DecidedBy    string     `json:"decided_by,omitempty"`
+	Refs         []string   `json:"refs"`
+	Version      int        `json:"version"`
+	ChangedAt    time.Time  `json:"changed_at"`
+	// State is past, current or scheduled.
+	State string `json:"state"`
+	// Items are the items whose stays include this round.
+	Items []string `json:"items"`
+	// Outcomes counts the stays by how they left the round (done,
+	// carried, dropped, left, open) or "" for those still in a round
+	// that has not ended.
+	Outcomes map[string]int `json:"outcomes"`
+	// CarriedTo counts the items carried out of this round by the round
+	// they went to.
+	CarriedTo map[string]int `json:"carried_to"`
+	// Rollup sums the items in the round now, by the line's rule.
+	Rollup *Rollup `json:"rollup"`
+}
+
+// RoundStay is one stay of an item in a round, read from its versions.
+type RoundStay struct {
+	Round    string     `json:"round"`
+	JoinedAt time.Time  `json:"joined_at"`
+	LeftAt   *time.Time `json:"left_at,omitempty"`
+	// Outcome is how the item left (done, carried, dropped, left) or, for
+	// the round it is in, done when it reads ok, dropped when dropped, open
+	// when the round ended without it, and "" while the round goes on.
+	Outcome string `json:"outcome,omitempty"`
+	To      string `json:"to,omitempty"`
+	Why     string `json:"why,omitempty"`
+	By      string `json:"by,omitempty"`
+}
+
+// CandidateView is an open item of a line that has rounds but names none:
+// a candidate for the next round.
+type CandidateView struct {
+	ID      string    `json:"id"`
+	Title   string    `json:"title"`
+	AddedAt time.Time `json:"added_at"`
+	Status  string    `json:"status"`
+}
+
+// stays reads an item's stays in rounds from its versions, oldest first;
+// status is the item's computed state now and ended the ended time of each
+// round.
+func stays(vs []Version, status string, ended map[string]*time.Time) []RoundStay {
+	var out []RoundStay
+	cur := -1
+	for _, v := range vs {
+		if cur >= 0 && out[cur].Outcome == OutcomeDropped {
+			break
+		}
+		if cur >= 0 && v.Round != out[cur].Round {
+			at := v.At
+			out[cur].LeftAt = &at
+			if v.Round != "" {
+				out[cur].Outcome, out[cur].To = OutcomeCarried, v.Round
+			} else {
+				out[cur].Outcome = OutcomeLeft
+			}
+			cur = -1
+		}
+		if cur < 0 && v.Round != "" {
+			out = append(out, RoundStay{Round: v.Round, JoinedAt: v.At})
+			cur = len(out) - 1
+		}
+		if cur >= 0 && v.Dropped != "" {
+			at := v.At
+			out[cur].LeftAt, out[cur].Outcome, out[cur].Why, out[cur].By = &at, OutcomeDropped, v.Dropped, v.By
+		}
+	}
+	if cur >= 0 && out[cur].Outcome == "" {
+		switch {
+		case status == StateOK:
+			out[cur].Outcome = OutcomeDone
+		case ended[out[cur].Round] != nil:
+			out[cur].Outcome = OutcomeOpen
+		}
+	}
+	return out
+}
+
+// roundEnds maps each round of a line to its end (nil while not ended).
+func roundEnds(line string, latest map[string]Version) map[string]*time.Time {
+	out := map[string]*time.Time{}
+	for id, v := range latest {
+		if v.Line == line && v.Kind == KindRound {
+			out[id] = v.Ended
+		}
+	}
+	return out
+}
+
+// rounds computes a line's rounds and its candidates from the item views
+// already computed on its page (their Rounds read by stays). A line with no
+// round answers nothing, and its page stays as it was.
+func rounds(line string, latest map[string]Version, items []ItemView, now time.Time) ([]RoundView, []CandidateView) {
+	var out []RoundView
+	at := map[string]int{}
+	for id, v := range latest {
+		if v.Line != line || v.Kind != KindRound {
+			continue
+		}
+		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Standards: nonNil(v.Standards),
+			PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
+			Version: v.Version, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
+			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	sort.Slice(out, func(i, j int) bool { return idLess(out[i].ID, out[j].ID) })
+	for i, r := range out {
+		at[r.ID] = i
+	}
+	candidates := []CandidateView{}
+	for _, iv := range items {
+		if iv.Kind != KindItem || iv.Line != "" {
+			continue
+		}
+		for _, s := range iv.Rounds {
+			i, ok := at[s.Round]
+			if !ok {
+				continue
+			}
+			if !slices.Contains(out[i].Items, iv.ID) {
+				out[i].Items = append(out[i].Items, iv.ID)
+			}
+			out[i].Outcomes[s.Outcome]++
+			if s.Outcome == OutcomeCarried {
+				out[i].CarriedTo[s.To]++
+			}
+		}
+		v := latest[iv.ID]
+		if v.Round != "" && v.Dropped == "" && v.HandedTo == nil {
+			if i, ok := at[v.Round]; ok {
+				out[i].Rollup.add(iv)
+			}
+		}
+		if v.Round == "" && v.Dropped == "" && v.HandedTo == nil && iv.Status != StateOK {
+			candidates = append(candidates, CandidateView{ID: iv.ID, Title: iv.Title, AddedAt: iv.Since, Status: iv.Status})
+		}
+	}
+	for i := range out {
+		out[i].Rollup.finish()
+	}
+	sort.Slice(candidates, func(i, j int) bool { return idLess(candidates[i].ID, candidates[j].ID) })
+	return out, candidates
+}

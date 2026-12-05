@@ -579,6 +579,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
+  round?: string
 }
 
 /** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
@@ -589,7 +590,17 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (waits) out.waiting_on = waits
   if (i.handed_to?.line) out.handed_to = i.handed_to.line
   if (i.line) out.from_line = i.line
+  if (i.round) out.round = i.round
   if (i.changed_at) out.changed_at = i.changed_at
+  return out
+}
+
+/** A round in a few fields: its state and times, how its items left it, and the percent of those in it now. */
+function roundBrief(r: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: r.id, title: r.title, state: r.state }
+  for (const k of ['planned_start', 'started', 'ended']) if (r[k]) out[k] = r[k]
+  out.outcomes = r.outcomes
+  out.percent_done = (r.rollup as { percent_done?: number | null } | undefined)?.percent_done ?? null
   return out
 }
 
@@ -601,8 +612,10 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
 export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, unknown> {
   const list = (k: string) => (Array.isArray(page[k]) ? (page[k] as LedgerItem[]) : [])
   const done = page.done as { count?: number } | undefined
+  const rounds = Array.isArray(page.rounds) ? (page.rounds as Record<string, unknown>[]).map(roundBrief) : undefined
+  const candidates = Array.isArray(page.candidates) ? page.candidates.length : undefined
   return {
-    id: page.id, goal: page.goal, rollup: page.rollup,
+    id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds, candidates } : {}),
     items: list('items').map(itemBrief), handed_in: list('handed_in').map(itemBrief), handed_out: list('handed_out').map(itemBrief),
     done: done?.count ?? 0, refs: list('refs').length, liveness: page.liveness,
     left_out: 'goals, standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',
@@ -624,7 +637,7 @@ export async function getLedger(input: { line?: string; open_only?: boolean; par
 export async function getLedgerEntry(input: { id: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   // A line id here answered a bare 404 (2026-12-04): say what the id looks like and where a whole line is read.
   if (!input.id.includes('/')) {
-    throw new Error(`id is one entry, <line>/<G|S|I|N><n> (e.g. ${input.id}/I1); to read the whole line ${input.id} use get_ledger line=${input.id} (open_only: true for its open items only)`)
+    throw new Error(`id is one entry, <line>/<G|S|I|N|D|R><n> (e.g. ${input.id}/I1); to read the whole line ${input.id} use get_ledger line=${input.id} (open_only: true for its open items only)`)
   }
   return note(await d.get(`${BASE}/ledger/entry?id=${encodeURIComponent(input.id)}`))
 }

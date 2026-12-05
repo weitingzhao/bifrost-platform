@@ -1,0 +1,116 @@
+package ledger
+
+import (
+	"testing"
+	"time"
+)
+
+// 2026-12-05, 5-approvals/I12: the plan page's timeline needs rounds; R1 of
+// 10-cockpit ended with 3 done and 7 carried to R2, and those numbers were
+// counted by hand because the ledger had no round.
+
+func tp(s string) *time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
+	return &t
+}
+
+func TestRoundFieldsBelongToTheirKinds(t *testing.T) {
+	bad := []Entry{
+		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Started: tp("2026-12-05T00:00:00Z")},
+		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "m/R1"},
+		{ID: "l/G1", Line: "l", Kind: KindGoal, Title: "t", Round: "l/R1"},
+		{ID: "l/R1", Line: "l", Kind: KindRound, Title: "t", Ended: tp("2026-12-05T00:00:00Z")},
+		{ID: "l/R1", Line: "l", Kind: KindRound, Title: "t", Started: tp("2026-12-05T01:00:00Z"), Ended: tp("2026-12-05T00:00:00Z")},
+		{ID: "l/R1", Line: "l", Kind: KindRound, Title: "t", Goals: []string{"l/S1"}},
+	}
+	for i, e := range bad {
+		if e.check() == nil {
+			t.Errorf("case %d: %+v passed", i, e)
+		}
+	}
+	good := []Entry{
+		{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "l/R2"},
+		{ID: "l/R2", Line: "l", Kind: KindRound, Title: "t", Goals: []string{"l/G2"}, Started: tp("2026-12-05T09:28:00Z"), DecidedBy: "m_1"},
+	}
+	for i, e := range good {
+		if err := e.check(); err != nil {
+			t.Errorf("good %d: %v", i, err)
+		}
+	}
+}
+
+func TestRoundFitsOneCurrentRoundAndAKnownRound(t *testing.T) {
+	latest := map[string]Version{
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Started: tp("2026-12-04T23:26:00Z")}},
+	}
+	r2 := Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r2", Started: tp("2026-12-05T09:28:00Z")}
+	if roundFits(r2, latest) == nil {
+		t.Fatal("a second current round passed")
+	}
+	if roundFits(Entry{ID: "l/I1", Line: "l", Kind: KindItem, Title: "t", Round: "l/R3"}, latest) == nil {
+		t.Fatal("an item naming a round that is not written passed")
+	}
+	latest["l/R1"] = Version{Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Started: tp("2026-12-04T23:26:00Z"), Ended: tp("2026-12-05T09:28:00Z")}}
+	if err := roundFits(r2, latest); err != nil {
+		t.Fatalf("R2 after R1 ended: %v", err)
+	}
+}
+
+func TestStaysReadFromVersions(t *testing.T) {
+	at := func(h int) time.Time { return time.Date(2026, 12, 5, h, 0, 0, 0, time.UTC) }
+	vs := []Version{
+		{Entry: Entry{Round: ""}, At: at(1)},
+		{Entry: Entry{Round: "l/R1"}, At: at(2)},
+		{Entry: Entry{Round: "l/R2"}, At: at(9)},
+	}
+	ends := map[string]*time.Time{"l/R1": tp("2026-12-05T09:00:00Z"), "l/R2": nil}
+	st := stays(vs, StatePending, ends)
+	if len(st) != 2 || st[0].Outcome != OutcomeCarried || st[0].To != "l/R2" || !st[0].JoinedAt.Equal(at(2)) || st[1].Outcome != "" {
+		t.Fatalf("carried then in progress: %+v", st)
+	}
+	if st = stays(vs, StateOK, ends); st[1].Outcome != OutcomeDone {
+		t.Fatalf("done in R2: %+v", st)
+	}
+	if st = stays(vs[:2], StatePending, ends); st[0].Outcome != OutcomeOpen {
+		t.Fatalf("still in R1 after it ended: %+v", st)
+	}
+	dropped := append(vs[:2:2], Version{Entry: Entry{Round: "l/R1", Dropped: "not needed"}, At: at(5), By: "thread:x"})
+	if st = stays(dropped, StatePending, ends); len(st) != 1 || st[0].Outcome != OutcomeDropped || st[0].Why != "not needed" || st[0].By != "thread:x" {
+		t.Fatalf("dropped in R1: %+v", st)
+	}
+}
+
+func TestRoundsCountOutcomesAndCandidates(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	latest := map[string]Version{
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r1", Started: tp("2026-12-04T23:00:00Z"), Ended: tp("2026-12-05T09:00:00Z")}},
+		"l/R2": {Entry: Entry{ID: "l/R2", Line: "l", Kind: KindRound, Title: "r2", Started: tp("2026-12-05T09:00:00Z")}},
+		"l/R3": {Entry: Entry{ID: "l/R3", Line: "l", Kind: KindRound, Title: "r3"}},
+		"l/I1": {Entry: Entry{ID: "l/I1", Line: "l", Kind: KindItem, Round: "l/R1"}},
+		"l/I2": {Entry: Entry{ID: "l/I2", Line: "l", Kind: KindItem, Round: "l/R2"}},
+		"l/I3": {Entry: Entry{ID: "l/I3", Line: "l", Kind: KindItem}},
+		"l/I4": {Entry: Entry{ID: "l/I4", Line: "l", Kind: KindItem}},
+	}
+	items := []ItemView{
+		{ID: "l/I1", Kind: KindItem, Rounds: []RoundStay{{Round: "l/R1", Outcome: OutcomeDone}}, State: State{Status: StateOK}},
+		{ID: "l/I2", Kind: KindItem, Rounds: []RoundStay{{Round: "l/R1", Outcome: OutcomeCarried, To: "l/R2"}, {Round: "l/R2"}}, State: State{Status: StatePending}},
+		{ID: "l/I3", Kind: KindItem, Title: "next", State: State{Status: StateUnknown}},
+		{ID: "l/I4", Kind: KindItem, State: State{Status: StateOK}},
+	}
+	rs, cand := rounds("l", latest, items, now)
+	if len(rs) != 3 || rs[0].State != RoundPast || rs[1].State != RoundCurrent || rs[2].State != RoundScheduled {
+		t.Fatalf("states: %+v", rs)
+	}
+	if rs[0].Outcomes[OutcomeDone] != 1 || rs[0].Outcomes[OutcomeCarried] != 1 || rs[0].CarriedTo["l/R2"] != 1 || len(rs[0].Items) != 2 {
+		t.Fatalf("R1: %+v", rs[0])
+	}
+	if rs[1].Rollup.ItemsOpen != 1 || rs[1].Rollup.ItemsTotal != 1 {
+		t.Fatalf("R2 rollup: %+v", rs[1].Rollup)
+	}
+	if len(cand) != 1 || cand[0].ID != "l/I3" {
+		t.Fatalf("candidates (open, no round; done I4 is not one): %+v", cand)
+	}
+	if rs, cand := rounds("m", latest, nil, now); rs != nil || cand != nil {
+		t.Fatal("a line with no round answers nothing")
+	}
+}

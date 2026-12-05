@@ -42,9 +42,14 @@ const (
 	// KindDecided is an item weighed and not done: Text says why, Revisit
 	// when to weigh it again. It is not owed and is not counted.
 	KindDecided = "decided"
+	// KindRound is a round of the line's work: what it covers (Text, Goals,
+	// Standards), when it was planned to start, started and ended, and what
+	// decided it. Its state (past, current, scheduled) is computed, never
+	// written; a line has at most one current round (rounds.go).
+	KindRound = "round"
 )
 
-var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N", KindDecided: "D"}
+var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "I", KindNote: "N", KindDecided: "D", KindRound: "R"}
 
 var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -108,6 +113,19 @@ type Entry struct {
 	Reading *ReadingRef `json:"reading,omitempty"`
 	// Revisit says when a decided item is weighed again.
 	Revisit string `json:"revisit,omitempty"`
+	// Round is the round of the line an item is in now (<line>/R<n>). Where
+	// it was before, and how it left each round, is read from its versions.
+	Round string `json:"round,omitempty"`
+	// Goals are the goals a round is measured against (any line's ids).
+	Goals []string `json:"goals,omitempty"`
+	// PlannedStart, Started and Ended are a round's times: Started without
+	// Ended is the current round.
+	PlannedStart *time.Time `json:"planned_start,omitempty"`
+	Started      *time.Time `json:"started,omitempty"`
+	Ended        *time.Time `json:"ended,omitempty"`
+	// DecidedBy names what decided a round (an owner_said message id, a
+	// decision card).
+	DecidedBy string `json:"decided_by,omitempty"`
 }
 
 // Wait is what an item waits on: what, since when, at most how long, and
@@ -212,7 +230,7 @@ func (e Entry) check() error {
 	}
 	letter, ok := kindLetter[e.Kind]
 	if !ok {
-		return eventlog.Invalid("kind is goal, standard, item or note")
+		return eventlog.Invalid("kind is goal, standard, item, note, decided or round")
 	}
 	if !regexp.MustCompile(`^` + regexp.QuoteMeta(e.Line) + `/` + letter + `[1-9][0-9]{0,4}$`).MatchString(e.ID) {
 		return eventlog.Invalid("id of a %s of %s is %s/%s<n>", e.Kind, e.Line, e.Line, letter)
@@ -260,7 +278,10 @@ func (e Entry) check() error {
 		math.IsNaN(r.Target) || math.IsInf(r.Target, 0) || r.Better != "" && r.Better != "higher" && r.Better != "lower" || !labelsOK(r.Labels)) {
 		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target: a finite number, better: higher or lower, labels: at most 8 non-empty name/value pairs}")
 	}
-	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
+	if err := e.checkRound(); err != nil {
+		return err
+	}
+	if len(e.Goals) > 20 || len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
 		return eventlog.Invalid("at most 20 work ids, commits, standards, refs, delivered_by and superseded")
 	}
 	return nil
@@ -298,6 +319,17 @@ func (e Entry) body() map[string]any {
 		b["more"] = true
 	}
 	put("revisit", e.Revisit)
+	put("round", e.Round)
+	list("goals", e.Goals)
+	put("decided_by", e.DecidedBy)
+	stamp := func(k string, t *time.Time) {
+		if t != nil {
+			b[k] = t.UTC().Format(time.RFC3339)
+		}
+	}
+	stamp("planned_start", e.PlannedStart)
+	stamp("started", e.Started)
+	stamp("ended", e.Ended)
 	if w := e.Wait; w != nil {
 		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
 	}
@@ -377,6 +409,12 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		h.At = h.At.UTC().Truncate(time.Second)
 		e.HandedTo = &h
 	}
+	for _, t := range []**time.Time{&e.PlannedStart, &e.Started, &e.Ended} {
+		if *t != nil {
+			s := (*t).UTC().Truncate(time.Second)
+			*t = &s
+		}
+	}
 	e.Line = lineOf(e)
 	if err := e.check(); err != nil {
 		return Version{}, err
@@ -394,6 +432,9 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 		}
 		all, err := read(ctx, tx)
 		if err != nil {
+			return err
+		}
+		if err := roundFits(e, all); err != nil {
 			return err
 		}
 		prev, had := all[e.ID]
@@ -420,7 +461,13 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
-		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
+		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading) &&
+		a.Round == b.Round && slices.Equal(a.Goals, b.Goals) && a.DecidedBy == b.DecidedBy &&
+		sameTime(a.PlannedStart, b.PlannedStart) && sameTime(a.Started, b.Started) && sameTime(a.Ended, b.Ended)
+}
+
+func sameTime(a, b *time.Time) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 }
 
 // Read answers every entry's newest version, by id.
@@ -512,7 +559,16 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
-		Commits: list("commits"), Superseded: list("superseded"), Dropped: str("dropped"), DeliveredBy: list("delivered_by")}
+		Commits: list("commits"), Superseded: list("superseded"), Dropped: str("dropped"), DeliveredBy: list("delivered_by"),
+		Round: str("round"), Goals: list("goals"), DecidedBy: str("decided_by")}
+	stamp := func(k string) *time.Time {
+		t, err := time.Parse(time.RFC3339, str(k))
+		if err != nil {
+			return nil
+		}
+		return &t
+	}
+	v.Entry.PlannedStart, v.Entry.Started, v.Entry.Ended = stamp("planned_start"), stamp("started"), stamp("ended")
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
@@ -594,6 +650,9 @@ func init() {
 			{Name: "dropped", Kind: eventlog.Str, Optional: true},
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},
+			{Name: "round", Kind: eventlog.ID, Optional: true}, {Name: "goals", Kind: eventlog.IDs, Optional: true},
+			{Name: "decided_by", Kind: eventlog.Str, Optional: true}, {Name: "planned_start", Kind: eventlog.Str, Optional: true},
+			{Name: "started", Kind: eventlog.Str, Optional: true}, {Name: "ended", Kind: eventlog.Str, Optional: true},
 		}},
 	})
 }

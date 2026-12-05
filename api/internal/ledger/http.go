@@ -199,6 +199,10 @@ type ItemView struct {
 	// Rollup sums the items under a goal (through their parents); goals
 	// only.
 	Rollup *Rollup `json:"rollup,omitempty"`
+	// Round is the round the item is in now; Rounds every stay of it in a
+	// round, with how it left, read from its versions (rounds.go).
+	Round  string      `json:"round,omitempty"`
+	Rounds []RoundStay `json:"rounds,omitempty"`
 	State
 }
 
@@ -350,6 +354,10 @@ type LineDetail struct {
 	ComputedAt time.Time `json:"computed_at"`
 	// Debt is the line's TECH_DEBT count as on LineView (GET /ledger/lines/{line} only).
 	Debt *int `json:"debt,omitempty"`
+	// Rounds are the line's rounds in id order and Candidates its open
+	// items no round holds; both absent for a line with no round.
+	Rounds     []RoundView     `json:"rounds,omitempty"`
+	Candidates []CandidateView `json:"candidates,omitempty"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -522,7 +530,8 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return idLess(ids[i], ids[j]) })
-	var done []ItemView
+	var done, every []ItemView
+	ends := roundEnds(line, latest)
 	readings := map[string]*ReadingView{}
 	total, byGoal := newRollup(), map[string]*Rollup{}
 	tally := func(iv ItemView) {
@@ -553,6 +562,8 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			d.Standards = append(d.Standards, StandardView{ID: v.ID, Version: v.Version, Title: v.Title, Text: v.Text, Measure: v.Measure,
 				Parent: v.Parent, ChangedAt: v.At, Reading: rt.reading(ctx, v.Reading)})
 			continue
+		case KindRound:
+			continue
 		case KindGoal:
 			iv.State = State{Status: StateInfo, Reason: "a goal", Evidence: []EvidenceRef{}}
 			d.Goals = append(d.Goals, iv)
@@ -569,6 +580,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			}
 			if len(v.DeliveredBy) > 0 && v.Dropped == "" && v.HandedTo == nil {
 				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
+			}
+			if len(ends) > 0 {
+				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.Status, ends)
+				every = append(every, iv)
 			}
 		}
 		switch {
@@ -606,6 +621,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		r.finish()
 		d.Goals[i].Rollup = r
 	}
+	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
 	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
 }
