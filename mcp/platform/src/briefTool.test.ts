@@ -29,6 +29,23 @@ test('get_brief writes the address the page reads', () => {
   assert.equal(briefAddress({ b: 'line-plan', line: '3-4-verify-release-ci', words: true }), '#brief?b=line-plan&line=3-4-verify-release-ci&words=1')
 })
 
+// 2026-12-04, task m_01M91Y1ZVS56K5VS5BQSP76T27: section selection and a note beside a section
+// must pass through get_brief to the same Console recipe.
+test('get_brief passes part and an anchored note through to the Console text', async () => {
+  const args = { b: 'line-plan,note-abc123def456@in-progress', line: '10-cockpit', part: 'needs-you,in-progress' }
+  assert.equal(briefAddress(args), '#brief?b=line-plan,note-abc123def456@in-progress&line=10-cockpit&part=needs-you,in-progress')
+  const text = await briefText(args, async p => p.startsWith('/api/v1/agentrt/ledger/lines/') ? {
+    id: '10-cockpit', items: [
+      { id: '10-cockpit/I1', title: 'In scope row', status: 'pending', work: ['LANE-ONE'] },
+      { id: '10-cockpit/I2', title: 'Not selected row', status: 'unknown', work: ['LANE-TWO'] },
+    ],
+  } : fakeGet(p))
+  assert.match(text, /In scope row/)
+  assert.doesNotMatch(text, /Not selected row|— Done|— Not started/)
+  assert.match(text, /Agent's note abc123def456 · not shown: notes are not read here/)
+  assert.equal(text.split('\n').at(-1), `page: ${briefAddress(args)}`)
+})
+
 // 2026-12-04, UI chief-of-staff line: a Codex session that had not read the Skill wrote http://ops.bifrost.lan/… by
 // hand, since no tool answered the whole address; the page line now carries it, the platform's own console on STG.
 test('get_brief answers the page as a whole https address', () => {

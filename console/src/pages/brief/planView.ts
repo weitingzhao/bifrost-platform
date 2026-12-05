@@ -77,8 +77,14 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
 export type PlanGoal = { id: string; title: string; items: number; href: string }
 
+/** Addressable sections, always in the progress-page standard's order. */
+export const PLAN_SECTIONS = ['goal', 'tiles', 'needs-you', 'in-progress', 'not-started', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
+
 export type LinePlanView = {
   kind: 'line'
+  /** null or absent keeps every section; an empty list keeps none. */
+  part?: PlanSectionId[] | null
   line: string
   /** When the ledger was last written for this line (its newest version), else null. */
   lastWrite: string | null

@@ -5,7 +5,7 @@ import { seatsOf } from './briefCells'
 import { CARDS_PATH, ledgerOf, ledgerPath } from './lineBlocks'
 import { WORKFORCE_PATH, aliveMapOf } from './aliveBlocks'
 import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerBlocks'
-import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
+import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
@@ -95,8 +95,9 @@ export function headLine(spec: BriefSpec, ev: Evaluation | undefined, readAt: nu
  *  and how many an agent's words. */
 export function contentsLine(items: PageItem[]): string {
   const notes = items.filter(i => 'note' in i).length
+  const beside = items.flatMap(i => 'note' in i ? [] : i.sections?.flatMap(s => s.agentNotes ?? []) ?? []).length
   const system = items.length - notes
-  const parts = [`${system} from the system`, ...(notes ? [`${notes} agent's note${notes === 1 ? '' : 's'}`] : [])]
+  const parts = [`${system} from the system`, ...(notes ? [`${notes} agent's note${notes === 1 ? '' : 's'}`] : []), ...(beside ? [`${beside} agent's note${beside === 1 ? '' : 's'} beside sections`] : [])]
   return `${items.length} block${items.length === 1 ? '' : 's'} (${parts.join(', ')}): ${items.map(itemTitle).join(' · ')}`
 }
 
@@ -106,9 +107,13 @@ export const itemTitle = (i: PageItem) => ('note' in i ? `Agent's note ${i.note.
 
 export function pageItems(spec: BriefSpec, blocks: Block[], notes: BriefNote[] = []): PageItem[] {
   const out: PageItem[] = []
-  const at = (k: number) => spec.notes.forEach((n, j) => { if (n.at === k && notes[j]) out.push({ note: notes[j] }) })
-  blocks.forEach((b, k) => { at(k); out.push(b) })
-  spec.notes.forEach((n, j) => { if (n.at >= blocks.length && notes[j]) out.push({ note: notes[j] }) })
+  const at = (k: number) => spec.notes.forEach((n, j) => { if (!n.section && n.at === k && notes[j]) out.push({ note: notes[j] }) })
+  blocks.forEach((b, k) => {
+    at(k)
+    const sections = b.sections?.map(s => ({ ...s, agentNotes: spec.notes.flatMap((n, j) => n.at === k + 1 && n.section === s.id && notes[j] ? [notes[j]] : []) }))
+    out.push(sections ? { ...b, sections } : b)
+  })
+  spec.notes.forEach((n, j) => { if (!n.section && n.at >= blocks.length && notes[j]) out.push({ note: notes[j] }) })
   return out
 }
 
@@ -123,13 +128,24 @@ export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
   const items = pageItems(spec, blocks, notes)
   const top = `Brief · ${head}${extra}\n${contentsLine(items)}`
-  if (notes.length === 0) return briefDigest(top, blocks)
+  if (notes.length === 0 && !blocks.some(b => b.sections)) return briefDigest(top, blocks)
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]
   let run: Block[] = []
   const flush = () => { if (run.length) out.push(briefDigest('', run).replace(/^\n/, '')); run = [] }
   for (const i of items) {
-    if ('note' in i) { flush(); out.push('', noteSection(i.note, spec.days)) } else run.push(i)
+    if ('note' in i) { flush(); out.push('', noteSection(i.note, spec.days)) } else if (i.sections) {
+      flush()
+      out.push('', `## ${i.title}`)
+      if (i.noView && i.notes?.[0]) out.push(`note: ${i.notes[0]}`)
+      for (const s of i.sections) {
+        if (s.lead) out.push(s.lead)
+        if (s.rows.length) out.push(i.columns.join(' | '), ...digestRows({ id: i.id, rows: s.rows }))
+        for (const n of s.notes) out.push(`note: ${n}`)
+        for (const n of s.agentNotes ?? []) out.push('', noteSection(n, spec.days))
+      }
+      out.push(`source: ${i.source}`)
+    } else run.push(i)
   }
   flush()
   return out.join('\n')

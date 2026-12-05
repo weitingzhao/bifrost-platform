@@ -1,4 +1,8 @@
 import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
+import { Fragment } from 'react'
+import type { Block } from './briefCells'
+import { NoteView } from './BriefNoteView'
+import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanItem, PlanView } from './planView'
 
 /*
@@ -36,9 +40,9 @@ function Tile({ label, value, of, tone }: { label: string; value: string; of?: s
   )
 }
 
-function Section({ name, count, children }: { name: string; count?: string | number; children: React.ReactNode }) {
+function Section({ name, count, children, id }: { id?: PlanSectionId; name: string; count?: string | number; children: React.ReactNode }) {
   return (
-    <section className="plan-section">
+    <section className="plan-section" data-plan-section={id}>
       <h3>{name}{count != null ? <span className="plan-group-n"> {count}</span> : null}</h3>
       {children}
     </section>
@@ -128,7 +132,7 @@ function Asks({ asks }: { asks: PlanAsk[] }) {
 
 function Handoffs({ value }: { value: HandedOut }) {
   return (
-    <Section name="Handed out" count={value.count ?? undefined}>
+    <Section id="handed-out" name="Handed out" count={value.count ?? undefined}>
       <p className="plan-aside">{HANDOFF_WINDOW}</p>
       {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
         <div key={g.id}>
@@ -148,14 +152,12 @@ function Handoffs({ value }: { value: HandedOut }) {
   )
 }
 
-function LinePlan({ v }: { v: LinePlanView }) {
+function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['sections']; days: number }) {
   const t = v.tiles
   const ns = v.notStarted.noCommit.length + v.notStarted.noKey.length
-  return (
-    <div className="plan">
-      <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
-      {/* The first screen: the goal, the scope, the done share with its bar, and in progress / waiting / not started. */}
-      <div className="plan-goal">
+  const content: Record<PlanSectionId, React.ReactNode> = {
+    'goal': <>
+      <div className="plan-goal" data-plan-section="goal">
         <span className="plan-goal-tag">{v.goalShown ? `Goal ${v.goalShown.id}` : 'Goal'} · the line's own words</span>
         <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
         {v.goals.length > 1 || v.goalShown ? (
@@ -167,6 +169,8 @@ function LinePlan({ v }: { v: LinePlanView }) {
           </nav>
         ) : null}
       </div>
+    </>,
+    'tiles': <div data-plan-section="tiles">
       <div className="plan-hero">
         <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
         <span className="plan-hero-label">done <span className="plan-aside">· {v.bar.percentOf}</span></span>
@@ -191,24 +195,49 @@ function LinePlan({ v }: { v: LinePlanView }) {
           Measured by the system <b>{v.measured.reading + v.measured.commits + v.measured.items}</b> of {v.measured.reading + v.measured.commits + v.measured.items + v.measured.self + v.measured.none} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · other lines' items {v.measured.items} · the line's own word {v.measured.self} · nothing {v.measured.none}</span>
         </p>
       </details>
-      <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
+    </div>,
+    'needs-you': <>
+      <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
       {v.noCard.length ? <Section name="Says it waits on the Owner, no card" count={v.noCard.length}><Asks asks={v.noCard} /></Section> : null}
-      <Section name="In progress" count={v.inProgress.length ? `${v.inProgressParts.inProgress} in progress · ${v.inProgressParts.waiting} waiting` : undefined}><Rows items={v.inProgress} /></Section>
-      <Section name="Not started" count={ns || undefined}>
+    </>,
+    'in-progress': <>
+      <Section id="in-progress" name="In progress" count={v.inProgress.length ? `${v.inProgressParts.inProgress} in progress · ${v.inProgressParts.waiting} waiting` : undefined}><Rows items={v.inProgress} /></Section>
+    </>,
+    'not-started': <>
+      <Section id="not-started" name="Not started" count={ns || undefined}>
         {ns ? null : <None />}
         {v.notStarted.noCommit.length ? <><h4 className="plan-sub">Not started · no commit yet <span className="plan-group-n">{v.notStarted.noCommit.length}</span></h4><Rows items={v.notStarted.noCommit} /></> : null}
         {v.notStarted.noKey.length ? <><h4 className="plan-sub">Not started · no Work key <span className="plan-group-n">{v.notStarted.noKey.length}</span></h4><Rows items={v.notStarted.noKey} /></> : null}
       </Section>
-      <Section name="Done" count={v.done.total || undefined}>
+    </>,
+    'done': <>
+      <Section id="done" name="Done" count={v.done.total || undefined}>
         {v.done.items.length ? <Rows items={v.done.items} /> : <None />}
         {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}
       </Section>
-      <Handoffs value={v.handedOut} />
-      <Section name="Debt"><None text="not measured (why below)" /></Section>
-      <Section name="Decisions" count={v.decisions.length || undefined}>
+    </>,
+    'handed-out': <Handoffs value={v.handedOut} />,
+    'debt': <>
+      <Section id="debt" name="Debt"><None text="not measured (why below)" /></Section>
+    </>,
+    'decisions': <>
+      <Section id="decisions" name="Decisions" count={v.decisions.length || undefined}>
         {v.decisions.length ? <ul className="plan-asks">{v.decisions.map(d => <li key={d.title}><span className="plan-item-title">{d.title}</span><span className="plan-aside">{d.when ?? '–'} · the line's own words</span></li>)}</ul> : <None />}
       </Section>
-      <Section name="What changed"><Days changed={v.changed} /></Section>
+    </>,
+    'changed': <>
+      <Section id="changed" name="What changed"><Days changed={v.changed} /></Section>
+    </>,
+  }
+  return (
+    <div className="plan">
+      <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+      {PLAN_SECTIONS.filter(id => v.part == null || v.part.includes(id)).map(id => (
+        <Fragment key={id}>
+          {content[id]}
+          {sections?.find(s => s.id === id)?.agentNotes?.map(note => <NoteView key={note.id} note={note} days={days} />)}
+        </Fragment>
+      ))}
     </div>
   )
 }
@@ -251,6 +280,6 @@ function LinesPlan({ v }: { v: LinesPlanView }) {
   )
 }
 
-export function PlanDrawing({ plan }: { plan: PlanView }) {
-  return plan.kind === 'line' ? <LinePlan v={plan} /> : <LinesPlan v={plan} />
+export function PlanDrawing({ plan, sections, days = 7 }: { plan: PlanView; sections?: Block['sections']; days?: number }) {
+  return plan.kind === 'line' ? <LinePlan v={plan} sections={sections} days={days} /> : <LinesPlan v={plan} />
 }

@@ -202,7 +202,7 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (id === 'line-plan') {
     const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
-    return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }))
+    return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part)
   }
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)
@@ -218,6 +218,20 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
 
 export const DIGEST_ROWS = 12
 
+/** Compact rows: all plan rows, and a per-block limit elsewhere. */
+export function digestRows(b: Pick<Block, 'id' | 'rows'>, maxRows = DIGEST_ROWS): string[] {
+  const out: string[] = []
+  // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
+  // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
+  for (const row of b.rows.slice(0, b.id === 'line-plan' ? undefined : maxRows))
+    out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
+  if (b.id !== 'line-plan' && b.rows.length > maxRows) {
+    const n = b.rows.length - maxRows
+    out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
+  }
+  return out
+}
+
 /**
  * The agent's face of the same blocks: compact text with the window said once at the top, each block's lead, its
  * columns once and its rows as "a | b | c" (the first DIGEST_ROWS, except line-plan keeps every section and handoff),
@@ -232,14 +246,7 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
     if (b.rows.length === 0) out.push(b.empty ?? 'no rows')
     else {
       out.push(b.columns.join(' | '))
-      // A value's short second line (the percentage under a count, a date) belongs to it, and so does what got worse
-      // under a highlights place; a name's second line elsewhere (what a service is for) is the page's, not the digest's.
-      for (const row of b.rows.slice(0, b.id === 'line-plan' ? undefined : maxRows))
-        out.push(row.map((c, i) => (c.sub && c.sub.length <= SUB_IN_TEXT && (i > 0 || b.id === 'ci-highlights' || b.id === 'needs-owner' || b.id === 'line-alive') ? `${c.text} (${c.sub})` : c.text)).join(' | '))
-      if (b.id !== 'line-plan' && b.rows.length > maxRows) {
-        const n = b.rows.length - maxRows
-        out.push(`+${n} more row${n === 1 ? '' : 's'} (open the page for all)`)
-      }
+      out.push(...digestRows(b, maxRows))
     }
     for (const n of b.notes ?? []) out.push(`note: ${n}`)
     out.push(`source: ${b.source}`)

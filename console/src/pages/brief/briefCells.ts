@@ -1,7 +1,8 @@
 import type { TaskList } from './handedOut'
 import type { LedgerLines } from './linesBlocks'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
-import type { PlanView } from './planView'
+import type { PlanSectionId, PlanView } from './planView'
+import type { BriefNote } from './briefNotes'
 import type { LedgerLine } from './lineBlocks'
 import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
@@ -125,6 +126,8 @@ export type Block = {
   axis?: string
   /** The plan blocks' own drawing (goal, one bar, items by state); the rows stay for the text face. */
   plan?: PlanView
+  /** Selected line-plan sections, shared by its text face and section-note placement. */
+  sections?: { id: PlanSectionId; rows: Cell[][]; lead?: string; notes: string[]; agentNotes?: BriefNote[] }[]
 }
 
 export const NOT_MEASURED = 'not measured'
