@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import {
   at, DAILY_DAYS, DAILY_READINGS, dayBefore, dayLabel, daysOf, failuresOn, linesOf, oneLine, short, unitOf, valueText,
   type DaySeries, type Line, type Point,
 } from './ciDailyModel'
 
 async function fetchDaily(signal: AbortSignal): Promise<DaySeries> {
-  const q = new URLSearchParams({ days: String(DAILY_DAYS), series: 'day', name: DAILY_READINGS.join(',') })
-  return (await authedFetch('daily readings', `/api/v1/readings/evaluation?${q}`, { signal })).json()
+  const params = { days: String(DAILY_DAYS), series: 'day', name: DAILY_READINGS.join(',') }
+  return readThroughEngine<DaySeries>('bus', 'evaluation', params, async () =>
+    (await authedFetch('daily readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, { signal })).json(), signal)
 }
 
 const MUTED = 'text-xs text-muted-foreground'

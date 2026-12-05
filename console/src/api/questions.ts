@@ -2,6 +2,7 @@ import type { AssessmentSnapshot } from '@/api/assessment'
 import { serverFetch } from '@/api/serverContact'
 import { actionLink, type ActionLinkView } from '@/api/agentProgress'
 import { operatorToken } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import { containsSignInData, signInSafeError } from '@/lib/signInError'
 
 /**
@@ -407,8 +408,8 @@ function readHeaders(token: string): Headers {
   return headers
 }
 
-async function questionsRead(path: string): Promise<Response> {
-  const token = operatorToken()
+/** `token` is the sign-in at the moment the read was asked for (taken before any wait), so an error hides the bearer it went with. */
+async function questionsRead(path: string, token = operatorToken()): Promise<Response> {
   let response: Response
   try {
     response = await serverFetch(path, { headers: readHeaders(token) })
@@ -420,17 +421,24 @@ async function questionsRead(path: string): Promise<Response> {
   return response
 }
 
+/** The session label the engine passes on to the platform for its questions reads (forwardSession). */
+const ENGINE_SESSION = { 'X-Bifrost-Session': QUESTION_SESSION }
+
 /** `open`, `unread`, `all`, or one status. A bad envelope throws; it is not an empty list. */
 export async function fetchQuestionList(status: string): Promise<Question[]> {
-  const response = await questionsRead(`/api/v1/questions?status=${encodeURIComponent(status)}`)
-  const parsed = parseQuestionList(await response.json())
+  const token = operatorToken()
+  const value = await readThroughEngine<unknown>('agents', 'questions', { status }, async () =>
+    (await questionsRead(`/api/v1/questions?status=${encodeURIComponent(status)}`, token)).json(), undefined, ENGINE_SESSION)
+  const parsed = parseQuestionList(value)
   if (!parsed.ok) throw new Error(parsed.reason)
   return parsed.questions
 }
 
 export async function fetchQuestion(id: string): Promise<Question> {
-  const response = await questionsRead(`/api/v1/questions/${encodeURIComponent(id)}`)
-  const parsed = parseQuestion(await response.json())
+  const token = operatorToken()
+  const value = await readThroughEngine<unknown>('agents', 'question', { id }, async () =>
+    (await questionsRead(`/api/v1/questions/${encodeURIComponent(id)}`, token)).json(), undefined, ENGINE_SESSION)
+  const parsed = parseQuestion(value)
   if (!parsed.ok) throw new Error(parsed.reason)
   return parsed.question
 }

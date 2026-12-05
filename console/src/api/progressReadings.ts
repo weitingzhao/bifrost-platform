@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * Two progress readings of the evaluation readout (GET /api/v1/readings/evaluation), the system's numbers beside a
@@ -39,9 +40,9 @@ export function progressReadingsOf(rows: readonly Row[]): ProgressReadings {
 }
 
 export async function fetchProgressReadings(signal?: AbortSignal): Promise<ProgressReadings> {
-  const q = new URLSearchParams({ days: '1', name: PROGRESS_READING_NAMES.join(',') })
-  const r = await authedFetch('progress readings', `/api/v1/readings/evaluation?${q}`, signal ? { signal } : {})
-  const body = (await r.json()) as { readings?: Row[] }
+  const params = { days: '1', name: PROGRESS_READING_NAMES.join(',') }
+  const body = await readThroughEngine('bus', 'evaluation', params, async () =>
+    await (await authedFetch('progress readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})).json() as { readings?: Row[] }, signal)
   return progressReadingsOf(body.readings ?? [])
 }
 

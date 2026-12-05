@@ -1,4 +1,5 @@
 import { authedFetch } from './client'
+import { readThroughEngine } from './engineGroupRead'
 
 export type TimingResult = { name: string; value: string }
 export type TimingStep = { name: string; status: string; started_at?: string; finished_at?: string; exit_code?: number }
@@ -18,8 +19,8 @@ export async function fetchCITimings(pipeline: string, run?: string, signal?: Ab
   // The landing pipeline serves every landing repository; a caller reading it names which one.
   if (repo) query.set('repo', repo)
   if (run) query.set('run', run)
-  const response = await authedFetch('CI timings', `/api/v1/delivery/pipelines/${encodeURIComponent(pipeline)}/timings?${query}`, { signal })
-  const body = await response.json() as PipelineTimings
+  const body = await readThroughEngine<PipelineTimings>('delivery', 'timings', { name: pipeline, ...Object.fromEntries(query) }, async () =>
+    (await authedFetch('CI timings', `/api/v1/delivery/pipelines/${encodeURIComponent(pipeline)}/timings?${query}`, { signal })).json(), signal)
   if (!Array.isArray(body.runs) || !body.runs.every(r => Array.isArray(r.tasks) && Array.isArray(r.results))) throw new Error('CI timings: incomplete answer')
   return body
 }

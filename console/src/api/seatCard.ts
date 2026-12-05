@@ -1,4 +1,5 @@
 import { viewerRead } from '@/api/approvals'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * One seat's card as the map computes it (GET /api/v1/catalog/seat?id=<seat>, map line): the roster row, each domain the
@@ -30,8 +31,8 @@ export type SeatCard = {
 }
 
 export async function fetchSeatCard(seat: string, signal?: AbortSignal): Promise<SeatCard> {
-  const r = await viewerRead('Seat card', `/api/v1/catalog/seat?${new URLSearchParams({ id: seat })}`, signal)
-  const body = (await r.json()) as Partial<SeatCard>
+  const body = await readThroughEngine('catalog', 'seat', { id: seat }, async () =>
+    await (await viewerRead('Seat card', `/api/v1/catalog/seat?${new URLSearchParams({ id: seat })}`, signal)).json() as Partial<SeatCard>, signal)
   if (!body.seat) throw new Error('Seat card: incomplete answer')
   return { seat: body.seat, as_of: body.as_of ?? '', domains: body.domains ?? [], card: body.card, note: body.note }
 }
@@ -57,7 +58,7 @@ export type TeamReport = { seat: string; thread?: string; status: Reported | nul
 export type Team = { seat: string; reports: TeamReport[]; since?: string; note?: string }
 
 export async function fetchTeam(seat: string, signal?: AbortSignal): Promise<Team> {
-  const r = await viewerRead('Team', `/api/v1/agentrt/team?${new URLSearchParams({ seat })}`, signal)
-  const body = (await r.json()) as Partial<Team>
+  const body = await readThroughEngine('agents', 'team', { seat }, async () =>
+    await (await viewerRead('Team', `/api/v1/agentrt/team?${new URLSearchParams({ seat })}`, signal)).json() as Partial<Team>, signal)
   return { seat: body.seat ?? seat, reports: Array.isArray(body.reports) ? body.reports : [], since: body.since, note: body.note }
 }

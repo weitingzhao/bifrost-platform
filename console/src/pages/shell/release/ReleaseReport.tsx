@@ -1,13 +1,15 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import { fetchQueue, fetchRunning, fetchUnreleased, type Queued } from './releaseReportReads'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { CiDaily } from './CiDaily'
 import { before, byUnit, ciPipelines, one, REPORT_DAYS, REPORT_READINGS, queueHeadline, queueView, rowsOf, shown, sumBy, unmeasured, type Readout, type Reading } from './releaseReportModel'
 
 async function fetchReadout(signal: AbortSignal): Promise<Readout> {
-  const q = new URLSearchParams({ days: String(REPORT_DAYS), compare: '1', name: REPORT_READINGS.join(',') })
-  return (await authedFetch('release readings', `/api/v1/readings/evaluation?${q}`, { signal })).json()
+  const params = { days: String(REPORT_DAYS), compare: '1', name: REPORT_READINGS.join(',') }
+  return readThroughEngine<Readout>('bus', 'evaluation', params, async () =>
+    (await authedFetch('release readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, { signal })).json(), signal)
 }
 
 const CARD = 'min-w-0 rounded-xl border border-[var(--card-border)] bg-[var(--card-fill)] p-3.5'

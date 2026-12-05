@@ -1,4 +1,5 @@
 import { viewerRead } from '@/api/approvals'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * GET /api/v1/catalog/workforce (platform api/internal/catalog/workforce.go): every domain's people from the roster,
@@ -85,8 +86,8 @@ export type Workforce = {
 export const WORKFORCE_REFRESH_MS = 60_000
 
 export async function fetchWorkforce(signal?: AbortSignal): Promise<Workforce> {
-  const r = await viewerRead('Workforce', '/api/v1/catalog/workforce', signal)
-  const body = (await r.json()) as Partial<Workforce>
+  const body = await readThroughEngine('catalog', 'workforce', {}, async () =>
+    await (await viewerRead('Workforce', '/api/v1/catalog/workforce', signal)).json() as Partial<Workforce>, signal)
   if (!Array.isArray(body.domains)) throw new Error('workforce: the answer has no domains')
   return { version: body.version ?? 0, read_at: body.read_at ?? '', rule: body.rule ?? { awake_within_minutes: 0, say: '' }, domains: body.domains, workstations: body.workstations ?? [], ...(body.roster ? { roster: body.roster } : {}), notes: body.notes ?? [] }
 }

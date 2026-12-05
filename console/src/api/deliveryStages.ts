@@ -1,4 +1,5 @@
-import { authedFetch, parseError } from './client'
+import { authedFetch, operatorToken, parseError } from './client'
+import { responseThroughEngine } from './engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/delivery?commit= (store/delivery_read.go, store/deliverystages.go, store/delivery_external.go): the
@@ -44,9 +45,12 @@ export type DeliveryRead = { state: 'ok'; data: Delivery } | { state: 'none' } |
 
 class NoChange extends Error {}
 async function fetchDelivery(query: { commit: string }, signal?: AbortSignal): Promise<DeliveryRead> {
+  const failure = async (prefix: string, r: Response, token = '') => r.status === 404 ? new NoChange() : parseError(prefix, r, token)
   try {
-    const response = await authedFetch('Delivery', `/api/v1/agentrt/delivery?${new URLSearchParams(query)}`, { signal },
-      async (prefix, r, token) => r.status === 404 ? new NoChange() : parseError(prefix, r, token))
+    // The engine keeps the platform's failure body and status (keepErrorBody), so its 404 still reads as none.
+    const response = await responseThroughEngine('delivery', 'stages', query, () =>
+      authedFetch('Delivery', `/api/v1/agentrt/delivery?${new URLSearchParams(query)}`, { signal }, failure), signal)
+    if (!response.ok) throw await failure('Delivery', response, operatorToken())
     return { state: 'ok', data: parseDelivery(await response.json()) }
   } catch (error) {
     if (error instanceof NoChange) return { state: 'none' }

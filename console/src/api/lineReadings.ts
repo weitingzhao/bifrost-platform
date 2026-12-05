@@ -1,4 +1,5 @@
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /*
  * The evaluation readout's per-line readings (GET /api/v1/readings/evaluation; definitions in the audit line's
@@ -26,9 +27,9 @@ export function lineReadingsOf(rows: readonly Row[]): LineReadings {
 }
 
 export async function fetchLineReadings(signal?: AbortSignal): Promise<LineReadings> {
-  const q = new URLSearchParams({ days: String(LINE_READING_DAYS), name: LINE_READING_NAMES.join(',') })
-  const r = await authedFetch('line readings', `/api/v1/readings/evaluation?${q}`, signal ? { signal } : {})
-  const body = (await r.json()) as { readings?: Row[] }
+  const params = { days: String(LINE_READING_DAYS), name: LINE_READING_NAMES.join(',') }
+  const body = await readThroughEngine('bus', 'evaluation', params, async () =>
+    await (await authedFetch('line readings', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})).json() as { readings?: Row[] }, signal)
   return lineReadingsOf(body.readings ?? [])
 }
 

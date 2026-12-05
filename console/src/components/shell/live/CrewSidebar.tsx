@@ -7,6 +7,7 @@ import {
 import { MoreHorizontal } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { authedFetch } from '@/api/client'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import { fetchLedgerLines, ledgerOf, ledgerText } from '@/api/ledgerLines'
 import { fetchSeatCard, fetchTeam, ledgerPercent, lightTone } from '@/api/seatCard'
 import { crewHref } from '@/lib/shell/inbox/inboxFromReads'
@@ -296,8 +297,10 @@ function AroundSection({ title, children }: { title: string; children: ReactNode
 
 /** Wall blocks of the last 7 closed days for one seat, from the evaluation readout (per kind, wall and seat). */
 async function fetchSeatBlocks(seat: string, signal?: AbortSignal): Promise<{ n: number; walls: [string, number][] } | null> {
-  const r = await authedFetch('wall blocks', `/api/v1/readings/evaluation?${new URLSearchParams({ days: '7', name: 'wall_blocks' })}`, signal ? { signal } : {})
-  const body = (await r.json()) as { readings?: { labels?: Record<string, string>; value: number | null; status?: string }[] }
+  type Body = { readings?: { labels?: Record<string, string>; value: number | null; status?: string }[] }
+  const params = { days: '7', name: 'wall_blocks' }
+  const body = await readThroughEngine('bus', 'evaluation', params, async () =>
+    await (await authedFetch('wall blocks', `/api/v1/readings/evaluation?${new URLSearchParams(params)}`, signal ? { signal } : {})).json() as Body, signal)
   const mine = (body.readings ?? []).filter(x => x.labels?.seat === seat && x.value != null)
   if (!(body.readings ?? []).length) return null
   const by = new Map<string, number>()

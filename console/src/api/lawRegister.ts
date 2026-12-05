@@ -1,6 +1,7 @@
 import { viewerRead } from '@/api/approvals'
 import { readEngine, engineUnreachableText } from '@/api/engine'
 import { engineServes, type EngineLive } from '@/api/engineLive'
+import { readThroughEngine } from '@/api/engineGroupRead'
 
 /**
  * GET /api/v1/agentrt/laws — the register of laws by number (lawapi/laws.go, lawstore/lawsview.go): each law as it
@@ -112,8 +113,8 @@ export async function fetchLawsAnswer(viaEngine: boolean, signal?: AbortSignal):
 }
 
 export async function fetchLawRegister(signal?: AbortSignal): Promise<RegisterLaw[]> {
-  const r = await viewerRead('Law register', '/api/v1/agentrt/laws', signal)
-  const body = (await r.json()) as { laws?: RegisterLaw[] }
+  const body = await readThroughEngine('agents', 'laws', {}, async () =>
+    await (await viewerRead('Law register', '/api/v1/agentrt/laws', signal)).json() as { laws?: RegisterLaw[] }, signal)
   return body.laws ?? []
 }
 
