@@ -441,7 +441,7 @@ func (s *Server) subscriptions(pool *pgxpool.Pool) subscribe.Dispatcher {
 			return coordassembly.CoordPostConclusionCaused(ctx, pool, key, to, body, cause)
 		}}
 	if s.delivery != nil {
-		d.Read = s.delivery.PolicyFacts().CommitMessage
+		d.Read = subscribe.Remembered(s.delivery.PolicyFacts().CommitMessage)
 	}
 	return d
 }
