@@ -14,6 +14,24 @@ describe('zone2DirectReads', () => {
     expect(readFile('api/workforce.ts', text)).toEqual({ file: 'api/workforce.ts', kind: 'direct', lines: [1] })
   })
 
+  // 2026-12-05, Console line's I28 batch: bus/stream (the engine's /traffic carries it) and hardware.ts (keys into
+  // captured engine answers) read as direct and could never reach zero.
+  it('leaves out the bus stream and the hardware capture keys', () => {
+    expect(readFile('a.ts', "const r = await serverFetch('/api/v1/bus/stream?x=1')")).toBeNull()
+    expect(readFile('domains/owner/city/gen2/content/hardware.ts', "get('/api/v1/topology?env=prod')")).toBeNull()
+    expect(readFile('other.ts', "get('/api/v1/topology?env=prod')")?.lines).toEqual([1])
+  })
+
+  // 2026-12-05: seatRoster and letters switch to the engine with readEngine<T>( and engineServes, and read as direct.
+  it('knows a generic readEngine call and an engineServes switch as engine-wired', () => {
+    expect(readFile('a.ts', "if (engineServes(live, P)) return readEngine<X>(P)\nconst r = await viewerRead('S', '/api/v1/catalog/seats')")?.kind).toBe('engine-wired')
+  })
+
+  // 2026-12-05: patrol enable/trigger and harness grants write with method: on the next line and read as direct.
+  it('knows a write whose method is on a following line', () => {
+    expect(readFile('a.ts', "const r = await authedFetch('t', `/api/v1/patrol/trigger/${id}`, {\n  method: 'POST',\n})")).toBeNull()
+  })
+
   it('marks a file that also reads through the engine as engine-wired', () => {
     const text = "return readThroughEngine('bus', 'states', q, () => serverFetch('/api/v1/bus/states'))"
     expect(readFile('a.ts', text)?.kind).toBe('engine-wired')

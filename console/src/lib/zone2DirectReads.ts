@@ -3,16 +3,19 @@
  * the UI engine. A probe, not a gate: it counts and blocks nothing (scripts/zone2-direct-reads.ts prints it).
  *
  * What counts: a line of non-test source that calls a fetch helper with a literal /api/v1/ path and does not name a
- * write method on the same line. A file that also calls an engine read helper is "engine-wired" (its direct lines are
+ * write method on that line or the three after it (up to the next call). A file that also calls an engine read helper is "engine-wired" (its direct lines are
  * a platform fallback or a captured-read key); any other is "direct". A path the engine does not pass by design is
  * exempt (EXEMPT). Paths built in a variable are not seen, so the count is a floor.
  */
 
 const CALL = /(authedFetch|serverFetch|viewerRead|fetchJson|apiGet|get)\([^)]*['`"]\/api\/v1\//
 const WRITE = /method:\s*'(POST|PUT|DELETE|PATCH)'/i
-const ENGINE = /ThroughEngine|readEngine\(|engineGet/
-/** said-stream is a long poll behind the transcripts gate; the engine does not pass it. */
-export const EXEMPT = ['/api/v1/agentrt/said-stream']
+const ENGINE = /ThroughEngine|readEngine[<(]|engineGet|engineServes/
+/** said-stream is a long poll behind the transcripts gate; bus/stream the engine gives only as its own /traffic. */
+export const EXEMPT = ['/api/v1/agentrt/said-stream', '/api/v1/bus/stream']
+/** Files whose /api/v1/ paths are keys into captured engine answers, not requests (hardware: readHardware(get) parses
+ * what runtime-observation captured through /engine/v1/hardware). */
+export const EXEMPT_FILES = ['domains/owner/city/gen2/content/hardware.ts']
 
 export type FileReading = { file: string; kind: 'direct' | 'engine-wired'; lines: number[] }
 export type Zone2Reading = { direct_files: number; direct_lines: number; wired_files: number; wired_lines: number; files: FileReading[] }
@@ -20,8 +23,14 @@ export type Zone2Reading = { direct_files: number; direct_lines: number; wired_f
 /** The direct-read lines of one file (1-based), and whether the file is wired to the engine. */
 export function readFile(file: string, text: string): FileReading | null {
   const lines: number[] = []
-  text.split('\n').forEach((l, i) => {
-    if (CALL.test(l) && !WRITE.test(l) && !EXEMPT.some(p => l.includes(p))) lines.push(i + 1)
+  if (EXEMPT_FILES.includes(file)) return null
+  const all = text.split('\n')
+  all.forEach((l, i) => {
+    // The method may sit on the call's next lines (an init object written out).
+    const after = all.slice(i + 1, i + 4)
+    const stop = after.findIndex(a => CALL.test(a))
+    const call = [l, ...(stop < 0 ? after : after.slice(0, stop))].join('\n')
+    if (CALL.test(l) && !WRITE.test(call) && !EXEMPT.some(p => l.includes(p))) lines.push(i + 1)
   })
   if (lines.length === 0) return null
   return { file, kind: ENGINE.test(text) ? 'engine-wired' : 'direct', lines }
