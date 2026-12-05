@@ -898,9 +898,10 @@ reg(
     days: z.number().int().min(1).max(31).optional().describe('Default 7'),
     view: z.enum(['table', 'trend', 'share']).optional().describe('How blocks are drawn: table (default), trend (per day), share (parts of the whole)'),
     line: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/).optional().describe('One line by seat id (line-plan needs it; needs-owner and line-alive narrow to it)'),
+    goal: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,15}$/).optional().describe('line-plan: only the items under one of the line\'s goals (G2)'),
     words: z.boolean().optional().describe('line-plan: add the line\'s own text per item'),
   },
-  async ({ b, pipeline, domain, days, view, line, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText) }] }),
+  async ({ b, pipeline, domain, days, view, line, goal, words }) => ({ content: [{ type: 'text' as const, text: await briefText({ b, pipeline, domain, days, view, ...(line ? { line } : {}), ...(goal ? { goal } : {}), ...(words ? { words } : {}) }, platformGet, undefined, platformGetText) }] }),
   { level: 'read', role: 'viewer', phase: 'Agent' },
 )
 

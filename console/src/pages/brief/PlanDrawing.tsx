@@ -125,32 +125,53 @@ function Asks({ asks }: { asks: PlanAsk[] }) {
 
 function LinePlan({ v }: { v: LinePlanView }) {
   const t = v.tiles
+  const ns = v.notStarted.noCommit.length + v.notStarted.noKey.length
   return (
     <div className="plan">
-      <p className="plan-head plan-aside">{v.line} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
-      <Section name="Goal">
-        <span className="plan-goal-tag">the line's own words</span>
+      <p className="plan-head plan-aside">{v.line}{v.goalShown ? ` · ${v.goalShown.id} only` : ''} · ledger last written {v.lastWrite ? new Date(v.lastWrite).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT' : '–'}</p>
+      {/* The first screen: the goal, the scope, the done share with its bar, and in progress / waiting / not started. */}
+      <div className="plan-goal">
+        <span className="plan-goal-tag">{v.goalShown ? `Goal ${v.goalShown.id}` : 'Goal'} · the line's own words</span>
         <p className={v.goal ? 'plan-goal-text' : 'plan-goal-text plan-goal-none'}>{v.goal ?? 'none written in the ledger'}</p>
+        {v.goals.length > 1 || v.goalShown ? (
+          <nav className="plan-goals" aria-label="Goals">
+            {v.goalShown ? <a href={v.goalShown.all}>All goals</a> : null}
+            {v.goals.map(g => (
+              <a key={g.id} href={g.href} {...(v.goalShown?.id === g.id ? { 'aria-current': 'page' as const } : {})} title={g.title}><b>{g.id}</b> {g.title} <span className="plan-aside">· {g.items}</span></a>
+            ))}
+          </nav>
+        ) : null}
+      </div>
+      <div className="plan-hero">
+        <span className="plan-hero-num">{v.bar.percent == null ? '–' : `${v.bar.percent}%`}</span>
+        <span className="plan-hero-label">done <span className="plan-aside">· {v.bar.percentOf}</span></span>
+      </div>
+      <Bar bar={v.bar} />
+      <div className="plan-tiles">
+        <Tile label="Scope" value={String(t.scope)} of="items" />
+        <Tile label="In progress" value={String(t.inProgress)} {...(t.overdue ? { of: `${t.overdue} overdue`, tone: 'down' as const } : {})} />
+        <Tile label="Waiting" value={String(t.waiting)} {...(t.waitingOnYou ? { of: `${t.waitingOnYou} on you`, tone: 'down' as const } : t.waitingOnYou == null ? { of: 'on you: not read' } : {})} />
+        <Tile label="Not started" value={String(t.notStarted)} />
+      </div>
+      <details className="plan-more">
+        <summary>How it is measured <span className="plan-aside">· standards met {t.standardsMet} of {t.standards} · measured by the system {v.measured.reading + v.measured.commits} of {v.measured.reading + v.measured.commits + v.measured.word} open</span></summary>
         {v.standards.length ? (
           <ul className="plan-standards">
             {v.standards.map(s => <li key={s.id} data-status={s.status ?? 'unknown'} title={`${s.id} ${s.title} · read by the system`}><b>{s.id}</b> {s.text}</li>)}
           </ul>
-        ) : null}
-      </Section>
-      <div className="plan-tiles">
-        <Tile label="Done" value={v.bar.percent == null ? '–' : `${v.bar.percent}%`} of={v.bar.percentOf} />
-        <Tile label="Waiting on you" value={t.waiting == null ? '–' : String(t.waiting)} {...(t.waiting ? { tone: 'down' as const } : {})} />
-        <Tile label="Overdue" value={String(t.overdue)} {...(t.overdue ? { tone: 'down' as const } : {})} />
-        <Tile label="Standards met" value={`${t.standardsMet} of ${t.standards}`} {...(t.standards && t.standardsMet < t.standards ? { tone: 'down' as const } : t.standards ? { tone: 'up' as const } : {})} />
-      </div>
-      <Bar bar={v.bar} />
-      {v.bar.commits ? <p className="plan-commits"><b>{v.bar.commits.done}</b> of {v.bar.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
-      <p className="plan-commits" title="What says an open item landed: a standard's reading, its commits reaching PROD, or only the line's word">
-        Measured by the system <b>{v.measured.reading + v.measured.commits}</b> of {v.measured.reading + v.measured.commits + v.measured.word} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · the line's word {v.measured.word}</span>
-      </p>
+        ) : <p className="plan-aside">No standard written for {v.goalShown ? 'this goal' : 'this line'}.</p>}
+        {v.bar.commits ? <p className="plan-commits"><b>{v.bar.commits.done}</b> of {v.bar.commits.total} commits on PROD <span className="plan-aside">· counted apart from the done share</span></p> : null}
+        <p className="plan-commits" title="What says an open item landed: a standard's reading, its commits reaching PROD, or only the line's word">
+          Measured by the system <b>{v.measured.reading + v.measured.commits}</b> of {v.measured.reading + v.measured.commits + v.measured.word} open <span className="plan-aside">· reading {v.measured.reading} · commits {v.measured.commits} · the line's word {v.measured.word}</span>
+        </p>
+      </details>
       <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
       <Section name="In progress" count={v.inProgress.length || undefined}><Rows items={v.inProgress} /></Section>
-      <Section name="Not started" count={v.notStarted.length || undefined}><Rows items={v.notStarted} /></Section>
+      <Section name="Not started" count={ns || undefined}>
+        {ns ? null : <None />}
+        {v.notStarted.noCommit.length ? <><h4 className="plan-sub">Not started · no commit yet <span className="plan-group-n">{v.notStarted.noCommit.length}</span></h4><Rows items={v.notStarted.noCommit} /></> : null}
+        {v.notStarted.noKey.length ? <><h4 className="plan-sub">Not started · no Work key <span className="plan-group-n">{v.notStarted.noKey.length}</span></h4><Rows items={v.notStarted.noKey} /></> : null}
+      </Section>
       <Section name="Done" count={v.done.total || undefined}>
         {v.done.items.length ? <Rows items={v.done.items} /> : <None />}
         {v.done.total > v.done.items.length ? <p className="plan-aside">the {v.done.items.length} most recent of {v.done.total}</p> : null}

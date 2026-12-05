@@ -20,7 +20,8 @@ export const BRIEF_HASH = 'brief'
 export const DEFAULT_DAYS = 7
 export const MAX_DAYS = 31
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'words', 'days', 'as', 'view'])
+const GOAL = /^[A-Za-z][A-Za-z0-9-]{0,15}$/
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'words', 'days', 'as', 'view'])
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
 export type BriefView = (typeof VIEWS)[number]
@@ -33,6 +34,8 @@ export type BriefSpec = {
   domain: string | null
   /** One line by its seat id (3-4-verify-release-ci), for the line blocks. */
   line: string | null
+  /** One goal of that line by its id in the ledger (G2), for line-plan: only the items under it. */
+  goal: string | null
   /** words=1: the line blocks carry the line's own words (an item's text) under the table, marked as its own. */
   words: boolean
   days: number
@@ -81,6 +84,12 @@ export function parseBriefHash(hash: string): BriefSpec {
   const pipeline = named('pipeline')
   const domain = named('domain')
   const line = named('line')
+  let goal: string | null = null
+  const g = q.get('goal')
+  if (g != null && g !== '') {
+    if (GOAL.test(g)) goal = g
+    else ignored++
+  }
   let words = false
   const w = q.get('words')
   if (w === '1') words = true
@@ -102,11 +111,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, words, days, as, view, notes, ignored }
+  return { blocks, pipeline, domain, line, goal, words, days, as, view, notes, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   spec.blocks.forEach((b, i) => {
@@ -118,6 +127,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.line) q.set('line', spec.line)
+  if (spec.goal) q.set('goal', spec.goal)
   if (spec.words) q.set('words', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)

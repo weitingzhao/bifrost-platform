@@ -1,6 +1,6 @@
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
-import { type LedgerDay, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, barText, daysOf, daysText } from './planView'
+import { type LedgerDay, type PlanAsk, type PlanItem, type Rollup, DEBT_NOT_MEASURED, barOf, daysOf, daysText } from './planView'
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page
@@ -20,6 +20,8 @@ export type LedgerEntry = {
   work?: string[]
   /** The standards (S ids) the item says it moves. */
   standards?: string[]
+  /** The goal the item sits under (<line>/G<n>). */
+  parent?: string
   since?: string
   /** When the item's newest version was written (since is the first write). */
   changed_at?: string
@@ -35,12 +37,14 @@ export type LedgerEntry = {
   progress?: { done: number; total: number; unit: string } | null
 }
 
-export type LedgerStandard = { id: string; title: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
+export type LedgerStandard = { id: string; title: string; parent?: string; reading?: { name?: string; value?: number | null; target?: number; unit?: string; status?: string; reason?: string } }
 
 /** GET /api/v1/agentrt/ledger/lines/{line}: one line's goal, standards, items, done items and decisions. */
 export type LedgerLine = {
   id: string
   goal?: string
+  /** The line's goals; items and standards name theirs in parent. */
+  goals?: { id: string; title: string; text?: string }[]
   standards?: LedgerStandard[]
   items?: LedgerEntry[]
   done?: { count?: number; recent?: LedgerEntry[] }
@@ -126,7 +130,7 @@ function stateWord(e: LedgerEntry): { word: string; why: string | null } {
   }
 }
 
-export const NO_COMMIT = 'no commit found'
+export const NO_COMMIT = 'no commit yet'
 
 /** What says an item landed, from what the ledger serves: tied to a standard (its reading), commits found for its
  *  Work key (they reach PROD), else only the line's word, which includes a Work key no commit names yet. */
@@ -136,7 +140,7 @@ export const measureOf = (e: LedgerEntry): 'reading' | 'commits' | 'word' =>
 // The order In progress lists its rows in: what needs a look first.
 const IN_PROGRESS_ORDER: Record<string, number> = { warn: 0, boundary: 1, fail: 2, pending: 3 }
 
-export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}): Block {
+export function linePlanBlock(line: string | null, read: Read<LedgerLine> | undefined, now = Date.now(), words = false, cards?: Read<OwnerRequest[]>, seatSession: string | null = null, asks: OwnerAsksRead = {}, goal: string | null = null): Block {
   const base = {
     id: 'line-plan' as const, title: line ? `${line}: plan and progress` : 'A line\'s plan and progress', columns: ['Item', 'State', 'Blocked on', 'Due', 'Changed'],
     source: `the line's ledger (GET /api/v1/agentrt/ledger/lines/${line ?? '<line>'}): goal, items, Work keys, waits and decisions are the line's own words; each state is computed from the commits whose Work trailer names it (main, STG, PROD) and the audit's conclusions; cards and questions are the platform's`,
@@ -144,8 +148,16 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   if (!line) return { ...base, rows: [], empty: 'name a line: line=<seat id>, e.g. line=3-4-verify-release-ci' }
   if (!read) return { ...base, rows: [], empty: 'not read' }
   if (!read.ok) return { ...base, rows: [], empty: `ledger not read: ${read.reason}` }
-  const l = read.data
   const short = (id: string) => id.slice(id.lastIndexOf('/') + 1)
+  // goal=G2 shows only the items, done items, decisions and standards under that goal (their parent).
+  const goals = read.data.goals ?? []
+  const goalId = goal ? (goal.includes('/') ? goal : `${line}/${goal}`) : null
+  const theGoal = goalId ? goals.find(g => g.id === goalId) : undefined
+  if (goalId && !theGoal) return { ...base, rows: [], empty: `no goal ${goal} in ${line}'s ledger${goals.length ? ` (its goals: ${goals.map(g => short(g.id)).join(', ')})` : ' (it keeps none)'}` }
+  const under = (e: { parent?: string }) => !goalId || e.parent === goalId
+  const l: LedgerLine = goalId
+    ? { ...read.data, items: (read.data.items ?? []).filter(under), standards: (read.data.standards ?? []).filter(under), decided: (read.data.decided ?? []).filter(under), done: { recent: (read.data.done?.recent ?? []).filter(under) } }
+    : read.data
   const day = (at: string) => CT_DAY.format(new Date(at))
   const open = (l.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'ok' && e.status !== 'info')
   const done = l.done?.recent ?? []
@@ -153,6 +165,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const started = keyed.filter(e => e.status && e.status in IN_PROGRESS_ORDER)
     .sort((a, b) => IN_PROGRESS_ORDER[a.status as string] - IN_PROGRESS_ORDER[b.status as string] || Number(waitsOnOwner(b)) - Number(waitsOnOwner(a)) || (b.since ?? '').localeCompare(a.since ?? ''))
   const notStarted = open.filter(e => !started.includes(e))
+  const itemsUnder = (g: string) => (read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info' && e.parent === g).length + (read.data.done?.recent ?? []).filter(e => e.parent === g).length
+  const goalList = goals.map(g => ({ id: short(g.id), title: g.title, items: itemsUnder(g.id), href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}` }))
   const changedOf = (e: LedgerEntry) => {
     const at = e.changed_at ?? e.since
     if (!at) return null
@@ -179,7 +193,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const card = cardOf(e)
     const ownerRed = ownerRedOf(e, card)
     const overdue = e.status === 'warn'
-    const blocked = what ? `${waitsOnOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'on what is not served' : null
+    const blocked = what ? `${waitsOnOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'who: not written in the ledger' : null
     return {
       id: short(e.id), title: e.title, work: e.work ?? [], state: st.word, stateWhy: st.why,
       progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null,
@@ -192,6 +206,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   }
   const inProgress = started.map(planItem)
   const notStartedItems = notStarted.map(planItem)
+  const noCommitItems = notStartedItems.filter(i => i.work.length)
+  const noKeyItems = notStartedItems.filter(i => !i.work.length)
   const doneItems = done.map(planItem)
 
   // Needs you: what the line waits on the Owner for, and the cards and questions its session has open on the platform.
@@ -211,13 +227,22 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const asksRead = asks.requests?.ok === true && asks.questions?.ok === true
   const waitingOnYou = needsYou.filter(a => a.red).length
 
-  const r = l.rollup ?? {}
   const count = (st: string) => keyed.filter(e => e.status === st).length
   const noKey = open.length - keyed.length
+  // Under one goal the line's rollup does not apply: the same rule, over the goal's items (done of done and open with evidence).
+  const evidencedOpen = keyed.filter(e => e.status !== 'unknown').length
+  const r: Rollup = goalId
+    ? { items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${short(goalId)}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} most recent done items the ledger serves under it` }
+    : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
-  const tiles = { waiting: waitingOnYou, overdue: count('warn'), standardsMet: standardList.filter(s => s.status === 'ok').length, standards: standardList.length }
+  const doneTotal = goalId ? done.length : l.done?.count ?? done.length
+  const tiles = {
+    scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: count('warn'),
+    waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
+    standardsMet: standardList.filter(s => s.status === 'ok').length, standards: standardList.length,
+  }
   const all = [...open, ...done, ...(l.decided ?? [])]
   const lastWrite = all.map(e => e.changed_at ?? e.since ?? '').sort().at(-1) || null
   const days = daysOf(l.daily)
@@ -241,7 +266,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     head('Needs you', needsYou.length || 'none'),
     ...needsYou.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state, ...(a.red ? { tone: 'down' as const } : {}) }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')]),
     head('In progress', inProgress.length || 'none'), ...inProgress.map(itemRow),
-    head('Not started', notStartedItems.length || 'none'), ...notStartedItems.map(itemRow),
+    head('Not started', notStartedItems.length || 'none'),
+    ...(noCommitItems.length ? [head(`Not started · ${NO_COMMIT}`, noCommitItems.length), ...noCommitItems.map(itemRow)] : []),
+    ...(noKeyItems.length ? [head('Not started · no Work key', noKeyItems.length), ...noKeyItems.map(itemRow)] : []),
     head('Done', `${done.length} most recent of ${l.done?.count ?? done.length}`), ...doneItems.map(itemRow),
     head('Debt', 'not measured'),
     head('Decisions', (l.decided ?? []).length || 'none'),
@@ -249,7 +276,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   ]
   const measures = open.map(measureOf)
   const measured = { reading: measures.filter(m => m === 'reading').length, commits: measures.filter(m => m === 'commits').length, word: measures.filter(m => m === 'word').length }
-  const lead = `${barText(bar)} · measured by the system ${measured.reading + measured.commits} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}), the line's word ${measured.word} · waiting on you ${tiles.waiting ?? '–'} · overdue ${tiles.overdue} · standards met ${tiles.standardsMet} of ${tiles.standards}`
+  const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${bar.commits.done} of ${bar.commits.total} commits on PROD` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}), the line's word ${measured.word} · standards met ${tiles.standardsMet} of ${tiles.standards}`
   // Items with the same Work key read different states when one has commits listed by hand and the other only the key.
   const byKey = new Map<string, LedgerEntry[]>()
   for (const e of keyed) for (const k of e.work ?? []) byKey.set(k, [...(byKey.get(k) ?? []), e])
@@ -258,9 +285,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const said = words ? [...open, ...done, ...(l.decided ?? [])].filter(e => e.text).map(e => `${short(e.id)} (the line's own words): ${e.text}`) : []
   return {
     ...base, rows, lead,
-    plan: { kind: 'line', line, lastWrite, goal: l.goal ?? null, standards: standardList, tiles, bar, measured, needsYou, inProgress, notStarted: notStartedItems, done: { items: doneItems, total: l.done?.count ?? done.length }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
+    plan: { kind: 'line', line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, standards: standardList, tiles, bar, measured, needsYou, inProgress, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, debt: DEBT_NOT_MEASURED, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed },
     notes: [
-      `Goal (the line's own words): ${l.goal ?? 'none written'}`,
+      `Goal (the line's own words): ${theGoal ? `${short(theGoal.id)} ${theGoal.title}` : l.goal ?? 'none written'}`,
+      ...(goalId ? [`Only ${short(goalId)}: the items, done items, decisions and standards whose parent is ${goalId}. All goals: drop goal= from the address.`] : goalList.length > 1 ? [`Goals: ${goalList.map(g => `${g.id} (${g.items} items)`).join(' · ')}; one alone: goal=<G id>.`] : []),
       ...(standardList.length ? [`Standards, read by the system: ${standardList.map(s => `${s.id} ${s.title}: ${s.text}${s.status ? ` (${s.status})` : ''}`).join(' · ')}`] : []),
       `Five states: done, in progress, waiting, overdue, not started. Not started counts ${count('unknown')} items whose Work key no commit ${inWindow} names (${NO_COMMIT}) and ${noKey} with no Work key; failed reads in progress, red.`,
       `Waiting on you: items whose request (approval:<n> or question:<n>) the ledger reads still open; items without one that the line wrote wait on the Owner or a card, with the card still pending or unread on the platform (${CARDS_PATH}); and the cards and questions the line's session has open.${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,

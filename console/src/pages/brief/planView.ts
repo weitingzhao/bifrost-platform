@@ -63,8 +63,12 @@ export type LedgerDay = { day: string; commits_reached_prod?: number; items_done
 export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
   (d ?? []).map(x => ({ day: x.day, commits: x.commits_reached_prod ?? 0, done: x.items_done ?? 0, written: x.entries_written ?? 0 }))
 
-/** The four numbers on top, fixed in meaning; waiting is null when the platform's cards and questions were not read. */
-export type PlanTiles = { waiting: number | null; overdue: number; standardsMet: number; standards: number }
+/** The numbers on the first screen: the scope, then in progress (overdue among them), waiting (on the Owner among
+ *  them; null when the platform's cards and questions were not read) and not started. Standards sit below. */
+export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standardsMet: number; standards: number }
+
+/** One of the line's goals, with how many items sit under it and the address that shows only those. */
+export type PlanGoal = { id: string; title: string; items: number; href: string }
 
 export type LinePlanView = {
   kind: 'line'
@@ -72,6 +76,9 @@ export type LinePlanView = {
   /** When the ledger was last written for this line (its newest version), else null. */
   lastWrite: string | null
   goal: string | null
+  /** The line's goals (G1, G2…) to show one at a time; the one shown, when the address named one (goal=G2). */
+  goals: PlanGoal[]
+  goalShown: { id: string; all: string } | null
   standards: PlanStandard[]
   tiles: PlanTiles
   bar: PlanBar
@@ -80,7 +87,8 @@ export type LinePlanView = {
   measured: { reading: number; commits: number; word: number }
   needsYou: PlanAsk[]
   inProgress: PlanItem[]
-  notStarted: PlanItem[]
+  /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
+  notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }
   /** Why the line's debt is not shown: no record ties a debt to a line yet. */
   debt: string
