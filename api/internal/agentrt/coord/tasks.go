@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -71,6 +72,10 @@ type Task struct {
 	DeliveredAt   *time.Time `json:"delivered_at,omitempty"`
 	Verdict       string     `json:"verdict,omitempty"`
 	VerdictAt     *time.Time `json:"verdict_at,omitempty"`
+	// Cost is what the receiver's first deliver letter for it says it cost
+	// (its deliver.cost part), masked for secrets; empty when no deliver
+	// letter of its receiver says.
+	Cost string `json:"cost,omitempty"`
 	// CancelLate is a cancel its sender sent after the task was read: the
 	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
@@ -92,6 +97,7 @@ type taskLetter struct {
 	verdict      string
 	priority     string
 	spec         *TaskSpec
+	cost         string
 }
 
 func parseTaskLetter(l *taskLetter, body []byte) {
@@ -103,11 +109,17 @@ func parseTaskLetter(l *taskLetter, body []byte) {
 		Verdict  string    `json:"verdict"`
 		Priority string    `json:"priority"`
 		Task     *TaskSpec `json:"task"`
+		Deliver  *struct {
+			Cost string `json:"cost"`
+		} `json:"deliver"`
 	}
 	if json.Unmarshal(body, &env) != nil || env.Version != 1 {
 		return
 	}
 	l.typ, l.summary, l.verdict, l.priority, l.spec = env.Type, env.Summary, env.Verdict, env.Priority, env.Task
+	if env.Deliver != nil {
+		l.cost = strings.TrimSpace(env.Deliver.Cost)
+	}
 	if envelopeMessageID.MatchString(env.TaskID) {
 		l.taskID = env.TaskID
 	}
@@ -194,6 +206,9 @@ func TasksOf(ls []taskLetter, now time.Time) []Task {
 			continue
 		}
 		t := &tasks[i]
+		if l.from == t.To && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
+			t.Cost = notice.Redact(l.cost)
+		}
 		switch {
 		case l.from == t.To && t.Delivery == "" && t.VerdictAt == nil:
 			t.Delivery, t.DeliveredAt = l.id, &l.at

@@ -112,3 +112,35 @@ func TestASenderWithdrawsAReadTaskBeforeADelivery(t *testing.T) {
 		t.Errorf("overdue %v, want only the task not withdrawn", got)
 	}
 }
+
+// 2026-12-05, UI chief of staff (task m_01M925T5JVCBCAGTX4G0ANM6FD follow-up):
+// a line's Handed out could not say what each task cost, though every deliver
+// letter carries a cost part. A task reads its receiver's first deliver
+// letter's cost (masked); a status letter naming it, or a deliver by another
+// actor, gives none. Positive control: a task with no deliver letter has no cost.
+func TestTaskCostIsItsDeliverLettersCost(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)
+	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	const a, b, c = "m_01M8WZ3TEC5HPQCHK0RC0MXCXA", "m_01M8WZ3TEC5HPQCHK0RC0MXCXB", "m_01M8WZ3TEC5HPQCHK0RC0MXCXC"
+	const desk, line = "thread:local_desk", "thread:local_line"
+	spec := &TaskSpec{Task: "t", Repo: "r", Acceptance: "x"}
+	ls := []taskLetter{
+		{id: a, from: line, to: desk, at: at(0), typ: "task", spec: spec},
+		{id: b, from: line, to: desk, at: at(1), typ: "task", spec: spec},
+		{id: "m_s", from: desk, to: line, at: at(2), typ: "status", taskID: a, cost: "not this"},
+		{id: "m_o", from: "thread:local_other", to: line, at: at(3), typ: "deliver", taskID: a, cost: "nor this"},
+		{id: "m_d", from: desk, to: line, at: at(4), typ: "deliver", taskID: a, cost: "45 min, Owner 0"},
+		{id: "m_d2", from: desk, to: line, at: at(5), typ: "deliver", taskID: a, cost: "later"},
+		{id: c, from: line, to: desk, at: at(6), typ: "task", spec: spec},
+	}
+	got := map[string]Task{}
+	for _, tk := range TasksOf(ls, at(10)) {
+		got[tk.ID] = tk
+	}
+	if got[a].Cost != "45 min, Owner 0" {
+		t.Errorf("delivered task cost %q, want the first deliver letter's", got[a].Cost)
+	}
+	if got[b].Cost != "" || got[c].Cost != "" {
+		t.Errorf("tasks with no deliver letter: %q %q, want none", got[b].Cost, got[c].Cost)
+	}
+}

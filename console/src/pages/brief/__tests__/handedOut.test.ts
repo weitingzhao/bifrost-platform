@@ -130,4 +130,22 @@ describe('line-plan Handed out', () => {
     }
     await expect(readLineTasks('10-cockpit', 'local_seat', async () => { throw new Error('down') }, async () => map)).rejects.toThrow('down')
   })
+
+  // 2026-12-05, UI chief of staff: each handed-out task should say what it cost where a record says, and not measured
+  // where none does. The cost is the receiver's deliver letter's (the task read's cost); a task not handed back yet
+  // shows none. Positive control: a delivered task with no cost says not measured, never a blank.
+  it('says what a handed-back task cost, or that no deliver letter names one', () => {
+    const b = block([
+      task({ task_id: 'm_paid', summary: 'Paid task', state: 'accepted', overdue: false, cost: '45 min, Owner 0' }),
+      task({ task_id: 'm_free', summary: 'Free task', state: 'delivered', overdue: false }),
+      task({ task_id: 'm_open', summary: 'Open task', state: 'claimed', overdue: false }),
+    ])
+    const rows = plan(b).handedOut.groups.flatMap(g => g.tasks)
+    expect(Object.fromEntries(rows.map(t => [t.id, t.cost]))).toEqual({ m_paid: 'cost 45 min, Owner 0', m_free: 'cost not measured: no deliver letter of its receiver names a cost', m_open: null })
+    for (const face of [drawing(b), briefText(spec, [b], 'fixture')]) {
+      expect(face).toContain('cost 45 min, Owner 0')
+      expect(face).toContain('cost not measured: no deliver letter of its receiver names a cost')
+    }
+    expect(() => tasksOf({ for: session, tasks: [{ ...task(), cost: 3 }] })).toThrow('unexpected answer')
+  })
 })

@@ -144,6 +144,7 @@ function Handoffs({ value }: { value: HandedOut }) {
               {t.detail !== t.what ? <details className="plan-where"><summary>Work order</summary><p>{t.detail}</p></details> : null}
               <span className="plan-aside">{t.id}{t.work ? ` · ${t.work}` : ''}</span>
               <span data-dir={t.dir}>{t.route} · {t.state} · age {t.age}</span>
+              {t.cost ? <span className="plan-aside">{t.cost}</span> : null}
               {t.due ? <span {...(t.overdue ? { 'data-tone': 'down' } : {})}>{t.overdue ? 'overdue · ' : 'need by '}{t.due}</span> : null}
             </li>
           ))}</ul>
