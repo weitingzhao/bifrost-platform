@@ -59,10 +59,14 @@ export interface TaskSpec {
   priority?: TaskPriority
   needs?: string[]
   context?: string[]
+  /** Path prefixes in repo the work may change (TASK_SCOPE_MAX at most); left out: not stated. */
+  scope?: string[]
   budget?: string
   executor?: string
 }
 export const TASK_PRIORITIES = ['urgent', 'normal', 'whenever'] as const
+/** How many path prefixes a task's scope holds at most. */
+export const TASK_SCOPE_MAX = 20
 export type TaskPriority = (typeof TASK_PRIORITIES)[number]
 /**
  * A sender's word on its task: cancelled before it is read; withdrawn before a delivery (a task read
@@ -82,6 +86,14 @@ export function taskSpecError(t: TaskSpec): string | undefined {
   }
   if (t.need_by && !(/^\d{4}-\d{2}-\d{2}T/.test(t.need_by) && !Number.isNaN(Date.parse(t.need_by)))) return 'task.need_by is an RFC 3339 time'
   if (t.priority && !TASK_PRIORITIES.includes(t.priority)) return `task.priority is one of ${TASK_PRIORITIES.join(', ')}`
+  if (t.scope) {
+    if (t.scope.length > TASK_SCOPE_MAX) return `task.scope holds at most ${TASK_SCOPE_MAX} path prefixes`
+    for (const s of t.scope) {
+      // A prefix inside task.repo, as git names paths: what a commit of the
+      // work may change is read against it (the out-of-domain readings).
+      if (!/^[A-Za-z0-9._-][A-Za-z0-9._/-]{0,199}$/.test(s) || s.split('/').includes('..')) return `task.scope entries are path prefixes inside the repository (e.g. api/internal/bus/), not ${JSON.stringify(s)}`
+    }
+  }
   return undefined
 }
 
@@ -142,7 +154,7 @@ export function buildEnvelope(input: EnvelopeInput): { kind: string; body: strin
     if (bad) return { error: bad }
     env.task = input.task
   } else if (input.type === 'task') {
-    return { error: 'a task carries its work order in task (task, repo, acceptance; need_by, priority, needs, context, budget optional)' }
+    return { error: 'a task carries its work order in task (task, repo, acceptance; need_by, priority, needs, context, scope, budget optional)' }
   }
   if (input.task_id) {
     if (input.type === 'task') return { error: 'task_id names the task a later letter is about; a task is its own id' }

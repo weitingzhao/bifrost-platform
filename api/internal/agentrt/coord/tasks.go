@@ -49,8 +49,11 @@ type TaskSpec struct {
 	Priority   string   `json:"priority,omitempty"`
 	Needs      []string `json:"needs,omitempty"`
 	Context    []string `json:"context,omitempty"`
-	Budget     string   `json:"budget,omitempty"`
-	Executor   string   `json:"executor,omitempty"`
+	// Scope is the path prefixes inside Repo the work may change, as its
+	// sender stated them; nil when not stated.
+	Scope    []string `json:"scope,omitempty"`
+	Budget   string   `json:"budget,omitempty"`
+	Executor string   `json:"executor,omitempty"`
 }
 
 // Task is one task letter with its state as read now.

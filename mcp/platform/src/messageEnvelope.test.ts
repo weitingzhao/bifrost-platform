@@ -201,6 +201,16 @@ describe('task letters', () => {
     assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: { ...order, need_by: 'tomorrow' } }) as { error: string }).error), /RFC 3339/)
     assert.match(String((buildEnvelope({ type: 'note', summary: 's', task: order }) as { error: string }).error), /type task/)
   })
+  // 2026-12-05, letter m_01M93WMX9V: the out-of-domain readings match a task's changes by executor and the paths it was given.
+  it('a task may state the paths it may change, as prefixes inside its repository', () => {
+    const b = buildEnvelope({ type: 'task', summary: 's', task: { ...order, scope: ['api/internal/bus/', 'mcp/platform/src/doorbell.ts'] } })
+    assert.ok(!('error' in b))
+    assert.deepEqual(JSON.parse(b.body).task.scope, ['api/internal/bus/', 'mcp/platform/src/doorbell.ts'])
+    for (const bad of ['/etc/passwd', '../other', 'a/../b', 'a b']) {
+      assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: { ...order, scope: [bad] } }) as { error: string }).error), /path prefixes/)
+    }
+    assert.match(String((buildEnvelope({ type: 'task', summary: 's', task: { ...order, scope: Array(21).fill('a/') } }) as { error: string }).error), /at most 20/)
+  })
   it('a verdict or a new priority names its task', () => {
     const id = 'm_01M8WZ3TEC5HPQCHK0RC0MXCXQ'
     assert.match(String((buildEnvelope({ type: 'note', summary: 's', verdict: 'accepted' }) as { error: string }).error), /task_id/)

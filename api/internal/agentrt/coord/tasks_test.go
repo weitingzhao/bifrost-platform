@@ -1,6 +1,7 @@
 package coord
 
 import (
+	"reflect"
 	"testing"
 	"time"
 )
@@ -206,5 +207,15 @@ func TestAnExecutorIsAThread(t *testing.T) {
 	parseTaskLetter(&l, []byte(`{"v":1,"type":"status","summary":"s","reply_to":"m_01M92Y7E3NE4G3D1AQG0PRMKA0","executor":"thread:01a244bd-93db-75d0-a2f8-25048d32ebd9"}`))
 	if l.executor == "" || l.replyTo == "" {
 		t.Fatalf("a thread executor in reply to an order: %+v", l)
+	}
+}
+
+// 2026-12-05, letter m_01M93WMX9V: a task's scope (the paths it may change)
+// is read back as its sender wrote it, so the readings can match the work.
+func TestATasksScopeIsReadBack(t *testing.T) {
+	var l taskLetter
+	parseTaskLetter(&l, []byte(`{"v":1,"type":"task","summary":"s","task":{"task":"t","repo":"bifrost-platform","acceptance":"a","scope":["api/internal/bus/","mcp/platform/src/"]}}`))
+	if l.spec == nil || !reflect.DeepEqual(l.spec.Scope, []string{"api/internal/bus/", "mcp/platform/src/"}) {
+		t.Fatalf("scope read as %+v", l.spec)
 	}
 }
