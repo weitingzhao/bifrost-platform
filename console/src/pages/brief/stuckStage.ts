@@ -1,5 +1,5 @@
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
-import { shortActor } from '@/lib/delivery/releaseWindowWords'
+import { shortActor } from '../../lib/delivery/releaseWindowWords'
 import type { Read } from './briefCells'
 import type { Reach } from './reachBlock'
 
