@@ -101,7 +101,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -141,7 +141,7 @@ export type LinePlanView = {
   goalShown: { id: string; all: string } | null
   /** What the page counts, said in words ("G2 · R2, the round going on · 11 items"); null on a line with no rounds. */
   /** The one line that says what the page counts ("Showing G2 › R2 · the round going on · 12 items"). */
-  scope?: { label: string } | null
+  scope?: { label: string; /** G2 › R2, Whole line: what the cards name as their scope. */ where?: string } | null
   /** The address's round= (R1, all, next), kept on every link the page makes; null: the default round. */
   round?: string | null
   standards: PlanStandard[]
@@ -159,7 +159,7 @@ export type LinePlanView = {
   /** One line on top: what moved in the last day and what of the open work waits on landing or release, by stage; null when the delivery reads were not asked. */
   stuck: string | null
   /** The line's newest note on top (its byline, words, stale once the ledger changed after it), why none, or null when not read. */
-  lineNote: { byline: string; text: string; stale: boolean; caveat: string } | { missing: string } | null
+  lineNote: { byline: string; text: string; /** When it was written. */ at?: string; stale: boolean; caveat: string } | { missing: string } | null
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
   notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }

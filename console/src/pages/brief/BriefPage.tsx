@@ -8,6 +8,8 @@ import {
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
 import { PlanDrawing } from './PlanDrawing'
+import { PlanCardsView } from './PlanCardsView'
+import { blocksBesideCards, briefCards } from './briefCards'
 import { fetchHandedTasks, fetchArtifactList, fetchArtifactText, fetchBriefEvaluation, fetchBriefSeries, fetchHookSets, fetchLedger, fetchMcpOverview, fetchAliveMap, fetchCards, fetchLineage, fetchLineDebt, fetchLedgerLines, fetchTeamIdle, fetchUnanswered, fetchOwnerQuestions, fetchOwnerRequests, fetchReach, fetchSeats, fetchServicesManifest, fetchSessionManifests } from '@/api/briefReads'
 import { LIVE_REFRESH_MS } from './liveActivity'
 import { type BriefNote, latestLineNote, readNotes, slottedNote, withSeat } from './briefNotes'
@@ -279,13 +281,16 @@ export function BriefPage() {
   const denied = [ev, mcp, actions, hooks].some(q => q.isError && /\b40[13]\b|denied|token|sign/i.test(String(q.error)))
 
   const sub = headLine(spec, ev.data, ev.dataUpdatedAt || undefined)
-  const blocks = waiting || !sources ? null : buildBlocks(spec, sources)
+  const built = waiting || !sources ? null : buildBlocks(spec, sources)
+  // Cards (preset=plan, b=<block>@s): worked out from the line-plan block; its drawing stays only when the address shows it.
+  const planCardsValue = built ? briefCards(spec, built) : null
+  const blocks = built ? blocksBesideCards(spec, built, planCardsValue) : null
   const items = blocks ? pageItems(spec, blocks, noteList) : null
 
   if (spec.as === 'text')
     return (
       <main className="brief" data-testid="brief">
-        {blocks ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, blocks, sub, denied, noteList)}</pre> : <pre className="brief-text">reading the system…</pre>}
+        {built ? <pre className="brief-text" data-testid="brief-text">{briefText(spec, built, sub, denied, noteList)}</pre> : <pre className="brief-text">reading the system…</pre>}
       </main>
     )
 
@@ -310,7 +315,7 @@ export function BriefPage() {
   }
 
   // A plan block uses the screen's width: two columns on a desktop (plan-page layout §二); other blocks stay one column.
-  const wide = blocks?.some(b => b.plan) ?? false
+  const wide = (blocks?.some(b => b.plan) ?? false) || planCardsValue != null
   return (
     <main className="brief" data-testid="brief" {...(wide ? { 'data-wide': '' } : {})}>
       <header className="brief-head">
@@ -318,8 +323,9 @@ export function BriefPage() {
         <p className="brief-sub">{sub}</p>
         {spec.ignored > 0 ? <p className="brief-note">{spec.ignored} part{spec.ignored === 1 ? '' : 's'} of the address not understood and left out.</p> : null}
         {denied ? <p className="brief-note">Some reads were refused: <a href="/">sign in on the Console</a>, then come back to this address.</p> : null}
-        {items ? <Contents items={items} /> : null}
+        {items?.length ? <Contents items={items} /> : null}
       </header>
+      {planCardsValue ? <PlanCardsView spec={spec} value={planCardsValue} /> : null}
       {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
   )

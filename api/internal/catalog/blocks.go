@@ -36,6 +36,34 @@ type UIBlock struct {
 	Shows        string            `json:"shows,omitempty"`
 	Within       *string           `json:"within"`
 	ConfusedWith map[string]string `json:"confused_with,omitempty"`
+	// Summary is the block's summary form (its card): what its one number,
+	// sentence, state and exceptions are, the reads they come from, its chart
+	// and the size it asks for. Absent: the block has no summary form yet.
+	Summary *UISummary `json:"summary,omitempty"`
+}
+
+// UISummary says a block's card in words; the Console works the card out.
+type UISummary struct {
+	Main       string   `json:"main"`
+	Say        string   `json:"say"`
+	State      string   `json:"state"`
+	Exceptions string   `json:"exceptions"`
+	Reads      []string `json:"reads"`
+	Chart      string   `json:"chart"`
+	Size       string   `json:"size"`
+}
+
+// UIPreset is a named run of blocks in their summary form, opened by
+// preset=<id> on #brief; an agent may put its own run together with
+// b=<block>@s,…
+type UIPreset struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Answers string   `json:"answers"`
+	URL     string   `json:"url"`
+	Owner   string   `json:"owner"`
+	Line    string   `json:"line,omitempty"`
+	Blocks  []string `json:"blocks"`
 }
 
 // UIProduct is one whole page: its blocks in the order it draws them.
@@ -68,6 +96,7 @@ type UIBlocks struct {
 	Error    string              `json:"error,omitempty"`
 	Layers   map[string]UILayers `json:"layers,omitempty"`
 	Products []UIProduct         `json:"products"`
+	Presets  []UIPreset          `json:"presets,omitempty"`
 	Blocks   []UIBlock           `json:"blocks"`
 }
 
@@ -90,12 +119,13 @@ func (s *Scanner) keepUIBlocks(repo string, t Tree) {
 		var doc struct {
 			Layers   map[string]UILayers `json:"layers"`
 			Products []UIProduct         `json:"products"`
+			Presets  []UIPreset          `json:"presets"`
 			Blocks   []UIBlock           `json:"blocks"`
 		}
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			k.Error = "does not parse: " + err.Error()
 		} else {
-			k.Layers, k.Products, k.Blocks = doc.Layers, doc.Products, doc.Blocks
+			k.Layers, k.Products, k.Presets, k.Blocks = doc.Layers, doc.Products, doc.Presets, doc.Blocks
 		}
 	}
 	if out, err := json.Marshal(k); err == nil {
@@ -136,14 +166,30 @@ func (k UIBlocks) narrow(id, product, ask string) UIBlocks {
 	if id == "" && product == "" && ask == "" {
 		return k
 	}
+	words := strings.ToLower(strings.TrimSpace(ask))
 	out := k
-	out.Products, out.Blocks = []UIProduct{}, []UIBlock{}
+	out.Products, out.Presets, out.Blocks = []UIProduct{}, nil, []UIBlock{}
 	for _, p := range k.Products {
 		if p.ID == id {
 			product = p.ID
 		}
 	}
-	words := strings.ToLower(strings.TrimSpace(ask))
+	// A preset's id brings the preset and its blocks; a block id brings the presets it is in.
+	inPreset := map[string]bool{}
+	for _, p := range k.Presets {
+		has := false
+		for _, b := range p.Blocks {
+			has = has || b == id
+		}
+		if p.ID == id || has || (words != "" && matches(words, p.Name, p.Answers, nil)) {
+			out.Presets = append(out.Presets, p)
+		}
+		if p.ID == id {
+			for _, b := range p.Blocks {
+				inPreset[b] = true
+			}
+		}
+	}
 	for _, p := range k.Products {
 		if (product != "" && p.ID == product) || (words != "" && matches(words, p.Name, p.Answers, p.Ask)) {
 			out.Products = append(out.Products, p)
@@ -152,6 +198,7 @@ func (k UIBlocks) narrow(id, product, ask string) UIBlocks {
 	for _, b := range k.Blocks {
 		switch {
 		case id != "" && b.ID == id,
+			inPreset[b.ID],
 			product != "" && b.Product == product,
 			words != "" && matches(words, b.Name, b.Answers, b.Ask):
 			out.Blocks = append(out.Blocks, b)

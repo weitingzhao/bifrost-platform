@@ -73,3 +73,16 @@ describe('who is idle, by name', () => {
     expect(threadLead(v.mail!.rows[0].thread, v.mail!.rows[0].name)).toBe('9cfcf96d')
   })
 })
+
+// 2026-12-05 (round3-candidates 15, PROD part=idle 17:05 CT): one session drew two rows in Who is idle when the
+// team read heard it twice; a session is one row, its newest beat kept.
+describe('who is idle: one row a session', () => {
+  it('keeps a thread heard twice once, with its newest beat', () => {
+    const v = idleView({ ok: true, data: { teams: [
+      { opener: 'thread:local_a', sides: [{ thread: 'thread:local_b', last_beat: '2026-12-05T20:00:00Z', reason: 'queue_empty' }, { thread: 'thread:local_b', last_beat: '2026-12-05T21:00:00Z', reason: 'working' }] },
+    ] } }, 'local_a')
+    expect(v.rows.map(r => [r.thread, r.kind])).toEqual([['local_b', 'working']])
+    expect(v.counts.working).toBe(1)
+    expect(v.counts.queue_empty).toBe(0)
+  })
+})

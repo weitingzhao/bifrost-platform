@@ -55,7 +55,10 @@
         "plan-goal",
         "plan-rounds",
         "plan-now",
+        "plan-note",
         "plan-tiles",
+        "plan-conclusion",
+        "plan-closing",
         "plan-stages",
         "plan-rhythm",
         "plan-happening",
@@ -63,11 +66,14 @@
         "plan-push",
         "plan-needs-you",
         "plan-in-progress",
+        "plan-items",
+        "plan-depends",
         "plan-recent",
         "plan-not-started",
         "plan-candidates",
         "plan-done",
         "plan-handed-out",
+        "plan-unanswered",
         "plan-debt",
         "plan-decisions",
         "plan-changed"
@@ -330,6 +336,17 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "the round shown",
+        "say": "the last round's outcome and the candidates for the next",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "a ring per round, filled by its done share",
+        "size": "s"
       }
     },
     {
@@ -380,6 +397,18 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "records in the last hour",
+        "say": "the newest record and how long ago",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/lineage",
+          "/api/v1/agentrt/tasks"
+        ],
+        "chart": "a tick per record over the last hour",
+        "size": "s"
       }
     },
     {
@@ -402,6 +431,17 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "sessions free of the line's sessions",
+        "say": "working, and free by reason",
+        "state": "watch when a session sits on unread letters",
+        "exceptions": "sessions with letters unread, longest first",
+        "reads": [
+          "/api/v1/agentrt/team-idle"
+        ],
+        "chart": "one dot per session; ring = letters waiting",
+        "size": "m"
       }
     },
     {
@@ -502,6 +542,18 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "commits that reached PROD in the window",
+        "say": "releases, and the median from commit to PROD",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/lineage",
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "commits a day, 7 days",
+        "size": "m"
       }
     },
     {
@@ -524,6 +576,19 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "cards and questions waiting on the Owner",
+        "say": "what they are",
+        "state": "watch when any waits",
+        "exceptions": "the oldest three",
+        "reads": [
+          "/api/v1/approvals",
+          "/api/v1/questions",
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none; 0 folds into All clear",
+        "size": "s"
       }
     },
     {
@@ -669,6 +734,17 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "task letters open of all in 30 days",
+        "say": "delivered or closed, sent, received",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/tasks"
+        ],
+        "chart": "two-part bar: open, closed",
+        "size": "s"
       }
     },
     {
@@ -690,6 +766,17 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "entries in the debt register for the line's domain",
+        "say": "how old the oldest is (not measured where the register keeps no date)",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/debt"
+        ],
+        "chart": "bar by priority, in grey",
+        "size": "s"
       }
     },
     {
@@ -711,6 +798,17 @@
       ],
       "params": {
         "line": "required"
+      },
+      "summary": {
+        "main": "decisions written under the plan",
+        "say": "the newest",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "none; 0 folds into All clear",
+        "size": "s"
       }
     },
     {
@@ -732,6 +830,225 @@
       ],
       "params": {
         "line": "required"
+      }
+    },
+    {
+      "id": "plan-conclusion",
+      "product": "plan",
+      "kind": "block",
+      "name": "Conclusion",
+      "answers": "How far the round (or goal, or line) is: the share of its items done, every item in one of six states, and how much of the line's work reached PROD",
+      "ask": [
+        "做了多少",
+        "到哪了",
+        "结论"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-conclusion&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/lineage",
+        "/api/v1/approvals",
+        "/api/v1/questions"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.round",
+      "summary": {
+        "main": "share of the round's items done (done of all, other lines' items counted)",
+        "say": "n of m done · being done · nobody moving · closing conditions met",
+        "state": "clear, or watch with exceptions",
+        "exceptions": "none on the card: the six groups link to Items",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/lineage"
+        ],
+        "chart": "tall segmented bar by state; Reached PROD by commits in grey",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "plan-items",
+      "product": "plan",
+      "kind": "block",
+      "name": "Items",
+      "answers": "Every item of the round once, grouped by state (waiting on you, nobody moving, waiting on others, being done, not started, done), with how long each has stood",
+      "ask": [
+        "每件事在哪",
+        "哪些没人动",
+        "事项"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-items&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/lineage",
+        "/api/v1/catalog/workforce",
+        "/api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.item",
+      "summary": {
+        "main": "open items of all",
+        "say": "every item once, grouped by state; other lines' items counted",
+        "state": "watch when anything is not moving, past due or waiting",
+        "exceptions": "up to 3: nobody moving the longest, past due, waiting the longest",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/lineage",
+          "/api/v1/catalog/workforce"
+        ],
+        "chart": "one column per state; every open item listed by group",
+        "size": "list"
+      }
+    },
+    {
+      "id": "plan-closing",
+      "product": "plan",
+      "kind": "block",
+      "name": "Closes when",
+      "answers": "What the round going on needs to close: each standard it names and its state now, and the items that move it",
+      "ask": [
+        "什么时候收",
+        "离收还差什么",
+        "收轮条件"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-closing&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.round",
+      "summary": {
+        "main": "close conditions met of named",
+        "say": "each condition met, partly, or with no reading",
+        "state": "watch when one is partly or not met",
+        "exceptions": "the conditions partly or not met",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "one cell per condition",
+        "size": "m"
+      }
+    },
+    {
+      "id": "plan-unanswered",
+      "product": "plan",
+      "kind": "block",
+      "name": "No reply yet",
+      "answers": "What the line sent and got no reply to: tasks not read, delivered and not judged, stalled, asks with no letter back",
+      "ask": [
+        "有没有没回的",
+        "谁没回信"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-unanswered&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/letters"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.task",
+      "summary": {
+        "main": "letters sent with no reply",
+        "say": "what kind",
+        "state": "watch when any",
+        "exceptions": "the longest-waiting three",
+        "reads": [
+          "/api/v1/agentrt/tasks",
+          "/api/v1/agentrt/letters"
+        ],
+        "chart": "none; 0 folds into All clear",
+        "size": "s"
+      }
+    },
+    {
+      "id": "plan-note",
+      "product": "plan",
+      "kind": "block",
+      "name": "Line's note",
+      "answers": "The line's newest note on its plan, in its own words: who wrote it, how long ago, and whether the ledger changed after it",
+      "ask": [
+        "线自己怎么说",
+        "备注"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=plan-note&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/artifacts"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "summary": {
+        "main": "how long ago the line wrote its note",
+        "say": "its first words; whether the ledger changed after it",
+        "state": "the line's words, drawn dashed",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/artifacts",
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "one line: still holds or may be out of date",
+        "size": "s"
+      }
+    },
+    {
+      "id": "plan-depends",
+      "product": "plan",
+      "kind": "block",
+      "name": "Depends on",
+      "answers": "What the plan waits on (another item, another line) and what other lines hand to it",
+      "ask": [
+        "依赖",
+        "等谁",
+        "卡在别人那"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=depends",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "within": null,
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "shows": "ledger.item",
+      "summary": {
+        "main": "open items that wait on something, and items handed in",
+        "say": "the first waits by name",
+        "state": "clear",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>"
+        ],
+        "chart": "bar: on others, within the line, on us",
+        "size": "s"
       }
     },
     {
@@ -1333,6 +1650,32 @@
       "confused_with": {
         "ci-flow": "问 CI 页的合并流给 ci-flow"
       }
+    }
+  ],
+  "presets": [
+    {
+      "id": "plan",
+      "name": "Plan",
+      "answers": "How far a line's plan is and what wants someone, one card per block; a card opens its block's full form",
+      "url": "#brief?preset=plan&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "blocks": [
+        "plan-conclusion",
+        "plan-items",
+        "plan-closing",
+        "plan-idle",
+        "plan-rhythm",
+        "plan-rounds",
+        "plan-happening",
+        "plan-handed-out",
+        "plan-depends",
+        "plan-debt",
+        "plan-note",
+        "plan-needs-you",
+        "plan-unanswered",
+        "plan-decisions"
+      ]
     }
   ]
 }

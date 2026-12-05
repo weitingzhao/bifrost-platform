@@ -77,7 +77,14 @@ export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | 
   const allMail = mailView(read.data, names)
   if (read.data.sides_read === false) return { rows: [], mail: allMail, counts, reason: 'the platform could not read the side sessions' }
   const teams = (read.data.teams ?? []).filter(t => !opener || bare(t.opener) === bare(opener))
-  const sides = teams.flatMap(t => t.sides ?? [])
+  // One row a session: a thread heard under two openers (or twice under one) is one side, its newest beat kept
+  // (PROD 12-05 17:05 CT, part=idle: the UI chief of staff and UI / Console each drew two rows).
+  const byThread = new Map<string, TeamSide>()
+  for (const s of teams.flatMap(t => t.sides ?? [])) {
+    const was = byThread.get(bare(s.thread))
+    if (!was || (s.last_beat ?? '') > (was.last_beat ?? '')) byThread.set(bare(s.thread), s)
+  }
+  const sides = [...byThread.values()]
   if (!sides.length) return { rows: [], mail: allMail, counts, reason: `no side session heard${opener ? ` for ${bare(opener)}` : ''}` }
   const waiting = new Map(allMail.rows.map(m => [m.thread, m]))
   const rows: IdleRow[] = sides.map(s => {

@@ -419,7 +419,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
         const stale = newestChange != null && Date.parse(release.note.at) < Date.parse(newestChange)
         // Who wrote it and how long ago, and whether the ledger moved since: the line's words, not the system's numbers.
         const byline = `${noteByline(release.note).replace(/^Agent's note/, "Line's note")} · written ${agoText(release.note.at, now)} ago${stale ? ` · may be out of date: the ledger changed ${agoText(newestChange!, now)} ago, after it` : ''}`
-        return { byline, text: release.note.text, stale, caveat: `Written by the line, not computed by the system. ${NOTE_CAVEAT}` }
+        return { byline, text: release.note.text, at: release.note.at, stale, caveat: `Written by the line, not computed by the system. ${NOTE_CAVEAT}` }
       })()
   const stuck = releaseRead ? stuckSummary(started, started.map(stageOfItem), release.window, now) : null
 
@@ -459,7 +459,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const where = [goalId ? short(goalId) : 'Whole line', scope?.kind === 'round' ? (scope.implicit ? 'Whole goal' : scope.id) : scope?.kind === 'next' ? 'Next' : null].filter(Boolean).join(' › ')
   const how = scope?.kind === 'round' ? scope.implicit ? 'one round: no round written in the ledger' : (scope.state === 'current' ? 'the round going on' : scope.state === 'past' ? 'past: counted as of now, not as it closed' : scope.state)
     : scope?.kind === 'next' ? 'the candidates for the next round' : goalId && allRounds.length ? 'not run in rounds' : null
-  const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items` }
+  const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items`, where }
   const tiles = {
     scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: count('warn'),
     waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
@@ -613,6 +613,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     inward: (l.handed_in ?? []).map(h => ({ item: h.title, from: h.from_line ?? h.id.split('/')[0] })),
     up: 'none — the project keeps no goal above the lines\' plans',
   }
+  // Depends on as a part of its own (plan-depends' full form): the same three lists the side column draws.
+  sectionRows.depends = [head('Depends on', deps.within.length + deps.outward.length + deps.inward.length || 'none'),
+      ...deps.outward.map(x => [{ text: x.item }, { text: 'waits on another line' }, { text: x.on }, muted('–'), muted('–')] as Cell[]),
+      ...deps.within.map(x => [{ text: x.item }, { text: 'waits within the line' }, { text: x.on }, muted('–'), muted('–')] as Cell[]),
+      ...deps.inward.map(x => [{ text: x.item }, { text: 'handed to this line' }, { text: x.from }, muted('–'), muted('–')] as Cell[])]
 
   // The eight measures (§一), each from the reads above; what no read serves says not measured and what is missing.
   const tasksAll = handedOut.groups.flatMap(g => g.tasks)
@@ -695,6 +700,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     'done': [
       ...said(done),
     ],
+    'depends': [`Depends on: open items whose wait names another item of this line or another line's seat, items other lines deliver, and items handed in, from the ledger's own fields.`],
     'handed-out': [`Handed out: ${HANDOFF_WINDOW} Work keys match the task's work: context entry to ledger items; otherwise not tied to an item.`],
     'debt': [
       debt.reason ? `Debt: ${debt.reason}.` : `Debt: the entries of the register in the line's domains (GET /api/v1/agentrt/ledger/debt; ${debt.source ?? 'source not said'}), worst priority first; titles and fixes are the register's words. ${debt.oldest ?? 'No entries, so no oldest'} (oldest_id and oldest_days as the read gives them).`,

@@ -31,9 +31,18 @@ export type RegisteredBlock = {
   shows?: string
   within?: string | null
   confused_with?: Record<string, string>
+  /** Its summary form (the card): what its one number, sentence, state and exceptions are, and the reads they come
+   *  from; size is the card it asks for with nothing to watch. Absent: the block has no summary form yet. */
+  summary?: BlockSummary
 }
 
+export type BlockSummary = { main: string; say: string; state: string; exceptions: string; reads: string[]; chart: string; size: 'hero' | 'list' | 'm' | 's' }
+
 export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; owner: string; line: string; blocks: string[] }
+
+/** A preset: a named run of blocks in their summary form, opened by preset=<id> (#brief?preset=plan&line=<line>). An
+ *  agent may put its own run together the same way with b=<block>@s,…. */
+export type RegisteredPreset = { id: string; name: string; answers: string; url: string; owner: string; line: string; blocks: string[] }
 
 /** Each scheme's layers, every layer's parent (null at the top): ledger is line > goal > round > item > task, standard under goal. */
 export type LayerScheme = { source: string; parents: Record<string, string | null> }
@@ -41,6 +50,7 @@ export type LayerScheme = { source: string; parents: Record<string, string | nul
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
 export const LAYERS = REGISTRY.layers as Record<string, LayerScheme>
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
+export const UI_PRESETS = ((REGISTRY as { presets?: RegisteredPreset[] }).presets ?? []) as RegisteredPreset[]
 
 /** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */
 export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {

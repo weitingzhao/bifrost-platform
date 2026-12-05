@@ -1,0 +1,308 @@
+import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
+import './cards.css'
+
+/*
+ * The card faces every block's summary form uses (plan-page-story step 3, card standard 1-7): one 6-column grid, four
+ * sizes (hero 3×2, list 3×2, medium 2×1, small 1×1) and the All clear row; the same places on every card (name and
+ * scope top left, time top right with › to the full form, the number under the name, the chart right or under, the
+ * exceptions at the foot); colour only for state and only in marks, every mark with its word and a hover text. The
+ * cards draw what the block worked out; they count nothing themselves.
+ */
+
+const AT = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
+const timeOf = (at: string | null) => (at ? AT.format(new Date(at)) : '–')
+
+function Head({ c, small }: { c: CardSummary; small?: boolean }) {
+  return (
+    <div className="card-h">
+      <span className="card-nm">{c.name}</span>
+      {c.source === 'line' ? <span className="card-src" title="The line's own words, not computed by the system">line</span> : null}
+      {small ? null : <span className="card-scope">{c.scope}</span>}
+      <a className="card-t" href={c.href} title={`Open the full form · worked out ${timeOf(c.at)} CT, again every ${c.every}`}>
+        {small ? null : <span className="card-tn">{timeOf(c.at)} ↻ {c.every}</span>}
+      </a>
+    </div>
+  )
+}
+
+function Big({ c }: { c: CardSummary }) {
+  return (
+    <a className="card-big" href={c.href} data-state={c.state}>
+      {c.main.value}{c.main.unit ? <small>{c.main.unit}</small> : null}
+    </a>
+  )
+}
+
+function Exceptions({ c }: { c: CardSummary }) {
+  if (!c.exceptions.length) return null
+  return (
+    <ul className="card-ex">
+      {c.exceptions.map(e => (
+        <li key={e.href + e.text} data-s={e.key}>
+          <i className="card-dot" aria-hidden="true" />
+          <a href={e.href} title={`${e.text}${e.aside ? ` · ${e.aside}` : ''}`}>{e.text}</a>
+          <em>{e.aside}</em>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Columns: one per state, ≤24 px wide, the value on the cap; a zero stands as a baseline tick with its 0. */
+function Columns({ parts, w = 260, h = 62 }: { parts: ChartPart[]; w?: number; h?: number }) {
+  const max = Math.max(1, ...parts.map(p => p.value))
+  const bw = 22
+  const gap = parts.length > 1 ? (w - bw * parts.length) / (parts.length - 1) : 0
+  return (
+    <svg className="card-svg card-columns" viewBox={`0 0 ${w} ${h + 26}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
+      {parts.map((p, i) => {
+        const bh = p.value ? Math.max(4, (p.value / max) * h) : 0
+        const x = i * (bw + gap)
+        const bar = (
+          <g data-s={p.key}>
+            <title>{p.title}</title>
+            <rect x={x} y={h - bh} width={bw} height={bh} rx={4} className="card-fill" />
+            <rect x={x - 3} y={0} width={bw + 6} height={h + 22} className="card-hit" />
+            <text className="card-v" x={x + bw / 2} y={h - bh - 5} textAnchor="middle">{p.value}</text>
+            <text x={x + bw / 2} y={h + 14} textAnchor="middle">{p.label}</text>
+          </g>
+        )
+        return <g key={p.label}>{p.href ? <a href={p.href}>{bar}</a> : bar}<line x1={x - 3} x2={x + bw + 3} y1={h + 0.5} y2={h + 0.5} className="card-base" /></g>
+      })}
+    </svg>
+  )
+}
+
+/** A whole in parts: a segment each, 2 px apart, its count inside when it fits. */
+function Segments({ parts, tall }: { parts: ChartPart[]; tall?: boolean }) {
+  const shown = parts.filter(p => p.value > 0)
+  if (!shown.length) return <div className="card-seg card-seg-empty" data-tall={tall ? '' : undefined} title="nothing to count" />
+  return (
+    <div className="card-seg" data-tall={tall ? '' : undefined} role="img" aria-label={shown.map(p => `${p.label} ${p.value}`).join(', ')}>
+      {shown.map(p => {
+        const inner = tall ? <span>{p.value}</span> : null
+        return p.href
+          ? <a key={p.label} href={p.href} data-s={p.key} style={{ flex: p.value }} title={p.title}>{inner}</a>
+          : <i key={p.label} data-s={p.key} style={{ flex: p.value }} title={p.title}>{inner}</i>
+      })}
+    </div>
+  )
+}
+
+function Cells({ parts }: { parts: Extract<CardChart, { kind: 'cells' }>['parts'] }) {
+  return (
+    <div className="card-cells" style={{ gridTemplateColumns: `repeat(${Math.max(parts.length, 1)}, minmax(0, 1fr))` }}>
+      {parts.map(p => <div key={p.label} data-s={p.key} title={p.title}><b>{p.label}</b><span>{p.sub}</span></div>)}
+    </div>
+  )
+}
+
+function Dots({ chart }: { chart: Extract<CardChart, { kind: 'dots' }> }) {
+  const step = 24
+  const w = Math.max(chart.parts.length * step, 120)
+  return (
+    <svg className="card-svg card-dots" viewBox={`0 0 ${w} 44`} role="img" aria-label={`${chart.left} · ${chart.right}`}>
+      {chart.parts.map((p, i) => (
+        <g key={i} data-s={p.key} data-ring={p.ring ? '' : undefined}>
+          <title>{p.title}</title>
+          <circle cx={10 + i * step} cy={14} r={8} className="card-fill card-dot-c" />
+        </g>
+      ))}
+      <text x={0} y={40}>{chart.left}</text>
+      <text x={w} y={40} textAnchor="end">{chart.right}</text>
+    </svg>
+  )
+}
+
+function Days({ parts, w = 220, h = 46 }: { parts: Extract<CardChart, { kind: 'days' }>['parts']; w?: number; h?: number }) {
+  const max = Math.max(1, ...parts.map(p => p.value))
+  const bw = Math.min(24, w / Math.max(parts.length, 1) - 4)
+  const gap = parts.length > 1 ? (w - bw * parts.length) / (parts.length - 1) : 0
+  const top = parts.reduce((k, p, i) => (p.value > parts[k].value ? i : k), 0)
+  return (
+    <svg className="card-svg card-days" viewBox={`0 0 ${w} ${h + 18}`} role="img" aria-label={parts.map(p => `${p.label} ${p.value}`).join(', ')}>
+      {parts.map((p, i) => {
+        const bh = p.value ? Math.max(3, (p.value / max) * h) : 0
+        const x = i * (bw + gap)
+        return (
+          <g key={p.label} data-s="doing">
+            <title>{p.title}</title>
+            <rect x={x} y={h - bh} width={bw} height={bh} rx={4} className="card-fill" />
+            <rect x={x} y={0} width={bw} height={h + 16} className="card-hit" />
+            {i === top || i === parts.length - 1 ? <text className="card-v" x={x + bw / 2} y={h - bh - 5} textAnchor="middle">{p.value}</text> : null}
+            <text x={x + bw / 2} y={h + 14} textAnchor="middle">{p.label}</text>
+          </g>
+        )
+      })}
+      <line x1={0} x2={w} y1={h + 0.5} y2={h + 0.5} className="card-base" />
+    </svg>
+  )
+}
+
+function Ticks({ chart }: { chart: Extract<CardChart, { kind: 'ticks' }> }) {
+  const w = 160
+  return (
+    <svg className="card-svg card-ticks" viewBox={`0 0 ${w} 32`} preserveAspectRatio="none" role="img" aria-label={`${chart.parts.length} in the last ${chart.spanMinutes} minutes`}>
+      <line x1={0} x2={w} y1={18} y2={18} className="card-base" />
+      {chart.parts.map((p, i) => (
+        <g key={i} data-s="doing"><title>{p.title}</title><rect x={w - (Math.min(p.minutesAgo, chart.spanMinutes) / chart.spanMinutes) * w - 1.5} y={8} width={3} height={20} rx={1.5} className="card-fill" /></g>
+      ))}
+    </svg>
+  )
+}
+
+function Steps({ parts }: { parts: Extract<CardChart, { kind: 'steps' }>['parts'] }) {
+  const step = 64
+  const w = Math.max(parts.length, 1) * step
+  const r = 11
+  const L = 2 * Math.PI * r
+  return (
+    <svg className="card-svg card-steps" viewBox={`0 0 ${w} 58`} role="img" aria-label={parts.map(p => `${p.label} ${p.sub}`).join(', ')}>
+      {parts.map((p, i) => {
+        const cx = step / 2 + i * step
+        const ring = (
+          <g data-s="done">
+            <title>{p.title}</title>
+            {i > 0 ? <line x1={cx - step + 16} x2={cx - 16} y1={15} y2={15} className="card-base" {...(p.share == null ? { strokeDasharray: '3 3' } : {})} /> : null}
+            <circle cx={cx} cy={15} r={r} className={p.share == null ? 'card-ring-next' : 'card-ring-track'} />
+            {p.share ? <circle cx={cx} cy={15} r={r} className="card-ring" strokeDasharray={`${Math.min(p.share, 1) * L} ${L}`} transform={`rotate(-90 ${cx} 15)`} /> : null}
+            <text className="card-v" x={cx} y={44} textAnchor="middle">{p.label}</text>
+            <text x={cx} y={56} textAnchor="middle">{p.sub}</text>
+          </g>
+        )
+        return <g key={p.label}>{p.href ? <a href={p.href}>{ring}</a> : ring}</g>
+      })}
+    </svg>
+  )
+}
+
+export function Chart({ chart }: { chart: CardChart | null }) {
+  if (!chart) return null
+  switch (chart.kind) {
+    case 'columns': return <Columns parts={chart.parts} />
+    case 'segments': return (
+      <div className="card-parts">
+        <Segments parts={chart.parts} {...(chart.tall ? { tall: true } : {})} />
+        <div className="card-parts-legend">{chart.parts.map(p => <span key={p.label} data-s={p.key} title={p.title}>{p.label} <b>{p.value}</b></span>)}</div>
+      </div>
+    )
+    case 'cells': return <Cells parts={chart.parts} />
+    case 'dots': return <Dots chart={chart} />
+    case 'days': return <Days parts={chart.parts} />
+    case 'ticks': return <Ticks chart={chart} />
+    case 'steps': return <Steps parts={chart.parts} />
+    case 'line': return <p className="card-line" data-s={chart.key}><i className="card-dot" aria-hidden="true" />{chart.text}</p>
+  }
+}
+
+function NotMeasured({ c }: { c: CardSummary }) {
+  if (!c.notMeasured?.length) return null
+  return <p className="card-nm-note" title={c.notMeasured.join('\n')}>not measured: {c.notMeasured.join(' · ')}</p>
+}
+
+function Hero({ c }: { c: CardSummary }) {
+  return (
+    <article className="card" data-size="hero" data-card={c.id}>
+      <Head c={c} />
+      <div className="card-hero-top">
+        <Big c={c} />
+        <div className="card-hero-side">{c.side?.map(s => <span key={s}>{s}</span>)}</div>
+      </div>
+      <Chart chart={c.chart} />
+      {c.legend ? (
+        <div className="card-legend">
+          {c.legend.map(p => <a key={p.label} href={p.href} data-s={p.key} title={p.title} {...(p.value ? {} : { 'data-zero': '' })}><i className="card-dot" aria-hidden="true" />{p.label} <b>{p.value}</b></a>)}
+        </div>
+      ) : null}
+      {c.second ? (
+        <div className="card-second">
+          <div className="card-h"><span className="card-nm">{c.second.name}</span><span className="card-scope">{c.second.aside}</span></div>
+          <Chart chart={c.second.chart} />
+        </div>
+      ) : null}
+      <Exceptions c={c} />
+      <NotMeasured c={c} />
+      {c.foot?.length ? <div className="card-foot">{c.foot.map(f => <span key={f}>{f}</span>)}<a href={c.href}>open the full form ›</a></div> : null}
+    </article>
+  )
+}
+
+function List({ c }: { c: CardSummary }) {
+  return (
+    <article className="card" data-size="list" data-card={c.id}>
+      <Head c={c} />
+      <div className="card-list-top">
+        <div><Big c={c} /><p className="card-say">{c.say}</p></div>
+        <Chart chart={c.chart} />
+      </div>
+      <div className="card-groups">
+        {c.groups?.map(g => (
+          <div className="card-group" key={g.key} data-s={g.key}>
+            <a className="card-group-h" href={g.href}><i className="card-dot" aria-hidden="true" />{g.label} <b>{g.count}</b></a>
+            <span className="card-chips">
+              {g.chips.map(ch => (
+                <a key={ch.id} className="card-chip" data-other={ch.other ? '' : undefined} href={g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <NotMeasured c={c} />
+    </article>
+  )
+}
+
+function Medium({ c }: { c: CardSummary }) {
+  return (
+    <article className="card" data-size="m" data-card={c.id} data-source={c.source}>
+      <Head c={c} />
+      <div className="card-m-body">
+        <div className="card-m-num"><Big c={c} /><p className="card-say">{c.say}</p></div>
+        <div className="card-m-chart"><Chart chart={c.chart} /></div>
+      </div>
+      <Exceptions c={c} />
+      <NotMeasured c={c} />
+    </article>
+  )
+}
+
+function Small({ c }: { c: CardSummary }) {
+  return (
+    <article className="card" data-size="s" data-card={c.id} data-source={c.source}>
+      <Head c={c} small />
+      <Big c={c} />
+      <div className="card-s-chart"><Chart chart={c.chart} /></div>
+      <p className="card-say" title={c.say}>{c.say}</p>
+      <NotMeasured c={c} />
+      <div className="card-h card-s-foot"><span className="card-scope">{c.scope}</span><span className="card-tn">{timeOf(c.at)}<span className="card-ev"> ↻ {c.every}</span></span></div>
+    </article>
+  )
+}
+
+function AllClear({ cards }: { cards: CardSummary[] }) {
+  if (!cards.length) return null
+  return (
+    <div className="card-clear" data-card="cards-all-clear">
+      <span className="card-clear-lead">All clear</span>
+      {cards.map(c => <a key={c.id} href={c.href} data-card={c.id}><span className="card-ok" aria-hidden="true">✓</span><b>{c.name} {c.main.value}</b> · {c.say}</a>)}
+    </div>
+  )
+}
+
+/** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
+export function CardGrid({ cards }: { cards: CardSummary[] }) {
+  const clear = cards.filter(c => sizeOf(c) === 'clear')
+  return (
+    <div className="cards" data-testid="cards">
+      {cards.map(c => {
+        const size = sizeOf(c)
+        if (size === 'clear') return null
+        if (size === 'hero') return <Hero key={c.id} c={c} />
+        if (size === 'list') return <List key={c.id} c={c} />
+        if (size === 'm') return <Medium key={c.id} c={c} />
+        return <Small key={c.id} c={c} />
+      })}
+      <AllClear cards={clear} />
+    </div>
+  )
+}

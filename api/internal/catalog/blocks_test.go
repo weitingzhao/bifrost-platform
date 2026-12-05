@@ -63,3 +63,37 @@ func TestUIBlocksKeptAndNarrowed(t *testing.T) {
 		t.Errorf("gone %+v", k)
 	}
 }
+
+// 2026-12-05, task m_01M947C1CQ: blocks gained a summary form (the card) and the registry a preset plan; get_ui_blocks
+// must serve both, a preset id bringing its blocks and a block id the presets it is in.
+func TestUIBlocksSummaryAndPresets(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }}
+	ix, _ := json.Marshal(Index{Classes: []Class{{Class: "ui-block", Sources: []string{"bifrost-platform:console/ui-blocks.json"}, Check: CheckScanned}}})
+	_ = s.kept().Write(keptIndex, ix)
+	const f = "console/ui-blocks.json"
+	body := `{"products":[],"presets":[{"id":"plan","name":"Plan","answers":"How far a plan is","url":"#brief?preset=plan&line=<line>","owner":"ui","blocks":["plan-items"]}],
+	"blocks":[{"id":"plan-items","product":"plan","kind":"block","name":"Items","answers":"Every item once","ask":[],"url":"#brief?b=plan-items","owner":"ui","reads":[],
+	"summary":{"main":"open of all","say":"by state","state":"watch","exceptions":"up to 3","reads":["/api/v1/agentrt/ledger/lines/<line>"],"chart":"columns","size":"list"}},
+	{"id":"plan-goal","product":"plan","kind":"block","name":"Goal","answers":"What the line is for","ask":[],"url":"#brief?part=goal","owner":"ui","reads":[]}]}`
+	s.keepUIBlocks("bifrost-platform", Tree{Commit: "c1", Files: []string{f}, Read: func(p string) ([]byte, bool, error) { return []byte(body), p == f, nil }})
+	get := func(q string) UIBlocks {
+		w := httptest.NewRecorder()
+		UIBlocksRoute{Scanner: s}.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/catalog/ui-blocks"+q, nil))
+		var out UIBlocks
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return out
+	}
+	whole := get("")
+	if len(whole.Presets) != 1 || whole.Blocks[0].Summary == nil || whole.Blocks[0].Summary.Size != "list" || whole.Blocks[1].Summary != nil {
+		t.Fatalf("whole %+v", whole)
+	}
+	if got := get("?id=plan"); len(got.Presets) != 1 || len(got.Blocks) != 1 || got.Blocks[0].ID != "plan-items" {
+		t.Errorf("id=plan %+v", got)
+	}
+	if got := get("?id=plan-items"); len(got.Presets) != 1 || len(got.Blocks) != 1 {
+		t.Errorf("id=plan-items %+v", got)
+	}
+	if got := get("?id=plan-goal"); len(got.Presets) != 0 {
+		t.Errorf("id=plan-goal brought presets %+v", got.Presets)
+	}
+}

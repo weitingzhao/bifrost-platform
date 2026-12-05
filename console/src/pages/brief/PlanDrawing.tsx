@@ -684,6 +684,8 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     </>,
     'recent': <Recent value={v.recent} />,
     'handed-out': <Handoffs value={v.handedOut} items={v.handedItems} />,
+    // Drawn in the whole page's side column itself (below); as a part, it is the plan-depends block's full form.
+    'depends': <Deps d={v.deps} />,
     'debt': <>
       <Section id="debt" name="Debt" count={v.debt.count ?? undefined}>
         {v.debt.reason ? <None text={v.debt.reason} /> : v.debt.entries.length ? (

@@ -10,6 +10,8 @@ import { QUESTIONS_PATH, REQUESTS_PATH, questionsOf, requestsOf } from './ownerB
 import { type Block, type BriefSources, type Evaluation, type Read, type ServicesManifest, type SessionManifest, briefDigest, digestRows, buildBlocks, knownPipeline, readingNames, twoWindowNames } from './briefModel'
 import { type BlockId, type BriefSpec, MAX_DAYS } from './briefSpec'
 import type { PlanSectionId } from './planView'
+import { blocksBesideCards, briefCards } from './briefCards'
+import { cardText } from './cards/cardTypes'
 import { seriesNames } from './briefViews'
 import { type Reach, readReach } from './reachBlock'
 import { type BriefNote, NOTE_CAVEAT, latestLineNote, noteByline, noteWindow, readNotes, slottedNote } from './briefNotes'
@@ -143,11 +145,15 @@ function noteSection(n: BriefNote, pageDays: number): string {
 }
 
 /** The text face's first line, then the blocks. */
-export function briefText(spec: BriefSpec, blocks: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = []): string {
+export function briefText(spec: BriefSpec, all: Block[], head: string, denied = false, notes: readonly (BriefNote | null)[] = []): string {
   const extra = (spec.ignored > 0 ? ` · ${spec.ignored} part(s) of the address left out` : '') + (denied ? ' · some reads refused: sign in on the Console' : '')
+  // Cards first, each the same four things the page draws (number, sentence, state, exceptions); then the blocks.
+  const cards = briefCards(spec, all)
+  const blocks = blocksBesideCards(spec, all, cards)
   const items = pageItems(spec, blocks, notes)
-  const top = `Brief · ${head}${extra}\n${contentsLine(items)}`
-  if (!notes.some(n => n) && !blocks.some(b => b.sections)) return briefDigest(top, blocks)
+  const cardPart = cards ? `\n\n## ${cards.view.line} · ${cards.view.scope?.where ?? 'Whole line'} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
+  const top = `Brief · ${head}${extra}\n${cards ? `Cards: ${cards.cards.map(c => c.name).join(' · ')}${items.length ? '\n' : ''}` : ''}${items.length || !cards ? contentsLine(items) : ''}${cardPart}`
+  if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top
   // Each run of blocks as the digest draws it, a note between runs as its own section.
   const out = [top]
   let run: Block[] = []

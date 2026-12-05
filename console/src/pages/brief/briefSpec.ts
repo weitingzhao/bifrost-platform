@@ -8,6 +8,9 @@
 import { SERVICE_BLOCKS } from './servicesBlocks'
 import { LINE_BLOCKS } from './lineBlocks'
 import { PLAN_SECTIONS, type PlanSectionId } from './planView'
+import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
+import { CARD_STATES, type CardState } from './cards/cardTypes'
+import { UI_PRESETS } from './blockRegistry'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -29,7 +32,10 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/
 const GOAL = /^[A-Za-z][A-Za-z0-9-]{0,15}$/
 /** A round of a line (R2) or the next round's candidates (next). */
 const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'part', 'words', 'days', 'as', 'view'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group'])
+const isCardBlock = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
+/** Which items' group a plan address shows (the items card's groups; the full form's section for it). */
+const GROUP_PART: Record<CardState, PlanSectionId> = { you: 'needs-you', idle: 'in-progress', waiting: 'in-progress', doing: 'in-progress', todo: 'not-started', done: 'done' }
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
 export type BriefView = (typeof VIEWS)[number]
@@ -59,6 +65,15 @@ export type BriefSpec = {
   view: BriefView
   /** Agents' notes: at is the number of preceding blocks; section targets the preceding line-plan. */
   notes: { id: string; at: number; section?: PlanSectionId }[]
+  /** Plan blocks in their summary form (cards), in the address's order: a preset's (preset=plan), b=<block>@s, or every
+   *  plan block b names with form=summary. null: no cards. The cards are worked out from the line-plan block. */
+  cards: PlanCardId[] | null
+  /** The preset the address named (preset=plan), kept on the links the page makes. */
+  preset: string | null
+  /** Whether the line-plan drawing is shown too: b names line-plan, or a plan block in its full form. */
+  planFull: boolean
+  /** One group of the items (group=idle): the items card lists only it, the full form only its section. */
+  group: CardState | null
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -76,13 +91,30 @@ export function parseBriefHash(hash: string): BriefSpec {
   for (const k of new Set(q.keys())) if (!KEYS.has(k)) ignored++
   const blocks: BlockId[] = []
   const notes: BriefSpec['notes'] = []
+  const summaryAll = q.get('form') === 'summary'
+  if (q.get('form') != null && q.get('form') !== '' && !summaryAll && q.get('form') !== 'full') ignored++
+  const cards: PlanCardId[] = []
+  const full: PlanCardId[] = []
+  let preset: string | null = null
+  const pr = q.get('preset')
+  if (pr != null && pr !== '') {
+    const p = UI_PRESETS.find(x => x.id === pr)
+    if (p) {
+      preset = p.id
+      for (const b of p.blocks) if (isCardBlock(b) && !cards.includes(b)) cards.push(b)
+    } else ignored++
+  }
   const raw = q.get('b')
-  if (raw == null || raw.trim() === '') blocks.push(...DEFAULT_BLOCKS)
-  else
+  if ((raw == null || raw.trim() === '') && preset == null) blocks.push(...DEFAULT_BLOCKS)
+  else if (raw != null)
     for (const part of raw.split(',')) {
       const id = part.trim()
       const note = /^note-([0-9a-f]{12})(?:@([a-z-]+))?$/.exec(id)
-      if (note) {
+      const plan = /^(plan-[a-z-]+?)(@s)?$/.exec(id)
+      if (plan && isCardBlock(plan[1])) {
+        const card = plan[1]
+        if (plan[2] || summaryAll) { if (!cards.includes(card)) cards.push(card) } else if (!full.includes(card)) full.push(card)
+      } else if (note) {
         const section = note[2]
         if (section && (blocks.at(-1) !== 'line-plan' || !(PLAN_SECTIONS as readonly string[]).includes(section))) ignored++
         else if (!notes.some(n => n.id === note[1])) notes.push({ id: note[1], at: blocks.length, ...(section ? { section: section as PlanSectionId } : {}) })
@@ -108,6 +140,21 @@ export function parseBriefHash(hash: string): BriefSpec {
   // A part= naming only CI sections leaves the plan's sections alone, and the other way round.
   const part = requested == null || (!requested.some(isPlan) && requested.some(isCi)) ? null : PLAN_SECTIONS.filter(id => requested.includes(id))
   const ciPart = requested == null || !requested.some(isCi) ? null : CI_SECTIONS.filter(id => requested.includes(id))
+  let group: CardState | null = null
+  const gr = q.get('group')
+  if (gr != null && gr !== '') {
+    if ((CARD_STATES as readonly string[]).includes(gr)) group = gr as CardState
+    else ignored++
+  }
+  // Plan blocks in their full form are the line-plan drawing cut to their sections (one group's section with group=);
+  // cards need the line-plan block too, built whole, drawn only when the address shows it.
+  const namedPlan = blocks.includes('line-plan')
+  let planPart = part
+  if (full.length) {
+    const want = new Set(full.flatMap(id => (id === 'plan-items' && group ? [GROUP_PART[group]] : FULL_FORM[id])))
+    if (!namedPlan) planPart = PLAN_SECTIONS.filter(id => want.has(id) || (part ?? []).includes(id))
+  }
+  if ((full.length || cards.length) && !namedPlan) blocks.push('line-plan')
   let goal: string | null = null
   const g = q.get('goal')
   if (g != null && g !== '') {
@@ -141,20 +188,26 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, part, ciPart, words, days, as, view, notes, ignored }
+  return { blocks, pipeline, domain, line, goal, round, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, preset, planFull: namedPlan || full.length > 0, group, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes'] }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; preset?: string | null; planFull?: boolean; group?: CardState | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
+  // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
+  const presetCards = new Set(spec.preset ? UI_PRESETS.find(p => p.id === spec.preset)?.blocks ?? [] : [])
+  if (spec.preset) q.set('preset', spec.preset)
+  for (const c of spec.cards ?? []) if (!presetCards.has(c)) items.push(`${c}@s`)
+  const onlyForCards = spec.cards?.length && spec.planFull === false
+  spec = { ...spec, blocks: onlyForCards ? spec.blocks.filter(b => b !== 'line-plan') : spec.blocks }
   const token = (n: BriefSpec['notes'][number]) => `note-${n.id}${n.section ? `@${n.section}` : ''}`
   spec.blocks.forEach((b, i) => {
     for (const n of spec.notes ?? []) if (n.at === i) items.push(token(n))
     items.push(b)
   })
   for (const n of spec.notes ?? []) if (n.at >= spec.blocks.length) items.push(token(n))
-  q.set('b', items.join(','))
+  if (items.length || !spec.preset) q.set('b', items.join(','))
   if (spec.pipeline) q.set('pipeline', spec.pipeline)
   if (spec.domain) q.set('domain', spec.domain)
   if (spec.line) q.set('line', spec.line)
@@ -164,6 +217,7 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.words) q.set('words', '1')
   if (spec.days !== DEFAULT_DAYS) q.set('days', String(spec.days))
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
+  if (spec.group) q.set('group', spec.group)
   if (spec.as === 'text') q.set('as', 'text')
   return `#${BRIEF_HASH}?${q.toString().replace(/%2C/g, ',').replace(/%40/g, '@')}`
 }

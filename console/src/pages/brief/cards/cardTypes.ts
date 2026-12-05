@@ -1,0 +1,93 @@
+/*
+ * A block's summary form (the card): the same four things for every block, so the page, the text face and the block
+ * registry say one shape. main is the one number, say the one sentence, state how it stands, exceptions the 0 to 3
+ * rows that want someone, each a link to its row in the block's full form. The block works its summary out from its
+ * own reads; the page only lays the cards out (card standard, plan-page-story step 3).
+ */
+
+/** The six state words, the only colours a card uses (card standard 4). */
+export const CARD_STATES = ['you', 'idle', 'waiting', 'doing', 'todo', 'done'] as const
+export type CardState = (typeof CARD_STATES)[number]
+export const CARD_STATE_WORD: Record<CardState, string> = {
+  you: 'Waiting on you', idle: 'Nobody moving', waiting: 'Waiting on others', doing: 'Being done', todo: 'Not started', done: 'Done',
+}
+/** A mark with no state: a share of something that is not a state, drawn in grey (card standard 4). */
+export type Mark = CardState | 'grey-1' | 'grey-2' | 'grey-3' | 'none'
+
+/** One mark of a chart: its value, its word, and the hover text that says it whole. */
+export type ChartPart = { key: Mark; label: string; value: number; title: string; href?: string }
+
+/** The small chart, shaped like the data (card standard 5). */
+export type CardChart =
+  /** Counts by state: one column each, the value on its cap. */
+  | { kind: 'columns'; parts: ChartPart[] }
+  /** A whole in parts: one bar, a segment each, 2px apart. */
+  | { kind: 'segments'; parts: ChartPart[]; tall?: boolean }
+  /** A share as cells: one per thing counted (a close condition), its word inside. */
+  | { kind: 'cells'; parts: { key: Mark; label: string; sub: string; title: string }[] }
+  /** A set of sessions: a dot each; ring marks letters waiting unread. */
+  | { kind: 'dots'; parts: { key: Mark; ring: boolean; title: string }[]; left: string; right: string }
+  /** A time series: one column a day, the value on the highest and the last. */
+  | { kind: 'days'; parts: { label: string; value: number; title: string }[] }
+  /** Moments in a window: a tick each, newest right. */
+  | { kind: 'ticks'; parts: { minutesAgo: number; title: string }[]; spanMinutes: number }
+  /** Steps: a ring each, filled by its share; the last may be a dashed one to come. */
+  | { kind: 'steps'; parts: { label: string; sub: string; share: number | null; title: string; href?: string }[] }
+  /** One line of words in a state's colour mark (a note still holding, or not). */
+  | { kind: 'line'; key: Mark; text: string }
+
+export type CardException = { key: Mark; text: string; aside: string; href: string }
+
+/** A group of the block's rows, named on the card (the items card lists every open item, by group). */
+export type CardGroup = { key: CardState; label: string; count: number; href: string; chips: { id: string; text: string; aside: string; other: boolean; title: string }[] }
+
+export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
+
+export type CardSummary = {
+  /** The registered block id (plan-items). */
+  id: string
+  name: string
+  /** What it counts: G2 › R2, whole line, whole line · 30 d. */
+  scope: string
+  /** When it was worked out (ISO), and how often the page works it out again ("60 s", "when written"). */
+  at: string | null
+  every: string
+  main: { value: string; unit: string }
+  say: string
+  /** clear: nothing to watch; watch: has exceptions; unmeasured: the number could not be read. */
+  state: 'clear' | 'watch' | 'unmeasured'
+  exceptions: CardException[]
+  chart: CardChart | null
+  /** The full form, where the card's › and its number go. */
+  href: string
+  /** The system's numbers, or the line's own words (a note): drawn dashed and marked LINE. */
+  source: 'system' | 'line'
+  /** The size the block asks for when it has no exceptions; exceptions make a small card medium. */
+  size: CardSize
+  /** A number that is 0 with nothing else to say folds into the All clear row. */
+  zero?: boolean
+  /** The hero's and the list's extras. */
+  side?: string[]
+  legend?: ChartPart[]
+  second?: { name: string; aside: string; chart: CardChart; legend: string[] }
+  foot?: string[]
+  groups?: CardGroup[]
+  /** Numbers the block could not read from any reading (said on the card and in the text face). */
+  notMeasured?: string[]
+}
+
+/** The size a card is drawn at: exceptions make a small card medium; a zero with nothing to say folds away. */
+export function sizeOf(c: CardSummary): CardSize {
+  if (c.size === 'hero' || c.size === 'list') return c.size
+  if (c.zero && c.exceptions.length === 0) return 'clear'
+  if (c.exceptions.length > 0) return 'm'
+  return c.size
+}
+
+/** The card in one line of text (as=text, get_brief): the same four things the card draws. */
+export function cardText(c: CardSummary): string {
+  const head = `${c.name} [${c.scope}] ${c.main.value}${c.main.unit ? ` ${c.main.unit}` : ''} · ${c.say} · ${c.state}${c.source === 'line' ? ' · the line\'s own words' : ''}`
+  const ex = c.exceptions.map(e => `\n  ! ${e.text}${e.aside ? ` (${e.aside})` : ''}`).join('')
+  const nm = c.notMeasured?.length ? `\n  not measured: ${c.notMeasured.join('; ')}` : ''
+  return head + ex + nm
+}

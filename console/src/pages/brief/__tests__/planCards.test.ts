@@ -1,0 +1,140 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { linePlanBlock, type LedgerEntry, type LedgerLine } from '../lineBlocks'
+import { briefHash, parseBriefHash } from '../briefSpec'
+import { briefCards, planBase } from '../briefCards'
+import { CardGrid } from '../cards/Cards'
+import { cardText, sizeOf } from '../cards/cardTypes'
+import { PLAN_CARD_BLOCKS, planCards } from '../planCards'
+import { UI_BLOCKS, UI_PRESETS } from '../blockRegistry'
+
+// 2026-12-05, task m_01M947C1CQ (plan-page-story steps 2-3): the plan blocks get a summary form (cards) and a preset
+// plan; every card's number is its full form's, worked out by the block from the plan view, and the page counts nothing.
+
+const at = Date.parse('2026-12-05T06:00:00Z')
+const item = (id: string, over: Partial<LedgerEntry>): LedgerEntry => ({ id: `5-approvals/${id}`, kind: 'item', title: `item ${id}`, since: '2026-12-05T05:00:00Z', ...over })
+const prod = (n: number, of: number) => ({ progress: { done: n, total: of, unit: 'commits_on_prod' }, measured_by: 'commits' as const })
+const ledger: LedgerLine = {
+  id: '5-approvals',
+  goals: [{ id: '5-approvals/G1', title: 'phone approvals' }],
+  items: [
+    item('I3', { commits: ['bifrost-platform@7ca5243'], status: 'pending', ...prod(0, 1) }),
+    item('I4', { commits: ['bifrost-platform@b6dad8a', 'bifrost-platform@7ca5243'], status: 'pending', ...prod(1, 2) }),
+    item('I5', { work: ['LANE-X'], status: 'unknown', measured_by: 'commits' }),
+    item('I8', { work: ['LANE-LATE'], status: 'warn', until: '2026-12-04T01:00:00Z', measured_by: 'commits' }),
+    item('I9', { work: ['LANE-ON'], status: 'boundary', waiting_on: 'roster:2-lineage cut-over window', measured_by: 'commits' }),
+    item('I13', { work: ['LANE-Y'], status: 'boundary', waiting_on: 'I4 lands first', measured_by: 'commits' }),
+  ],
+  done: { count: 2, recent: [
+    item('I1', { commits: ['bifrost-platform@b6dad8a'], status: 'ok', ...prod(1, 1) }),
+    item('I11', { commits: ['bifrost-platform@efd4c23'], status: 'ok', ...prod(1, 1) }),
+  ] },
+  handed_in: [{ id: '11-station/I12', title: 'roster read to UI', from_line: '11-station' }],
+  rollup: { items_done: 2, items_open: 6, items_not_started: 0, items_total: 8, percent_done: 25, commits_done: 3, commits_total: 5, by_state: { ok: 2, pending: 2, unknown: 1, warn: 1, boundary: 2 } },
+}
+const view = () => {
+  const b = linePlanBlock('5-approvals', { ok: true, data: ledger }, at)
+  if (b.plan?.kind !== 'line') throw new Error('no line plan')
+  return { b, v: b.plan }
+}
+const base = '#brief?b=line-plan&line=5-approvals'
+const all = () => planCards(view().v, PLAN_CARD_BLOCKS, { line: '5-approvals', now: at, base })
+const byId = (id: string) => all().find(c => c.id === id)!
+
+describe('plan cards', () => {
+  it('registers every card block with its summary form, and the preset plan as a run of them', () => {
+    for (const id of PLAN_CARD_BLOCKS) {
+      const b = UI_BLOCKS.find(x => x.id === id)
+      expect(b, id).toBeDefined()
+      expect(b!.summary?.main, id).toBeTruthy()
+      expect(b!.summary?.reads.length, id).toBeGreaterThan(0)
+    }
+    const plan = UI_PRESETS.find(p => p.id === 'plan')!
+    expect(plan.blocks[0]).toBe('plan-conclusion')
+    expect(plan.blocks.every(b => (PLAN_CARD_BLOCKS as readonly string[]).includes(b))).toBe(true)
+  })
+
+  it('counts every item once in six groups, the conclusion and the items card the same numbers', () => {
+    const c = byId('plan-conclusion')
+    // 8 items: I3 I4 I8 being done, I9 I13 waiting, I5 not started, I1 I11 done.
+    expect(c.main).toEqual({ value: '25%', unit: 'done' })
+    expect(c.legend!.map(p => [p.key, p.value])).toEqual([['you', 0], ['idle', 0], ['waiting', 2], ['doing', 3], ['todo', 1], ['done', 2]])
+    const items = byId('plan-items')
+    expect(items.main).toEqual({ value: '6', unit: 'open of 8' })
+    expect(items.groups!.map(g => [g.key, g.count, g.chips.map(x => x.id)])).toEqual([
+      ['waiting', 2, ['I9', 'I13']], ['doing', 3, ['I8', 'I3', 'I4']], ['todo', 1, ['I5']], ['done', 2, ['I1', 'I11']],
+    ])
+    // Each group opens its rows in the full form.
+    expect(items.groups![0].href).toBe(`${base}&part=in-progress`)
+    expect(items.groups![3].href).toBe(`${base}&part=done`)
+    // Reached PROD by the line's own items' commits, in grey.
+    expect(c.second!.chart.kind === 'segments' && c.second!.chart.parts.map(p => p.value)).toEqual([2, 1, 1, 4])
+  })
+
+  it('names the past-due item as an exception and makes cards medium only when they have one', () => {
+    const items = byId('plan-items')
+    expect(items.exceptions.map(e => e.text)).toContain('I8 item I8: past its due date')
+    expect(items.state).toBe('watch')
+    expect(sizeOf(byId('plan-depends'))).toBe('s')
+    expect(byId('plan-depends').main.value).toBe('3')
+  })
+
+  it('folds a zero with nothing to say into All clear, and says unmeasured where the reads were not asked', () => {
+    expect(sizeOf(byId('plan-decisions'))).toBe('clear')
+    // Cards and questions were not read in this fixture: no 0 is claimed.
+    expect(byId('plan-needs-you').main.value).toBe('–')
+    expect(byId('plan-needs-you').state).toBe('unmeasured')
+    expect(byId('plan-idle').state).toBe('unmeasured')
+  })
+
+  it('draws the four sizes with a hover text on every mark', () => {
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: all() }))
+    expect(html).toContain('data-size="hero"')
+    expect(html).toContain('data-size="list"')
+    expect(html).toContain('data-card="cards-all-clear"')
+    expect(html).toContain('<title>Being done: 3 of 8</title>')
+    expect(html).toContain(`href="${base.replace(/&/g, '&amp;')}&amp;part=tiles,stages"`)
+  })
+
+  it('says the same four things on the text face', () => {
+    expect(cardText(byId('plan-items'))).toMatch(/^Items \[Whole line\] 6 open of 8 · every item once, grouped by state · watch\n {2}! I8 item I8: past its due date/)
+  })
+})
+
+describe('plan card addresses', () => {
+  it('opens the preset plan: every preset block as a card, the line-plan block built but not drawn', () => {
+    const s = parseBriefHash('#brief?preset=plan&line=10-cockpit&goal=G2')
+    expect(s.cards).toEqual(UI_PRESETS.find(p => p.id === 'plan')!.blocks)
+    expect(s.blocks).toEqual(['line-plan'])
+    expect(s.planFull).toBe(false)
+    expect(s.part).toBeNull()
+    expect(s.ignored).toBe(0)
+    // A goal pill keeps the preset and writes no b.
+    expect(briefHash({ ...s, goal: 'G1' })).toBe('#brief?preset=plan&line=10-cockpit&goal=G1')
+    expect(planBase(s)).toBe('#brief?b=line-plan&line=10-cockpit&goal=G2')
+  })
+
+  it('reads @s and form=summary as cards and a bare plan block as its full form, group= cutting the items', () => {
+    const s = parseBriefHash('#brief?b=plan-conclusion,plan-items@s&line=10-cockpit&group=idle')
+    expect(s.cards).toEqual(['plan-items'])
+    expect(s.blocks).toEqual(['line-plan'])
+    expect(s.part).toEqual(['tiles', 'stages'])
+    expect(s.planFull).toBe(true)
+    expect(s.group).toBe('idle')
+    expect(parseBriefHash('#brief?b=plan-items&line=x&group=idle').part).toEqual(['in-progress'])
+    expect(parseBriefHash('#brief?b=plan-items,plan-debt&form=summary&line=x').cards).toEqual(['plan-items', 'plan-debt'])
+    // An old address is as before.
+    const old = parseBriefHash('#brief?b=line-plan&line=x')
+    expect([old.cards, old.planFull, old.part]).toEqual([null, true, null])
+    expect(parseBriefHash('#brief?preset=nope&line=x').ignored).toBe(1)
+  })
+
+  it('works out the cards from the built blocks, the items cut to one group with group=', () => {
+    const { b } = view()
+    const s = parseBriefHash('#brief?preset=plan&line=5-approvals&group=doing')
+    const out = briefCards(s, [b], at)!
+    expect(out.cards.find(c => c.id === 'plan-items')!.groups!.map(g => g.key)).toEqual(['doing'])
+    expect(out.cards.find(c => c.id === 'plan-items')!.main.value).toBe('6')
+  })
+})
