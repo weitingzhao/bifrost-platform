@@ -249,8 +249,9 @@ modules:
       # Read-only Owner statistics share the exact Console contract, not the server tree.
       api/internal/approvalreadings: ["api/internal/approvalreadings", "api/internal/server/testdata/contract/readings"]
       # 2026-11-20: agentrt/agentrtapi folded in; its fuzz reads the console's
-      # agentRuntime.ts (the rest it read is under api).
-      api/internal/server: ["api", "config/agent-tasks.yaml", "config/domain-ownership.json", "console/src/api/agentRuntime.ts"]
+      # agentRuntime.ts (the rest it read is under api). 2026-12-05: the
+      # lineage warm test reads the window liveActivity.ts asks for.
+      api/internal/server: ["api", "config/agent-tasks.yaml", "config/domain-ownership.json", "console/src/api/agentRuntime.ts", "console/src/pages/brief/liveActivity.ts"]
       api/internal/statefile: ["api/internal/statefile"]
       api/internal/storedurability: ["api"]
       api/internal/testscope: ["api"]
