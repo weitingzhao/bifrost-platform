@@ -243,3 +243,31 @@ func TestQueryFailuresMakeAReadoutPartial(t *testing.T) {
 		t.Fatal("a failed query was not counted")
 	}
 }
+
+// 2026-12-05 PROD 80d4e922: the start-up warm's readout was partial (3341 commit messages not read yet, a fresh
+// process), kept a minute, and the first reader a minute later waited 7.4 s again. warm now computes again until
+// the readout is whole.
+func TestCacheWarmUntilWhole(t *testing.T) {
+	defer func(e time.Duration, n int) { warmEvery, warmTries = e, n }(warmEvery, warmTries)
+	warmEvery, warmTries = time.Millisecond, 5
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := newResultCache(func() time.Time { return now })
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		n := calls.Add(1)
+		return []Reading{{Name: "a", Window: w}}, n >= 2, nil
+	}
+	win := ClosedWindow(now, 1)
+	var db eventlog.DB = poolDB{}
+	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, func() Window { return win })
+	for i := 0; i < 200 && !c.whole(win); i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !c.whole(win) {
+		t.Fatalf("warm left the readout partial after %d computations", calls.Load())
+	}
+	time.Sleep(20 * time.Millisecond)
+	if calls.Load() != 2 {
+		t.Fatalf("warm computed %d times, want 2 (stop once whole)", calls.Load())
+	}
+}

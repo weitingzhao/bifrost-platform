@@ -61,7 +61,7 @@ func newResultCache(now func() time.Time) *resultCache {
 // readings answers win's readings from the cache or computes them once.
 // The list returned is the caller's own copy.
 func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lookups, win Window) ([]Reading, error) {
-	base := strconv.FormatInt(win.From.Unix(), 10) + "-" + strconv.FormatInt(win.To.Unix(), 10) + "/"
+	base := baseKey(win)
 	key := base + skippedSteps(ctx)
 	c.mu.Lock()
 	now := c.now()
@@ -138,29 +138,67 @@ func (c *resultCache) computeAndStore(ctx context.Context, key string, d eventlo
 }
 
 // warm computes the whole readout of win() in the background once the ledger
-// is connected (tries every 30 seconds for 10 minutes), so the first reader
-// after a start does not pay for a cold readout. A readout without the ledger
-// would be kept as if it were whole, so none is computed until db() answers.
+// is connected, so the first reader after a start does not pay for a cold
+// readout. A readout without the ledger would be kept as if it were whole, so
+// none is computed until db() answers. A fresh process has read no commit
+// message yet and its first readout is partial (unread commits, kept a minute);
+// the reads go on in the background, so warm computes again until the readout
+// is whole, each time in place of the partial one kept. It tries every
+// warmEvery, at most warmTries times in all.
 func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, win func() Window) {
 	if db == nil {
 		return
 	}
+	every, tries := warmEvery, warmTries
 	safego.Go("evalreadings.warm", func() {
-		for i := 0; i < 20; i++ {
-			if d := db(); d != nil {
-				if !pooled(d) {
-					return
-				}
-				var p Prom
-				if prom != nil {
-					p = prom()
-				}
-				_, _ = c.readings(context.Background(), d, p, lk, win())
+		for i := 0; i < tries; i++ {
+			if i > 0 {
+				time.Sleep(every)
+			}
+			d := db()
+			if d == nil {
+				continue
+			}
+			if !pooled(d) {
 				return
 			}
-			time.Sleep(30 * time.Second)
+			var p Prom
+			if prom != nil {
+				p = prom()
+			}
+			w := win()
+			c.dropPartial(w)
+			if _, err := c.readings(context.Background(), d, p, lk, w); err == nil && c.whole(w) {
+				return
+			}
 		}
 	})
+}
+
+// warmEvery and warmTries pace warm (variables so a test need not wait).
+var warmEvery, warmTries = 30 * time.Second, 20
+
+// whole reports whether the whole readout of w is kept and complete.
+func (c *resultCache) whole(w Window) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[baseKey(w)]
+	return ok && e.complete
+}
+
+// dropPartial forgets w's whole readout when it is partial, so the next
+// readings computes it again instead of serving the kept partial one.
+func (c *resultCache) dropPartial(w Window) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.m[baseKey(w)]; ok && !e.complete {
+		delete(c.m, baseKey(w))
+	}
+}
+
+// baseKey is the cache key of w's whole readout; a narrower request's key adds its skipped steps.
+func baseKey(w Window) string {
+	return strconv.FormatInt(w.From.Unix(), 10) + "-" + strconv.FormatInt(w.To.Unix(), 10) + "/"
 }
 
 func (c *resultCache) store(key string, e cacheEntry) {
