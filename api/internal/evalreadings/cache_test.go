@@ -7,8 +7,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
 )
+
+// poolDB stands for a pool: the cache refreshes a kept readout in the background only on one.
+type poolDB struct{}
+
+func (poolDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) { return nil, nil }
+func (poolDB) Acquire(context.Context) (*pgxpool.Conn, error)         { return nil, nil }
 
 // Origin: the Console's 7-day comparison (13 readings, compare=1) answered 502 on 87 of 102 requests over the day
 // to 2026-12-02 09:30 Chicago, each request recomputing both whole windows past the 15-second budget, and the page
@@ -48,7 +57,7 @@ func TestCacheServesFinishedWindowOnce(t *testing.T) {
 		t.Fatalf("previous window: calls %d, err %v", calls.Load(), err)
 	}
 	now = now.Add(cacheFull)
-	stale, _ := c.readings(context.Background(), nil, nil, Lookups{}, win)
+	stale, _ := c.readings(context.Background(), poolDB{}, nil, Lookups{}, win)
 	if len(stale) != 2 {
 		t.Fatalf("past cacheFull the kept readout is served: %v", stale)
 	}
@@ -75,7 +84,7 @@ func TestCacheServesStaleWhileOneRefreshRuns(t *testing.T) {
 	gate := make(chan struct{})
 	c := stubCache(&now, true, &calls, nil)
 	win := ClosedWindow(now, 1)
-	_, _ = c.readings(context.Background(), nil, nil, Lookups{}, win)
+	_, _ = c.readings(context.Background(), poolDB{}, nil, Lookups{}, win)
 	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
 		calls.Add(1)
 		<-gate
@@ -83,7 +92,7 @@ func TestCacheServesStaleWhileOneRefreshRuns(t *testing.T) {
 	}
 	now = now.Add(cacheFull + time.Minute)
 	for i := 0; i < 3; i++ {
-		got, err := c.readings(context.Background(), nil, nil, Lookups{}, win)
+		got, err := c.readings(context.Background(), poolDB{}, nil, Lookups{}, win)
 		if err != nil || got[0].Name != "a" {
 			t.Fatalf("stale read %d: %v %v", i, got, err)
 		}
@@ -91,7 +100,7 @@ func TestCacheServesStaleWhileOneRefreshRuns(t *testing.T) {
 	close(gate)
 	waitCalls(t, &calls, 2)
 	for i := 0; i < 200; i++ {
-		if got, _ := c.readings(context.Background(), nil, nil, Lookups{}, win); got[0].Name == "fresh" {
+		if got, _ := c.readings(context.Background(), poolDB{}, nil, Lookups{}, win); got[0].Name == "fresh" {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -111,6 +120,31 @@ func TestCacheNarrowRequestUsesWholeReadout(t *testing.T) {
 	}
 	if got, _ := c.readings(narrow, nil, nil, Lookups{}, win); len(got) != 2 || calls.Load() != 1 {
 		t.Fatalf("narrow request recomputed: calls %d, got %v", calls.Load(), got)
+	}
+}
+
+// 2026-12-05 CI ci-platform-6xjjd: the start-up warm and a request computed at once on the one connection a server
+// test hands the ledger (TestRuleApproveOnTheRealPath), and pgx panicked "slow write timer already active". On a
+// single connection nothing is computed in the background: a stale readout is computed again in the request.
+func TestCacheSingleConnectionComputesInTheRequest(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := stubCache(&now, true, &calls, nil)
+	win := ClosedWindow(now, 1)
+	var conn eventlog.DB = &pgx.Conn{}
+	c.warm(func() eventlog.DB { return conn }, nil, Lookups{}, func() Window { return win })
+	time.Sleep(20 * time.Millisecond)
+	if calls.Load() != 0 {
+		t.Fatalf("warm computed on a single connection: %d", calls.Load())
+	}
+	_, _ = c.readings(context.Background(), conn, nil, Lookups{}, win)
+	now = now.Add(cacheFull + time.Minute)
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		calls.Add(1)
+		return []Reading{{Name: "fresh", Window: w}}, true, nil
+	}
+	if got, _ := c.readings(context.Background(), conn, nil, Lookups{}, win); got[0].Name != "fresh" || calls.Load() != 2 {
+		t.Fatalf("stale on one connection: got %v, calls %d", got, calls.Load())
 	}
 }
 

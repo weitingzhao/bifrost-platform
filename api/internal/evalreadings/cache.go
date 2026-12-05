@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
@@ -75,7 +76,7 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 	if ok && now.Before(e.until) {
 		return slices.Clone(e.list), nil
 	}
-	if ok && e.complete {
+	if ok && e.complete && pooled(d) {
 		rctx := ctx
 		if key == base {
 			// The whole readout is refreshed whole: the narrow request's skipped steps must not reach it.
@@ -94,6 +95,18 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// pooled reports whether d gives each transaction a connection of its own (a
+// pool). One connection serves one caller at a time: pgx panics with "slow
+// write timer already active" when two goroutines use it at once, so the reads
+// that run beside a request (warm, the refresh of a kept readout) run only on a
+// pool; on one connection a stale readout is computed again in the request.
+func pooled(d eventlog.DB) bool {
+	_, ok := d.(interface {
+		Acquire(context.Context) (*pgxpool.Conn, error)
+	})
+	return ok
 }
 
 // refresh starts one background computation of key unless one is running.
@@ -135,6 +148,9 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 	safego.Go("evalreadings.warm", func() {
 		for i := 0; i < 20; i++ {
 			if d := db(); d != nil {
+				if !pooled(d) {
+					return
+				}
 				var p Prom
 				if prom != nil {
 					p = prom()
