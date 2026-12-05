@@ -16,7 +16,7 @@ import (
 // #861 #872 read-only; #873 #879 #883 #886 the reversible gpu-strata-profile,
 // four in one day, #883's push answered 429 four times) were registered
 // node-run recipes that still reached the Owner's phone for a code (LAW-6 七
-// ①, LAW-6 一). The cards in ../hostrecipe/testdata are the hostrecipe package's
+// ①, LAW-6 一). The cards in testdata/hostrecipe are copies of the hostrecipe package's
 // real node-run renders. A recipe card of a class switched on is approved by
 // the platform as it is made and only the recipe token claims it. Positive
 // controls: one changed byte, a class switched off and no register each leave
@@ -26,7 +26,7 @@ import (
 func recipeService(t *testing.T, classes string) *Service {
 	t.Helper()
 	svc := New(filepath.Join(t.TempDir(), "approvals"), nil)
-	if err := svc.LoadHostRecipes("../hostrecipe/testdata/register.txt", classes); err != nil {
+	if err := svc.LoadHostRecipes("testdata/hostrecipe/register.txt", classes); err != nil {
 		t.Fatal(err)
 	}
 	return svc
@@ -34,7 +34,7 @@ func recipeService(t *testing.T, classes string) *Service {
 
 func card(t *testing.T, name string) string {
 	t.Helper()
-	b, err := os.ReadFile("../hostrecipe/testdata/" + name)
+	b, err := os.ReadFile("testdata/hostrecipe/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestOnlyExactRecipesOfAClassSwitchedOnSkipTheOwner(t *testing.T) {
 	if res := buildOwnerRun(svc, card(t, "card-profile.sh"), twoLines); res.Approval.Recipe != "gpu-strata-profile" || res.Approval.Runner != actions.RunnerOwner {
 		t.Fatalf("reversible = %+v", res.Approval)
 	}
-	if err := svc.LoadHostRecipes("../hostrecipe/testdata/register.txt", "everything"); err == nil {
+	if err := svc.LoadHostRecipes("testdata/hostrecipe/register.txt", "everything"); err == nil {
 		t.Fatal("unknown class accepted")
 	}
 }

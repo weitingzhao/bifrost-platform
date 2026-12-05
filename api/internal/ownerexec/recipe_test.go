@@ -14,13 +14,13 @@ import (
 // nothing run here. Positive control: the exact rendered card runs.
 func TestRecipeLoopRunsOnlyWhatItsOwnRegisterVerifies(t *testing.T) {
 	read := func(name string) string {
-		b, err := os.ReadFile("../hostrecipe/testdata/" + name)
+		b, err := os.ReadFile("testdata/hostrecipe/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(b)
 	}
-	reg, err := LoadRecipeRegister("../hostrecipe/testdata/register.txt")
+	reg, err := LoadRecipeRegister("testdata/hostrecipe/register.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
