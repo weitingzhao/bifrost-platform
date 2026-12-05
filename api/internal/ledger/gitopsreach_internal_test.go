@@ -161,3 +161,30 @@ func TestGitopsReachReadsThePathListFirst(t *testing.T) {
 		t.Fatalf("engine reads newest first: %+v", want)
 	}
 }
+
+// Origin: 事故 2026-12-05, 10-cockpit/I2 read 12 engine commits not on PROD
+// after the newest synced pin named an engine commit the lineage does not
+// keep: the rule found no pinned commit and settled nothing. The pin's own
+// sha decides; the commit after it stays not live (control).
+func TestGitopsReachEnginePinOfAnUnkeptCommit(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 16, 47, 0, 0, time.UTC)
+	commits := []Commit{
+		{Repo: "bifrost-trade-infra", SHA: "p1", At: t0, Landed: true, Subject: "platform-prod: ui-engine 654b23bd2a840623693cfbc006f4ccb50d65721c (STG-checked)"},
+		{Repo: "bifrost-engine", SHA: "c760a62e", At: t0.Add(-72 * time.Hour), Landed: true},
+		{Repo: "bifrost-engine", SHA: "after", At: t0.Add(time.Hour), Landed: true},
+	}
+	pin := "654b23bd2a840623693cfbc006f4ccb50d65721c"
+	f := reachFake{
+		lists: map[string]map[string][]string{
+			"k8s/overlays/platform-prod@r9": {"p1": {"k8s/overlays/platform-prod/ui-engine.yaml"}},
+		},
+		anc: map[string]bool{"bifrost-engine@c760a62e@" + pin: true, "bifrost-engine@after@" + pin: false},
+	}
+	applyGitopsReach(commits, f.facts(reachApps))
+	if !commits[1].ProdAt.Equal(t0) {
+		t.Fatalf("an engine commit before the pin reaches PROD at the pin: %v", commits[1].ProdAt)
+	}
+	if !commits[2].ProdAt.IsZero() {
+		t.Fatalf("an engine commit after the pin must stay not live: %v", commits[2].ProdAt)
+	}
+}

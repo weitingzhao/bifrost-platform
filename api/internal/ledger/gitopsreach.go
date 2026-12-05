@@ -196,7 +196,13 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 		if !yes {
 			continue
 		}
+		// The pinned engine commit as the lineage has it, else as the pin
+		// names it: the lineage keeps only commits it can attribute, and a
+		// pin of one it does not keep still pins every engine commit before
+		// it (事故 2026-12-05, 12 engine commits read not on PROD after a pin
+		// of an unkept commit). Gitea resolves a short sha.
 		prefix := enginePinSubject.FindStringSubmatch(p.Subject)[1]
+		pinned = prefix
 		for _, c := range commits {
 			if c.Repo == reachEngineRepo && strings.HasPrefix(c.SHA, prefix) {
 				pinned = c.SHA
