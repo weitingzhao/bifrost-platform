@@ -123,6 +123,13 @@ func sessionWait(ctx context.Context) time.Duration {
 // read the same commit twice.
 var sessionReading sync.Map
 
+// commitReadSlots bounds the commit messages read from Gitea at once in this
+// process, over every readout: a fresh process reads thousands, and 8 a
+// readout, three windows at once, in two processes of two environments held
+// Gitea at 3.5 cores and timed the landings out (incident 2026-12-05 09:00
+// CT). The readouts are served partial meanwhile.
+var commitReadSlots = make(chan struct{}, 3)
+
 // sessionsOf names the session of each commit (trailersOf).
 func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (map[[2]string]string, int) {
 	t, unread := trailersOf(ctx, read, commits)
@@ -133,7 +140,7 @@ func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 	return out, unread
 }
 
-// trailersOf reads the trailers of each commit, at most 8 at a time; a
+// trailersOf reads the trailers of each commit, at most cap(commitReadSlots) at a time in the process; a
 // commit whose message cannot be read names no session and no Work. unread
 // counts the commits whose message was not read before the budget ran out
 // (they name none in this readout).
@@ -166,7 +173,7 @@ func trailersOf(ctx context.Context, read CommitMessage, commits map[[2]string]b
 		bg, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		var wg sync.WaitGroup
-		slots := make(chan struct{}, 8)
+		slots := commitReadSlots
 		for _, c := range todo {
 			key := c[0] + "@" + c[1]
 			if _, busy := sessionReading.LoadOrStore(key, true); busy {

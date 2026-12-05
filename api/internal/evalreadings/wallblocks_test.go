@@ -294,3 +294,50 @@ func TestWallBlocksBatchCandidateNamesNoSeat(t *testing.T) {
 		t.Fatalf("got %v, want the candidate under batch and the single run under its seat", got)
 	}
 }
+
+// Incident 2026-12-05 09:00 CT: a fresh process read thousands of commit messages, 8 a readout and three
+// readouts at once, and with STG and PROD both starting held Gitea at 3.5 cores. Every readout of the process
+// now shares cap(commitReadSlots) reads. Positive control: the reads all happen.
+func TestCommitReadsShareOneCapInTheProcess(t *testing.T) {
+	var now, peak, total int
+	var mu sync.Mutex
+	read := func(ctx context.Context, repo, sha string) (string, bool, error) {
+		mu.Lock()
+		now++
+		total++
+		if now > peak {
+			peak = now
+		}
+		mu.Unlock()
+		time.Sleep(2 * time.Millisecond)
+		mu.Lock()
+		now--
+		mu.Unlock()
+		return "x\n\nClaude-Session: local_cap", true, nil
+	}
+	var wg sync.WaitGroup
+	for r := 0; r < 3; r++ {
+		commits := map[[2]string]bool{}
+		for i := 0; i < 20; i++ {
+			commits[[2]string{"cap-repo", "cap" + string(rune('a'+r)) + string(rune('a'+i))}] = true
+		}
+		wg.Add(1)
+		go func() { defer wg.Done(); trailersOf(context.Background(), read, commits) }()
+	}
+	wg.Wait()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		mu.Lock()
+		n := total
+		mu.Unlock()
+		if n == 60 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if peak > cap(commitReadSlots) || total != 60 {
+		t.Fatalf("peak %d reads at once (cap %d), %d of 60 read", peak, cap(commitReadSlots), total)
+	}
+}
