@@ -14,6 +14,8 @@ import { fetchLedgerLine, fetchLedgerLines } from '@/api/ledgerLines'
 import { fetchLineReadings } from '@/api/lineReadings'
 import { fetchQuestionList } from '@/api/questions'
 import { fetchSeatCard, fetchTeam } from '@/api/seatCard'
+import { fetchAgentThreads } from '@/api/agentThreads'
+import { fetchCoordinatorNote } from '@/api/agentRuntimeBus'
 
 afterEach(() => wire.read.mockReset())
 
@@ -89,4 +91,16 @@ it('keeps a commit nobody handed in as none through the engine, by the platform 
   wire.read.mockResolvedValueOnce(json(envelope({ error: 'not_found' }, [{ source: '/api/v1/agentrt/delivery', outcome: 'error', receivedAt: 'x', status: 404 }])))
   expect(await fetchCommitDelivery('abcdef1')).toEqual({ state: 'none' })
   expect(asked(0)).toEqual({ path: '/engine/v1/delivery', query: { read: 'stages', commit: 'abcdef1' } })
+})
+
+// 2026-12-05, I28 second batch: engine 0.25.0 lists agents/threads and agents/thread-messages, which these views read directly.
+it('reads the threads and the coordinator thread through the engine once it lists them', async () => {
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['threads', 'thread-messages'] } })
+  wire.read.mockResolvedValueOnce(json(envelope({ threads: [{ thread: 't1' }] })))
+  expect((await fetchAgentThreads()).threads).toEqual([{ thread: 't1' }])
+  expect(asked(0)).toEqual({ path: '/engine/v1/agents', query: { read: 'threads' } })
+
+  wire.read.mockResolvedValueOnce(json(envelope({ actor: 'owner', with: 'thread:c', messages: [{ from: 'thread:c', to: 'owner', kind: 'note', body: 'b', created_at: 'a' }] })))
+  expect((await fetchCoordinatorNote('thread:c')).note).toEqual({ body: 'b', at: 'a' })
+  expect(asked(1)).toEqual({ path: '/engine/v1/agents', query: { read: 'thread-messages', with: 'thread:c', limit: '50' } })
 })

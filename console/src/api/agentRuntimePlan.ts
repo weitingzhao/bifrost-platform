@@ -138,8 +138,8 @@ export async function fetchImportRequest(root = PLAN_ROOT, signal?: AbortSignal)
   let after = 0
   for (let pages = 0; ; pages++) {
     if (pages === IMPORT_HEAD_PAGES) throw new Error(`Plan events: no import head in the first ${IMPORT_HEAD_PAGES} pages of plan:${root}.`)
-    const page = await authedFetch('Plan events', `/api/v1/agentrt/events?${new URLSearchParams({ stream: `plan:${root}`, after_seq: String(after) })}`, { signal })
-    const events: unknown = await page.json()
+    const events = await readThroughEngine<unknown>('agents', 'events', { stream: `plan:${root}`, after_seq: String(after) }, async () =>
+      (await authedFetch('Plan events', `/api/v1/agentrt/events?${new URLSearchParams({ stream: `plan:${root}`, after_seq: String(after) })}`, { signal })).json(), signal)
     const head = importHead(events)
     if (head.artifact !== '') {
       const body = await readThroughEngine<unknown>('agents', 'artifact', { artifact: head.artifact }, async () => {
