@@ -260,10 +260,32 @@ const workforceBuildTimeout = 2 * time.Minute
 // than workforceTTL is served as is; an older one is served at once while one
 // rebuild runs in the background, so a page waits for a build only when
 // there has never been one since the process started (read_at says how old
-// an answer is). Nothing builds before the first request: a build at start
-// would share the database with whatever else starts.
+// an answer is). Nothing builds at start itself, which would share the
+// database with whatever else starts; Warm builds the first one a little
+// later.
 func NewWorkforceRoute(s *Scanner, in WorkforceInputs) WorkforceRoute {
 	return WorkforceRoute{Scanner: s, In: in, cache: &workforceCache{}}
+}
+
+// WorkforceWarmAfter is how long after a start the first build runs on its
+// own: late enough not to share the database with the start itself, early
+// enough that the first page after a rollout finds an answer in memory
+// instead of waiting inputWait for the cold ledgers (5 s on PROD 12-05).
+const WorkforceWarmAfter = 20 * time.Second
+
+// Warm schedules one build after d unless a request has built one by then.
+func (rt WorkforceRoute) Warm(d time.Duration) {
+	if rt.cache == nil {
+		return
+	}
+	time.AfterFunc(d, func() {
+		c := rt.cache
+		c.mu.Lock()
+		if !c.have {
+			rt.startBuildLocked()
+		}
+		c.mu.Unlock()
+	})
 }
 
 // startBuildLocked starts one build unless one runs; cache.mu is held.

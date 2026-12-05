@@ -463,7 +463,9 @@ func (s *Server) mountCatalog(r chi.Router) {
 		}
 		return out, nil
 	}
-	viewer.Method(http.MethodGet, "/catalog/workforce", catalog.NewWorkforceRoute(s.catalogScanner(), workforce))
+	workforceRoute := catalog.NewWorkforceRoute(s.catalogScanner(), workforce)
+	workforceRoute.Warm(catalog.WorkforceWarmAfter)
+	viewer.Method(http.MethodGet, "/catalog/workforce", workforceRoute)
 	viewer.Method(http.MethodGet, "/catalog/repo-users", catalog.RepoUsersRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/universe", catalog.UniverseRoute{Scanner: s.catalogScanner()})
 	viewer.Method(http.MethodGet, "/catalog/repositories", catalog.RepositoriesRoute{Scanner: s.catalogScanner()})

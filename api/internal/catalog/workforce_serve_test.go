@@ -365,3 +365,45 @@ func TestWorkforceSeatWithNoThreadIsNoSignalNotPartial(t *testing.T) {
 		})
 	}
 }
+
+// Origin: 2026-12-05, a line's plan page opened after a PROD rollout waited
+// 4.98 s on GET /catalog/workforce: the first request after a start built
+// the cold answer itself and waited inputWait for the ledgers. Warm builds it
+// in the background, so the first page finds it in memory.
+// Control: a route already built by a request is not built again by Warm.
+func TestWorkforceWarmBuildsBeforeTheFirstRequest(t *testing.T) {
+	s := &Scanner{Kept: memKept{}, Now: func() time.Time { return time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC) }}
+	var builds atomic.Int32
+	in := WorkforceInputs{Edges: func(context.Context) (json.RawMessage, time.Time, error) {
+		builds.Add(1)
+		return nil, time.Time{}, nil
+	}}
+	rt := NewWorkforceRoute(s, in)
+	rt.Warm(time.Millisecond)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		rt.cache.mu.Lock()
+		have := rt.cache.have
+		rt.cache.mu.Unlock()
+		if have {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("Warm never built the answer")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	w := httptest.NewRecorder()
+	rt.ServeHTTP(w, httptest.NewRequest("GET", "/catalog/workforce", nil))
+	if w.Code != 200 || builds.Load() != 1 {
+		t.Fatalf("the first request is served from the warm build: code=%d builds=%d", w.Code, builds.Load())
+	}
+
+	ctl := NewWorkforceRoute(s, in)
+	ctl.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/catalog/workforce", nil))
+	ctl.Warm(time.Millisecond)
+	time.Sleep(50 * time.Millisecond)
+	if n := builds.Load(); n != 2 {
+		t.Errorf("control: Warm after a request's build builds nothing, builds=%d", n)
+	}
+}
