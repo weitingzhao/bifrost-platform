@@ -42,10 +42,10 @@ func (f reachFake) facts(apps []SyncedApp) reachFacts {
 func TestGitopsReachInfraUnderAnAutoSyncedProdPath(t *testing.T) {
 	t0 := time.Date(2026, 12, 5, 1, 0, 0, 0, time.UTC)
 	commits := []Commit{
-		{Repo: "bifrost-trade-infra", SHA: "a1", At: t0, Landed: true},                // under, synced: live
-		{Repo: "bifrost-trade-infra", SHA: "a2", At: t0.Add(time.Hour), Landed: true}, // under, after the synced revision
-		{Repo: "bifrost-trade-infra", SHA: "a3", At: t0, Landed: true},                // under the not auto-synced app
-		{Repo: "bifrost-trade-infra", SHA: "a4", At: t0, Landed: true},                // one file outside the path
+		{Repo: "bifrost-trade-infra", SHA: "a1", At: t0, Landed: true},                   // under, synced: live
+		{Repo: "bifrost-trade-infra", SHA: "a2", At: t0.Add(time.Hour), Landed: true},    // under, after the synced revision
+		{Repo: "bifrost-trade-infra", SHA: "a3", At: t0, Landed: true},                   // under the not auto-synced app
+		{Repo: "bifrost-trade-infra", SHA: "a4", At: t0, Landed: true},                   // one file outside the path
 		{Repo: "bifrost-trade-infra", SHA: "a6", At: t0, Landed: true, LandedSHA: "a6m"}, // rebased on landing: read by its main commit
 	}
 	// r9's list under platform-prod: a2 came after r9, so it is not in it;

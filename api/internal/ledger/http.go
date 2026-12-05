@@ -315,9 +315,14 @@ func goalOf(id, line string, latest map[string]Version) string {
 }
 
 // DoneView is how many of a line's items are done, and the latest few.
+// All is every done item, newest evidence first, only on request (?done=all,
+// or ?done=<line>/R<n> for the ones that were in that round): a line's page
+// counted 5 of its 9 done items by the latest few (10-cockpit, 2026-12-05).
 type DoneView struct {
 	Count  int        `json:"count"`
 	Recent []ItemView `json:"recent"`
+	All    []ItemView `json:"all,omitempty"`
+	every  []ItemView
 }
 
 // RefView flags an item citing a standard that changed after the item was
@@ -607,6 +612,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	sort.Slice(done, func(i, j int) bool { return latestEvidence(done[i]).After(latestEvidence(done[j])) })
 	d.Done.Count = len(done)
+	d.Done.every = append([]ItemView{}, done...)
 	if len(done) > recentDone {
 		done = done[:recentDone]
 	}
@@ -796,7 +802,26 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		}
 		d = underGoal(d, p, line, latest)
 	}
+	if q := strings.TrimSpace(r.URL.Query().Get("done")); q != "" {
+		d.Done.All = doneIn(d.Done.every, q)
+	}
 	rt.Host.JSON(w, http.StatusOK, d)
+}
+
+// doneIn is the done items ?done= asks for: all of them, or those that were
+// in one round (named now or in an earlier stay).
+func doneIn(every []ItemView, q string) []ItemView {
+	out := []ItemView{}
+	for _, iv := range every {
+		in := q == "all" || iv.Round == q
+		for _, st := range iv.Rounds {
+			in = in || st.Round == q
+		}
+		if in {
+			out = append(out, iv)
+		}
+	}
+	return out
 }
 
 // underGoal is a line's page cut to one goal (?parent=): that goal, and the
@@ -833,6 +858,7 @@ func underGoal(d LineDetail, goal, line string, latest map[string]Version) LineD
 	d.Standards = std
 	d.Items, d.Decided, d.HandedOut = keep(d.Items), keep(d.Decided), keep(d.HandedOut)
 	d.Done.Recent = keep(d.Done.Recent)
+	d.Done.every = keep(d.Done.every)
 	d.Done.Count = d.Rollup.ItemsDone
 	refs := []RefView{}
 	for _, r := range d.Refs {

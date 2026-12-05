@@ -623,9 +623,12 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; open_only?: boolean; parent?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; open_only?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
-    const q = input.parent ? `?parent=${encodeURIComponent(input.parent)}` : ''
+    const params = new URLSearchParams()
+    if (input.parent) params.set('parent', input.parent)
+    if (input.done) params.set('done', input.done)
+    const q = params.size ? `?${params.toString()}` : ''
     const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}${q}`)
     if (input.open_only && page && typeof page === 'object' && !Array.isArray(page)) return note(ledgerOpenOnly(page as Record<string, unknown>))
     return note(page)

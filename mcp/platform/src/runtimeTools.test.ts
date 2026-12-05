@@ -506,6 +506,14 @@ describe('ledger reads', () => {
     const whole = (await getLedger({ line: '6-compute' }, d)) as Record<string, unknown>
     assert.ok(Array.isArray(whole.standards))
   })
+  // 2026-12-05: the plan page counted 5 of 10-cockpit's 9 done items from done.recent; done asks for all of them.
+  it('done and parent go to the page read', async () => {
+    const { d, calls } = deps()
+    await getLedger({ line: '10-cockpit', parent: '10-cockpit/G1', done: '10-cockpit/R1' }, d)
+    await getLedger({ line: '10-cockpit' }, d)
+    assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?parent=10-cockpit%2FG1&done=10-cockpit%2FR1',
+      '/api/v1/agentrt/ledger/lines/10-cockpit'])
+  })
   it('get_ledger_entry with a line id says how to read the line', async () => {
     const { d, calls } = deps()
     await assert.rejects(getLedgerEntry({ id: '6-compute' }, d), /get_ledger line=6-compute/)
