@@ -10,7 +10,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { getRequest, listRequests, requestAction, waitForRequest } from './approvalTools.js'
 import { registerQuestionTools } from './registerQuestions.js'
-import { carriesOwnToken, classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
+import { classifyAction, jsonResult, platformDelete, platformGet, platformGetText, platformGetViewed, platformPost } from './platformClient.js'
 import { registerPrometheusBridge } from './prometheusBridge.js'
 import { registerApproveBridge } from './registerApprove.js'
 import { registerLocalBridge } from './registerLocal.js'
@@ -56,7 +56,7 @@ import { scopeToolHandlers } from './toolContext.js'
 import { asCaller, bifrostSessionId, sessionFellBack } from './sessionId.js'
 import { getReleaseWindow, holdReleaseWindow, releaseReleaseWindow } from './windowTools.js'
 import { presenceSkip, registerPresence } from './presence.js'
-import { serveShared } from './httpServe.js'
+import { keyCheck, serveShared } from './httpServe.js'
 import { registerPlanImportTools } from './registerPlanImport.js'
 import { CATALOG_INDEX_PATH, GET_CATALOG_INDEX_DESCRIPTION, GET_OWNER_DESCRIPTION, GET_UNPERCEIVED_DESCRIPTION, ownerPath, unperceivedPath, CATALOG_STATUS_PATH, GET_DOMAIN_STATUS_DESCRIPTION, domainPath, GET_DOMAIN_DESCRIPTION, packageUsersPath, GET_PACKAGE_USERS_DESCRIPTION, taskPath, FIND_BY_TASK_DESCRIPTION, SEATS_PATH, GET_SEATS_DESCRIPTION, seatCardPath, GET_SEAT_CARD_DESCRIPTION, REPOSITORIES_PATH, GET_CATALOG_REPOSITORIES_DESCRIPTION, repoUsersPath, GET_REPO_USERS_DESCRIPTION, WORKFORCE_PATH, GET_WORKFORCE_DESCRIPTION, agentThreadsPath, GET_AGENT_THREADS_DESCRIPTION } from './catalogTools.js'
 import { CI_SCORECARD_PATH, FULL_CI_PATH, GET_CI_SCORECARD_DESCRIPTION, fullCICheckPath, unitConfigPath, unitRunsPath, unitScopePath } from './unitsTools.js'
@@ -1463,13 +1463,16 @@ async function main() {
   // MCP_HTTP: one server shared by every session (a port, or the supervisor's socket); each new caller registers.
   const shared = process.env.MCP_HTTP?.trim()
   if (shared) {
+    // A port is open to every login on the machine: it is served only with a connection key (the supervisor's).
+    const key = process.env.MCP_HTTP_KEY?.trim() || undefined
+    if (/^\d+$/.test(shared) && !key) throw new Error('MCP_HTTP=<port> needs MCP_HTTP_KEY; launchd runs it through supervisor.ts')
     await serveShared(
       server,
       shared,
       (thread, harness) => {
         if (skip === undefined) asCaller(thread, presence, harness)
       },
-      carriesOwnToken,
+      keyCheck(key),
     )
     return
   }

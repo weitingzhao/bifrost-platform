@@ -8,9 +8,10 @@
  *   session, not the server. A Codex thread in a call's _meta still wins (toolContext.ts).
  * - X-Bifrost-Harness: claude, codex or other.
  *
- * The token level is the server's (one shared server per .mcp.json entry, as before). A request must carry that
- * same token (Authorization: Bearer), so the local port grants no more than the token already does; the client
- * sends it from a headersHelper that reads it the way the stdio server did (tokenResolve.ts).
+ * The platform token stays in the server, read as the stdio server read it (tokenResolve.ts); no client ever holds
+ * it. A client proves it runs as this machine's user with a connection key instead (Authorization: Bearer <key>):
+ * random, made by the supervisor into a 0600 file (supervisor.ts connectionKey) and handed to the child as MCP_HTTP_KEY, sent by the client's headersHelper
+ * (shared/headers.sh). The key grants what the same user could already do, and no other login on the machine.
  * Only loopback is served, and a request with an Origin header is refused, so a web page cannot reach it (DNS
  * rebinding, MCP transport spec "Security Warning").
  *
@@ -20,7 +21,7 @@
  * hangs up cancels its calls. The server starts no stream of its own (GET is 405): nothing here sends a
  * notification that is not part of a call.
  */
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Transport, TransportSendOptions } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
@@ -78,7 +79,7 @@ export class SharedTransport implements Transport {
   private readonly byClient = new Map<string, string>()
   private readonly threads = new Set<string>()
 
-  /** authorized: whether a request's Authorization header may use this server (platformClient carriesOwnToken). */
+  /** authorized: whether a request's Authorization header may use this server (keyCheck). */
   constructor(
     private readonly onCaller?: (thread: string, harness: string) => void,
     private readonly authorized: (authorization: string | undefined) => boolean = () => true,
@@ -118,7 +119,7 @@ export class SharedTransport implements Transport {
   async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const refused = refusal(req)
     if (refused) return plain(res, refused[0], refused[1])
-    if (!this.authorized(header(req, 'authorization'))) return plain(res, 401, 'this server answers only its own token', { 'WWW-Authenticate': 'Bearer' })
+    if (!this.authorized(header(req, 'authorization'))) return plain(res, 401, 'connection key required (shared/headers.sh)', { 'WWW-Authenticate': 'Bearer' })
     if (req.method === 'DELETE') return plain(res, 200, '')
     if (req.method !== 'POST') return plain(res, 405, 'POST only', { Allow: 'POST, DELETE' })
     let body: unknown
@@ -189,6 +190,16 @@ export class SharedTransport implements Transport {
       mine.push(ours)
       deliver({ ...m, id: ours })
     }
+  }
+}
+
+/** Whether an Authorization header carries key (constant time); with no key every request may. */
+export function keyCheck(key: string | undefined): (authorization: string | undefined) => boolean {
+  if (!key) return () => true
+  const want = Buffer.from(`Bearer ${key}`)
+  return (authorization) => {
+    const given = Buffer.from(authorization ?? '')
+    return given.length === want.length && timingSafeEqual(given, want)
   }
 }
 

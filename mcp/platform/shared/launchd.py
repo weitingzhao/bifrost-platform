@@ -9,14 +9,10 @@
 Each runs `node <workspace>/bifrost-platform/mcp/platform/src/supervisor.ts` with MCP_SUPERVISOR_HTTP=<port>
 (supervisor.ts mainHttp). No token goes into a plist: a server reads its own (tokenResolve.ts).
 
-A client reaches one with {"type": "http", "url": "http://127.0.0.1:<port>/mcp", "headersHelper": <helper>}.
-The helper prints a JSON object of headers, run by the client with the session's environment:
-  Authorization      Bearer <the token named by the entry's PLATFORM_TOKEN_ENV_KEY, read as tokenResolve.ts
-                     reads it>; a server with a token answers nothing else (platformClient.ts carriesOwnToken)
-  X-Bifrost-Session  CODEX_THREAD_ID, else CLAUDE_CODE_HOST_SESSION_ID (sessionId.ts order)
-  X-Bifrost-Harness  codex or claude
-The helper reads the token file, so it is the token file's owner's to write (11-station), not this script's.
-bifrost-approve (the admin token) and bifrost-trade-api stay stdio.
+A client reaches one with {"type": "http", "url": "http://127.0.0.1:<port>/mcp", "headersHelper": "headers.sh <port>"}
+(`plan` prints them). headers.sh sends the session (X-Bifrost-Session / X-Bifrost-Harness) and the connection key
+the supervisor keeps for that port (supervisor.ts connectionKey, a 0600 file; not a platform credential). The
+platform token stays in the server, read as the stdio server read it. bifrost-approve and bifrost-trade-api stay stdio.
 
 Undo: .mcp.json back to the stdio entries, then uninstall.
 """
@@ -35,7 +31,6 @@ SUPERVISOR = WORKSPACE / 'bifrost-platform' / 'mcp' / 'platform' / 'src' / 'supe
 AGENTS = Path.home() / 'Library' / 'LaunchAgents'
 LOGS = Path.home() / 'Library' / 'Logs' / 'bifrost-mcp'
 LABEL = 'lan.bifrost.mcp.'
-HEADERS_HELPER = '<the headers helper, given the entry token key: see the docstring>'
 
 
 def servers() -> dict:
@@ -66,7 +61,10 @@ def plist(name: str, spec: dict, node: str) -> dict:
 
 
 def client_entry(spec: dict) -> dict:
-    return {'type': 'http', 'url': f'http://127.0.0.1:{spec["port"]}/mcp', 'headersHelper': HEADERS_HELPER}
+    # An absolute path: the client runs the helper as a shell command, and whether it expands ${...} there
+    # is not established.
+    helper = str(WORKSPACE / 'bifrost-platform' / 'mcp' / 'platform' / 'shared' / 'headers.sh')
+    return {'type': 'http', 'url': f'http://127.0.0.1:{spec["port"]}/mcp', 'headersHelper': f'{helper} {spec["port"]}'}
 
 
 def node_path() -> str:

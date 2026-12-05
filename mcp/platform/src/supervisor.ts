@@ -23,8 +23,8 @@
  * how long it waits for quiet, and where the runtime copies go.
  */
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, statSync, readdirSync, writeFileSync, utimesSync, rmdirSync, renameSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, statSync, readdirSync, writeFileSync, utimesSync, rmdirSync, renameSync, chmodSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -413,6 +413,29 @@ function main(): void {
   }
 }
 
+/** Where the connection keys live: one file per port, readable by this user only. */
+export const keyDir = (): string =>
+  process.env.MCP_KEY_DIR?.trim() || join(homedir(), 'Library', 'Application Support', 'bifrost-mcp')
+export const keyFile = (port: string | number): string => join(keyDir(), `${port}.key`)
+
+/**
+ * The connection key in file: kept when it is there with mode 0600, so a restarted server still answers the
+ * sessions that read it; else a new random one, written 0600. It is not a platform credential.
+ */
+export function connectionKey(file: string): string {
+  try {
+    const key = readFileSync(file, 'utf8').trim()
+    if ((statSync(file).mode & 0o777) === 0o600 && /^[0-9a-f]{64}$/.test(key)) return key
+  } catch {
+    // none yet
+  }
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+  const key = randomBytes(32).toString('hex')
+  writeFileSync(file, key + '\n', { mode: 0o600 })
+  chmodSync(file, 0o600)
+  return key
+}
+
 interface Upstream {
   sha: string
   sock: string
@@ -483,7 +506,9 @@ async function mainHttp(port: number): Promise<void> {
   const pin = process.env.MCP_SUPERVISOR_PIN?.trim()
   const log = (s: string) => process.stderr.write(`mcp-supervisor ${port}: ${s}\n`)
   const socks = join(cacheDir(), 'sock')
-  mkdirSync(socks, { recursive: true })
+  mkdirSync(socks, { recursive: true, mode: 0o700 })
+  // The clients' connection key; the child checks it (httpServe.ts keyCheck), the socket is this user's.
+  const key = connectionKey(keyFile(port))
   let seq = 0
   let running = firstCommit(git, pin, startAt)
   let live: Upstream | undefined
@@ -495,7 +520,7 @@ async function mainHttp(port: number): Promise<void> {
       const sock = join(socks, `${port}-${process.pid}-${++seq}.sock`)
       const child = spawn(process.execPath, serverArgs(dir), {
         cwd: workspace,
-        env: { ...process.env, BIFROST_WORKSPACE: workspace, MCP_AUTO_RELOAD: 'off', MCP_HTTP: sock },
+        env: { ...process.env, BIFROST_WORKSPACE: workspace, MCP_AUTO_RELOAD: 'off', MCP_HTTP: sock, MCP_HTTP_KEY: key },
         stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
       })
       const up: Upstream = { sha, sock, child, agent: new Agent({ keepAlive: true }), n: 0 }

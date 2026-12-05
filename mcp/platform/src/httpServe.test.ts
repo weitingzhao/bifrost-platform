@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { chmodSync, mkdtempSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { SharedTransport, refusal } from './httpServe.js'
+import { SharedTransport, keyCheck, refusal } from './httpServe.js'
+import { connectionKey } from './supervisor.js'
 import { bifrostSessionId } from './sessionId.js'
 import { harnessOf } from './toolContext.js'
 
@@ -71,34 +75,36 @@ test('only loopback is served, and never a browser', () => {
   assert.equal(refusal({ headers: { host: 'evil.example:8801' } })?.[0], 403)
 })
 
-test('a shared server answers only a request that carries its own token', async () => {
-  const { carriesOwnToken, resetClientCacheForTests } = await import('./platformClient.js')
-  const saved = { key: process.env.PLATFORM_TOKEN_ENV_KEY, tok: process.env.PLATFORM_VIEWER_TOKEN }
-  process.env.PLATFORM_TOKEN_ENV_KEY = 'PLATFORM_VIEWER_TOKEN'
-  process.env.PLATFORM_VIEWER_TOKEN = 'test-viewer'
-  resetClientCacheForTests()
-  try {
-    assert.equal(carriesOwnToken('Bearer test-viewer'), true)
-    assert.equal(carriesOwnToken('Bearer test-viewe'), false)
-    assert.equal(carriesOwnToken(undefined), false)
-    const server = new McpServer({ name: 't', version: '0' })
-    const transport = new SharedTransport(undefined, carriesOwnToken)
-    await server.connect(transport)
-    const http = createServer((req, res) => void transport.handle(req, res))
-    await new Promise<void>((r) => http.listen(0, '127.0.0.1', r))
-    const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'ping' })
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }
-    assert.equal((await fetch(url, { method: 'POST', headers, body })).status, 401)
-    const ok = await fetch(url, { method: 'POST', headers: { ...headers, Authorization: 'Bearer test-viewer' }, body })
-    assert.equal(ok.status, 200)
-    assert.match(await ok.text(), /"id":0/)
-    http.close()
-  } finally {
-    process.env.PLATFORM_TOKEN_ENV_KEY = saved.key
-    process.env.PLATFORM_VIEWER_TOKEN = saved.tok
-    if (saved.key === undefined) delete process.env.PLATFORM_TOKEN_ENV_KEY
-    if (saved.tok === undefined) delete process.env.PLATFORM_VIEWER_TOKEN
-    resetClientCacheForTests()
-  }
+// Origin: 2026-12-05, 11-station returned a client-held platform token (CORE-1 二): the token stays in the
+// server, and a client shows a local connection key instead, kept 0600 for this user.
+test('a shared server answers only a request that carries the connection key, kept 0600', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-key-'))
+  const file = join(dir, 'k', '8801.key')
+  const key = connectionKey(file)
+  assert.match(key, /^[0-9a-f]{64}$/)
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.equal(connectionKey(file), key, 'a restarted server keeps the key its sessions read')
+  chmodSync(file, 0o644)
+  assert.notEqual(connectionKey(file), key, 'a key others could read is replaced')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+
+  const check = keyCheck('k1')
+  assert.equal(check('Bearer k1'), true)
+  assert.equal(check('Bearer k2'), false)
+  assert.equal(check(undefined), false)
+  assert.equal(keyCheck(undefined)(undefined), true)
+
+  const server = new McpServer({ name: 't', version: '0' })
+  const transport = new SharedTransport(undefined, keyCheck('k1'))
+  await server.connect(transport)
+  const http = createServer((req, res) => void transport.handle(req, res))
+  await new Promise<void>((r) => http.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'ping' })
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }
+  assert.equal((await fetch(url, { method: 'POST', headers, body })).status, 401)
+  const ok = await fetch(url, { method: 'POST', headers: { ...headers, Authorization: 'Bearer k1' }, body })
+  assert.equal(ok.status, 200)
+  assert.match(await ok.text(), /"id":0/)
+  http.close()
 })
