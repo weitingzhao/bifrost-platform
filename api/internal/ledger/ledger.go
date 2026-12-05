@@ -661,6 +661,7 @@ func init() {
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},
 			{Name: "round", Kind: eventlog.ID, Optional: true}, {Name: "goals", Kind: eventlog.IDs, Optional: true},
+			{Name: "includes", Kind: eventlog.IDs, Optional: true},
 			{Name: "decided_by", Kind: eventlog.Str, Optional: true}, {Name: "planned_start", Kind: eventlog.Str, Optional: true},
 			{Name: "started", Kind: eventlog.Str, Optional: true}, {Name: "ended", Kind: eventlog.Str, Optional: true},
 		}},
