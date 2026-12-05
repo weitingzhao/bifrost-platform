@@ -267,3 +267,30 @@ func TestWallBlocksCountAChangeOnce(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-05, the foundation line's check: batch candidate a9e749ad (ci-platform-d9fzs, 12-03) went red on a change
+// further down its stack, and the red was counted against the seat of the candidate's top commit. A red run of a
+// batch candidate (pipeline_seen batch true, since 12-05 05:45 UTC) now counts under seat batch, by its sha.
+func TestWallBlocksBatchCandidateNamesNoSeat(t *testing.T) {
+	sessions.Range(func(k, _ any) bool { sessions.Delete(k); return true })
+	day := ClosedWindow(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC), 1)
+	at := day.From.Add(time.Hour)
+	ci := func(commit string, batch bool) eventlog.Row {
+		return row("pipeline_seen", at, map[string]any{"pipeline": "bifrost-ci-platform", "kind": "ci", "repo": "bifrost-platform",
+			"revision": commit, "run": "r-" + commit, "uid": "u-" + commit, "completed_at": ts(at), "result": "Failed", "batch": batch})
+	}
+	const tip, single = "5555", "6666"
+	runs := []eventlog.Row{ci(tip, true), ci(single, false)}
+	tasks := func(_, _ string) ([]string, error) { return []string{"test-api"}, nil }
+	const change = "I0123456789abcdef0123456789abcdef01234567"
+	read := func(_ context.Context, _, _ string) (string, bool, error) {
+		return "subject\n\nClaude-Session: local_seat-a\nChange-Id: " + change, true, nil
+	}
+	got := map[string]float64{}
+	for _, r := range wallBlockReadings(context.Background(), runs, nil, tasks, read, day) {
+		got[r.Labels["seat"]] = *r.Value
+	}
+	if len(got) != 2 || got["batch"] != 1 || got["local_seat-a"] != 1 {
+		t.Fatalf("got %v, want the candidate under batch and the single run under its seat", got)
+	}
+}

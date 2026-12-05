@@ -32,7 +32,10 @@ import (
 // 9: a change is counted once per (kind, wall): the commits that carry the
 // same Change-Id (a ready commit and its rebased copy on the landing train)
 // are one change; a commit whose message is not read counts by its sha.
-const WallBlocksDefinitionVersion = "9"
+// 10: a red CI run of a batch candidate (pipeline_seen batch true: several
+// changes stacked on the landing train) names no seat: seat is batch and the
+// candidate counts by its sha, since its Change-Id is only its top change's.
+const WallBlocksDefinitionVersion = "10"
 
 // CommitMessage is a commit's whole message as the Git server holds it; ok
 // is false when the commit is not there. The server lends it (the delivery
@@ -41,6 +44,10 @@ type CommitMessage func(ctx context.Context, repo, sha string) (msg string, ok b
 
 // seatUnknown is the seat of a block whose commit names no session.
 const seatUnknown = "unknown"
+
+// seatBatch is the seat of a red CI run of a batch candidate: the run judged
+// several changes at once and does not say whose change failed.
+const seatBatch = "batch"
 
 var sessionTrailer = regexp.MustCompile(`(?m)^Claude-Session:\s*(local_[A-Za-z0-9-]{1,100})\s*$`)
 
@@ -344,7 +351,7 @@ const prodRepo = "bifrost-platform"
 // (guard_blocks) are counted elsewhere.
 func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), read CommitMessage, w Window) []Reading {
 	d := def("event ledger pipeline_seen (bifrost-land refusals; kind=ci Failed with the evidence row's failed tasks; kind=delivery Failed with its own failed_tasks) and prod_release_judged; seat from the commit's Claude-Session trailer read from Gitea",
-		"count by (kind, wall, seat), each change (Change-Id; the sha when its message is not read) once per kind and wall: land_refused per refused landing run, wall = refusal_id (older runs: the id the text matches), states (rebase-conflict, branch-moved, branch-moved-while-read, rebase-changed-content, gitea-read-failed) not counted; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
+		"count by (kind, wall, seat), each change (Change-Id; the sha when its message is not read) once per kind and wall; a red CI run of a batch candidate (pipeline_seen batch true) counts by its sha under seat batch: land_refused per refused landing run, wall = refusal_id (older runs: the id the text matches), states (rebase-conflict, branch-moved, branch-moved-while-read, rebase-changed-content, gitea-read-failed) not counted; ci_red once per (commit, failed task, as ci_failures labels it), cancelled runs not counted; deliver_failed once per (pipeline, commit, failed task) of a kind=delivery Failed run, tasks from its pipeline_seen failed_tasks, wall = <pipeline>/<task>, cancelled runs not counted; prod_refused once per (commit, failing gate condition), differs_from_prod and the waits (window_free, prod_settled, stg_settled, soaked, spaced, in_hours) not counted")
 	d.Version = WallBlocksDefinitionVersion
 	blocks := wallBlocks(runs, judged, tasksOf, w)
 	commits := map[[2]string]bool{}
@@ -359,7 +366,9 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 	for _, b := range blocks {
 		t := trailers[[2]string{b.repo, b.commit}]
 		change := b.repo + "@" + b.commit
-		if t.ChangeID != "" {
+		if b.batch {
+			t.Session = seatBatch
+		} else if t.ChangeID != "" {
 			change = b.repo + "@" + t.ChangeID
 		}
 		k := b.kind + "|" + b.wall + "|" + change
@@ -404,7 +413,10 @@ func wallBlockReadings(ctx context.Context, runs, judged []eventlog.Row, tasksOf
 // wallBlock is one time a wall stopped a commit (wallBlockReadings); wall
 // is the label the block record carries (refusal id, failed task, failing
 // condition).
-type wallBlock struct{ kind, wall, class, repo, commit string }
+type wallBlock struct {
+	kind, wall, class, repo, commit string
+	batch                           bool // a CI run of a batch candidate (pipeline_seen batch true)
+}
 
 // wallBlocks are the blocks of the window, as wallBlockReadings counts them.
 func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]string, error), w Window) []wallBlock {
@@ -445,7 +457,7 @@ func wallBlocks(runs, judged []eventlog.Row, tasksOf func(repo, uid string) ([]s
 			k := "ci|" + repo + "|" + commit + "|" + t
 			if !seen[k] {
 				seen[k] = true
-				blocks = append(blocks, wallBlock{kind: "ci_red", wall: t, repo: repo, commit: commit})
+				blocks = append(blocks, wallBlock{kind: "ci_red", wall: t, repo: repo, commit: commit, batch: b["batch"] == true})
 			}
 		}
 	}
