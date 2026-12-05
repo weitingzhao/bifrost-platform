@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { briefAddress, briefPageUrl, briefText, briefView } from './briefTool.js'
+import { briefAddress, briefCodeDrift, briefPageUrl, briefText, briefView } from './briefTool.js'
 
 // 2026-12-04, get_brief imports the Console's brief modules when called: a Console change that stops them resolving
 // or assembling must turn this red, not every session's MCP start (foundation's condition for the import).
@@ -117,4 +117,29 @@ test('get_brief names its read once, with its blocks', async () => {
   assert.deepEqual(viewed, [['/health', 'page=brief; format=text; blocks=ci-runs,services-tools']])
   assert.ok(plain.length > 0, 'the other reads go without the header')
   assert.equal(briefView(['line-plan', 'line-plan', 'Bad']), 'page=brief; format=text; blocks=line-plan')
+})
+
+// 2026-12-05, a forwarded letter: the shared checkout was behind PROD's fe5fe596, get_brief read Handed out by the old
+// rule and a seat took the page for not yet fixed. The text now says when the brief modules it ran are not PROD's.
+// Controls: the same commit, or commits whose brief folder does not differ, say nothing.
+test('get_brief says when the checkout brief modules are not what the platform runs', async () => {
+  const prod = 'a'.repeat(40)
+  const here = 'b'.repeat(40)
+  const get = async (p: string) => {
+    if (p === '/api/v1/delivery/released?repo=bifrost-platform') return { running: [{ environment: 'prod', commits: { 'bifrost-platform': prod } }, { environment: 'stg', commits: { 'bifrost-platform': here } }] }
+    throw new Error(`HTTP 404 ${p}`)
+  }
+  const git = (diff: string, has = true) => (args: string[]) => {
+    if (args[0] === 'rev-parse') return here
+    if (args[0] === 'cat-file') { if (!has) throw new Error('missing'); return '' }
+    if (args[0] === 'diff') return diff
+    throw new Error(args.join(' '))
+  }
+  const prodHealth = { namespace: 'bifrost-platform-prod' }
+  assert.match(await briefCodeDrift(prodHealth, get, git('console/src/pages/brief/briefText.ts')) ?? '', /PROD runs aaaaaaaaa, whose console\/src\/pages\/brief differs/)
+  assert.match(await briefCodeDrift(prodHealth, get, git('', false)) ?? '', /does not have/)
+  assert.equal(await briefCodeDrift(prodHealth, get, git('')), undefined)
+  assert.equal(await briefCodeDrift({ namespace: 'bifrost-platform-stg' }, get, git('x')), undefined)
+  assert.equal(await briefCodeDrift({ namespace: 'other' }, get, git('x')), undefined)
+  assert.equal(await briefCodeDrift(prodHealth, async () => { throw new Error('503') }, git('x')), undefined)
 })

@@ -7,6 +7,9 @@
  * same checkout, and a Console change that stopped them resolving must break this one tool, not the server's start.
  */
 
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
 export const GET_BRIEF_DESCRIPTION =
   'For your own work when you need the numbers (did your change help, debugging, deciding the next step) or for a "why" the blocks cannot answer; to answer a person\'s routine question, do not read this first: give them the page address and stop. The Console brief (#brief) as compact text, read now from the platform (read-only): the window said once, then per block its title, the line of what got worse than the window before, its columns once, its rows as "a | b | c" (the first 12, then how many are left), why a cell is not measured, and its source. The same blocks and numbers as the page, built by the same code; the last line, page:, is that page\'s whole address (https, this platform\'s own console): give a person that line as it is, never build one. For line-plan, part is a comma list of sections to keep, always in this order: rounds (the line\'s rounds of work, past, now and next, each with its main number at PROD and what it handed on; round=R<n> shows one past round\'s items by how they left it, round=next the candidates), goal, tiles (tiles and bar), stages (items by release stage: how many have every commit on main, STG, PROD), rhythm (when each item\'s commits reached main, STG and PROD), needs-you, in-progress, recent (the last 24 hours on the line: commits, STG and PROD, task letters, ledger writes), not-started, candidates (open items in no round yet, under a goal a round covers), done, handed-out, debt, decisions, changed; omit it for all. In b, note-<12 hex>@<section id> places a stored note just after that section of the preceding line-plan; a plain note-<id> stays between blocks. Notes beside omitted sections are omitted too. Name only the blocks you need in b; never pull raw readings instead. b is a comma list of blocks (default: all): services, services-current (has each session the current MCP code), services-reach (what landed on main and has not reached STG, PROD or the sessions: how many commits, how long), services-tools, services-skills, services-hooks, services-guard, services-can (what a domain may do itself, what needs a card), services-actions, services-outcomes, services-users, services-lines, services-gaps, lines-plan (every line\'s goal and done share with its items by state, and the rollup over all lines), line-plan (one line\'s goal, done share and ledger items with the state the platform computes from their Work trailers, grouped by state; each day\'s moves where the ledger serves them; in progress is split by the records into doing, waiting (on what, how long) and not moving, each item with who is on it, awake or asleep, and its newest sign: needs line=<seat id>, goal=<G id> keeps only the items under one of its goals, words=1 adds the line\'s own text per item), needs-owner (requests awaiting the Owner\'s decision and questions waiting for his answer, oldest first, by the line that asked: all lines, or one with line=<seat id>), line-alive (is each line working: awake or asleep with its last heartbeat, mail read and commit, unread mail, the item it is doing; all lines, or one with line=<seat id>), ci-highlights (what got worse most across the CI blocks: "is anything wrong with CI"), ci-runs, ci-duration, ci-queue, ci-failures, brief-use (how much the brief is used: get_brief calls, and what no record measures yet: per block, as=text page, page views). pipeline scopes the CI blocks (platform, infra, frontend...), domain scopes services-can and services-actions, days is the window (1 to 31, default 7). view draws the blocks another way: trend (one value per day, oldest first, from the per-day series of the readout: event-ledger readings only) or share (the part of the whole of each row, counts only); a block that cannot be drawn so keeps its table and its first note says view=<view>: why. "not measured" means no record (the note says which record is missing); "not read here" means this platform keeps no PROD record of it. For a person, write only what you already know (causes, what you did, advice), or nothing.'
 
@@ -61,6 +64,7 @@ export async function briefText(
   now?: number,
   getText?: GetText,
   getViewed?: (path: string, view: string) => Promise<unknown>,
+  git: Git = checkoutGit(),
 ): Promise<string> {
   // A computed specifier, so the type-checker does not follow it into the Console's sources.
   const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
@@ -75,7 +79,58 @@ export async function briefText(
   // The one read that says this call viewed the brief as text, and which blocks (brief-use).
   const health = (getViewed ? getViewed('/health', briefView(spec.blocks)) : get('/health')).catch(() => null)
   const [text, h] = await Promise.all([briefTextFromPlatform(spec, get, now, getText), health])
-  return `${text}\n\npage: ${briefPageUrl(address, h)}`
+  const drift = await briefCodeDrift(h, get, git)
+  return `${text}${drift ? `\n\n${drift}` : ''}\n\npage: ${briefPageUrl(address, h)}`
+}
+
+/** Runs git in the checkout this server's brief modules are loaded from (the bifrost-platform repository). */
+export type Git = (args: string[]) => string
+
+const BRIEF_PATH = 'console/src/pages/brief'
+const COMMIT = /^[0-9a-f]{40}$/
+
+/**
+ * One line when the brief modules this server ran (the shared checkout) are not the ones the platform it read runs,
+ * else undefined: the page is built from the platform's own release, so a checkout behind or ahead of it can count
+ * differently from what a person sees (12-05: a checkout behind PROD's fe5fe596 read Handed out by the old rule and
+ * was taken for a page not yet fixed). The platform's commit is the newest deploying release of its environment
+ * (/health namespace); nothing is said when either side cannot be read, so a missing record never blocks the text.
+ */
+export async function briefCodeDrift(health: unknown, get: (path: string) => Promise<unknown>, git: Git): Promise<string | undefined> {
+  const ns = (health as { namespace?: unknown } | null)?.namespace
+  const env = ns === 'bifrost-platform-prod' ? 'prod' : ns === 'bifrost-platform-stg' ? 'stg' : ''
+  if (!env) return undefined
+  let runs: string | undefined
+  try {
+    const rel = (await get('/api/v1/delivery/released?repo=bifrost-platform')) as { running?: { environment?: string; commits?: Record<string, string> }[] }
+    runs = rel.running?.find(r => r.environment === env)?.commits?.['bifrost-platform']
+  } catch {
+    return undefined
+  }
+  if (!runs || !COMMIT.test(runs)) return undefined
+  let here: string
+  try {
+    here = git(['rev-parse', 'HEAD'])
+  } catch {
+    return undefined
+  }
+  if (here === runs) return undefined
+  try {
+    git(['cat-file', '-e', `${runs}^{commit}`])
+  } catch {
+    return `code: ${env.toUpperCase()} runs bifrost-platform ${runs.slice(0, 9)}, which this checkout (${here.slice(0, 9)}) does not have; this text was built by the checkout's brief modules and may count differently from the page`
+  }
+  try {
+    if (git(['diff', '--name-only', runs, here, '--', BRIEF_PATH]) === '') return undefined
+  } catch {
+    return undefined
+  }
+  return `code: this text was built by the brief modules at ${here.slice(0, 9)} (this checkout); ${env.toUpperCase()} runs ${runs.slice(0, 9)}, whose ${BRIEF_PATH} differs: the page may count differently`
+}
+
+function checkoutGit(): Git {
+  const repo = fileURLToPath(new URL('../../../', import.meta.url))
+  return args => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 }
 
 /** The X-Bifrost-View header of one get_brief call: the brief, as text, with the blocks it asked for (at most 20). */
