@@ -97,4 +97,18 @@ describe('fromRoundOf', () => {
     expect(r.cards[1].main).toEqual({ value: '2 of 3', label: 'items fully on PROD' })
     expect(r.cards[1].lines).toContain('1 new · 2 carried in · 2 from other lines')
   })
+
+  // a6541214, 2026-12-05: for about a minute after each platform release the lineage is not built; the ledger marks
+  // such items unread (items-v3) and a past round's outcomes carry an unread key. R1 read "0 of 11 done when it
+  // closed" and the round going on 0%; while any is unread the cards say they are being read, never a share.
+  it('says a round is being read, not 0 done, while the ledger has items unread', () => {
+    const unread: LedgerRound[] = [
+      { ...rounds[0], rollup: { items_unread: 3 } },
+      { ...rounds[1], outcomes: { unread: 11 } },
+    ]
+    const r = roundsOf(unread, [], entries, L, null, href, items => stages(items.length), now)!
+    expect(r.cards[0].main).toEqual({ value: 'reading', label: '11 items being read after a release' })
+    expect(r.cards[0].lines[0]).not.toMatch(/0 done|open/)
+    expect(r.cards[1].lines).toContain("Done – (3 items being read after a release) (the ledger's rule: all on PROD and nothing more to come)")
+  })
 })

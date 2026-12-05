@@ -1,5 +1,5 @@
 import type { PlanStages } from './deliveryStages'
-import type { Rollup } from './planView'
+import { type Rollup, unreadText } from './planView'
 
 /*
  * A line's rounds on its plan page (LANE-FACE2-ROUNDS): past rounds, the current one, the next. The ledger computes
@@ -111,16 +111,17 @@ export function roundsOf(
   const cards: RoundCardView[] = rs.map(r => {
     const id = short(r.id), o = r.outcomes ?? {}
     if (r.state === 'past') {
-      const total = Object.values(o).reduce((n, x) => n + x, 0), done = o.done ?? 0, carried = o.carried ?? 0
+      // unread (items-v3): items whose state was not read right after a release; not "open", and no "N of M done" while any is.
+      const total = Object.values(o).reduce((n, x) => n + x, 0), done = o.done ?? 0, carried = o.carried ?? 0, unread = o.unread ?? 0
       const away = Object.entries(r.carried_to ?? {}).map(([to, n]) => `${n} carried to ${short(to)}`)
-      const other = (['dropped', 'open', 'left'] as const).filter(k => o[k]).map(k => `${o[k]} ${k}`)
+      const other = (['dropped', 'open', 'left'] as const).filter(k => o[k]).map(k => `${o[k]} ${k}`).concat(unread ? [unreadText(unread)] : [])
       return {
         id, when: 'past', tag: `${id} · past`, title: r.title, href: hrefOf(id),
         dates: r.started && r.ended ? `${ct(r.started)} – ${ct(r.ended)} CT · ${hours(r.started, Date.parse(r.ended))}` : null,
-        main: total ? { value: `${done} of ${total}`, label: 'done when it closed' } : null,
+        main: unread ? { value: 'reading', label: unreadText(unread) } : total ? { value: `${done} of ${total}`, label: 'done when it closed' } : null,
         bar: [{ state: 'done', n: done, title: `${done} done` }, { state: 'carry', n: carried, title: `${carried} carried on` }, { state: 'idle', n: total - done - carried, title: other.join(', ') }],
-        lines: [[`${done} done`, ...(away.length ? away : carried ? [`${carried} carried`] : []), ...other].join(' · ')],
-        step: { label: id, sub: total ? `${done}/${total} done` : null },
+        lines: [[...(done || !unread ? [`${done} done`] : []), ...(away.length ? away : carried ? [`${carried} carried`] : []), ...other].join(' · ')],
+        step: { label: id, sub: unread ? 'reading' : total ? `${done}/${total} done` : null },
       }
     }
     const items = inRound(r.id)
@@ -150,7 +151,7 @@ export function roundsOf(
       ],
       lines: [
         parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
-        `Done ${donePct == null ? '–' : `${Math.round(donePct)}%`} (the ledger's rule: all on PROD and nothing more to come)`,
+        `Done ${(r.rollup?.items_unread ?? 0) > 0 ? `– (${unreadText(r.rollup?.items_unread ?? 0)})` : donePct == null ? '–' : `${Math.round(donePct)}%`} (the ledger's rule: all on PROD and nothing more to come)`,
         `${total - fromBefore} new · ${fromBefore} carried in${r.included?.length ? ` · ${r.included.length} from other lines` : ''}`,
       ],
       step: { label: isNow ? `${id} now` : `${id} next`, sub: total ? `${atProd}/${total} PROD` : null },

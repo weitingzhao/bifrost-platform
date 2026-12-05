@@ -31,7 +31,12 @@ export type PlanBar = {
   /** What the percent counts, said once: "4 of 21 items with evidence". */
   percentOf: string
   commits: { done: number; total: number } | null
+  /** Items whose state the ledger could not read yet (right after a release, items-v3): no percent while any is. */
+  unread?: number
 }
+
+/** What a bar says in place of its percent while items are not read yet. */
+export const unreadText = (n: number): string => `${n} item${n === 1 ? '' : 's'} being read after a release`
 
 /** One row of a section. Text the line wrote is marked where it is drawn (where, blocked); the rest is the system's. */
 export type PlanItem = {
@@ -201,6 +206,8 @@ export type Rollup = {
   items_done?: number
   items_open?: number
   items_unknown?: number
+  /** Items whose state was not read on this page yet (the lineage not built after a release): neither done nor open, and no percent_done while any is (items-v3). */
+  items_unread?: number
   /** Unknown items that name what measures them: not started, counted as 0 done (items-v2). */
   items_not_started?: number
   /** Every item the rollup sums, unmeasured ones included (items-v2). */
@@ -229,6 +236,8 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   // of items_total, said apart. Writing items_total as the denominator read "7 of 20" beside 38.9% (7 of 18), 2026-12-05.
   const total = typeof r?.items_total === 'number' && r.items_total > 0 ? r.items_total : null
   const countedN = total != null && typeof r?.items_not_started === 'number' ? done + (r?.items_open ?? 0) + r.items_not_started : null
+  const unread = r?.items_unread ?? 0
+  if (unread > 0) return { segs, percent: null, percentOf: unreadText(unread), commits: null, unread }
   return {
     segs,
     percent: typeof r?.percent_done === 'number' ? r.percent_done : null,
@@ -239,7 +248,7 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
 
 /** A bar said in one line for the text face: "19% done (4 of 21 items with evidence) · done 4 · in progress 13 …". */
 export function barText(b: PlanBar): string {
-  const pct = b.percent == null ? 'done share not served' : `${b.percent}% done (${b.percentOf})`
+  const pct = b.unread ? `done share not yet: ${b.percentOf}` : b.percent == null ? 'done share not served' : `${b.percent}% done (${b.percentOf})`
   const segs = b.segs.map(s => `${s.label} ${s.count}`).join(' · ')
   const commits = b.commits ? ` · ${b.commits.done} of ${b.commits.total} commits on PROD` : ''
   return `${pct}${segs ? ` · ${segs}` : ''}${commits}`
