@@ -126,6 +126,42 @@ type RoundView struct {
 	CarriedTo map[string]int `json:"carried_to"`
 	// Rollup sums the items in the round now, by the line's rule.
 	Rollup *Rollup `json:"rollup"`
+	// StandardStates is each standard the round names, in order, with
+	// whether it is met now: ok or warn from the reading it is bound to,
+	// unknown with the reason when it names no reading or is not a standard.
+	StandardStates []RoundStandard `json:"standard_states"`
+}
+
+// RoundStandard is one standard a round names and its state now.
+type RoundStandard struct {
+	ID     string   `json:"id"`
+	Title  string   `json:"title,omitempty"`
+	Status string   `json:"status"`
+	Reason string   `json:"reason"`
+	Value  *float64 `json:"value,omitempty"`
+	Target *float64 `json:"target,omitempty"`
+}
+
+// roundStandards fills each round's StandardStates from the standards it
+// names (any line's), reading each bound reading once through read.
+func roundStandards(rs []RoundView, latest map[string]Version, read func(id string, ref *ReadingRef) *ReadingView) {
+	for i := range rs {
+		states := []RoundStandard{}
+		for _, id := range rs[i].Standards {
+			sv, ok := latest[id]
+			switch {
+			case !ok || sv.Kind != KindStandard:
+				states = append(states, RoundStandard{ID: id, Status: StateUnknown, Reason: "not a standard in the ledger"})
+			case sv.Reading == nil:
+				states = append(states, RoundStandard{ID: id, Title: sv.Title, Status: StateUnknown, Reason: "unmeasured: the standard names no reading"})
+			default:
+				rv := read(id, sv.Reading)
+				t := sv.Reading.Target
+				states = append(states, RoundStandard{ID: id, Title: sv.Title, Status: rv.Status, Reason: rv.Reason, Value: rv.Value, Target: &t})
+			}
+		}
+		rs[i].StandardStates = states
+	}
 }
 
 // RoundStay is one stay of an item in a round, read from its versions.

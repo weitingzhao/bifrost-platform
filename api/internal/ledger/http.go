@@ -628,6 +628,14 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		d.Goals[i].Rollup = r
 	}
 	d.Rounds, d.Candidates = rounds(line, latest, every, d.ComputedAt)
+	roundStandards(d.Rounds, latest, func(id string, ref *ReadingRef) *ReadingView {
+		rv, seen := readings[id]
+		if !seen {
+			rv = rt.reading(ctx, ref)
+			readings[id] = rv
+		}
+		return rv
+	})
 	d.Liveness = rt.liveness(ctx, line, latest)
 	return d
 }

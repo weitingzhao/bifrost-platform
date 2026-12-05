@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -125,5 +126,44 @@ func TestRoundsCountOutcomesAndCandidates(t *testing.T) {
 	}
 	if rs, cand := rounds("m", latest, nil, now); rs != nil || cand != nil {
 		t.Fatal("a line with no round answers nothing")
+	}
+}
+
+// Origin: 10-cockpit/I24 (2026-12-05), the plan page could not say which of
+// a round's closing standards were met: rounds carried only their ids. Each
+// named standard now carries its state; one with no reading and one that is
+// not a standard read unknown with why (controls), never ok.
+func TestRoundStandardStates(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Evidence: Evidence{Reading: func(_ context.Context, r ReadingRef) (float64, bool, error) {
+		if r.Name == "met" {
+			return 0, true, nil
+		}
+		return 3, true, nil
+	}}}
+	latest := map[string]Version{
+		"l/R1": {Entry: Entry{ID: "l/R1", Line: "l", Kind: KindRound, Title: "r", Started: &now,
+			Standards: []string{"l/S1", "l/S2", "m/S1", "l/S3", "l/G9"}}},
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "met", Reading: &ReadingRef{Source: "evaluation", Name: "met", Target: 0}}},
+		"l/S2": {Entry: Entry{ID: "l/S2", Line: "l", Kind: KindStandard, Title: "short", Reading: &ReadingRef{Source: "evaluation", Name: "short", Target: 0}}},
+		"m/S1": {Entry: Entry{ID: "m/S1", Line: "m", Kind: KindStandard, Title: "other line", Reading: &ReadingRef{Source: "evaluation", Name: "met", Target: 0}}},
+		"l/S3": {Entry: Entry{ID: "l/S3", Line: "l", Kind: KindStandard, Title: "words only"}},
+	}
+	d := rt.detail(context.Background(), "l", latest, nil, nil)
+	if len(d.Rounds) != 1 {
+		t.Fatalf("rounds: %+v", d.Rounds)
+	}
+	got := map[string]string{}
+	for _, s := range d.Rounds[0].StandardStates {
+		got[s.ID] = s.Status
+	}
+	want := map[string]string{"l/S1": StateOK, "l/S2": StateWarn, "m/S1": StateOK, "l/S3": StateUnknown, "l/G9": StateUnknown}
+	for id, st := range want {
+		if got[id] != st {
+			t.Fatalf("%s: %q, want %q (%+v)", id, got[id], st, d.Rounds[0].StandardStates)
+		}
+	}
+	if s := d.Rounds[0].StandardStates[1]; s.Value == nil || *s.Value != 3 || s.Target == nil || *s.Target != 0 {
+		t.Fatalf("l/S2 value and target: %+v", s)
 	}
 }
