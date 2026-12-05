@@ -154,18 +154,19 @@ type ReadingView struct {
 
 // ItemView is an item of a line with its computed state.
 type ItemView struct {
-	ID        string   `json:"id"`
-	Kind      string   `json:"kind"`
-	Title     string   `json:"title"`
-	Text      string   `json:"text,omitempty"`
-	Parent    string   `json:"parent,omitempty"`
-	Standards []string `json:"standards"`
-	Work      []string `json:"work"`
-	Commits   []string `json:"commits"`
-	Dropped   string   `json:"dropped,omitempty"`
-	WaitingOn string   `json:"waiting_on,omitempty"`
-	Request   string   `json:"request,omitempty"`
-	Refs      []string `json:"refs"`
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"`
+	Title      string   `json:"title"`
+	Text       string   `json:"text,omitempty"`
+	Parent     string   `json:"parent,omitempty"`
+	Standards  []string `json:"standards"`
+	Work       []string `json:"work"`
+	Commits    []string `json:"commits"`
+	Superseded []string `json:"superseded,omitempty"`
+	Dropped    string   `json:"dropped,omitempty"`
+	WaitingOn  string   `json:"waiting_on,omitempty"`
+	Request    string   `json:"request,omitempty"`
+	Refs       []string `json:"refs"`
 	// Measure is the item's own word on how its landing is measured, when
 	// neither a standard's reading nor its commits say it.
 	Measure string `json:"measure,omitempty"`
@@ -530,12 +531,12 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	}
 	for _, id := range ids {
 		v := latest[id]
-		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
+		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
 			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
-			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Superseded: v.Superseded, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
 			d.HandedIn = append(d.HandedIn, iv)
 			continue
 		}

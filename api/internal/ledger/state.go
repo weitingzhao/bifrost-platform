@@ -23,12 +23,15 @@ const (
 // Commit is one commit as the evidence of an item: the Work ids its trailer
 // names, whether it is on main and whether a PROD release carried it.
 type Commit struct {
-	Repo   string
-	SHA    string
-	At     time.Time
-	Work   []string
-	Landed bool
-	ProdAt time.Time // zero: no PROD release carried it
+	Repo     string
+	SHA      string
+	At       time.Time
+	Work     []string
+	Landed   bool
+	ChangeID string
+	// LandedSHA is the main commit carrying this change when SHA is not on main.
+	LandedSHA string
+	ProdAt    time.Time // zero: no PROD release carried it
 	// AppliedAt is when an apply_manifest run of this commit's plan
 	// succeeded: how a manifest that no release carries takes effect.
 	AppliedAt time.Time
@@ -193,6 +196,7 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		}
 	}
 	sort.Slice(mine, func(i, j int) bool { return mine[i].At.After(mine[j].At) })
+	excluded := supersededNotes(e, mine)
 	for _, c := range mine {
 		note := "not on main"
 		switch {
@@ -205,8 +209,12 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		case c.Landed:
 			note = noteOnMainNotOnPRD
 		}
+		if reason := excluded[c.Repo+"@"+c.SHA]; reason != "" {
+			note = reason
+		}
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
+	mine = slices.DeleteFunc(mine, func(c Commit) bool { return excluded[c.Repo+"@"+c.SHA] != "" })
 	live, landedOnly := 0, false
 	for _, c := range mine {
 		switch {
@@ -286,10 +294,55 @@ func names(e Entry, c Commit) bool {
 		}
 	}
 	for _, ref := range e.Commits {
-		repo, sha, _ := strings.Cut(ref, "@")
-		if repo == c.Repo && strings.HasPrefix(c.SHA, sha) {
+		if matchesCommit(ref, c) {
 			return true
 		}
 	}
 	return false
+}
+
+// supersededNotes keeps excluded commits visible as evidence. Automatic
+// matches are scoped to the same repository and to commits this item names;
+// a branch's inferred landing is not itself a replacement on main.
+func supersededNotes(e Entry, mine []Commit) map[string]string {
+	notes := map[string]string{}
+	for _, c := range mine {
+		for _, ref := range e.Superseded {
+			left, right, ok := strings.Cut(ref, "=")
+			if ok && matchesCommit(left, c) {
+				note := "abandoned"
+				if right != "" {
+					note = "superseded by " + right
+				}
+				notes[c.Repo+"@"+c.SHA] = note
+				break
+			}
+		}
+	}
+	landed := map[string]string{}
+	for _, c := range mine {
+		ref := c.Repo + "@" + c.SHA
+		if c.ChangeID != "" && onMain(c) && notes[ref] == "" {
+			key := c.Repo + "@" + c.ChangeID
+			if landed[key] == "" {
+				landed[key] = ref
+			}
+		}
+	}
+	for _, c := range mine {
+		ref := c.Repo + "@" + c.SHA
+		if replacement := landed[c.Repo+"@"+c.ChangeID]; !onMain(c) && replacement != "" && notes[ref] == "" {
+			notes[ref] = "superseded by " + replacement
+		}
+	}
+	return notes
+}
+
+func onMain(c Commit) bool {
+	return c.Landed && (c.LandedSHA == "" || c.LandedSHA == c.SHA)
+}
+
+func matchesCommit(ref string, c Commit) bool {
+	repo, sha, ok := strings.Cut(ref, "@")
+	return ok && sha != "" && repo == c.Repo && strings.HasPrefix(c.SHA, sha)
 }

@@ -47,6 +47,8 @@ export type LedgerEntry = {
    *  (measure), or nothing. */
   measured_by?: 'reading' | 'commits' | 'items' | 'self' | 'none'
   measure?: string
+  /** Replaced or abandoned commits, excluded from progress but kept in evidence. */
+  superseded?: string[]
   /** Items of other lines that deliver this one: its state and progress are theirs (measured_by items). */
   delivered_by?: string[]
   /** The goal the item sits under (<line>/G<n>). */

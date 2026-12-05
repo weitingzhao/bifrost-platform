@@ -75,6 +75,9 @@ type Entry struct {
 	// Commits names commits (repo@sha) that are the item's evidence besides
 	// those its Work ids find: commits made without the item's trailer.
 	Commits []string `json:"commits,omitempty"`
+	// Superseded maps repo@sha to its replacement, repo@sha=repo@sha.
+	// An empty replacement abandons it; Text must explain why.
+	Superseded []string `json:"superseded,omitempty"`
 	// Dropped says why an item is no longer pursued; the item then reads info
 	// and is listed with the decided ones, not as open.
 	Dropped string `json:"dropped,omitempty"`
@@ -182,8 +185,17 @@ func (e Entry) check() error {
 			return eventlog.Invalid("commit %q is repo@sha (7 to 40 lowercase hex)", c)
 		}
 	}
-	if (len(e.Commits) > 0 || e.Dropped != "" || e.More) && e.Kind != KindItem {
-		return eventlog.Invalid("commits, dropped and more belong to an item")
+	for _, ref := range e.Superseded {
+		left, right, ok := strings.Cut(ref, "=")
+		if !ok || !commitRE.MatchString(left) || right != "" && !commitRE.MatchString(right) {
+			return eventlog.Invalid("superseded %q is repo@sha=repo@sha (7 to 40 lowercase hex), or repo@sha= to abandon it", ref)
+		}
+		if right == "" && strings.TrimSpace(e.Text) == "" {
+			return eventlog.Invalid("superseded %q abandons a commit: text must explain why", ref)
+		}
+	}
+	if (len(e.Superseded) > 0 || len(e.Commits) > 0 || e.Dropped != "" || e.More) && e.Kind != KindItem {
+		return eventlog.Invalid("superseded, commits, dropped and more belong to an item")
 	}
 	for _, w := range e.Work {
 		if !workRE.MatchString(w) || strings.EqualFold(w, "unassigned") {
@@ -208,8 +220,8 @@ func (e Entry) check() error {
 		math.IsNaN(r.Target) || math.IsInf(r.Target, 0) || r.Better != "" && r.Better != "higher" && r.Better != "lower" || !labelsOK(r.Labels)) {
 		return eventlog.Invalid("reading is {source: approvals or evaluation, name, target: a finite number, better: higher or lower, labels: at most 8 non-empty name/value pairs}")
 	}
-	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 {
-		return eventlog.Invalid("at most 20 work ids, commits, standards, refs and delivered_by")
+	if len(e.Work) > 20 || len(e.Standards) > 20 || len(e.Refs) > 20 || len(e.Commits) > 20 || len(e.DeliveredBy) > 20 || len(e.Superseded) > 20 {
+		return eventlog.Invalid("at most 20 work ids, commits, standards, refs, delivered_by and superseded")
 	}
 	return nil
 }
@@ -238,6 +250,7 @@ func (e Entry) body() map[string]any {
 	list("standards", e.Standards)
 	list("work", e.Work)
 	list("commits", e.Commits)
+	list("superseded", e.Superseded)
 	put("dropped", e.Dropped)
 	list("refs", e.Refs)
 	list("delivered_by", e.DeliveredBy)
@@ -353,7 +366,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
-		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
+		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.Superseded, b.Superseded) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
 // Read answers every entry's newest version, by id.
@@ -445,7 +458,7 @@ func fromRow(r eventlog.Row) Version {
 	v.Entry = Entry{ID: str("id"), Line: str("line"), Kind: str("kind"), Title: str("title"), Text: str("text"),
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
-		Commits: list("commits"), Dropped: str("dropped"), DeliveredBy: list("delivered_by")}
+		Commits: list("commits"), Superseded: list("superseded"), Dropped: str("dropped"), DeliveredBy: list("delivered_by")}
 	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
@@ -523,6 +536,7 @@ func init() {
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
 			{Name: "refs", Kind: eventlog.IDs, Optional: true}, {Name: "commits", Kind: eventlog.IDs, Optional: true},
 			{Name: "delivered_by", Kind: eventlog.IDs, Optional: true}, {Name: "more", Kind: eventlog.Bool, Optional: true},
+			{Name: "superseded", Kind: eventlog.IDs, Optional: true},
 			{Name: "dropped", Kind: eventlog.Str, Optional: true},
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},
