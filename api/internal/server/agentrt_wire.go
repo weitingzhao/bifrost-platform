@@ -65,6 +65,13 @@ type agentRuntime struct {
 // plan's published read (ownerassembly.PlanLawPlans): since the plan tree is the
 // approvals line's (2026-11-30, LAW-10), legislation names the port and the
 // assembly fills it, so neither domain imports the other.
+// stepRead is one commit's release-step read in flight; done closes when
+// it ends, err set before.
+type stepRead struct {
+	done chan struct{}
+	err  error
+}
+
 // errLineageBuilding is what the ledger reads while the commit lineage has
 // no build yet (a new process): its items read commits not read yet.
 var errLineageBuilding = errors.New("the commit lineage is still being built after a restart")
@@ -165,7 +172,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}
-	var releaseSteps sync.Map
+	var releaseSteps, releaseStepReads sync.Map
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without
 		// its trailer), with its first PROD release and, for a manifest that
@@ -224,19 +231,47 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if v, ok := releaseSteps.Load(key); ok {
 				return v.(string), nil
 			}
-			files, truncated, found, err := s.delivery.PolicyFacts().CommitFiles(ctx, repo, sha)
-			if err != nil {
-				return "", err
+			// The read goes on without the page (its own bound) and fills
+			// the cache; the page waits only as long as its context allows
+			// (the ledger's page budget). One read per commit at a time.
+			// PROD 2026-12-05: the first read of a line after a release made
+			// one Gitea call per governance commit in turn, 16 s.
+			f := &stepRead{done: make(chan struct{})}
+			if got, loaded := releaseStepReads.LoadOrStore(key, f); loaded {
+				f = got.(*stepRead)
+			} else {
+				safego.Go("ledger-release-step", func() {
+					defer releaseStepReads.Delete(key)
+					defer close(f.done)
+					rctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+					defer cancel()
+					files, truncated, found, err := s.delivery.PolicyFacts().CommitFiles(rctx, repo, sha)
+					switch {
+					case err != nil:
+						f.err = err
+					case !found:
+						f.err = errors.New("commit not found")
+					default:
+						step, ok := ownerassembly.LedgerReleaseStepOf(repo, files, truncated)
+						if !ok {
+							f.err = errors.New("its paths do not settle it")
+							return
+						}
+						releaseSteps.Store(key, step)
+					}
+				})
 			}
-			if !found {
-				return "", errors.New("commit not found")
+			select {
+			case <-f.done:
+				if f.err != nil {
+					return "", f.err
+				}
+				v, _ := releaseSteps.Load(key)
+				step, _ := v.(string)
+				return step, nil
+			case <-ctx.Done():
+				return "", ctx.Err()
 			}
-			step, ok := ownerassembly.LedgerReleaseStepOf(repo, files, truncated)
-			if !ok {
-				return "", errors.New("its paths do not settle it")
-			}
-			releaseSteps.Store(key, step)
-			return step, nil
 		},
 		// The card or question an item waits on, from their own records: an
 		// approval is open while pending, a question while open.

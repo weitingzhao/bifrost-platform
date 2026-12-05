@@ -3,7 +3,10 @@ package ledger
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 // Origin 2026-12-04 PROD (task m_01M925T5JVCBCAGTX4G0ANM6FD): the 10-cockpit
@@ -73,5 +76,37 @@ func TestCommitWithNoReleaseStep(t *testing.T) {
 	}
 	if s, _ := ReleaseStepOf(governanceRepo, []string{"README.md", "scripts/x.sh"}, false); s != StepNone {
 		t.Errorf("top-level note and a script: %q, want none", s)
+	}
+}
+
+// Origin PROD 2026-12-05 00:51 CT: the first read of 10-cockpit after a
+// release took 16.2 s, one Gitea call per governance commit in turn. Within a
+// page the release-step reads share its budget: a read not back by then
+// leaves the commit "release step not read" and the page answers. Positive
+// control: a read that answers at once marks the commit as before.
+func TestReleaseStepReadsShareThePageBudget(t *testing.T) {
+	slow := Routes{Evidence: Evidence{ReleaseStep: func(ctx context.Context, _, _ string) (string, error) {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}}}
+	e := Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}
+	var commits []Commit
+	for _, sha := range []string{"a", "b", "c", "d", "e"} {
+		commits = append(commits, Commit{Repo: governanceRepo, SHA: sha, Work: []string{"W-1"}, Landed: true})
+	}
+	ctx := slow.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context()
+	start := time.Now()
+	st := slow.state(ctx, e, commits)
+	if took := time.Since(start); took > readingWait+time.Second {
+		t.Fatalf("five slow reads took %s, want within the page budget", took)
+	}
+	for _, x := range st.Evidence {
+		if x.Note != noteStepNotRead {
+			t.Fatalf("%s: note %q, want %q", x.Ref, x.Note, noteStepNotRead)
+		}
+	}
+	fast := Routes{Evidence: Evidence{ReleaseStep: func(context.Context, string, string) (string, error) { return StepNone, nil }}}
+	if st := fast.state(fast.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context(), e, commits); st.Status != StateOK {
+		t.Fatalf("fast reads: %s %q, want ok", st.Status, st.Reason)
 	}
 }

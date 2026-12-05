@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 )
 
 // A commit's release step: whether it takes effect by a release to STG and
@@ -71,6 +72,14 @@ func governanceFile(f string) bool {
 func (rt Routes) markReleaseStep(ctx context.Context, e Entry, commits []Commit) ([]Commit, map[string]bool) {
 	if rt.Evidence.ReleaseStep == nil {
 		return commits, nil
+	}
+	// The page's budget bounds these reads as it bounds readings: a read not
+	// back by then goes on filling the cache, and the commit reads "release
+	// step not read" on this page (PROD 2026-12-05, 16 s first read).
+	if at, set := ctx.Value(readingDeadlineKey{}).(time.Time); set {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, at)
+		defer cancel()
 	}
 	var out []Commit
 	unread := map[string]bool{}
