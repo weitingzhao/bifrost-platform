@@ -119,6 +119,7 @@ func (rt Routes) rungState(r *http.Request, id string, roll Rollup, linked int) 
 
 // HandleNorthStar is GET /ledger/north-star.
 func (rt Routes) HandleNorthStar(w http.ResponseWriter, r *http.Request) {
+	r = rt.withReadingWait(r)
 	ns, err := loadNorthStar()
 	if err != nil {
 		rt.Host.Fail(w, err)

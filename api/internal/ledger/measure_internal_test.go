@@ -3,6 +3,8 @@ package ledger
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -99,5 +101,33 @@ func TestMergePutKeepsWhatIsNotSent(t *testing.T) {
 	}
 	if _, err := putEntry(json.RawMessage(`{"id":"l/I1","merge":true,"mesure":"m"}`), latest); err == nil {
 		t.Fatal("unknown field accepted")
+	}
+}
+
+// Origin: PROD 2026-12-05, after a release the first GET /ledger/lines took
+// about 9 s (the evaluation readout computing a day) and the progress page
+// timed out. A page waits at most readingWait for readings in all; one not
+// ready reads pending. Positive control: a reading that answers in time reads
+// as before.
+func TestASlowReadingReadsPendingWithinThePageBudget(t *testing.T) {
+	slow := Routes{Evidence: Evidence{Reading: func(ctx context.Context, _ ReadingRef) (float64, bool, error) {
+		<-ctx.Done()
+		return 0, false, ctx.Err()
+	}}}
+	ref := &ReadingRef{Source: "evaluation", Name: "x", Target: 1}
+	req := slow.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil))
+	start := time.Now()
+	rv := slow.reading(req.Context(), ref)
+	if rv.Status != StatePending || time.Since(start) > readingWait+time.Second {
+		t.Fatalf("slow reading = %s %q after %s", rv.Status, rv.Reason, time.Since(start))
+	}
+	// Later readings on the same page do not wait again.
+	start = time.Now()
+	if rv := slow.reading(req.Context(), ref); rv.Status != StatePending || time.Since(start) > 100*time.Millisecond {
+		t.Fatalf("second reading waited %s", time.Since(start))
+	}
+	fast := Routes{Evidence: Evidence{Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 1, true, nil }}}
+	if rv := fast.reading(fast.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context(), ref); rv.Status != StateOK {
+		t.Fatalf("fast reading = %s %q", rv.Status, rv.Reason)
 	}
 }

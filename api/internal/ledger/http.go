@@ -406,6 +406,21 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	return st
 }
 
+// readingWait bounds how long one page read waits for readings, all of them
+// together. The evaluation readout computes a day's readings in several
+// seconds after a restart and when its cache lapses (PROD 2026-12-05: the
+// first GET /ledger/lines took about 9 s and the progress page timed out);
+// a reading not ready by then reads pending, and its computation goes on.
+const readingWait = 2 * time.Second
+
+type readingDeadlineKey struct{}
+
+// withReadingWait sets the page's one deadline for readings (wall clock: a
+// context deadline is, whatever clock the page reads states by).
+func (Routes) withReadingWait(r *http.Request) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), readingDeadlineKey{}, time.Now().Add(readingWait)))
+}
+
 func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
 	if r == nil {
 		return nil
@@ -414,7 +429,19 @@ func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
 	if rt.Evidence.Reading == nil {
 		return rv
 	}
-	v, ok, err := rt.Evidence.Reading(ctx, *r)
+	rctx := ctx
+	if at, set := ctx.Value(readingDeadlineKey{}).(time.Time); set {
+		var cancel context.CancelFunc
+		rctx, cancel = context.WithDeadline(ctx, at)
+		defer cancel()
+	}
+	v, ok, err := rt.Evidence.Reading(rctx, *r)
+	if err != nil && errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		// The readout goes on computing without this page and keeps its
+		// result; the next read finds it.
+		rv.Status, rv.Reason = StatePending, "the reading is still being computed; read again in a few seconds"
+		return rv
+	}
 	if err != nil || !ok {
 		if err != nil {
 			rv.Reason = err.Error()
@@ -639,6 +666,7 @@ func latestEvidence(iv ItemView) time.Time {
 
 // HandleLines is GET /ledger/lines.
 func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
+	r = rt.withReadingWait(r)
 	latest, all, commits, err := rt.load(r.Context())
 	if err != nil {
 		rt.Host.Fail(w, err)
@@ -684,6 +712,7 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 
 // HandleLine is GET /ledger/lines/{line}.
 func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
+	r = rt.withReadingWait(r)
 	line := chi.URLParam(r, "line")
 	latest, all, commits, err := rt.load(r.Context())
 	if err != nil {
