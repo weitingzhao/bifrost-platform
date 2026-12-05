@@ -38,6 +38,10 @@ type ClassCheck struct {
 	NotLive       []string `json:"not_live"`
 	// Problems are rows the registry holds that break its own rules.
 	Problems []string `json:"problems,omitempty"`
+	// Naming are the sitting seats that break the map line's naming rule
+	// (class seat only, each prefixed "naming:"; charter 0-2-catalog section 7): measured, not
+	// problems of the registry.
+	Naming []string `json:"naming,omitempty"`
 	// Tiers counts the live repositories of each registry tier (class
 	// repository only).
 	Tiers    map[string]int `json:"tiers,omitempty"`
@@ -229,6 +233,8 @@ type seatRow struct {
 	Mailbox string `json:"mailbox,omitempty" yaml:"mailbox"`
 	Started string `json:"started,omitempty" yaml:"started"`
 	Ended   string `json:"ended,omitempty" yaml:"ended"`
+	// Job is what a temporary visit is for; it ends when the job is done.
+	Job     string `json:"job,omitempty" yaml:"job"`
 	Account string `json:"account,omitempty" yaml:"account"`
 	RunKey  string `json:"run_key,omitempty" yaml:"run_key"`
 	Note    string `json:"note,omitempty" yaml:"note"`
@@ -272,6 +278,7 @@ func (s *Scanner) seatCheck(domains []contractDomain) ClassCheck {
 		if r.Kind == "temporary" && r.InvitedBy == "" {
 			c.Problems = append(c.Problems, r.ID+": temporary with no invited_by")
 		}
+		c.Naming = append(c.Naming, namingProblems(r)...)
 	}
 	for _, p := range k.Charters {
 		switch rows[p] {
@@ -285,6 +292,7 @@ func (s *Scanner) seatCheck(domains []contractDomain) ClassCheck {
 	sort.Strings(c.NotRegistered)
 	sort.Strings(c.NotLive)
 	sort.Strings(c.Problems)
+	sort.Strings(c.Naming)
 	c.Measured, c.Registered, c.Live = true, len(k.Rows), len(k.Charters)
 	return c
 }
@@ -1047,4 +1055,33 @@ func (s *Scanner) releaseRuleCheck(ctx context.Context, pipelines func(context.C
 	c.Measured, c.Registered, c.Live = true, len(k.Pipelines), len(k.Pipelines)-len(c.NotLive)
 	c.Note = fmt.Sprintf("the rules' match.pipeline against the cluster's Pipelines in %s (%d); not registered are the %s* Pipelines no rule names; the %d name_prefix rules match inline runs and are not compared", k.Namespace, len(live), ReleasePipelinePrefix, len(k.Prefixes))
 	return c
+}
+
+// latinLetter finds an English letter in a display name.
+var latinLetter = regexp.MustCompile(`[A-Za-z]`)
+
+// namingProblems are a sitting row's breaks of the map line's naming rule
+// (charter 0-2-catalog section 7, ISSUE-51), each prefixed "naming:": a
+// department (owner, contract, outside) has an English title; a task
+// (temporary) names the seat it works for and has an end or a job, so it
+// reads as one-off. Measured only; nothing is refused.
+func namingProblems(r seatRow) []string {
+	if r.Ended != "" {
+		return nil
+	}
+	var out []string
+	switch r.Kind {
+	case "owner", "contract", "outside":
+		if !latinLetter.MatchString(r.Title) {
+			out = append(out, "naming: "+r.ID+": a department with no English title")
+		}
+	case "temporary":
+		if r.WorksFor == "" {
+			out = append(out, "naming: "+r.ID+": a task with no works_for")
+		}
+		if r.Job == "" {
+			out = append(out, "naming: "+r.ID+": a task with neither ended nor job")
+		}
+	}
+	return out
 }
