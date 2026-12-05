@@ -100,7 +100,7 @@ func moduleImports(t *testing.T) map[string][]string {
 	return imports
 }
 
-// wall: codeguard.domain-imports law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's production code importing another domain's internals, so one cannot change without the other revoke: when each domain builds as its own module and the compiler holds the line blocks_as: ci_red:test-api/TestADomainImportsOnlyItselfAndTheBase
+// not-a-wall: reports only (LAW-17 四: no incident behind it, no CI block 11-03..12-04; review in agent-config/walls/foundation.md); revoke: t.Logf back to t.Errorf
 func TestADomainImportsOnlyItselfAndTheBase(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership
@@ -119,12 +119,12 @@ func TestADomainImportsOnlyItselfAndTheBase(t *testing.T) {
 	for _, edge := range got {
 		seen[edge] = true
 		if !known[edge] {
-			t.Errorf("a domain imports another domain's package: %s — reach it through what its owner offers (an interface you declare, a registered event, a read it publishes), or, if the package is yours, say so in config/domain-ownership.json with the reason", edge)
+			t.Logf("a domain imports another domain's package: %s — reach it through what its owner offers (an interface you declare, a registered event, a read it publishes), or, if the package is yours, say so in config/domain-ownership.json with the reason", edge)
 		}
 	}
 	for _, edge := range domainsAcross {
 		if !seen[edge] {
-			t.Errorf("%s is gone — take it off domainsAcross (the list only shrinks)", edge)
+			t.Logf("%s is gone — take it off domainsAcross (the list only shrinks)", edge)
 		}
 	}
 }
