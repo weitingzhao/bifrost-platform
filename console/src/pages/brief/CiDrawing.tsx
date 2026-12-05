@@ -8,7 +8,7 @@ import { secondsText } from './briefCells'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('ci.glance', 'ci.worse', 'ci.pipelines', 'ci.trend', 'ci.flow', 'ci.failures')
+defineBlocks('ci-glance', 'ci-worse', 'ci-pipelines', 'ci-trend', 'ci-flow', 'ci-failed-steps')
 
 /*
  * The CI page drawn: six sections of bifrost-ui reading parts. Each section links to itself alone (part=<id>); shown

@@ -5,7 +5,7 @@ import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from '.
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('brief.lines-plan')
+defineBlocks('lines-plan')
 
 /*
  * lines-plan: every line's progress on one page (the progress-page standard's overview), from the ledger's all-lines

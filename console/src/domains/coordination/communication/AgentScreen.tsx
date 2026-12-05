@@ -19,10 +19,10 @@ import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
 import { postOwnerNote } from '@/api/agentMessages'
 import { defineBlocks } from '@/pages/brief/blockRegistry'
+import './agentScreen.css'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('scene.agents')
-import './agentScreen.css'
+defineBlocks('scene-agents')
 
 const glyphOf = (domain: string): string | undefined => DOMAIN_GLYPH[domain]
 

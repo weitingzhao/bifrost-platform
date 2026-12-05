@@ -13,7 +13,7 @@ import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGo
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('brief.line-plan')
+defineBlocks('line-plan')
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page

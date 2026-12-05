@@ -4,7 +4,7 @@
  * (scripts/ui-blocks/scan.py) read the same file.
  *
  * A module that draws blocks says which with one top-level call of defineBlocks, its arguments the literal ids
- * (product, a dot, the block: ci.worse, plan.stages, scene.city): the
+ * (kebab-case, unique across blocks and products: ci-worse, plan-stages, services-reach, scene-city): the
  * scanner reads those literal ids statically and counts the ones the registry lacks. A component that draws no
  * registered block declares nothing.
  */
@@ -20,13 +20,15 @@ export type RegisteredBlock = {
   ask: string[]
   ask_source: string
   url: string
+  /** The domain id (config/domain-ownership.json) the block belongs to; line is the seat that keeps its words. */
   owner: string
+  line: string
   reads: string[]
   params?: Record<string, string | number>
   confused_with?: Record<string, string>
 }
 
-export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; blocks: string[] }
+export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; owner: string; line: string; blocks: string[] }
 
 export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
 export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
@@ -39,7 +41,7 @@ export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {
 /** The value an address uses for a block of a product: part= for a section, b= for a brief block. */
 function addressValue(b: RegisteredBlock): string {
   const q = new URLSearchParams(b.url.split('?')[1] ?? '')
-  return q.get('part') ?? q.get('b') ?? b.id.slice(b.id.indexOf('.') + 1)
+  return q.get('part') ?? q.get('b') ?? b.id
 }
 
 /** Each section of a product, by its address value, with its name and what it answers. */

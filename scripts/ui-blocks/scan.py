@@ -58,7 +58,7 @@ def declared(root):
 def address_value(block):
     q = block['url'].split('?', 1)[1] if '?' in block['url'] else ''
     params = dict(kv.split('=', 1) for kv in q.split('&') if '=' in kv)
-    return params.get('part') or params.get('b') or block['id'].split('.', 1)[1]
+    return params.get('part') or params.get('b') or block['id']
 
 
 def direct_lines(root, skip_api):

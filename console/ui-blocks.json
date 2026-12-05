@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
+  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each; ids are kebab-case and unique across blocks and products; owner is a domain id of config/domain-ownership.json, line the seat that keeps the words. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
   "products": [
     {
       "id": "ci",
@@ -13,13 +13,15 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "blocks": [
-        "ci.glance",
-        "ci.worse",
-        "ci.pipelines",
-        "ci.trend",
-        "ci.flow",
-        "ci.failures"
+        "ci-glance",
+        "ci-worse",
+        "ci-pipelines",
+        "ci-trend",
+        "ci-flow",
+        "ci-failed-steps"
       ]
     },
     {
@@ -33,22 +35,24 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
       "blocks": [
-        "plan.rounds",
-        "plan.goal",
-        "plan.tiles",
-        "plan.stages",
-        "plan.rhythm",
-        "plan.needs-you",
-        "plan.in-progress",
-        "plan.recent",
-        "plan.not-started",
-        "plan.candidates",
-        "plan.done",
-        "plan.handed-out",
-        "plan.debt",
-        "plan.decisions",
-        "plan.changed"
+        "plan-rounds",
+        "plan-goal",
+        "plan-tiles",
+        "plan-stages",
+        "plan-rhythm",
+        "plan-needs-you",
+        "plan-in-progress",
+        "plan-recent",
+        "plan-not-started",
+        "plan-candidates",
+        "plan-done",
+        "plan-handed-out",
+        "plan-debt",
+        "plan-decisions",
+        "plan-changed"
       ]
     },
     {
@@ -60,30 +64,32 @@
       ],
       "ask_source": "guessed",
       "url": "#brief",
+      "owner": "ui",
+      "line": "10-cockpit",
       "blocks": [
-        "brief.services",
-        "brief.services-current",
-        "brief.services-reach",
-        "brief.services-tools",
-        "brief.services-skills",
-        "brief.services-hooks",
-        "brief.services-guard",
-        "brief.services-can",
-        "brief.services-actions",
-        "brief.services-outcomes",
-        "brief.services-users",
-        "brief.services-lines",
-        "brief.services-gaps",
-        "brief.ci-highlights",
-        "brief.ci-runs",
-        "brief.ci-duration",
-        "brief.ci-queue",
-        "brief.ci-failures",
-        "brief.lines-plan",
-        "brief.line-plan",
-        "brief.needs-owner",
-        "brief.line-alive",
-        "brief.brief-use"
+        "services",
+        "services-current",
+        "services-reach",
+        "services-tools",
+        "services-skills",
+        "services-hooks",
+        "services-guard",
+        "services-can",
+        "services-actions",
+        "services-outcomes",
+        "services-users",
+        "services-lines",
+        "services-gaps",
+        "ci-highlights",
+        "ci-runs",
+        "ci-duration",
+        "ci-queue",
+        "ci-failures",
+        "lines-plan",
+        "line-plan",
+        "needs-owner",
+        "line-alive",
+        "brief-use"
       ]
     },
     {
@@ -95,17 +101,19 @@
       ],
       "ask_source": "guessed",
       "url": "#city",
+      "owner": "ui",
+      "line": "10-cockpit",
       "blocks": [
-        "scene.city",
-        "scene.signals",
-        "scene.agents",
-        "scene.lanes"
+        "scene-city",
+        "scene-signals",
+        "scene-agents",
+        "scene-lanes"
       ]
     }
   ],
   "blocks": [
     {
-      "id": "ci.glance",
+      "id": "ci-glance",
       "product": "ci",
       "kind": "block",
       "name": "At a glance",
@@ -116,12 +124,13 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio",
-        "reading:ci_run_p50_seconds",
-        "reading:ci_queue_p50_seconds",
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
@@ -129,7 +138,7 @@
       }
     },
     {
-      "id": "ci.worse",
+      "id": "ci-worse",
       "product": "ci",
       "kind": "block",
       "name": "Got worse",
@@ -140,23 +149,24 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio",
-        "reading:ci_run_p50_seconds",
-        "reading:ci_queue_p50_seconds",
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
         "pipeline": "all"
       },
       "confused_with": {
-        "ci.trend": "问「是这几天才坏的还是一直这样」给 ci.trend"
+        "ci-trend": "问「是这几天才坏的还是一直这样」给 ci-trend"
       }
     },
     {
-      "id": "ci.pipelines",
+      "id": "ci-pipelines",
       "product": "ci",
       "kind": "block",
       "name": "Pipelines",
@@ -167,12 +177,13 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio",
-        "reading:ci_run_p50_seconds",
-        "reading:ci_queue_p50_seconds",
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
@@ -180,7 +191,7 @@
       }
     },
     {
-      "id": "ci.trend",
+      "id": "ci-trend",
       "product": "ci",
       "kind": "block",
       "name": "By day",
@@ -192,23 +203,24 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio",
-        "reading:ci_run_p50_seconds",
-        "reading:ci_queue_p50_seconds",
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
         "pipeline": "all"
       },
       "confused_with": {
-        "ci.worse": "问「差在哪」给 ci.worse"
+        "ci-worse": "问「差在哪」给 ci-worse"
       }
     },
     {
-      "id": "ci.flow",
+      "id": "ci-flow",
       "product": "ci",
       "kind": "block",
       "name": "Merge flow",
@@ -219,22 +231,23 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "GET /api/v1/delivery/released",
-        "GET /api/v1/delivery/unreleased"
+        "/api/v1/delivery/released",
+        "/api/v1/delivery/unreleased"
       ],
       "params": {
         "days": 7,
         "pipeline": "all"
       },
       "confused_with": {
-        "plan.stages": "问一条线的事项走到哪给 plan.stages",
-        "brief.services-reach": "问每个仓库差几个提交给 brief.services-reach"
+        "plan-stages": "问一条线的事项走到哪给 plan-stages",
+        "services-reach": "问每个仓库差几个提交给 services-reach"
       }
     },
     {
-      "id": "ci.failures",
+      "id": "ci-failed-steps",
       "product": "ci",
       "kind": "block",
       "name": "Where it fails",
@@ -245,9 +258,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
@@ -255,7 +269,7 @@
       }
     },
     {
-      "id": "plan.rounds",
+      "id": "plan-rounds",
       "product": "plan",
       "kind": "block",
       "name": "Rounds",
@@ -267,16 +281,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=rounds",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.goal",
+      "id": "plan-goal",
       "product": "plan",
       "kind": "block",
       "name": "Goal",
@@ -286,16 +301,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=goal",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.tiles",
+      "id": "plan-tiles",
       "product": "plan",
       "kind": "block",
       "name": "At a glance",
@@ -306,19 +322,20 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=tiles",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       },
       "confused_with": {
-        "brief.lines-plan": "问整个项目各线做了多少给 brief.lines-plan"
+        "lines-plan": "问整个项目各线做了多少给 lines-plan"
       }
     },
     {
-      "id": "plan.stages",
+      "id": "plan-stages",
       "product": "plan",
       "kind": "block",
       "name": "How far it got",
@@ -329,19 +346,20 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=stages",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/lineage"
+        "/api/v1/lineage"
       ],
       "params": {
         "line": "required"
       },
       "confused_with": {
-        "ci.flow": "问所有合进 main 的东西走到哪给 ci.flow"
+        "ci-flow": "问所有合进 main 的东西走到哪给 ci-flow"
       }
     },
     {
-      "id": "plan.rhythm",
+      "id": "plan-rhythm",
       "product": "plan",
       "kind": "block",
       "name": "Delivery rhythm",
@@ -352,16 +370,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=rhythm",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/lineage"
+        "/api/v1/lineage"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.needs-you",
+      "id": "plan-needs-you",
       "product": "plan",
       "kind": "block",
       "name": "Needs you",
@@ -371,17 +390,18 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=needs-you",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/approvals",
-        "GET /api/v1/questions"
+        "/api/v1/approvals",
+        "/api/v1/questions"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.in-progress",
+      "id": "plan-in-progress",
       "product": "plan",
       "kind": "block",
       "name": "In progress",
@@ -393,23 +413,24 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=in-progress",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>",
-        "GET /api/v1/lineage",
-        "GET /api/v1/catalog/workforce",
-        "GET /api/v1/delivery/released",
-        "GET /api/v1/delivery/unreleased"
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/lineage",
+        "/api/v1/catalog/workforce",
+        "/api/v1/delivery/released",
+        "/api/v1/delivery/unreleased"
       ],
       "params": {
         "line": "required"
       },
       "confused_with": {
-        "ci.flow": "问整个 CI 的东西堵在哪给 ci.flow"
+        "ci-flow": "问整个 CI 的东西堵在哪给 ci-flow"
       }
     },
     {
-      "id": "plan.recent",
+      "id": "plan-recent",
       "product": "plan",
       "kind": "block",
       "name": "Recent",
@@ -420,17 +441,18 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=recent",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/lineage",
-        "GET /api/v1/agentrt/tasks"
+        "/api/v1/lineage",
+        "/api/v1/agentrt/tasks"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.not-started",
+      "id": "plan-not-started",
       "product": "plan",
       "kind": "block",
       "name": "Not started",
@@ -440,16 +462,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=not-started",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.candidates",
+      "id": "plan-candidates",
       "product": "plan",
       "kind": "block",
       "name": "Candidates",
@@ -460,16 +483,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=candidates",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.done",
+      "id": "plan-done",
       "product": "plan",
       "kind": "block",
       "name": "Done",
@@ -479,16 +503,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=done",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.handed-out",
+      "id": "plan-handed-out",
       "product": "plan",
       "kind": "block",
       "name": "Handed out",
@@ -499,16 +524,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=handed-out",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/tasks"
+        "/api/v1/agentrt/tasks"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.debt",
+      "id": "plan-debt",
       "product": "plan",
       "kind": "block",
       "name": "Debt",
@@ -518,16 +544,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=debt",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/debt"
+        "/api/v1/agentrt/ledger/debt"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.decisions",
+      "id": "plan-decisions",
       "product": "plan",
       "kind": "block",
       "name": "Decisions",
@@ -537,16 +564,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=decisions",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "plan.changed",
+      "id": "plan-changed",
       "product": "plan",
       "kind": "block",
       "name": "What changed",
@@ -556,16 +584,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=changed",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "brief.services",
+      "id": "services",
       "product": "brief",
       "kind": "block",
       "name": "Services for agents",
@@ -576,20 +605,21 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:mcp_tool_calls",
-        "reading:agent_actions",
-        "reading:agent_actions_by_action",
-        "reading:skill_calls",
-        "reading:guard_blocks"
+        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=agent_actions",
+        "/api/v1/readings/evaluation?name=agent_actions_by_action",
+        "/api/v1/readings/evaluation?name=skill_calls",
+        "/api/v1/readings/evaluation?name=guard_blocks"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-current",
+      "id": "services-current",
       "product": "brief",
       "kind": "block",
       "name": "Have the services reached every line",
@@ -600,18 +630,19 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-current",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "GET /api/v1/mcp/overview",
-        "GET /api/v1/agent/sessions/manifests",
-        "GET /api/v1/catalog/services-manifest"
+        "/api/v1/mcp/overview",
+        "/api/v1/agent/sessions/manifests",
+        "/api/v1/catalog/services-manifest"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-reach",
+      "id": "services-reach",
       "product": "brief",
       "kind": "block",
       "name": "Has what landed on main reached where it goes",
@@ -622,18 +653,19 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-reach",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "GET /api/v1/delivery/released",
-        "GET /api/v1/delivery/unreleased",
-        "GET /api/v1/mcp/overview"
+        "/api/v1/delivery/released",
+        "/api/v1/delivery/unreleased",
+        "/api/v1/mcp/overview"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-tools",
+      "id": "services-tools",
       "product": "brief",
       "kind": "block",
       "name": "MCP tools, most used first",
@@ -644,20 +676,21 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-tools",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:mcp_tool_calls",
-        "reading:mcp_tool_failure_ratio",
-        "reading:mcp_tool_last_called",
-        "reading:mcp_tool_response_bytes",
-        "reading:mcp_tool_duration_p50"
+        "/api/v1/readings/evaluation?name=mcp_tool_calls",
+        "/api/v1/readings/evaluation?name=mcp_tool_failure_ratio",
+        "/api/v1/readings/evaluation?name=mcp_tool_last_called",
+        "/api/v1/readings/evaluation?name=mcp_tool_response_bytes",
+        "/api/v1/readings/evaluation?name=mcp_tool_duration_p50"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-skills",
+      "id": "services-skills",
       "product": "brief",
       "kind": "block",
       "name": "Skills",
@@ -667,16 +700,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-skills",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:skill_calls"
+        "/api/v1/readings/evaluation?name=skill_calls"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-hooks",
+      "id": "services-hooks",
       "product": "brief",
       "kind": "block",
       "name": "Hooks",
@@ -686,16 +720,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-hooks",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "GET /api/v1/agent/sessions/manifests"
+        "/api/v1/agent/sessions/manifests"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-guard",
+      "id": "services-guard",
       "product": "brief",
       "kind": "block",
       "name": "Boundary hook refusals",
@@ -706,16 +741,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-guard",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:guard_blocks"
+        "/api/v1/readings/evaluation?name=guard_blocks"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-can",
+      "id": "services-can",
       "product": "brief",
       "kind": "block",
       "name": "What a line can do",
@@ -726,9 +762,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-can",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "GET /api/v1/actions"
+        "/api/v1/actions"
       ],
       "params": {
         "days": 7,
@@ -736,7 +773,7 @@
       }
     },
     {
-      "id": "brief.services-actions",
+      "id": "services-actions",
       "product": "brief",
       "kind": "block",
       "name": "Platform actions",
@@ -746,10 +783,11 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-actions",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "GET /api/v1/actions",
-        "reading:agent_actions_by_action"
+        "/api/v1/actions",
+        "/api/v1/readings/evaluation?name=agent_actions_by_action"
       ],
       "params": {
         "days": 7,
@@ -757,7 +795,7 @@
       }
     },
     {
-      "id": "brief.services-outcomes",
+      "id": "services-outcomes",
       "product": "brief",
       "kind": "block",
       "name": "Action outcomes",
@@ -768,16 +806,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-outcomes",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:agent_actions"
+        "/api/v1/readings/evaluation?name=agent_actions"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-users",
+      "id": "services-users",
       "product": "brief",
       "kind": "block",
       "name": "Who calls the MCP tools",
@@ -787,16 +826,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-users",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:mcp_tool_calls"
+        "/api/v1/readings/evaluation?name=mcp_tool_calls"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-lines",
+      "id": "services-lines",
       "product": "brief",
       "kind": "block",
       "name": "MCP use by line",
@@ -806,18 +846,19 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-lines",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [
-        "reading:mcp_line_calls",
-        "reading:mcp_line_response_bytes",
-        "reading:mcp_line_duration_seconds"
+        "/api/v1/readings/evaluation?name=mcp_line_calls",
+        "/api/v1/readings/evaluation?name=mcp_line_response_bytes",
+        "/api/v1/readings/evaluation?name=mcp_line_duration_seconds"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.services-gaps",
+      "id": "services-gaps",
       "product": "brief",
       "kind": "block",
       "name": "What agents wanted and did not find",
@@ -828,14 +869,15 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=services-gaps",
-      "owner": "11-station",
+      "owner": "station",
+      "line": "11-station",
       "reads": [],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "brief.ci-highlights",
+      "id": "ci-highlights",
       "product": "brief",
       "kind": "block",
       "name": "What stands out in CI",
@@ -845,12 +887,13 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-highlights",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio",
-        "reading:ci_run_p50_seconds",
-        "reading:ci_queue_p50_seconds",
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_success_ratio",
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds",
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
@@ -858,7 +901,7 @@
       }
     },
     {
-      "id": "brief.ci-runs",
+      "id": "ci-runs",
       "product": "brief",
       "kind": "block",
       "name": "CI runs and success",
@@ -869,9 +912,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-runs",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_success_ratio"
+        "/api/v1/readings/evaluation?name=ci_success_ratio"
       ],
       "params": {
         "days": 7,
@@ -879,7 +923,7 @@
       }
     },
     {
-      "id": "brief.ci-duration",
+      "id": "ci-duration",
       "product": "brief",
       "kind": "block",
       "name": "CI run time (median)",
@@ -889,9 +933,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-duration",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_run_p50_seconds"
+        "/api/v1/readings/evaluation?name=ci_run_p50_seconds"
       ],
       "params": {
         "days": 7,
@@ -899,7 +944,7 @@
       }
     },
     {
-      "id": "brief.ci-queue",
+      "id": "ci-queue",
       "product": "brief",
       "kind": "block",
       "name": "CI queue before start (median)",
@@ -909,9 +954,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-queue",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_queue_p50_seconds"
+        "/api/v1/readings/evaluation?name=ci_queue_p50_seconds"
       ],
       "params": {
         "days": 7,
@@ -919,7 +965,7 @@
       }
     },
     {
-      "id": "brief.ci-failures",
+      "id": "ci-failures",
       "product": "brief",
       "kind": "block",
       "name": "Where CI fails",
@@ -929,9 +975,10 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=ci-failures",
-      "owner": "3-4-verify-release-ci",
+      "owner": "verification",
+      "line": "3-4-verify-release-ci",
       "reads": [
-        "reading:ci_failures"
+        "/api/v1/readings/evaluation?name=ci_failures"
       ],
       "params": {
         "days": 7,
@@ -939,7 +986,7 @@
       }
     },
     {
-      "id": "brief.lines-plan",
+      "id": "lines-plan",
       "product": "brief",
       "kind": "block",
       "name": "Every line: plan and progress",
@@ -950,16 +997,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=lines-plan",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines"
+        "/api/v1/agentrt/ledger/lines"
       ],
       "confused_with": {
-        "plan.tiles": "问一条线做了多少给那条线的 plan.tiles"
+        "plan-tiles": "问一条线做了多少给那条线的 plan-tiles"
       }
     },
     {
-      "id": "brief.line-plan",
+      "id": "line-plan",
       "product": "brief",
       "kind": "block",
       "name": "A line's plan and progress",
@@ -970,16 +1018,17 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/agentrt/ledger/lines/<line>"
+        "/api/v1/agentrt/ledger/lines/<line>"
       ],
       "params": {
         "line": "required"
       }
     },
     {
-      "id": "brief.needs-owner",
+      "id": "needs-owner",
       "product": "brief",
       "kind": "block",
       "name": "What waits on the Owner",
@@ -990,17 +1039,18 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=needs-owner",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/approvals",
-        "GET /api/v1/questions"
+        "/api/v1/approvals",
+        "/api/v1/questions"
       ],
       "confused_with": {
-        "plan.needs-you": "问一条线等我的给 plan.needs-you"
+        "plan-needs-you": "问一条线等我的给 plan-needs-you"
       }
     },
     {
-      "id": "brief.line-alive",
+      "id": "line-alive",
       "product": "brief",
       "kind": "block",
       "name": "Is each line working",
@@ -1011,13 +1061,14 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-alive",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/catalog/workforce"
+        "/api/v1/catalog/workforce"
       ]
     },
     {
-      "id": "brief.brief-use",
+      "id": "brief-use",
       "product": "brief",
       "kind": "block",
       "name": "How much the brief is used, by block and face",
@@ -1028,17 +1079,18 @@
       ],
       "ask_source": "guessed",
       "url": "#brief?b=brief-use",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "reading:brief_block_reads",
-        "reading:mcp_tool_calls"
+        "/api/v1/readings/evaluation?name=brief_block_reads",
+        "/api/v1/readings/evaluation?name=mcp_tool_calls"
       ],
       "params": {
         "days": 7
       }
     },
     {
-      "id": "scene.city",
+      "id": "scene-city",
       "product": "scene",
       "kind": "scene",
       "name": "City",
@@ -1049,13 +1101,14 @@
       ],
       "ask_source": "guessed",
       "url": "#city",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/catalog/workforce"
+        "/api/v1/catalog/workforce"
       ]
     },
     {
-      "id": "scene.signals",
+      "id": "scene-signals",
       "product": "scene",
       "kind": "scene",
       "name": "Signals",
@@ -1066,13 +1119,14 @@
       ],
       "ask_source": "guessed",
       "url": "#signals",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/telemetry/overview"
+        "/api/v1/telemetry/overview"
       ]
     },
     {
-      "id": "scene.agents",
+      "id": "scene-agents",
       "product": "scene",
       "kind": "scene",
       "name": "Agents",
@@ -1083,14 +1137,15 @@
       ],
       "ask_source": "guessed",
       "url": "#agents",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/catalog/workforce",
-        "GET /api/v1/agent/threads"
+        "/api/v1/catalog/workforce",
+        "/api/v1/agent/threads"
       ]
     },
     {
-      "id": "scene.lanes",
+      "id": "scene-lanes",
       "product": "scene",
       "kind": "scene",
       "name": "Delivery lanes",
@@ -1101,13 +1156,14 @@
       ],
       "ask_source": "guessed",
       "url": "#work?section=delivery",
-      "owner": "10-cockpit",
+      "owner": "ui",
+      "line": "10-cockpit",
       "reads": [
-        "GET /api/v1/delivery/released",
-        "GET /api/v1/delivery/unreleased"
+        "/api/v1/delivery/released",
+        "/api/v1/delivery/unreleased"
       ],
       "confused_with": {
-        "ci.flow": "问 CI 页的合并流给 ci.flow"
+        "ci-flow": "问 CI 页的合并流给 ci-flow"
       }
     }
   ]

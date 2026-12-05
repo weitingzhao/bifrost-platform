@@ -8,7 +8,7 @@ import { useEngineLive } from '@/api/engineLive'
 import { defineBlocks } from '@/pages/brief/blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('scene.lanes')
+defineBlocks('scene-lanes')
 
 /**
  * Work → Delivery: one lane per change from its branch to PROD, the stuck ones first, a picked lane in the address

@@ -10,7 +10,7 @@ import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('brief.ci-highlights', 'brief.ci-runs', 'brief.ci-duration', 'brief.ci-queue', 'brief.ci-failures')
+defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
 
 export * from './briefCells'
 

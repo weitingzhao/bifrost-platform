@@ -20,10 +20,11 @@ describe('block registry', () => {
     for (const b of BLOCKS) expect(brief[b].answers, b).not.toBe('')
   })
 
-  it('keeps ids unique, under their product, and every product block registered', () => {
+  it('keeps ids kebab-case and unique across blocks and products, and every product block registered', () => {
     const ids = UI_BLOCKS.map(b => b.id)
-    expect(new Set(ids).size).toBe(ids.length)
-    for (const b of UI_BLOCKS) expect(b.id.startsWith(`${b.product}.`), b.id).toBe(true)
+    const all = [...ids, ...UI_PRODUCTS.map(p => p.id)]
+    expect(new Set(all).size).toBe(all.length)
+    for (const id of all) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     for (const p of UI_PRODUCTS) for (const id of p.blocks) expect(ids, `${p.id}: ${id}`).toContain(id)
   })
 })

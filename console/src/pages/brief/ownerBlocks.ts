@@ -3,7 +3,7 @@ import { agoText } from './lineBlocks'
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('brief.needs-owner')
+defineBlocks('needs-owner')
 
 /*
  * needs-owner: what waits on the Owner now, all lines or one (line=<seat id>). Two lists, read as the shell's Needs

@@ -16,10 +16,10 @@ import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useCityContent } from './useCityContent'
 import { cityReadsKey } from './cityReads'
 import { defineBlocks } from '@/pages/brief/blockRegistry'
+import './cityScreen.css'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('scene.city')
-import './cityScreen.css'
+defineBlocks('scene-city')
 
 // The Table look of the same place, loaded when it is opened.
 const CityLedger = lazy(() => import('./CityLedger'))
