@@ -77,7 +77,11 @@ func (c *resultCache) readings(ctx context.Context, d eventlog.DB, p Prom, lk Lo
 	if ok && now.Before(e.until) {
 		return slices.Clone(e.list), nil
 	}
-	if ok && e.complete && pooled(d) {
+	// A partial readout past cachePartial is served too, for up to cacheFull,
+	// while it is computed again: the warm's readouts of a fresh process are
+	// partial for some minutes, and a reader then waited the whole cold
+	// readout (7.8 s on PROD 5e7da519, 2026-12-05) for a few commits more.
+	if ok && pooled(d) && (e.complete || now.Before(e.until.Add(cacheFull))) {
 		rctx := ctx
 		if key == base {
 			// The whole readout is refreshed whole: the narrow request's skipped steps must not reach it.

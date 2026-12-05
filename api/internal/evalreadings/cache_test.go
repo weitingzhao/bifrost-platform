@@ -342,3 +342,34 @@ func TestSeriesCacheComputesOnce(t *testing.T) {
 		t.Fatalf("computed %d times (want 1), budget %v", calls.Load(), c.budget)
 	}
 }
+
+// 2026-12-05 PROD 5e7da519 (letter m_01M935T5HBWW7YAKZ2SXVYKZVW): 7 minutes after a start the first reader
+// waited 7.8 s: the warm's 7-day readout was partial (one commit unread), past its minute, and was computed again
+// in the request. On a pool a partial readout past cachePartial is served while it is computed again; past
+// cacheFull more it is not. Positive control: the request after the refresh reads the whole readout.
+func TestCachePartialIsServedWhileItRefreshes(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
+	var calls atomic.Int32
+	c := stubCache(&now, false, &calls, nil)
+	win := ClosedWindow(now, 7)
+	var db eventlog.DB = poolDB{}
+	_, _ = c.readings(context.Background(), db, nil, Lookups{}, win)
+	now = now.Add(cachePartial + time.Second)
+	gate := make(chan struct{})
+	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
+		<-gate
+		calls.Add(1)
+		return []Reading{{Name: "whole", Window: w}}, true, nil
+	}
+	got, err := c.readings(context.Background(), db, nil, Lookups{}, win)
+	if err != nil || len(got) == 0 || got[0].Name == "whole" {
+		t.Fatalf("the stale partial readout was not served at once: %v %v", got, err)
+	}
+	close(gate)
+	for i := 0; i < 200 && !c.whole(win); i++ {
+		time.Sleep(time.Millisecond)
+	}
+	if got, _ := c.readings(context.Background(), db, nil, Lookups{}, win); got[0].Name != "whole" || calls.Load() != 2 {
+		t.Fatalf("after the refresh: %v, %d computations", got, calls.Load())
+	}
+}
