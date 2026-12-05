@@ -548,6 +548,22 @@ describe('views', () => {
     expect(refused.notes?.[0]).toBe('view=trend: per day not measured: evaluation takes no parameter series; the table is shown.')
     expect(refused.rows[0][0].text).toBe('platform')
   })
+  // 2026-12-05, Design line: view=trend with pipeline=platform drew every pipeline; the table kept only platform.
+  // The trend and share views keep the same rows as the table.
+  it('keeps only the address\'s pipeline in the trend and share views', () => {
+    const r = (p: string, from: string, v: number) => ({ name: 'ci_success_ratio', labels: { pipeline: `bifrost-ci-${p}` }, value: v, unit: 'ratio', window: { from, to: from } })
+    const evr: Evaluation = { readings: [{ name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-platform' }, value: 0.9, unit: 'ratio' }, { name: 'ci_success_ratio', labels: { pipeline: 'bifrost-ci-infra' }, value: 0.8, unit: 'ratio' }] }
+    const series: Evaluation = { readings: [r('platform', '2026-12-03T06:00:00Z', 0.9), r('infra', '2026-12-03T06:00:00Z', 0.8), r('platform', '2026-12-04T06:00:00Z', 0.95)] }
+    const [runs] = buildBlocks(parseBriefHash('#brief?b=ci-runs&view=trend&days=2&pipeline=platform'), { evaluation: { ok: true, data: evr }, series: { ok: true, data: series } })
+    expect(runs.rows.map(x => x[0].text)).toEqual(['platform'])
+    const q = (p: string, from: string, v: number) => ({ name: 'ci_queue_p50_seconds', labels: { run_prefix: p }, value: v, unit: 'seconds', window: { from, to: from } })
+    const evq: Evaluation = { readings: [{ name: 'ci_queue_p50_seconds', labels: { run_prefix: 'ci-platform' }, value: 5, unit: 'seconds' }] }
+    const [queue] = buildBlocks(parseBriefHash('#brief?b=ci-queue&view=trend&days=1&pipeline=platform'), { evaluation: { ok: true, data: evq }, series: { ok: true, data: { readings: [q('ci-platform', '2026-12-04T06:00:00Z', 5), q('land', '2026-12-04T06:00:00Z', 0)] } } })
+    expect(queue.rows.map(x => x[0].text)).toEqual(['platform'])
+    const f = (p: string, v: number) => ({ name: 'ci_failures', labels: { pipeline: `bifrost-ci-${p}`, failed_task: 'check' }, value: v, unit: 'count' })
+    const [fails] = buildBlocks(parseBriefHash('#brief?b=ci-failures&view=share&pipeline=infra'), { evaluation: { ok: true, data: { readings: [f('platform', 3), f('infra', 1)] } } })
+    expect(fails.rows.map(x => [x[0].text, x[1].text])).toEqual([['infra · check', '100.0%']])
+  })
   // 2026-12-04, STG walk: each row on its own scale drew one failure as tall as 38, and Last showed Dec 1's value as if
   // it were the last day's. Counts share one scale, are read on the window's last day and list the most first; a ratio
   // keeps its own scale and dates a latest value that is not the last day's.

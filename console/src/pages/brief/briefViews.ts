@@ -1,6 +1,6 @@
 import { type Block, type BriefSources, type Cell, type Evaluation, type Reading, NOT_MEASURED, muted, pct, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
-import { stepName } from './briefModel'
+import { shortPipeline, stepName } from './briefModel'
 
 /*
  * The brief's other ways to draw a block (view=trend, view=share), the same for every block that can take them: a
@@ -9,17 +9,22 @@ import { stepName } from './briefModel'
  */
 
 /** The reading a block is drawn from in the other views, and the name of each row. */
-type Source = { name: string; row: (r: Reading) => string; /** The first column's header when the rows are not the table's. */ head?: string }
+type Source = {
+  name: string; row: (r: Reading) => string; /** The first column's header when the rows are not the table's. */ head?: string
+  /** The label pipeline= scopes the rows by, as the table does; blocks without one take no pipeline. */ scope?: (r: Reading) => string | undefined
+}
 
 const pipeline = (r: Reading) => (r.labels?.pipeline ?? '?').replace(/^bifrost-/, '').replace(/^ci-/, '')
 const by = (label: string) => (r: Reading) => r.labels?.[label] ?? '?'
+const pipelineLabel = (r: Reading) => r.labels?.pipeline
+const runPrefixLabel = (r: Reading) => r.labels?.run_prefix
 
 export const VIEW_SOURCE: Partial<Record<BlockId, Source>> = {
-  'ci-runs': { name: 'ci_success_ratio', row: pipeline },
-  'ci-duration': { name: 'ci_run_p50_seconds', row: pipeline },
-  'ci-queue': { name: 'ci_queue_p50_seconds', row: r => (r.labels?.run_prefix ?? '?').replace(/^bifrost-/, '').replace(/^ci-/, '') },
+  'ci-runs': { name: 'ci_success_ratio', row: pipeline, scope: pipelineLabel },
+  'ci-duration': { name: 'ci_run_p50_seconds', row: pipeline, scope: pipelineLabel },
+  'ci-queue': { name: 'ci_queue_p50_seconds', row: r => (r.labels?.run_prefix ?? '?').replace(/^bifrost-/, '').replace(/^ci-/, ''), scope: runPrefixLabel },
   // stepName is called per row, never while modules load, so the import cycle with briefModel is harmless.
-  'ci-failures': { name: 'ci_failures', row: r => `${pipeline(r)} · ${stepName(r.labels?.failed_task)}`, head: 'Where' },
+  'ci-failures': { name: 'ci_failures', row: r => `${pipeline(r)} · ${stepName(r.labels?.failed_task)}`, head: 'Where', scope: pipelineLabel },
   'services-tools': { name: 'mcp_tool_calls', row: by('tool') },
   'services-users': { name: 'mcp_tool_calls', row: by('harness') },
   'services-actions': { name: 'agent_actions_by_action', row: by('action') },
@@ -48,8 +53,17 @@ function sumByRow(rs: Reading[], src: Source): Map<string, number> {
   return m
 }
 
-function shareView(b: Block, src: Source, ev: Evaluation): Block {
-  const rs = rowsOf(ev, src.name)
+/**
+ * A block's readings within the address's pipeline, as its table keeps them; a row without labels (the readout's
+ * "nothing that day") stays, it dates the window.
+ */
+function scoped(rs: Reading[], src: Source, spec: BriefSpec): Reading[] {
+  if (spec.pipeline == null || !src.scope) return rs
+  return rs.filter(r => !r.labels || shortPipeline(src.scope!(r)) === spec.pipeline)
+}
+
+function shareView(b: Block, src: Source, ev: Evaluation, spec: BriefSpec): Block {
+  const rs = scoped(rowsOf(ev, src.name), src, spec)
   if (rs.length > 0 && rs.every(r => r.unit !== 'count')) return keep(b, 'share', 'its rows are not counts, so they are not parts of one whole')
   const m = sumByRow(rs, src)
   const total = [...m.values()].reduce((a, v) => a + v, 0)
@@ -66,10 +80,10 @@ function shareView(b: Block, src: Source, ev: Evaluation): Block {
   return { ...b, columns: [src.head ?? b.columns[0], 'Share', 'Count'], rows, lead: undefined, notes: [`Share: each row's part of ${Math.round(total)} (${src.name}) in the window.`] }
 }
 
-function trendView(b: Block, src: Source, series: BriefSources['series']): Block {
+function trendView(b: Block, src: Source, series: BriefSources['series'], spec: BriefSpec): Block {
   if (!series) return keep(b, 'trend', `per day ${NOT_MEASURED}: the per-day readings were not read`)
   if (!series.ok) return keep(b, 'trend', `per day ${NOT_MEASURED}: ${series.reason}`)
-  const rs = rowsOf(series.data, src.name)
+  const rs = scoped(rowsOf(series.data, src.name), src, spec)
   const days = [...new Set(rs.map(r => r.window?.from).filter((d): d is string => !!d))].sort()
   // The per-day series reads the event ledger only: a reading kept elsewhere (Prometheus) answers unmeasured every day,
   // whatever its own note says, so the block says that first (STG 2026-12-04: ci_queue_p50_seconds, "Prometheus is not
@@ -131,6 +145,6 @@ export function drawn(b: Block, spec: BriefSpec, src: BriefSources): Block {
   if (spec.view === 'table' || b.rows.length === 0) return b
   const s = VIEW_SOURCE[b.id]
   if (!s) return keep(b, spec.view, `this block is not one reading by name, so it has no ${spec.view} view`)
-  if (spec.view === 'share') return src.evaluation.ok ? shareView(b, s, src.evaluation.data) : b
-  return trendView(b, s, src.series)
+  if (spec.view === 'share') return src.evaluation.ok ? shareView(b, s, src.evaluation.data, spec) : b
+  return trendView(b, s, src.series, spec)
 }
