@@ -14,8 +14,9 @@ import (
 // Origin: 2026-12-05, eighteen letters to the metrics line waited unread from
 // 12:55 to 14:57 CT while its doorbell was down (letter m_01M940Q89A). A
 // thread is unheard when its oldest unread letter has waited 30 minutes and
-// it has shown no sign of life since that letter came; a sign after it (its
-// control), a letter younger than 30 minutes, or no letter, is not.
+// it has shown no sign of life since that letter came; a letter younger than
+// 30 minutes, or no letter, is not; a sign after it lists the thread busy
+// (its control).
 func TestAThreadIsUnheardWhenItsLettersWaitWithNoSignOfLife(t *testing.T) {
 	now := time.Date(2026, 12, 5, 21, 0, 0, 0, time.UTC)
 	oldest := now.Add(-2 * time.Hour)
@@ -30,10 +31,15 @@ func TestAThreadIsUnheardWhenItsLettersWaitWithNoSignOfLife(t *testing.T) {
 	last := map[string]time.Time{"thread:local_deaf": before, "thread:local_alive": after}
 	openers := map[string]string{"thread:local_deaf": "thread:local_opener", "thread:local_lone": "thread:local_lone"}
 	got := coord.UnheardOf(unread, last, openers, now)
-	if len(got) != 2 {
-		t.Fatalf("got %+v, want the deaf and the lone thread", got)
+	if len(got) != 3 {
+		t.Fatalf("got %+v, want the alive, the deaf and the lone thread", got)
 	}
-	deaf, lone := got[0], got[1]
+	alive, deaf, lone := got[0], got[1], got[2]
+	// 12-05, letter m_01M941K66N: a thread busy in a long foreground wait
+	// moves and does not read; it is listed busy, not said.
+	if alive.Thread != "thread:local_alive" || !alive.Busy || deaf.Busy || lone.Busy {
+		t.Fatalf("busy: %+v %+v %+v, want only the alive thread busy", alive, deaf, lone)
+	}
 	if deaf.Thread != "thread:local_deaf" || deaf.Opener != "thread:local_opener" || deaf.Unread != 18 || deaf.WaitingMinutes != 120 || deaf.LastSign == nil || !deaf.LastSign.Equal(before) {
 		t.Fatalf("deaf: %+v", deaf)
 	}
@@ -91,6 +97,12 @@ func TestAnUnheardThreadIsSaidToItsOpenerOncePG(t *testing.T) {
 		t.Fatal("said with the signs of life unread")
 	}
 	signsRead = true
+	busy := func(_ context.Context, threads []string) (map[string]time.Time, bool) {
+		return map[string]time.Time{a.Actor: time.Now().Add(time.Minute)}, true
+	}
+	if n, _ := coord.FlagUnheardMail(ctx, db, sides, busy, nil, now.Add(3*time.Hour)); n != 0 {
+		t.Fatal("said a busy thread")
+	}
 	ok(t, eventlog.InTx(ctx, db, func(tx pgx.Tx) error { return coord.AckMessage(ctx, tx, a.Actor, id) }))
 	if n, _ := coord.FlagUnheardMail(ctx, db, sides, activity, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said after the letter was read")

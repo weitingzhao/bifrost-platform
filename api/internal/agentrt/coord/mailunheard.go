@@ -56,12 +56,19 @@ type Unheard struct {
 	OldestAt       time.Time  `json:"oldest_at"`
 	WaitingMinutes int64      `json:"waiting_minutes"`
 	LastSign       *time.Time `json:"last_sign,omitempty"`
+	// Busy is a thread that has shown signs of life since its oldest unread
+	// letter came, yet not read it: its doorbell rings only when its
+	// foreground call ends (a long wait on a landing or the window; 12-05,
+	// Design's mailbox unread about 50 minutes, letter m_01M941K66N). A wake
+	// would not get in either, so it is listed, not said.
+	Busy bool `json:"busy,omitempty"`
 }
 
 // UnheardOf judges each thread's unread letters at now against its newest
 // sign of life (last; see ActivityOf): a thread is unheard when its oldest
 // unread letter has waited MailUnheardAfter and the thread has shown no sign
-// since it came. openers names each side session's opener.
+// since it came; one with signs since, still unread, is listed Busy.
+// openers names each side session's opener.
 func UnheardOf(unread map[string]Pending, last map[string]time.Time, openers map[string]string, now time.Time) []Unheard {
 	var out []Unheard
 	for th, p := range unread {
@@ -70,9 +77,7 @@ func UnheardOf(unread map[string]Pending, last map[string]time.Time, openers map
 		}
 		u := Unheard{Thread: th, Opener: openers[th], Unread: p.Count, OldestAt: p.Oldest.UTC(), WaitingMinutes: int64(now.Sub(p.Oldest) / time.Minute)}
 		if at, ok := last[th]; ok {
-			if !at.Before(p.Oldest) {
-				continue
-			}
+			u.Busy = !at.Before(p.Oldest)
 			at = at.UTC()
 			u.LastSign = &at
 		}
@@ -169,7 +174,7 @@ func MailUnheardBody(u Unheard) map[string]any {
 	return b
 }
 
-// FlagUnheardMail writes seat.mail.unheard for each unheard thread, once per
+// FlagUnheardMail writes seat.mail.unheard for each unheard thread not Busy, once per
 // oldest unread letter and at most once an hour per thread, as the
 // controller; it returns how many it wrote.
 func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity Activity, succ Successors, now time.Time) (int, error) {
@@ -181,6 +186,9 @@ func FlagUnheardMail(ctx context.Context, db eventlog.DB, sides Sides, activity 
 	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
 		n = 0
 		for _, u := range unheard {
+			if u.Busy {
+				continue
+			}
 			stream := "mailunheard:" + u.Thread
 			if err := eventlog.LockStream(ctx, tx, stream); err != nil {
 				return err
