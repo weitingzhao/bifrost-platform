@@ -14,11 +14,10 @@ import type { UnitReads } from '@/domains/owner/city/gen2/content/unitRooms'
 type UnitPoint = NonNullable<UnitReads[string][string]>[number]
 
 /*
- * City reading through the UI engine (bifrost-engine, /engine/v1/). An environment reads a group through the engine
- * when the engine's live answer lists that route (engineServes, the same switch Signals and Agents use); where it does
- * not (no engine, or an engine without the route) City reads the platform directly, as before. The engine passes the
- * platform's answers through in its v1 envelope, so they become the same models and the content code does not change.
- * The engine gives facts and shapes; City's words, layout, colours and icons stay in City.
+ * City reading through the UI engine (bifrost-engine, /engine/v1/), and only through it (ZONE-2): an environment whose
+ * engine cannot answer says "UI engine not reached" with why; City keeps no direct copy of these reads. The engine
+ * passes the platform's answers through in its v1 envelope, so they become the same models and the content code does
+ * not change. The engine gives facts and shapes; City's words, layout, colours and icons stay in City.
  */
 
 /** One engine read's data: "UI engine not reached: …" when the engine cannot be read, never a quiet fall back. */
@@ -66,6 +65,27 @@ export const ENGINE_UNITS_PATH = '/engine/v1/units'
 export async function readUnitsViaEngine(ids: Readonly<Record<string, readonly string[]>>, signal?: AbortSignal): Promise<UnitReads> {
   const d = await engineGet<{ units: Record<string, Record<string, UnitPoint[] | null>> | null }>('units', ENGINE_UNITS_PATH, undefined, signal)
   return Object.fromEntries(Object.entries(ids).map(([u, details]) => [u, Object.fromEntries(details.map(id => [id, d.units?.[u]?.[id] ?? null]))]))
+}
+
+const ENGINE_INFRA_PATH = '/engine/v1/infra'
+const COUNTERS_READ = 'telemetry.counters'
+type CounterQuery = 'perMin' | 'failPerMin' | 'failRedFrom'
+
+/**
+ * The counters' readings (bifrost-engine config/counter-queries.json): requests and 5xx a minute per route over the
+ * last hour in `namespace`, and the 5xx share monitoring alerts at. Each query's text, as the engine asked it, comes
+ * with its points: a query that failed is null (its reason is in the engine's evidence), so its rooms say not read.
+ */
+export type CountersViaEngine = { queries: Record<CounterQuery, string>; points: Record<CounterQuery, PromPoint[] | null> }
+
+export async function readCountersViaEngine(namespace: string, signal?: AbortSignal): Promise<CountersViaEngine> {
+  const d = await engineGet<{ queries?: Partial<Record<CounterQuery, string>>; points?: Partial<Record<CounterQuery, PromPoint[] | null>> }>(
+    `infra:${COUNTERS_READ}`, ENGINE_INFRA_PATH, { read: COUNTERS_READ, namespace }, signal)
+  const keys: CounterQuery[] = ['perMin', 'failPerMin', 'failRedFrom']
+  return {
+    queries: Object.fromEntries(keys.map(k => [k, d.queries?.[k] ?? ''])) as Record<CounterQuery, string>,
+    points: Object.fromEntries(keys.map(k => [k, d.points?.[k] ?? null])) as Record<CounterQuery, PromPoint[] | null>,
+  }
 }
 
 const ENGINE_TRAFFIC_PATH = '/engine/v1/traffic'

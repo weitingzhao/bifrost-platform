@@ -3,7 +3,6 @@ import type { Shape } from '@bifrost/ui/city/grid'
 import { counterBuildingSummaryOf, counterRoom, counterRoomKey, counterRoomShape, type CounterRoomReadings, type CounterRoute } from '@bifrost/ui/city/units/counterRoom'
 import type { DomainHoldings } from './domainOwns'
 import type { PromPoint } from './hardware'
-import QUERIES from './counterQueries.json'
 import type { OffContractRead } from '@bifrost/ui/city/offContract'
 
 /**
@@ -16,25 +15,11 @@ import type { OffContractRead } from '@bifrost/ui/city/offContract'
  *              mismatch shows where the work is done (verification's routes served in assembly/server, as it is)
  *   readings   requests a minute and 5xx a minute over the last hour, per (handler, method): the metrics line's
  *              recording rules bifrost_http:requests_per_minute_1h and bifrost_http:errors_5xx_per_minute_1h
- *              (in PROD 2026-11-23, card #709; counterQueries.json names them), matched exactly to the route's
+ *              (in PROD 2026-11-23, card #709; the UI engine's config/counter-queries.json names them), matched exactly to the route's
  *              method and path. A route with traffic but no 5xx series had no 5xx: 0 (the rule's own reading)
  * A route with no series is shuttered (not asked since its process started: not measured, not zero); a route the
  * metric cannot name (a wildcard proxy) is shuttered with why. A package with no route is a room that says so.
  */
-export type CounterQueries = { perMin: string; failPerMin: string; failRedFrom: string; namespace: string }
-const Q = QUERIES as { perMin: string; failPerMin: string; failRedFrom: string }
-
-/**
- * The two readings for the platform this Console is served from, in the namespace its pod runs in as the platform says
- * (GET /health namespace): STG reads STG's traffic, PROD PROD's. null while that namespace is not read (or where the
- * platform gives none): the counters then say they were not read, never another environment's numbers.
- */
-export function counterQueriesFor(namespace: string | null | undefined): CounterQueries | null {
-  if (!namespace) return null
-  const at = (q: string) => q.replace('{namespace}', namespace)
-  return { perMin: at(Q.perMin), failPerMin: at(Q.failPerMin), failRedFrom: Q.failRedFrom, namespace }
-}
-
 /** Per "METHOD path": the reading, from the two queries; null when a query was not read. */
 /** failRedFrom: the 5xx share at which monitoring alerts (its threshold series); null when not read: no red band. */
 export type CounterReads = { perMin: Map<string, number> | null; failPerMin: Map<string, number> | null; failRedFrom?: number | null; source?: string; why?: string }

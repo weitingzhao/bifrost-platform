@@ -1,7 +1,6 @@
 import { fetchDeliveryPipelines } from '@/domains/delivery/api/delivery'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { authedFetch } from '@/api/client'
 import { domainHoldingsQuery, readDomainHoldings } from '@/domains/foundation/catalog/api/domainHoldings'
 import type { DomainHoldings, ReadDomain } from '@/domains/owner/city/gen2/content/domainOwns'
 import { COMPUTE, type InsideRead } from '@/domains/owner/city/gen2/content/domainPlaces'
@@ -12,8 +11,7 @@ import { GRAPH_REPO } from '@/domains/owner/city/gen2/content/techTree'
 import { deviceKeys, type PromAlert } from '@/domains/owner/city/gen2/content/alerts'
 import { fetchLineage } from '@/api/lineage'
 import { fetchSeatBoard } from '@/api/seatStatus'
-import { counterQueriesFor, offContractOf, readingsNotRead, readingsOf, routesByPackage } from '@/domains/owner/city/gen2/content/counters'
-import type { PromPoint } from '@/domains/owner/city/gen2/content/hardware'
+import { offContractOf, readingsNotRead, readingsOf, routesByPackage } from '@/domains/owner/city/gen2/content/counters'
 import { LINES_DAYS, type RosterRead, type RosterSeat } from '@/domains/owner/city/gen2/content/lines'
 import { engineSeatsOn, fetchSeatRoster, seatsQueryKey, type SeatRoster } from '@/domains/coordination/communication/seatRoster'
 import type { CityContent } from '@bifrost/ui/city/content'
@@ -21,7 +19,7 @@ import { useRulersTick } from '@bifrost/ui/city/rulers'
 import { noteDevices, noteLaneLines } from './cityContext'
 import { useEngineLive } from '@/api/engineLive'
 import { usePlatformIdentity } from '@/api/platformIdentity'
-import { ENGINE_TECHTREE_PATH, useEngineTraffic, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
+import { ENGINE_TECHTREE_PATH, readCountersViaEngine, useEngineTraffic, readUnitsViaEngine, readHardwareViaEngine, readTechtreeViaEngine } from './cityEngine'
 import { cityReadsKey } from './cityReads'
 import { engineQueryKey } from '@/api/engine'
 import { engineDomainStatusOptions } from '@/domains/foundation/observation-access/domainStatus'
@@ -40,7 +38,6 @@ export function rosterOfSeats(r: SeatRoster): RosterSeat[] {
     ...(s.also_domains ? { also_domain_ids: s.also_domains } : {}), ...(s.ended !== undefined ? { ended: s.ended } : {}),
   }))
 }
-const getJson = async (path: string): Promise<unknown> => (await authedFetch('city', path)).json()
 
 /**
  * The places, for both looks (the city and the Console's ledger): the domains, and the hardware
@@ -122,22 +119,23 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
   // What the shared context's City adapter needs to place a lane or a device (cityContext.ts): only what City has read.
   useEffect(() => { if (lineage.data) noteLaneLines(lineage.data.threads) }, [lineage.data])
   useEffect(() => { const t = reads.data?.hardware.topology; if (t) noteDevices(t.map(n => n.id)) }, [reads.data])
-  // The counters' readings for this platform (counterQueriesFor): requests and 5xx a minute per route over the last
-  // hour, every minute, in the namespace the platform says it runs in (GET /health); not read, none and it says so.
+  // The counters' readings for this platform: requests and 5xx a minute per route over the last hour, every minute, in
+  // the namespace the platform says it runs in (GET /health), so STG reads STG's traffic and PROD PROD's. Through the
+  // engine's infra telemetry.counters, which holds the queries; not read, none and it says so (never another
+  // environment's numbers).
   const identity = usePlatformIdentity()
   const platformNamespace = identity.namespace
     // Who sits which seat, so each district's Lines card has its lines: read as Agents reads it (same key, one read).
   const viaEngine = engineSeatsOn(engineLive.data)
   const seats = useQuery({ queryKey: seatsQueryKey(viaEngine), queryFn: ({ signal }) => fetchSeatRoster(viaEngine, signal), enabled: !engineLive.isLoading, refetchInterval: 5 * 60_000, retry: false })
   const roster: RosterRead = useMemo(() => seats.data ? { data: rosterOfSeats(seats.data) } : { error: seats.error ?? 'reading' }, [seats.data, seats.error])
-  const counterQ = counterQueriesFor(platformNamespace)
   const counterReads = useQuery({
-    queryKey: ['city', 'gen2', 'counters', counterQ?.namespace ?? 'none'],
-    queryFn: async () => {
-      if (!counterQ) return readingsNotRead(`the platform's namespace is not read (GET /health namespace${identity.error ? `: ${identity.error}` : ''})`)
-      const q = (query: string) => getJson(`/api/v1/telemetry/promql?q=${encodeURIComponent(query)}`).then(v => (v as { points?: PromPoint[] }).points ?? null, () => null)
-      const [perMin, failPerMin, failRedFrom] = await Promise.all([q(counterQ.perMin), q(counterQ.failPerMin), q(counterQ.failRedFrom)])
-      return readingsOf(perMin, failPerMin, counterQ.perMin, failRedFrom)
+    queryKey: ['city', 'gen2', 'counters', platformNamespace ?? 'none'],
+    queryFn: async ({ signal }) => {
+      if (!platformNamespace) return readingsNotRead(`the platform's namespace is not read (GET /health namespace${identity.error ? `: ${identity.error}` : ''})`)
+      const c = await readCountersViaEngine(platformNamespace, signal).catch((e: unknown) => e instanceof Error ? e : new Error(String(e)))
+      if (c instanceof Error) return readingsNotRead(c.message)
+      return readingsOf(c.points.perMin, c.points.failPerMin, c.queries.perMin, c.points.failRedFrom)
     },
     enabled: identity.read || identity.error != null,
     refetchInterval: 60_000,
@@ -157,6 +155,6 @@ export function useCityContent(focus?: string | null, at?: string | null): CityC
       : null
     return consoleContent({ data: domains.data, error: domains.error }, hw, { data: graph.data, error: graph.error }, readHolding, traffic,
       { raw: firing.data?.alerts as PromAlert[] | undefined, error: firing.error, devices: d ? deviceKeys(d.hardware) : [] }, holdings.data ?? {},
-      { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterQ?.perMin ?? '', insideRead, counterReads.data?.failRedFrom ?? null, { data: pipelines.data, error: pipelines.error })
-  }, [pipelines.data, pipelines.error, roster, insideRead, counterQ?.perMin, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding, places])
+      { read: { data: lineage.data, error: lineage.error, activeHours }, roster, now: new Date(lineage.dataUpdatedAt || Date.now()), focus: focus ?? undefined }, routes, offContract, counterReads.data?.source ?? '', insideRead, counterReads.data?.failRedFrom ?? null, { data: pipelines.data, error: pipelines.error })
+  }, [pipelines.data, pipelines.error, roster, insideRead, counterReads.data?.source, counterReads.data?.failRedFrom, offContract, routes, focus, lineage.data, lineage.error, lineage.dataUpdatedAt, activeHours, reads.data, rulers, domains.data, domains.error, graph.data, graph.error, traffic, firing.data, firing.error, holdings.data, readHolding, places])
 }

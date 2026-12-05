@@ -1,4 +1,5 @@
 import { viewerRead } from '@/api/approvals'
+import { readThroughEngine } from '@/api/engineGroupRead'
 import type { ApprovalItem } from '@/api/approvals'
 import type { AgentThread } from '@/api/agentThreads'
 import type { LineageThread } from '@/api/lineage'
@@ -32,9 +33,10 @@ export type SeatStatus = {
 export type SeatThresholds = { stale_after_minutes: number; line_active_hours: number }
 export type SeatBoard = { seats: SeatStatus[]; thresholds: SeatThresholds | null }
 
+/** Through the engine where it serves agents/seat-board (the platform's answer unchanged); else the platform. */
 export async function fetchSeatBoard(): Promise<SeatBoard> {
-  const r = await viewerRead('Seat status', '/api/v1/agentrt/seats')
-  const body = (await r.json()) as { seats?: SeatStatus[]; thresholds?: SeatThresholds }
+  const body = await readThroughEngine<{ seats?: SeatStatus[]; thresholds?: SeatThresholds }>('agents', 'seat-board', {},
+    async () => (await viewerRead('Seat status', '/api/v1/agentrt/seats')).json())
   return { seats: body.seats ?? [], thresholds: body.thresholds ?? null }
 }
 

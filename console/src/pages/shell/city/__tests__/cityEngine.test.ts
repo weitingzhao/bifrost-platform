@@ -12,7 +12,7 @@ vi.mock('@/api/serverContact', () => ({
   serverFetch: async (url: string) => { fetched.push(url); return { ok: status < 400, status, json: async () => answer, text: async () => JSON.stringify(answer) } },
 }))
 
-import { engineGet, readHardwareViaEngine, readTechtreeViaEngine, readUnitsViaEngine, tripsOfEngine, type EngineTrip } from '../cityEngine'
+import { engineGet, readCountersViaEngine, readHardwareViaEngine, readTechtreeViaEngine, readUnitsViaEngine, tripsOfEngine, type EngineTrip } from '../cityEngine'
 import { HARDWARE_QUERIES } from '@/domains/owner/city/gen2/content/hardware'
 
 const env = (model: string, data: unknown, evidence: unknown[] = []) => ({ version: 1, model, capturedAt: '2026-12-02T04:30:00Z', provenance: 'live', identity: { epoch: 'e1', role: 'viewer' }, evidence, data })
@@ -66,6 +66,23 @@ describe("the rooms' details, through the engine", () => {
     const r = await readUnitsViaEngine({ cpu: ['cores', 'temp', 'busy.core'], memory: ['total'] })
     expect(fetched).toEqual(['/engine/v1/units'])
     expect(r).toEqual({ cpu: { cores: [{ labels: { instance: 'a' }, value: 16 }], temp: null, 'busy.core': null }, memory: { total: null } })
+  })
+})
+
+// 2026-11-23: on STG the counters showed PROD's traffic (the queries named the PROD namespace for every environment);
+// 2026-12-02 the namespace became the one the platform says its pod runs in. 2026-12-05 (LANE-UIENGINE): the queries
+// moved into the engine, so the namespace City asks for is what keeps each environment on its own numbers.
+describe('the counters, through the engine', () => {
+  it('asks the engine for the namespace given and takes each query with its points; a failed query is not read (null)', async () => {
+    answer = env('infra:telemetry.counters', { queries: { perMin: 'per{ns}', failPerMin: 'fail{ns}', failRedFrom: 'red' }, points: { perMin: [{ labels: { method: 'GET', handler: '/x' }, value: 2 }], failPerMin: null } })
+    const r = await readCountersViaEngine('bifrost-platform-stg')
+    expect(fetched).toEqual(['/engine/v1/infra?read=telemetry.counters&namespace=bifrost-platform-stg'])
+    expect(r.queries).toEqual({ perMin: 'per{ns}', failPerMin: 'fail{ns}', failRedFrom: 'red' })
+    expect(r.points).toEqual({ perMin: [{ labels: { method: 'GET', handler: '/x' }, value: 2 }], failPerMin: null, failRedFrom: null })
+  })
+  it('an engine that cannot answer fails with its reason, never an empty reading', async () => {
+    status = 502; answer = { error: 'bad gateway' }
+    await expect(readCountersViaEngine('bifrost-platform-prod')).rejects.toThrow(/^UI engine not reached/)
   })
 })
 

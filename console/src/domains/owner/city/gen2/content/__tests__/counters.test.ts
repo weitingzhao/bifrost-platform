@@ -5,7 +5,7 @@
 // readings matched exactly, and nothing read as zero that was not measured.
 import { describe, expect, it } from 'vitest'
 import type { DomainHoldings } from '../domainOwns'
-import { buildingFlow, counterQueriesFor, counterRooms, offContractOf, readingsOf, roomIdOf, routesByPackage } from '../counters'
+import { buildingFlow, counterRooms, offContractOf, readingsOf, roomIdOf, routesByPackage } from '../counters'
 import { rulesBroken } from '@bifrost/ui/city/rules'
 import { domainTree } from '../domainPlaces'
 
@@ -91,24 +91,10 @@ describe('the City with counters passes the engine\'s rules', () => {
   })
 })
 
-// 2026-11-23, 箭10: on STG the counters, the cars at the doors and the off-contract card showed PROD's traffic: the
-// queries named namespace="bifrost-platform-prod" for every environment.
-// 2026-12-02, hardcoded item 6: the environment -> namespace table moved out of counterQueries.json; the namespace is
-// the one the platform says its pod runs in (GET /health namespace), and unread it reads nothing.
-describe('the counters read the platform of their own environment', () => {
-  it('reads the namespace the platform names, and none while it is not read', () => {
-    expect(counterQueriesFor('bifrost-platform-stg')).toMatchObject({ namespace: 'bifrost-platform-stg', perMin: expect.stringContaining('namespace="bifrost-platform-stg"') })
-    expect(counterQueriesFor('bifrost-platform-prod')?.failPerMin).toContain('namespace="bifrost-platform-prod"')
-    expect(counterQueriesFor('')).toBeNull()
-    expect(counterQueriesFor(null)).toBeNull()
-  })
-})
-
 // 2026-12-02 (written-in facts scan item 36): the 5XX dial's red band is the share monitoring alerts at (its threshold
 // series, 0.05 that day), not the 1% the room had written in; not read, null, and the dial has no red band.
 describe('the 5xx line comes from monitoring', () => {
   it('read: the threshold series’ value; not read or not a number: null', () => {
-    expect(counterQueriesFor('stg')?.failRedFrom).toContain('bifrost_threshold:http_5xx_ratio')
     expect(readingsOf([], [], 'q', [{ labels: { alert: 'BifrostAPIHighErrorRate' }, value: 0.05 }]).failRedFrom).toBe(0.05)
     expect(readingsOf([], [], 'q', null).failRedFrom).toBeNull()
     expect(readingsOf([], [], 'q', [{ labels: {}, value: Number.NaN }]).failRedFrom).toBeNull()

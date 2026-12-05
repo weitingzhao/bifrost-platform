@@ -1,5 +1,0 @@
-{
-  "perMin": "bifrost_http:requests_per_minute_1h{namespace=\"{namespace}\"}",
-  "failPerMin": "bifrost_http:errors_5xx_per_minute_1h{namespace=\"{namespace}\"}",
-  "failRedFrom": "max(bifrost_threshold:http_5xx_ratio{alert=\"BifrostAPIHighErrorRate\"})"
-}
