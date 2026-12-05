@@ -1,3 +1,5 @@
+import type { TeamIdleRead } from './teamIdle'
+import type { LettersRead } from './noReply'
 import type { Lineage } from './liveActivity'
 import type { LineDebt } from './lineDebt'
 import type { TaskList } from './handedOut'
@@ -99,6 +101,10 @@ export type BriefSources = {
   lineage?: Read<Lineage>
   /** The line's tech debt from the register (line-plan's Debt). */
   debt?: Read<LineDebt>
+  /** The line's team, each side session's reason (line-plan's Who is idle). */
+  teamIdle?: Read<TeamIdleRead>
+  /** The line's asks with no letter back (line-plan's No reply yet). */
+  unanswered?: Read<LettersRead>
   /** The platform's newest cards in summary: the state of a card a ledger item waits on (line-plan). */
   cards?: Read<OwnerRequest[]>
 }

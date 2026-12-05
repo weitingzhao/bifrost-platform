@@ -291,6 +291,97 @@
       }
     },
     {
+      "id": "plan-now",
+      "product": "plan",
+      "kind": "block",
+      "name": "Now",
+      "answers": "What to keep in mind on this page now: what was sent and is still open, what got no answer, what the round still lacks, and the line's note",
+      "ask": [
+        "现在怎么样",
+        "有什么要我留意的",
+        "离收还差什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=now",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/letters",
+        "/api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan-happening",
+      "product": "plan",
+      "kind": "block",
+      "name": "Happening now",
+      "answers": "What is moving on the plan right now: the newest records first, and what each item in the round is doing",
+      "ask": [
+        "现在在干什么",
+        "正在发生什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=happening",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/lineage",
+        "/api/v1/agentrt/tasks",
+        "/api/v1/catalog/workforce"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan-idle",
+      "product": "plan",
+      "kind": "block",
+      "name": "Who is idle and why",
+      "answers": "Which sessions of the line are working, waiting (on CI, the release window, another line, your card) or free, and why",
+      "ask": [
+        "谁空着",
+        "谁在等什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=idle",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/agentrt/team-idle"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan-push",
+      "product": "plan",
+      "kind": "block",
+      "name": "Not moving",
+      "answers": "What is not moving, grouped by what holds it, where to start, and a letter to send from the page",
+      "ask": [
+        "什么卡住了",
+        "该催谁"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=push",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/messages"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
       "id": "plan-goal",
       "product": "plan",
       "kind": "block",

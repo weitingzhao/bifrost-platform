@@ -1,3 +1,8 @@
+import { noReplyOf } from './noReply'
+import { idleView, IDLE_KINDS, IDLE_LABEL } from './teamIdle'
+import { notMovingOf } from './notMoving'
+import type { TeamIdleRead } from './teamIdle'
+import type { LettersRead } from './noReply'
 import { type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
 import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
@@ -35,6 +40,8 @@ export type ReleaseRead = {
   sessions?: Read<SessionManifest[]>
   /** The line's tech debt from the register. */
   debt?: Read<LineDebt>
+  teamIdle?: Read<TeamIdleRead>
+  unanswered?: Read<LettersRead>
 } & LiveRead
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
@@ -341,6 +348,14 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const recent = liveAsked ? recentOf([...open, ...done], release, lineTasks, line, now) : { rows: [], reason: 'not read: the commits were not asked for' }
   if (liveAsked && tasks && !tasks.ok) recent.reason = [recent.reason, `task letters not read (${tasks.reason})`].filter(Boolean).join(' · ')
 
+  // Round 3 (LANE-FACE3-NOW): Now's no-reply and what the round still lacks, who is idle, what is not moving.
+  const noReply = noReplyOf(seatSession, tasks, release.unanswered, now)
+  const closing = { round: scope?.kind === 'round' && scope.state === 'current' ? scope.id : null, items: scope?.kind === 'round' && scope.state === 'current' ? [...inProgress, ...notStartedItems] : [] }
+  const idle = idleView(release.teamIdle, seatSession)
+  const push = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
+  // The round-3 sections only where their reads were asked (the page's live reads); another face is as before.
+  const round3 = release.teamIdle != null || release.unanswered != null
+
   // Needs you: what the line waits on the Owner for, and the cards and questions its session has open on the platform.
   const mine = (a: { requester?: string; requester_thread?: string }) => seatSession != null && askerSession(a) === seatSession
   const named = new Set(ownerItems.map(e => cardOf(e)?.number).filter((n): n is number => n != null))
@@ -472,6 +487,16 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(noCard.length ? [head('Says it waits on the Owner, no card', noCard.length), ...noCard.map(a => [{ text: a.what, sub: a.ref }, { text: 'waiting' }, { text: a.state }, muted('–'), a.waited ? { text: `${a.waited} ago` } : muted('–')])] : []),
     ],
     'in-progress': [head('In progress', inProgress.length ? partsText : 'none'), ...flowGroups(inProgress)],
+    'now': !round3 ? [] : [head('No reply yet', noReply.reduce((n, p) => n + p.rows.length, 0) || 'none'),
+      ...noReply.flatMap(p => p.reason ? [[{ text: `${p.name}: ${p.reason}`, span: 5, tone: 'muted' as const }] as Cell[]] : p.rows.map(r => [{ text: r.what, sub: `${p.name} · ${r.id}` }, { text: r.read ? 'read' : 'not read' }, muted(r.to), muted('–'), { text: r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–' }] as Cell[])),
+      ...(closing.round ? [head(`${closing.round} still lacks`, closing.items.length || 'nothing open'), ...closing.items.map(itemRow)] : [])],
+    'happening': !round3 ? [] : [head('Happening now', recent.rows.length ? `${Math.min(recent.rows.length, 12)} newest` : recent.reason ?? 'none'),
+      ...recent.rows.slice(0, 12).map(r => [{ text: r.text, sub: `${r.kind} · ${r.item}` }, muted(r.who), muted('–'), muted('–'), { text: `${r.ago} ago` }] as Cell[])],
+    'idle': !round3 ? [] : [head('Who is idle and why', idle.reason ?? IDLE_KINDS.map(k => `${IDLE_LABEL[k]} ${idle.counts[k] ?? 'not measured'}`).join(' · ')),
+      ...idle.rows.map(r => [{ text: r.thread, sub: r.label }, { text: r.waitsOn ? `waits on ${r.waitsOn}` : '–' }, muted(`${r.openTasks} open`), muted('–'), { text: r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : '–' }] as Cell[])],
+    'push': !round3 ? [] : [head('Not moving', push.groups.length ? `${push.groups.length} groups` : 'none'),
+      ...push.groups.flatMap(g => [[{ text: `${g.title}: ${g.cause}`, sub: `start here: ${g.root.who ?? 'nobody named'} · ${g.root.what}`, span: 5 }] as Cell[], ...g.rows.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])]),
+      ...(push.waitingNotStuck.length ? [head('Waiting, not stuck', push.waitingNotStuck.length), ...push.waitingNotStuck.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])] : [])],
     'recent': [head('Recent', recent.rows.length ? `${recent.rows.length} in the last ${RECENT_HOURS}h` : recent.reason ?? 'none'),
       ...(recent.rows.length && recent.reason ? [[{ text: recent.reason, span: 5 }]] : []),
       ...recent.rows.flatMap(r => [[{ text: r.text, sub: r.item, ...(r.more ? { title: r.more.join('\n') } : {}) }, { text: r.who }, muted(r.kind), muted('–'), { text: `${r.ago} ago`, title: r.at }], ...(r.unverified ? [[{ text: `  not verified, in ${r.who}'s words: ${r.unverified}`, span: 5, tone: 'muted' as const }]] : [])])],
@@ -620,6 +645,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(liveAsked ? [`Activity under each item: who is on it (the session of its newest commit whose Work trailer names its key, else the receiver of its open task letter) and its newest sign. Doing: a commit, a delivery or a read of its task letter in the last ${MOVING_MINUTES} minutes. Waiting: on what the ledger names, a delivery not yet judged, a task letter another session has not delivered, or its commits waiting on a release. Not moving: none of these, for as long as its newest sign is old; the doer's awake or asleep is the map's (GET /api/v1/catalog/workforce). An item with no commit in the last two days and no task letter says not measured, and which record is missing. The page asks again every ${LIVE_REFRESH_MS / 1000} seconds while open and in front.`] : []),
       `Changed: when the item's newest version was written, else its first write.${lastWrite ? ` The ledger was last written for this line ${agoText(lastWrite, now)} ago.` : ''}${words ? '' : ' Where each item stands, in the line\'s own words: add words=1.'}`,
     ],
+    'now': !round3 ? [] : [`Now: no reply yet, from the records: task letters the line sent not read, delivered and not judged, read then quiet (the task read's stall); asks with no letter back in the last 48 hours (GET /api/v1/agentrt/letters, kind ask). What the round going on still lacks: its open items, each with where it stands. The line's note is the line's own words.`],
+    'happening': !round3 ? [] : [`Happening now: the newest records on the line (the same records as Recent), newest first; nothing new, nothing added. Each item's own line is under In progress.`],
+    'idle': !round3 ? [] : [`Who is idle and why: each side session of the line's team with its reason as GET /api/v1/agentrt/team-idle gives it, not judged again here. Waiting on CI and on the release window are not measured until that read serves them.`],
+    'push': !round3 ? [] : [`Not moving: the round's open items and the line's task letters grouped by what holds them: a task letter read then quiet, another line the ledger names, nobody on it, no Work key; each group with where to start. Waiting on something that is moving (a release, a verdict) is listed apart.`],
     'recent': [`Recent: the last ${RECENT_HOURS} hours on the line, newest first, said by the system from the records: commits whose Work trailer names one of its items, with the session that stamped them, and when they reached STG and PROD (GET /api/v1/lineage, cached on the platform up to five minutes); its task letters and its sub-lines' sent, read, delivered and judged (GET /api/v1/agentrt/tasks); ledger items written. Summaries and titles are their writers' words. A delivery's unverified part is its deliverer's own words (the task read's unverified), shown beside the delivery and on its item.`],
     'not-started': [
       ...said(notStarted),
@@ -645,7 +674,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   return {
     ...base, sections, rows: sections.flatMap(s => s.rows),
     ...(part == null || part.includes('tiles') ? { lead } : {}),
-    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, rounds, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
+    plan: { kind: 'line', part, line, lastWrite, goal: theGoal?.title ?? l.goal ?? null, goals: goalList, goalShown: goalId ? { id: short(goalId), all: `#brief?b=line-plan&line=${encodeURIComponent(line)}` } : null, scope: scopeView, round, standards: standardList, tiles, bar, measured, needsYou, noCard, inProgress, inProgressParts, stuck: stuck?.text ?? null, lineNote, notStarted: { noCommit: noCommitItems, noKey: noKeyItems }, done: { items: doneItems, total: doneTotal }, handedOut, recent, ...(round3 ? { now: { noReply, closing }, idle, push } : {}), rounds, stages, rhythm, debt, decisions: (l.decided ?? []).map(d => ({ title: d.title, when: d.since ? day(d.since) : null })), changed, measures: planMeasures, goalRows, composition, deps, handedItems },
     notes: sections.flatMap(s => s.notes),
   }
 }

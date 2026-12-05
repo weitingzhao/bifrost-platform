@@ -1,3 +1,6 @@
+import type { NoReplyPart } from './noReply'
+import type { IdleView } from './teamIdle'
+import type { NotMoving } from './notMoving'
 /*
  * The plan blocks' own drawing (line-plan, lines-plan), laid out by the progress-page standard (UI chief of staff,
  * 2026-12-04, v1): the same sections in the same order for every line, a section with nothing in it kept and saying
@@ -91,7 +94,7 @@ export type PlanTiles = { scope: number; inProgress: number; overdue: number; wa
 export type PlanGoal = { id: string; title: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
 
 /** Addressable sections, always in the progress-page standard's order. */
-export const PLAN_SECTIONS = ['rounds', 'goal', 'tiles', 'stages', 'rhythm', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
+export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'done', 'handed-out', 'debt', 'decisions', 'changed'] as const
 export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
 
 /** One of the eight measures a plan is read by (UI chief of staff's plan-page layout, 2026-12-04 §一): a main number,
@@ -170,6 +173,12 @@ export type LinePlanView = {
   handedItems: { id: string; title: string; to: string; at: string | null }[]
   /** The last day on the line, newest first, and why part of it is not read. */
   recent: { rows: RecentRow[]; reason: string | null }
+  /** Round 3 (LANE-FACE3-NOW): what was sent and got no reply, and what the round going on still lacks (its open items). */
+  now?: { noReply: NoReplyPart[]; closing: { round: string | null; items: PlanItem[] } }
+  /** Who of the line's team is idle and why, as the coordination read says. */
+  idle?: IdleView
+  /** What is not moving, grouped by what holds it. */
+  push?: NotMoving
   /** How far the work got through main, STG and PROD, by item; and when each commit passed them. */
   /** The line's rounds; null for a line that writes none (its page is as before). */
   rounds: PlanRounds | null

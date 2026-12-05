@@ -1,3 +1,7 @@
+import { NoteComposer } from '@bifrost/ui/communication'
+import { postOwnerNote } from '@/api/agentMessages'
+import { PlatformAuthContext } from '@/hooks/platformAuthContext'
+import { IDLE_KINDS, IDLE_LABEL } from './teamIdle'
 import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, createContext, useContext, useState } from 'react'
@@ -14,7 +18,7 @@ import type { LinePlanView, LinesPlanView, PlanAsk, PlanBar, PlanDay, PlanDeps, 
 import { defineBlocks } from './blockRegistry'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
-defineBlocks('plan-rounds', 'plan-goal', 'plan-tiles', 'plan-stages', 'plan-rhythm', 'plan-needs-you', 'plan-in-progress', 'plan-recent', 'plan-not-started', 'plan-candidates', 'plan-done', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
+defineBlocks('plan-rounds', 'plan-goal', 'plan-now', 'plan-happening', 'plan-idle', 'plan-push', 'plan-tiles', 'plan-stages', 'plan-rhythm', 'plan-needs-you', 'plan-in-progress', 'plan-recent', 'plan-not-started', 'plan-candidates', 'plan-done', 'plan-handed-out', 'plan-debt', 'plan-decisions', 'plan-changed')
 
 /*
  * The plan blocks drawn for a person, in the progress-page standard's sections (v1, 2026-12-04): the same sections in
@@ -244,6 +248,125 @@ function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; 
   )
 }
 
+/** Round 3 (LANE-FACE3-NOW): Now, what was sent and got no reply and what the round going on still lacks; the line's
+ *  note sits under it as one part. Everything here is from the records but the note. */
+function NowPart({ v }: { v: LinePlanView }) {
+  const n = v.now
+  if (!n) return null
+  const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
+  return (
+    <Section id="now" name="Now" count={waiting ? `${waiting} with no reply` : undefined}>
+      <h4 className="plan-sub">No reply yet <span className="plan-sys">system</span></h4>
+      <ul className="plan-noreply">
+        {n.noReply.map(p => (
+          <li key={p.key} data-zero={!p.rows.length && !p.reason ? '' : undefined}>
+            <b>{p.name}</b> <span className="plan-group-n">{p.reason ? 'not read' : p.rows.length}</span>
+            {p.reason ? <span className="plan-aside"> · {p.reason}</span> : null}
+            {p.rows.length ? <ul>{p.rows.map(r => <li key={r.id}>{r.what} <span className="plan-aside">· {r.to} · {r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–'}{r.read ? ' · read' : ' · not read'} · <code>{r.id}</code></span></li>)}</ul> : null}
+          </li>
+        ))}
+      </ul>
+      {n.closing.round ? <>
+        <h4 className="plan-sub">{n.closing.round} still lacks <span className="plan-group-n">{n.closing.items.length}</span> <span className="plan-sys">system</span></h4>
+        {n.closing.items.length ? <ul className="plan-closing">{n.closing.items.map(i => <li key={i.id}><b>{i.title}</b> <code>{i.id}</code> <span className="plan-aside">· {i.flow ? `${i.flow.kind === 'idle' ? 'not moving' : i.flow.kind} · ${i.flow.what}${i.flow.ago ? ` · ${i.flow.ago}` : ''}` : i.state}</span></li>)}</ul>
+          : <None text="every item of the round is done" />}
+        <p className="plan-aside">The round has no close conditions in the ledger yet: what it lacks is its open items.</p>
+      </> : null}
+    </Section>
+  )
+}
+
+/** What is moving now: the newest records, newest first; nothing new, nothing added (no motion of its own). */
+function Happening({ v }: { v: LinePlanView }) {
+  if (!v.now) return null
+  const rows = v.recent.rows.slice(0, 12)
+  return (
+    <Section id="happening" name="Happening now" count={rows.length || undefined}>
+      {rows.length ? (
+        <ul className="plan-recent plan-happening">
+          {rows.map((r, i) => <li key={`${r.at}-${i}`} data-kind={r.kind}><time dateTime={r.at} title={r.at}>{r.ago} ago</time><b title={r.who}>{r.who}</b><span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.text}</span></li>)}
+        </ul>
+      ) : <None text={v.recent.reason ?? 'nothing in the last day'} />}
+      {v.inProgress.length ? <>
+        <h4 className="plan-sub">Each item now</h4>
+        <ul className="plan-closing">{v.inProgress.map(i => <li key={i.id} data-flow={i.flow?.kind ?? 'none'}><b>{i.title}</b> <code>{i.id}</code> <span className="plan-aside">· {i.flow ? `${i.flow.kind === 'idle' ? 'not moving' : i.flow.kind} · ${i.flow.what}${i.flow.ago ? ` · ${i.flow.ago}` : ''}` : 'not measured'}</span></li>)}</ul>
+      </> : null}
+    </Section>
+  )
+}
+
+/** Who of the line's team is idle and why, each reason as the coordination read gives it; zero counts are listed too. */
+function Idle({ v }: { v: LinePlanView }) {
+  const d = v.idle
+  if (!d) return null
+  return (
+    <Section id="idle" name="Who is idle and why" count={d.rows.length || undefined}>
+      <p className="plan-idle-legend">{IDLE_KINDS.map(k => <span key={k} data-kind={k} data-zero={d.counts[k] === 0 ? '' : undefined}><i className="plan-idle-ic" data-kind={k} />{IDLE_LABEL[k]} <b>{d.counts[k] ?? 'not measured'}</b></span>)}</p>
+      {d.rows.length ? (
+        <ul className="plan-idle-rows">
+          {d.rows.map(r => <li key={r.thread} data-kind={r.kind ?? 'unknown'}><i className="plan-idle-ic" data-kind={r.kind ?? 'unknown'} /><b>{r.thread}</b> <span className="plan-idle-k">{r.label}</span> <span className="plan-aside">{[r.waitsOn ? `waits on ${r.waitsOn}` : null, `${r.openTasks} open task${r.openTasks === 1 ? '' : 's'}`, r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : null].filter(Boolean).join(' · ')}</span></li>)}
+        </ul>
+      ) : <None text={d.reason ?? 'none'} />}
+    </Section>
+  )
+}
+
+const PUSH_ACTS = [
+  { k: 'nudge', label: 'Nudge', hint: 'Is this still moving? A line back is enough.' },
+  { k: 'why', label: 'Why', hint: 'Why is this not moving? Answer in one line.' },
+  { k: 'first', label: 'Do this first', hint: 'Put this ahead of the rest of your queue.' },
+  { k: 'notnow', label: 'Not now', hint: 'Set this aside for now; record the decision on the item.' },
+  { k: 'say', label: 'Feedback', hint: '' },
+] as const
+
+/** Not moving, grouped by what holds it; each group's actions send a letter from the page (the Owner's sign-in), with the
+ *  ids it is about on its first line. The page changes no ledger: Not now and Do this first are letters too. */
+function Push({ v }: { v: LinePlanView }) {
+  const p = v.push
+  // Outside the sign-in provider (a test, a static render) nobody may write.
+  const canAdmin = useContext(PlatformAuthContext)?.canAdmin ?? false
+  const [open, setOpen] = useState<{ group: string; act: string } | null>(null)
+  const [sent, setSent] = useState<Record<string, { act: string; at: string; id: string }[]>>({})
+  if (!p) return null
+  return (
+    <Section id="push" name="Not moving" count={p.groups.length || undefined}>
+      {p.groups.length ? p.groups.map(g => (
+        <article key={g.key} className="plan-push-group">
+          <h4 className="plan-sub">{g.title} <span className="plan-group-n">{g.rows.length}</span></h4>
+          <p className="plan-aside">{g.cause}</p>
+          <p className="plan-push-root"><PlanChip>start here</PlanChip> <b>{g.root.who ?? 'nobody named'}</b> · {g.root.what}</p>
+          <ul className="plan-round-items">{g.rows.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>
+          {canAdmin && g.root.who ? (
+            <div className="plan-push-acts">
+              {PUSH_ACTS.map(a => <button key={a.k} type="button" aria-pressed={open?.group === g.key && open.act === a.k} onClick={() => setOpen({ group: g.key, act: a.k })}>{a.label}</button>)}
+            </div>
+          ) : <p className="plan-aside">{g.root.who ? 'Sign in as admin (top right) to write from here.' : 'No one to write to.'}</p>}
+          {open?.group === g.key && g.root.who ? (() => {
+            const a = PUSH_ACTS.find(x => x.k === open.act)!
+            const to = g.root.who!
+            return (
+              <div className="plan-push-compose">
+                {a.hint ? <p className="plan-aside">Suggested: {a.hint}</p> : null}
+                <NoteComposer to={to} name={to} onNote={async (t, text) => {
+                  const res = await postOwnerNote(t, `about: ${g.about.join(', ')} · ${a.label}\n${text.trim() || a.hint}`)
+                  if (res.ok) setSent(s => ({ ...s, [g.key]: [{ act: a.label, at: new Date().toISOString(), id: res.messageId }, ...(s[g.key] ?? [])] }))
+                  return res
+                }} />
+              </div>
+            )
+          })() : null}
+          {(sent[g.key] ?? []).map(x => <p key={x.id} className="plan-push-sent"><b>{x.act}</b> sent {new Date(x.at).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })} CT · <code>{x.id}</code></p>)}
+        </article>
+      )) : <None text="nothing is stuck" />}
+      {p.waitingNotStuck.length ? (
+        <details className="plan-push-waiting"><summary>Waiting, not stuck <span className="plan-group-n">{p.waitingNotStuck.length}</span></summary>
+          <ul className="plan-round-items">{p.waitingNotStuck.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>
+        </details>
+      ) : null}
+    </Section>
+  )
+}
+
 /** When each item's commits reached main, STG and PROD, on one clock. */
 /** The line's rounds on one track; under it, a round that is not the one going on with its items by how they left it. */
 function Rounds({ r }: { r: PlanRounds }) {
@@ -449,6 +572,10 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       </div>
     </>,
     'rounds': v.rounds ? <Rounds r={v.rounds} /> : null,
+    'now': <NowPart v={v} />,
+    'happening': <Happening v={v} />,
+    'idle': <Idle v={v} />,
+    'push': <Push v={v} />,
     'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
     'rhythm': <Rhythm r={v.rhythm} />,
@@ -526,7 +653,7 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
     <div className="plan plan-page">
       {head}
       {v.rounds ? <div className="plan-rounds">{content.rounds}{notesOf('rounds')}</div> : null}
-      <aside className="plan-note" aria-label="Line's note">{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</aside>
+      <aside className="plan-note" aria-label="Now and the line's note">{content.now}{notesOf('now')}{v.lineNote && !('missing' in v.lineNote) ? <LineNote note={v.lineNote} /> : <Section name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>}</aside>
       <header className="plan-top">
         {content.goal}
         <div className="plan-top-nums">{heroes}</div>
@@ -537,6 +664,10 @@ function LinePlan({ v, sections, days }: { v: LinePlanView; sections?: Block['se
       <div className="plan-delivery">
         <div className="plan-stages">{content.stages}{notesOf('stages')}</div>
         <div className="plan-rhythm">{content.rhythm}{notesOf('rhythm')}</div>
+      </div>
+      <div className="plan-live">
+        <div className="plan-happening-col">{content.happening}{notesOf('happening')}{content.push}{notesOf('push')}</div>
+        <div className="plan-idle-col">{content.idle}{notesOf('idle')}</div>
       </div>
       <div className="plan-side">
         <div className="plan-needs">{content['needs-you']}{notesOf('needs-you')}</div>

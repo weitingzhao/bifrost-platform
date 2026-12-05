@@ -85,3 +85,21 @@ describe('goal, then round', () => {
     expect(b.plan.goals.map(g => [g.id, g.round])).toEqual([['G1', undefined], ['G2', undefined]])
   })
 })
+
+// LANE-FACE3-NOW, task m_01M93MS1SF, 2026-12-05: the four round-3 sections appear only where their reads were asked
+// (the page's live reads), so the text face and the other blocks stay as they were; with the reads they are drawn.
+describe('round 3 sections', () => {
+  it('appear with the team and letter reads, and not without them', () => {
+    const teamIdle = { ok: true as const, data: { teams: [{ opener: 'thread:me', sides: [{ thread: 'thread:s', reason: 'working' }] }], sides_read: true } }
+    const unanswered = { ok: true as const, data: { letters: [] } }
+    const withReads = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, 'me', {}, 'G2', { teamIdle, unanswered })
+    if (withReads.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(withReads.plan.idle?.rows.map(r => r.thread)).toEqual(['s'])
+    expect(withReads.plan.now?.closing.round).toBe('R2')
+    expect(withReads.sections?.find(s => s.id === 'idle')?.rows.length).toBeGreaterThan(0)
+    const without = linePlanBlock(L, { ok: true, data: ledger }, at, false, undefined, 'me', {}, 'G2')
+    if (without.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(without.plan.idle).toBeUndefined()
+    expect(without.sections?.find(s => s.id === 'idle')?.rows).toEqual([])
+  })
+})

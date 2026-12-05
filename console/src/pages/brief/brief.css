@@ -194,7 +194,7 @@
 .brief[data-wide] { max-width: 1440px; }
 .brief-method { margin-top: 10px; }
 .brief-method summary { font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
-.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rounds' 'top' 'note' 'goals' 'measures' 'delivery' 'side' 'main' 'foot'; }
+.plan-page { display: grid; gap: 14px 24px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rounds' 'top' 'note' 'goals' 'measures' 'delivery' 'live' 'side' 'main' 'foot'; }
 /* The line's note (LANE-FACE2-NOTE): its own place, never across the page. Tablet and phone: right after the rounds and
    the big numbers, whole. Desktop: the right column beside the rounds, the goal and the measures, which stay on the first
    screen; a note longer than they are scrolls in its column (contain: size keeps it from making their rows taller). */
@@ -225,14 +225,15 @@
 .plan-page .plan-section { margin-top: 0; }
 .plan-page .plan-section + .plan-section, .plan-rest > * + *, .plan-main > * + * { margin-top: 16px; }
 @media (min-width: 1200px) {
-  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'rounds note' 'top note' 'goals note' 'measures note' 'delivery delivery' 'main side' 'foot foot'; }
+  .plan-page { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-areas: 'head head' 'rounds note' 'top note' 'goals note' 'measures note' 'delivery delivery' 'live live' 'main side' 'foot foot'; }
+  .plan-live { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
   .plan-page > .plan-note { contain: size; overflow: auto; }
   .plan-delivery { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .plan-top { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); align-items: end; }
   .plan-side { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .plan-page { grid-template-areas: 'head' 'rounds' 'top' 'note' 'goals' 'needs' 'measures' 'delivery' 'main' 'rest' 'foot'; }
+  .plan-page { grid-template-areas: 'head' 'rounds' 'top' 'note' 'goals' 'needs' 'measures' 'delivery' 'live' 'main' 'rest' 'foot'; }
   .plan-side { display: contents; }
   .plan-needs { grid-area: needs; }
   .plan-rest { grid-area: rest; }
@@ -365,3 +366,30 @@
 /* A long stage chip on an item row ("on main, not on STG · 1 commit · waiting 5m · no release window held") is nowrap in
    the library and pushed the 390 page 100px wide (PROD 2026-12-05 12:38 CT): on narrow screens it wraps inside the row. */
 @media (max-width: 700px) { .plan [data-sr-plan-chip] { white-space: normal; max-width: 100%; overflow-wrap: anywhere; } }
+/* Round 3 (LANE-FACE3-NOW): Now in the right column above the line's note; Happening now, Not moving and Who is idle in
+   one row under the delivery; nothing moves unless a record came. */
+.plan-live { grid-area: live; display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
+.plan-page .plan-live > div { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; padding: 12px 16px; min-width: 0; }
+.plan-sys { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .6; margin-left: 6px; font-weight: 600; }
+.plan-noreply, .plan-closing, .plan-idle-rows { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.plan-noreply > li[data-zero] { opacity: .6; }
+.plan-noreply ul { margin: 2px 0 0 14px; padding: 0; list-style: none; }
+.plan-closing li[data-flow='idle'] b { color: var(--destructive, #e5484d); }
+.plan-idle-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 0 0 8px; }
+.plan-idle-legend [data-zero] { opacity: .5; }
+.plan-idle-ic { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; border: 1.5px solid currentColor; }
+.plan-idle-ic[data-kind='working'] { background: var(--success, #30a46c); border-color: var(--success, #30a46c); }
+.plan-idle-ic[data-kind='waiting_ci'], .plan-idle-ic[data-kind='waiting_window'] { border-color: #3e63dd; background: linear-gradient(90deg, #3e63dd 50%, transparent 50%); }
+.plan-idle-ic[data-kind='waiting_line'] { border-color: #f5a524; }
+.plan-idle-ic[data-kind='waiting_owner_card'] { border-radius: 2px; border-color: #8e4ec6; background: #8e4ec6; }
+.plan-idle-ic[data-kind='unread_task'] { border-style: dashed; opacity: .7; }
+.plan-idle-ic[data-kind='quiet_on_task'] { background: var(--destructive, #e5484d); border-color: var(--destructive, #e5484d); }
+.plan-idle-ic[data-kind='queue_empty'] { opacity: .5; border-width: 1px; }
+.plan-idle-k { font-size: 12px; opacity: .85; }
+.plan-push-group + .plan-push-group { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+.plan-push-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.plan-push-acts button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--muted-foreground) 30%, transparent); background: none; color: inherit; font-size: 12.5px; font-weight: 600; }
+.plan-push-acts button[aria-pressed='true'] { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+.plan-push-compose { margin-top: 8px; }
+.plan-push-sent { font-size: 12px; margin: 4px 0 0; }
+.plan-happening li { animation: none; }
