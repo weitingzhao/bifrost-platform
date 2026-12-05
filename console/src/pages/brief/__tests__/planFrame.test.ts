@@ -57,7 +57,10 @@ describe('the plan page frame', () => {
     expect(whole.replace(/ title="[^"]*"/g, '')).not.toContain('问任何一条线计划做了多少')
     expect(whole).toContain('pick a goal to see its rounds')
     expect(whole).toContain('Showing Whole line')
-    expect(page('G1', null)).toContain('One round · whole goal')
+    expect(page('G1', null)).toContain('G1 is not run in rounds')
+    // The ledger's implicit round for a goal no round serves (6f17fab4) draws the same card as a written one.
+    const r0 = { id: `${L}/G1/R0`, title: 'g1', state: 'current', parent: `${L}/G1`, implicit: true, items: [`${L}/I1`], outcomes: {}, rollup: {} }
+    expect(page('G1', null, { ...ledger, rounds: [...ledger.rounds!, r0] } as unknown as LedgerLine)).toContain('One round · whole goal')
     const g2 = page('G2', null)
     expect(g2).toContain('计划这一圈落地：问任何一条线计划做了多少')
     expect(g2).toContain('This round aims at')

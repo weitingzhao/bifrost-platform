@@ -46,8 +46,8 @@ describe('goal, then round', () => {
     const p = plan(null)
     expect(p.tiles.scope).toBe(6)
     expect(p.rounds).toBeNull()
-    expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'whole goal'], ['G2', 4, 'R2 now']])
-    expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'whole goal'], ['G2', 'R2 now']])
+    expect(p.goals.map(g => [g.id, g.items, g.round])).toEqual([['G1', 2, 'not run in rounds'], ['G2', 4, 'R2 now']])
+    expect(p.goalRows.map(g => [g.id, g.round])).toEqual([['G1', 'not run in rounds'], ['G2', 'R2 now']])
     expect(p.scope?.label).toBe('Showing Whole line · 6 items')
   })
   it('a goal run in rounds counts its round going on by default; G1 is not in it', () => {
@@ -75,8 +75,13 @@ describe('goal, then round', () => {
   })
   // Task m_01M943QJ53, 2026-12-05: G2 had round cards and G1 one sentence; a goal with no round written is one round,
   // the whole goal, drawn with the same card, scope line and two lists, its numbers the sections' below.
+  // The ledger serves it (6f17fab4): <goal>/R0 with implicit, the goal's loose items.
   it('a goal not run in rounds is one round, the whole goal, counted as the sections are', () => {
-    const p = plan(null, 'G1')
+    const r0 = { id: `${L}/G1/R0`, title: 'one', state: 'current', parent: `${L}/G1`, implicit: true, items: [`${L}/I1`, `${L}/I2`], outcomes: {}, rollup: {} }
+    const b = linePlanBlock(L, { ok: true, data: { ...ledger, rounds: [...(ledger.rounds ?? []), r0] } as unknown as LedgerLine }, at, false, undefined, null, {}, 'G1')
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const p = b.plan
+    expect(p.goals.map(g => g.round)).toEqual(['whole goal', 'R2 now'])
     expect(p.rounds?.cards.map(c => [c.tag, c.main?.value])).toEqual([['One round · whole goal', `0 of ${p.tiles.scope}`]])
     expect(p.rounds?.pickedView?.groups.reduce((n, g) => n + g.items.length, 0)).toBe(p.tiles.scope)
     expect(p.tiles.scope).toBe(2)
