@@ -24,8 +24,8 @@ import (
 const MailUnheardType = "seat.mail.unheard"
 
 // MailUnheardAfter is how long the oldest unread letter must have waited,
-// with no sign of life from its thread since it came, before the thread is
-// said unheard.
+// and how long its thread must have shown no sign of life, before the thread
+// is said unheard.
 const MailUnheardAfter = 30 * time.Minute
 
 // mailUnheardWithin bounds the letters read: a thread silent longer than
@@ -56,18 +56,20 @@ type Unheard struct {
 	OldestAt       time.Time  `json:"oldest_at"`
 	WaitingMinutes int64      `json:"waiting_minutes"`
 	LastSign       *time.Time `json:"last_sign,omitempty"`
-	// Busy is a thread that has shown signs of life since its oldest unread
-	// letter came, yet not read it: its doorbell rings only when its
-	// foreground call ends (a long wait on a landing or the window; 12-05,
-	// Design's mailbox unread about 50 minutes, letter m_01M941K66N). A wake
-	// would not get in either, so it is listed, not said.
+	// Busy is a thread that has shown a sign of life within
+	// MailUnheardAfter, yet not read its letters: its doorbell rings only
+	// when its foreground call ends (a long wait on a landing or the window;
+	// 12-05, Design's mailbox unread about 50 minutes, letter m_01M941K66N).
+	// A wake would not get in either, so it is listed, not said. A sign older
+	// than that is not busy: on 12-05 a thread 942 minutes silent read busy
+	// for a sign after its oldest letter (letter m_01M94381YY).
 	Busy bool `json:"busy,omitempty"`
 }
 
 // UnheardOf judges each thread's unread letters at now against its newest
 // sign of life (last; see ActivityOf): a thread is unheard when its oldest
 // unread letter has waited MailUnheardAfter and the thread has shown no sign
-// since it came; one with signs since, still unread, is listed Busy.
+// within MailUnheardAfter; one with a sign that recent is listed Busy.
 // openers names each side session's opener.
 func UnheardOf(unread map[string]Pending, last map[string]time.Time, openers map[string]string, now time.Time) []Unheard {
 	var out []Unheard
@@ -77,7 +79,7 @@ func UnheardOf(unread map[string]Pending, last map[string]time.Time, openers map
 		}
 		u := Unheard{Thread: th, Opener: openers[th], Unread: p.Count, OldestAt: p.Oldest.UTC(), WaitingMinutes: int64(now.Sub(p.Oldest) / time.Minute)}
 		if at, ok := last[th]; ok {
-			u.Busy = !at.Before(p.Oldest)
+			u.Busy = now.Sub(at) < MailUnheardAfter
 			at = at.UTC()
 			u.LastSign = &at
 		}

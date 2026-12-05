@@ -23,18 +23,24 @@ func TestAThreadIsUnheardWhenItsLettersWaitWithNoSignOfLife(t *testing.T) {
 	unread := map[string]coord.Pending{
 		"thread:local_deaf":  {Count: 18, Oldest: oldest},
 		"thread:local_alive": {Count: 2, Oldest: oldest},
+		"thread:local_stale": {Count: 3, Oldest: oldest},
 		"thread:local_fresh": {Count: 1, Oldest: now.Add(-10 * time.Minute)},
 		"thread:local_lone":  {Count: 3, Oldest: oldest},
 		"thread:local_none":  {},
 	}
-	before, after := oldest.Add(-time.Hour), oldest.Add(time.Minute)
-	last := map[string]time.Time{"thread:local_deaf": before, "thread:local_alive": after}
+	before, recent, stale := oldest.Add(-time.Hour), now.Add(-5*time.Minute), oldest.Add(time.Minute)
+	last := map[string]time.Time{"thread:local_deaf": before, "thread:local_alive": recent, "thread:local_stale": stale}
 	openers := map[string]string{"thread:local_deaf": "thread:local_opener", "thread:local_lone": "thread:local_lone"}
 	got := coord.UnheardOf(unread, last, openers, now)
-	if len(got) != 3 {
-		t.Fatalf("got %+v, want the alive, the deaf and the lone thread", got)
+	if len(got) != 4 {
+		t.Fatalf("got %+v, want the alive, the deaf, the lone and the stale thread", got)
 	}
-	alive, deaf, lone := got[0], got[1], got[2]
+	alive, deaf, lone, staleU := got[0], got[1], got[2], got[3]
+	// 12-05, letter m_01M94381YY: a thread whose last sign came after its
+	// oldest letter but 119 minutes ago is silent, not busy.
+	if staleU.Thread != "thread:local_stale" || staleU.Busy {
+		t.Fatalf("stale: %+v, want it not busy", staleU)
+	}
 	// 12-05, letter m_01M941K66N: a thread busy in a long foreground wait
 	// moves and does not read; it is listed busy, not said.
 	if alive.Thread != "thread:local_alive" || !alive.Busy || deaf.Busy || lone.Busy {
@@ -98,7 +104,7 @@ func TestAnUnheardThreadIsSaidToItsOpenerOncePG(t *testing.T) {
 	}
 	signsRead = true
 	busy := func(_ context.Context, threads []string) (map[string]time.Time, bool) {
-		return map[string]time.Time{a.Actor: time.Now().Add(time.Minute)}, true
+		return map[string]time.Time{a.Actor: now.Add(3*time.Hour - time.Minute)}, true
 	}
 	if n, _ := coord.FlagUnheardMail(ctx, db, sides, busy, nil, now.Add(3*time.Hour)); n != 0 {
 		t.Fatal("said a busy thread")
