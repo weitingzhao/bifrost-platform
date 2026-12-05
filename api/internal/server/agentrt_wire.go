@@ -93,6 +93,11 @@ var lawPlans lawassembly.LawPlansOf = func(ctx context.Context, db eventlog.DB, 
 	return out, nil
 }
 
+// lineageWarmWindows are the lineage windows built at start, in this order.
+// A window read on a page is listed here, or its first read after a start
+// waits a cold build (TestLineageWarmCoversConsoleWindow).
+var lineageWarmWindows = []int{90, 14, 2}
+
 // wireAgentRuntime connects the agent runtime (design v5 §5.2) when
 // AGENTRT_DSN is set (a libpq connection string without the password; the
 // password comes from AGENTRT_DB_PASSWORD, which the Deployment fills from
@@ -437,13 +442,17 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
 		},
 	}
-	// A new process starts with an empty lineage cache. Build the window the
-	// ledger reads (90 days; liveness reads the same) in the background at
-	// start; until it is built the ledger reads commits as not read yet
-	// instead of waiting (CachedCommits).
+	// A new process starts with an empty lineage cache, kept per window. Build
+	// the windows that are read in the background at start, one after another
+	// so a start reads the repositories once at a time: 90 days (the ledger
+	// and liveness; until built they read commits as not read yet,
+	// CachedCommits), 14 (the workforce's commit signs) and 2 (the Console's
+	// live activity, which waited 16.3 s on a cold build on PROD 12-05).
 	if s.lineage != nil && role.RunsAPI() {
 		safego.Go("ledger-lineage-warm", func() {
-			s.lineage.Commits(90)
+			for _, days := range lineageWarmWindows {
+				s.lineage.Commits(days)
+			}
 		})
 	}
 	rt.evidenceCI = s.wireEvidenceGate()
