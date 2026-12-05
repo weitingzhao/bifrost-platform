@@ -33,3 +33,25 @@ describe('idleView', () => {
     expect(idleView({ ok: false, reason: 'HTTP 502' }, null)).toMatchObject({ rows: [], reason: 'team not read: HTTP 502' })
   })
 })
+
+// Task m_01M941NTAY (10-cockpit/I26), 2026-12-05: the metrics line had eighteen letters unread for two hours and the
+// design seat sat about 50 minutes in a foreground wait with mail unread; neither showed on the page. The team read's
+// unheard threads (comm desk 52710d60) are listed under Who is idle, busy ones said apart; a read without the field
+// says mail waiting is not measured, not none.
+describe('mail waiting unread', () => {
+  const withMail = (extra: object) => ({ ok: true as const, data: { teams: [], sides_read: true, ...extra } })
+  it('lists each unheard thread with its count and wait, longest first, busy said apart', () => {
+    const v = idleView(withMail({ unheard_after_minutes: 30, mail_read: true, unheard: [
+      { thread: 'thread:local_m', unread: 18, oldest_at: '2026-12-05T18:55:00Z', waiting_minutes: 120 },
+      { thread: 'thread:local_d', unread: 3, oldest_at: '2026-12-05T20:09:00Z', waiting_minutes: 48, busy: true },
+    ] }), 'thread:local_chief')
+    expect(v.reason).toMatch(/no side session heard/)
+    expect(v.mail?.rows.map(m => [m.thread, m.unread, m.waitingMinutes, m.busy])).toEqual([['local_m', 18, 120, false], ['local_d', 3, 48, true]])
+    expect(v.mail?.rows[1].label).toBe('in a foreground wait: letters unread')
+  })
+  it('says none when the list is empty, and not measured when the read has no such field', () => {
+    expect(idleView(withMail({ unheard: [], unheard_after_minutes: 30 }), null).mail?.reason).toBe('no thread has a letter waiting unread over 30 min')
+    expect(idleView(withMail({}), null).mail?.reason).toMatch(/^mail waiting not measured/)
+    expect(idleView(withMail({ unheard: [], mail_read: false }), null).mail?.reason).toMatch(/^mail waiting not read/)
+  })
+})

@@ -24,11 +24,23 @@ export const IDLE_LABEL: Record<IdleKind, string> = {
 }
 
 export type TeamSide = { thread: string; last_beat?: string; quiet_minutes?: number; open_tasks?: number; idle?: boolean; reason?: string; waits_on?: string }
-export type TeamIdleRead = { teams?: { opener: string; sides?: TeamSide[]; idle?: boolean; open_items?: number }[]; sides_read?: boolean; read_at?: string; idle_after_minutes?: number }
+/** A thread whose oldest unread letter has waited unheard_after_minutes with no sign of life since (busy: signs since,
+ *  unread all the same: a session in a long foreground wait). */
+export type UnheardThread = { thread: string; opener?: string; unread: number; oldest_at: string; waiting_minutes: number; last_sign?: string; busy?: boolean }
+export type TeamIdleRead = {
+  teams?: { opener: string; sides?: TeamSide[]; idle?: boolean; open_items?: number }[]; sides_read?: boolean; read_at?: string; idle_after_minutes?: number
+  /** Absent on a platform before the mail watch: then mail waiting is not measured. */
+  unheard?: UnheardThread[]; mail_read?: boolean; unheard_after_minutes?: number
+}
 
 export type IdleRow = { thread: string; kind: IdleKind | null; label: string; waitsOn: string | null; quietMinutes: number | null; openTasks: number; lastBeat: string | null }
+export type MailRow = { thread: string; unread: number; waitingMinutes: number; busy: boolean; label: string }
+/** Threads with letters waiting unread (the read's unheard): who, how many, how long the oldest has waited. */
+export type MailView = { rows: MailRow[]; after: number | null; reason: string | null }
 export type IdleView = {
   rows: IdleRow[]
+  /** Mail waiting unread, apart from the sides' reasons: it covers the line's own thread too. */
+  mail?: MailView
   /** Per kind: how many sides stand so. */
   counts: Record<IdleKind, number>
   /** Said when nothing could be read or judged. */
@@ -39,14 +51,29 @@ export type IdleView = {
 const kindOf = (r: string | undefined): IdleKind | null =>
   r === 'waiting_owner' ? 'waiting_owner_card' : (IDLE_KINDS as readonly string[]).includes(r ?? '') ? (r as IdleKind) : null
 
+export const MAIL_BUSY = 'in a foreground wait: letters unread'
+export const MAIL_QUIET = 'no sign of life since the oldest came'
+
+/** The read's unheard threads, longest wait first; a read without the field says mail waiting is not measured. */
+export function mailView(read: TeamIdleRead): MailView {
+  const after = read.unheard_after_minutes ?? null
+  if (!Array.isArray(read.unheard)) return { rows: [], after, reason: 'mail waiting not measured: the team read serves no unheard threads' }
+  if (read.mail_read === false) return { rows: [], after, reason: 'mail waiting not read: the platform could not read the letters' }
+  const rows = read.unheard.filter(u => u && typeof u.thread === 'string').map(u => ({
+    thread: bare(u.thread), unread: u.unread ?? 0, waitingMinutes: u.waiting_minutes ?? 0, busy: u.busy === true, label: u.busy ? MAIL_BUSY : MAIL_QUIET,
+  })).sort((a, b) => b.waitingMinutes - a.waitingMinutes)
+  return { rows, after, reason: rows.length ? null : `no thread has a letter waiting unread over ${after ?? 30} min` }
+}
+
 export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | null): IdleView {
   const counts = Object.fromEntries(IDLE_KINDS.map(k => [k, 0])) as Record<IdleKind, number>
   if (!read) return { rows: [], counts, reason: 'not read' }
   if (!read.ok) return { rows: [], counts, reason: `team not read: ${read.reason}` }
-  if (read.data.sides_read === false) return { rows: [], counts, reason: 'the platform could not read the side sessions' }
+  const mail = mailView(read.data)
+  if (read.data.sides_read === false) return { rows: [], mail, counts, reason: 'the platform could not read the side sessions' }
   const teams = (read.data.teams ?? []).filter(t => !opener || bare(t.opener) === bare(opener))
   const sides = teams.flatMap(t => t.sides ?? [])
-  if (!sides.length) return { rows: [], counts, reason: `no side session heard${opener ? ` for ${bare(opener)}` : ''}` }
+  if (!sides.length) return { rows: [], mail, counts, reason: `no side session heard${opener ? ` for ${bare(opener)}` : ''}` }
   const rows: IdleRow[] = sides.map(s => {
     const kind = kindOf(s.reason)
     return {
@@ -57,7 +84,7 @@ export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | 
   for (const r of rows) if (r.kind) counts[r.kind] = (counts[r.kind] ?? 0) + 1
   const rank = (k: IdleKind | null) => (k ? IDLE_KINDS.indexOf(k) : IDLE_KINDS.length)
   rows.sort((a, b) => rank(a.kind) - rank(b.kind) || (b.quietMinutes ?? 0) - (a.quietMinutes ?? 0))
-  return { rows, counts, reason: null }
+  return { rows, mail, counts, reason: null }
 }
 
 const bare = (t: string) => t.replace(/^thread:/, '')

@@ -314,6 +314,14 @@ function Idle({ v }: { v: LinePlanView }) {
           {d.rows.map(r => <li key={r.thread} data-kind={r.kind ?? 'unknown'}><i className="plan-idle-ic" data-kind={r.kind ?? 'unknown'} /><b>{r.thread}</b> <span className="plan-idle-k">{r.label}</span> <span className="plan-aside">{[r.waitsOn ? `waits on ${r.waitsOn}` : null, `${r.openTasks} open task${r.openTasks === 1 ? '' : 's'}`, r.quietMinutes != null ? `quiet ${r.quietMinutes} min` : null].filter(Boolean).join(' · ')}</span></li>)}
         </ul>
       ) : <None text={d.reason ?? 'none'} />}
+      {d.mail ? <>
+        <h4 className="plan-sub">Mail waiting unread <span className="plan-group-n">{d.mail.reason && !d.mail.rows.length ? 0 : d.mail.rows.length}</span> <span className="plan-sys">system</span></h4>
+        {d.mail.rows.length ? (
+          <ul className="plan-idle-rows plan-mail-rows">
+            {d.mail.rows.map(m => <li key={m.thread} data-busy={m.busy ? '' : undefined}><b>{m.thread}</b> <span className="plan-idle-k">{m.unread} unread · oldest {m.waitingMinutes} min</span> <span className="plan-aside">{m.label}</span></li>)}
+          </ul>
+        ) : <None text={d.mail.reason ?? 'none'} />}
+      </> : null}
     </Section>
   )
 }
