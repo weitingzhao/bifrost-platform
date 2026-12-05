@@ -100,7 +100,7 @@ func moduleImports(t *testing.T) map[string][]string {
 	return imports
 }
 
-// not-a-wall: reports only (LAW-17 四: no incident behind it, no CI block 11-03..12-04; review in agent-config/walls/foundation.md); revoke: t.Logf back to t.Errorf
+// wall: codeguard.domain-imports law: LAW-10 三 tier: probe reviewed: 2026-12-05 guards: a domain's production code importing another domain's internals, so one cannot change without the other revoke: t.Logf back to t.Errorf (record-only under LAW-17 四; review in agent-config/walls/foundation.md)
 func TestADomainImportsOnlyItselfAndTheBase(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership

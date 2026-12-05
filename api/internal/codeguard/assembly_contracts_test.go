@@ -96,7 +96,7 @@ func assemblyReachErrors(got []string, held map[string]bool) []string {
 	return out
 }
 
-// not-a-wall: reports only (LAW-17 四: no incident behind it, no CI block 11-03..12-04; review in agent-config/walls/foundation.md); revoke: t.Log back to t.Error
+// wall: codeguard.assembly-reach law: LAW-10 三 tier: probe reviewed: 2026-12-05 guards: the assembly root wiring a domain through internals the domain did not make public revoke: t.Log back to t.Error (record-only under LAW-17 四; review in agent-config/walls/foundation.md)
 func TestAssemblyReachesDomainsThroughTheirPublicPackages(t *testing.T) {
 	raw := ownershipRaw(t)
 	var o ownership
@@ -121,7 +121,7 @@ func TestAssemblyReachesDomainsThroughTheirPublicPackages(t *testing.T) {
 
 // The control: an import of a non-public package is named, of a public one
 // is not, of the base is not, and a held edge that became public is named.
-// not-a-wall: control of the report-only assembly-reach check (LAW-17 四)
+// control-of: codeguard.assembly-reach
 func TestAssemblyReachSeesNonPublicImports(t *testing.T) {
 	var o ownership
 	if err := json.Unmarshal([]byte(`{"default":{"domains":["foundation"]},"packages":{
