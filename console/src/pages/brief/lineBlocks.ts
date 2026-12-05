@@ -10,6 +10,10 @@ import { type PlanStages, clockText, rhythmOf, stagesOf } from './deliveryStages
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, roundsOf } from './planRounds'
 import { type OwnerAsksRead, type OwnerRequest, askerSession, awaitsDecision } from './ownerBlocks'
 import { PLAN_SECTIONS, type LedgerDay, type PlanBar, type PlanDeps, type PlanGoalRow, type PlanMeasure, type PlanSectionId, type PlanAsk, type PlanItem, type Rollup, barOf, daysOf, daysText, landedPercent } from './planView'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.line-plan')
 
 /*
  * One line's blocks (line=<seat id>). line-plan: the line's progress page, in the sections of the progress-page

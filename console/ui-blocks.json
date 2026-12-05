@@ -1,0 +1,1114 @@
+{
+  "version": 1,
+  "about": "The block registry (ZONE-2 s2): every block and product the Console draws, one entry each. Read by the Console (section names and what each answers), the skill catalog generator and the block scanner (scripts/ui-blocks/scan.py). A block component declares its id with defineBlocks(...) from console/src/pages/brief/blockRegistry.ts.",
+  "products": [
+    {
+      "id": "ci",
+      "name": "CI",
+      "answers": "How CI is doing this window against the one before",
+      "ask": [
+        "CI 怎么样",
+        "CI 这周怎么样",
+        "看一下 CI"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page",
+      "blocks": [
+        "ci.glance",
+        "ci.worse",
+        "ci.pipelines",
+        "ci.trend",
+        "ci.flow",
+        "ci.failures"
+      ]
+    },
+    {
+      "id": "plan",
+      "name": "Plan",
+      "answers": "How far a line's plan is, and what moves it",
+      "ask": [
+        "计划怎么样",
+        "进展如何",
+        "做了多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>",
+      "blocks": [
+        "plan.rounds",
+        "plan.goal",
+        "plan.tiles",
+        "plan.stages",
+        "plan.rhythm",
+        "plan.needs-you",
+        "plan.in-progress",
+        "plan.recent",
+        "plan.not-started",
+        "plan.candidates",
+        "plan.done",
+        "plan.handed-out",
+        "plan.debt",
+        "plan.decisions",
+        "plan.changed"
+      ]
+    },
+    {
+      "id": "brief",
+      "name": "Brief",
+      "answers": "The brief's blocks, any of them on one page",
+      "ask": [
+        "给我一份简报"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief",
+      "blocks": [
+        "brief.services",
+        "brief.services-current",
+        "brief.services-reach",
+        "brief.services-tools",
+        "brief.services-skills",
+        "brief.services-hooks",
+        "brief.services-guard",
+        "brief.services-can",
+        "brief.services-actions",
+        "brief.services-outcomes",
+        "brief.services-users",
+        "brief.services-lines",
+        "brief.services-gaps",
+        "brief.ci-highlights",
+        "brief.ci-runs",
+        "brief.ci-duration",
+        "brief.ci-queue",
+        "brief.ci-failures",
+        "brief.lines-plan",
+        "brief.line-plan",
+        "brief.needs-owner",
+        "brief.line-alive",
+        "brief.brief-use"
+      ]
+    },
+    {
+      "id": "scene",
+      "name": "Scenes",
+      "answers": "Whole-screen views of the system",
+      "ask": [
+        "打开大屏"
+      ],
+      "ask_source": "guessed",
+      "url": "#city",
+      "blocks": [
+        "scene.city",
+        "scene.signals",
+        "scene.agents",
+        "scene.lanes"
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "ci.glance",
+      "product": "ci",
+      "kind": "block",
+      "name": "At a glance",
+      "answers": "Is CI well now, and which measure is worst",
+      "ask": [
+        "CI 好不好",
+        "CI 有没有问题"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=glance",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio",
+        "reading:ci_run_p50_seconds",
+        "reading:ci_queue_p50_seconds",
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "ci.worse",
+      "product": "ci",
+      "kind": "block",
+      "name": "Got worse",
+      "answers": "What got worse against the window before, and by how much",
+      "ask": [
+        "CI 哪里变差了",
+        "这周比上周差在哪"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=worse",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio",
+        "reading:ci_run_p50_seconds",
+        "reading:ci_queue_p50_seconds",
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      },
+      "confused_with": {
+        "ci.trend": "问「是这几天才坏的还是一直这样」给 ci.trend"
+      }
+    },
+    {
+      "id": "ci.pipelines",
+      "product": "ci",
+      "kind": "block",
+      "name": "Pipelines",
+      "answers": "Which pipeline the trouble is in",
+      "ask": [
+        "哪条流水线有问题",
+        "各流水线怎么样"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=pipelines",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio",
+        "reading:ci_run_p50_seconds",
+        "reading:ci_queue_p50_seconds",
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "ci.trend",
+      "product": "ci",
+      "kind": "block",
+      "name": "By day",
+      "answers": "Whether it went bad in the last days or has always been so",
+      "ask": [
+        "过去几天的对比",
+        "CI 的趋势",
+        "这周对上周"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=trend",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio",
+        "reading:ci_run_p50_seconds",
+        "reading:ci_queue_p50_seconds",
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      },
+      "confused_with": {
+        "ci.worse": "问「差在哪」给 ci.worse"
+      }
+    },
+    {
+      "id": "ci.flow",
+      "product": "ci",
+      "kind": "block",
+      "name": "Merge flow",
+      "answers": "How far what landed on main got, and where it waits",
+      "ask": [
+        "合进去的东西发出去了吗",
+        "堵在哪"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=flow",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "GET /api/v1/delivery/released",
+        "GET /api/v1/delivery/unreleased"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      },
+      "confused_with": {
+        "plan.stages": "问一条线的事项走到哪给 plan.stages",
+        "brief.services-reach": "问每个仓库差几个提交给 brief.services-reach"
+      }
+    },
+    {
+      "id": "ci.failures",
+      "product": "ci",
+      "kind": "block",
+      "name": "Where it fails",
+      "answers": "Which step and which test fail",
+      "ask": [
+        "CI 失败在哪一步",
+        "哪些测试在挂"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights,ci-runs,ci-duration,ci-queue,ci-failures&as=page&part=failures",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "plan.rounds",
+      "product": "plan",
+      "kind": "block",
+      "name": "Rounds",
+      "answers": "The line's rounds of work, past, now and next, and what each handed on",
+      "ask": [
+        "时间线",
+        "前几轮怎么样",
+        "下一轮做什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=rounds",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.goal",
+      "product": "plan",
+      "kind": "block",
+      "name": "Goal",
+      "answers": "What the line is for, in its own words",
+      "ask": [
+        "目标是什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=goal",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.tiles",
+      "product": "plan",
+      "kind": "block",
+      "name": "At a glance",
+      "answers": "How far the plan is, by the ledger's rule, and the eight measures",
+      "ask": [
+        "做了多少",
+        "百分比"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=tiles",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "confused_with": {
+        "brief.lines-plan": "问整个项目各线做了多少给 brief.lines-plan"
+      }
+    },
+    {
+      "id": "plan.stages",
+      "product": "plan",
+      "kind": "block",
+      "name": "How far it got",
+      "answers": "Of the items with commits, how many have all of them on main, on STG and on PROD",
+      "ask": [
+        "交付走到哪了",
+        "发出去多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=stages",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/lineage"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "confused_with": {
+        "ci.flow": "问所有合进 main 的东西走到哪给 ci.flow"
+      }
+    },
+    {
+      "id": "plan.rhythm",
+      "product": "plan",
+      "kind": "block",
+      "name": "Delivery rhythm",
+      "answers": "When each item's commits reached main, STG and PROD, on one clock",
+      "ask": [
+        "交付节奏",
+        "什么时候发的"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=rhythm",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/lineage"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.needs-you",
+      "product": "plan",
+      "kind": "block",
+      "name": "Needs you",
+      "answers": "Cards and questions of this line open on the platform now",
+      "ask": [
+        "有没有等我的"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=needs-you",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/approvals",
+        "GET /api/v1/questions"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.in-progress",
+      "product": "plan",
+      "kind": "block",
+      "name": "In progress",
+      "answers": "What is being done, who is on it and when it last moved",
+      "ask": [
+        "现在在做什么",
+        "谁在干活",
+        "是不是卡住了"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=in-progress",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>",
+        "GET /api/v1/lineage",
+        "GET /api/v1/catalog/workforce",
+        "GET /api/v1/delivery/released",
+        "GET /api/v1/delivery/unreleased"
+      ],
+      "params": {
+        "line": "required"
+      },
+      "confused_with": {
+        "ci.flow": "问整个 CI 的东西堵在哪给 ci.flow"
+      }
+    },
+    {
+      "id": "plan.recent",
+      "product": "plan",
+      "kind": "block",
+      "name": "Recent",
+      "answers": "What happened on the line in the last 24 hours",
+      "ask": [
+        "昨晚做了什么",
+        "最近有什么动静"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=recent",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/lineage",
+        "GET /api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.not-started",
+      "product": "plan",
+      "kind": "block",
+      "name": "Not started",
+      "answers": "Items no commit names yet, and items with no Work key",
+      "ask": [
+        "还有什么没做"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=not-started",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.candidates",
+      "product": "plan",
+      "kind": "block",
+      "name": "Candidates",
+      "answers": "Open items in no round yet, under a goal a round covers: what the next round may take",
+      "ask": [
+        "下一轮可能做什么",
+        "还有哪些候选"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=candidates",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.done",
+      "product": "plan",
+      "kind": "block",
+      "name": "Done",
+      "answers": "Items the system reads done",
+      "ask": [
+        "做完了哪些"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=done",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.handed-out",
+      "product": "plan",
+      "kind": "block",
+      "name": "Handed out",
+      "answers": "Task letters the line sent and received, and where each stands",
+      "ask": [
+        "派出去的活怎么样了",
+        "哪些还没验"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=handed-out",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/tasks"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.debt",
+      "product": "plan",
+      "kind": "block",
+      "name": "Debt",
+      "answers": "The line's tech debt",
+      "ask": [
+        "技术债有多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=debt",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/debt"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.decisions",
+      "product": "plan",
+      "kind": "block",
+      "name": "Decisions",
+      "answers": "What the line decided, in its own words",
+      "ask": [
+        "哪些决定不做了"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=decisions",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "plan.changed",
+      "product": "plan",
+      "kind": "block",
+      "name": "What changed",
+      "answers": "Each day's moves on the ledger",
+      "ask": [
+        "计划改了什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>&part=changed",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "brief.services",
+      "product": "brief",
+      "kind": "block",
+      "name": "Services for agents",
+      "answers": "Which kinds of service agents have, and how much each is used",
+      "ask": [
+        "有哪些服务",
+        "服务用了多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services",
+      "owner": "11-station",
+      "reads": [
+        "reading:mcp_tool_calls",
+        "reading:agent_actions",
+        "reading:agent_actions_by_action",
+        "reading:skill_calls",
+        "reading:guard_blocks"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-current",
+      "product": "brief",
+      "kind": "block",
+      "name": "Have the services reached every line",
+      "answers": "Whether each line's session runs the latest MCP, hooks and skills",
+      "ask": [
+        "服务到没到各线",
+        "谁的 MCP 是旧的"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-current",
+      "owner": "11-station",
+      "reads": [
+        "GET /api/v1/mcp/overview",
+        "GET /api/v1/agent/sessions/manifests",
+        "GET /api/v1/catalog/services-manifest"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-reach",
+      "product": "brief",
+      "kind": "block",
+      "name": "Has what landed on main reached where it goes",
+      "answers": "How many commits each repository is behind on STG and PROD, and for how long",
+      "ask": [
+        "进了 main 的到没到",
+        "PROD 差几个提交"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-reach",
+      "owner": "11-station",
+      "reads": [
+        "GET /api/v1/delivery/released",
+        "GET /api/v1/delivery/unreleased",
+        "GET /api/v1/mcp/overview"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-tools",
+      "product": "brief",
+      "kind": "block",
+      "name": "MCP tools, most used first",
+      "answers": "Which tool is used most, which nobody uses, and what each costs",
+      "ask": [
+        "哪个工具用得多",
+        "哪个工具没人用"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-tools",
+      "owner": "11-station",
+      "reads": [
+        "reading:mcp_tool_calls",
+        "reading:mcp_tool_failure_ratio",
+        "reading:mcp_tool_last_called",
+        "reading:mcp_tool_response_bytes",
+        "reading:mcp_tool_duration_p50"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-skills",
+      "product": "brief",
+      "kind": "block",
+      "name": "Skills",
+      "answers": "Which skills are in use",
+      "ask": [
+        "哪个 Skill 在用"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-skills",
+      "owner": "11-station",
+      "reads": [
+        "reading:skill_calls"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-hooks",
+      "product": "brief",
+      "kind": "block",
+      "name": "Hooks",
+      "answers": "Which hooks the hosts run",
+      "ask": [
+        "有哪些钩子"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-hooks",
+      "owner": "11-station",
+      "reads": [
+        "GET /api/v1/agent/sessions/manifests"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-guard",
+      "product": "brief",
+      "kind": "block",
+      "name": "Boundary hook refusals",
+      "answers": "Which boundary rules refused how often",
+      "ask": [
+        "被拦了几次",
+        "哪条规则拦得多"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-guard",
+      "owner": "11-station",
+      "reads": [
+        "reading:guard_blocks"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-can",
+      "product": "brief",
+      "kind": "block",
+      "name": "What a line can do",
+      "answers": "What a domain may do itself and what becomes a card",
+      "ask": [
+        "我能自己做什么",
+        "什么要出卡"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-can",
+      "owner": "11-station",
+      "reads": [
+        "GET /api/v1/actions"
+      ],
+      "params": {
+        "days": 7,
+        "domain": "yours"
+      }
+    },
+    {
+      "id": "brief.services-actions",
+      "product": "brief",
+      "kind": "block",
+      "name": "Platform actions",
+      "answers": "Which platform actions there are, by tier and domain",
+      "ask": [
+        "有哪些平台动作"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-actions",
+      "owner": "11-station",
+      "reads": [
+        "GET /api/v1/actions",
+        "reading:agent_actions_by_action"
+      ],
+      "params": {
+        "days": 7,
+        "domain": "yours"
+      }
+    },
+    {
+      "id": "brief.services-outcomes",
+      "product": "brief",
+      "kind": "block",
+      "name": "Action outcomes",
+      "answers": "How often actions were done, failed or refused",
+      "ask": [
+        "动作做成了几次",
+        "失败了几次"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-outcomes",
+      "owner": "11-station",
+      "reads": [
+        "reading:agent_actions"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-users",
+      "product": "brief",
+      "kind": "block",
+      "name": "Who calls the MCP tools",
+      "answers": "Which harness calls the tools, and its share",
+      "ask": [
+        "谁在用 MCP"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-users",
+      "owner": "11-station",
+      "reads": [
+        "reading:mcp_tool_calls"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-lines",
+      "product": "brief",
+      "kind": "block",
+      "name": "MCP use by line",
+      "answers": "How much each line calls MCP, reads and waits",
+      "ask": [
+        "各线用了多少 MCP"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-lines",
+      "owner": "11-station",
+      "reads": [
+        "reading:mcp_line_calls",
+        "reading:mcp_line_response_bytes",
+        "reading:mcp_line_duration_seconds"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.services-gaps",
+      "product": "brief",
+      "kind": "block",
+      "name": "What agents wanted and did not find",
+      "answers": "What agents looked for and did not find",
+      "ask": [
+        "Agent 找不到什么",
+        "缺什么工具"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=services-gaps",
+      "owner": "11-station",
+      "reads": [],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "brief.ci-highlights",
+      "product": "brief",
+      "kind": "block",
+      "name": "What stands out in CI",
+      "answers": "Which rows of the four CI blocks got worst against the window before",
+      "ask": [
+        "CI 有什么特别的问题"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-highlights",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio",
+        "reading:ci_run_p50_seconds",
+        "reading:ci_queue_p50_seconds",
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "brief.ci-runs",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI runs and success",
+      "answers": "How many runs, and whether success changed",
+      "ask": [
+        "CI 跑了几次",
+        "成功率变了没有"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-runs",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_success_ratio"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "brief.ci-duration",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI run time (median)",
+      "answers": "Whether runs got slower",
+      "ask": [
+        "CI 变慢了没有"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-duration",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_run_p50_seconds"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "brief.ci-queue",
+      "product": "brief",
+      "kind": "block",
+      "name": "CI queue before start (median)",
+      "answers": "Whether the queue got longer",
+      "ask": [
+        "排队变长了没有"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-queue",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_queue_p50_seconds"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "brief.ci-failures",
+      "product": "brief",
+      "kind": "block",
+      "name": "Where CI fails",
+      "answers": "Which step fails most",
+      "ask": [
+        "失败在哪一步最多"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=ci-failures",
+      "owner": "3-4-verify-release-ci",
+      "reads": [
+        "reading:ci_failures"
+      ],
+      "params": {
+        "days": 7,
+        "pipeline": "all"
+      }
+    },
+    {
+      "id": "brief.lines-plan",
+      "product": "brief",
+      "kind": "block",
+      "name": "Every line: plan and progress",
+      "answers": "Every line's goal, progress, what waits on the Owner and what is overdue",
+      "ask": [
+        "整个项目进展",
+        "各线做了多少"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=lines-plan",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines"
+      ],
+      "confused_with": {
+        "plan.tiles": "问一条线做了多少给那条线的 plan.tiles"
+      }
+    },
+    {
+      "id": "brief.line-plan",
+      "product": "brief",
+      "kind": "block",
+      "name": "A line's plan and progress",
+      "answers": "One line's plan page: goal, measures, needs you, in progress, done, debt, decisions",
+      "ask": [
+        "计划怎么样",
+        "进展如何"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-plan&line=<line>",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/agentrt/ledger/lines/<line>"
+      ],
+      "params": {
+        "line": "required"
+      }
+    },
+    {
+      "id": "brief.needs-owner",
+      "product": "brief",
+      "kind": "block",
+      "name": "What waits on the Owner",
+      "answers": "Which cards and questions wait on the Owner, by the line that asked",
+      "ask": [
+        "有没有等我的",
+        "等我批的有几个"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=needs-owner",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/approvals",
+        "GET /api/v1/questions"
+      ],
+      "confused_with": {
+        "plan.needs-you": "问一条线等我的给 plan.needs-you"
+      }
+    },
+    {
+      "id": "brief.line-alive",
+      "product": "brief",
+      "kind": "block",
+      "name": "Is each line working",
+      "answers": "Whether each line is awake and working, and on what",
+      "ask": [
+        "各线在干吗",
+        "有没有人空着"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=line-alive",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/catalog/workforce"
+      ]
+    },
+    {
+      "id": "brief.brief-use",
+      "product": "brief",
+      "kind": "block",
+      "name": "How much the brief is used, by block and face",
+      "answers": "Which blocks agents and the Console read, and how often",
+      "ask": [
+        "brief 用了多少",
+        "哪些块有人看"
+      ],
+      "ask_source": "guessed",
+      "url": "#brief?b=brief-use",
+      "owner": "10-cockpit",
+      "reads": [
+        "reading:brief_block_reads",
+        "reading:mcp_tool_calls"
+      ],
+      "params": {
+        "days": 7
+      }
+    },
+    {
+      "id": "scene.city",
+      "product": "scene",
+      "kind": "scene",
+      "name": "City",
+      "answers": "The whole system as a city: each domain a district, what runs and what is wrong where",
+      "ask": [
+        "打开城市",
+        "整体看一眼"
+      ],
+      "ask_source": "guessed",
+      "url": "#city",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/catalog/workforce"
+      ]
+    },
+    {
+      "id": "scene.signals",
+      "product": "scene",
+      "kind": "scene",
+      "name": "Signals",
+      "answers": "The live signals of the runtime on one screen, for a wall",
+      "ask": [
+        "大屏",
+        "实时信号"
+      ],
+      "ask_source": "guessed",
+      "url": "#signals",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/telemetry/overview"
+      ]
+    },
+    {
+      "id": "scene.agents",
+      "product": "scene",
+      "kind": "scene",
+      "name": "Agents",
+      "answers": "Every agent session at work, its line, its letters and what it is on",
+      "ask": [
+        "工坊",
+        "Agent 都在干什么"
+      ],
+      "ask_source": "guessed",
+      "url": "#agents",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/catalog/workforce",
+        "GET /api/v1/agent/threads"
+      ]
+    },
+    {
+      "id": "scene.lanes",
+      "product": "scene",
+      "kind": "scene",
+      "name": "Delivery lanes",
+      "answers": "Each delivery lane from main to PROD and where a change waits",
+      "ask": [
+        "流水线",
+        "发布走到哪"
+      ],
+      "ask_source": "guessed",
+      "url": "#work?section=delivery",
+      "owner": "10-cockpit",
+      "reads": [
+        "GET /api/v1/delivery/released",
+        "GET /api/v1/delivery/unreleased"
+      ],
+      "confused_with": {
+        "ci.flow": "问 CI 页的合并流给 ci.flow"
+      }
+    }
+  ]
+}

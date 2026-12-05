@@ -1,5 +1,9 @@
 import { type Block, type Cell, type Read, muted } from './briefCells'
 import { agoText } from './lineBlocks'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.line-alive')
 
 /*
  * line-alive: is a line working, all lines or one (line=<seat id>). The map computes each seat's signs from the

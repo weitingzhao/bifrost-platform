@@ -12,6 +12,10 @@ import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useOpenedSignal, useSignalsLayer } from './signalsContext'
 import { JourneyLookup } from './JourneyLookup'
 import { StateRow } from '@/components/layout/consoleLayoutV0'
+import { defineBlocks } from '@/pages/brief/blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('scene.signals')
 
 const links = [{label: 'Agents', href: '#collaboration'}, {label: 'City', href: '#city'}, {label: 'Console', href: '#system'}]
 /** Controlled mode does not mount readers or own observation state. Keep the host above routing.

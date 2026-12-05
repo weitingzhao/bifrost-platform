@@ -4,6 +4,10 @@ import {
 } from './briefCells'
 import type { BlockId, BriefSpec } from './briefSpec'
 import { reachBlock } from './reachBlock'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.services', 'brief.services-current', 'brief.services-tools', 'brief.services-skills', 'brief.services-hooks', 'brief.services-guard', 'brief.services-can', 'brief.services-actions', 'brief.services-outcomes', 'brief.services-users', 'brief.services-lines', 'brief.services-gaps')
 
 /*
  * The services the system gives agents, as blocks: what there is (catalogs), whether it is used and by whom (MCP

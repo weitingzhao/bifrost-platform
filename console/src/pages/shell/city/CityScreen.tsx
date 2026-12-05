@@ -15,6 +15,10 @@ import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { useCityContent } from './useCityContent'
 import { cityReadsKey } from './cityReads'
+import { defineBlocks } from '@/pages/brief/blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('scene.city')
 import './cityScreen.css'
 
 // The Table look of the same place, loaded when it is opened.

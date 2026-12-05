@@ -7,6 +7,10 @@ import { linePlanBlock } from './lineBlocks'
 import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.ci-highlights', 'brief.ci-runs', 'brief.ci-duration', 'brief.ci-queue', 'brief.ci-failures')
 
 export * from './briefCells'
 

@@ -1,4 +1,8 @@
 import { type Block, type Cell, type McpOverview, type Read, type SessionManifest, muted, notMeasured } from './briefCells'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.services-reach')
 
 /*
  * services-reach: what landed on main and has not reached where it goes, one row per place that is behind, with how

@@ -1,4 +1,8 @@
 import { type Block, type BriefSources, type Cell, type Reading, muted, notMeasured, rowsOf, sumOf } from './briefCells'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.brief-use')
 
 /*
  * brief-use: how much each block of the brief is used, on each face: agents reading it as text (get_brief, harness

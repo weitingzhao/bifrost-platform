@@ -2,6 +2,10 @@ import { type Block, type Cell, type Read, type SeatEntry, muted } from './brief
 import { agoText } from './lineBlocks'
 import { type OwnerAsksRead, askerSession, awaitsDecision } from './ownerBlocks'
 import { type LedgerDay, type Rollup, barOf, barText, daysOf, daysText } from './planView'
+import { defineBlocks } from './blockRegistry'
+
+/** The registered blocks this module draws (console/ui-blocks.json). */
+defineBlocks('brief.lines-plan')
 
 /*
  * lines-plan: every line's progress on one page (the progress-page standard's overview), from the ledger's all-lines

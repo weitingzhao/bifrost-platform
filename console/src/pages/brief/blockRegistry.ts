@@ -1,0 +1,52 @@
+/*
+ * The block registry (console/ui-blocks.json, ZONE-2 s2): every block and product the Console draws, one entry each.
+ * The page takes a section's name and what it answers from here; the skill catalog and the block scanner
+ * (scripts/ui-blocks/scan.py) read the same file.
+ *
+ * A module that draws blocks says which with one top-level call of defineBlocks, its arguments the literal ids
+ * (product, a dot, the block: ci.worse, plan.stages, scene.city): the
+ * scanner reads those literal ids statically and counts the ones the registry lacks. A component that draws no
+ * registered block declares nothing.
+ */
+
+import REGISTRY from '../../../ui-blocks.json'
+
+export type RegisteredBlock = {
+  id: string
+  product: string
+  kind: 'block' | 'scene'
+  name: string
+  answers: string
+  ask: string[]
+  ask_source: string
+  url: string
+  owner: string
+  reads: string[]
+  params?: Record<string, string | number>
+  confused_with?: Record<string, string>
+}
+
+export type RegisteredProduct = { id: string; name: string; answers: string; ask: string[]; ask_source: string; url: string; blocks: string[] }
+
+export const UI_BLOCKS = REGISTRY.blocks as RegisteredBlock[]
+export const UI_PRODUCTS = REGISTRY.products as RegisteredProduct[]
+
+/** The registered ids a module draws. Returns them as given; it exists so the scanner can find them. */
+export function defineBlocks<T extends string>(...ids: T[]): readonly T[] {
+  return ids
+}
+
+/** The value an address uses for a block of a product: part= for a section, b= for a brief block. */
+function addressValue(b: RegisteredBlock): string {
+  const q = new URLSearchParams(b.url.split('?')[1] ?? '')
+  return q.get('part') ?? q.get('b') ?? b.id.slice(b.id.indexOf('.') + 1)
+}
+
+/** Each section of a product, by its address value, with its name and what it answers. */
+export function sectionInfo<S extends string>(product: string, sections: readonly S[]): Record<S, { name: string; answers: string }> {
+  const of = new Map(UI_BLOCKS.filter(b => b.product === product).map(b => [addressValue(b), b]))
+  return Object.fromEntries(sections.map(s => {
+    const b = of.get(s)
+    return [s, b ? { name: b.name, answers: b.answers } : { name: s, answers: '' }]
+  })) as Record<S, { name: string; answers: string }>
+}

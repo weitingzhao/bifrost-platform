@@ -10,6 +10,7 @@ import type { ItemActivity, ItemFlow, RecentRow } from './liveActivity'
 import type { DebtView } from './lineDebt'
 import type { PlanRhythm, PlanStages } from './deliveryStages'
 import type { PlanRounds } from './planRounds'
+import { sectionInfo } from './blockRegistry'
 
 /** The five state words a plan says, in the order a person reads them. The ledger's unknown (no commit found) and an
  *  item with no Work key read "not started", with why beside them; failed reads "in progress", red. */
@@ -172,24 +173,9 @@ export type LinePlanView = {
   rhythm: PlanRhythm
 }
 
-/** Each section's name and what it answers: the head of a section shown alone and its "only this" link. */
-export const SECTION_INFO: Record<PlanSectionId, { name: string; answers: string }> = {
-  'rounds': { name: 'Rounds', answers: 'The line\'s rounds of work, past, now and next, and what each handed on' },
-  'candidates': { name: 'Candidates', answers: 'Open items in no round yet, under a goal a round covers: what the next round may take' },
-  'goal': { name: 'Goal', answers: 'What the line is for, in its own words' },
-  'tiles': { name: 'At a glance', answers: 'How far the plan is, by the ledger\'s rule, and the eight measures' },
-  'stages': { name: 'How far it got', answers: 'Of the items with commits, how many have all of them on main, on STG and on PROD' },
-  'rhythm': { name: 'Delivery rhythm', answers: 'When each item\'s commits reached main, STG and PROD, on one clock' },
-  'needs-you': { name: 'Needs you', answers: 'Cards and questions of this line open on the platform now' },
-  'in-progress': { name: 'In progress', answers: 'What is being done, who is on it and when it last moved' },
-  'recent': { name: 'Recent', answers: 'What happened on the line in the last 24 hours' },
-  'not-started': { name: 'Not started', answers: 'Items no commit names yet, and items with no Work key' },
-  'done': { name: 'Done', answers: 'Items the system reads done' },
-  'handed-out': { name: 'Handed out', answers: 'Task letters the line sent and received, and where each stands' },
-  'debt': { name: 'Debt', answers: 'The line\'s tech debt' },
-  'decisions': { name: 'Decisions', answers: 'What the line decided, in its own words' },
-  'changed': { name: 'What changed', answers: 'Each day\'s moves on the ledger' },
-}
+/** Each section's name and what it answers: the head of a section shown alone and its "only this" link. Kept in the
+ *  block registry (console/ui-blocks.json, product plan), which the skill catalog reads too. */
+export const SECTION_INFO = sectionInfo('plan', PLAN_SECTIONS)
 
 export type LinesPlanRow = { id: string; goal: string | null; bar: PlanBar; waiting: number | null; overdue: number; lastWrite: string | null; href: string }
 
