@@ -78,11 +78,11 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     ledger: needs(b, 'line-plan') ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
     // A plan page cut to some sections (part=) reads only what those sections draw: the commits feed In progress's
-    // activity, Recent, the stages' STG and the rhythm, the map also feeds Handed out's peers, the debt register only Debt.
+    // activity, Recent, the stages' STG and the rhythm, the map also feeds Handed out's peers and the names Who is idle leads with, the debt register only Debt.
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
-    workforce: needs(b, 'line-alive') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out')),
+    workforce: needs(b, 'line-alive') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     lines: needs(b, 'lines-plan'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan'),
     series: spec.view === 'trend' ? seriesNames(b) : [],

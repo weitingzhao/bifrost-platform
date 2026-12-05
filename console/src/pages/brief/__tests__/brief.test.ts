@@ -1132,6 +1132,8 @@ describe('briefPlan with part=', () => {
     expect(plan('&part=handed-out')).toMatchObject({ lineage: false, workforce: true, debt: false, tasks: true })
     expect(plan('&part=debt')).toMatchObject({ lineage: false, workforce: false, debt: true })
     expect(plan('&part=recent')).toMatchObject({ lineage: true, workforce: true, debt: false })
+    // 2026-12-05: PROD part=idle led every row with the bare session id; the cut page never read the map's names.
+    expect(plan('&part=idle')).toMatchObject({ workforce: true, debt: false })
     expect(briefPlan(parseBriefHash('#brief?b=line-alive&part=debt'))).toMatchObject({ workforce: true })
   })
 })
