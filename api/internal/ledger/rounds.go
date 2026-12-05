@@ -35,6 +35,9 @@ const (
 	OutcomeLeft = "left"
 	// OutcomeInRound is an item still in a round that goes on.
 	OutcomeInRound = "in_round"
+	// OutcomeUnread is an item still in a round that ended whose state was
+	// not read on this page (State.Unread): neither done nor left open.
+	OutcomeUnread = "unread"
 )
 
 var (
@@ -262,7 +265,7 @@ type CandidateView struct {
 // stays reads an item's stays in rounds from its versions, oldest first;
 // status is the item's computed state now and ended the ended time of each
 // round.
-func stays(vs []Version, status string, ended map[string]*time.Time) []RoundStay {
+func stays(vs []Version, st State, ended map[string]*time.Time) []RoundStay {
 	var out []RoundStay
 	cur := -1
 	for _, v := range vs {
@@ -290,8 +293,10 @@ func stays(vs []Version, status string, ended map[string]*time.Time) []RoundStay
 	}
 	if cur >= 0 && out[cur].Outcome == "" {
 		switch {
-		case status == StateOK:
+		case st.Status == StateOK:
 			out[cur].Outcome = OutcomeDone
+		case st.Unread && ended[out[cur].Round] != nil:
+			out[cur].Outcome = OutcomeUnread
 		case ended[out[cur].Round] != nil:
 			out[cur].Outcome = OutcomeOpen
 		default:

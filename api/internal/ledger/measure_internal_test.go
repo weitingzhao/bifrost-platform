@@ -150,10 +150,10 @@ func TestItemsReadPendingWhileCommitsAreNotRead(t *testing.T) {
 		*why = err.Error()
 	}
 	st := rt.state(ctx, Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W-1"}}, commits)
-	if st.Status != StatePending || !strings.Contains(st.Reason, "still being built") {
-		t.Fatalf("item while commits unread = %s %q", st.Status, st.Reason)
+	if st.Status != StatePending || !strings.Contains(st.Reason, "still being built") || !st.Unread {
+		t.Fatalf("item while commits unread = %s %q unread=%v", st.Status, st.Reason, st.Unread)
 	}
-	if st := rt.state(ctx, Entry{ID: "l/I2", Kind: KindItem}, commits); st.Status != StateUnknown {
+	if st := rt.state(ctx, Entry{ID: "l/I2", Kind: KindItem}, commits); st.Status != StateUnknown || st.Unread {
 		t.Fatalf("item without Work = %s, want unknown as before", st.Status)
 	}
 }

@@ -149,6 +149,13 @@ type State struct {
 	// Progress is how many of the item's commits are live, nil when it
 	// names none the lineage keeps (unmeasured).
 	Progress *Progress `json:"progress"`
+	// Unread is set when what decides the state was not read on this page:
+	// the commit lineage still being built after a restart, or a commit's
+	// release step not back yet. Such an item is not counted open, and a
+	// past round does not count it left open (PROD 2026-12-05: after each
+	// platform release a line read 0 done for a minute and a past round
+	// read "0 of 11 done when it closed").
+	Unread bool `json:"unread,omitempty"`
 }
 
 // Progress counts an item's commits: Done of Total are on PROD or applied

@@ -223,6 +223,10 @@ type Rollup struct {
 	ItemsNotStarted int `json:"items_not_started"`
 	// ItemsTotal is every item the rollup sums, unmeasured ones included.
 	ItemsTotal   int            `json:"items_total"`
+	// ItemsUnread are the items whose state was not read on this page
+	// (State.Unread): counted in neither done nor open, and while any is,
+	// PercentDone is nil.
+	ItemsUnread int `json:"items_unread"`
 	ByState      map[string]int `json:"by_state"`
 	CommitsDone  int            `json:"commits_done"`
 	CommitsTotal int            `json:"commits_total"`
@@ -238,12 +242,15 @@ type Rollup struct {
 
 // RollupRule names how PercentDone is computed; a change to the rule
 // changes its version.
-const RollupRule = "items-v2: items_done / (items_done + items_open + items_not_started); items nothing measures (measured_by none or self) are left out"
+const RollupRule = "items-v3: items_done / (items_done + items_open + items_not_started); items nothing measures (measured_by none or self) are left out; none while any item is not read yet (items_unread)"
 
 // finish sets the percent from the counts.
 func (r *Rollup) finish() {
 	r.Rule = RollupRule
 	r.PercentDone = nil
+	if r.ItemsUnread > 0 {
+		return
+	}
 	if n := r.ItemsDone + r.ItemsOpen + r.ItemsNotStarted; n > 0 {
 		p := math.Round(float64(r.ItemsDone)*1000/float64(n)) / 10
 		r.PercentDone = &p
@@ -257,6 +264,7 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsUnknown += o.ItemsUnknown
 	r.ItemsNotStarted += o.ItemsNotStarted
 	r.ItemsTotal += o.ItemsTotal
+	r.ItemsUnread += o.ItemsUnread
 	r.CommitsDone += o.CommitsDone
 	r.CommitsTotal += o.CommitsTotal
 	for k, v := range o.ByState {
@@ -277,6 +285,11 @@ func (r *Rollup) add(iv ItemView) {
 	r.ItemsTotal++
 	if iv.MeasuredBy != "" {
 		r.MeasuredBy[iv.MeasuredBy]++
+	}
+	switch {
+	case iv.Unread:
+		r.ItemsUnread++
+		return
 	}
 	switch iv.Status {
 	case StateOK:
@@ -406,6 +419,7 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 		if st.Status == StateUnknown {
 			st.Status, st.Reason = StatePending, "commits not read yet ("+*why+"); read again in a minute"
 		}
+		st.Unread = st.Status != StateOK
 		return st
 	}
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
@@ -413,6 +427,7 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	for i, x := range st.Evidence {
 		if x.Kind == "commit" && x.Note == noteOnMainNotOnPRD && unread[x.Ref] {
 			st.Evidence[i].Note = noteStepNotRead
+			st.Unread = st.Status != StateOK
 		}
 	}
 	return st
@@ -589,7 +604,7 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 				rt.follow(ctx, &iv.State, v.Entry, latest, commits, readings)
 			}
 			if len(ends) > 0 {
-				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.Status, ends)
+				iv.Round, iv.Rounds = v.Round, stays(all[id], iv.State, ends)
 				every = append(every, iv)
 			}
 		}

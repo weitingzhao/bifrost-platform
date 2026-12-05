@@ -65,18 +65,26 @@ func TestStaysReadFromVersions(t *testing.T) {
 		{Entry: Entry{Round: "l/R2"}, At: at(9)},
 	}
 	ends := map[string]*time.Time{"l/R1": tp("2026-12-05T09:00:00Z"), "l/R2": nil}
-	st := stays(vs, StatePending, ends)
+	st := stays(vs, State{Status: StatePending}, ends)
 	if len(st) != 2 || st[0].Outcome != OutcomeCarried || st[0].To != "l/R2" || !st[0].JoinedAt.Equal(at(2)) || st[1].Outcome != OutcomeInRound {
 		t.Fatalf("carried then in progress: %+v", st)
 	}
-	if st = stays(vs, StateOK, ends); st[1].Outcome != OutcomeDone {
+	if st = stays(vs, State{Status: StateOK}, ends); st[1].Outcome != OutcomeDone {
 		t.Fatalf("done in R2: %+v", st)
 	}
-	if st = stays(vs[:2], StatePending, ends); st[0].Outcome != OutcomeOpen {
+	if st = stays(vs[:2], State{Status: StatePending}, ends); st[0].Outcome != OutcomeOpen {
 		t.Fatalf("still in R1 after it ended: %+v", st)
 	}
+	// PROD 2026-12-05: right after a release the lineage was not built and
+	// R1's items read pending, so the past round read "0 of 11 done".
+	if st = stays(vs[:2], State{Status: StatePending, Unread: true}, ends); st[0].Outcome != OutcomeUnread {
+		t.Fatalf("not read in an ended R1: %+v", st)
+	}
+	if st = stays(vs, State{Status: StatePending, Unread: true}, ends); st[1].Outcome != OutcomeInRound {
+		t.Fatalf("not read in a round that goes on: %+v", st)
+	}
 	dropped := append(vs[:2:2], Version{Entry: Entry{Round: "l/R1", Dropped: "not needed"}, At: at(5), By: "thread:x"})
-	if st = stays(dropped, StatePending, ends); len(st) != 1 || st[0].Outcome != OutcomeDropped || st[0].Why != "not needed" || st[0].By != "thread:x" {
+	if st = stays(dropped, State{Status: StatePending}, ends); len(st) != 1 || st[0].Outcome != OutcomeDropped || st[0].Why != "not needed" || st[0].By != "thread:x" {
 		t.Fatalf("dropped in R1: %+v", st)
 	}
 }

@@ -129,8 +129,11 @@ func TestReleaseStepReadsShareThePageBudget(t *testing.T) {
 			t.Fatalf("%s: note %q, want %q", x.Ref, x.Note, noteStepNotRead)
 		}
 	}
+	if !st.Unread {
+		t.Fatal("an item whose release steps were not read is not marked unread")
+	}
 	fast := Routes{Evidence: Evidence{ReleaseStep: func(context.Context, string, string) (string, error) { return StepNone, nil }}}
-	if st := fast.state(fast.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context(), e, commits); st.Status != StateOK {
+	if st := fast.state(fast.withReadingWait(httptest.NewRequest(http.MethodGet, "/", nil)).Context(), e, commits); st.Status != StateOK || st.Unread {
 		t.Fatalf("fast reads: %s %q, want ok", st.Status, st.Reason)
 	}
 }
