@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { engineUnreachableText, readEngine } from '@/api/engine'
-import { type EngineLive, engineDown, engineLiveQuery, engineServes, fetchEngineLive } from '@/api/engineLive'
+import { type EngineLive, engineDown, engineLiveQuery, engineServes, fetchEngineLive, paramsTheEngineTakes } from '@/api/engineLive'
 import { engineLiveGeneration, engineLiveSnapshot, setEngineLiveSnapshot } from '@/api/engineLiveSnapshot'
 
 /*
@@ -46,9 +46,14 @@ export function useLoadEngineLive(): void {
 /** The engine's answer for `group`/`read`, or null when the engine does not serve it (read the platform then). */
 async function engineAnswer<T>(group: string, read: string, params: Record<string, string | undefined>, signal?: AbortSignal, headers?: Record<string, string>) {
   const route = `/engine/v1/${group}`
-  if (!engineServes(await engineLiveNow(), route, read)) return null
-  const query: Record<string, string> = { read }
-  for (const [k, v] of Object.entries(params)) if (v !== undefined) query[k] = v
+  const live = await engineLiveNow()
+  if (!engineServes(live, route, read)) return null
+  const given: Record<string, string> = {}
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') given[k] = v
+  // Only what the engine lists the read as taking: it answers 400 to the rest.
+  // The view then lacks what the parameter was for and says so (a plan block: What changed not measured).
+  const { take } = paramsTheEngineTakes(live, group, read, given)
+  const query: Record<string, string> = { read, ...take }
   const a = await readEngine<T>(route, { query, ...(signal ? { signal } : {}), ...(headers ? { headers } : {}) })
   if (!a.reached) throw new Error(`${read} (engine): ${engineUnreachableText(a)}`)
   return a

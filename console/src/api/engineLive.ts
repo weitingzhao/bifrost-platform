@@ -17,9 +17,15 @@ import { serverFetch } from '@/api/serverContact'
 export type EngineLive = {
   routes: readonly string[]
   listed: Readonly<Record<string, readonly string[]>>
+  /** What each read takes, as the engine lists it (reads.params[group][read]): each parameter's pattern (the whole
+   *  value must match) and whether it is required. A read the engine lists here answers 400 to any other parameter.
+   *  Absent from an engine that predates the list. */
+  params?: Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, EngineParam>>>>>>
   /** Set when the engine did not answer: why (the state is down). */
   down?: string
 }
+
+export type EngineParam = { pattern?: string; required?: boolean }
 
 export type EngineLiveState = 'loading' | 'absent' | 'down' | 'live'
 
@@ -34,7 +40,7 @@ export const engineNotReachedText = (reason: string): string => `UI engine not r
 /** The engine's own answer, or null when this environment has none (or the answer is not the engine's). */
 export function parseEngineLive(body: unknown): EngineLive | null {
   if (typeof body !== 'object' || body === null) return null
-  const b = body as { live?: unknown; reads?: { routes?: unknown; listed?: unknown } }
+  const b = body as { live?: unknown; reads?: { routes?: unknown; listed?: unknown; params?: unknown } }
   if (b.live !== true) return null
   const routes = Array.isArray(b.reads?.routes) ? b.reads.routes.filter((r): r is string => typeof r === 'string') : []
   const listed: Record<string, string[]> = {}
@@ -44,7 +50,47 @@ export function parseEngineLive(body: unknown): EngineLive | null {
       if (Array.isArray(names)) listed[group] = names.filter((n): n is string => typeof n === 'string')
     }
   }
-  return { routes, listed }
+  const params: Record<string, Record<string, Record<string, EngineParam>>> = {}
+  const rawParams = b.reads?.params
+  if (rawParams && typeof rawParams === 'object') {
+    for (const [group, reads] of Object.entries(rawParams as Record<string, unknown>)) {
+      if (!reads || typeof reads !== 'object') continue
+      params[group] = {}
+      for (const [read, names] of Object.entries(reads as Record<string, unknown>)) {
+        if (!names || typeof names !== 'object') continue
+        const takes: Record<string, EngineParam> = {}
+        for (const [name, p] of Object.entries(names as Record<string, unknown>)) {
+          const o = (p && typeof p === 'object' ? p : {}) as { pattern?: unknown; required?: unknown }
+          takes[name] = { ...(typeof o.pattern === 'string' ? { pattern: o.pattern } : {}), ...(typeof o.required === 'boolean' ? { required: o.required } : {}) }
+        }
+        params[group][read] = takes
+      }
+    }
+  }
+  return Object.keys(params).length ? { routes, listed, params } : { routes, listed }
+}
+
+/**
+ * The parameters to send a read: where the engine lists what the read takes, only those, and only values whose whole
+ * text matches the listed pattern (it answers 400 to anything else, 事故 2026-12-04 PROD: two plan blocks read
+ * nothing). What is left out is named (left). An engine with no list: all of them.
+ */
+export function paramsTheEngineTakes(live: EngineLive | null | undefined, group: string, read: string, params: Record<string, string>): { take: Record<string, string>; left: string[] } {
+  const takes = live?.params?.[group]?.[read]
+  if (!takes) return { take: params, left: [] }
+  const take: Record<string, string> = {}
+  const left: string[] = []
+  for (const [k, v] of Object.entries(params)) {
+    const p = takes[k]
+    let fits = p != null
+    if (fits && p.pattern) {
+      // The engine's rule: the whole value matches the pattern. A pattern this browser cannot compile is left to the engine.
+      try { fits = new RegExp(p.pattern).exec(v)?.[0] === v } catch { fits = true }
+    }
+    if (fits) take[k] = v
+    else left.push(k)
+  }
+  return { take, left }
 }
 
 /** An engine that did not answer, and why. */

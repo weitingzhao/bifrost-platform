@@ -140,3 +140,21 @@ it('sends the headers a caller gives with the engine read', async () => {
   await readThroughEngine('agents', 'questions', { status: 'open' }, vi.fn(), undefined, { 'X-Bifrost-Session': 'owner-console' })
   expect(new Headers((wire.read.mock.calls[0][1] as RequestInit).headers).get('X-Bifrost-Session')).toBe('owner-console')
 })
+
+// 事故 2026-12-04 PROD: line-plan and lines-plan asked the engine's ledger reads with days, which they did not take;
+// the engine answered 400 and both blocks read nothing. The engine now lists what each read takes (/engine/v1/live
+// reads.params); a parameter it does not list, or a value its pattern does not match, is not sent.
+it('sends a read only the parameters the engine lists it as taking', async () => {
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['ledger-line', 'ledger-lines'] }, params: { agents: { 'ledger-line': { line: { pattern: '^[A-Za-z0-9:._-]{1,128}$', required: true }, days: { pattern: '^(?:[1-9]\\d{0,2})$' } }, 'ledger-lines': {} } } })
+  wire.read.mockImplementation(() => Promise.resolve(json(envelope({ id: 'x' }))))
+  await readThroughEngine('agents', 'ledger-line', { line: '10-cockpit', days: '7', parent: '10-cockpit/G2' }, vi.fn())
+  await readThroughEngine('agents', 'ledger-line', { line: '10-cockpit', days: '0' }, vi.fn())
+  await readThroughEngine('agents', 'ledger-lines', { days: '7' }, vi.fn())
+  const asked = wire.read.mock.calls.map(c => Object.fromEntries(new URL(String(c[0]), 'http://x').searchParams))
+  expect(asked).toEqual([{ read: 'ledger-line', line: '10-cockpit', days: '7' }, { read: 'ledger-line', line: '10-cockpit' }, { read: 'ledger-lines' }])
+  // An engine that predates the list gets every parameter, as before.
+  wire.read.mockClear()
+  setEngineLiveSnapshot({ routes: [], listed: { agents: ['ledger-lines'] } })
+  await readThroughEngine('agents', 'ledger-lines', { days: '7' }, vi.fn())
+  expect(Object.fromEntries(new URL(String(wire.read.mock.calls[0][0]), 'http://x').searchParams)).toEqual({ read: 'ledger-lines', days: '7' })
+})

@@ -80,3 +80,10 @@ it('names the four states and lets a down engine own every read, asked again in 
   client.setQueryData(engineLiveQuery.queryKey, parseEngineLive(live))
   expect([stale(query), every(query)]).toEqual([300_000, false])
 })
+
+// 2026-12-04: the engine lists what each read takes (reads.params); the parser keeps it, an engine without it parses as before.
+it('keeps the parameters each read takes when the engine lists them', () => {
+  expect(parseEngineLive({ live: true, reads: { routes: [], listed: {}, params: { agents: { 'ledger-lines': {}, 'ledger-line': { line: { pattern: '^x$', required: true }, days: { required: false } } } } } })?.params)
+    .toEqual({ agents: { 'ledger-lines': {}, 'ledger-line': { line: { pattern: '^x$', required: true }, days: { required: false } } } })
+  expect(parseEngineLive({ live: true, reads: { routes: [], listed: {} } })).toEqual({ routes: [], listed: {} })
+})
