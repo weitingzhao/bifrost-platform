@@ -38,6 +38,8 @@ type Routes struct {
 	Host     Host
 	Seats    Seats
 	Evidence Evidence
+	// Debt reads the lines' technical debt (debt.go).
+	Debt Debt
 }
 
 // LineView is one line on the all-lines page: its goal, its open items
@@ -63,6 +65,10 @@ type LineView struct {
 	// "self-review" (any case). ISSUE-118.
 	LastReviewAt  *time.Time `json:"last_review_at"`
 	ReviewAgeDays *int       `json:"review_age_days"`
+	// Debt is how many TECH_DEBT entries name the line's domains; nil when
+	// the debt file is not read (not measured). GET /ledger/debt?line= lists
+	// them.
+	Debt *int `json:"debt"`
 }
 
 // isReview says whether an item's title marks it as the line's self-review.
@@ -342,6 +348,8 @@ type LineDetail struct {
 	// an item with a Work id and no commit in it reads unmeasured.
 	WindowDays int       `json:"window_days"`
 	ComputedAt time.Time `json:"computed_at"`
+	// Debt is the line's TECH_DEBT count as on LineView (GET /ledger/lines/{line} only).
+	Debt *int `json:"debt,omitempty"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -703,11 +711,12 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	}
 	names := lines(latest)
 	details := rt.details(r.Context(), names, latest, all, commits)
+	debt := rt.readDebt(r.Context())
 	out := []LineView{}
 	sum := newRollup()
 	for i, line := range names {
 		d := details[i]
-		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup,
+		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
 			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
 		for _, it := range d.Items {
 			lv.Counts[it.Status]++
@@ -754,6 +763,7 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Daily = daily(line, daysParam(r), rt.now(), latest, all, commits)
+	d.Debt = rt.readDebt(r.Context()).count(line)
 	if p := strings.TrimSpace(r.URL.Query().Get("parent")); p != "" {
 		g, ok := latest[p]
 		if !ok || g.Kind != KindGoal || g.Line != line {

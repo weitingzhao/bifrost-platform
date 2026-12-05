@@ -20,6 +20,8 @@ type (
 	LedgerReadingRef   = lineledger.ReadingRef
 	LedgerVerdict      = lineledger.Verdict
 	LedgerRequestState = lineledger.RequestState
+	LedgerDebt         = lineledger.Debt
+	LedgerDebtSource   = lineledger.DebtSource
 )
 
 // LedgerApprovalsReading answers a standard's reading from the approval records.

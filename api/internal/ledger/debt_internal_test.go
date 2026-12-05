@@ -1,0 +1,108 @@
+package ledger
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// Origin: 10-cockpit/I16 (2026-12-05). The cockpit's Debt section read "not
+// measured" because no read cut TECH_DEBT.md by line; the file's grammar is
+// the one scripts/laws/debt_scan.py reads (领域, 状态, 证据, 修法, 防线).
+const debtFixture = "# 技术债台账\n\n> 6. **领域**：每一项写一行 `- **领域**：<id>`\n\n## 未结\n\n" +
+	"### TD-602\n\n**P1 · foundation · 状态存在整份 JSON 的 ConfigMap 里**\n\n" +
+	"- **状态**：在做，卡已切到表\n- **领域**：`foundation`\n- **证据**：PROD 有 141 个 ConfigMap\n" +
+	"- **修法**：搬进 Postgres\n- **防线**：超过 512KB 报警\n- **验收**：最大的 < 200KB\n\n" +
+	"### TD-604\n\n**P2 · foundation/assembly · server 直接引用各领域内部包**\n\n" +
+	"- **状态**：未开始\n- **领域**：approvals\n- **证据（2026-12-02 复核）**：63 条\n- **修法方向**：每个领域一个入口\n- **防线 / 验收**：只减不增\n\n" +
+	"### TD-700\n\n**P3 · 没写领域的一条**\n\n- **状态**：观察中\n- **证据**：\n  - 第一条子证据\n  - 第二条\n\n" +
+	"## 附：已还\n\n### 不是债的标题\n\n- **领域**：plan\n"
+
+func TestParseDebtReadsTheFileGrammar(t *testing.T) {
+	es := parseDebt([]byte(debtFixture))
+	if len(es) != 3 {
+		t.Fatalf("%d entries, want 3: %+v", len(es), es)
+	}
+	a := es[0]
+	if a.ID != "TD-602" || a.Priority != "P1" || a.Title != "状态存在整份 JSON 的 ConfigMap 里" || a.State != "在做" ||
+		a.Domain != "foundation" || a.Evidence != "PROD 有 141 个 ConfigMap" || a.Fix != "搬进 Postgres" || a.Ratchet != "超过 512KB 报警" {
+		t.Fatalf("TD-602: %+v", a)
+	}
+	// Labels that run on (证据（…）, 修法方向, 防线 / 验收) are the same parts.
+	b := es[1]
+	if b.Domain != "approvals" || b.State != "未开始" || b.Evidence != "63 条" || b.Fix != "每个领域一个入口" || b.Ratchet != "只减不增" {
+		t.Fatalf("TD-604: %+v", b)
+	}
+	// A part whose label line is empty takes its first sub-bullet.
+	if es[2].Domain != "" || es[2].State != "观察中" || es[2].Evidence != "第一条子证据" {
+		t.Fatalf("TD-700: %+v", es[2])
+	}
+}
+
+type debtHost struct{ Host }
+
+func (debtHost) JSON(w http.ResponseWriter, status int, v any) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func debtRoutes(src func(context.Context) (DebtSource, bool, error)) Routes {
+	return Routes{Host: debtHost{}, Debt: Debt{Source: src, Domains: func() map[string][]string {
+		return map[string][]string{"0-2-catalog": {"foundation"}, "5-approvals": {"approvals"}, "1-plan": {"plan"}}
+	}}}
+}
+
+func getDebt(t *testing.T, rt Routes, q string) map[string]any {
+	t.Helper()
+	w := httptest.NewRecorder()
+	rt.HandleDebt(w, httptest.NewRequest(http.MethodGet, "/ledger/debt"+q, nil))
+	var out map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	return out
+}
+
+func TestDebtByLine(t *testing.T) {
+	at := time.Date(2026, 12, 5, 4, 0, 0, 0, time.UTC)
+	rt := debtRoutes(func(context.Context) (DebtSource, bool, error) {
+		return DebtSource{Text: []byte(debtFixture), Repo: "bifrost-trade-infra", Path: "agent-config/TECH_DEBT.md", Commit: "abc", At: at}, true, nil
+	})
+	got := getDebt(t, rt, "?line=0-2-catalog")
+	es, _ := got["entries"].([]any)
+	if got["count"] != float64(1) || len(es) != 1 || es[0].(map[string]any)["id"] != "TD-602" {
+		t.Fatalf("0-2-catalog: %v", got)
+	}
+	// A line whose domain has no debt reads 0, not "not measured".
+	if got := getDebt(t, rt, "?line=1-plan"); got["count"] != float64(0) || got["measured"] != true {
+		t.Fatalf("1-plan: %v", got)
+	}
+	all := getDebt(t, rt, "")
+	if all["count"] != float64(3) || all["no_domain"].([]any)[0] != "TD-700" {
+		t.Fatalf("all: %v", all)
+	}
+	if n := rt.readDebt(context.Background()).count("5-approvals"); n == nil || *n != 1 {
+		t.Fatalf("count 5-approvals: %v", n)
+	}
+}
+
+// A file the map has not read, or cannot, reads "not measured", never 0.
+func TestDebtNotMeasured(t *testing.T) {
+	for name, rt := range map[string]Routes{
+		"unwired": {Host: debtHost{}},
+		"unread":  debtRoutes(func(context.Context) (DebtSource, bool, error) { return DebtSource{}, false, nil }),
+		"error":   debtRoutes(func(context.Context) (DebtSource, bool, error) { return DebtSource{}, false, errors.New("down") }),
+	} {
+		got := getDebt(t, rt, "?line=5-approvals")
+		if got["measured"] != false || got["why"] == "" || got["count"] != nil {
+			t.Fatalf("%s: %v", name, got)
+		}
+		if rt.readDebt(context.Background()).count("5-approvals") != nil {
+			t.Fatalf("%s: count is not nil", name)
+		}
+	}
+}

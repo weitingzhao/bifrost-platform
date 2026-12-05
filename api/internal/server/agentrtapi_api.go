@@ -22,8 +22,8 @@ import (
 	deliveryassembly "github.com/weitingzhao/bifrost-platform/api/internal/delivery/assembly"
 	lineageassembly "github.com/weitingzhao/bifrost-platform/api/internal/lineage/assembly"
 	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
-	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	stationassembly "github.com/weitingzhao/bifrost-platform/api/internal/station/assembly"
+	verificationassembly "github.com/weitingzhao/bifrost-platform/api/internal/verification/assembly"
 	"net/http"
 	"net/url"
 	"time"
@@ -83,6 +83,8 @@ type agentrtAPI struct {
 	LedgerSeats func(actor string) []string
 	// LedgerEvidence is what the ledgers' states are computed from.
 	LedgerEvidence ownerassembly.LedgerEvidence
+	// LedgerDebt reads the lines' technical debt (zero: not measured).
+	LedgerDebt ownerassembly.LedgerDebt
 	// Back records when runtime routes became ready. Progress retains this
 	// input for compatibility but no longer computes dispatch host presence.
 	Back func() time.Time
@@ -175,6 +177,20 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		}
 		return a.LedgerSeats(actorID)
 	}}
+	ledgers.Debt = ownerassembly.LedgerDebt{
+		Source: func(ctx context.Context) (ownerassembly.LedgerDebtSource, bool, error) {
+			if a == nil || a.LedgerDebt.Source == nil {
+				return ownerassembly.LedgerDebtSource{}, false, errors.New("the debt file is not wired")
+			}
+			return a.LedgerDebt.Source(ctx)
+		},
+		Domains: func() map[string][]string {
+			if a == nil || a.LedgerDebt.Domains == nil {
+				return nil
+			}
+			return a.LedgerDebt.Domains()
+		},
+	}
 	ledgers.Evidence = ownerassembly.LedgerEvidence{Window: "the lineage's last 90 days", WindowDays: 90,
 		Commits: func(ctx context.Context) ([]ownerassembly.LedgerCommit, error) {
 			if a == nil || a.LedgerEvidence.Commits == nil {
@@ -229,6 +245,7 @@ func mountAgentrt(r chi.Router, auth *actuation.AuthService, a *agentrtAPI) {
 		r.With(read, cfg).Get("/ledger/lines/{line}", ledgers.HandleLine)
 		r.With(read, cfg).Get("/ledger/north-star", ledgers.HandleNorthStar)
 		r.With(read, cfg).Get("/ledger/entry", ledgers.HandleEntry)
+		r.With(read, cfg).Get("/ledger/debt", ledgers.HandleDebt)
 		r.With(propose, cfg).Put("/ledger/entry", ledgers.HandlePut)
 		r.With(upload, cfg).Put("/artifacts/{id}", records.HandlePutArtifact)
 		r.With(read, cfg).Get("/artifacts", records.HandleSearchArtifacts)

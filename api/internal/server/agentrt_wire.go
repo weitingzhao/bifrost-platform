@@ -191,6 +191,22 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}
+	// A line owns the debts of its seat's domains (the roster's domain_id and
+	// also_domain_ids). The debt file's copy is the map's; until the map
+	// keeps one, Source is nil and the reads say not measured.
+	rt.api.LedgerDebt.Domains = func() map[string][]string {
+		out := map[string][]string{}
+		for _, st := range s.catalogScanner().Seats().Seats {
+			if st.Ended != "" {
+				continue
+			}
+			if st.Domain != "" {
+				out[st.Seat] = append(out[st.Seat], st.Domain)
+			}
+			out[st.Seat] = append(out[st.Seat], st.AlsoDomains...)
+		}
+		return out
+	}
 	var releaseSteps, releaseStepReads sync.Map
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without
