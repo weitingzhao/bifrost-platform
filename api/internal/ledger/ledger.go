@@ -48,7 +48,9 @@ var kindLetter = map[string]string{KindGoal: "G", KindStandard: "S", KindItem: "
 
 var (
 	lineRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	workRE = regexp.MustCompile(`^(TD-[0-9]+|W-[0-9]+|LANE-[A-Za-z0-9][A-Za-z0-9-]{0,62})$`)
+	// workRE is one Work id, the same token the lineage keeps from a Work
+	// trailer (TD-391, W-31, LANE-CI, d5-ledger-measure).
+	workRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	// commitRE is repo@sha: a repository of the lineage and 7 to 40 hex.
 	itemRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}/I[1-9][0-9]{0,4}$`)
 	commitRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}@[0-9a-f]{7,40}$`)
@@ -89,6 +91,10 @@ type Entry struct {
 	// plan other lines carry out): their states and commits are read as the
 	// item's own, one level deep.
 	DeliveredBy []string `json:"delivered_by,omitempty"`
+	// More says the item has work to come beyond the commits it names: while
+	// set it does not read ok from its commits reaching PROD; the line clears
+	// it when the item is done.
+	More bool `json:"more,omitempty"`
 	// Wait is what an item waits on, in the four parts of a seat's status
 	// wait; past since+max_minutes the item reads warn.
 	Wait *Wait `json:"wait,omitempty"`
@@ -176,12 +182,12 @@ func (e Entry) check() error {
 			return eventlog.Invalid("commit %q is repo@sha (7 to 40 lowercase hex)", c)
 		}
 	}
-	if (len(e.Commits) > 0 || e.Dropped != "") && e.Kind != KindItem {
-		return eventlog.Invalid("commits and dropped belong to an item")
+	if (len(e.Commits) > 0 || e.Dropped != "" || e.More) && e.Kind != KindItem {
+		return eventlog.Invalid("commits, dropped and more belong to an item")
 	}
 	for _, w := range e.Work {
-		if !workRE.MatchString(w) {
-			return eventlog.Invalid("work %q is not TD-n, W-n or LANE-name", w)
+		if !workRE.MatchString(w) || strings.EqualFold(w, "unassigned") {
+			return eventlog.Invalid("work %q is not one Work id as a Work trailer names it (TD-n, W-n, LANE-name or a branch-like token; not unassigned)", w)
 		}
 	}
 	for _, d := range e.DeliveredBy {
@@ -235,6 +241,9 @@ func (e Entry) body() map[string]any {
 	put("dropped", e.Dropped)
 	list("refs", e.Refs)
 	list("delivered_by", e.DeliveredBy)
+	if e.More {
+		b["more"] = true
+	}
 	put("revisit", e.Revisit)
 	if w := e.Wait; w != nil {
 		b["wait"] = map[string]any{"what": w.What, "since": w.Since.UTC().Format(time.RFC3339), "max_minutes": w.MaxMinutes, "escalate_to": w.EscalateTo}
@@ -344,7 +353,7 @@ func Write(ctx context.Context, db eventlog.DB, seats Seats, who actor.Writer, e
 func sameEntry(a, b Entry) bool {
 	return a.Kind == b.Kind && a.Title == b.Title && a.Text == b.Text && a.Measure == b.Measure && a.Parent == b.Parent &&
 		a.WaitingOn == b.WaitingOn && a.Request == b.Request && slices.Equal(a.Standards, b.Standards) && slices.Equal(a.Work, b.Work) && slices.Equal(a.Refs, b.Refs) &&
-		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
+		slices.Equal(a.Commits, b.Commits) && slices.Equal(a.DeliveredBy, b.DeliveredBy) && a.More == b.More && a.Dropped == b.Dropped && a.Revisit == b.Revisit && reflect.DeepEqual(a.Wait, b.Wait) && reflect.DeepEqual(a.HandedTo, b.HandedTo) && reflect.DeepEqual(a.Reading, b.Reading)
 }
 
 // Read answers every entry's newest version, by id.
@@ -413,6 +422,7 @@ func fromRow(r eventlog.Row) Version {
 		Measure: str("measure"), Parent: str("parent"), WaitingOn: str("waiting_on"), Request: str("request"),
 		Standards: list("standards"), Work: list("work"), Refs: list("refs"), Revisit: str("revisit"),
 		Commits: list("commits"), Dropped: str("dropped"), DeliveredBy: list("delivered_by")}
+	v.Entry.More, _ = r.Body["more"].(bool)
 	obj := func(k string) map[string]any { m, _ := r.Body[k].(map[string]any); return m }
 	num := func(m map[string]any, k string) float64 {
 		switch n := m[k].(type) {
@@ -488,7 +498,7 @@ func init() {
 			{Name: "request", Kind: eventlog.Str, Optional: true},
 			{Name: "standards", Kind: eventlog.IDs, Optional: true}, {Name: "work", Kind: eventlog.IDs, Optional: true},
 			{Name: "refs", Kind: eventlog.IDs, Optional: true}, {Name: "commits", Kind: eventlog.IDs, Optional: true},
-			{Name: "delivered_by", Kind: eventlog.IDs, Optional: true},
+			{Name: "delivered_by", Kind: eventlog.IDs, Optional: true}, {Name: "more", Kind: eventlog.Bool, Optional: true},
 			{Name: "dropped", Kind: eventlog.Str, Optional: true},
 			{Name: "revisit", Kind: eventlog.Str, Optional: true}, {Name: "wait", Kind: eventlog.Any, Optional: true},
 			{Name: "handed_to", Kind: eventlog.Any, Optional: true}, {Name: "reading", Kind: eventlog.Any, Optional: true},

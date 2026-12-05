@@ -175,9 +175,12 @@ type ItemView struct {
 	MeasuredBy string `json:"measured_by,omitempty"`
 	// DeliveredBy are the items, of any line, whose states the item's state
 	// is read from.
-	DeliveredBy []string  `json:"delivered_by,omitempty"`
-	Version     int       `json:"version"`
-	Since       time.Time `json:"since"`
+	DeliveredBy []string `json:"delivered_by,omitempty"`
+	// More is the line's word that the item has work to come beyond its
+	// commits.
+	More    bool      `json:"more,omitempty"`
+	Version int       `json:"version"`
+	Since   time.Time `json:"since"`
 	// ChangedAt is when the item's newest version was written (Since is its
 	// first), so a page can show how long it has gone without an update.
 	ChangedAt time.Time `json:"changed_at"`
@@ -459,10 +462,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
-			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy}
+			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
-			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request}, commits)
+			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
 			d.HandedIn = append(d.HandedIn, iv)
 			continue
 		}

@@ -71,3 +71,30 @@ func TestALinePageCutsToOneGoal(t *testing.T) {
 		t.Fatalf("cut = %+v", got)
 	}
 }
+
+// Origin 2026-12-04: 10-cockpit left the commits off four items still in
+// work (I11, I12, I13, I16), because once they reached PROD the item read
+// done whatever was left; without them the items read unmeasured (UI chief of
+// staff, m_01M91VNV440E29RGJ6J99X14PD). more keeps such an item pending.
+// Positive control: the same item without more reads ok. A Work id shaped
+// like a branch, as the lineage keeps it, is accepted; unassigned is not.
+func TestMoreKeepsAnItemWithLiveCommitsOpen(t *testing.T) {
+	commits := []Commit{{Repo: "r", SHA: "1", Work: []string{"d5-ledger-measure"}, Landed: true, ProdAt: time.Now()}}
+	e := Entry{ID: "p/I11", Line: "p", Kind: KindItem, Title: "t", Work: []string{"d5-ledger-measure"}, More: true}
+	if err := e.check(); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if st := stateOf(e, commits, Verdict{}, false, time.Now()); st.Status != StatePending || !strings.Contains(st.Reason, "more to come") {
+		t.Fatalf("more: %s %q", st.Status, st.Reason)
+	}
+	e.More = false
+	if st := stateOf(e, commits, Verdict{}, false, time.Now()); st.Status != StateOK {
+		t.Fatalf("done: %s %q", st.Status, st.Reason)
+	}
+	if bad := (Entry{ID: "p/I1", Line: "p", Kind: KindItem, Title: "t", Work: []string{"unassigned"}}); bad.check() == nil {
+		t.Fatal("accepted unassigned")
+	}
+	if bad := (Entry{ID: "p/G1", Line: "p", Kind: KindGoal, Title: "t", More: true}); bad.check() == nil {
+		t.Fatal("accepted more on a goal")
+	}
+}

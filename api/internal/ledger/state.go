@@ -249,6 +249,10 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		st.Status, st.Reason = StatePending, fmt.Sprintf("%d of %d commits on PROD or applied", live, len(mine))
 		return st
 	}
+	if e.More {
+		st.Status, st.Reason = StatePending, fmt.Sprintf("all %d commits on PROD or applied; more to come (more)", len(mine))
+		return st
+	}
 	st.Status, st.Reason = StateOK, fmt.Sprintf("all %d commits on PROD or applied", len(mine))
 	if audited && v.Verdict == auditReached {
 		st.Reason += "; the audit concluded 达到"
