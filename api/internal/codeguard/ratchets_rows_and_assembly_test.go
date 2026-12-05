@@ -155,7 +155,7 @@ func assemblyErrors(asm []string, count map[string]int, baseline map[string]int)
 	return out
 }
 
-// wall: codeguard.assembly-size law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's handlers and rules landing in the assembly root, where no domain wall sees them revoke: when the assembly root holds wiring only (baseline at its floor) blocks_as: ci_red:test-api/TestAssemblyOnlyShrinks
+// wall: codeguard.assembly-size law: LAW-10 三 reviewed: 2026-11-30 guards: a domain's handlers and rules landing in the assembly root, where no domain wall sees them revoke: when the assembly root holds wiring only (baseline at its floor) basis: incident:2026-11-20 blocks_as: ci_red:test-api/TestAssemblyOnlyShrinks
 func TestAssemblyOnlyShrinks(t *testing.T) {
 	o := loadOwnership(t)
 	var asm []string
