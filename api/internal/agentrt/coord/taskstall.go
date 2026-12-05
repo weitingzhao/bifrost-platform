@@ -34,6 +34,13 @@ const TaskStalledType = "seat.task.stalled"
 // the task reads as stalled.
 const TaskStallAfter = 20 * time.Minute
 
+// TaskWaitFor is how long a status letter its receiver sends about a task
+// keeps it from reading stalled: the receiver's word that it waits on
+// something (an event, another line), renewed by another status. A task
+// whose taker waited on a natural event read stalled every quiet spell
+// (2026-12-05, m_01M93A5YYV: letter m_01M944MGF6).
+const TaskWaitFor = 24 * time.Hour
+
 // taskStallEvery is how often the stall watch reads.
 const taskStallEvery = 5 * time.Minute
 
@@ -49,10 +56,15 @@ type Stall struct {
 	TakerLastSign *time.Time `json:"taker_last_sign,omitempty"`
 	Working       bool       `json:"working"`
 	Stalled       bool       `json:"stalled"`
-	QuietMinutes  int64      `json:"quiet_minutes,omitempty"`
+	// Waiting is a quiet taker that said, in a status letter about the task
+	// within TaskWaitFor, that it waits on something: not stalled.
+	Waiting      bool  `json:"waiting,omitempty"`
+	QuietMinutes int64 `json:"quiet_minutes,omitempty"`
 }
 
-// StallOf judges an open task at now from its taker's last sign (nil: none).
+// StallOf judges an open task at now from its taker's last sign (nil: none);
+// a quiet taker whose status letter about it is within TaskWaitFor is
+// waiting, not stalled.
 func StallOf(t Task, last *time.Time, now time.Time) Stall {
 	s := Stall{TakerLastSign: last}
 	if !t.Open() {
@@ -64,6 +76,10 @@ func StallOf(t Task, last *time.Time, now time.Time) Stall {
 	}
 	if last != nil && now.Sub(*last) <= TaskStallAfter {
 		s.Working = true
+		return s
+	}
+	if t.StatusAt != nil && now.Sub(*t.StatusAt) <= TaskWaitFor {
+		s.Waiting = true
 		return s
 	}
 	if now.Sub(quiet) > TaskStallAfter {

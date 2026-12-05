@@ -92,6 +92,9 @@ type Task struct {
 	// CancelLate is a cancel its sender sent after the task was read: the
 	// receiver had it already, so it stands as claimed; withdrawn closes it.
 	CancelLate bool `json:"cancel_late,omitempty"`
+	// StatusAt is the newest status letter its receiver sent about it while
+	// it was open: the receiver's word that it waits on something (StallOf).
+	StatusAt *time.Time `json:"status_at,omitempty"`
 	// Stall is the stall watch's reading of an open task's taker, when the
 	// read had the takers' signs (StallOf).
 	Stall *Stall `json:"stall,omitempty"`
@@ -251,6 +254,10 @@ func TasksOf(ls []taskLetter, now time.Time, succ Successors) []Task {
 		t := &tasks[i]
 		if l.executor != "" && succ.Same(l.from, t.To) && t.Delivery == "" && t.VerdictAt == nil {
 			t.Executor = l.executor
+		}
+		if succ.Same(l.from, t.To) && l.typ == "status" && t.Delivery == "" && t.VerdictAt == nil && (t.StatusAt == nil || l.at.After(*t.StatusAt)) {
+			at := l.at
+			t.StatusAt = &at
 		}
 		if succ.Same(l.from, t.To) && l.typ == "deliver" && l.cost != "" && t.Cost == "" {
 			t.Cost = notice.Redact(l.cost)

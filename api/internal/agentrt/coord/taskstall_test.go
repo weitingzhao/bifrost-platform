@@ -92,3 +92,40 @@ func TestAWatchWaitsForTheRostersHistory(t *testing.T) {
 		t.Fatalf("no reader: not ready")
 	}
 }
+
+// Origin: 2026-12-05, task m_01M93A5YYV read stalled every quiet spell while
+// its taker waited on a natural event it had said it waited on (letter
+// m_01M944MGF6). A status letter of the taker about an open task keeps it
+// waiting, not stalled, for TaskWaitFor; past that it is stalled again (the
+// control), a working taker is still working, and a status of anyone else
+// or after delivery does not count.
+func TestATakersStatusKeepsItsTaskWaitingNotStalled(t *testing.T) {
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+	ls := []taskLetter{
+		{id: "m_t", from: "thread:local_s", to: "thread:local_t", at: ago(600), typ: "task", spec: &TaskSpec{Task: "t", Repo: "r", Acceptance: "a"}},
+		{id: "m_o", from: "thread:local_s", to: "thread:local_t", at: ago(100), typ: "status", taskID: "m_t"},
+		{id: "m_w", from: "thread:local_t", to: "thread:local_s", at: ago(90), typ: "status", taskID: "m_t"},
+	}
+	tasks := TasksOf(ls, now, nil)
+	if len(tasks) != 1 || tasks[0].StatusAt == nil || !tasks[0].StatusAt.Equal(ago(90)) {
+		t.Fatalf("the taker's status: %+v", tasks)
+	}
+	tk := tasks[0]
+	tk.State = "claimed"
+	quiet := ago(60)
+	if s := StallOf(tk, &quiet, now); s.Stalled || !s.Waiting {
+		t.Fatalf("a status 90 minutes ago: %+v, want waiting", s)
+	}
+	recent := ago(5)
+	if s := StallOf(tk, &recent, now); !s.Working || s.Waiting {
+		t.Fatalf("a sign 5 minutes ago: %+v, want working", s)
+	}
+	if s := StallOf(tk, &quiet, now.Add(TaskWaitFor)); !s.Stalled || s.Waiting {
+		t.Fatalf("a status older than TaskWaitFor: %+v, want stalled", s)
+	}
+	ls[2].from = "thread:local_x"
+	if got := TasksOf(ls, now, nil); got[0].StatusAt != nil {
+		t.Fatalf("another thread's status counted: %+v", got[0])
+	}
+}
