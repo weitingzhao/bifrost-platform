@@ -39,6 +39,15 @@ func TestAPinWithAdvanceSTGIsPlannedAtTheFollowersCommit(t *testing.T) {
 		t.Fatalf("followed pin: %+v, trees read at %v", p.Pins[0], asked)
 	}
 
+	// 3-4-verify-release-ci/I30 (12-05 15:28Z, 31260fa9 red at ui 74b5c4e): a release that cannot be read
+	// keeps the commit last followed, not the line's older one.
+	follow.Lock()
+	follow.f = func(string) (string, string) { return "", "" }
+	follow.Unlock()
+	if p := build(); p.Pins[0].Commit != released || !strings.Contains(p.Pins[0].Note, "the last commit followed") {
+		t.Fatalf("an unreadable release after one was read: %+v", p.Pins[0])
+	}
+	// Control: with nothing followed yet in this process, the line's commit.
 	SetFollower(func(string) (string, string) { return "", "" })
 	if p := build(); p.Pins[0].Commit != line || !strings.Contains(p.Pins[0].Note, "could not be read") {
 		t.Fatalf("a follower that cannot say: %+v", p.Pins[0])

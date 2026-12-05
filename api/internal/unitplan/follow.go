@@ -37,6 +37,33 @@ var follow struct {
 	a Ancestry
 }
 
+// followed keeps, by repo, the last commit a pin with advance stg was
+// planned at from a release this process read, and its note. When the release
+// or the ancestry cannot be read, the pin keeps that commit rather than fall
+// back to the line's, which may be older than what STG ships
+// (3-4-verify-release-ci/I30: 12-05 15:28Z, platform 31260fa9's console
+// typecheck read red at ui 74b5c4e, the line's commit, while Gitea was
+// overloaded; at STG's d7112ae it was green).
+var followed sync.Map
+
+type followedPin struct{ commit, note string }
+
+// remembered is the commit followed keeps for repo with why it is used now,
+// or the line's commit and fallback when there is none.
+func remembered(repo string, p Pin, why, fallback string) (string, string) {
+	if v, ok := followed.Load(repo); ok {
+		f := v.(followedPin)
+		return f.commit, fmt.Sprintf("advance stg: %s; the last commit followed (%s, %s)", why, short(f.commit), f.note)
+	}
+	return p.Commit, fallback
+}
+
+// keepFollowed records a commit planned from a release that was read.
+func keepFollowed(repo, commit, note string) (string, string) {
+	followed.Store(repo, followedPin{commit, note})
+	return commit, note
+}
+
 // ancestors keeps the answers Ancestry gave: commits do not change, so an
 // answer holds for good. Failures are not kept.
 var ancestors sync.Map
@@ -75,6 +102,7 @@ func SetFollower(f Follower) {
 	follow.Lock()
 	follow.f = f
 	follow.Unlock()
+	followed.Range(func(k, _ any) bool { followed.Delete(k); return true })
 }
 
 // pinCommit is the commit a pin is planned at: its line's commit, or for
@@ -94,22 +122,27 @@ func pinCommit(repo string, p Pin) (commit, note string) {
 	}
 	got, from := f(repo)
 	if !fullID.MatchString(got) {
-		return p.Commit, "advance stg: the STG release's commit could not be read; the line's commit"
+		return remembered(repo, p, "the STG release's commit could not be read",
+			"advance stg: the STG release's commit could not be read; the line's commit")
 	}
 	if a == nil || got == p.Commit {
-		return got, fmt.Sprintf("advance stg: %s", from)
+		return keepFollowed(repo, got, fmt.Sprintf("advance stg: %s", from))
+	}
+	unread := func(err error) (string, string) {
+		why := fmt.Sprintf("which of the line's commit and %s (%s) is newer could not be read (%v)", short(got), from, err)
+		return remembered(repo, p, why, "advance stg: "+why+"; the line's commit")
 	}
 	if older, err := isAncestor(a, repo, p.Commit, got); err != nil {
-		return p.Commit, fmt.Sprintf("advance stg: which of the line's commit and %s (%s) is newer could not be read (%v); the line's commit", short(got), from, err)
+		return unread(err)
 	} else if older {
-		return got, fmt.Sprintf("advance stg: %s", from)
+		return keepFollowed(repo, got, fmt.Sprintf("advance stg: %s", from))
 	}
 	newer, err := isAncestor(a, repo, got, p.Commit)
 	switch {
 	case err != nil:
-		return p.Commit, fmt.Sprintf("advance stg: which of the line's commit and %s (%s) is newer could not be read (%v); the line's commit", short(got), from, err)
+		return unread(err)
 	case newer:
-		return p.Commit, fmt.Sprintf("advance stg: the line's commit is newer than %s (%s); the line's commit", short(got), from)
+		return keepFollowed(repo, p.Commit, fmt.Sprintf("advance stg: the line's commit is newer than %s (%s); the line's commit", short(got), from))
 	default:
 		return p.Commit, fmt.Sprintf("advance stg: the line's commit and %s (%s) diverged; the line's commit", short(got), from)
 	}
