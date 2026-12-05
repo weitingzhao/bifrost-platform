@@ -167,7 +167,8 @@ function LinePlan({ v }: { v: LinePlanView }) {
         </p>
       </details>
       <Section name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>
-      <Section name="In progress" count={v.inProgress.length || undefined}><Rows items={v.inProgress} /></Section>
+      {v.noCard.length ? <Section name="Says it waits on the Owner, no card" count={v.noCard.length}><Asks asks={v.noCard} /></Section> : null}
+      <Section name="In progress" count={v.inProgress.length ? `${v.inProgressParts.inProgress} in progress · ${v.inProgressParts.waiting} waiting` : undefined}><Rows items={v.inProgress} /></Section>
       <Section name="Not started" count={ns || undefined}>
         {ns ? null : <None />}
         {v.notStarted.noCommit.length ? <><h4 className="plan-sub">Not started · no commit yet <span className="plan-group-n">{v.notStarted.noCommit.length}</span></h4><Rows items={v.notStarted.noCommit} /></> : null}

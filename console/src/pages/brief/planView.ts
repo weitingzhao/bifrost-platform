@@ -87,8 +87,13 @@ export type LinePlanView = {
   bar: PlanBar
   /** The open items by what measures their landing: the system (a reading, commits), the line's word, nothing. */
   measured: { reading: number; commits: number; items: number; self: number; none: number }
+  /** Only what is open on the platform now; its length is tiles.waitingOnYou. */
   needsYou: PlanAsk[]
+  /** Items that say they wait on the Owner with no card the platform shows: apart, not counted as on him. */
+  noCard: PlanAsk[]
+  /** Started items not in Needs you or noCard, and how many of them are in progress (overdue, failed) and waiting. */
   inProgress: PlanItem[]
+  inProgressParts: { inProgress: number; waiting: number }
   /** Not started, apart: a Work key no commit names yet, and no Work key at all. */
   notStarted: { noCommit: PlanItem[]; noKey: PlanItem[] }
   done: { items: PlanItem[]; total: number }
@@ -109,6 +114,8 @@ export type Rollup = {
   items_done?: number
   items_open?: number
   items_unknown?: number
+  /** Every item the rollup sums, unmeasured ones included (items-v2). */
+  items_total?: number
   by_state?: Partial<Record<string, number>>
   commits_done?: number
   commits_total?: number
@@ -129,10 +136,12 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   const segs = SEG_ORDER.map(state => ({ state, label: SEG_LABEL[state], count: by[state] })).filter(s => s.count > 0)
   const done = r?.items_done ?? by.ok
   const evidenced = done + (r?.items_open ?? 0)
+  // items-v2 counts every item, unmeasured ones included (items_total); items-v1 only those with evidence.
+  const total = typeof r?.items_total === 'number' && r.items_total > 0 ? r.items_total : null
   return {
     segs,
     percent: typeof r?.percent_done === 'number' ? r.percent_done : null,
-    percentOf: `${done} of ${evidenced} items with evidence`,
+    percentOf: total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
     commits: typeof r?.commits_done === 'number' && typeof r?.commits_total === 'number' && r.commits_total > 0 ? { done: r.commits_done, total: r.commits_total } : null,
   }
 }

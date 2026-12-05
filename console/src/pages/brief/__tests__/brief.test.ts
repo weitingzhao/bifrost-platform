@@ -776,17 +776,17 @@ describe('line-plan', () => {
   it('sorts items into the standard sections in five state words, and needs a line', () => {
     const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at)
     const p = planOf(b)
-    expect(p.inProgress.map(i => `${i.title} | ${i.state}`)).toEqual(['late one | overdue', 'owner wait | waiting', 'pending one | in progress'])
+    expect(p.inProgress.map(i => `${i.title} | ${i.state}`)).toEqual(['late one | overdue', 'pending one | in progress'])
     expect([...p.notStarted.noCommit, ...p.notStarted.noKey].map(i => `${i.title} | ${i.state} | ${i.stateWhy}`)).toEqual(['unknown one | not started | no commit yet', 'no key | not started | no Work key'])
     expect(p.done).toMatchObject({ total: 1, items: [{ title: 'done one', state: 'done' }] })
     expect(p.decisions).toEqual([{ title: 'not doing it', when: 'Dec 1' }])
     expect(p.bar.segs.map(s => `${s.label} ${s.count}`)).toEqual(['done 1', 'in progress 1', 'waiting 1', 'overdue 1', 'not started 2'])
-    expect(p.tiles).toEqual({ scope: 6, inProgress: 2, overdue: 1, waiting: 1, waitingOnYou: 1, notStarted: 2, standardsMet: 0, standards: 0 })
+    expect(p.tiles).toEqual({ scope: 6, inProgress: 2, overdue: 1, waiting: 1, waitingOnYou: null, notStarted: 2, standardsMet: 0, standards: 0 })
     expect(p.debt).toMatch(/^not measured/)
-    expect(p.inProgress[2]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
+    expect(p.inProgress[1]).toMatchObject({ progress: { done: 1, total: 2 }, changed: '2d ago', work: ['LANE-A'] })
     expect(p.inProgress[0]).toMatchObject({ due: 'Dec 3', overdue: true, red: true })
-    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (1)', '— In progress (3)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Debt (not measured)', '— Decisions (1)'])
-    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you 1) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
+    expect(b.rows.filter(r => r[0].text.startsWith('— ')).map(r => r[0].text)).toEqual(['— Needs you (none)', '— Says it waits on the Owner, no card (1)', '— In progress (2 in progress · 0 waiting)', '— Not started (2)', '— Not started · no commit yet (1)', '— Not started · no Work key (1)', '— Done (1 most recent of 1)', '— Debt (not measured)', '— Decisions (1)'])
+    expect(b.lead).toBe('scope 6 items · 33.3% done (1 of 3 items with evidence) · in progress 2 (overdue 1) · waiting 1 (on you –) · not started 2 · measured by the system 4 of 5 open (reading 0, commits 4, other lines\' items 0), the line\'s own word 0, nothing 1 · standards met 0 of 0')
     // 2026-12-04, face 2 (the plan loop): the page says how many open items the system measures and how many rest on
     // the line's word; an item tied to a standard counts as measured by that standard's reading.
     expect(p.measured).toEqual({ reading: 0, commits: 4, items: 0, self: 0, none: 1 })
@@ -815,19 +815,25 @@ describe('line-plan', () => {
     const wait = (b: ReturnType<typeof linePlanBlock>) => planOf(b).inProgress.find(i => i.title === 'owner wait')!
     const done = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('executed'), 'local_ci')
     expect(wait(done)).toMatchObject({ blocked: 'the Owner: card #865 (Secret), then the first run', blockedSub: 'card #865: executed', red: false })
-    expect(planOf(done).tiles.waitingOnYou).toBe(0)
+    // The line's own pending cards and questions were not read here, so the count stays unknown, not 0.
+    expect(planOf(done).tiles.waitingOnYou).toBeNull()
     const open = linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('pending'), 'local_other')
-    expect(wait(open)).toMatchObject({ blockedSub: 'card #865: pending · asked by another session', red: true })
+    expect(planOf(open).inProgress.find(i => i.title === 'owner wait')).toBeUndefined()
+    expect(planOf(open).needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['card #865 (Secret), then the first run | card #865: pending · asked by another session | true'])
+    expect(planOf(open).tiles.waitingOnYou).toBe(1)
     expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('pending', { expires_at: '2026-12-04T00:00:00Z' }), 'local_ci')).blockedSub).toBe('card #865: expired')
-    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, { ok: true, data: [] }, 'local_ci')).blockedSub).toBe("card #865: not among the platform's newest 500 cards")
-    expect(wait(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at)).blockedSub).toBe('card #865: not read')
+    // A card the platform cannot show is not counted on the Owner; the item goes to its own section.
+    const among = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, { ok: true, data: [] }, 'local_ci'))
+    expect(among.noCard.map(a => a.state)).toEqual(["card #865: not among the platform's newest 500 cards"])
+    expect(among.needsYou).toEqual([])
+    expect(planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at)).noCard.map(a => a.state)).toEqual(['card #865: not read'])
     // The line's session's own pending cards (not named by an item) and open questions are on the Owner too.
     const asks = {
       requests: { ok: true as const, data: [{ id: 'b', number: 870, action: 'apply_manifest', summary: 'Apply the cicd drift fix', status: 'pending', requester: 'agent', requester_thread: 'thread:local_ci', created_at: '2026-12-04T20:00:00Z', expires_at: '2026-12-06T00:00:00Z' }] },
       questions: { ok: true as const, data: [{ id: 'q', number: 41, status: 'open', requester: 'agent', requester_thread: 'thread:local_ci', title: 'Keep 14 days?', created_at: '2026-12-04T22:00:00Z', expires_at: '2026-12-06T00:00:00Z' }] },
     }
     const p = planOf(linePlanBlock('3-4-verify-release-ci', { ok: true, data: ledger }, at, false, card('executed'), 'local_ci', asks))
-    expect(p.needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['card #865 (Secret), then the first run | card #865: executed | false', 'card #870 | pending on the platform | true', 'question #41 | open on the platform | true'])
+    expect(p.needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['card #870 | pending on the platform | true', 'question #41 | open on the platform | true'])
     expect(p.tiles.waitingOnYou).toBe(2)
   })
   // 2026-12-04, UI chief-of-staff line: the ledger took a request field (approval:<n> / question:<n>) and reads an
@@ -842,13 +848,37 @@ describe('line-plan', () => {
     const open = planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'approval:870') }, at, false, card, 'local_ci', asks))
     expect(open.needsYou.map(a => `${a.ref} | ${a.state} | ${a.red}`)).toEqual(['approval:870 | card #870: pending | true', 'question #41 | open on the platform | true'])
     expect(open.tiles.waitingOnYou).toBe(2)
-    expect(open.inProgress[0]).toMatchObject({ state: 'waiting', blocked: 'the Owner: approval:870', red: true })
+    expect(open.inProgress).toEqual([])
     const q = planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'question:41') }, at, false, card, 'local_ci', asks))
     expect(q.needsYou.map(a => `${a.ref} | ${a.state}`)).toEqual(['question:41 | question #41: open', 'card #870 | pending on the platform'])
     const decided = planOf(linePlanBlock('l', { ok: true, data: withReq('pending', 'approval:870') }, at, false, card, 'local_ci', { questions: { ok: true, data: [] }, requests: { ok: true, data: [] } }))
     expect(decided.needsYou).toEqual([])
     expect(decided.tiles.waitingOnYou).toBe(0)
-    expect(planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'approval:870') }, at)).inProgress[0].blockedSub).toBe('card #870: open on the platform (the ledger)')
+    expect(planOf(linePlanBlock('l', { ok: true, data: withReq('boundary', 'approval:870') }, at)).needsYou[0].state).toBe('card #870: open on the platform (the ledger)')
+  })
+  // 2026-12-04 PROD, the CI line's page: the top line read "on you 0" while Needs you listed 2 (an executed card and
+  // a wait with no card number). Standard three: one count for both, executed cards drop, no-card waits get their own section.
+  it('counts the top line and Needs you the same, drops executed cards, and keeps no-card waits apart', () => {
+    const two = { ...ledger, items: [
+      { id: 'x/W1', kind: 'item', title: 'ran', work: ['LANE-W'], since: '2026-12-03T00:00:00Z', status: 'boundary', status_reason: 'waits', waiting_on: 'card #865 (Secret)' },
+      { id: 'x/W2', kind: 'item', title: 'no number', work: ['LANE-W'], since: '2026-12-03T00:00:00Z', status: 'boundary', status_reason: 'waits', waiting_on: 'the Owner to say which' },
+    ] }
+    const executed = { ok: true as const, data: [{ id: 'a', number: 865, action: 'owner_run_command', status: 'executed', requester: 'local_ci', requester_thread: 'thread:local_ci', created_at: '2026-12-03T00:00:00Z', expires_at: '2026-12-05T00:00:00Z', decided_by: 'owner' }] }
+    const none = { requests: { ok: true as const, data: [] }, questions: { ok: true as const, data: [] } }
+    const b = linePlanBlock('3-4-verify-release-ci', { ok: true, data: two }, at, false, executed, 'local_ci', none)
+    const p = planOf(b)
+    expect(p.tiles.waitingOnYou).toBe(0)
+    expect(p.needsYou).toEqual([])
+    expect(p.noCard.map(a => `${a.ref} | ${a.red}`)).toEqual(['the Owner to say which | false'])
+    expect(p.inProgress.map(i => i.title)).toEqual(['ran'])
+    expect(p.inProgressParts).toEqual({ inProgress: 0, waiting: 1 })
+    expect(b.lead).toContain('(on you 0)')
+  })
+  // 2026-12-04 PROD, the cockpit line's G2: the top line read "3 of 8 items with evidence" beside 25%, which is 3 of 12;
+  // once the ledger serves items_total (items-v2) the share is over all items.
+  it('states the done share over all items once the ledger serves items_total', () => {
+    const v2 = { ...ledger, rollup: { ...ledger.rollup, items_done: 3, items_total: 12, percent_done: 25 } }
+    expect(linePlanBlock('3-4-verify-release-ci', { ok: true, data: v2 }, at).lead).toMatch(/· 25% done \(3 of 12 items\) ·/)
   })
   it('folds failed into in progress from the rollup, and shows each day the ledger serves', () => {
     const withBy = { ...ledger, rollup: { ...ledger.rollup, by_state: { ok: 1, pending: 1, fail: 1, boundary: 1, warn: 1, unknown: 1 }, commits_done: 157, commits_total: 388 }, daily: [{ day: '2026-12-03', commits_reached_prod: 4, items_done: 1, entries_written: 2 }, { day: '2026-12-04' }] }
