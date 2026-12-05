@@ -221,6 +221,28 @@ func (g *gitea) commitPage(ctx context.Context, repo, ref string, page int) ([]r
 // Pages after the first are fetched commitPagesAhead at a time and read in
 // order, so the result is the same as a page-by-page walk.
 func (g *gitea) commits(ctx context.Context, repo, ref string, since time.Time, maxPages int, stop func(sha string) bool) ([]giteaCommit, error) {
+	out, _, err := g.walk(ctx, repo, ref, since, maxPages, stop)
+	return out, err
+}
+
+// walkEnd says why a walk ended: the history ran out (walkEnded), stop
+// returned true at stopAt (walkStopped), a commit older than since came
+// (walkSince), or maxPages pages were read (walkLimit). The walk cache
+// reuses a walk by it (walkcache.go).
+type walkEnd struct {
+	why    int
+	stopAt string
+}
+
+const (
+	walkEnded = iota
+	walkStopped
+	walkSince
+	walkLimit
+)
+
+// walk is commits with the reason the walk ended.
+func (g *gitea) walk(ctx context.Context, repo, ref string, since time.Time, maxPages int, stop func(sha string) bool) ([]giteaCommit, walkEnd, error) {
 	var out []giteaCommit
 	for page, batch := 1, 1; page <= maxPages; page, batch = page+batch, commitPagesAhead {
 		if batch > maxPages-page+1 {
@@ -241,11 +263,14 @@ func (g *gitea) commits(ctx context.Context, repo, ref string, since time.Time, 
 		wg.Wait()
 		for i, raw := range pages {
 			if errs[i] != nil {
-				return out, errs[i]
+				return out, walkEnd{}, errs[i]
 			}
 			for _, c := range raw {
-				if c.Commit.Committer.Date.Before(since) || (stop != nil && stop(c.SHA)) {
-					return out, nil
+				if c.Commit.Committer.Date.Before(since) {
+					return out, walkEnd{why: walkSince}, nil
+				}
+				if stop != nil && stop(c.SHA) {
+					return out, walkEnd{why: walkStopped, stopAt: c.SHA}, nil
 				}
 				gc := giteaCommit{SHA: c.SHA, Msg: c.Commit.Message, At: c.Commit.Committer.Date}
 				for _, p := range c.Parents {
@@ -254,11 +279,11 @@ func (g *gitea) commits(ctx context.Context, repo, ref string, since time.Time, 
 				out = append(out, gc)
 			}
 			if len(raw) < pageLimit {
-				return out, nil
+				return out, walkEnd{why: walkEnded}, nil
 			}
 		}
 	}
-	return out, nil
+	return out, walkEnd{why: walkLimit}, nil
 }
 
 func (g *gitea) repoPath(repo string) string {

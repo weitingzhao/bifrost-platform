@@ -190,7 +190,7 @@ func TestScanRepoWalksBranchesConcurrently(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	g := &gitea{acc: Access{Base: srv.URL, Org: "o"}, client: srv.Client()}
-	sc := scanRepo(context.Background(), g, giteaRepo{Name: "r", Default: "main"}, now.Add(-24*time.Hour))
+	sc := scanRepo(context.Background(), g, nil, giteaRepo{Name: "r", Default: "main"}, now.Add(-24*time.Hour), now)
 	if sc.err != nil {
 		t.Fatal(sc.err)
 	}

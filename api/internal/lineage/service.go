@@ -45,6 +45,8 @@ type Service struct {
 	// Reached and the ledger read everything on PROD as not on PROD).
 	relsMu   sync.Mutex
 	lastRels []Release
+	// walks keeps commit walks between builds (walkcache.go).
+	walks *walkCache
 }
 
 func NewService(access AccessFunc) *Service {
@@ -57,6 +59,7 @@ func NewService(access AccessFunc) *Service {
 		mirrorEvery:  mirrorEvery,
 		mirrorSettle: mirrorSettle,
 		mirrorPoll:   mirrorPoll,
+		walks:        newWalkCache(),
 	}
 }
 
@@ -135,7 +138,7 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 			defer func() { <-sem }()
 			rg := &gitea{acc: g.acc, client: g.client, stats: &giteaStats{}}
 			began := time.Now()
-			scans[i] = scanRepo(ctx, rg, r, since)
+			scans[i] = scanRepo(ctx, rg, s.walks, r, since, now)
 			scans[i].took, scans[i].stats = time.Since(began), rg.stats
 			scans[i].agentsHere = acc.AgentOrg != "" && acc.AgentOrg == acc.Org
 		}(i, r)
@@ -144,6 +147,7 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 	phase.mark(&phase.scan)
 	phase.slowest = slowestScans(scans, 3)
 	agentScans, agentRepos := s.scanAgents(ctx, acc, scans, since)
+	s.walks.prune(now.Add(-walkKeep))
 	phase.mark(&phase.agents)
 
 	threads := map[string]*threadAcc{}
@@ -170,13 +174,13 @@ func (s *Service) Build(ctx context.Context, days int) Response {
 	return out
 }
 
-func scanRepo(ctx context.Context, g *gitea, r giteaRepo, since time.Time) repoScan {
+func scanRepo(ctx context.Context, g *gitea, walks *walkCache, r giteaRepo, since, now time.Time) repoScan {
 	sc := repoScan{repo: r.Name, def: r.Default, branches: map[string][]giteaCommit{}, primary: !r.Mirror}
 	if r.Mirror && r.MirrorUpdated.Year() > 1970 {
 		at := r.MirrorUpdated.UTC()
 		sc.mirrored = &at
 	}
-	sc.main, sc.err = g.commits(ctx, r.Name, r.Default, since, mainMaxPages, nil)
+	sc.main, sc.err = walks.main(ctx, g, r.Name, r.Default, since, mainMaxPages, now)
 	if sc.err != nil {
 		return sc
 	}
@@ -202,13 +206,13 @@ func scanRepo(ctx context.Context, g *gitea, r giteaRepo, since time.Time) repoS
 			continue
 		}
 		wg.Add(1)
-		go func(name string) {
+		go func(name, head string) {
 			defer wg.Done()
 			defer safego.Recover("lineage.branch")
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			// a branch walk stops where it joins the default branch
-			cs, err := g.commits(ctx, r.Name, name, since, branchMaxPages, func(sha string) bool { return onMain[sha] })
+			cs, err := walks.branch(ctx, g, r.Name, name, head, since, branchMaxPages, func(sha string) bool { return onMain[sha] }, now)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -216,7 +220,7 @@ func scanRepo(ctx context.Context, g *gitea, r giteaRepo, since time.Time) repoS
 				return
 			}
 			sc.branches[name] = cs
-		}(b.Name)
+		}(b.Name, b.SHA)
 	}
 	wg.Wait()
 	return sc
@@ -264,7 +268,7 @@ func (s *Service) scanAgents(ctx context.Context, acc Access, delivery []repoSca
 			if b.At.Before(since) {
 				continue
 			}
-			cs, err := g.commits(ctx, r.Name, b.Name, since, branchMaxPages, func(sha string) bool { return onMain[sha] })
+			cs, err := s.walks.branch(ctx, g, r.Name, b.Name, b.SHA, since, branchMaxPages, func(sha string) bool { return onMain[sha] }, s.now())
 			if err != nil {
 				sc.err = errors.Join(sc.err, fmt.Errorf("branch %s: %w", b.Name, err)) // a cut list stays reported (review 242 C)
 				continue

@@ -327,7 +327,7 @@ func TestBranchListCutIsReported(t *testing.T) {
 	if !errors.Is(err, errBranchesCut) || len(brs) != branchPages*pageLimit {
 		t.Fatalf("branches = %d, %v", len(brs), err)
 	}
-	sc := scanRepo(context.Background(), g, giteaRepo{Name: "r1", Default: "main"}, time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC))
+	sc := scanRepo(context.Background(), g, nil, giteaRepo{Name: "r1", Default: "main"}, time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Now())
 	// Review 242 C: a branch that then fails does not hide the cut.
 	if sc.err == nil || !errors.Is(sc.err, errBranchesCut) || !strings.Contains(sc.err.Error(), "agent/t_1_0/a1") || len(sc.branches) == 0 {
 		t.Fatalf("scan: err %v, branches %d", sc.err, len(sc.branches))
