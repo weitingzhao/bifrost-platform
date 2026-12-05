@@ -42,7 +42,9 @@ type Seat struct {
 	Account     string   `json:"account,omitempty"`
 	RunKey      string   `json:"run_key,omitempty"`
 	InvitedBy   string   `json:"invited_by,omitempty"`
-	Note        string   `json:"note,omitempty"`
+	// WorksFor is the seat a temporary visit works for (the roster's works_for).
+	WorksFor string `json:"works_for,omitempty"`
+	Note     string `json:"note,omitempty"`
 }
 
 // SeatsDoc is GET /catalog/seats.
@@ -166,7 +168,7 @@ func (s *Scanner) seatsDoc() SeatsDoc {
 	for _, r := range append(append([]seatRow{}, k.Rows...), k.Outside...) {
 		x := Seat{Seat: r.ID, Name: r.Name, Title: r.Title, Thread: thread(r.Session), Liaison: thread(r.Liaison), AlsoDomains: r.AlsoDomainIDs, Kind: r.Kind,
 			Harness: r.Harness, Mailbox: r.Mailbox, Charter: r.Charter, Started: r.Started, Ended: r.Ended,
-			Account: r.Account, RunKey: r.RunKey, InvitedBy: r.InvitedBy, Note: r.Note}
+			Account: r.Account, RunKey: r.RunKey, InvitedBy: r.InvitedBy, WorksFor: r.WorksFor, Note: r.Note}
 		if r.DomainID != nil {
 			x.Domain, x.DomainName = *r.DomainID, doc.Domains[*r.DomainID]
 		}

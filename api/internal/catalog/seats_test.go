@@ -34,7 +34,7 @@ func TestSeatsServeTheKeptRosterWithDomainNames(t *testing.T) {
   - {id: 0-2-catalog, charter: a.md, domain_id: foundation, kind: owner, harness: claude, session: local_76b5, mailbox: registered, also_domain_ids: [plan]}
   - {id: 10-cockpit, charter: b.md, domain_id: null, kind: owner, harness: claude, session: local_d303, mailbox: registered}
 temporary:
-  - {id: visit, name: v, domain_id: foundation, kind: temporary, harness: codex, session: codex-01, invited_by: x, started: 2026-11-20, ended: null, run_key: r1}
+  - {id: visit, name: v, domain_id: foundation, kind: temporary, harness: codex, session: codex-01, invited_by: x, works_for: 10-cockpit, started: 2026-11-20, ended: null, run_key: r1}
 accounts:
   - {id: claude@macpro, harness: claude}
 humans:
@@ -68,7 +68,7 @@ outside_seats:
 	if b.Domain != "" || b.Thread != "thread:local_d303" {
 		t.Errorf("a seat of no domain %+v", b)
 	}
-	if v.Thread != "codex-01" || v.Kind != "temporary" || v.Started != "2026-11-20" || v.Ended != "" || v.RunKey != "r1" || v.InvitedBy != "x" {
+	if v.Thread != "codex-01" || v.Kind != "temporary" || v.Started != "2026-11-20" || v.Ended != "" || v.RunKey != "r1" || v.InvitedBy != "x" || v.WorksFor != "10-cockpit" || a.WorksFor != "" {
 		t.Errorf("a temporary visit %+v", v)
 	}
 }

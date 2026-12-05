@@ -210,6 +210,8 @@ type seatRow struct {
 	DomainID  *string `json:"domain_id" yaml:"domain_id"`
 	Kind      string  `json:"kind" yaml:"kind"`
 	InvitedBy string  `json:"invited_by,omitempty" yaml:"invited_by"`
+	// WorksFor is the seat a temporary visit does its work for.
+	WorksFor string `json:"works_for,omitempty" yaml:"works_for"`
 	// AlsoDomainIDs are the other domains the seat sits.
 	AlsoDomainIDs []string `json:"also_domain_ids,omitempty" yaml:"also_domain_ids"`
 	// Who sits it (GET /catalog/seats): the
