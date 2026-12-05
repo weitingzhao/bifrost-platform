@@ -21,6 +21,22 @@ export function ownerExecCandidate(item: ApprovalItem): boolean {
 }
 
 /**
+ * Why an approved card asks for a code again: the runner handed it back
+ * (exit 75 "not now", or a refusal before the command started) and nothing
+ * runs it again by itself; each run of an owner command needs a new code.
+ * Null when the card has not been tried. The list omits execution, so this
+ * reads only what the card carries.
+ */
+export function retryNote(item: Pick<ApprovalItem, 'status' | 'execution'>): string | null {
+  if (item.status !== 'approved' || item.execution == null || typeof item.execution !== 'object') return null
+  const e = item.execution as { attempts?: unknown, last_refusal?: unknown }
+  const attempts = typeof e.attempts === 'number' ? e.attempts : 0
+  if (attempts < 1) return null
+  const why = typeof e.last_refusal === 'string' && e.last_refusal !== '' ? ` Last: ${e.last_refusal}` : ''
+  return `Approved already, tried ${attempts} time${attempts === 1 ? '' : 's'}, not run to the end.${why} It does not retry by itself: running it again takes a new code.`
+}
+
+/**
  * Approve and run with a one-time code. The code goes to the runner, not to
  * platform-api: a wrong code approves nothing. The command shown here is the
  * one fingerprinted; the runner refuses a card whose command differs.
@@ -84,6 +100,7 @@ export function OwnerExecRun({ item, blocked, onStarted }: {
         : 'This exact command runs in the cluster as soon as the code is accepted:'}</p>
       <pre data-owner-exec-command className="m-0 max-h-48 w-full min-w-0 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-[var(--control-radius)] bg-[var(--field-fill)] p-2 font-mono text-xs">{command}</pre>
       {blocked != null ? <p role="status" className="m-0 text-sm">{blocked}</p> : null}
+      {retryNote(item) != null ? <p role="status" data-owner-exec-retry className="m-0 break-words text-sm">{retryNote(item)}</p> : null}
       <label className="flex min-w-0 flex-col gap-1 text-sm" htmlFor={`owner-exec-code-${item.id}`}>
         Code from your authenticator app
         <input

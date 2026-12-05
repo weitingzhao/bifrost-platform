@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPlatformApproval } from '@/api/approvalsApiFixture'
-import { OwnerExecRun, ownerExecCandidate } from '@/pages/OwnerExecRun'
+import { OwnerExecRun, ownerExecCandidate, retryNote } from '@/pages/OwnerExecRun'
 
 vi.mock('@/hooks/usePlatformAuth', () => ({ usePlatformAuth: () => ({ token: 'fixture-only', caps: { role: 'admin' } }) }))
 vi.mock('@/api/serverContact', () => ({ serverFetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init) }))
@@ -155,5 +155,22 @@ describe('approve and run with a one-time code', () => {
     expect(screen.getByRole('button', { name: 'Approve and run' })).toBeDisabled()
     expect(screen.getByText('Sign in as admin to decide.')).toBeInTheDocument()
     expect(runCalls().length).toBe(0)
+  })
+})
+
+// Origin: 2026-12-05 #904, an approved owner card handed back by exit 75 asked
+// the Owner for a code again with nothing saying why; he read it as asking
+// twice for one approval. A card never tried says nothing (control).
+describe('retryNote', () => {
+  it('says why an approved card that was tried asks for a code again', () => {
+    const note = retryNote(card({ status: 'approved', execution: { attempts: 4, last_refusal: 'exit 75' } }))
+    expect(note).toContain('tried 4 times')
+    expect(note).toContain('exit 75')
+    expect(note).toContain('new code')
+  })
+  it('says nothing for a card not tried yet, or not approved', () => {
+    expect(retryNote(card({ status: 'approved', execution: { attempts: 0 } }))).toBeNull()
+    expect(retryNote(card({ status: 'approved' }))).toBeNull()
+    expect(retryNote(card({ status: 'pending', execution: { attempts: 2 } }))).toBeNull()
   })
 })
