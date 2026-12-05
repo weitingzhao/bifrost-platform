@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RegisterLaw } from '@/api/lawRegister'
-import { gradeSign, lawClauses, lawTitle, lawsByLevel } from '../lawBookModel'
+import { gradeAge, gradeSign, lawClauses, lawTitle, lawsByLevel } from '../lawBookModel'
 
 // Design log 2026-12-01: a law was shown as one unbroken block of text; it reads as a title and its clauses.
 
@@ -30,6 +30,8 @@ describe('law book', () => {
   // Audit re-judge of b57d257c on PROD 479a9b550 (2026-12-04): a verify grade on the Laws page showed no grader or date.
   it('signs a grade with its short grader and day, and says nothing when the platform signed none', () => {
     expect(gradeSign({ grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z' })).toBe('by local_dd4f492f · Dec 4')
+    // 2026-12-04 PROD, audit (d5-lawplans-verify): LAW-6 s1's grade on an older text read "older text · Dec 4" with no grader.
+    expect(gradeAge({ grade_by: 'thread:local_dd4f492f-ffe9-4c22-a166-ab4d0fd855c0', grade_at: '2026-12-04T15:00:00Z', version: '11' })).toBe('older text · by local_dd4f492f · Dec 4 · v11')
     // Audit pre-read of 42209f99: the day is Chicago's, so a grade recorded on a Chicago evening is not the next day.
     expect(gradeSign({ grade_at: '2026-12-05T03:00:00Z' })).toBe('Dec 4')
     expect(gradeSign({})).toBe('')

@@ -1,11 +1,10 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { engineQueryKey } from '@/api/engine'
-import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type LawStep, type RegisterLaw } from '@/api/lawRegister'
+import { ENGINE_LAWS_PATH, ENGINE_LAWS_QUERY, engineLawsOn, fetchLawsAnswer, stepId, type RegisterLaw } from '@/api/lawRegister'
 import { useHashParam } from '@/lib/shell/useHashSection'
 import { lawHref, lawName, LAWS_HREF, planNodeHref, gradeTone } from '@/pages/shell/owner/lawRegisterModel'
-import { gradedDay } from '@/pages/shell/owner/auditConclusionsModel'
-import { filterGroups, gradeSign, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
+import { filterGroups, gradeAge, gradeSign, lawClauses, lawScope, lawSubject, lawTitle, lawsByLevel, presentValues, type LawLevelGroup } from './lawBookModel'
 import { formatShellHash } from '@/lib/shell/consoleRoutes'
 import { useEngineLive } from '@/api/engineLive'
 
@@ -91,12 +90,6 @@ function Meta({ law, level }: { law: RegisterLaw; level: LawLevelGroup | undefin
   return <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
     {items.filter(([, v]) => v).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted-foreground">{k}</dt><dd className="m-0">{v}</dd></div>)}
   </dl>
-}
-
-/** A legacy grade's tag: judged on an older text of the standard, with its date and, for a note-line grade, its version. */
-function gradeAge(s: LawStep): string {
-  const day = s.grade_at ? gradedDay(s.grade_at) : ''
-  return ['older text', day, s.version ? `v${s.version}` : ''].filter(Boolean).join(' · ')
 }
 
 function Standards({ law }: { law: RegisterLaw }) {

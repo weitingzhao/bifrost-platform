@@ -72,3 +72,8 @@ export function gradeSign(s: Pick<LawStep, 'grade_by' | 'grade_at'>): string {
   const day = s.grade_at ? gradedDay(s.grade_at) : ''
   return [s.grade_by ? `by ${shortActor(s.grade_by)}` : '', day].filter(Boolean).join(' · ')
 }
+
+/** A legacy grade's tag: judged on an older text of the standard, signed like any grade, and for a note-line grade its version. */
+export function gradeAge(s: Pick<LawStep, 'grade_by' | 'grade_at' | 'version'>): string {
+  return ['older text', gradeSign(s), s.version ? `v${s.version}` : ''].filter(Boolean).join(' · ')
+}

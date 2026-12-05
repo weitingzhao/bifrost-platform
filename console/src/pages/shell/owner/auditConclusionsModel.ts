@@ -299,7 +299,7 @@ export function auditDetail(r: StandardRow | undefined, extra?: { label: string;
   const cause: [string, string][] = r.result !== 'missed' ? [['Cause', 'only a missed standard has one']]
     : a === undefined ? [['Cause', r.planNode ? CAUSE_UNREAD : CAUSE_NO_STEP]]
       : a === null ? [['Cause', CAUSE_NONE]]
-        : [['Category', CAUSE_WORD[a.category]], ['Reason', a.reason || 'not written'], ['Goes to', a.to || 'not written'], ['Read from', a.from === 'event' ? 'plan_step_attributed (GET /laws)' : `note ${a.noteEventId ?? ''} (text)`], ...(a.raw ? [['As written', a.raw] as [string, string]] : [])]
+        : [['Category', CAUSE_WORD[a.category]], ['Reason', a.reason || 'not written'], ['Goes to', a.to || 'not written'], ['Read from', a.from === 'event' ? (r.planNode ? 'plan_step_attributed (GET /laws)' : "the law standard's attribution (GET /laws)") : `note ${a.noteEventId ?? ''} (text)`], ...(a.raw ? [['As written', a.raw] as [string, string]] : [])]
   const refs = r.reading?.found ? refsOf(r.reading.text) : []
   const table = (title: string, facts: [string, string][]): Block => ({ kind: 'table', head: [{ label: title }, { label: '' }], rows: facts.map(([k, v]) => ({ key: title + k, cells: [k, v] })) })
   return [

@@ -151,6 +151,10 @@ describe('audit conclusions', () => {
     expect(structured.attribution).toEqual(expect.objectContaining({ category: 'law', from: 'event', to: '立法线' }))
     // The structured one stays when the step's notes say otherwise.
     expect(withEvents(structured, [note(5, '归因 s1：类别 工具｜原因 x｜去向 y')]).attribution?.category).toBe('law')
+    // 2026-12-04 PROD, audit (d5-lawplans-verify): a law's own standard (no plan step) was labelled as read from plan_step_attributed.
+    const from = (r: typeof structured) => JSON.stringify(auditDetail(r)).match(/"Read from","([^"\\]*(?:\\.[^"\\]*)*)"/)?.[1]
+    expect(from({ ...structured, planNode: 'R1:1.1' })).toBe('plan_step_attributed (GET /laws)')
+    expect(from({ ...structured, planNode: '' })).toBe("the law standard's attribution (GET /laws)")
     expect(attributionOf([note(6, '归因 s4（更正）：类别 Agent｜原因 没读｜去向 Crew｜标准版本 appr_ab12')], 's4')).toEqual(expect.objectContaining({ category: 'agent', from: 'note', version: 'appr_ab12' }))
     expect(attributionOf([note(6, '归因 s4：类别 Agent'), note(7, '归因 s4：作废')], 's4')).toBeNull()
   })
