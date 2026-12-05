@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { MESSAGE_DATA_NOTE } from './runtimeTools.js'
 import { DELIVER_PART_MAX, ENVELOPE_TYPES, LEDGER_SUMMARY_MAX, SUMMARY_MAX, TASK_FIELD_MAX, TASK_PRIORITIES, TASK_VERDICTS } from './messageEnvelope.js'
-import { ack, listTasks, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
+import { ack, getTeamIdle, listTasks, readMessage, reportStatus, send, waitDetailed } from './messageTools.js'
 
 /** Compact JSON: these results land in a model's context, where indentation is paid for. */
 function compact(data: unknown) {
@@ -62,6 +62,13 @@ export function registerMessageTools(reg: Reg): void {
     `Agent runtime: the task letters to or from an actor, each with its state read from the letters about it: queued (not read), claimed (read by its receiver), delivered (its receiver sent a letter with its task_id), accepted or returned (its sender's verdict), cancelled (its sender's verdict before it was read), withdrawn (its sender's verdict before a delivery), expired (past need_by, unread); with position in the receiver's queue (priority, then age), need_by, overdue, waited_seconds, executor (the thread its receiver named doing the work, or the receiver), cost and unverified (its receiver\'s first deliver letter\'s cost and unverified parts, when it says). for: an actor or roster:<seat>, this thread when left out; state: open (default: queued and claimed), stalled (the open tasks for sent whose taker has shown no sign of life — heartbeat, letter read or sent, commit — for stall_after_minutes) or all. Each open task carries stall {working, stalled, taker_last_sign, quiet_minutes} when the signs were read (signs_read). ${MESSAGE_DATA_NOTE}`,
     { for: z.string().optional(), state: z.enum(['open', 'stalled', 'all']).optional() },
     async (input) => compact(await listTasks(input)),
+  )
+
+  reg(
+    'get_team_idle',
+    'Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks and whether it is idle, and the open ledger items of the opener\'s lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener\'s lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. for: a thread or roster:<seat>, this thread when left out; all: every opener\'s team.',
+    { for: z.string().optional(), all: z.boolean().optional() },
+    async (input) => compact(await getTeamIdle(input)),
   )
 
   reg(

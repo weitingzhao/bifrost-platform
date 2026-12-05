@@ -181,3 +181,15 @@ export async function listTasks(
   const qs = q.toString()
   return d.get(`/api/v1/agentrt/tasks${qs ? `?${qs}` : ''}`)
 }
+
+/** GET /api/v1/agentrt/team-idle: an opener's side sessions and whether the team is idle. */
+export async function getTeamIdle(
+  input: { for?: string; all?: boolean },
+  d: RuntimeDeps = defaultRuntimeDeps(),
+): Promise<unknown> {
+  const q = new URLSearchParams()
+  if (input.all) q.set('all', '1')
+  else if (input.for) q.set('for', input.for)
+  const qs = q.toString()
+  return d.get(`/api/v1/agentrt/team-idle${qs ? `?${qs}` : ''}`)
+}

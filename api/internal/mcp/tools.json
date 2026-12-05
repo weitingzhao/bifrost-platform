@@ -74,6 +74,7 @@
     "get_seat_card",
     "get_seats",
     "get_stg_smoke",
+    "get_team_idle",
     "get_telemetry_alerts",
     "get_telemetry_overview",
     "get_telemetry_targets",
@@ -1175,6 +1176,20 @@
    "role": "viewer",
    "phase": "P4",
    "params": [],
+   "consequence_note": false
+  },
+  {
+   "name": "get_team_idle",
+   "description": "Agent runtime: the side sessions an opener started in the last day, each with its last heartbeat, its open tasks and whether it is idle, and the open ledger items of the opener's lines (read-only; GET /api/v1/agentrt/team-idle). A team whose sides are all idle while its opener's lines have open items reads alert: the case the team watch writes seat.team.idle for, a letter to the opener at most once an hour. for: a thread or roster:<seat>, this thread when left out; all: every opener's team.",
+   "level": null,
+   "method": null,
+   "route": null,
+   "role": null,
+   "phase": null,
+   "params": [
+    "all",
+    "for"
+   ],
    "consequence_note": false
   },
   {
