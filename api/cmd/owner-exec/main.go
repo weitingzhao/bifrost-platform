@@ -18,6 +18,10 @@
 //	OWNER_EXEC_SHELL_URL     send commands to the shell container at this URL instead of
 //	                         running them here (PROD: http://127.0.0.1:8788)
 //	OWNER_EXEC_TICKET_KEY_FILE  optional key for authorizing named-machine tickets
+//	OWNER_EXEC_RECIPE_TOKEN_FILE  optional token (principal recipe-exec) that claims only
+//	                         cards the platform approved as registered host recipes
+//	OWNER_EXEC_RECIPE_FILE   this port's own recipe register; with the token, recipe
+//	                         cards that verify against it run without a code
 //
 // `owner-exec shell` is the other container of the PROD Pod: it runs the
 // commands, with the Pod's cluster identity, and holds no seed
@@ -99,6 +103,7 @@ func main() {
 	if shell := env("OWNER_EXEC_SHELL_URL", ""); shell != "" {
 		srv.Run = ownerexec.RemoteRun(shell)
 	}
+	startRecipes(srv)
 	if probe := env("OWNER_EXEC_EGRESS_PROBE", ""); probe != "" {
 		safego.Go("ownerexec.egress-probe", func() {
 			time.Sleep(30 * time.Second)
@@ -128,6 +133,31 @@ func main() {
 	// pending). A lost shell reply instead stops renewal so the card goes
 	// unknown. Forced Pod termination can interrupt this in-memory drain.
 	srv.Wait()
+}
+
+// startRecipes starts the recipe loop when both its token and its register
+// are mounted; otherwise recipe cards wait for the Owner's code as before.
+func startRecipes(srv *ownerexec.Server) {
+	tokenFile, regFile := env("OWNER_EXEC_RECIPE_TOKEN_FILE", ""), env("OWNER_EXEC_RECIPE_FILE", "")
+	if tokenFile == "" || regFile == "" {
+		return
+	}
+	bearer, err := ownerexec.ReadRecipeToken(tokenFile)
+	if err != nil {
+		log.Printf("recipes off: %v", err)
+		return
+	}
+	reg, err := ownerexec.LoadRecipeRegister(regFile)
+	if err != nil {
+		log.Printf("recipes off: register: %v", err)
+		return
+	}
+	safego.Go("ownerexec.recipes", func() {
+		if err := srv.ServeRecipes(context.Background(), bearer, reg); err != nil {
+			log.Printf("recipes stopped: %v", err)
+		}
+	})
+	log.Printf("recipes on: %d registered", len(reg.Recipes))
 }
 
 func serveMachine() {

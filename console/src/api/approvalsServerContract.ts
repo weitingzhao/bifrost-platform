@@ -34,6 +34,9 @@ export type PlatformApprovalRecord = {
   /** A drill: never approved, nothing runs (v4 §20.3 rule 8; W-31 2.5 gap 2). Unset on a request that is not one. */
   drill?: boolean
   inline_gpu_shutdown?: boolean
+  /** The registered host recipe the platform approved this card as (decided_by platform); unset on every other card. */
+  recipe?: string
+  recipe_class?: string
   execution?: unknown
   deliveries?: unknown
   status: string

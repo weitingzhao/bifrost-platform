@@ -95,9 +95,13 @@ type Approval struct {
 	Drill bool `json:"drill,omitempty"`
 	// A Console admin is sending the exact GPU approval in the same interaction.
 	// Only the first notice is delayed, and only while the card is pending.
-	InlineGPUShutdown bool       `json:"inline_gpu_shutdown,omitempty"`
-	Execution         *Execution `json:"execution,omitempty"`
-	Deliveries        []Delivery `json:"deliveries,omitempty"`
+	InlineGPUShutdown bool `json:"inline_gpu_shutdown,omitempty"`
+	// Recipe and RecipeClass name the registered host recipe the platform
+	// approved this card as (hostrecipes.go); empty on every other card.
+	Recipe      string     `json:"recipe,omitempty"`
+	RecipeClass string     `json:"recipe_class,omitempty"`
+	Execution   *Execution `json:"execution,omitempty"`
+	Deliveries  []Delivery `json:"deliveries,omitempty"`
 	// extra is the JSON object keys this binary does not know. The store
 	// writes them back. They are not part of the API.
 	extra map[string]json.RawMessage
@@ -299,7 +303,8 @@ const (
 // did not reach him: a drill, his own Console shutdown, a card with no time.
 func ToOwner(a Approval) string {
 	switch {
-	case a.Drill || a.InlineGPUShutdown || a.CreatedAt.IsZero():
+	case a.Drill || a.InlineGPUShutdown || a.CreatedAt.IsZero() || a.Recipe != "":
+		// A recipe card is approved by the platform and never reaches him.
 		return ""
 	case a.Action == OwnerDecisionAction:
 		return ToOwnerDecision
@@ -329,7 +334,7 @@ const DailyCardNote = "daily card: it goes to the Owner's phone although it is n
 // toOwnerNote is empty for law tickets, six-class cards, drills and the
 // Owner's own inline shutdown; DailyCardNote otherwise.
 func toOwnerNote(a Approval) string {
-	if a.Drill || a.InlineGPUShutdown || a.OwnerClass != "" || IsHardware(a) || TrackOf(a.Action) == TrackLaw {
+	if a.Drill || a.InlineGPUShutdown || a.Recipe != "" || a.OwnerClass != "" || IsHardware(a) || TrackOf(a.Action) == TrackLaw {
 		return ""
 	}
 	return DailyCardNote

@@ -86,8 +86,11 @@ func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	})
 	if res.Status == http.StatusCreated {
 		a := res.Approval
-		s.writeAudit(r, []event{{"approval.create", a.ID, StatusPending,
-			fmt.Sprintf("number=%d action=%s tier=%s runner=%s requester=%s drill=%t", a.Number, a.Action, a.Tier, a.Runner, a.Requester, a.Drill)}})
+		detail := fmt.Sprintf("number=%d action=%s tier=%s runner=%s requester=%s drill=%t", a.Number, a.Action, a.Tier, a.Runner, a.Requester, a.Drill)
+		if a.Recipe != "" {
+			detail += fmt.Sprintf(" recipe=%s class=%s decided_by=%s", a.Recipe, a.RecipeClass, a.DecidedBy)
+		}
+		s.writeAudit(r, []event{{"approval.create", a.ID, a.Status, detail}})
 		// The first notice goes out on the bus's approval.card.created
 		// (NotifyCreated), or from the approvals loop if that does not come.
 		writeJSON(w, http.StatusCreated, map[string]any{
@@ -329,6 +332,7 @@ func (s *Service) HandleClaim(w http.ResponseWriter, r *http.Request) {
 	principal := actuation.PrincipalFromContext(r.Context())
 	role := principal.Role
 	body.Host = hostOfPrincipal(principal.Name)
+	body.RecipeOnly = role == actuation.RoleExecutor && principal.Name == recipeExecutor
 	out := s.claim(r.Context(), role, body)
 	s.record(r, out.events)
 	if out.Status == http.StatusNoContent {

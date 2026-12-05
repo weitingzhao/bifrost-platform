@@ -257,7 +257,14 @@ func Verify(command string, reg *Register) (Match, error) {
 	if got := sum(strings.Join(block[n:], "\n") + "\n"); got != rec.SHA256 {
 		return Match{}, errors.New("the recipe text does not hash to the registered recipe_sha256")
 	}
-	if got := sum(strings.Join(lines[end+1:], "\n")); got != h["runtime_sha256"] {
+	runtime := strings.Join(lines[end+1:], "\n")
+	// A stored card has lost its final newline (actions Normalize trims the
+	// command); the rendered runtime ends with one. One newline at the end
+	// changes nothing bash runs, so the card is read with it.
+	if !strings.HasSuffix(runtime, "\n") {
+		runtime += "\n"
+	}
+	if got := sum(runtime); got != h["runtime_sha256"] {
 		return Match{}, errors.New("the runtime does not hash to the header's runtime_sha256")
 	}
 	return Match{Recipe: rec, Params: params}, nil

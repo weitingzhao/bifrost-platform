@@ -304,6 +304,10 @@ func New(cfg *config.Config) (*Server, error) {
 	if key := os.Getenv("APPROVAL_TICKET_KEY"); key != "" {
 		srv.approvals.SetTicketKey([]byte(key))
 	}
+	// Recipe cards (approvals/hostrecipes.go): unset, none is approved by the platform.
+	if err := srv.approvals.LoadHostRecipes(os.Getenv("HOST_RECIPES_FILE"), os.Getenv("HOST_RECIPES_CLASSES")); err != nil {
+		slog.Warn("host recipes off", "error", err)
+	}
 	ownerassembly.ActionsSetRuleChangeLookup(srv.ruleApproveChanges)
 	// law_amend cards are checked against the plan domain's register of laws.
 	lawDB := func() (eventlog.DB, error) {

@@ -511,7 +511,10 @@ func (s *Service) claimInternal(id string) (Approval, bool) {
 type claimInput struct {
 	// Host is set by the route from the caller's token name (host-<name>), never
 	// from the body: a machine's executor claims only its own host cards.
-	Host       string   `json:"-"`
+	Host string `json:"-"`
+	// RecipeOnly is set by the route for the recipe token (hostrecipes.go):
+	// it claims owner cards the platform approved as recipes and nothing else.
+	RecipeOnly bool     `json:"-"`
 	ExecutorID string   `json:"executor_id"`
 	ID         string   `json:"id"`
 	Runners    []string `json:"runners"`
@@ -548,6 +551,9 @@ func (s *Service) claim(ctx context.Context, role actuation.Role, in claimInput)
 		return decided{Status: 400, Body: map[string]any{"error": "executor_id is required (one line, at most 80 bytes)"}}
 	}
 	runners := claimRunners(role, in.Runners)
+	if in.RecipeOnly {
+		runners = map[string]bool{actions.RunnerOwner: true}
+	}
 	if len(runners) == 0 {
 		return decided{Status: 403, Body: map[string]any{"error": "this token cannot claim those runners"}}
 	}
@@ -555,11 +561,11 @@ func (s *Service) claim(ctx context.Context, role actuation.Role, in claimInput)
 	for _, a := range in.Actions {
 		wantActions[strings.TrimSpace(a)] = true
 	}
-	return s.claimOnce(ctx, executor, in.Host, strings.TrimSpace(in.ID), runners, wantActions)
+	return s.claimOnce(ctx, executor, in.Host, strings.TrimSpace(in.ID), runners, wantActions, in.RecipeOnly)
 }
 
 // not-a-wall: a card claimed twice, or not approved, is not run twice: record integrity
-func (s *Service) claimOnce(ctx context.Context, executor, host, ref string, runners, wantActions map[string]bool) decided {
+func (s *Service) claimOnce(ctx context.Context, executor, host, ref string, runners, wantActions map[string]bool, recipeOnly bool) decided {
 	now := s.clock()
 	var rec Approval
 	var refusal *decided
@@ -572,7 +578,7 @@ func (s *Service) claimOnce(ctx context.Context, executor, host, ref string, run
 			return a.Status == StatusApproved && runners[a.Runner] &&
 				(len(wantActions) == 0 || wantActions[a.Action]) &&
 				a.Execution != nil && !now.Before(a.Execution.NextAttemptAt) &&
-				hostClaimable(a, host, now)
+				hostClaimable(a, host, now) && (!recipeOnly || a.Recipe != "")
 		}
 		var pick *Approval
 		if ref != "" {

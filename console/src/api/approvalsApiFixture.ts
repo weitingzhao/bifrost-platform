@@ -30,6 +30,8 @@ export function buildPlatformApproval(
     track: partial.action === 'law_amend' || partial.action === 'owner_decision' ? 'law' : 'daily',
     drill: false,
     inline_gpu_shutdown: false,
+    recipe: '',
+    recipe_class: '',
     execution: null,
     deliveries: [],
     reason: 'prod drift',

@@ -19,6 +19,7 @@ import (
 	"github.com/weitingzhao/bifrost-platform/api/internal/actions"
 	"github.com/weitingzhao/bifrost-platform/api/internal/actuation"
 	"github.com/weitingzhao/bifrost-platform/api/internal/approvalnotify"
+	"github.com/weitingzhao/bifrost-platform/api/internal/hostrecipe"
 	"github.com/weitingzhao/bifrost-platform/api/internal/owner/approvalhome"
 )
 
@@ -47,8 +48,9 @@ type Service struct {
 	// Installed at startup; nil, or a store that cannot be read, is awake.
 	OwnerAsleep func(context.Context) (bool, time.Time)
 	mu          sync.Mutex
-	lists       listShare // list_cache.go
-	ticketKey   []byte    // see ticket.go; empty: no ticket is accepted
+	lists       listShare  // list_cache.go
+	ticketKey   []byte     // see ticket.go; empty: no ticket is accepted
+	recipes     *recipeSet // see hostrecipes.go; nil: no recipe card
 	store       *store
 	audit       *actuation.AuditLog
 	now         func() time.Time
@@ -257,6 +259,7 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 		return fail(400, "missing param: "+missing)
 	}
 	tier := act.TierOf(ctx, norm)
+	var recipe *hostrecipe.Match
 	switch tier {
 	case actions.TierB:
 		// The Owner's Shut down on Command confirms in place (a card he
@@ -296,7 +299,14 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 		// Owner decision to protect.
 		if act.ID == "owner_run_command" && !in.Drill {
 			command, _ := norm["command"].(string)
-			if problem := ownerRunProblem(command, reason); problem != "" {
+			if act.RunnerOf(norm) == actions.RunnerOwner {
+				if m, ok := s.recipeOf(command); ok {
+					recipe = &m
+				}
+			}
+			// The two lines and the traps are for the Owner reading a card;
+			// a recipe card is pinned byte for byte and never reaches him.
+			if problem := ownerRunProblem(command, reason); problem != "" && recipe == nil {
 				return fail(400, problem)
 			}
 		}
@@ -319,7 +329,8 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 			})
 		}
 	}
-	if asleep, since := s.ownerAsleep(ctx); asleep && !in.Drill && !in.InlineGPUShutdown {
+	// A recipe card reaches nobody's phone, so it is made while he sleeps too.
+	if asleep, since := s.ownerAsleep(ctx); asleep && !in.Drill && !in.InlineGPUShutdown && recipe == nil {
 		return failFields(http.StatusConflict, map[string]any{
 			"error": "the Owner has gone to sleep (since " + since.UTC().Format(time.RFC3339) + "); no card is created while he sleeps. " +
 				"Keep this card ready and create it once he has said anything again; meanwhile do the work that needs no card",
@@ -354,6 +365,16 @@ func (s *Service) createWith(ctx context.Context, in createInput) createResult {
 		OwnerClass:        ownerClass,
 		Drill:             in.Drill,
 		InlineGPUShutdown: in.InlineGPUShutdown,
+	}
+	if recipe != nil {
+		// Approved as it is made: the command is a registered recipe of a
+		// class switched on (hostrecipes.go). Only the recipe token claims it.
+		rec.Recipe, rec.RecipeClass = recipe.Recipe.Name, recipe.Recipe.Class
+		rec.Status = StatusApproved
+		rec.DecidedAt = now
+		rec.DecidedBy = decidedByPlatform
+		rec.Execution = &Execution{Deadline: now.Add(deadlineFor(rec.Runner))}
+		rec.Result = actions.Handoff(rec.Action, rec.ID, rec.Params)
 	}
 	s.mu.Lock()
 	openKey := s.openKey
