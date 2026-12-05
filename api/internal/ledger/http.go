@@ -372,6 +372,12 @@ func (rt Routes) now() time.Time {
 }
 
 func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
+	st := rt.stateOf(ctx, e, commits)
+	rt.markReleaseStep(ctx, st.Evidence)
+	return st
+}
+
+func (rt Routes) stateOf(ctx context.Context, e Entry, commits []Commit) State {
 	var v Verdict
 	audited := false
 	if rt.Evidence.Audit != nil {

@@ -2,7 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PlanDrawing } from '../PlanDrawing'
-import { type HandedTask, tasksOf, tasksPath } from '../handedOut'
+import { type HandedTask, readLineTasks, sidesOf, tasksOf, tasksPath } from '../handedOut'
+import type { AliveMap } from '../aliveBlocks'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import { briefText, readBriefSources } from '../briefText'
 import { buildBlocks } from '../briefModel'
@@ -33,19 +34,20 @@ describe('line-plan Handed out', () => {
       task({ task_id: 'm_done', state: 'accepted', overdue: false, spec: { task: 'Already done', context: ['work: LANE-DONE'] } }),
       task({ task_id: 'm_other', summary: 'Unmatched task', spec: { task: 'Different work', context: ['work: LANE-ELSE'] } }),
       task({ task_id: 'm_prose', spec: { task: 'Mentions LANE-FACE2-HANDOFF only in prose', context: ['related work: LANE-FACE2-HANDOFF'] } }),
-      task({ task_id: 'm_incoming', from: 'thread:local_other', to: `thread:${session}`, summary: 'Incoming, not handed out' }),
+      // 2026-12-05 (task m_01M925T5JVCBCAGTX4G0ANM6FD): a task the line received was left out, so the page said none
+      // while the line had work handed to it; received tasks now count, with who sent them.
+      task({ task_id: 'm_incoming', from: 'thread:local_other', to: `thread:${session}`, summary: 'Incoming task', spec: { task: 'Incoming task' } }),
     ])
-    expect(plan(b).handedOut).toMatchObject({ count: 4, reason: null, groups: [
-      { title: 'Visible handoffs', tasks: [{ id: 'm_one', state: 'read', age: '27h', overdue: true }] },
+    expect(plan(b).handedOut).toMatchObject({ count: 5, sent: 4, received: 1, reason: null, caveat: 'sub-lines not read', groups: [
+      { title: 'Visible handoffs', tasks: [{ id: 'm_one', state: 'read', age: '27h', overdue: true, dir: 'sent', route: 'to local_desk' }] },
       { title: 'Finished item', tasks: [{ id: 'm_done', state: 'accepted' }] },
-      { title: 'not tied to an item', tasks: [{ id: 'm_other' }, { id: 'm_prose' }] },
+      { title: 'not tied to an item', tasks: [{ id: 'm_other' }, { id: 'm_prose' }, { id: 'm_incoming', dir: 'received', route: 'from local_other' }] },
     ] })
     const html = drawing(b)
     for (const face of [html, briefText(spec, [b], 'fixture')]) {
       expect(face.indexOf('Handed out')).toBeGreaterThan(face.indexOf('Done'))
       expect(face.indexOf('Handed out')).toBeLessThan(face.indexOf('Debt'))
-      for (const title of ['Visible handoffs', 'Finished item', 'not tied to an item', 'Unmatched task', 'to thread:local_desk', 'age 27h']) expect(face).toContain(title)
-      expect(face).not.toContain('Incoming, not handed out')
+      for (const title of ['Visible handoffs', 'Finished item', 'not tied to an item', 'Unmatched task', 'to local_desk', 'age 27h', 'Incoming task', 'from local_other']) expect(face).toContain(title)
     }
     expect(html).toContain('<span data-tone="down">overdue · 2026-12-05T02:00:00Z</span>')
     expect(b.rows.find(r => r[0].text === 'Build the task section')?.[3].tone).toBe('down')
@@ -72,7 +74,7 @@ describe('line-plan Handed out', () => {
     const wrong = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, session, {}, null, {}, { ok: true, data: { for: 'thread:other', tasks: [] } })
     expect(plan(wrong).handedOut.reason).toContain('another session')
     for (const body of [{}, { for: session, tasks: null }, { for: session, tasks: [{}] }]) expect(() => tasksOf(body)).toThrow('unexpected answer')
-    expect(plan(block([])).handedOut).toEqual({ count: 0, reason: null, groups: [] })
+    expect(plan(block([])).handedOut).toMatchObject({ count: 0, reason: null, groups: [] })
   })
 
   // 2026-12-04, standard 8: both faces read the list_tasks route for the roster's session, including closed tasks.
@@ -91,5 +93,41 @@ describe('line-plan Handed out', () => {
     expect(briefText(spec, buildBlocks(spec, sources), 'fixture')).toContain('not read — tasks: task store unavailable')
     const withoutSeat = buildBlocks(spec, { evaluation: { ok: true, data: {} }, ledger: { ok: true, data: ledger }, seats: { ok: false, reason: 'roster offline' } })[0]
     expect(plan(withoutSeat).handedOut.reason).toBe('not read — roster: roster offline')
+  })
+
+  // 2026-12-05 PROD (task m_01M925T5JVCBCAGTX4G0ANM6FD): 10-cockpit's Handed out said none, though its sub-lines (the
+  // sessions its seat started: the UI chief of staff, Console, Engine) sent and received tasks, this task among them.
+  // The line's read is the seat's letters and each sub-line's, once each, named by the workforce map; a sub-line whose
+  // letters fail is named, not dropped. Positive control: a side under another seat is not the line's.
+  it("counts the sub-lines' tasks, sent and received, under the seat's line", async () => {
+    const map: AliveMap = { domains: [{ domain: 'ui', members: [
+      { seat: '10-cockpit', kind: 'owner', thread: 'thread:local_seat', display_name: 'UI 游戏化' },
+      { seat: 'local_chief', kind: 'side', thread: 'thread:local_chief', invited_by: '10-cockpit', display_name: 'UI chief of staff' },
+      { seat: 'local_console', kind: 'side', thread: 'thread:local_console', invited_by: '10-cockpit', display_name: 'UI / Console' },
+      { seat: 'local_deep', kind: 'side', thread: 'thread:local_deep', invited_by: 'local_console', display_name: 'Console helper' },
+      { seat: 'local_broken', kind: 'side', thread: 'thread:local_broken', invited_by: '10-cockpit', display_name: 'UI / Broken' },
+    ] }, { domain: 'ci', members: [
+      { seat: '3-4-ci', kind: 'owner', thread: 'thread:local_ci', display_name: 'CI line' },
+      { seat: 'local_ciside', kind: 'side', thread: 'thread:local_ciside', invited_by: '3-4-ci', display_name: 'CI helper' },
+    ] }] }
+    expect(sidesOf(map, '10-cockpit').map(x => x.session)).toEqual(['local_chief', 'local_console', 'local_deep', 'local_broken'])
+    const chief = task({ task_id: 'm_chief', from: 'thread:local_chief', to: 'thread:local_console', summary: 'Stuck stage misreads infra', spec: { task: 'Stuck stage misreads infra' }, state: 'claimed', at: '2026-12-05T02:55:00Z', overdue: false, need_by: null })
+    const toDesk = task({ task_id: 'm_desk', from: 'thread:local_console', to: 'thread:local_ci', spec: { task: 'x' }, overdue: false, need_by: null })
+    const lists: Record<string, HandedTask[]> = { local_seat: [], local_chief: [chief], local_console: [chief, toDesk], local_deep: [] }
+    const read = await readLineTasks('10-cockpit', 'thread:local_seat', async s => {
+      if (!(s in lists)) throw new Error('HTTP 503')
+      return { for: `thread:${s}`, tasks: lists[s] }
+    }, async () => map)
+    expect(read.tasks.map(t => t.task_id)).toEqual(['m_chief', 'm_desk'])
+    const b = linePlanBlock('10-cockpit', { ok: true, data: ledger }, now, false, undefined, 'local_seat', {}, null, {}, { ok: true, data: read })
+    const h = plan(b).handedOut
+    expect(h).toMatchObject({ count: 2, caveat: 'UI / Broken: letters not read (HTTP 503)' })
+    const rows = h.groups.flatMap(g => g.tasks)
+    expect(rows.find(t => t.id === 'm_chief')).toMatchObject({ route: 'UI chief of staff → UI / Console', state: 'read', age: '5m' })
+    expect(rows.find(t => t.id === 'm_desk')).toMatchObject({ dir: 'sent', route: 'UI / Console → CI line' })
+    for (const face of [drawing(b), briefText(spec, [b], 'fixture')]) {
+      for (const text of ['Stuck stage misreads infra', 'UI chief of staff → UI / Console', 'UI / Broken: letters not read (HTTP 503)']) expect(face).toContain(text)
+    }
+    await expect(readLineTasks('10-cockpit', 'local_seat', async () => { throw new Error('down') }, async () => map)).rejects.toThrow('down')
   })
 })

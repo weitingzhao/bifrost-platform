@@ -1,3 +1,5 @@
+import { shortActor } from '../../lib/delivery/releaseWindowWords'
+import type { AliveMap } from './aliveBlocks'
 import type { Cell, Read } from './briefCells'
 import { agoText, type LedgerEntry } from './lineBlocks'
 
@@ -15,7 +17,21 @@ export type HandedTask = {
   need_by: string | null
   overdue: boolean
 }
-export type TaskList = { for: string; tasks: HandedTask[] }
+/** One session's task letters (GET /api/v1/agentrt/tasks?for=…). As a line's read (readLineTasks), for is the seat's
+ *  session and tasks are those of the seat and its sub-lines together, once each. */
+export type TaskList = {
+  for: string
+  tasks: HandedTask[]
+  /** The line's sub-lines: desktop threads the seat's thread started, directly or through another (the workforce map). */
+  sides?: LineSession[]
+  /** Why the sub-lines are not known, when the map was not read. */
+  sidesReason?: string
+  /** Sub-lines whose letters were not read. */
+  unread?: { session: string; label: string; reason: string }[]
+  /** Names the map gives threads (bare thread id → display name). */
+  names?: Record<string, string>
+}
+export type LineSession = { session: string; label: string }
 
 /** A malformed list is unread data, never an empty list or a silently shortened one. */
 export function tasksOf(body: unknown): TaskList {
@@ -30,47 +46,119 @@ export function tasksOf(body: unknown): TaskList {
   return o
 }
 
-export type Handoff = { id: string; what: string; detail: string; to: string; state: string; age: string; due: string | null; overdue: boolean; work: string | null }
+export type Handoff = {
+  id: string; what: string; detail: string; to: string
+  /** Sent or received by the line (one of its sessions on both ends: sent). */
+  dir: 'sent' | 'received'
+  /** Who to whom, by name: "to X" from the seat, "from X" to the seat, "A → B" when a sub-line is an end. */
+  route: string
+  state: string; age: string; due: string | null; overdue: boolean; work: string | null
+}
 export type HandoffGroup = { id: string; title: string; tasks: Handoff[] }
-export type HandedOut = { count: number | null; reason: string | null; groups: HandoffGroup[] }
-export const HANDOFF_WINDOW = 'Task letters sent in the platform\'s last 30 days; states are read from the platform. Age is time since sent.'
+export type HandedOut = { count: number | null; sent: number; received: number; reason: string | null; caveat: string | null; groups: HandoffGroup[] }
+export const HANDOFF_WINDOW = 'Task letters the line\'s seat and its sub-lines (threads the seat started) sent or received in the platform\'s last 30 days; states are read from the platform. Age is time since sent.'
 const sessionOf = (s: string) => s.replace(/^thread:/, '')
+
+/** The sub-lines of a seat: side sessions the workforce map places under it, directly or through another side. */
+export function sidesOf(map: AliveMap, seat: string): LineSession[] {
+  const members = map.domains.flatMap(d => d.members ?? [])
+  const sides = members.filter(m => m.kind === 'side' && m.seat)
+  const opener = new Map(sides.map(m => [sessionOf(m.seat), m.invited_by ?? '']))
+  const under = (thread: string) => {
+    let at = opener.get(thread) ?? ''
+    for (let i = 0; i < 8 && at; i++) {
+      if (at === seat) return true
+      at = opener.get(sessionOf(at)) ?? ''
+    }
+    return false
+  }
+  return sides.filter(m => under(sessionOf(m.seat))).map(m => ({ session: sessionOf(m.seat), label: m.display_name || m.title || sessionOf(m.seat) }))
+}
+
+/** The names the map gives threads: a seat's thread and a side session by their display names. */
+function namesOf(map: AliveMap): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const m of map.domains.flatMap(d => d.members ?? [])) {
+    const t = m.thread ? sessionOf(m.thread) : m.kind === 'side' ? sessionOf(m.seat) : ''
+    if (t) out[t] = m.display_name || m.title || m.seat
+  }
+  return out
+}
+
+/** A line's task letters: the seat's own (a failed read is the line's), and each sub-line's (a failed one is named),
+ *  once each. The map not read leaves the seat's own, with why. */
+export async function readLineTasks(seat: string, session: string, readTasks: (session: string) => Promise<TaskList>, readMap?: () => Promise<AliveMap>): Promise<TaskList> {
+  let sides: LineSession[] = []
+  let names: Record<string, string> = {}
+  let sidesReason: string | undefined
+  if (readMap) {
+    try {
+      const map = await readMap()
+      sides = sidesOf(map, seat).filter(x => x.session !== sessionOf(session))
+      names = namesOf(map)
+    } catch (e) {
+      sidesReason = `sub-lines not read: ${e instanceof Error ? e.message : String(e)}`
+    }
+  } else sidesReason = 'sub-lines not read'
+  const [own, ...rest] = await Promise.allSettled([readTasks(sessionOf(session)), ...sides.map(x => readTasks(x.session))])
+  if (own.status === 'rejected') throw own.reason
+  const seen = new Set<string>()
+  const tasks: HandedTask[] = []
+  const unread: NonNullable<TaskList['unread']> = []
+  for (const [i, r] of [own, ...rest].entries()) {
+    if (r.status === 'rejected') { const x = sides[i - 1]; unread.push({ ...x, reason: r.reason instanceof Error ? r.reason.message : String(r.reason) }); continue }
+    for (const t of r.value.tasks) if (!seen.has(t.task_id)) { seen.add(t.task_id); tasks.push(t) }
+  }
+  return { for: own.value.for, tasks, sides, names, ...(sidesReason ? { sidesReason } : {}), ...(unread.length ? { unread } : {}) }
+}
 
 /** request_work writes the Work id as a separate context entry. Free prose and titles are not Work keys. */
 export const taskWork = (t: HandedTask) => t.spec.context?.map(c => /^work:\s*(\S+)\s*$/i.exec(c)?.[1]).find(Boolean) ?? null
 
 export function handedOutOf(read: Read<TaskList> | undefined, session: string | null, items: LedgerEntry[], now: number): HandedOut {
-  const missing = (reason: string): HandedOut => ({ count: null, reason: `not read — ${reason}`, groups: [] })
+  const missing = (reason: string): HandedOut => ({ count: null, sent: 0, received: 0, reason: `not read — ${reason}`, caveat: null, groups: [] })
   if (read && !read.ok) return missing(read.reason)
   if (!session) return missing('the line has no session in the roster')
   if (!read) return missing('tasks have not been read')
   if (sessionOf(read.data.for) !== sessionOf(session)) return missing('tasks were served for another session')
   const groups = new Map<string, HandoffGroup>()
-  const tasks = read.data.tasks.filter(t => sessionOf(t.from) === sessionOf(session))
+  const own = sessionOf(session)
+  const sides = new Map((read.data.sides ?? []).map(x => [x.session, x.label]))
+  const inLine = (a: string) => sessionOf(a) === own || sides.has(sessionOf(a))
+  const name = (a: string) => sides.get(sessionOf(a)) ?? read.data.names?.[sessionOf(a)] ?? shortActor(a)
+  const tasks = read.data.tasks.filter(t => inLine(t.from) || inLine(t.to))
+  let sent = 0
   for (const t of tasks) {
+    const dir = inLine(t.from) ? 'sent' as const : 'received' as const
+    if (dir === 'sent') sent++
+    const route = sessionOf(t.from) === own && !inLine(t.to) ? `to ${name(t.to)}`
+      : sessionOf(t.to) === own && !inLine(t.from) ? `from ${name(t.from)}`
+        : `${name(t.from)} → ${name(t.to)}`
     const work = taskWork(t)
     const tied = items.filter(e => e.kind !== 'note' && work != null && e.work?.includes(work))
     const key = tied.map(e => e.id).join(',')
     const group = groups.get(key) ?? { id: key, title: tied.length ? tied.map(e => e.title).join(' · ') : 'not tied to an item', tasks: [] }
-    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work })
+    group.tasks.push({ id: t.task_id, what: t.summary || t.spec.task, detail: t.spec.task, to: t.to, dir, route, state: t.state === 'queued' ? 'unread' : t.state === 'claimed' ? 'read' : t.state, age: agoText(t.at, now), due: t.need_by, overdue: t.overdue, work })
     groups.set(key, group)
   }
   // Unmatched tasks stay visible after the item groups, including in a goal-scoped ledger.
   const unmatched = groups.get('')
   groups.delete('')
-  return { count: tasks.length, reason: null, groups: [...groups.values(), ...(unmatched ? [unmatched] : [])] }
+  const caveat = [read.data.sidesReason ?? (read.data.sides ? undefined : 'sub-lines not read'), ...(read.data.unread ?? []).map(x => `${x.label}: letters not read (${x.reason})`)].filter(Boolean).join(' · ') || null
+  return { count: tasks.length, sent, received: tasks.length - sent, reason: null, caveat, groups: [...groups.values(), ...(unmatched ? [unmatched] : [])] }
 }
 
 /** The text face uses the same groups and fields as the drawing. */
 export function handoffRows(v: HandedOut): Cell[][] {
   if (v.reason) return [[{ text: `— Handed out (${v.reason})`, span: 5 }]]
   return [
-    [{ text: `— Handed out (${v.count || 'none'})`, span: 5 }],
+    [{ text: `— Handed out (${v.count ? `${v.count}: ${v.received} received, ${v.sent} sent` : 'none'})`, span: 5 }],
+    ...(v.caveat ? [[{ text: v.caveat, span: 5 }]] : []),
     ...v.groups.flatMap(g => [
       [{ text: g.title, span: 5 }],
       ...g.tasks.map(t => [
         { text: t.what, sub: [t.id, t.work].filter(Boolean).join(' · '), title: t.detail },
-        { text: t.state }, { text: `to ${t.to}` },
+        { text: t.state }, { text: t.route },
         { text: t.due ? `${t.overdue ? 'overdue · ' : ''}${t.due}` : '–', ...(t.overdue ? { tone: 'down' as const } : {}) },
         { text: `age ${t.age}` },
       ]),

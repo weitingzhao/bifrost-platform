@@ -1,6 +1,6 @@
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { shortActor } from '../../lib/delivery/releaseWindowWords'
-import type { Read } from './briefCells'
+import type { Read, SessionManifest } from './briefCells'
 import type { Reach } from './reachBlock'
 
 /*
@@ -11,7 +11,7 @@ import type { Reach } from './reachBlock'
  * main awaiting a release, and why was only in a chat).
  */
 
-export type Stage = 'ready' | 'main' | 'stg'
+export type Stage = 'ready' | 'main' | 'checkout' | 'stg'
 
 /** One commit's evidence as the ledger serves it (api/internal/ledger stateOf). */
 export type CommitEvidence = { kind: string; ref: string; at?: string; note?: string }
@@ -30,8 +30,13 @@ export type ItemStage = {
   late: boolean
 }
 
-export const STAGE_WORD: Record<Stage, string> = { ready: 'on ready, not on main', main: 'on main, not on STG', stg: 'on STG, not on PROD' }
-const ORDER: Stage[] = ['ready', 'main', 'stg']
+export const STAGE_WORD: Record<Stage, string> = { ready: 'on ready, not on main', main: 'on main, not on STG', checkout: 'on main, not in the shared checkout', stg: 'on STG, not on PROD' }
+const ORDER: Stage[] = ['ready', 'main', 'checkout', 'stg']
+
+/** The ledger's notes for a commit no release carries (api/internal/ledger releasestep.go). A governance file of
+ *  bifrost-trade-infra takes effect once on main: it reaches the shared checkouts, not STG or PROD. */
+export const NOTE_NO_RELEASE = 'on main, no release step'
+export const NOTE_STEP_NOT_READ = 'on main, release step not read'
 const DAY = 86_400
 
 const sameSha = (a: string, b: string) => a.length > 0 && b.length > 0 && (a.startsWith(b) || b.startsWith(a))
@@ -52,7 +57,40 @@ export function windowWords(read: Read<ReleaseWindowResponse> | undefined, now: 
   return `release window held by ${shortActor(w.who)}${w.what ? ` (${w.what})` : ''}${Number.isFinite(since) ? ` for ${ago((now - since) / 1000)}` : ''}`
 }
 
-type Placed = { stage: Stage; waited: number | null } | { stage: 'unknown'; why: string }
+type Placed = { stage: Stage; waited: number | null; hosts?: string[] } | { stage: 'unknown'; why: string } | { stage: 'reached' }
+
+/** Where one commit no release carries is: in each host's shared checkout (the newest report per host, as the
+ *  services-reach block counts them) when its HEAD is that commit or newer on main's list of commits PROD lacks. */
+function inCheckouts(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, sessions: Read<SessionManifest[]> | undefined, now: number): Placed {
+  if (!sessions) return { stage: 'unknown', why: 'shared checkouts not read' }
+  if (!sessions.ok) return { stage: 'unknown', why: `shared checkouts not read: ${sessions.reason}` }
+  if (!reach?.ok) return { stage: 'unknown', why: reach ? `delivery not read: ${reach.reason}` : 'delivery not read' }
+  const u = reach.data.unreleased[repo]
+  if (!u?.ok || u.data.reason) return { stage: 'unknown', why: `${repo}'s commits on main not read${u && !u.ok ? `: ${u.reason}` : u?.ok ? `: ${u.data.reason}` : ''}` }
+  const list = u.data.commits ?? []
+  const i = list.findIndex(c => sameSha(c.commit, sha))
+  if (i < 0) return { stage: 'unknown', why: `${sha.slice(0, 9)} not among ${repo}'s commits not on PROD${u.data.complete === false ? ' (list incomplete)' : ''}` }
+  const newest = new Map<string, SessionManifest>()
+  for (const m of sessions.data) {
+    if (!m.checkouts?.[repo] || !m.checkouts_at) continue
+    const host = m.host || '?'
+    const had = newest.get(host)
+    if (!had || (had.checkouts_at ?? '') < m.checkouts_at) newest.set(host, m)
+  }
+  if (newest.size === 0) return { stage: 'unknown', why: `no session has reported its checkout of ${repo}` }
+  const behind: string[] = []
+  let placed = 0
+  for (const [host, m] of [...newest].sort()) {
+    const head = m.checkouts![repo]
+    if (sameSha(head, sha) || (u.data.main && sameSha(head, u.data.main))) { placed++; continue }
+    const k = list.findIndex(c => sameSha(c.commit, head))
+    if (k >= 0) { placed++; if (k > i) behind.push(host); continue }
+    // PROD's commit lacks every commit on the list.
+    if (u.data.prod && sameSha(head, u.data.prod.commit)) { placed++; behind.push(host) }
+  }
+  if (behind.length) return { stage: 'checkout', waited: list[i].waiting_seconds ?? (at == null ? null : Math.max(0, (now - at) / 1000)), hosts: behind }
+  return placed === newest.size ? { stage: 'reached' } : { stage: 'unknown', why: `a shared checkout of ${repo} is at a commit not on main's list` }
+}
 
 /** Where one commit on main but not on PROD is: on STG when an STG deliverable runs it or a newer commit of main. */
 function onMain(repo: string, sha: string, at: number | null, reach: Read<Reach> | undefined, now: number): Placed {
@@ -70,7 +108,7 @@ function onMain(repo: string, sha: string, at: number | null, reach: Read<Reach>
 }
 
 /** An item's stage from its commit evidence, or null when none of its commits waits (all live, or none). */
-export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach: Read<Reach> | undefined, win: Read<ReleaseWindowResponse> | undefined, now: number): ItemStage | { unknown: string } | null {
+export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach: Read<Reach> | undefined, win: Read<ReleaseWindowResponse> | undefined, now: number, sessions?: Read<SessionManifest[]>): ItemStage | { unknown: string } | null {
   const pending = (evidence ?? []).filter(e => e.kind === 'commit' && e.note !== 'on PROD' && !e.note?.startsWith('applied'))
   if (pending.length === 0) return null
   const placed: Placed[] = pending.map(e => {
@@ -78,20 +116,26 @@ export function itemStage(evidence: readonly CommitEvidence[] | undefined, reach
     const at = e.at ? Date.parse(e.at) : NaN
     const t = Number.isFinite(at) ? at : null
     if (e.note === 'not on main') return { stage: 'ready', waited: t == null ? null : Math.max(0, (now - t) / 1000) }
+    if (e.note === NOTE_NO_RELEASE) return inCheckouts(repo, sha, t, reach, sessions, now)
+    if (e.note === NOTE_STEP_NOT_READ) return { stage: 'unknown', why: `${repo}@${sha.slice(0, 9)}: whether a release carries it was not read` }
     return onMain(repo, sha, t, reach, now)
   })
-  const known = placed.filter((p): p is Extract<Placed, { waited: number | null }> => p.stage !== 'unknown')
-  if (known.length === 0) return { unknown: (placed[0] as { why: string }).why }
+  const known = placed.filter((p): p is Extract<Placed, { waited: number | null }> => p.stage !== 'unknown' && p.stage !== 'reached')
+  if (known.length === 0) {
+    const why = placed.find((p): p is Extract<Placed, { why: string }> => p.stage === 'unknown')
+    return why ? { unknown: why.why } : null
+  }
   const stage = ORDER.find(s => known.some(p => p.stage === s))!
   const here = known.filter(p => p.stage === stage)
   const waits = here.map(p => p.waited).filter((w): w is number => w != null)
   const waitedSeconds = waits.length ? Math.max(...waits) : null
-  const window = stage === 'ready' ? null : windowWords(win, now)
-  const text = [STAGE_WORD[stage], `${here.length} commit${here.length === 1 ? '' : 's'}`, waitedSeconds != null ? `waiting ${ago(waitedSeconds)}` : null, window].filter(Boolean).join(' · ')
+  const window = stage === 'ready' || stage === 'checkout' ? null : windowWords(win, now)
+  const hosts = stage === 'checkout' ? [...new Set(here.flatMap(p => p.hosts ?? []))] : []
+  const text = [STAGE_WORD[stage], `${here.length} commit${here.length === 1 ? '' : 's'}`, waitedSeconds != null ? `waiting ${ago(waitedSeconds)}` : null, hosts.length ? `behind on ${hosts.join(', ')}` : null, window].filter(Boolean).join(' · ')
   return { stage, count: here.length, waitedSeconds, window, text, late: waitedSeconds != null && waitedSeconds > DAY }
 }
 
-export type StuckSummary = { moved: number; ready: number; main: number; stg: number; idle: number; unknown: number; window: string; text: string }
+export type StuckSummary = { moved: number; ready: number; main: number; checkout: number; stg: number; idle: number; unknown: number; window: string; text: string }
 
 /** The row on top: what moved in the last day, and what of the open work waits on a release, by stage. */
 export function stuckSummary(items: readonly { changed_at?: string; since?: string; evidence?: readonly CommitEvidence[] }[], stages: readonly (ItemStage | { unknown: string } | null)[], win: Read<ReleaseWindowResponse> | undefined, now: number): StuckSummary {
@@ -102,10 +146,10 @@ export function stuckSummary(items: readonly { changed_at?: string; since?: stri
   }).length
   const count = (s: Stage) => stages.filter(x => x != null && 'stage' in x && x.stage === s).length
   const unknown = stages.filter(x => x != null && 'unknown' in x).length
-  const ready = count('ready'), main = count('main'), stg = count('stg')
+  const ready = count('ready'), main = count('main'), checkout = count('checkout'), stg = count('stg')
   const idle = stages.filter(x => x == null).length
   const window = windowWords(win, now)
-  const waiting = ready + main + stg
-  const text = `Last 24h: ${moved} of ${items.length} moved · ${waiting} waiting on landing or release (${ready} on ready, ${main} on main not STG, ${stg} on STG not PROD)${unknown ? ` · ${unknown} not placed` : ''} · ${idle} with nothing waiting to release · ${window}`
-  return { moved, ready, main, stg, idle, unknown, window, text }
+  const waiting = ready + main + checkout + stg
+  const text = `Last 24h: ${moved} of ${items.length} moved · ${waiting} waiting on landing or release (${ready} on ready, ${main} on main not STG, ${checkout ? `${checkout} on main not in the shared checkout, ` : ''}${stg} on STG not PROD)${unknown ? ` · ${unknown} not placed` : ''} · ${idle} with nothing waiting to release · ${window}`
+  return { moved, ready, main, checkout, stg, idle, unknown, window, text }
 }

@@ -1,4 +1,4 @@
-import { tasksOf, tasksPath } from './handedOut'
+import { readLineTasks, tasksOf, tasksPath } from './handedOut'
 import { LINES_PATH, ledgerLinesOf } from './linesBlocks'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import { seatsOf } from './briefCells'
@@ -32,6 +32,8 @@ export type BriefPlan = {
   actions: boolean
   hooks: boolean
   overview: boolean
+  /** The sessions' heartbeat manifests (services blocks; line-plan places commits no release carries by checkouts). */
+  sessions: boolean
   /** What each environment runs against main (services-reach). */
   reach: boolean
   /** The release window (line-plan). */
@@ -63,6 +65,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     actions: needs(b, 'services', 'services-actions', 'services-can'),
     hooks: needs(b, 'services', 'services-skills', 'services-hooks'),
     overview: needs(b, 'services', 'services-current', 'services-reach'),
+    sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan'),
     releaseWindow: needs(b, 'line-plan'),
     ledger: needs(b, 'line-plan') ? spec.line : null,
@@ -201,7 +204,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.hooks ? readOne('host hooks', () => get('/api/v1/agent/hosts/hooks'), b => (isObj(b) && Array.isArray(b.hosts) ? b : fail('host hooks'))) : Promise.resolve(undefined),
     plan.overview ? readOne('MCP overview', () => get('/api/v1/mcp/overview'), b => (isObj(b) ? b : fail('MCP overview'))) : Promise.resolve(undefined),
     plan.overview ? readOne('services manifest', () => get('/api/v1/catalog/services-manifest'), b => (isObj(b) ? (b as ServicesManifest) : fail('services manifest'))) : Promise.resolve(undefined),
-    plan.overview
+    plan.sessions
       ? readOne('session manifests', () => get('/api/v1/agent/sessions/manifests'), b => (isObj(b) && Array.isArray(b.sessions) ? (b.sessions as SessionManifest[]) : fail('session manifests')))
       : Promise.resolve(undefined),
     readOne('health', () => get('/health'), b => (isObj(b) && typeof b.namespace === 'string' ? b.namespace : null)),
@@ -219,7 +222,9 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
     plan.releaseWindow ? readOne('release window', () => get(RELEASE_WINDOW_PATH), b => (isObj(b) && typeof b.open === 'boolean' ? (b as unknown as ReleaseWindowResponse) : fail('release window'))) : Promise.resolve(undefined),
   ])
   const session = seats?.ok ? seats.data.find(s => s.seat === spec.line)?.thread : undefined
-  const tasks = plan.tasks && session ? await readOne('tasks', () => get(tasksPath(session)), tasksOf) : undefined
+  const tasks = plan.tasks && session && spec.line
+    ? await readOne('tasks', () => readLineTasks(spec.line!, session, async x => tasksOf(await get(tasksPath(x))), workforce?.ok ? async () => workforce.data : async () => aliveMapOf(await get(WORKFORCE_PATH))), b => b as Awaited<ReturnType<typeof readLineTasks>>)
+    : undefined
   const ns = health.ok ? health.data : null
   const sources: BriefSources = {
     evaluation,

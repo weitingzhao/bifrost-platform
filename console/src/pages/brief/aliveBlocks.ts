@@ -14,6 +14,10 @@ export type AliveMember = {
   title?: string
   display_name?: string
   kind?: string
+  /** The member's thread (thread:local_…); a side session's seat is its thread id. */
+  thread?: string
+  /** Who started a side session: the seat id, or the opener's thread id when it is itself a side session. */
+  invited_by?: string
   awake?: {
     value?: string
     last_beat?: string | null

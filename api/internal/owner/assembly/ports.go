@@ -25,6 +25,9 @@ type (
 // LedgerApprovalsReading answers a standard's reading from the approval records.
 var LedgerApprovalsReading = lineledger.ApprovalsReading
 
+// LedgerReleaseStepOf is a commit's release step from the paths it changes.
+var LedgerReleaseStepOf = lineledger.ReleaseStepOf
+
 // Where a silent-thread push opens, and the title of a Look push whose
 // composed title is empty (owner/approvalhome).
 const (

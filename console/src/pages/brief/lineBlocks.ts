@@ -1,6 +1,6 @@
 import { type TaskList, HANDOFF_WINDOW, handedOutOf, handoffRows } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
-import { type Block, type Cell, type Read, muted } from './briefCells'
+import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
@@ -23,6 +23,8 @@ export type ReleaseRead = {
   window?: Read<ReleaseWindowResponse>
   /** The line's newest note (put_brief_note with line): its own words on where it stands, shown on top. */
   note?: BriefNote | { missing: string }
+  /** The sessions' manifests: their shared checkouts place a commit no release carries. */
+  sessions?: Read<SessionManifest[]>
 }
 
 /** An item's stage as one line on its row, or nothing when none of its commits waits. */
@@ -237,9 +239,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const q = asks.questions?.ok ? asks.questions.data.find(x => x.number === req.number) : undefined
     return q ? `question #${req.number}: ${q.status}` : `question #${req.number}: open on the platform (the ledger)`
   }
-  // Where an item's commits wait (ready / main / STG), from the delivery reads; only asked when they were read.
+  // Where an item's commits wait (ready / main / shared checkout / STG), from the delivery reads; only asked when they were read.
   const releaseRead = release.reach != null || release.window != null
-  const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now) : null)
+  const stageOfItem = (e: LedgerEntry) => (releaseRead ? itemStage(e.evidence, release.reach, release.window, now, release.sessions) : null)
   const planItem = (e: LedgerEntry): PlanItem => {
     const st = stateWord(e)
     const c = changedOf(e)
@@ -388,7 +390,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       `Waiting on you (Needs you, and the on you count): only what is open on the platform now: items whose request (approval:<n> or question:<n>) the ledger reads open, items whose named card is pending and not expired (${CARDS_PATH}), and the cards and questions the line's session has open. A card already executed, rejected, expired or withdrawn is not on you: its item stays in In progress with the card's state. An item that says it waits on the Owner with no card the platform shows (no number, not among its newest cards, or cards not read) is listed apart and not counted.${noCard.length ? ` ${noCard.length} such.` : ''}${seatSession == null ? ' The line sits no session in the roster: its own cards and questions are not matched.' : ''}${asksRead ? '' : ' Cards or questions not read here.'}${cards && !cards.ok ? ` Cards not read: ${cards.reason}.` : ''}`,
     ],
     'in-progress': [
-      ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). Moved: an item written, changed or with a commit in the last 24h.`] : []),
+      ...(stuck ? [`Where the open work waits: each in-progress item at its furthest-behind commit (the ledger's evidence: not on main, or on main and not on PROD), placed on STG when an STG deliverable runs it or a newer commit of main (${'GET /api/v1/delivery/released'}, ${'/delivery/unreleased'}), with how long it has waited there; a release stage names the release window (GET /api/v1/delivery/release-window). A commit no release carries (the ledger reads a bifrost-trade-infra commit of governance files only: agent-config/, scripts/, docs/) is placed by each host's shared checkout instead (GET /api/v1/agent/sessions/manifests), never on STG or PROD; one whose files were not read is not placed. Moved: an item written, changed or with a commit in the last 24h.`] : []),
       ...said(started.filter(e => !ownerItems.includes(e) && !noCardItems.includes(e))),
       `Changed: when the item's newest version was written, else its first write.${lastWrite ? ` The ledger was last written for this line ${agoText(lastWrite, now)} ago.` : ''}${words ? '' : ' Where each item stands, in the line\'s own words: add words=1.'}`,
     ],

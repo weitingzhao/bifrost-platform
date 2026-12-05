@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
-import type { Read } from '../briefCells'
+import type { Read, SessionManifest } from '../briefCells'
 import { linePlanBlock, type LedgerLine } from '../lineBlocks'
 import type { Reach } from '../reachBlock'
 import { itemStage, stuckSummary, windowWords } from '../stuckStage'
@@ -65,6 +65,30 @@ describe('stuck stage', () => {
     if (without.plan?.kind !== 'line') throw new Error('no line plan')
     expect(without.plan.stuck).toBeNull()
     expect(without.plan.inProgress[0].stage).toBeNull()
+  })
+  // 2026-12-05 PROD (task m_01M925T5JVCBCAGTX4G0ANM6FD): a Skill and a tech-debt commit of bifrost-trade-infra read
+  // "on STG, not on PROD · no release window held", though no release carries agent-config/. A commit the ledger reads
+  // as having no release step is placed by each host's shared checkout, never STG/PROD or the release window; one whose
+  // release step was not read is not placed. Positive control: the same commit with the plain note still reads STG.
+  it('places a commit no release carries by the shared checkouts, never on STG or PROD', () => {
+    const infra: Read<Reach> = { ok: true, data: { released: { running: [{ deliverable: 'trade-stg', environment: 'stg', commits: { 'bifrost-trade-infra': 'i2' } }] }, unreleased: {
+      'bifrost-trade-infra': { ok: true, data: { repo: 'bifrost-trade-infra', main: 'i3full', complete: true, commits: [
+        { commit: 'i3full', waiting_seconds: 600 }, { commit: 'i2full', waiting_seconds: 10800 }, { commit: 'i1full', waiting_seconds: 14400 },
+      ] } },
+    } } }
+    const at = (host: string, head: string, when = '2026-12-05T03:00:00Z'): SessionManifest => ({ session: `s-${host}-${head}`, harness: 'claude', host, checkouts: { 'bifrost-trade-infra': head }, checkouts_at: when })
+    const skill = [{ kind: 'commit', ref: 'bifrost-trade-infra@i2full', at: '2026-12-05T00:30:00Z', note: 'on main, no release step' }]
+    const behind: Read<SessionManifest[]> = { ok: true, data: [at('mac-trader', 'i1'), at('mac-trader', 'i3', '2026-12-05T01:00:00Z'), at('mini', 'i3')] }
+    const s = itemStage(skill, infra, held, now, behind)
+    expect(s).toMatchObject({ stage: 'checkout', window: null, waitedSeconds: 10800, text: 'on main, not in the shared checkout · 1 commit · waiting 3h · behind on mac-trader' })
+    expect(JSON.stringify(s)).not.toMatch(/STG|PROD|release window/)
+    expect(itemStage(skill, infra, held, now, { ok: true, data: [at('mac-trader', 'i2'), at('mini', 'i3')] })).toBeNull()
+    expect(itemStage(skill, infra, held, now)).toEqual({ unknown: 'shared checkouts not read' })
+    expect(itemStage(skill, infra, held, now, { ok: true, data: [] })).toEqual({ unknown: 'no session has reported its checkout of bifrost-trade-infra' })
+    expect(itemStage([{ ...skill[0], note: 'on main, release step not read' }], infra, held, now, behind)).toEqual({ unknown: 'bifrost-trade-infra@i2full: whether a release carries it was not read' })
+    expect(itemStage([{ ...skill[0], note: 'on main, not on PROD' }], infra, held, now, behind)).toMatchObject({ stage: 'stg' })
+    const sum = stuckSummary([{ since: '2026-12-01T00:00:00Z' }], [s], held, now)
+    expect(sum.text).toContain('1 on main not in the shared checkout')
   })
   // 2026-12-04 PROD: the line's explanation of a page that did not move lived only in a chat (owner_said 64343f32);
   // the line's newest note (put_brief_note line=) now sits on top of line-plan, marked stale once the ledger moved.

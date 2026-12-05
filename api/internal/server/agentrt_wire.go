@@ -18,6 +18,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -160,6 +161,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		return out
 	}
+	var releaseSteps sync.Map
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without
 		// its trailer), with its first PROD release and, for a manifest that
@@ -202,6 +204,31 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 				out = append(out, lc)
 			}
 			return out, nil
+		},
+		// Whether a commit takes effect by a release, from the paths it
+		// changes (Gitea's single-commit read). A commit's paths never change,
+		// so a settled answer is kept; a failed read is asked again.
+		ReleaseStep: func(ctx context.Context, repo, sha string) (string, error) {
+			if s.delivery == nil {
+				return "", errors.New("delivery is not wired")
+			}
+			key := repo + "@" + sha
+			if v, ok := releaseSteps.Load(key); ok {
+				return v.(string), nil
+			}
+			files, truncated, found, err := s.delivery.PolicyFacts().CommitFiles(ctx, repo, sha)
+			if err != nil {
+				return "", err
+			}
+			if !found {
+				return "", errors.New("commit not found")
+			}
+			step, ok := ownerassembly.LedgerReleaseStepOf(repo, files, truncated)
+			if !ok {
+				return "", errors.New("its paths do not settle it")
+			}
+			releaseSteps.Store(key, step)
+			return step, nil
 		},
 		// The card or question an item waits on, from their own records: an
 		// approval is open while pending, a question while open.

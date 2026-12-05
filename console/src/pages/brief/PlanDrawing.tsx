@@ -133,7 +133,8 @@ function Asks({ asks }: { asks: PlanAsk[] }) {
 function Handoffs({ value }: { value: HandedOut }) {
   return (
     <Section id="handed-out" name="Handed out" count={value.count ?? undefined}>
-      <p className="plan-aside">{HANDOFF_WINDOW}</p>
+      <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent.` : ''}</p>
+      {value.caveat ? <p className="plan-aside">{value.caveat}</p> : null}
       {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
         <div key={g.id}>
           <h4 className="plan-sub">{g.title}</h4>
@@ -142,7 +143,7 @@ function Handoffs({ value }: { value: HandedOut }) {
               <span className="plan-item-title">{t.what}</span>
               {t.detail !== t.what ? <details className="plan-where"><summary>Work order</summary><p>{t.detail}</p></details> : null}
               <span className="plan-aside">{t.id}{t.work ? ` · ${t.work}` : ''}</span>
-              <span>to {t.to} · {t.state} · age {t.age}</span>
+              <span data-dir={t.dir}>{t.route} · {t.state} · age {t.age}</span>
               {t.due ? <span {...(t.overdue ? { 'data-tone': 'down' } : {})}>{t.overdue ? 'overdue · ' : 'need by '}{t.due}</span> : null}
             </li>
           ))}</ul>

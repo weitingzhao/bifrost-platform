@@ -63,6 +63,10 @@ type Evidence struct {
 	// (kind "approval" or "question", ref its number or id); found false when
 	// there is none.
 	Request func(ctx context.Context, kind, ref string) (RequestState, bool, error)
+	// ReleaseStep says whether a commit on main takes effect by a release
+	// (StepRelease) or at landing (StepNone), from the paths it changes
+	// (nil: every commit is read as released).
+	ReleaseStep func(ctx context.Context, repo, sha string) (string, error)
 	// Now is the clock (nil: time.Now).
 	Now func() time.Time
 }
@@ -194,7 +198,7 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		case !c.AppliedAt.IsZero():
 			note = "applied by " + c.ApplyRun
 		case c.Landed:
-			note = "on main, not on PROD"
+			note = noteOnMainNotOnPRD
 		}
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
