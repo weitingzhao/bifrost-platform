@@ -83,3 +83,21 @@ func TestItemProgressAndGoalRollup(t *testing.T) {
 		}
 	}
 }
+
+// Origin 2026-12-04: 10-cockpit's G2 read 50% done (3 of 6) with 11 items in
+// scope, 5 of them keyed and not started; items-v1 left them out as
+// unmeasured (UI chief of staff, m_01M91XRSHEQJZX8A3X25Y5PZWF). items-v2
+// counts an unknown item that names what measures it as not started, 0
+// done. Positive control: an item nothing measures stays out.
+func TestNotStartedItemsCountInThePercent(t *testing.T) {
+	r := newRollup()
+	r.add(ItemView{State: State{Status: StateOK}, MeasuredBy: MeasuredByCommits})
+	r.add(ItemView{State: State{Status: StateUnknown}, MeasuredBy: MeasuredByCommits})
+	r.add(ItemView{State: State{Status: StateUnknown}, MeasuredBy: MeasuredByItems})
+	r.add(ItemView{State: State{Status: StateUnknown}, MeasuredBy: MeasuredByNone})
+	r.add(ItemView{State: State{Status: StateUnknown}, MeasuredBy: MeasuredBySelf})
+	r.finish()
+	if r.ItemsNotStarted != 2 || r.ItemsTotal != 5 || r.PercentDone == nil || *r.PercentDone != 33.3 {
+		t.Fatalf("not started %d total %d percent %v, want 2, 5 and 33.3", r.ItemsNotStarted, r.ItemsTotal, r.PercentDone)
+	}
+}

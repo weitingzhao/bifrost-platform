@@ -197,17 +197,25 @@ type ItemView struct {
 
 // Rollup sums a set of a line's items (kind item, not decided, dropped or
 // handed out), all computed from their states: ItemsDone are ok, ItemsUnknown
-// are unmeasured and kept out of ItemsOpen, ItemsOpen are the rest. The
+// are unmeasured and kept out of ItemsOpen (those with a key and no evidence
+// are also ItemsNotStarted), ItemsOpen are the rest. The
 // commits are the sum of the items' Progress.
 type Rollup struct {
-	ItemsDone    int            `json:"items_done"`
-	ItemsOpen    int            `json:"items_open"`
-	ItemsUnknown int            `json:"items_unknown"`
+	ItemsDone    int `json:"items_done"`
+	ItemsOpen    int `json:"items_open"`
+	ItemsUnknown int `json:"items_unknown"`
+	// ItemsNotStarted are the unknown items that name what measures them
+	// (a Work id, commits, delivering items or a standard with a reading)
+	// and have no evidence yet: not started, counted as 0 done.
+	ItemsNotStarted int `json:"items_not_started"`
+	// ItemsTotal is every item the rollup sums, unmeasured ones included.
+	ItemsTotal   int            `json:"items_total"`
 	ByState      map[string]int `json:"by_state"`
 	CommitsDone  int            `json:"commits_done"`
 	CommitsTotal int            `json:"commits_total"`
-	// PercentDone is ItemsDone over the measured items (done plus open) in
-	// percent, one decimal, by RollupRule; nil when nothing is measured.
+	// PercentDone is ItemsDone over done, open and not started items in
+	// percent, one decimal, by RollupRule; nil when there are none. Items
+	// that nothing measures (measured_by none or self) are left out.
 	PercentDone *float64 `json:"percent_done"`
 	Rule        string   `json:"rule"`
 	// MeasuredBy counts the items by what measures their landing (reading,
@@ -217,13 +225,13 @@ type Rollup struct {
 
 // RollupRule names how PercentDone is computed; a change to the rule
 // changes its version.
-const RollupRule = "items-v1: items_done / (items_done + items_open); unmeasured items are left out"
+const RollupRule = "items-v2: items_done / (items_done + items_open + items_not_started); items nothing measures (measured_by none or self) are left out"
 
 // finish sets the percent from the counts.
 func (r *Rollup) finish() {
 	r.Rule = RollupRule
 	r.PercentDone = nil
-	if n := r.ItemsDone + r.ItemsOpen; n > 0 {
+	if n := r.ItemsDone + r.ItemsOpen + r.ItemsNotStarted; n > 0 {
 		p := math.Round(float64(r.ItemsDone)*1000/float64(n)) / 10
 		r.PercentDone = &p
 	}
@@ -234,6 +242,8 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsDone += o.ItemsDone
 	r.ItemsOpen += o.ItemsOpen
 	r.ItemsUnknown += o.ItemsUnknown
+	r.ItemsNotStarted += o.ItemsNotStarted
+	r.ItemsTotal += o.ItemsTotal
 	r.CommitsDone += o.CommitsDone
 	r.CommitsTotal += o.CommitsTotal
 	for k, v := range o.ByState {
@@ -251,6 +261,7 @@ func newRollup() *Rollup {
 
 func (r *Rollup) add(iv ItemView) {
 	r.ByState[iv.Status]++
+	r.ItemsTotal++
 	if iv.MeasuredBy != "" {
 		r.MeasuredBy[iv.MeasuredBy]++
 	}
@@ -259,6 +270,10 @@ func (r *Rollup) add(iv ItemView) {
 		r.ItemsDone++
 	case StateUnknown:
 		r.ItemsUnknown++
+		switch iv.MeasuredBy {
+		case MeasuredByCommits, MeasuredByItems, MeasuredByReading:
+			r.ItemsNotStarted++
+		}
 	default:
 		r.ItemsOpen++
 	}
