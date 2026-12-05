@@ -19,8 +19,11 @@ import (
 
 // A finished window reads the same every time, so its readings are kept and
 // served again instead of recomputed. A readout that left commits unread keeps
-// only briefly: the background reads fill the trailer cache, and the next
-// readout after cachePartial counts them. Requests for the same window at the
+// for cachePartial: the background reads fill the trailer cache, and the next
+// readout after that counts them. Each readout reads up to hundreds of commits
+// from Gitea; recomputed every minute in four processes while Gitea was slow,
+// partial readouts stayed partial and the readouts held Gitea at 3.6 cores,
+// timing out every landing (incident 2026-12-05 09:00 CT). Requests for the same window at the
 // same time share one computation.
 //
 // A complete readout past cacheFull is still served, at once, while one
@@ -31,7 +34,7 @@ import (
 // window when that one is kept.
 const (
 	cacheFull    = time.Hour
-	cachePartial = time.Minute
+	cachePartial = 5 * time.Minute
 	cacheStale   = 25 * time.Hour
 	cacheMax     = 64
 	// computeBudget bounds a shared computation; it does not end when the
@@ -195,13 +198,19 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 			if prom != nil {
 				p = prom()
 			}
+			// Fast retries are for a window with no readout yet; a partial
+			// one is served and refreshed on its own, and recomputed here
+			// only on the slow pace (incident 2026-12-05 09:00 CT).
 			all := true
 			for _, w := range wins() {
 				if c.whole(w) {
 					continue
 				}
+				if i < tries && c.has(w) {
+					continue
+				}
 				c.dropPartial(w)
-				if _, err := c.readings(context.Background(), d, p, lk, w); err != nil || !c.whole(w) {
+				if _, err := c.readings(context.Background(), d, p, lk, w); err != nil || !c.has(w) {
 					all = false
 				}
 			}
@@ -212,7 +221,7 @@ func (c *resultCache) warm(db func() eventlog.DB, prom func() Prom, lk Lookups, 
 	})
 }
 
-// warmEvery and warmTries pace warm until its readouts are whole, then
+// warmEvery and warmTries pace warm until every window has a readout, then
 // warmKeepEvery (variables so a test need not wait).
 var warmEvery, warmTries, warmKeepEvery = 30 * time.Second, 20, 10 * time.Minute
 
@@ -222,6 +231,14 @@ func (c *resultCache) whole(w Window) bool {
 	defer c.mu.Unlock()
 	e, ok := c.m[baseKey(w)]
 	return ok && e.complete
+}
+
+// has reports whether any whole readout of w is kept, complete or partial.
+func (c *resultCache) has(w Window) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.m[baseKey(w)]
+	return ok
 }
 
 // dropPartial forgets w's whole readout when it is partial, so the next

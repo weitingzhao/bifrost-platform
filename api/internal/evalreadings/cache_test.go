@@ -245,30 +245,33 @@ func TestQueryFailuresMakeAReadoutPartial(t *testing.T) {
 }
 
 // 2026-12-05 PROD 80d4e922: the start-up warm's readout was partial (3341 commit messages not read yet, a fresh
-// process), kept a minute, and the first reader a minute later waited 7.4 s again. warm now computes again until
-// the readout is whole.
-func TestCacheWarmUntilWhole(t *testing.T) {
-	defer func(e time.Duration, n int) { warmEvery, warmTries = e, n }(warmEvery, warmTries)
-	warmEvery, warmTries = time.Millisecond, 5
+// process); a partial readout is now served at once while it refreshes (TestCachePartialIsServedWhileItRefreshes).
+// Incident 2026-12-05 09:00 CT: warm recomputed a partial readout every 30 s until whole; with Gitea slow every
+// readout stayed partial, four processes held Gitea at 3.6 cores and every landing timed out. warm now computes
+// a window once on the fast pace and recomputes a partial one only on the slow pace. Positive control: the slow
+// pace recomputes it.
+func TestCacheWarmDoesNotRetryAPartialReadoutFast(t *testing.T) {
+	defer func(e time.Duration, n int, k time.Duration) { warmEvery, warmTries, warmKeepEvery = e, n, k }(warmEvery, warmTries, warmKeepEvery)
+	warmEvery, warmTries, warmKeepEvery = time.Millisecond, 20, 50*time.Millisecond
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, Zone)
 	var calls atomic.Int32
 	c := newResultCache(func() time.Time { return now })
 	c.compute = func(ctx context.Context, _ eventlog.DB, _ Prom, _ Lookups, w Window) ([]Reading, bool, error) {
-		n := calls.Add(1)
-		return []Reading{{Name: "a", Window: w}}, n >= 2, nil
+		calls.Add(1)
+		return []Reading{{Name: "a", Window: w}}, false, nil
 	}
 	win := ClosedWindow(now, 1)
 	var db eventlog.DB = poolDB{}
 	c.warm(func() eventlog.DB { return db }, nil, Lookups{}, func() []Window { return []Window{win} })
-	for i := 0; i < 200 && !c.whole(win); i++ {
+	time.Sleep(30 * time.Millisecond)
+	if calls.Load() != 1 || !c.has(win) {
+		t.Fatalf("fast pace computed a partial readout %d times, want 1", calls.Load())
+	}
+	for i := 0; i < 100 && calls.Load() < 2; i++ {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !c.whole(win) {
-		t.Fatalf("warm left the readout partial after %d computations", calls.Load())
-	}
-	time.Sleep(20 * time.Millisecond)
-	if calls.Load() != 2 {
-		t.Fatalf("warm computed %d times, want 2 (stop once whole)", calls.Load())
+	if calls.Load() < 2 {
+		t.Fatal("the slow pace did not recompute the partial readout")
 	}
 }
 
