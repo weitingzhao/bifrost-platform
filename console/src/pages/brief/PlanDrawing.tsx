@@ -1,4 +1,4 @@
-import { type HandedOut, HANDOFF_WINDOW } from './handedOut'
+import { type HandedOut, HANDOFF_WINDOW, costTotal } from './handedOut'
 import { landedPercent } from './planView'
 import { Fragment, useState } from 'react'
 import { AgentNote, DayBars, GoalRows as PlanGoalRows, MetricGrid, MetricTile, PlanChip, PlanRow, PlanRows, SegmentBar, type PlanState, type Segment } from '@bifrost/ui'
@@ -197,7 +197,7 @@ function Handoffs({ value, items = [] }: { value: HandedOut; items?: LinePlanVie
         <ul className="plan-asks plan-handoffs">{items.map(h => <li key={h.id}><span className="plan-item-title">{h.title}</span><span className="plan-aside">{h.id} · to {h.to}{h.at ? ` · ${h.at}` : ''}</span></li>)}</ul>
         <h4 className="plan-sub">Task letters</h4>
       </> : null}
-      <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent.` : ''}</p>
+      <p className="plan-aside">{HANDOFF_WINDOW}{value.count ? ` ${value.received} received, ${value.sent} sent. Costs: ${costTotal(value.groups.flatMap(g => g.tasks)).text}.` : ''}</p>
       {value.caveat ? <p className="plan-aside">{value.caveat}</p> : null}
       {value.reason ? <None text={value.reason} /> : value.count === 0 ? <None /> : value.groups.map(g => (
         <div key={g.id}>

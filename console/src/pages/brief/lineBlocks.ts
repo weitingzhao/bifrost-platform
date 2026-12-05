@@ -1,4 +1,4 @@
-import { type TaskList, HANDOFF_WINDOW, handedOutOf, handoffRows } from './handedOut'
+import { type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
 import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
@@ -435,7 +435,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // The eight measures (§一), each from the reads above; what no read serves says not measured and what is missing.
   const tasksAll = handedOut.groups.flatMap(g => g.tasks)
   const sentOpen = tasksAll.filter(t => t.dir === 'sent' && !/^(delivered|accepted|cancelled|withdrawn|expired)/.test(t.state)).length
-  const costed = tasksAll.filter(t => t.cost && !t.cost.startsWith('cost not measured')).length
+  const costs = costTotal(tasksAll)
+  const costed = costs.costed
   const withDue = open.filter(e => e.until).length
   const waitingToLand = stuck ? stuck.ready + stuck.main + stuck.checkout + stuck.stg : null
   const planMeasures: PlanMeasure[] = [
@@ -453,8 +454,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       note: 'Needs you: cards and questions open on the platform that this line\'s items or session name. Items that say they wait on the Owner with no card the platform shows are listed apart, not counted.' },
     { id: 'trust', label: 'Measured by the system', value: open.length ? `${sys} of ${open.length}` : '–', fill: open.length ? sys / open.length : null, sub: `${open.length ? `${Math.round((sys / open.length) * 100)}% of open · ` : ''}${measured.self} on the line's word · ${measured.none} on nothing · ledger written ${lastWrite ? `${agoText(lastWrite, now)} ago` : '–'}${lineNote && !('missing' in lineNote) && lineNote.stale ? ' · note older than the ledger' : ''}`,
       note: `Of the ${open.length} open items, those whose landing a reading, their commits or other lines' items measure; the rest rest on the line's own word or on nothing.` },
-    { id: 'cost', label: 'Costs reported', value: handedOut.count == null ? '–' : String(costed), sub: `${handedOut.count == null ? 'tasks not read' : `of ${tasksAll.length} handed out`} · total not measured · debt not measured`,
-      note: `Costs: each delivered task's cost is its receiver's own words, so no read sums them. Debt: ${DEBT_NOT_MEASURED}.` },
+    { id: 'cost', label: 'Costs reported', value: handedOut.count == null ? '–' : String(costed), sub: `${handedOut.count == null ? 'tasks not read · total not measured' : `of ${tasksAll.length} handed out · ${costs.text}`} · debt not measured`,
+      note: `Costs: each delivered task's cost is its receiver's own words; the time is read from them (the first hours and the first minutes each names) and summed here, and a cost that names no time is counted apart, not summed. Debt: ${DEBT_NOT_MEASURED}.` },
   ]
 
   const lead = `${goalId ? `${short(goalId)} · ` : ''}scope ${tiles.scope} items · ${bar.percent == null ? 'done share not served' : `${bar.percent}% done (${bar.percentOf})`}${bar.commits ? ` · ${landedPercent(bar.commits)}% work landed (${bar.commits.done} of ${bar.commits.total} commits on PROD)` : ''} · in progress ${tiles.inProgress} (overdue ${tiles.overdue}) · waiting ${tiles.waiting} (on you ${tiles.waitingOnYou ?? '–'}) · not started ${tiles.notStarted} · measured by the system ${measured.reading + measured.commits + measured.items} of ${open.length} open (reading ${measured.reading}, commits ${measured.commits}, other lines' items ${measured.items}), the line's own word ${measured.self}, nothing ${measured.none} · standards met ${tiles.standardsMet} of ${tiles.standards}`

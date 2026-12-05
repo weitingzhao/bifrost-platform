@@ -200,6 +200,8 @@
 .plan-top .plan-hero { margin: 4px 0 6px; }
 .plan-goalrows { grid-area: goals; }
 .plan-page > .plan-measures { grid-area: measures; }
+/* A tile's title wraps rather than cutting to an ellipsis: at 768 the four-wide grid cut "Measured by the system". */
+.plan-m [data-sr-metric-l] { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 .plan-side { grid-area: side; display: grid; gap: 14px 20px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
 .plan-rest { grid-column: 1 / -1; }
 .plan-main { grid-area: main; min-width: 0; }
