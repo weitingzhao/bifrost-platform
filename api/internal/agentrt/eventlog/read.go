@@ -135,6 +135,30 @@ func LatestWithField(ctx context.Context, tx pgx.Tx, eventType, field, value str
 	return r, true, nil
 }
 
+// FieldsWhere is, for each event of one type written since a time whose body
+// has field = value, the text of the named body fields ("" for one it does
+// not have), oldest first: a few short fields of many events without their
+// whole bodies. Asked by the evaluation readout for the landing runs'
+// revision and change_ids.
+func FieldsWhere(ctx context.Context, tx pgx.Tx, eventType, field, value string, since time.Time, fields ...string) ([][]string, error) {
+	rows, err := tx.Query(ctx, `SELECT ARRAY(SELECT coalesce(e.body_json->>f, '') FROM unnest($5::text[]) WITH ORDINALITY u(f, n) ORDER BY n)
+	  FROM agentrt.event e WHERE e.event_type = $1 AND e.at >= $2 AND e.body_json->>$3 = $4 ORDER BY e.event_id`,
+		eventType, since, field, value, fields)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][]string
+	for rows.Next() {
+		var vs []string
+		if err := rows.Scan(&vs); err != nil {
+			return nil, err
+		}
+		out = append(out, vs)
+	}
+	return out, rows.Err()
+}
+
 // EventBody is one event's type and body by its id.
 func EventBody(ctx context.Context, tx pgx.Tx, id int64) (string, map[string]any, error) {
 	var typ string

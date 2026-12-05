@@ -231,7 +231,7 @@ const landingReread = time.Minute
 
 // landingWindow is how far back the landings are read: the readout's longest
 // window (92 days) and a margin.
-const landingWindow = "95 days"
+const landingWindow = 95 * 24 * time.Hour
 
 var changeIDValue = regexp.MustCompile(`^I[0-9a-f]{40}$`)
 
@@ -268,24 +268,19 @@ func (l *landingChanges) of(ctx context.Context, repo, sha string) string {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	ids, err := readTx(ctx, db, func(tx pgx.Tx) (map[[2]string]string, error) {
-		rows, err := tx.Query(ctx, `SELECT body_json->>'repo', body_json->>'revision', body_json->>'change_ids'
-FROM agentrt.event
-WHERE event_type = 'pipeline_seen' AND at > now() - interval '`+landingWindow+`'
-  AND body_json->>'pipeline' = 'bifrost-land'
-  AND body_json->>'repo' IS NOT NULL AND body_json->>'revision' IS NOT NULL AND body_json->>'change_ids' IS NOT NULL`)
+		runs, err := eventlog.FieldsWhere(ctx, tx, "pipeline_seen", "pipeline", "bifrost-land", time.Now().Add(-landingWindow), "repo", "revision", "change_ids")
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
 		out := map[[2]string]string{}
-		for rows.Next() {
-			var r, rev, ids string
-			if err := rows.Scan(&r, &rev, &ids); err != nil {
-				return nil, err
+		for _, r := range runs {
+			if r[0] == "" || r[1] == "" {
+				continue
 			}
-			out[[2]string{r, rev}] = landedID(out, [2]string{r, rev}, ids)
+			k := [2]string{r[0], r[1]}
+			out[k] = landedID(out, k, r[2])
 		}
-		return out, rows.Err()
+		return out, nil
 	})
 	if err == nil {
 		l.ids = ids

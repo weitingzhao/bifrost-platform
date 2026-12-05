@@ -2,8 +2,10 @@ package eventlog_test
 
 import (
 	"context"
+	"fmt"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -125,5 +127,45 @@ func TestReadShapeIsTheTable(t *testing.T) {
 		if got.Meaning == "" {
 			t.Errorf("column %s is declared without a meaning", got.Name)
 		}
+	}
+}
+
+// Origin: 2026-12-05, the readout read the landing runs' revision and
+// change_ids with SQL of its own on agentrt.event, which the ledger's wall
+// refuses (TestLedgerTablesAreReadThroughTheirPackages). FieldsWhere answers
+// the named fields of the matching events only, "" for one a body lacks;
+// the control beside it is an event of another value and one of another type.
+func TestFieldsWhere(t *testing.T) {
+	ctx := context.Background()
+	db := agentrttest.Migrated(t)
+	if _, err := actor.Seed(ctx, db.Connect(t, db.Owner)); err != nil {
+		t.Fatal(err)
+	}
+	pool := db.Pool(t, db.Runtime)
+	const typ = "owner.privilege.used"
+	err := eventlog.InTx(ctx, pool, func(tx pgx.Tx) error {
+		for _, what := range []string{"one", "two", "three"} {
+			body := map[string]any{"who": "owner", "subject": "owner", "what": what, "stuck_because": "m", "ref": "/api/v1/readings/evaluation", "change": "used"}
+			if what == "two" {
+				body["subject"] = "seat"
+			}
+			if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: "contract:fields", Type: typ, Actor: "controller", Body: body}); err != nil {
+				return err
+			}
+		}
+		got, err := eventlog.FieldsWhere(ctx, tx, typ, "subject", "owner", time.Now().Add(-time.Hour), "what", "missing", "who")
+		if err != nil {
+			return err
+		}
+		if fmt.Sprint(got) != "[[one  owner] [three  owner]]" {
+			t.Fatalf("FieldsWhere = %q", got)
+		}
+		if got, err := eventlog.FieldsWhere(ctx, tx, "policy_alert", "subject", "owner", time.Now().Add(-time.Hour), "what"); err != nil || len(got) != 0 {
+			t.Fatalf("another type: %q %v", got, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
