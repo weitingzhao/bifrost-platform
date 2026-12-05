@@ -367,9 +367,18 @@ func ciReadings(rows []eventlog.Row, w Window) []Reading {
 		names = append(names, p)
 	}
 	sort.Strings(names)
-	var out []Reading
+	all := &runStats{}
 	for _, p := range names {
+		all.runs += by[p].runs
+		all.ok += by[p].ok
+		all.run = append(all.run, by[p].run...)
+	}
+	var out []Reading
+	for _, p := range append([]string{AllPipelines}, names...) {
 		st := by[p]
+		if p == AllPipelines {
+			st = all
+		}
 		l := map[string]string{"pipeline": p}
 		out = append(out,
 			finish(Reading{Name: "ci_run_p50_seconds", Labels: l, Value: median(st.run), Unit: "seconds", Samples: st.runs, Window: w, Definition: def(src, "median of completed_at - started_at")}, true),
@@ -378,6 +387,12 @@ func ciReadings(rows []eventlog.Row, w Window) []Reading {
 	}
 	return out
 }
+
+// AllPipelines labels the row that reads every pipeline's runs together
+// (pipeline=all, run_prefix=all for the queue): a median over all the runs,
+// not a mean of the per-pipeline medians, so a page shows a total without
+// summing rows itself (LAW-8). It comes first.
+const AllPipelines = "all"
 
 // deliveryReading: kind=delivery runs, all pipelines together.
 func deliveryReading(rows []eventlog.Row, w Window) Reading {

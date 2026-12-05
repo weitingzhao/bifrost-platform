@@ -360,7 +360,7 @@ func ciQueueRuns(span int, at int64) string {
 func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	const name = "ci_queue_p50_seconds"
 	d := def("Prometheus kube-state-metrics kube_pod_start_time - kube_pod_created, namespace cicd, pods of ci-* and land-* runs",
-		"median over the window's runs of (the longest pod creation-to-start wait of the run), by run prefix")
+		"median over the window's runs of (the longest pod creation-to-start wait of the run), by run prefix, and over every run (run_prefix=all)")
 	d.Version = QueueDefinitionVersion
 	if prom == nil {
 		return []Reading{finish(Reading{Name: name, Unit: "seconds", Window: w, Definition: d, Note: notePromUnreachable}, true)}
@@ -389,6 +389,13 @@ func ciQueueReadings(ctx context.Context, prom Prom, w Window) []Reading {
 	}
 	sort.Strings(prefixes)
 	var out []Reading
+	if len(prefixes) > 0 {
+		var all []float64
+		for _, p := range prefixes {
+			all = append(all, waits[p]...)
+		}
+		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": AllPipelines}, Value: median(all), Unit: "seconds", Samples: len(all), Window: w, Definition: d}, true))
+	}
 	for _, p := range prefixes {
 		out = append(out, finish(Reading{Name: name, Labels: map[string]string{"run_prefix": p}, Value: median(waits[p]), Unit: "seconds", Samples: len(waits[p]), Window: w, Definition: d}, true))
 	}

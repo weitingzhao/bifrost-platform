@@ -98,6 +98,9 @@ func TestSeriesReadsTheQueuePerDayFromPrometheus(t *testing.T) {
 	for _, r := range body.Readings {
 		switch r.Name {
 		case "ci_queue_p50_seconds":
+			if r.Labels["run_prefix"] == AllPipelines {
+				continue
+			}
 			if r.Status != StatusOK || r.Value == nil || *r.Value != 7 || r.Window.Days != 1 {
 				t.Fatalf("a day's queue: %+v", r)
 			}

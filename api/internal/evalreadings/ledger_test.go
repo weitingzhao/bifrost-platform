@@ -264,3 +264,35 @@ func TestMainToProdUsesFirstDeployEver(t *testing.T) {
 		t.Fatalf("lead: %+v", lead)
 	}
 }
+
+// 2026-12-05, the Design line: the brief's CI blocks had no total and a page
+// may not sum rows itself (LAW-8). pipeline=all is the median over every run
+// and the success over every run, not a mean of the per-pipeline rows: five
+// platform runs of 10 s and one of 20 s and six infra runs of 100 s give 60 s,
+// where a mean of the two medians would give 55 s.
+func TestCIReadingsAllPipelinesRow(t *testing.T) {
+	w := ClosedWindow(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC), 1)
+	mid := w.From.Add(time.Hour)
+	var rows []eventlog.Row
+	run := func(pipeline, result string, secs int) {
+		rows = append(rows, row("pipeline_seen", mid, map[string]any{"uid": len(rows), "kind": "ci", "pipeline": pipeline, "result": result,
+			"started_at": ts(mid), "completed_at": ts(mid.Add(time.Duration(secs) * time.Second))}))
+	}
+	for i := 0; i < 5; i++ {
+		run("bifrost-ci-platform", "Succeeded", 10)
+	}
+	run("bifrost-ci-platform", "Failed", 20)
+	for i := 0; i < 6; i++ {
+		run("bifrost-ci-infra", "Succeeded", 100)
+	}
+	rs := ciReadings(rows, w)
+	if len(rs) != 6 || rs[0].Labels["pipeline"] != AllPipelines || rs[1].Labels["pipeline"] != AllPipelines {
+		t.Fatalf("the all rows come first, then one pair per pipeline: %+v", rs)
+	}
+	if r := rs[0]; r.Name != "ci_run_p50_seconds" || r.Value == nil || *r.Value != 60 || r.Samples != 12 {
+		t.Fatalf("all run time: %+v", r)
+	}
+	if r := rs[1]; r.Name != "ci_success_ratio" || r.Value == nil || *r.Value != 0.917 || r.Samples != 12 {
+		t.Fatalf("all success: %+v", r)
+	}
+}

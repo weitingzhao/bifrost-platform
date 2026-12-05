@@ -166,9 +166,15 @@ func TestCIQueueFromPods(t *testing.T) {
 		return append(out, Sample{Labels: map[string]string{}, Value: 113}), nil
 	}
 	rs := ciQueueReadings(context.Background(), prom, w)
-	if len(rs) != 2 {
+	if len(rs) != 3 {
 		t.Fatalf("readings: %+v", rs)
 	}
+	// 2026-12-05, the Design line: the brief had no total row and a page may not
+	// sum rows itself (LAW-8). run_prefix=all is the median over every run, first.
+	if r := rs[0]; r.Labels["run_prefix"] != AllPipelines || r.Status != StatusOK || r.Samples != 200 || *r.Value != 1 {
+		t.Fatalf("all (200 runs, the 100th and 101st are 1 s): %+v", r)
+	}
+	rs = rs[1:]
 	if r := rs[0]; r.Labels["run_prefix"] != "ci-platform" || r.Status != StatusOK || *r.Value != 4 || r.Samples != 197 || r.Definition.Version != QueueDefinitionVersion {
 		t.Fatalf("ci-platform: %+v", r)
 	}
