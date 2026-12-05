@@ -356,6 +356,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       measure: measureOf(e),
       stage: stageLine(stage),
       fromRound: fromRoundOf(e, roundEnds),
+      standards: (e.standards ?? []).map(short),
       activity,
       unverified: tasksOfItem(e, lineTasks).filter(t => t.unverified).map(t => ({ task: t.task_id, by: t.to.replace(/^thread:/, ''), text: t.unverified! })),
       flow: activity ? flowOf(e, activity, stage && 'stage' in stage ? { text: stage.text, waitedSeconds: stage.waitedSeconds } : null, lineTasks, seatSession, release, now) : null,
@@ -379,9 +380,17 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const noReply = noReplyOf(seatSession, tasks, release.unanswered, now)
   // What the round going on still lacks: its close conditions (the standards it names, each with its state now) and its open items.
   const goingOn = scope?.kind === 'round' && scope.state === 'current' ? scope : null
+  // Task m_01M943ZF6F: what the round lacks is grouped by state, in the order that wants someone first (on you, nobody
+  // moving, waiting on someone else, being done, not started), the longest stopped first in each; each condition names
+  // the items that say they move it (their standards), so a standard and its item do not read as one thing twice.
+  const lacking = goingOn ? [...ownerItems.map(e => planItem(e, true)), ...inProgress, ...notStartedItems] : []
+  const nowGroups = NOW_GROUPS.map(g => ({ ...g, items: lacking.filter(i => nowGroupOf(i, ownerItems.some(e => short(e.id) === i.id)) === g.key).sort((a, b) => agoMinutes(b.flow?.ago) - agoMinutes(a.flow?.ago)) })).filter(g => g.items.length)
+  const movers = new Map<string, string[]>()
+  for (const e of [...open, ...done]) for (const sid of e.standards ?? []) movers.set(short(sid), [...(movers.get(short(sid)) ?? []), short(e.id)])
   const closing = {
-    round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: goingOn ? [...inProgress, ...notStartedItems] : [],
-    conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null })),
+    round: goingOn ? (goingOn.implicit && goalId ? short(goalId) : goingOn.id) : null, items: lacking, groups: nowGroups,
+    conditions: (goingOn?.conditions ?? []).map(c => ({ id: short(c.id), title: c.title ?? null, status: c.status, reason: c.reason, value: c.value ?? null, target: c.target ?? null, movedBy: movers.get(short(c.id)) ?? [] })),
+    at: new Date(now).toISOString(), everySeconds: liveAsked ? LIVE_REFRESH_MS / 1000 : null,
   }
   const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
   const push = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
@@ -418,7 +427,12 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const newestChange = [...(l.items ?? []), ...(l.done?.recent ?? [])].map(e => e.changed_at ?? e.since ?? '').sort().at(-1) || null
   const lineNote = release.note == null ? null
     : 'missing' in release.note ? { missing: release.note.missing }
-      : { byline: noteByline(release.note).replace(/^Agent's note/, "Line's note"), text: release.note.text, stale: newestChange != null && Date.parse(release.note.at) < Date.parse(newestChange), caveat: NOTE_CAVEAT }
+      : (() => {
+        const stale = newestChange != null && Date.parse(release.note.at) < Date.parse(newestChange)
+        // Who wrote it and how long ago, and whether the ledger moved since: the line's words, not the system's numbers.
+        const byline = `${noteByline(release.note).replace(/^Agent's note/, "Line's note")} · written ${agoText(release.note.at, now)} ago${stale ? ` · may be out of date: the ledger changed ${agoText(newestChange!, now)} ago, after it` : ''}`
+        return { byline, text: release.note.text, stale, caveat: `Written by the line, not computed by the system. ${NOTE_CAVEAT}` }
+      })()
   const stuck = releaseRead ? stuckSummary(started, started.map(stageOfItem), release.window, now) : null
 
   const count = (st: string) => keyed.filter(e => e.status === st).length
@@ -755,4 +769,27 @@ function stageRows(st: PlanStages, donePercent: number | null, donePair: RegExpE
     ...apart(st.noCommit, 'have no commits (measured by the line\'s word; in no stage)'),
     ...apart(st.notStarted, 'not started (in no stage)'),
   ]
+}
+
+/** Now's groups of what the round lacks, in the order that wants someone first (task m_01M943ZF6F). */
+export const NOW_GROUPS = [
+  { key: 'you', name: 'Waiting on you' },
+  { key: 'idle', name: 'Nobody moving' },
+  { key: 'waiting', name: 'Waiting on someone else' },
+  { key: 'doing', name: 'Being done' },
+  { key: 'not-started', name: 'Not started' },
+] as const
+export type NowGroupKey = (typeof NOW_GROUPS)[number]['key']
+function nowGroupOf(i: PlanItem, onYou: boolean): NowGroupKey {
+  if (onYou) return 'you'
+  if (i.flow) return i.flow.kind === 'idle' ? 'idle' : i.flow.kind
+  if (i.state === 'not started') return 'not-started'
+  return i.state === 'waiting' ? 'waiting' : 'doing'
+}
+/** How long an ago text ("18h", "2d", "45m", "30s") is, in minutes; none reads 0 (sorted last). */
+export function agoMinutes(ago: string | null | undefined): number {
+  const m = /^(\d+(?:\.\d+)?)\s*(s|m|min|h|d)/.exec(ago ?? '')
+  if (!m) return 0
+  const n = Number(m[1])
+  return m[2] === 's' ? n / 60 : m[2] === 'h' ? n * 60 : m[2] === 'd' ? n * 1440 : n
 }

@@ -41,6 +41,8 @@ export const unreadText = (n: number): string => `${n} item${n === 1 ? '' : 's'}
 /** One row of a section. Text the line wrote is marked where it is drawn (where, blocked); the rest is the system's. */
 export type PlanItem = {
   id: string
+  /** The standards (S ids, short) the item says it moves. */
+  standards?: string[]
   title: string
   work: string[]
   /** Other lines' items that deliver this one, by line; its state and progress are theirs. */
@@ -180,7 +182,13 @@ export type LinePlanView = {
   /** The last day on the line, newest first, and why part of it is not read. */
   recent: { rows: RecentRow[]; reason: string | null }
   /** Round 3 (LANE-FACE3-NOW): what was sent and got no reply, and what the round going on still lacks (its open items). */
-  now?: { noReply: NoReplyPart[]; closing: { round: string | null; items: PlanItem[]; conditions: PlanCondition[] } }
+  now?: { noReply: NoReplyPart[]; closing: {
+    round: string | null; items: PlanItem[]; conditions: PlanCondition[]
+    /** What the round lacks, by state (lineBlocks NOW_GROUPS order), longest stopped first; empty groups left out. */
+    groups: { key: string; name: string; items: PlanItem[] }[]
+    /** When the page worked this out, and how often it does again while open (null: not live). */
+    at: string; everySeconds: number | null
+  } }
   /** Who of the line's team is idle and why, as the coordination read says. */
   idle?: IdleView
   /** What is not moving, grouped by what holds it. */
@@ -203,7 +211,7 @@ export type LinesPlanView = { kind: 'lines'; goal: string | null; total: PlanBar
 export type PlanView = LinePlanView | LinesPlanView
 
 /** One close condition of the round going on: a standard it names, with its state now from its reading. */
-export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null }
+export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Items whose standards name it. */ movedBy?: string[] }
 
 export type Rollup = {
   items_done?: number

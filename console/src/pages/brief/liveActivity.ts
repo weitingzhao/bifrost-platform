@@ -97,7 +97,10 @@ export function peopleOf(map: AliveMap | undefined): People {
     if (!t || out.has(t)) continue
     const a = m.awake ?? {}
     const last = [a.last_beat, a.last_read, a.last_commit].filter((x): x is string => !!x).sort((x, y) => ms(y) - ms(x))[0] ?? null
-    out.set(t, { name: m.kind === 'side' ? (m.display_name || m.title || bare(m.seat)) : m.seat, awake: a.value ?? null, last })
+    const person = { name: m.kind === 'side' ? (m.display_name || m.title || bare(m.seat)) : m.seat, awake: a.value ?? null, last }
+    out.set(t, person)
+    // A commit's session may be the harness's own (another vendor's thread id), which the map lists under sessions.
+    for (const h of (m as { sessions?: { thread?: string }[] }).sessions ?? []) if (h.thread && !out.has(bare(h.thread))) out.set(bare(h.thread), person)
   }
   return out
 }
@@ -172,7 +175,8 @@ export function flowOf(e: LedgerEntry, act: ItemActivity | null, release: { text
   if (out) return { kind: 'waiting', what: `waits on ${nameOf(people, out.to)} to deliver (${out.state === 'queued' ? 'unread' : 'read'})`, ago: since(out.at), title: `${out.task_id}: ${out.summary}` }
   // The stage text already says how long it has waited; ago is not said twice.
   if (release) return { kind: 'waiting', what: `waits on release: ${release.text}`, ago: null, title: release.text }
-  if (act?.at) return { kind: 'idle', what: `no sign for ${act.ago}${act.who ? ` · last ${act.who}` : ''}`, ago: act.ago, title: act.title }
+  // ago carries how long; what says only whose the last sign was, so the row does not say the time twice.
+  if (act?.at) return { kind: 'idle', what: act.who ? `last sign: ${act.who}` : 'no sign since', ago: act.ago, title: act.title }
   return { kind: 'idle', what: act?.what.replace(/^not measured: /, '') ?? 'no record of this item read', ago: null, title: 'No commit, task letter or delivery ties a session to this item: a missing match, not proof that nobody is on it.' }
 }
 

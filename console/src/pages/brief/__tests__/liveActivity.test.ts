@@ -93,7 +93,7 @@ describe('flow of an in-progress item', () => {
   })
 
   it('is not moving otherwise, saying for how long, or that no record ties a session to it', () => {
-    expect(flow(item, live(lineage(minAgo(300))))).toMatchObject({ kind: 'idle', what: 'no sign for 5h · last ui-design' })
+    expect(flow(item, live(lineage(minAgo(300))))).toMatchObject({ kind: 'idle', what: 'last sign: ui-design', ago: '5h' })
     const none = flow(item, quiet)
     expect(none.kind).toBe('idle')
     expect(none.title).toMatch(/missing match, not proof/)

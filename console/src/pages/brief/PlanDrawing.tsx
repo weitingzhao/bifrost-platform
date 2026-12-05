@@ -250,33 +250,57 @@ function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; 
 
 /** Round 3 (LANE-FACE3-NOW): Now, what was sent and got no reply and what the round going on still lacks; the line's
  *  note sits under it as one part. Everything here is from the records but the note. */
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
+const FLOW_DOT: Record<string, string> = { you: 'overdue', idle: 'idle', waiting: 'waiting', doing: 'progress', 'not-started': 'rest' }
+
+/**
+ * Now (task m_01M943ZF6F): what the system works out for the round at this moment, said as such on top (who, when, how
+ * often); each part with one line on the question it answers and the order it is in; a part that is all zero folds to
+ * one line. The line's own note sits under it, marked as the line's words with its age (LineNote).
+ */
 function NowPart({ v }: { v: LinePlanView }) {
   const n = v.now
   if (!n) return null
+  const c = n.closing
   const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
+  const allQuiet = n.noReply.every(p => !p.rows.length && !p.reason)
+  const met = c.conditions.filter(x => x.status === 'ok').length
   return (
     <Section id="now" name="Now" count={waiting ? `${waiting} with no reply` : undefined}>
+      <p className="plan-aside plan-now-what">Worked out by the system from the ledger, letters and commits, for {c.round ?? 'the line'}: computed {CT_TIME.format(new Date(c.at))} CT{c.everySeconds ? `, again every ${c.everySeconds} s while this page is open` : ''}. Nothing here is the line's own words.</p>
       <h4 className="plan-sub">No reply yet <span className="plan-sys">system</span></h4>
-      <ul className="plan-noreply">
-        {n.noReply.map(p => (
-          <li key={p.key} data-zero={!p.rows.length && !p.reason ? '' : undefined}>
-            <b>{p.name}</b> <span className="plan-group-n">{p.reason ? 'not read' : p.rows.length}</span>
-            {p.reason ? <span className="plan-aside"> · {p.reason}</span> : null}
-            {p.rows.length ? <ul>{p.rows.map(r => <li key={r.id}>{r.what} <span className="plan-aside">· {r.to} · {r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–'}{r.read ? ' · read' : ' · not read'} · <code>{r.id}</code></span></li>)}</ul> : null}
-          </li>
-        ))}
-      </ul>
-      {n.closing.round ? <>
-        {n.closing.conditions.length ? <>
-          <h4 className="plan-sub">{n.closing.round} closes when <span className="plan-group-n">{n.closing.conditions.filter(c => c.status === 'ok').length} of {n.closing.conditions.length} met</span> <span className="plan-sys">system</span></h4>
-          <ul className="plan-closing plan-conditions">{n.closing.conditions.map(c => (
-            <li key={c.id} data-status={c.status}><b>{c.title ?? c.id}</b> <code>{c.id}</code> <span className="plan-aside">· {c.status}{c.value != null ? ` · ${c.value}${c.target != null ? ` of ${c.target}` : ''}` : ''} · {c.reason}</span></li>
+      <p className="plan-aside plan-now-q">Did anything the line sent (tasks, asks) go unanswered?</p>
+      {allQuiet ? <p className="plan-now-zero">None: {n.noReply.map(p => `${p.name} 0`).join(' · ')}</p> : (
+        <ul className="plan-noreply">
+          {n.noReply.map(p => (
+            <li key={p.key} data-zero={!p.rows.length && !p.reason ? '' : undefined}>
+              <b>{p.name}</b> <span className="plan-group-n">{p.reason ? 'not read' : p.rows.length}</span>
+              {p.reason ? <span className="plan-aside"> · {p.reason}</span> : null}
+              {p.rows.length ? <ul>{p.rows.map(r => <li key={r.id}>{r.what} <span className="plan-aside">· {r.to} · {r.waitedMinutes != null ? `${r.waitedMinutes} min` : '–'}{r.read ? ' · read' : ' · not read'} · <code>{r.id}</code></span></li>)}</ul> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      {c.round ? <>
+        {c.conditions.length ? <>
+          <h4 className="plan-sub">{c.round} closes when <span className="plan-group-n">{met} of {c.conditions.length} met</span> <span className="plan-sys">system</span></h4>
+          <p className="plan-aside plan-now-q">How many of the conditions for closing {c.round} are met · in the ledger's order</p>
+          <ul className="plan-closing plan-conditions">{c.conditions.map(x => (
+            <li key={x.id} data-status={x.status}><b>{x.title ?? x.id}</b> <code>{x.id}</code> <span className="plan-aside">· {x.status}{x.value != null ? ` · ${x.value}${x.target != null ? ` of ${x.target}` : ''}` : ''} · {x.reason}</span>{x.movedBy?.length ? <span className="plan-now-moved"> moved by {x.movedBy.join(', ')}</span> : null}</li>
           ))}</ul>
         </> : null}
-        <h4 className="plan-sub">{n.closing.round} still lacks <span className="plan-group-n">{n.closing.items.length}</span> <span className="plan-sys">system</span></h4>
-        {n.closing.items.length ? <ul className="plan-closing">{n.closing.items.map(i => <li key={i.id}><b>{i.title}</b> <code>{i.id}</code> <span className="plan-aside">· {i.flow ? `${i.flow.kind === 'idle' ? 'not moving' : i.flow.kind} · ${i.flow.what}${i.flow.ago ? ` · ${i.flow.ago}` : ''}` : i.state}</span></li>)}</ul>
-          : <None text="every item of the round is done" />}
-        {n.closing.conditions.length ? null : <p className="plan-aside">The round names no standard in the ledger: what it lacks is its open items.</p>}
+        <h4 className="plan-sub">{c.round} still lacks <span className="plan-group-n">{c.items.length}</span> <span className="plan-sys">system</span></h4>
+        <p className="plan-aside plan-now-q">What of {c.round} is not done yet · grouped by state, the one that wants someone first; the longest stopped first in each</p>
+        {c.groups.length ? c.groups.map(g => (
+          <div key={g.key} className="plan-now-group" data-group={g.key}>
+            <h5 className="plan-now-gh"><i data-s={FLOW_DOT[g.key]} />{g.name} <span className="plan-group-n">{g.items.length}</span></h5>
+            <ul className="plan-closing">{g.items.map(i => (
+              <li key={i.id}><b>{i.title}</b> <code>{i.id}</code>{i.standards?.length ? <span className="plan-now-moved"> → {i.standards.join(', ')}</span> : null}
+                <span className="plan-aside"> · {i.flow?.what ?? i.stateWhy ?? i.state}{i.flow?.ago ? ` · ${i.flow.ago}` : ''}</span></li>
+            ))}</ul>
+          </div>
+        )) : <None text="every item of the round is done" />}
+        {c.conditions.length ? null : <p className="plan-aside">The round names no standard in the ledger: what it lacks is its open items.</p>}
       </> : null}
     </Section>
   )

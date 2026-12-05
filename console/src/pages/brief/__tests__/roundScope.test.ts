@@ -128,11 +128,34 @@ describe('round 3 sections', () => {
     const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     expect(b.plan.now?.closing.conditions).toEqual([
-      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null },
-      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3 },
+      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null, movedBy: [] },
+      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3, movedBy: [] },
     ])
     const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
     expect(html).toContain('R2 closes when')
     expect(html).not.toContain('names no standard')
+  })
+
+  // Task m_01M943ZF6F, 2026-12-05 PROD ~16:50 CT: Now could not be read: who made it, when, what each part answers, in
+  // what order (still lacks mixed waiting, not moving and doing), S5 and I12 looked like one thing twice, and the line's
+  // note gave no age. The column says it is the system's and when; each part its question and order; what is lacking
+  // is grouped by state; a condition names the items that move it.
+  it('says what Now is, groups what the round lacks by state, and ties conditions to their items', () => {
+    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
+    const withStd = { ...ledger,
+      items: (ledger.items ?? []).map((e, n) => n === 0 ? { ...e, standards: [`${L}/S5`] } : e),
+      rounds: (ledger.rounds ?? []).map(r => r.id === R2 ? { ...r, standard_states: [{ id: `${L}/S5`, title: 'five', status: 'unknown', reason: 'no reading' }] } : r) } as unknown as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = b.plan.now!.closing
+    const firstId = (withStd.items ?? [])[0].id.split('/').pop()!
+    if (c.items.some(i => i.id === firstId)) expect(c.conditions[0].movedBy).toContain(firstId)
+    const order = ['Waiting on you', 'Nobody moving', 'Waiting on someone else', 'Being done', 'Not started']
+    expect(c.groups.map(g => order.indexOf(g.name))).toEqual([...c.groups.map(g => order.indexOf(g.name))].sort((x, y) => x - y))
+    expect(c.groups.reduce((n, g) => n + g.items.length, 0)).toBe(c.items.length)
+    const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
+    expect(html).toContain('Worked out by the system')
+    expect(html).toContain('grouped by state')
+    expect(html).toContain('Did anything the line sent')
   })
 })
