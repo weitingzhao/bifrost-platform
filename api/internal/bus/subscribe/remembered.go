@@ -2,7 +2,9 @@ package subscribe
 
 import (
 	"context"
+	"log/slog"
 	"sync"
+	"time"
 )
 
 // rememberedMax bounds the messages kept: a CI run's events (started,
@@ -21,6 +23,10 @@ func Remembered(read CommitMessage) CommitMessage {
 	}
 	var mu sync.Mutex
 	kept := map[string]string{}
+	// read, logged at most once a minute, is how many messages this process
+	// read from Gitea: the Gitea log cannot tell its callers apart (TD-619).
+	var reads int
+	var said time.Time
 	return func(ctx context.Context, repo, sha string) (string, bool, error) {
 		key := repo + "@" + sha
 		mu.Lock()
@@ -30,6 +36,13 @@ func Remembered(read CommitMessage) CommitMessage {
 			return msg, true, nil
 		}
 		msg, ok, err := read(ctx, repo, sha)
+		mu.Lock()
+		reads++
+		if time.Since(said) >= time.Minute {
+			slog.Info("bus: commit messages read from Gitea", "reads", reads)
+			reads, said = 0, time.Now()
+		}
+		mu.Unlock()
 		if err != nil || !ok {
 			return msg, ok, err
 		}
