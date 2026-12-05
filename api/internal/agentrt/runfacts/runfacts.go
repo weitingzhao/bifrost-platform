@@ -19,6 +19,15 @@ import (
 
 var commitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
+// BranchAnnotation is the CI PipelineRun annotation that holds the ref its
+// push named ("" for a push the trigger passes no ref for); BatchRefPrefix is
+// the ref the landing pipeline pushes a batch tip to (infra pipeline-land.yaml
+// def batch: refs/heads/ready/train/<land run>).
+const (
+	BranchAnnotation = "bifrost.io/branch"
+	BatchRefPrefix   = "refs/heads/ready/train/"
+)
+
 var pipelineReason = regexp.MustCompile("^[A-Za-z]{1,64}$")
 
 // PipelineRun is what the runtime records of a finished Tekton PipelineRun, and
@@ -67,6 +76,9 @@ func PipelineRun(run unstructured.Unstructured) (seenfacts.PipelineRun, bool) {
 	f.Repo = run.GetLabels()["bifrost.io/repo"]
 	f.Audit = run.GetLabels()["bifrost.io/trigger"] == landingci.FullCITrigger
 	f.Probe = landingci.UIProbe(run.GetLabels())
+	if branch, ok := run.GetAnnotations()[BranchAnnotation]; ok && f.Kind == "ci" {
+		f.Branched, f.Batch = true, strings.HasPrefix(branch, BatchRefPrefix)
+	}
 	if f.Repo == "" {
 		f.Repo = map[string]string{
 			"bifrost-deliver-platform":      "bifrost-platform",

@@ -63,6 +63,13 @@ type PipelineRun struct {
 	// A failed delivery run's FailedTasks go into its pipeline_seen record.
 	FailedTasks, FailedTests []string
 	FailClass                string
+	// Branched: the run carries the ref its push named (the annotation
+	// bifrost.io/branch, infra trigger-trade-ci.yaml, 2026-12-05). Batch:
+	// that ref is refs/heads/ready/train/<land run>, so the run judged a
+	// landing batch candidate, not one change. A CI run's pipeline_seen
+	// record carries batch only when Branched, so the records of runs
+	// without the annotation keep their body.
+	Branched, Batch bool
 }
 
 func pipelineSeenBody(p PipelineRun) map[string]any {
@@ -72,6 +79,9 @@ func pipelineSeenBody(p PipelineRun) map[string]any {
 		if v != "" {
 			b[k] = v
 		}
+	}
+	if p.Kind == "ci" && p.Branched {
+		b["batch"] = p.Batch
 	}
 	if p.Kind == "delivery" && len(p.FailedTasks) > 0 {
 		// The tasks a failed delivery failed on: the walls a delivery

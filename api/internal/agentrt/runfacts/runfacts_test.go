@@ -285,3 +285,32 @@ func TestAUIProbeRunIsMarked(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-05: metrics line asked to tell batch-candidate CI reds from a seat's own (ci_failures/wall_blocks double counts)
+// A CI run of refs/heads/ready/train/<land run> judged a landing batch; any
+// other ref, an empty one, or no annotation (control) is not one, and only a
+// run with the annotation says so.
+func TestACIRunOfATrainRefIsABatch(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		pipeline, branch  string
+		annotated         bool
+		branched, batched bool
+	}{
+		{"bifrost-ci-platform", "refs/heads/ready/train/land-abcde", true, true, true},
+		{"bifrost-ci-platform", "refs/heads/ready/ci-batch-flag", true, true, false},
+		{"bifrost-ci-infra", "refs/heads/main", true, true, false},
+		{"bifrost-ci-platform", "", true, true, false},
+		{"bifrost-ci-platform", "", false, false, false},
+		{"bifrost-land", "refs/heads/ready/train/land-abcde", true, false, false},
+	} {
+		run := headRun("ci-x", tc.pipeline, time.Now().UTC(), "False", map[string]string{"revision": commitForExternalRecord})
+		if tc.annotated {
+			run.SetAnnotations(map[string]string{BranchAnnotation: tc.branch})
+		}
+		got, ok := PipelineRun(run)
+		if !ok || got.Branched != tc.branched || got.Batch != tc.batched {
+			t.Errorf("%s %q (annotated %v): branched %v batch %v, want %v %v", tc.pipeline, tc.branch, tc.annotated, got.Branched, got.Batch, tc.branched, tc.batched)
+		}
+	}
+}
