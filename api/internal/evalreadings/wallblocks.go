@@ -127,8 +127,11 @@ var sessionReading sync.Map
 // process, over every readout: a fresh process reads thousands, and 8 a
 // readout, three windows at once, in two processes of two environments held
 // Gitea at 3.5 cores and timed the landings out (incident 2026-12-05 09:00
-// CT). The readouts are served partial meanwhile.
-var commitReadSlots = make(chan struct{}, 3)
+// CT). The readouts are served partial meanwhile. Three a process still
+// held Gitea at 3.6 cores while a fresh STG process filled (each read costs
+// Gitea about a third of a core), so one: a fill takes longer, landings keep
+// their headroom.
+var commitReadSlots = make(chan struct{}, 1)
 
 // sessionsOf names the session of each commit (trailersOf).
 func sessionsOf(ctx context.Context, read CommitMessage, commits map[[2]string]bool) (map[[2]string]string, int) {
