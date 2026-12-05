@@ -73,6 +73,7 @@ type Metrics struct {
 	latency  map[httpLatencyKey]*httpLatency
 	tools    toolCalls
 	sessions mcpSessions
+	views    views
 }
 
 func New() *Metrics {
@@ -166,6 +167,9 @@ func (m *Metrics) Middleware(mux *chi.Mux) func(http.Handler) http.Handler {
 			m.record(rctx.RoutePattern(), r.Method, status, elapsed, streamed)
 			m.recordTool(r, status, ww.BytesWritten(), elapsed)
 			m.sessions.record(r, ww.BytesWritten(), elapsed)
+			if status < 400 {
+				m.recordView(r)
+			}
 		})
 	}
 }
@@ -245,4 +249,5 @@ func (m *Metrics) Write(b *strings.Builder) {
 	}
 	m.writeTools(b)
 	m.sessions.write(b)
+	m.views.write(b)
 }

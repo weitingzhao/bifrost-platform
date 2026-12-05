@@ -384,7 +384,7 @@ func (s *Server) Router() http.Handler {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://127.0.0.1:5180", "http://localhost:5180"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Upgrade", "Connection", "X-Bifrost-Session"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Upgrade", "Connection", "X-Bifrost-Session", "X-Bifrost-View"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	}))
