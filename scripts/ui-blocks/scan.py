@@ -23,9 +23,11 @@ Paths default to the workspace layout: the platform checkout this script sits in
 measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
-repository: scans ui_blocks_unregistered, ui_skill_ungenerated, ui_api_direct, ui_api_imports,
+repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
 ui_layer_inverted, ui_layer_unset, ui_layer_order), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
+s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
+(status.checks), so it is not a reading.
 """
 
 import argparse
@@ -295,7 +297,6 @@ def main():
         now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         ui_roots = [ui_src] if has_ui else []
         recs = records({
-            'ui_blocks_unregistered': ('unregistered-block', unregistered, [console_src] + ui_roots),
             'ui_skill_ungenerated': ('hand-written-block-entry', skill_rows, [a.skills] if has_skills else []),
             'ui_api_direct': ('direct-api-v1', [(p, n, '/api/v1') for p, n in direct_console + direct_ui], [console_src] + ui_roots),
             'ui_api_imports': ('api-client-import', imports, [console_src]),
