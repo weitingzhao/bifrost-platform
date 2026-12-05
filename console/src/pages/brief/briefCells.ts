@@ -121,6 +121,8 @@ export type Block = {
   source: string
   /** Why a cell says not measured or too few, one line each, so a phone (no hover) sees it too. */
   notes?: string[]
+  /** The raw errors behind the notes or the empty line, as read: behind the i on the page, whole in the text face. */
+  details?: string[]
   /** The view the address asked for that this block cannot be drawn in: it keeps its table (an agent records a
    *  missing view, brief:no-view). */
   noView?: 'trend' | 'share'
@@ -133,6 +135,20 @@ export type Block = {
 }
 
 export const NOT_MEASURED = 'not measured'
+
+/**
+ * A reason as one line in plain words. A source's raw error (a URL, a query, several lines, a long text) becomes what
+ * failed and how, and the raw text is returned beside it for the i (ci-queue printed a whole Prometheus query address
+ * on the page, 10-cockpit/I21 2026-12-05).
+ */
+export function plainReason(raw: string): { text: string; raw?: string } {
+  const t = raw.trim()
+  if (t.length <= 140 && !/\n|https?:\/\/|query=|[{}<>]/.test(t)) return { text: t }
+  const what = /prometheus|:9090|\/api\/v1\/query/i.test(t) ? 'Prometheus' : 'the source'
+  const status = /\b(?:HTTP|status(?: code)?)[:\s]+(\d{3})\b/i.exec(t)?.[1]
+  const how = /timeout|deadline exceeded|timed out/i.test(t) ? 'timed out' : /connection refused|no such host|dial tcp/i.test(t) ? 'unreachable' : status ? `HTTP ${status}` : null
+  return { text: `${what} could not be read${how ? ` (${how})` : ''}`, raw: t }
+}
 export const NOT_READ_HERE = 'not read here'
 export const NOT_READ_HERE_WHY = 'this platform keeps no PROD records of it; open the address on ops.bifrost.lan'
 

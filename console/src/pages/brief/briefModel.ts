@@ -1,5 +1,5 @@
 import { linesPlanBlock } from './linesBlocks'
-import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, muted, prevText, rowsOf, valueText } from './briefCells'
+import { type Block, type BriefSources, type Evaluation, type Reading, NOT_MEASURED, NOT_READ_HERE, deltaText, plainReason, muted, prevText, rowsOf, valueText } from './briefCells'
 import type { BlockId, BriefSpec, CiBlockId } from './briefSpec'
 import { SERVICE_READINGS, TWO_WINDOW_READINGS, isServiceBlock, serviceBlock } from './servicesBlocks'
 import { drawn } from './briefViews'
@@ -179,8 +179,15 @@ function withNotes(b: Block): Block {
         if (!names.includes(row[0].text)) names.push(row[0].text)
         why.set(c.title, names)
       }
-  const notes = [...(b.notes ?? []), ...[...why].map(([title, names]) => `${names.join(', ')}: ${title}`)]
-  return notes.length ? { ...b, notes } : b
+  const details: string[] = [...(b.details ?? [])]
+  const lines = new Map<string, string[]>()
+  for (const [title, names] of why) {
+    const { text, raw } = plainReason(title)
+    if (raw && !details.includes(raw)) details.push(raw)
+    lines.set(text, [...new Set([...(lines.get(text) ?? []), ...names])])
+  }
+  const notes = [...(b.notes ?? []), ...[...lines].map(([text, names]) => `${names.join(', ')}: ${text}`)]
+  return { ...b, ...(notes.length ? { notes } : {}), ...(details.length ? { details } : {}) }
 }
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
@@ -212,7 +219,8 @@ function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (id === 'needs-owner') return needsOwnerBlock({ ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats, spec.line)
   if (!src.evaluation.ok) {
     const b = ciBlock(id, {}, spec)
-    return { ...b, rows: [], empty: `readings not read: ${src.evaluation.reason}` }
+    const { text, raw } = plainReason(src.evaluation.reason)
+    return { ...b, rows: [], empty: `readings not read: ${text}`, ...(raw ? { details: [raw] } : {}) }
   }
   const b = ciBlock(id, src.evaluation.data, spec)
   const lead = id === 'ci-failures' || id === 'ci-highlights' ? undefined : worseLead(b.rows)
@@ -252,6 +260,7 @@ export function briefDigest(head: string, blocks: Block[], maxRows = DIGEST_ROWS
       out.push(...digestRows(b, maxRows))
     }
     for (const n of b.notes ?? []) out.push(`note: ${n}`)
+    for (const d of b.details ?? []) out.push(`detail: ${d}`)
     out.push(`source: ${b.source}`)
   }
   return out.join('\n')

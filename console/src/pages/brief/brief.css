@@ -289,3 +289,7 @@
   .plan-page .plan-hero-label { font-size: 12.5px; }
   .plan-page .plan-hero-label .plan-aside { display: block; font-size: 12px; }
 }
+/* A source's raw error sits behind the i; inside it, long URLs and queries break anywhere rather than widen the box. */
+.brief-raw { display: flex; align-items: center; gap: 6px; }
+.brief-raw-text { display: block; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.brief-raw-text + .brief-raw-text { margin-top: 6px; }

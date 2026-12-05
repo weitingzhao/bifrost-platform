@@ -3,7 +3,7 @@ import { fetchReleaseWindow } from '@/domains/delivery/api/delivery'
 import { useQuery } from '@tanstack/react-query'
 import { serverFetch } from '@/api/serverContact'
 import {
-  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, ViewState,
+  DenseDataTable, DenseTableBody, DenseTableCell, DenseTableHead, DenseTableHeadRow, DenseTableHeader, DenseTableRow, InfoDot, ViewState,
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
@@ -178,6 +178,7 @@ function BlockView({ block, days }: { block: Block; days: number }) {
         </details>
       ) : <>
         {(block.noView ? block.notes?.slice(1) : block.notes)?.map(n => <p key={n} className="brief-source">{n}</p>)}
+        {block.details?.length ? <RawErrors details={block.details} /> : null}
         <p className="brief-source">{block.source}</p>
       </>}
     </section>
@@ -268,5 +269,14 @@ export function BriefPage() {
       </header>
       {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} />)) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
     </main>
+  )
+}
+
+/** A source's raw errors, behind the i: the page says what failed in plain words, the text as read is one tap away. */
+function RawErrors({ details }: { details: string[] }) {
+  return (
+    <p className="brief-source brief-raw">
+      The error as read <InfoDot label="The error as read">{details.map(d => <span key={d} className="brief-raw-text">{d}</span>)}</InfoDot>
+    </p>
   )
 }
