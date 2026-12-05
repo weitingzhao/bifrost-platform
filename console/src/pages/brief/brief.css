@@ -301,7 +301,8 @@
 .plan-recent b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-recent-line { min-width: 0; overflow-wrap: anywhere; }
 .plan-recent-item { color: var(--muted-foreground); font-size: 12px; margin-right: 6px; }
-.plan-more-recent { display: inline-flex; }
+/* Recent cuts at eight rows at every width (the item rows cut only on a phone). */
+.plan-more-rows.plan-more-recent.plan-more-recent { display: inline-flex; align-items: center; }
 .plan-part { display: grid; gap: 14px; }
 .plan-part > .plan-section + .plan-section { margin-top: 0; }
 @media (max-width: 767px) {

@@ -246,7 +246,7 @@ function Recent({ value }: { value: LinePlanView['recent'] }) {
           {rows.map((r, i) => (
             <li key={`${r.at}-${r.kind}-${i}`} data-kind={r.kind}>
               <time dateTime={r.at} title={r.at}>{r.ago} ago</time>
-              <b>{r.who}</b>
+              <b title={r.who}>{r.who}</b>
               <span className="plan-recent-line"><span className="plan-recent-item">{r.item}</span>{r.text}</span>
             </li>
           ))}
