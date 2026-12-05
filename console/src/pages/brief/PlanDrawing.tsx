@@ -134,6 +134,7 @@ function Measure({ m }: { m: PlanMeasure }) {
       </span>
       <span className="plan-m-num">{m.value}</span>
       <span className="plan-m-sub">{m.sub}</span>
+      <span className="plan-m-bar" aria-hidden {...(m.value === '–' ? { 'data-none': '' } : {})}>{m.fill != null ? <span style={{ width: `${Math.max(0, Math.min(1, m.fill)) * 100}%` }} /> : null}</span>
     </div>
   )
 }
@@ -151,7 +152,7 @@ function GoalRows({ rows, composition }: { rows: PlanGoalRow[]; composition: str
             <Bar bar={g.bar} compact />
             <span className="plan-gr-nums">
               <span><b>{g.bar.percent == null ? '–' : `${g.bar.percent}%`}</b> done</span>
-              <span><b>{g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–'}</b> landed</span>
+              <span title="Work landed: of the commits the goal's items name, the share on PROD (by commits)"><b>{g.bar.commits ? `${landedPercent(g.bar.commits)}%` : '–'}</b> work landed</span>
               <span {...(g.stuck ? { 'data-tone': 'down' } : {})}><b>{g.stuck}</b> stuck</span>
               <span {...(g.onOwner ? { 'data-tone': 'down' } : {})}><b>{g.onOwner}</b> on you</span>
             </span>

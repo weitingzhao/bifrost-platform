@@ -296,3 +296,68 @@ a.plan-gr:hover { border-color: var(--color-info); }
 .plan-goals a { position: relative; min-height: 32px; display: inline-flex; align-items: center; padding: 4px 12px; }
 .plan-goals a[aria-current='page'] { background: color-mix(in srgb, var(--foreground) 12%, transparent); font-weight: 600; }
 @media (pointer: coarse) { .plan-goals a::after { content: ''; position: absolute; inset: -6px -2px; } }
+
+/* The plan page's look (Design line draft 2026-12-05, cockpit/ui-design/plan-page): content on flat cards with a faint
+   edge (glass only in the i popover); three type levels — number, label 13/600, explanation 12.5; five state colours. */
+.plan-page { gap: 10px 12px; }
+.plan-page > .plan-top, .plan-page .plan-gr, .plan-page .plan-m, .plan-page .plan-side > div, .plan-page > .plan-main, .plan-page > .plan-foot { background: var(--card); border: 1px solid var(--card-border); border-radius: 18px; }
+.plan-page > .plan-top { padding: 16px 18px; }
+.plan-page > .plan-main { padding: 12px 16px; }
+.plan-page .plan-side > div { padding: 12px 16px; min-width: 0; }
+.plan-page .plan-side > div:empty { display: none; }
+.plan-page > .plan-foot { padding: 10px 16px; }
+.plan-page .plan-section h3 { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted-foreground); border-bottom: 0; padding-bottom: 0; }
+.plan-page .plan-goal-text { font-size: 15px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.plan-page .plan-hero-num { font-size: 40px; font-weight: 650; letter-spacing: -0.01em; }
+.plan-page .plan-bar-track { height: 12px; border-radius: 999px; }
+.plan-page .plan-bar-track .plan-seg { font-size: 0; }
+.plan-page .plan-legend { font-size: 12.5px; gap: 4px 14px; }
+.plan-page .plan-dot { border-radius: 50%; width: 8px; height: 8px; }
+.plan-page .plan-goals { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); margin-top: 6px; }
+.plan-page .plan-goals a { border: 0; min-height: 34px; padding: 0 14px; font-size: 12.5px; font-weight: 600; }
+.plan-page .plan-goals a[aria-current='page'] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); }
+/* Measures: label and i, the number, two lines of explanation, a 5px bar on the bottom edge; dashed when not measured. */
+.plan-page .plan-m { padding: 10px 12px 11px; gap: 3px; }
+.plan-page .plan-m-label { font-size: 13px; font-weight: 600; }
+.plan-page .plan-m-num { font-size: 26px; font-weight: 650; line-height: 1.15; }
+.plan-page .plan-m-sub { font-size: 12.5px; min-height: 34px; margin-bottom: 4px; }
+.plan-page .plan-m[data-tone='down'] { border-color: color-mix(in srgb, var(--color-lamp-red) 55%, var(--card-border)); }
+.plan-m-bar { display: flex; height: 5px; border-radius: 999px; overflow: hidden; background: var(--look-track, color-mix(in srgb, var(--foreground) 10%, transparent)); margin-top: auto; }
+.plan-m-bar > span { display: block; background: var(--color-info); }
+.plan-m[data-measure='done'] .plan-m-bar > span, .plan-m[data-measure='trust'] .plan-m-bar > span { background: var(--color-lamp-green); }
+.plan-m-bar[data-none] { background: none; height: 0; border-top: 1px dashed var(--muted-foreground); border-radius: 0; margin-bottom: 2px; }
+.plan-page .plan-i summary { width: 20px; height: 20px; border: 0; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); color: var(--muted-foreground); font-weight: 600; }
+.plan-page .plan-i[open] p { border-radius: 18px; padding: 12px 14px; font-size: 12.5px; background: var(--popper-bg, var(--popover, var(--background))); border: 0; box-shadow: var(--popper-shadow, 0 8px 24px -12px color-mix(in srgb, var(--foreground) 45%, transparent)), inset 0 0 0 .5px var(--popper-border, var(--card-border)); -webkit-backdrop-filter: var(--popper-filter); backdrop-filter: var(--popper-filter); }
+/* Goals overview: one row per goal, the share as a bar as wide as the goal's part of the plan. */
+.plan-page .plan-gr { padding: 8px 14px; min-height: 40px; }
+.plan-page .plan-gr-share { height: 10px; border-radius: 999px; background: var(--look-track, color-mix(in srgb, var(--foreground) 10%, transparent)); }
+.plan-page .plan-gr-share em { position: static; display: block; margin-top: 3px; padding: 0; font-size: 12px; color: var(--muted-foreground); }
+.plan-page .plan-gr-share { overflow: visible; margin-bottom: 15px; }
+.plan-page .plan-gr-share span { border-radius: 999px; background: color-mix(in srgb, var(--color-info) 45%, transparent); }
+.plan-page .plan-gr-nums { font-size: 12.5px; }
+.plan-page .plan-composition { font-size: 12.5px; margin: 4px 0 0; }
+@media (min-width: 1200px) {
+  .plan-page { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
+  .plan-page > .plan-measures { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .plan-page .plan-side { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; }
+}
+@media (max-width: 767px) {
+  .plan-page .plan-hero-num { font-size: 32px; }
+  .plan-page .plan-m { border-radius: 14px; padding: 7px 11px; }
+  .plan-page .plan-m-num { font-size: 21px; }
+  .plan-page .plan-m-sub { min-height: 0; font-size: 12px; }
+  .plan-page .plan-gr { border-radius: 14px; }
+  .plan-page > .plan-top { padding: 11px 14px; }
+  /* The seven-day chart stays on desktop and tablet; on a phone the first screen keeps goal, numbers and Needs you. */
+  .plan-page .plan-spark { display: none; }
+}
+/* Touch: every control on the plan page reaches 40px and no text is under 12px on a phone (baseline 2026-12-05 on
+   PROD 10-cockpit at 390: 40 of 40 controls under 40px, 85 texts under 12px). */
+@media (max-width: 767px) {
+  .plan-page .plan-goals a { min-height: 40px; }
+  .plan-page .plan-i summary { width: 40px; height: 40px; margin: -10px -10px -10px 0; background: radial-gradient(circle, var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)) 10px, transparent 10.5px); font-size: 12px; }
+  .plan-page .plan-i summary::after { inset: 0; }
+  .plan-page .plan-more-rows { min-height: 44px; width: 100%; font-size: 12.5px; }
+  .plan-page .plan-where summary, .plan-page .brief-method summary, .plan-page summary { min-height: 40px; display: flex; align-items: center; font-size: 12px; }
+  .plan-page .plan-goal-tag, .plan-page .plan-item-key, .plan-page .plan-mini-n, .plan-page .plan-row-changed, .plan-page .plan-row-due { font-size: 12px; }
+}

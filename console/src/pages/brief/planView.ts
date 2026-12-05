@@ -85,7 +85,8 @@ export type PlanSectionId = (typeof PLAN_SECTIONS)[number]
  *  a second one, and how it is measured (shown behind the tile's i, never in the body). value "–" with the sub saying
  *  what is not read or not measured. */
 export type PlanMeasureId = 'scope' | 'done' | 'time' | 'flow' | 'deps' | 'owner' | 'trust' | 'cost'
-export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub: string; tone?: 'down'; note: string }
+/** fill: the share drawn on the tile's bottom bar (0–1); null draws an empty track, and a value of '–' a dashed line (not measured). */
+export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub: string; tone?: 'down'; note: string; fill?: number | null }
 
 /** A goal as the plan's next layer (§六): its share of the plan's items, its own bar and landed commits, how many of
  *  its open items are stuck (waiting, overdue, failed) and how many wait on the Owner. The row of items under no goal
@@ -162,6 +163,8 @@ export type Rollup = {
   items_done?: number
   items_open?: number
   items_unknown?: number
+  /** Unknown items that name what measures them: not started, counted as 0 done (items-v2). */
+  items_not_started?: number
   /** Every item the rollup sums, unmeasured ones included (items-v2). */
   items_total?: number
   by_state?: Partial<Record<string, number>>
@@ -184,12 +187,14 @@ export function barOf(r: Rollup | undefined, counted: Partial<Record<string, num
   const segs = SEG_ORDER.map(state => ({ state, label: SEG_LABEL[state], count: by[state] })).filter(s => s.count > 0)
   const done = r?.items_done ?? by.ok
   const evidenced = done + (r?.items_open ?? 0)
-  // items-v2 counts every item, unmeasured ones included (items_total); items-v1 only those with evidence.
+  // items-v2: the percent's denominator is done + open + not started ("counted"); the items nothing measures are the rest
+  // of items_total, said apart. Writing items_total as the denominator read "7 of 20" beside 38.9% (7 of 18), 2026-12-05.
   const total = typeof r?.items_total === 'number' && r.items_total > 0 ? r.items_total : null
+  const countedN = total != null && typeof r?.items_not_started === 'number' ? done + (r?.items_open ?? 0) + r.items_not_started : null
   return {
     segs,
     percent: typeof r?.percent_done === 'number' ? r.percent_done : null,
-    percentOf: total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
+    percentOf: countedN != null && total != null ? `${done} of ${countedN} counted${total > countedN ? ` · ${total - countedN} not counted` : ''}` : total != null ? `${done} of ${total} items` : `${done} of ${evidenced} items with evidence`,
     commits: typeof r?.commits_done === 'number' && typeof r?.commits_total === 'number' && r.commits_total > 0 ? { done: r.commits_done, total: r.commits_total } : null,
   }
 }

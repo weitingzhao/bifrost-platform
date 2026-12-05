@@ -26,7 +26,7 @@ const ledger: LedgerLine = {
   ] },
   handed_out: [item('I10', { parent: '5-approvals/G1', title: 'card actions to delivery', handed_to: { line: '10-cockpit', at: '2026-12-04T22:00:00Z' }, status: 'info' })],
   handed_in: [{ id: '11-station/I12', title: 'roster read to UI', from_line: '11-station' }],
-  rollup: { items_done: 2, items_open: 6, items_total: 8, percent_done: 25, commits_done: 3, commits_total: 5, by_state: { ok: 2, pending: 2, unknown: 1, warn: 1, boundary: 2 } },
+  rollup: { items_done: 2, items_open: 6, items_not_started: 0, items_total: 8, percent_done: 25, commits_done: 3, commits_total: 5, by_state: { ok: 2, pending: 2, unknown: 1, warn: 1, boundary: 2 } },
 }
 const plan = () => { const b = linePlanBlock('5-approvals', { ok: true, data: ledger }, at); if (b.plan?.kind !== 'line') throw new Error('no line plan'); return { b, p: b.plan } }
 
@@ -53,7 +53,8 @@ describe('plan page', () => {
       ['G1', 3, 38, 33.3, 2], ['G2', 4, 50, 25, 0], ['no goal', 1, 13, 0, 1],
     ])
     expect(p.goalRows[1].bar.commits).toEqual({ done: 2, total: 4 })
-    expect(p.composition).toBe('2 of 8 items = G1 1 of 3 items + G2 1 of 4 items + no goal 0 of 1 items')
+    // The denominator is what the percent counts (2026-12-05: "7 of 20 items" stood beside 38.9%, which is 7 of 18).
+    expect(p.composition).toBe('2 of 8 counted = G1 1 of 3 counted + G2 1 of 4 counted + no goal 0 of 1 counted')
     // The text face carries the same overview (as=text).
     expect(b.notes?.join('\n')).toContain('Goals of the plan: G1 38% of the items (3)')
   })
