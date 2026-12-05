@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -316,13 +317,19 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 			}
 			version := fmt.Sprint(ver)
 			by := map[string][]CiterRef{}
-			same, err := sameTextAsBefore(ctx, tx, r, int(ver))
+			prev, hasPrev, err := textBefore(ctx, tx, r, int(ver))
 			if err != nil {
 				return err
 			}
-			// A text version whose text is the version before's (only a
-			// measure moved) changes nothing a citing place says: recorded as
-			// told, with no letters.
+			cur, _ := r.Body["text"].(string)
+			same := hasPrev && prev == cur && op != "repeal"
+			changed := ""
+			if hasPrev && !same {
+				changed = changedClauses(prev, cur)
+			}
+			// A version whose text is the version before's (only a measure or
+			// the frame moved, by a text version or by a law ticket) changes
+			// nothing a citing place says: recorded as told, with no letters.
 			for _, c := range citersOf(idx, code) {
 				if same {
 					break
@@ -341,7 +348,7 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 					unseated = append(unseated, d)
 					continue
 				}
-				body := citersLetter(code, version, op, d, by[d], idx.CommitSet, at, r.At)
+				body := citersLetter(code, version, op, changed, d, by[d], idx.CommitSet, at, r.At)
 				for _, to := range owners {
 					if err := n.Post(ctx, tx, to, body); err != nil {
 						return err
@@ -366,29 +373,113 @@ func NotifyCiters(ctx context.Context, db eventlog.DB, n CitersNotify, now time.
 	return sent, err
 }
 
-// sameTextAsBefore says whether r, a text or text_revert record, carries the
-// same law text as the version before it.
-func sameTextAsBefore(ctx context.Context, tx pgx.Tx, r eventlog.Row, ver int) (bool, error) {
+// textBefore is the law text of the version before r, when r is a text,
+// text_revert or amend record and that version is recorded.
+func textBefore(ctx context.Context, tx pgx.Tx, r eventlog.Row, ver int) (string, bool, error) {
 	op, _ := r.Body["op"].(string)
 	law, _ := r.Body["law"].(string)
-	if (op != "text" && op != "text_revert") || law == "" || ver < 2 {
-		return false, nil
+	if (op != "text" && op != "text_revert" && op != "amend") || law == "" || ver < 2 {
+		return "", false, nil
 	}
 	vs, err := lawVersions(ctx, tx, law)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	prev, ok := vs[ver-1]
-	return ok && prev.Body["text"] == r.Body["text"], nil
+	if !ok {
+		return "", false, nil
+	}
+	t, ok := prev.Body["text"].(string)
+	return t, ok, nil
+}
+
+// changedClauses names the clauses whose text differs between two versions of
+// a law, cut the way the register cuts them (一、二、… or 1. 2.): 「七」,
+// 「新加 八」, 「删了 三」; 「正文」 for a law without clauses. A reader then
+// checks only the places citing those (LAW-20 三).
+func changedClauses(before, after string) string {
+	b, a := clauseBodies(before), clauseBodies(after)
+	if len(b) == 0 && len(a) == 0 {
+		return "正文"
+	}
+	ns := map[int]bool{}
+	for n := range b {
+		ns[n] = true
+	}
+	for n := range a {
+		ns[n] = true
+	}
+	keys := make([]int, 0, len(ns))
+	for n := range ns {
+		keys = append(keys, n)
+	}
+	sort.Ints(keys)
+	var out []string
+	for _, n := range keys {
+		x, inB := b[n]
+		y, inA := a[n]
+		name := clauseName(n)
+		switch {
+		case !inB:
+			out = append(out, "新加 "+name)
+		case !inA:
+			out = append(out, "删了 "+name)
+		case x != y:
+			out = append(out, name)
+		}
+	}
+	return strings.Join(out, "、")
+}
+
+// clauseBodies is a law's text by clause number, the text before the first
+// clause as 0; nil for a law without clauses.
+func clauseBodies(text string) map[int]string {
+	re, cn := clauseCN, true
+	locs := re.FindAllStringSubmatchIndex(text, -1)
+	if len(locs) == 0 {
+		re, cn = clauseN, false
+		locs = re.FindAllStringSubmatchIndex(text, -1)
+	}
+	if len(locs) == 0 {
+		return nil
+	}
+	out := map[int]string{0: strings.TrimSpace(text[:locs[0][0]])}
+	for i, l := range locs {
+		end := len(text)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		num := text[l[2]:l[3]]
+		n := 0
+		if cn {
+			n = cnNumber(num)
+		} else {
+			n, _ = strconv.Atoi(num)
+		}
+		if n > 0 {
+			out[n] = strings.TrimSpace(text[l[1]:end])
+		}
+	}
+	return out
+}
+
+func clauseName(n int) string {
+	if n == 0 {
+		return "条款之前的引言"
+	}
+	return cnNumeral(n)
 }
 
 // citersLetter lists each place at the commit the index read it at
 // (repo@sha:file:line): the line numbers are that commit's, and a file moved
 // on since shows other lines at its head.
-func citersLetter(code, version, op, domain string, refs []CiterRef, commits map[string]string, indexAt, recordedAt time.Time) string {
+func citersLetter(code, version, op, changed, domain string, refs []CiterRef, commits map[string]string, indexAt, recordedAt time.Time) string {
 	what := map[string]string{"add": "立了", "amend": "改了", "repeal": "废了", "text": "改了文字", "text_revert": "撤回了文字版本"}[op]
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s（第 %s 版）。%s 领域里有 %d 处引用它，请核对这些地方说的还对不对（LAW-20 三：引用跟着被引的一起改）。\n", code, what, version, domain, len(refs))
+	if changed != "" {
+		fmt.Fprintf(&b, "这一版正文改的是：%s。只引用别的条款的地方说的还和以前一样；改前改后的原文：get_laws、修法卡的 before/after。\n", changed)
+	}
 	if recordedAt.Sub(indexAt) > citersStale {
 		fmt.Fprintf(&b, "引用清单是 %s 的，比这次改动早 7 天以上，可能不全。\n", indexAt.UTC().Format("2006-01-02"))
 	}

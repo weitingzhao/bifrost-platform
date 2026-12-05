@@ -171,3 +171,46 @@ func TestCitersLettersSkipAMeasureOnlyVersion(t *testing.T) {
 		t.Fatal("a version that changes the text wrote no letter")
 	}
 }
+
+// 2026-12-05: law ticket #899 amended seven laws; three of them (LAW-11, 15, 17) kept their
+// text and moved only standards, yet every citing domain got a letter, and the lines asked the
+// legislation line which clauses had changed (foundation: about 130 places). A ticket that keeps
+// the text writes no letter; one that changes it names the clauses it changed.
+func TestCitersLettersForATicketNameTheChangedClauses(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	lawsForText(t, w)
+	_, err := lawstore.RecordCiters(ctx, w.rt, actor.Writer{Actor: "controller"}, citersIndex(5))
+	ok(t, err)
+	var letters []string
+	n := lawstore.CitersNotify{Owners: func(string) []string { return []string{"thread:x"} },
+		Post: func(_ context.Context, _ pgx.Tx, _ string, body string) error { letters = append(letters, body); return nil }}
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	text := "一、Agents answer within 2 days.\n二、See LAW-1 一."
+	std := []lawstore.LawStandard{{ID: "s1", Standard: "x", Measure: "count y, by week"}}
+	keep := lawstore.LawCard{ApprovalID: "appr_00000000000000c1", Number: 931, Op: "amend", Law: "4", Before: text, After: text, Standards: std}
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{keep})
+	ok(t, err)
+	letters = nil
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if len(letters) != 0 {
+		t.Fatalf("a ticket that keeps the text wrote %d letters", len(letters))
+	}
+	// Positive control: a ticket that changes clause 二 and adds 三 is told, and says so.
+	after := "一、Agents answer within 2 days.\n二、See LAW-1 一 and LAW-10.\n三、A new clause."
+	change := lawstore.LawCard{ApprovalID: "appr_00000000000000c2", Number: 932, Op: "amend", Law: "4", Before: text, After: after, Standards: std}
+	_, err = lawstore.RegisterCards(ctx, w.rt, []lawstore.LawCard{change})
+	ok(t, err)
+	_, err = lawstore.NotifyCiters(ctx, w.rt, n, time.Now())
+	ok(t, err)
+	if len(letters) == 0 {
+		t.Fatal("a ticket that changes the text wrote no letter")
+	}
+	var env struct{ Text string }
+	ok(t, json.Unmarshal([]byte(letters[0]), &env))
+	if !strings.Contains(env.Text, "这一版正文改的是：二、新加 三。") {
+		t.Fatalf("the letter does not name the changed clauses: %s", env.Text)
+	}
+}
