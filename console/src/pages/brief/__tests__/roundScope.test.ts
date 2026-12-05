@@ -102,4 +102,15 @@ describe('round 3 sections', () => {
     expect(without.plan.idle).toBeUndefined()
     expect(without.sections?.find(s => s.id === 'idle')?.rows).toEqual([])
   })
+
+  // Letter m_01M93SD7EP, 2026-12-05 PROD 13:02 CT: with goal=G2 in the address the goal switch offered All / G2 only
+  // (the ledger was read cut to G2) and the head said the ledger was last written 12:16 CT where All said 12:50.
+  it('offers every goal and the whole ledger\'s last write under one goal, and cuts through nested parents', () => {
+    const late = { ...ledger, items: [...(ledger.items ?? []), item('I27', 'G1', { since: '2026-12-05T17:50:00Z' }), item('I30', 'I21', { since: '2026-12-05T06:00:00Z', round: R2 })] } as unknown as LedgerLine
+    const b = linePlanBlock(L, { ok: true, data: late }, at, false, undefined, null, {}, 'G2')
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    expect(b.plan.goals.map(g => g.id)).toEqual(['G1', 'G2'])
+    expect(b.plan.lastWrite).toBe('2026-12-05T17:50:00Z')
+    expect(b.plan.inProgress.map(i => i.id)).toContain('I30')
+  })
 })

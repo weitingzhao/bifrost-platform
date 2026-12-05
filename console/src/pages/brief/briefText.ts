@@ -229,7 +229,7 @@ export async function readBriefSources(spec: BriefSpec, get: PlatformGet): Promi
       : readOne('per-day readings', () => get(`/api/v1/readings/evaluation?${new URLSearchParams({ series: 'day', days: String(spec.days), name: plan.series.join(',') })}`), evaluationOf),
     plan.reach ? readOne('delivery', () => readReach((_read, _params, path) => get(path)), b => b as Reach) : Promise.resolve(undefined),
     plan.seats ? readOne('seats', () => get('/api/v1/catalog/seats'), seatsOf) : Promise.resolve(undefined),
-    plan.ledger ? readOne('ledger', () => get(ledgerPath(plan.ledger as string, spec.goal)), ledgerOf) : Promise.resolve(undefined),
+    plan.ledger ? readOne('ledger', () => get(ledgerPath(plan.ledger as string)), ledgerOf) : Promise.resolve(undefined),
     plan.owner ? readOne('requests', () => get(REQUESTS_PATH), requestsOf) : Promise.resolve(undefined),
     plan.owner ? readOne('questions', () => get(QUESTIONS_PATH), questionsOf) : Promise.resolve(undefined),
     plan.workforce ? readOne('workforce', () => get(WORKFORCE_PATH), aliveMapOf) : Promise.resolve(undefined),

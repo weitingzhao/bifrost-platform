@@ -126,8 +126,7 @@ export const goalIdOf = (line: string, goal: string) => (goal.includes('/') ? go
 /** The line's ledger read; with a goal, ?parent= cuts it to that goal and what sits under it, with the goal's rollup
  *  (a platform without the parameter answers the whole line, and the block cuts it itself). */
 /** done=all: every done item, so stages, rounds and the done list count all of them, not the newest five. */
-export const ledgerPath = (line: string, goal: string | null = null) =>
-  `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}?days=${PLAN_DAYS}${goal ? `&parent=${encodeURIComponent(goalIdOf(line, goal))}` : ''}&done=all`
+export const ledgerPath = (line: string) => `/api/v1/agentrt/ledger/lines/${encodeURIComponent(line)}?days=${PLAN_DAYS}&done=all`
 
 /** The line out of the platform's answer. When it carries done.all, that list is the line's done items and their count;
  *  a platform or engine that does not pass done=all leaves the newest five and the page says how many it counted. */
@@ -248,7 +247,13 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   if (goalId && !theGoal) return { ...base, rows: [], empty: `no goal ${goal} in ${line}'s ledger${goals.length ? ` (its goals: ${goals.map(g => short(g.id)).join(', ')})` : ' (it keeps none)'}` }
   // A platform that took ?parent= answers only that goal (through nested parents too); else cut by each parent here.
   const cutByPlatform = goalId != null && goals.length === 1 && goals[0].id === goalId
-  const under = (e: { parent?: string }) => !goalId || e.parent === goalId
+  // Under the goal through nested parents too (an item under an item under the goal).
+  const parentIdOf = new Map([...(read.data.items ?? []), ...(read.data.done?.recent ?? [])].map(e => [e.id, e.parent]))
+  const under = (e: { parent?: string }) => {
+    if (!goalId) return true
+    for (let p = e.parent, n = 0; p && n < 20; p = parentIdOf.get(p), n++) if (p === goalId) return true
+    return false
+  }
   // The rounds on this view: the goal's own; under All only rounds over several goals (no goal of their own).
   const hereRounds = allRounds.filter(r => goalOfRound(r) === goalId)
   // With rounds here, every section counts the picked round's items; its standards are the round's own when it names them.
@@ -432,7 +437,8 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
     standardsMet: standardList.filter(s => s.status === 'ok').length, standards: standardList.length,
   }
-  const all = [...open, ...done, ...(l.decided ?? [])]
+  // The whole ledger's last write, whatever the view counts: a goal or a round shows the same time as All.
+  const all = [...(read.data.items ?? []), ...(read.data.done?.recent ?? []), ...(read.data.decided ?? [])]
   const lastWrite = all.map(e => e.changed_at ?? e.since ?? '').sort().at(-1) || null
   const days = daysOf(l.daily)
   const changed = {
@@ -629,7 +635,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(split.length ? [`Items with the same Work key read different states: ${split.join('; ')}; reported to the ledger's line (approvals).`] : []),
       `Measured by: of the ${open.length} open items, ${measured.reading} cite a standard bound to a reading (it says whether they landed), ${measured.commits} are measured by their Work key's commits reaching PROD, ${measured.items} by the items of other lines that deliver them, ${measured.self} only by the line's own word on how (measure), ${measured.none} by nothing. ${servedBy ? "The ledger's measured_by." : "Read from the items' fields: this ledger serves no measured_by."}`,
       ...(delivered.length ? [`Delivered by other lines (their items' states and progress read as the item's own, one level deep): ${delivered.map(e => `${short(e.id)} ← ${deliveredByOf(e).map(d => `${d.line} ${d.items.join(', ')}`).join('; ')}`).join(' · ')}.`] : []),
-      ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's own parent: this ledger read took no ?parent= (items nested under another item are left out).`] : []),
+      ...(goalId ? [cutByPlatform ? `Cut to ${short(goalId)} by the ledger (?parent=), with the goal's rollup.` : `Cut to ${short(goalId)} here, by each item's parent, through nested parents.`] : []),
       ...(bar.commits ? ['Two counts, apart: items done counts items (the ledger\'s rule below), an item only when all of it is done; work landed counts every commit the items name that has reached PROD, done items or not.'] : []),
       ...(r.rule ? [`Done share: ${r.rule}.`] : []),
     ],

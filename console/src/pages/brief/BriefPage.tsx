@@ -228,7 +228,7 @@ export function BriefPage() {
   const unanswered = useQuery({ queryKey: ['brief', 'unanswered', taskSession], queryFn: ({ signal }) => fetchUnanswered(taskSession!, Date.now(), signal), enabled: plan.tasks && Boolean(taskSession), staleTime: 30_000, retry: false, ...live })
   const debt = useQuery({ queryKey: ['brief', 'debt', spec.line], queryFn: ({ signal }) => fetchLineDebt(spec.line!, signal), enabled: plan.debt, staleTime: 300_000, retry: false })
   const lineage = useQuery({ queryKey: ['brief', 'lineage'], queryFn: ({ signal }) => fetchLineage(signal), enabled: plan.lineage, staleTime: 30_000, retry: false, ...live })
-  const ledger = useQuery({ queryKey: spec.goal ? ['brief', 'ledger', plan.ledger, spec.goal] : ['brief', 'ledger', plan.ledger], queryFn: ({ signal }) => fetchLedger(plan.ledger as string, signal, spec.goal), enabled: plan.ledger != null, staleTime: 60_000, retry: false, ...live })
+  const ledger = useQuery({ queryKey: ['brief', 'ledger', plan.ledger], queryFn: ({ signal }) => fetchLedger(plan.ledger as string, signal), enabled: plan.ledger != null, staleTime: 60_000, retry: false, ...live })
   const ownerRequests = useQuery({ queryKey: ['brief', 'owner-requests'], queryFn: ({ signal }) => fetchOwnerRequests(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
   const ownerQuestions = useQuery({ queryKey: ['brief', 'owner-questions'], queryFn: ({ signal }) => fetchOwnerQuestions(signal), enabled: plan.owner, staleTime: 30_000, retry: false })
   const workforce = useQuery({ queryKey: ['brief', 'workforce'], queryFn: ({ signal }) => fetchAliveMap(signal), enabled: plan.workforce, staleTime: 30_000, retry: false, ...live })

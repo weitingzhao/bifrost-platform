@@ -945,7 +945,6 @@ describe('line-plan', () => {
   // 2026-12-04, approvals line (c516157a7): the line read takes ?parent=<goal> and answers that goal alone with its
   // rollup; items may name delivered_by (other lines' items) whose states and progress are theirs.
   it('reads the goal the ledger cut with ?parent=, and says which lines deliver an item', () => {
-    expect(ledgerPath('10-cockpit', 'G2')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&parent=10-cockpit%2FG2&done=all')
     expect(ledgerPath('10-cockpit')).toBe('/api/v1/agentrt/ledger/lines/10-cockpit?days=7&done=all')
     const cut = {
       ...ledger,
@@ -967,11 +966,11 @@ describe('line-plan', () => {
   // answered 400 to a parameter a read does not take, and both plan blocks read nothing. The engine is asked with days
   // (and parent) first, and again with only what an older engine takes when it says it takes no such parameter.
   it('asks the engine\'s ledger reads again with less when it takes no such parameter', async () => {
-    expect(LEDGER_LINE_ENGINE_ASKS('10-cockpit', 'G2')).toEqual([{ line: '10-cockpit', days: '7', parent: '10-cockpit/G2', done: 'all' }, { line: '10-cockpit' }])
+    expect(LEDGER_LINE_ENGINE_ASKS('10-cockpit')).toEqual([{ line: '10-cockpit', days: '7', done: 'all' }, { line: '10-cockpit' }])
     expect(LEDGER_LINES_ENGINE_ASKS).toEqual([{ days: '7' }, {}])
     const seen: Record<string, string>[] = []
     const older = (p: Record<string, string>) => { seen.push(p); return p.days ? Promise.reject(new Error('ledger-line (engine): UI engine not reached: HTTP 400: ledger-line takes no parameter days')) : Promise.resolve('whole') }
-    await expect(askInTurn(LEDGER_LINE_ENGINE_ASKS('10-cockpit', null), older)).resolves.toBe('whole')
+    await expect(askInTurn(LEDGER_LINE_ENGINE_ASKS('10-cockpit'), older)).resolves.toBe('whole')
     expect(seen).toEqual([{ line: '10-cockpit', days: '7', done: 'all' }, { line: '10-cockpit' }])
     await expect(askInTurn([{ line: 'x' }, {}], () => Promise.reject(new Error('HTTP 404: no goal')))).rejects.toThrow('404')
   })

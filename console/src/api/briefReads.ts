@@ -4,7 +4,7 @@ import { readThroughEngine } from '@/api/engineGroupRead'
 import { serverFetch } from '@/api/serverContact'
 import { type Reach, readReach } from '@/pages/brief/reachBlock'
 import { type SeatEntry, seatsOf } from '@/pages/brief/briefCells'
-import { CARDS_PATH, PLAN_DAYS, type LedgerLine, goalIdOf, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
+import { CARDS_PATH, PLAN_DAYS, type LedgerLine, ledgerOf, ledgerPath } from '@/pages/brief/lineBlocks'
 import { type LedgerLines, LINES_PATH, ledgerLinesOf } from '@/pages/brief/linesBlocks'
 import { type AliveMap, WORKFORCE_PATH, aliveMapOf } from '@/pages/brief/aliveBlocks'
 import { type Lineage, LINEAGE_PATH, lineageOf } from '@/pages/brief/liveActivity'
@@ -116,11 +116,12 @@ export async function fetchSeats(signal?: AbortSignal): Promise<SeatEntry[]> {
   }, signal))
 }
 
-/** What the engine's ledger reads are asked with, fullest first: with the days of moves (and the goal, for one line),
- *  then only what an older engine takes. An engine answers 400 "takes no parameter" to one it does not take
+/** What the engine's ledger reads are asked with, fullest first: with the days of moves, then only what an older
+ *  engine takes. The whole line, never one goal (?parent=): the page cuts to a goal itself, so its goal switch always
+ *  offers every goal. An engine answers 400 "takes no parameter" to one it does not take
  *  (事故 2026-12-04 PROD: both plan blocks read nothing); the next ask is made then, and the block says what it lacks. */
-export const LEDGER_LINE_ENGINE_ASKS = (line: string, goal: string | null): Record<string, string>[] => [
-  { line, days: String(PLAN_DAYS), ...(goal ? { parent: goalIdOf(line, goal) } : {}), done: 'all' },
+export const LEDGER_LINE_ENGINE_ASKS = (line: string): Record<string, string>[] => [
+  { line, days: String(PLAN_DAYS), done: 'all' },
   { line },
 ]
 export const LEDGER_LINES_ENGINE_ASKS: Record<string, string>[] = [{ days: String(PLAN_DAYS) }, {}]
@@ -137,9 +138,9 @@ export async function askInTurn<T>(asks: Record<string, string>[], ask: (params:
 }
 
 /** One line's ledger (line-plan), through the engine's ledger read, else the platform's answer. */
-export async function fetchLedger(line: string, signal?: AbortSignal, goal: string | null = null): Promise<LedgerLine> {
-  return ledgerOf(await askInTurn(LEDGER_LINE_ENGINE_ASKS(line, goal), params => readThroughEngine<unknown>('agents', 'ledger-line', params, async () => {
-    const r = await authedFetch('ledger', ledgerPath(line, goal), signal ? { signal } : {})
+export async function fetchLedger(line: string, signal?: AbortSignal): Promise<LedgerLine> {
+  return ledgerOf(await askInTurn(LEDGER_LINE_ENGINE_ASKS(line), params => readThroughEngine<unknown>('agents', 'ledger-line', params, async () => {
+    const r = await authedFetch('ledger', ledgerPath(line), signal ? { signal } : {})
     return r.json() as Promise<unknown>
   }, signal)))
 }
