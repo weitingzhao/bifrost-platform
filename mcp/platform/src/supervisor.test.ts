@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { LIST_CHANGED, Relay, startCommit, wantedCommit, type Git } from './supervisor.js'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { LIST_CHANGED, Relay, buildServer, serverArgs, serverBundle, startCommit, wantedCommit, type Git } from './supervisor.js'
 
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)
@@ -74,4 +76,34 @@ test('a server starts from the newest ready copy on want\'s line', () => {
   assert.equal(startCommit(git, want, root), B, 'newest complete copy on want\'s line; C half-made, D off the line')
   ready(want, 500)
   assert.equal(startCommit(git, want, root), want, 'want ready: want')
+})
+
+// Origin: 事故 2026-12-05, twenty sessions reconnecting at once on a loaded machine: every child compiled the
+// server under tsx at start and initialize went past the client's 30 s. A runtime copy carries the server
+// prebuilt and the child runs it under plain node; a copy whose build fails still runs, from the sources.
+test('a runtime copy runs its server prebuilt, and from the sources when the build fails', () => {
+  const modules = join(dirname(fileURLToPath(import.meta.url)), '..', 'node_modules')
+  const copy = (index: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcp-bundle-'))
+    const pkg = join(dir, 'mcp', 'platform')
+    mkdirSync(join(pkg, 'src'), { recursive: true })
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ type: 'module' }))
+    symlinkSync(modules, join(pkg, 'node_modules'))
+    writeFileSync(join(pkg, 'src', 'two.ts'), 'export const two: number = 2\n')
+    writeFileSync(join(pkg, 'src', 'index.ts'), index)
+    return dir
+  }
+
+  const good = copy("import { two } from './two.js'\nimport { z } from 'zod'\nconsole.log(z.number().parse(two) + 1)\n")
+  assert.equal(buildServer(good), true)
+  assert.deepEqual(serverArgs(good), [serverBundle(good)])
+  assert.equal(execFileSync(process.execPath, serverArgs(good), { encoding: 'utf8' }).trim(), '3')
+  assert.equal(buildServer(good), true)
+
+  const bad = copy('export const = ;\n')
+  assert.equal(buildServer(bad), false)
+  assert.equal(existsSync(serverBundle(bad)), false)
+  const args = serverArgs(bad)
+  assert.equal(args[0], '--import')
+  assert.match(args[2], /src[/\\]index\.ts$/)
 })

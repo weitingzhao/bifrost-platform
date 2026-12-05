@@ -13,6 +13,9 @@
  * again. The connection stays up: no call fails and no reconnect is needed.
  * At start it fetches nothing and, when a ready copy exists, prepares nothing:
  * it runs the newest ready copy and lets the check move it.
+ * Each copy carries the server prebuilt as one file (mcp/platform/dist/index.mjs,
+ * made with esbuild when the copy is prepared), so a child starts under plain
+ * node without compiling TypeScript; a copy without it runs the sources under tsx.
  *
  * MCP_SUPERVISOR_PIN=<sha> runs one commit and never moves (rollback).
  * MCP_SUPERVISOR_START=<sha>, MCP_SUPERVISOR_CHECK_MS, MCP_SUPERVISOR_IDLE_MS
@@ -21,7 +24,8 @@
  */
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, statSync, readdirSync, writeFileSync, utimesSync, rmdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, statSync, readdirSync, writeFileSync, utimesSync, rmdirSync, renameSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -96,7 +100,10 @@ function prepareUnlocked(git: Git, sha: string, sharedModules: string, root: str
   const dir = join(root, sha.slice(0, 12))
   const entry = join(dir, 'mcp', 'platform', 'src', 'index.ts')
   const modules = join(dir, 'mcp', 'platform', 'node_modules')
-  if (existsSync(entry) && existsSync(modules)) return dir
+  if (existsSync(entry) && existsSync(modules)) {
+    buildServer(dir)
+    return dir
+  }
   if (!existsSync(entry)) {
     rmSync(dir, { recursive: true, force: true })
     git(['worktree', 'prune'])
@@ -118,7 +125,51 @@ function prepareUnlocked(git: Git, sha: string, sharedModules: string, root: str
     }
   }
   if (!existsSync(modules)) symlinkSync(join(store, 'node_modules'), modules)
+  buildServer(dir)
   return dir
+}
+
+/** Where a runtime copy keeps its prebuilt server: beside src/, so the sources' relative paths still hold. */
+export const serverBundle = (dir: string): string => join(dir, 'mcp', 'platform', 'dist', 'index.mjs')
+
+/**
+ * Bundles the copy's server into serverBundle(dir) once, with the esbuild that tsx brings; packages stay
+ * external and load from the copy's node_modules. A failed build leaves no file, and the child runs under tsx:
+ * compiling at every start cost each server about 0.4 s of CPU, and twenty sessions reconnecting at once on a
+ * loaded machine pushed initialize past the client's 30 s (事故 2026-12-05). Called under the copy's lock.
+ */
+export function buildServer(dir: string): boolean {
+  const out = serverBundle(dir)
+  if (existsSync(out)) return true
+  const pkg = join(dir, 'mcp', 'platform')
+  const tmp = `${out}.${process.pid}.tmp`
+  try {
+    const esbuild = createRequire(join(pkg, 'package.json'))('esbuild') as typeof import('esbuild')
+    esbuild.buildSync({
+      entryPoints: [join(pkg, 'src', 'index.ts')],
+      outfile: tmp,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      target: `node${process.versions.node.split('.')[0]}`,
+      packages: 'external',
+      logLevel: 'silent',
+    })
+    renameSync(tmp, out)
+    return true
+  } catch {
+    rmSync(tmp, { force: true })
+    return false
+  }
+}
+
+/** The child's node arguments: the prebuilt server when the copy has one, else the sources under tsx. */
+export function serverArgs(dir: string): string[] {
+  const bundle = serverBundle(dir)
+  if (existsSync(bundle)) return [bundle]
+  // tsx from the runtime copy's own node_modules: the client's working directory has none.
+  const tsx = pathToFileURL(join(dir, 'mcp', 'platform', 'node_modules', 'tsx', 'dist', 'loader.mjs')).href
+  return ['--import', tsx, join(dir, 'mcp', 'platform', 'src', 'index.ts')]
 }
 
 /** Whether the runtime copy of sha is complete, so a server starts from it at once. */
@@ -276,9 +327,7 @@ function main(): void {
 
   const start = (sha: string): ChildProcess => {
     const dir = prepareRuntime(git, sha, sharedModules)
-    // tsx from the runtime copy's own node_modules: the client's working directory has none.
-    const tsx = pathToFileURL(join(dir, 'mcp', 'platform', 'node_modules', 'tsx', 'dist', 'loader.mjs')).href
-    const c = spawn(process.execPath, ['--import', tsx, join(dir, 'mcp', 'platform', 'src', 'index.ts')], {
+    const c = spawn(process.execPath, serverArgs(dir), {
       cwd: process.cwd(),
       env: { ...process.env, BIFROST_WORKSPACE: workspace, MCP_AUTO_RELOAD: 'off' },
       stdio: ['pipe', 'pipe', 'inherit'],

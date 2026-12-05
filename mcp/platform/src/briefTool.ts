@@ -64,8 +64,11 @@ export async function briefText(
   // A computed specifier, so the type-checker does not follow it into the Console's sources.
   const specUrl = new URL('briefSpec.ts', BRIEF_MODULES).href
   const textUrl = new URL('briefText.ts', BRIEF_MODULES).href
-  const { parseBriefHash } = (await import(specUrl)) as SpecModule
-  const { briefTextFromPlatform } = (await import(textUrl)) as TextModule
+  // The Console's sources are TypeScript with extension-less imports; this server may run prebuilt under plain node
+  // (supervisor.ts serverBundle), so they load through tsx on demand rather than through the process's loader.
+  const { tsImport } = await import('tsx/esm/api')
+  const { parseBriefHash } = (await tsImport(specUrl, import.meta.url)) as SpecModule
+  const { briefTextFromPlatform } = (await tsImport(textUrl, import.meta.url)) as TextModule
   const address = briefAddress(args)
   const spec = parseBriefHash(address)
   // The one read that says this call viewed the brief as text, and which blocks (brief-use).
