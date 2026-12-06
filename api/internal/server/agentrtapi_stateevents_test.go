@@ -143,6 +143,10 @@ func TestRoutesMoveStateOnlyByEvents(t *testing.T) {
 			case !ok && rt.method != http.MethodGet:
 				t.Errorf("%s: a write route nobody classified; add its valid request and its expectation", k)
 			case !ok:
+			case want == expectRetired:
+				if c.answered > 0 {
+					t.Errorf("%s: a retired route answered %d requests", k, c.answered)
+				}
 			case c.valid == 0:
 				t.Errorf("%s: its valid request was never answered", k)
 			case want == expectWrites && c.validWrote == 0:

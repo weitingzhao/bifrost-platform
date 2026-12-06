@@ -70,3 +70,16 @@ type Routes struct {
 	// part, bound by the assembly).
 	RecorderLogs RecorderLogs
 }
+
+// Retired answers the plan tree's four writes (POST /plan/proposals,
+// /plan/imports, /plan/{id}/notes, /plan/{id}/signoff) 410 before their
+// handlers run: the tree takes no writes since I5 step 1 (2026-12-06). Each
+// line's plan and progress go to its ledger (PUT /ledger/entry, MCP
+// put_ledger_entry); the tree's reads stay until its data goes, and the
+// handlers with it (I5 step 3).
+func (rt Routes) Retired(http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		rt.Host.Error(w, http.StatusGone, "plan_tree_retired",
+			"the plan tree takes no writes: write your line's plan and progress to its ledger (PUT /api/v1/agentrt/ledger/entry, MCP put_ledger_entry)")
+	})
+}

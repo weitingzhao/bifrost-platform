@@ -41,6 +41,7 @@ var fuzzStages = []string{"base"}
 const (
 	expectWrites  = "writes"  // its valid request appends events
 	expectAnswers = "answers" // its valid request is answered and writes nothing
+	expectRetired = "retired" // every request is refused 410 and writes nothing (I5 step 1)
 )
 
 // routeExpect is every write route (an attempt action apart) and what its
@@ -51,8 +52,8 @@ var routeExpect = map[string]string{
 
 	"POST messages": expectWrites, "POST messages/ack": expectWrites,
 	"POST controls": expectWrites, "DELETE controls/{id}": expectWrites,
-	"POST plan/proposals": expectWrites, "POST plan/imports": expectWrites, "POST plan/{id}/notes": expectWrites,
-	"POST plan/{id}/signoff": expectWrites,
+	"POST plan/proposals": expectRetired, "POST plan/imports": expectRetired, "POST plan/{id}/notes": expectRetired,
+	"POST plan/{id}/signoff": expectRetired,
 	"POST external-work":     expectWrites, "POST external-work/{id}/events": expectWrites,
 	"POST owner-said":            expectWrites,
 	"POST capability-misses":     expectWrites,
@@ -81,7 +82,7 @@ func TestWriteRoutesHaveEventExpectations(t *testing.T) {
 			continue
 		}
 		for _, key := range routeKeys(rt) {
-			if want := routeExpect[key]; want != expectWrites && want != expectAnswers {
+			if want := routeExpect[key]; want != expectWrites && want != expectAnswers && want != expectRetired {
 				t.Errorf("%s: add its valid request and event expectation", key)
 			}
 		}
@@ -176,12 +177,19 @@ func (f *stateFuzz) stage(t *testing.T, name string) *httptest.Server {
 // valid request, in an order in which each finds what it needs.
 func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, caller, method, path string, body any, header ...string) map[string]any, key rptest.Key) {
 	t.Helper()
+	// The plan tree's writes are retired (I5 step 1): their valid requests are refused 410.
+	gone := func(key, caller, method, path string, body any, header ...string) {
+		t.Helper()
+		if code, out := f.send(t, s, key, true, caller, method, path, body, header...); code != http.StatusGone {
+			t.Fatalf("the retired %s: %d %v", key, code, out)
+		}
+	}
 	msg := ok("POST messages", "admin", "POST", "messages", map[string]any{"to": "seat:chief_of_staff", "kind": "ask", "body": "status?"})
 	ok("POST messages/ack", "seat:chief_of_staff", "POST", "messages/ack", map[string]any{"message_ids": []any{msg["message_id"]}})
 	ctl := ok("POST controls", "operator", "POST", "controls", map[string]any{"idempotency_key": "v4", "scope": "mission", "scope_ref": "M-1",
 		"kind": "pause", "reason": "fuzz"})
 	ok("DELETE controls/{id}", "admin", "DELETE", "controls/"+fmt.Sprint(ctl["control_id"]), nil)
-	ok("POST plan/proposals", "operator", "POST", "plan/proposals", map[string]any{"idempotency_key": "v6", "root": "R2", "reason": "fuzz",
+	gone("POST plan/proposals", "operator", "POST", "plan/proposals", map[string]any{"idempotency_key": "v6", "root": "R2", "reason": "fuzz",
 		"changes": []any{map[string]any{"op": "add_node", "parent": "R2:1", "kind": "step", "step_kind": "agent", "title": "next", "mission_id": "M-1"}}})
 
 	extSpec := []byte(`{"v":1,"kind":"agentrt.external_work/v1","task":"工作","executor":"codex","provider":"openai","repo":"platform","branch":"test","acceptance_refs":["PV1"],"estimate_minutes":[1,2]}`)
@@ -231,14 +239,14 @@ func (f *stateFuzz) validRoutes(t *testing.T, s *httptest.Server, ok func(key, c
 	arch, err := planimport.ParseArch(string(text), []planimport.ArchRow{{Label: "release-guard"}, {Label: "state-db"}}, planimport.LedgerOptions{File: "WORK.md"})
 	must(t, err)
 	// A step the Owner signs off: its rule set by a plan change on his card (decided with the import's).
-	ok("POST plan/proposals", "operator", "POST", "plan/proposals", map[string]any{"idempotency_key": "v6-signoff", "root": "R2", "reason": "fuzz",
+	gone("POST plan/proposals", "operator", "POST", "plan/proposals", map[string]any{"idempotency_key": "v6-signoff", "root": "R2", "reason": "fuzz",
 		"changes": []any{map[string]any{"op": "set_done_rule", "node": "R2:1-1", "rule": map[string]any{"owner_signoff": "fuzz"}}}})
-	ok("POST plan/imports", "proposer", "POST", "plan/imports", importBody("v-import", arch))
+	gone("POST plan/imports", "proposer", "POST", "plan/imports", importBody("v-import", arch))
 	if _, err = planstore.DecidePlanChanges(ctx, f.pool, answer(ownercard.CardApplyKey), nil); err != nil {
 		t.Fatal(err)
 	}
-	ok("POST plan/{id}/notes", "operator", "POST", "plan/ARCH:state-db/notes", map[string]any{"idempotency_key": "v7", "text": "in use on STG"})
-	ok("POST plan/{id}/signoff", "admin", "POST", "plan/R2:1-1/signoff", map[string]any{"ref": "fuzz"})
+	gone("POST plan/{id}/notes", "operator", "POST", "plan/ARCH:state-db/notes", map[string]any{"idempotency_key": "v7", "text": "in use on STG"})
+	gone("POST plan/{id}/signoff", "admin", "POST", "plan/R2:1-1/signoff", map[string]any{"ref": "fuzz"})
 
 	v1 := "rule_id: card-auto-answer\nrule_version: 1\ndirection: initial\neffective_at: 2026-10-01T00:00:00Z\nexpires_at: 2030-01-01T00:00:00Z\n" +
 		"after_seconds: 600\nkinds: [blocked]\n"

@@ -45,8 +45,6 @@ func TestSessionHeldToItsToken(t *testing.T) {
 		body                 any
 	}{
 		"a replay of its key": {"proposer", "POST", "controls", first},
-		"a plan change": {"proposer", "POST", "plan/proposals", map[string]any{"idempotency_key": "k5", "root": "R2", "reason": "rename",
-			"changes": []any{map[string]any{"op": "retitle", "node": "R2:1", "title": "x"}}}},
 		"a control":            {"proposer", "POST", "controls", map[string]any{"idempotency_key": "k6", "scope": "global", "kind": "pause", "reason": "test"}},
 		"a new upload":         {"proposer", "PUT", "artifacts/" + artifactID(other), other},
 		"an upload it has":     {"proposer", "PUT", "artifacts/" + artifactID(spec), spec},

@@ -39,11 +39,6 @@ type Sources struct {
 	Ack      func(ctx context.Context, id string) error
 	CI       func(ctx context.Context, repo, commit string) (status, run string, ok bool)
 	Deployed seenfacts.Deployed
-	// Laws lists the executed law_amend cards the approval store still
-	// holds, as the plan's items (the assembly reads them after the law
-	// register took them, planwiring.LawItems); nil, or ok false, records
-	// nothing.
-	Laws func(ctx context.Context) (items []planstore.LawItem, ok bool)
 }
 
 // Loop holds what the plan passes need.
@@ -249,28 +244,3 @@ func (l *Loop) Rules(ctx context.Context) (int, error) {
 	return moved, errors.Join(errs...)
 }
 
-// Laws is one pass of the changes of law: each executed law_amend card not
-// yet in the plan becomes an item of the newest round, a step per standard
-// (planstore.RecordLaws).
-//
-// The register's half (transcribing OWNER_LAW.md, deleting repealed laws,
-// writing each card into the register) is legislation's, lawstore.Loop's
-// Register since 2026-11-30; the assembly runs it first in the same step of
-// the controller, so a card is in the register before its item is recorded.
-func (l *Loop) Laws(ctx context.Context) (int, error) {
-	if l.Sources.Laws == nil {
-		return 0, nil
-	}
-	type read struct {
-		items []planstore.LawItem
-		ok    bool
-	}
-	r := bounded(l, ctx, func(rctx context.Context) read {
-		items, ok := l.Sources.Laws(rctx)
-		return read{items, ok}
-	})
-	if !r.ok || len(r.items) == 0 {
-		return 0, nil
-	}
-	return planstore.RecordLaws(ctx, l.DB, r.items)
-}

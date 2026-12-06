@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/ownercard"
-	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/planstore"
 )
 
 // A path the client escaped names the same row as the one it did not
@@ -21,12 +19,7 @@ func TestEscapedPathsNameTheSameRows(t *testing.T) {
 	t.Parallel()
 	pool := seeded(t)
 	s := server(t, pool)
-	if code, out := call(t, s, "proposer", "POST", "plan/imports", importBody("r2", ledger(t, fixtureLedger)), session, "s1"); code != 200 || out["question_id"] == nil {
-		t.Fatalf("import = %d %v", code, out)
-	}
-	if n, err := planstore.DecidePlanChanges(ctx, pool, answer(ownercard.CardApplyKey), nil); err != nil || n != 1 {
-		t.Fatalf("decide the import: %d %v", n, err)
-	}
+	importPlan(t, pool, "r2", ledger(t, fixtureLedger))
 	escape := func(id string) string { return strings.ReplaceAll(id, ":", "%3A") }
 	raw := func(caller, method, path string, body []byte, header ...string) (int, string) {
 		t.Helper()
@@ -64,21 +57,11 @@ func TestEscapedPathsNameTheSameRows(t *testing.T) {
 		t.Fatalf("GET artifacts/%s = %d %q", id, code, body)
 	}
 
-	// A plan node, its notes and its sign-off, by an escaped id: the same row as unescaped.
+	// A plan node by an escaped id: the same row as unescaped.
 	for _, path := range []string{"plan/" + escape("R2:2.0-1"), "plan/R2:2.0-1"} {
 		if code, body := raw("viewer", "GET", path, nil); code != http.StatusOK || !strings.Contains(body, `"plan_node_id": "R2:2.0-1"`) && !strings.Contains(body, `"plan_node_id":"R2:2.0-1"`) {
 			t.Fatalf("GET %s = %d %.200s", path, code, body)
 		}
-	}
-	// No owner_signoff in its rule: refused for that (422), not as no such step (404).
-	if code, out := call(t, s, "admin", "POST", "plan/"+escape("R2:2.0-1")+"/signoff", map[string]any{}); code != http.StatusUnprocessableEntity ||
-		!strings.Contains(out["message"].(string), "R2:2.0-1") {
-		t.Fatalf("sign off by an escaped id = %d %v", code, out)
-	}
-	// A step takes a note (2026-11-23): by the escaped id it lands on the same step.
-	if code, out := call(t, s, "proposer", "POST", "plan/"+escape("R2:2.0-1")+"/notes", map[string]any{"idempotency_key": "n1", "text": "x"}, session, "s1"); code != http.StatusOK ||
-		out["plan_node_id"] != "R2:2.0-1" {
-		t.Fatalf("a note by an escaped id = %d %v", code, out)
 	}
 
 	// Unescaped once, not twice: %253A is the text %3A, which names nothing.

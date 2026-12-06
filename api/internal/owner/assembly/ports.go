@@ -80,14 +80,11 @@ var (
 const PlanAuditDomain = planstore.AuditDomain
 
 type (
-	PlanLawItem     = planstore.LawItem
-	PlanLawStandard = planstore.LawStandard
 	PlanSources     = planstore.PlanSources
 	PlanRecorderLog = planstore.RecorderLog
 )
 
 var (
-	PlanLawPlans            = planstore.LawPlans
 	PlanLawStandardGrades   = planstore.LawStandardGrades
 	PlanNewestConclusion    = planstore.NewestConclusion
 	PlanNewestConclusionBy  = planstore.NewestConclusionBy

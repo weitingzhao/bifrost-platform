@@ -857,13 +857,9 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 // (wireExternalRecords).
 //
 // The laws step is the law register's pass (lawassembly.Loop.Register:
-// OWNER_LAW.md, the purge of repealed laws, the cards into the register),
-// then the plan's items of the same cards (planloop.Loop.Laws). Both halves
-// take the cards of one read, so the plan never records a card the register
-// was not offered first, and the plan reads of the register only what
-// lawassembly.CardsInRegister says of each card; a table read that could not be
-// transcribed holds the plan's half back too, as it held every card back
-// before the two halves were split (2026-11-30).
+// OWNER_LAW.md, the purge of repealed laws, the cards into the register).
+// The plan tree no longer records the cards as its items (I5 step 1,
+// 2026-12-06): the register is the laws' one home (LAW-18).
 func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unacked func(context.Context) ([]ownerassembly.QuestionAnsweredCard, error)) verificationassembly.ControllerLent {
 	plans := src.PlanLoopSources
 	c := verificationassembly.ControllerLent{DB: db, Sources: verificationassembly.ControllerSources{Deployed: plans.Deployed}, Env: env, Logf: func(format string, args ...any) {
@@ -873,45 +869,8 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 	}}
 	p := &ownerassembly.PlanLoop{DB: db, Sources: plans}
 	reg := &lawassembly.Loop{DB: db, Table: src.Register.Table}
-	var (
-		cards []lawassembly.LawCard
-		read  bool
-	)
 	if src.Register.Cards != nil {
-		reg.Cards = func(ctx context.Context) ([]lawassembly.LawCard, bool) {
-			cards, read = src.Register.Cards(ctx)
-			return cards, read
-		}
-		// The cards as the plan's items: the one place that names both.
-		p.Sources.Laws = func(ctx context.Context) ([]ownerassembly.PlanLawItem, bool) {
-			if !read {
-				return nil, false
-			}
-			held, err := lawassembly.CardsInRegister(ctx, db, cards)
-			if err != nil {
-				return nil, false
-			}
-			items := make([]ownerassembly.PlanLawItem, 0, len(cards))
-			for i, c := range cards {
-				it := ownerassembly.PlanLawItem{ApprovalID: c.ApprovalID, Number: c.Number, Op: c.Op, Text: c.After,
-					Enforced: c.Frame == nil || c.Frame.Enforce == lawassembly.EnforceOn, RepealedVersions: held[i].Earlier}
-				if it.Text == "" {
-					it.Text = c.Before
-				}
-				if held[i].Law != "" {
-					it.Law = lawassembly.LawName(held[i].Law)
-				}
-				it.Batch = len(c.Adds) + len(c.Amends)
-				for _, rp := range c.Repeals {
-					it.Repeals = append(it.Repeals, rp.Law)
-				}
-				for _, s := range c.Standards {
-					it.Standards = append(it.Standards, ownerassembly.PlanLawStandard{ID: s.ID, Standard: s.Standard, Measure: s.Measure})
-				}
-				items = append(items, it)
-			}
-			return items, true
-		}
+		reg.Cards = src.Register.Cards
 	}
 	a := &ownerassembly.QuestionAcker{DB: db, Unacked: unacked, Ack: plans.Ack, Logf: c.Logf, Infof: c.Infof}
 	c.Steps = []verificationassembly.Pass{
@@ -920,14 +879,12 @@ func agentRuntimeController(env string, db eventlog.DB, src agentrtSources, unac
 		{Name: "used answers", Run: passOf(a.AckUsedAnswersDue)},
 		{Name: "rules", Run: passOf(p.Rules)},
 		{Name: "laws", Run: func(ctx context.Context) error {
-			cards, read = nil, false
 			_, err := reg.Register(ctx)
 			if errors.Is(err, lawassembly.ErrRegisterBehind) {
 				return err
 			}
-			_, perr := p.Laws(ctx)
 			_, nerr := lawassembly.NotifyCiters(ctx, db, src.Register.Notify, time.Now())
-			return errors.Join(err, perr, nerr)
+			return errors.Join(err, nerr)
 		}},
 	}
 	c.Loops = []verificationassembly.Pass{{Name: "agentrt-plan-observations", Every: ownerassembly.PlanObserveEvery, Run: passOf(p.PlanObservations)}}

@@ -284,6 +284,15 @@ var intendedRouteAdditions = map[string][]string{
 // Work 611 narrows plain reporters to external-work registration and their
 // own observations. Keep the historical snapshot; remove only these exact
 // reporter/proposal pairs, so either restored access or another lost route fails.
+// retiredRoutes are the plan tree's writes, refused 410 to every caller
+// since I5 step 1 (2026-12-06): no principal reaches them.
+var retiredRoutes = []string{
+	"POST /api/v1/agentrt/plan/proposals",
+	"POST /api/v1/agentrt/plan/imports",
+	"POST /api/v1/agentrt/plan/{id}/notes",
+	"POST /api/v1/agentrt/plan/{id}/signoff",
+}
+
 var reporterProposalRemovals = []string{
 	"POST /api/v1/agentrt/messages",
 	"POST /api/v1/agentrt/messages/ack",
@@ -358,6 +367,7 @@ func TestEveryRouteKeepsTheIntakeTokenToItsOwn(t *testing.T) {
 				return slices.Contains(reporterProposalRemovals, route)
 			})
 		}
+		then = slices.DeleteFunc(then, func(route string) bool { return slices.Contains(retiredRoutes, route) })
 		for route, principals := range intendedRouteAdditions {
 			if slices.Contains(principals, p) {
 				then = append(then, route)
