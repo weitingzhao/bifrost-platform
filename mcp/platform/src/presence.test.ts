@@ -13,7 +13,7 @@ function deps(over: Partial<RuntimeDeps> = {}) {
     get: async () => ({}),
     getText: async () => ({ media_type: 'text/plain', text: '' }),
     send: async () => ({}),
-    upload: async (path, body, _ct, headers) => { uploads.push({ path, body, kind: headers['X-Artifact-Kind'] }); return { created: true } },
+    upload: async (path, body, _ct, headers) => { uploads.push({ path, body: String(body), kind: headers['X-Artifact-Kind'] }); return { created: true } },
     session: () => 'local_p',
     fellBack: () => false,
     ...over,

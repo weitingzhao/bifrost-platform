@@ -11,6 +11,7 @@ import {
   RUNTIME_SESSION_REFUSAL,
   STOP_KEY_RULE,
   getArtifact,
+  artifactResult,
   searchArtifacts,
   getPlan,
   getPlanView, registerExternalWork, recordExternalWorkEvent, COMMIT_SHA,
@@ -245,6 +246,38 @@ describe('agent runtime writes', () => {
     assert.deepEqual(calls[0].headers, { 'X-Artifact-Kind': 'task_spec' })
     await putArtifact({ kind: 'brief', content: '{}', media_type: 'application/json' }, d)
     assert.equal(calls[1].contentType, 'application/json')
+  })
+
+  // 2026-12-06, audit's letter on 10-cockpit I20/I24/I34: a page's acceptance
+  // could not carry a screenshot (put_artifact took text only) and the reader
+  // could not see one; the platform route already stores any media type.
+  it('put_artifact uploads a local file as bytes, and get_artifact shows an image as the image', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
+    const { d, calls } = deps()
+    d.readFile = () => png
+    await putArtifact({ kind: 'report', file: '/tmp/shot-390.png' }, d)
+    assert.equal(calls[0].path, `/api/v1/agentrt/artifacts/sha256:${createHash('sha256').update(png).digest('hex')}`)
+    assert.deepEqual(Buffer.from(calls[0].body as Uint8Array), png, 'the bytes as they are, not text')
+    assert.equal(calls[0].contentType, 'image/png')
+    // Exactly one body; a relative path; too big for the platform: nothing is sent.
+    for (const bad of [
+      { kind: 'report' },
+      { kind: 'report', content: 'x', file: '/tmp/a.png' },
+      { kind: 'report', file: 'a.png' },
+    ]) {
+      assert.ok((await putArtifact(bad, d) as { error?: string }).error)
+    }
+    d.readFile = () => Buffer.alloc((1 << 20) + 1)
+    assert.match((await putArtifact({ kind: 'report', file: '/tmp/big.png' }, d) as { error: string }).error, /at most 1048576/)
+    assert.equal(calls.length, 1)
+    // Control: a text artifact still reads as text (the getArtifact case above).
+    d.getText = async () => ({ media_type: 'image/png', text: '', bytes: new Uint8Array(png) })
+    const got = await getArtifact('sha256:' + 'ef'.repeat(32), d)
+    const res = artifactResult(got)
+    assert.equal(res.content[0].type, 'image')
+    assert.deepEqual(res.content[0], { type: 'image', data: png.toString('base64'), mimeType: 'image/png' })
+    assert.doesNotMatch(res.content[1].type === 'text' ? res.content[1].text : '', /image_base64/)
+    assert.equal(artifactResult({ content: '# spec' }).content[0].type, 'text')
   })
 
   it('request_stop sends the control with the caller\'s key, and none without one', async () => {

@@ -20,7 +20,7 @@ function fake(replies: unknown[], opts: { fellBack?: boolean } = {}) {
     getText: async () => ({ media_type: 'text/plain', text: '' }),
     send: async () => ({}),
     upload: async (path, body, _ct, headers) => {
-      calls.upload.push({ path, body, kind: headers['X-Artifact-Kind'] })
+      calls.upload.push({ path, body: String(body), kind: headers['X-Artifact-Kind'] })
       return { created: true }
     },
     session: () => 'local_test',

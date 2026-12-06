@@ -23,9 +23,10 @@ export const RUNTIME_SESSION_REFUSAL =
 
 export interface RuntimeDeps {
   get: (path: string) => Promise<unknown>
-  getText: (path: string) => Promise<{ media_type: string; text: string }>
+  getText: (path: string) => Promise<{ media_type: string; text: string; bytes?: Uint8Array }>
   send: (method: 'POST' | 'PUT', path: string, body: unknown) => Promise<unknown>
-  upload: (path: string, body: string, contentType: string, headers: Record<string, string>) => Promise<unknown>
+  upload: (path: string, body: string | Uint8Array, contentType: string, headers: Record<string, string>) => Promise<unknown>
+  readFile?: (file: string) => Buffer
   session: () => string
   fellBack: () => boolean
 }
@@ -36,6 +37,7 @@ export function defaultRuntimeDeps(): RuntimeDeps {
     getText: (path) => platformGetText(path),
     send: (method, path, body) => platformSend(method, path, body),
     upload: (path, body, contentType, headers) => platformUpload(path, body, contentType, headers),
+    readFile: (file) => fs.readFileSync(file),
     session: () => bifrostSessionId(),
     fellBack: () => sessionFellBack(),
   }
@@ -300,15 +302,50 @@ export async function proposePlanImport(
   return d.send('POST', `${BASE}/plan/imports`, body)
 }
 
-/** Upload text as an artifact, addressed by its sha256; uploading it again is harmless. */
+/** The platform's limit on one artifact (recordsapi maxBody). */
+export const ARTIFACT_MAX_BYTES = 1 << 20
+
+/** Media types a file's extension names when put_artifact is given none. */
+const FILE_MEDIA: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.md': 'text/markdown', '.txt': 'text/plain', '.json': 'application/json', '.html': 'text/html',
+}
+
+/**
+ * Upload an artifact, addressed by its sha256; uploading it again is harmless.
+ * The body is content (text) or file (a local file read as bytes, for a
+ * screenshot a page's acceptance needs: the platform stores any media type).
+ */
 export async function putArtifact(
-  input: { kind: string; content: string; media_type?: string },
+  input: { kind: string; content?: string; file?: string; media_type?: string },
   d: RuntimeDeps = defaultRuntimeDeps(),
 ): Promise<unknown> {
   const refused = refuseWrite(d)
   if (refused) return refused
-  const artifactId = `sha256:${createHash('sha256').update(input.content, 'utf8').digest('hex')}`
-  return d.upload(`${BASE}/artifacts/${artifactId}`, input.content, input.media_type || 'text/markdown', {
+  if ((input.content === undefined) === (input.file === undefined)) {
+    return { error: 'give exactly one of content and file' }
+  }
+  let body: string | Uint8Array
+  let media = input.media_type
+  if (input.file !== undefined) {
+    if (!path.isAbsolute(input.file)) return { error: `file must be an absolute path: ${input.file}` }
+    let buf: Buffer
+    try {
+      buf = (d.readFile ?? fs.readFileSync)(input.file)
+    } catch (e) {
+      return { error: `cannot read ${input.file}: ${(e as Error).message}` }
+    }
+    if (buf.length > ARTIFACT_MAX_BYTES) {
+      return { error: `${input.file} is ${buf.length} bytes; an artifact is at most ${ARTIFACT_MAX_BYTES}`, hint: 'shrink it: a screenshot at scale 0.5, or JPEG' }
+    }
+    body = new Uint8Array(buf)
+    media ||= FILE_MEDIA[path.extname(input.file).toLowerCase()] ?? 'application/octet-stream'
+  } else {
+    body = input.content as string
+    media ||= 'text/markdown'
+  }
+  const artifactId = `sha256:${createHash('sha256').update(body).digest('hex')}`
+  return d.upload(`${BASE}/artifacts/${artifactId}`, body, media, {
     'X-Artifact-Kind': input.kind,
   })
 }
@@ -342,7 +379,25 @@ export async function searchArtifacts(input: ArtifactSearch, d: RuntimeDeps = de
 
 export async function getArtifact(artifactId: string, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   const got = await d.getText(`${BASE}/artifacts/${id(artifactId)}`)
+  // An image comes back as the image itself (artifactResult), so a reader
+  // judging a page sees what the author saw.
+  if (got.media_type.startsWith('image/') && got.bytes) {
+    return { artifact_id: artifactId, media_type: got.media_type, size_bytes: got.bytes.length, image_base64: Buffer.from(got.bytes).toString('base64'), note: RUNTIME_DATA_NOTE }
+  }
   return { artifact_id: artifactId, media_type: got.media_type, content: got.text, note: RUNTIME_DATA_NOTE }
+}
+
+/** get_artifact's MCP answer: an image artifact as an image block, its metadata as text. */
+export function artifactResult(got: unknown) {
+  const g = got as { image_base64?: string; media_type?: string }
+  if (!g.image_base64) return { content: [{ type: 'text' as const, text: JSON.stringify(got, null, 2) }] }
+  const { image_base64, ...meta } = g as Record<string, unknown>
+  return {
+    content: [
+      { type: 'image' as const, data: image_base64 as string, mimeType: g.media_type as string },
+      { type: 'text' as const, text: JSON.stringify(meta, null, 2) },
+    ],
+  }
 }
 
 export const STOP_KEY_RULE =

@@ -31,6 +31,7 @@ import {
   RUNTIME_DATA_NOTE,
   STOP_KEY_RULE,
   getArtifact,
+  artifactResult,
   searchArtifacts,
   getPlan,
   getPlanView, getLaws, getOwnerIssues,
@@ -1393,11 +1394,12 @@ reg(
 
 reg(
   'put_artifact',
-  'Upload text to the agent runtime as an artifact (addressed by its sha256; uploading it again is harmless). A local path in it is refused for most kinds.',
+  'Upload an artifact to the agent runtime (addressed by its sha256; uploading it again is harmless): text as content, or a local file as file, such as a screenshot for a page\'s acceptance (at most 1 MiB; get_artifact shows an image as the image). A local path in the text is refused for most kinds.',
   {
     kind: z.string().describe('task_spec, mission_spec, brief, report, message, …'),
-    content: z.string(),
-    media_type: z.string().optional().describe('Default text/markdown'),
+    content: z.string().optional().describe('The text; or give file'),
+    file: z.string().optional().describe('Absolute path of a local file to upload as it is (png, jpg, webp, …); or give content'),
+    media_type: z.string().optional().describe('Default text/markdown for content; for file, from its extension'),
   },
   async (input) => jsonResult(await putArtifact(input)),
 )
@@ -1419,9 +1421,9 @@ reg(
 
 reg(
   'get_artifact',
-  `Read an agent runtime artifact (sha256:…). ${RUNTIME_DATA_NOTE}`,
+  `Read an agent runtime artifact (sha256:…); an image comes back as the image. ${RUNTIME_DATA_NOTE}`,
   { id: z.string() },
-  async ({ id }) => jsonResult(await getArtifact(id)),
+  async ({ id }) => artifactResult(await getArtifact(id)),
 )
 
 reg(

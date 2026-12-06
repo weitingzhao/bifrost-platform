@@ -286,20 +286,21 @@ export async function platformDelete(path: string, body?: unknown): Promise<unkn
  * runtime state is not a cluster action; runtimeTools refuses writes itself
  * the way the question tools do.
  */
-export async function platformUpload(path: string, body: string, contentType: string, headers: Record<string, string>): Promise<unknown> {
+export async function platformUpload(path: string, body: string | Uint8Array, contentType: string, headers: Record<string, string>): Promise<unknown> {
   const all = { ...requestHeaders(false), ...headers, 'Content-Type': contentType }
-  const r = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: all, body })
+  const r = await fetch(`${apiBase()}${path}`, { method: 'PUT', headers: all, body: body as BodyInit })
   const text = await r.text()
   if (!r.ok) throw new Error(`PUT ${path}: HTTP ${r.status} ${text}`)
   return text === '' ? {} : (JSON.parse(text) as unknown)
 }
 
-/** GET a raw body as text, with its media type. */
-export async function platformGetText(path: string): Promise<{ media_type: string; text: string }> {
+/** GET a raw body as text, with its media type; bytes is the same body unconverted (an image artifact). */
+export async function platformGetText(path: string): Promise<{ media_type: string; text: string; bytes?: Uint8Array }> {
   const r = await fetch(`${apiBase()}${path}`, { method: 'GET', headers: requestHeaders(false) })
-  const text = await r.text()
+  const bytes = new Uint8Array(await r.arrayBuffer())
+  const text = new TextDecoder().decode(bytes)
   if (!r.ok) throw new Error(`GET ${path}: HTTP ${r.status} ${text}`)
-  return { media_type: r.headers.get('Content-Type') ?? '', text }
+  return { media_type: r.headers.get('Content-Type') ?? '', text, bytes }
 }
 
 export function jsonResult(data: unknown) {
