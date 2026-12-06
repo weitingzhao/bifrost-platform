@@ -752,12 +752,13 @@
       "id": "plan-verifying",
       "product": "plan",
       "kind": "block",
-      "name": "Verifying",
-      "answers": "What shipped and is still waiting on its reading: the goal's shipped items by when the reading is due, whatever round is picked; past due with the standard unmet they go to Push today",
+      "name": "Owed",
+      "answers": "What delivery left owed: standards shipped and not yet met (observations, across rounds, by due date) and the line's tech debt entries; the plan page's small entry to them, the same whatever round is picked",
       "ask": [
         "验证中",
         "上线了效果呢",
-        "什么时候看效果"
+        "什么时候看效果",
+        "欠着什么"
       ],
       "ask_source": "guessed",
       "url": "#brief?b=line-plan&line=<line>&part=verifying",
@@ -766,6 +767,7 @@
       "within": null,
       "reads": [
         "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/ledger/debt",
         "/api/v1/lineage",
         "/api/v1/catalog/workforce",
         "/api/v1/agentrt/tasks"
@@ -775,15 +777,16 @@
       },
       "shows": "ledger.item",
       "summary": {
-        "main": "shipped items waiting on a reading",
-        "say": "next due date and item",
-        "state": "watch with rows; not measured while the ledger does not serve its verifying list",
-        "exceptions": "every row: item, standard, what it reads, round, due",
+        "main": "owed: observations not met (delivered standards) plus tech debt entries",
+        "say": "overdue observations and the next due date",
+        "state": "watch with any overdue",
+        "exceptions": "none: the full form lists them",
         "reads": [
-          "/api/v1/agentrt/ledger/lines/<line>"
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/agentrt/ledger/debt"
         ],
-        "chart": "none: the rows are the card",
-        "size": "m"
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1764,14 +1767,13 @@
         "plan-conclusion",
         "plan-items",
         "plan-push-today",
-        "plan-verifying",
         "plan-idle",
         "plan-decisions",
         "plan-rhythm",
         "plan-happening",
         "plan-handed-out",
         "plan-depends",
-        "plan-debt",
+        "plan-verifying",
         "plan-note",
         "plan-needs-you",
         "plan-unanswered"

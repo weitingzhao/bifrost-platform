@@ -34,6 +34,8 @@ export type CardChart =
   /** Steps: a ring each, filled by its share; the last may be a dashed one to come. */
   | { kind: 'steps'; parts: { label: string; sub: string; share: number | null; title: string; href?: string }[] }
   /** One line of words in a state's colour mark (a note still holding, or not). */
+  /** A timeline from start to end (ISO), today on it, and marks at their dates (each row's until). */
+  | { kind: 'span'; start: string; end: string; now: number; marks: { at: string; key: Mark; title: string }[] }
   | { kind: 'line'; key: Mark; text: string; /** The sentence whole, on hover. */ title?: string }
 
 export type CardException = { key: Mark; text: string; aside: string; href: string }
@@ -45,7 +47,13 @@ export type CardGroup = { /** Unique within its section (two mixed groups may sh
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */
 export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string }
 /** A table under the hero's number: one row per thing it counts (a close condition), its columns named once. */
-export type CardTable = { columns: string[]; rows: { id: string; cells: CardTableCell[]; href?: string }[] }
+export type CardTable = {
+  columns: string[]
+  /** A row with group is a heading over the rows after it (a standard over its items), spanning every column. */
+  rows: { id: string; cells: CardTableCell[]; href?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string } }[]
+  /** Under the table: every word its columns use, each with what it means, and one line on how to read them. */
+  legend?: { note: string; groups: { head: string; words: { word: string; means: string }[] }[] }
+}
 
 export type CardSize = 'hero' | 'list' | 'm' | 's' | 'clear'
 
@@ -82,6 +90,8 @@ export type CardSummary = {
   groups?: CardGroup[]
   /** The hero's rows (Closes when: one per standard) and the lines under them. */
   table?: CardTable
+  /** A small chart beside the hero's number, under its side lines (Closes when's timeline). */
+  beside?: CardChart
   lines?: string[]
   /** Fields the reads do not carry yet, each drawn once as a dashed chip "not measured · <field>", never as 0. */
   owed?: string[]

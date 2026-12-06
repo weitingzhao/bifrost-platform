@@ -133,8 +133,8 @@ describe('round 3 sections', () => {
     const b = linePlanBlock(L, { ok: true, data: withStd }, at, false, undefined, 'me', {}, 'G2', { teamIdle })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     expect(b.plan.now?.closing.conditions).toEqual([
-      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null, movedBy: [], closedBy: [], expectedBy: null, deferredTo: null },
-      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3, movedBy: [], closedBy: [], expectedBy: null, deferredTo: null },
+      { id: 'S5', title: 'five', status: 'unknown', reason: 'unmeasured: the standard names no reading', value: null, target: null, movedBy: [], facts: [], closedBy: [], expectedBy: null, deferredTo: null },
+      { id: 'S6', title: 'six', status: 'ok', reason: 'met', value: 3, target: 3, movedBy: [], facts: [], closedBy: [], expectedBy: null, deferredTo: null },
     ])
     const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
     expect(html).toContain('R2 closes when')

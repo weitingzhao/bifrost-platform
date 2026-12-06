@@ -177,18 +177,31 @@ describe('items full form', () => {
 // readings bound; a condition not met is one of three: no reading bound, a reading bound with no number, under target.
 describe('the close card says why a condition is not met', () => {
   it('tells a bound reading with no number from a standard with none, and a number under its target', () => {
+    // Task m_01M9557W4D: effect is read only once the delivery is in, so each standard is moved by I1, on PROD.
+    const delivered = [{ id: '5-approvals/I1', open: false }]
     const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3', '5-approvals/I4'], standards: ['S6', 'S9', 'S2'],
       standard_states: [
-        { id: 'S6', status: 'unknown', reason: 'the reading is still being computed', target: 0.5 },
-        { id: 'S9', status: 'unknown', reason: 'unmeasured: the standard names no reading and the audit has concluded nothing on it' },
-        { id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5 },
+        { id: 'S6', status: 'unknown', reason: 'the reading is still being computed', target: 0.5, items: delivered },
+        { id: 'S9', status: 'unknown', reason: 'unmeasured: the standard names no reading and the audit has concluded nothing on it', items: delivered },
+        { id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5, items: delivered },
       ] }]
     const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
     const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
     if (b.plan?.kind !== 'line') throw new Error('no line plan')
     const c = planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
-    expect(c.say).toBe('S2 0.3 of 0.5 · S6 reading bound, no number yet · S9 no reading bound')
-    expect(c.chart?.kind === 'cells' ? c.chart.parts.map(p => p.sub) : null).toEqual(['unmeasured', 'no reading bound', '0.3 of 0.5'])
+    expect(c.say).toBe('S2 not met (0.3 of 0.5) · S6 no number yet · S9 no reading')
+    expect(c.chart?.kind === 'cells' ? c.chart.parts.map(p => p.sub) : null).toEqual(['no number yet', 'no reading', 'not met (0.3 of 0.5)'])
+  })
+  // Negative control (task m_01M9557W4D): with no delivery in, none of the three is said; the card says not shipped yet.
+  it('says not shipped yet for a standard whose delivery is not in, and no effect word', () => {
+    const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3'], standards: ['S2'],
+      standard_states: [{ id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5, items: [{ id: '5-approvals/I3', open: true }] }] }]
+    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.say).toBe('S2 not shipped yet')
+    expect(c.main).toEqual({ value: '0 of 1', unit: 'met' })
   })
 })
 

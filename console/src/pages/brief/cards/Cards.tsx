@@ -233,6 +233,7 @@ export function Chart({ chart }: { chart: CardChart | null }) {
     case 'days': return <Days parts={chart.parts} />
     case 'ticks': return <Ticks chart={chart} />
     case 'steps': return <Steps parts={chart.parts} />
+    case 'span': return <Span chart={chart} />
     case 'line': return <p className="card-line" data-s={chart.key} title={chart.title ?? chart.text}><i className="card-dot" aria-hidden="true" /><span>{chart.text}</span></p>
   }
 }
@@ -248,12 +249,51 @@ export function Owed({ fields }: { fields?: string[] }) {
   return <span className="card-owed-row">{fields.map(f => <span key={f} className="card-owed" title={`not measured: the reads do not carry ${f} yet`}>not measured · {f}</span>)}</span>
 }
 
-function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
+/** A timeline: the line from start to end, today as a tick, each mark a dot at its date (clamped to the ends, an
+ *  until past the end sits on it). The two ends and today are labelled in CT dates. */
+function Span({ chart }: { chart: Extract<CardChart, { kind: 'span' }> }) {
+  const w = 240, x0 = 4, x1 = w - 4
+  const a = Date.parse(chart.start), b = Date.parse(chart.end)
+  const at = (t: number) => (b > a ? x0 + Math.min(1, Math.max(0, (t - a) / (b - a))) * (x1 - x0) : x0)
+  const d = (t: number) => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+  const today = at(chart.now)
   return (
-    <table className="card-table">
-      <thead><tr>{t.columns.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+    <svg className="card-svg card-span" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 40`} role="img" aria-label={`from ${d(a)} to ${d(b)}, today ${d(chart.now)}, ${chart.marks.length} untils`}>
+      <line x1={x0} x2={x1} y1={12} y2={12} className="card-base" />
+      <line x1={today} x2={today} y1={4} y2={20} className="card-span-now" />
+      {chart.marks.map((m, i) => (
+        <g key={i} data-s={m.key}><title>{m.title}</title><circle cx={at(Date.parse(m.at))} cy={12} r={4} className="card-fill" /></g>
+      ))}
+      <text x={x0} y={34}>{d(a)}</text>
+      <text x={today} y={34} textAnchor="middle" className="card-v">today</text>
+      <text x={x1} y={34} textAnchor="end">{d(b)}</text>
+    </svg>
+  )
+}
+
+function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
+  const legend = t.legend ? (
+    <>
+      {t.legend.groups.map(g => (
+        <p key={g.head} className="card-tlegend-g"><b>{g.head}</b>{g.words.map(w => <span key={w.word}><i>{w.word}</i> {w.means}</span>)}</p>
+      ))}
+      <p className="card-tlegend-note">{t.legend.note}</p>
+    </>
+  ) : null
+  return (
+    <>
+    <table className="card-table" data-cols={t.columns.length}>
+      <thead><tr>{t.columns.map((h, i) => <th key={`${i}-${h}`} scope="col">{h}</th>)}</tr></thead>
       <tbody>
-        {t.rows.map(r => (
+        {t.rows.map(r => r.group ? (
+          <tr key={r.id} className="card-table-g">
+            <th colSpan={t.columns.length} scope="rowgroup" title={r.group.title}>
+              <span className="card-table-gt">{r.group.text}</span>
+              {r.group.aside ? <em>{r.group.aside}</em> : null}
+              {r.group.href ? <a href={r.group.href}>{r.group.link ?? 'open ›'}</a> : null}
+            </th>
+          </tr>
+        ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
               const inner = x.owed ? <span className="card-owed">not measured · {x.text}</span> : <>{x.mark && !x.hatch ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
@@ -267,6 +307,11 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
         ))}
       </tbody>
     </table>
+    {legend ? <>
+      <div className="card-tlegend">{legend}</div>
+      <details className="card-tlegend-s"><summary>{t.legend!.groups.map(g => g.head).join(' · ')}: what the words mean</summary>{legend}</details>
+    </> : null}
+    </>
   )
 }
 
@@ -294,6 +339,7 @@ function Hero({ c }: { c: CardSummary }) {
         <Big c={c} />
         <div className="card-hero-side">
           {c.side?.map(s => <span key={s}>{s}</span>)}
+          {c.beside ? <Chart chart={c.beside} /> : null}
           <Owed fields={c.owed} />
           {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}
         </div>
@@ -388,6 +434,14 @@ function AllClear({ cards }: { cards: CardSummary[] }) {
   )
 }
 
+function cardOf(c: CardSummary, size: ReturnType<typeof sizeOf>, seven: Set<string>, sevenCards: CardSummary[]) {
+  if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
+  if (size === 'hero') return <Hero key={c.id} c={c} />
+  if (size === 'list') return <List key={c.id} c={c} />
+  if (size === 'm') return <Medium key={c.id} c={c} />
+  return <Small key={c.id} c={c} />
+}
+
 /** The cards in their order, sized by what each has to say; the zeros fold into one All clear row at the foot. */
 export function CardGrid({ cards }: { cards: CardSummary[] }) {
   const clear = cards.filter(c => sizeOf(c) === 'clear')
@@ -398,11 +452,7 @@ export function CardGrid({ cards }: { cards: CardSummary[] }) {
       {cards.map(c => {
         const size = sizeOf(c)
         if (size === 'clear') return null
-        if (seven.has(c.id)) return c.id === sevenCards[0].id ? <div key="row7" className="cards-row7" data-testid="cards-row7">{sevenCards.map(s => <Small key={s.id} c={s} />)}</div> : null
-        if (size === 'hero') return <Hero key={c.id} c={c} />
-        if (size === 'list') return <List key={c.id} c={c} />
-        if (size === 'm') return <Medium key={c.id} c={c} />
-        return <Small key={c.id} c={c} />
+        return cardOf(c, size, seven, sevenCards)
       })}
       <AllClear cards={clear} />
     </div>
