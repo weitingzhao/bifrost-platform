@@ -17,9 +17,14 @@ import (
 )
 
 const (
-	defaultDays     = 14
-	maxDays         = 90
-	mainMaxPages    = 40 // 2,000 commits per repo per window
+	defaultDays = 14
+	maxDays     = 90
+	// mainMaxPages bounds a default-branch walk: 10,000 commits, so the
+	// window (at most 90 days) ends it first; a cached walk then reads only
+	// what moved (walkcache). At 40 pages infra's main (2,767 commits since
+	// 10-11) was cut and its older branch commits read as not landed
+	// (5-approvals, 2026-12-06).
+	mainMaxPages    = 200
 	branchMaxPages  = 4
 	repoConcurrency = 4
 	// branchConcurrency is how many branch walks of one repository run at once.
@@ -79,9 +84,13 @@ type repoScan struct {
 	primary  bool
 	mirrored *time.Time
 	// took and stats time the scan of this repository (build log only)
-	took     time.Duration
-	stats    *giteaStats
-	main     []giteaCommit
+	took  time.Duration
+	stats *giteaStats
+	main  []giteaCommit
+	// mainCut: the default-branch walk stopped at mainMaxPages before the
+	// window's start, so a branch commit not found there may still be on
+	// main (Commit.MainUnread).
+	mainCut  bool
 	branches map[string][]giteaCommit
 	err      error
 }
@@ -184,6 +193,7 @@ func scanRepo(ctx context.Context, g *gitea, walks *walkCache, r giteaRepo, sinc
 	if sc.err != nil {
 		return sc
 	}
+	sc.mainCut = len(sc.main) >= mainMaxPages*pageLimit
 	onMain := make(map[string]bool, len(sc.main))
 	for _, c := range sc.main {
 		onMain[c.SHA] = true
@@ -246,12 +256,14 @@ func (s *Service) scanAgents(ctx context.Context, acc Access, delivery []repoSca
 		return []repoScan{{repo: acc.AgentOrg, agent: true, err: fmt.Errorf("list repos: %w", err)}}, 1
 	}
 	mains := map[string][]giteaCommit{}
+	cuts := map[string]bool{}
 	for _, sc := range delivery {
 		mains[sc.repo] = sc.main
+		cuts[sc.repo] = sc.mainCut
 	}
 	out := make([]repoScan, 0, len(repos))
 	for _, r := range repos {
-		sc := repoScan{repo: acc.AgentOrg + "/" + r.Name, agent: true, main: mains[r.Name], branches: map[string][]giteaCommit{}}
+		sc := repoScan{repo: acc.AgentOrg + "/" + r.Name, agent: true, main: mains[r.Name], mainCut: cuts[r.Name], branches: map[string][]giteaCommit{}}
 		onMain := make(map[string]bool, len(sc.main))
 		for _, c := range sc.main {
 			onMain[c.SHA] = true
@@ -371,7 +383,7 @@ func collect(sc repoScan, threads map[string]*threadAcc) RepoCoverage {
 			}
 			add(Commit{Repo: sc.repo, SHA: gc.SHA, Subject: subject, At: gc.At, Session: t.session,
 				Transcript: t.transcript, ChangeID: t.changeID, Task: t.task, Work: t.work, Ref: b,
-				Landed: landedBy != "", LandedSHA: landedSHA, LandedBy: landedBy})
+				Landed: landedBy != "", LandedSHA: landedSHA, LandedBy: landedBy, MainUnread: landedBy == "" && sc.mainCut})
 		}
 	}
 	return cov

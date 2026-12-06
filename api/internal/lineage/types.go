@@ -39,6 +39,10 @@ type Commit struct {
 	// commit carries its Change-Id, e.g. squashed) or "subject" (no Change-Id; a main
 	// commit has the same subject — the pre-trailer heuristic, weaker).
 	LandedBy string `json:"landed_by,omitempty"`
+	// MainUnread: not found on main, but the default branch was read only in
+	// part (its walk hit the page bound), so it may have landed. A reader
+	// takes Landed false with MainUnread as unknown, not as not on main.
+	MainUnread bool `json:"main_unread,omitempty"`
 	// Reached lists, per lane/env, the first recorded release that contained
 	// this commit (a release built a commit at or after it on the default branch).
 	Reached []Reach `json:"reached,omitempty"`

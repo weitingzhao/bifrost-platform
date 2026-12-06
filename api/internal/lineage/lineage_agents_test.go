@@ -333,3 +333,35 @@ func TestBranchListCutIsReported(t *testing.T) {
 		t.Fatalf("scan: err %v, branches %d", sc.err, len(sc.branches))
 	}
 }
+
+// 2026-12-06 (5-approvals): infra's main walk stopped at 40 pages, 2,767
+// commits after 10-11, so branch commits that had landed in the cut part read
+// as not landed and the ledger said "not on main". A branch commit not found
+// on a main read only in part is marked MainUnread, so it reads as unknown.
+func TestBranchCommitOnACutMainIsUnreadNotUnlanded(t *testing.T) {
+	msg := "fix: x\n\nClaude-Session: local_a\nChange-Id: Iaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1\nWork: TD-304"
+	main := []giteaCommit{{SHA: "m1", Msg: "other\n\nChange-Id: Ibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"}}
+	row := func(cut bool) Commit {
+		threads := map[string]*threadAcc{}
+		collect(repoScan{repo: "r1", def: "main", main: main, mainCut: cut,
+			branches: map[string][]giteaCommit{"ready/x": {{SHA: "b1", Msg: msg}}}}, threads)
+		for _, th := range finish(threads) {
+			for _, rc := range th.Repos {
+				for _, c := range rc.Commits {
+					if c.SHA == "b1" {
+						return c
+					}
+				}
+			}
+		}
+		t.Fatal("the branch commit is not listed")
+		return Commit{}
+	}
+	if c := row(true); c.Landed || !c.MainUnread {
+		t.Errorf("on a cut main: landed %v, main_unread %v; want false, true", c.Landed, c.MainUnread)
+	}
+	// Positive control: on a main read whole, not found is not landed.
+	if c := row(false); c.Landed || c.MainUnread {
+		t.Errorf("on a whole main: landed %v, main_unread %v; want false, false", c.Landed, c.MainUnread)
+	}
+}
