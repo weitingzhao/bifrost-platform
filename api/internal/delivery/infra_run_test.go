@@ -13,11 +13,20 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 )
 
+// infraRunPipelines reads the two infra Pipelines from the sibling infra
+// checkout (CI clones infra main beside platform). TD-559: platform keeps no
+// copy of them, so infra can change its CI Pipeline without a platform landing;
+// what these tests pin is how the platform builds runs against whatever infra
+// declares.
 func infraRunPipelines(t *testing.T) map[string]*unstructured.Unstructured {
 	t.Helper()
+	live := infraPipelines(t)
 	pipes := map[string]*unstructured.Unstructured{}
-	for _, obj := range readYAMLObjects(t, "testdata/infra_pipelines.yaml") {
-		pipes[obj.GetName()] = obj
+	for _, name := range []string{"bifrost-ci-infra", "bifrost-build-ci-infra-tools"} {
+		if live[name] == nil {
+			t.Fatal("infra Pipeline missing", name)
+		}
+		pipes[name] = live[name]
 	}
 	return pipes
 }
@@ -62,8 +71,25 @@ func TestInfraPipelineRunsMatchDeclarations(t *testing.T) {
 						want["base"], want["platformRevision"], want["generation"], want["purpose"] = "", "", "", "push"
 					}
 					assertJSONEqual(t, got, want)
-					if len(params) != len(declaredPipelineParams(pipe)) {
-						t.Fatal("run must send every declared parameter exactly once", params)
+					// Each param sent once and declared; a declared param the run
+					// leaves out must have a default (infra may add such params).
+					if len(params) != len(got) {
+						t.Fatal("run sends a parameter twice", params)
+					}
+					declared, _, _ := unstructured.NestedSlice(pipe.Object, "spec", "params")
+					declaredNames := declaredPipelineParams(pipe)
+					for key := range got {
+						if !declaredNames[key] {
+							t.Fatal("run sends an undeclared parameter", key)
+						}
+					}
+					for _, raw := range declared {
+						d := raw.(map[string]any)
+						if _, sent := got[d["name"].(string)]; !sent {
+							if _, hasDefault := d["default"]; !hasDefault {
+								t.Fatal("run leaves out a required parameter", d["name"])
+							}
+						}
 					}
 					ws, _, _ := unstructured.NestedSlice(run.Object, "spec", "workspaces")
 					if len(ws) != 1 || ws[0].(map[string]any)["name"] != "source" || ws[0].(map[string]any)["volumeClaimTemplate"] == nil {
@@ -162,40 +188,6 @@ func TestInfraPipelineInputRefusals(t *testing.T) {
 			input[key] = value
 			s, dyn, _ := contractService(t, pipe, "present")
 			assertContractRefused(t, s, dyn, name, factSHA1, input, key)
-		}
-	}
-}
-
-func TestInfraPipelineDeclarationsStayCurrent(t *testing.T) {
-	live := infraPipelines(t)
-	for name, fixture := range infraRunPipelines(t) {
-		if live[name] == nil {
-			t.Fatal("infra Pipeline missing", name)
-		}
-		// 2026-11-19: infra's CI passes the pushed ref to its check (the release suite
-		// skips ready/ branches); it reaches infra and this fixture in separate landings.
-		// Positive control: without the two calls the case fails on the ref param.
-		withoutRefParams(fixture.Object)
-		withoutRefParams(live[name].Object)
-		assertJSONEqual(t, fixture.Object, live[name].Object)
-	}
-}
-
-// withoutRefParams drops the param named ref from a Pipeline and from its tasks.
-func withoutRefParams(pipeline map[string]any) {
-	spec, _ := pipeline["spec"].(map[string]any)
-	if spec == nil {
-		return
-	}
-	if params, ok := spec["params"].([]any); ok {
-		spec["params"] = withoutParam(params, "ref")
-	}
-	tasks, _ := spec["tasks"].([]any)
-	for _, task := range tasks {
-		if m, ok := task.(map[string]any); ok {
-			if params, ok := m["params"].([]any); ok {
-				m["params"] = withoutParam(params, "ref")
-			}
 		}
 	}
 }
