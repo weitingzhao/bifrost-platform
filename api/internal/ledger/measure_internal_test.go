@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -416,5 +417,42 @@ func TestItemAcceptedByTheAuditOnItself(t *testing.T) {
 	}
 	if st := stateOf(e, live, Verdict{Verdict: auditPartly, At: at}, true, now); st.AcceptedAt != nil {
 		t.Fatalf("部分: accepted_at %v", st.AcceptedAt)
+	}
+}
+
+// 2026-12-06: the audit progress page asked, per line, how many shipped items
+// were accepted, are verifying, are overdue, or shipped with nobody asking for
+// the check (m_01M964HREFDVGKF7XA0J5QDS9N); the last kind the audit cannot see.
+func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
+	now := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+	due1, due2 := now.Add(2*time.Hour), now.Add(time.Hour)
+	item := func(id string, st State, by string) ItemView {
+		return ItemView{ID: id, Kind: KindItem, MeasuredBy: by, State: st}
+	}
+	acc := newAcceptance()
+	for _, iv := range []ItemView{
+		item("l/I1", State{Status: StateOK, AcceptedAt: &now}, MeasuredByCommits),
+		item("l/I2", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1}, MeasuredByReading),
+		item("l/I3", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due2}, MeasuredByReading),
+		item("l/I4", State{Status: StateWarn, Stage: StageVerifyOverdue}, MeasuredByReading),
+		item("l/I5", State{Status: StateOK}, MeasuredByCommits),
+		// Controls: an audit conclusion short of 达到, a reading-bound item, an open item and a note are not "unrequested".
+		item("l/I6", State{Status: StateOK, Evidence: []EvidenceRef{{Kind: "audit", Note: auditPartly}}}, MeasuredByCommits),
+		item("l/I7", State{Status: StateOK}, MeasuredByReading),
+		item("l/I8", State{Status: StatePending}, MeasuredByCommits),
+		{ID: "l/N1", Kind: KindNote, State: State{Status: StateOK}},
+	} {
+		acc.add(iv)
+	}
+	want := Acceptance{Accepted: 1, AcceptedIDs: []string{"l/I1"}, ShippedVerifying: 2, ShippedVerifyingIDs: []string{"l/I2", "l/I3"}, NextVerifyDue: &due2,
+		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"}}
+	if !reflect.DeepEqual(acc, want) {
+		t.Fatalf("acceptance %+v, want %+v", acc, want)
+	}
+	var sum Acceptance
+	sum.merge(acc)
+	sum.merge(Acceptance{ShippedUnrequested: 2})
+	if sum.ShippedUnrequested != 3 || sum.Accepted != 1 || sum.NextVerifyDue == nil || !sum.NextVerifyDue.Equal(due2) || sum.AcceptedIDs != nil {
+		t.Fatalf("sum %+v", sum)
 	}
 }

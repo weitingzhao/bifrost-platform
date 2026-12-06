@@ -71,6 +71,79 @@ type LineView struct {
 	// the debt file is not read (not measured). GET /ledger/debt?line= lists
 	// them.
 	Debt *int `json:"debt"`
+	// Acceptance counts the line's items by where their acceptance stands,
+	// open and done alike, with their ids.
+	Acceptance Acceptance `json:"acceptance"`
+}
+
+// Acceptance is where a line's items stand on being accepted, done and open
+// ones alike: accepted (the audit concluded 达到 on the item), shipped and
+// verifying, verify overdue, and shipped with nothing to accept it by: status
+// ok, no accepted_at, no audit conclusion and no standard with a reading, so
+// nobody asked for the check and the audit does not see it either
+// (m_01M964HREFDVGKF7XA0J5QDS9N, the audit progress page).
+type Acceptance struct {
+	Accepted              int        `json:"accepted"`
+	AcceptedIDs           []string   `json:"accepted_ids"`
+	ShippedVerifying      int        `json:"shipped_verifying"`
+	ShippedVerifyingIDs   []string   `json:"shipped_verifying_ids"`
+	NextVerifyDue         *time.Time `json:"next_verify_due"`
+	VerifyOverdue         int        `json:"verify_overdue"`
+	VerifyOverdueIDs      []string   `json:"verify_overdue_ids"`
+	ShippedUnrequested    int        `json:"shipped_unrequested"`
+	ShippedUnrequestedIDs []string   `json:"shipped_unrequested_ids"`
+}
+
+func newAcceptance() Acceptance {
+	return Acceptance{AcceptedIDs: []string{}, ShippedVerifyingIDs: []string{}, VerifyOverdueIDs: []string{}, ShippedUnrequestedIDs: []string{}}
+}
+
+// add counts one item. A note or goal is not counted.
+func (a *Acceptance) add(iv ItemView) {
+	if iv.Kind != KindItem {
+		return
+	}
+	if iv.AcceptedAt != nil {
+		a.Accepted++
+		a.AcceptedIDs = append(a.AcceptedIDs, iv.ID)
+		return
+	}
+	switch iv.Stage {
+	case StageShippedVerifying:
+		a.ShippedVerifying++
+		a.ShippedVerifyingIDs = append(a.ShippedVerifyingIDs, iv.ID)
+		if d := iv.VerifyDue; d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
+			at := *d
+			a.NextVerifyDue = &at
+		}
+		return
+	case StageVerifyOverdue:
+		a.VerifyOverdue++
+		a.VerifyOverdueIDs = append(a.VerifyOverdueIDs, iv.ID)
+		return
+	}
+	if iv.Status != StateOK || iv.MeasuredBy == MeasuredByReading {
+		return
+	}
+	for _, ev := range iv.Evidence {
+		if ev.Kind == "audit" {
+			return
+		}
+	}
+	a.ShippedUnrequested++
+	a.ShippedUnrequestedIDs = append(a.ShippedUnrequestedIDs, iv.ID)
+}
+
+// merge adds another line's counts, keeping the earliest verify_due; ids stay
+// on the lines.
+func (a *Acceptance) merge(o Acceptance) {
+	a.Accepted += o.Accepted
+	a.ShippedVerifying += o.ShippedVerifying
+	a.VerifyOverdue += o.VerifyOverdue
+	a.ShippedUnrequested += o.ShippedUnrequested
+	if d := o.NextVerifyDue; d != nil && (a.NextVerifyDue == nil || d.Before(*a.NextVerifyDue)) {
+		a.NextVerifyDue = d
+	}
 }
 
 // isReview says whether an item's title marks it as the line's self-review.
@@ -817,11 +890,16 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 	debt := rt.readDebt(r.Context())
 	out := []LineView{}
 	sum := newRollup()
+	acc := Acceptance{}
 	for i, line := range names {
 		d := details[i]
 		lv := LineView{ID: line, Goal: d.Goal, Done: d.Done.Count, Liveness: d.Liveness, Headline: headline(d), Rollup: d.Rollup, Debt: debt.count(line),
-			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}}
+			Counts: map[string]int{StateOK: 0, StateWarn: 0, StateFail: 0, StatePending: 0, StateUnknown: 0, StateInfo: 0, StateBoundary: 0}, Acceptance: newAcceptance()}
+		for _, it := range d.Done.every {
+			lv.Acceptance.add(it)
+		}
 		for _, it := range d.Items {
+			lv.Acceptance.add(it)
 			lv.Counts[it.Status]++
 			lv.Items++
 			if it.Status == StateUnknown {
@@ -844,10 +922,11 @@ func (rt Routes) HandleLines(w http.ResponseWriter, r *http.Request) {
 			lv.ReviewAgeDays = &days
 		}
 		sum.merge(d.Rollup)
+		acc.merge(lv.Acceptance)
 		out = append(out, lv)
 	}
 	sum.finish()
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
+	rt.Host.JSON(w, http.StatusOK, map[string]any{"lines": out, "rollup": sum, "acceptance": acc, "computed_at": time.Now().UTC(), "window": rt.Evidence.Window, "window_days": rt.Evidence.WindowDays,
 		"daily": daily("", daysParam(r), rt.now(), latest, all, commits), "structure": structure(latest, all)})
 }
 
