@@ -398,3 +398,23 @@ func TestReceiptSaysWhatARoundLacks(t *testing.T) {
 		t.Fatalf("a goal's first version: %q", got)
 	}
 }
+
+// 2026-12-06, 10-cockpit m_01M955CN: the plan page splits delivery from
+// effect; delivery is accepted when the audit concludes 达到 on the item
+// itself, so the item reads accepted_at. Positive controls: shipped with no
+// conclusion, and a 部分 conclusion, read none.
+func TestItemAcceptedByTheAuditOnItself(t *testing.T) {
+	now := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+	e := Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W"}}
+	live := []Commit{{Repo: "r", SHA: "a", Work: []string{"W"}, Landed: true, ProdAt: now.Add(-time.Hour)}}
+	if st := stateOf(e, live, Verdict{}, false, now); st.AcceptedAt != nil {
+		t.Fatalf("shipped, no conclusion: accepted_at %v", st.AcceptedAt)
+	}
+	at := now.Add(-time.Minute)
+	if st := stateOf(e, live, Verdict{Verdict: auditReached, At: at}, true, now); st.AcceptedAt == nil || !st.AcceptedAt.Equal(at) {
+		t.Fatalf("达到: accepted_at %v, want %v", st.AcceptedAt, at)
+	}
+	if st := stateOf(e, live, Verdict{Verdict: auditPartly, At: at}, true, now); st.AcceptedAt != nil {
+		t.Fatalf("部分: accepted_at %v", st.AcceptedAt)
+	}
+}

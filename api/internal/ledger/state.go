@@ -184,6 +184,11 @@ type State struct {
 	// standard's verify_after, or the standard's expected_by when it has no
 	// verify_after. Past it the item reads warn.
 	VerifyDue *time.Time `json:"verify_due,omitempty"`
+	// AcceptedAt is when the audit concluded 达到 on the item itself: its
+	// delivery was judged against its measure. Absent while no such
+	// conclusion is newest; shipped with no AcceptedAt is shipped, not yet
+	// accepted.
+	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
 }
 
 // verifyAfter parses a standard's verify_after, <n>h or <n>d.
@@ -320,6 +325,10 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	}
 	if audited {
 		st.Evidence = append([]EvidenceRef{{Kind: "audit", Ref: v.Ref, At: v.At, Note: v.Verdict}}, st.Evidence...)
+		if v.Verdict == auditReached {
+			at := v.At.UTC()
+			st.AcceptedAt = &at
+		}
 		switch v.Verdict {
 		case auditMissed:
 			st.Status, st.Reason = StateFail, "the audit concluded 没达到"

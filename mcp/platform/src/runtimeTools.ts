@@ -582,7 +582,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
-  round?: string; stage?: string; verify_due?: string
+  round?: string; stage?: string; verify_due?: string; accepted_at?: string
 }
 
 /** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
@@ -596,6 +596,7 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.round) out.round = i.round
   if (i.stage) out.stage = i.stage
   if (i.verify_due) out.verify_due = i.verify_due
+  if (i.accepted_at) out.accepted_at = i.accepted_at
   if (i.changed_at) out.changed_at = i.changed_at
   return out
 }
