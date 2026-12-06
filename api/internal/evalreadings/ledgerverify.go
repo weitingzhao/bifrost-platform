@@ -1,0 +1,200 @@
+package evalreadings
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/actor"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/eventlog"
+)
+
+// The ledger's verify counts: an item's stage (shipped_verifying,
+// verify_overdue) depends on when its commits reached PROD and on readings
+// at the time asked, so a past day cannot be recomputed. The platform keeps
+// one record per Chicago day instead (ledger.verify.daily), taken after the
+// day ends, and the readings ledger_shipped_verifying and
+// ledger_verify_overdue read the record of the window's last day.
+
+// LedgerVerifyDefinitionVersion is the version of ledger_shipped_verifying
+// and ledger_verify_overdue.
+const LedgerVerifyDefinitionVersion = "1"
+
+// LedgerVerifyType and LedgerVerifyStream are the daily record's event type
+// and stream (bus registry ledger.verify.daily).
+const (
+	LedgerVerifyType   = "ledger.verify.daily"
+	LedgerVerifyStream = "ledger-verify-daily"
+)
+
+// ledgerVerifyEvery is how often the recorder looks for a day not yet kept.
+const ledgerVerifyEvery = 10 * time.Minute
+
+// LineVerify is one line's verify counts, as the ledger rollup has them.
+type LineVerify struct {
+	ShippedVerifying int
+	VerifyOverdue    int
+}
+
+// LineVerifies reads every line's verify counts now.
+type LineVerifies func(ctx context.Context) (map[string]LineVerify, error)
+
+var verifyWriter = actor.Writer{Actor: "controller"}
+
+// lastClosedDay is the Chicago day before now's, as YYYY-MM-DD.
+func lastClosedDay(now time.Time) string {
+	n := now.In(Zone)
+	return time.Date(n.Year(), n.Month(), n.Day()-1, 12, 0, 0, 0, Zone).Format(time.DateOnly)
+}
+
+// RecordLedgerVerifyDaily keeps the counts read now as the record of the
+// Chicago day that ended last, unless that day has one: true when it wrote.
+// The counts are read after the day ended, so they are the ledger as the
+// recorder found it then (taken_at says when), not at midnight.
+func RecordLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerifies, now time.Time) (bool, error) {
+	day := lastClosedDay(now)
+	var have bool
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		var err error
+		have, err = eventlog.Has(ctx, tx, LedgerVerifyStream, LedgerVerifyType, map[string]string{"day": day})
+		return err
+	})
+	if err != nil || have {
+		return false, err
+	}
+	counts, err := read(ctx)
+	if err != nil {
+		return false, err
+	}
+	lines := map[string]any{}
+	for l, c := range counts {
+		lines[l] = map[string]any{"shipped_verifying": c.ShippedVerifying, "verify_overdue": c.VerifyOverdue}
+	}
+	body := map[string]any{"subject": day, "ref": "/api/v1/bus/events?type=" + LedgerVerifyType, "change": "recorded", "day": day, "taken_at": now.UTC().Format(time.RFC3339), "lines": lines}
+	wrote := false
+	err = eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		if err := actor.Ensure(ctx, tx, verifyWriter, false); err != nil {
+			return err
+		}
+		if err := eventlog.LockStream(ctx, tx, LedgerVerifyStream); err != nil {
+			return err
+		}
+		dup, err := eventlog.Has(ctx, tx, LedgerVerifyStream, LedgerVerifyType, map[string]string{"day": day})
+		if err != nil || dup {
+			return err
+		}
+		_, err = eventlog.Append(ctx, tx, eventlog.Event{Stream: LedgerVerifyStream, Type: LedgerVerifyType, Actor: verifyWriter.Actor, Body: body})
+		wrote = err == nil
+		return err
+	})
+	return wrote, err
+}
+
+// RunLedgerVerifyDaily records each Chicago day once, looking every
+// ledgerVerifyEvery until ctx ends. A day the platform was down through is
+// recorded late (taken_at says when) or, past the next day, not at all; its
+// readings then read unmeasured.
+func RunLedgerVerifyDaily(ctx context.Context, db eventlog.DB, read LineVerifies) {
+	tick := time.NewTicker(ledgerVerifyEvery)
+	defer tick.Stop()
+	for {
+		if _, err := RecordLedgerVerifyDaily(ctx, db, read, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Warn("ledger verify daily", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// ledgerVerifyReadings: ledger_shipped_verifying and ledger_verify_overdue
+// as the record of the window's last Chicago day has them, in all and per
+// line. A state, not a count over the window. No record of that day leaves
+// both unmeasured.
+func (s ledgerSource) ledgerVerifyReadings(w Window) ([]Reading, error) {
+	d := def("event ledger "+LedgerVerifyType+" (one per Chicago day, the ledger rollup per line as the recorder read it after the day ended; api/internal/ledger LineRollups)",
+		"state at the window's last day, not a count over it: the open items whose stage is shipped_verifying (ledger_shipped_verifying) or verify_overdue (ledger_verify_overdue), one row in all and one per line (labels.line); the note says when the record was taken")
+	d.Version, d.Code = LedgerVerifyDefinitionVersion, "api/internal/evalreadings/ledgerverify.go"
+	names := [2]string{"ledger_shipped_verifying", "ledger_verify_overdue"}
+	keys := [2]string{"shipped_verifying", "verify_overdue"}
+	day := lastClosedDay(w.To)
+	unmeasured := func(note string) []Reading {
+		return []Reading{
+			finish(Reading{Name: names[0], Unit: "count", Window: w, Definition: d, Note: note}, false),
+			finish(Reading{Name: names[1], Unit: "count", Window: w, Definition: d, Note: note}, false),
+		}
+	}
+	// The record of day D is written after D ends; two days on covers a
+	// late one.
+	rows, err := s.ofType(LedgerVerifyType, w.To.Add(-time.Hour), w.To.Add(48*time.Hour))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", LedgerVerifyType, err)
+	}
+	var rec map[string]any
+	for _, r := range rows {
+		if str(r.Body, "day") == day {
+			rec = r.Body
+			break
+		}
+	}
+	if rec == nil {
+		return unmeasured("no " + LedgerVerifyType + " record of " + day), nil
+	}
+	lines, _ := rec["lines"].(map[string]any)
+	ids := make([]string, 0, len(lines))
+	for l := range lines {
+		ids = append(ids, l)
+	}
+	sort.Strings(ids)
+	note := "record of " + day + " taken at " + str(rec, "taken_at")
+	var out []Reading
+	for i, name := range names {
+		total, by := 0, map[string]int{}
+		for _, l := range ids {
+			c, _ := lines[l].(map[string]any)
+			n := intOf(c[keys[i]])
+			total += n
+			if n > 0 {
+				by[l] = n
+			}
+		}
+		var parts []string
+		for _, l := range ids {
+			if by[l] > 0 {
+				parts = append(parts, fmt.Sprintf("%s %d", l, by[l]))
+			}
+		}
+		all := finish(Reading{Name: name, Value: count(total), Unit: "count", Samples: total, Window: w, Definition: d,
+			Note: strings.TrimSuffix(note+"; "+strings.Join(parts, ", "), "; ")}, false)
+		measuredZero(&all)
+		out = append(out, all)
+		for _, l := range ids {
+			if by[l] == 0 {
+				continue
+			}
+			out = append(out, finish(Reading{Name: name, Labels: map[string]string{"line": l}, Value: count(by[l]), Unit: "count",
+				Samples: by[l], Window: w, Definition: d, Note: note}, false))
+		}
+	}
+	return out, nil
+}
+
+// intOf reads a JSON number as an int (0 when it is none).
+func intOf(v any) int {
+	switch n := v.(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	case int64:
+		return int(n)
+	}
+	return 0
+}

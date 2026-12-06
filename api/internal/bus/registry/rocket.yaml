@@ -1184,6 +1184,34 @@ channels:
         # What was pushed, so the push can be checked from the ledger.
         - {name: title, kind: str, optional: true}
         - {name: text, kind: str, optional: true}
+  ledger.verify.daily:
+    address: ev.rocket.{env}.ledger.verify.daily
+    x-bifrost:
+      version: 1
+      lane: event
+      guarantee: durable
+      subject: "<YYYY-MM-DD>"
+      publisher: gate-db
+      domain: coordination
+      ref: "/api/v1/bus/events?type=ledger.verify.daily"
+      reconcile: "the ledger is the truth; the workers look every 10 minutes and record a Chicago day once, after it ends"
+      on_unread: stale
+      retention: 400d
+      # One Chicago day's ledger verify counts per line (evalreadings
+      # RunLedgerVerifyDaily, from ledger LineRollups), read by the
+      # evaluation readings ledger_shipped_verifying and ledger_verify_overdue:
+      # an item's stage cannot be recomputed for a past day.
+      consumers: [console]
+      exports: []
+      replaces: []
+      body:
+        - {name: subject, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - {name: ref, kind: str}
+        - {name: change, kind: str, pattern: '^recorded$'}
+        - {name: day, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - {name: taken_at, kind: str, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$'}
+        # {<line>: {shipped_verifying, verify_overdue}}
+        - {name: lines, kind: any}
   ci.uistable.moved:
     address: ev.rocket.{env}.ci.uistable.moved
     x-bifrost:

@@ -765,6 +765,25 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			pool.Close()
 			return
 		}
+		// The ledger's verify counts, kept once per Chicago day for the
+		// readings ledger_shipped_verifying and ledger_verify_overdue.
+		safego.Go("ledger-verify-daily", func() {
+			coordassembly.EvalRunLedgerVerifyDaily(ctx, pool, func(ctx context.Context) (map[string]coordassembly.EvalLineVerify, error) {
+				a := rt.api
+				if a == nil {
+					return nil, errors.New("agent runtime not wired")
+				}
+				rs, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.LineRollups(ctx)
+				if err != nil {
+					return nil, err
+				}
+				out := make(map[string]coordassembly.EvalLineVerify, len(rs))
+				for l, r := range rs {
+					out[l] = coordassembly.EvalLineVerify{ShippedVerifying: r.ItemsShippedVerifying, VerifyOverdue: r.ItemsVerifyOverdue}
+				}
+				return out, nil
+			})
+		})
 		src := s.agentRuntimeSources()
 		// The letters to a law's citers (lawassembly.NotifyCiters): each thread
 		// that sits a domain as its own, as the map last read the roster, by

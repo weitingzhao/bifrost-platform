@@ -89,6 +89,12 @@ var EvalMemoPathOwner = evalreadings.MemoPathOwner
 
 type EvalLookups = evalreadings.Lookups
 type EvalLedgerWaitState = evalreadings.LedgerWaitState
+type EvalLineVerify = evalreadings.LineVerify
+
+// EvalRunLedgerVerifyDaily keeps the ledger's verify counts once per Chicago
+// day (evalreadings.RunLedgerVerifyDaily).
+var EvalRunLedgerVerifyDaily = evalreadings.RunLedgerVerifyDaily
+
 type EvalProm = evalreadings.Prom
 type EvalSample = evalreadings.Sample
 

@@ -256,6 +256,12 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	t.mark("ledgerWaits")
 	out = append(out, s.auditConclusionReadings(w)...)
 	t.mark("auditConclusions")
+	verify, err := s.ledgerVerifyReadings(w)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, verify...)
+	t.mark("ledgerVerify")
 	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {
 		return nil, err

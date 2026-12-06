@@ -860,6 +860,7 @@
         "go_surface": [
           {"name": "api/internal/ledger.Routes.Doings", "users": ["api/internal/server"], "why": "each line's newest open item from one ledger read, by the ledger's own judgement of open, for the workforce's doing column"},
           {"name": "api/internal/ledger.Routes.StructureAt", "users": ["api/internal/server"], "why": "the ledger's structure as it stood at an instant, for the evaluation readings ledger_wait_cycles and ledger_waits_unowned at a window's end"},
+          {"name": "api/internal/ledger.Routes.LineRollups", "users": ["api/internal/server"], "why": "each line's rollup now, kept once per Chicago day (event ledger.verify.daily) for the evaluation readings ledger_shipped_verifying and ledger_verify_overdue, which cannot be recomputed for a past day"},
           {"name": "api/internal/owner/assembly.ActuationPolicy", "users": ["api/internal/server"], "why": "server builds the actuation gate from the policy"},
           {"name": "api/internal/owner/assembly.GovernanceHandler", "users": ["api/internal/server"], "why": "server mounts agent governance and its trust-override store"},
           {"name": "api/internal/owner/assembly.NewGovernanceHandler", "users": ["api/internal/server"], "why": "server mounts agent governance and its trust-override store"},
