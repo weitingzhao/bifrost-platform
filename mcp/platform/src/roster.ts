@@ -29,7 +29,7 @@ import { join } from 'node:path'
 export const ROSTER_PREFIX = 'roster:'
 export const ROSTER_PATH = join('bifrost-trade-infra', 'agent-config', 'charters', 'seats.yaml')
 
-export interface RosterSeat { id: string; name?: string; session?: string; liaison?: string; domain_id?: string; also_domain_ids?: string[] }
+export interface RosterSeat { id: string; name?: string; session?: string; liaison?: string; domain_id?: string; also_domain_ids?: string[]; kind?: string; works_for?: string; invited_by?: string }
 
 const field = (line: string, key: string): string | undefined => {
   const m = new RegExp(`[{,]\\s*${key}:\\s*([^,}]+)`).exec(line)
@@ -52,6 +52,10 @@ export function parseRoster(text: string): RosterSeat[] {
     const id = field(line, 'id')
     if (!id) continue
     const seat: RosterSeat = { id, name: field(line, 'name'), session: field(line, 'session'), liaison: field(line, 'liaison'), domain_id: field(line, 'domain_id') }
+    for (const key of ['kind', 'works_for', 'invited_by'] as const) {
+      const v = field(line, key)
+      if (v) seat[key] = v
+    }
     const also = listField(line, 'also_domain_ids')
     if (also) seat.also_domain_ids = also
     out.push(seat)

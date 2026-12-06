@@ -20,6 +20,8 @@ export interface SeatFields {
   source?: string
   seat_error?: string
   card_error?: string
+  /** A temporary seat has no card of its own: whose brief bounds it and whose walls it stands inside. */
+  bounds?: string
 }
 
 /** The block list under a top-level key of a card ("key:" then "  - item" lines). */
@@ -62,7 +64,27 @@ export function seatFields(actor: string | undefined, roster: typeof loadRoster 
     out.decide_alone = cardList(text, 'decide_alone')
     out.walls = cardList(text, 'walls')
   } catch {
-    out.card_error = `${card} cannot be read`
+    if (seat.kind !== 'temporary') {
+      out.card_error = `${card} cannot be read`
+      return out
+    }
+    // A temporary seat has no card (the platform's seat card says its bounds
+    // are the brief of the seat that invited it): it decides nothing alone and
+    // stands inside the walls of the seat it works for (pilot of 2026-12-06,
+    // ui-pm-r3: card_error left it guessing from may).
+    const host = seat.works_for ?? seat.invited_by
+    out.bounds = `a temporary seat: no card of its own; what it may do is the brief from ${seat.invited_by ?? 'the seat that invited it'}` +
+      (host ? `, inside the walls of ${host}` : '')
+    out.decide_alone = []
+    if (host) {
+      const hostCard = `${CARDS_DIR}/${host}.yaml`
+      try {
+        out.walls = cardList(r.read(hostCard), 'walls')
+        out.source = `${r.source}: agent-config/charters/seats.yaml, ${hostCard}`
+      } catch {
+        out.card_error = `${hostCard} cannot be read`
+      }
+    }
   }
   return out
 }

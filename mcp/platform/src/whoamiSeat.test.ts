@@ -8,6 +8,8 @@ const seatsYaml = `seats:
   - {id: 11-station, name: station, domain_id: station, kind: owner, session: local_aaa}
   - {id: 6-compute, domain_id: compute, session: null, liaison: local_bbb}
   - {id: 0-foundation, domain_id: foundation, session: local_ccc, also_domain_ids: [assembly, catalog], mailbox: registered}
+temporary:
+  - {id: ui-pm-r3, name: ui-pm, domain: "10", domain_id: ui, kind: temporary, session: local_ddd, invited_by: 10-cockpit, dispatched_by: ui-chief, works_for: 11-station, job: "patrol"}
 `
 const card = `as_of: 2026-11-21
 decide_alone:
@@ -75,6 +77,22 @@ test('whoami gives every domain a seat also sits', () => {
   const files = { 'agent-config/charters/seats.yaml': seatsYaml }
   assert.deepEqual(seatFields('thread:local_ccc', roster(files)).also_domains, ['assembly', 'catalog'])
   assert.equal('also_domains' in seatFields('thread:local_aaa', roster(files)), false)
+})
+
+// 2026-12-06 ui-pm-r3 pilot (10-cockpit's deliver m_01M968EY02AAAAYTE6M43H2RQQ):
+// a temporary seat has no card of its own, whoami said card_error, and the
+// seat guessed its authority from may. It now says whose brief bounds it,
+// decides nothing alone and carries the walls of the seat it works for.
+test('a temporary seat is bounded by its brief and stands inside its host seat walls', () => {
+  const files = { 'agent-config/charters/seats.yaml': seatsYaml, 'agent-config/charters/cards/11-station.yaml': card }
+  const out = seatFields('thread:local_ddd', roster(files))
+  assert.equal(out.seat, 'ui-pm-r3')
+  assert.equal(out.card_error, undefined)
+  assert.deepEqual(out.decide_alone, [])
+  assert.deepEqual(out.walls, ['trading and money: D10'])
+  assert.match(out.bounds ?? '', /brief from 10-cockpit, inside the walls of 11-station/)
+  // Control: an owner seat without its card still says card_error.
+  assert.match(seatFields('thread:local_aaa', roster({ 'agent-config/charters/seats.yaml': seatsYaml })).card_error ?? '', /11-station\.yaml/)
 })
 
 test('cardList reads one top-level block list', () => {
