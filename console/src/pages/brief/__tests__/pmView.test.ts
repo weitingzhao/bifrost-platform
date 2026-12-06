@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CardGrid } from '../cards/Cards'
+import { PlanScope } from '../PlanCardsView'
+import { parseBriefHash } from '../briefSpec'
 import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { fullAddress } from '../briefCards'
 import { planCards, rowsOf } from '../planCards'
@@ -57,9 +59,9 @@ const byId = (cs: ReturnType<typeof cards>, id: string) => cs.find(c => c.id ===
 // m_01M967FTGE (PROD 11:50 CT): I23 and I21 sat folded outside the list and the number; every item of the round counts.
 describe('pm-view: Delivered, the round\'s items on PROD', () => {
   const c = () => byId(cards(base(served())), 'plan-conclusion')
-  it('lists every item of the round once, no heads, not on PROD first: I12, I21 (moves no standard), I13', () => {
+  it('lists every item of the round once, not on PROD first: I12, I21 (moves no standard), then I13 folded on PROD', () => {
     expect(c().name).toBe('Delivered')
-    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I21', 'i-I13'])
+    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I21', 'g-on-prod', 'i-I13'])
     expect(c().table!.rows.find(r => r.id === 'i-I13')!.cells.map(x => x.text)).toEqual(['✓', 'I13 item I13', 'on PROD', '–'])
     expect(c().table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', 'not started'])
   })
@@ -112,13 +114,13 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     expect(c().side!.join(' ')).not.toMatch(/→|measured \d+ of/)
     expect(c().foot).toEqual(['3 items in R2'])
   })
-  // An item of the round that moves no standard is a row like any other: nothing folds.
-  it('folds nothing: the item moving no standard is a row, counted', () => {
+  // An item of the round that moves no standard is a row like any other; only what is on PROD folds (LANE-PLAN-ARCHIVE-FOLD).
+  it('folds only the items on PROD: the item moving no standard is a row, counted', () => {
     const t = c().table!
-    expect(t.rows.some(r => r.group)).toBe(false)
+    expect(t.rows.filter(r => r.group).map(r => r.id)).toEqual(['g-on-prod'])
     expect(t.rows.find(r => r.id === 'i-I21')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I21 item I21', 'not started'])
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
-    expect(html).not.toContain('aria-expanded')
+    expect(html).toContain('aria-expanded="false">▸ On PROD · 1</button>')
     expect(html).toContain('I21 item I21')
   })
   // Negative control: a past round lists only what it closed on.
@@ -346,7 +348,7 @@ describe('pm-view: Delivered for a past round', () => {
   it('reads the picked past round: its rows, when it closed and the number now', () => {
     const c = past()
     expect(c.name).toBe('Delivered')
-    expect(c.table!.rows.map(r => r.id)).toEqual(['i-I9'])
+    expect(c.table!.rows.map(r => r.id)).toEqual(['g-on-prod', 'i-I9'])
     expect(c.side!.join(' ')).toContain('R1 ended')
     expect(c.main).toEqual({ value: '1 of 1', unit: 'on PROD', pct: '100%' })
     expect(c.say).not.toContain('ticked')
@@ -398,7 +400,9 @@ describe('pm-view: a past round ended, and where its undelivered items went', ()
   it('draws the first word as a tag in its role and the rest in the secondary colour', () => {
     expect(state('I9').chip).toEqual({ role: 'success', word: 'on PROD' })
     expect(state('I30').chip).toEqual({ role: 'neutral', word: 'not started' })
-    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
+    // The on-PROD rows fold at first; drawn unfolded to see the success tag.
+    const k = c()
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [{ ...k, table: { ...k.table!, rows: k.table!.rows.map(({ under: _u, ...r }) => r) } }] }))
     expect(html).toContain('<span class="card-chip bg-success/15 text-success">on PROD</span>')
     expect(html).toContain('<span class="card-chip bg-muted text-muted-foreground">not started</span><span class="text-muted-foreground"> · dropped</span>')
     expect(html).not.toMatch(/#[0-9a-f]{3,6}\b/i)
@@ -604,7 +608,10 @@ describe('pm-view: who groups named by wait.on', () => {
 describe('pm-view: the punch list at a phone width', () => {
   // Task m_01M963PTXW: ✓ in green, the empty box in the text's colour, neither with a dot.
   it('draws the tick in its colour without a dot, the empty box uncoloured', () => {
-    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
+    // The on-PROD rows fold at first; drawn here unfolded to see the tick.
+    const k = byId(cards(base(served())), 'plan-conclusion')
+    const open = { ...k, table: { ...k.table!, rows: k.table!.rows.map(({ under: _u, ...r }) => r) } }
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [open] }))
     expect(html).toMatch(/<td title="on PROD" data-s="done" data-tick="">✓<\/td>/)
     // Returned m_01M967FTGE: the ☐ glyph read smaller than ✓; the box is drawn by the stylesheet at the tick's size.
     expect(html).toMatch(/<td title="not on PROD yet" data-tick="" data-box=""><span class="card-box" role="img" aria-label="not on PROD yet"><\/span><\/td>/)
@@ -641,7 +648,7 @@ describe('pm-view: Delivered under due and who', () => {
     return l
   }
   const conclusion = (order: 'urgency' | 'due' | 'who') => byId(planCards(view(ledger()), ['plan-conclusion'], { line: L, now: at, order, full: (id, group, row) => fullAddress({ ...scope, order }, id, group, row) }), 'plan-conclusion')
-  const groupsOf = (order: 'urgency' | 'due' | 'who') => conclusion(order).table!.rows.filter(r => r.group && r.id !== 'g-rest').map(r => r.group!.text)
+  const groupsOf = (order: 'urgency' | 'due' | 'who') => conclusion(order).table!.rows.filter(r => r.group && r.id !== 'g-on-prod').map(r => r.group!.text)
   it('groups by until under due, nearest first and no date last', () => {
     expect(groupsOf('due')).toEqual(['Within a day', 'This week', 'No date'])
   })
@@ -677,5 +684,58 @@ describe('pm-view: past due only by a date', () => {
     expect(asideOf({ status: 'warn', status_reason: 'delivered by 1 items: 1 pending' }).item!.state).toBe('in progress')
     // Control: a wait past its until stays overdue.
     expect(asideOf({ status: 'warn', status_reason: 'waited on x past 2026-12-05T00:00:00Z; call thread:y' }).item!.state).toBe('overdue')
+  })
+})
+
+// Task m_01M96BGM3P (10-cockpit/I36, LANE-PLAN-ARCHIVE-FOLD), 2026-12-06: what is done sits apart from what is going on.
+// Closed goals and past rounds go under Earlier (n), as the ledger reads them; Delivered folds its items on PROD into one
+// row and counts them all the same; the whole line folds its closed goals. Negative controls: no Earlier when n is 0.
+describe('pm-view: done apart from going on', () => {
+  const scopeHtml = (l: LedgerLine, hash: string) => {
+    const spec = parseBriefHash(hash)
+    return renderToStaticMarkup(createElement(PlanScope, { spec, view: view(l, spec.round ?? null) }))
+  }
+  it('puts the past round under Earlier (1) and keeps the round going on and Next as pills', () => {
+    const html = scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2')
+    expect(html).toContain('Earlier (1) ▾</summary>')
+    expect(html).toContain('href="#brief?preset=plan&amp;line=10-cockpit&amp;goal=G2&amp;round=R1"')
+    expect(html).toMatch(/aria-label="Round">.*<\/summary>.*R2 now/)
+  })
+  it('marks Earlier when the picked round is inside it', () => {
+    expect(scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2&round=R1')).toContain('aria-current="page">R1 · Earlier (1) ▾</summary>')
+  })
+  // Negative control: no goal is closed, so the goals draw no Earlier pill.
+  it('draws no Earlier for goals when none is closed', () => {
+    const html = scopeHtml(base(served()), '#brief?preset=plan&line=10-cockpit&goal=G2')
+    expect(html).not.toMatch(/aria-label="Earlier goals/)
+  })
+  it('puts a goal the ledger reads closed under Earlier, not as a pill', () => {
+    const l = base(served())
+    l.goals!.push({ id: `${L}/G1`, title: 'one', closed: true } as never)
+    const html = scopeHtml(l, '#brief?preset=plan&line=10-cockpit&goal=G2')
+    expect(html).toContain('aria-label="Earlier goals: 1"')
+    expect(html).not.toMatch(/<a href="[^"]*goal=G1[^"]*" title="one">G1<\/a>/)
+  })
+  const whole = (l: LedgerLine) => {
+    const b = linePlanBlock(L, { ok: true, data: l }, at, false, undefined, null, {}, undefined, { unanswered: { ok: true, data: { letters: [] } }, lines: { ok: true, data: { structure: noWaits } } } as never)
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    return byId(planCards(b.plan, ['plan-conclusion'], { line: L, now: at, full: (id, group, row) => fullAddress({ ...scope, goal: null }, id, group, row) }), 'plan-conclusion')
+  }
+  it('folds the whole line\'s closed goals into one row and keeps the open ones', () => {
+    const l = base(served())
+    l.goals!.push({ id: `${L}/G1`, title: 'one', closed: true } as never)
+    const t = whole(l).table!
+    expect(t.rows.filter(r => !r.under).map(r => r.id)).toEqual(['goal-G2', 'g-goals-closed'])
+    expect(t.rows.find(r => r.id === 'g-goals-closed')!.group!.text).toBe('1 goal closed')
+    expect(t.rows.find(r => r.id === 'goal-G1')!.under).toBe('g-goals-closed')
+  })
+  // Negative control: with no goal closed, the whole line draws no closed row.
+  it('draws no closed row when no goal is closed', () => {
+    expect(whole(base(served())).table!.rows.map(r => r.id)).toEqual(['goal-G2'])
+  })
+  it('folds the items on PROD without changing the number or the share', () => {
+    const r = byId(cards(base(served())), 'plan-conclusion')
+    expect(r.main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
+    expect(r.table!.rows.filter(x => x.under === 'g-on-prod').map(x => x.id)).toEqual(['i-I13'])
   })
 })

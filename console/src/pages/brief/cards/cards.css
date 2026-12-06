@@ -224,6 +224,15 @@
 .plan-cards-pills { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
 .plan-cards-pills a { white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .plan-cards-pills a[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); color: var(--foreground); }
+.plan-cards-earlier { position: relative; display: flex; }
+.plan-cards-earlier > summary { list-style: none; cursor: pointer; white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); }
+.plan-cards-earlier > summary::-webkit-details-marker { display: none; }
+.plan-cards-earlier > summary[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); color: var(--foreground); }
+/* The menu opens under its pill and never past the screen's edge (390: the pill may sit near the right). */
+.plan-cards-earlier-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; min-width: 11rem; max-width: min(20rem, calc(100vw - 24px)); padding: 4px; border-radius: 8px; background: var(--popover, var(--background)); box-shadow: var(--look-drop-shadow, 0 6px 20px color-mix(in srgb, var(--foreground) 18%, transparent)); }
+.plan-cards-earlier-menu a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border-radius: 5px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
+.plan-cards-earlier-menu a b { color: var(--foreground); font-weight: 600; }
+.plan-cards-earlier-menu a:hover, .plan-cards-earlier-menu a[aria-current] { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 .plan-cards-pills-l { align-self: center; padding: 0 4px 0 6px; font-size: 11px; color: var(--muted-foreground); }
 /* The preset plan's 14 cards fill rows 1-5 at 1440; All clear takes the free columns of the last row when it has
    some, so the page fits one 1440x900 screen (--clear-span, set by CardGrid for six columns). */

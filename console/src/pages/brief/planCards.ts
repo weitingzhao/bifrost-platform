@@ -419,13 +419,17 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       untilCell(r.until, r.item),
     ] as CardTableCell[]
     const tally = (rs: Row[]) => `${rs.filter(r => r.d.delivered).length} of ${rs.length} on PROD`
+    // What is done sits apart from what is going on (LANE-PLAN-ARCHIVE-FOLD): the items not on PROD are listed, the
+    // ones on PROD fold into one row that opens on a click; the number and the share count both all the same.
+    const onProd = items.filter(r => r.d.delivered).sort(cmp[order])
+    const going = items.filter(r => !r.d.delivered)
     // urgency and flow: one list, no heads; due and who group the items by their until, or by whom each waits on.
-    const tableRows: NonNullable<CardSummary['table']>['rows'] = order === 'due' || order === 'who' ? (() => {
+    const goingRows: NonNullable<CardSummary['table']>['rows'] = order === 'due' || order === 'who' ? (() => {
       const sets: { id: string; label: string; title?: string; rows: Row[] }[] = order === 'due'
-        ? DUE_GROUPS.map(g => ({ id: g.id, label: g.label, rows: items.filter(r => dueBucket(r.until, ctx.now) === g.id).sort(cmp.due) }))
+        ? DUE_GROUPS.map(g => ({ id: g.id, label: g.label, rows: going.filter(r => dueBucket(r.until, ctx.now) === g.id).sort(cmp.due) }))
         : (() => {
           const by = new Map<string, Row[]>()
-          for (const r of items) by.set(r.party, [...(by.get(r.party) ?? []), r])
+          for (const r of going) by.set(r.party, [...(by.get(r.party) ?? []), r])
           // Parties by how many they hold; the line's own work, waiting on no one, last.
           return [...by.entries()].sort((a, b) => Number(a[0] === ctx.line) - Number(b[0] === ctx.line) || b[1].length - a[1].length)
             .map(([p, rs]) => ({ id: p, label: p === ctx.line ? `${p} · not waiting` : p, title: [...new Set(rs.map(r => r.item?.waitingOn).filter((w): w is string => !!w))].join(' · ') || undefined, rows: rs.sort(cmp.who) }))
@@ -434,7 +438,12 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         { id: `g-${s.id}`, cells: [], group: { text: s.label, aside: tally(s.rows), ...(s.title ? { title: s.title } : {}) } },
         ...s.rows.map(r => ({ id: `${s.id}-${r.id}`, cells: cellsOf(r) })),
       ])
-    })() : [...items].sort(cmp[order]).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) }))
+    })() : [...going].sort(cmp[order]).map(r => ({ id: `i-${r.id}`, cells: cellsOf(r) }))
+    const tableRows: NonNullable<CardSummary['table']>['rows'] = [
+      ...goingRows,
+      ...(onProd.length ? [{ id: 'g-on-prod', cells: [], group: { text: `On PROD · ${onProd.length}`, fold: true, title: 'every commit of these items is on PROD; counted in the number above' } }] : []),
+      ...onProd.map(r => ({ id: `i-${r.id}`, cells: cellsOf(r), under: 'g-on-prod' })),
+    ]
     const start = past?.started ?? cl.started ?? null
     const end = past?.ended ?? cl.expectedClose ?? null
     return card('plan-conclusion', {
@@ -458,6 +467,24 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     })
   }
 
+  const goalTable = (): NonNullable<CardSummary['table']> => {
+    const cellsOf = (g: (typeof v.goalRows)[number]): CardTableCell[] => [
+      { text: `${g.id} ${clip(shortTitle(g.title), 40)}`, title: `${g.id} ${g.title}`, ...(g.href ? { href: g.href } : {}) },
+      { text: g.bar.percent != null ? `${Math.round(g.bar.percent)}%` : '–', title: g.bar.percentOf || 'the ledger serves no percent' },
+      { text: g.bar.percentOf || 'not measured' },
+      { text: g.round ?? '–', ...(g.round ? {} : { muted: true }) },
+    ]
+    const closed = v.goalRows.filter(g => g.closed)
+    return {
+      columns: ['Goal', 'Done', 'Items', 'Round'],
+      rows: [
+        ...v.goalRows.filter(g => !g.closed).map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g) })),
+        ...(closed.length ? [{ id: 'g-goals-closed', cells: [], group: { text: `${closed.length} goal${closed.length === 1 ? '' : 's'} closed`, fold: true, title: 'every round serving it is past and nothing under it is open (the ledger computes it), or its line put it away' } }] : []),
+        ...closed.map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g), under: 'g-goals-closed' })),
+      ],
+    }
+  }
+
   const make: Record<PlanCardId, () => CardSummary> = {
     'plan-conclusion': () => (round ? closesWhen() : v.now?.closing.past ? closesWhen(v.now.closing.past) : card('plan-conclusion', {
       size: 'hero',
@@ -475,6 +502,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
           { key: 'none', label: 'no commit', value: reached.noCommit, title: `${reached.noCommit} items no commit names yet` },
         ] },
       },
+      // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads them.
+      ...(v.goalRows.length ? { table: goalTable() } : {}),
       foot: [`${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
     })),
     'plan-items': () => (round ? itemsByHold() : card('plan-items', {

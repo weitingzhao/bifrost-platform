@@ -117,7 +117,7 @@ export const daysOf = (d: LedgerDay[] | undefined): PlanDay[] =>
 export type PlanTiles = { scope: number; inProgress: number; overdue: number; waiting: number; waitingOnYou: number | null; notStarted: number; standardsMet: number; standards: number }
 
 /** One of the line's goals, with how many items sit under it and the address that shows only those. */
-export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string }
+export type PlanGoal = { id: string; title: string; /** Its short name beside its id in the goal switch. */ short: string; items: number; href: string; /** The round it is in now ("R2 now"), or "not run in rounds" on a line that runs rounds. */ round?: string; /** The ledger reads it closed or archived: it goes under Earlier, never judged by the page. */ closed?: boolean }
 
 /** Addressable sections, always in the progress-page standard's order. */
 export const PLAN_SECTIONS = ['rounds', 'goal', 'now', 'tiles', 'stages', 'rhythm', 'happening', 'idle', 'push', 'needs-you', 'in-progress', 'recent', 'not-started', 'candidates', 'verifying', 'done', 'handed-out', 'depends', 'debt', 'decisions', 'changed'] as const
@@ -133,7 +133,7 @@ export type PlanMeasure = { id: PlanMeasureId; label: string; value: string; sub
 /** A goal as the plan's next layer (§六): its share of the plan's items, its own bar and landed commits, how many of
  *  its open items are stuck (waiting, overdue, failed) and how many wait on the Owner. The row of items under no goal
  *  has id "no goal" and no address. */
-export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number; round?: string }
+export type PlanGoalRow = { id: string; title: string; href: string | null; items: number; share: number; bar: PlanBar; stuck: number; onOwner: number; round?: string; closed?: boolean }
 
 /** What the plan depends on and what depends on it (§六 3), from the ledger's own fields. */
 export type PlanDeps = {

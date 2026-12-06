@@ -112,7 +112,7 @@ export type LedgerLine = {
   id: string
   goal?: string
   /** The line's goals; items and standards name theirs in parent. */
-  goals?: { id: string; title: string; text?: string; rollup?: Rollup }[]
+  goals?: { id: string; title: string; text?: string; rollup?: Rollup; /** Computed by the ledger: every round serving it is past and nothing under it is open. */ closed?: boolean; /** Put away by its line (the reason), "" or absent when not. */ archived?: string }[]
   standards?: LedgerStandard[]
   items?: LedgerEntry[]
   /** recent: the newest five done items; all: every one (asked with ?done=all), shaped as the open items. */
@@ -356,7 +356,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const last = [...rs].sort((a, b) => (a.started ?? '').localeCompare(b.started ?? '')).at(-1)!
     return `${short(last.id)} ${last.state}`
   }
-  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, short: shortNameOf(g.title), items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}) }))
+  const goalList: PlanGoal[] = goals.map(g => ({ id: short(g.id), title: g.title, short: shortNameOf(g.title), items: allItems.filter(e => e.parent === g.id).length, href: `#brief?b=line-plan&line=${encodeURIComponent(line)}&goal=${encodeURIComponent(short(g.id))}`, ...(roundNowOf(g.id) ? { round: roundNowOf(g.id)! } : {}), ...(g.closed || g.archived ? { closed: true } : {}) }))
   const changedOf = (e: LedgerEntry) => {
     const at = e.changed_at ?? e.since
     if (!at) return null
@@ -729,7 +729,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     return { id: id ? short(id) : 'no goal', title, href, items, share: 0, bar: gb, stuck: o.filter(e => e.status === 'boundary' || e.status === 'warn' || e.status === 'fail').length, onOwner: o.filter(e => ownerSet.has(e)).length }
   }
   const goalRows: PlanGoalRow[] = goalId || goals.length === 0 ? [] : [
-    ...goalList.map(g => ({ ...goalRowOf(goalIdOf(line, g.id), g.title, g.href), ...(g.round ? { round: g.round } : {}) })),
+    ...goalList.map(g => ({ ...goalRowOf(goalIdOf(line, g.id), g.title, g.href), ...(g.round ? { round: g.round } : {}), ...(g.closed ? { closed: true } : {}) })),
     goalRowOf(null, 'Items under no goal', null),
   ].filter(g => g.id !== 'no goal' || g.items > 0)
   const goalItems = goalRows.reduce((n, g) => n + g.items, 0)

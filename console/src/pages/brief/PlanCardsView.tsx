@@ -14,17 +14,23 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
   const to = (goal: string | null, round: string | null) => briefHash({ ...spec, goal, round })
   const goalNow = v.goalShown?.id ?? null
   const rounds = v.rounds?.cards ?? []
+  // What is done sits apart from what is going on (LANE-PLAN-ARCHIVE-FOLD): closed goals and past rounds go under
+  // Earlier, as the ledger reads them (closed, archived, past); the page judges none itself.
+  const goalsOpen = v.goals.filter(g => !g.closed), goalsDone = v.goals.filter(g => g.closed)
+  const roundOf = (c: (typeof rounds)[number]) => ({ id: c.when === 'next' ? 'next' : c.id, current: v.rounds?.picked === c.id || (c.when === 'next' && v.rounds?.picked === 'next') })
+  const roundsDone = rounds.filter(c => c.when === 'past')
   return (
     <span className="plan-cards-scope">
       <nav className="plan-cards-pills" aria-label="Goal">
         <a href={to(null, null)} {...(goalNow == null ? { 'aria-current': 'page' as const } : {})}>Whole line</a>
-        {v.goals.map(g => <a key={g.id} href={to(g.id, null)} title={g.title} {...(goalNow === g.id ? { 'aria-current': 'page' as const } : {})}>{g.id}</a>)}
+        <Earlier label="Earlier goals" items={goalsDone.map(g => ({ key: g.id, text: g.id, title: g.title, href: to(g.id, null), current: goalNow === g.id }))} />
+        {goalsOpen.map(g => <a key={g.id} href={to(g.id, null)} title={g.title} {...(goalNow === g.id ? { 'aria-current': 'page' as const } : {})}>{g.id}</a>)}
       </nav>
       {rounds.length ? (
         <nav className="plan-cards-pills" aria-label="Round">
-          {rounds.map(c => {
-            const id = c.when === 'next' ? 'next' : c.id
-            const current = v.rounds?.picked === c.id || (c.when === 'next' && v.rounds?.picked === 'next')
+          <Earlier label="Earlier rounds" items={roundsDone.map(c => ({ key: c.id, text: c.id, title: c.title, href: to(goalNow, c.id), current: roundOf(c).current }))} />
+          {rounds.filter(c => c.when !== 'past').map(c => {
+            const { id, current } = roundOf(c)
             return <a key={c.id} href={to(goalNow, id)} title={c.title} {...(current ? { 'aria-current': 'page' as const } : {})}>{c.when === 'next' ? 'Next' : c.when === 'now' ? `${c.id} now` : c.id}</a>
           })}
         </nav>
@@ -37,6 +43,20 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
       {/* The goal's own sentence under the bar once one is picked (design review 12-06 A5: the scope layer's one line). */}
       {goalNow ? <span className="plan-cards-goal" data-testid="plan-goal-line">{v.goals.find(g => g.id === goalNow)?.title ?? ''}</span> : null}
     </span>
+  )
+}
+
+/** Earlier (n) ▾: what is done, one pick away; nothing drawn when there is none. The picked one inside marks the pill. */
+export function Earlier({ label, items }: { label: string; items: { key: string; text: string; title: string; href: string; current: boolean }[] }) {
+  if (!items.length) return null
+  const picked = items.find(i => i.current)
+  return (
+    <details className="plan-cards-earlier" data-testid="plan-earlier">
+      <summary aria-label={`${label}: ${items.length}`} {...(picked ? { 'aria-current': 'page' as const } : {})}>{picked ? `${picked.text} · ` : ''}Earlier ({items.length}) ▾</summary>
+      <span className="plan-cards-earlier-menu" role="menu">
+        {items.map(i => <a key={i.key} role="menuitem" href={i.href} title={i.title} {...(i.current ? { 'aria-current': 'page' as const } : {})}><b>{i.text}</b> {i.title}</a>)}
+      </span>
+    </details>
   )
 }
 
