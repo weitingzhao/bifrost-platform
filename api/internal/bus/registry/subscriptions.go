@@ -131,7 +131,7 @@ type Subscriptions struct {
 
 var (
 	subIDRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
-	addressRE = regexp.MustCompile(`^(seat|thread|agent):[A-Za-z0-9._:-]{1,128}$`)
+	addressRE = regexp.MustCompile(`^(seat|thread|agent|roster):[A-Za-z0-9._:-]{1,128}$`)
 	wakeFrom  = map[string]bool{"subject": true, "commit.session": true, "ref.requester": true, "requester": true}
 )
 

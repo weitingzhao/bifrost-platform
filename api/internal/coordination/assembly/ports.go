@@ -18,6 +18,7 @@ import (
 var CoordEnsureSeats = coord.EnsureSeats
 var CoordPostConclusion = coord.PostConclusion
 var CoordPostConclusionCaused = coord.PostConclusionCaused
+var CoordReaching = coord.Reaching
 var CoordPostMessage = coord.PostMessage
 
 type CoordProblemsRoute = coord.ProblemsRoute

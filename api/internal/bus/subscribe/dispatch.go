@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -49,6 +50,35 @@ type Dispatcher struct {
 	// Known, when set, says who can receive a wake instead of asking the
 	// ledger's actors (tests).
 	Known Known
+	// Resolve, when set, gives the thread a table's address reaches now:
+	// roster:<seat> the thread that sits the seat, a thread a seat moved away
+	// from its successor (the reading send_message makes). Without it, or
+	// for "subject" and the like, an address is itself.
+	Resolve func(addr string) string
+}
+
+// bound is row and the tenant's undeliverable_to with their addresses (to,
+// except) read as they stand now, so a row addressed to a seat follows it
+// when it changes hands.
+func (d Dispatcher) bound(row registry.Subscription, undeliverable string) (registry.Subscription, string) {
+	if d.Resolve == nil {
+		return row, undeliverable
+	}
+	one := func(a string) string {
+		if !strings.Contains(a, ":") {
+			return a
+		}
+		return d.Resolve(a)
+	}
+	row.To = one(row.To)
+	if len(row.Except) > 0 {
+		ex := make(registry.Substrings, len(row.Except))
+		for i, e := range row.Except {
+			ex[i] = one(e)
+		}
+		row.Except = ex
+	}
+	return row, one(undeliverable)
 }
 
 // notifyPush is a notify row's push: the same relay as the approvals' own
@@ -112,7 +142,8 @@ func (d Dispatcher) Run(ctx context.Context, js jetstream.JetStream, env string)
 			if row.Deliver == registry.DeliverNotify {
 				out, err = Notify(dctx, row, FromEnvelope(e), notifyPush)
 			} else {
-				out, err = Deliver(dctx, row, FromEnvelope(e), d.Read, d.Detail, d.Send, d.knownThread, UndeliverableTo(subs, c.Tenant))
+				r, undeliverable := d.bound(row, UndeliverableTo(subs, c.Tenant))
+				out, err = Deliver(dctx, r, FromEnvelope(e), d.Read, d.Detail, d.Send, d.knownThread, undeliverable)
 			}
 			if err != nil {
 				slog.Warn("bus: subscription delivery; asked again", "tenant", c.Tenant, "row", row.ID, "event", e.ID, "error", err)
@@ -151,7 +182,8 @@ func (d Dispatcher) DeliverDirect(ctx context.Context, subs map[string]registry.
 		if row.By != registry.ByWebhook {
 			continue
 		}
-		out, err := Deliver(ctx, row, ev, d.Read, d.Detail, d.Send, known, UndeliverableTo(subs, tenant))
+		r, undeliverable := d.bound(row, UndeliverableTo(subs, tenant))
+		out, err := Deliver(ctx, r, ev, d.Read, d.Detail, d.Send, known, undeliverable)
 		if err != nil {
 			errs = append(errs, err)
 			slog.Warn("bus: direct delivery failed", "row", row.ID, "event", ev.ID, "error", err)

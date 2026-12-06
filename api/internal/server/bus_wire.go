@@ -133,7 +133,7 @@ func (s *Server) announceAlerts(ctx context.Context, facts []opsagent.AlertFact)
 		slog.Warn("bus: direct alert delivery: the subscription table does not load", "error", serr)
 		return nil
 	}
-	d := subscribe.Dispatcher{DB: db, Send: func(ctx context.Context, key, to, body string, cause int64) error {
+	d := subscribe.Dispatcher{DB: db, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster), Send: func(ctx context.Context, key, to, body string, cause int64) error {
 		return coordassembly.CoordPostConclusionCaused(ctx, db, key, to, body, cause)
 	}}
 	for _, f := range fired {
@@ -364,7 +364,7 @@ func (s *Server) startBus(ctx context.Context, pool *pgxpool.Pool, env string, r
 		s.bus.runHooks.Consume(ctx, js, env, gatecluster.TypeRunFinished)
 		s.consumeConclusions(ctx, js, env)
 		s.consumeWindowQueue(ctx, js, env)
-		alertletters.Consumer{DB: s.bus.db, Post: coordassembly.CoordPostConclusionCaused}.Consume(ctx, js, env)
+		alertletters.Consumer{DB: s.bus.db, Post: coordassembly.CoordPostConclusionCaused, Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster)}.Consume(ctx, js, env)
 		s.consumeUnitWatch(ctx, js, env)
 		s.consumeReleaseRecords(ctx, js, env)
 		r := &relay.Relay{Ledger: &relay.PGLedger{DB: func() relay.TxBeginner { return pool }, EventsAfter: relayEventsAfter}, Out: &relay.JSOut{JS: js, Stream: relay.EventStreamName(relay.Tenant, env)},
@@ -440,7 +440,7 @@ func (s *Server) mailWake(addr string) (<-chan struct{}, func()) {
 
 // subscriptions is the subscription tables' dispatcher as this process wires it.
 func (s *Server) subscriptions(pool *pgxpool.Pool) subscribe.Dispatcher {
-	d := subscribe.Dispatcher{DB: pool, Detail: s.busRunDetail(),
+	d := subscribe.Dispatcher{DB: pool, Detail: s.busRunDetail(), Resolve: coordassembly.CoordReaching(s.agentRuntime.api.Roster),
 		Send: func(ctx context.Context, key, to, body string, cause int64) error {
 			return coordassembly.CoordPostConclusionCaused(ctx, pool, key, to, body, cause)
 		}}

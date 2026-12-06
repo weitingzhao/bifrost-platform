@@ -555,3 +555,61 @@ func TestOverdueAskWakesTheAsker(t *testing.T) {
 		t.Fatalf("an ask by the owner woke %q (%s)", to, out)
 	}
 }
+
+// 2026-12-06: ten of rocket's rows named the duty seat's session; the seat
+// moved to another session and the alerts (m_01M94BAJHR7MAYYP1FMPA8GP9M)
+// went to a dead thread. The rows now address roster:8-1-duty, read at
+// delivery, so a wake follows the seat when it changes hands.
+func TestADutyRowFollowsTheSeatWhenItChangesHands(t *testing.T) {
+	all, err := registry.LoadSubscriptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range all["rocket"].Rows {
+		if strings.Contains(r.To, "local_accccb4e") {
+			t.Errorf("%s still names the duty seat's old session", r.ID)
+		}
+	}
+	if all["rocket"].UndeliverableTo != "roster:8-1-duty" {
+		t.Fatalf("undeliverable_to is %q, not the duty seat", all["rocket"].UndeliverableTo)
+	}
+	sits := "thread:local_old"
+	var sent []string
+	d := Dispatcher{
+		Send: func(_ context.Context, _, to, _ string, _ int64) error {
+			sent = append(sent, to)
+			return nil
+		},
+		Known: func(_ context.Context, a string) (bool, error) { return strings.HasPrefix(a, "thread:"), nil },
+		Resolve: func(a string) string {
+			if a == "roster:8-1-duty" {
+				return sits
+			}
+			return a
+		},
+	}
+	row := registry.Subscription{ID: "duty", On: []string{"alert.rule.fired"}, Deliver: registry.DeliverWake,
+		To: "roster:8-1-duty", By: registry.ByWebhook}
+	subs := map[string]registry.Subscriptions{"t": {Rows: []registry.Subscription{row}}}
+	ev := Event{ID: "ev-1", Type: "alert.rule.fired", Subject: "X@data"}
+	d.DeliverDirect(context.Background(), subs, "t", ev)
+	sits = "thread:local_new"
+	d.DeliverDirect(context.Background(), subs, "t", Event{ID: "ev-2", Type: ev.Type, Subject: ev.Subject})
+	if len(sent) != 2 || sent[0] != "thread:local_old" || sent[1] != "thread:local_new" {
+		t.Fatalf("sent %v, want the old session then the new one", sent)
+	}
+	// except reads the seat the same way: the seat's own unheard mail does
+	// not wake it.
+	row.Except = registry.Substrings{"roster:8-1-duty"}
+	r, _ := d.bound(row, "")
+	if Matches(r, Event{Type: "alert.rule.fired", Subject: "thread:local_new"}) {
+		t.Error("the seat's own subject woke it")
+	}
+	// Positive control: without Resolve the seat address reaches no thread.
+	sent = nil
+	d.Resolve = nil
+	d.DeliverDirect(context.Background(), subs, "t", ev)
+	if len(sent) != 0 {
+		t.Fatalf("an unresolved seat address was delivered: %v", sent)
+	}
+}

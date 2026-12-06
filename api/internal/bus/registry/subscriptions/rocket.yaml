@@ -7,7 +7,8 @@
 #                    seat.mail.arrived; the seat's doorbell waits on that.
 #          action -> (later) request a catalogued action.
 #          notify -> (later) a phone notice.
-# to (wake):  a literal address (seat:..., thread:...), or
+# to (wake):  a literal address (seat:..., thread:..., roster:<seat>, the
+#             thread that sits the seat when the wake goes out), or
 #             commit.session -> the Claude-Session trailer of the event's commit.
 # by: who delivers today. "dispatcher" is this table's generic dispatcher;
 #     another value names hand-written code that still delivers it, to be
@@ -15,9 +16,10 @@
 tenant: rocket
 # A wake whose recipient is not a registered thread here goes to the duty
 # seat, naming the address (2026-11-16, the tenant drill).
-undeliverable_to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
-# ISSUE-41: the coordinator also keeps the duty; the duty seat's
-# session is no longer used, so its rows and the undeliverable notices go there.
+undeliverable_to: roster:8-1-duty
+# ISSUE-41: the coordinator also keeps the duty. The duty's rows and the
+# undeliverable notices address the seat (roster:8-1-duty), not a session, so
+# they follow it when it changes hands (a thread named here went dead once).
 subscriptions:
   - id: card-concluded-to-requester
     on: [approval.card.executed, approval.card.decided]
@@ -87,7 +89,7 @@ subscriptions:
     on: [ci.run.finished]
     match: "land-"
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     params: {detail: "task-result:land/tripwire,commit,change-ids,branch", require: tripwire}
     guarantee: durable
     by: dispatcher
@@ -117,7 +119,7 @@ subscriptions:
   - id: ask-overdue-to-coordinator
     on: [seat.ask.overdue]
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     guarantee: durable
     by: dispatcher
   # The asker is woken too: it owns whether to ask again or write to the
@@ -177,9 +179,9 @@ subscriptions:
   - id: mail-unheard-to-coordinator
     on: [seat.mail.unheard]
     change: no_opener
-    except: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    except: roster:8-1-duty
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     guarantee: durable
     by: dispatcher
   - id: mail-to-recipient
@@ -222,7 +224,7 @@ subscriptions:
     match: "bifrost-deliver-"
     change: "!succeeded"
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     params:
       ask_verdict: delivery
     guarantee: durable
@@ -232,7 +234,7 @@ subscriptions:
     match: "bifrost-build-"
     change: "!succeeded"
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     params:
       ask_verdict: delivery
     guarantee: durable
@@ -255,7 +257,7 @@ subscriptions:
     except: [ComputePain, BifrostIBGatewaySecondaryDisconnected, BifrostElasticStandbyMarker]
     change: firing
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     params:
       always_namespaces: "bifrost-platform-prod,bifrost-prod"
       ask_verdict: alert
@@ -308,14 +310,14 @@ subscriptions:
     on: [env.health.changed]
     change: fail
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     guarantee: durable
     by: dispatcher
   - id: plugin-status-fail-to-duty
     on: [plugin.status.changed]
     change: fail
     deliver: wake
-    to: thread:local_accccb4e-410c-4b5f-9f1b-b54c6915dc9a
+    to: roster:8-1-duty
     guarantee: durable
     by: dispatcher
   # A new approval card pages the Owner's phone from this event (2026-11-18,

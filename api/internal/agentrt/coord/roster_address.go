@@ -31,6 +31,31 @@ func (r Roster) ResolveAddress(to string) (string, error) {
 	return thread, nil
 }
 
+// Reach is the thread a letter addressed to addr reaches now, read as
+// send_message reads it: roster:<seat> through the roster, then a thread a
+// seat moved away from to its successor. A seat the roster cannot resolve
+// (not read yet, or nobody sits it) stays as written.
+func (r Roster) Reach(addr string) string {
+	to, err := r.ResolveAddress(addr)
+	if err != nil {
+		return addr
+	}
+	to, _ = r.Forward(to, "note")
+	return to
+}
+
+// Reaching is Reach with the roster read at each call (the bus's
+// subscription rows, which address seats); without a roster an address is
+// itself.
+func Reaching(roster func() Roster) func(string) string {
+	return func(addr string) string {
+		if roster == nil {
+			return addr
+		}
+		return roster().Reach(addr)
+	}
+}
+
 // TeamPrefix addresses the seats that report to a seat: team:<seat id or
 // name> goes to each of its direct reports' threads, one letter each.
 const TeamPrefix = "team:"

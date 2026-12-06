@@ -26,6 +26,9 @@ const (
 type Consumer struct {
 	DB   func() eventlog.DB
 	Post func(ctx context.Context, db eventlog.DB, key, to, body string, cause int64) error
+	// Resolve, when set, gives the thread the row's to reaches now (a
+	// roster:<seat> follows the seat; subscribe.Dispatcher.Resolve).
+	Resolve func(addr string) string
 }
 
 // Consume runs the letters' durable consumer.
@@ -81,5 +84,9 @@ func (l Consumer) write(ctx context.Context, row registry.Subscription, e relay.
 	if err != nil || key == "" {
 		return err
 	}
-	return l.Post(ctx, db, key, row.To, subscribe.WithAsk(row, ev, subscribe.Body(row, ev)), n)
+	to := row.To
+	if l.Resolve != nil {
+		to = l.Resolve(to)
+	}
+	return l.Post(ctx, db, key, to, subscribe.WithAsk(row, ev, subscribe.Body(row, ev)), n)
 }
