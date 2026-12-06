@@ -52,7 +52,7 @@ export const MISSING = {
   perAction: 'agent_actions_by_action is not served on this platform yet',
   hookRuns: 'no record of each hook run: hosts report which hooks are set, and hooks send events only when they act',
   rightRefusal: 'no record says whether a refusal was right',
-  notFound: 'recorded since Dec 4 (capability_missed events), no reading yet (capability_misses)',
+  notFound: 'capability_misses is not served on this platform yet',
   skillsCurrent: 'no session has reported its skill and hook lists yet (thread-heartbeat sends them at session start)',
   mainLists: 'the platform has not scanned main\'s hook and skill lists yet (GET /api/v1/catalog/services-manifest)',
   sessionLine: 'the engine serves no seat roster read, so a session is not named by its line',
@@ -620,15 +620,28 @@ function linesBlock(c: Ctx): Block {
   return { ...base, rows, ...(rows.length ? {} : { empty: 'no MCP call in the window' }) }
 }
 
-function gapsBlock(): Block {
+function gapsBlock(c: Ctx): Block {
   return {
     id: 'services-gaps', title: 'What agents wanted and did not find', columns: ['Signal', 'Count'],
     rows: [
-      [{ text: 'Searched for a capability, found none' }, notMeasured(MISSING.notFound)],
+      [{ text: 'Searched for a capability, found none' }, missesCell(c)],
       [{ text: 'Asked the station how to do something' }, notMeasured(MISSING.askedStation)],
     ],
-    source: 'no reading yet: each row names the record that is missing',
+    source: 'capability_misses (find_capability searches that found no tool and no directory row, by harness); each row not measured names the record that is missing',
   }
+}
+
+/** The searches that found nothing: the sum over harnesses, each harness on the second line. A window the reading
+ *  does not cover (before the MCP posted every miss) is not measured, with the reading's own note, never 0. */
+function missesCell(c: Ctx): Cell {
+  const rs = served(c, 'capability_misses')
+  if (!rs) return notMeasured(MISSING.notFound)
+  const measured = rs.filter(r => r.value != null)
+  if (!measured.length) return notMeasured(rs.find(r => r.note)?.note ?? 'no value')
+  const by = sumBy(measured, 'harness')
+  const total = [...by.values()].reduce((a, b) => a + b, 0)
+  const sub = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([h, n]) => `${h} ${Math.round(n)}`).join(' · ')
+  return { ...num(total), ...(total > 0 ? { sub } : {}) }
 }
 
 /** services-current in its summary form (the station's card): sessions with every hook and skill main gives their
@@ -680,6 +693,6 @@ function blockOf(id: ServiceBlockId, c: Ctx): Block {
     case 'services-current': return currentBlock(c)
     case 'services-reach': return reachBlock(c.src.reach, c.src.mcpOverview, c.src.sessionManifests)
     case 'services-lines': return linesBlock(c)
-    case 'services-gaps': return gapsBlock()
+    case 'services-gaps': return gapsBlock(c)
   }
 }

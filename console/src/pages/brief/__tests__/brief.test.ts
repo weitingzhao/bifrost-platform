@@ -349,6 +349,22 @@ describe('services blocks', () => {
     expect(b.rows.every(r => r[1].text === 'not measured')).toBe(true)
     expect(b.notes).toContain(`Searched for a capability, found none: ${MISSING.notFound}`)
   })
+  // 2026-12-06: the MCP never posted a miss (the write gate dropped it), so the block said "no reading yet"; the
+  // reading counts from 12-08. Positive control: a window before that is not measured with its note, never 0.
+  it('gaps count the searches that found nothing, by harness, and say why a window is not measured', () => {
+    const ev = (readings: Evaluation['readings']): typeof src => ({ ...src, evaluation: { ok: true as const, data: { readings } } })
+    const [b] = buildBlocks(parseBriefHash('#brief?b=services-gaps'), ev([
+      { name: 'capability_misses', labels: { harness: 'claude' }, value: 3, unit: 'count' },
+      { name: 'capability_misses', labels: { harness: 'codex' }, value: 1, unit: 'count' },
+    ]))
+    expect(b.rows[0][1].text).toBe('4')
+    expect(b.rows[0][1].sub).toBe('claude 3 · codex 1')
+    const [early] = buildBlocks(parseBriefHash('#brief?b=services-gaps'), ev([
+      { name: 'capability_misses', value: null, unit: 'count', status: 'unmeasured', note: 'misses are recorded from 2026-12-08T06:00:00Z; this window starts earlier' },
+    ]))
+    expect(early.rows[0][1].text).toBe('not measured')
+    expect(early.notes).toContain('Searched for a capability, found none: misses are recorded from 2026-12-08T06:00:00Z; this window starts earlier')
+  })
   it('a gist is the first sentence, kept short', () => {
     expect(gist('Read a ledger. Then more.')).toBe('Read a ledger')
     expect(gist(undefined)).toBeUndefined()
