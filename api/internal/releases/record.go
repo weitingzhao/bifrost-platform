@@ -145,6 +145,37 @@ func nestedTime(obj map[string]any, fields ...string) time.Time {
 	return t
 }
 
+// runTag is the tag the run built: its tag param, else the tag of its image
+// param (bifrost-build-market-data takes the whole image reference and no
+// tag; its records had no tag, so PROD's plugin was never read, 3-4/I33).
+func runTag(run *unstructured.Unstructured) string {
+	if tag := runParam(run, "tag"); tag != "" {
+		return tag
+	}
+	image := strings.TrimSpace(runParam(run, "image"))
+	if image == "" || strings.Contains(image, "@") || strings.LastIndex(image, ":") <= strings.LastIndex(image, "/") {
+		return ""
+	}
+	return imageTag(image)
+}
+
+// Built reports whether the record's run built tag: its Tag, or, for a
+// record kept from before runTag (no Tag), the tag of an image it pushed.
+func (r Record) Built(tag string) bool {
+	if tag == "" {
+		return false
+	}
+	if r.Tag != "" {
+		return r.Tag == tag
+	}
+	for image := range r.Images {
+		if !strings.Contains(image, "@") && strings.LastIndex(image, ":") > strings.LastIndex(image, "/") && imageTag(image) == tag {
+			return true
+		}
+	}
+	return false
+}
+
 func runParam(run *unstructured.Unstructured, name string) string {
 	params, _, _ := unstructured.NestedSlice(run.Object, "spec", "params")
 	for _, p := range params {
@@ -262,7 +293,7 @@ func buildRecord(run *unstructured.Unstructured, rule Rule, taskRuns []unstructu
 		Env:          rule.Env,
 		Deploys:      rule.Deploys,
 		Revision:     runParam(run, "revision"),
-		Tag:          runParam(run, "tag"),
+		Tag:          runTag(run),
 		FromRun:      run.GetLabels()["bifrost.io/from-stg-run"],
 		Cause:        run.GetLabels()["bifrost.io/cause"],
 		BuildNode:    run.GetAnnotations()[AnnBuildNode],

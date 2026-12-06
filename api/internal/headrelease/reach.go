@@ -397,7 +397,7 @@ func readWorkloads(ctx context.Context, rec *Recorded, records []releases.Record
 		}
 		var built *releases.Record
 		for i := range records {
-			if records[i].Lane == we.Lane && tag != "" && records[i].Tag == tag {
+			if records[i].Lane == we.Lane && records[i].Built(tag) {
 				built = &records[i]
 				break
 			}
