@@ -39,7 +39,7 @@ func TestDeliveryIsReadFromCommitsAlone(t *testing.T) {
 		// Controls: the audit's 达到 with no commit live is not delivered; more holds it.
 		{"audit 达到, no commit", item, nil, Verdict{Verdict: auditReached}, true, false, "no commit names [W]"},
 		{"more to come", more, []Commit{live}, Verdict{}, false, false, "more to come"},
-		{"stuck", item, []Commit{live, onMain, notMain}, Verdict{}, false, false, "1 of 3 commits live: 1 not on main, 1 on main, not on PROD"},
+		{"stuck", item, []Commit{live, onMain, notMain}, Verdict{}, false, false, "1 of 3 commits live: 1 not on main, 1 on main, not on STG"},
 		{"no work", Entry{ID: "l/I2", Kind: KindItem, Measure: "by hand"}, nil, Verdict{}, false, false, "names no Work id or commit"},
 	} {
 		st := stateOf(tc.e, tc.commits, tc.v, tc.audited, now)

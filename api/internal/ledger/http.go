@@ -531,6 +531,7 @@ func (rt Routes) load(ctx context.Context) (map[string]Version, map[string][]Ver
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	pageVersions(ctx, all)
 	var commits []Commit
 	if rt.Evidence.Commits != nil {
 		var err error
@@ -564,6 +565,9 @@ func (rt Routes) state(ctx context.Context, e Entry, commits []Commit) State {
 	}
 	commits, unread := rt.markReleaseStep(ctx, e, commits)
 	st := rt.stateOf(ctx, e, commits)
+	if e.Kind == KindItem && e.Dropped == "" && e.HandedTo == nil {
+		st.Delivery = keepDelivered(st.Delivery, versionsOf(ctx, e.ID), st.mine)
+	}
 	for i, x := range st.Evidence {
 		if x.Kind == "commit" && x.Note == noteOnMainNotOnPRD && unread[x.Ref] {
 			st.Evidence[i].Note = noteStepNotRead

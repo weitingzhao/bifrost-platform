@@ -380,12 +380,26 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if !built {
 				return nil, errLineageBuilding
 			}
+			// A repository with no STG release among the kept commits reaches
+			// STG without a release record (engine, infra manifests): its
+			// commits' STG is not read (ledger.Stages.STGUnread).
+			stgRead := map[string]bool{}
+			for _, c := range kept {
+				for _, reach := range c.Reached {
+					if reach.Env == "stg" {
+						stgRead[c.Repo] = true
+					}
+				}
+			}
 			var out []ownerassembly.LedgerCommit
 			for _, c := range kept {
-				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject, MainUnread: c.MainUnread}
+				lc := ownerassembly.LedgerCommit{Repo: c.Repo, SHA: c.SHA, At: c.At, Work: c.Work, Landed: c.Landed, ChangeID: c.ChangeID, LandedSHA: c.LandedSHA, Subject: c.Subject, MainUnread: c.MainUnread, StgUnread: !stgRead[c.Repo]}
 				for _, reach := range c.Reached {
 					if reach.Env == "prod" && (lc.ProdAt.IsZero() || reach.At.Before(lc.ProdAt)) {
 						lc.ProdAt = reach.At
+					}
+					if reach.Env == "stg" && (lc.StgAt.IsZero() || reach.At.Before(lc.StgAt)) {
+						lc.StgAt = reach.At
 					}
 				}
 				for sha, r := range applied {

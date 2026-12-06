@@ -36,6 +36,12 @@ type Commit struct {
 	// LandedSHA is the main commit carrying this change when SHA is not on main.
 	LandedSHA string
 	ProdAt    time.Time // zero: no PROD release carried it
+	// StgAt is the first STG release that carried it; zero when none did
+	// or, with StgUnread, when its repository's STG is not read.
+	StgAt time.Time
+	// StgUnread marks a commit of a repository no STG release record
+	// carries (engine, infra manifests: Argo syncs them).
+	StgUnread bool
 	// AppliedAt is when an apply_manifest run of this commit's plan
 	// succeeded: how a manifest that no release carries takes effect.
 	AppliedAt time.Time
@@ -196,17 +202,27 @@ type State struct {
 	// (m_01M96HPAW6WDC5NQF9M3ZWVPHP).
 	Delivery     *Delivery     `json:"delivery,omitempty"`
 	Verification *Verification `json:"verification,omitempty"`
+	// mine are the item's own commits the delivery was read from (excluded
+	// ones left out), for keepDelivered.
+	mine []Commit
 }
 
 // Delivery is an item's delivery: Delivered when every commit it names is
 // live (on PROD, applied, or on main with no release step), every item that
 // delivers it is delivered, and the line has not said more is to come;
-// DeliveredAt is when the last of them went live. Why says what is missing
-// while it is not delivered.
+// DeliveredAt is when the last of them went live. Once delivered it stays
+// delivered, DeliveredAt that first moment (delivered.go). Why says what is
+// missing while it is not delivered.
 type Delivery struct {
 	Delivered   bool       `json:"delivered"`
 	DeliveredAt *time.Time `json:"delivered_at,omitempty"`
 	Why         string     `json:"why,omitempty"`
+	// InFlight counts, on a delivered item, its commits not live now: later
+	// commits with its Work id (delivered.go). Zero when none.
+	InFlight int `json:"in_flight,omitempty"`
+	// Stages counts the item's commits not live by how far each got; nil
+	// when every one is live.
+	Stages *Stages `json:"stages,omitempty"`
 }
 
 // Verification is what is checked once an item is delivered: the readings
@@ -250,29 +266,8 @@ func deliveryOf(e Entry, mine []Commit, live int, shipped time.Time) *Delivery {
 	case len(mine) == 0:
 		return &Delivery{Why: fmt.Sprintf("no commit names %v in the lineage's window yet", e.Work)}
 	case live < len(mine):
-		var notMain, notProd, unread int
-		for _, c := range mine {
-			switch {
-			case !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || c.Landed && c.NoRelease:
-			case c.Landed && c.ReachUnknown || !c.Landed && c.MainUnread:
-				unread++
-			case c.Landed:
-				notProd++
-			default:
-				notMain++
-			}
-		}
-		var at []string
-		if notMain > 0 {
-			at = append(at, fmt.Sprintf("%d not on main", notMain))
-		}
-		if notProd > 0 {
-			at = append(at, fmt.Sprintf("%d on main, not on PROD", notProd))
-		}
-		if unread > 0 {
-			at = append(at, fmt.Sprintf("%d where PROD or main is not read", unread))
-		}
-		return &Delivery{Why: fmt.Sprintf("%d of %d commits live: %s", live, len(mine), strings.Join(at, ", "))}
+		st := stagesOf(mine)
+		return &Delivery{Why: fmt.Sprintf("%d of %d commits live: %s", live, len(mine), st.words()), Stages: st}
 	case e.More:
 		return &Delivery{Why: fmt.Sprintf("all %d commits live; more to come (more)", len(mine))}
 	}
@@ -363,6 +358,8 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			note = noteNoRelease
 		case c.Landed && c.ReachUnknown:
 			note = "on main; what PROD runs of " + c.Repo + " is not read"
+		case c.Landed && !c.StgAt.IsZero():
+			note = "on STG, not on PROD"
 		case c.Landed:
 			note = noteOnMainNotOnPRD
 		case c.MainUnread:
@@ -414,6 +411,7 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 	}
 	if e.Kind == KindItem {
 		st.Delivery = deliveryOf(e, mine, live, shipped)
+		st.mine = mine
 	}
 	if audited {
 		st.Evidence = append([]EvidenceRef{{Kind: "audit", Ref: v.Ref, At: v.At, Note: v.Verdict}}, st.Evidence...)
