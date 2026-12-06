@@ -78,5 +78,29 @@ class CatalogFollowsRegistry(unittest.TestCase):
             self.assertTrue(check(reg2).endswith('agrees with the registry'))
 
 
+class RegistryListsEveryBlock(unittest.TestCase):
+    """Origin: 2026-12-06, seven blocks (plan-push-today, plan-verifying, audit-*) named their product but no
+    product's blocks listed them, so the catalog drew them under no product."""
+
+    def test_every_block_is_listed_by_its_product(self):
+        with open(REGISTRY, encoding='utf-8') as f:
+            reg = json.load(f)
+        listed = {(p['id'], b) for p in reg['products'] for b in p.get('blocks', [])}
+        missing = [b['id'] for b in reg['blocks'] if b.get('product') and (b['product'], b['id']) not in listed]
+        self.assertEqual(missing, [])
+
+    def test_control_an_unlisted_block_is_caught(self):
+        # Positive control for test_every_block_is_listed_by_its_product: the same rule on a registry with one
+        # block dropped from its product's list finds that block.
+        with open(REGISTRY, encoding='utf-8') as f:
+            reg = json.load(f)
+        bid = drawn(reg)
+        for p in reg['products']:
+            p['blocks'] = [b for b in p.get('blocks', []) if b != bid]
+        listed = {(p['id'], b) for p in reg['products'] for b in p.get('blocks', [])}
+        missing = [b['id'] for b in reg['blocks'] if b.get('product') and (b['product'], b['id']) not in listed]
+        self.assertEqual(missing, [bid])
+
+
 if __name__ == '__main__':
     unittest.main()

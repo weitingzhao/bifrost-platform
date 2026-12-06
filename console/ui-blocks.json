@@ -62,6 +62,8 @@
         "plan-idle",
         "plan-needs-you",
         "plan-items",
+        "plan-push-today",
+        "plan-verifying",
         "plan-depends",
         "plan-candidates",
         "plan-handed-out",
@@ -112,7 +114,12 @@
         "station-hints",
         "station-law-text",
         "owed-conclusion",
-        "owed-list"
+        "owed-list",
+        "audit-conclusion",
+        "audit-verdicts",
+        "audit-unasked",
+        "audit-desk",
+        "audit-refused"
       ]
     },
     {
