@@ -39,10 +39,12 @@ export function briefCards(spec: BriefSpec, blocks: readonly Block[], now = Date
 }
 
 /** The blocks the page draws besides the cards: the line-plan drawing only when the address shows it (it is also
- *  built to work the cards and the items' full form out). */
+ *  built to work the cards and the items' full form out), or when its ledger was not read: then no plan card can be
+ *  worked out, and the block says which read failed instead of a blank page. */
 export function blocksBesideCards(spec: BriefSpec, blocks: Block[]): Block[] {
   const built = new Set<string>(spec.cardOnly)
-  return blocks.filter(b => !built.has(b.id) && (spec.planFull || b.id !== 'line-plan'))
+  const planUnread = (b: Block) => b.id === 'line-plan' && !(b.plan && b.plan.kind === 'line')
+  return blocks.filter(b => !built.has(b.id) && (spec.planFull || b.id !== 'line-plan' || planUnread(b)))
 }
 
 /** The line-plan view the page built, for the cards and the items' full form. */

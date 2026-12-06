@@ -83,6 +83,13 @@ describe('owed page: order, filters and cards', () => {
   it('counts an unknown filter value as ignored', () => {
     expect(spec('#brief?preset=owed&of=nope').ignored).toBe(1)
   })
+  // PROD 12-06 15:58 CT (CoS m_01M96NNFFT ①): the plan's ledger timed out and the card still read "2 owed" as if whole.
+  it('says the number is a floor and names the source not read', () => {
+    const s = spec('#brief?preset=owed&line=10-cockpit')
+    const c = owedBlock('owed-conclusion', s, src({ ledger: { ok: false, reason: 'engine timeout' } }), null, NOW).card!
+    expect(c.main).toEqual({ value: '≥ 3', unit: 'owed · plan not read' })
+    expect(owedBlock('owed-list', s, src({ ledger: { ok: false, reason: 'engine timeout' } }), null, NOW).card!.main.value).toBe('≥ 3')
+  })
   it('conclusion: the count, per source, and the three owed longest, overdue first', () => {
     const c = owedBlock('owed-conclusion', spec('#brief?preset=owed&line=10-cockpit'), src(), PLAN, NOW).card!
     expect(c.main).toEqual({ value: '5', unit: 'owed' })

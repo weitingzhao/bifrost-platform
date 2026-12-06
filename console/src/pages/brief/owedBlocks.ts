@@ -188,6 +188,9 @@ function cardBase(id: OwedBlockId, spec: BriefSpec, now: number, rest: Partial<C
   return { id, name: NAME.get(id) ?? id, scope: spec.line ?? 'every line', at: new Date(now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: owedHref(spec, {}), source: 'system', ...rest }
 }
 
+/** The sources not read at all: missing, and no row of theirs (a source with some rows read counts as read). */
+const unreadSources = (v: OwedView) => OWED_SOURCES.filter(s => !v.rows.some(r => r.source === s) && v.missing.some(m => m.source === s))
+
 function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary {
   const n = total(v.rows)
   const overdue = v.rows.filter(r => r.overdue)
@@ -195,10 +198,12 @@ function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary 
   // The three owed longest: past their date first (longest overdue), then the longest owed without a date.
   const longest = [...overdue, ...v.rows.filter(r => !r.overdue && r.since)].slice(0, 3)
   // A source is read when it gave rows or said nothing is missing (some scans may have no reading and others do).
-  const read = OWED_SOURCES.filter(s => v.rows.some(r => r.source === s) || !v.missing.some(m => m.source === s))
+  const unread = unreadSources(v)
+  const read = OWED_SOURCES.filter(s => !unread.includes(s))
   return cardBase('owed-conclusion', spec, now, {
     size: 'm',
-    main: { value: read.length ? String(n) : '–', unit: 'owed' },
+    // A source not read makes the number a floor, never the whole: "≥ 2 owed · plan not read" (CoS m_01M96NNFFT ①).
+    main: { value: !read.length ? '–' : unread.length ? `≥ ${n}` : String(n), unit: read.length && unread.length ? `owed · ${unread.join(', ')} not read` : 'owed' },
     say: `${OWED_SOURCES.map(s => (read.includes(s) ? `${s} ${total(v.rows.filter(r => r.source === s))}` : `${s} –`)).join(' · ')} · overdue ${overdue.length}${next?.due ? ` · next due ${day(next.due)}` : ''}`,
     exceptions: longest.map((r): CardException => ({ key: r.overdue ? 'idle' : 'waiting', text: r.what ? `${r.id} ${clip(r.what, 40)}` : r.id, aside: `${SOURCE_WORD[r.source]} · ${whenText(r, now)}`, href: r.href ?? owedHref(spec, { of: r.source }) })),
     // The small card keeps the number, its parts and the three; why a source is short is said in a few words, in full
@@ -238,7 +243,7 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
   ]
   return cardBase('owed-list', spec, now, {
     size: 'hero',
-    main: { value: String(total(shown)), unit: `owed${spec.of || spec.due ? ' (filtered)' : ''}` },
+    main: { value: `${unreadSources(v).length && !spec.of ? '≥ ' : ''}${total(shown)}`, unit: `owed${spec.of || spec.due ? ' (filtered)' : ''}${unreadSources(v).length && !spec.of ? ` · ${unreadSources(v).join(', ')} not read` : ''}` },
     say: `overdue first, then by due date, then the longest owed`,
     side: [`${shown.filter(r => r.overdue).length} overdue · ${shown.filter(r => r.due && !r.overdue).length} dated ahead · ${shown.filter(r => !r.due).length} without a date`],
     filters,
