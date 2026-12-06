@@ -8,7 +8,9 @@
  * roster:<id or name> to thread:<session> from the workspace's checkout
  * before it sends; the platform only ever sees thread: addresses. seat:<x>
  * is not used for this: it names a registered seat actor
- * (seat:chief_of_staff), a different thing.
+ * (seat:chief_of_staff), a different thing, whose mailbox no session
+ * reads (2026-12-06: 8 letters unread since 11-13); the chief of staff is
+ * roster:chief-of-staff.
  *
  * Read from infra's main, not the working tree (2026-11-24: the shared
  * checkout was 131 commits behind, and roster:audit resolved three times to
