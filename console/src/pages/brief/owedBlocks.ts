@@ -71,7 +71,7 @@ const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const enc = encodeURIComponent
 
 /** What the page reads, worked out once: the rows of each source, or why a source is not read. */
-export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string }[]; owed: string[] }
+export type OwedView = { rows: OwedRow[]; missing: { source: OwedSource; why: string; /** A few words for the small card. */ short: string }[]; owed: string[] }
 
 export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView | null, now: number): OwedView {
   const rows: OwedRow[] = []
@@ -79,9 +79,9 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
   const owed: string[] = []
   const line = spec.line
   // plan: one line's observations; across lines there is no read of them yet.
-  if (!line) missing.push({ source: 'plan', why: 'not measured across lines: no read serves every line\'s observations; open one line (line=)' })
-  else if (!plan) missing.push({ source: 'plan', why: src.ledger && !src.ledger.ok ? `ledger not read (${src.ledger.reason})` : 'ledger not read' })
-  else if (!plan.observations) missing.push({ source: 'plan', why: 'the line writes no rounds: no observation is dated' })
+  if (!line) missing.push({ source: 'plan', why: 'not measured across lines: no read serves every line\'s observations; open one line (line=)', short: 'plan: one line at a time' })
+  else if (!plan) missing.push({ source: 'plan', why: src.ledger && !src.ledger.ok ? `ledger not read (${src.ledger.reason})` : 'ledger not read', short: 'plan: ledger not read' })
+  else if (!plan.observations) missing.push({ source: 'plan', why: 'the line writes no rounds: no observation is dated', short: 'plan: no rounds' })
   else
     for (const { c, e } of owedObservations(plan.observations, now))
       rows.push({
@@ -91,9 +91,9 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
       })
   // debt: the register's entries for the line, or the count per domain for every line.
   const debt = line ? src.debt : src.debtAll
-  if (!debt) missing.push({ source: 'debt', why: 'debt not read' })
-  else if (!debt.ok) missing.push({ source: 'debt', why: `debt not read (${debt.reason})` })
-  else if (!debt.data.measured) missing.push({ source: 'debt', why: `debt not measured: ${debt.data.why ?? 'the platform did not say why'}` })
+  if (!debt) missing.push({ source: 'debt', why: 'debt not read', short: 'debt: not read' })
+  else if (!debt.ok) missing.push({ source: 'debt', why: `debt not read (${debt.reason})`, short: 'debt: not read' })
+  else if (!debt.data.measured) missing.push({ source: 'debt', why: `debt not measured: ${debt.data.why ?? 'the platform did not say why'}`, short: 'debt: not measured' })
   else if (line) rows.push(...(debt.data.entries ?? []).map(d => debtRow(d, line)))
   else {
     for (const [domain, n] of Object.entries(debt.data.by_domain ?? {}).sort((a, b) => b[1] - a[1]))
@@ -104,12 +104,12 @@ export function owedView(spec: BriefSpec, src: BriefSources, plan: LinePlanView 
   }
   // scan: the stock scans above 0, one row each.
   const ev = src.evaluation
-  if (!ev.ok) missing.push({ source: 'scan', why: `readings not read (${ev.reason})` })
+  if (!ev.ok) missing.push({ source: 'scan', why: `readings not read (${ev.reason})`, short: 'scan: not read' })
   else {
     const read = (ev.data.readings ?? []).filter(r => OWED_SCANS.includes(r.name) && !/A flow/.test(r.definition?.rule ?? ''))
     const unread = read.filter(r => r.status !== 'ok' || r.value == null).map(r => r.name)
     for (const r of read.filter(r => r.status === 'ok' && (r.value ?? 0) > 0)) rows.push(scanRow(r))
-    if (unread.length) missing.push({ source: 'scan', why: `no reading in the window: ${unread.join(', ')}` })
+    if (unread.length) missing.push({ source: 'scan', why: `no reading in the window: ${unread.map(n => n.replace(/^law_scan_/, '')).join(', ')}`, short: `scan: ${unread.length} without a reading` })
     if (rows.some(r => r.source === 'scan')) owed.push('scan file:line', 'scan target', 'scan line')
   }
   return { rows: sortOwed(rows), missing, owed }
@@ -126,8 +126,8 @@ function debtRow(d: DebtEntry, line: string): OwedRow {
 function scanRow(r: Reading): OwedRow {
   const repos = (r.labels?.by_repo ?? '').split(',').map(s => s.trim()).filter(s => s && !/ 0$/.test(s))
   return {
-    source: 'scan', id: r.name.replace(/^law_scan_/, ''), what: r.name, line: null, due: null, overdue: false, since: null,
-    now: `${r.value}${repos.length ? ` in ${repos.join(', ')}` : ''}`, mark: 'idle', count: 1, href: null,
+    source: 'scan', id: r.name, what: '', line: null, due: null, overdue: false, since: null,
+    now: `${r.value}${repos.length ? ` · ${repos.join(', ')}` : ''}`, mark: 'idle', count: 1, href: null,
     title: `${r.name}: ${r.value} ${r.unit ?? ''}${r.labels?.rule ? ` · rule ${r.labels.rule}` : ''}`,
   }
 }
@@ -166,7 +166,7 @@ export function owedBlock(id: OwedBlockId, spec: BriefSpec, src: BriefSources, p
   const shown = filterOwed(v.rows, spec.of, spec.due, now)
   const rows: Cell[][] = shown.map(r => [
     { text: SOURCE_WORD[r.source] },
-    { text: `${r.id} ${clip(r.what, 70)}`, title: r.title },
+    { text: r.what ? `${r.id} ${clip(r.what, 70)}` : r.id, title: r.title },
     r.line ? { text: r.line } : muted('not served', 'the read does not say which line it belongs to'),
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { tone: 'down' as const } : {}) } : muted('–', 'no date served'),
     { text: r.now },
@@ -196,11 +196,12 @@ function conclusionCard(spec: BriefSpec, v: OwedView, now: number): CardSummary 
     size: 'm',
     main: { value: read.length ? String(n) : '–', unit: 'owed' },
     say: `${OWED_SOURCES.map(s => (read.includes(s) ? `${s} ${total(v.rows.filter(r => r.source === s))}` : `${s} –`)).join(' · ')} · overdue ${overdue.length}${next?.due ? ` · next due ${day(next.due)}` : ''}`,
-    exceptions: longest.map((r): CardException => ({ key: r.overdue ? 'idle' : 'waiting', text: `${r.id} ${clip(r.what, 40)}`, aside: `${SOURCE_WORD[r.source]} · ${whenText(r, now)}`, href: r.href ?? owedHref(spec, { of: r.source }) })),
-    chart: { kind: 'segments', parts: OWED_SOURCES.map(s => ({ key: s === 'plan' ? 'doing' : s === 'debt' ? 'idle' : 'waiting', label: s, value: total(v.rows.filter(r => r.source === s)), title: `${s}: ${total(v.rows.filter(r => r.source === s))}` })) },
+    exceptions: longest.map((r): CardException => ({ key: r.overdue ? 'idle' : 'waiting', text: r.what ? `${r.id} ${clip(r.what, 40)}` : r.id, aside: `${SOURCE_WORD[r.source]} · ${whenText(r, now)}`, href: r.href ?? owedHref(spec, { of: r.source }) })),
+    // The small card keeps the number, its parts and the three; why a source is short is said in a few words, in full
+    // on the list (PROD 12-06 04:28 CT: the long reasons and three chips ran out of the card).
+    chart: null,
     state: read.length === 0 ? 'unmeasured' : overdue.length ? 'watch' : 'clear',
-    ...(v.missing.length ? { notMeasured: v.missing.map(m => `${m.source}: ${m.why}`) } : {}),
-    ...(v.owed.length ? { owed: v.owed } : {}),
+    ...(v.missing.length ? { notMeasured: v.missing.map(m => m.short) } : {}),
     zero: n === 0 && v.missing.length === 0,
   })
 }
@@ -211,7 +212,7 @@ const FOLD_OVER = 8
 function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): CardSummary {
   const cell = (r: OwedRow): CardTableCell[] => [
     { text: r.overdue ? '!' : '○', mark: r.overdue ? 'idle' : r.mark, title: r.overdue ? 'overdue' : 'owed', tick: true },
-    { text: `${r.id} ${clip(r.what, 44)}`, title: r.title, ...(r.href ? { href: r.href } : {}) },
+    { text: r.what ? `${r.id} ${clip(r.what, 44)}` : r.id, title: r.title, ...(r.href ? { href: r.href } : {}) },
     r.line ? { text: r.line } : { text: 'not served', muted: true, title: 'the read does not say which line it belongs to' },
     r.due || r.since ? { text: whenText(r, now), ...(r.overdue ? { mark: 'idle' as Mark } : {}) } : { text: '–', muted: true },
     { text: r.now, title: r.now },
@@ -246,6 +247,8 @@ function listCard(spec: BriefSpec, v: OwedView, shown: OwedRow[], now: number): 
         fold: true,
       },
     },
+    // Why a source is short, in full (the conclusion card says it in a few words).
+    ...(v.missing.length ? { lines: v.missing.map(m => `${m.source}: ${m.why}`) } : {}),
     foot: [`${shown.length} row${shown.length === 1 ? '' : 's'}${shown.length !== v.rows.length ? ` of ${v.rows.length}` : ''}`],
     state: shown.some(r => r.overdue) ? 'watch' : 'clear',
     ...(v.owed.length ? { owed: v.owed } : {}),

@@ -284,3 +284,13 @@
 .card-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .card-filters > a { padding: 1px 8px; border-radius: 10px; background: var(--muted); font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .card-filters > a[aria-current] { background: var(--foreground); color: var(--background); }
+/* The owed list: the tick, what is owed (takes the room), its line, when, now against target. A phone keeps what is
+   owed and drops the line column (PROD 12-06 04:30 CT at 390 px: the shared five-column widths left it 0 px). */
+.card[data-card=owed-list] .card-table th:nth-child(1) { width: 22px; } .card[data-card=owed-list] .card-table th:nth-child(2) { width: auto; }
+.card[data-card=owed-list] .card-table th:nth-child(3) { width: 92px; } .card[data-card=owed-list] .card-table th:nth-child(4) { width: 116px; } .card[data-card=owed-list] .card-table th:nth-child(5) { width: 28%; }
+.cards .card[data-card=owed-list] .card-table td:first-child { font-weight: 600; text-align: center; padding-right: 4px; }
+@media (max-width: 760px) {
+  .card[data-card=owed-list] .card-table th:nth-child(2), .cards .card[data-card=owed-list] .card-table td:nth-child(2) { display: table-cell; }
+  .card[data-card=owed-list] .card-table th:nth-child(3), .cards .card[data-card=owed-list] .card-table td:nth-child(3) { display: none; }
+  .card[data-card=owed-list] .card-table th:nth-child(4) { width: 78px; } .card[data-card=owed-list] .card-table th:nth-child(5) { width: 30%; }
+}
