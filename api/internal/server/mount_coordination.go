@@ -1,8 +1,12 @@
 package server
 
 import (
+	"context"
+	"errors"
+
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/gitread"
 	coordassembly "github.com/weitingzhao/bifrost-platform/api/internal/coordination/assembly"
+	ownerassembly "github.com/weitingzhao/bifrost-platform/api/internal/owner/assembly"
 	"net/http"
 	"strings"
 	"time"
@@ -86,7 +90,15 @@ func (s *Server) mountCoordination(r chi.Router) {
 				return nil, err
 			}
 			return func(p string) ([]string, bool) { o := of(p); return o.Domains, o.Perceived }, nil
-		}, time.Now), SeatDomains: seatDomains}
+		}, time.Now), SeatDomains: seatDomains,
+		LedgerWaits: func(ctx context.Context, at time.Time) (coordassembly.EvalLedgerWaitState, error) {
+			if s.agentRuntime == nil || s.agentRuntime.api == nil {
+				return coordassembly.EvalLedgerWaitState{}, errors.New("agent runtime not wired")
+			}
+			a := s.agentRuntime.api
+			st, err := ownerassembly.LedgerRoutes{Host: host{a}, Evidence: a.LedgerEvidence}.StructureAt(ctx, at)
+			return coordassembly.EvalLedgerWaitState{Cycles: st.WaitCycles, Unowned: st.WaitsUnowned.IDs}, err
+		}}
 	r.With(s.auth.Require(actuation.RoleViewer)).Get("/readings/evaluation", coordassembly.EvalHandler(s.recordDB, s.evalProm, lookups, nil))
 	s.evalLatest = coordassembly.EvalLatest(s.recordDB, s.evalProm, lookups, nil)
 	// A checker's raw record of what one audit check read of a repository

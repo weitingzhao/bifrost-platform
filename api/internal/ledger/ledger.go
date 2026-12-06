@@ -574,6 +574,13 @@ func readAll(ctx context.Context, tx pgx.Tx) (map[string]Version, map[string][]V
 	if err != nil {
 		return nil, nil, err
 	}
+	latest, all := fold(rows)
+	return latest, all, nil
+}
+
+// fold turns ledger rows, oldest first, into each entry's newest version and
+// every version.
+func fold(rows []eventlog.Row) (map[string]Version, map[string][]Version) {
 	latest := map[string]Version{}
 	all := map[string][]Version{}
 	for _, r := range rows {
@@ -583,7 +590,7 @@ func readAll(ctx context.Context, tx pgx.Tx) (map[string]Version, map[string][]V
 			all[v.ID] = append(all[v.ID], v)
 		}
 	}
-	return latest, all, nil
+	return latest, all
 }
 
 func fromRow(r eventlog.Row) Version {

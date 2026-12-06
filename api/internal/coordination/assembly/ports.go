@@ -88,6 +88,7 @@ var EvalLatest = evalreadings.Latest
 var EvalMemoPathOwner = evalreadings.MemoPathOwner
 
 type EvalLookups = evalreadings.Lookups
+type EvalLedgerWaitState = evalreadings.LedgerWaitState
 type EvalProm = evalreadings.Prom
 type EvalSample = evalreadings.Sample
 

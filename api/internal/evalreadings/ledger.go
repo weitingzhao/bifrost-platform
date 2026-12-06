@@ -47,6 +47,7 @@ func ledgerReadings(ctx context.Context, db eventlog.DB, lk Lookups, w Window) (
 	})
 	src.ctx, src.read, src.domainOf, src.mapStatus = ctx, lk.Read, memoDomains(lk.DomainOf), lk.MapStatus
 	src.agentCommits, src.commitFiles, src.pathOwner, src.seatDomains = lk.Commits, lk.Files, lk.PathOwner, lk.SeatDomains
+	src.ledgerWaits = lk.LedgerWaits
 	if lk.Tasks != nil {
 		m, _ := src.readMapLaws()
 		src.tasks = labelledTasks(ctx, lk.Tasks, claimedTests(m))
@@ -108,6 +109,9 @@ type ledgerSource struct {
 	commitFiles  CommitFiles
 	pathOwner    PathOwner
 	seatDomains  SeatDomains
+	// ledgerWaits reads the ledger's waits at an instant; nil leaves the
+	// ledger wait readings unmeasured.
+	ledgerWaits LedgerWaits
 }
 
 func (s ledgerSource) readings(w Window) ([]Reading, error) {
@@ -240,6 +244,8 @@ func (s ledgerSource) readings(w Window) ([]Reading, error) {
 	}
 	out = append(out, adopted...)
 	t.mark("hints")
+	out = append(out, s.ledgerWaitReadings(w)...)
+	t.mark("ledgerWaits")
 	refused, err := s.refusalReadings(w, blocked)
 	if err != nil {
 		return nil, err
