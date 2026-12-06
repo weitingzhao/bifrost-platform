@@ -9,6 +9,7 @@ import { Activity, AgentNote, DayBars, DeliveryRhythm, RoundTrack, StageBars, Go
 import { FLOW_WORD, RECENT_HOURS } from './liveActivity'
 import { type PlanRhythm, type PlanStages, clockText, clockTicks } from './deliveryStages'
 import type { PlanRounds } from './planRounds'
+import type { NotMoving } from './notMoving'
 import type { Block } from './briefCells'
 import { NoteView } from './BriefNoteView'
 import { noteLines } from './briefNotes'
@@ -361,19 +362,29 @@ const PUSH_ACTS = [
  *  ids it is about on its first line. The page changes no ledger: Not now and Do this first are letters too. */
 function Push({ v }: { v: LinePlanView }) {
   const p = v.push
+  if (!p) return null
+  return (
+    <Section id="push" name="Not moving" count={p.groups.length || undefined}>
+      <PushGroups p={p} />
+    </Section>
+  )
+}
+
+/** The not-moving groups with their actions (Nudge, Why, Do this first, Not now, Feedback): the plan drawing's Not moving
+ *  and the items' full form both draw them (task m_01M947C1CQ, round 3). */
+export function PushGroups({ p, compact = false }: { p: NotMoving; compact?: boolean }) {
   // Outside the sign-in provider (a test, a static render) nobody may write.
   const canAdmin = useContext(PlatformAuthContext)?.canAdmin ?? false
   const [open, setOpen] = useState<{ group: string; act: string } | null>(null)
   const [sent, setSent] = useState<Record<string, { act: string; at: string; id: string }[]>>({})
-  if (!p) return null
   return (
-    <Section id="push" name="Not moving" count={p.groups.length || undefined}>
+    <>
       {p.groups.length ? p.groups.map(g => (
         <article key={g.key} className="plan-push-group">
           <h4 className="plan-sub">{g.title} <span className="plan-group-n">{g.rows.length}</span></h4>
           <p className="plan-aside">{g.cause}</p>
           <p className="plan-push-root"><PlanChip>start here</PlanChip> <b>{g.root.who ?? 'nobody named'}</b> · {g.root.what}</p>
-          <ul className="plan-round-items">{g.rows.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>
+          {compact ? <p className="plan-aside">{g.rows.map(r => r.id).join(', ')}</p> : <ul className="plan-round-items">{g.rows.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>}
           {canAdmin && g.root.who ? (
             <div className="plan-push-acts">
               {PUSH_ACTS.map(a => <button key={a.k} type="button" aria-pressed={open?.group === g.key && open.act === a.k} onClick={() => setOpen({ group: g.key, act: a.k })}>{a.label}</button>)}
@@ -396,12 +407,12 @@ function Push({ v }: { v: LinePlanView }) {
           {(sent[g.key] ?? []).map(x => <p key={x.id} className="plan-push-sent"><b>{x.act}</b> sent {new Date(x.at).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })} CT · <code>{x.id}</code></p>)}
         </article>
       )) : <None text="nothing is stuck" />}
-      {p.waitingNotStuck.length ? (
+      {!compact && p.waitingNotStuck.length ? (
         <details className="plan-push-waiting"><summary>Waiting, not stuck <span className="plan-group-n">{p.waitingNotStuck.length}</span></summary>
           <ul className="plan-round-items">{p.waitingNotStuck.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>
         </details>
       ) : null}
-    </Section>
+    </>
   )
 }
 

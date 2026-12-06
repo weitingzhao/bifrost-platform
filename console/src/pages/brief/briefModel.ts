@@ -8,6 +8,7 @@ import { needsOwnerBlock } from './ownerBlocks'
 import { lineAliveBlock } from './aliveBlocks'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
+import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
@@ -21,6 +22,7 @@ export * from './briefCells'
 
 export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
+  ...STATION_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -196,7 +198,15 @@ function withNotes(b: Block): Block {
 
 /** The blocks a recipe asks for, in its order. A failed evaluation read empties the CI blocks with its reason. */
 export function buildBlocks(spec: BriefSpec, src: BriefSources): Block[] {
-  return spec.blocks.map(id => drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src))
+  return spec.blocks.map(id => {
+    const b = drawn(withDefinitions(withNotes(buildBlock(id, spec, src)), src), spec, src)
+    // A services block the address asks for as a card (the station's page) works its card out from the table built.
+    if (!b.card && spec.cards?.includes(id as never)) {
+      const card = serviceCard(b, spec, src)
+      if (card) return { ...b, card }
+    }
+    return b
+  })
 }
 
 /** The definition version of each reading a block shows, after its source ("definitions: ci_failures v3"), so a reader
@@ -213,6 +223,7 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
 
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
+  if (isStationBlock(id)) return stationBlock(id, spec, src)
   if (id === 'line-plan') {
     const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
     return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)

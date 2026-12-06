@@ -88,7 +88,7 @@ describe('flow of an in-progress item', () => {
   it('waits on a release, another line\'s delivery, an acceptance or what the ledger names, saying what and how long', () => {
     expect(flow(item, live(lineage(minAgo(300))), [], { text: 'on STG, not on PROD · 1 commit · waiting 2d', waitedSeconds: 2 * 86400 })).toMatchObject({ kind: 'waiting', what: 'waits on release: on STG, not on PROD · 1 commit · waiting 2d', ago: null })
     expect(flow(item, quiet, [task()])).toMatchObject({ kind: 'waiting', what: 'waits on ui-design to deliver (unread)', ago: '2h' })
-    expect(flow(item, quiet, [task({ state: 'delivered', delivered_at: minAgo(45) })]).what).toBe('waits on acceptance: ui-design delivered, local_chief has not judged')
+    expect(flow(item, quiet, [task({ state: 'delivered', delivered_at: minAgo(45) })]).what).toBe('waits on acceptance: ui-design delivered, unnamed chief has not judged')
     expect(flow({ ...item, status: 'boundary', wait: { what: 'roster:0-2-catalog to serve the map', since: minAgo(180) } } as LedgerEntry, quiet)).toMatchObject({ kind: 'waiting', what: 'waits on roster:0-2-catalog to serve the map', ago: '3h' })
   })
 
@@ -153,5 +153,18 @@ describe('the oldest debt', () => {
     expect(of({ oldest_id: '', oldest_days: null, source: { ages_measured: true } })).toBe('oldest: not measured — no entry of the line is dated')
     expect(of({})).toBe('oldest: not measured — the debt read serves no age')
     expect(debtView({ ok: true, data: lineDebtOf({ measured: true, count: 0, entries: [] }) }).oldest).toBeNull()
+  })
+})
+
+// 2026-12-05, task m_01M947C1CQ round 3 (returned c): the items' who column showed a bare session id (01a24438-4bb5-);
+// a session is named by the map, through its manifest's thread when the map lists that one, else "unnamed" and 8 chars.
+describe('naming a session', () => {
+  it('names a harness session by the thread its manifest reports, and an unknown one unnamed with a short id', async () => {
+    const { peopleOf, unnamed } = await import('../liveActivity')
+    const map = { domains: [{ members: [{ kind: 'side', seat: 'thread:local_abc', thread: 'thread:local_abc', display_name: 'ui-design' }] }] }
+    const people = peopleOf(map as never, [{ session: '01a24438-4bb5-4c1f', harness: 'codex', thread: 'local_abc' }])
+    expect(people.get('01a24438-4bb5-4c1f')?.name).toBe('ui-design')
+    expect(unnamed('01a24438-4bb5-4c1f')).toBe('unnamed 01a24438')
+    expect(unnamed('thread:local_9f8e7d6c5b')).toBe('unnamed 9f8e7d6c')
   })
 })

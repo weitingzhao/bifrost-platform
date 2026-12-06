@@ -5,6 +5,7 @@ import { headTime } from './BriefHead'
 import { type ItemsFull as ItemsFullValue, reachText } from './itemsFull'
 import { ITEM_STATES, type PlanCardId } from './planCards'
 import type { ItemReach } from './deliveryStages'
+import { PushGroups } from './PlanDrawing'
 
 /*
  * A plan block's full form: one head for every block (the way back to the plan, its name and scope, summary / full /
@@ -92,6 +93,7 @@ export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: Rea
       {f.groups.map(g => (
         <div key={g.key} className="full-group" data-s={g.key} id={`items-${g.key}`}>
           <h3><i />{g.label} <b>{g.count}</b> <span>{g.say}</span></h3>
+          {g.key === 'idle' && f.push?.groups.length ? <div className="full-acts" data-testid="full-acts"><PushGroups p={f.push} compact /></div> : null}
           {g.rows.length ? (
             <ul>
               {g.rows.map(r => (

@@ -35,7 +35,7 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
 
 export function PlanCardsView({ value }: { value: BriefCards }) {
   return (
-    <section className="plan-cards" aria-label={`${value.view.line}: plan, one card per block`} data-testid="plan-cards">
+    <section className="plan-cards" aria-label={`${value.view?.line ?? 'page'}: one card per block`} data-testid="plan-cards">
       <CardGrid cards={value.cards} />
     </section>
   )

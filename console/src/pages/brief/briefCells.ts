@@ -12,6 +12,8 @@ import type { Reach } from './reachBlock'
 import type { OwnerQuestion, OwnerRequest } from './ownerBlocks'
 import type { AliveMap } from './aliveBlocks'
 import type { BlockId } from './briefSpec'
+import type { CardSummary } from './cards/cardTypes'
+import type { GuardHints } from './stationBlocks'
 
 /*
  * What a brief block is made of, and how a reading becomes a cell. Every number is a reading's own value or a count
@@ -75,6 +77,12 @@ export type BriefSources = {
   servicesManifest?: Read<ServicesManifest>
   /** each session's reported lists with first sightings (services-current). */
   sessionManifests?: Read<SessionManifest[]>
+  /** The station's desk: the tasks to roster:11-station, every state (station-desk, station-conclusion). */
+  stationTasks?: Read<TaskList>
+  /** Every thread's mail waiting unread past 30 min (team-idle all=1's unheard): the doorbell and the station's own. */
+  allIdle?: Read<TeamIdleRead>
+  /** The hook hints given in the window (station-hints). */
+  guardHints?: Read<GuardHints>
   /** Whether this platform keeps the PROD records (action record, guard ledger, host heartbeats): false on STG,
    *  where those blocks say "not read here"; null while /health is not read. */
   prodRecords?: boolean | null
@@ -153,6 +161,9 @@ export type Block = {
   axis?: string
   /** The plan blocks' own drawing (goal, one bar, items by state); the rows stay for the text face. */
   plan?: PlanView
+  /** Its summary form, when the block works one out from its own reads (the station's blocks, and the services
+   *  blocks the station's page shows as cards). */
+  card?: CardSummary
   /** Selected line-plan sections, shared by its text face and section-note placement. */
   sections?: { id: PlanSectionId; rows: Cell[][]; lead?: string; notes: string[]; agentNotes?: BriefNote[] }[]
 }

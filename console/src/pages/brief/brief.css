@@ -471,6 +471,11 @@
 .full-group h3 i { align-self: center; }
 .full-group h3 span { font-weight: 400; font-size: 12px; color: var(--muted-foreground); }
 .full-group ul { list-style: none; margin: 0; padding: 0; }
+/* The not-moving groups' actions under Nobody moving: one row of causes, each with whom to write and its buttons. */
+.full-acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 16px; margin: 2px 0 8px 16px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+.full-acts .plan-push-group + .plan-push-group { margin-top: 0; padding-top: 0; border-top: 0; }
+.full-acts .plan-sub { margin: 0; font-size: 12.5px; }
+.full-acts .plan-aside, .full-acts .plan-push-root { margin: 2px 0; font-size: 12px; }
 .full-group li { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px minmax(140px, 220px); gap: 4px 16px; align-items: start; padding: 7px 0 7px 16px; position: relative; border-top: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); font-size: 13px; }
 .full-group li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
 .full-row-what code { font-size: 11.5px; color: var(--muted-foreground); margin-left: 4px; }

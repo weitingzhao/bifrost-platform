@@ -113,7 +113,12 @@
         "line-plan",
         "needs-owner",
         "line-alive",
-        "brief-use"
+        "brief-use",
+        "station-conclusion",
+        "station-desk",
+        "station-doorbell",
+        "station-hints",
+        "station-law-text"
       ]
     },
     {
@@ -1097,6 +1102,19 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "sessions with every hook and skill main gives, of those that reported",
+        "say": "the median time a new hook or skill took to reach a session",
+        "state": "watch when a seated session lacks one",
+        "exceptions": "seated sessions that lack, with what",
+        "reads": [
+          "/api/v1/agent/sessions/manifests",
+          "/api/v1/catalog/services-manifest",
+          "/api/v1/mcp/overview"
+        ],
+        "chart": "none; MCP current, behind, unknown under it",
+        "size": "m"
       }
     },
     {
@@ -1120,6 +1138,19 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "shared checkouts behind main, of those reported",
+        "say": "what is behind and the longest wait",
+        "state": "watch when any checkout is behind",
+        "exceptions": "the checkouts behind: repository, host, how many, how long",
+        "reads": [
+          "/api/v1/delivery/released",
+          "/api/v1/delivery/unreleased",
+          "/api/v1/agent/sessions/manifests"
+        ],
+        "chart": "none",
+        "size": "m"
       }
     },
     {
@@ -1209,6 +1240,17 @@
       ],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "refusals by the boundary hook in the window",
+        "say": "the rule refused most, beside the window before",
+        "state": "reported, not judged",
+        "exceptions": "none",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1341,6 +1383,15 @@
       "reads": [],
       "params": {
         "days": 7
+      },
+      "summary": {
+        "main": "not measured: what agents searched for and did not find",
+        "say": "which record is missing",
+        "state": "not measured until the capability-miss reading and the station's letters count are read here",
+        "exceptions": "none",
+        "reads": [],
+        "chart": "none",
+        "size": "s"
       }
     },
     {
@@ -1650,6 +1701,179 @@
       "confused_with": {
         "ci-flow": "问 CI 页的合并流给 ci-flow"
       }
+    },
+    {
+      "id": "station-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "name": "Station",
+      "answers": "Does anyone wait on the station, and has what it hands out arrived and worked",
+      "ask": [
+        "工坊顺不顺",
+        "有没有要我管的"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05)",
+      "url": "#brief?b=station-conclusion&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/team-idle",
+        "/api/v1/catalog/seats",
+        "/api/v1/readings/evaluation"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "tasks open at the desk + letters unread on the station's thread past 30 min",
+        "say": "how many tasks and letters wait, the oldest",
+        "state": "you when one waited over an hour, idle when any waits, done when none",
+        "exceptions": "the oldest three",
+        "reads": [
+          "/api/v1/agentrt/tasks",
+          "/api/v1/agentrt/team-idle",
+          "/api/v1/catalog/seats",
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "segments: desk tasks, desk letters, sessions not hearing mail, rules off the law; a zero part not drawn",
+        "size": "hero"
+      }
+    },
+    {
+      "id": "station-desk",
+      "product": "brief",
+      "kind": "block",
+      "name": "Desk",
+      "answers": "Tasks and letters waiting on the station, and how long",
+      "ask": [
+        "有没有单压在工坊",
+        "工坊压了多久"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05)",
+      "url": "#brief?b=station-desk&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/agentrt/tasks",
+        "/api/v1/agentrt/team-idle",
+        "/api/v1/catalog/seats"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "tasks to roster:11-station not yet delivered · letters unread",
+        "say": "the oldest queued task and how long",
+        "state": "you when a task stays queued past 30 min, doing when only claimed, done when none",
+        "exceptions": "queued tasks: who sent, how long, need by",
+        "reads": [
+          "/api/v1/agentrt/tasks",
+          "/api/v1/agentrt/team-idle",
+          "/api/v1/catalog/seats"
+        ],
+        "chart": "columns by state; returned of delivered under them",
+        "size": "m"
+      }
+    },
+    {
+      "id": "station-doorbell",
+      "product": "brief",
+      "kind": "block",
+      "name": "Doorbell",
+      "answers": "Do letters reach the sessions: who has mail and no sign of life",
+      "ask": [
+        "信送得到吗",
+        "哪些会话门铃没挂"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05)",
+      "url": "#brief?b=station-doorbell&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/agentrt/team-idle",
+        "/api/v1/catalog/seats"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "sessions with mail unread past 30 min and no sign of life",
+        "say": "how many, the oldest wait",
+        "state": "you when a seated session is among them, idle when only side sessions, done when none",
+        "exceptions": "the seated ones: seat, unread, how long",
+        "reads": [
+          "/api/v1/agentrt/team-idle",
+          "/api/v1/catalog/seats"
+        ],
+        "chart": "dots: busy blue, silent grey, a ring on a seated session",
+        "size": "m"
+      }
+    },
+    {
+      "id": "station-hints",
+      "product": "brief",
+      "kind": "block",
+      "name": "Hints and refusals",
+      "answers": "How often the hooks hinted and refused, by rule and by hint",
+      "ask": [
+        "钩子提示了多少次",
+        "拦了多少次"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05)",
+      "url": "#brief?b=station-hints&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/readings/evaluation",
+        "/api/v1/bus/guard-hints"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "refusals · hints in the window",
+        "say": "the rule refused most and how often",
+        "state": "reported, not judged; idle when a rule's refusals doubled on the window before",
+        "exceptions": "the rules that doubled",
+        "reads": [
+          "/api/v1/readings/evaluation",
+          "/api/v1/bus/guard-hints"
+        ],
+        "chart": "columns: refusals by rule, then hints by name",
+        "size": "m"
+      }
+    },
+    {
+      "id": "station-law-text",
+      "product": "brief",
+      "kind": "block",
+      "name": "Law text",
+      "answers": "Does the rule text agree with the registered law",
+      "ask": [
+        "规矩文字和法对得上吗"
+      ],
+      "ask_source": "station-page-spec v1 (11-station, 12-05)",
+      "url": "#brief?b=station-law-text&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "reads": [
+        "/api/v1/readings/evaluation"
+      ],
+      "params": {
+        "days": 7
+      },
+      "summary": {
+        "main": "rows of OWNER_LAW.md marked landed whose file or section is gone",
+        "say": "what the count means",
+        "state": "done at 0, idle above; not measured until law_scan_owner_law is posted",
+        "exceptions": "the rows that are off",
+        "reads": [
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none",
+        "size": "s"
+      }
     }
   ],
   "presets": [
@@ -1675,6 +1899,25 @@
         "plan-needs-you",
         "plan-unanswered",
         "plan-decisions"
+      ]
+    },
+    {
+      "id": "station",
+      "name": "Station",
+      "answers": "Does anyone wait on the station, and has what the station hands out arrived and worked, one card per block",
+      "url": "#brief?preset=station&line=11-station",
+      "owner": "station",
+      "line": "11-station",
+      "blocks": [
+        "station-conclusion",
+        "station-desk",
+        "station-doorbell",
+        "station-hints",
+        "services-current",
+        "services-reach",
+        "services-guard",
+        "services-gaps",
+        "station-law-text"
       ]
     }
   ]

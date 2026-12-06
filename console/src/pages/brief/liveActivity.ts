@@ -1,5 +1,5 @@
 import type { AliveMap } from './aliveBlocks'
-import type { Read } from './briefCells'
+import type { Read, SessionManifest } from './briefCells'
 import { type HandedTask, taskWork } from './handedOut'
 import type { LedgerEntry } from './lineBlocks'
 
@@ -58,7 +58,7 @@ export type FlowKind = 'doing' | 'waiting' | 'idle'
 export type ItemFlow = { kind: FlowKind; what: string; ago: string | null; title: string }
 export const FLOW_WORD: Record<FlowKind, string> = { doing: 'doing', waiting: 'waiting', idle: 'not moving' }
 
-export type LiveRead = { lineage?: Read<Lineage>; workforce?: Read<AliveMap> }
+export type LiveRead = { lineage?: Read<Lineage>; workforce?: Read<AliveMap>; /** The sessions' manifests: a harness's own session id (a Codex thread) to the thread the map names. */ sessions?: Read<SessionManifest[]> }
 
 type Sign = { at: string; who: string | null; what: string }
 
@@ -90,7 +90,7 @@ export function commitsByWork(lineage: Lineage): Map<string, LineageCommit[]> {
 
 /** Each thread's name and whether it is awake, as the map has them (a seat's thread and a side session alike). */
 export type People = Map<string, { name: string; awake: string | null; last: string | null }>
-export function peopleOf(map: AliveMap | undefined): People {
+export function peopleOf(map: AliveMap | undefined, sessions?: readonly SessionManifest[]): People {
   const out: People = new Map()
   for (const m of map?.domains.flatMap(d => d.members ?? []) ?? []) {
     const t = m.thread ? bare(m.thread) : m.kind === 'side' ? bare(m.seat) : ''
@@ -102,10 +102,19 @@ export function peopleOf(map: AliveMap | undefined): People {
     // A commit's session may be the harness's own (another vendor's thread id), which the map lists under sessions.
     for (const h of (m as { sessions?: { thread?: string }[] }).sessions ?? []) if (h.thread && !out.has(bare(h.thread))) out.set(bare(h.thread), person)
   }
+  // A session the map does not list may report the thread it runs in (its manifest's thread or sidebar id).
+  for (const s of sessions ?? []) {
+    if (out.has(bare(s.session))) continue
+    const known = [s.thread, s.sidebar].map(x => (x ? out.get(bare(x)) : undefined)).find(Boolean)
+    if (known) out.set(bare(s.session), known)
+  }
   return out
 }
 
-const nameOf = (people: People, session: string | undefined | null) => (session ? people.get(bare(session))?.name ?? bare(session).slice(0, 14) : null)
+/** A session no record names: "unnamed" and its first eight characters, never the bare id (task m_01M947C1CQ, round 3). */
+export const unnamed = (session: string) => `unnamed ${bare(session).replace(/^local_/, '').slice(0, 8)}`
+
+const nameOf = (people: People, session: string | undefined | null) => (session ? people.get(bare(session))?.name ?? unnamed(session) : null)
 
 /** The task letters an item's Work keys name (request_work's work: context entry). */
 export const tasksOfItem = (e: LedgerEntry, tasks: readonly HandedTask[]) => tasks.filter(t => { const w = taskWork(t); return w != null && (e.work ?? []).includes(w) })
@@ -134,7 +143,7 @@ export function activityOf(e: LedgerEntry, live: LiveRead, tasks: readonly Hande
   if (!keys.length) return missing('not measured: the item names no Work key, so no commit or task letter can be tied to it')
   if (!live.lineage) return missing('not measured: the commits were not read')
   if (!live.lineage.ok) return missing(`not measured: commits not read (${live.lineage.reason})`)
-  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
+  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined, live.sessions?.ok ? live.sessions.data : undefined)
   const signs = signsOf(e, commitsByWork(live.lineage.data), tasks, people)
   const open = tasksOfItem(e, tasks).filter(t => t.state === 'queued' || t.state === 'claimed').sort((a, b) => ms(b.at) - ms(a.at))
   const newest = signs[0]
@@ -162,7 +171,7 @@ export function activityOf(e: LedgerEntry, live: LiveRead, tasks: readonly Hande
  */
 export function flowOf(e: LedgerEntry, act: ItemActivity | null, release: { text: string; waitedSeconds: number | null } | null, tasks: readonly HandedTask[], self: string | null, live: LiveRead, now: number): ItemFlow {
   if (act?.state === 'moving') return { kind: 'doing', what: [act.who, act.what].filter(Boolean).join(' · '), ago: act.ago, title: act.title }
-  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
+  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined, live.sessions?.ok ? live.sessions.data : undefined)
   const since = (at: string | null | undefined) => (at && Number.isFinite(ms(at)) ? ago(at, now) : null)
   if (e.status === 'boundary') {
     const what = e.wait?.what ?? e.waiting_on ?? null
@@ -183,7 +192,7 @@ export function flowOf(e: LedgerEntry, act: ItemActivity | null, release: { text
 /** A receiver's own state for a task letter it was handed: awake or asleep and its newest sign, from the map. */
 export function peerOf(to: string, live: LiveRead, now: number): string | null {
   if (!live.workforce?.ok) return null
-  const p = peopleOf(live.workforce.data).get(bare(to))
+  const p = peopleOf(live.workforce.data, live.sessions?.ok ? live.sessions.data : undefined).get(bare(to))
   if (!p) return 'state not measured: the map does not name this session'
   return `${p.name} ${p.awake ?? 'unknown'}${p.last ? ` · last sign ${ago(p.last, now)} ago` : ''}`
 }
@@ -199,7 +208,7 @@ export function recentOf(items: readonly LedgerEntry[], live: LiveRead, tasks: r
   const add = (at: string | null | undefined, who: string | null, item: string, text: string, kind: RecentKind, more?: string[], unverified?: string) => {
     if (at && ms(at) >= since && ms(at) <= now + 60_000) rows.push({ at, ago: ago(at, now), who: who ?? '–', item, text, kind, ...(more ? { more } : {}), ...(unverified ? { unverified } : {}) })
   }
-  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined)
+  const people = peopleOf(live.workforce?.ok ? live.workforce.data : undefined, live.sessions?.ok ? live.sessions.data : undefined)
   const titleOf = new Map<string, string>()
   for (const e of items) for (const k of e.work ?? []) if (!titleOf.has(k)) titleOf.set(k, e.title)
   const reasons: string[] = []

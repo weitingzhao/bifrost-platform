@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { parseBriefHash, briefHash } from '../briefSpec'
+import { buildBlocks, type BriefSources } from '../briefModel'
+import { briefCards, blocksBesideCards } from '../briefCards'
+import type { HandedTask } from '../handedOut'
+
+// 2026-12-05, task m_01M942Z29H (the station's page, station-page-spec v1): five blocks of the station's own and four
+// services blocks, each as a card, read from the desk's tasks, every thread's unread mail, the roster and the hints.
+
+const NOW = Date.parse('2026-12-05T23:47:00Z')
+const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
+const task = (id: string, state: string, min: number, from = 'thread:local_ui'): HandedTask => ({ task_id: id, from, to: 'roster:11-station', summary: `task ${id}`, spec: { task: `do ${id}` }, at: ago(min), state, need_by: null, overdue: false })
+
+function sources(over: Partial<BriefSources> = {}): BriefSources {
+  return {
+    evaluation: { ok: true, data: { readings: [{ name: 'guard_blocks', value: 63, labels: { by_rule: 'owner 31, approval 10, push-main 10' } }] } },
+    seats: { ok: true, data: [{ seat: '11-station', title: 'Station', thread: 'thread:local_station' }, { seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci' }] },
+    stationTasks: { ok: true, data: { for: 'roster:11-station', tasks: [task('m_1', 'queued', 113), task('m_2', 'claimed', 20), task('m_3', 'accepted', 900), task('m_4', 'returned', 800), task('m_5', 'delivered', 700)] } },
+    allIdle: { ok: true, data: { unheard: [
+      { thread: 'thread:local_station', unread: 3, oldest_at: ago(252), waiting_minutes: 252, busy: true },
+      { thread: 'thread:local_ci', unread: 2, oldest_at: ago(1334), waiting_minutes: 1334 },
+      { thread: 'thread:local_side', unread: 1, oldest_at: ago(90), waiting_minutes: 90 },
+    ] } },
+    guardHints: { ok: true, data: { days: 7, since: ago(7 * 1440), total: 5, kinds: [{ hint: 'ledger-unchanged', count: 4, sessions: 3, last: ago(10) }, { hint: 'progress-asked', count: 1, sessions: 1, last: ago(40) }] } },
+    prodRecords: true,
+    ...over,
+  }
+}
+
+const cardsOf = (hash: string, src = sources()) => {
+  const spec = parseBriefHash(hash)
+  const built = buildBlocks(spec, src)
+  return { spec, built, cards: briefCards(spec, built, NOW) }
+}
+
+describe('the station page', () => {
+  beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+  afterAll(() => { vi.useRealTimers() })
+
+  it('preset=station asks for its nine cards and draws no table', () => {
+    const { spec, built, cards } = cardsOf('#brief?preset=station&line=11-station')
+    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'services-current', 'services-reach', 'services-guard', 'services-gaps', 'station-law-text'])
+    expect(spec.blocks).not.toContain('line-plan')
+    expect(blocksBesideCards(spec, built)).toEqual([])
+    expect(cards?.cards.map(c => c.id)).toEqual(spec.cards)
+    // The address names the preset only: the blocks built to work the cards out are not written back.
+    expect(briefHash(spec)).toBe('#brief?preset=station&line=11-station')
+  })
+
+  it('the desk counts open tasks and the station thread\'s unread letters; a queued task past 30 min is the exception', () => {
+    const desk = cardsOf('#brief?b=station-desk@s&line=11-station').cards!.cards[0]!
+    expect(desk.main).toEqual({ value: '2', unit: 'open · 3 letters unread' })
+    expect(desk.say).toBe('1 task unread for 113 min')
+    expect(desk.exceptions[0]!.key).toBe('you')
+    expect(desk.foot).toEqual(['returned 1 of 3 delivered'])
+  })
+
+  it('the doorbell counts sessions with mail and no sign of life; a seated one is the exception, named by the roster', () => {
+    const bell = cardsOf('#brief?b=station-doorbell@s&line=11-station').cards!.cards[0]!
+    expect(bell.main.value).toBe('2')
+    expect(bell.exceptions.map(e => e.text)).toEqual(['CI: 2 unread'])
+    expect(bell.chart?.kind).toBe('dots')
+  })
+
+  it('the conclusion adds the desk\'s tasks and letters, the oldest first; law text not measured is said, never 0', () => {
+    const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
+    expect(c.main.value).toBe('5')
+    expect(c.say).toBe('2 tasks and 3 letters wait on the station; oldest 4 h 12 min')
+    expect(c.notMeasured?.some(n => n.startsWith('law text'))).toBe(true)
+    expect(c.size).toBe('hero')
+  })
+
+  it('law text says not measured until its reading comes, and counts it when it does', () => {
+    const none = cardsOf('#brief?b=station-law-text@s&line=11-station').cards!.cards[0]!
+    expect(none.state).toBe('unmeasured')
+    const src = sources({ evaluation: { ok: true, data: { readings: [{ name: 'law_scan_owner_law', value: 2 }] } } })
+    const two = cardsOf('#brief?b=station-law-text@s&line=11-station', src).cards!.cards[0]!
+    expect(two.main).toEqual({ value: '2', unit: 'rows off the law' })
+  })
+
+  it('hints and refusals: refusals by rule from guard_blocks, hints from the hints read', () => {
+    const h = cardsOf('#brief?b=station-hints@s&line=11-station').cards!.cards[0]!
+    expect(h.main).toEqual({ value: '51', unit: 'refusals · 5 hints' })
+    expect(h.say).toBe('owner refused 31 times')
+  })
+
+  it('b=station-desk without @s draws the desk\'s table', () => {
+    const { spec, built } = cardsOf('#brief?b=station-desk&line=11-station')
+    const shown = blocksBesideCards(spec, built)
+    expect(shown.map(b => b.id)).toEqual(['station-desk'])
+    expect(shown[0]!.rows.map(r => r[2]!.text)).toEqual(['queued', 'claimed'])
+  })
+
+  it('a read that failed says so on the card', () => {
+    const c = cardsOf('#brief?b=station-desk@s&line=11-station', sources({ stationTasks: { ok: false, reason: 'HTTP 401' } })).cards!.cards[0]!
+    expect(c.state).toBe('unmeasured')
+    expect(c.say).toContain('HTTP 401')
+  })
+})

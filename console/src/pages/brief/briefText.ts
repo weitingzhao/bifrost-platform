@@ -54,6 +54,10 @@ export type BriefPlan = {
   debt: boolean
   /** The requests and questions waiting on the Owner (needs-owner). */
   owner: boolean
+  /** The station's page: the tasks to the station, every thread's unread mail, the hook hints. */
+  stationTasks: boolean
+  allIdle: boolean
+  hints: boolean
   /** The map's workforce (line-alive). */
   workforce: boolean
   /** The ledger's all-lines read (lines-plan). */
@@ -88,7 +92,10 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     lines: needs(b, 'lines-plan'),
-    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan'),
+    seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
+    stationTasks: needs(b, 'station-conclusion', 'station-desk'),
+    allIdle: needs(b, 'station-conclusion', 'station-desk', 'station-doorbell'),
+    hints: needs(b, 'station-hints'),
     series: spec.view === 'trend' ? seriesNames(b) : [],
   }
 }
@@ -159,7 +166,7 @@ export function briefText(spec: BriefSpec, all: Block[], head: string, denied = 
   const read = /^Read [^·]+/.exec(head)?.[0].trim().replace(/^Read/, 'read')
   const windowPart = h.usesDays ? head.replace(/^Read [^·]+ · /, '') : null
   const line1 = [h.title, ...(h.written != null ? [`ledger ${new Date(h.written).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} CT`] : []), ...(read ? [read] : []), ...(windowPart ? [windowPart] : []), h.tags.map(t => t.label).join(', ')].join(' · ')
-  const cardPart = cards ? `\n\n## ${cards.view.line} · ${cards.view.scope?.where ?? 'Whole line'} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
+  const cardPart = cards ? `\n\n## ${cards.view?.line ?? spec.line ?? ''} · ${cards.view ? cards.view.scope?.where ?? 'Whole line' : `${spec.days} d`} · ${spec.preset ? `preset ${spec.preset}, ` : ''}summary form\n${cards.cards.map(cardText).join('\n')}` : ''
   const fullPart = view && spec.full.includes('plan-items') ? `\n\n${itemsFullText(itemsFull(view, spec.group), view.scope?.where ?? 'Whole line')}` : ''
   const top = `${line1}${extra}${items.length > 1 ? `\n${contentsLine(items)}` : ''}${cardPart}${fullPart}`
   if (!notes.some(n => n) && !blocks.some(b => b.sections)) return blocks.length ? briefDigest(top, blocks) : top

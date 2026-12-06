@@ -11,6 +11,7 @@ import { PLAN_SECTIONS, type PlanSectionId } from './planView'
 import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
 import { UI_PRESETS } from './blockRegistry'
+import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -20,7 +21,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
@@ -33,7 +34,11 @@ const GOAL = /^[A-Za-z][A-Za-z0-9-]{0,15}$/
 /** A round of a line (R2) or the next round's candidates (next). */
 const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
 const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group'])
-const isCardBlock = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
+const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id)
+/** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
+export type CardBlockId = PlanCardId | StationCardId
+export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
 export type BriefView = (typeof VIEWS)[number]
@@ -65,7 +70,9 @@ export type BriefSpec = {
   notes: { id: string; at: number; section?: PlanSectionId }[]
   /** Plan blocks in their summary form (cards), in the address's order: a preset's (preset=plan), b=<block>@s, or every
    *  plan block b names with form=summary. null: no cards. The cards are worked out from the line-plan block. */
-  cards: PlanCardId[] | null
+  cards: CardBlockId[] | null
+  /** Blocks built only to work a card out (a station block named @s): not drawn as tables, not written back. */
+  cardOnly: BlockId[]
   /** The preset the address named (preset=plan), kept on the links the page makes. */
   preset: string | null
   /** Plan blocks in their full form (b=plan-items, no @s), in the address's order. plan-items draws its own full form
@@ -94,7 +101,7 @@ export function parseBriefHash(hash: string): BriefSpec {
   const notes: BriefSpec['notes'] = []
   const summaryAll = q.get('form') === 'summary'
   if (q.get('form') != null && q.get('form') !== '' && !summaryAll && q.get('form') !== 'full') ignored++
-  const cards: PlanCardId[] = []
+  const cards: CardBlockId[] = []
   const full: PlanCardId[] = []
   let preset: string | null = null
   const pr = q.get('preset')
@@ -103,6 +110,7 @@ export function parseBriefHash(hash: string): BriefSpec {
     if (p) {
       preset = p.id
       for (const b of p.blocks) if (isCardBlock(b) && !cards.includes(b)) cards.push(b)
+      else if (!isCardBlock(b)) ignored++
     } else ignored++
   }
   const raw = q.get('b')
@@ -112,9 +120,14 @@ export function parseBriefHash(hash: string): BriefSpec {
       const id = part.trim()
       const note = /^note-([0-9a-f]{12})(?:@([a-z-]+))?$/.exec(id)
       const plan = /^(plan-[a-z-]+?)(@s)?$/.exec(id)
-      if (plan && isCardBlock(plan[1])) {
+      const own = /^([a-z][a-z-]+?)@s$/.exec(id)
+      if (plan && isPlanCard(plan[1])) {
         const card = plan[1]
         if (plan[2] || summaryAll) { if (!cards.includes(card)) cards.push(card) } else if (!full.includes(card)) full.push(card)
+      } else if (own && isStationCard(own[1])) {
+        if (!cards.includes(own[1])) cards.push(own[1])
+      } else if (summaryAll && isStationCard(id)) {
+        if (!cards.includes(id)) cards.push(id)
       } else if (note) {
         const section = note[2]
         if (section && (blocks.at(-1) !== 'line-plan' || !(PLAN_SECTIONS as readonly string[]).includes(section))) ignored++
@@ -157,7 +170,10 @@ export function parseBriefHash(hash: string): BriefSpec {
     const want = new Set(drawn.flatMap(id => FULL_FORM[id]))
     if (!namedPlan) planPart = PLAN_SECTIONS.filter(id => want.has(id) || (part ?? []).includes(id))
   }
-  if ((full.length || cards.length) && !namedPlan) blocks.push('line-plan')
+  if ((full.length || cards.some(isPlanCard)) && !namedPlan) blocks.push('line-plan')
+  // A station card is worked out from its block: build it, and draw its table only when the address names it.
+  const cardOnly: BlockId[] = []
+  for (const c of cards) if (isStationCard(c) && !blocks.includes(c)) { blocks.push(c); cardOnly.push(c) }
   let goal: string | null = null
   const g = q.get('goal')
   if (g != null && g !== '') {
@@ -191,11 +207,11 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, preset, full, planFull: namedPlan || drawn.length > 0, group, ignored }
+  return { blocks, pipeline, domain, line, goal, round, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -204,9 +220,10 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   for (const c of spec.cards ?? []) if (!presetCards.has(c)) items.push(`${c}@s`)
   for (const f of spec.full ?? []) items.push(f)
   // line-plan added only to build the cards or a full form is not written: the address names what it shows.
-  const onlyToBuild = ((spec.cards?.length ?? 0) > 0 || (spec.full?.length ?? 0) > 0) && spec.planFull === false
+  const onlyToBuild = ((spec.cards ?? []).some(isPlanCard) || (spec.full?.length ?? 0) > 0) && spec.planFull === false
   const fullParts = new Set((spec.full ?? []).flatMap(f => (f === 'plan-items' ? [] : FULL_FORM[f])))
-  spec = { ...spec, blocks: onlyToBuild ? spec.blocks.filter(b => b !== 'line-plan') : spec.blocks, part: spec.full?.length && spec.part ? (spec.part.every(p => fullParts.has(p)) ? null : spec.part) : spec.part }
+  const built = new Set<string>(spec.cardOnly ?? [])
+  spec = { ...spec, blocks: (onlyToBuild ? spec.blocks.filter(b => b !== 'line-plan') : spec.blocks).filter(b => !built.has(b)), part: spec.full?.length && spec.part ? (spec.part.every(p => fullParts.has(p)) ? null : spec.part) : spec.part }
   const token = (n: BriefSpec['notes'][number]) => `note-${n.id}${n.section ? `@${n.section}` : ''}`
   spec.blocks.forEach((b, i) => {
     for (const n of spec.notes ?? []) if (n.at === i) items.push(token(n))

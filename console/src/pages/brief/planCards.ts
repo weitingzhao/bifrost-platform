@@ -9,7 +9,7 @@ import { UI_BLOCKS, defineBlocks } from './blockRegistry'
 import { type CardException, type CardGroup, type CardState, type CardSummary, type ChartPart, CARD_STATE_WORD } from './cards/cardTypes'
 import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
-import type { LinePlanView, PlanItem, PlanSectionId } from './planView'
+import type { LinePlanView, PlanCondition, PlanItem, PlanSectionId } from './planView'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
   'plan-conclusion', 'plan-items', 'plan-closing', 'plan-idle', 'plan-rhythm', 'plan-rounds', 'plan-happening', 'plan-handed-out',
@@ -159,15 +159,25 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     }),
     'plan-closing': () => {
       if (!v.now?.closing.round) return card('plan-closing', { size: 'm', main: { value: '–', unit: '' }, say: 'no round going on here: nothing to close', chart: null, state: 'unmeasured' })
-      const word = (s: string) => (s === 'ok' ? 'met' : s === 'warn' || s === 'partial' ? 'partly' : s === 'unknown' || s === 'unmeasured' ? 'no reading' : s === 'fail' ? 'not met' : s)
+      // Three ways a condition is not met (round 3): no reading bound to the standard, a reading bound with no number yet,
+      // a number under its target. The ledger gives a bound reading's target; a standard with none reads the audit.
+      const word = (c: PlanCondition) => {
+        const s = c.status
+        if (s === 'ok') return 'met'
+        if (s === 'fail') return 'not met'
+        if (s === 'warn' || s === 'partial') return c.value != null && c.target != null ? `${c.value} of ${c.target}` : 'partly'
+        if (s === 'unknown' || s === 'unmeasured' || s === 'pending') return c.target != null ? 'unmeasured' : 'no reading bound'
+        return s
+      }
       const key = (s: string): CardState | 'none' => (s === 'ok' ? 'done' : s === 'warn' || s === 'partial' ? 'idle' : s === 'fail' ? 'you' : 'none')
-      const noReading = conditions.filter(c => key(c.status) === 'none').map(c => c.id)
+      const unmeasured = conditions.filter(c => key(c.status) === 'none' && c.target != null).map(c => c.id)
+      const unbound = conditions.filter(c => key(c.status) === 'none' && c.target == null).map(c => c.id)
       return card('plan-closing', {
         size: 'm',
         main: { value: `${met} of ${conditions.length}`, unit: 'met' },
-        say: conditions.length ? [...conditions.filter(c => key(c.status) !== 'none').map(c => `${c.id} ${word(c.status)}`), ...(noReading.length ? [`${noReading.join(', ')} name no reading yet`] : [])].join(' · ') : 'the round names no standard to close on',
-        chart: { kind: 'cells', parts: conditions.map(c => ({ key: key(c.status), label: c.id, sub: word(c.status), title: `${c.id} ${c.title ?? ''}: ${word(c.status)} · ${c.reason}${c.movedBy?.length ? ` · moved by ${c.movedBy.join(', ')}` : ''}` })) },
-        exceptions: conditions.filter(c => c.status === 'warn' || c.status === 'partial' || c.status === 'fail').slice(0, 3).map(c => ({ key: key(c.status) as CardState, text: `${c.id} ${word(c.status)}: ${clip(c.reason, 50)}`, aside: c.movedBy?.length ? `by ${c.movedBy.join(', ')}` : '', href: href('plan-closing') })),
+        say: conditions.length ? [...conditions.filter(c => key(c.status) !== 'none').map(c => `${c.id} ${word(c)}`), ...(unmeasured.length ? [`${unmeasured.join(', ')} reading bound, no number yet`] : []), ...(unbound.length ? [`${unbound.join(', ')} no reading bound`] : [])].join(' · ') : 'the round names no standard to close on',
+        chart: { kind: 'cells', parts: conditions.map(c => ({ key: key(c.status), label: c.id, sub: word(c), title: `${c.id} ${c.title ?? ''}: ${word(c)} · ${c.reason}${c.movedBy?.length ? ` · moved by ${c.movedBy.join(', ')}` : ''}` })) },
+        exceptions: conditions.filter(c => c.status === 'warn' || c.status === 'partial' || c.status === 'fail').slice(0, 3).map(c => ({ key: key(c.status) as CardState, text: `${c.id} ${word(c)}: ${clip(c.reason, 50)}`, aside: c.movedBy?.length ? `by ${c.movedBy.join(', ')}` : '', href: href('plan-closing') })),
         zero: false,
       })
     },

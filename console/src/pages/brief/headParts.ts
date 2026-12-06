@@ -21,7 +21,7 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
   const cardNames = cards?.cards.map(c => c.name) ?? []
   // Full forms the address names (b=plan-items) are on the page too: named after the cards, counted as the system's.
   const fullNames = spec.full.map(id => UI_BLOCKS.find(b => b.id === id)?.name ?? id)
-  const planLine = cards?.view.line ?? spec.line
+  const planLine = cards?.view?.line ?? spec.line
   const title = cards || fullNames.length
     ? `${planLine} · ${preset ? preset.name.toLowerCase() : [...cardNames, ...fullNames].join(' · ')}`
     : items.length === 1
@@ -46,7 +46,7 @@ export function headParts(spec: BriefSpec, items: readonly PageItem[], cards: Br
     title,
     jumps,
     tags,
-    usesDays: blocks.some(b => DAY_BLOCKS.has(b.id)),
+    usesDays: blocks.some(b => DAY_BLOCKS.has(b.id)) || (cards?.cards.some(c => DAY_BLOCKS.has(c.id)) ?? false),
     written: lastWrite ? new Date(lastWrite).getTime() : null,
   }
 }

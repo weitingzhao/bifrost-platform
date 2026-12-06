@@ -163,3 +163,37 @@ describe('items full form', () => {
     expect(itemsFull(view().v, 'idle').groups.map(g => [g.key, g.rows.length])).toEqual([['idle', 0]])
   })
 })
+
+// 2026-12-05, task m_01M947C1CQ round 3 (returned b): the close card said "name no reading yet" for S6 and S7, which have
+// readings bound; a condition not met is one of three: no reading bound, a reading bound with no number, under target.
+describe('the close card says why a condition is not met', () => {
+  it('tells a bound reading with no number from a standard with none, and a number under its target', () => {
+    const rounds = [{ id: '5-approvals/R1', title: 'R1', state: 'current', goals: ['5-approvals/G1'], started: '2026-12-05T00:00:00Z', items: ['5-approvals/I3', '5-approvals/I4'], standards: ['S6', 'S9', 'S2'],
+      standard_states: [
+        { id: 'S6', status: 'unknown', reason: 'the reading is still being computed', target: 0.5 },
+        { id: 'S9', status: 'unknown', reason: 'unmeasured: the standard names no reading and the audit has concluded nothing on it' },
+        { id: 'S2', status: 'warn', reason: '0.3 under the target 0.5', value: 0.3, target: 0.5 },
+      ] }]
+    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
+    const b = linePlanBlock('5-approvals', { ok: true, data: { ...ledger, rounds } as unknown as LedgerLine }, at, false, undefined, 'me', {}, 'G1', { teamIdle })
+    if (b.plan?.kind !== 'line') throw new Error('no line plan')
+    const c = planCards(b.plan, ['plan-closing'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.say).toBe('S2 0.3 of 0.5 · S6 reading bound, no number yet · S9 no reading bound')
+    expect(c.chart?.kind === 'cells' ? c.chart.parts.map(p => p.sub) : null).toEqual(['unmeasured', 'no reading bound', '0.3 of 0.5'])
+  })
+})
+
+// 2026-12-05, task m_01M947C1CQ round 3 (returned a): the actions the old plan page had on what is not moving (Nudge,
+// Why, Do this first, Not now) were missing from the items' full form.
+describe('the items full form carries the not-moving actions', () => {
+  it('draws each not-moving group with whom to start at under Nobody moving, and says them in the text face', async () => {
+    const { itemsFull, itemsFullText } = await import('../itemsFull')
+    const { ItemsFull } = await import('../FullForm')
+    const f = { ...itemsFull(view().v, 'idle'), push: { groups: [{ key: 'quiet', title: 'Read, then quiet', cause: 'its taker read the task and went quiet', root: { who: 'ui-design', what: 'quiet 3 h' }, about: ['I5'], rows: [{ id: 'I5', text: 'item I5' }] }], waitingNotStuck: [] } }
+    const html = renderToStaticMarkup(createElement(ItemsFull, { f: f as never, head: null, groupHref: () => '#' }))
+    expect(html).toContain('data-testid="full-acts"')
+    expect(html).toContain('Read, then quiet')
+    expect(html).toContain('ui-design')
+    expect(itemsFullText(f as never, 'Whole line')).toContain('act on: Read, then quiet · start here ui-design · I5')
+  })
+})

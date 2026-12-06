@@ -631,6 +631,34 @@ function gapsBlock(): Block {
   }
 }
 
+/** services-current in its summary form (the station's card): sessions with every hook and skill main gives their
+ *  harness, of those that reported; the median time a new one took to reach a session; the seated sessions that lack
+ *  some, with what. Null parts are not measured. */
+export function currentSummary(spec: BriefSpec, src: BriefSources): {
+  reached: { full: number; reported: number } | null
+  arrival: { median: number; pairs: number } | null
+  lacking: { session: string; seat: string | null; lacks: string[] }[]
+  mcp: { current: number; behind: number; unknown: number } | null
+} {
+  const c: Ctx = { ev: null, two: null, src, spec }
+  const l = listsOf(c)
+  const seatOf = seatIndex(c)
+  const a = l ? arrivalOf(l.main, l.first, l.all) : null
+  const lacking = (l?.all ?? []).flatMap(m => {
+    const lacks = lacksOf(l!.main, m)
+    if (!lacks?.length) return []
+    const seat = [m.session, m.thread, m.sidebar].map(x => (x ? seatOf?.get(x.replace(/^thread:/, '')) : undefined)).find(Boolean)
+    return [{ session: m.session, seat: seat ? (seat.title ?? seat.seat) : null, lacks }]
+  })
+  const s = src.mcpOverview?.ok ? src.mcpOverview.data.sessions : undefined
+  return {
+    reached: listsReached(c),
+    arrival: a && a.pairs > 0 ? { median: a.median, pairs: a.pairs } : null,
+    lacking,
+    mcp: s ? { current: s.current ?? 0, behind: s.behind ?? 0, unknown: s.unknown ?? 0 } : null,
+  }
+}
+
 export function serviceBlock(id: ServiceBlockId, spec: BriefSpec, src: BriefSources): Block {
   const c: Ctx = { ev: src.evaluation.ok ? src.evaluation.data : null, two: src.servicesTwoWindows?.ok ? src.servicesTwoWindows.data : null, src, spec }
   const b = blockOf(id, c)

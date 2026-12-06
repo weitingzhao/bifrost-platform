@@ -9,6 +9,7 @@ import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
 import type { ItemReach } from './deliveryStages'
 import { ITEM_STATES, type ItemRow, itemCounts } from './planCards'
 import type { LinePlanView } from './planView'
+import type { NotMoving } from './notMoving'
 
 /** What each group means, one line under its name. */
 export const GROUP_SAY: Record<CardState, string> = {
@@ -36,7 +37,12 @@ export type FullRow = {
 
 export type FullGroup = { key: CardState; label: string; count: number; say: string; rows: FullRow[]; unlisted: string | null }
 
-export type ItemsFull = { open: number; total: number; others: number; counts: Record<CardState, number>; groups: FullGroup[]; group: CardState | null }
+export type ItemsFull = {
+  open: number; total: number; others: number; counts: Record<CardState, number>; groups: FullGroup[]; group: CardState | null
+  /** What is not moving, by what holds it, with whom to write and the actions (Nudge, Why, Do this first, Not now):
+   *  drawn under the Nobody moving group (task m_01M947C1CQ, round 3). */
+  push: NotMoving | null
+}
 
 const rowOf = (r: ItemRow): FullRow => {
   const i = r.item
@@ -67,7 +73,7 @@ export function itemsFull(v: LinePlanView, group: CardState | null): ItemsFull {
     const unlisted = k === 'done' && unnamedDone ? `${unnamedDone} more done the ledger counts but does not list` : k === 'you' && youCount > asks.length ? `${youCount - asks.length} more waiting on you, not named` : null
     return { key: k, label: CARD_STATE_WORD[k], count: counts[k], say: GROUP_SAY[k], rows: [...askRows, ...mine], unlisted }
   })
-  return { open: total - done, total, others, counts, groups, group }
+  return { open: total - done, total, others, counts, groups, group, push: v.push ?? null }
 }
 
 /** A row's commits as text: main 3/3 · STG 2/3 · PROD 0/3, or why a stage is not judged. */
@@ -82,6 +88,7 @@ export function itemsFullText(f: ItemsFull, scope: string): string {
   const head = `## Items [${scope}] full form · ${f.open} open of ${f.total}${f.others ? ` · ${f.others} from other lines counted` : ''}${f.group ? ` · group ${CARD_STATE_WORD[f.group]} only` : ''}`
   const body = f.groups.flatMap(g => [
     `${g.label} ${g.count} · ${g.say}`,
+    ...(g.key === 'idle' ? (f.push?.groups ?? []).map(p => `  act on: ${p.title} · start here ${p.root.who ?? 'nobody named'} · ${p.rows.map(r => r.id).join(', ')} (Nudge, Why, Do this first, Not now on the page)`) : []),
     ...g.rows.map(r => `  ${r.id} ${r.title}${r.other ? ` (${r.other}'s item)` : ''}${r.fromRound ? ` · ${r.fromRound}` : ''}${r.who ? ` · ${r.who}` : ''} · ${reachText(r.reach)}${r.sign ? ` · ${r.sign}` : ''}`),
     ...(g.rows.length === 0 ? ['  none'] : []),
     ...(g.unlisted ? [`  + ${g.unlisted}`] : []),

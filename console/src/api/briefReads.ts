@@ -9,6 +9,7 @@ import { type Lineage, LINEAGE_PATH, lineageOf } from '@/pages/brief/liveActivit
 import { type LineDebt, lineDebtOf } from '@/pages/brief/lineDebt'
 import { type OwnerQuestion, type OwnerRequest, questionsOf, requestsOf } from '@/pages/brief/ownerBlocks'
 import type { TeamIdleRead } from '@/pages/brief/teamIdle'
+import { type GuardHints, STATION_SEAT } from '@/pages/brief/stationBlocks'
 import { type LettersRead, lettersPath } from '@/pages/brief/noReply'
 import type { Evaluation, HookSets, McpOverview, ServicesManifest, SessionManifest } from '@/pages/brief/briefModel'
 
@@ -172,5 +173,24 @@ export async function fetchUnanswered(session: string, now: number, signal?: Abo
   const params = { with: q.get('with')!, kind: 'ask', since: q.get('since')!, limit: q.get('limit')!, unanswered: '1' }
   const body = await readThroughEngine<unknown>('agents', 'letters', params, signal) as LettersRead | null
   if (body == null || typeof body !== 'object' || !Array.isArray(body.letters)) throw new Error('letters: unexpected answer')
+  return body
+}
+
+/** The station's desk: every task to roster:11-station, all states (station-desk). */
+export async function fetchStationTasks(signal?: AbortSignal): Promise<TaskList> {
+  return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `roster:${STATION_SEAT}`, state: 'all' }, signal))
+}
+
+/** Every thread's mail waiting unread past the watch's line (team-idle all=1; the doorbell). */
+export async function fetchAllIdle(signal?: AbortSignal): Promise<TeamIdleRead> {
+  const body = await readThroughEngine<unknown>('agents', 'team-idle', { all: '1' }, signal) as TeamIdleRead | null
+  if (body == null || typeof body !== 'object') throw new Error('team idle: unexpected answer')
+  return body
+}
+
+/** The hook hints given in the window, by kind (station-hints). */
+export async function fetchGuardHints(days: number, signal?: AbortSignal): Promise<GuardHints> {
+  const body = await readThroughEngine<unknown>('bus', 'guard-hints', { days: String(days) }, signal) as GuardHints | null
+  if (body == null || typeof body !== 'object' || !Array.isArray(body.kinds)) throw new Error('guard hints: unexpected answer')
   return body
 }

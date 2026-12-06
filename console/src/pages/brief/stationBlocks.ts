@@ -1,0 +1,351 @@
+/*
+ * The station's page (preset=station&line=11-station; task m_01M942Z29H, page spec station-page-spec v1, 12-05): does
+ * anyone wait on the station, and has what the station hands out arrived and worked. Five blocks of its own, each a
+ * table (its full form) and a card (its summary form), and the summary form of four services blocks the page uses as
+ * they are (services-current, services-reach, services-guard, services-gaps).
+ *
+ * Every number is a count of a list the platform served or a reading's own value; a record the platform keeps none of
+ * says not measured with the record that is missing (LAW-8). Whose sessions sit a seat comes from the roster only
+ * (catalog seats), never from matching session ids here.
+ */
+
+import { defineBlocks, UI_BLOCKS } from './blockRegistry'
+import { type Block, type BriefSources, type Cell, type Read, type SeatEntry, muted, notMeasured, rowsOf, secondsText } from './briefCells'
+import type { BriefSpec } from './briefSpec'
+import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
+import type { HandedTask, TaskList } from './handedOut'
+import type { UnheardThread } from './teamIdle'
+import { byRule, currentSummary } from './servicesBlocks'
+
+export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-law-text')
+export type StationBlockId = (typeof STATION_BLOCKS)[number]
+/** The services blocks the station's page shows in their summary form. */
+export const STATION_SERVICE_CARDS = ['services-current', 'services-reach', 'services-guard', 'services-gaps'] as const
+export type StationCardId = StationBlockId | (typeof STATION_SERVICE_CARDS)[number]
+export const STATION_CARD_BLOCKS: readonly StationCardId[] = [...STATION_BLOCKS, ...STATION_SERVICE_CARDS]
+
+export const isStationBlock = (id: string): id is StationBlockId => (STATION_BLOCKS as readonly string[]).includes(id)
+
+/** The seat whose desk this is. */
+export const STATION_SEAT = '11-station'
+/** The reading the law-text block waits for (residual_scan's owner_law drift, gap 4 of the page spec). */
+export const LAW_TEXT_READING = 'law_scan_owner_law'
+
+export const STATION_READINGS: Record<StationBlockId, string[]> = {
+  'station-conclusion': [LAW_TEXT_READING],
+  'station-desk': [],
+  'station-doorbell': [],
+  'station-hints': ['guard_blocks'],
+  'station-law-text': [LAW_TEXT_READING],
+}
+
+/** GET /api/v1/bus/guard-hints?days=N: how often each hook hint was given in the window, to how many sessions. */
+export type GuardHints = { days: number; since: string; total: number; kinds: { hint: string; count: number; sessions: number; last: string }[]; note?: string }
+
+/** A task to the station still waiting for someone: not yet delivered nor closed. */
+const OPEN = new Set(['queued', 'claimed', 'read'])
+/** A queued task past this many minutes wants the station now (the spec's you). */
+export const DESK_LATE_MINUTES = 30
+const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 'closed'] as const
+const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'you', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
+
+const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
+const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const bare = (t: string) => t.replace(/^thread:/, '')
+const minutes = (from: string, now: number) => Math.max(0, Math.round((now - Date.parse(from)) / 60_000))
+const waitText = (min: number) => (min >= 1440 ? `${Math.round(min / 60)} h` : min >= 120 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`)
+const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
+
+export type StationCtx = { spec: BriefSpec; src: BriefSources; now: number; href: (id: StationCardId) => string }
+
+function stationThread(seats: Read<SeatEntry[]> | undefined): string | null {
+  const t = seats?.ok ? seats.data.find(s => s.seat === STATION_SEAT)?.thread : undefined
+  return t ? bare(t) : null
+}
+
+/** Each seated thread (now or before) to its seat entry: the roster's word, the page matches nothing itself. */
+function seatedThreads(seats: Read<SeatEntry[]> | undefined): Map<string, SeatEntry> {
+  const out = new Map<string, SeatEntry>()
+  if (seats?.ok) for (const s of seats.data) if (s.thread) out.set(bare(s.thread), s)
+  return out
+}
+
+type Desk = { tasks: HandedTask[]; open: HandedTask[]; late: HandedTask[]; counts: Record<(typeof DESK_COLUMNS)[number], number>; letters: UnheardThread | null; lettersRead: boolean; reason: string | null }
+
+function deskOf(c: StationCtx): Desk {
+  const t: Read<TaskList> | undefined = c.src.stationTasks
+  const idle = c.src.allIdle
+  const st = stationThread(c.src.seats)
+  const letters = idle?.ok && st ? (idle.data.unheard ?? []).find(u => bare(u.thread) === st) ?? null : null
+  const counts = Object.fromEntries(DESK_COLUMNS.map(k => [k, 0])) as Desk['counts']
+  if (!t?.ok) return { tasks: [], open: [], late: [], counts, letters, lettersRead: Boolean(idle?.ok && st), reason: t ? `tasks not read: ${t.reason}` : 'tasks not read' }
+  for (const x of t.data.tasks) {
+    const k = (DESK_COLUMNS as readonly string[]).includes(x.state) ? (x.state as (typeof DESK_COLUMNS)[number]) : x.state === 'read' ? 'claimed' : 'closed'
+    counts[k]++
+  }
+  const open = t.data.tasks.filter(x => OPEN.has(x.state)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const late = open.filter(x => x.state === 'queued' && minutes(x.at, c.now) > DESK_LATE_MINUTES)
+  return { tasks: t.data.tasks, open, late, counts, letters, lettersRead: Boolean(idle?.ok && st), reason: null }
+}
+
+type Bell = { rows: (UnheardThread & { seat: SeatEntry | null })[]; quiet: number; busy: number; reason: string | null }
+
+function bellOf(c: StationCtx): Bell {
+  const idle = c.src.allIdle
+  if (!idle?.ok) return { rows: [], quiet: 0, busy: 0, reason: idle ? `mail not read: ${idle.reason}` : 'mail not read' }
+  if (!Array.isArray(idle.data.unheard)) return { rows: [], quiet: 0, busy: 0, reason: 'not measured: the team read serves no unheard threads' }
+  const seated = seatedThreads(c.src.seats)
+  const rows = idle.data.unheard.map(u => ({ ...u, seat: seated.get(bare(u.thread)) ?? null })).sort((a, b) => b.waiting_minutes - a.waiting_minutes)
+  return { rows, quiet: rows.filter(r => !r.busy).length, busy: rows.filter(r => r.busy).length, reason: null }
+}
+
+const threadName = (r: { thread: string; seat: SeatEntry | null }) => r.seat ? (r.seat.title ?? r.seat.seat) : `unnamed ${bare(r.thread).replace(/^local_/, '').slice(0, 8)}`
+
+type Law = { drift: number | null; rows: { text: string }[]; reason: string }
+
+function lawOf(c: StationCtx): Law {
+  const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
+  const rs = ev ? rowsOf(ev, LAW_TEXT_READING) : []
+  const v = rs.find(r => r.value != null)
+  if (!v) return { drift: null, rows: [], reason: rs.find(r => r.note)?.note ?? 'the owner_law drift residual_scan works out is not posted as a reading yet (law_scan_owner_law)' }
+  return { drift: v.value ?? 0, rows: rs.filter(r => r.labels?.row).map(r => ({ text: r.labels!.row! })), reason: '' }
+}
+
+type Hints = { refusals: Map<string, number> | null; before: Map<string, number> | null; total: number | null; hints: GuardHints | null; hintsReason: string | null; refusalsReason: string | null }
+
+function hintsOf(c: StationCtx): Hints {
+  const ev = c.src.evaluation.ok ? c.src.evaluation.data : null
+  const two = c.src.servicesTwoWindows?.ok ? c.src.servicesTwoWindows.data : null
+  const here = c.src.prodRecords === false
+  const rs = ev && !here ? rowsOf(ev, 'guard_blocks') : null
+  const refusals = rs && rs.some(r => r.value != null) ? byRule(rs) : rs ? new Map<string, number>() : null
+  const both = two && !here ? byRule(rowsOf(two, 'guard_blocks')) : null
+  const before = both && refusals ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
+  const h = c.src.guardHints
+  return {
+    refusals, before, total: refusals ? [...refusals.values()].reduce((a, b) => a + b, 0) : null,
+    hints: h?.ok ? h.data : null,
+    hintsReason: h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
+    refusalsReason: here ? 'not read here: STG keeps no guard ledger' : rs ? null : c.src.evaluation.ok ? null : `readings not read: ${c.src.evaluation.reason}`,
+  }
+}
+
+// ---- the tables (full forms) ----
+
+export function stationBlock(id: StationBlockId, spec: BriefSpec, src: BriefSources, now = Date.now()): Block {
+  const c: StationCtx = { spec, src, now, href: x => `#brief?b=${x}&line=${STATION_SEAT}` }
+  const b = tableOf(id, c)
+  return { ...b, card: stationCard(id, c) }
+}
+
+function tableOf(id: StationBlockId, c: StationCtx): Block {
+  if (id === 'station-desk') {
+    const d = deskOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Task', 'From', 'State', 'Waited', 'Need by'], source: 'tasks to roster:11-station (GET /api/v1/agentrt/tasks?for=roster:11-station&state=all) · the station thread\'s mail unread past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard)' }
+    if (d.reason) return { ...base, rows: [], empty: d.reason }
+    const rows: Cell[][] = d.open.map(t => [
+      { text: clip(t.summary, 80), title: `${t.task_id}: ${t.spec.task}` },
+      { text: bare(t.from) },
+      { text: t.state, ...(d.late.includes(t) ? { tone: 'down' as const } : {}) },
+      { text: waitText(minutes(t.at, c.now)), title: `sent ${CT_TIME.format(new Date(t.at))} CT` },
+      t.need_by ? { text: CT_TIME.format(new Date(t.need_by)), ...(t.overdue ? { tone: 'down' as const, title: 'past its need_by' } : {}) } : muted('–'),
+    ])
+    const delivered = d.counts.delivered + d.counts.accepted + d.counts.returned
+    return {
+      ...base, rows,
+      lead: `${d.open.length} open of ${d.tasks.length} · ${Object.entries(d.counts).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')} · returned ${d.counts.returned} of ${delivered} delivered`,
+      notes: [d.letters ? `The station's thread: ${d.letters.unread} letters unread, oldest ${waitText(d.letters.waiting_minutes)}${d.letters.busy ? ' (busy: the session works, the letters wait)' : ''}.` : d.lettersRead ? 'The station\'s thread: no letter unread past 30 min.' : 'The station\'s thread: mail not read (the roster or the team read failed).'],
+      ...(rows.length ? {} : { empty: 'no task to the station is open' }),
+    }
+  }
+  if (id === 'station-doorbell') {
+    const b = bellOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Session', 'Seat', 'Unread', 'Oldest waited', 'Last sign'], source: 'threads whose oldest unread letter waited past 30 min (GET /api/v1/agentrt/team-idle?all=1, unheard) · seats from the roster (GET /api/v1/catalog/seats)' }
+    if (b.reason) return { ...base, rows: [], empty: b.reason }
+    return {
+      ...base,
+      rows: b.rows.map(r => [
+        { text: threadName(r), title: r.thread },
+        r.seat ? { text: r.seat.seat } : muted('–', 'sits no seat'),
+        { text: String(r.unread) },
+        { text: waitText(r.waiting_minutes), ...(r.busy ? {} : { tone: 'down' as const }) },
+        r.busy ? { text: 'busy', title: 'a sign of life since: a long foreground wait, the letters unread all the same' } : r.last_sign ? muted(CT_TIME.format(new Date(r.last_sign)), 'no sign since the oldest letter came') : muted('none'),
+      ]),
+      lead: `${b.quiet} sessions have mail and no sign of life, ${b.busy} busy with mail waiting`,
+      ...(b.rows.length ? {} : { empty: 'every letter is read within 30 min' }),
+    }
+  }
+  if (id === 'station-hints') {
+    const h = hintsOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Kind', 'Name', 'Count', 'Before', 'Sessions'], source: 'refusals: guard_blocks by rule, before = the two windows less this one · hints: GET /api/v1/bus/guard-hints?days=N' }
+    const rows: Cell[][] = []
+    if (h.refusals) for (const [k, n] of [...h.refusals].sort((a, b) => b[1] - a[1])) rows.push([{ text: 'refusal' }, { text: k }, { text: String(n) }, h.before ? { text: String(h.before.get(k) ?? 0) } : muted('–'), muted('–', 'the guard ledger counts refusals, not sessions')])
+    else rows.push([{ text: 'refusal' }, { text: 'all rules' }, notMeasured(h.refusalsReason ?? 'guard_blocks not read'), muted('–'), muted('–')])
+    if (h.hints) for (const k of [...h.hints.kinds].sort((a, b) => b.count - a.count)) rows.push([{ text: 'hint' }, { text: k.hint }, { text: String(k.count) }, muted('–', 'the hints read has no window before'), { text: String(k.sessions) }])
+    else rows.push([{ text: 'hint' }, { text: 'all hints' }, notMeasured(h.hintsReason ?? 'not read'), muted('–'), muted('–')])
+    return { ...base, rows, notes: ['Taken up after a hint (the session wrote its ledger or pushed a Work commit within N minutes): not measured — no reading joins the hints to the ledger writes yet (page spec gap 3).', ...(h.hints?.note ? [h.hints.note] : [])] }
+  }
+  if (id === 'station-law-text') {
+    const l = lawOf(c)
+    const base = { id, title: NAME.get(id) ?? id, columns: ['Row of OWNER_LAW.md', 'Where it says it landed'], source: `${LAW_TEXT_READING} (residual_scan's owner_law drift)` }
+    if (l.drift == null) return { ...base, rows: [], empty: `not measured: ${l.reason}` }
+    return { ...base, rows: l.rows.map(r => [{ text: r.text }, muted('gone')]), lead: `${l.drift} rows marked landed whose file or section is gone`, ...(l.rows.length || !l.drift ? {} : { empty: 'the reading counts rows and names none' }) }
+  }
+  // station-conclusion
+  const d = deskOf(c), b = bellOf(c), l = lawOf(c)
+  const base = { id, title: NAME.get(id) ?? id, columns: ['Waits on the station', 'Count', 'Oldest'], source: 'the same reads as the desk, the doorbell and the law text; nothing counted again' }
+  const oldestTask = d.open[0]
+  return {
+    ...base,
+    rows: [
+      [{ text: 'Tasks open' }, d.reason ? notMeasured(d.reason) : { text: String(d.open.length) }, oldestTask ? { text: waitText(minutes(oldestTask.at, c.now)) } : muted('–')],
+      [{ text: 'Letters unread past 30 min' }, d.lettersRead ? { text: String(d.letters?.unread ?? 0) } : notMeasured('the station\'s thread mail not read'), d.letters ? { text: waitText(d.letters.waiting_minutes) } : muted('–')],
+      [{ text: 'Sessions with mail and no sign of life' }, b.reason ? notMeasured(b.reason) : { text: String(b.quiet) }, b.rows[0] ? { text: waitText(b.rows[0].waiting_minutes) } : muted('–')],
+      [{ text: 'Rules whose text has left the law' }, l.drift == null ? notMeasured(l.reason) : { text: String(l.drift) }, muted('–')],
+    ],
+    notes: [`The station's plan: #brief?preset=plan&line=${STATION_SEAT}.`],
+  }
+}
+
+// ---- the cards (summary forms) ----
+
+function base(id: StationCardId, c: StationCtx, rest: Partial<CardSummary> & Pick<CardSummary, 'main' | 'say' | 'size'>): CardSummary {
+  return { id, name: NAME.get(id) ?? id, scope: STATION_SEAT, at: new Date(c.now).toISOString(), every: '60 s', state: rest.exceptions?.length ? 'watch' : 'clear', exceptions: [], chart: null, href: c.href(id), source: 'system', ...rest }
+}
+
+function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
+  if (id === 'station-desk') {
+    const d = deskOf(c)
+    if (d.reason) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: d.reason, state: 'unmeasured' })
+    const letters = d.letters?.unread ?? 0
+    const oldest = d.late[0] ?? d.open[0]
+    const delivered = d.counts.delivered + d.counts.accepted + d.counts.returned
+    const parts: ChartPart[] = DESK_COLUMNS.map(k => ({ key: DESK_MARK[k], label: k, value: d.counts[k], title: `${k}: ${d.counts[k]} of ${d.tasks.length}` }))
+    return base(id, c, {
+      size: 'm',
+      main: { value: String(d.open.length), unit: `open · ${d.lettersRead ? `${letters} letter${letters === 1 ? '' : 's'} unread` : 'letters not read'}` },
+      say: d.late.length ? `${d.late.length} task${d.late.length === 1 ? '' : 's'} unread for ${waitText(minutes(d.late[0].at, c.now))}` : oldest ? `${d.open.length} open, oldest ${waitText(minutes(oldest.at, c.now))}` : 'no task waits on the station',
+      exceptions: [
+        ...d.late.slice(0, 2).map((t): CardException => ({ key: 'you', text: `${clip(t.summary, 46)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${bare(t.from)}${t.need_by ? ` · need by ${CT_TIME.format(new Date(t.need_by))}` : ''}`, href: c.href(id) })),
+        ...(d.letters && !d.letters.busy ? [{ key: 'idle' as const, text: `${d.letters.unread} letters unread on the station's thread`, aside: waitText(d.letters.waiting_minutes), href: c.href(id) }] : []),
+      ].slice(0, 3),
+      chart: { kind: 'columns', parts },
+      foot: [`returned ${d.counts.returned} of ${delivered} delivered`],
+      zero: d.open.length === 0 && letters === 0,
+    })
+  }
+  if (id === 'station-doorbell') {
+    const b = bellOf(c)
+    if (b.reason) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: b.reason, state: 'unmeasured' })
+    const seatedQuiet = b.rows.filter(r => r.seat && !r.busy)
+    const oldest = b.rows.find(r => !r.busy)
+    const chart: CardChart = { kind: 'dots', parts: b.rows.map(r => ({ key: r.busy ? 'doing' : 'grey-2', ring: Boolean(r.seat), title: `${threadName(r)}: ${r.unread} unread, oldest ${waitText(r.waiting_minutes)}${r.busy ? ' · busy' : ' · no sign of life'}` })), left: `${b.quiet} quiet`, right: `${b.busy} busy` }
+    return base(id, c, {
+      size: 'm',
+      main: { value: String(b.quiet), unit: `session${b.quiet === 1 ? '' : 's'} not hearing mail` },
+      say: b.quiet ? `${b.quiet} sessions have mail and no sign of life; oldest ${waitText(oldest!.waiting_minutes)}` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
+      exceptions: seatedQuiet.slice(0, 3).map(r => ({ key: 'you' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
+      chart,
+      zero: b.rows.length === 0,
+    })
+  }
+  if (id === 'station-hints') {
+    const h = hintsOf(c)
+    const ranked = h.refusals ? [...h.refusals].sort((a, b) => b[1] - a[1]) : []
+    const hintTotal = h.hints?.total ?? null
+    const grew = h.before ? ranked.filter(([k, n]) => n >= 2 * Math.max(1, h.before!.get(k) ?? 0) && n - (h.before!.get(k) ?? 0) >= 3) : []
+    const parts: ChartPart[] = [
+      ...ranked.map(([k, n]) => ({ key: 'grey-2' as const, label: k, value: n, title: `${k}: refused ${n}${h.before ? `, before ${h.before.get(k) ?? 0}` : ''}` })),
+      ...(h.hints?.kinds ?? []).map(k => ({ key: 'doing' as const, label: k.hint.replace(/^(ledger|progress)-/, ''), value: k.count, title: `hint ${k.hint}: ${k.count} to ${k.sessions} sessions` })),
+    ]
+    const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
+    return base(id, c, {
+      size: 'm',
+      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? 'hints not read' : `${hintTotal} hints`}` },
+      say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
+      exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
+      chart: parts.length ? { kind: 'columns', parts } : null,
+      notMeasured: notMeasuredParts,
+      ...(h.total == null && hintTotal == null ? { state: 'unmeasured' as const } : {}),
+    })
+  }
+  if (id === 'station-law-text') {
+    const l = lawOf(c)
+    if (l.drift == null) return base(id, c, { size: 's', main: { value: 'not measured', unit: '' }, say: l.reason, state: 'unmeasured', notMeasured: [l.reason] })
+    return base(id, c, { size: 's', main: { value: String(l.drift), unit: 'rows off the law' }, say: l.drift ? 'rules marked landed whose file or section is gone' : 'every landed rule is where it says', exceptions: l.rows.slice(0, 3).map(r => ({ key: 'idle' as const, text: clip(r.text, 50), aside: '', href: c.href(id) })), zero: l.drift === 0 })
+  }
+  // station-conclusion
+  const d = deskOf(c), b = bellOf(c), l = lawOf(c)
+  const letters = d.letters?.unread ?? 0
+  const waits = d.open.length + letters
+  const oldestMin = Math.max(d.open[0] ? minutes(d.open[0].at, c.now) : 0, d.letters?.waiting_minutes ?? 0)
+  const seg = (key: Mark, label: string, value: number | null, title: string): ChartPart[] => (value ? [{ key, label: `${label} ${value}`, value, title }] : [])
+  const parts: ChartPart[] = [
+    ...seg('you', 'tasks', d.open.length, `${d.open.length} tasks open at the desk`),
+    ...seg('idle', 'letters', letters, `${letters} letters unread on the station's thread`),
+    ...seg('grey-2', 'not hearing', b.quiet, `${b.quiet} sessions with mail and no sign of life`),
+    ...seg('waiting', 'law text', l.drift, `${l.drift ?? 0} rules off the law`),
+  ]
+  const oldest: CardException[] = [
+    ...d.open.map(t => ({ min: minutes(t.at, c.now), e: { key: (minutes(t.at, c.now) > 60 ? 'you' : 'idle') as Mark, text: `${clip(t.summary, 40)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${bare(t.from)}`, href: c.href('station-desk') } })),
+    ...(d.letters ? [{ min: d.letters.waiting_minutes, e: { key: (d.letters.waiting_minutes > 60 ? 'you' : 'idle') as Mark, text: `${d.letters.unread} letters unread`, aside: waitText(d.letters.waiting_minutes), href: c.href('station-desk') } }] : []),
+  ].sort((a, b) => b.min - a.min).slice(0, 3).map(x => x.e)
+  const unmeasured = [d.reason, d.lettersRead ? null : 'the station\'s mail', b.reason, l.drift == null ? `law text: ${l.reason}` : null].filter((x): x is string => !!x)
+  return base(id, c, {
+    size: 'hero',
+    main: { value: String(waits), unit: `wait${waits === 1 ? 's' : ''} on the station` },
+    say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
+    exceptions: oldest,
+    chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
+    legend: parts,
+    side: [`desk ${d.open.length} open`, `doorbell ${b.reason ? 'not read' : `${b.quiet} silent`}`, `law text ${l.drift == null ? 'not measured' : l.drift}`],
+    href: `#brief?preset=plan&line=${STATION_SEAT}`,
+    ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
+  })
+}
+
+/** A services block the station's page shows as a card, worked out from the block the page built and the same reads. */
+export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = Date.now()): CardSummary | null {
+  const c: StationCtx = { spec, src, now, href: x => `#brief?b=${x}` }
+  const id = b.id as StationCardId
+  if (b.id === 'services-current') {
+    const s = currentSummary(spec, src)
+    if (!s.reached) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: b.empty ?? 'the lists of main or of the sessions were not read', state: 'unmeasured', scope: 'every session' })
+    const seated = s.lacking.filter(x => x.seat)
+    return base(id, c, {
+      size: 'm', scope: 'every session',
+      main: { value: `${s.reached.full} of ${s.reached.reported}`, unit: 'sessions have every hook and skill' },
+      say: s.arrival ? `new hooks and skills reach a session in ${secondsText(s.arrival.median)} (median of ${s.arrival.pairs})` : 'no new hook or skill timed yet',
+      exceptions: seated.slice(0, 3).map(x => ({ key: 'idle' as const, text: `${x.seat}: lacks ${clip(x.lacks.join(', '), 40)}`, aside: '', href: c.href(id) })),
+      ...(s.mcp ? { foot: [`MCP: ${s.mcp.current} current, ${s.mcp.behind} behind, ${s.mcp.unknown} unknown`] } : {}),
+    })
+  }
+  if (b.id === 'services-reach') {
+    const ck = b.rows.filter(r => r[1]?.text.startsWith('shared checkout'))
+    const behind = ck.filter(r => r[2]?.tone === 'down')
+    if (!ck.length) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'no shared checkout reported its commits', state: 'unmeasured', scope: 'shared checkouts' })
+    return base(id, c, {
+      size: 'm', scope: 'shared checkouts',
+      main: { value: String(behind.length), unit: `of ${ck.length} shared checkouts behind main` },
+      say: b.lead ?? `${ck.length - behind.length} run main`,
+      exceptions: behind.slice(0, 3).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),
+      zero: behind.length === 0,
+    })
+  }
+  if (b.id === 'services-guard') {
+    const n = b.rows.reduce((a, r) => a + (Number(r[1]?.text) || 0), 0)
+    const top = b.rows[0]
+    return base(id, c, {
+      size: 's', scope: `${spec.days} d`,
+      main: { value: b.rows.length ? String(n) : '–', unit: 'refusals' },
+      say: top ? `${top[0].text} ${top[1].text}${top[2] ? `, before ${top[2].text}` : ''}` : (b.empty ?? 'none'),
+      notMeasured: ['refused rightly or wrongly'],
+      zero: n === 0,
+    })
+  }
+  if (b.id === 'services-gaps') {
+    const why = b.rows.map(r => `${r[0].text.toLowerCase()}: ${r[1]?.title ?? r[1]?.text ?? ''}`)
+    return base(id, c, { size: 's', scope: 'every agent', main: { value: 'not measured', unit: '' }, say: 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
+  }
+  return null
+}
