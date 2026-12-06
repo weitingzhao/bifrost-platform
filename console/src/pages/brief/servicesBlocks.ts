@@ -52,7 +52,7 @@ export const MISSING = {
   perAction: 'agent_actions_by_action is not served on this platform yet',
   hookRuns: 'no record of each hook run: hosts report which hooks are set, and hooks send events only when they act',
   rightRefusal: 'no record says whether a refusal was right',
-  notFound: 'find_capability does not record a search that found nothing',
+  notFound: 'recorded since Dec 4 (capability_missed events), no reading yet (capability_misses)',
   skillsCurrent: 'no session has reported its skill and hook lists yet (thread-heartbeat sends them at session start)',
   mainLists: 'the platform has not scanned main\'s hook and skill lists yet (GET /api/v1/catalog/services-manifest)',
   sessionLine: 'the engine serves no seat roster read, so a session is not named by its line',

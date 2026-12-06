@@ -1915,7 +1915,6 @@
         "station-hints",
         "services-current",
         "services-reach",
-        "services-guard",
         "services-gaps",
         "station-law-text"
       ]

@@ -15,6 +15,7 @@ import type { BriefSpec } from './briefSpec'
 import type { CardChart, CardException, CardSummary, ChartPart, Mark } from './cards/cardTypes'
 import type { HandedTask, TaskList } from './handedOut'
 import type { UnheardThread } from './teamIdle'
+import { peopleOf, unnamed } from './liveActivity'
 import { byRule, currentSummary } from './servicesBlocks'
 
 export const STATION_BLOCKS = defineBlocks('station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'station-law-text')
@@ -39,6 +40,9 @@ export const STATION_READINGS: Record<StationBlockId, string[]> = {
   'station-law-text': [LAW_TEXT_READING],
 }
 
+/** The first hook hint the platform could record: the guard-hints route went live on PROD 12-05 16:09 CT. */
+export const HINTS_RECORDED_FROM = Date.parse('2026-12-05T22:09:00Z')
+
 /** GET /api/v1/bus/guard-hints?days=N: how often each hook hint was given in the window, to how many sessions. */
 export type GuardHints = { days: number; since: string; total: number; kinds: { hint: string; count: number; sessions: number; last: string }[]; note?: string }
 
@@ -47,7 +51,7 @@ const OPEN = new Set(['queued', 'claimed', 'read'])
 /** A queued task past this many minutes wants the station now (the spec's you). */
 export const DESK_LATE_MINUTES = 30
 const DESK_COLUMNS = ['queued', 'claimed', 'delivered', 'accepted', 'returned', 'closed'] as const
-const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'you', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
+const DESK_MARK: Record<(typeof DESK_COLUMNS)[number], Mark> = { queued: 'todo', claimed: 'doing', delivered: 'waiting', accepted: 'done', returned: 'idle', closed: 'grey-2' }
 
 const NAME = new Map(UI_BLOCKS.map(b => [b.id, b.name]))
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -58,6 +62,13 @@ const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…`
 
 export type StationCtx = { spec: BriefSpec; src: BriefSources; now: number; href: (id: StationCardId) => string }
 
+/** Who a thread is: the map's name, else unnamed and eight characters (never the bare id; design review 12-05 #6). */
+function namer(src: BriefSources): (thread: string) => string {
+  const people = peopleOf(src.workforce?.ok ? src.workforce.data : undefined, src.sessionManifests?.ok ? src.sessionManifests.data : undefined)
+  const seated = seatedThreads(src.seats)
+  return t => seated.get(bare(t))?.title ?? seated.get(bare(t))?.seat ?? people.get(bare(t))?.name ?? (/^(roster|seat):/.test(t) ? t.replace(/^(roster|seat):/, '') : unnamed(t))
+}
+
 function stationThread(seats: Read<SeatEntry[]> | undefined): string | null {
   const t = seats?.ok ? seats.data.find(s => s.seat === STATION_SEAT)?.thread : undefined
   return t ? bare(t) : null
@@ -66,8 +77,14 @@ function stationThread(seats: Read<SeatEntry[]> | undefined): string | null {
 /** Each seated thread (now or before) to its seat entry: the roster's word, the page matches nothing itself. */
 function seatedThreads(seats: Read<SeatEntry[]> | undefined): Map<string, SeatEntry> {
   const out = new Map<string, SeatEntry>()
-  if (seats?.ok) for (const s of seats.data) if (s.thread) out.set(bare(s.thread), s)
+  if (seats?.ok) for (const s of seats.data) if (s.thread && !s.ended) out.set(bare(s.thread), s)
   return out
+}
+
+/** Threads of seats the roster ended: their sessions stopped, so their unread mail is not a doorbell that failed
+ *  (11-station, 12-05: station-claude-mini02 and 6-hw-upgrade were listed). */
+function endedThreads(seats: Read<SeatEntry[]> | undefined): Set<string> {
+  return new Set(seats?.ok ? seats.data.filter(s => s.ended && s.thread).map(s => bare(s.thread!)) : [])
 }
 
 type Desk = { tasks: HandedTask[]; open: HandedTask[]; late: HandedTask[]; counts: Record<(typeof DESK_COLUMNS)[number], number>; letters: UnheardThread | null; lettersRead: boolean; reason: string | null }
@@ -95,11 +112,12 @@ function bellOf(c: StationCtx): Bell {
   if (!idle?.ok) return { rows: [], quiet: 0, busy: 0, reason: idle ? `mail not read: ${idle.reason}` : 'mail not read' }
   if (!Array.isArray(idle.data.unheard)) return { rows: [], quiet: 0, busy: 0, reason: 'not measured: the team read serves no unheard threads' }
   const seated = seatedThreads(c.src.seats)
-  const rows = idle.data.unheard.map(u => ({ ...u, seat: seated.get(bare(u.thread)) ?? null })).sort((a, b) => b.waiting_minutes - a.waiting_minutes)
+  const ended = endedThreads(c.src.seats)
+  const rows = idle.data.unheard.filter(u => !ended.has(bare(u.thread))).map(u => ({ ...u, seat: seated.get(bare(u.thread)) ?? null })).sort((a, b) => b.waiting_minutes - a.waiting_minutes)
   return { rows, quiet: rows.filter(r => !r.busy).length, busy: rows.filter(r => r.busy).length, reason: null }
 }
 
-const threadName = (r: { thread: string; seat: SeatEntry | null }) => r.seat ? (r.seat.title ?? r.seat.seat) : `unnamed ${bare(r.thread).replace(/^local_/, '').slice(0, 8)}`
+const threadName = (r: { thread: string; seat: SeatEntry | null }) => r.seat ? (r.seat.title ?? r.seat.seat) : unnamed(r.thread)
 
 type Law = { drift: number | null; rows: { text: string }[]; reason: string }
 
@@ -125,10 +143,13 @@ function hintsOf(c: StationCtx): Hints {
   const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
   const before = both && refusals && sum(both) >= sum(refusals) && sum(both) > 0 ? new Map([...both].map(([k, n]) => [k, Math.max(0, n - (refusals.get(k) ?? 0))])) : null
   const h = c.src.guardHints
+  // A window that ends before the hints were first recorded has no record, not zero hints (11-station, 12-05).
+  const end = h?.ok ? Date.parse(h.data.since) + h.data.days * 86_400_000 : NaN
+  const before1st = h?.ok && h.data.total === 0 && Number.isFinite(end) && end <= HINTS_RECORDED_FROM
   return {
     refusals, before, total: refusals ? [...refusals.values()].reduce((a, b) => a + b, 0) : null,
-    hints: h?.ok ? h.data : null,
-    hintsReason: h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
+    hints: h?.ok && !before1st ? h.data : null,
+    hintsReason: before1st ? 'recording started Dec 5' : h ? (h.ok ? null : `hints not read: ${h.reason}`) : 'hints not read',
     refusalsReason: here ? 'not read here: STG keeps no guard ledger' : rs ? null : c.src.evaluation.ok ? null : `readings not read: ${c.src.evaluation.reason}`,
   }
 }
@@ -148,7 +169,7 @@ function tableOf(id: StationBlockId, c: StationCtx): Block {
     if (d.reason) return { ...base, rows: [], empty: d.reason }
     const rows: Cell[][] = d.open.map(t => [
       { text: clip(t.summary, 80), title: `${t.task_id}: ${t.spec.task}` },
-      { text: bare(t.from) },
+      { text: namer(c.src)(t.from), title: t.from },
       { text: t.state, ...(d.late.includes(t) ? { tone: 'down' as const } : {}) },
       { text: waitText(minutes(t.at, c.now)), title: `sent ${CT_TIME.format(new Date(t.at))} CT` },
       t.need_by ? { text: CT_TIME.format(new Date(t.need_by)), ...(t.overdue ? { tone: 'down' as const, title: 'past its need_by' } : {}) } : muted('–'),
@@ -229,7 +250,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
       main: { value: String(d.open.length), unit: `open · ${d.lettersRead ? `${letters} letter${letters === 1 ? '' : 's'} unread` : 'letters not read'}` },
       say: d.late.length ? `${d.late.length} task${d.late.length === 1 ? '' : 's'} unread for ${waitText(minutes(d.late[0].at, c.now))}` : oldest ? `${d.open.length} open, oldest ${waitText(minutes(oldest.at, c.now))}` : 'no task waits on the station',
       exceptions: [
-        ...d.late.slice(0, 2).map((t): CardException => ({ key: 'you', text: `${clip(t.summary, 46)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${bare(t.from)}${t.need_by ? ` · need by ${CT_TIME.format(new Date(t.need_by))}` : ''}`, href: c.href(id) })),
+        ...d.late.slice(0, 2).map((t): CardException => ({ key: 'idle', text: `${clip(t.summary, 46)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${namer(c.src)(t.from)}${t.need_by ? ` · need by ${CT_TIME.format(new Date(t.need_by))}` : ''}`, href: c.href(id) })),
         ...(d.letters && !d.letters.busy ? [{ key: 'idle' as const, text: `${d.letters.unread} letters unread on the station's thread`, aside: waitText(d.letters.waiting_minutes), href: c.href(id) }] : []),
       ].slice(0, 3),
       chart: { kind: 'columns', parts },
@@ -247,7 +268,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
       size: 'm',
       main: { value: String(b.quiet), unit: 'silent with mail' },
       say: b.quiet ? `${b.quiet} sessions have mail and no sign of life; oldest ${waitText(oldest!.waiting_minutes)}` : b.busy ? `${b.busy} busy sessions have mail waiting; none is silent` : 'every letter is read within 30 min',
-      exceptions: seatedQuiet.slice(0, 2).map(r => ({ key: 'you' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
+      exceptions: seatedQuiet.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${threadName(r)}: ${r.unread} unread`, aside: waitText(r.waiting_minutes), href: c.href(id) })),
       chart,
       zero: b.rows.length === 0,
     })
@@ -257,14 +278,18 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const ranked = h.refusals ? [...h.refusals].sort((a, b) => b[1] - a[1]) : []
     const hintTotal = h.hints?.total ?? null
     const grew = h.before ? ranked.filter(([k, n]) => n >= 2 * Math.max(1, h.before!.get(k) ?? 0) && n - (h.before!.get(k) ?? 0) >= 3) : []
-    const parts: ChartPart[] = [
-      ...ranked.map(([k, n]) => ({ key: 'grey-2' as const, label: k, value: n, title: `${k}: refused ${n}${h.before ? `, before ${h.before.get(k) ?? 0}` : ''}` })),
-      ...(h.hints?.kinds ?? []).map(k => ({ key: 'doing' as const, label: k.hint.replace(/^(ledger|progress)-/, ''), value: k.count, title: `hint ${k.hint}: ${k.count} to ${k.sessions} sessions` })),
-    ]
+    // At most three rules and two hints by name, the rest as others: seven columns' words did not fit (design review 12-05 #5).
+    const rest = (xs: [string, number][], n: number, key: Mark, what: string): ChartPart[] => {
+      const shown = xs.slice(0, n).map(([k, v]) => ({ key, label: k, value: v, title: `${what} ${k}: ${v}${what === 'refused' && h.before ? `, before ${h.before.get(k) ?? 0}` : ''}` }))
+      const others = xs.slice(n)
+      return others.length ? [...shown, { key, label: `+${others.length}`, value: others.reduce((a, [, v]) => a + v, 0), title: others.map(([k, v]) => `${k} ${v}`).join(', ') }] : shown
+    }
+    const hintRows = [...(h.hints?.kinds ?? [])].sort((a, b) => b.count - a.count).map(k => [k.hint.replace(/^(ledger|progress)-/, ''), k.count] as [string, number])
+    const parts: ChartPart[] = [...rest(ranked, 3, 'grey-2', 'refused'), ...rest(hintRows, 2, 'doing', 'hint')]
     const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
-      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? 'hints not read' : `${hintTotal} hints`}` },
+      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hints`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
       exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
       chart: parts.length ? { kind: 'columns', parts } : null,
@@ -282,16 +307,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
   const letters = d.letters?.unread ?? 0
   const waits = d.open.length + letters
   const oldestMin = Math.max(d.open[0] ? minutes(d.open[0].at, c.now) : 0, d.letters?.waiting_minutes ?? 0)
-  const seg = (key: Mark, label: string, value: number | null, title: string): ChartPart[] => (value ? [{ key, label, value, title }] : [])
-  const parts: ChartPart[] = [
-    ...seg('you', 'tasks', d.open.length, `${d.open.length} tasks open at the desk`),
-    ...seg('idle', 'letters', letters, `${letters} letters unread on the station's thread`),
-    ...seg('grey-2', 'not hearing', b.quiet, `${b.quiet} sessions with mail and no sign of life`),
-    ...seg('waiting', 'law text', l.drift, `${l.drift ?? 0} rules off the law`),
-  ]
   const oldest: CardException[] = [
-    ...d.open.map(t => ({ min: minutes(t.at, c.now), e: { key: (minutes(t.at, c.now) > 60 ? 'you' : 'idle') as Mark, text: `${clip(t.summary, 40)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${bare(t.from)}`, href: c.href('station-desk') } })),
-    ...(d.letters ? [{ min: d.letters.waiting_minutes, e: { key: (d.letters.waiting_minutes > 60 ? 'you' : 'idle') as Mark, text: `${d.letters.unread} letters unread`, aside: waitText(d.letters.waiting_minutes), href: c.href('station-desk') } }] : []),
+    ...d.open.map(t => ({ min: minutes(t.at, c.now), e: { key: (minutes(t.at, c.now) > 60 ? 'idle' : 'waiting') as Mark, text: `${clip(t.summary, 40)}`, aside: `${waitText(minutes(t.at, c.now))} · from ${namer(c.src)(t.from)}`, href: c.href('station-desk') } })),
+    ...(d.letters ? [{ min: d.letters.waiting_minutes, e: { key: (d.letters.waiting_minutes > 60 ? 'idle' : 'waiting') as Mark, text: `${d.letters.unread} letters unread`, aside: waitText(d.letters.waiting_minutes), href: c.href('station-desk') } }] : []),
   ].sort((a, b) => b.min - a.min).slice(0, 3).map(x => x.e)
   const unmeasured = [d.reason, d.lettersRead ? null : 'the station\'s mail', b.reason, l.drift == null ? `law text: ${l.reason}` : null].filter((x): x is string => !!x)
   return base(id, c, {
@@ -299,9 +317,9 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     main: { value: String(waits), unit: `wait${waits === 1 ? 's' : ''} on the station` },
     say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
     exceptions: oldest,
-    chart: parts.length ? { kind: 'segments', parts, tall: true } : null,
-    legend: parts,
-    side: [`desk ${d.open.length} open`, `doorbell ${b.reason ? 'not read' : `${b.quiet} silent`}`, `law text ${l.drift == null ? 'not measured' : l.drift}`],
+    // Tasks, sessions and rules are not parts of one whole: three lines, no shared bar (design review 12-05 #1).
+    chart: null,
+    side: [`desk: ${d.open.length} open, ${letters} letters unread`, `doorbell: ${b.reason ? 'not read' : `${b.quiet} sessions silent with mail`}`, `law text: ${l.drift == null ? 'not measured' : `${l.drift} rows off`}`],
     href: `#brief?preset=plan&line=${STATION_SEAT}`,
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   })
@@ -315,9 +333,11 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     const s = currentSummary(spec, src)
     if (!s.reached) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: b.empty ?? 'the lists of main or of the sessions were not read', state: 'unmeasured', scope: 'every session' })
     const seated = s.lacking.filter(x => x.seat)
+    const lack = s.reached.reported - s.reached.full
     return base(id, c, {
-      size: 'm', scope: 'every session',
+      size: 'm', scope: 'every session', name: 'Hooks and skills reached',
       main: { value: `${s.reached.full}/${s.reached.reported}`, unit: 'complete' },
+      chart: { kind: 'segments', parts: [{ key: 'done', label: 'complete', value: s.reached.full, title: `${s.reached.full} sessions have every hook and skill main gives` }, ...(lack ? [{ key: 'idle' as const, label: 'lacking', value: lack, title: `${lack} sessions lack one or more` }] : [])] },
       say: s.arrival ? `new hooks and skills reach a session in ${waitText(Math.round(s.arrival.median / 60))} (median)` : 'no new hook or skill timed yet',
       exceptions: seated.slice(0, 2).map(x => ({ key: 'idle' as const, text: `${x.seat}: lacks ${clip(x.lacks.join(', '), 40)}`, aside: '', href: c.href(id) })),
       ...(s.mcp ? { foot: [`MCP: ${s.mcp.current} current, ${s.mcp.behind} behind, ${s.mcp.unknown} unknown`] } : {}),
@@ -328,8 +348,9 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
     const behind = ck.filter(r => r[2]?.tone === 'down')
     if (!ck.length) return base(id, c, { size: 'm', main: { value: '–', unit: '' }, say: 'no shared checkout reported its commits', state: 'unmeasured', scope: 'shared checkouts' })
     return base(id, c, {
-      size: 'm', scope: 'shared checkouts',
+      size: 'm', scope: 'shared checkouts', name: 'Checkouts vs main',
       main: { value: `${behind.length}/${ck.length}`, unit: 'behind main' },
+      chart: { kind: 'cells', parts: ck.map(r => ({ key: r[2]?.tone === 'down' ? 'idle' as const : 'done' as const, label: r[0].text.replace(/^bifrost-/, ''), sub: r[2]?.tone === 'down' ? `${r[2].text} behind` : 'main', title: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2]?.text ?? ''}` })) },
       say: `${behind.length} of ${ck.length} shared checkouts lack commits on main`,
       exceptions: behind.slice(0, 2).map(r => ({ key: 'idle' as const, text: `${r[0].text} on ${r[1].text.replace('shared checkout · ', '')}: ${r[2].text} behind`, aside: r[3]?.text ?? '', href: c.href(id) })),
       zero: behind.length === 0,
@@ -348,7 +369,7 @@ export function serviceCard(b: Block, spec: BriefSpec, src: BriefSources, now = 
   }
   if (b.id === 'services-gaps') {
     const why = b.rows.map(r => `${r[0].text.toLowerCase()}: ${r[1]?.title ?? r[1]?.text ?? ''}`)
-    return base(id, c, { size: 's', scope: 'every agent', main: { value: 'not measured', unit: '' }, say: 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
+    return base(id, c, { size: 's', scope: 'every agent', name: "Agents' misses", main: { value: 'not measured', unit: '' }, say: 'no record yet of what agents looked for and did not find', state: 'unmeasured', notMeasured: why })
   }
   return null
 }

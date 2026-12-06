@@ -118,7 +118,7 @@ export type BriefSources = {
 }
 
 /** past_threads: the threads the seat sat before thread, from the roster's history (GET /catalog/seats). */
-export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string; past_threads?: string[] }
+export type SeatEntry = { seat: string; title?: string; domain?: string; thread?: string; past_threads?: string[]; /** Set when the roster ended the seat (its session stopped). */ ended?: string | null }
 
 /** Each thread the roster has seated, now or before, to its seat id: an old thread's words are signed by the seat
  *  that sits elsewhere now. Keys are bare session ids (local_…), as a note's writer or a thread: address names it. */

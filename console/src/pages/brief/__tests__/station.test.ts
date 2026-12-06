@@ -39,7 +39,7 @@ describe('the station page', () => {
 
   it('preset=station asks for its nine cards and draws no table', () => {
     const { spec, built, cards } = cardsOf('#brief?preset=station&line=11-station')
-    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'services-current', 'services-reach', 'services-guard', 'services-gaps', 'station-law-text'])
+    expect(spec.cards).toEqual(['station-conclusion', 'station-desk', 'station-doorbell', 'station-hints', 'services-current', 'services-reach', 'services-gaps', 'station-law-text'])
     expect(spec.blocks).not.toContain('line-plan')
     expect(blocksBesideCards(spec, built)).toEqual([])
     expect(cards?.cards.map(c => c.id)).toEqual(spec.cards)
@@ -51,7 +51,7 @@ describe('the station page', () => {
     const desk = cardsOf('#brief?b=station-desk@s&line=11-station').cards!.cards[0]!
     expect(desk.main).toEqual({ value: '2', unit: 'open · 3 letters unread' })
     expect(desk.say).toBe('1 task unread for 113 min')
-    expect(desk.exceptions[0]!.key).toBe('you')
+    expect(desk.exceptions[0]!.key).toBe('idle') // red is only for what waits on the Owner (design review 12-05 #1)
     expect(desk.foot).toEqual(['returned 1 of 3 delivered'])
   })
 
@@ -96,6 +96,28 @@ describe('the station page', () => {
     const shown = blocksBesideCards(spec, built)
     expect(shown.map(b => b.id)).toEqual(['station-desk'])
     expect(shown[0]!.rows.map(r => r[2]!.text)).toEqual(['queued', 'claimed'])
+  })
+
+  // 2026-12-05 design review of the station page, #2: a card that cannot be read folds into one Not measured row.
+  it('a small card with no reading folds into the foot row, beside All clear', async () => {
+    const { sizeOf } = await import('../cards/cardTypes')
+    const law = cardsOf('#brief?b=station-law-text@s&line=11-station').cards!.cards[0]!
+    expect(law.state).toBe('unmeasured')
+    expect(sizeOf(law)).toBe('clear')
+  })
+
+  // 2026-12-05 note from 11-station: a seat that has ended is not counted on the doorbell.
+  it('the doorbell leaves out an ended seat', () => {
+    const src = sources({ seats: { ok: true, data: [{ seat: '11-station', title: 'Station', thread: 'thread:local_station' }, { seat: '3-4-verify-release-ci', title: 'CI', thread: 'thread:local_ci', ended: '2026-12-05' }] } })
+    const bell = cardsOf('#brief?b=station-doorbell@s&line=11-station', src).cards!.cards[0]!
+    expect(bell.exceptions).toEqual([])
+  })
+
+  // 2026-12-05 note from 11-station: hints were first recorded on Dec 5; a window before that is not a zero.
+  it('hints before the first record say recording started', () => {
+    const src = sources({ guardHints: { ok: true, data: { days: 1, since: '2026-12-04T05:00:00Z', total: 0, kinds: [] } } })
+    const h = cardsOf('#brief?b=station-hints@s&line=11-station', src).cards!.cards[0]!
+    expect(h.main.unit).toContain('recording started Dec 5')
   })
 
   it('a read that failed says so on the card', () => {

@@ -282,10 +282,14 @@ function Small({ c }: { c: CardSummary }) {
 
 function AllClear({ cards }: { cards: CardSummary[] }) {
   if (!cards.length) return null
+  const ok = cards.filter(c => c.state !== 'unmeasured')
+  const none = cards.filter(c => c.state === 'unmeasured')
   return (
     <div className="card-clear" data-card="cards-all-clear">
-      <span className="card-clear-lead">All clear</span>
-      {cards.map(c => <a key={c.id} href={c.href} data-card={c.id}><span className="card-ok" aria-hidden="true">✓</span><b>{c.name} {c.main.value}</b> · {c.say}</a>)}
+      {ok.length ? <span className="card-clear-lead">All clear</span> : null}
+      {ok.map(c => <a key={c.id} href={c.href} data-card={c.id}><span className="card-ok" aria-hidden="true">✓</span><b>{c.name} {c.main.value}</b> · {c.say}</a>)}
+      {none.length ? <span className="card-clear-lead">Not measured</span> : null}
+      {none.map(c => <a key={c.id} href={c.href} data-card={c.id} data-unmeasured=""><span className="card-nm" aria-hidden="true">–</span><b>{c.name}</b> · {c.say}</a>)}
     </div>
   )
 }

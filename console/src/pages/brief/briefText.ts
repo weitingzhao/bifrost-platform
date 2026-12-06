@@ -90,7 +90,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
     debt: needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt'),
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
-    workforce: needs(b, 'line-alive') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
+    workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     lines: needs(b, 'lines-plan'),
     seats: needs(b, 'services', 'services-current', 'services-reach', 'needs-owner', 'line-plan', 'lines-plan', 'station-conclusion', 'station-desk', 'station-doorbell'),
     stationTasks: needs(b, 'station-conclusion', 'station-desk'),

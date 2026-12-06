@@ -80,6 +80,8 @@ export type CardSummary = {
 export function sizeOf(c: CardSummary): CardSize {
   if (c.size === 'hero' || c.size === 'list') return c.size
   if (c.zero && c.exceptions.length === 0) return 'clear'
+  // A small card that cannot be read folds into the foot row too, under Not measured (card standard 6; design review 12-05 #2).
+  if (c.size === 's' && c.state === 'unmeasured' && c.exceptions.length === 0) return 'clear'
   if (c.exceptions.length > 0) return 'm'
   return c.size
 }

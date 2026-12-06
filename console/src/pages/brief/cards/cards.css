@@ -121,6 +121,7 @@
 .card-clear b { color: var(--foreground); font-weight: 600; }
 .card-clear a:hover b { text-decoration: underline; }
 .card-ok { color: var(--cs-done); margin-right: 4px; }
+.card-clear .card-nm { color: var(--muted-foreground); font-weight: 700; margin-right: 4px; }
 .card-clear-lead { text-transform: uppercase; letter-spacing: .05em; font-size: 10.5px; }
 
 /* Tablet: 4 columns, heights by content. */
