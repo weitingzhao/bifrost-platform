@@ -167,6 +167,21 @@ export function partyOf(r: ItemRow): string | null {
   const w = r.item?.waitingOn?.trim()
   return w ? partyName(w) : null
 }
+/** The due bucket of an until (DUE_GROUPS' ids): past, within a day, this week, later, or none. */
+export function dueBucket(until: string | null | undefined, now: number): string {
+  const u = until ? Date.parse(until) : NaN
+  if (!Number.isFinite(u)) return 'none'
+  if (u < now) return 'past'
+  if (u - now <= 86_400_000) return 'day'
+  return u - now <= 7 * 86_400_000 ? 'week' : 'later'
+}
+/** Whom a punch-list item waits on: its wait.on, else the lines delivering what it waits on (delivered_by), else
+ *  another line's item its own line, else the page's line (waiting on no one). */
+export function punchParty(f: MovingFacts, line: string): string {
+  if (f.waitOn?.length) return partySeat(f.waitOn[0])
+  if (f.by?.length) return partySeat(f.by[0])
+  return f.line ?? line
+}
 /** A wait.on id as a group: a seat id as it is, another line's item (<line>/I<n>) as its line, the Owner as you. */
 export function partySeat(on: string): string {
   const id = on.trim()
@@ -203,13 +218,7 @@ export function orderGroups(rows: readonly ItemRow[], order: PlanOrder, now: num
     ])
   }
   if (order === 'due') {
-    const bucket = (r: ItemRow) => {
-      const u = untilOf(r)
-      if (!Number.isFinite(u)) return 'none'
-      if (u < now) return 'past'
-      if (u - now <= 86_400_000) return 'day'
-      return u - now <= 7 * 86_400_000 ? 'week' : 'later'
-    }
+    const bucket = (r: ItemRow) => dueBucket(r.item?.until, now)
     return keep([...DUE_GROUPS.map(g => ({ ...g, mixed: true, stage: g.label.toLowerCase(), rows: open.filter(r => bucket(r) === g.id).sort(byUntil) })), doneGroup])
   }
   if (order === 'who') {
@@ -357,7 +366,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const tickedThen = past?.ended ? items.filter(r => r.f.acceptedAt && Date.parse(r.f.acceptedAt) <= Date.parse(past.ended!)).length : null
     const ticked = items.filter(r => r.p.kind === 'accepted').length
     const onProd = items.filter(r => r.p.kind === 'accepted' || r.p.kind === 'on PROD').length
-    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'more to come': 3, 'waits on': 3, 'on PROD': 4, accepted: 5 }
+    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'audit short': 2, 'more to come': 3, 'waits on': 3, 'on PROD': 4, accepted: 5 }
     const untilAt = (r: Row) => { const t = r.f.until ? Date.parse(r.f.until) : NaN; return Number.isFinite(t) ? t : Infinity }
     const cmp: Record<PlanOrder, (a: Row, b: Row) => number> = {
       urgency: (a, b) => RANK[a.p.kind] - RANK[b.p.kind],
@@ -370,17 +379,36 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const head = (c: PlanCondition) => [...rowsOf(c)].sort(cmp[order])[0]
     const groups = [...conditions].sort((a, b) => Number(settled(a)) - Number(settled(b)) || (head(a) && head(b) ? cmp[order](head(a)!, head(b)!) : head(a) ? -1 : head(b) ? 1 : 0))
     const itemHref = (id: string) => { const r = rowById.get(id); return r ? ctx.full('plan-items', r.key, r.id) : undefined }
-    const tableRows: NonNullable<CardSummary['table']>['rows'] = groups.flatMap(c => {
+    const cellsOf = (r: Row, moves?: string[]) => [
+      { text: r.p.tick, mark: r.p.mark, title: r.p.kind, tick: true },
+      { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title}${moves?.length ? ` · moves ${moves.join(', ')}` : ''}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
+      r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.p.why ?? (r.f.more ? `still owed: ${r.f.more}` : r.f.waitingOn ?? r.p.text) },
+      r.f.until ? { text: lineDate(r.f.until, ctx.now), title: `${TIME_CT.format(new Date(r.f.until))} CT · ${wroteOf(rowById.get(r.f.id)?.item)}` } : { text: '–', muted: true },
+    ] as CardTableCell[]
+    const tally = (rs: Row[]) => `${rs.filter(r => r.p.kind === 'accepted').length} of ${rs.length}`
+    // urgency and flow keep the list by standard; due and who regroup its items by their until, or by whom each waits on
+    // (CoS task m_01M95J0PNG: under due and who the rows read as under urgency).
+    const tableRows: NonNullable<CardSummary['table']>['rows'] = order === 'due' || order === 'who' ? (() => {
+      const moves = new Map<string, string[]>()
+      for (const r of all) moves.set(r.f.id, [...(moves.get(r.f.id) ?? []), r.c.id])
+      const sets: { id: string; label: string; title?: string; rows: Row[] }[] = order === 'due'
+        ? DUE_GROUPS.map(g => ({ id: g.id, label: g.label, rows: items.filter(r => dueBucket(r.f.until, ctx.now) === g.id).sort(cmp.due) }))
+        : (() => {
+          const by = new Map<string, Row[]>()
+          for (const r of items) { const p = punchParty(r.f, ctx.line); by.set(p, [...(by.get(p) ?? []), r]) }
+          // Parties by how many they hold; the line's own work, waiting on no one, last.
+          return [...by.entries()].sort((a, b) => Number(a[0] === ctx.line) - Number(b[0] === ctx.line) || b[1].length - a[1].length)
+            .map(([p, rs]) => ({ id: p, label: p === ctx.line ? `${p} · not waiting` : p, title: [...new Set(rs.map(r => r.f.waitingOn).filter((w): w is string => !!w))].join(' · ') || undefined, rows: rs.sort(cmp.urgency) }))
+        })()
+      return sets.filter(s => s.rows.length).flatMap(s => [
+        { id: `g-${s.id}`, cells: [], group: { text: s.label, aside: tally(s.rows), ...(s.title ? { title: s.title } : {}) } },
+        ...s.rows.map(r => ({ id: `${s.id}-${r.f.id}`, cells: cellsOf(r, moves.get(r.f.id)) })),
+      ])
+    })() : groups.flatMap(c => {
       const rs = [...rowsOf(c)].sort(cmp[order])
-      const done = rs.filter(r => r.p.kind === 'accepted').length
       return [
-        { id: `g-${c.id}`, cells: [], group: { text: `${c.id} ${c.title ?? ''}`, aside: rs.length ? `${done} of ${rs.length}` : 'no item', title: c.title ?? c.id, href: ctx.full('plan-verifying', undefined, c.id), link: 'in Observations ›' } },
-        ...(rs.length ? rs.map(r => ({ id: `${c.id}-${r.f.id}`, cells: [
-          { text: r.p.tick, mark: r.p.mark, title: r.p.kind, tick: true },
-          { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
-          r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.f.more ? `still owed: ${r.f.more}` : r.f.waitingOn ?? r.p.text },
-          r.f.until ? { text: lineDate(r.f.until, ctx.now), title: `${TIME_CT.format(new Date(r.f.until))} CT · ${wroteOf(rowById.get(r.f.id)?.item)}` } : { text: '–', muted: true },
-        ] as CardTableCell[] })) : [{ id: `${c.id}-none`, cells: [{ text: '' }, { text: 'no item of the round moves it', muted: true }, { text: '' }, { text: '' }] as CardTableCell[] }]),
+        { id: `g-${c.id}`, cells: [], group: { text: `${c.id} ${c.title ?? ''}`, aside: rs.length ? tally(rs) : 'no item', title: c.title ?? c.id, href: ctx.full('plan-verifying', undefined, c.id), link: 'in Observations ›' } },
+        ...(rs.length ? rs.map(r => ({ id: `${c.id}-${r.f.id}`, cells: cellsOf(r) })) : [{ id: `${c.id}-none`, cells: [{ text: '' }, { text: 'no item of the round moves it', muted: true }, { text: '' }, { text: '' }] as CardTableCell[] }]),
       ]
     })
     // Items of the round that move none of its standards: they do not hold the close, so they sit last, folded (the

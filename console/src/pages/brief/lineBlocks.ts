@@ -173,6 +173,22 @@ export function untilOf(e: Pick<LedgerEntry, 'until' | 'wait'>): string | null {
   return Number.isFinite(since) && e.wait?.max_minutes ? new Date(since + e.wait.max_minutes * 60_000).toISOString() : null
 }
 const waitWhat = (e: LedgerEntry) => e.waiting_on ?? e.wait?.what
+/** Past its date by a date the ledger reads: its wait ran out ("waited on … past …"), its until passed, or its
+ *  verify_due passed with the reading short (stage verify_overdue). The ledger's warn says more than that (the audit
+ *  concluded 部分, an item it is delivered by): those have no date to be past (CoS task m_01M95J0PNG, PROD 12-06). */
+export function pastDue(e: LedgerEntry, now: number): boolean {
+  if (e.status === 'ok') return false
+  if (e.stage === 'verify_overdue' || /^waited on .+ past /.test(e.status_reason ?? '')) return true
+  const u = untilOf(e)
+  return u != null && Date.parse(u) < now
+}
+/** The audit's conclusion short of reached (部分: partly, 没达到: not met), with its conclusion's ref (evidence kind
+ *  audit): the ledger reads such an item warn or fail whatever its commits say. */
+export function auditShortOf(e: LedgerEntry): { verdict: 'partly' | 'not met'; ref: string | null } | null {
+  const m = /the audit concluded (部分|没达到)/.exec(e.status_reason ?? '')
+  if (!m) return null
+  return { verdict: m[1] === '部分' ? 'partly' : 'not met', ref: (e.evidence ?? []).find(x => x.kind === 'audit')?.ref ?? null }
+}
 /** The card or question an item names in its request field. */
 export const requestOf = (e: LedgerEntry): { kind: 'approval' | 'question'; number: number } | null => {
   const m = /^(approval|question):(\d+)$/.exec(e.request ?? '')
@@ -375,7 +391,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     const what = e.status === 'boundary' ? waitWhat(e) ?? e.request : undefined
     const card = cardOf(e)
     const ownerRed = ownerRedOf(e, card)
-    const overdue = e.status === 'warn'
+    const overdue = pastDue(e, now)
     const blocked = what ? `${waitsOnOwner(e) ? 'the Owner: ' : ''}${clip(what, 120)}` : e.status === 'fail' ? st.why : e.status === 'boundary' ? 'who: not written in the ledger' : null
     return {
       id: short(e.id), title: e.title, work: e.work ?? [], deliveredBy: deliveredByOf(e), state: st.word, stateWhy: st.why,
@@ -452,6 +468,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       const stage = e.stage ?? ''
       return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || stage === 'shipped_verifying' || stage === 'verify_overdue', verifyDue: e.verify_due ?? null, overdue: stage === 'verify_overdue',
         ...acceptedOf(e), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
+        ...(e.wait?.on?.length ? { waitOn: e.wait.on } : {}),
+        ...(e.status !== 'ok' && e.delivered_by?.some(d => entryById.get(d)?.status !== 'ok') ? { by: e.delivered_by.filter(d => entryById.get(d)?.status !== 'ok') } : {}),
+        ...(auditShortOf(e) ? { audit: auditShortOf(e)! } : {}),
         progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null,
         // The ledger reads such an item "all N commits on PROD or applied; more to come (more)".
         ...(e.status !== 'ok' && /\(more\)|more to come/.test(e.status_reason ?? '') ? { more: waitWhat(e) ?? e.request ?? e.text ?? e.status_reason ?? 'more to come' } : {}),
@@ -575,7 +594,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     : scope?.kind === 'next' ? 'the candidates for the next round' : goalId && allRounds.length ? 'not run in rounds' : null
   const scopeView = { label: `Showing ${where}${how ? ` · ${how}` : ''} · ${nItems} items`, where }
   const tiles = {
-    scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: count('warn'),
+    scope: open.length + doneTotal, inProgress: count('pending') + count('fail') + count('warn'), overdue: keyed.filter(e => pastDue(e, now)).length,
     waiting: count('boundary'), waitingOnYou: asksRead || needsYou.length ? waitingOnYou : null, notStarted: count('unknown') + noKey,
     standardsMet: standardList.filter(s => s.status === 'ok').length, standards: standardList.length,
   }

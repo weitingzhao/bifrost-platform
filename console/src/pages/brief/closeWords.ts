@@ -8,13 +8,14 @@
 import type { CardState, Mark } from './cards/cardTypes'
 import type { MovingFacts, PlanCondition } from './planView'
 
-export type PunchKind = 'accepted' | 'on PROD' | 'more to come' | 'waits on' | 'in progress' | 'not started' | 'blocked'
+export type PunchKind = 'accepted' | 'on PROD' | 'audit short' | 'more to come' | 'waits on' | 'in progress' | 'not started' | 'blocked'
 export type EffectKind = 'met' | 'not met' | 'verifying' | 'overdue' | 'no number yet' | 'no reading' | 'not shipped yet'
 
 /** The punch list's states, each with its tick: done, half, open. */
 export const PUNCH_WORDS: { kind: PunchKind; word: string; means: string }[] = [
   { kind: 'accepted', word: '✓ accepted', means: 'on PROD and the audit accepted it' },
   { kind: 'on PROD', word: '◐ on PROD · not accepted', means: 'on PROD, no audit conclusion yet' },
+  { kind: 'audit short', word: '◐ on PROD · audit: partly / not met', means: 'its commits are on PROD; the audit concluded it partly met or not met (what is short: its conclusion, in the title)' },
   { kind: 'more to come', word: '◐ on PROD · more to come', means: 'every commit so far is on PROD; the line says more is to come' },
   { kind: 'waits on', word: '◐ on PROD · waits on <item>', means: 'every commit of its own is on PROD; it waits on an item another line delivers' },
   { kind: 'in progress', word: '○ k of n commits on PROD', means: 'being done; that many of its commits reached PROD' },
@@ -35,7 +36,7 @@ export const EFFECT_WORDS: { kind: EffectKind; word: string; means: string }[] =
 ]
 export const OBSERVE_RULE = 'Judged by due date, across rounds; it does not hold a round. Met counts only standards whose delivery is in.'
 
-export type PunchState = { kind: PunchKind; text: string; mark: Mark; tick: '✓' | '◐' | '○' | '!'; /** Acceptance not served: on PROD, accepted or not is not measured. */ owed?: boolean }
+export type PunchState = { kind: PunchKind; text: string; mark: Mark; tick: '✓' | '◐' | '○' | '!'; /** Acceptance not served: on PROD, accepted or not is not measured. */ owed?: boolean; /** The row's title, when the state has more to say than its words. */ why?: string }
 
 const DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
 const day = (iso: string) => DAY.format(new Date(iso))
@@ -45,6 +46,13 @@ const auditMark = (f: MovingFacts, else_: Mark): Mark => (f.status === 'fail' ? 
 export function punchOf(f: MovingFacts): PunchState {
   // The audit's acceptance ticks the row whatever the commits read (PROD 12-06 R2: I14 accepted, read 0 of 7 commits).
   if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
+  // The audit concluded 部分 or 没达到: its word wins over the commit count (CoS task m_01M95J0PNG: I20 fell back to
+  // "32 of 32 commits" once the audit read it partly, the ledger then dropping its stage).
+  if (f.audit) {
+    const live = f.shipped || (f.progress != null && f.progress.total > 0 && f.progress.done >= f.progress.total)
+    const why = `the audit concluded ${f.audit.verdict}; what is short: ${f.audit.ref ? `its conclusion ${f.audit.ref}` : 'the ledger serves no conclusion ref'}`
+    return { kind: 'audit short', text: `${live ? 'on PROD · ' : ''}audit: ${f.audit.verdict}`, mark: f.audit.verdict === 'not met' ? 'you' : 'idle', tick: live ? '◐' : '○', why }
+  }
   if (f.shipped) {
     if (f.acceptedAt === undefined) return { kind: 'on PROD', text: 'on PROD', mark: auditMark(f, 'doing'), tick: '◐', owed: true }
     if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }

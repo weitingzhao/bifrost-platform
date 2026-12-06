@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CardGrid } from '../cards/Cards'
 import { type LedgerEntry, type LedgerLine, linePlanBlock } from '../lineBlocks'
 import { fullAddress } from '../briefCards'
-import { planCards } from '../planCards'
+import { planCards, rowsOf } from '../planCards'
 import { cardText, sizeOf } from '../cards/cardTypes'
 import { EFFECT_WORDS, PUNCH_RULE, PUNCH_WORDS, effectOf } from '../closeWords'
 import type { MovingFacts, PlanCondition } from '../planView'
@@ -425,6 +425,18 @@ describe('pm-view: punch words, one case each', () => {
     expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · more to come'])
     expect(c[2].title).toBe('still owed: the Owed page')
   })
+  // CoS task m_01M95J0PNG (PROD e3a0e7b3, 05:31 CT): once the audit read I20 部分 the ledger dropped its stage and the
+  // row fell back to "○ 32 of 32 commits on PROD". The audit's word wins; what is short is its conclusion, in the title.
+  it('◐ on PROD · audit: partly: the audit concluded 部分, whatever the commits read', () => {
+    const c = rowOf(l => setItem(l, 'I12', { status: 'warn', status_reason: 'the audit concluded 部分', progress: { done: 32, total: 32 }, evidence: [{ kind: 'audit', ref: 'sha256:abc', note: '部分' }] }))
+    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · audit: partly'])
+    expect(c[2].title).toContain('sha256:abc')
+  })
+  // Negative control for the case above: its commits not all on PROD, the row does not say on PROD.
+  it('○ audit: not met: the audit concluded 没达到 with commits still to come', () => {
+    const c = rowOf(l => setItem(l, 'I12', { status: 'fail', status_reason: 'the audit concluded 没达到', progress: { done: 3, total: 5 } }))
+    expect([c[0].text, c[2].text]).toEqual(['○', 'audit: not met'])
+  })
   // Negative control: some commits on PROD and no word of more stays k of n.
   it('keeps k of n when the ledger says no more', () => {
     expect(rowOf(l => setItem(l, 'I12', { progress: { done: 2, total: 3 }, status_reason: '2 of 3 commits on PROD' }))[2].text).toBe('2 of 3 commits on PROD')
@@ -536,5 +548,49 @@ describe('cards: dot captions never overlap', () => {
   // Negative control: short captions share the line as before.
   it('keeps short captions on one line', () => {
     expect(dots('free 4')).toContain('text-anchor="end"')
+  })
+})
+
+// CoS task m_01M95J0PNG (PROD e3a0e7b3, 05:31 CT, goal=G2): order=due and order=who left Closes when's rows as under
+// urgency, each group being one standard of a row or two. Under due its items group by their until; under who by whom
+// each waits on (wait.on, else the lines delivering it), the line's own work that waits on no one last.
+describe('pm-view: Closes when under due and who', () => {
+  const ledger = () => {
+    const l = base(served(false))
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { wait: { what: 'the reading', on: ['8-3-metrics'] } })
+    l.items!.push(item('I22', { standards: [`${L}/S5`], until: '2026-12-09T16:00:00Z' }), item('I23', { standards: [`${L}/S5`] }))
+    l.rounds![1].items!.push(`${L}/I22`, `${L}/I23`)
+    return l
+  }
+  const conclusion = (order: 'urgency' | 'due' | 'who') => byId(planCards(view(ledger()), ['plan-conclusion'], { line: L, now: at, order, full: (id, group, row) => fullAddress({ ...scope, order }, id, group, row) }), 'plan-conclusion')
+  const groupsOf = (order: 'urgency' | 'due' | 'who') => conclusion(order).table!.rows.filter(r => r.group && r.id !== 'g-rest').map(r => r.group!.text)
+  it('groups by until under due, nearest first and no date last', () => {
+    expect(groupsOf('due')).toEqual(['Within a day', 'This week', 'No date'])
+  })
+  it('groups by whom each waits on under who, the line\'s own last', () => {
+    expect(groupsOf('who')).toEqual(['8-3-metrics', `${L} · not waiting`])
+  })
+  // Control: urgency keeps the list by standard.
+  it('keeps the standards as groups under urgency', () => {
+    expect(groupsOf('urgency')[0]).toMatch(/^S5 /)
+  })
+})
+
+// CoS task m_01M95J0PNG (PROD e3a0e7b3, 05:31 CT, whole line): Push today read "I34 · nobody moving past due" and the
+// same for I24, neither with a date: the ledger read them warn for the audit's 部分 and for an item delivering them.
+describe('pm-view: past due only by a date', () => {
+  const asideOf = (over: Partial<LedgerEntry>) => {
+    const l = base(served(false))
+    l.items!.push(item('I40', over))
+    l.rounds![1].items!.push(`${L}/I40`)
+    return rowsOf(view(l)).rows.find(r => r.id === 'I40')!
+  }
+  it('does not read a warn with no date as past due', () => {
+    expect(asideOf({ status: 'warn', status_reason: 'the audit concluded 部分' }).overdue).toBe(false)
+    expect(asideOf({ status: 'warn', status_reason: 'delivered by 1 items: 1 pending' }).aside).not.toBe('past due')
+  })
+  // Control: a wait the ledger read past its until is past due.
+  it('reads a wait past its until as past due', () => {
+    expect(asideOf({ status: 'warn', status_reason: 'waited on x past 2026-12-05T00:00:00Z; call thread:y', wait: { what: 'x', since: '2026-12-04T00:00:00Z', max_minutes: 1440 } }).aside).toBe('past due')
   })
 })
