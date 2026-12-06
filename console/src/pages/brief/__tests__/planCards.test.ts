@@ -7,6 +7,7 @@ import { briefCards, fullAddress, planAddress } from '../briefCards'
 import { CardGrid } from '../cards/Cards'
 import { cardText, sizeOf } from '../cards/cardTypes'
 import { PLAN_CARD_BLOCKS, planCards } from '../planCards'
+import { roundsOf } from '../planRounds'
 import { UI_BLOCKS, UI_PRESETS } from '../blockRegistry'
 
 // 2026-12-05, task m_01M947C1CQ (plan-page-story steps 2-3): the plan blocks get a summary form (cards) and a preset
@@ -254,6 +255,18 @@ describe('the plan page keeps what the old page said', () => {
     const withRounds = { ...v, rounds: null, goals: v.goals.map(g => ({ ...g, round: 'R2' })) }
     const c = planCards(withRounds, ['plan-rounds'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
     expect(c.say).toBe('rounds are per goal: G1 R2; pick a goal')
+  })
+
+  // 2026-12-06, task m_01M94M25Z4: R2 open and a candidate already on PROD; the Rounds card counts it, never "0 ahead".
+  it('the Rounds card counts the candidates worked ahead of the round going on', () => {
+    const v = view().v
+    const st = { items: 0, of: 0, commits: 0, commitsOf: 0, short: [] }
+    const stages = { main: st, stg: { ...st, lineageRead: true }, prod: st, noRelease: [], stepNotRead: [], noCommit: [], notStarted: [], doneCut: null }
+    const rs = [{ id: '5-approvals/R1', title: 'one', state: 'current', started: '2026-12-05T09:00:00Z', outcomes: {} }]
+    const cands = [{ id: '5-approvals/I8', title: 'eight' }, { id: '5-approvals/I9', title: 'nine' }]
+    const card = (ahead: (id: string) => string | null) => planCards({ ...v, rounds: roundsOf(rs, cands, [], '5-approvals', null, () => '#', () => stages, at, ahead) }, ['plan-rounds'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(card(id => (id.endsWith('/I9') ? '5 commits' : null)).say).toBe('next: 2 candidates · 1 worked ahead of R1')
+    expect(card(() => null).say).toBe('next: 2 candidates')
   })
 })
 

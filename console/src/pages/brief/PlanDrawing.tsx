@@ -511,7 +511,7 @@ function Candidates({ r }: { r: PlanRounds }) {
     <Section id="candidates" name="Candidates" count={r.candidates.length || undefined}>
       {r.candidates.length ? (
         <ul className="plan-round-items">
-          {r.candidates.map(c => <li key={c.id}><b>{c.title}</b> <code>{c.id}</code></li>)}
+          {r.candidates.map(c => <li key={c.id}><b>{c.title}</b> <code>{c.id}</code>{c.ahead && r.aheadOf ? <> <span className="plan-ahead" title={`no round holds it and it already has ${c.ahead}`}>ahead of {r.aheadOf}</span></> : null}</li>)}
         </ul>
       ) : <None text="none: every open item under the rounds' goals is in a round" />}
     </Section>

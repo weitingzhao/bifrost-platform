@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanStages } from '../deliveryStages'
 import { type LedgerRound, fromRoundOf, roundsOf } from '../planRounds'
+import { aheadText } from '../lineBlocks'
 
 // LANE-FACE2-ROUNDS, task m_01M93DQ207, 2026-12-05: 10-cockpit's ledger that morning: R1 ended at 3:28 AM CT with 5
 // done and 6 carried into R2, the current round; five open items in no round under a goal a round lists. The card
@@ -79,6 +80,29 @@ describe('roundsOf', () => {
   it('a line with no round has none', () => {
     expect(roundsOf(undefined, undefined, entries, L, null, href, () => stages(1), now)).toBeNull()
     expect(roundsOf([], [], entries, L, 'R1', href, () => stages(1), now)).toBeNull()
+  })
+})
+
+// 2026-12-06, task m_01M94M25Z4 (round review, second part): R2 was not closed and the candidate I30 (the station's
+// page) was already on PROD with five commits; the page did not show it was done ahead of its round.
+describe('candidates worked ahead of the round going on', () => {
+  it('marks a candidate with work and names the round it is ahead of', () => {
+    const r = roundsOf(rounds, [{ id: `${L}/I1`, title: 'I1' }, { id: `${L}/I30`, title: 'I30' }], entries, L, null, href, items => stages(items.length), now, id => (id.endsWith('/I30') ? '5 commits' : null))!
+    expect(r.aheadOf).toBe('R2')
+    expect(r.candidates.map(c => [c.id, c.ahead])).toEqual([['I1', null], ['I30', '5 commits']])
+  })
+
+  it('counts its own commits, the commits of the items that deliver it and its tasks delivered back, none of the superseded', () => {
+    const e = { id: `${L}/I30`, title: 'I30', work: ['LANE-X'], superseded: ['p@old'], evidence: [
+      { kind: 'commit', ref: 'p@a', note: 'on PROD' }, { kind: 'commit', ref: 'p@old', note: 'on main' },
+      { kind: 'item', ref: '11-station/I56', note: 'pending: all 2 commits on PROD, applied' },
+      { kind: 'item', ref: '8-2-comm-desk/I9', note: 'unknown: no commit yet' },
+    ] }
+    const task = (state: string) => ({ task_id: `m_${state}`, from: 'thread:a', to: 'thread:b', summary: '', spec: { task: 't', context: ['work: LANE-X'] }, at: '2026-12-05T10:00:00Z', state, need_by: null, overdue: false })
+    expect(aheadText(e as never, [task('delivered'), task('queued')] as never, true)).toBe('1 commit · commits by 11-station/I56 · 1 task delivered')
+    // Tasks not read: their part is left out, never guessed.
+    expect(aheadText(e as never, [], false)).toBe('1 commit · commits by 11-station/I56')
+    expect(aheadText({ id: `${L}/I1`, title: 'I1' } as never, [], true)).toBeNull()
   })
 })
 

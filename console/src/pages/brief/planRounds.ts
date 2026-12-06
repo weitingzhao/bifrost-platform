@@ -49,7 +49,11 @@ export type PlanRounds = {
   pickedView: { id: string; title: string; state: string; groups: RoundGroup[] } | null
   /** The current round's items by stage (the main number's source), when there is a current round. */
   stages: PlanStages | null
-  candidates: { id: string; title: string; status: string | null; added: string | null }[]
+  /** ahead: what the candidate already has while no round holds it (its commits, a delivering item's commits, a
+   *  delivered task), in words; null: nothing yet. */
+  candidates: { id: string; title: string; status: string | null; added: string | null; ahead: string | null }[]
+  /** The round going on that the candidates with work are ahead of (its short id); null when none goes on. */
+  aheadOf: string | null
 }
 
 const short = (id: string) => id.slice(id.lastIndexOf('/') + 1)
@@ -103,12 +107,12 @@ export function fromRoundOf(e: Entry, ended: Map<string, string | undefined>): {
 export function roundsOf(
   rounds: readonly LedgerRound[] | undefined, candidates: readonly LedgerCandidate[] | undefined, entries: readonly Entry[],
   line: string, pickedParam: string | null, hrefOf: (round: string | null) => string,
-  stagesFor: (items: Entry[]) => PlanStages, now: number,
+  stagesFor: (items: Entry[]) => PlanStages, now: number, aheadOf: (id: string) => string | null = () => null,
 ): PlanRounds | null {
   if (!rounds?.length) return null
   const rs = [...rounds].sort((a, b) => num(a.id) - num(b.id))
   const current = rs.filter(r => r.state === 'current').sort((a, b) => (b.started ?? '').localeCompare(a.started ?? ''))[0]
-  const cands = (candidates ?? []).map(c => ({ id: short(c.id), title: c.title, status: c.status ?? null, added: c.added_at ?? null }))
+  const cands = (candidates ?? []).map(c => ({ id: short(c.id), title: c.title, status: c.status ?? null, added: c.added_at ?? null, ahead: aheadOf(c.id) }))
   const scheduled = rs.filter(r => r.state === 'scheduled')
   let roundStages: PlanStages | null = null
 
@@ -182,7 +186,7 @@ export function roundsOf(
   const picked = want ?? (current ? short(current.id) : short(rs[rs.length - 1].id))
   const pr = rs.find(r => short(r.id) === picked)
   const pickedView = pr ? { id: picked, title: pr.title, state: pr.state, groups: bodyOf(pr, entries, picked, rs) } : null
-  return { cards, links, picked, pickedView, stages: roundStages, candidates: cands }
+  return { cards, links, picked, pickedView, stages: roundStages, candidates: cands, aheadOf: current ? short(current.id) : null }
 }
 type MemberOf = { e: Entry; s?: LedgerRoundStay }
 /** A round's own items: those that stayed in it (rounds[]), are in it now (round), or it lists (items). The card and

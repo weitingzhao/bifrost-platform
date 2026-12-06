@@ -3,7 +3,7 @@ import { idleView, IDLE_KINDS, IDLE_LABEL, threadLead } from './teamIdle'
 import { notMovingOf } from './notMoving'
 import type { TeamIdleRead } from './teamIdle'
 import type { LettersRead } from './noReply'
-import { type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows, namesOf } from './handedOut'
+import { type HandedTask, type TaskList, HANDOFF_WINDOW, costTotal, handedOutOf, handoffRows, namesOf } from './handedOut'
 import { type BriefNote, NOTE_CAVEAT, noteByline } from './briefNotes'
 import { type Block, type Cell, type Read, type SessionManifest, muted } from './briefCells'
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
@@ -192,6 +192,23 @@ export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefi
 /** Whether something says how the item lands in commits: its Work key, commits listed by hand, or other lines' items
  *  that deliver it. 2026-12-05 STG sample line (5-approvals): items with only listed commits, all on PROD, read
  *  "not started · no Work key". */
+/**
+ * What a candidate (no round holds it) already has: its own commits, the commits of the items that deliver it (the
+ * ledger's evidence on them counts them), its tasks delivered back. Null: nothing yet, as far as was read.
+ */
+export function aheadText(e: LedgerEntry, tasks: readonly HandedTask[], tasksRead: boolean): string | null {
+  const gone = new Set(e.superseded ?? [])
+  const own = (e.evidence ?? []).filter(x => x.kind === 'commit' && !gone.has(x.ref)).length
+  const viaItems = (e.evidence ?? []).filter(x => x.kind === 'item' && Number(/\b(\d+) commits?\b/.exec(x.note ?? '')?.[1] ?? 0) > 0).map(x => x.ref)
+  const delivered = tasksRead ? tasksOfItem(e, tasks).filter(t => t.state === 'delivered' || t.state === 'accepted').length : 0
+  const parts = [
+    own ? `${own} commit${own === 1 ? '' : 's'}` : null,
+    viaItems.length ? `commits by ${viaItems.join(', ')}` : null,
+    delivered ? `${delivered} task${delivered === 1 ? '' : 's'} delivered` : null,
+  ].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+}
+
 const hasKey = (e: LedgerEntry) => Boolean(e.work?.length || e.commits?.length || e.delivered_by?.length)
 
 /** The items that deliver this one, by line: 5-approvals → I3, I5. */
@@ -452,8 +469,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // The candidates of this goal's rounds: open items in no round under it.
   const parentOf = new Map(allItems.map(e => [e.id, e.parent]))
   const hereCandidates = (read.data.candidates ?? []).filter(c => !goalId || parentOf.get(c.id) === goalId)
+  const entryOf = new Map(allItems.map(e => [e.id, e]))
   const rounds: PlanRounds | null = roundsOf(hereRounds, hereCandidates, roundItems, line, round, roundHref,
-    items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now)
+    items => stagesOf(items as LedgerEntry[], measureOf, hasKey, release.lineage, { served: 0, total: 0 }), now,
+    id => { const e = entryOf.get(id); return e ? aheadText(e, lineTasks, tasks?.ok === true) : null })
   const donePair = /(\d+) of (\d+)/.exec(bar.percentOf ?? '')
   const standardList = (l.standards ?? []).map(s => ({ id: short(s.id), title: s.title, text: s.reading?.reason ?? 'no reading', status: s.reading?.status ?? null }))
   const doneTotal = goalId && !cutByPlatform ? done.length : l.done?.count ?? done.length
@@ -510,7 +529,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(stuck ? [[{ text: stuck.text, span: 5 }]] : []),
     ],
     rounds: rounds ? roundRows(rounds) : [],
-    candidates: rounds ? [head('Candidates', rounds.candidates.length || 'none'), ...rounds.candidates.map(c => [{ text: c.title, sub: c.id }, { text: c.status ?? '–' }, muted('–'), muted('–'), c.added ? { text: `${agoText(c.added, now)} ago` } : muted('–')])] : [],
+    candidates: rounds ? [head('Candidates', rounds.candidates.length || 'none'), ...rounds.candidates.map(c => [{ text: c.title, sub: c.id }, { text: c.ahead && rounds.aheadOf ? `ahead of ${rounds.aheadOf}: ${c.ahead}` : c.status ?? '–' }, muted('–'), muted('–'), c.added ? { text: `${agoText(c.added, now)} ago` } : muted('–')])] : [],
     stages: stageRows(stages, bar.percent, donePair),
     rhythm: [head('Delivery rhythm', rhythm.reason ?? `${rhythm.commits} commits reached PROD in ${rhythm.releases} releases${rhythm.medianMinutes != null ? ` · commit to PROD median ${rhythm.medianMinutes} min` : ''}`),
       ...rhythm.rows.map(r => {

@@ -232,12 +232,14 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       // The round going on says the conclusion's count when the page counts that round (one number for one round);
       // a closed round says the count it closed with.
       const counted = v.now?.closing.round ?? null
+      const ahead = r.candidates.filter(c => c.ahead)
       const ofRound = (c: (typeof r.cards)[number]) => (c.when === 'now' && counted === c.id ? `${done} of ${total}` : c.main?.value)
       return card('plan-rounds', {
         size: 's', scope: v.goalShown?.id ?? 'Whole line',
         main: { value: r.picked, unit: cur && cur.id === r.picked ? 'now' : '' },
-        say: [past ? `${past.id} ${past.lines[0] ?? ''}`.trim() : null, `next: ${r.candidates.length} candidate${r.candidates.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
-        chart: { kind: 'steps', parts: r.cards.map(c => ({ label: c.when === 'next' ? 'Next' : c.id, sub: c.when === 'next' ? `${r.candidates.length} cand.` : frac(ofRound(c)), share: c.when === 'next' ? null : share(ofRound(c)) ?? 0, title: `${c.title} · ${c.when === 'now' && counted === c.id ? `${done} of ${total} done, as Conclusion counts it` : c.main ? `${c.main.value} ${c.main.label}` : c.tag}`, href: c.href })) },
+        // Candidates with work while the round going on is not closed: counted, never 0 (round review 12-06, m_01M94M25Z4).
+        say: [past ? `${past.id} ${past.lines[0] ?? ''}`.trim() : null, `next: ${r.candidates.length} candidate${r.candidates.length === 1 ? '' : 's'}`, ahead.length && r.aheadOf ? `${ahead.length} worked ahead of ${r.aheadOf}` : null].filter(Boolean).join(' · '),
+        chart: { kind: 'steps', parts: r.cards.map(c => ({ label: c.when === 'next' ? 'Next' : c.id, sub: c.when === 'next' ? `${r.candidates.length} cand.${ahead.length ? ` · ${ahead.length} ahead` : ''}` : frac(ofRound(c)), share: c.when === 'next' ? null : share(ofRound(c)) ?? 0, title: `${c.title} · ${c.when === 'now' && counted === c.id ? `${done} of ${total} done, as Conclusion counts it` : c.main ? `${c.main.value} ${c.main.label}` : c.tag}`, href: c.href })) },
       })
     },
     'plan-happening': () => {

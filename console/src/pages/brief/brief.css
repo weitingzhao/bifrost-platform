@@ -215,6 +215,8 @@
 .plan-round-items { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .plan-round-items li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .plan-round-items code { font-size: 12px; color: var(--muted-foreground); }
+/* A candidate with work before its round: a shape, not a colour (dashed outline, the plan's "not in a round" mark). */
+.plan-ahead { font-size: 11px; padding: 0 6px; border: 1px dashed var(--muted-foreground); border-radius: 4px; color: var(--foreground); white-space: nowrap; }
 /* How far it got and the rhythm (LANE-FACE2-STAGES): side by side from 1200 up (5:7), one above the other below. */
 .plan-delivery { grid-area: delivery; display: grid; gap: 10px 12px; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; }
 .plan-page > .plan-head { grid-area: head; margin: 0; }
