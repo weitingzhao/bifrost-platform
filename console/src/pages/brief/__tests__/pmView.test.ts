@@ -53,30 +53,31 @@ const byId = (cs: ReturnType<typeof cards>, id: string) => cs.find(c => c.id ===
 
 // Task m_01M963PTXW (2026-12-06, the plan page's Delivered card): the round's items and how far each got to PROD, one
 // row per item however many standards it moves, delivery words only, a ✓ or an empty box. The main number counts items
-// with every commit on PROD; whether they hold once live is the owed page's, behind the verify link.
+// with every commit on PROD; whether they hold once live is the owed page's, behind the verify link. Returned
+// m_01M967FTGE (PROD 11:50 CT): I23 and I21 sat folded outside the list and the number; every item of the round counts.
 describe('pm-view: Delivered, the round\'s items on PROD', () => {
   const c = () => byId(cards(base(served())), 'plan-conclusion')
-  it('lists each moving item once, no standard heads: I12 not started, I13 on PROD, I21 folded last', () => {
+  it('lists every item of the round once, no heads, not on PROD first: I12, I21 (moves no standard), I13', () => {
     expect(c().name).toBe('Delivered')
-    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I13', 'g-rest', 'rest-I21'])
+    expect(c().table!.rows.map(r => r.id)).toEqual(['i-I12', 'i-I21', 'i-I13'])
     expect(c().table!.rows.find(r => r.id === 'i-I13')!.cells.map(x => x.text)).toEqual(['✓', 'I13 item I13', 'on PROD', '–'])
     expect(c().table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', 'not started'])
   })
   it('counts items on PROD of all, with the share beside', () => {
-    expect(c().main).toEqual({ value: '1 of 2', unit: 'on PROD', pct: '50%' })
+    expect(c().main).toEqual({ value: '1 of 3', unit: 'on PROD', pct: '33%' })
   })
   // The acceptance: an item with every commit on PROD that the audit has not judged counts as delivered.
   it('counts an item on PROD the audit has not judged as delivered', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 3, total: 3 }, accepted_at: null })
-    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 2', unit: 'on PROD', pct: '100%' })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '2 of 3', unit: 'on PROD', pct: '67%' })
   })
   // Negative control: some of its commits on PROD is not delivered.
   it('does not count an item with some of its commits on PROD', () => {
     const l = base(served())
     for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { progress: { done: 2, total: 3 } })
     const k = byId(cards(l), 'plan-conclusion')
-    expect(k.main.value).toBe('1 of 2')
+    expect(k.main.value).toBe('1 of 3')
     expect(k.table!.rows.find(r => r.id === 'i-I12')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I12 item I12', '2 of 3 commits on PROD'])
   })
   it('links to the owed page with the share the audit reached of the items on PROD', () => {
@@ -94,24 +95,24 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     for (const e of l.items!) if (e.id.endsWith('/I12')) e.standards = [`${L}/S5`, `${L}/S6`]
     const k = byId(cards(l), 'plan-conclusion')
     expect(k.table!.rows.filter(r => r.id.endsWith('-I12')).map(r => r.id)).toEqual(['i-I12'])
-    expect(k.main.value).toBe('1 of 2')
+    expect(k.main.value).toBe('1 of 3')
   })
   it('carries no rounds line and no old totals line', () => {
     expect(c().side!.join(' ')).not.toMatch(/→|measured \d+ of/)
-    expect(c().foot).toEqual(['2 items on the list · 1 more in the round'])
+    expect(c().foot).toEqual(['3 items in R2'])
   })
-  it('puts the round\'s items that hold no standard last, in a group folded at first', () => {
+  // An item of the round that moves no standard is a row like any other: nothing folds.
+  it('folds nothing: the item moving no standard is a row, counted', () => {
     const t = c().table!
-    expect(t.rows.find(r => r.id === 'g-rest')!.group).toMatchObject({ text: 'in the round, not on the list', aside: '1', fold: true })
-    expect(t.rows.find(r => r.id === 'rest-I21')!.under).toBe('g-rest')
+    expect(t.rows.some(r => r.group)).toBe(false)
+    expect(t.rows.find(r => r.id === 'i-I21')!.cells.slice(0, 3).map(x => x.text)).toEqual(['☐', 'I21 item I21', 'not started'])
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
-    expect(html).toContain('aria-expanded="false"')
-    expect(html).not.toContain('I21 item I21')
-    expect(html).toContain('I12 item I12')
+    expect(html).not.toContain('aria-expanded')
+    expect(html).toContain('I21 item I21')
   })
   // Negative control: a past round lists only what it closed on.
   it('adds no such group to a past round', () => {
-    expect(byId(cards(base(served()), 'R1'), 'plan-conclusion').table!.rows.some(r => r.id === 'g-rest')).toBe(false)
+    expect(byId(cards(base(served()), 'R1'), 'plan-conclusion').table!.rows.some(r => r.id === 'i-I21')).toBe(false)
   })
   // Only ✓ and ☐; no audit, acceptance or observation word anywhere on the card.
   it('draws only the two ticks and no verify word but the link', () => {
@@ -405,9 +406,12 @@ describe('pm-view: delivery words, one case each', () => {
     expect(c[2].text).toBe('blocked · 8-3-metrics')
   })
   // CoS m_01M95CW8VZ 2026-12-06: I24 and I13 waited on another line's item with their own commits in.
-  it('☐ on PROD · waits on <item>: own commits all on PROD, another line delivers the rest', () => {
+  // Returned m_01M967FTGE: I24 drew an empty box with "on PROD · waits on 8-2-comm-desk/I40", cut at 390 to "on
+  // PROD · waits o…". A row with an empty box never starts with on PROD; its own commits are said on hover.
+  it('☐ waits on <item>: own commits all on PROD, another line delivers the rest', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }))
-    expect([c[0].text, c[2].text]).toEqual(['☐', 'on PROD · waits on 8-3-metrics/I9'])
+    expect([c[0].text, c[2].text]).toEqual(['☐', 'waits on 8-3-metrics/I9'])
+    expect(c[2].title).toBe('own commits on PROD; waits on 8-3-metrics/I9')
   })
   // Negative control for the case above: commits not all in yet, it still reads k of n.
   it('☐ k of n: delivered_by set but its own commits not all on PROD', () => {
@@ -415,10 +419,15 @@ describe('pm-view: delivery words, one case each', () => {
     expect([c[0].text, c[2].text]).toEqual(['☐', '5 of 18 commits on PROD'])
   })
   // CoS m_01M959BSP1 (PROD 12-06 03:05 CT, I24 18 of 18 under ○ while the line said more was to come).
-  it('☐ on PROD · more to come: every commit so far on PROD and the ledger says more', () => {
+  it('☐ more to come: every commit so far on PROD and the ledger says more', () => {
     const c = rowOf(l => setItem(l, 'I12', { progress: { done: 18, total: 18 }, status_reason: 'all 18 commits on PROD or applied; more to come (more)', text: 'the Owed page' }))
-    expect([c[0].text, c[2].text]).toEqual(['☐', 'on PROD · more to come'])
-    expect(c[2].title).toBe('still owed: the Owed page')
+    expect([c[0].text, c[2].text]).toEqual(['☐', 'more to come'])
+    expect(c[2].title).toBe('own commits on PROD; still owed: the Owed page')
+  })
+  // Every empty-box row of the fixture with each word: none starts with on PROD.
+  it('never starts an empty box\'s state with on PROD', () => {
+    const k = byId(cards(base(served(false))), 'plan-conclusion')
+    for (const r of k.table!.rows.filter(x => x.cells[0]?.text === '☐')) expect(r.cells[2].text).not.toMatch(/^on PROD/)
   })
   // CoS task m_01M95J0PNG: I20, read 部分 by the audit with every commit on PROD. Delivered says delivery only.
   it('✓ on PROD: the audit read it partly, its commits all on PROD', () => {
@@ -520,7 +529,8 @@ describe('pm-view: the punch list at a phone width', () => {
   it('draws the tick in its colour without a dot, the empty box uncoloured', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
     expect(html).toMatch(/<td title="on PROD" data-s="done" data-tick="">✓<\/td>/)
-    expect(html).toMatch(/<td title="not on PROD yet" data-tick="">☐<\/td>/)
+    // Returned m_01M967FTGE: the ☐ glyph read smaller than ✓; the box is drawn by the stylesheet at the tick's size.
+    expect(html).toMatch(/<td title="not on PROD yet" data-tick="" data-box=""><span class="card-box" role="img" aria-label="not on PROD yet"><\/span><\/td>/)
   })
   it('leaves out the start date when today sits on it, and keeps it otherwise (control)', () => {
     const span = (now: string) => renderToStaticMarkup(createElement(CardGrid, { cards: [{ id: 'x', name: 'x', size: 'hero', main: { value: '1', unit: '' }, say: '', exceptions: [], chart: null, beside: { kind: 'span', start: '2026-12-05T09:00:00Z', end: '2026-12-10T06:00:00Z', now: Date.parse(now), marks: [] } } as never] }))

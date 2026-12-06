@@ -45,7 +45,7 @@ export type CardGroup = { /** Unique within its section (two mixed groups may sh
 
 /** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */
-export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean }
+export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean; /** An empty box drawn by the stylesheet at the tick's size; the text stays for the text face. */ box?: boolean }
 /** A table under the hero's number: one row per thing it counts (a close condition), its columns named once. */
 export type CardTable = {
   columns: string[]

@@ -16,8 +16,8 @@ export const DELIVERY_WORDS: { word: string; means: string }[] = [
   { word: '✓ on PROD', means: 'every commit of it is on PROD' },
   { word: '☐ k of n commits on PROD', means: 'being done; that many of its commits reached PROD' },
   { word: '☐ on main, not on STG', means: 'its commits wait to land or to be released' },
-  { word: '☐ on PROD · more to come', means: 'every commit so far is on PROD; the line says more is to come' },
-  { word: '☐ on PROD · waits on <item>', means: 'its own commits are on PROD; it waits on an item another line delivers' },
+  { word: '☐ more to come', means: 'its commits so far are on PROD; the line says more is to come' },
+  { word: '☐ waits on <item>', means: 'its own commits are on PROD; it waits on an item another line delivers' },
   { word: '☐ blocked · <seat>', means: 'waits on that seat' },
   { word: '☐ not started', means: 'no commit of it on PROD yet' },
 ]
@@ -29,8 +29,8 @@ export type DeliveryState = { delivered: boolean; text: string; /** blocked, not
  *  an item the audit has not judged counts all the same. stage: the item's release stage words, when served. */
 export function deliveryStateOf(f: MovingFacts, stage?: string | null): DeliveryState {
   const all = f.progress != null && f.progress.total > 0 && f.progress.done >= f.progress.total
-  if (f.more != null) return { delivered: false, text: 'on PROD · more to come', rank: 3, title: `still owed: ${f.more}` }
-  if (f.waitsOn?.length) return { delivered: false, text: `on PROD · waits on ${f.waitsOn.join(', ')}`, rank: 3 }
+  if (f.more != null) return { delivered: false, text: 'more to come', rank: 3, title: `own commits on PROD; still owed: ${f.more}` }
+  if (f.waitsOn?.length) return { delivered: false, text: `waits on ${f.waitsOn.join(', ')}`, rank: 3, title: `own commits on PROD; waits on ${f.waitsOn.join(', ')}` }
   if (f.acceptedAt || f.shipped || all) return { delivered: true, text: 'on PROD', rank: 4 }
   if (f.status === 'boundary') {
     const on = f.waitOn?.[0]?.trim()

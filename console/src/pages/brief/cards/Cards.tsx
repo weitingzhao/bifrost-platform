@@ -306,9 +306,9 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
         ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
-              const inner = x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'not yet'} /> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
-                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
+                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}
                 </td>
               )

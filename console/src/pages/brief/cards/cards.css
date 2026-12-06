@@ -236,6 +236,8 @@
 }
 .cards .card-table[data-cols="4"] td { padding-top: 2px; padding-bottom: 2px; }
 .cards .card-table td[data-tick] { color: var(--c); text-overflow: clip; }
+/* The empty box beside ✓, as big as the tick reads: a square in the text's colour (task m_01M963PTXW). */
+.cards .card-table td[data-box] .card-box { display: inline-block; width: .8em; height: .8em; border: 1.5px solid var(--foreground); border-radius: 2px; vertical-align: -0.05em; box-sizing: border-box; }
 .cards .card-table[data-cols="4"] tr.card-table-g th { padding-top: 6px; padding-bottom: 2px; }
 
 /* Fields the reads do not carry yet: dashed, never a 0 (plan pm-view, impl-brief rules). */
