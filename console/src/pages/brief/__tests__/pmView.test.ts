@@ -99,6 +99,7 @@ describe('pm-view: Closes when, the punch list', () => {
   // CoS m_01M959BSP1: the rounds line and the old totals line disagreed with the list; the card says the list's numbers only.
   it('carries no rounds line and no old totals line', () => {
     expect(c().side!.join(' ')).not.toMatch(/→|measured \d+ of/)
+    expect(c().foot).toEqual(['2 items on the list · 1 more in the round'])
   })
   it('puts the round\'s items that hold no standard last, in a group folded at first', () => {
     const t = c().table!
@@ -380,6 +381,11 @@ describe('pm-view: punch words, one case each', () => {
   const setItem = (l: LedgerLine, id: string, over: Record<string, unknown>) => { for (const e of l.items!) if (e.id.endsWith(`/${id}`)) Object.assign(e, over) }
   it('✓ accepted: on PROD and accepted_at set', () => {
     const c = rowOf(l => setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' }), 'S5-I13')
+    expect([c[0].text, c[2].text]).toEqual(['✓', 'accepted'])
+  })
+  // PROD 2026-12-06 03:46 CT, round=R2: I14 carried accepted_at and read "0 of 7 commits on PROD". Acceptance ticks it.
+  it('✓ accepted: the audit accepted it, whatever its commits read', () => {
+    const c = rowOf(l => setItem(l, 'I12', { accepted_at: '2026-12-05T12:00:00Z', progress: { done: 0, total: 7 } }))
     expect([c[0].text, c[2].text]).toEqual(['✓', 'accepted'])
   })
   it('◐ on PROD · not accepted: on PROD, accepted_at served and empty', () => {

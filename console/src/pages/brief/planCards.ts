@@ -412,7 +412,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         columns: ['', 'Item', 'State', 'Until'], rows: tableRows,
         legend: { note: PUNCH_RULE, groups: [{ head: 'Punch list', words: PUNCH_WORDS }], fold: true },
       },
-      foot: [`${total} items = ${total - others} this line + ${others} other lines`],
+      // The list's own counts (CoS m_01M95B0RFS: the old totals disagreed with it).
+      foot: [`${n} items on the list${rest.length ? ` · ${rest.length} more in the round` : ''}`],
     })
   }
 

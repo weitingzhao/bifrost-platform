@@ -42,6 +42,8 @@ const day = (iso: string) => DAY.format(new Date(iso))
 const auditMark = (f: MovingFacts, else_: Mark): Mark => (f.status === 'fail' ? 'you' : f.status === 'warn' && !f.overdue ? 'idle' : else_)
 
 export function punchOf(f: MovingFacts): PunchState {
+  // The audit's acceptance ticks the row whatever the commits read (PROD 12-06 R2: I14 accepted, read 0 of 7 commits).
+  if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
   if (f.shipped) {
     if (f.acceptedAt === undefined) return { kind: 'on PROD', text: 'on PROD', mark: auditMark(f, 'doing'), tick: '◐', owed: true }
     if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
