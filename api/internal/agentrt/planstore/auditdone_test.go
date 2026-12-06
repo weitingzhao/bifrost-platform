@@ -91,3 +91,49 @@ func TestNewestConclusionByReadsOnlyTheNamedWriters(t *testing.T) {
 		t.Fatalf("the auditors' conclusion: %+v %v %v", c, found, err)
 	}
 }
+
+// Origin: PROD 2026-12-06, GET /ledger/lines past 10 s: the ledger asked
+// NewestConclusion once per item, each a scan of every verify body.
+// NewestConclusionsBy answers every subject from one read with the same
+// conclusion NewestConclusionBy gives each: the newest by the named writers,
+// of that kind, and an id is not matched by another that starts with it.
+func TestNewestConclusionsMatchesThePerSubjectRead(t *testing.T) {
+	w := newKernelWorld(t)
+	planstore.SetAuditors(func() []string { return []string{"controller"} })
+	t.Cleanup(func() { planstore.SetAuditors(nil) })
+	put := func(by, kind, id, verdict string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"schema": planstore.AuditSchema, "subject": map[string]any{"kind": kind, "id": id}, "verdict": verdict})
+		ok(t, eventlog.InTx(ctxOf(t), w.rt, func(tx pgx.Tx) error {
+			_, err := artifact.PutArtifact(ctxOf(t), tx, by, "verify", "application/json", body)
+			return err
+		}))
+		time.Sleep(5 * time.Millisecond)
+	}
+	put("controller", "ledger_item", "9-x/I1", planstore.AuditReached)
+	put("controller", "ledger_item", "9-x/I1", "没达到") // newer stands
+	put("controller", "ledger_item", "9-x/I10", "部分")
+	put("owner", "ledger_item", "9-x/I2", planstore.AuditReached) // not an auditor
+	put("controller", "law_standard", "9-x/I3", planstore.AuditReached)
+
+	all, err := planstore.NewestConclusions(ctxOf(t), w.rt, "ledger_item")
+	ok(t, err)
+	for _, id := range []string{"9-x/I1", "9-x/I10", "9-x/I2", "9-x/I3"} {
+		one, found, err := planstore.NewestConclusion(ctxOf(t), w.rt, "ledger_item", id)
+		ok(t, err)
+		got, in := all[id]
+		if in != found || got.Verdict != one.Verdict || got.Artifact != one.Artifact {
+			t.Fatalf("%s: batch %+v %v, per subject %+v %v", id, got, in, one, found)
+		}
+	}
+	// Positive control for the comparison above: the batch is not empty.
+	if all["9-x/I1"].Verdict != "没达到" || all["9-x/I10"].Verdict != "部分" || len(all) != 2 {
+		t.Fatalf("batch read %+v", all)
+	}
+	// The named writers alone, as NewestConclusionBy.
+	by, err := planstore.NewestConclusionsBy(ctxOf(t), w.rt, "ledger_item", []string{"owner"})
+	ok(t, err)
+	if len(by) != 1 || by["9-x/I2"].Verdict != planstore.AuditReached {
+		t.Fatalf("by owner %+v", by)
+	}
+}

@@ -542,7 +542,7 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 			if mail, err := coordassembly.CoordReadRecipientMail(ctx, db, l.Thread, "", now); err == nil {
 				l.Unread, l.LastMailReadAt = mail.Unread, mail.LastReadAt
 			}
-			if sts, err := coordassembly.CoordSeatStatuses(ctx, db, now.AddDate(0, 0, -30)); err == nil {
+			if sts, err := pageMemoOf(ctx, "seat-statuses", bind3(coordassembly.CoordSeatStatuses, ctx, db, now.AddDate(0, 0, -30))); err == nil {
 				for _, st := range sts {
 					if st.Seat == l.Thread {
 						at := st.At
@@ -580,15 +580,32 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 					judge = "plan"
 				}
 			}
+			var who []string
+			if judge != "" {
+				for _, st := range seats {
+					if st.Thread != "" && st.Ended == "" && (st.Domain == judge || slices.Contains(st.AlsoDomains, judge)) {
+						who = append(who, st.Thread)
+					}
+				}
+			}
+			// A page reads every conclusion once, per judge, and looks the
+			// item up (ledger PageMemo); a read outside a page asks per item.
+			if ownerassembly.LedgerInPage(ctx) {
+				all, err := pageMemoOf(ctx, "audit:"+judge, func() (map[string]ownerassembly.PlanConclusion, error) {
+					if judge == "" {
+						return ownerassembly.PlanNewestConclusions(ctx, db, "ledger_item")
+					}
+					return ownerassembly.PlanNewestConclusionsBy(ctx, db, "ledger_item", who)
+				})
+				if err != nil {
+					return ownerassembly.LedgerVerdict{}, false, err
+				}
+				c, found := all[item]
+				return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, found, nil
+			}
 			if judge == "" {
 				c, ok, err := ownerassembly.PlanNewestConclusion(ctx, db, "ledger_item", item)
 				return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
-			}
-			var who []string
-			for _, st := range seats {
-				if st.Thread != "" && st.Ended == "" && (st.Domain == judge || slices.Contains(st.AlsoDomains, judge)) {
-					who = append(who, st.Thread)
-				}
 			}
 			c, ok, err := ownerassembly.PlanNewestConclusionBy(ctx, db, "ledger_item", item, who)
 			return ownerassembly.LedgerVerdict{Verdict: c.Verdict, At: c.At, Ref: c.Artifact}, ok, err
@@ -1002,4 +1019,20 @@ func (s *Server) agentRuntimeSchema() map[string]any {
 		return (*schemawatch.Watch)(nil).Health()
 	}
 	return s.agentRuntime.schema.Health()
+}
+
+// pageMemoOf is ledger PageMemo typed: fill's value once per ledger page
+// read, or fill itself when ctx is not a page read's.
+func pageMemoOf[T any](ctx context.Context, key string, fill func() (T, error)) (T, error) {
+	v, ok, err := ownerassembly.LedgerPageMemo(ctx, key, func() (any, error) { return fill() })
+	if !ok {
+		return fill()
+	}
+	t, _ := v.(T)
+	return t, err
+}
+
+// bind3 is f with its three arguments bound, for pageMemoOf.
+func bind3[A, B, C, T any](f func(A, B, C) (T, error), a A, b B, c C) func() (T, error) {
+	return func() (T, error) { return f(a, b, c) }
 }

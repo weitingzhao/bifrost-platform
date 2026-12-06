@@ -12,7 +12,7 @@ import (
 // what it needs (evalreadings ledger.verify.daily).
 func (rt Routes) LineRollups(ctx context.Context) (map[string]Rollup, error) {
 	ctx = context.WithValue(ctx, readingDeadlineKey{}, time.Now().Add(readingWait))
-	ctx = context.WithValue(ctx, commitsUnreadKey{}, new(string))
+	ctx = withPageMemo(context.WithValue(ctx, commitsUnreadKey{}, new(string)))
 	latest, all, commits, err := rt.load(ctx)
 	if err != nil {
 		return nil, err

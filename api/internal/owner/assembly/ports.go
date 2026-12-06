@@ -14,6 +14,7 @@ import (
 // the approvals domain lends a standard.
 type (
 	LedgerRoutes       = lineledger.Routes
+	PlanConclusion     = planstore.Conclusion
 	LedgerEvidence     = lineledger.Evidence
 	LedgerCommit       = lineledger.Commit
 	LedgerLiveness     = lineledger.Liveness
@@ -86,16 +87,20 @@ type (
 )
 
 var (
-	PlanLawPlans           = planstore.LawPlans
-	PlanLawStandardGrades  = planstore.LawStandardGrades
-	PlanNewestConclusion   = planstore.NewestConclusion
-	PlanNewestConclusionBy = planstore.NewestConclusionBy
-	PlanSetAuditors        = planstore.SetAuditors
-	PlanSetReadings        = planstore.SetReadings
-	PlanBindExternalWork   = planstore.BindPlanExternalWork
-	ErrPlanAsk             = planstore.ErrAsk
-	ErrPlanBusy            = planstore.ErrBusy
-	ErrPlanNotOwner        = planstore.ErrNotOwner
+	PlanLawPlans            = planstore.LawPlans
+	PlanLawStandardGrades   = planstore.LawStandardGrades
+	PlanNewestConclusion    = planstore.NewestConclusion
+	PlanNewestConclusionBy  = planstore.NewestConclusionBy
+	PlanNewestConclusions   = planstore.NewestConclusions
+	PlanNewestConclusionsBy = planstore.NewestConclusionsBy
+	LedgerInPage            = lineledger.InPage
+	LedgerPageMemo          = lineledger.PageMemo
+	PlanSetAuditors         = planstore.SetAuditors
+	PlanSetReadings         = planstore.SetReadings
+	PlanBindExternalWork    = planstore.BindPlanExternalWork
+	ErrPlanAsk              = planstore.ErrAsk
+	ErrPlanBusy             = planstore.ErrBusy
+	ErrPlanNotOwner         = planstore.ErrNotOwner
 )
 
 // The approvals domain's actions catalog and approval service (api/internal/actions,

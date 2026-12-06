@@ -625,7 +625,7 @@ type commitsUnreadKey struct{}
 // context deadline is, whatever clock the page reads states by).
 func (Routes) withReadingWait(r *http.Request) *http.Request {
 	ctx := context.WithValue(r.Context(), readingDeadlineKey{}, time.Now().Add(readingWait))
-	return r.WithContext(context.WithValue(ctx, commitsUnreadKey{}, new(string)))
+	return r.WithContext(withPageMemo(context.WithValue(ctx, commitsUnreadKey{}, new(string))))
 }
 
 func (rt Routes) reading(ctx context.Context, r *ReadingRef) *ReadingView {
@@ -842,6 +842,7 @@ type Doing struct {
 // or no entries. Open is the line's page's own judgement, from the same
 // evidence. For other domains in process (the workforce's doing column).
 func (rt Routes) Doing(ctx context.Context, line string) (*Doing, error) {
+	ctx = withPageMemo(ctx)
 	latest, all, commits, err := rt.load(ctx)
 	if err != nil {
 		return nil, err
@@ -854,6 +855,7 @@ func (rt Routes) Doing(ctx context.Context, line string) (*Doing, error) {
 // nil. For a page of many lines (the workforce), where Doing per line would
 // read the whole ledger once per line.
 func (rt Routes) Doings(ctx context.Context, lines []string) (map[string]*Doing, error) {
+	ctx = withPageMemo(ctx)
 	latest, all, commits, err := rt.load(ctx)
 	if err != nil {
 		return nil, err
