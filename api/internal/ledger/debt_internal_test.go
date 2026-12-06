@@ -168,3 +168,31 @@ func TestDebtOldestDays(t *testing.T) {
 		t.Fatalf("incomplete walk: %v", got["oldest_days"])
 	}
 }
+
+// Origin: task m_01M96GSQ33KDC490ENYTWQ40RG (2026-12-06, 10-cockpit/I34): the
+// repayment page lists every line's debts by date, and the all-lines read had
+// counts only. entries=true answers each entry with its owning line and date;
+// without it the read stays counts only (its control).
+func TestDebtAllLinesEntriesCarryLineAndDate(t *testing.T) {
+	added := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	rt := debtRoutes(func(context.Context) (DebtSource, bool, error) {
+		return DebtSource{Text: []byte(debtFixture), Ages: map[string]DebtAge{"TD-602": {Commit: "c1", At: added}}}, true, nil
+	})
+	if _, ok := getDebt(t, rt, "")["entries"]; ok {
+		t.Fatal("entries without entries=true")
+	}
+	es, _ := getDebt(t, rt, "?entries=true")["entries"].([]any)
+	if len(es) != 3 {
+		t.Fatalf("entries: %v", es)
+	}
+	a, b, c := es[0].(map[string]any), es[1].(map[string]any), es[2].(map[string]any)
+	if a["id"] != "TD-602" || a["line"] != "0-2-catalog" || a["first_seen"].(map[string]any)["at"] != "2026-11-20T09:00:00Z" {
+		t.Fatalf("TD-602: %v", a)
+	}
+	if b["line"] != "5-approvals" || b["first_seen"] != nil {
+		t.Fatalf("TD-604: %v", b)
+	}
+	if _, ok := c["line"]; ok {
+		t.Fatalf("TD-700 names no domain, so no line: %v", c)
+	}
+}

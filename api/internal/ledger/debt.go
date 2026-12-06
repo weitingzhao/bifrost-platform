@@ -56,6 +56,9 @@ type DebtEntry struct {
 	Evidence string `json:"evidence,omitempty"`
 	Fix      string `json:"fix,omitempty"`
 	Ratchet  string `json:"ratchet,omitempty"`
+	// Line is the line (seat id) whose domains own the entry; set only on
+	// the all-lines read with entries=true, empty when no line owns it.
+	Line string `json:"line,omitempty"`
 	// FirstSeen is when the entry first appeared in the file (the map's
 	// walk of its history); absent while the walk is not complete or when
 	// the walk never saw it added: not a guess.
@@ -207,6 +210,31 @@ func (d debtRead) of(line string) []DebtEntry {
 	return out
 }
 
+// withLines answers every entry with the line that owns its domain; a
+// domain two lines claim goes to the first line by id, so the answer does not
+// move from read to read.
+func (d debtRead) withLines() []DebtEntry {
+	owner := map[string]string{}
+	lines := make([]string, 0, len(d.domains))
+	for l := range d.domains {
+		lines = append(lines, l)
+	}
+	sort.Strings(lines)
+	for _, l := range lines {
+		for _, dom := range d.domains[l] {
+			if _, ok := owner[dom]; !ok {
+				owner[dom] = l
+			}
+		}
+	}
+	out := make([]DebtEntry, len(d.entries))
+	for i, e := range d.entries {
+		e.Line = owner[e.Domain]
+		out[i] = e
+	}
+	return out
+}
+
 // count answers the line's debt count, nil when not measured.
 func (d debtRead) count(line string) *int {
 	if !d.measured() {
@@ -249,8 +277,10 @@ func oldestDebt(es []DebtEntry, now time.Time) (id string, days *int) {
 
 // HandleDebt is GET /ledger/debt?line=: the line's debts, each with its id,
 // title, state, evidence and ratchet; without line, the count by domain and
-// the entries that name none. Both carry oldest_id and oldest_days (null
-// while no entry is dated).
+// the entries that name none; with entries=true also every entry, each with
+// its line and first_seen, in file order (task m_01M96GSQ33KDC490ENYTWQ40RG:
+// a page lists the debts of all lines by date without one read per line).
+// Both carry oldest_id and oldest_days (null while no entry is dated).
 func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 	d := rt.readDebt(r.Context())
 	if !d.measured() {
@@ -281,6 +311,10 @@ func (rt Routes) HandleDebt(w http.ResponseWriter, r *http.Request) {
 		byDomain[e.Domain]++
 	}
 	oid, odays := oldestDebt(d.entries, rt.now())
-	rt.Host.JSON(w, http.StatusOK, map[string]any{"measured": true, "count": len(d.entries), "by_domain": byDomain,
-		"no_domain": none, "source": src, "oldest_id": oid, "oldest_days": odays})
+	body := map[string]any{"measured": true, "count": len(d.entries), "by_domain": byDomain,
+		"no_domain": none, "source": src, "oldest_id": oid, "oldest_days": odays}
+	if boolParam(r, "entries") {
+		body["entries"] = d.withLines()
+	}
+	rt.Host.JSON(w, http.StatusOK, body)
 }
