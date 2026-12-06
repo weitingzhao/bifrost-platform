@@ -82,6 +82,15 @@ describe('plan cards', () => {
       expect(c.second).toBeUndefined()
     } finally { Object.assign(ledger, { rollup: saved }) }
   })
+  // 2026-12-06, PROD check of m_01M96N1DDY: the whole line read 31 of 42 delivered and its foot said 38 items, the
+  // page's own count, which leaves out what past rounds took in from other lines. The foot takes the rollup's total.
+  it('counts the whole line\'s items as the rollup does, not as the page lists them', () => {
+    const saved = ledger.rollup
+    Object.assign(ledger, { rollup: { ...saved, items_total: 12, items_delivered: 3, percent_delivered: 25, left_ids: ['5-approvals/I3'] } })
+    try {
+      expect(byId('plan-conclusion').foot![0]).toBe('12 items in the ledger\'s rollup')
+    } finally { Object.assign(ledger, { rollup: saved }) }
+  })
   // Negative control: a rollup with no delivery is said not measured, not worked out from the items' states.
   it('says the whole line\'s delivery is not measured when the rollup serves none', () => {
     const c = byId('plan-conclusion')

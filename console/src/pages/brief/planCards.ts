@@ -482,7 +482,8 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       ] } : null,
       // Whole line: each open goal a row; the closed ones fold into one row (LANE-PLAN-ARCHIVE-FOLD), as the ledger reads them.
       ...(v.goalRows.length ? { table: goalTable() } : {}),
-      foot: [`${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
+      // The count is the rollup's when it serves one: the page's own list leaves out what past rounds took in from other lines.
+      foot: [lineDl ? `${lineDl.of} items in the ledger's rollup` : `${total} items = ${total - others} this line + ${others} other lines`, `measured by the system ${measuredN} of ${measuredOf} open`],
     })),
     'plan-items': () => (round ? itemsByHold() : card('plan-items', {
       size: 'list',
