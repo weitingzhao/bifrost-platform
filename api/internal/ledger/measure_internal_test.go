@@ -432,6 +432,8 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 	acc := newAcceptance()
 	for _, iv := range []ItemView{
 		item("l/I1", State{Status: StateOK, AcceptedAt: &now}, MeasuredByCommits),
+		// Accepted and still verifying: counted in both, as the rollup counts its stage (m_01M968WN0FCHASA452FEW5BPAM).
+		item("l/I9", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1, AcceptedAt: &now}, MeasuredByReading),
 		item("l/I2", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due1}, MeasuredByReading),
 		item("l/I3", State{Status: StatePending, Stage: StageShippedVerifying, VerifyDue: &due2}, MeasuredByReading),
 		item("l/I4", State{Status: StateWarn, Stage: StageVerifyOverdue}, MeasuredByReading),
@@ -444,7 +446,7 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 	} {
 		acc.add(iv)
 	}
-	want := Acceptance{Accepted: 1, AcceptedIDs: []string{"l/I1"}, ShippedVerifying: 2, ShippedVerifyingIDs: []string{"l/I2", "l/I3"}, NextVerifyDue: &due2,
+	want := Acceptance{Accepted: 2, AcceptedIDs: []string{"l/I1", "l/I9"}, ShippedVerifying: 3, ShippedVerifyingIDs: []string{"l/I9", "l/I2", "l/I3"}, NextVerifyDue: &due2,
 		VerifyOverdue: 1, VerifyOverdueIDs: []string{"l/I4"}, ShippedUnrequested: 1, ShippedUnrequestedIDs: []string{"l/I5"}}
 	if !reflect.DeepEqual(acc, want) {
 		t.Fatalf("acceptance %+v, want %+v", acc, want)
@@ -452,7 +454,7 @@ func TestAcceptanceCountsWhereEachShippedItemStands(t *testing.T) {
 	var sum Acceptance
 	sum.merge(acc)
 	sum.merge(Acceptance{ShippedUnrequested: 2})
-	if sum.ShippedUnrequested != 3 || sum.Accepted != 1 || sum.NextVerifyDue == nil || !sum.NextVerifyDue.Equal(due2) || sum.AcceptedIDs != nil {
+	if sum.ShippedUnrequested != 3 || sum.Accepted != 2 || sum.NextVerifyDue == nil || !sum.NextVerifyDue.Equal(due2) || sum.AcceptedIDs != nil {
 		t.Fatalf("sum %+v", sum)
 	}
 }

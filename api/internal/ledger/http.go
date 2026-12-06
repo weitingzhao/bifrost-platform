@@ -81,7 +81,11 @@ type LineView struct {
 // verifying, verify overdue, and shipped with nothing to accept it by: status
 // ok, no accepted_at, no audit conclusion and no standard with a reading, so
 // nobody asked for the check and the audit does not see it either
-// (m_01M964HREFDVGKF7XA0J5QDS9N, the audit progress page).
+// (m_01M964HREFDVGKF7XA0J5QDS9N, the audit progress page). shipped_verifying
+// and verify_overdue count the items by stage, as the rollup's
+// items_shipped_verifying and items_verify_overdue do; an item accepted by the
+// audit whose standard's reading is still verifying is counted in accepted too
+// (m_01M968WN0FCHASA452FEW5BPAM: 10-cockpit read 1 against the rollup's 3).
 type Acceptance struct {
 	Accepted              int        `json:"accepted"`
 	AcceptedIDs           []string   `json:"accepted_ids"`
@@ -106,7 +110,6 @@ func (a *Acceptance) add(iv ItemView) {
 	if iv.AcceptedAt != nil {
 		a.Accepted++
 		a.AcceptedIDs = append(a.AcceptedIDs, iv.ID)
-		return
 	}
 	switch iv.Stage {
 	case StageShippedVerifying:
@@ -122,7 +125,7 @@ func (a *Acceptance) add(iv ItemView) {
 		a.VerifyOverdueIDs = append(a.VerifyOverdueIDs, iv.ID)
 		return
 	}
-	if iv.Status != StateOK || iv.MeasuredBy == MeasuredByReading {
+	if iv.AcceptedAt != nil || iv.Status != StateOK || iv.MeasuredBy == MeasuredByReading {
 		return
 	}
 	for _, ev := range iv.Evidence {
