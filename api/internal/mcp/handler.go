@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
@@ -22,7 +23,12 @@ func NewHandler() *Handler {
 }
 
 func (h *Handler) HandleTools(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, ToolsResponseNow())
+	resp := ToolsResponseNow()
+	if strings.HasPrefix(resp.TextSource, MismatchPrefix) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "MCP tool text " + resp.TextSource})
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (h *Handler) HandleStatus(w http.ResponseWriter, _ *http.Request) {

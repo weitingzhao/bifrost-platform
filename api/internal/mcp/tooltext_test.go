@@ -22,27 +22,75 @@ func resetToolText(t *testing.T) {
 	t.Cleanup(reset)
 }
 
-// TD-612 (2026-12-05): tools.json no longer carries descriptions; the catalog takes them from the file the
-// image is built with. A tool the file lacks has an empty description, never a guessed one.
-func TestCatalogTakesDescriptionsFromTheToolTextFile(t *testing.T) {
-	resetToolText(t)
+// fullToolText writes a text file for every tool in tools.json, each described "About <name>.", and points
+// ToolTextEnv at it; edit changes the document first.
+func fullToolText(t *testing.T, edit func(tools []map[string]any) []map[string]any) string {
+	t.Helper()
+	var tools []map[string]any
+	for _, st := range structureTools() {
+		tools = append(tools, map[string]any{"name": st.Name, "description": "About " + st.Name + ".", "params": []string{}, "consequence_note": false})
+	}
+	if edit != nil {
+		tools = edit(tools)
+	}
+	raw, err := json.Marshal(map[string]any{"servers": []any{}, "tools": tools})
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "tool-text.json")
-	doc := `{"servers":[],"tools":[{"name":"gitops_sync_app","description":"Sync an app.","params":["name"],"consequence_note":true}]}`
-	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(ToolTextEnv, path)
+	return path
+}
+
+// TD-612 (2026-12-05): tools.json no longer carries descriptions; the catalog takes them from the file the
+// image is built with.
+func TestCatalogTakesDescriptionsFromTheToolTextFile(t *testing.T) {
+	resetToolText(t)
+	path := fullToolText(t, nil)
 	resp := ToolsResponseNow()
 	if !strings.Contains(resp.TextSource, path) {
 		t.Fatalf("text source %q does not name %s", resp.TextSource, path)
 	}
 	for _, tool := range resp.Tools {
-		switch {
-		case tool.Name == "gitops_sync_app" && tool.Description != "Sync an app.":
-			t.Fatalf("gitops_sync_app: %q", tool.Description)
-		case tool.Name != "gitops_sync_app" && tool.Description != "":
-			t.Fatalf("%s has a description the file does not hold: %q", tool.Name, tool.Description)
+		if tool.Description != "About "+tool.Name+"." {
+			t.Fatalf("%s: %q", tool.Name, tool.Description)
 		}
+	}
+	rec := httptest.NewRecorder()
+	NewHandler().HandleTools(rec, httptest.NewRequest(http.MethodGet, "/api/v1/mcp/tools", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("matching text: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TD-612 (2026-12-06, from the B copy of the A/B comparison, 12-audit/I7): text that does not belong to this
+// binary's tools.json, a tool short, one extra or one without a description, is a build of two revisions;
+// /tools and /overview answer 503 and name the difference instead of serving it. The test above is the
+// control: the same file whole answers 200.
+func TestToolTextThatDoesNotMatchToolsJSONIs503(t *testing.T) {
+	cases := map[string]func([]map[string]any) []map[string]any{
+		"not in the text": func(ts []map[string]any) []map[string]any { return ts[1:] },
+		"not in tools.json": func(ts []map[string]any) []map[string]any {
+			return append(ts, map[string]any{"name": "no_such_tool", "description": "x"})
+		},
+		"without a description": func(ts []map[string]any) []map[string]any { ts[0]["description"] = " "; return ts },
+	}
+	for label, edit := range cases {
+		t.Run(label, func(t *testing.T) {
+			resetToolText(t)
+			fullToolText(t, edit)
+			h := NewHandler()
+			for path, handle := range map[string]http.HandlerFunc{"/api/v1/mcp/tools": h.HandleTools, "/api/v1/mcp/overview": h.HandleOverview} {
+				rec := httptest.NewRecorder()
+				handle(rec, httptest.NewRequest(http.MethodGet, path, nil))
+				if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), label) {
+					t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
+				}
+			}
+		})
 	}
 }
 

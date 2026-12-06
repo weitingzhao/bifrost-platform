@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,11 @@ type ToolText struct {
 	ConsequenceNote bool     `json:"consequence_note"`
 }
 
+// MismatchPrefix starts the source when the text does not belong to this binary's tools.json: the image or
+// checkout was built from two different revisions. The read routes answer 503 then (a wrong directory is
+// louder than an empty one); no text at all stays 200 with the reason.
+const MismatchPrefix = "mismatch: "
+
 // ToolTextEnv names the dumped file an image is built with.
 const ToolTextEnv = "PLATFORM_MCP_TOOL_TEXT"
 
@@ -55,6 +61,11 @@ func LoadToolText() (map[string]ToolText, string) {
 		return toolTextCache.text, toolTextCache.source
 	}
 	text, source := load()
+	if text != nil {
+		if why := toolTextMismatch(text); why != "" {
+			text, source = nil, MismatchPrefix+why+" (from "+source+")"
+		}
+	}
 	toolTextCache.key, toolTextCache.text, toolTextCache.source = key, text, source
 	return text, source
 }
@@ -173,4 +184,44 @@ func lastLine(s string) string {
 		return "no output"
 	}
 	return s
+}
+
+// toolTextMismatch says how text and tools.json disagree: a tool one has and the other lacks, or a tool
+// registered without a description. Empty when they agree.
+func toolTextMismatch(text map[string]ToolText) string {
+	var missing, extra, empty []string
+	want := map[string]bool{}
+	for _, t := range structureTools() {
+		want[t.Name] = true
+		tt, ok := text[t.Name]
+		switch {
+		case !ok:
+			missing = append(missing, t.Name)
+		case strings.TrimSpace(tt.Description) == "":
+			empty = append(empty, t.Name)
+		}
+	}
+	for name := range text {
+		if !want[name] {
+			extra = append(extra, name)
+		}
+	}
+	sort.Strings(extra)
+	var parts []string
+	for _, p := range []struct {
+		label string
+		names []string
+	}{{"not in the text", missing}, {"not in tools.json", extra}, {"without a description", empty}} {
+		if len(p.names) > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s (%s)", len(p.names), p.label, firstNames(p.names)))
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+func firstNames(names []string) string {
+	if len(names) > 3 {
+		return strings.Join(names[:3], ", ") + ", ..."
+	}
+	return strings.Join(names, ", ")
 }

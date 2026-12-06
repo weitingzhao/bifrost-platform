@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/httpmetrics"
@@ -239,6 +240,10 @@ func BuildOverview(raw []byte, text map[string]ToolText, textSource string, now 
 // HandleOverview serves GET /api/v1/mcp/overview.
 func (h *Handler) HandleOverview(w http.ResponseWriter, _ *http.Request) {
 	text, source := LoadToolText()
+	if strings.HasPrefix(source, MismatchPrefix) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "MCP tool text " + source})
+		return
+	}
 	o, err := BuildOverview(toolsJSON, text, source, time.Now().UTC())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "tools.json does not parse: " + err.Error()})
