@@ -258,6 +258,14 @@ type ItemView struct {
 	// DeliveredBy are the items, of any line, whose states the item's state
 	// is read from.
 	DeliveredBy []string `json:"delivered_by,omitempty"`
+	// Archived is why the line put the entry away, ArchivedSaid who did and
+	// when; a line's page leaves it out by default. Closed on a goal says
+	// the system reads it done: it has rounds, all of them past, and no open
+	// item under it (ClosedReason says which); computed, never written.
+	Archived     string `json:"archived,omitempty"`
+	ArchivedSaid *Said  `json:"archived_said,omitempty"`
+	Closed       bool   `json:"closed,omitempty"`
+	ClosedReason string `json:"closed_reason,omitempty"`
 	// More is the line's word that the item has work to come beyond its
 	// commits.
 	More    bool      `json:"more,omitempty"`
@@ -477,6 +485,10 @@ type LineDetail struct {
 	// (stage shipped_verifying), by verify_due; those in no round are in no
 	// round's counts and are not candidates.
 	Verifying []VerifyingView `json:"verifying"`
+	// Archived counts what the page leaves out by default (archived entries,
+	// closed goals and what sits under them, past rounds), with ids; only
+	// with ?fold=true (and no ?parent=).
+	Archived *ArchivedView `json:"archived,omitempty"`
 }
 
 // recentDone is how many done items a line's page lists.
@@ -671,7 +683,10 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 		v := latest[id]
 		iv := ItemView{ID: v.ID, Kind: v.Kind, Title: v.Title, Text: v.Text, Parent: v.Parent, Standards: nonNil(v.Standards), Work: nonNil(v.Work), Commits: nonNil(v.Commits), Superseded: v.Superseded, Dropped: v.Dropped,
 			WaitingOn: v.WaitingOn, Request: v.Request, Refs: nonNil(v.Refs), Version: v.Version, Since: firstAt(all[id]), ChangedAt: v.At, Wait: v.Wait, HandedTo: v.HandedTo,
-			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More}
+			Revisit: v.Revisit, Measure: v.Measure, DeliveredBy: v.DeliveredBy, More: v.More, Archived: v.Archived}
+		if v.Archived != "" {
+			iv.ArchivedSaid = saidOf(all[id], archivedKey)
+		}
 		if v.Line != line { // handed in from another line
 			iv.Line = v.Line
 			iv.State = rt.state(ctx, Entry{ID: v.ID, Kind: v.Kind, Work: v.Work, Commits: v.Commits, Superseded: v.Superseded, Dropped: v.Dropped, Wait: v.Wait, WaitingOn: v.WaitingOn, Request: v.Request, More: v.More}, commits)
@@ -755,7 +770,11 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 	for _, iv := range every {
 		status[iv.ID] = iv.Status
 	}
+	closeGoals(&d, line, latest)
 	for i, r := range d.Rounds {
+		if r.Archived != "" {
+			d.Rounds[i].ArchivedSaid = saidOf(all[r.ID], archivedKey)
+		}
 		if r.ExpectedClose != nil {
 			d.Rounds[i].ExpectedCloseSaid = saidOf(all[r.ID], func(e Entry) string { return timeKey(e.ExpectedClose) })
 		}
@@ -956,6 +975,12 @@ func (rt Routes) HandleLine(w http.ResponseWriter, r *http.Request) {
 	}
 	if q := strings.TrimSpace(r.URL.Query().Get("done")); q != "" {
 		d.Done.All = doneIn(d.Done.every, q)
+	}
+	// ?fold=true leaves out what is archived, closed or past (get_ledger asks
+	// for it by default); the page stays whole without it (the Console's plan
+	// page reads past rounds), and a goal asked for by parent= is read whole.
+	if boolParam(r, "fold") && r.URL.Query().Get("parent") == "" {
+		d = folded(d, line, latest)
 	}
 	rt.Host.JSON(w, http.StatusOK, d)
 }

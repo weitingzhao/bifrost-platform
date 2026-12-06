@@ -202,6 +202,10 @@ type RoundView struct {
 	Refs              []string   `json:"refs"`
 	Version           int        `json:"version"`
 	ChangedAt         time.Time  `json:"changed_at"`
+	// Archived is why the line put the round away, ArchivedSaid who did and
+	// when; a line's page leaves it out by default.
+	Archived     string `json:"archived,omitempty"`
+	ArchivedSaid *Said  `json:"archived_said,omitempty"`
 	// State is past, current or scheduled.
 	State string `json:"state"`
 	// Items are the items whose stays include this round.
@@ -534,7 +538,7 @@ func rounds(line string, latest map[string]Version, items []ItemView, now time.T
 		if v.Line != line || v.Kind != KindRound {
 			continue
 		}
-		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Standards: nonNil(v.Standards),
+		out = append(out, RoundView{ID: id, Title: v.Title, Text: v.Text, Goals: nonNil(v.Goals), Standards: nonNil(v.Standards), Archived: v.Archived,
 			Parent: v.Parent, Included: []IncludedItem{}, PlannedStart: v.PlannedStart, Started: v.Started, Ended: v.Ended, DecidedBy: v.DecidedBy, Refs: nonNil(v.Refs),
 			Version: v.Version, ExpectedClose: v.ExpectedClose, ChangedAt: v.At, State: roundState(v.Entry, now), Items: []string{},
 			Outcomes: map[string]int{}, CarriedTo: map[string]int{}, Rollup: newRollup()})

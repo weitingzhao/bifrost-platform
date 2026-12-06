@@ -610,8 +610,10 @@ describe('ledger reads', () => {
     const { d, calls } = deps()
     await getLedger({ line: '10-cockpit', parent: '10-cockpit/G1', done: '10-cockpit/R1' }, d)
     await getLedger({ line: '10-cockpit' }, d)
+    await getLedger({ line: '10-cockpit', archived: true }, d)
+    // m_01M966KBDBQS6PRDH5QX56KYSC: fold by default; parent reads its goal whole, archived reads the page whole.
     assert.deepEqual(calls.map((c) => c.path), ['/api/v1/agentrt/ledger/lines/10-cockpit?parent=10-cockpit%2FG1&done=10-cockpit%2FR1',
-      '/api/v1/agentrt/ledger/lines/10-cockpit'])
+      '/api/v1/agentrt/ledger/lines/10-cockpit?fold=true', '/api/v1/agentrt/ledger/lines/10-cockpit'])
   })
   it('get_ledger_entry with a line id says how to read the line', async () => {
     const { d, calls } = deps()

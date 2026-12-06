@@ -639,7 +639,7 @@ export async function getMemories(
 type LedgerItem = {
   id?: string; kind?: string; title?: string; status?: string; status_reason?: string; work?: string[]
   waiting_on?: string; wait?: { what?: string; escalate_to?: string }; handed_to?: { line?: string }; line?: string; changed_at?: string
-  round?: string; stage?: string; verify_due?: string; accepted_at?: string
+  round?: string; stage?: string; verify_due?: string; accepted_at?: string; archived?: string; closed?: boolean
 }
 
 /** One open item in a few fields: what it is, its state and why, its work keys, whom it waits on, when it last changed. */
@@ -654,6 +654,8 @@ function itemBrief(i: LedgerItem): Record<string, unknown> {
   if (i.stage) out.stage = i.stage
   if (i.verify_due) out.verify_due = i.verify_due
   if (i.accepted_at) out.accepted_at = i.accepted_at
+  if (i.archived) out.archived = i.archived
+  if (i.closed) out.closed = true
   if (i.changed_at) out.changed_at = i.changed_at
   return out
 }
@@ -688,6 +690,7 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
     id: page.id, goal: page.goal, rollup: page.rollup, ...(rounds ? { rounds, candidates } : {}),
     // Item 8 of m_01M94SPH: the shipped items verifying by time are listed whole (a few fields each) under open_only too.
     ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
+    ...(page.archived ? { archived: page.archived } : {}),
     items: list('items').map(itemBrief), handed_in: list('handed_in').map(itemBrief), handed_out: list('handed_out').map(itemBrief),
     done: done?.count ?? 0, refs: list('refs').length, liveness: page.liveness,
     left_out: 'goals, standards, decided, item text and evidence: get_ledger without open_only, or get_ledger_entry id=<line>/<entry>',
@@ -737,6 +740,7 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
     id: page.id, goal: page.goal, rollup: page.rollup,
     ...(Array.isArray(page.rounds) ? { rounds: (page.rounds as Record<string, unknown>[]).map(roundBrief) } : {}),
     ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
+    ...(page.archived ? { archived: page.archived } : {}),
     goals: list(page, 'goals').map(entryBrief), standards: list(page, 'standards').map(standardBrief),
     items: list(page, 'items').map(entryBrief), handed_in: list(page, 'handed_in').map(entryBrief), handed_out: list(page, 'handed_out').map(entryBrief),
     liveness: page.liveness,
@@ -752,10 +756,12 @@ export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): R
 }
 
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; open_only?: boolean; brief?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; archived?: boolean; open_only?: boolean; brief?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
     const params = new URLSearchParams()
     if (input.parent) params.set('parent', input.parent)
+    // Task m_01M966KBDBQS6PRDH5QX56KYSC: what is archived, closed or past is left out unless asked for.
+    else if (!input.archived) params.set('fold', 'true')
     if (input.done) params.set('done', input.done)
     const q = params.size ? `?${params.toString()}` : ''
     const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}${q}`)
