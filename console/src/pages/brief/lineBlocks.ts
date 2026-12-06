@@ -202,7 +202,8 @@ export const waitsOnOwner = (e: LedgerEntry) =>
 const clip = (t: string, n = 72) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
 
 /** The platform's cards, newest 500 in summary (GET /api/v1/approvals?status=all&view=summary&limit=500). */
-export const CARDS_PATH = '/api/v1/approvals?status=all&view=summary&limit=500'
+const CARDS_LIMIT = 500
+export const CARDS_PATH = `/api/v1/approvals?status=all&view=summary&limit=${CARDS_LIMIT}`
 
 /** The card an item says it waits on, as the platform has it: pending (on the Owner now), decided, expired, not
  *  found, or not read; whether the line's own session asked it. Nothing when the item names no card number. */
@@ -218,7 +219,7 @@ export function cardStateOf(e: LedgerEntry, cards: Read<OwnerRequest[]> | undefi
   if (!cards) return { number, text: `card #${number}: not read`, pending: false }
   if (!cards.ok) return { number, text: `card #${number}: not read (${cards.reason})`, pending: false }
   const c = cards.data.find(x => x.number === number)
-  if (!c) return { number, text: `card #${number}: not among the platform's newest 500 cards`, pending: false }
+  if (!c) return { number, text: `card #${number}: not among the platform's newest ${CARDS_LIMIT} cards`, pending: false }
   const expired = c.status === 'expired' || (c.status === 'pending' && Date.parse(c.expires_at) <= now)
   const withdrawn = c.status === 'rejected' && (c as { decided_by?: string }).decided_by != null && (c as { decided_by?: string }).decided_by !== 'owner'
   const word = expired ? 'expired' : withdrawn ? 'withdrawn by its requester' : c.status

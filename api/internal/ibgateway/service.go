@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -62,6 +63,9 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 
 	deployReach, mode, ready, deployDetail := s.readDeployment(ctx)
 	resp.Deployment.Ready = ready
+	if ready == "" {
+		ready = "not read"
+	}
 	resp.Deployment.Mode = mode
 	resp.Deployment.Reach = deployReach
 	resp.Deployment.Detail = deployDetail
@@ -108,7 +112,7 @@ func (s *Service) Status(ctx context.Context) StatusResponse {
 		}
 		resp.Summary = fmt.Sprintf("%s · %s", resp.Summary, q.Reason)
 		if resp.Hint == "" {
-			resp.Hint = q.Hint
+			resp.Hint = withSlotClientIDs(q.Hint, resp.Slots)
 		}
 	}
 
@@ -383,15 +387,15 @@ func (s *Service) SetMaintenance(_ context.Context, req ControlRequest) (Control
 
 func (s *Service) readDeployment(ctx context.Context) (probe.Reachability, string, string, string) {
 	if s.cluster == nil {
-		return probe.ReachFail, "mock", "0/0", "cluster service unavailable"
+		return probe.ReachFail, "mock", "", "cluster service unavailable"
 	}
 	clientset, _, err := s.cluster.KubernetesClient()
 	if err != nil {
-		return probe.ReachFail, "unknown", "0/0", err.Error()
+		return probe.ReachFail, "unknown", "", err.Error()
 	}
 	deploy, err := clientset.AppsV1().Deployments(dataNamespace).Get(ctx, gatewayDeployName, metav1.GetOptions{})
 	if err != nil {
-		return probe.ReachFail, "unknown", "0/0", err.Error()
+		return probe.ReachFail, "unknown", "", err.Error()
 	}
 	mode := "mock"
 	if cm, cmErr := clientset.CoreV1().ConfigMaps(dataNamespace).Get(ctx, configMapName, metav1.GetOptions{}); cmErr == nil {
@@ -531,6 +535,28 @@ func worseReach(a, b probe.Reachability) probe.Reachability {
 	return a
 }
 
+// noClientIDHint is the hint when no TWS API session has a client id;
+// withSlotClientIDs names the ids the gateway slots report.
+const noClientIDHint = "On Win11 TWS: API Clients should show the Platform's client ids. Verify TrustedIPs + Enable Socket Clients."
+
+// withSlotClientIDs puts the client ids the slots' heartbeats report into
+// noClientIDHint, so the hint names what is configured, not a copy of it.
+func withSlotClientIDs(hint string, slots []SlotStatus) string {
+	if hint != noClientIDHint {
+		return hint
+	}
+	var ids []string
+	for _, sl := range slots {
+		if sl.ClientID > 0 {
+			ids = append(ids, strconv.Itoa(sl.ClientID))
+		}
+	}
+	if len(ids) == 0 {
+		return hint
+	}
+	return fmt.Sprintf("On Win11 TWS: API Clients should show the Platform's client ids (%s). Verify TrustedIPs + Enable Socket Clients.", strings.Join(ids, ", "))
+}
+
 // assessSocketFeedQuality downgrades optimistic Redis "connected" when heartbeat/tick/
 // account-snapshot evidence shows the TWS API socket is not delivering a live session.
 func assessSocketFeedQuality(
@@ -559,7 +585,7 @@ func assessSocketFeedQuality(
 			return feedQuality{
 				Reach:  probe.ReachFail,
 				Reason: "connected flag set but no client_id — TWS API session missing",
-				Hint:   "On Win11 TWS: API Clients should show Platform client ids (70/72). Verify TrustedIPs + Enable Socket Clients.",
+				Hint:   noClientIDHint,
 			}
 		}
 	}

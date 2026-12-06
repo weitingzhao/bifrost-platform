@@ -181,7 +181,6 @@ func (s *Service) readDeployment(ctx context.Context, name string) DeploymentInf
 	info := DeploymentInfo{
 		Namespace: pluginNamespace,
 		Name:      name,
-		Ready:     "0/0",
 		Reach:     probe.ReachUnknown,
 	}
 	if s.cluster == nil {

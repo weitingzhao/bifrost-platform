@@ -19,7 +19,7 @@ type SlotStatus struct {
 type DeploymentStatus struct {
 	Namespace    string             `json:"namespace"`
 	Name         string             `json:"name"`
-	Ready        string             `json:"ready"`
+	Ready        string             `json:"ready,omitempty"`
 	Mode         string             `json:"mode"`
 	Reach        probe.Reachability `json:"reachability"`
 	Detail       string             `json:"detail,omitempty"`

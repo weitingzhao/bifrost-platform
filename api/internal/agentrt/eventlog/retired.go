@@ -21,10 +21,13 @@ var retiredStreams = []string{"landing:", "landing-cards:", "stg-sample:", "wave
 // retired, and nothing checks such a record any more. It only ever judges a
 // new event; what is already stored is read as it always was. The runtime's
 // vocabulary declares it among the checks asked of every event.
+// retiredWhy is the reason both refusals give.
+const retiredWhy = "the landing lane, the B5 STG release and waves ended on 2026-11-14"
+
 func RetiredRecord(ev Event) error {
 	for _, prefix := range retiredStreams {
 		if strings.HasPrefix(ev.Stream, prefix) {
-			return Invalid("stream %s is retired: the landing lane, the B5 STG release and waves ended on 2026-11-14", ev.Stream)
+			return Invalid("stream %s is retired: %s", ev.Stream, retiredWhy)
 		}
 	}
 	if ev.Type != "note" {
@@ -32,7 +35,7 @@ func RetiredRecord(ev Event) error {
 	}
 	for _, name := range retiredNoteFields {
 		if _, ok := ev.Body[name]; ok {
-			return Invalid("the %s record is retired: the landing lane, the B5 STG release and waves ended on 2026-11-14", name)
+			return Invalid("the %s record is retired: %s", name, retiredWhy)
 		}
 	}
 	return nil

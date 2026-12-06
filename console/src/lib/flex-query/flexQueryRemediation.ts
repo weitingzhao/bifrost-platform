@@ -68,7 +68,7 @@ export function analyzeFlexProbe(status: MarketDataStatusResponse | undefined): 
       id: 'deploy-not-ready',
       severity: 'fail',
       title: 'Deployment not ready',
-      detail: notReady.map(d => `${d.name} ${d.ready}`).join(', '),
+      detail: notReady.map(d => `${d.name} ${d.ready ?? 'not read'}`).join(', '),
     })
   }
 

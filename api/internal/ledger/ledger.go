@@ -33,6 +33,9 @@ import (
 // EventType is the event of one version of one entry.
 const EventType = "ledger_entry_written"
 
+// maxWaitOn is the most items or seats a wait may name in On.
+const maxWaitOn = 20
+
 // The kinds of entry, and the letter of each in an id.
 const (
 	KindGoal     = "goal"
@@ -300,8 +303,8 @@ func (e Entry) check() error {
 		return eventlog.Invalid("wait is {what, since, max_minutes 1..43200, escalate_to}")
 	}
 	if w := e.Wait; w != nil {
-		if len(w.On) > 20 {
-			return eventlog.Invalid("wait.on names at most 20 items or seats")
+		if len(w.On) > maxWaitOn {
+			return eventlog.Invalid("wait.on names at most %d items or seats", maxWaitOn)
 		}
 		for _, o := range w.On {
 			if !itemRE.MatchString(o) && !lineRE.MatchString(o) || o == e.ID {

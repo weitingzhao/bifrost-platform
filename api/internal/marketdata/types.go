@@ -9,7 +9,7 @@ import (
 type DeploymentInfo struct {
 	Namespace string             `json:"namespace"`
 	Name      string             `json:"name"`
-	Ready     string             `json:"ready"`
+	Ready     string             `json:"ready,omitempty"`
 	Reach     probe.Reachability `json:"reachability"`
 	Detail    string             `json:"detail,omitempty"`
 }

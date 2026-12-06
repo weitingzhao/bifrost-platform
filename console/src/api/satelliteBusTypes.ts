@@ -107,7 +107,8 @@ export interface IbGatewaySlotStatus {
 export interface IbGatewayDeploymentStatus {
   namespace: string
   name: string
-  ready: string
+  /** Ready/desired replicas; absent when the Deployment was not read. */
+  ready?: string
   mode: string
   reachability: IbGatewayReachability
   detail?: string
@@ -183,7 +184,8 @@ export type MarketDataReachability = 'ok' | 'degraded' | 'fail' | 'unknown'
 export interface MarketDataDeploymentInfo {
   namespace: string
   name: string
-  ready: string
+  /** Ready/desired replicas; absent when the Deployment was not read. */
+  ready?: string
   reachability: MarketDataReachability
   detail?: string
 }
