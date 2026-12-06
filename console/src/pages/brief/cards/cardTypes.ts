@@ -45,10 +45,13 @@ export type CardGroup = { /** Unique within its section (two mixed groups may sh
 
 /** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */
-export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean; /** An empty box drawn by the stylesheet at the tick's size; the text stays for the text face. */ box?: boolean; /** The text's first word drawn as a small tag in a design-system role; the rest in the secondary colour. */ chip?: { role: 'success' | 'danger' | 'warning' | 'neutral'; word: string } }
+export type CardTableCell = { text: string; title?: string; mark?: Mark; hatch?: boolean; owed?: boolean; muted?: boolean; href?: string; /** A mark drawn as its text in the mark's colour, no dot (the punch list's tick). */ tick?: boolean; /** An empty box drawn by the stylesheet at the tick's size; the text stays for the text face. */ box?: boolean; /** The text's first word drawn as a small tag in a design-system role; the rest in the secondary colour. */ chip?: { role: 'success' | 'danger' | 'warning' | 'neutral'; word: string }; /** The text wraps in its cell instead of being cut (a state with where the item went). */ wrap?: boolean }
 /** A table under the hero's number: one row per thing it counts (a close condition), its columns named once. */
 export type CardTable = {
   columns: string[]
+  /** Column widths other than the tick list's (tick, item, state, until): goals, a name first and three short columns;
+   *  list, an item, what it waits for, a date. */
+  layout?: 'goals' | 'list'
   /** A row with group is a heading over the rows after it (a standard over its items), spanning every column. */
   rows: { id: string; cells: CardTableCell[]; href?: string; /** The group row this row sits under, when that group folds. */ under?: string; group?: { text: string; aside?: string; title?: string; href?: string; link?: string; /** Folded at first: its rows show on a click. */ fold?: boolean } }[]
   /** Under the table: every word its columns use, each with what it means, and one line on how to read them. */

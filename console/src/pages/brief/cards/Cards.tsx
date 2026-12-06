@@ -295,7 +295,7 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
   const folded = foldedOf(t, opened)
   return (
     <>
-    <table className="card-table" data-cols={t.columns.length}>
+    <table className="card-table" data-cols={t.columns.length} data-layout={t.layout}>
       <thead><tr>{t.columns.map((h, i) => <th key={`${i}-${h}`} scope="col">{h}</th>)}</tr></thead>
       <tbody>
         {shownRows(t, opened).map(r => r.group ? (
@@ -313,7 +313,7 @@ function Table({ t, opened, toggle }: { t: NonNullable<CardSummary['table']>; op
             {r.cells.map((x, i) => {
               const inner = x.box ? <span className="card-box" role="img" aria-label={x.title ?? 'not yet'} /> : x.chip && x.text.startsWith(x.chip.word) ? <><span className={`card-chip ${CHIP_CLASS[x.chip.role]}`}>{x.chip.word}</span><span className="text-muted-foreground">{x.text.slice(x.chip.word.length)}</span></> : x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch && !x.tick ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
-                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
+                <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-tick={x.tick ? '' : undefined} data-box={x.box ? '' : undefined} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined} data-wrap={x.wrap ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}
                 </td>
               )
@@ -345,8 +345,10 @@ function Hero({ c }: { c: CardSummary }) {
   const toggle = (id: string) => setOpened(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
   // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
-  // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166.
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0)) / 166)) : 0
+  // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166;
+  // a bar under it 44, its legend 46, a second bar 60 (PROD 12-06 13:55 CT, Whole line: goal table and both bars ran 90 px
+  // past a two-row card).
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0) + (c.chart?.kind === 'segments' ? 44 : 0) + (c.legend?.length ? 46 : 0) + (c.second ? 60 : 0)) / 166)) : 0
   const body = (
     <>
       <Chart chart={c.chart} />

@@ -410,7 +410,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const went = wentOf(r)
       const text = `${r.d.text}${went ? ` · ${went}` : ''}`
       const tone = toneOf(r.d.text)
-      return { text, title: r.d.title ? `${r.d.title}${went ? ` · ${went}` : ''}` : text, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}) }
+      return { text, title: r.d.title ? `${r.d.title}${went ? ` · ${went}` : ''}` : text, ...(tone ? { chip: { role: tone.role, word: tone.word } } : {}), ...(went ? { wrap: true } : {}) }
     }
     const cellsOf = (r: Row) => [
       tickCell(r.d.delivered),
@@ -477,6 +477,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const closed = v.goalRows.filter(g => g.closed)
     return {
       columns: ['Goal', 'Done', 'Items', 'Round'],
+      layout: 'goals',
       rows: [
         ...v.goalRows.filter(g => !g.closed).map(g => ({ id: `goal-${g.id}`, cells: cellsOf(g) })),
         ...(closed.length ? [{ id: 'g-goals-closed', cells: [], group: { text: `${closed.length} goal${closed.length === 1 ? '' : 's'} closed`, fold: true, title: 'every round serving it is past and nothing under it is open (the ledger computes it), or its line put it away' } }] : []),

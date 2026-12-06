@@ -387,6 +387,11 @@ describe('pm-view: a past round ended, and where its undelivered items went', ()
     expect(state('I31').text).toBe('not started · moved out of rounds')
     expect(state('I32').text).toBe('not started · where it went: not measured')
   })
+  // PROD 12-06 13:53 CT, 1280 px: the destination was cut ("carri…"); a state with one wraps in its cell.
+  it('wraps a state with its destination, not one without', () => {
+    expect(state('I12').wrap).toBe(true)
+    expect(state('I9').wrap).toBeUndefined()
+  })
   // Negative control: a delivered item of the past round carries no destination.
   it('adds no destination to an item on PROD', () => {
     expect(state('I9').text).toBe('on PROD')
@@ -751,6 +756,8 @@ describe('pm-view: done apart from going on', () => {
     expect(t.rows.find(r => r.id === 'g-goals-closed')!.group!.text).toBe('1 goal closed')
     expect(t.rows.find(r => r.id === 'goal-G1')!.under).toBe('g-goals-closed')
   })
+  // PROD 12-06 13:55 CT: the goal table took the tick list's widths (Goal 22 px, its name cut to "G…").
+  it('draws the goal table in its own widths', () => expect(whole(base(served())).table!.layout).toBe('goals'))
   // Negative control: with no goal closed, the whole line draws no closed row.
   it('draws no closed row when no goal is closed', () => {
     expect(whole(base(served())).table!.rows.map(r => r.id)).toEqual(['goal-G2'])

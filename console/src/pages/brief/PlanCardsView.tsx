@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from 'react'
 import { CardGrid } from './cards/Cards'
 import type { BriefCards } from './briefCards'
 import { type BriefSpec, PLAN_ORDERS, briefHash } from './briefSpec'
@@ -48,11 +49,23 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
 }
 
 /** Earlier (n) ▾: what is done, one pick away; nothing drawn when there is none. The picked one inside marks the pill. */
+/** An open menu that would run past the viewport's right edge moves left by as much, 12 px from the edge (PROD 12-06
+ *  13:57 CT, 390 px: the Earlier pill sat at 178 px and its menu ran to 477). */
+function keepInView(e: SyntheticEvent<HTMLDetailsElement>) {
+  const d = e.currentTarget
+  const menu = d.querySelector<HTMLElement>('.plan-cards-earlier-menu')
+  if (!menu) return
+  menu.style.left = ''
+  if (!d.open) return
+  const over = menu.getBoundingClientRect().right - (window.innerWidth - 12)
+  if (over > 0) menu.style.left = `${-Math.min(over, d.getBoundingClientRect().left - 12)}px`
+}
+
 export function Earlier({ label, items, word = 'Earlier' }: { label: string; items: { key: string; text: string; title: string; href: string; current: boolean }[]; /** The pill's word (Earlier; Line on the audit page). */ word?: string }) {
   if (!items.length) return null
   const picked = items.find(i => i.current)
   return (
-    <details className="plan-cards-earlier" data-testid="plan-earlier">
+    <details className="plan-cards-earlier" data-testid="plan-earlier" onToggle={keepInView}>
       <summary aria-label={`${label}: ${items.length}`} {...(picked ? { 'aria-current': 'page' as const } : {})}>{picked ? `${picked.text} · ` : ''}{word} ({items.length}) ▾</summary>
       <span className="plan-cards-earlier-menu" role="menu">
         {items.map(i => <a key={i.key} role="menuitem" href={i.href} title={i.title} {...(i.current ? { 'aria-current': 'page' as const } : {})}><b>{i.text}</b> {i.title}</a>)}

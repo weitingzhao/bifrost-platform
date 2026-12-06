@@ -62,6 +62,8 @@ describe('audit page: Verified', () => {
   it('lists waiting by its due and folds the accepted', () => {
     const c = card('#brief?preset=verify&line=10-cockpit', 'audit-conclusion', { ledger: page() as never })
     expect(c.table!.rows.find(r => r.id === 'g-accepted')!.group!.fold).toBe(true)
+    // PROD 12-06 13:55 CT: the tick list's widths cut the item to "10…".
+    expect(c.table!.layout).toBe('list')
     expect(c.table!.rows.find(r => r.id === 'waiting-10-cockpit/I13')!.cells.map(x => x.text)).toEqual(['10-cockpit/I13 hints', 'delivered by 1 items: 1 pending', 'Dec 7'])
   })
   it('keeps only the short under state=action', () => {
@@ -81,6 +83,8 @@ describe('audit page: the small cards', () => {
     const c = card('#brief?preset=verify', 'audit-unasked')
     expect(c.main.value).toBe('7')
     expect(c.exceptions.map(e => `${e.text} ${e.aside}`)).toEqual(['11-station 5', '10-cockpit 2'])
+    // PROD 12-06 13:55 CT: the say repeated the lines the list names and wrapped over it.
+    expect(c.say).toBe('which are oldest: not served')
   })
   it('Judged says not measured across lines, and counts one line\'s newest conclusions in 7 days', () => {
     const all = card('#brief?preset=verify', 'audit-verdicts')

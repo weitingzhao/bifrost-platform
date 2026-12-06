@@ -243,7 +243,7 @@ function conclusionCard(spec: BriefSpec, v: AuditView, now: number): CardSummary
     filters: [
       ...AUDIT_STATES.map(s => ({ label: AUDIT_STATE_WORD[s], href: auditHref(spec, { state: s }), on: spec.auditState === s })),
     ],
-    table: { columns: ['Item', 'Waits for / missing', 'Date'], rows: tableRows },
+    table: { columns: ['Item', 'Waits for / missing', 'Date'], layout: 'list', rows: tableRows },
     ...(v.missing.length ? { lines: v.missing } : {}),
     foot: [`${v.lines.length} line${v.lines.length === 1 ? '' : 's'} · counted by the ledger's acceptance`],
   })
@@ -265,8 +265,10 @@ function unaskedCard(spec: BriefSpec, v: AuditView, now: number): CardSummary {
   const byLine = v.lines.map(l => ({ id: l.id, n: l.a.shipped_unrequested })).filter(l => l.n > 0).sort((a, b) => b.n - a.n).slice(0, 3)
   return cardBase('audit-unasked', spec, now, {
     size: v.unasked.length ? 'm' : 's', name: 'Never asked',
-    main: { value: String(v.unasked.length), unit: 'on PROD, nobody asked the audit' },
-    say: spec.line ? `${v.unasked.slice(0, 3).map(shortId).join(', ')}${v.unasked.length > 3 ? ' …' : ''} · which are oldest: not served` : `most: ${byLine.map(l => `${l.id} ${l.n}`).join(' · ') || 'none'} · which are oldest: not served`,
+    main: { value: String(v.unasked.length), unit: 'on PROD, never asked' },
+    // Across lines the list under it names the lines with the most; the say does not repeat it (PROD 12-06 13:55 CT: it
+    // wrapped over the list).
+    say: spec.line ? `${v.unasked.slice(0, 3).map(shortId).join(', ')}${v.unasked.length > 3 ? ' …' : ''} · which are oldest: not served` : 'which are oldest: not served',
     exceptions: spec.line ? [] : byLine.map((l): CardException => ({ key: 'idle', text: l.id, aside: String(l.n), href: auditHref(spec, { line: l.id }) })),
     state: v.unasked.length ? 'watch' : 'clear',
     zero: v.unasked.length === 0,
