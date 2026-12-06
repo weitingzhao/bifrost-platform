@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment } from 'react'
+import { type CSSProperties, Fragment, useState } from 'react'
 import { type CardChart, type CardSummary, type ChartPart, sizeOf } from './cardTypes'
 import { clearSpan, sevenRow } from './cardLayout'
 import './cards.css'
@@ -280,15 +280,21 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
       <p className="card-tlegend-note">{t.legend.note}</p>
     </>
   ) : null
+  // A folding group shows its rows on a click; the rest of the table stays as it is.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set())
+  const folded = new Set(t.rows.filter(r => r.group?.fold && !opened.has(r.id)).map(r => r.id))
+  const toggle = (id: string) => setOpened(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
   return (
     <>
     <table className="card-table" data-cols={t.columns.length}>
       <thead><tr>{t.columns.map((h, i) => <th key={`${i}-${h}`} scope="col">{h}</th>)}</tr></thead>
       <tbody>
-        {t.rows.map(r => r.group ? (
+        {t.rows.filter(r => !r.under || !folded.has(r.under)).map(r => r.group ? (
           <tr key={r.id} className="card-table-g">
             <th colSpan={t.columns.length} scope="rowgroup" title={r.group.title}>
-              <span className="card-table-gt">{r.group.text}</span>
+              {r.group.fold ? (
+                <button type="button" className="card-table-gt" aria-expanded={!folded.has(r.id)} onClick={() => toggle(r.id)}>{folded.has(r.id) ? '▸' : '▾'} {r.group.text}</button>
+              ) : <span className="card-table-gt">{r.group.text}</span>}
               {r.group.aside ? <em>{r.group.aside}</em> : null}
               {r.group.href ? <a href={r.group.href}>{r.group.link ?? 'open ›'}</a> : null}
             </th>
@@ -296,7 +302,7 @@ function Table({ t }: { t: NonNullable<CardSummary['table']> }) {
         ) : (
           <tr key={r.id}>
             {r.cells.map((x, i) => {
-              const inner = x.owed ? <span className="card-owed">not measured · {x.text}</span> : <>{x.mark && !x.hatch ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
+              const inner = x.owed ? <>{x.text} <span className="card-owed">not measured</span></> : <>{x.mark && !x.hatch ? <i className="card-dot" data-s={x.mark} aria-hidden="true" /> : null}{x.text}</>
               return (
                 <td key={i} title={x.title} data-s={x.hatch ? undefined : x.mark} data-hatch={x.hatch ? x.mark ?? '' : undefined} data-muted={x.muted ? '' : undefined}>
                   {x.href ? <a href={x.href}>{inner}</a> : inner}

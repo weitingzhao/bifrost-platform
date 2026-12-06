@@ -373,11 +373,25 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...(rs.length ? rs.map(r => ({ id: `${c.id}-${r.f.id}`, cells: [
           { text: r.p.tick, mark: r.p.mark, title: r.p.kind },
           { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
-          r.p.owed ? { text: 'on PROD · accepted –', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.f.waitingOn ?? r.p.text },
+          r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.f.waitingOn ?? r.p.text },
           r.f.until ? { text: lineDate(r.f.until, ctx.now, 'to'), title: `${TIME_CT.format(new Date(r.f.until))} CT · ${wroteOf(rowById.get(r.f.id)?.item)}` } : { text: '–', muted: true },
         ] as CardTableCell[] })) : [{ id: `${c.id}-none`, cells: [{ text: '' }, { text: 'no item of the round moves it', muted: true }, { text: '' }, { text: '' }] as CardTableCell[] }]),
       ]
     })
+    // Items of the round that move none of its standards: they do not hold the close, so they sit last, folded (the
+    // Items card folds in here, task m_01M9557W4D). The current round only; a past round's list is what it closed on.
+    const listed = new Set(all.map(r => r.f.id))
+    const rest = past ? [] : rows.filter(r => !r.other && !listed.has(r.id) && !holds(r))
+    const TICK: Partial<Record<CardState, string>> = { done: '✓', waiting: '!', you: '!' }
+    if (rest.length) tableRows.push(
+      { id: 'g-rest', cells: [], group: { text: 'in the round, not on the list', aside: `${rest.length}`, title: 'items of the round that move none of its standards: they do not hold the close', fold: true, href: ctx.full('plan-items'), link: 'all items ›' } },
+      ...rest.map(r => ({ id: `rest-${r.id}`, under: 'g-rest', cells: [
+        { text: TICK[r.key] ?? '○', mark: r.key, title: CARD_STATE_WORD[r.key] },
+        { text: `${r.id} ${clip(shortTitle(r.title), 40)}`, title: `${r.id} ${r.title}`, href: ctx.full('plan-items', r.key, r.id) },
+        { text: r.key === 'waiting' && r.item?.blocked ? `waits · ${clip(r.item.blocked, 30)}` : CARD_STATE_WORD[r.key], mark: r.key, title: r.item?.blocked ?? CARD_STATE_WORD[r.key] },
+        r.item?.until ? { text: lineDate(r.item.until, ctx.now, 'to'), title: `${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` } : { text: '–', muted: true },
+      ] as CardTableCell[] })),
+    )
     const start = past?.started ?? cl.started ?? null
     const end = past?.ended ?? cl.expectedClose ?? null
     const owed = [

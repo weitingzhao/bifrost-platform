@@ -1759,24 +1759,16 @@
     {
       "id": "plan",
       "name": "Plan",
-      "answers": "How far a line's plan is and what wants someone, one card per block; a card opens its block's full form",
+      "answers": "What to push today to deliver the round: the punch list with its timeline, who to push, what waits on you, what is owed; the other plan blocks stay registered and open on their own",
       "url": "#brief?preset=plan&line=<line>",
       "owner": "ui",
       "line": "10-cockpit",
       "blocks": [
         "plan-conclusion",
-        "plan-items",
         "plan-push-today",
-        "plan-idle",
-        "plan-decisions",
-        "plan-rhythm",
-        "plan-happening",
-        "plan-handed-out",
-        "plan-depends",
-        "plan-verifying",
-        "plan-note",
         "plan-needs-you",
-        "plan-unanswered"
+        "plan-verifying",
+        "plan-note"
       ]
     },
     {

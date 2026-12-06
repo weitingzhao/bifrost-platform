@@ -58,7 +58,7 @@ describe('pm-view: Closes when, the punch list', () => {
   const c = () => byId(cards(base(served())), 'plan-conclusion')
   it('groups a row per moving item under its standard: S5 holds I12 and I13, S6 none of the round', () => {
     expect(c().name).toBe('Closes when')
-    expect(c().table!.rows.map(r => r.id)).toEqual(['g-S5', 'S5-I12', 'S5-I13', 'g-S6', 'S6-none'])
+    expect(c().table!.rows.map(r => r.id)).toEqual(['g-S5', 'S5-I12', 'S5-I13', 'g-S6', 'S6-none', 'g-rest', 'rest-I21'])
     expect(c().table!.rows[0].group).toMatchObject({ text: 'S5 five', aside: '0 of 2', link: 'in Observations ›' })
     expect(c().table!.rows[0].group!.href).toContain('b=plan-verifying')
   })
@@ -66,7 +66,7 @@ describe('pm-view: Closes when, the punch list', () => {
     expect(c().main).toEqual({ value: '–', unit: 'of 2 accepted' })
     expect(c().owed).toContain('accepted_at')
     const i13 = c().table!.rows.find(r => r.id === 'S5-I13')!.cells[2]
-    expect(i13).toMatchObject({ text: 'on PROD · accepted –', owed: true })
+    expect(i13).toMatchObject({ text: 'on PROD · accepted', owed: true })
   })
   it('counts accepted rows once accepted_at is served, and on PROD apart', () => {
     const l = base(served())
@@ -85,6 +85,20 @@ describe('pm-view: Closes when, the punch list', () => {
     const k = byId(cards(l), 'plan-conclusion')
     expect(k.table!.rows.find(r => r.id === 'S5-I13')!.cells[2].text).toBe('on PROD · not accepted')
     expect(k.main).toEqual({ value: '1 of 2', unit: 'accepted' })
+  })
+  // The Items card folds into the punch list: I21 moves no standard of the round, so it sits last, folded at first.
+  it('puts the round\'s items that hold no standard last, in a group folded at first', () => {
+    const t = c().table!
+    expect(t.rows.find(r => r.id === 'g-rest')!.group).toMatchObject({ text: 'in the round, not on the list', aside: '1', fold: true })
+    expect(t.rows.find(r => r.id === 'rest-I21')!.under).toBe('g-rest')
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: [c()] }))
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toContain('I21 item I21')
+    expect(html).toContain('I12 item I12')
+  })
+  // Negative control: a past round lists only what it closed on.
+  it('adds no such group to a past round', () => {
+    expect(byId(cards(base(served()), 'R1'), 'plan-conclusion').table!.rows.some(r => r.id === 'g-rest')).toBe(false)
   })
   it('carries only delivery words: no effect word in any row', () => {
     const effect = ['met', 'not met', 'verifying', 'overdue', 'no number yet', 'no reading', 'not shipped yet']
