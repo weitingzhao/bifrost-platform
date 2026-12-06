@@ -91,6 +91,26 @@ subscriptions:
     params: {detail: "task-result:land/tripwire,commit,change-ids,branch", require: tripwire}
     guarantee: durable
     by: dispatcher
+  # 5-approvals/I22 (2026-12-05): the apply pipeline's actuation policy copy
+  # in cicd fell several commits behind main and the hourly cicd drift
+  # records said so to no one. The pass that finds cicd apart after a clean
+  # one (change drifted), and the one that finds it clean again (settled),
+  # wake the approvals seat (5-approvals; the actuation policy is its), once
+  # each, not every hour the drift lasts.
+  - id: cicd-drift-to-approvals
+    on: [cicd.drift.read]
+    change: drifted
+    deliver: wake
+    to: thread:local_8889e6f0-57bc-4111-bf9a-1eaa147cfc8b
+    guarantee: durable
+    by: dispatcher
+  - id: cicd-settled-to-approvals
+    on: [cicd.drift.read]
+    change: settled
+    deliver: wake
+    to: thread:local_8889e6f0-57bc-4111-bf9a-1eaa147cfc8b
+    guarantee: durable
+    by: dispatcher
   # 2026-11-21 (the main line "seen and felt", LAW-8): an ask nobody answered
   # for 4 hours, or two seats waiting on each other, wakes the coordinator,
   # whose job is chasing. Remove this row to stop it; the event is still kept.

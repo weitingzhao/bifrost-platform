@@ -27,8 +27,58 @@ const (
 // Every is how often a pass runs.
 const Every = time.Hour
 
-// Body is a pass as the record's body.
-func Body(r Result) map[string]any {
+// The record's change: drifted when this pass is apart and the last one was
+// not (or there was none), settled when this pass is clean and the last one
+// was apart, read otherwise. A subscription wakes on the turn, not every hour
+// it lasts (5-approvals/I22: the apply pipeline's actuation policy fell
+// several commits behind main and the hourly records said so to no one).
+const (
+	ChangeRead    = "read"
+	ChangeDrifted = "drifted"
+	ChangeSettled = "settled"
+)
+
+// Clean is whether a pass found nothing apart: the policy copies the same and
+// every file-defined object live as its file says.
+func (r Result) Clean() bool {
+	return r.Policy.Read && r.Policy.Same && len(r.Differ) == 0 && len(r.NotLive) == 0
+}
+
+// bodyClean is Clean read back from a record's body.
+func bodyClean(b map[string]any) bool {
+	zero := func(k string) bool {
+		switch v := b[k].(type) {
+		case int:
+			return v == 0
+		case int64:
+			return v == 0
+		case float64:
+			return v == 0
+		case json.Number:
+			return v.String() == "0"
+		}
+		return false
+	}
+	return b["policy_same"] == true && zero("differ_count") && zero("not_live_count")
+}
+
+// changeOf is the change of a pass after the stream's last record (found
+// false when there is none).
+func changeOf(r Result, last map[string]any, found bool) string {
+	clean := r.Clean()
+	switch {
+	case !clean && (!found || bodyClean(last)):
+		return ChangeDrifted
+	case clean && found && !bodyClean(last):
+		return ChangeSettled
+	}
+	return ChangeRead
+}
+
+// Body is a pass as the record's body, its change read.
+func Body(r Result) map[string]any { return bodyAs(r, ChangeRead) }
+
+func bodyAs(r Result, change string) map[string]any {
 	unread := make([]map[string]any, 0, len(r.Unread))
 	kinds := make([]string, 0, len(r.Unread))
 	for k := range r.Unread {
@@ -42,7 +92,7 @@ func Body(r Result) map[string]any {
 		"subject":           "cicd",
 		"ref":               Ref,
 		"key":               "cicd",
-		"change":            "read",
+		"change":            change,
 		"infra_commit":      r.InfraCommit,
 		"read_at":           r.ReadAt.UTC().Format(time.RFC3339),
 		"compared":          r.Compared,
@@ -92,7 +142,11 @@ func Record(ctx context.Context, db eventlog.DB, r Result) (bool, error) {
 		if seeded, err := actors.Exists(ctx, tx, actor); err != nil || !seeded {
 			return err
 		}
-		if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: Stream, Type: Type, Actor: actor, Body: Body(r)}); err != nil {
+		last, found, err := eventlog.Last(ctx, tx, Stream)
+		if err != nil {
+			return err
+		}
+		if _, err := eventlog.Append(ctx, tx, eventlog.Event{Stream: Stream, Type: Type, Actor: actor, Body: bodyAs(r, changeOf(r, last.Body, found))}); err != nil {
 			return err
 		}
 		recorded = true

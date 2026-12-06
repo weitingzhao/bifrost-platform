@@ -1,6 +1,7 @@
 package cicddrift
 
 import (
+	"encoding/json"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/canon"
 	"reflect"
 	"strings"
@@ -154,5 +155,40 @@ func TestWanted(t *testing.T) {
 		if Wanted(p) != want {
 			t.Errorf("%s", p)
 		}
+	}
+}
+
+// 5-approvals/I22 (2026-12-05): cicd's actuation policy copy was several
+// commits behind main and the hourly records said so to no one. The change
+// turns drifted once when a pass is apart after a clean one, settled once when
+// it is clean again, and read while nothing turns; the control is the hour
+// after hour of the same drift, which reads read.
+func TestChangeTurnsOnceAndSettles(t *testing.T) {
+	clean := Result{Policy: Policy{Read: true, Same: true}}
+	apart := Result{Policy: Policy{Read: true, Same: false}}
+	stale := Result{Policy: Policy{Read: true, Same: true}, NotLive: []Object{{Kind: "CronJob", Name: "c"}}}
+	cleanBody := map[string]any{"policy_same": true, "differ_count": json.Number("0"), "not_live_count": json.Number("0")}
+	apartBody := map[string]any{"policy_same": false, "differ_count": json.Number("0"), "not_live_count": json.Number("0")}
+	for name, c := range map[string]struct {
+		r     Result
+		last  map[string]any
+		found bool
+		want  string
+	}{
+		"first pass apart":       {apart, nil, false, ChangeDrifted},
+		"first pass clean":       {clean, nil, false, ChangeRead},
+		"turns apart":            {apart, cleanBody, true, ChangeDrifted},
+		"a CronJob not live":     {stale, cleanBody, true, ChangeDrifted},
+		"still apart (control)":  {apart, apartBody, true, ChangeRead},
+		"settles":                {clean, apartBody, true, ChangeSettled},
+		"still clean":            {clean, cleanBody, true, ChangeRead},
+		"policy not read, apart": {Result{}, cleanBody, true, ChangeDrifted},
+	} {
+		if got := changeOf(c.r, c.last, c.found); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+	if b := bodyAs(apart, ChangeDrifted); b["change"] != ChangeDrifted {
+		t.Fatalf("body change %v", b["change"])
 	}
 }
