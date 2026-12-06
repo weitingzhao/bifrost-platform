@@ -77,6 +77,15 @@ describe('pm-view: Closes when, the punch list', () => {
     expect(k.side!.join(' ')).toContain('on PROD 1 of 2 · accepted 1 of 2')
     expect(k.owed).not.toContain('accepted_at')
   })
+  // Platform d2e85f94 leaves accepted_at out until the audit accepts: once any item carries it, one without it reads
+  // not accepted. The negative control is the not-measured case above, where no item carries it.
+  it('reads an item without accepted_at as not accepted once another item carries it', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) Object.assign(e, { accepted_at: '2026-12-05T12:00:00Z', stage: 'shipped_verifying', shipped_at: '2026-12-05T11:00:00Z' })
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.table!.rows.find(r => r.id === 'S5-I13')!.cells[2].text).toBe('on PROD · not accepted')
+    expect(k.main).toEqual({ value: '1 of 2', unit: 'accepted' })
+  })
   it('carries only delivery words: no effect word in any row', () => {
     const effect = ['met', 'not met', 'verifying', 'overdue', 'no number yet', 'no reading', 'not shipped yet']
     for (const r of c().table!.rows) for (const x of r.cells) expect(effect).not.toContain(x.text)

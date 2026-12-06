@@ -323,6 +323,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // The goal switch: each goal with its items and the round it is in now (its current round, else its latest), or
   // "not run in rounds" on a line that runs rounds; picking a goal leaves the round behind.
   const allItems = [...(read.data.items ?? []).filter(e => e.kind !== 'note' && e.status !== 'info'), ...(read.data.done?.recent ?? [])]
+  // accepted_at is left out when the audit has not accepted an item (platform d2e85f94, omitempty), so it is served once
+  // any item of this read carries it: then an item without it reads not accepted (null); before that, not measured.
+  const acceptServed = allItems.some(e => 'accepted_at' in e)
+  const acceptedOf = (e: LedgerEntry) => ('accepted_at' in e ? { acceptedAt: e.accepted_at ?? null } : acceptServed ? { acceptedAt: null } : {})
   const roundNowOf = (g: string): string | null => {
     const rs = allRounds.filter(r => goalOfRound(r) === g)
     if (!rs.length) return allRounds.length ? 'not run in rounds' : null
@@ -383,7 +387,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       // Shipped, its reading still short past verify_due: back to someone (the ledger reads it warn, stage verify_overdue).
       ...(e.stage === 'verify_overdue' ? { verifyOverdue: true, verifyDue: e.verify_due ?? null } : {}),
       ...(e.wait_said?.at ? { waitSaid: { at: e.wait_said.at, by: e.wait_said.by ?? null } } : {}),
-      ...('accepted_at' in e ? { acceptedAt: e.accepted_at ?? null } : {}), ledgerStatus: e.status,
+      ...acceptedOf(e), ledgerStatus: e.status,
       changed: c?.text ?? null, changedTitle: c?.title || null,
       measure: measureOf(e),
       stage: stageLine(stage),
@@ -445,7 +449,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     if (e) {
       const stage = e.stage ?? ''
       return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || stage === 'shipped_verifying' || stage === 'verify_overdue', verifyDue: e.verify_due ?? null, overdue: stage === 'verify_overdue',
-        ...('accepted_at' in e ? { acceptedAt: e.accepted_at ?? null } : {}), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
+        ...acceptedOf(e), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
         progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null }
     }
     const x = (c.items ?? []).find(i => short(i.id) === id)
