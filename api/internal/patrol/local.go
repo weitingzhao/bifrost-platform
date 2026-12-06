@@ -316,7 +316,7 @@ func toolListContains(tools []string, name string) bool {
 
 func catalogByName() map[string]mcp.ToolView {
 	out := map[string]mcp.ToolView{}
-	for _, t := range mcp.Catalog() {
+	for _, t := range mcp.Structure() {
 		out[t.Name] = t
 	}
 	return out

@@ -15,12 +15,16 @@ func TestBuildOverviewRedundancyAndNaming(t *testing.T) {
 	 {"name":"bifrost-kubernetes","focus":"kubernetes","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]},
 	 {"name":"bifrost-redis","focus":"redis","role":"slice","tools":["get_cluster_summary","platform_mcp_health"]}],
 	"tools":[
-	 {"name":"get_cluster_summary","params":[],"consequence_note":false},
-	 {"name":"market_data_doctor","params":[],"consequence_note":false},
-	 {"name":"platform_mcp_health","params":[],"consequence_note":false},
-	 {"name":"wait_for_pipeline_run","params":["run","revision"],"consequence_note":false},
-	 {"name":"get_delivery_run_logs","params":["run_id"],"consequence_note":false}]}`)
-	o, err := BuildOverview(raw, time.Unix(0, 0))
+	 {"name":"get_cluster_summary"},
+	 {"name":"market_data_doctor"},
+	 {"name":"platform_mcp_health"},
+	 {"name":"wait_for_pipeline_run"},
+	 {"name":"get_delivery_run_logs"}]}`)
+	text := map[string]ToolText{
+		"wait_for_pipeline_run": {Description: "Wait for a run.", Params: []string{"run", "revision"}},
+		"get_delivery_run_logs": {Description: "A run's logs.", Params: []string{"run_id"}},
+	}
+	o, err := BuildOverview(raw, text, "fixture", time.Unix(0, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +48,7 @@ func TestBuildOverviewRedundancyAndNaming(t *testing.T) {
 
 // The embedded tools.json builds an overview listing every server and tool.
 func TestBuildOverviewFromEmbeddedTools(t *testing.T) {
-	o, err := BuildOverview(toolsJSON, time.Now())
+	o, err := BuildOverview(toolsJSON, nil, "none", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

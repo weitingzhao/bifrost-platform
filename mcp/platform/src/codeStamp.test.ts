@@ -31,10 +31,12 @@ test('the doorbell says when the MCP code has moved on since the server started'
 // Origin: 2026-12-02, the station line's MCP review: a server spawned by a test
 // or by gen:tools inherited the real session's id and overwrote its stamp with a
 // test checkout's commit. Those processes do not stamp; the session's own server
-// does (the control).
+// does (the control). TD-612 (2026-12-05): the tool-text dump platform-api runs
+// from a checkout is such a process too.
 test('only the session\'s own server stamps it', () => {
   assert.equal(stampsSession({}), true)
   assert.equal(stampsSession({ NODE_TEST_CONTEXT: 'child-v8' }), false)
   assert.equal(stampsSession({ VITEST: 'true' }), false)
   assert.equal(stampsSession({ MCP_DUMP_TOOLS: '/tmp/tools.json' }), false)
+  assert.equal(stampsSession({ MCP_DUMP_TOOL_TEXT: '/tmp/tool-text.json' }), false)
 })

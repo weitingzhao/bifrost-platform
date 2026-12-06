@@ -160,7 +160,7 @@ func validateSkill(doc SkillYAML, catalog, writeTools map[string]struct{}) (Patr
 
 func catalogToolSet() map[string]struct{} {
 	out := map[string]struct{}{}
-	for _, t := range mcp.Catalog() {
+	for _, t := range mcp.Structure() {
 		out[t.Name] = struct{}{}
 	}
 	return out
@@ -168,7 +168,7 @@ func catalogToolSet() map[string]struct{} {
 
 func writeToolSet() map[string]struct{} {
 	out := map[string]struct{}{}
-	for _, t := range mcp.Catalog() {
+	for _, t := range mcp.Structure() {
 		if !isReadTool(t.Level, t.Method) {
 			out[t.Name] = struct{}{}
 		}

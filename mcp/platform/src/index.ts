@@ -65,7 +65,7 @@ import { BUS_WAIT_MAX_SECONDS, GET_BUS_STATES_DESCRIPTION, LIST_REGRESSIONS_DESC
 import { CONSEQUENCES, withConsequence } from './consequenceNotes.js'
 import { serverInstructions } from './serverInstructions.js'
 import { FIND_CAPABILITY_DESCRIPTION, findCapability, isMiss, reportMiss } from './findCapability.js'
-import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, type Reg, type ToolMeta } from './toolRegistry.js'
+import { annotationsFor, levelOf, recordMeta, registeredTools, toolDirectory, toolStructure, type Reg, type ToolMeta } from './toolRegistry.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 import { registerFlowPrompts } from './flowPrompts.js'
 import { GET_BRIEF_DESCRIPTION, PUT_BRIEF_NOTE_DESCRIPTION, NOTE_LINE, briefText, putBriefNote } from './briefTool.js'
@@ -1443,8 +1443,9 @@ if (!allow) registerFlowPrompts(server)
 } // end platform tools (non-prometheus focus)
 
 async function main() {
-  // npm run gen:tools: write the directory of the tools just registered and stop (toolRegistry.ts).
-  if (process.env.MCP_DUMP_TOOLS) {
+  // npm run gen:tools (MCP_DUMP_TOOLS): write the structure of the tools just registered and stop; MCP_DUMP_TOOL_TEXT:
+  // the whole directory, descriptions included (toolRegistry.ts, TD-612).
+  if (process.env.MCP_DUMP_TOOLS || process.env.MCP_DUMP_TOOL_TEXT) {
     // The laptop tools (bifrost-local) are listed too: patrol skills name restart_dev_session.
     const fullNames = [...registeredTools().keys()].sort()
     // A bridge server's own tool names, recorded as it registers them (its handlers are never called here).
@@ -1469,7 +1470,9 @@ async function main() {
       { name: 'bifrost-prometheus', focus: 'prometheus', role: 'bridge', tools: bridgeNames(registerPrometheusBridge) },
       { name: 'bifrost-local', focus: 'local', role: 'laptop', tools: bridgeNames(registerLocalBridge) },
     ]
-    writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: toolDirectory((n) => n in CONSEQUENCES) }, null, 1) + '\n')
+    const dir = toolDirectory((n) => n in CONSEQUENCES)
+    if (process.env.MCP_DUMP_TOOLS) writeFileSync(process.env.MCP_DUMP_TOOLS, JSON.stringify({ servers, tools: dir.map(toolStructure) }, null, 1) + '\n')
+    if (process.env.MCP_DUMP_TOOL_TEXT) writeFileSync(process.env.MCP_DUMP_TOOL_TEXT, JSON.stringify({ servers, tools: dir }, null, 1) + '\n')
     return
   }
   // Register a thread so others can message it (presence.ts); never blocks or stops the server.

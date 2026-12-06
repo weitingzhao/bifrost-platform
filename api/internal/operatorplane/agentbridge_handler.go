@@ -68,7 +68,7 @@ func (h *AgentBridgeHandler) HandleBridge(w http.ResponseWriter, r *http.Request
 		runner = runners[0]
 	}
 
-	tools := mcp.Catalog()
+	tools := mcp.Structure()
 	agentTools := 0
 	impl := 0
 	for _, t := range tools {

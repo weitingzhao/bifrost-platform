@@ -4,7 +4,10 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
 /**
  * Every tool this server registers, with its description and the metadata its registration carries (MCP plan
  * D, standard 3: the tool directory is computed from the code that registers the tools). npm run gen:tools
- * writes it to api/internal/mcp/tools.json, which platform-api serves as GET /api/v1/mcp/tools.
+ * writes its structure (toolStructure) to api/internal/mcp/tools.json; the text a registration carries
+ * (description, parameters, consequence note) is not committed (TD-612): MCP_DUMP_TOOL_TEXT=<file> writes the
+ * whole directory, which the platform-api image is built with; a platform-api run from a checkout writes it
+ * itself (api/internal/mcp/tooltext.go).
  */
 export interface ToolMeta {
   /** read, routine, confirm or the like: what the old Go catalog called the level. */
@@ -31,7 +34,7 @@ export function registeredTools(): Map<string, { description: string; meta: Tool
   return tools
 }
 
-/** The directory as tools.json holds it: sorted by name; a field the registration does not carry is null. */
+/** The whole directory, text included: sorted by name; a field the registration does not carry is null. */
 export function toolDirectory(consequential: (name: string) => boolean = () => false): { name: string; description: string; level: string | null; method: string | null; route: string | null; role: string | null; phase: string | null; params: string[]; consequence_note: boolean }[] {
   return [...tools.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -104,4 +107,12 @@ export function annotationsFor(name: string, level: string | undefined = LEVEL_O
     default:
       return { title }
   }
+}
+
+/** The fields tools.json holds: what a tool is and where it routes, never its text (TD-612). */
+export const STRUCTURE_FIELDS = ['name', 'level', 'method', 'route', 'role', 'phase'] as const
+
+/** A directory entry cut down to STRUCTURE_FIELDS, in that order. */
+export function toolStructure(t: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(STRUCTURE_FIELDS.map((k) => [k, t[k] ?? null]))
 }

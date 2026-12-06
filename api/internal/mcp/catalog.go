@@ -173,41 +173,64 @@ func tool(name, desc, level, method, route, role, phase string, implemented bool
 //go:embed tools.json
 var toolsJSON []byte
 
-// Catalog is every tool the platform MCP server registers, read from tools.json (written by npm run
-// gen:tools in mcp/platform from the registrations; its test keeps it current). A field the registration
-// does not carry is empty: no level, method or route is guessed. Every listed tool is registered, so
-// Implemented is true for all.
-func Catalog() []ToolView {
+// structureTool is a tool as tools.json holds it: its structure only (TD-612); the text is LoadToolText's.
+type structureTool struct {
+	Name   string  `json:"name"`
+	Level  *string `json:"level"`
+	Method *string `json:"method"`
+	Route  *string `json:"route"`
+	Role   *string `json:"role"`
+	Phase  *string `json:"phase"`
+}
+
+func structureTools() []structureTool {
 	var doc struct {
-		Tools []struct {
-			Name        string  `json:"name"`
-			Description string  `json:"description"`
-			Level       *string `json:"level"`
-			Method      *string `json:"method"`
-			Route       *string `json:"route"`
-			Role        *string `json:"role"`
-			Phase       *string `json:"phase"`
-		} `json:"tools"`
+		Tools []structureTool `json:"tools"`
 	}
 	if err := json.Unmarshal(toolsJSON, &doc); err != nil {
 		slog.Warn("mcp: tools.json does not parse; the tool directory is empty", "err", err)
 		return nil
 	}
+	return doc.Tools
+}
+
+// Catalog is every tool the platform MCP server registers: the structure from tools.json (written by npm run
+// gen:tools in mcp/platform from the registrations; its test keeps it current), the description from the
+// registrations themselves (LoadToolText). A field the registration does not carry is empty: no level, method,
+// route or description is guessed. Every listed tool is registered, so Implemented is true for all.
+func Catalog() []ToolView {
+	tools, _ := catalogWithSource()
+	return tools
+}
+
+// Structure is Catalog without descriptions: for callers that need only names, levels, methods and routes, so
+// they never load the text (a checkout run dumps it with node).
+func Structure() []ToolView {
+	return catalogFrom(nil)
+}
+
+func catalogWithSource() ([]ToolView, string) {
+	text, source := LoadToolText()
+	return catalogFrom(text), source
+}
+
+func catalogFrom(text map[string]ToolText) []ToolView {
 	s := func(p *string) string {
 		if p == nil {
 			return ""
 		}
 		return *p
 	}
-	out := make([]ToolView, 0, len(doc.Tools))
-	for _, t := range doc.Tools {
-		out = append(out, tool(t.Name, t.Description, s(t.Level), s(t.Method), s(t.Route), s(t.Role), s(t.Phase), true))
+	st := structureTools()
+	out := make([]ToolView, 0, len(st))
+	for _, t := range st {
+		out = append(out, tool(t.Name, text[t.Name].Description, s(t.Level), s(t.Method), s(t.Route), s(t.Role), s(t.Phase), true))
 	}
 	return out
 }
 
 func ToolsResponseNow() ToolsResponse {
-	tools := Catalog()
+	tools, source := catalogWithSource()
 	impl := 0
 	for _, t := range tools {
 		if t.Implemented {
@@ -220,13 +243,15 @@ func ToolsResponseNow() ToolsResponse {
 		ContractVersion:  "2026-07-21",
 		Tools:            tools,
 		ImplementedCount: impl,
+		TextSource:       source,
 		GeneratedAt:      time.Now().UTC(),
 	}
 }
 
 // ToolNames is every tool name in the catalog; platform-api counts MCP calls by these names (httpmetrics).
+// Names are structure, so this never loads the text.
 func ToolNames() []string {
-	tools := Catalog()
+	tools := structureTools()
 	out := make([]string, len(tools))
 	for i, t := range tools {
 		out[i] = t.Name

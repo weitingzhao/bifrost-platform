@@ -58,11 +58,12 @@ function stampFile(d: StampDeps, session: string): string | undefined {
  * Whether this process is the session's own MCP server and may stamp it. A
  * server a test spawns (node --test sets NODE_TEST_CONTEXT, vitest sets
  * VITEST) or one that only dumps its tool list (MCP_DUMP_TOOLS, npm run
- * gen:tools) inherits the session's id from the shell it runs in; its stamp
- * would name a test checkout's commit as the session's.
+ * gen:tools; MCP_DUMP_TOOL_TEXT, the tool text platform-api asks for)
+ * inherits the session's id from the shell it runs in; its stamp would
+ * name a test checkout's commit as the session's.
  */
 export function stampsSession(env: NodeJS.ProcessEnv = process.env): boolean {
-  return !env.NODE_TEST_CONTEXT && !env.VITEST && !env.MCP_DUMP_TOOLS
+  return !env.NODE_TEST_CONTEXT && !env.VITEST && !env.MCP_DUMP_TOOLS && !env.MCP_DUMP_TOOL_TEXT
 }
 
 /** Records the commit this MCP server started from; a failure is silent (the doorbell then says nothing). */

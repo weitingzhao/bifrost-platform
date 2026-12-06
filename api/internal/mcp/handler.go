@@ -26,13 +26,9 @@ func (h *Handler) HandleTools(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Handler) HandleStatus(w http.ResponseWriter, _ *http.Request) {
-	tools := Catalog()
-	impl := 0
-	for _, t := range tools {
-		if t.Implemented {
-			impl++
-		}
-	}
+	// Counts only: the structure, not the text.
+	tools := structureTools()
+	impl := len(tools)
 	apiURL := os.Getenv("PLATFORM_API_URL")
 	if apiURL == "" {
 		apiURL = "http://127.0.0.1:8780"

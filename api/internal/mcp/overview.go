@@ -11,7 +11,8 @@ import (
 )
 
 // Overview is GET /api/v1/mcp/overview: what the platform MCP offers agents, computed from tools.json (written
-// from the MCP registrations by npm run gen:tools). Servers and tools as registered; redundancy is a tool in two
+// from the MCP registrations by npm run gen:tools) and the registrations' own text (LoadToolText: description,
+// parameters, consequence note; TD-612). Servers and tools as registered; redundancy is a tool in two
 // or more focus slices or bridges (the full server plus its own slice is by design); naming lists tool names that
 // are not verb_noun and concepts that go by more than one parameter name. Usage and coverage are not joined yet:
 // null with the reason, never a default.
@@ -101,13 +102,16 @@ type ParamConcept struct {
 	Names   map[string]int `json:"names"`
 }
 
+// OverviewTool is one tool. Description, ConsequenceNote and Params come from the tool text; without it
+// they are empty and null, and Source["text"] says why.
 type OverviewTool struct {
 	Name              string   `json:"name"`
+	Description       string   `json:"description"`
 	Servers           []string `json:"servers"`
 	Level             *string  `json:"level"`
 	Method            *string  `json:"method"`
 	Route             *string  `json:"route"`
-	ConsequenceNote   bool     `json:"consequence_note"`
+	ConsequenceNote   *bool    `json:"consequence_note"`
 	Params            []string `json:"params"`
 	Calls7d           any      `json:"calls_7d"`
 	Calls7dUnmeasured string   `json:"calls_7d_unmeasured,omitempty"`
@@ -145,18 +149,12 @@ type dumpDoc struct {
 		Role  string   `json:"role"`
 		Tools []string `json:"tools"`
 	} `json:"servers"`
-	Tools []struct {
-		Name            string   `json:"name"`
-		Level           *string  `json:"level"`
-		Method          *string  `json:"method"`
-		Route           *string  `json:"route"`
-		Params          []string `json:"params"`
-		ConsequenceNote bool     `json:"consequence_note"`
-	} `json:"tools"`
+	Tools []structureTool `json:"tools"`
 }
 
-// BuildOverview computes the overview from a tools.json document.
-func BuildOverview(raw []byte, now time.Time) (Overview, error) {
+// BuildOverview computes the overview from a tools.json document and the tool text by name (textSource says
+// where that came from, or why it is empty).
+func BuildOverview(raw []byte, text map[string]ToolText, textSource string, now time.Time) (Overview, error) {
 	var doc dumpDoc
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return Overview{}, err
@@ -169,7 +167,7 @@ func BuildOverview(raw []byte, now time.Time) (Overview, error) {
 			CoverageDegradedBelow: 0.5,
 			Naming:                "tool names verb_noun; one parameter name per concept",
 		},
-		Source:             map[string]string{"tools": "api/internal/mcp/tools.json (npm run gen:tools)"},
+		Source:             map[string]string{"tools": "api/internal/mcp/tools.json (npm run gen:tools)", "text": textSource},
 		Coverage:           nil,
 		CoverageUnmeasured: "not joined yet: domain-ownership.json agent routes against MCP routes",
 	}
@@ -188,9 +186,13 @@ func BuildOverview(raw []byte, now time.Time) (Overview, error) {
 	for _, t := range doc.Tools {
 		servers := in[t.Name]
 		sort.Strings(servers)
-		o.Tools = append(o.Tools, OverviewTool{Name: t.Name, Servers: servers, Level: t.Level, Method: t.Method, Route: t.Route,
-			ConsequenceNote: t.ConsequenceNote, Params: t.Params, Calls7d: nil,
-			Calls7dUnmeasured: "not joined yet: mcp_tool_calls in GET /api/v1/readings/evaluation"})
+		ot := OverviewTool{Name: t.Name, Servers: servers, Level: t.Level, Method: t.Method, Route: t.Route, Calls7d: nil,
+			Calls7dUnmeasured: "not joined yet: mcp_tool_calls in GET /api/v1/readings/evaluation"}
+		if tt, ok := text[t.Name]; ok {
+			note := tt.ConsequenceNote
+			ot.Description, ot.ConsequenceNote, ot.Params = tt.Description, &note, tt.Params
+		}
+		o.Tools = append(o.Tools, ot)
 		var slices []string
 		for _, s := range servers {
 			if s != "bifrost-platform" {
@@ -212,7 +214,7 @@ func BuildOverview(raw []byte, now time.Time) (Overview, error) {
 		} else if !toolVerbs[first] {
 			o.Naming.NonconformingTools = append(o.Naming.NonconformingTools, NamingIssue{Tool: t.Name, Why: "does not start with a verb (" + first + ")"})
 		}
-		for _, p := range t.Params {
+		for _, p := range ot.Params {
 			for _, pc := range paramConcepts {
 				for _, n := range pc.names {
 					if p == n {
@@ -236,7 +238,8 @@ func BuildOverview(raw []byte, now time.Time) (Overview, error) {
 
 // HandleOverview serves GET /api/v1/mcp/overview.
 func (h *Handler) HandleOverview(w http.ResponseWriter, _ *http.Request) {
-	o, err := BuildOverview(toolsJSON, time.Now().UTC())
+	text, source := LoadToolText()
+	o, err := BuildOverview(toolsJSON, text, source, time.Now().UTC())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "tools.json does not parse: " + err.Error()})
 		return

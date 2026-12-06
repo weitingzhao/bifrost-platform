@@ -22,7 +22,9 @@ type ToolsResponse struct {
 	ContractVersion  string     `json:"contract_version"`
 	Tools            []ToolView `json:"tools"`
 	ImplementedCount int        `json:"implemented_count"`
-	GeneratedAt      time.Time  `json:"generated_at"`
+	// TextSource is where the descriptions came from, or why there are none (LoadToolText).
+	TextSource  string    `json:"text_source"`
+	GeneratedAt time.Time `json:"generated_at"`
 }
 
 type StatusResponse struct {
