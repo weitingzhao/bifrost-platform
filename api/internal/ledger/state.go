@@ -146,6 +146,11 @@ type State struct {
 	// Until is when a wait runs out (its since plus max_minutes), for a page
 	// to show in its own time zone.
 	Until *time.Time `json:"until,omitempty"`
+	// LastCommitAt is the time of the newest of the item's commits on main
+	// (superseded ones left out), nil when none is: a page compares it with
+	// when the wait was written to flag a wait that work went past
+	// (10-cockpit/I24).
+	LastCommitAt *time.Time `json:"last_commit_at,omitempty"`
 	// Progress is how many of the item's commits are live, nil when it
 	// names none the lineage keeps (unmeasured).
 	Progress *Progress `json:"progress"`
@@ -222,6 +227,13 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "commit", Ref: c.Repo + "@" + c.SHA, At: c.At, Note: note})
 	}
 	mine = slices.DeleteFunc(mine, func(c Commit) bool { return excluded[c.Repo+"@"+c.SHA] != "" })
+	for _, c := range mine { // newest first
+		if c.Landed || !c.ProdAt.IsZero() {
+			at := c.At.UTC()
+			st.LastCommitAt = &at
+			break
+		}
+	}
 	live, landedOnly := 0, false
 	for _, c := range mine {
 		switch {

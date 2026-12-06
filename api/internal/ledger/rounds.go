@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"sort"
@@ -280,6 +281,15 @@ func saidOf(vs []Version, key func(Entry) string) *Said {
 		i--
 	}
 	return &Said{By: vs[i].By, At: vs[i].At}
+}
+
+// waitKey is an entry's wait as one comparable string, "" without one.
+func waitKey(e Entry) string {
+	if e.Wait == nil {
+		return ""
+	}
+	w := e.Wait
+	return fmt.Sprintf("%s\x00%s\x00%d\x00%s", w.What, w.Since.UTC().Format(time.RFC3339), w.MaxMinutes, w.EscalateTo)
 }
 
 func timeKey(t *time.Time) string {

@@ -194,6 +194,9 @@ type ItemView struct {
 	// first), so a page can show how long it has gone without an update.
 	ChangedAt time.Time `json:"changed_at"`
 	Wait      *Wait     `json:"wait,omitempty"`
+	// WaitSaid is who wrote the wait as it stands and when (the oldest
+	// version of the run that keeps it); the wait runs out at Until.
+	WaitSaid *Said `json:"wait_said,omitempty"`
 	HandedTo  *Handed   `json:"handed_to,omitempty"`
 	Revisit   string    `json:"revisit,omitempty"`
 	// Line is the line an item handed in comes from.
@@ -595,6 +598,9 @@ func (rt Routes) detail(ctx context.Context, line string, latest map[string]Vers
 			continue
 		}
 		iv.State = rt.state(ctx, v.Entry, commits)
+		if v.Wait != nil {
+			iv.WaitSaid = saidOf(all[id], waitKey)
+		}
 		if v.Kind == KindItem {
 			iv.MeasuredBy = measuredBy(v.Entry, latest)
 			if iv.Status == StateOK && v.Dropped == "" && v.HandedTo == nil {
