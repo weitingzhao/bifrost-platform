@@ -121,6 +121,21 @@ describe('pm-view: Delivered, the round\'s items on PROD', () => {
     Object.assign(l.rounds![1], { rollup: null })
     expect(byId(cards(l), 'plan-conclusion').main.value).toBe('not measured')
   })
+  // 2026-12-06 17:10 CT, PROD: G1's rounds became one past and one scheduled; the page opened on the scheduled round and
+  // read "delivered: not measured" with a foot counted by the page, though the ledger served that round's rollup.
+  it('reads a scheduled round\'s delivery from its rollup', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, planned_start: '2026-12-07T00:00:00Z' })
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.main).toEqual({ value: '33%', unit: 'delivered' })
+    expect(k.foot![0]).toBe('3 items in the ledger\'s rollup')
+  })
+  // Control: the same round with no rollup served is not measured, not counted from its rows.
+  it('says a scheduled round with no rollup is not measured', () => {
+    const l = base(served())
+    Object.assign(l.rounds![1], { state: 'scheduled', started: undefined, rollup: null })
+    expect(byId(cards(l), 'plan-conclusion').main).toEqual({ value: '–', unit: 'delivered: not measured' })
+  })
   it('links to the verify page with the share the audit reached of the items on PROD', () => {
     const l = base(served())
     setItem(l, 'I13', { accepted_at: '2026-12-05T12:00:00Z' })

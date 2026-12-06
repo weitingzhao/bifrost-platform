@@ -608,9 +608,11 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   const scopeName = [scope?.kind === 'round' ? scope.id : scope?.kind === 'next' ? 'the candidates' : null, goalId ? short(goalId) : null].filter(Boolean).join(' · ')
   const unreadHere = [...done, ...keyed].filter(e => e.unread).length
   const localRollup = (): Rollup => unreadHere ? { items_unread: unreadHere, rule: `the ledger's rule over ${scopeName}'s items: none while any item is not read yet` } : ({ items_done: done.length, items_open: evidencedOpen, ...(done.length + evidencedOpen ? { percent_done: Math.round((done.length / (done.length + evidencedOpen)) * 1000) / 10 } : {}), rule: `the ledger's rule over ${scopeName}'s items: done of done and open with evidence (not started left out); done counts the ${done.length} done items the ledger serves under it` })
-  // The round going on takes its own rollup from the ledger; a past round is counted here, as of now (its ledger rollup reads as it closed).
+  // The round going on, or one scheduled, takes its own rollup from the ledger; a past round is counted here, as of now
+  // (its ledger rollup reads as it closed). A goal whose only rounds are past and scheduled opens on the scheduled one.
   const r: Rollup = scoped
-    ? scope.kind === 'round' && scope.state === 'current' && scope.rollup && (scope.rollup.percent_done != null || (scope.rollup.items_unread ?? 0) > 0) ? scope.rollup : localRollup()
+    ? scope.kind === 'round' && scope.rollup && (scope.state === 'current' && (scope.rollup.percent_done != null || (scope.rollup.items_unread ?? 0) > 0)
+      || scope.state === 'scheduled' && typeof scope.rollup.items_delivered === 'number') ? scope.rollup : localRollup()
     : goalId && theGoal?.rollup ? theGoal.rollup : cutByPlatform ? read.data.rollup ?? {} : goalId ? localRollup() : l.rollup ?? {}
   const doneN = r.items_done ?? l.done?.count ?? done.length
   const bar = barOf(r, { ok: doneN, pending: count('pending'), fail: count('fail'), boundary: count('boundary'), warn: count('warn'), unknown: count('unknown'), nokey: noKey })
