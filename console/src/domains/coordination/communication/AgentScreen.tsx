@@ -17,7 +17,7 @@ import { roomLandmark } from './roomLandmarks'
 import { cameWith, noteAddress, usePlaceHrefs } from '@/lib/shell/sharedContext'
 import { CameWithNote } from '@/components/shell/world-journey/CameWithNote'
 import { usePlatformAuth } from '@/hooks/usePlatformAuth'
-import { postOwnerNote } from '@/api/agentMessages'
+import { NOTE_SENDER, postOwnerNote } from '@/api/agentMessages'
 import { defineBlocks } from '@/pages/brief/blockRegistry'
 import './agentScreen.css'
 
@@ -81,7 +81,8 @@ export default function AgentScreen() {
       <AgentWorld framed snapshot={snapshot} history={history} stationImage="/communication/station.png" cityHref={city} glyphOf={glyphOf} landmarkOf={roomLandmark} consoleHref={communicationHref('console', selected)} selectedId={selected}
         through={through} onThrough={setThrough} onProjection={setProjection}
         scope={scope} onScopeChange={next=>{setScope(next);writeAddress(selected,next.member)}}
-        onNote={canAdmin ? (to, text) => postOwnerNote(to, text) : undefined}
+        onNote={canAdmin ? (to, text, link) => postOwnerNote(to, text, undefined, link) : undefined}
+        noteSender={NOTE_SENDER}
         onSelected={id=>{setSelected(id);writeAddress(id,scope.member)}} />
     </div>
   </div>
