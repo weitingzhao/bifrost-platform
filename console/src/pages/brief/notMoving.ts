@@ -15,7 +15,7 @@ export type PushGroup = {
   /** One sentence: what holds every row of the group. */
   cause: string
   /** Where to start: whom the Nudge, Why and Feedback letters go to; null when nobody is named. */
-  root: { who: string | null; what: string }
+  root: { who: string | null; what: string; /** who as a name, for the page; who stays the address letters go to. */ name?: string }
   rows: PushRow[]
   /** The ids a letter about this group names (items and task letters). */
   about: string[]

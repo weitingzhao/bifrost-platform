@@ -197,3 +197,14 @@ describe('the items full form carries the not-moving actions', () => {
     expect(itemsFullText(f as never, 'Whole line')).toContain('act on: Read, then quiet · start here ui-design · I5')
   })
 })
+
+// 2026-12-06, task m_01M94KZVMG item 4: start here wrote the thread address; it names the person or the seat, as the who column does.
+describe('start here names whom to start at', () => {
+  it('a thread by its name, else unnamed and a short id; a roster address by its seat', async () => {
+    const { addressName } = await import('../liveActivity')
+    const people = new Map([['local_abcdef1234', { name: 'UI chief of staff' }]]) as never
+    expect(addressName(people, 'thread:local_abcdef1234')).toBe('UI chief of staff')
+    expect(addressName(people, 'thread:local_99887766aa')).toBe('unnamed 99887766')
+    expect(addressName(people, 'roster:11-station')).toBe('11-station')
+  })
+})

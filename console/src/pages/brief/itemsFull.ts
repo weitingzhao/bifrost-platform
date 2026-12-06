@@ -88,7 +88,7 @@ export function itemsFullText(f: ItemsFull, scope: string): string {
   const head = `## Items [${scope}] full form · ${f.open} open of ${f.total}${f.others ? ` · ${f.others} from other lines counted` : ''}${f.group ? ` · group ${CARD_STATE_WORD[f.group]} only` : ''}`
   const body = f.groups.flatMap(g => [
     `${g.label} ${g.count} · ${g.say}`,
-    ...(g.key === 'idle' ? (f.push?.groups ?? []).map(p => `  act on: ${p.title} · start here ${p.root.who ?? 'nobody named'} · ${p.rows.map(r => r.id).join(', ')} (Nudge, Why, Do this first, Not now on the page)`) : []),
+    ...(g.key === 'idle' ? (f.push?.groups ?? []).map(p => `  act on: ${p.title} · start here ${p.root.name ?? p.root.who ?? 'nobody named'} · ${p.rows.map(r => r.id).join(', ')} (Nudge, Why, Do this first, Not now on the page)`) : []),
     ...g.rows.map(r => `  ${r.id} ${r.title}${r.other ? ` (${r.other}'s item)` : ''}${r.fromRound ? ` · ${r.fromRound}` : ''}${r.who ? ` · ${r.who}` : ''} · ${reachText(r.reach)}${r.sign ? ` · ${r.sign}` : ''}`),
     ...(g.rows.length === 0 ? ['  none'] : []),
     ...(g.unlisted ? [`  + ${g.unlisted}`] : []),

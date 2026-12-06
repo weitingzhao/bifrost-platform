@@ -291,7 +291,7 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     const notMeasuredParts = [h.refusals ? null : `refusals: ${h.refusalsReason ?? 'not read'}`, h.hints ? null : h.hintsReason, 'whether a hint was taken up: no reading joins hints to ledger writes yet'].filter((x): x is string => !!x)
     return base(id, c, {
       size: 'm',
-      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hints${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
+      main: { value: h.total == null ? '–' : String(h.total), unit: `refusals · ${hintTotal == null ? (h.hintsReason === 'recording started Dec 5' ? 'hints: recording started Dec 5' : 'hints not read') : `${hintTotal} hint${hintTotal === 1 ? '' : 's'}${h.hintsSince ? ` · ${h.hintsSince}` : ''}`}` },
       say: ranked[0] ? `${ranked[0][0]} refused ${ranked[0][1]} times` : h.refusals ? 'no refusal in the window' : 'refusals not read',
       exceptions: grew.slice(0, 2).map(([k, n]) => ({ key: 'idle' as const, text: `${k}: ${n}, was ${h.before!.get(k) ?? 0}`, aside: 'doubled', href: c.href(id) })),
       chart: parts.length ? { kind: 'columns', parts } : null,
@@ -314,14 +314,23 @@ function stationCard(id: StationBlockId, c: StationCtx): CardSummary {
     ...(d.letters ? [{ min: d.letters.waiting_minutes, e: { key: (d.letters.waiting_minutes > 60 ? 'idle' : 'waiting') as Mark, text: `${d.letters.unread} letters unread`, aside: waitText(d.letters.waiting_minutes), href: c.href('station-desk') } }] : []),
   ].sort((a, b) => b.min - a.min).slice(0, 3).map(x => x.e)
   const unmeasured = [d.reason, d.lettersRead ? null : 'the station\'s mail', b.reason, l.drift == null ? `law text: ${l.reason}` : null].filter((x): x is string => !!x)
+  const conclusionParts: ChartPart[] = [
+      { key: 'doing' as const, label: 'tasks', value: d.open.length, title: `${d.open.length} desk tasks open`, href: c.href('station-desk') },
+      { key: 'todo' as const, label: 'letters', value: letters, title: `${letters} letters unread at the station`, href: c.href('station-desk') },
+      ...(b.reason ? [] : [{ key: 'idle' as const, label: 'silent sessions', value: b.quiet, title: `${b.quiet} sessions have mail and no sign of life`, href: c.href('station-doorbell') }]),
+      ...(l.drift == null ? [] : [{ key: 'waiting' as const, label: 'rows off the law', value: l.drift, title: `${l.drift} rows off the law`, href: c.href('station-law-text') }]),
+  ]
   return base(id, c, {
     size: 'hero',
     main: { value: String(waits), unit: `wait${waits === 1 ? 's' : ''} on the station` },
     say: waits ? `${d.open.length} task${d.open.length === 1 ? '' : 's'} and ${letters} letter${letters === 1 ? '' : 's'} wait on the station; oldest ${waitText(oldestMin)}` : 'nothing waits on the station',
     exceptions: oldest,
-    // Tasks, sessions and rules are not parts of one whole: three lines, no shared bar (design review 12-05 #1).
-    chart: null,
-    side: [`desk: ${d.open.length} open, ${letters} letters unread`, `doorbell: ${b.reason ? 'not read' : `${b.quiet} sessions silent with mail`}`, `law text: ${l.drift == null ? 'not measured' : `${l.drift} rows off`}`],
+    // station-page-spec L0: one bar of what waits, tasks, letters, silent sessions, rules off the law; a part at 0 is
+    // not drawn, one not measured is said on its side line and in the not-measured note, never drawn as 0.
+    chart: { kind: 'segments', parts: conclusionParts },
+    legend: conclusionParts,
+    // The legend gives each part's number; the side says only the parts that could not be read.
+    side: [b.reason ? 'doorbell: not read' : null, l.drift == null ? 'law text: not measured' : null].filter((x): x is string => !!x),
     href: `#brief?preset=plan&line=${STATION_SEAT}`,
     ...(unmeasured.length ? { notMeasured: unmeasured } : {}),
   })

@@ -383,7 +383,7 @@ export function PushGroups({ p, compact = false }: { p: NotMoving; compact?: boo
         <article key={g.key} className="plan-push-group">
           <h4 className="plan-sub">{g.title} <span className="plan-group-n">{g.rows.length}</span></h4>
           <p className="plan-aside">{g.cause}</p>
-          <p className="plan-push-root"><PlanChip>start here</PlanChip> <b>{g.root.who ?? 'nobody named'}</b> · {g.root.what}</p>
+          <p className="plan-push-root"><PlanChip>start here</PlanChip> <b>{g.root.name ?? g.root.who ?? 'nobody named'}</b> · {g.root.what}</p>
           {compact ? <p className="plan-aside">{g.rows.map(r => r.id).join(', ')}</p> : <ul className="plan-round-items">{g.rows.map(r => <li key={r.id}><b>{r.text}</b> <code>{r.id}</code>{r.sub ? <span className="plan-aside"> · {r.sub}</span> : null}</li>)}</ul>}
           {canAdmin && g.root.who ? (
             <div className="plan-push-acts">

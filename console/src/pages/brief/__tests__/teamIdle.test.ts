@@ -70,7 +70,7 @@ describe('who is idle, by name', () => {
     const v = idleView({ ok: true, data }, 'thread:local_chief', { 'local_ff908947-49a5': 'ui-console', local_x: '5-approvals' })
     expect(v.rows[0]).toMatchObject({ name: 'ui-console', waitsOn: '5-approvals', mail: { unread: 3, waitingMinutes: 1213 } })
     expect(v.mail?.rows.map(m => m.thread)).toEqual(['local_9cfcf96d-24e6'])
-    expect(threadLead(v.mail!.rows[0].thread, v.mail!.rows[0].name)).toBe('9cfcf96d')
+    expect(threadLead(v.mail!.rows[0].thread, v.mail!.rows[0].name)).toBe('unnamed 9cfcf96d') // 12-06 task m_01M94KZVMG: as the who column says a session with no name
   })
 })
 

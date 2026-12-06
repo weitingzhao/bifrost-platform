@@ -50,7 +50,9 @@ function Exceptions({ c }: { c: CardSummary }) {
 }
 
 /** Columns: one per state, ≤24 px wide, the value on the cap; a zero stands as a baseline tick with its 0. */
-function Columns({ parts, w = 260, h = 62 }: { parts: ChartPart[]; w?: number; h?: number }) {
+function Columns({ parts, w: wide = 260, h = 62 }: { parts: ChartPart[]; w?: number; h?: number }) {
+  // 52 units a column at least, so a 9-letter label (delivered, accepted) clears its neighbour at its 10.5px size on a phone.
+  const w = Math.max(wide, parts.length * 52)
   const max = Math.max(1, ...parts.map(p => p.value))
   const bw = 22
   const gap = parts.length > 1 ? (w - bw * parts.length) / (parts.length - 1) : 0

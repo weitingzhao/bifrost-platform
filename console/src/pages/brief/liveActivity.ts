@@ -116,6 +116,12 @@ export const unnamed = (session: string) => `unnamed ${bare(session).replace(/^l
 
 const nameOf = (people: People, session: string | undefined | null) => (session ? people.get(bare(session))?.name ?? unnamed(session) : null)
 
+/** A letter address as the who column says it: a thread by its person's name (else unnamed and a short id), a roster
+ *  address by its seat id. */
+export function addressName(people: People, address: string): string {
+  return address.startsWith('roster:') ? address.slice('roster:'.length) : nameOf(people, address)!
+}
+
 /** The task letters an item's Work keys name (request_work's work: context entry). */
 export const tasksOfItem = (e: LedgerEntry, tasks: readonly HandedTask[]) => tasks.filter(t => { const w = taskWork(t); return w != null && (e.work ?? []).includes(w) })
 

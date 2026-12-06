@@ -106,7 +106,8 @@ export function idleView(read: Read<TeamIdleRead> | undefined, opener: string | 
   return { rows, mail, counts, reason: null }
 }
 
-/** A row's lead: the map's name for the thread, else its id cut to 8 (the whole id goes in the title). */
-export const threadLead = (thread: string, name: string | null) => name ?? thread.replace(/^local_/, '').slice(0, 8)
+/** A row's lead: the map's name for the thread, else "unnamed" and its id cut to 8, as the who column says it
+ *  (liveActivity's unnamed; the whole id goes in the title). */
+export const threadLead = (thread: string, name: string | null) => name ?? `unnamed ${thread.replace(/^thread:/, '').replace(/^local_/, '').slice(0, 8)}`
 
 const bare = (t: string) => t.replace(/^thread:/, '')

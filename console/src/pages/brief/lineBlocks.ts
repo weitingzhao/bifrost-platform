@@ -9,7 +9,7 @@ import { type Block, type Cell, type Read, type SessionManifest, muted } from '.
 import type { ReleaseWindowResponse } from '@/domains/delivery/api/deliveryTypes'
 import type { Reach } from './reachBlock'
 import { type CommitEvidence, itemStage, stuckSummary } from './stuckStage'
-import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
+import { type FlowKind, type LiveRead, FLOW_WORD, LIVE_REFRESH_MS, addressName, peopleOf, MOVING_MINUTES, RECENT_HOURS, activityOf, flowOf, peerOf, recentOf, tasksOfItem } from './liveActivity'
 import { type LineDebt, debtView } from './lineDebt'
 import { type PlanStages, clockText, itemReach, rhythmOf, stagesOf } from './deliveryStages'
 import { type LedgerCandidate, type LedgerRound, type LedgerRoundStay, type PlanRounds, fromRoundOf, goalOfRound, roundScopeOf, roundsOf } from './planRounds'
@@ -382,7 +382,10 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
     at: new Date(now).toISOString(), everySeconds: liveAsked ? LIVE_REFRESH_MS / 1000 : null,
   }
   const idle = idleView(release.teamIdle, seatSession, release.workforce?.ok ? namesOf(release.workforce.data) : {})
-  const push = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
+  // Start here names a person or a seat, as the who column does (task m_01M94KZVMG); the address stays for the letters.
+  const pushPeople = peopleOf(release.workforce?.ok ? release.workforce.data : undefined, release.sessions?.ok ? release.sessions.data : undefined)
+  const pushed = notMovingOf([...inProgress, ...notStartedItems], lineTasks, seatSession, line)
+  const push = { ...pushed, groups: pushed.groups.map(g => ({ ...g, root: { ...g.root, ...(g.root.who ? { name: addressName(pushPeople, g.root.who) } : {}) } })) }
   // The round-3 sections only where their reads were asked (the page's live reads); another face is as before.
   const round3 = release.teamIdle != null || release.unanswered != null
 
@@ -534,7 +537,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       ...(idle.mail ? [head('Mail waiting unread', idle.mail.reason ?? `${idle.mail.rows.length} thread${idle.mail.rows.length === 1 ? '' : 's'}`),
         ...idle.mail.rows.map(m => [{ text: threadLead(m.thread, m.name), sub: m.label }, { text: `${m.unread} unread` }, muted(`oldest ${m.waitingMinutes} min`), muted('–'), muted('–')] as Cell[])] : [])],
     'push': !round3 ? [] : [head('Not moving', push.groups.length ? `${push.groups.length} groups` : 'none'),
-      ...push.groups.flatMap(g => [[{ text: `${g.title}: ${g.cause}`, sub: `start here: ${g.root.who ?? 'nobody named'} · ${g.root.what}`, span: 5 }] as Cell[], ...g.rows.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])]),
+      ...push.groups.flatMap(g => [[{ text: `${g.title}: ${g.cause}`, sub: `start here: ${g.root.name ?? g.root.who ?? 'nobody named'} · ${g.root.what}`, span: 5 }] as Cell[], ...g.rows.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])]),
       ...(push.waitingNotStuck.length ? [head('Waiting, not stuck', push.waitingNotStuck.length), ...push.waitingNotStuck.map(r => [{ text: r.text, sub: r.id }, muted(r.sub ?? '–'), muted('–'), muted('–'), muted('–')] as Cell[])] : [])],
     'recent': [head('Recent', recent.rows.length ? `${recent.rows.length} in the last ${RECENT_HOURS}h` : recent.reason ?? 'none'),
       ...(recent.rows.length && recent.reason ? [[{ text: recent.reason, span: 5 }]] : []),

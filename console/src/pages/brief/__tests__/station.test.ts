@@ -70,6 +70,14 @@ describe('the station page', () => {
     expect(c.size).toBe('hero')
   })
 
+  // 2026-12-06 UI CoS task: the conclusion draws station-page-spec L0's bar; a part not measured is said, not drawn as 0.
+  it('the conclusion draws tasks, letters and silent sessions as one bar; law text not measured stays off it', () => {
+    const c = cardsOf('#brief?b=station-conclusion@s&line=11-station').cards!.cards[0]!
+    expect(c.chart?.kind).toBe('segments')
+    expect(c.legend?.map(p => [p.label, p.value])).toEqual([['tasks', 2], ['letters', 3], ['silent sessions', 2]])
+    expect(c.side).toEqual(['law text: not measured'])
+  })
+
   it('law text says not measured until its reading comes, and counts it when it does', () => {
     const none = cardsOf('#brief?b=station-law-text@s&line=11-station').cards!.cards[0]!
     expect(none.state).toBe('unmeasured')
