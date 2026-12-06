@@ -9,6 +9,8 @@ import { lineAliveBlock } from './aliveBlocks'
 import { BRIEF_USE_READINGS, briefUseBlock } from './useBlock'
 import { defineBlocks } from './blockRegistry'
 import { STATION_READINGS, isStationBlock, serviceCard, stationBlock } from './stationBlocks'
+import { OWED_READINGS, isOwedBlock, owedBlock } from './owedBlocks'
+import type { LinePlanView } from './planView'
 
 /** The registered blocks this module draws (console/ui-blocks.json). */
 defineBlocks('ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures')
@@ -23,6 +25,7 @@ export * from './briefCells'
 export const READINGS_FOR: Record<BlockId, string[]> = {
   ...SERVICE_READINGS,
   ...STATION_READINGS,
+  ...OWED_READINGS,
   'lines-plan': [],
   'line-plan': [],
   'needs-owner': [],
@@ -221,13 +224,26 @@ export function withDefinitions(b: Block, src: BriefSources): Block {
   return { ...b, source: `${b.source} · ${defs}` }
 }
 
+/** The line's plan block as line-plan draws it; the owed page reads its observations from the same view. */
+// The two owed blocks read the same view; it is worked out once per set of reads (LAW-7).
+const planBySources = new WeakMap<BriefSources, Block>()
+function linePlanOf(spec: BriefSpec, src: BriefSources): Block {
+  const kept = planBySources.get(src)
+  if (kept && kept.plan?.kind === 'line' && kept.plan.line === spec.line) return kept
+  const b = linePlanBuilt(spec, src)
+  planBySources.set(src, b)
+  return b
+}
+function linePlanBuilt(spec: BriefSpec, src: BriefSources): Block {
+  const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
+  return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}), ...(src.ledgerLines ? { lines: src.ledgerLines } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)
+}
+
 function buildBlock(id: BlockId, spec: BriefSpec, src: BriefSources): Block {
   if (isServiceBlock(id)) return serviceBlock(id, spec, src)
   if (isStationBlock(id)) return stationBlock(id, spec, src)
-  if (id === 'line-plan') {
-    const seat = spec.line && src.seats?.ok ? src.seats.data.find(e => e.seat === spec.line) : undefined
-    return linePlanBlock(spec.line, src.ledger, Date.now(), spec.words, src.cards, seat?.thread ? seat.thread.replace(/^thread:/, '') : null, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, spec.goal, { ...(src.reach ? { reach: src.reach } : {}), ...(src.releaseWindow ? { window: src.releaseWindow } : {}), ...(src.lineNote ? { note: src.lineNote } : {}), ...(src.sessionManifests ? { sessions: src.sessionManifests } : {}), ...(src.lineage ? { lineage: src.lineage } : {}), ...(src.debt ? { debt: src.debt } : {}), ...(src.teamIdle ? { teamIdle: src.teamIdle } : {}), ...(src.unanswered ? { unanswered: src.unanswered } : {}), ...(src.workforce ? { workforce: src.workforce } : {}), ...(src.ledgerLines ? { lines: src.ledgerLines } : {}) }, src.tasks ?? (src.seats?.ok ? undefined : { ok: false, reason: src.seats && !src.seats.ok ? `roster: ${src.seats.reason}` : 'roster has not been read' }), spec.part, spec.round)
-  }
+  if (isOwedBlock(id)) return owedBlock(id, spec, src, spec.line && src.ledger ? (linePlanOf(spec, src).plan as LinePlanView | undefined) ?? null : null)
+  if (id === 'line-plan') return linePlanBuilt(spec, src)
   if (id === 'line-alive') return lineAliveBlock(src.workforce, spec.line)
   if (id === 'brief-use') return briefUseBlock(src, spec.days)
   if (id === 'lines-plan') return linesPlanBlock(src.ledgerLines, { ...(src.ownerRequests ? { requests: src.ownerRequests } : {}), ...(src.ownerQuestions ? { questions: src.ownerQuestions } : {}) }, src.seats)

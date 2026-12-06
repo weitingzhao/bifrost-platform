@@ -279,3 +279,8 @@
 /* The timeline beside the number: start, today, expected close, each row's until. */
 .card-span { max-width: 260px; margin-top: 4px; }
 .card-svg .card-span-now { stroke: var(--foreground); stroke-width: 1.5; }
+
+/* The owed page's filters: one link each, the kept one filled (task m_01M9557W4D part 2). */
+.card-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.card-filters > a { padding: 1px 8px; border-radius: 10px; background: var(--muted); font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
+.card-filters > a[aria-current] { background: var(--foreground); color: var(--background); }

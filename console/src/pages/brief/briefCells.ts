@@ -34,7 +34,7 @@ export type Reading = {
   prev?: number | null
   prev_status?: string
   delta?: number | null
-  definition?: { code?: string; version?: string }
+  definition?: { code?: string; version?: string; /** How it is counted, in words; a stock or a flow says so. */ rule?: string }
   /** The reading's own window (a per-day series gives each day its own). */
   window?: { from: string; to: string; days?: number }
 }
@@ -111,6 +111,8 @@ export type BriefSources = {
   lineage?: Read<Lineage>
   /** The line's tech debt from the register (line-plan's Debt). */
   debt?: Read<LineDebt>
+  /** The debt of every line: the count per domain (the owed page without line=). */
+  debtAll?: Read<LineDebt>
   /** The line's team, each side session's reason (line-plan's Who is idle). */
   teamIdle?: Read<TeamIdleRead>
   /** The line's asks with no letter back (line-plan's No reply yet). */

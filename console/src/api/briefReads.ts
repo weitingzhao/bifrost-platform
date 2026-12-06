@@ -153,6 +153,11 @@ export async function fetchLineDebt(line: string, signal?: AbortSignal): Promise
   return lineDebtOf(await readThroughEngine<unknown>('agents', 'ledger-debt', { line }, signal))
 }
 
+/** Every line's tech debt, counted per domain (the owed page without a line), through the same engine read. */
+export async function fetchDebtAll(signal?: AbortSignal): Promise<LineDebt> {
+  return lineDebtOf(await readThroughEngine<unknown>('agents', 'ledger-debt', {}, signal))
+}
+
 /** Task letters for one roster session, including their terminal states (line-plan's Handed out). */
 export async function fetchHandedTasks(session: string, signal?: AbortSignal): Promise<TaskList> {
   return tasksOf(await readThroughEngine<unknown>('agents', 'tasks', { for: `thread:${session.replace(/^thread:/, '')}`, state: 'all' }, signal))

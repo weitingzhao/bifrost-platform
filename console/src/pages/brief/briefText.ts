@@ -59,6 +59,8 @@ export type BriefPlan = {
   stationAsks: boolean
   allIdle: boolean
   hints: boolean
+  /** Every line's debt, counted per domain (the owed page without a line). */
+  debtAll: boolean
   /** The map's workforce (line-alive). */
   workforce: boolean
   /** The ledger's all-lines read (lines-plan). */
@@ -73,6 +75,7 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
   const b = spec.blocks
   const twoNames = twoWindowNames(b)
   const twoDays = spec.days * 2
+  const owed = needs(b, 'owed-conclusion', 'owed-list')
   return {
     names: readingNames(b),
     twoNames,
@@ -84,12 +87,13 @@ export function briefPlan(spec: BriefSpec): BriefPlan {
     sessions: needs(b, 'services', 'services-current', 'services-reach', 'line-plan'),
     reach: needs(b, 'services-reach', 'line-plan'),
     releaseWindow: needs(b, 'line-plan'),
-    ledger: needs(b, 'line-plan') ? spec.line : null,
+    ledger: needs(b, 'line-plan') || (owed && spec.line != null) ? spec.line : null,
     tasks: needs(b, 'line-plan') && spec.line != null,
     // A plan page cut to some sections (part=) reads only what those sections draw: the commits feed In progress's
     // activity, Recent, the stages' STG and the rhythm, the map also feeds Handed out's peers and the names Who is idle leads with, the debt register only Debt.
     lineage: needs(b, 'line-plan') && spec.line != null && shows(spec, 'in-progress', 'recent', 'stages', 'rhythm'),
-    debt: needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt'),
+    debt: (needs(b, 'line-plan') && spec.line != null && shows(spec, 'debt')) || (owed && spec.line != null),
+    debtAll: owed && spec.line == null,
     owner: needs(b, 'needs-owner', 'line-plan', 'lines-plan'),
     workforce: needs(b, 'line-alive', 'station-conclusion', 'station-desk', 'station-doorbell') || (needs(b, 'line-plan') && shows(spec, 'in-progress', 'recent', 'handed-out', 'idle')),
     // A line's plan reads the all-lines ledger for its wait graph (Push today's cycles and unowned waits, Depends on's pairs).

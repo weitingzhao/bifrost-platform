@@ -97,6 +97,8 @@ export type CardSummary = {
   owed?: string[]
   /** Numbers the block could not read from any reading (said on the card and in the text face). */
   notMeasured?: string[]
+  /** Links that narrow what the card lists (the owed page's source, due and line); on: the one the address keeps. */
+  filters?: { label: string; href: string; on: boolean }[]
 }
 
 /** The size a card is drawn at: exceptions make a small card medium; a zero with nothing to say folds away. */

@@ -110,7 +110,9 @@
         "station-desk",
         "station-doorbell",
         "station-hints",
-        "station-law-text"
+        "station-law-text",
+        "owed-conclusion",
+        "owed-list"
       ]
     },
     {
@@ -753,7 +755,7 @@
       "product": "plan",
       "kind": "block",
       "name": "Owed",
-      "answers": "What delivery left owed: standards shipped and not yet met (observations, across rounds, by due date) and the line's tech debt entries; the plan page's small entry to them, the same whatever round is picked",
+      "answers": "What delivery left owed, in one count: standards with an observation date not met plus the line's tech debt entries; the plan page's small entry to the owed page",
       "ask": [
         "验证中",
         "上线了效果呢",
@@ -1753,6 +1755,81 @@
         "chart": "none",
         "size": "s"
       }
+    },
+    {
+      "id": "owed-conclusion",
+      "product": "brief",
+      "kind": "block",
+      "name": "Owed",
+      "answers": "What delivery left owed and which to pay back first: standards dated and not met, tech debt entries and law scans counting a stock above 0, in one count",
+      "ask": [
+        "欠着什么",
+        "先还哪条",
+        "还账"
+      ],
+      "ask_source": "CoS m_01M955X9AE (task m_01M9557W4D part 2, 12-06)",
+      "url": "#brief?preset=owed&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/readings/evaluation"
+      ],
+      "params": {
+        "line": "optional: without it every line"
+      },
+      "summary": {
+        "main": "owed: plan rows (dated standards not met) + debt entries + stock law scans above 0",
+        "say": "the count per source, overdue, next due",
+        "state": "watch with any overdue; unmeasured when no source was read",
+        "exceptions": "the three owed longest: overdue first, then the longest owed",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/agentrt/ledger/debt",
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "segments: plan, debt, scan",
+        "size": "m"
+      }
+    },
+    {
+      "id": "owed-list",
+      "product": "brief",
+      "kind": "block",
+      "name": "Owed list",
+      "answers": "Every owed row, each with its source, line, due date or how long it is owed, now against target and a link back; overdue first, then by due date; filtered by source, due and line",
+      "ask": [
+        "欠账清单",
+        "哪些过期了"
+      ],
+      "ask_source": "CoS m_01M955X9AE (task m_01M9557W4D part 2, 12-06)",
+      "url": "#brief?preset=owed&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "reads": [
+        "/api/v1/agentrt/ledger/lines/<line>",
+        "/api/v1/agentrt/ledger/debt",
+        "/api/v1/readings/evaluation"
+      ],
+      "params": {
+        "line": "optional: without it every line",
+        "of": "optional: plan, debt or scan",
+        "due": "optional: overdue or week"
+      },
+      "summary": {
+        "main": "owed rows shown, after the filters",
+        "say": "the order the rows follow",
+        "state": "watch with any overdue",
+        "exceptions": "none: the rows are the card",
+        "reads": [
+          "/api/v1/agentrt/ledger/lines/<line>",
+          "/api/v1/agentrt/ledger/debt",
+          "/api/v1/readings/evaluation"
+        ],
+        "chart": "none: the rows are the card",
+        "size": "hero"
+      }
     }
   ],
   "presets": [
@@ -1787,6 +1864,18 @@
         "services-reach",
         "services-gaps",
         "station-law-text"
+      ]
+    },
+    {
+      "id": "owed",
+      "name": "Owed",
+      "answers": "What is owed and which to pay back first: plan observations dated and not met, tech debt, law scans above 0, in one list; without line= every line",
+      "url": "#brief?preset=owed&line=<line>",
+      "owner": "ui",
+      "line": "10-cockpit",
+      "blocks": [
+        "owed-conclusion",
+        "owed-list"
       ]
     }
   ]

@@ -12,6 +12,7 @@ import { FULL_FORM, PLAN_CARD_BLOCKS, type PlanCardId } from './planCards'
 import { CARD_STATES, type CardState } from './cards/cardTypes'
 import { UI_PRESETS } from './blockRegistry'
 import { STATION_BLOCKS, STATION_CARD_BLOCKS, type StationCardId } from './stationBlocks'
+import { OWED_BLOCKS, OWED_DUES, OWED_SOURCES, type OwedBlockId, type OwedDue, type OwedSource } from './owedBlocks'
 
 export const CI_BLOCKS = ['ci-highlights', 'ci-runs', 'ci-duration', 'ci-queue', 'ci-failures'] as const
 export type CiBlockId = (typeof CI_BLOCKS)[number]
@@ -21,7 +22,7 @@ export type CiSectionId = (typeof CI_SECTIONS)[number]
 /** Blocks about the brief itself, only when named. */
 export const BRIEF_BLOCKS = ['brief-use'] as const
 /** The blocks there are, in the order the page shows them when the address does not say. */
-export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS] as const
+export const BLOCKS = [...SERVICE_BLOCKS, ...CI_BLOCKS, ...LINE_BLOCKS, ...BRIEF_BLOCKS, ...STATION_BLOCKS, ...OWED_BLOCKS] as const
 /** The blocks an address with no b shows: a line's blocks need line=, so they come only when named. */
 export const DEFAULT_BLOCKS: readonly BlockId[] = [...SERVICE_BLOCKS, ...CI_BLOCKS]
 export type BlockId = (typeof BLOCKS)[number]
@@ -37,11 +38,11 @@ const ROUND = /^(R[1-9][0-9]{0,4}|next)$/
  *  to go to. urgency is the default and is not written. */
 export const PLAN_ORDERS = ['urgency', 'flow', 'due', 'who'] as const
 export type PlanOrder = (typeof PLAN_ORDERS)[number]
-const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row'])
+const KEYS = new Set(['b', 'pipeline', 'domain', 'line', 'goal', 'round', 'order', 'part', 'words', 'days', 'as', 'view', 'preset', 'form', 'group', 'row', 'of', 'due'])
 const isPlanCard = (id: string): id is PlanCardId => (PLAN_CARD_BLOCKS as readonly string[]).includes(id)
-const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id)
+const isStationCard = (id: string): id is StationCardId => (STATION_CARD_BLOCKS as readonly string[]).includes(id) || (OWED_BLOCKS as readonly string[]).includes(id)
 /** A block with a summary form: the plan's (worked out from line-plan) or one that works its own card out (station). */
-export type CardBlockId = PlanCardId | StationCardId
+export type CardBlockId = PlanCardId | StationCardId | OwedBlockId
 export const isCardBlock = (id: string): id is CardBlockId => isPlanCard(id) || isStationCard(id)
 /** How a block is drawn: its table, one bar per day (trend) or each row's part of the whole (share). The same few for every block. */
 export const VIEWS = ['table', 'trend', 'share'] as const
@@ -90,6 +91,9 @@ export type BriefSpec = {
   group: CardState | null
   /** One item's row in the items' full form (row=I25): the card's chip lands on it (design review 12-06 B3). */
   row: string | null
+  /** The owed page's filters: one source (of=plan|debt|scan), and only overdue or due within a week (due=). */
+  of: OwedSource | null
+  due: OwedDue | null
   /** How many parts of the address were not understood (an unknown block, parameter or value). */
   ignored: number
 }
@@ -237,11 +241,23 @@ export function parseBriefHash(hash: string): BriefSpec {
     if ((VIEWS as readonly string[]).includes(v)) view = v as BriefView
     else ignored++
   }
-  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, ignored }
+  let of: OwedSource | null = null
+  const ofQ = q.get('of')
+  if (ofQ != null && ofQ !== '') {
+    if ((OWED_SOURCES as readonly string[]).includes(ofQ)) of = ofQ as OwedSource
+    else ignored++
+  }
+  let due: OwedDue | null = null
+  const dueQ = q.get('due')
+  if (dueQ != null && dueQ !== '') {
+    if ((OWED_DUES as readonly string[]).includes(dueQ)) due = dueQ as OwedDue
+    else ignored++
+  }
+  return { blocks, pipeline, domain, line, goal, round, order, part: planPart, ciPart, words, days, as, view, notes, cards: cards.length ? cards : null, cardOnly, preset, full, planFull: namedPlan || drawn.length > 0, group, row, of, due, ignored }
 }
 
 /** The address for a recipe (what the skill teaches an agent to write). */
-export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null; row?: string | null }): string {
+export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> & { domain?: string | null; line?: string | null; goal?: string | null; round?: string | null; order?: PlanOrder; part?: BriefSpec['part']; ciPart?: BriefSpec['ciPart']; words?: boolean; as?: BriefSpec['as']; view?: BriefView; notes?: BriefSpec['notes']; cards?: BriefSpec['cards']; cardOnly?: BriefSpec['cardOnly']; full?: BriefSpec['full']; preset?: string | null; planFull?: boolean; group?: CardState | null; row?: string | null; of?: OwedSource | null; due?: OwedDue | null }): string {
   const q = new URLSearchParams()
   const items: string[] = []
   // A preset's cards are its own; cards the address added, and the line-plan drawing beside cards, are written out.
@@ -273,6 +289,8 @@ export function briefHash(spec: Pick<BriefSpec, 'blocks' | 'pipeline' | 'days'> 
   if (spec.view && spec.view !== 'table') q.set('view', spec.view)
   if (spec.group) q.set('group', spec.group)
   if (spec.row) q.set('row', spec.row)
+  if (spec.of) q.set('of', spec.of)
+  if (spec.due) q.set('due', spec.due)
   if (spec.as === 'text') q.set('as', 'text')
   // The whole drawing alone says form=full: its bare old address opens the preset plan now (plan page step 6).
   if (q.get('b') === 'line-plan' && !spec.preset && !q.has('part') && !q.has('round')) q.set('form', 'full')

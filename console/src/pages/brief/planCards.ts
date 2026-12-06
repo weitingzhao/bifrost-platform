@@ -12,6 +12,7 @@ import { IDLE_LABEL } from './teamIdle'
 import { agoMinutes } from './lineBlocks'
 import type { LinePlanView, MovingFacts, PlanCondition, PlanItem, PlanSectionId, PlanVerifying } from './planView'
 import type { PlanOrder } from './briefSpec'
+import { owedObservations } from './owedBlocks'
 import { PUNCH_RULE, PUNCH_WORDS, type PunchKind, type PunchState, deliveryOf, effectOf, punchOf } from './closeWords'
 
 export const PLAN_CARD_BLOCKS = defineBlocks(
@@ -347,7 +348,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const tickedThen = past?.ended ? items.filter(r => r.f.acceptedAt && Date.parse(r.f.acceptedAt) <= Date.parse(past.ended!)).length : null
     const ticked = items.filter(r => r.p.kind === 'accepted').length
     const onProd = items.filter(r => r.p.kind === 'accepted' || r.p.kind === 'on PROD').length
-    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'more to come': 3, 'on PROD': 4, accepted: 5 }
+    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'more to come': 3, 'waits on': 3, 'on PROD': 4, accepted: 5 }
     const untilAt = (r: Row) => { const t = r.f.until ? Date.parse(r.f.until) : NaN; return Number.isFinite(t) ? t : Infinity }
     const cmp: Record<PlanOrder, (a: Row, b: Row) => number> = {
       urgency: (a, b) => RANK[a.p.kind] - RANK[b.p.kind],
@@ -476,13 +477,13 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const obs = v.observations
       const debtN = v.debt.count
       const rs = (obs ?? []).map(c => ({ c, e: effectOf(c, ctx.now) }))
-      // Owed: standards with an observation date (expected_by, or an item's verify_due) not met yet, whether or not
-      // their delivery is in; the card says the rule.
-      const open = rs.filter(r => r.e.kind !== 'met' && (r.c.expectedBy != null || (r.c.facts ?? []).some(f => f.verifyDue)))
+      // Owed: the owed page's rule (owedObservations), so the two count the same.
+      const open = owedObservations(obs ?? [], ctx.now)
       const overdue = open.filter(r => r.e.kind === 'overdue').length
       const next = open.filter(r => r.e.due && r.e.kind !== 'overdue').sort((a, b) => Date.parse(a.e.due!) - Date.parse(b.e.due!))[0]
       const notRead = [...(obs ? [] : ['observations (no rounds)']), ...(debtN == null ? ['debt'] : [])]
-      return card('plan-verifying', {
+      // Its number opens the owed page for the line (task m_01M9557W4D part 2), not the plan's own full form.
+      return { ...card('plan-verifying', {
         size: 's', scope: `${v.goalShown?.id ?? 'Whole line'} · all rounds`,
         main: { value: obs || debtN != null ? String(open.length + (debtN ?? 0)) : '–', unit: 'owed' },
         say: `${open.length} dated standards not met · ${debtN ?? '–'} debt · overdue ${overdue}${next ? ` · next due ${dayCT(next.e.due!)}` : ''}`,
@@ -491,7 +492,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...(notRead.length ? { notMeasured: notRead } : {}),
         ...(rs.some(r => deliveryOf(r.c).owed) ? { owed: ['accepted_at'] } : {}),
         zero: open.length === 0 && (debtN ?? 0) === 0 && notRead.length === 0,
-      })
+      }), href: `#brief?preset=owed&line=${encodeURIComponent(ctx.line)}` }
     },
     'plan-closing': () => {
       // Nothing to close folds into the foot row, not a medium card with a dash (design review 12-06 B5).

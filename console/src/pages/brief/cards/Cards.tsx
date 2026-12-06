@@ -340,7 +340,7 @@ function Hero({ c }: { c: CardSummary }) {
   const tall = (c.table?.rows.length ?? 0) > 3 || (c.table?.rows.length ?? 0) + (c.side?.length ?? 0) + (c.lines?.length ?? 0) > 8
   // A table takes as many grid rows as its drawn rows need, so none is cut (PROD 12-06 02:34 CT, 10-cockpit R3: twelve
   // rows and the legend ran 662 px into a 488 px card). Head, number and side about 200 px, a row 24, a grid row 166.
-  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0)) / 166)) : 0
+  const span = c.table ? Math.max(tall ? 3 : 2, Math.ceil((200 + 24 * (shownRows(c.table, opened).length + 1) + (c.table.legend ? (c.table.legend.fold ? 50 : 24 + 18 * c.table.legend.groups.length * 2) : 0) + 18 * (c.lines?.length ?? 0) + (c.foot?.length ? 26 : 0) + (c.filters?.length ? 30 : 0)) / 166)) : 0
   const body = (
     <>
       <Chart chart={c.chart} />
@@ -358,6 +358,7 @@ function Hero({ c }: { c: CardSummary }) {
         <Big c={c} />
         <div className="card-hero-side">
           {c.side?.map(s => <span key={s}>{s}</span>)}
+          {c.filters?.length ? <nav className="card-filters" aria-label="Filters">{c.filters.map(f => <a key={f.label} href={f.href} {...(f.on ? { 'aria-current': 'true' as const } : {})}>{f.label}</a>)}</nav> : null}
           {c.beside ? <Chart chart={c.beside} /> : null}
           <Owed fields={c.owed} />
           {flat ? <>{body}<Exceptions c={c} /><NotMeasured c={c} /></> : null}

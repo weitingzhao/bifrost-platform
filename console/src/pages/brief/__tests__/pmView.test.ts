@@ -409,6 +409,17 @@ describe('pm-view: punch words, one case each', () => {
   })
   // CoS m_01M959BSP1 (PROD 12-06 03:05 CT, I24 18 of 18 and I31 5 of 5 under ○): every commit on PROD and the ledger
   // saying more is to come reads on PROD, more to come, half ticked, with what is still owed on hover.
+  // CoS m_01M95CW8VZ 2026-12-06: I24 and I13 read "18 of 18 commits on PROD" with ○ while they waited on another
+  // line's item (status_reason "delivered by 1 items: ..."). Its own commits in, it reads waits on that item, half ticked.
+  it('◐ on PROD · waits on <item>: own commits all on PROD, another line delivers the rest', () => {
+    const c = rowOf(l => setItem(l, 'I12', { status: 'pending', progress: { done: 18, total: 18 }, delivered_by: ['8-3-metrics/I9'], status_reason: 'delivered by 1 items: 1 pending' }))
+    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · waits on 8-3-metrics/I9'])
+  })
+  // Negative control for the case above: commits not all in yet, it still reads k of n.
+  it('○ k of n: delivered_by set but its own commits not all on PROD', () => {
+    const c = rowOf(l => setItem(l, 'I12', { status: 'pending', progress: { done: 5, total: 18 }, delivered_by: ['8-3-metrics/I9'] }))
+    expect([c[0].text, c[2].text]).toEqual(['○', '5 of 18 commits on PROD'])
+  })
   it('◐ on PROD · more to come: every commit so far on PROD and the ledger says more', () => {
     const c = rowOf(l => setItem(l, 'I12', { progress: { done: 18, total: 18 }, status_reason: 'all 18 commits on PROD or applied; more to come (more)', text: 'the Owed page' }))
     expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · more to come'])
@@ -421,7 +432,7 @@ describe('pm-view: punch words, one case each', () => {
   it('draws the legend with the rule of closing and every punch word', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))
     expect(html).toContain(PUNCH_RULE)
-    for (const w of PUNCH_WORDS) expect(html).toContain(w.word)
+    for (const w of PUNCH_WORDS) expect(html).toContain(w.word.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
     expect(html).not.toContain('met early')
   })
 })
