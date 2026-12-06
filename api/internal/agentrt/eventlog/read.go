@@ -29,10 +29,21 @@ type Row struct {
 
 // Last is the last event of a stream; false when the stream has none.
 func Last(ctx context.Context, tx pgx.Tx, stream string) (Row, bool, error) {
+	return edge(ctx, tx, stream, `SELECT event_id, seq, event_type, actor_id, at, body_json FROM agentrt.event
+	  WHERE event_stream_id = $1 ORDER BY seq DESC LIMIT 1`)
+}
+
+// First is the first event of a stream (when a record began); false when
+// the stream has none.
+func First(ctx context.Context, tx pgx.Tx, stream string) (Row, bool, error) {
+	return edge(ctx, tx, stream, `SELECT event_id, seq, event_type, actor_id, at, body_json FROM agentrt.event
+	  WHERE event_stream_id = $1 ORDER BY seq ASC LIMIT 1`)
+}
+
+func edge(ctx context.Context, tx pgx.Tx, stream, query string) (Row, bool, error) {
 	r := Row{Stream: stream}
 	var raw []byte
-	err := tx.QueryRow(ctx, `SELECT event_id, seq, event_type, actor_id, at, body_json FROM agentrt.event
-	  WHERE event_stream_id = $1 ORDER BY seq DESC LIMIT 1`, stream).Scan(&r.ID, &r.Seq, &r.Type, &r.Actor, &r.At, &raw)
+	err := tx.QueryRow(ctx, query, stream).Scan(&r.ID, &r.Seq, &r.Type, &r.Actor, &r.At, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Row{}, false, nil
 	}

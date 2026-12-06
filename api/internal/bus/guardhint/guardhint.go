@@ -9,7 +9,7 @@
 //
 //	POST /api/v1/bus/guard-hints   {hint, session, host?, hinted_at?}: one hint
 //	                               (201 recorded; 200 already recorded, see Record)
-//	GET  /api/v1/bus/guard-hints?days=7   the hints of the window counted by kind
+//	GET  /api/v1/bus/guard-hints?days=7   the hints of the window counted by kind, and first_recorded
 //
 // hint is the hook's own name for the kind (lower case, digits and -); the
 // list is open, so a hook adds a kind without a change here. hinted_at is
@@ -140,7 +140,24 @@ type Counts struct {
 	Since time.Time `json:"since"`
 	Total int       `json:"total"`
 	Kinds []Kind    `json:"kinds"`
-	Note  string    `json:"note"`
+	// FirstRecorded is when the platform recorded its first hint (null when
+	// none): before it a window holds no record, not zero hints.
+	FirstRecorded *time.Time `json:"first_recorded"`
+	Note          string     `json:"note"`
+}
+
+// FirstRecorded is when the first hint was recorded; nil when none was.
+func FirstRecorded(ctx context.Context, db eventlog.DB) (*time.Time, error) {
+	var at *time.Time
+	err := eventlog.InTx(ctx, db, func(tx pgx.Tx) error {
+		r, ok, err := eventlog.First(ctx, tx, Stream)
+		if ok {
+			t := r.At.UTC()
+			at = &t
+		}
+		return err
+	})
+	return at, err
 }
 
 // Count reads the hints given since the time, counted by kind; a hint is
@@ -277,10 +294,15 @@ func (a API) HandleCount(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	first, err := FirstRecorded(r.Context(), db)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
 	total := 0
 	for _, k := range kinds {
 		total += k.Count
 	}
-	writeJSON(w, http.StatusOK, Counts{Days: days, Since: since, Total: total, Kinds: kinds,
+	writeJSON(w, http.StatusOK, Counts{Days: days, Since: since, Total: total, Kinds: kinds, FirstRecorded: first,
 		Note: "a hint is counted on the day the hook gave it (hinted_at), else the day it was posted; a kind no hook reported is absent, not zero"})
 }

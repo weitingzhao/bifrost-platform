@@ -48,6 +48,11 @@ func TestHintRecordedOnceAndCounted(t *testing.T) {
 	}
 	pool := db.Pool(t, db.Runtime)
 	w := actor.Writer{Actor: "thread:hint-reporter", Token: "t"}
+	// first_recorded (2026-12-06, ask m_01M96N9DJV): null before any hint, so a
+	// page tells "no record yet" from "zero hints" without a hard-coded date.
+	if first, err := FirstRecorded(ctx, pool); err != nil || first != nil {
+		t.Fatalf("first_recorded before any hint = %v, %v; want nil", first, err)
+	}
 	now := time.Now().UTC()
 	at := now.Add(-time.Hour).Format(time.RFC3339Nano)
 	if _, dup, err := Record(ctx, pool, w, Hint{Hint: "ledger-stale", Session: "s1", Host: "mac", HintedAt: at}); err != nil || dup {
@@ -72,5 +77,9 @@ func TestHintRecordedOnceAndCounted(t *testing.T) {
 	if len(kinds) != 2 || kinds[0].Hint != "ledger-stale" || kinds[0].Count != 2 || kinds[0].Sessions != 2 ||
 		kinds[1].Hint != "no-work-trailer" || kinds[1].Count != 1 {
 		t.Errorf("counts %+v, want ledger-stale 2 in 2 sessions (the 10-day-old one left out) and no-work-trailer 1", kinds)
+	}
+	// Recorded time, not hinted_at: the 10-day-old hint was recorded now.
+	if first, err := FirstRecorded(ctx, pool); err != nil || first == nil || first.Before(now.Add(-time.Minute)) {
+		t.Errorf("first_recorded = %v, %v; want the first Record's time", first, err)
 	}
 }
