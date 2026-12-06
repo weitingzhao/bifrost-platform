@@ -67,9 +67,9 @@ describe('the plan page frame', () => {
     expect(g2).toContain('Showing G2 › R2')
   })
   it('draws the same two lists for a past round and the round going on', () => {
-    const lists = (html: string) => [...html.matchAll(/<h4 class="plan-sub">(Done in this round|Open in this round)/g)].map(m => m[1])
-    expect(lists(page('G2', 'R1'))).toEqual(['Done in this round', 'Open in this round'])
-    expect(lists(page('G2', 'R2'))).toEqual(['Done in this round', 'Open in this round'])
+    const lists = (html: string) => [...html.matchAll(/<h4 class="plan-sub">(Finished in this round|Open in this round)/g)].map(m => m[1])
+    expect(lists(page('G2', 'R1'))).toEqual(['Finished in this round', 'Open in this round'])
+    expect(lists(page('G2', 'R2'))).toEqual(['Finished in this round', 'Open in this round'])
   })
   // Its control: a line with no rounds has the same frame, with the rounds layer saying so.
   it('gives a line with no rounds the same frame', () => {

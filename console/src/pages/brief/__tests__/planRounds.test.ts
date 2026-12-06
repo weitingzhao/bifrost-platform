@@ -31,7 +31,7 @@ describe('roundsOf', () => {
     expect(r.picked).toBe('R2')
     // Task m_01M93SWBZF, 2026-12-05 PROD 13:10 CT: R1 showed Done in R1 / Left open lists and R2 showed none; every
     // round now has the same two lists in the same order.
-    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Done in this round', []], ['Open in this round', ['I12', 'I13', 'I21']]])
+    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Finished in this round', []], ['Open in this round', ['I12', 'I13', 'I21']]])
     expect(r.pickedView?.groups[1].items[0].note).toBe('from R1')
     expect(r.links).toEqual(['6 →', null])
     expect(r.cards[0]).toMatchObject({ main: { value: '5 of 11', label: 'done when it closed' }, lines: ['5 done · 6 carried to R2'] })
@@ -47,7 +47,7 @@ describe('roundsOf', () => {
   it('round=R1 shows R1 with the same two lists, where each open item went on its row', () => {
     const r = roundsOf(rounds, [], entries, L, 'R1', href, items => stages(items.length), now)!
     expect(r.picked).toBe('R1')
-    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Done in this round', ['I9']], ['Open in this round', ['I12', 'I13']]])
+    expect(r.pickedView?.groups.map(g => [g.name, g.items.map(i => i.id)])).toEqual([['Finished in this round', ['I9']], ['Open in this round', ['I12', 'I13']]])
     expect(r.pickedView?.groups[1].items[0].note).toBe('→ R2')
   })
   // LANE-FACE2-ROUNDS, 2026-12-05 PROD check of 1702ec87: R1's card said 5 done, its list showed 1, because the line's
@@ -135,6 +135,6 @@ describe('fromRoundOf', () => {
     const r = roundsOf(unread, [], entries, L, null, href, items => stages(items.length), now)!
     expect(r.cards[0].main).toEqual({ value: 'reading', label: '11 items being read after a release' })
     expect(r.cards[0].lines[0]).not.toMatch(/0 done|open/)
-    expect(r.cards[1].lines).toContain('Done – (3 items being read after a release)')
+    expect(r.cards[1].lines).toContain('Finished – (3 items being read after a release)')
   })
 })

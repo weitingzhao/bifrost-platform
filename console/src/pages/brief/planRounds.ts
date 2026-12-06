@@ -50,7 +50,7 @@ export type PlanRounds = {
   /** What each round handed to the next, between card i and i+1 ("6 →"); null: nothing counted. */
   links: (string | null)[]
   picked: string
-  /** The picked round, past or going on, drawn the same way: Done in this round, then Open in this round (where an
+  /** The picked round, past or going on, drawn the same way: Finished in this round, then Open in this round (where an
    *  item went or came from on its row). Null when the candidates are picked. */
   pickedView: { id: string; title: string; state: string; groups: RoundGroup[] } | null
   /** The current round's items by stage (the main number's source), when there is a current round. */
@@ -165,7 +165,7 @@ export function roundsOf(
     const whole = r.implicit === true
     return {
       id, when: isNow ? 'now' : 'next', tag: whole ? 'One round · whole goal' : isNow ? `${id} · now` : `${id} · next`, title: r.title, href: hrefOf(whole ? null : id),
-      dates: whole ? null : isNow && r.started ? `since ${ct(r.started)} CT · ${hours(r.started, now)}` : r.planned_start ? `planned ${ct(r.planned_start)} CT` : null,
+      dates: whole ? null : isNow && r.started ? `since ${ct(r.started)} CT · ${hours(r.started, now)}` : r.planned_start ? `to start ${ct(r.planned_start)} CT` : null,
       main: total ? { value: `${atProd} of ${total}`, label: 'items fully on PROD' } : { value: '0', label: 'items in it yet' },
       bar: [
         { state: 'done', n: atProd, title: `${atProd} fully on PROD` },
@@ -175,7 +175,7 @@ export function roundsOf(
       ],
       lines: [
         parts.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(' · '),
-        unreadN > 0 ? `Done – (${unreadText(unreadN)})` : `${doneN} of ${total} done (all on PROD and nothing more to come: the list below); fully on PROD counts released commits`,
+        unreadN > 0 ? `Finished – (${unreadText(unreadN)})` : `${doneN} of ${total} done (all on PROD and nothing more to come: the list below); fully on PROD counts released commits`,
         whole ? 'no round written in the ledger: the whole goal counts as one round'
           : `${total - fromBefore} new · ${fromBefore} carried in${r.included?.length ? ` · ${r.included.length} from other lines, listed, not counted` : ''}`,
       ],
@@ -215,7 +215,7 @@ const isDone = ({ e, s }: MemberOf) => s?.outcome === 'done' || ((!s?.outcome ||
 
 /**
  * One round's body, the same for a past round and the round going on (two groups, in this order, both always drawn):
- * Done in this round, and Open in this round with where each went (→ R2, dropped, taken out) or came from (from R1).
+ * Finished in this round, and Open in this round with where each went (→ R2, dropped, taken out) or came from (from R1).
  * Done: the item left the round done, or is done and still in it.
  */
 function bodyOf(r: LedgerRound, entries: readonly Entry[], picked: string, rs: readonly LedgerRound[]): RoundGroup[] {
@@ -234,7 +234,7 @@ function bodyOf(r: LedgerRound, entries: readonly Entry[], picked: string, rs: r
   const inc = (r.included ?? []).map(x => ({ id: x.id, title: x.title, status: x.status ?? null, note: `${x.line}'s item`, why: x.reason ?? null }))
   const incDone = inc.filter(x => x.status === 'ok'), incOpen = inc.filter(x => x.status !== 'ok')
   return [
-    { key: 'done', name: 'Done in this round', others: incDone.length, items: [...members.filter(isDone).map(row), ...incDone] },
+    { key: 'done', name: 'Finished in this round', others: incDone.length, items: [...members.filter(isDone).map(row), ...incDone] },
     { key: 'open', name: 'Open in this round', others: incOpen.length, items: [...members.filter(m => !isDone(m)).map(row), ...incOpen] },
     ...unread(r, entries, picked),
   ]
