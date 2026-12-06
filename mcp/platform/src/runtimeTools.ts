@@ -692,18 +692,78 @@ export function ledgerOpenOnly(page: Record<string, unknown>): Record<string, un
   }
 }
 
+/** The first n characters of a text, with … when cut. */
+function head(t: unknown, n = 200): string | undefined {
+  if (typeof t !== 'string' || !t) return undefined
+  const cps = Array.from(t)
+  return cps.length > n ? `${cps.slice(0, n).join('')}…` : t
+}
+
+/** An entry in brief: its few fields, the standards it cites and the head of its text. */
+function entryBrief(i: LedgerItem & { standards?: string[]; text?: string; parent?: string }): Record<string, unknown> {
+  const out = itemBrief(i)
+  if (i.parent) out.parent = i.parent
+  if (i.standards?.length) out.standards = i.standards
+  const t = head(i.text)
+  if (t) out.text = t
+  return out
+}
+
+/** A standard in brief: what it says, how it is measured and its reading's state now. */
+function standardBrief(s: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: s.id, title: s.title }
+  if (s.parent) out.parent = s.parent
+  const t = head(s.text)
+  if (t) out.text = t
+  const m = head(s.measure)
+  if (m) out.measure = m
+  const r = s.reading as { status?: string; reason?: string } | undefined
+  if (r?.status) { out.status = r.status; if (r.reason) out.status_reason = r.reason }
+  return out
+}
+
+/**
+ * A line's page with every entry thinned to its id, title, state, work, the standards it cites and the first 200
+ * characters of its text: open_only has no text to choose by, and a goal read whole with parent ran to 92,000
+ * characters (2026-12-06, 6-compute writing its first round, m_01M95QJFHZ2QVEQATCHV1CTMTR). Evidence and versions
+ * are left out; get_ledger_entry gives one entry whole.
+ */
+export function ledgerBrief(page: Record<string, unknown>, openOnly: boolean): Record<string, unknown> {
+  const list = (o: unknown, k: string) => (o && typeof o === 'object' && Array.isArray((o as Record<string, unknown>)[k]) ? ((o as Record<string, unknown>)[k] as Record<string, unknown>[]) : [])
+  const done = page.done as Record<string, unknown> | undefined
+  const out: Record<string, unknown> = {
+    id: page.id, goal: page.goal, rollup: page.rollup,
+    ...(Array.isArray(page.rounds) ? { rounds: (page.rounds as Record<string, unknown>[]).map(roundBrief) } : {}),
+    ...(Array.isArray(page.verifying) ? { verifying: page.verifying } : {}),
+    goals: list(page, 'goals').map(entryBrief), standards: list(page, 'standards').map(standardBrief),
+    items: list(page, 'items').map(entryBrief), handed_in: list(page, 'handed_in').map(entryBrief), handed_out: list(page, 'handed_out').map(entryBrief),
+    liveness: page.liveness,
+  }
+  if (openOnly) {
+    out.done = (done?.count as number | undefined) ?? 0
+  } else {
+    out.done = { count: done?.count ?? 0, recent: list(done, 'recent').map(entryBrief), ...(Array.isArray(done?.all) ? { all: list(done, 'all').map(entryBrief) } : {}) }
+    out.decided = list(page, 'decided').map(entryBrief)
+  }
+  out.left_out = 'evidence, commits, versions and text past 200 characters: get_ledger_entry id=<line>/<entry>'
+  return out
+}
+
 /** GET /ledger/lines, or /ledger/lines/{line}: the lines' ledgers with each item's computed state. */
-export async function getLedger(input: { line?: string; open_only?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
+export async function getLedger(input: { line?: string; open_only?: boolean; brief?: boolean; parent?: string; done?: string }, d: RuntimeDeps = defaultRuntimeDeps()): Promise<unknown> {
   if (input.line) {
     const params = new URLSearchParams()
     if (input.parent) params.set('parent', input.parent)
     if (input.done) params.set('done', input.done)
     const q = params.size ? `?${params.toString()}` : ''
     const page = await d.get(`${BASE}/ledger/lines/${encodeURIComponent(input.line)}${q}`)
-    if (input.open_only && page && typeof page === 'object' && !Array.isArray(page)) return note(ledgerOpenOnly(page as Record<string, unknown>))
+    if (page && typeof page === 'object' && !Array.isArray(page)) {
+      if (input.brief) return note(ledgerBrief(page as Record<string, unknown>, !!input.open_only))
+      if (input.open_only) return note(ledgerOpenOnly(page as Record<string, unknown>))
+    }
     return note(page)
   }
-  if (input.open_only) throw new Error('open_only needs line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
+  if (input.open_only || input.brief) throw new Error('open_only and brief need line (a seat id such as 3-4-verify-release-ci); without line every line is already a summary')
   return note(await d.get(`${BASE}/ledger/lines`))
 }
 /** GET /ledger/entry?id=: one ledger entry's versions, oldest first. */

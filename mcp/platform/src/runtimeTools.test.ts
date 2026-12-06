@@ -570,6 +570,31 @@ describe('ledger reads', () => {
     const old = (await getLedger({ line: '6-compute', open_only: true }, { ...deps().d, get: async () => page })) as Record<string, unknown>
     assert.equal('verifying' in old, false)
   })
+  // 2026-12-06: 6-compute chose items for its first round by title from open_only and read parent=G2 at 92,000
+  // characters (m_01M95QJFHZ2QVEQATCHV1CTMTR); brief gives each entry's head of text and the standards it cites.
+  it('brief thins every entry to a few fields and the head of its text', async () => {
+    const goals = [{ id: '6-compute/G2', kind: 'goal', title: 'g2', text: 'y'.repeat(300), standards: ['6-compute/S1'], work: [], status: 'pending', evidence: [{ ref: 'c' }] }]
+    const standards = [{ id: '6-compute/S1', version: 2, title: 's1', text: 'x'.repeat(5000), measure: 'scripts/gone.sh', reading: { status: 'unknown', reason: 'no reading' } }]
+    const items = [{ ...page.items[0], parent: '6-compute/G2', standards: ['6-compute/S1'] }]
+    const d: RuntimeDeps = { ...deps().d, get: async () => ({ ...page, goals, standards, items }) }
+    const out = (await getLedger({ line: '6-compute', brief: true }, d)) as Record<string, Record<string, unknown>[]> & { done: Record<string, unknown> }
+    assert.deepEqual(out.items[0], { id: '6-compute/I1', kind: 'item', title: 't', status: 'boundary', status_reason: 'r', work: ['W1'], waiting_on: 'Owner yes',
+      changed_at: '2026-12-04T00:00:00Z', parent: '6-compute/G2', standards: ['6-compute/S1'], text: 'long' })
+    assert.equal(out.goals[0].text, `${'y'.repeat(200)}…`)
+    assert.equal('evidence' in out.goals[0], false)
+    assert.deepEqual(out.standards[0], { id: '6-compute/S1', title: 's1', text: `${'x'.repeat(200)}…`, measure: 'scripts/gone.sh', status: 'unknown', status_reason: 'no reading' })
+    assert.equal(out.done.count, 7)
+    assert.equal(out.decided.length, 1)
+    // With open_only: done stays a count and decided is left out, as open_only alone.
+    const open = (await getLedger({ line: '6-compute', brief: true, open_only: true }, d)) as Record<string, unknown>
+    assert.equal(open.done, 7)
+    assert.equal('decided' in open, false)
+    assert.deepEqual((open.items as Record<string, unknown>[])[0].standards, ['6-compute/S1'])
+    // Control: open_only without brief keeps no text and no standards.
+    const plain = (await getLedger({ line: '6-compute', open_only: true }, d)) as { items: Record<string, unknown>[] }
+    assert.equal('text' in plain.items[0], false)
+    await assert.rejects(getLedger({ brief: true }, d), /need line/)
+  })
   // 2026-12-05: the plan page counted 5 of 10-cockpit's 9 done items from done.recent; done asks for all of them.
   it('done and parent go to the page read', async () => {
     const { d, calls } = deps()
