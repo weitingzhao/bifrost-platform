@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/controller"
+	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/evidence"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/fullci"
 	"github.com/weitingzhao/bifrost-platform/api/internal/agentrt/landingci"
 )
@@ -371,5 +372,44 @@ func TestFullCIRedReadsTheTestLogWithoutTheResult(t *testing.T) {
 	if len(bodies) != 1 || bodies[0]["failed_key"] != "TestC TestC/sub" || !strings.Contains(texts[0], "failed Go tests: TestC, TestC/sub") ||
 		bodies[0]["unreconciled"] != "no full run in the last 14 days was green" {
 		t.Fatal(texts, bodies)
+	}
+}
+
+// Origin: alert 2026-12-06 15:21Z, BifrostFullCIRed on ci-full-da425055b065-20261205.
+// cicd's tekton-pipelinerun-ttl deletes a succeeded full run an hour after it
+// finishes and a failed one after a day, so the day-old red was the newest run
+// the cluster still listed and the gauge read it, though a dozen green runs had
+// come after it (its failing tests were fixed in platform 9e16817ff). A run the
+// loop noted as started more than an hour ago that is no longer listed is read
+// as green. The ledger stamps a note with its own clock, so the controller's
+// clock is set from it.
+func TestFullCILatestReadsAPrunedGreenRunAsGreen(t *testing.T) {
+	pool := setup(t)
+	const pruned = "ci-full-777777777777-20261206"
+	must(t, evidence.NoteFullCI(ctx, pool, "Full CI started: "+pruned+".", evidence.FullCI{Started: []string{pruned}}))
+	noted := time.Now()
+	red := landingci.FullRun{Name: "ci-full-111111111111-20261205", Revision: fullMain, Status: "Failed", CreatedAt: noted.Add(-21 * time.Hour)}
+
+	// The positive control: under an hour old, a run that is not listed may
+	// be one not listed yet; the red stays the newest.
+	f := &fullCI{main: fullMain, now: noted.Add(30 * time.Minute), runs: []landingci.FullRun{red}}
+	c := f.controller(pool)
+	pass(t, c)
+	if name, status, ok := c.FullCI.Latest(); !ok || name != red.Name || status != "Failed" {
+		t.Fatal("a run started under an hour ago read as pruned", name, status, ok)
+	}
+
+	f.now = noted.Add(2 * time.Hour)
+	pass(t, c)
+	if name, status, ok := c.FullCI.Latest(); !ok || name != pruned || status != "Succeeded" {
+		t.Fatal("the pruned green run after the red", name, status, ok)
+	}
+
+	// Past a day a failed run would be pruned as well: the note says nothing.
+	f.now = noted.Add(25 * time.Hour)
+	f.runs = []landingci.FullRun{red}
+	pass(t, c)
+	if name, status, ok := c.FullCI.Latest(); !ok || name != red.Name || status != "Failed" {
+		t.Fatal("a note over a day old read as green", name, status, ok)
 	}
 }

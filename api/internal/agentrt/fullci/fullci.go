@@ -98,8 +98,8 @@ type FullCI struct {
 }
 
 // Latest is the newest finished (Succeeded or Failed) full run the last
-// pass listed, by creation time and then name; ok is false when there is no
-// loop or no such run.
+// pass listed, or read as pruned green (prunedGreen), by creation time and
+// then name; ok is false when there is no loop or no such run.
 func (f *FullCI) Latest() (name, status string, ok bool) {
 	if f == nil {
 		return "", "", false
@@ -109,14 +109,15 @@ func (f *FullCI) Latest() (name, status string, ok bool) {
 	return f.latestName, f.latestStatus, f.latestName != ""
 }
 
-func (f *FullCI) setLatest(runs []landingci.FullRun) {
+func (f *FullCI) setLatest(runs []landingci.FullRun, pruned []landingci.FullRun) {
 	var latest *landingci.FullRun
-	for i, r := range runs {
+	all := append(append([]landingci.FullRun{}, runs...), pruned...)
+	for i, r := range all {
 		if r.Status != "Succeeded" && r.Status != "Failed" {
 			continue
 		}
 		if latest == nil || r.CreatedAt.After(latest.CreatedAt) || (r.CreatedAt.Equal(latest.CreatedAt) && r.Name > latest.Name) {
-			latest = &runs[i]
+			latest = &all[i]
 		}
 	}
 	f.latestMu.Lock()
@@ -127,6 +128,55 @@ func (f *FullCI) setLatest(runs []landingci.FullRun) {
 	}
 	f.latestName, f.latestStatus = latest.Name, latest.Status
 }
+
+// prunedGreen is the full runs the loop started (its "started" notes) that the
+// cluster no longer lists, read as green: cicd's tekton-pipelinerun-ttl deletes
+// a gate pipeline's succeeded run an hour after it finished and a failed one
+// only after a day, so a run started between one hour and one day ago that is
+// gone was green. Without this the gauge read the newest run left, a red one
+// from the day before, and BifrostFullCIRed fired on it (alert 2026-12-06 15:21Z,
+// run ci-full-da425055b065-20261205, after a dozen green runs had been pruned).
+// A note that cannot be read leaves the listed runs alone.
+func prunedGreen(ctx context.Context, h Host, now time.Time, runs []landingci.FullRun) []landingci.FullRun {
+	if h.DB == nil {
+		return nil
+	}
+	notes, err := evidence.FullCINotes(ctx, h.DB, fullCINotesRead)
+	if err != nil {
+		h.logf("agentrt-full-ci: the started notes could not be read; the gauge reads the listed runs only: %v", err)
+		return nil
+	}
+	listed := map[string]bool{}
+	for _, r := range runs {
+		listed[r.Name] = true
+	}
+	var out []landingci.FullRun
+	for _, n := range notes {
+		if n.At.After(now.Add(-prunedGreenAfter)) || n.At.Before(now.Add(-prunedFailedAfter)) {
+			continue
+		}
+		names, _ := n.Body["started"].([]any)
+		for _, v := range names {
+			name, _ := v.(string)
+			if name == "" || listed[name] {
+				continue
+			}
+			listed[name] = true
+			out = append(out, landingci.FullRun{Name: name, Status: "Succeeded", CreatedAt: n.At})
+		}
+	}
+	return out
+}
+
+// prunedGreenAfter and prunedFailedAfter are cicd's tekton-pipelinerun-ttl
+// limits for a gate pipeline's run (GATE_SUCCEEDED_MAX_AGE_SECONDS and
+// MAX_AGE_SECONDS in bifrost-trade-infra k8s/cicd/tekton); fullCINotesRead
+// how many notes are read back for them (a day holds a few dozen at most).
+const (
+	prunedGreenAfter  = time.Hour
+	prunedFailedAfter = 24 * time.Hour
+	fullCINotesRead   = 100
+)
 
 // FullCISettings reads the loop's switches: AGENTRT_FULL_CI=off stops it
 // (default on), AGENTRT_FULL_CI_AT is its time (HH:MM, default 07:30) and
@@ -210,7 +260,7 @@ func (f *FullCI) Pass(ctx context.Context, h Host) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("full CI runs: %w", err)
 	}
-	f.setLatest(runs)
+	f.setLatest(runs, prunedGreen(ctx, h, now, runs))
 	started, serr := startFullRuns(ctx, h, f, now, runs)
 	noted, rerr := fullCIReds(ctx, h, f, runs)
 	return started + noted, errors.Join(serr, rerr)
