@@ -215,7 +215,12 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     },
     'plan-rounds': () => {
       const r = v.rounds
-      if (!r) return card('plan-rounds', { size: 's', main: { value: '–', unit: '' }, say: 'this line writes no rounds', chart: null, state: 'unmeasured' })
+      if (!r) {
+        // Rounds kept under goals are not this line's whole: say the goals' rounds going on, not "no rounds" (design review 12-06 A7).
+        const per = v.goals.filter(g => g.round)
+        if (per.length) return card('plan-rounds', { size: 's', main: { value: String(per.length), unit: `goal${per.length === 1 ? '' : 's'} with a round` }, say: `rounds are per goal: ${per.map(g => `${g.id} ${g.round}`).join(' · ')}; pick a goal`, chart: null, state: 'clear' })
+        return card('plan-rounds', { size: 's', main: { value: '–', unit: '' }, say: 'this line writes no rounds', chart: null, state: 'unmeasured' })
+      }
       const cur = r.cards.find(c => c.when === 'now')
       const past = r.cards.filter(c => c.when === 'past').at(-1)
       const share = (t: string | undefined) => { const m = /(\d+) of (\d+)/.exec(t ?? ''); return m ? Number(m[1]) / Math.max(1, Number(m[2])) : null }

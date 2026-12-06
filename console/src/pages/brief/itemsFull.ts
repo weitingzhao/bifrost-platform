@@ -33,6 +33,9 @@ export type FullRow = {
   /** Its last sign: what moved it and when, or why nothing did; past due said first. */
   sign: string
   agoMin: number
+  /** The rest of the old page's item tables, behind the row (design review 12-06 A1): Work key, where its commits are
+   *  stuck (and a shared checkout behind), what it waits on next, due and when the ledger changed it. */
+  more: { work: string[]; stuck: string | null; stuckTitle: string | null; next: string | null; due: string | null; overdue: boolean; changed: string | null; changedTitle: string | null }
 }
 
 export type FullGroup = { key: CardState; label: string; count: number; say: string; rows: FullRow[]; unlisted: string | null }
@@ -59,6 +62,10 @@ const rowOf = (r: ItemRow): FullRow => {
     reach: i?.reach ?? null,
     sign: [r.overdue && i?.due ? `due ${i.due}, past` : null, last || null].filter(Boolean).join(' · '),
     agoMin: r.agoMin,
+    more: {
+      work: i?.work ?? [], stuck: i?.stage?.text ?? null, stuckTitle: i?.stage?.title ?? null,
+      next: i?.blocked ?? null, due: i?.due ?? null, overdue: !!(r.overdue || i?.overdue), changed: i?.changed ?? null, changedTitle: i?.changedTitle ?? null,
+    },
   }
 }
 
@@ -69,7 +76,7 @@ export function itemsFull(v: LinePlanView, group: CardState | null): ItemsFull {
   const asks = v.needsYou.filter(a => !named.has(a.what)).slice(0, youCount)
   const groups = ITEM_STATES.filter(k => (group ? k === group : counts[k] > 0)).map((k): FullGroup => {
     const mine = rows.filter(r => r.key === k).sort((a, b) => b.agoMin - a.agoMin).map(rowOf)
-    const askRows: FullRow[] = k === 'you' ? asks.map(a => ({ id: a.ref, title: a.what, other: null, fromRound: null, standards: [], who: null, reach: null, sign: `${a.state}${a.waited ? ` · waiting ${a.waited}` : ''}`, agoMin: 0 })) : []
+    const askRows: FullRow[] = k === 'you' ? asks.map(a => ({ id: a.ref, title: a.what, other: null, fromRound: null, standards: [], who: null, reach: null, sign: `${a.state}${a.waited ? ` · waiting ${a.waited}` : ''}`, agoMin: 0, more: { work: [], stuck: null, stuckTitle: null, next: null, due: null, overdue: false, changed: null, changedTitle: null } })) : []
     const unlisted = k === 'done' && unnamedDone ? `${unnamedDone} more done the ledger counts but does not list` : k === 'you' && youCount > asks.length ? `${youCount - asks.length} more waiting on you, not named` : null
     return { key: k, label: CARD_STATE_WORD[k], count: counts[k], say: GROUP_SAY[k], rows: [...askRows, ...mine], unlisted }
   })
@@ -89,7 +96,7 @@ export function itemsFullText(f: ItemsFull, scope: string): string {
   const body = f.groups.flatMap(g => [
     `${g.label} ${g.count} · ${g.say}`,
     ...(g.key === 'idle' ? (f.push?.groups ?? []).map(p => `  act on: ${p.title} · start here ${p.root.name ?? p.root.who ?? 'nobody named'} · ${p.rows.map(r => r.id).join(', ')} (Nudge, Why, Do this first, Not now on the page)`) : []),
-    ...g.rows.map(r => `  ${r.id} ${r.title}${r.other ? ` (${r.other}'s item)` : ''}${r.fromRound ? ` · ${r.fromRound}` : ''}${r.who ? ` · ${r.who}` : ''} · ${reachText(r.reach)}${r.sign ? ` · ${r.sign}` : ''}`),
+    ...g.rows.map(r => `  ${r.id} ${r.title}${r.other ? ` (${r.other}'s item)` : ''}${r.fromRound ? ` · ${r.fromRound}` : ''}${r.who ? ` · ${r.who}` : ''} · ${reachText(r.reach)}${r.sign ? ` · ${r.sign}` : ''}${r.more.work.length ? ` · Work ${r.more.work.join(', ')}` : ''}${r.more.stuck ? ` · stuck at ${r.more.stuck}` : ''}${r.more.next ? ` · next: ${r.more.next}` : ''}${r.more.due ? ` · due ${r.more.due}` : ''}${r.more.changed ? ` · changed ${r.more.changed}` : ''}`),
     ...(g.rows.length === 0 ? ['  none'] : []),
     ...(g.unlisted ? [`  + ${g.unlisted}`] : []),
   ])

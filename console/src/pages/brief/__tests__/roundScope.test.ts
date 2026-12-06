@@ -160,7 +160,8 @@ describe('round 3 sections', () => {
     expect(c.groups.reduce((n, g) => n + g.items.length, 0)).toBe(c.items.length)
     const html = renderToStaticMarkup(createElement(PlanDrawing, { plan: b.plan }))
     expect(html).toContain('Worked out by the system')
-    expect(html).toContain('grouped by state')
+    // 12-06 design review A3: Now no longer groups the round's items; plan-items alone says the groups.
+    expect(html).not.toContain('still lacks')
     expect(html).toContain('Did anything the line sent')
   })
 })

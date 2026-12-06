@@ -56,7 +56,10 @@
 .card-ex li em { font-style: normal; color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
 
 /* Small: number, chart, one sentence, scope and time. */
-.card-s-chart { flex: 1; display: flex; align-items: flex-end; min-height: 0; }
+.card-s-chart { flex: 1; display: flex; align-items: flex-end; min-height: 0; margin-top: 4px; }
+/* A small card's chart sits under its number and never over it: it shrinks to the room left (design review 12-06 B1,
+ * the Rounds rings over "R2 now" at 1440). */
+.card[data-size=s] .card-s-chart .card-svg { max-height: 52px; }
 .card-s-foot { margin-top: 1px; } .card-s-foot .card-tn { margin-left: auto; }
 
 /* Hero */
@@ -78,7 +81,11 @@
 .card-seg-empty { background: var(--cs-track); border-radius: 4px; }
 .card-parts-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--muted-foreground); }
 .card-parts-legend b { color: var(--foreground); font-weight: 600; }
-.card[data-size=hero] .card-parts-legend { display: none; }
+/* The hero's bar keeps its legend: a grey bar without words reads nothing (design review 12-06 A6). */
+/* The hero's own bar is named by its legend row (card-legend); its second bar (Reached PROD) keeps its own legend:
+ * a grey bar without words reads nothing (design review 12-06 A6). */
+.card[data-size=hero] > .card-parts > .card-parts-legend { display: none; }
+.card[data-size=hero] .card-second .card-parts-legend { font-size: 11.5px; }
 .card-second .card-parts-legend { display: flex; }
 
 /* Cells: one per condition. */
@@ -154,7 +161,10 @@
 
 /* The scope bar over a plan's cards: the line, its goals, the goal's rounds. */
 .plan-cards { display: grid; gap: 10px; }
-.plan-cards-scope { display: flex; align-items: center; gap: 6px 8px; }
+.plan-cards-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.plan-cards-goal { flex: 1 1 100%; order: 9; font-size: 11.5px; color: var(--muted-foreground); line-height: 1.35; }
+/* Phone: the goal and the round pills each take a line, so Next stays on screen (design review 12-06 B9). */
+@media (max-width: 760px) { .plan-cards-scope { flex: 1 1 100%; } .plan-cards-scope > nav { max-width: 100%; flex-wrap: wrap; } }
 .plan-cards-pills { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--look-quiet, color-mix(in srgb, var(--foreground) 8%, transparent)); }
 .plan-cards-pills a { white-space: nowrap; padding: 2px 9px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; }
 .plan-cards-pills a[aria-current] { background: var(--look-drop, color-mix(in srgb, var(--foreground) 16%, transparent)); box-shadow: var(--look-drop-shadow, none); color: var(--foreground); }

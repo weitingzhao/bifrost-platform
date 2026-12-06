@@ -29,6 +29,8 @@ export function PlanScope({ spec, view: v }: { spec: BriefSpec; view: LinePlanVi
           })}
         </nav>
       ) : null}
+      {/* The goal's own sentence under the bar once one is picked (design review 12-06 A5: the scope layer's one line). */}
+      {goalNow ? <span className="plan-cards-goal" data-testid="plan-goal-line">{v.goals.find(g => g.id === goalNow)?.title ?? ''}</span> : null}
     </span>
   )
 }

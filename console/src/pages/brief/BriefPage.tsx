@@ -7,7 +7,7 @@ import {
 } from '@bifrost/ui'
 import { fetchActionCatalog } from '@/api/actions'
 import { NoteView } from './BriefNoteView'
-import { PlanDrawing } from './PlanDrawing'
+import { NowOnly, type NowPartId, PlanDrawing } from './PlanDrawing'
 import { PlanCardsView, PlanScope } from './PlanCardsView'
 import { BriefHead } from './BriefHead'
 import { headParts } from './headParts'
@@ -321,6 +321,10 @@ export function BriefPage() {
       text={briefHash({ ...spec, as: 'text' })}
       pills={alone && planView ? <PlanScope spec={spec} view={planView} /> : null} />
   )
+  // plan-note, plan-closing and plan-unanswered all draw Now: each full form shows only its own part of it.
+  const nowFull: Partial<Record<PlanCardId, NowPartId>> = { 'plan-note': 'note', 'plan-closing': 'closing', 'plan-unanswered': 'unanswered' }
+  const nowAsked = drawnFull.map(f => nowFull[f]).filter((x): x is NowPartId => x != null)
+  const nowOnly = nowAsked.length ? new Set(nowAsked) : null
   // A page that is one full form and nothing else: its full head is the page's head.
   const alone = planCardsValue == null && spec.full.length > 0 && (items?.length ?? 0) <= (drawnFull.length ? 1 : 0)
   return (
@@ -342,10 +346,12 @@ export function BriefPage() {
         <ItemsFull f={itemsValue} groupHref={k => fullAddress(spec, 'plan-items', k ?? undefined)}
           head={fullHeadOf(['plan-items'], 'grouped by state, the group that wants someone first · longest stopped first')} />
       ) : null}
+      <NowOnly.Provider value={nowOnly}>
       {items ? items.map((i, k) => ('note' in i ? <NoteView key={`note-${i.note.id}`} note={i.note} days={spec.days} /> : (
         <BlockView key={`${i.id}-${k}`} block={i} days={spec.days} named={items.length > 1 || planCardsValue != null}
           fullHead={i.id === 'line-plan' && drawnFull.length ? fullHeadOf(drawnFull, "in the plan's standard order") : undefined} />
       ))) : <ViewState kind="loading" title="Reading the system" rows={6} cols={4} />}
+      </NowOnly.Provider>
     </main>
   )
 }

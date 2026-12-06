@@ -48,6 +48,10 @@ function Tile({ label, value, of, tone }: { label: string; value: string; of?: s
  *  (an address that names sections) or sits on the whole page's cards, and whether one section is shown alone. */
 const Frame = createContext<{ base: string | null; card: boolean; alone: boolean }>({ base: null, card: false, alone: false })
 
+/** The parts of Now a full form asks for (plan-unanswered, plan-closing, plan-note each its own); null: all of Now. */
+export type NowPartId = 'unanswered' | 'closing' | 'note'
+export const NowOnly = createContext<ReadonlySet<NowPartId> | null>(null)
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 /** A section of the standard: its name, its count after it, and a link to it alone. The wrapper carries the section's
@@ -252,7 +256,6 @@ function Stages({ st, done }: { st: PlanStages; done: { percent: number | null; 
 /** Round 3 (LANE-FACE3-NOW): Now, what was sent and got no reply and what the round going on still lacks; the line's
  *  note sits under it as one part. Everything here is from the records but the note. */
 const CT_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
-const FLOW_DOT: Record<string, string> = { you: 'overdue', idle: 'idle', waiting: 'waiting', doing: 'progress', 'not-started': 'rest' }
 
 /**
  * Now (task m_01M943ZF6F): what the system works out for the round at this moment, said as such on top (who, when, how
@@ -266,9 +269,15 @@ function NowPart({ v }: { v: LinePlanView }) {
   const waiting = n.noReply.reduce((k, p) => k + p.rows.length, 0)
   const allQuiet = n.noReply.every(p => !p.rows.length && !p.reason)
   const met = c.conditions.filter(x => x.status === 'ok').length
+  const only = useContext(NowOnly)
+  const shows = (p: NowPartId) => !only || only.has(p)
+  // The line's note alone (plan-note's full form): its own words, byline, when and whether the ledger moved since.
+  if (only && !only.has('unanswered') && !only.has('closing'))
+    return <Section id="now" name="Line's note">{v.lineNote ? <LineNote note={v.lineNote} /> : <None text="not read" />}</Section>
   return (
-    <Section id="now" name="Now" count={waiting ? `${waiting} with no reply` : undefined}>
+    <Section id="now" name={only ? (only.has('closing') && !only.has('unanswered') ? `${c.round ?? 'Round'} closes when` : only.has('unanswered') && !only.has('closing') ? 'No reply yet' : 'Now') : 'Now'} count={waiting && shows('unanswered') ? `${waiting} with no reply` : undefined}>
       <p className="plan-aside plan-now-what">Worked out by the system from the ledger, letters and commits, for {c.round ?? 'the line'}: computed {CT_TIME.format(new Date(c.at))} CT{c.everySeconds ? `, again every ${c.everySeconds} s while this page is open` : ''}. Nothing here is the line's own words.</p>
+      {shows('unanswered') ? <>
       <h4 className="plan-sub">No reply yet <span className="plan-sys">system</span></h4>
       <p className="plan-aside plan-now-q">Did anything the line sent (tasks, asks) go unanswered?</p>
       {allQuiet ? <p className="plan-now-zero">None: {n.noReply.map(p => `${p.name} 0`).join(' · ')}</p> : (
@@ -282,7 +291,8 @@ function NowPart({ v }: { v: LinePlanView }) {
           ))}
         </ul>
       )}
-      {c.round ? <>
+      </> : null}
+      {c.round && shows('closing') ? <>
         {c.conditions.length ? <>
           <h4 className="plan-sub">{c.round} closes when <span className="plan-group-n">{met} of {c.conditions.length} met</span> <span className="plan-sys">system</span></h4>
           <p className="plan-aside plan-now-q">How many of the conditions for closing {c.round} are met · in the ledger's order</p>
@@ -290,17 +300,6 @@ function NowPart({ v }: { v: LinePlanView }) {
             <li key={x.id} data-status={x.status}><b>{x.title ?? x.id}</b> <code>{x.id}</code> <span className="plan-aside">· {x.status}{x.value != null ? ` · ${x.value}${x.target != null ? ` of ${x.target}` : ''}` : ''} · {x.reason}</span>{x.movedBy?.length ? <span className="plan-now-moved"> moved by {x.movedBy.join(', ')}</span> : null}</li>
           ))}</ul>
         </> : null}
-        <h4 className="plan-sub">{c.round} still lacks <span className="plan-group-n">{c.items.length}</span> <span className="plan-sys">system</span></h4>
-        <p className="plan-aside plan-now-q">What of {c.round} is not done yet · grouped by state, the one that wants someone first; the longest stopped first in each</p>
-        {c.groups.length ? c.groups.map(g => (
-          <div key={g.key} className="plan-now-group" data-group={g.key}>
-            <h5 className="plan-now-gh"><i data-s={FLOW_DOT[g.key]} />{g.name} <span className="plan-group-n">{g.items.length}</span></h5>
-            <ul className="plan-closing">{g.items.map(i => (
-              <li key={i.id}><b>{i.title}</b> <code>{i.id}</code>{i.standards?.length ? <span className="plan-now-moved"> → {i.standards.join(', ')}</span> : null}
-                <span className="plan-aside"> · {i.flow?.what ?? i.stateWhy ?? i.state}{i.flow?.ago ? ` · ${i.flow.ago}` : ''}</span></li>
-            ))}</ul>
-          </div>
-        )) : <None text="every item of the round is done" />}
         {c.conditions.length ? null : <p className="plan-aside">The round names no standard in the ledger: what it lacks is its open items.</p>}
       </> : null}
     </Section>
@@ -517,11 +516,12 @@ function Candidates({ r }: { r: PlanRounds }) {
   )
 }
 
-function Rhythm({ r }: { r: PlanRhythm }) {
+function Rhythm({ r, last24 = null }: { r: PlanRhythm; /** What moved in the last day and what waits on landing or release (design review 12-06 A4: the old page's line). */ last24?: string | null }) {
   const now = r.to
   const foot = `${r.commits} commit${r.commits === 1 ? '' : 's'} reached PROD in ${r.releases} release${r.releases === 1 ? '' : 's'}${r.medianMinutes != null ? ` · commit to PROD median ${r.medianMinutes} min` : ''} · "main" is the commit's own time`
   return (
     <Section id="rhythm" name="Delivery rhythm" count={r.rows.length ? `last ${Math.round((r.to - r.from) / 3_600_000)}h` : undefined}>
+      {last24 ? <p className="plan-aside plan-last24" data-testid="plan-last24">{last24}</p> : null}
       {r.reason && !r.rows.some(x => x.runs.length) ? <None text={r.reason} /> : (
         <DeliveryRhythm
           label="Each item's commits through main, STG and PROD"
@@ -671,7 +671,7 @@ function LinePlan({ v, sections, days, headless = false }: { v: LinePlanView; se
     'push': <Push v={v} />,
     'candidates': v.rounds ? <Candidates r={v.rounds} /> : null,
     'stages': <Stages st={v.stages} done={{ percent: v.bar.percent, of: v.bar.percentOf }} />,
-    'rhythm': <Rhythm r={v.rhythm} />,
+    'rhythm': <Rhythm r={v.rhythm} last24={v.stuck} />,
     'tiles': <div data-plan-section="tiles">{heroes}<MetricGrid className="plan-measures">{v.measures.map(m => <Measure key={m.id} m={m} />)}</MetricGrid></div>,
     'needs-you': <>
       <Section id="needs-you" name="Needs you" count={v.needsYou.length || undefined}><Asks asks={v.needsYou} /></Section>

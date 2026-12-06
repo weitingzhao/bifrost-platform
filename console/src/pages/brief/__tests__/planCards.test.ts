@@ -208,3 +208,43 @@ describe('start here names whom to start at', () => {
     expect(addressName(people, 'roster:11-station')).toBe('11-station')
   })
 })
+
+// 2026-12-06, task m_01M94M25Z4 (design review of the PROD plan page, impl-review.md A1-A7): what the old page showed
+// and the cards' full forms did not.
+describe('the plan page keeps what the old page said', () => {
+  it('A1: an item row carries Work key, stuck at, next, due and changed behind it, and a due tag', async () => {
+    const { itemsFull, itemsFullText } = await import('../itemsFull')
+    const { ItemsFull } = await import('../FullForm')
+    const f = itemsFull(view().v, null)
+    const late = f.groups.flatMap(g => g.rows).find(r => r.id === 'I8')!
+    expect(late.more.work).toEqual(['LANE-LATE'])
+    expect(late.more.overdue).toBe(true)
+    const waits = f.groups.flatMap(g => g.rows).find(r => r.id === 'I9')!
+    expect(waits.more.next).toContain('2-lineage')
+    const html = renderToStaticMarkup(createElement(ItemsFull, { f, head: null, groupHref: () => '#' }))
+    expect(html).toContain('Work key')
+    expect(html).toContain('data-late=""')
+    expect(itemsFullText(f, 'Whole line')).toContain('Work LANE-LATE')
+  })
+
+  it('A2/A3: plan-note alone draws the note, plan-closing alone draws no No reply, and Now no longer groups items', async () => {
+    const { NowOnly, PlanDrawing } = await import('../PlanDrawing')
+    const teamIdle = { ok: true as const, data: { teams: [], sides_read: true } }
+    const b = linePlanBlock('5-approvals', { ok: true, data: ledger }, at, false, undefined, 'me', {}, null, { teamIdle, note: { id: 'n1', text: 'R2 closes when the page is cut over', by: 'thread:local_x', at: '2026-12-05T05:30:00Z' } }, undefined, ['now'])
+    const draw = (only: Set<'note' | 'closing' | 'unanswered'>) => renderToStaticMarkup(createElement(NowOnly.Provider, { value: only }, createElement(PlanDrawing, { plan: b.plan!, headless: true })))
+    const note = draw(new Set(['note']))
+    expect(note).toContain('R2 closes when the page is cut over')
+    expect(note).toContain('Written by the line')
+    expect(note).not.toContain('No reply yet')
+    expect(draw(new Set(['unanswered']))).toContain('No reply yet')
+    expect(draw(new Set(['closing']))).not.toContain('No reply yet')
+    expect(draw(new Set(['closing']))).not.toContain('still lacks')
+  })
+
+  it('A7: with rounds kept under goals, the whole line names them instead of saying it writes none', () => {
+    const v = view().v
+    const withRounds = { ...v, rounds: null, goals: v.goals.map(g => ({ ...g, round: 'R2' })) }
+    const c = planCards(withRounds, ['plan-rounds'], { line: '5-approvals', now: at, full: (id, group) => fullAddress(scope, id, group) })[0]!
+    expect(c.say).toBe('rounds are per goal: G1 R2; pick a goal')
+  })
+})

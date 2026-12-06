@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { UI_BLOCKS } from './blockRegistry'
 import { CARD_STATE_WORD, type CardState } from './cards/cardTypes'
 import { headTime } from './BriefHead'
-import { type ItemsFull as ItemsFullValue, reachText } from './itemsFull'
+import { type FullRow, type ItemsFull as ItemsFullValue, reachText } from './itemsFull'
 import { ITEM_STATES, type PlanCardId } from './planCards'
 import type { ItemReach } from './deliveryStages'
 import { PushGroups } from './PlanDrawing'
@@ -80,6 +80,23 @@ function Reach({ r }: { r: ItemReach | null }) {
 }
 
 /** The items' full form: the state chips (each a group, all), then each group and its rows. */
+/** What the old page's item tables said about a row and the row itself does not: opened under it. */
+function RowMore({ m }: { m: FullRow['more'] }) {
+  const parts: [string, string, string | null][] = [
+    ['Work key', m.work.length ? m.work.join(', ') : 'none: no commit can say it moved', null],
+    ['Stuck at', m.stuck ?? 'nothing waiting to release', m.stuckTitle],
+    ['Next', m.next ?? 'the ledger names no wait', null],
+    ['Due', m.due ? `${m.due}${m.overdue ? ' (past)' : ''}` : 'none', null],
+    ['Changed', m.changed ?? '–', m.changedTitle],
+  ]
+  return (
+    <details className="full-more">
+      <summary>more</summary>
+      <dl>{parts.map(([k, v, t]) => <div key={k}><dt>{k}</dt><dd title={t ?? undefined}>{v}</dd></div>)}</dl>
+    </details>
+  )
+}
+
 export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: ReactNode; groupHref: (k: CardState | null) => string }) {
   return (
     <section className="full-form items-full" id="brief-plan-items" data-testid="items-full">
@@ -107,6 +124,8 @@ export function ItemsFull({ f, head, groupHref }: { f: ItemsFullValue; head: Rea
                   <span className="full-row-who">{r.who ?? 'nobody named'}</span>
                   <Reach r={r.reach} />
                   <span className="full-row-sign">{r.sign || '–'}</span>
+                  {r.more.due ? <span className="full-due" data-late={r.more.overdue ? '' : undefined} title={r.more.overdue ? 'past due' : 'due'}>due {r.more.due}</span> : null}
+                  <RowMore m={r.more} />
                 </li>
               ))}
             </ul>
