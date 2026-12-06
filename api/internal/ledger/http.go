@@ -230,6 +230,10 @@ type Rollup struct {
 	// (State.Unread): counted in neither done nor open, and while any is,
 	// PercentDone is nil.
 	ItemsUnread int `json:"items_unread"`
+	// ItemsShippedVerifying are the open items whose Stage is
+	// shipped_verifying: counted in ItemsOpen too, so a page can show the
+	// open ones that still have work apart from those waiting on a reading.
+	ItemsShippedVerifying int `json:"items_shipped_verifying"`
 	ByState      map[string]int `json:"by_state"`
 	CommitsDone  int            `json:"commits_done"`
 	CommitsTotal int            `json:"commits_total"`
@@ -268,6 +272,7 @@ func (r *Rollup) merge(o Rollup) {
 	r.ItemsNotStarted += o.ItemsNotStarted
 	r.ItemsTotal += o.ItemsTotal
 	r.ItemsUnread += o.ItemsUnread
+	r.ItemsShippedVerifying += o.ItemsShippedVerifying
 	r.CommitsDone += o.CommitsDone
 	r.CommitsTotal += o.CommitsTotal
 	for k, v := range o.ByState {
@@ -305,6 +310,9 @@ func (r *Rollup) add(iv ItemView) {
 		}
 	default:
 		r.ItemsOpen++
+		if iv.Stage == StageShippedVerifying {
+			r.ItemsShippedVerifying++
+		}
 	}
 	if p := iv.Progress; p != nil {
 		r.CommitsDone += p.Done
@@ -1075,7 +1083,7 @@ func (rt Routes) include(ctx context.Context, rs []RoundView, latest map[string]
 			if len(it.DeliveredBy) > 0 && it.HandedTo == nil {
 				rt.follow(ctx, &st, it.Entry, latest, commits, readings)
 			}
-			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason})
+			rs[i].Included = append(rs[i].Included, IncludedItem{ID: id, Line: it.Line, Title: it.Title, Status: st.Status, Reason: st.Reason, Stage: st.Stage})
 			rs[i].Rollup.add(ItemView{ID: id, State: st, MeasuredBy: measuredBy(it.Entry, latest)})
 		}
 		rs[i].Rollup.finish()

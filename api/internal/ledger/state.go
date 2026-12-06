@@ -161,7 +161,16 @@ type State struct {
 	// platform release a line read 0 done for a minute and a past round
 	// read "0 of 11 done when it closed").
 	Unread bool `json:"unread,omitempty"`
+	// Stage tells a pending item apart by why it is pending: shipped_verifying
+	// when its commits are all live and it waits only on the reading of a
+	// standard it cites, before that standard's expected_by (or with none).
+	// Empty for every other state (m_01M94SPH2GZ4H1P7CQDA0NJP6G, item 6).
+	Stage string `json:"stage,omitempty"`
 }
+
+// StageShippedVerifying is State.Stage of an item that has shipped and waits
+// only on a reading.
+const StageShippedVerifying = "shipped_verifying"
 
 // Progress counts an item's commits: Done of Total are on PROD or applied
 // by apply_manifest (unit commits_on_prod covers both).

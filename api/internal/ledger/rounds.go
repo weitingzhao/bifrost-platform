@@ -224,6 +224,7 @@ type IncludedItem struct {
 	Title  string `json:"title,omitempty"`
 	Status string `json:"status"`
 	Reason string `json:"reason"`
+	Stage  string `json:"stage,omitempty"`
 }
 
 // RoundStandard is one standard a round names and its state now.

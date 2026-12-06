@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 // What measures an item's landing, as ItemView.MeasuredBy and
@@ -40,11 +41,14 @@ func measuredBy(e Entry, latest map[string]Version) string {
 
 // gate keeps an item whose commits are all live pending while a standard it
 // cites is bound to a reading that does not meet its target now: landing is
-// measured by the reading, not by the commits reaching PROD. Readings are
-// read once a page (cache, by standard id). Each such reading joins the
-// item's evidence.
+// measured by the reading, not by the commits reaching PROD. Such an item has
+// shipped and is being verified (Stage shipped_verifying), unless a standard
+// whose reading falls short has an expected_by that has passed: then it reads
+// warn, back among the items to act on. Readings are read once a page (cache,
+// by standard id). Each such reading joins the item's evidence.
 func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest map[string]Version, cache map[string]*ReadingView) {
-	var short []string
+	var short, late []string
+	now := rt.now()
 	for _, s := range standards {
 		sv, ok := latest[s]
 		if !ok || sv.Kind != KindStandard || sv.Reading == nil {
@@ -58,13 +62,21 @@ func (rt Routes) gate(ctx context.Context, st *State, standards []string, latest
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "reading", Ref: s, Note: rv.Status + ": " + rv.Reason})
 		if rv.Status != StateOK {
 			short = append(short, fmt.Sprintf("%s %s (%s)", s, rv.Status, rv.Reason))
+			if sv.ExpectedBy != nil && now.After(*sv.ExpectedBy) {
+				late = append(late, fmt.Sprintf("%s expected by %s", s, sv.ExpectedBy.UTC().Format(time.RFC3339)))
+			}
 		}
 	}
 	if len(short) == 0 {
 		return
 	}
-	st.Status = StatePending
-	st.Reason += "; landing waits on the reading of " + strings.Join(short, ", ")
+	if len(late) > 0 {
+		st.Status, st.Stage = StateWarn, ""
+		st.Reason += "; shipped, and the reading is still short past its date: " + strings.Join(short, ", ") + "; " + strings.Join(late, ", ")
+		return
+	}
+	st.Status, st.Stage = StatePending, StageShippedVerifying
+	st.Reason += "; shipped, verifying: landing waits on the reading of " + strings.Join(short, ", ")
 }
 
 // sharedWork are the item's Work ids that another open item of the same line
@@ -108,6 +120,8 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		addProg(st.Progress)
 	}
 	counts := map[string]int{}
+	// verifying: every part that is not ok is shipped and verifying.
+	verifying := st.Status == StateOK || st.Status == StateUnknown || st.Stage == StageShippedVerifying
 	for _, ref := range e.DeliveredBy {
 		v, ok := latest[ref]
 		if !ok || v.Kind != KindItem {
@@ -126,6 +140,9 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		}
 		parts = append(parts, s.Status)
 		counts[s.Status]++
+		if s.Status != StateOK && s.Stage != StageShippedVerifying {
+			verifying = false
+		}
 		addProg(s.Progress)
 		st.Evidence = append(st.Evidence, EvidenceRef{Kind: "item", Ref: ref, At: v.At, Note: s.Status + ": " + s.Reason})
 	}
@@ -143,6 +160,10 @@ func (rt Routes) follow(ctx context.Context, st *State, e Entry, latest map[stri
 		st.Status = StateOK
 	default:
 		st.Status = StatePending
+	}
+	st.Stage = ""
+	if st.Status == StatePending && verifying {
+		st.Stage = StageShippedVerifying
 	}
 	keys := make([]string, 0, len(counts))
 	for k := range counts {

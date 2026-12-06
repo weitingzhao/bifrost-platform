@@ -157,3 +157,61 @@ func TestItemsReadPendingWhileCommitsAreNotRead(t *testing.T) {
 		t.Fatalf("item without Work = %s, want unknown as before", st.Status)
 	}
 }
+
+// Origin 2026-12-05: an item whose commits had all reached PROD and that
+// waited only on a standard's reading read pending, the same as an item
+// with work left, so a round could not close on "shipped" and a page could
+// not show the two apart (UI chief of staff, item 6 of
+// m_01M94VXRFQ5QJH67K8B4DXTSTR). Such an item carries stage
+// shipped_verifying and the rollup counts it; past the standard's
+// expected_by it reads warn. Positive controls: an item with a commit not
+// yet on PROD stays plain pending; a delivered-by parent whose only open
+// part is verifying is verifying too.
+func TestShippedItemsWaitingOnAReadingReadVerifying(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	rt := Routes{Evidence: Evidence{
+		Reading: func(context.Context, ReadingRef) (float64, bool, error) { return 3, true, nil },
+		Now:     func() time.Time { return now },
+	}}
+	later, earlier := now.Add(24*time.Hour), now.Add(-time.Hour)
+	latest := map[string]Version{
+		"l/S1": {Entry: Entry{ID: "l/S1", Line: "l", Kind: KindStandard, Title: "s", ExpectedBy: &later, Reading: &ReadingRef{Source: "evaluation", Name: "x", Target: 1}}},
+	}
+	item := Entry{ID: "l/I1", Line: "l", Kind: KindItem, Work: []string{"W-1"}, Standards: []string{"l/S1"}}
+	shipped := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true, ProdAt: now}}
+	ctx := context.Background()
+
+	st := rt.state(ctx, item, shipped)
+	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StatePending || st.Stage != StageShippedVerifying {
+		t.Fatalf("shipped, before expected_by: %s/%s %q, want pending/shipped_verifying", st.Status, st.Stage, st.Reason)
+	}
+	r := newRollup()
+	r.add(ItemView{ID: item.ID, State: st, MeasuredBy: MeasuredByReading})
+	if r.ItemsOpen != 1 || r.ItemsShippedVerifying != 1 {
+		t.Fatalf("rollup open %d verifying %d, want 1 and 1", r.ItemsOpen, r.ItemsShippedVerifying)
+	}
+
+	unshipped := []Commit{{Repo: "p", SHA: "1", Work: []string{"W-1"}, Landed: true}}
+	st = rt.state(ctx, item, unshipped)
+	if st.Status != StatePending || st.Stage != "" {
+		t.Fatalf("not on PROD: %s/%s, want pending with no stage", st.Status, st.Stage)
+	}
+
+	parent := Entry{ID: "l/I2", Line: "l", Kind: KindItem, DeliveredBy: []string{"l/I1"}}
+	latest["l/I1"] = Version{Entry: item}
+	ps := rt.state(ctx, parent, shipped)
+	rt.follow(ctx, &ps, parent, latest, shipped, map[string]*ReadingView{})
+	if ps.Status != StatePending || ps.Stage != StageShippedVerifying {
+		t.Fatalf("parent: %s/%s %q, want pending/shipped_verifying", ps.Status, ps.Stage, ps.Reason)
+	}
+
+	s1 := latest["l/S1"]
+	s1.ExpectedBy = &earlier
+	latest["l/S1"] = s1
+	st = rt.state(ctx, item, shipped)
+	rt.gate(ctx, &st, item.Standards, latest, map[string]*ReadingView{})
+	if st.Status != StateWarn || st.Stage != "" || !strings.Contains(st.Reason, "past its date") {
+		t.Fatalf("past expected_by: %s/%s %q, want warn", st.Status, st.Stage, st.Reason)
+	}
+}
