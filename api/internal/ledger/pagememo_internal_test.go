@@ -14,11 +14,11 @@ func TestPageMemoFillsOncePerPage(t *testing.T) {
 	var fills atomic.Int32
 	fill := func() (any, error) { fills.Add(1); return 7, nil }
 
-	if _, ok, _ := PageMemo(context.Background(), "k", fill); ok || fills.Load() != 0 || InPage(context.Background()) {
+	if _, ok, _ := PageMemo(context.Background(), "k", fill); ok || fills.Load() != 0 {
 		t.Fatal("outside a page PageMemo answered or filled")
 	}
 	ctx := withPageMemo(context.Background())
-	if !InPage(ctx) || withPageMemo(ctx) != ctx {
+	if withPageMemo(ctx) != ctx {
 		t.Fatal("a page's context is not kept")
 	}
 	var wg sync.WaitGroup

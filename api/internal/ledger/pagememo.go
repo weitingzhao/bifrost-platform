@@ -51,9 +51,3 @@ func PageMemo(ctx context.Context, key string, fill func() (any, error)) (v any,
 	e.once.Do(func() { e.v, e.err = fill() })
 	return e.v, true, e.err
 }
-
-// InPage says whether ctx is a page read's (PageMemo answers there).
-func InPage(ctx context.Context) bool {
-	_, ok := ctx.Value(pageMemoKey{}).(*pageMemo)
-	return ok
-}

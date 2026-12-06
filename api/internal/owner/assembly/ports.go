@@ -93,7 +93,6 @@ var (
 	PlanNewestConclusionBy  = planstore.NewestConclusionBy
 	PlanNewestConclusions   = planstore.NewestConclusions
 	PlanNewestConclusionsBy = planstore.NewestConclusionsBy
-	LedgerInPage            = lineledger.InPage
 	LedgerPageMemo          = lineledger.PageMemo
 	PlanSetAuditors         = planstore.SetAuditors
 	PlanSetReadings         = planstore.SetReadings
