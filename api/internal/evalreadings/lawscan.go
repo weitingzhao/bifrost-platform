@@ -20,8 +20,9 @@ const LawScanDefinitionVersion = "3"
 // the map's ui-block check, not a reading). ui_layer_ three read the registry
 // itself: blocks drawn inside a
 // block of a lower data layer, blocks with no layer, and blocks drawn after
-// a block of a lower layer in a product's order.
-var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order"}
+// a block of a lower layer in a product's order. ui_hardcoded_ids counts code
+// lines naming a roster seat or ledger entry id in a string literal.
+var lawScans = []string{"debt", "origin", "label", "clause_refs", "words", "owner_law", "ui_skill_ungenerated", "ui_api_direct", "ui_api_imports", "ui_layer_inverted", "ui_layer_unset", "ui_layer_order", "ui_hardcoded_ids"}
 
 // lawFlowScans count hits on the commits that entered main in a span (git
 // log --since/--until); the others count what main's head holds.
@@ -57,6 +58,7 @@ var uiScanWhat = map[string]string{
 	"ui_layer_inverted":    "ZONE-2 layers one: blocks of bifrost-platform console/ui-blocks.json whose within names a block showing a lower data layer than theirs (a goal drawn inside an item, by the registry's layers table) or a block the registry does not have.",
 	"ui_layer_order":       "ZONE-2 layers three: in a product of bifrost-platform console/ui-blocks.json that shows a layer itself (plan), blocks drawn after a block of a lower data layer with the same within, in the product's order (rounds above their goal).",
 	"ui_layer_unset":       "ZONE-2 layers two: blocks of bifrost-platform console/ui-blocks.json with no shows, or a shows naming no layer of its layers table.",
+	"ui_hardcoded_ids":     "ZONE-2 views read data, not ids: code lines of bifrost-platform console/src and bifrost-ui src, tests left out, whose string literals name a seat of the roster (bifrost-trade-infra agent-config/charters/seats.yaml, the whole literal) or a ledger entry (<seat>/<G|S|I|N|D|R><n>); comments do not count. A page that writes which line it serves reads the wrong line once seats change; target 0.",
 	"ui_api_imports":       "ZONE-2 s1 two: imports, by bifrost-platform console/src files outside console/src/api/, of an api/ client other than engine.ts that requests /api/v1, tests left out.",
 }
 

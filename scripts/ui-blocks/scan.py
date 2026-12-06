@@ -16,15 +16,21 @@ Two more on the registry itself, from its layers table (each scheme's parent of 
   layer_order      in a product that shows a layer itself (plan), blocks drawn after a block of a lower
                    layer with the same within, in the product's order (rounds above their goal; target 0)
 
-Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--json]
+One on the code reading data instead of being handed it:
+  hardcoded_ids    code lines in console/src and bifrost-ui/src (tests left out) whose string literals name a
+                   seat of the roster (infra agent-config/charters/seats.yaml, as a whole literal) or a ledger
+                   entry (<seat>/<G|S|I|N|D|R><n>); comments do not count (target 0)
+
+Usage: scan.py [--ui <bifrost-ui checkout>] [--skills <.claude/skills dir>] [--seats <seats.yaml>] [--json]
                [--records <out.json> [--rule N]]
 Paths default to the workspace layout: the platform checkout this script sits in, ../bifrost-ui and
-../bifrost-trade-infra/agent-config/claude/skills beside it. A path that is not there is reported as not
+../bifrost-trade-infra/agent-config/claude/skills and ../bifrost-trade-infra/agent-config/charters/seats.yaml
+beside it. A path that is not there is reported as not
 measured, not as zero.
 
 --records writes the places as law-scan records (POST /api/v1/readings/law-scan, one per scan and
 repository: scans ui_skill_ungenerated, ui_api_direct, ui_api_imports,
-ui_layer_inverted, ui_layer_unset, ui_layer_order), each at
+ui_layer_inverted, ui_layer_unset, ui_layer_order, ui_hardcoded_ids), each at
 its repository's HEAD; a repository that was not measured gets no record, so its reading stays unmeasured.
 s2_unregistered is printed here and sent as no record: the map reconciles class ui-block with the declarations
 (status.checks), so it is not a reading.
@@ -124,6 +130,83 @@ def client_imports(src):
                 continue
             if os.path.splitext(target)[0] in clients or target in clients:
                 out.append((p, line_of(text, m.start()), spec))
+    return out
+
+
+SEAT_ROW = re.compile(r'^\s*-\s*\{\s*id:\s*([A-Za-z0-9][A-Za-z0-9-]*)')
+LITERAL_ANY = re.compile(r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|`(?:[^`\\]|\\.)*`")
+
+
+def seat_ids(path):
+    """The ids of the roster's seats (the seats list of seats.yaml, temporary visits left out)."""
+    out, inside = set(), False
+    for line in read(path).splitlines():
+        if re.match(r'^\w', line):
+            inside = line.startswith('seats:')
+            continue
+        m = SEAT_ROW.match(line) if inside else None
+        if m:
+            out.add(m.group(1))
+    return out
+
+
+def code_of(line, in_block):
+    """The line with its comments blanked (// to the end, /* ... */), and whether a block comment is still open.
+    Strings are kept as they are; a // or /* inside one is not a comment."""
+    out, i, q = [], 0, None
+    while i < len(line):
+        c = line[i]
+        if in_block:
+            if line.startswith('*/', i):
+                in_block, i = False, i + 2
+            else:
+                i += 1
+            continue
+        if q:
+            out.append(c)
+            if c == '\\' and i + 1 < len(line):
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if c == q:
+                q = None
+            i += 1
+            continue
+        if line.startswith('//', i):
+            break
+        if line.startswith('/*', i):
+            in_block, i = True, i + 2
+            continue
+        if c in '\'"`':
+            q = c
+        out.append(c)
+        i += 1
+    return ''.join(out), in_block
+
+
+def hardcoded_ids(roots, seats):
+    """(path, line, ref) of every code line, tests left out, with a string literal that is a roster seat id or
+    holds a ledger entry id of one."""
+    if not seats:
+        return []
+    alt = '|'.join(re.escape(x) for x in sorted(seats, key=len, reverse=True))
+    entry = re.compile(r'(?<![A-Za-z0-9-])(' + alt + r')/[GSINDR][0-9]+\b')
+    out = []
+    for root in roots:
+        for p in sources(root):
+            if TEST.search(os.path.relpath(p, root)):
+                continue
+            in_block = False
+            for n, line in enumerate(read(p).splitlines(), 1):
+                code, in_block = code_of(line, in_block)
+                refs = []
+                for m in LITERAL_ANY.finditer(code):
+                    body = m.group(0)[1:-1]
+                    if body in seats:
+                        refs.append(body)
+                    refs += [e.group(0) for e in entry.finditer(body)]
+                if refs:
+                    out.append((p, n, ', '.join(refs)))
     return out
 
 
@@ -253,6 +336,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--ui', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-ui'))
     ap.add_argument('--skills', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-infra', 'agent-config', 'claude', 'skills'))
+    ap.add_argument('--seats', default=os.path.join(os.path.dirname(PLATFORM), 'bifrost-trade-infra', 'agent-config', 'charters', 'seats.yaml'))
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--records')
     a = ap.parse_args()
@@ -272,6 +356,10 @@ def main():
     direct_ui = direct_lines(ui_src, False) if has_ui else []
     imports = client_imports(console_src)
     inverted, unset, order = layer_faults(registry, registry_path)
+    has_seats = os.path.isfile(a.seats)
+    seats = seat_ids(a.seats) if has_seats else set()
+    hard_console = hardcoded_ids([console_src], seats)
+    hard_ui = hardcoded_ids([ui_src], seats) if has_ui else []
 
     out = {
         'registered': len(ids),
@@ -287,7 +375,13 @@ def main():
         'layer_unset': len(unset),
         'layer_order': len(order),
         'out_of_order': [r for _, _, r in order],
+        'hardcoded_ids': {'console': len(hard_console) if has_seats else None,
+                          'bifrost-ui': len(hard_ui) if has_seats and has_ui else None},
+        'hardcoded': [f'{os.path.relpath(p, PLATFORM if p.startswith(PLATFORM) else os.path.dirname(a.ui))}:{n} {r}'
+                      for p, n, r in hard_console + hard_ui],
     }
+    if not has_seats:
+        out['seats_note'] = f'hardcoded_ids not measured: no roster at {a.seats}'
     if not has_skills:
         out['s2_ungenerated_note'] = f'not measured: no skills directory at {a.skills}'
     if not has_ui:
@@ -303,6 +397,7 @@ def main():
             'ui_layer_inverted': ('layer-inverted', inverted, [registry_path]),
             'ui_layer_unset': ('layer-unset', unset, [registry_path]),
             'ui_layer_order': ('layer-order', order, [registry_path]),
+            'ui_hardcoded_ids': ('hardcoded-id', hard_console + hard_ui, ([console_src] + ui_roots) if has_seats else []),
         }, now)
         with open(a.records, 'w', encoding='utf-8') as f:
             json.dump(recs, f, ensure_ascii=False)
@@ -324,6 +419,11 @@ def main():
     print(f"blocks with no layer (shows): {out['layer_unset']} of {out['registered']}")
     print(f"blocks drawn after a lower layer: {out['layer_order']}")
     for r in out['out_of_order']:
+        print(f'  {r}')
+    h = out['hardcoded_ids']
+    print(f"code lines naming a seat or ledger id: console {h['console'] if h['console'] is not None else 'not measured'}, "
+          f"bifrost-ui {h['bifrost-ui'] if h['bifrost-ui'] is not None else 'not measured'}")
+    for r in out['hardcoded']:
         print(f'  {r}')
 
 
