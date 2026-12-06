@@ -260,12 +260,16 @@ export const deliveredByOf = (e: LedgerEntry): { line: string; items: string[] }
   return [...by].map(([line, items]) => ({ line, items }))
 }
 
-function stateWord(e: LedgerEntry): { word: string; why: string | null } {
+function stateWord(e: LedgerEntry, now: number): { word: string; why: string | null } {
   if (!hasKey(e)) return { word: 'not started', why: 'no Work key' }
+  // The audit's 部分 or 没达到 is its own word, not overdue (CoS m_01M95KDD4R, after task m_01M95J0PNG).
+  const audit = auditShortOf(e)
+  if (audit) return { word: `audit: ${audit.verdict}`, why: audit.ref ? `what is short: its conclusion ${audit.ref}` : null }
   switch (e.status) {
     case 'ok': return { word: 'done', why: null }
     case 'fail': return { word: 'in progress', why: `failed${e.status_reason ? `: ${e.status_reason}` : ''}` }
-    case 'warn': return { word: 'overdue', why: null }
+    // warn is overdue only past a date (pastDue); else the ledger's reason, such as an item delivering it.
+    case 'warn': return pastDue(e, now) ? { word: 'overdue', why: null } : { word: 'in progress', why: e.status_reason ?? null }
     case 'boundary': return { word: 'waiting', why: null }
     case 'pending': return { word: 'in progress', why: null }
     case 'unknown': return { word: 'not started', why: NO_COMMIT }
@@ -384,7 +388,7 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
   // When each round of the line ended: the chip on an item carried out of it says so.
   const roundEnds = new Map((read.data.rounds ?? []).map(r => [r.id, r.ended]))
   const planItem = (e: LedgerEntry, live = false): PlanItem => {
-    const st = stateWord(e)
+    const st = stateWord(e, now)
     const stage = e.status === 'ok' ? null : stageOfItem(e)
     const activity = live && liveAsked ? activityOf(e, release, lineTasks, now) : null
     const c = changedOf(e)

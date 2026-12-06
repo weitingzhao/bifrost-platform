@@ -593,4 +593,11 @@ describe('pm-view: past due only by a date', () => {
   it('reads a wait past its until as past due', () => {
     expect(asideOf({ status: 'warn', status_reason: 'waited on x past 2026-12-05T00:00:00Z; call thread:y', wait: { what: 'x', since: '2026-12-04T00:00:00Z', max_minutes: 1440 } }).aside).toBe('past due')
   })
+  // CoS m_01M95KDD4R (after task m_01M95J0PNG): the In progress table wrote I20, which the audit read 部分, as overdue.
+  it('says the audit\'s word as the item\'s state, and overdue only past a date', () => {
+    expect(asideOf({ status: 'warn', status_reason: 'the audit concluded 部分' }).item!.state).toBe('audit: partly')
+    expect(asideOf({ status: 'warn', status_reason: 'delivered by 1 items: 1 pending' }).item!.state).toBe('in progress')
+    // Control: a wait past its until stays overdue.
+    expect(asideOf({ status: 'warn', status_reason: 'waited on x past 2026-12-05T00:00:00Z; call thread:y' }).item!.state).toBe('overdue')
+  })
 })
