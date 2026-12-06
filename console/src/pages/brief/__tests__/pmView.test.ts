@@ -267,3 +267,48 @@ describe('pm-view: a reading past verify_due', () => {
     expect(cell.title).toContain('✎ written by thread:local_x Dec 5, 3:03 PM CT')
   })
 })
+
+// Task m_01M94T07Q9, 2026-12-06 PROD check by the UI CoS: on PROD, R3's S13 read met while I31 was still open and
+// was counted shipped (1 of 3; R2 4 of 5). The round closes on delivery only: met early with an item open is not
+// shipped. The negative control is the first Closes when case (S6 met, moved by done I9: shipped).
+describe('pm-view: met early is not shipped', () => {
+  it('does not count S6 met while I21, which moves it, is open; the row says met early', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I21')) e.standards = [`${L}/S6`]
+    const c = byId(cards(l), 'plan-conclusion')
+    expect(c.main).toEqual({ value: '0 of 2', unit: 'shipped' })
+    const s6 = c.table!.rows.find(r => r.id === 'S6')!
+    expect(s6.cells[2].text).toBe('met early')
+    expect(s6.cells[4].text).not.toBe('met')
+  })
+})
+
+// Task m_01M94T07Q9, 2026-12-06 PROD check by the UI CoS: under order=who a wait written as a sentence named its
+// group, and at 768 the head ran over the chips. The head is the sentence up to its first separator; the whole goes
+// in the title. The negative control is "names the party under who" above (a bare seat id stays as it is).
+describe('pm-view: who groups named by the head of the wait', () => {
+  it('cuts a long wait at its first separator and keeps the whole in the title', () => {
+    const l = base(served())
+    l.items!.push(item('I32', { waiting_on: 'Console（页面，task m_01M94T07Q 的第二段）' } as Partial<LedgerEntry>))
+    const c = planCards(view(l), ['plan-items'], { line: L, now: at, order: 'who', full: (id, group, row) => fullAddress({ ...scope, order: 'who' }, id, group, row) })
+    const g = byId(c, 'plan-items').groups!.find(x => x.label === 'Console')!
+    expect(g.title).toContain('task m_01M94T07Q')
+    const html = renderToStaticMarkup(createElement(CardGrid, { cards: c }))
+    expect(html).toContain('class="card-group-l"')
+  })
+})
+
+// 2026-12-06 PROD check by the UI CoS: the Who is idle dots wrote "working 3" and "free 4 · ring = letters waiting"
+// on one line of a 168-wide box and they drew over each other. Captions that do not fit share no line.
+describe('cards: dot captions never overlap', () => {
+  const dots = (right: string) => renderToStaticMarkup(createElement(CardGrid, { cards: [{ id: 'plan-idle', name: 'Who is idle', scope: 'whole line', size: 'm', main: { value: '4', unit: 'free of 7' }, say: '', exceptions: [], chart: { kind: 'dots', parts: Array.from({ length: 7 }, () => ({ key: 'todo', ring: false, title: '' })), left: 'working 3', right } } as never] }))
+  it('puts a long right caption on its own line', () => {
+    const html = dots('free 4 · ring = letters waiting')
+    expect(html).toContain('viewBox="0 0 168 58"')
+    expect(html).not.toContain('text-anchor="end"')
+  })
+  // Negative control: short captions share the line as before.
+  it('keeps short captions on one line', () => {
+    expect(dots('free 4')).toContain('text-anchor="end"')
+  })
+})

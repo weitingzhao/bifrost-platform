@@ -39,7 +39,7 @@ export type CardChart =
 export type CardException = { key: Mark; text: string; aside: string; href: string }
 
 /** A group of the block's rows, named on the card (the items card lists every open item, by group). */
-export type CardGroup = { key: CardState; label: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; /** The group mixes states (the page's order is not by state): its heading draws no dot, each chip draws its own. */ mixed?: boolean; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string; /** Its own state, in a mixed group. */ key?: CardState }[] }
+export type CardGroup = { /** Unique within its section (two mixed groups may share a key). */ id?: string; key: CardState; label: string; /** The label in full, when it is cut. */ title?: string; count: number; href: string; /** The part of the card it sits in (Holds closing R3); a new section starts with its heading. */ section?: string; sectionNote?: { text: string; owed?: string }; /** The group mixes states (the page's order is not by state): its heading draws no dot, each chip draws its own. */ mixed?: boolean; chips: { id: string; text: string; aside: string; other: boolean; title: string; /** Its row in the full form. */ href?: string; /** Its own state, in a mixed group. */ key?: CardState }[] }
 
 /** One cell of a card's table: words, the state mark beside them, hatched (a state told apart by shape, not hue), or a
  *  field the reads do not carry yet (drawn dashed, "not measured · <field>"). */

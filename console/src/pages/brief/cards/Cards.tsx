@@ -129,8 +129,12 @@ function Cells({ chart }: { chart: Extract<CardChart, { kind: 'cells' }> }) {
 function Dots({ chart }: { chart: Extract<CardChart, { kind: 'dots' }> }) {
   const step = 24
   const w = Math.max(chart.parts.length * step, 120)
+  // The two captions share the line only when both fit (10.5px text runs about 6 units a character in this box);
+  // otherwise the right one takes a line of its own under the left, so they never draw over each other.
+  const oneLine = (chart.left.length + chart.right.length) * 6 + 16 <= w
+  const h = oneLine ? 44 : 58
   return (
-    <svg className="card-svg card-dots" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} 44`} role="img" aria-label={`${chart.left} · ${chart.right}`}>
+    <svg className="card-svg card-dots" style={{ '--w': `${w}px` } as CSSProperties} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${chart.left} · ${chart.right}`}>
       {chart.parts.map((p, i) => (
         <g key={i} data-s={p.key} data-ring={p.ring ? '' : undefined}>
           <title>{p.title}</title>
@@ -138,7 +142,7 @@ function Dots({ chart }: { chart: Extract<CardChart, { kind: 'dots' }> }) {
         </g>
       ))}
       <text x={0} y={40}>{chart.left}</text>
-      <text x={w} y={40} textAnchor="end">{chart.right}</text>
+      {oneLine ? <text x={w} y={40} textAnchor="end">{chart.right}</text> : <text x={0} y={54}>{chart.right}</text>}
     </svg>
   )
 }
@@ -319,12 +323,12 @@ function List({ c }: { c: CardSummary }) {
       </div>
       <div className="card-groups">
         {c.groups?.map((g, i, all) => (
-          <Fragment key={`${g.section ?? ''}-${g.key}`}>
+          <Fragment key={`${g.section ?? ''}-${g.id ?? g.key}`}>
           {g.section && g.section !== all[i - 1]?.section ? (
             <p className="card-group-section">{g.section}{g.sectionNote ? <> <span className="card-scope">{g.sectionNote.text}</span></> : null}{g.sectionNote?.owed ? <> <span className="card-owed">not measured · {g.sectionNote.owed}</span></> : null}</p>
           ) : null}
           <div className="card-group" data-s={g.mixed ? undefined : g.key}>
-            <a className="card-group-h" href={g.href}>{g.mixed ? null : <i className="card-dot" aria-hidden="true" />}{g.label} <b>{g.count}</b></a>
+            <a className="card-group-h" href={g.href} title={g.title ?? g.label}>{g.mixed ? null : <i className="card-dot" aria-hidden="true" />}<span className="card-group-l">{g.label}</span> <b>{g.count}</b></a>
             <span className="card-chips">
               {g.chips.map(ch => (
                 <a key={`${ch.id}-${ch.title}`} className="card-chip" data-other={ch.other ? '' : undefined} data-s={ch.key} href={ch.href ?? g.href} title={ch.title}><b>{ch.id}</b>{ch.text}{ch.aside ? <em>{ch.aside}</em> : null}</a>

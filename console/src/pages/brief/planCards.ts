@@ -158,7 +158,7 @@ export const ITEM_STATES: CardState[] = ['you', 'idle', 'waiting', 'doing', 'tod
 
 /** One group of the page's order: its rows in order, the state its dot draws (mixed: each chip draws its own), the
  *  stage of the bar it belongs to (empty under urgency: one run). */
-export type OrderGroup = { id: string; label: string; key: CardState; mixed: boolean; stage: string; rows: ItemRow[] }
+export type OrderGroup = { id: string; label: string; key: CardState; mixed: boolean; stage: string; rows: ItemRow[]; /** The waits in full, when the label is their head. */ title?: string }
 
 const DUE_GROUPS = [
   { id: 'past', label: 'Past its date', key: 'idle' as CardState },
@@ -172,7 +172,14 @@ export function partyOf(r: ItemRow): string | null {
   if (r.key === 'you') return 'you'
   if (r.other) return r.other
   const w = r.item?.waitingOn?.trim()
-  return w ? clip(w, 28) : null
+  return w ? partyName(w) : null
+}
+/** A wait written as a sentence named by its head: up to the first bracket, comma, colon or middle dot, cut to 24
+ *  (the whole sentence goes in the group's title). A wait that starts with a separator keeps its first 24. */
+export function partyName(w: string): string {
+  const cut = w.search(/[（(，,：:；;·—]/)
+  const head = (cut > 0 ? w.slice(0, cut) : w).trim()
+  return clip(head || w, 24)
 }
 const untilOf = (r: ItemRow) => (r.item?.until ? Date.parse(r.item.until) : NaN)
 const byUntil = (a: ItemRow, b: ItemRow) => {
@@ -210,7 +217,10 @@ export function orderGroups(rows: readonly ItemRow[], order: PlanOrder, now: num
     for (const r of open) { const p = partyOf(r); if (p) parties.set(p, [...(parties.get(p) ?? []), r]) }
     const named = [...parties.entries()].sort((a, b) => b[1].length - a[1].length)
     return keep([
-      ...named.map(([p, rs]) => ({ id: `party-${p}`, label: p, key: (p === 'you' ? 'you' : 'waiting') as CardState, mixed: true, stage: 'on others', rows: rs })),
+      ...named.map(([p, rs]) => {
+        const said = [...new Set(rs.map(r => r.item?.waitingOn?.trim()).filter((w): w is string => !!w && w !== p))]
+        return { id: `party-${p}`, label: p, key: (p === 'you' ? 'you' : 'waiting') as CardState, mixed: true, stage: 'on others', rows: rs, ...(said.length ? { title: said.join(' · ') } : {}) }
+      }),
       { id: 'no-one', label: 'No one named', key: 'todo', mixed: true, stage: 'no one named', rows: open.filter(r => !partyOf(r)) },
       doneGroup,
     ])
@@ -312,7 +322,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const std = (r: ItemRow) => (r.item?.standards ?? []).filter(x => roundStd.has(x)).join(' ')
     // One row per group of the page's order (impl-brief §3); a group that mixes states lets each chip draw its own.
     const section = (list: ItemRow[], name: string, full: boolean, note?: CardGroup['sectionNote']): CardGroup[] => orderGroups(list, order, ctx.now).map(g => ({
-      key: g.key, label: g.label, count: g.rows.length, href: g.mixed ? href('plan-items') : groupHref(g.key), section: name, ...(note ? { sectionNote: note } : {}), ...(g.mixed ? { mixed: true } : {}),
+      id: g.id, key: g.key, label: g.label, ...(g.title ? { title: g.title } : {}), count: g.rows.length, href: g.mixed ? href('plan-items') : groupHref(g.key), section: name, ...(note ? { sectionNote: note } : {}), ...(g.mixed ? { mixed: true } : {}),
       chips: g.rows.map(r => ({
         id: r.id, text: full ? clip(shortTitle(r.title), 14) : '', aside: full ? `→ ${std(r)}` : r.item?.until ? lineDate(r.item.until, ctx.now) : r.aside, other: r.other != null,
         title: `${r.id} ${r.title}${r.other ? ` · ${r.other}'s item` : ''}${std(r) ? ` · moves ${std(r)}` : ''}${r.aside ? ` · ${r.aside}` : ''}${r.item?.until ? ` · until ${TIME_CT.format(new Date(r.item.until))} CT · ${wroteOf(r.item)}` : ''}`, href: ctx.full('plan-items', r.key, r.id),
@@ -343,11 +353,17 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     const allItems = new Map([...cl.items, ...v.inProgress, ...v.notStarted.noCommit, ...v.notStarted.noKey, ...v.done.items].map(i => [i.id, i]))
     const doneIds = new Set(v.done.items.map(i => i.id))
     const verifyHref = ctx.full('plan-verifying')
-    const isShipped = (c: PlanCondition) => c.status === 'ok' || ((c.movedBy?.length ?? 0) > 0 && c.movedBy!.every(id => doneIds.has(id) || c.closedBy?.includes(id) || allItems.get(id)?.shipped === true))
+    // The round closes on delivery only (impl-brief §2): a standard counts as shipped when every item that moves it is
+    // shipped or done; its reading met while an item is still open is "met early" and does not count. A standard no
+    // item names counts once its reading is met.
+    const itemShipped = (c: PlanCondition, id: string) => doneIds.has(id) || c.closedBy?.includes(id) || allItems.get(id)?.shipped === true
+    const isShipped = (c: PlanCondition) => (c.movedBy?.length ?? 0) > 0 ? c.movedBy!.every(id => itemShipped(c, id)) : c.status === 'ok'
+    const metEarly = (c: PlanCondition) => c.status === 'ok' && !isShipped(c)
     const shippedN = conditions.filter(isShipped).length
     const met = conditions.filter(c => c.status === 'ok').length
     const cell = (c: PlanCondition): CardTableCell => {
       const w = conditionWord(c)
+      if (metEarly(c)) return { text: 'met early', mark: 'doing', hatch: true, title: `${c.id}'s reading is met, but ${c.movedBy!.filter(id => !itemShipped(c, id)).join(', ')} is still open: not shipped; ${c.reason}` }
       if (c.status === 'ok') return { text: w, mark: 'done', title: c.reason }
       if (cl.stageServed && isShipped(c)) return { text: 'shipped', mark: 'done', hatch: true, title: `every item on ${c.id} shipped; its reading: ${c.reason}` }
       if (c.status === 'warn' || c.status === 'partial') return { text: w, mark: 'idle', title: c.reason }
@@ -366,15 +382,15 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       return { text: `${id}${more} ${clip(what, 48)}`, mark: r?.key ?? (doneIds.has(id) || c.closedBy?.includes(id) || i?.shipped ? 'done' : undefined), title: `${id} ${i?.title ?? ''} · ${what}${more ? ` · moved by ${c.movedBy!.join(', ')}` : ''}`, ...(r ? { href: ctx.full('plan-items', r.key, r.id) } : i?.shipped ? { href: verifyHref } : {}) }
     }
     const until = (c: PlanCondition): CardTableCell => {
-      if (c.status === 'ok') return { text: 'met', muted: true }
-      if (cl.stageServed && isShipped(c)) return { text: 'Verifying ›', href: verifyHref }
+      if (c.status === 'ok' && isShipped(c)) return { text: 'met', muted: true }
+      if (cl.stageServed && isShipped(c) && c.status !== 'ok') return { text: 'Verifying ›', href: verifyHref }
       const u = allItems.get(c.movedBy?.[0] ?? '')?.until ?? c.expectedBy
       return u ? { text: lineDate(u, ctx.now, 'to'), title: `${TIME_CT.format(new Date(u))} CT · ${wroteOf(allItems.get(c.movedBy?.[0] ?? ''))}` } : { text: 'until', owed: true }
     }
     // The standards in the page's order (impl-brief §3): by the moving item's state (urgency), met first (flow), by
     // until (due), by the party it waits on (who); a met or shipped standard needs no push and goes last except in flow.
     const orderConditions = (cs: PlanCondition[]): PlanCondition[] => {
-      const settled = (c: PlanCondition) => c.status === 'ok' ? 2 : cl.stageServed && isShipped(c) ? 1 : 0
+      const settled = (c: PlanCondition) => c.status === 'ok' && isShipped(c) ? 2 : cl.stageServed && isShipped(c) ? 1 : 0
       const rowOf = (c: PlanCondition) => rowById.get(c.movedBy?.[0] ?? '')
       const stateAt = (c: PlanCondition) => { const r = rowOf(c); return r ? STATES.indexOf(r.key) : STATES.length }
       const untilAt = (c: PlanCondition) => { const u = allItems.get(c.movedBy?.[0] ?? '')?.until ?? c.expectedBy; const t = u ? Date.parse(u) : NaN; return Number.isFinite(t) ? t : Infinity }
