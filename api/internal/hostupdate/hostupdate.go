@@ -131,6 +131,7 @@ type Updater struct {
 
 	mu     sync.Mutex
 	status Status
+	misses int // platform reads failed in a row
 }
 
 // New is an updater for cfg.
@@ -218,6 +219,34 @@ func (u *Updater) Start(ctx context.Context) {
 	}()
 }
 
+// missesBeforeFailed is how many platform reads in a row may fail before
+// /health says failed. A Mini's first read after a restart has failed with
+// "no route to host" and the next one a minute later answered (.50,
+// 2026-12-06 00:04Z and 00:13Z); one miss is not a failure worth showing.
+const missesBeforeFailed = 3
+
+// errPlatform marks a failed read of the desired version, which is retried
+// on the next tick; any other error (a refused build) is shown at once.
+var errPlatform = errors.New("platform")
+
+// note records how a Check ended.
+func (u *Updater) note(err error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if err == nil {
+		u.misses = 0
+		return
+	}
+	if errors.Is(err, errPlatform) {
+		u.misses++
+		if u.misses < missesBeforeFailed {
+			u.status.Error = err.Error() + " (retrying)"
+			return
+		}
+	}
+	u.status.State, u.status.Error = "failed", err.Error()
+}
+
 type desired struct {
 	Version string `json:"version"`
 	Digest  string `json:"digest"`
@@ -231,11 +260,11 @@ func (u *Updater) desired(ctx context.Context) (*desired, error) {
 	req.Header.Set("Authorization", "Bearer "+u.cfg.Token)
 	resp, err := u.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("platform: %w", err)
+		return nil, fmt.Errorf("%w: %w", errPlatform, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("platform answered %d for the desired version", resp.StatusCode)
+		return nil, fmt.Errorf("%w answered %d for the desired version", errPlatform, resp.StatusCode)
 	}
 	var body struct {
 		Components map[string]struct {

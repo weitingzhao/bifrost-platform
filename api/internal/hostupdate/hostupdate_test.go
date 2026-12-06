@@ -8,6 +8,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -184,5 +186,37 @@ func TestConfigNeedsAPinnedKey(t *testing.T) {
 	_ = os.WriteFile(key, []byte(base64.StdEncoding.EncodeToString(pub)+"\n"), 0o644)
 	if c, ok, why := ConfigFromEnv("x"); !ok || len(c.PublicKey) != ed25519.PublicKeySize {
 		t.Fatalf("a good key: %s", why)
+	}
+}
+
+// Origin: .50, 2026-12-06 00:13Z: the first read of the desired version after
+// a restart failed with "no route to host" and the next one answered, but
+// /health said failed meanwhile and was reported as a broken route. A missed
+// platform read shows as failed only after missesBeforeFailed in a row.
+func TestAMissedPlatformReadIsNotAFailureUntilItRepeats(t *testing.T) {
+	u := New(Config{})
+	miss := fmt.Errorf("%w: dial tcp: connect: no route to host", errPlatform)
+	for i := 1; i < missesBeforeFailed; i++ {
+		u.note(miss)
+		if s := u.Status(); s.State != "idle" || !strings.Contains(s.Error, "retrying") {
+			t.Fatalf("miss %d: %+v, want idle and retrying", i, s)
+		}
+	}
+	u.note(nil)
+	u.note(miss)
+	if s := u.Status(); s.State != "idle" {
+		t.Fatalf("an answered read must reset the count: %+v", s)
+	}
+	for i := 0; i < missesBeforeFailed; i++ {
+		u.note(miss)
+	}
+	if s := u.Status(); s.State != "failed" {
+		t.Fatalf("%d misses in a row: %+v, want failed", missesBeforeFailed, s)
+	}
+	// Positive control: a refused build is shown at once.
+	v := New(Config{})
+	v.note(errors.New("signature does not verify"))
+	if s := v.Status(); s.State != "failed" {
+		t.Fatalf("a refused build: %+v, want failed at once", s)
 	}
 }
