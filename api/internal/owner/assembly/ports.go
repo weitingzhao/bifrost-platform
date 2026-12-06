@@ -35,6 +35,7 @@ var LedgerWritableLines = lineledger.TaskWritableLines
 type (
 	LedgerGitopsReach = lineledger.GitopsReach
 	LedgerSyncedApp   = lineledger.SyncedApp
+	LedgerProdRunning = lineledger.ProdRunning
 )
 
 var LedgerNewGitopsReach = lineledger.NewGitopsReach

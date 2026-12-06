@@ -47,6 +47,27 @@ const (
 	reachSince = 91 * 24 * time.Hour
 )
 
+// reachPinRepos are the repositories PROD runs as images pinned by
+// delivery, whose reach the ledger reads from what PROD runs (rule 3).
+var reachPinRepos = []string{"bifrost-research", "bifrost-platform-plugin", "bifrost-platform-plugin-market-data", "bifrost-platform-plugin-flex-query"}
+
+// reachRunningTTL is how long a read of what PROD runs is used before the
+// background reads it again.
+const reachRunningTTL = 2 * time.Minute
+
+// ProdRunning is what PROD runs of a repository as delivery answers it:
+// the commit and since when, or Known false when delivery cannot say.
+type ProdRunning struct {
+	Commit string
+	At     time.Time
+	Known  bool
+}
+
+type runningRead struct {
+	ProdRunning
+	readAt time.Time
+}
+
 var enginePinSubject = regexp.MustCompile(`^platform-prod: ui-engine ([0-9a-f]{7,40})\b`)
 
 // SyncedApp is an Argo application as the rules read it: whether it deploys
@@ -76,10 +97,15 @@ type GitopsReach struct {
 	// nil until Files sets it, and then only the source path counts.
 	file func(ctx context.Context, repo, ref, path string) (string, bool, error)
 
+	// running reads what PROD runs of a repository (delivery's released
+	// read); nil until Running sets it, and then rule 3 is off.
+	running func(ctx context.Context, repo string) (ProdRunning, error)
+
 	mu    sync.Mutex
-	lists map[string]pathList // repo@path -> the list for the newest revision read
-	bases map[string]appBases // repo@source path -> the dirs its kustomization names
-	anc   map[string]bool     // repo@older@newer -> answer
+	runs  map[string]runningRead // repo -> what PROD runs
+	lists map[string]pathList    // repo@path -> the list for the newest revision read
+	bases map[string]appBases    // repo@source path -> the dirs its kustomization names
+	anc   map[string]bool        // repo@older@newer -> answer
 	busy  atomic.Bool
 	last  atomic.Int64 // unix seconds of the newest pass
 }
@@ -91,7 +117,16 @@ func NewGitopsReach(apps func(context.Context) []SyncedApp,
 	paths func(context.Context, string, string, string, time.Time) (map[string][]string, bool, error),
 	ancestor func(context.Context, string, string, string) (bool, error)) *GitopsReach {
 	return &GitopsReach{apps: apps, paths: paths, ancestor: ancestor,
-		lists: map[string]pathList{}, anc: map[string]bool{}, bases: map[string]appBases{}}
+		lists: map[string]pathList{}, anc: map[string]bool{}, bases: map[string]appBases{}, runs: map[string]runningRead{}}
+}
+
+// Running lets the reach read what PROD runs of the pinned repositories
+// (rule 3: research and plugin commits reach PROD in the image PROD runs;
+// 5-approvals/I13, decision m_01M94XJTJCNMCERGYZN4PHZ51A).
+func (g *GitopsReach) Running(running func(ctx context.Context, repo string) (ProdRunning, error)) {
+	if g != nil {
+		g.running = running
+	}
 }
 
 // Files lets the reach read an application's kustomization.yaml, so the
@@ -145,6 +180,9 @@ type reachFacts struct {
 	// ok is false until read (or when files cannot be read: then nil, true).
 	bases    func(app SyncedApp) (dirs []string, ok bool)
 	ancestor func(repo, older, newer string) (answer, ok bool)
+	// prodRuns is what PROD runs of a pinned repository; ok is false until
+	// read (or when rule 3 is off: then the commits are left as they are).
+	prodRuns func(repo string) (run ProdRunning, ok bool)
 }
 
 // applyGitopsReach sets ProdAt on the commits the two rules settle, only
@@ -152,7 +190,7 @@ type reachFacts struct {
 // background to make, most useful first: the path lists, then the engine
 // reads, newest first. The input slice is changed in place.
 func applyGitopsReach(commits []Commit, f reachFacts) []reachRead {
-	all := applyGitopsRules(commits, f)
+	all := append(applyGitopsRules(commits, f), applyPinRunning(commits, f)...)
 	seen := map[reachRead]bool{}
 	var want []reachRead
 	for _, r := range all {
@@ -310,6 +348,57 @@ func applyGitopsRules(commits []Commit, f reachFacts) (want []reachRead) {
 	return want
 }
 
+// applyPinRunning is rule 3: a landed commit of a pinned repository (research,
+// the plugins) reached PROD when it is, or is an ancestor of, the commit PROD
+// runs of that repository, at the time delivery says PROD began to run it
+// (else when that was read). When delivery cannot say what PROD runs, the
+// commit is marked ReachUnknown rather than left reading "not on PROD".
+func applyPinRunning(commits []Commit, f reachFacts) (want []reachRead) {
+	if f.prodRuns == nil {
+		return nil
+	}
+	for i := range commits {
+		c := &commits[i]
+		if !slices.Contains(reachPinRepos, c.Repo) || !c.Landed || !c.ProdAt.IsZero() || !c.AppliedAt.IsZero() || c.NoRelease {
+			continue
+		}
+		run, ok := f.prodRuns(c.Repo)
+		if !ok {
+			want = append(want, reachRead{kind: "running", repo: c.Repo})
+			continue
+		}
+		if !run.Known || run.Commit == "" {
+			c.ReachUnknown = true
+			continue
+		}
+		sha := mainSHA(*c)
+		yes := sha == run.Commit
+		if !yes {
+			var read bool
+			if yes, read = f.ancestor(c.Repo, sha, run.Commit); !read {
+				want = append(want, reachRead{kind: "ancestor", repo: c.Repo, sha: sha, newer: run.Commit})
+				continue
+			}
+		}
+		if yes {
+			c.ProdAt = run.At
+		}
+	}
+	return want
+}
+
+// prodRuns answers rule 3 from the cache (callers hold g.mu); nil when the
+// reach has no running reader.
+func (g *GitopsReach) prodRuns() func(repo string) (ProdRunning, bool) {
+	if g.running == nil {
+		return nil
+	}
+	return func(repo string) (ProdRunning, bool) {
+		r, ok := g.runs[repo]
+		return r.ProdRunning, ok
+	}
+}
+
 // mainSHA is the main commit carrying c: its own, or the one the landing
 // train rebased it to.
 func mainSHA(c Commit) string {
@@ -360,7 +449,15 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 			yes, ok := g.anc[repo+"@"+older+"@"+newer]
 			return yes, ok
 		},
+		prodRuns: g.prodRuns(),
 	})
+	g.mu.Unlock()
+	g.mu.Lock()
+	for _, repo := range reachPinRepos {
+		if r, ok := g.runs[repo]; g.running != nil && ok && time.Since(r.readAt) > reachRunningTTL {
+			want = append(want, reachRead{kind: "running", repo: repo})
+		}
+	}
 	g.mu.Unlock()
 	if len(want) == 0 || g.paths == nil || g.ancestor == nil {
 		return
@@ -397,6 +494,17 @@ func (g *GitopsReach) Apply(ctx context.Context, commits []Commit) {
 				}
 				g.mu.Lock()
 				g.bases[r.repo+"@"+r.sha] = appBases{rev: r.newer, dirs: dirs}
+				g.mu.Unlock()
+			case "running":
+				if g.running == nil {
+					continue
+				}
+				run, err := g.running(bctx, r.repo)
+				if err != nil {
+					continue
+				}
+				g.mu.Lock()
+				g.runs[r.repo] = runningRead{ProdRunning: run, readAt: time.Now()}
 				g.mu.Unlock()
 			case "ancestor":
 				yes, err := g.ancestor(bctx, r.repo, r.sha, r.newer)

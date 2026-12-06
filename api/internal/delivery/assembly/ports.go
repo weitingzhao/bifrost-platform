@@ -95,6 +95,10 @@ type HeadRecorded = headrelease.Recorded
 
 var HeadRecordsOf = headrelease.RecordsOf
 
+type HeadRunning = headrelease.Running
+
+var HeadRunningNow = headrelease.RunningNow
+
 type HeadReleasedRoute = headrelease.ReleasedRoute
 type HeadShippableRoute = headrelease.ShippableRoute
 

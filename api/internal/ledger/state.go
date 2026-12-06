@@ -41,6 +41,11 @@ type Commit struct {
 	// NoRelease marks a landed commit no release carries (ReleaseStepOf
 	// StepNone): it takes effect once on main, so it counts as live.
 	NoRelease bool
+	// ReachUnknown marks a landed commit whose PROD reach cannot be read:
+	// what PROD runs of its repository is not known (GitopsReach rule 3).
+	// It is neither live nor "not on PROD"; an item whose only commits not
+	// live are such reads unknown.
+	ReachUnknown bool
 }
 
 // Verdict is the newest audit conclusion about an item.
@@ -255,6 +260,8 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 			note = "applied by " + c.ApplyRun
 		case c.Landed && c.NoRelease:
 			note = noteNoRelease
+		case c.Landed && c.ReachUnknown:
+			note = "on main; what PROD runs of " + c.Repo + " is not read"
 		case c.Landed:
 			note = noteOnMainNotOnPRD
 		}
@@ -338,6 +345,16 @@ func stateOf(e Entry, commits []Commit, v Verdict, audited bool, now time.Time) 
 		} else {
 			st.Reason = fmt.Sprintf("unmeasured: no commit names %v in the lineage's window (window_days)", e.Work)
 		}
+		return st
+	}
+	unknownReach := 0
+	for _, c := range mine {
+		if c.ProdAt.IsZero() && c.AppliedAt.IsZero() && !(c.Landed && c.NoRelease) && c.Landed && c.ReachUnknown {
+			unknownReach++
+		}
+	}
+	if live < len(mine) && live+unknownReach == len(mine) {
+		st.Status, st.Reason = StateUnknown, fmt.Sprintf("%d of %d commits %s; for the other %d, what PROD runs of their repository is not read", live, len(mine), liveWord, unknownReach)
 		return st
 	}
 	if live < len(mine) {

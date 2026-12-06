@@ -259,3 +259,60 @@ func TestKustomizeDirs(t *testing.T) {
 		t.Fatalf("outside the repository: %v", got)
 	}
 }
+
+// 2026-12-05, 5-approvals/I13 class 1: research and plugin commits read "on
+// main, not on PROD" while PROD ran their images; delivery's released read
+// says what PROD runs of each (decision m_01M94XJTJCNMCERGYZN4PHZ51A).
+// Rule 3: the running commit and its ancestors reach PROD at when it began to
+// run; a repository delivery cannot read marks its commits ReachUnknown, and
+// such an item reads unknown, not pending. Positive controls: a commit after
+// the running one stays not live; a repository not read yet asks for the
+// read and marks nothing.
+func TestGitopsReachPinnedReposByWhatProdRuns(t *testing.T) {
+	t0 := time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC)
+	commits := []Commit{
+		{Repo: "bifrost-research", SHA: "r2", At: t0, Landed: true},
+		{Repo: "bifrost-research", SHA: "r1", At: t0.Add(-time.Hour), Landed: true},
+		{Repo: "bifrost-research", SHA: "r3", At: t0.Add(time.Hour), Landed: true},
+		{Repo: "bifrost-platform-plugin", SHA: "p1", At: t0, Landed: true},
+		{Repo: "bifrost-platform-plugin-flex-query", SHA: "q1", At: t0, Landed: true},
+	}
+	f := reachFake{anc: map[string]bool{"bifrost-research@r1@r2": true, "bifrost-research@r3@r2": false}}
+	facts := f.facts(nil)
+	facts.prodRuns = func(repo string) (ProdRunning, bool) {
+		switch repo {
+		case "bifrost-research":
+			return ProdRunning{Commit: "r2", At: t0.Add(30 * time.Minute), Known: true}, true
+		case "bifrost-platform-plugin":
+			return ProdRunning{}, true
+		}
+		return ProdRunning{}, false
+	}
+	want := applyGitopsReach(commits, facts)
+	at := t0.Add(30 * time.Minute)
+	if !commits[0].ProdAt.Equal(at) || !commits[1].ProdAt.Equal(at) {
+		t.Fatalf("running commit and its ancestor reach PROD when it began to run: %v %v", commits[0].ProdAt, commits[1].ProdAt)
+	}
+	if !commits[2].ProdAt.IsZero() || commits[2].ReachUnknown {
+		t.Fatalf("a commit after the running one stays not live: %+v", commits[2])
+	}
+	if !commits[3].ReachUnknown || !commits[3].ProdAt.IsZero() {
+		t.Fatalf("a plugin delivery cannot read is unknown: %+v", commits[3])
+	}
+	if commits[4].ReachUnknown || len(want) != 1 || want[0] != (reachRead{kind: "running", repo: "bifrost-platform-plugin-flex-query"}) {
+		t.Fatalf("an unread repository asks for its read and marks nothing: %+v %+v", commits[4], want)
+	}
+
+	st := stateOf(Entry{ID: "l/I1", Kind: KindItem, Work: []string{"W"}}, []Commit{
+		{Repo: "bifrost-research", SHA: "r2", Work: []string{"W"}, Landed: true, ProdAt: at},
+		{Repo: "bifrost-platform-plugin", SHA: "p1", Work: []string{"W"}, Landed: true, ReachUnknown: true},
+	}, Verdict{}, false, t0)
+	if st.Status != StateUnknown || st.Progress == nil || st.Progress.Done != 1 {
+		t.Fatalf("an item whose other commits' reach is not read: %s %q %+v, want unknown 1 of 2", st.Status, st.Reason, st.Progress)
+	}
+	r := newRollup()
+	r.add(ItemView{ID: "l/I1", State: st, MeasuredBy: MeasuredByCommits})
+	if r.ItemsUnknown != 1 || r.ItemsNotStarted != 0 {
+		t.Fatalf("rollup: unknown %d not started %d, want 1 and 0", r.ItemsUnknown, r.ItemsNotStarted)
+	}
+}

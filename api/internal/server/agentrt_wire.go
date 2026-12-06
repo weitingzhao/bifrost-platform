@@ -350,6 +350,31 @@ func (s *Server) wireAgentRuntime(role config.Role) {
 		}
 		reach = ownerassembly.LedgerNewGitopsReach(apps, s.delivery.PolicyFacts().PathCommits, s.delivery.IsAncestor)
 		reach.Files(s.delivery.PolicyFacts().FileAt)
+		// What PROD runs of research and the plugins, as delivery's released
+		// read answers it (5-approvals/I13; delivery's choice a,
+		// m_01M94XJTJCNMCERGYZN4PHZ51A): a row with a reason, or none, is
+		// not known.
+		reach.Running(func(ctx context.Context, repo string) (ownerassembly.LedgerProdRunning, error) {
+			world := s.headWorldOf()
+			if world == nil {
+				return ownerassembly.LedgerProdRunning{}, errors.New("delivery is not connected")
+			}
+			rows, err := deliveryassembly.HeadRunningNow(ctx, world, deliveryassembly.HeadRecordsOf(s.releases), repo)
+			if err != nil {
+				return ownerassembly.LedgerProdRunning{}, err
+			}
+			for _, r := range rows {
+				if r.Environment != "prod" || r.Reason != "" || r.Commits[repo] == "" {
+					continue
+				}
+				at := r.Since
+				if at.IsZero() {
+					at = r.ReadAt
+				}
+				return ownerassembly.LedgerProdRunning{Commit: r.Commits[repo], At: at, Known: true}, nil
+			}
+			return ownerassembly.LedgerProdRunning{}, nil
+		})
 	}
 	rt.api.LedgerEvidence = ownerassembly.LedgerEvidence{
 		// Every commit the lineage keeps (an item may name one made without

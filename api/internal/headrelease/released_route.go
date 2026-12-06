@@ -102,6 +102,18 @@ func (rt ReleasedRoute) serveRunning(w http.ResponseWriter, r *http.Request, rep
 		"as_of": now().UTC().Truncate(time.Second).Format(time.RFC3339)})
 }
 
+// RunningNow is what every environment runs as GET /delivery/released
+// without commit answers it (repo, when not empty, a filter), for an
+// in-process reader: the ledger reads PROD's research and plugin commits
+// from it (5-approvals/I13, decision m_01M94XJTJCNMCERGYZN4PHZ51A).
+func RunningNow(ctx context.Context, world World, rec *Recorded, repo string) ([]Running, error) {
+	table, _, err := LoadTable()
+	if err != nil {
+		return nil, err
+	}
+	return RunningOf(ctx, Sources{World: world, Table: table, Records: rec}, repo, time.Now), nil
+}
+
 func writeRouteJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

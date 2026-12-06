@@ -304,9 +304,13 @@ func (r *Rollup) add(iv ItemView) {
 		r.ItemsDone++
 	case StateUnknown:
 		r.ItemsUnknown++
+		// Not started: unknown with no commit read (an item whose commits'
+		// PROD reach is not read has started).
 		switch iv.MeasuredBy {
 		case MeasuredByCommits, MeasuredByItems, MeasuredByReading:
-			r.ItemsNotStarted++
+			if iv.Progress == nil {
+				r.ItemsNotStarted++
+			}
 		}
 	default:
 		r.ItemsOpen++
