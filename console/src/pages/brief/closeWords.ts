@@ -8,13 +8,14 @@
 import type { CardState, Mark } from './cards/cardTypes'
 import type { MovingFacts, PlanCondition } from './planView'
 
-export type PunchKind = 'accepted' | 'on PROD' | 'in progress' | 'not started' | 'blocked'
+export type PunchKind = 'accepted' | 'on PROD' | 'more to come' | 'in progress' | 'not started' | 'blocked'
 export type EffectKind = 'met' | 'not met' | 'verifying' | 'overdue' | 'no number yet' | 'no reading' | 'not shipped yet'
 
 /** The punch list's states, each with its tick: done, half, open. */
 export const PUNCH_WORDS: { kind: PunchKind; word: string; means: string }[] = [
   { kind: 'accepted', word: '✓ accepted', means: 'on PROD and the audit accepted it' },
   { kind: 'on PROD', word: '◐ on PROD · not accepted', means: 'on PROD, no audit conclusion yet' },
+  { kind: 'more to come', word: '◐ on PROD · more to come', means: 'every commit so far is on PROD; the line says more is to come' },
   { kind: 'in progress', word: '○ k of n commits on PROD', means: 'being done; that many of its commits reached PROD' },
   { kind: 'not started', word: '○ not started', means: 'no commit of it on PROD and nothing waiting' },
   { kind: 'blocked', word: '! blocked', means: 'waits on someone, until the date it names' },
@@ -46,7 +47,9 @@ export function punchOf(f: MovingFacts): PunchState {
     if (f.acceptedAt) return { kind: 'accepted', text: 'accepted', mark: auditMark(f, 'done'), tick: '✓' }
     return { kind: 'on PROD', text: 'on PROD · not accepted', mark: auditMark(f, 'waiting'), tick: '◐' }
   }
-  if (f.status === 'boundary') return { kind: 'blocked', text: `blocked · ${f.waitingOn ?? 'who: not written'}${f.until ? ` · to ${day(f.until)}` : ''}`, mark: 'waiting', tick: '!' }
+  // The until is the row's own column; the state names whom it waits on only.
+  if (f.status === 'boundary') return { kind: 'blocked', text: `blocked · ${f.waitingOn ?? 'who: not written'}`, mark: 'waiting', tick: '!' }
+  if (f.more != null) return { kind: 'more to come', text: 'on PROD · more to come', mark: auditMark(f, 'doing'), tick: '◐' }
   if (f.progress && f.progress.done > 0) return { kind: 'in progress', text: `${f.progress.done} of ${f.progress.total} commits on PROD`, mark: auditMark(f, 'doing'), tick: '○' }
   if (f.status === 'pending' || f.status === 'warn' || f.status === 'fail') return { kind: 'in progress', text: f.progress ? `0 of ${f.progress.total} commits on PROD` : 'in progress', mark: auditMark(f, 'doing'), tick: '○' }
   return { kind: 'not started', text: 'not started', mark: 'todo', tick: '○' }

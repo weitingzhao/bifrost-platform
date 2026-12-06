@@ -450,7 +450,9 @@ export function linePlanBlock(line: string | null, read: Read<LedgerLine> | unde
       const stage = e.stage ?? ''
       return { id, line: null, title: e.title, status: e.status ?? 'unknown', shipped: e.status === 'ok' || stage === 'shipped_verifying' || stage === 'verify_overdue', verifyDue: e.verify_due ?? null, overdue: stage === 'verify_overdue',
         ...acceptedOf(e), until: untilOf(e), waitingOn: e.status === 'boundary' ? waitWhat(e) ?? e.request ?? null : null,
-        progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null }
+        progress: e.progress && e.progress.total > 0 ? { done: e.progress.done, total: e.progress.total } : null,
+        // The ledger reads such an item "all N commits on PROD or applied; more to come (more)".
+        ...(e.status !== 'ok' && /\(more\)|more to come/.test(e.status_reason ?? '') ? { more: waitWhat(e) ?? e.request ?? e.text ?? e.status_reason ?? 'more to come' } : {}) }
     }
     const x = (c.items ?? []).find(i => short(i.id) === id)
     return { id, line: x?.line ?? null, title: x?.title ?? id, status: x?.status ?? 'unknown', shipped: x?.open === false || x?.status === 'ok', verifyDue: null, overdue: false, until: null, waitingOn: null, progress: null }

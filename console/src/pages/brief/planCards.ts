@@ -273,13 +273,6 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
   const holds = (r: ItemRow) => (r.item?.standards ?? []).some(x => roundStd.has(x))
   const measuredN = v.measured.reading + v.measured.commits + v.measured.items
   const measuredOf = measuredN + v.measured.self + v.measured.none
-  // The totals the old conclusion led with, kept as one line under the standards (impl-brief §2, secondary line).
-  const totalsLine = `items ${done}/${total} · ${total ? Math.round((done / total) * 100) : 0}% · on PROD ${reached.all}/${reached.some}/${reached.none}/${reached.noCommit} · measured ${measuredN} of ${measuredOf}`
-  const roundsLine = v.rounds ? v.rounds.cards.map(c => {
-    if (c.when === 'next') { const a = v.rounds!.candidates.filter(x => x.ahead); return `Next ${v.rounds!.candidates.length}${a.length ? ` · ${a.map(x => x.id).join(', ')} ahead` : ''}` }
-    if (c.when === 'now' && c.id === round) return `${c.id} now ${done} of ${total} done`
-    return `${c.step.label}${c.step.sub ? ` ${c.step.sub}` : ''}`
-  }).join(' → ') : null
 
   /** The items' bar under the page's order: urgency one run of the six states; any other order its groups as stages,
    *  each split into its rows' states (impl-brief §3, the bar). The asks that name no item and the done items the ledger
@@ -346,13 +339,15 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     type Row = { c: PlanCondition; f: MovingFacts; p: PunchState }
     const rowsOf = (c: PlanCondition): Row[] => (c.facts ?? []).map(f => ({ c, f, p: punchOf(f) }))
     const all = conditions.flatMap(rowsOf)
-    const n = all.length
+    // The main number counts items, not rows: an item moving two standards is one thing, ticked once in both groups.
+    const items = [...new Map(all.map(r => [r.f.id, r])).values()]
+    const n = items.length
     const owedAccept = all.some(r => r.p.owed)
     // Ticked then: accepted by the time the round closed (accepted_at not after ended).
-    const tickedThen = past?.ended ? all.filter(r => r.f.acceptedAt && Date.parse(r.f.acceptedAt) <= Date.parse(past.ended!)).length : null
-    const ticked = all.filter(r => r.p.kind === 'accepted').length
-    const onProd = all.filter(r => r.p.kind === 'accepted' || r.p.kind === 'on PROD').length
-    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'on PROD': 3, accepted: 4 }
+    const tickedThen = past?.ended ? items.filter(r => r.f.acceptedAt && Date.parse(r.f.acceptedAt) <= Date.parse(past.ended!)).length : null
+    const ticked = items.filter(r => r.p.kind === 'accepted').length
+    const onProd = items.filter(r => r.p.kind === 'accepted' || r.p.kind === 'on PROD').length
+    const RANK: Record<PunchKind, number> = { blocked: 0, 'not started': 1, 'in progress': 2, 'more to come': 3, 'on PROD': 4, accepted: 5 }
     const untilAt = (r: Row) => { const t = r.f.until ? Date.parse(r.f.until) : NaN; return Number.isFinite(t) ? t : Infinity }
     const cmp: Record<PlanOrder, (a: Row, b: Row) => number> = {
       urgency: (a, b) => RANK[a.p.kind] - RANK[b.p.kind],
@@ -373,7 +368,7 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
         ...(rs.length ? rs.map(r => ({ id: `${c.id}-${r.f.id}`, cells: [
           { text: r.p.tick, mark: r.p.mark, title: r.p.kind, tick: true },
           { text: `${r.f.id} ${clip(shortTitle(r.f.title), 40)}`, title: `${r.f.line ? `${r.f.line}/` : ''}${r.f.id} ${r.f.title}`, ...(itemHref(r.f.id) ? { href: itemHref(r.f.id) } : {}) },
-          r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.f.waitingOn ?? r.p.text },
+          r.p.owed ? { text: 'on PROD · accepted', owed: true, title: 'on PROD; whether the audit accepted it is not served yet (accepted_at)' } : { text: r.p.text, mark: r.p.mark, title: r.f.more ? `still owed: ${r.f.more}` : r.f.waitingOn ?? r.p.text },
           r.f.until ? { text: lineDate(r.f.until, ctx.now), title: `${TIME_CT.format(new Date(r.f.until))} CT · ${wroteOf(rowById.get(r.f.id)?.item)}` } : { text: '–', muted: true },
         ] as CardTableCell[] })) : [{ id: `${c.id}-none`, cells: [{ text: '' }, { text: 'no item of the round moves it', muted: true }, { text: '' }, { text: '' }] as CardTableCell[] }]),
       ]
@@ -404,13 +399,11 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
     return card('plan-conclusion', {
       name: 'Closes when', size: 'hero', ...(past ? { scope: `${where} · closed` } : {}),
       main,
-      say: past ? `${round} closed${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''} · ${n} rows · ${ticked} accepted now` : `${round} closes when every row is ticked · on PROD ${onProd} of ${n}`,
+      say: past ? `${round} closed${past.ended ? ` ${TIME_CT.format(new Date(past.ended))} CT` : ''} · ${n} items · ${ticked} accepted now` : `${round} closes when every row is ticked · on PROD ${onProd} of ${n}`,
       side: [
         ...(past ? [past.ended ? `${round} closed ${TIME_CT.format(new Date(past.ended))} CT` : `${round} is past: when it closed is not served`] : cl.expectedClose ? [`${round} closes about ${dayCT(cl.expectedClose)} (the line's word)`] : []),
         `on PROD ${onProd} of ${n} · accepted ${owedAccept ? 'not measured' : `${ticked} of ${n}`}`,
         ...conditions.filter(c => c.deferredTo).map(c => `${c.id} goes to ${c.deferredTo!.slice(c.deferredTo!.lastIndexOf('/') + 1)}`),
-        // Beside the number, not under the table: the plan page shows its first four cards in one 1440×900 screen.
-        ...(past ? [] : [...(roundsLine ? [roundsLine] : []), totalsLine]),
       ],
       owed,
       chart: null,
@@ -482,14 +475,16 @@ export function planCards(v: LinePlanView, ids: readonly string[], ctx: PlanCard
       const obs = v.observations
       const debtN = v.debt.count
       const rs = (obs ?? []).map(c => ({ c, e: effectOf(c, ctx.now) }))
-      const open = rs.filter(r => r.e.kind !== 'met' && r.e.kind !== 'not shipped yet')
+      // Owed: standards with an observation date (expected_by, or an item's verify_due) not met yet, whether or not
+      // their delivery is in; the card says the rule.
+      const open = rs.filter(r => r.e.kind !== 'met' && (r.c.expectedBy != null || (r.c.facts ?? []).some(f => f.verifyDue)))
       const overdue = open.filter(r => r.e.kind === 'overdue').length
       const next = open.filter(r => r.e.due && r.e.kind !== 'overdue').sort((a, b) => Date.parse(a.e.due!) - Date.parse(b.e.due!))[0]
       const notRead = [...(obs ? [] : ['observations (no rounds)']), ...(debtN == null ? ['debt'] : [])]
       return card('plan-verifying', {
         size: 's', scope: `${v.goalShown?.id ?? 'Whole line'} · all rounds`,
         main: { value: obs || debtN != null ? String(open.length + (debtN ?? 0)) : '–', unit: 'owed' },
-        say: `${open.length} observations open · ${debtN ?? '–'} debt · overdue ${overdue}${next ? ` · next due ${dayCT(next.e.due!)}` : ''}`,
+        say: `${open.length} dated standards not met · ${debtN ?? '–'} debt · overdue ${overdue}${next ? ` · next due ${dayCT(next.e.due!)}` : ''}`,
         chart: null,
         state: overdue ? 'watch' : 'clear',
         ...(notRead.length ? { notMeasured: notRead } : {}),

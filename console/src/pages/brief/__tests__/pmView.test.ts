@@ -87,6 +87,19 @@ describe('pm-view: Closes when, the punch list', () => {
     expect(k.main).toEqual({ value: '1 of 2', unit: 'accepted' })
   })
   // The Items card folds into the punch list: I21 moves no standard of the round, so it sits last, folded at first.
+  // CoS m_01M959BSP1: I24 moves S14 and S15 and showed as two rows counted twice. The main number counts items.
+  it('counts an item moving two standards once in the main number, and in each group\'s own count', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I12')) e.standards = [`${L}/S5`, `${L}/S6`]
+    const k = byId(cards(l), 'plan-conclusion')
+    expect(k.table!.rows.filter(r => r.id.endsWith('-I12')).map(r => r.id)).toEqual(['S5-I12', 'S6-I12'])
+    expect(k.main).toEqual({ value: '–', unit: 'of 2 accepted' })
+    expect(k.table!.rows.find(r => r.id === 'g-S6')!.group!.aside).toBe('0 of 1')
+  })
+  // CoS m_01M959BSP1: the rounds line and the old totals line disagreed with the list; the card says the list's numbers only.
+  it('carries no rounds line and no old totals line', () => {
+    expect(c().side!.join(' ')).not.toMatch(/→|measured \d+ of/)
+  })
   it('puts the round\'s items that hold no standard last, in a group folded at first', () => {
     const t = c().table!
     expect(t.rows.find(r => r.id === 'g-rest')!.group).toMatchObject({ text: 'in the round, not on the list', aside: '1', fold: true })
@@ -152,6 +165,19 @@ describe('pm-view: Owed', () => {
     expect(now.name).toBe('Owed')
     expect(now.main.unit).toBe('owed')
     expect(cardText(past)).toBe(cardText(now))
+  })
+  // CoS m_01M959BSP1: the card read "1 observations open" while four items were verifying. It counts the standards with
+  // an observation date (expected_by or an item's verify_due) that are not met, delivered or not, and says so.
+  it('counts dated standards not met, whether or not their delivery is in, and says the rule', () => {
+    const c = byId(cards(base(served())), 'plan-verifying')
+    expect(c.main.value).toBe('1')
+    expect(c.say).toContain('1 dated standards not met')
+  })
+  // Negative control: a standard with no date (S6, met; and no verify_due) is not counted.
+  it('leaves out a standard with no observation date', () => {
+    const l = base(served())
+    for (const e of l.items!) if (e.id.endsWith('/I13')) delete (e as Partial<LedgerEntry>).verify_due
+    expect(byId(cards(l), 'plan-verifying').main.value).toBe('0')
   })
   it('counts an open observation once its delivery is in: S5 delivered, past due and unmet', () => {
     const l = base(served())
@@ -371,7 +397,20 @@ describe('pm-view: punch words, one case each', () => {
   it('! blocked: waits on someone, until the date it names', () => {
     const c = rowOf(l => setItem(l, 'I12', { status: 'boundary', waiting_on: '8-3-metrics' }))
     expect(c[0].text).toBe('!')
-    expect(c[2].text).toBe('blocked · 8-3-metrics · to Dec 6')
+    // CoS m_01M959BSP1: the until is the row's own column, so the state names whom it waits on only.
+    expect(c[2].text).toBe('blocked · 8-3-metrics')
+    expect(c[3].text).toBe('✎ Dec 6')
+  })
+  // CoS m_01M959BSP1 (PROD 12-06 03:05 CT, I24 18 of 18 and I31 5 of 5 under ○): every commit on PROD and the ledger
+  // saying more is to come reads on PROD, more to come, half ticked, with what is still owed on hover.
+  it('◐ on PROD · more to come: every commit so far on PROD and the ledger says more', () => {
+    const c = rowOf(l => setItem(l, 'I12', { progress: { done: 18, total: 18 }, status_reason: 'all 18 commits on PROD or applied; more to come (more)', text: 'the Owed page' }))
+    expect([c[0].text, c[2].text]).toEqual(['◐', 'on PROD · more to come'])
+    expect(c[2].title).toBe('still owed: the Owed page')
+  })
+  // Negative control: some commits on PROD and no word of more stays k of n.
+  it('keeps k of n when the ledger says no more', () => {
+    expect(rowOf(l => setItem(l, 'I12', { progress: { done: 2, total: 3 }, status_reason: '2 of 3 commits on PROD' }))[2].text).toBe('2 of 3 commits on PROD')
   })
   it('draws the legend with the rule of closing and every punch word', () => {
     const html = renderToStaticMarkup(createElement(CardGrid, { cards: [byId(cards(base(served())), 'plan-conclusion')] }))

@@ -262,6 +262,9 @@ export type MovingFacts = {
   /** When the audit accepted it (accepted_at); null: not yet; absent: the ledger does not serve it. */
   acceptedAt?: string | null
   until: string | null; waitingOn: string | null; progress: { done: number; total: number } | null
+  /** Every commit so far is on PROD and the line says more is to come (the ledger's status_reason "(more)"): what is
+   *  still owed, from its wait or text. Absent: not that case. */
+  more?: string
 }
 export type PlanCondition = { id: string; title: string | null; status: string; reason: string; value: number | null; target: number | null; /** Each item in movedBy, as served. */ facts?: MovingFacts[]; /** Items whose standards name it, open first. */ movedBy?: string[]; /** Of those, the ones the ledger reads closed. */ closedBy?: string[]; /** The standard's expected date and the round it was put off to (the ledger's, when written). */ expectedBy?: string | null; deferredTo?: string | null }
 export type PlanVerifying = { id: string; title: string; round: string | null; shippedAt: string | null; verifyDue: string | null; reason: string; standards: string[]; /** Past verify_due with its standard unmet: the ledger reads it warn. */ warn: boolean }
